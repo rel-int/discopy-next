@@ -170,7 +170,7 @@ import pickle
 from copy import copy, deepcopy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cached_property, partial
+from functools import cached_property, cmp_to_key, partial
 from operator import index
 from types import NoneType
 from typing import (
@@ -1257,11 +1257,19 @@ class Layer(cat.Box, ColouredMonoid):
     def check(inside):
         """
         Check that the components are types and boxes whose domains and
-        codomains tensor, i.e. one linear pass comparing the colours of
-        each adjacent pair on both rows.
+        codomains tensor, and whose :attr:`~Diagram.locations` are pairwise
+        disjoint: one linear pass comparing the colours of each adjacent pair
+        on both rows and accumulating the locations of its boxes.
         """
+        seen: set[str] = set()
         for value in inside:
             assert_isinstance(value, (Ty, Box))
+            if isinstance(value, Box):
+                shared = seen & value.locations
+                if shared:
+                    raise AxiomError(messages.LAYERS_SHARED_LOCATIONS.format(
+                        ", ".join(sorted(shared))))
+                seen |= value.locations
         rows = [(x, x) if isinstance(x, Ty) else (x.dom, x.cod)
                 for x in inside]
         for (dom, cod), (dom_, cod_) in zip(rows, rows[1:]):
@@ -1339,6 +1347,11 @@ class Layer(cat.Box, ColouredMonoid):
             box_or_typ for box_or_typ in self.boxes_or_types
             if isinstance(box_or_typ, Box)]
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of a layer, i.e. the union of those of its boxes. """
+        return frozenset().union(*(box.locations for box in self.boxes))
+
     def atoms(self) -> list:
         """ The atoms of a layer: those of its boxes and types. """
         return [atom for box_or_typ in self.boxes_or_types
@@ -1380,8 +1393,15 @@ class Layer(cat.Box, ColouredMonoid):
         """
         factory = type(self)
         inside = list(self.boxes_or_types)
+        seen = set(self.locations)
         for other in others:
             other = factory.whisker(other)
+            if isinstance(other, factory):
+                shared = seen & other.locations
+                if shared:
+                    raise AxiomError(messages.LAYERS_SHARED_LOCATIONS.format(
+                        ", ".join(sorted(shared))))
+                seen |= other.locations
             pieces = (other, ) if isinstance(other, self.ob)\
                 else other.boxes_or_types
             factory.check((inside[-1], pieces[0]))
@@ -1532,6 +1552,8 @@ class Layer(cat.Box, ColouredMonoid):
             if len(fused.inside) != 1:
                 raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
             return type(self)(*fused.inside[0])
+        if self.locations & other.locations:
+            raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
         staircases = self.boxes[0].ar(
             (self, other), self.dom, other.cod).to_staircases()
         try:
@@ -2769,14 +2791,40 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert one.normal_form() == two.normal_form() == two
         """
         diagram, dependencies = self, self.dependencies()
-        order = list(range(len(self)))
+        order, sign = list(range(len(self))), -1 if left else 1
+
+        def compare_at(pos):
+            def compare(item_a, item_b):
+                ja, off_a = item_a
+                jb, off_b = item_b
+                if off_a != off_b:
+                    return (-1 if off_a < off_b else 1) * sign
+                box_a, box_b = diagram.boxes[ja], diagram.boxes[jb]
+                if bool(box_a.dom) != bool(box_b.dom):
+                    return (1 if box_a.dom else -1) * sign
+                if not box_a.cod or not box_b.cod:
+                    key_a = (len(box_a.cod), box_a.order_key(), repr(box_a))
+                    key_b = (len(box_b.cod), box_b.order_key(), repr(box_b))
+                    return -1 if key_a < key_b else (
+                        1 if key_a > key_b else 0)
+                moved = diagram.interchange(ja, pos, left=left).interchange(
+                    jb + (1 if jb < ja else 0), pos + 1, left=left)
+                a_left = moved.offsets[pos + 1] >= (
+                    moved.offsets[pos] + len(box_a.cod))
+                return (-1 if a_left else 1) * sign
+            return compare
+
         for k in range(len(self)):
             candidates = []
             for j in range(k, len(diagram)):
                 if set(dependencies[order[j]]) <= set(order[:k]):
-                    offset = diagram.interchange(j, k, left=left).offsets[k]
-                    candidates.append((-offset if left else offset, j))
-            _, j = min(candidates)
+                    try:
+                        offset = diagram.interchange(
+                            j, k, left=left).offsets[k]
+                    except AxiomError:
+                        continue
+                    candidates.append((j, offset))
+            j, _ = min(candidates, key=cmp_to_key(compare_at(k)))
             for i in range(j, k, -1):
                 diagram = diagram.interchange(i, i - 1, left=left)
                 yield diagram
@@ -4017,6 +4065,21 @@ class TermBase(cat.TermBase):
         return self.types(self.freevars[:offset]) @ self.stack\
             @ self.types(self.freevars[offset:])
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of the boxes in the term. """
+        return frozenset().union(*(
+            getattr(constant.box, "locations", ())
+            for constant in self.constants))
+
+    def before(self, variable: Variable) -> frozenset[str]:
+        """
+        The locations of the subterms evaluated before ``variable`` in
+        :meth:`eval`, empty on a leaf.
+        """
+        # pylint: disable=unused-argument  # a leaf has no subterms
+        return frozenset()
+
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
@@ -4271,12 +4334,20 @@ type Y.
             self.stack @ self.types(func.freevars[func.offset:])))
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
+    def before(self, variable: Variable) -> frozenset[str]:
+        if variable in self.arg.freevars:
+            return self.arg.before(variable)
+        if variable in self.func.freevars:
+            return self.arg.locations | self.func.before(variable)
+        return frozenset()
+
     def canonical_form(self):
         """
         The canonical form of an application, see
         :meth:`~discopy.cat.TermBase.canonical_form`: a statement that is
         the argument of a term is lifted out of it, so that the term is
-        applied in its body.
+        applied in its body, unless doing so crosses a subterm with
+        overlapping :attr:`~TermBase.locations`.
 
         Example
         -------
@@ -4291,8 +4362,11 @@ type Y.
         if result.stack:
             return result
         head, arguments = result.spine
+        after: frozenset[str] = frozenset()
         for i in reversed(range(len(arguments))):
-            if isinstance(statement := arguments[i], Let):
+            statement = arguments[i]
+            if isinstance(statement, Let)\
+                    and statement.arg.locations.isdisjoint(after):
                 others = arguments[:i] + arguments[i + 1:]
                 variables, body = statement.func.rename(head, *others)
                 before = head(*arguments[:i])
@@ -4300,6 +4374,7 @@ type Y.
                     variables, before(body, *arguments[i + 1:]),
                     before.offset + statement.func.offset),
                     statement.arg).canonical_form()
+            after |= statement.locations
         return result
 
 
@@ -4433,6 +4508,11 @@ f(c, b), which has no stack to say where it stands.
                 messages.WRONG_OFFSET.format(wanted, names, body, start))
         return start
 
+    def before(self, variable: Variable) -> frozenset[str]:
+        if variable in self.variables:
+            return frozenset()
+        return self.body.before(variable)
+
     def canonical_form(self):
         """
         The kappa of the canonical form of its body, see
@@ -4525,10 +4605,11 @@ f(a), got k.
         """
         Whether a statement is a redex to contract: it binds one variable,
         which may be free in the expression, which it shadows, e.g. in
-        ``let(f(a), lambda a: g(a))``.
+        ``let(f(a), lambda a: g(a))``, and its :attr:`~TermBase.locations`
+        are disjoint from every subterm evaluated before that variable.
         """
-        # pylint: disable=unused-argument  # any expression is substituted
-        return len(func.variables) == 1
+        return len(func.variables) == 1 and arg.locations.isdisjoint(
+            func.body.before(func.head))
 
     def normal_form(self):
         """

@@ -734,6 +734,11 @@ class Controlled(Structural, QuantumGate):
 
     time_step = property(lambda self: self.controlled.time_step)
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of a controlled gate, from its controlled box. """
+        return self.controlled.locations
+
     def with_distance(self, distance) -> "Controlled":
         """
         The same controlled gate with the control at a given ``distance``.
