@@ -9,7 +9,11 @@ pairs of a positive and a negative object of `C`. The morphisms of `C` are
 its positive morphisms and this inclusion is a fully faithful functor. The
 well typed terms are a `CompactSemicategory`, the free one on `C`. Both
 half-delays of a compact semicategory are feedback functors, which on the
-terms is the law `StrictFeedback.delay_feedback` of `C`. The
+terms is the law `StrictFeedback.delay_feedback` of `C`. The sliding of
+the feedback is that of the cup then that of the cap, and every pair of
+objects has an identity, so that the terms are a category. Strict
+monoidal semicategories are defined with whiskerings in place of the tensor
+with an identity. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -202,5 +206,67 @@ theorem free_unique (D : CompactSemicategory)
       (G'.ob_posHalf X).symm)
   · exact (G.map_posHalf f).trans ((congrArg (fun F => D.posHalf.map (F.map f)) equal).trans
       (G'.map_posHalf f).symm)
+
+/-- The sliding of the feedback is two slidings. A morphism `k : N ⟶ M` on
+the memory of a loop slides through the cup to the negative morphism of its
+half-delay, then through the cap to the positive morphism of the half-delay
+of that, its delay, and the two loops are equal. The proof uses neither the
+sliding law of the positive category nor that its inclusion is injective. A
+broken definition would have a cup or a cap that is not dinatural, where a
+loop would not slide. -/
+theorem sliding_from_cup_and_cap (D : CompactSemicategory) (X Y M N : D.pos.Ob)
+    (f k : D.pos.Hom) (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb M))
+    (cod_f : D.pos.cod f = D.pos.tensor Y N) (dom_k : D.pos.dom k = N)
+    (cod_k : D.pos.cod k = M) :
+    D.eqv
+      (D.comp (D.whisk Y (D.posHalf.ob M) (D.posHom k)) (D.whisk Y D.neg.unit (D.cup M)))
+      (D.comp (D.whisk (D.pos.tensor Y N) D.neg.unit (D.negHom (D.posHalf.map k)))
+        (D.whisk Y D.neg.unit (D.cup N)))
+    ∧ D.eqv
+      (D.comp (D.whisk X D.neg.unit (D.cap (D.posHalf.ob M)))
+        (D.whisk (D.pos.tensor X (D.pos.delayOb M)) D.neg.unit
+          (D.negHom (D.posHalf.map k))))
+      (D.comp (D.whisk X D.neg.unit (D.cap (D.posHalf.ob N)))
+        (D.whisk X (D.posHalf.ob N) (D.posHom (D.pos.delay k))))
+    ∧ D.eqv
+      (D.posHom (D.pos.feedback X Y M (D.pos.comp f (D.pos.whiskerLeft Y k))))
+      (D.posHom (D.pos.feedback X Y N
+        (D.pos.comp (D.pos.whiskerLeft X (D.pos.delay k)) f))) :=
+  ⟨D.cup_sliding Y M N k dom_k cod_k, D.cap_sliding X M N k dom_k cod_k,
+    D.sliding_of_cup_cap X Y M N f k dom_f cod_f dom_k cod_k⟩
+
+/-- Every pair of objects has an identity, that of the positive object
+whiskered by the negative one: it is a unit for every term from the pair and
+for every term to it. The equations ask for one on a positive and on a
+negative object only, and the cup of the unit, its dinaturality and the
+naturality of whiskering give the others, so that the terms are a category. A
+broken reading would be one where composing with a mixed object costs a
+delay, as it would if composition were a feedback. -/
+theorem terms_have_identities (t : Term C) (X : C.Ob × C.Ob) :
+    identity X = whisk C.unit X.2 (pos (C.id X.1))
+    ∧ (identity X).dom = X ∧ (identity X).cod = X
+    ∧ Eqv C (comp (identity t.dom) t) t ∧ Eqv C (comp t (identity t.cod)) t :=
+  ⟨rfl, dom_identity X, cod_identity X, .identity_comp t, .comp_identity t⟩
+
+/-! ## Monoidal semicategories -/
+
+/-- A strict monoidal semicategory is a strict monoidal category without
+identities, its tensor given by the whiskerings: a feedback category is one,
+with its own composition, tensor and whiskerings. -/
+theorem semicategory_def (f g : C.Hom) (X Y : C.Ob) :
+    C.semicategory.comp f g = C.comp f g ∧ C.semicategory.unit = C.unit
+    ∧ C.semicategory.tensor X Y = C.tensor X Y
+    ∧ C.semicategory.whiskerLeft X f = C.whiskerLeft X f
+    ∧ C.semicategory.whiskerRight f X = C.whiskerRight f X := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- In a strict monoidal semicategory an idempotent of the unit, e.g. an
+identity of it, whiskers to an idempotent of every object that commutes with
+every morphism: this is how the terms get their identities back. A broken
+definition would drop the interchange law, where it need not commute. -/
+theorem unit_idempotent_central (S : StrictMonoidalSemicategory) (e t : S.Hom) (X : S.Ob)
+    (dom_e : S.dom e = S.unit) (cod_e : S.cod e = S.unit) (idempotent : S.comp e e = e) :
+    S.comp (S.whiskerRight e (S.dom t)) t = S.comp t (S.whiskerRight e (S.cod t))
+    ∧ S.comp (S.whiskerRight e X) (S.whiskerRight e X) = S.whiskerRight e X :=
+  ⟨S.whiskerRight_central e t dom_e cod_e, S.whiskerRight_idempotent e X dom_e cod_e idempotent⟩
 
 end DisCoLean.Statements.Feedback
