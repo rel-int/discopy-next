@@ -742,6 +742,17 @@ def test_a_scalar_below_symmetric_is_planar():
             monoidal.Hypergraph(E, E, boxes, wiring)
 
 
+def test_a_trace_below_symmetric_is_a_box():
+    from discopy import feedback
+    from discopy.utils import AxiomError
+    X, F = feedback.Ty("X"), Hypergraph[feedback.Diagram]
+    loop = feedback.Diagram.id(X).trace()
+    assert F.id(X).trace() == F.from_diagram(loop)
+    assert F.from_diagram(loop).to_diagram() == loop
+    with raises(AxiomError, match="it has a cycle and its traces are boxes"):
+        F.spiders(0, 0, X)
+
+
 def test_crossing_caps_below_symmetric_are_refused():
     from discopy import rigid
     from discopy.utils import AxiomError

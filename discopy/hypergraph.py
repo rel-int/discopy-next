@@ -523,7 +523,8 @@ class Hypergraph[category](
         spiders, with one producer and one consumer; a symmetric traced
         category also takes a copy or a merge looped back onto itself,
         whose spider is left with no producer or no consumer, and only a
-        symmetric traced or a rigid category has cycles,
+        symmetric traced or a rigid category has cycles, a traced category
+        below symmetric keeping its traces as boxes,
         and below symmetric categories a boundary-connected monogamous wiring
         is planar, i.e. some line sweeps its map, see
         :meth:`~discopy.cmap.CMap.sweep`.
@@ -568,8 +569,10 @@ class Hypergraph[category](
             raise AxiomError(messages.NOT_A_MORPHISM.format(
                 factory_name(category), f"each spider needs {need}"))
         if not (rigid or traced or self.is_acyclic):
+            trace = "its traces are boxes" if issubclass(
+                category, TracedCategory) else "no trace"
             raise AxiomError(messages.NOT_A_MORPHISM.format(
-                factory_name(category), "it has a cycle and no trace"))
+                factory_name(category), f"it has a cycle and {trace}"))
         if symmetric or not (rigid or self.is_monogamous):
             return
         graph_map = self.to_map()
