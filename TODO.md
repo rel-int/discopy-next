@@ -7,6 +7,6 @@
 - [x] `python.additive` packs and unpacks tagged values with `pack_value` and `unpack_value`, `apply` unpacking `__call__`
 - [x] `abc.CommutativeResiduatedMonoid` with a law that `over` and `under` coincide, used by `closed.symmetric.Ty`, `python.multiplicative.Ty` and the other symmetric closed types
 - [x] `fixed_point` leaves `python.function`, after daydream6728 rules on cycle detection, filed as #1020
-- [ ] changelog fragments and next-checks
+- [x] changelog fragments and next-checks
 - [x] a natural isomorphism between `X >> Y` and `Y << X` on `ClosedSymmetricCategory` replaces `abc.CommutativeResiduatedMonoid`, and `currying_symmetry` is restated through it
 - [x] drop `exponential_symmetry_left` and `exponential_symmetry_right`, which follow from `currying_symmetry` and eta: keep `exponential_swap` and `currying_symmetry`
