@@ -9,3 +9,8 @@
 - [x] Merge latest origin/main and adapt the DisCoLean architecture to the factory refactor, preserving the pushed prototype
 - [x] scaffold the hierarchy for diagrams up to symmetric
 - [x] Implement this contract through symmetric, and figure out a way to account for 2-categories and coloured regions. it should make use of the same idea that discopy uses, where object structure is categorified by default (over a single object for 1-categories) which can be used to represent coloured wires for 2-categories
+- [x] Rewrite `cat` and `monoidal` on the architecture of `Mathlib/CategoryTheory/Extrinsic/`, with the oracle
+- [ ] Prove what `monoidal` owes: `Typing.whisker`, the laws of `Diagram.category`, `coherence`, `interchangeEquation_iff`, `normalising`
+- [ ] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`
+- [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
+

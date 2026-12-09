@@ -56,3 +56,12 @@ DisCoLean gains a blueprint of the architecture of a level,
 `DisCoLean/Mathlib/CategoryTheory/Extrinsic/`: categories presented by raw
 arrows, a typing judgement and a relation, the categories of Mathlib they
 present, and coherence as an equivalence of categories.
+DisCoLean's `cat` and `monoidal` are rewritten on that architecture: each
+level has the same files, `Signature`, `Free`, `Functor`, the data structure
+with its inductive typing judgement, `Congruence`, `Coherence` and
+`Normalisation`. A monoidal diagram is a `Cat.Arrow` of layers, generic in the
+plumbing of its level. Coherence for `cat` is proved as an equivalence of
+categories, and so is the universal property of the free monoidal category;
+the laws and the coherence of monoidal diagrams are stated and owed. The
+scaffolds of the levels up to `symmetric`, `ABC/Model.lean` and the earlier
+proofs on staircase encodings are removed.

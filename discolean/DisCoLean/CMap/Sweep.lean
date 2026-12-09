@@ -19,7 +19,8 @@ and runs from the domain to the codomain, so that `decode`, the model of
 
 namespace DisCoLean.CMap
 open DisCoLean.Monoidal.Staircase
-open DisCoLean.Monoidal (StrictPremonoidal Signature)
+open DisCoLean.Monoidal (StrictPremonoidal)
+open DisCoLean.Monoidal.Staircase (Signature)
 
 variable {S : Signature}
 

@@ -1,321 +1,163 @@
-import Mathlib.Data.List.Chain
 import DisCoLean.Monoidal.Plumbing
+import DisCoLean.Cat.Arrow
+
+/-!
+# Layers
+
+`monoidal.Layer(*inside)` is a tensor of boxes and plumbing, written once for
+every level: its components are the boxes of the signature and the plumbing
+of the level. `Layer.normalise` is the canonical word that `Layer.__init__`
+stores, `Layer.valid` what it accepts, and `Layer.Typing` the judgement that
+a layer goes from a type to a type. A valid layer is a generator of the free
+category `Cat.Arrow` of diagrams.
+-/
 
 namespace DisCoLean.Monoidal
 
-variable {S : Signature} {P : Plumbing S}
+open CategoryTheory Extrinsic
 
-inductive Layer.Component (P : Plumbing S)
-  | plumbing (p : P.Ar)
+variable {S : Signature} {P : Type}
+
+/-- A component of a layer, plumbing or a box: `Ty | Box` in `monoidal`. -/
+inductive Layer.Component (S : Signature) (P : Type)
+  | plumbing (p : P)
   | box (b : S.Box)
 
-namespace Layer
-
-  def Component.wires (X : Ty S) : Component P := .plumbing (P.id X)
-
-  def Component.isBox : Component P → Bool
-    | .box _ => true
-    | .plumbing _ => false
-
-  def Component.isEmpty : Component P → Bool
-    | .plumbing p => p = P.id Ty.unit
-    | .box _ => false
-
-  def valid (inside : List (Component P)) : Bool :=
-    inside.all (!·.isEmpty)
-      && (inside.zip inside.tail).all (fun (a, b) => a.isBox || b.isBox)
-      && (inside.any Component.isBox || match inside with
-        | [.plumbing p] => decide (p ≠ P.id (P.dom p))
-        | _ => false)
-
-end Layer
-
-/-- Python's normalised layer: no empty or adjacent plumbing, and a box
-or a single nonidentity plumbing. These are invariant fields, not flags. -/
-structure Layer (P : Plumbing S) where
-  inside : List (Layer.Component P)
-  nonempty : inside.all (!·.isEmpty) = true
-  separated : inside.IsChain (fun a b => a.isBox ∨ b.isBox)
-  hasBox : inside.any Layer.Component.isBox = true
-    ∨ ∃ p, inside = [.plumbing p] ∧ p ≠ P.id (P.dom p)
+/-- `monoidal.Layer(*inside)`. -/
+structure Layer (S : Signature) (P : Type) where
+  inside : List (Layer.Component S P)
 
 namespace Layer
 
-  theorem isChain_of_zip_all : ∀ {cs : List (Component P)},
-      (cs.zip cs.tail).all (fun (a, b) => a.isBox || b.isBox) = true →
-      cs.IsChain (fun a b => a.isBox ∨ b.isBox)
-    | [], _ => List.IsChain.nil
-    | [_], _ => List.isChain_singleton _
-    | a :: b :: t, h => by
-      simp only [List.tail_cons, List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at h
-      rw [List.isChain_cons_cons]
-      exact ⟨by simpa using h.1, isChain_of_zip_all (cs := b :: t) h.2⟩
+  instance [DecidableEq S.Box] [DecidableEq P] : DecidableEq (Component S P)
+    | .plumbing p, .plumbing q => decidable_of_iff (p = q) (by simp)
+    | .box b, .box c => decidable_of_iff (b = c) (by simp)
+    | .plumbing _, .box _ => isFalse (by simp)
+    | .box _, .plumbing _ => isFalse (by simp)
 
-  /-- The layer of a word that passes `valid`, Python's `Layer.__init__`. -/
-  def ofComponents (inside : List (Component P))
-      (h : valid inside = true := by typecheck) : Layer P :=
-    ⟨inside,
-      by simp only [valid, Bool.and_eq_true] at h; exact h.1.1,
-      by simp only [valid, Bool.and_eq_true] at h; exact isChain_of_zip_all h.1.2,
-      by
-        simp only [valid, Bool.and_eq_true, Bool.or_eq_true] at h
-        rcases h.2 with hb | hp
-        · exact .inl hb
-        · split at hp
-          · exact .inr ⟨_, rfl, by simpa using hp⟩
-          · cases hp⟩
+  instance [DecidableEq S.Box] [DecidableEq P] : DecidableEq (Layer S P) := fun l m =>
+    decidable_of_iff (l.inside = m.inside) (by cases l; cases m; simp)
 
-  def box (b : S.Box) : Layer P :=
-    ⟨[.box b], rfl, List.isChain_singleton _, .inl rfl⟩
+  variable [Monoid P] [Plumbing S P]
 
-  def plumbing (p : P.Ar) (_nonidentity : p ≠ P.id (P.dom p) := by typecheck) : Layer P :=
-    ⟨[.plumbing p], by
-      simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.not_eq_true',
-        Component.isEmpty, decide_eq_false_iff_not]
-      intro e
-      exact _nonidentity (by rw [e, Plumbing.dom_id]),
-      List.isChain_singleton _, .inr ⟨p, rfl, _nonidentity⟩⟩
+  namespace Component
 
-  def Component.dom : Component P → Ty S
-    | .plumbing p => P.dom p
-    | .box b => Ty.ofList (S.dom b)
+    def dom : Component S P → Ty S
+      | .plumbing p => Plumbing.dom (S := S) p
+      | .box b => S.dom b
 
-  def Component.cod : Component P → Ty S
-    | .plumbing p => P.cod p
-    | .box b => Ty.ofList (S.cod b)
+    def cod : Component S P → Ty S
+      | .plumbing p => Plumbing.cod (S := S) p
+      | .box b => S.cod b
 
-  def dom (l : Layer P) : Ty S := l.inside.foldr (Ty.tensor ·.dom ·) Ty.unit
-  def cod (l : Layer P) : Ty S := l.inside.foldr (Ty.tensor ·.cod ·) Ty.unit
+    /-- A type, as a component. -/
+    def ty (X : Ty S) : Component S P := .plumbing (Plumbing.id (S := S) X)
 
-  def boundary : CategoryTheory.ArrowBoundary (Ty S) (Layer P) := ⟨dom, cod⟩
+    /-- A box, or plumbing other than a type: what `Layer.boxes` lists. -/
+    def isBox : Component S P → Prop
+      | .plumbing p => p ≠ Plumbing.id (S := S) (P := P) (Plumbing.dom (S := S) p)
+      | .box _ => True
 
-  instance Component.decEq [DecidableEq S.Box] : DecidableEq (Component P)
-    | .plumbing p, .plumbing q =>
-      if h : p = q then isTrue (by subst h; rfl) else isFalse (fun e => h (by cases e; rfl))
-    | .box a, .box b =>
-      if h : a = b then isTrue (by subst h; rfl) else isFalse (fun e => h (by cases e; rfl))
-    | .plumbing _, .box _ => isFalse (fun e => by cases e)
-    | .box _, .plumbing _ => isFalse (fun e => by cases e)
+    instance [DecidableEq P] (c : Component S P) : Decidable c.isBox := by
+      cases c <;> unfold isBox <;> infer_instance
 
-  /-- Layers are equal when their words are: the other fields are proofs. -/
-  instance [DecidableEq S.Box] : DecidableEq (Layer P) := fun l m =>
-    if h : l.inside = m.inside then isTrue (by
-      obtain ⟨a, _, _, _⟩ := l
-      obtain ⟨b, _, _, _⟩ := m
-      change a = b at h
-      subst h; rfl)
-    else isFalse (fun e => h (congrArg Layer.inside e))
+    /-- A component goes from its domain to its codomain. -/
+    inductive Typing : Component S P → Ty S → Ty S → Prop
+      | plumbing (p : P) :
+          Typing (.plumbing p) (Plumbing.dom (S := S) p) (Plumbing.cod (S := S) p)
+      | box (b : S.Box) : Typing (.box b) (S.dom b) (S.cod b)
 
-  /-- The word of the domain of these components. -/
-  def domOf (cs : List (Component P)) : List S.Ob := cs.flatMap (·.dom.inside)
-  def codOf (cs : List (Component P)) : List S.Ob := cs.flatMap (·.cod.inside)
+    theorem typing_iff {c : Component S P} {X Y : Ty S} :
+        c.Typing X Y ↔ c.dom = X ∧ c.cod = Y := by
+      constructor
+      · intro h
+        cases h <;> exact ⟨rfl, rfl⟩
+      · rintro ⟨rfl, rfl⟩
+        cases c
+        · exact .plumbing _
+        · exact .box _
 
-  theorem foldr_dom (cs : List (Component P)) :
-      (cs.foldr (Ty.tensor ·.dom ·) Ty.unit).inside = domOf cs := by
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => simp [domOf] at *; exact ih
+  end Component
 
-  theorem foldr_cod (cs : List (Component P)) :
-      (cs.foldr (Ty.tensor ·.cod ·) Ty.unit).inside = codOf cs := by
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => simp [codOf] at *; exact ih
+  def dom (l : Layer S P) : Ty S := (l.inside.map Component.dom).prod
+  def cod (l : Layer S P) : Ty S := (l.inside.map Component.cod).prod
 
-  theorem dom_inside (l : Layer P) : l.dom.inside = domOf l.inside := foldr_dom _
-  theorem cod_inside (l : Layer P) : l.cod.inside = codOf l.inside := foldr_cod _
+  /-- `Layer.boxes`: the components that are not types. -/
+  def boxes [DecidableEq P] (l : Layer S P) : List (Component S P) :=
+    l.inside.filter (decide ·.isBox)
 
-  @[simp] theorem domOf_nil : domOf ([] : List (Component P)) = [] := rfl
-  @[simp] theorem codOf_nil : codOf ([] : List (Component P)) = [] := rfl
-  @[simp] theorem domOf_cons (c : Component P) (cs) : domOf (c :: cs) = c.dom.inside ++ domOf cs := rfl
-  @[simp] theorem codOf_cons (c : Component P) (cs) : codOf (c :: cs) = c.cod.inside ++ codOf cs := rfl
-  @[simp] theorem domOf_append (cs ds : List (Component P)) : domOf (cs ++ ds) = domOf cs ++ domOf ds := by
-    simp [domOf]
-  @[simp] theorem codOf_append (cs ds : List (Component P)) : codOf (cs ++ ds) = codOf cs ++ codOf ds := by
-    simp [codOf]
-
-  /-- `X @ layer`, as `Layer.normalise` reads it: the wires `X` merge into
-  the plumbing on the left of the layer, if any, and stand on their own
-  before a box. -/
-  def whiskerLeftInside (X : Ty S) : List (Component P) → List (Component P)
-    | [] => [.wires X]
-    | .box b :: cs => .wires X :: .box b :: cs
+  /-- `Layer.normalise`: drop empty plumbing, tensor consecutive plumbing. -/
+  def normalise [DecidableEq P] : List (Component S P) → List (Component S P)
+    | [] => []
+    | .box b :: cs => .box b :: normalise cs
     | .plumbing p :: cs =>
-      .plumbing (P.category.tensor (P.category.id X) ⟨p, rfl, rfl⟩).val :: cs
+      if p = 1 then normalise cs else
+      match normalise cs with
+      | .plumbing q :: ds => .plumbing (p * q) :: ds
+      | ds => .plumbing p :: ds
 
-  /-- `layer @ X`, the same on the right. -/
-  def whiskerRightInside (X : Ty S) : List (Component P) → List (Component P)
-    | [] => [.wires X]
-    | [.box b] => [.box b, .wires X]
-    | [.plumbing p] => [.plumbing (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id X)).val]
-    | c :: d :: cs => c :: whiskerRightInside X (d :: cs)
+  /-- What `Layer.__init__` accepts: a normalised word with a box. -/
+  def valid [DecidableEq P] (l : Layer S P) : Prop := normalise l.inside = l.inside ∧ l.boxes ≠ []
 
-  theorem Component.isEmpty_eq_false {c : Component P} (h : c.dom.inside ≠ []) :
-      c.isEmpty = false := by
-    cases c with
-    | box => rfl
-    | plumbing p =>
-      simp only [Component.isEmpty, decide_eq_false_iff_not]
-      rintro rfl
-      exact h (by simp [Component.dom, Plumbing.id])
+  instance [DecidableEq S.Box] [DecidableEq P] (l : Layer S P) : Decidable l.valid := by
+    unfold valid; infer_instance
 
-  @[simp] theorem Component.dom_wires (X : Ty S) : (Component.wires (P := P) X).dom = X :=
-    Plumbing.dom_id X
-  @[simp] theorem Component.cod_wires (X : Ty S) : (Component.wires (P := P) X).cod = X :=
-    Plumbing.cod_id X
-  @[simp] theorem Component.isBox_wires (X : Ty S) : (Component.wires (P := P) X).isBox = false :=
-    rfl
+  /-- `Layer.tensor`. -/
+  def tensor [DecidableEq P] (l m : Layer S P) : Layer S P := ⟨normalise (l.inside ++ m.inside)⟩
 
-  theorem domOf_whiskerLeftInside (X : Ty S) (cs : List (Component P)) :
-      domOf (whiskerLeftInside X cs) = X.inside ++ domOf cs := by
-    match cs with
-    | [] => simp [whiskerLeftInside]
-    | .box _ :: _ => simp [whiskerLeftInside]
-    | .plumbing p :: _ =>
-      simp [whiskerLeftInside, Component.dom, P.tensorOb]
+  /-- `X @ layer @ Y`. -/
+  def whisker [DecidableEq P] (X : Ty S) (l : Layer S P) (Y : Ty S) : Layer S P :=
+    ⟨normalise (.ty X :: l.inside ++ [.ty Y])⟩
 
-  theorem codOf_whiskerLeftInside (X : Ty S) (cs : List (Component P)) :
-      codOf (whiskerLeftInside X cs) = X.inside ++ codOf cs := by
-    match cs with
-    | [] => simp [whiskerLeftInside]
-    | .box _ :: _ => simp [whiskerLeftInside]
-    | .plumbing p :: _ =>
-      simp [whiskerLeftInside, Component.cod, P.tensorOb]
+  /-- A layer goes from the tensor of the domains of its components to that
+  of their codomains. -/
+  inductive Typing : Layer S P → Ty S → Ty S → Prop
+    | nil : Typing ⟨[]⟩ 1 1
+    | cons {c : Component S P} {cs : List (Component S P)} {X Y Z W : Ty S} :
+        c.Typing X Y → Typing ⟨cs⟩ Z W → Typing ⟨c :: cs⟩ (X * Z) (Y * W)
 
-  theorem domOf_whiskerRightInside (X : Ty S) :
-      ∀ cs : List (Component P), domOf (whiskerRightInside X cs) = domOf cs ++ X.inside
-    | [] => by simp [whiskerRightInside]
-    | [.box _] => by simp [whiskerRightInside]
-    | [.plumbing p] => by simp [whiskerRightInside, Component.dom, P.tensorOb]
-    | c :: d :: cs => by
-      simp only [whiskerRightInside, domOf_cons, domOf_whiskerRightInside X (d :: cs),
-        List.append_assoc]
+  theorem typing_iff {l : Layer S P} {X Y : Ty S} : l.Typing X Y ↔ l.dom = X ∧ l.cod = Y := by
+    constructor
+    · intro h
+      induction h with
+      | nil => exact ⟨rfl, rfl⟩
+      | cons hc _ ih =>
+        obtain ⟨rfl, rfl⟩ := Component.typing_iff.1 hc
+        obtain ⟨rfl, rfl⟩ := ih
+        exact ⟨List.prod_cons, List.prod_cons⟩
+    · rintro ⟨rfl, rfl⟩
+      obtain ⟨cs⟩ := l
+      induction cs with
+      | nil => exact .nil
+      | cons c cs ih =>
+        have hc : c.Typing c.dom c.cod := Component.typing_iff.2 ⟨rfl, rfl⟩
+        have h := Typing.cons hc ih
+        have hd : dom (⟨c :: cs⟩ : Layer S P) = c.dom * dom ⟨cs⟩ := List.prod_cons
+        have hcod : cod (⟨c :: cs⟩ : Layer S P) = c.cod * cod ⟨cs⟩ := List.prod_cons
+        rw [hd, hcod]
+        exact h
 
-  theorem codOf_whiskerRightInside (X : Ty S) :
-      ∀ cs : List (Component P), codOf (whiskerRightInside X cs) = codOf cs ++ X.inside
-    | [] => by simp [whiskerRightInside]
-    | [.box _] => by simp [whiskerRightInside]
-    | [.plumbing p] => by simp [whiskerRightInside, Component.cod, P.tensorOb]
-    | c :: d :: cs => by
-      simp only [whiskerRightInside, codOf_cons, codOf_whiskerRightInside X (d :: cs),
-        List.append_assoc]
+  variable [DecidableEq P]
 
-  theorem any_whiskerLeftInside (X : Ty S) (cs : List (Component P)) :
-      (whiskerLeftInside X cs).any Component.isBox = cs.any Component.isBox := by
-    match cs with
-    | [] => rfl
-    | .box _ :: _ => simp [whiskerLeftInside, Component.isBox]
-    | .plumbing _ :: _ => simp [whiskerLeftInside, Component.isBox]
+  /-- A generator of diagrams: a layer `Layer.__init__` accepts, with its boundary. -/
+  instance quiver : ExtrinsicQuiver (Ty S) (Layer S P) := ⟨fun l X Y => l.valid ∧ l.Typing X Y⟩
 
-  theorem any_whiskerRightInside (X : Ty S) :
-      ∀ cs : List (Component P),
-        (whiskerRightInside X cs).any Component.isBox = cs.any Component.isBox
-    | [] => rfl
-    | [.box _] => by simp [whiskerRightInside, Component.isBox]
-    | [.plumbing _] => by simp [whiskerRightInside, Component.isBox]
-    | c :: d :: cs => by
-      simp only [whiskerRightInside, List.any_cons, any_whiskerRightInside X (d :: cs)]
+  /-- The checks of `Layer.__init__`. -/
+  instance checker [DecidableEq S.Box] : Checker (Layer S P) where
+    dom := dom
+    cod := cod
+    check l := decide l.valid
+    typing_iff := ⟨fun h => ⟨decide_eq_true h.1, typing_iff.1 h.2⟩,
+      fun h => ⟨of_decide_eq_true h.1, typing_iff.2 h.2⟩⟩
 
-  theorem nonempty_whiskerLeftInside {X : Ty S} (hX : X.inside ≠ []) {cs : List (Component P)}
-      (h : cs.all (!·.isEmpty) = true) : (whiskerLeftInside X cs).all (!·.isEmpty) = true := by
-    have hw : (Component.wires (P := P) X).isEmpty = false :=
-      Component.isEmpty_eq_false (by simpa using hX)
-    match cs, h with
-    | [], _ => simp [whiskerLeftInside, hw]
-    | .box _ :: _, h => simp_all [whiskerLeftInside]
-    | .plumbing p :: cs, h =>
-      simp only [whiskerLeftInside, List.all_cons, Bool.and_eq_true] at h ⊢
-      refine ⟨?_, h.2⟩
-      rw [Component.isEmpty_eq_false (by simp [Component.dom, P.tensorOb, hX])]; rfl
-
-  theorem nonempty_whiskerRightInside {X : Ty S} (hX : X.inside ≠ []) :
-      ∀ {cs : List (Component P)}, cs.all (!·.isEmpty) = true →
-        (whiskerRightInside X cs).all (!·.isEmpty) = true
-    | [], _ => by
-      simp [whiskerRightInside, Component.isEmpty_eq_false (c := Component.wires (P := P) X)
-        (by simpa using hX)]
-    | [.box b], _ => by
-      simp [whiskerRightInside, Component.isEmpty_eq_false (c := Component.wires (P := P) X)
-        (by simpa using hX), show (Component.box (P := P) b).isEmpty = false from rfl]
-    | [.plumbing p], _ => by
-      simp only [whiskerRightInside, List.all_cons, List.all_nil, Bool.and_true,
-        Bool.not_eq_true']
-      exact Component.isEmpty_eq_false (by simp [Component.dom, P.tensorOb, hX])
-    | c :: d :: cs, h => by
-      simp only [List.all_cons, Bool.and_eq_true] at h
-      simp only [whiskerRightInside, List.all_cons, Bool.and_eq_true]
-      exact ⟨h.1, nonempty_whiskerRightInside hX (cs := d :: cs) (by simpa using h.2)⟩
-
-  theorem separated_whiskerLeftInside (X : Ty S) {cs : List (Component P)}
-      (h : cs.IsChain (fun a b => a.isBox ∨ b.isBox)) :
-      (whiskerLeftInside X cs).IsChain (fun a b => a.isBox ∨ b.isBox) := by
-    match cs, h with
-    | [], _ => exact List.isChain_singleton _
-    | .box _ :: _, h => exact List.IsChain.cons_cons (.inr rfl) h
-    | .plumbing _ :: [], _ => exact List.isChain_singleton _
-    | .plumbing _ :: d :: _, h =>
-      simp only [whiskerLeftInside]
-      rw [List.isChain_cons_cons] at h ⊢
-      exact ⟨by simpa [Component.isBox] using h.1, h.2⟩
-
-  /-- The head of a right whiskering is a box when the head before was. -/
-  theorem head_whiskerRightInside (X : Ty S) (d : Component P) (cs : List (Component P)) :
-      ∃ e rest, whiskerRightInside X (d :: cs) = e :: rest ∧ e.isBox = d.isBox := by
-    match d, cs with
-    | .box _, [] => exact ⟨_, _, rfl, rfl⟩
-    | .plumbing _, [] => exact ⟨_, _, rfl, rfl⟩
-    | d, e :: cs => exact ⟨d, whiskerRightInside X (e :: cs), by cases d <;> rfl, rfl⟩
-
-  theorem separated_whiskerRightInside (X : Ty S) :
-      ∀ {cs : List (Component P)}, cs.IsChain (fun a b => a.isBox ∨ b.isBox) →
-        (whiskerRightInside X cs).IsChain (fun a b => a.isBox ∨ b.isBox)
-    | [], _ => List.isChain_singleton _
-    | [.box _], _ => List.IsChain.cons_cons (.inl rfl) (List.isChain_singleton _)
-    | [.plumbing _], _ => List.isChain_singleton _
-    | c :: d :: cs, h => by
-      rw [List.isChain_cons_cons] at h
-      have ih := separated_whiskerRightInside X (cs := d :: cs) h.2
-      obtain ⟨e, rest, he, hb⟩ := head_whiskerRightInside X d cs
-      simp only [whiskerRightInside]
-      rw [he] at ih ⊢
-      exact List.IsChain.cons_cons (by rw [hb]; exact h.1) ih
-
-  /-- `X @ layer`: a layer again, on the domain and codomain tensored by
-  `X`. A word of one plumbing arrow stays one, by `whiskerLeft_ne_id`. -/
-  def whiskerLeft (X : Ty S) (l : Layer P) :
-      CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (X.tensor l.dom) (X.tensor l.cod) :=
-    if hX : X.inside = [] then
-      ⟨l, by change l.dom = _; exact Ty.ext_inside (by simp [hX]),
-        by change l.cod = _; exact Ty.ext_inside (by simp [hX])⟩
-    else
-      ⟨⟨whiskerLeftInside X l.inside, nonempty_whiskerLeftInside hX l.nonempty,
-        separated_whiskerLeftInside X l.separated, by
-          rcases l.hasBox with hb | ⟨p, hp, hne⟩
-          · exact .inl (by rw [any_whiskerLeftInside]; exact hb)
-          · rw [hp]; exact .inr ⟨_, rfl, P.whiskerLeft_ne_id X p hne⟩⟩,
-        by change Layer.dom _ = _; exact Ty.ext_inside (by
-          rw [dom_inside, Ty.tensor_inside, dom_inside]; exact domOf_whiskerLeftInside X l.inside),
-        by change Layer.cod _ = _; exact Ty.ext_inside (by
-          rw [cod_inside, Ty.tensor_inside, cod_inside]; exact codOf_whiskerLeftInside X l.inside)⟩
-
-  /-- `layer @ X`. -/
-  def whiskerRight (l : Layer P) (X : Ty S) :
-      CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (l.dom.tensor X) (l.cod.tensor X) :=
-    if hX : X.inside = [] then
-      ⟨l, by change l.dom = _; exact Ty.ext_inside (by simp [hX]),
-        by change l.cod = _; exact Ty.ext_inside (by simp [hX])⟩
-    else
-      ⟨⟨whiskerRightInside X l.inside, nonempty_whiskerRightInside hX l.nonempty,
-        separated_whiskerRightInside X l.separated, by
-          rcases l.hasBox with hb | ⟨p, hp, hne⟩
-          · exact .inl (by rw [any_whiskerRightInside]; exact hb)
-          · rw [hp]; exact .inr ⟨_, rfl, P.whiskerRight_ne_id X p hne⟩⟩,
-        by change Layer.dom _ = _; exact Ty.ext_inside (by
-          rw [dom_inside, Ty.tensor_inside, dom_inside]; exact domOf_whiskerRightInside X l.inside),
-        by change Layer.cod _ = _; exact Ty.ext_inside (by
-          rw [cod_inside, Ty.tensor_inside, cod_inside]; exact codOf_whiskerRightInside X l.inside)⟩
-
-  abbrev graph (P : Plumbing S) : Cat.Graph := ⟨Ty S, Layer P, dom, cod⟩
+  /-- A box alone is a layer. -/
+  theorem typing_box (b : S.Box) :
+      ExtrinsicQuiver.Typing (⟨[.box b]⟩ : Layer S P) (S.dom b) (S.cod b) := by
+    refine ⟨⟨rfl, ?_⟩, ?_⟩
+    · simp [boxes, Component.isBox]
+    · have h : Typing (P := P) _ _ _ := Typing.cons (.box b) .nil
+      rwa [mul_one, mul_one] at h
 
 end Layer
+
 end DisCoLean.Monoidal

@@ -1,5 +1,4 @@
 import DisCoLean.Monoidal.Category
-import DisCoLean.Monoidal.Signature
 
 /-!
 # Diagram(S), the encoding of a staircase
@@ -7,11 +6,17 @@ import DisCoLean.Monoidal.Signature
 `Diagram.encode` of a diagram with one box per layer and wires as plumbing:
 its domain and its boxes_and_offsets, each box at its offset, the length of the type on
 its left, the boxes_and_offsets fitting the domain. `inside` decodes them to layers
-`(left, box, right)`, as `Diagram.decode` does. `Monoidal.Encoding` reads the
-boxes_and_offsets of any `Monoidal.Diagram` the same way.
+`(left, box, right)`, as `Diagram.decode` does.
 -/
 
 namespace DisCoLean.Monoidal.Staircase
+
+/-- The generating wires and boxes of a staircase, its types lists of wires. -/
+structure Signature where
+  Ob : Type
+  Box : Type
+  dom : Box → List Ob
+  cod : Box → List Ob
 
 variable {S : Signature}
 

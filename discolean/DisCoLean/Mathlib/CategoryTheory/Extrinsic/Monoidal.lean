@@ -48,6 +48,45 @@ class ExtrinsicMonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid O
   one_tensor {A B : Ob} (f : Hom Ar A B) : (tensor (id 1) f).val ≈ f.val
   tensor_one {A B : Ob} (f : Hom Ar A B) : (tensor f (id 1)).val ≈ f.val
 
+namespace Extrinsic
+
+section cast
+
+open ExtrinsicMonoidalCategory
+
+variable {Ob : Type u} {Ar : Type v} [Monoid Ob] [ExtrinsicMonoidalCategory Ob Ar]
+  {A B C D A' B' C' D' : Ob}
+
+/-- The tensor does not see how its arguments are typed. -/
+theorem tensor_cast_val (f : Hom Ar A B) (g : Hom Ar C D) (hA : A = A') (hB : B = B')
+    (hC : C = C') (hD : D = D') :
+    (tensor (f.cast hA hB) (g.cast hC hD)).val = (tensor f g).val := by
+  subst hA hB hC hD
+  rfl
+
+theorem tensor_cast_left_val (f : Hom Ar A B) (g : Hom Ar C D) (hA : A = A') (hB : B = B') :
+    (tensor (f.cast hA hB) g).val = (tensor f g).val :=
+  tensor_cast_val f g hA hB rfl rfl
+
+theorem tensor_cast_right_val (f : Hom Ar A B) (g : Hom Ar C D) (hC : C = C') (hD : D = D') :
+    (tensor f (g.cast hC hD)).val = (tensor f g).val :=
+  tensor_cast_val f g rfl rfl hC hD
+
+/-- Tensoring by the identity of equal objects is the same raw arrow. -/
+theorem id_tensor_val_congr (h : A = A') (g : Hom Ar C D) :
+    (tensor (ExtrinsicCategory.id A) g).val = (tensor (ExtrinsicCategory.id A') g).val := by
+  subst h
+  rfl
+
+theorem tensor_id_val_congr (f : Hom Ar A B) (h : C = C') :
+    (tensor f (ExtrinsicCategory.id C)).val = (tensor f (ExtrinsicCategory.id C')).val := by
+  subst h
+  rfl
+
+end cast
+
+end Extrinsic
+
 namespace Extrinsic.Cat
 
 open MonoidalCategory ExtrinsicMonoidalCategory

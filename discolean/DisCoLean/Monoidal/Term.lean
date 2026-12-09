@@ -38,7 +38,7 @@ namespace DisCoLean.Monoidal.Term
     cod : Box → Ob
 
   /-- The signature of the diagrams of the boxes, each of one output. -/
-  abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Signature :=
+  abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Staircase.Signature :=
     ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
 
   mutual

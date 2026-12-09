@@ -86,3 +86,50 @@ theorem eval_factors (C : _root_.DisCoLean.Cat.Category) (ob : S.Ob → C.Ob)
     e.eval_normal_form C ob ar hdom hcod⟩
 
 end DisCoLean.Statements.Cat
+
+/-!
+# Arrows are the free category
+
+`Cat.Arrow` is `discopy.cat.Arrow`, raw: a list of boxes, a domain and a
+codomain. `Cat.Free` is the free category as theory: the terms of the rules of
+`abc.Category` up to its axioms. Coherence relates the two.
+-/
+
+namespace DisCoLean.Statements.Cat.Coherence
+open _root_.DisCoLean.Cat CategoryTheory Extrinsic
+
+variable {S : _root_.DisCoLean.Cat.Signature}
+
+/-- What `Arrow.__init__` checks: the identity is typed, and a box then an
+arrow is typed when the box ends where the arrow starts.
+Rules out: an arrow whose stored domain is not that of its first box. -/
+theorem typing_def (X Z : S.Ob) :
+    Arrow.Typing (⟨[], X, Z⟩ : Arrow S.Box) X Z ↔ X = Z := by
+  constructor
+  · intro h; cases h; rfl
+  · rintro rfl; exact .id X
+
+/-- The typing of arrows is decided by one pass over their boxes.
+Rules out: a checker that accepts a list of boxes that do not compose. -/
+theorem typing_decidable [DecidableEq S.Ob] (f : Arrow S.Box) (A B : S.Ob) :
+    f.Typing A B ↔ Arrow.checkFrom f.inside f.dom f.cod = true ∧ f.dom = A ∧ f.cod = B :=
+  Checker.typing_iff (Ar := Arrow S.Box)
+
+/-- The free category has the laws of `abc.Category` by construction, and a
+functor of DisCoPy, an object for each object and an arrow for each box,
+extends to it.
+Rules out: a functor that composes the images of two boxes in the wrong order. -/
+theorem lift {Ob' Ar' : Type} [ExtrinsicCategory Ob' Ar'] (F : Functor S Ar') :
+    ∃ G : ExtrinsicFunctor (Free S) Ar', G.obj = F.ob ∧
+      ∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val :=
+  ⟨F.toExtrinsicFunctor, rfl, fun b => congrArg Subtype.val (Functor.apply_box b (.box b))⟩
+
+/-- **Coherence of `discopy.cat`**: evaluating a term as an arrow is an
+equivalence of categories, from the free category to arrows compared on the
+nose, i.e. full, faithful and essentially surjective.
+Rules out: an arrow that is not the composite of its boxes, and two terms
+with the same boxes that the axioms of a category do not relate. -/
+theorem free (S : _root_.DisCoLean.Cat.Signature) : (eval S).toFunctor.IsEquivalence :=
+  _root_.DisCoLean.Cat.free S
+
+end DisCoLean.Statements.Cat.Coherence

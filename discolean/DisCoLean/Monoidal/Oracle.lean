@@ -1,6 +1,5 @@
 import Lean.Data.Json
 import DisCoLean.Monoidal.Normalisation
-import DisCoLean.Monoidal.Staircase.Oracle
 
 /-!
 `Monoidal.Diagram` as an oracle, on wires named by strings. A diagram is
@@ -16,65 +15,51 @@ operation and its arguments, as for staircases, e.g. `{"op": "interchange",
 namespace DisCoLean.Monoidal.Oracle
 open Lean
 
-abbrev Named := Staircase.Named
+/-- Wires are strings and a box is its name, its domain and its codomain. -/
+abbrev Named : Signature :=
+  ⟨String, String × List String × List String, (FreeMonoid.ofList ·.2.1),
+    (FreeMonoid.ofList ·.2.2)⟩
+
+instance : DecidableEq Named.Ob := inferInstanceAs (DecidableEq String)
 
 instance : DecidableEq Named.Box :=
   inferInstanceAs (DecidableEq (String × List String × List String))
 
-abbrev Component := Layer.Component (Plumbing.ty Named)
+instance : DecidableEq (Ty Named) := inferInstanceAs (DecidableEq (List String))
 
-/-- The word of `Diagram.decode_layer` of boxes on the wires `X` from
-`position`, each offset past `stop`, where the box before it ends. -/
-def layerWord (X : List String) :
-    List (Named.Box × Nat) → Nat → Nat → Except String (List Component)
-  | [], position, _ => pure (Layer.wiresOf (X.drop position))
-  | (b, offset) :: rest, position, stop => do
-    if offset < stop then throw s!"the box {b.1} overlaps the one before it"
-    let left := (X.drop position).take (offset - stop)
-    let position := position + (offset - stop)
-    if (X.drop position).take b.2.1.length ≠ b.2.1 then
-      throw s!"the box {b.1} is not on its domain"
-    let right ← layerWord X rest (position + b.2.1.length) (offset + b.2.2.length)
-    pure (Layer.wiresOf left ++ .box b :: right)
+instance : Plumbing Named (Ty Named) := Plumbing.ty Named
 
-/-- `Diagram.decode_layer`, a layer passing `Layer.__init__`'s checks. -/
-def decodeLayer (X : List String) (boxes : List (Named.Box × Nat)) :
-    Except String (Layer (Plumbing.ty Named)) := do
-  let word ← layerWord X boxes 0 0
-  if h : Layer.valid word = true then pure (Layer.ofComponents word h)
-  else throw "the boxes do not make a layer"
+abbrev NamedDiagram := Diagram Named (Ty Named)
 
-def parseBox (json : Json) : Except String (Named.Box × Nat) := do
-  return ((← json.getObjValAs? String "name", ← json.getObjValAs? (List String) "dom",
+abbrev Item := Layer.Component Named (Ty Named) × Nat
+
+def parseBox (json : Json) : Except String Item := do
+  return (.box (← json.getObjValAs? String "name", ← json.getObjValAs? (List String) "dom",
     ← json.getObjValAs? (List String) "cod"), ← json.getObjValAs? Nat "offset")
 
 /-- `Diagram.decode`, a layer at a time, checking the codomain if given. -/
-def parse (json : Json) : Except String (Diagram (Plumbing.ty Named)) := do
+def parse (json : Json) : Except String NamedDiagram := do
   let dom ← json.getObjValAs? (List String) "dom"
   let layers ← (← json.getObjValAs? (List Json) "layers").mapM fun layer => do
     (← layer.getArr?).toList.mapM parseBox
-  let (_, inside) ← layers.foldlM (fun (Y, ls) boxes => do
-    let l ← decodeLayer Y boxes
-    pure ((l.cod.inside : List String), ls ++ [l])) (dom, [])
-  let some diagram := Diagram.ofLayers? (S := Named) (P := Plumbing.ty Named) (Ty.ofList dom) inside
-    | throw "the layers do not compose"
+  let some diagram := Diagram.decode (P := Ty Named) (FreeMonoid.ofList dom) layers
+    | throw "the layers do not make a diagram"
   if let .ok cod := json.getObjValAs? (List String) "cod" then
-    if (diagram.cod.inside : List String) ≠ cod then throw "the codomain is not the one given"
+    if diagram.cod.toList ≠ cod then throw "the codomain is not the one given"
   return diagram
 
-def encodeItem : Component × Nat → Json
+def encodeItem : Item → Json
   | (.box b, offset) => Json.mkObj [("name", toJson b.1), ("dom", toJson b.2.1),
     ("cod", toJson b.2.2), ("offset", toJson offset)]
-  | (.plumbing X, offset) => Json.mkObj [("wires", toJson (X.inside : List String)),
-    ("offset", toJson offset)]
+  | (.plumbing X, offset) => Json.mkObj [("wires", toJson X.toList), ("offset", toJson offset)]
 
 /-- `Diagram.encode`, with the codomain. -/
-def encode (f : Diagram (Plumbing.ty Named)) : Json :=
-  Json.mkObj [("dom", toJson (f.dom.inside : List String)),
-    ("cod", toJson (f.cod.inside : List String)),
-    ("layers", Json.arr (f.inside.toArray.map fun l => Json.arr (l.boxes_and_offsets.toArray.map encodeItem)))]
+def encode (f : NamedDiagram) : Json :=
+  Json.mkObj [("dom", toJson f.dom.toList), ("cod", toJson f.cod.toList),
+    ("layers", Json.arr (f.inside.toArray.map fun l =>
+      Json.arr (l.boxes_and_offsets.toArray.map encodeItem)))]
 
-def encode? : Option (Diagram (Plumbing.ty Named)) → Json
+def encode? : Option NamedDiagram → Json
   | some f => encode f
   | none => Json.null
 
@@ -89,11 +74,11 @@ def answer (op : String) (case : Json) : Except String Json := do
     throw "the diagrams do not compose"
   | "tensor" => return encode (f.tensor (← parse (← case.getObjVal? "g")))
   | "whisker_left" =>
-    let X := Ty.ofList (← case.getObjValAs? (List String) "ob")
-    return encode (Diagram.whiskerLeft X f).val
+    let X : Ty Named := FreeMonoid.ofList (← case.getObjValAs? (List String) "ob")
+    return encode (Diagram.whisker X f 1)
   | "whisker_right" =>
-    let X := Ty.ofList (← case.getObjValAs? (List String) "ob")
-    return encode (Diagram.whiskerRight f X).val
+    let X : Ty Named := FreeMonoid.ofList (← case.getObjValAs? (List String) "ob")
+    return encode (Diagram.whisker 1 f X)
   | "to_staircases" => return encode f.to_staircases
   | "interchange" =>
     let i ← case.getObjValAs? Nat "i"
@@ -102,10 +87,10 @@ def answer (op : String) (case : Json) : Except String Json := do
     return Json.null
   | "normalize" => return Json.arr ((f.normalize left).toArray.map encode)
   | "normal_form" =>
-    return if Diagram.normalisable f then encode (Diagram.lastReduct f) else Json.null
+    return if Diagram.normalisable f then encode f.normal_form else Json.null
   | "equal" =>
     let g ← parse (← case.getObjVal? "g")
-    return toJson (decide (f ≈ g))
+    return toJson (Diagram.InterchangeEquation f g)
   | _ => throw s!"unknown operation {op}"
 
 end DisCoLean.Monoidal.Oracle

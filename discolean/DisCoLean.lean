@@ -1,15 +1,8 @@
 import DisCoLean.ABC
-import DisCoLean.Architecture
-import DisCoLean.Balanced
-import DisCoLean.Braided
 import DisCoLean.Cat
 import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
-import DisCoLean.Python
-import DisCoLean.Spacial
 import DisCoLean.Statements
-import DisCoLean.Symmetric
-import DisCoLean.Utils

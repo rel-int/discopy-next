@@ -82,6 +82,29 @@ class ExtrinsicCategory (Ob : outParam (Type u)) (Ar : Type v) extends
 
 namespace Extrinsic
 
+/-- Equal raw arrows are related. -/
+theorem equiv_of_eq {α : Sort*} [Setoid α] {a b : α} (h : a = b) : a ≈ b := h ▸ Setoid.refl a
+
+section cast
+
+variable {Ob : Type u} {Ar : Type v} [ExtrinsicCategory Ob Ar] {A B C A' B' C' : Ob}
+
+/-- Composition does not see how its arguments are typed. -/
+theorem comp_cast_val (f : Hom Ar A B) (g : Hom Ar B C) (hA : A = A') (hB : B = B')
+    (hC : C = C') :
+    (ExtrinsicCategory.comp (f.cast hA hB) (g.cast hB hC)).val =
+      (ExtrinsicCategory.comp f g).val := by
+  subst hA hB hC
+  rfl
+
+/-- The identity of equal objects is the same raw arrow. -/
+theorem id_val_congr (h : A = A') :
+    (ExtrinsicCategory.id A : Hom Ar A A).val = (ExtrinsicCategory.id A' : Hom Ar A' A').val := by
+  subst h
+  rfl
+
+end cast
+
 /-- The objects of the category that the raw arrows `Ar` present. -/
 structure Cat (Ar : Type v) {Ob : Type u} [ExtrinsicCategory Ob Ar] : Type u where
   /-- The underlying object. -/

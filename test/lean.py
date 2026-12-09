@@ -1,30 +1,13 @@
 from pathlib import Path
-import shutil
-import subprocess
-
-import pytest
 
 from discopy import lean
 
 ABC = Path(__file__).parents[1] / "discolean" / "DisCoLean" / "ABC.lean"
 
 
-@pytest.mark.parametrize("models", [False, True])
-def test_abc_is_generated(models):
-    "The operations and model bundles are generated from the same ABC."
-    path = ABC.with_suffix("") / "Model.lean" if models else ABC
-    assert path.read_text(encoding="utf-8") == lean.generate(models=models)
-
-
-def test_hom_typing():
-    "Rules bundle proofs; incompatible compositions do not typecheck."
-    lake = shutil.which("lake")
-    package = ABC.parents[1]
-    built = package / ".lake/build/lib/lean/DisCoLean/Symmetric.olean"
-    if lake is None or not built.exists():
-        pytest.skip("Run `lake build` in discolean/ to check hom typing.")
-    subprocess.run([lake, "env", "lean", "Typing.lean"],
-                   cwd=package, check=True)
+def test_abc_is_generated():
+    "The compiled categories are generated from the classes of the ABC."
+    assert ABC.read_text(encoding="utf-8") == lean.generate()
 
 
 def test_monoid_composition_is_its_tensor():
