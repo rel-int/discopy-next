@@ -9,4 +9,4 @@
 - [ ] `fixed_point` leaves `python.function`, after daydream6728 rules on cycle detection
 - [ ] changelog fragments and next-checks
 - [x] a natural isomorphism between `X >> Y` and `Y << X` on `ClosedSymmetricCategory` replaces `abc.CommutativeResiduatedMonoid`, and `currying_symmetry` is restated through it
-- [WIP] @T-751f3d98-2026-12-09 17:01 drop `exponential_symmetry_left` and `exponential_symmetry_right`, which follow from `currying_symmetry` and eta: keep `exponential_swap` and `currying_symmetry`
+- [x] drop `exponential_symmetry_left` and `exponential_symmetry_right`, which follow from `currying_symmetry` and eta: keep `exponential_swap` and `currying_symmetry`
