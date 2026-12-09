@@ -638,7 +638,7 @@ class Permutation(Structural, Diagram.Box):
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
 
-    def dual_rail(self, rails: monoidal.Functor) -> Diagram:
+    def to_rails(self, rails: monoidal.Functor) -> Diagram:
         """
         The dual rail braids of its swaps, see
         :meth:`~discopy.balanced.Diagram.DualRail`.
@@ -808,7 +808,7 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
     def to_swaps(self):
         return self
 
-    dual_rail = balanced.Diagram.Braid.dual_rail
+    to_rails = balanced.Diagram.Box.to_rails
 
     def to_drawing(self):
         return Diagram.Box.to_drawing(self)

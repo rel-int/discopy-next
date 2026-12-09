@@ -291,6 +291,13 @@ def test_dual_rail_only_for_zx_channels():
         Channel("id", diagram.Id(diagram.mode)).dual_rail()
 
 
+def test_to_braided_keeps_its_own_dual_rail():
+    rails = Diagram.DualRail()
+    diagram = qubits.Z(1, 2) >> Swap(qubit, qubit)
+    assert diagram.to_braided() == rails(qubits.Z(1, 2))\
+        >> Diagram.DualRailBraid(rails(qubit), rails(qubit))
+
+
 def test_swap_dagger_swaps_back():
     swap = Swap(qmode, qubit)
     assert swap.dagger() == Swap(qubit, qmode)
