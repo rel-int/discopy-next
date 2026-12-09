@@ -44,16 +44,25 @@ namespace Diagram
 
   /-- The laws of `abc.MonoidalCategory` up to the steps of the level. Those of
   `abc.Category` are `Cat.Arrow.category`; `tensor_comp` is the interchange
-  law, and the others hold on the nose. -/
+  law, and the others hold on the nose. The unit laws are proved, by
+  induction on the typing of a diagram. -/
   instance category : ExtrinsicMonoidalCategory (Ty S) (Diagram S P) where
     toExtrinsicCategory := Cat.Arrow.category
     tensor f g := ⟨tensor f.val g.val, Typing.tensor f.property g.property⟩
     tensor_congr := sorry -- induction on `Arrow.Rel`: whiskering a step is a step
-    tensor_id := sorry -- on the nose
+    tensor_id A B := Cat.Arrow.Rel.of_eq <| by
+      show (⟨[] ++ [], 1 * A * B, A * B * 1⟩ : Diagram S P) = ⟨[], A * B, A * B⟩
+      rw [List.append_nil, one_mul, mul_one]
     tensor_comp := sorry -- induction on the derivations of `g` and `h`, by `interchange`
     tensor_assoc := sorry -- on the nose, by `Layer.whisker` twice
-    one_tensor := sorry -- on the nose
-    tensor_one := sorry -- on the nose
+    one_tensor f := Cat.Arrow.Rel.of_eq <| by
+      obtain ⟨f, hf⟩ := f
+      show Cat.Arrow.mk ([] ++ (whisker 1 f 1).inside) (1 * 1 * f.dom) (whisker 1 f 1).cod = f
+      rw [whisker_one_one hf, List.nil_append, one_mul, one_mul]
+    tensor_one f := Cat.Arrow.Rel.of_eq <| by
+      obtain ⟨f, hf⟩ := f
+      show Cat.Arrow.mk ((whisker 1 f 1).inside ++ []) (whisker 1 f 1).dom (f.cod * 1 * 1) = f
+      rw [whisker_one_one hf, List.append_nil, mul_one, mul_one]
 
 end Diagram
 

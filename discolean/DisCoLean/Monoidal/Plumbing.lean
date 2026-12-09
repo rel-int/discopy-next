@@ -23,6 +23,9 @@ class Plumbing (S : Signature) (P : Type) [Monoid P] where
   id : Ty S →* P
   dom_id (X : Ty S) : dom (id X) = X
   cod_id (X : Ty S) : cod (id X) = X
+  /-- Plumbing that tensors into the empty one is empty: a layer has no
+  plumbing hidden in its empty types. -/
+  eq_one_of_mul_eq_one {p q : P} : p * q = 1 → p = 1 ∧ q = 1
 
 /-- `monoidal.Layer.plumbing = Ty`: the plumbing of `monoidal` is its types. -/
 @[reducible] def Plumbing.ty (S : Signature) : Plumbing S (Ty S) where
@@ -31,6 +34,7 @@ class Plumbing (S : Signature) (P : Type) [Monoid P] where
   id := MonoidHom.id _
   dom_id _ := rfl
   cod_id _ := rfl
+  eq_one_of_mul_eq_one h := List.append_eq_nil_iff.1 h
 
 instance {S : Signature} : Plumbing S (Ty S) := Plumbing.ty S
 

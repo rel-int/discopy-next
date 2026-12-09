@@ -94,12 +94,15 @@ the typing of terms and the typing of arrows.
 [`DisCoLean/Monoidal/`](DisCoLean/Monoidal/) follows the same files.
 `Monoidal.Free`, the typing of terms, its checker, that related terms have the
 same types, and the universal property `Monoidal.Functor.apply_congr` are
-proved, as are the typing of layers and its checker. These are owed, each
+proved, as are the typing of layers and its checker. `Layer.Normal` is the
+judgement of the words `Layer.normalise` returns, which keeps the boundary and
+is idempotent; whiskering and the tensor keep the typing of a diagram
+(`Diagram.Typing.whisker`, `Typing.tensor`), and the unit laws of the tensor
+hold on the nose, each by induction on a derivation. These are owed, each
 `sorry` saying the induction it is by:
 
-- `Diagram.Typing.whisker`: whiskering keeps the judgement;
-- five laws of `Diagram.category`, the congruence of the tensor,
-  bifunctoriality up to interchange and the laws that hold on the nose;
+- three laws of `Diagram.category`: the congruence of the tensor,
+  bifunctoriality up to interchange and the associativity of the tensor;
 - the three fields of `Monoidal.coherence`, hence `Monoidal.free`;
 - `Diagram.interchangeEquation_iff` and `Diagram.normalising`: that the orbit
   and the normal form of Python compute the relation, the latter on

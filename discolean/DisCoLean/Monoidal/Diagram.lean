@@ -50,7 +50,42 @@ namespace Diagram
   at a time, `Layer.whisker` keeping a layer typed and normalised, and a layer
   with no box left having the same domain and codomain. -/
   theorem Typing.whisker {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B)
-      (X Y : Ty S) : Cat.Arrow.Typing (whisker X f Y) (X * A * Y) (X * B * Y) := sorry
+      (X Y : Ty S) : Cat.Arrow.Typing (whisker X f Y) (X * A * Y) (X * B * Y) := by
+    induction h with
+    | id A => exact .id _
+    | @cons l ls A B C hl _ ih =>
+      have ht := Layer.Typing.whisker hl.2 X Y
+      show Cat.Arrow.Typing ⟨((l :: ls).map (Layer.whisker X · Y)).filter (!·.boxes.isEmpty),
+        X * A * Y, X * C * Y⟩ _ _
+      rw [List.map_cons, List.filter_cons]
+      split
+      · rename_i hb
+        exact .cons ⟨Layer.valid_whisker X l Y (by simpa using hb), ht⟩ ih
+      · rename_i hb
+        have e : X * A * Y = X * B * Y := by
+          obtain ⟨hd, hc⟩ := Layer.typing_iff.1 ht
+          rw [← hd, ← hc]
+          exact Layer.dom_eq_cod_of_boxes_eq_nil (by simpa using hb)
+        rw [e]
+        exact ih
+
+  /-- Whiskering by the empty type on both sides does nothing to a diagram, by
+  induction on its typing. -/
+  theorem whisker_one_one {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B) :
+      whisker 1 f 1 = f := by
+    induction h with
+    | id A =>
+      show (⟨[], 1 * A * 1, 1 * A * 1⟩ : Diagram S P) = ⟨[], A, A⟩
+      rw [one_mul, mul_one]
+    | @cons l ls A B C hl _ ih =>
+      have hi : (ls.map (Layer.whisker 1 · 1)).filter (!·.boxes.isEmpty) = ls :=
+        congrArg Cat.Arrow.inside ih
+      show (⟨((l :: ls).map (Layer.whisker 1 · 1)).filter (!·.boxes.isEmpty),
+        1 * A * 1, 1 * C * 1⟩ : Diagram S P) = ⟨l :: ls, A, C⟩
+      have hb : (!l.boxes.isEmpty) = true := by simpa using hl.1.2
+      rw [List.map_cons, List.filter_cons, Layer.whisker_one_one hl.1]
+      simp only [hb, ↓reduceIte]
+      rw [hi, one_mul, mul_one, one_mul, mul_one]
 
   /-- The rule `mix`: the tensor of typed diagrams is typed. -/
   theorem Typing.tensor {f g : Diagram S P} {A B C D : Ty S} (hf : Cat.Arrow.Typing f A B)
