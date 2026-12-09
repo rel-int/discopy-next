@@ -437,7 +437,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     >>> g = Box("g", X @ X, X)
     >>> assert g.curry().uncurry().normal_form() == g
     >>> assert g.curry(left=False).uncurry(left=False).normal_form() == g
-    >>> Equation(g.curry(left=False), g, g.curry(),
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(g.curry(left=False), g, g.curry(),
     ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
     ...         doctest="docs/_static/rigid/curry.svg")
 
@@ -508,7 +509,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> f = Box("f", Ty(), X)
         >>> g = Box("g", Ty(), X.r @ Y)
         >>> diagram = f @ g >> Cup(X, X.r) @ Y
-        >>> Equation(diagram.l, diagram, diagram.r,
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(diagram.l, diagram, diagram.r,
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/rotate.svg")
 
@@ -1094,7 +1096,8 @@ class Functor(closed.monoidal.Functor):
     >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
     >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
 
-    >>> Equation(sentence, F(sentence), symbol="$\\\\mapsto$").draw(
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(sentence, F(sentence), symbol="$\\\\mapsto$").draw(
     ...     figsize=(5, 2), doctest="docs/_static/rigid/functor-example.svg")
 
     .. image:: /_static/rigid/functor-example.svg
@@ -1340,6 +1343,7 @@ class Unsnake[category](rewrite.Step):
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(closed.monoidal.Equation):
     """ The :class:`closed.monoidal.Equation` of rigid diagrams. """
 

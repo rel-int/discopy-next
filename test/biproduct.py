@@ -32,7 +32,8 @@ def test_Equation_reads_components():
     assert Equation(h, left @ right >> Diagram.merge(X @ Y))
     assert not Equation(h, left @ right >> Diagram.merge(X @ Y) >> h)
     assert not Equation(left >> X @ Discard(Y), Box("k", X, X))
-    assert not Equation(Id(X), Id(Y))
+    with raises(AxiomError, match="parallel"):
+        Equation(Id(X), Id(Y))
 
 
 def test_Matrix_errors():

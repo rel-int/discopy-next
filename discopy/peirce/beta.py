@@ -172,7 +172,7 @@ from discopy.peirce.formula import (  # noqa: F401
     Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
     Implies, Iff, Forall, Exists, Eq)
 from discopy.tensor import Tensor
-from discopy.testable import Equation, Inequation, Testable, axiom
+from discopy.testable import Inequation, Testable, axiom
 from discopy.utils import category, export
 
 
@@ -222,21 +222,6 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     """
     ob = Ty
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> testable.Equation:
-        """
-        The equation of a law, compared up to the hypergraphs of its terms
-        with their colours forgotten, see :meth:`uncoloured`: a hypergraph
-        has no coloured wire, and the colours of a term are those of its
-        boundary, each cut swapping them.
-
-        >>> x = Ty("x")
-        >>> R = Box("R", x, x)
-        >>> assert Diagram.Equation(R @ x >> x @ R, x @ R >> R @ x)
-        >>> assert not Diagram.Equation(~R, R)
-        """
-        return frobenius.Equation(*terms).modulo(cls.up_to)
 
     def up_to(self) -> hypergraph.Hypergraph | frozenset:
         """
@@ -305,6 +290,22 @@ for law in ("str_transparency", "yanking", "scalar_sliding"):
     setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
 
 
+@Diagram.extend
+class Equation(frobenius.Equation):
+    """
+    The equation of beta diagrams, compared up to the hypergraphs of its
+    terms with their colours forgotten, see :meth:`Diagram.uncoloured`: a
+    hypergraph has no coloured wire, and the colours of a term are those of
+    its boundary, each cut swapping them.
+
+    >>> x = Ty("x")
+    >>> R = Box("R", x, x)
+    >>> assert Equation(R @ x >> x @ R, x @ R >> R @ x)
+    >>> assert not Equation(~R, R)
+    """
+    up_to = staticmethod(Diagram.up_to)
+
+
 class Assertion(alpha.Assertion, Diagram):
     """
     The sheet of assertion of beta graphs, see :class:`alpha.Assertion`,
@@ -337,7 +338,7 @@ class Denial(alpha.Denial, Diagram):
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
 
 
-class Extend(Inference, rewrite.InequationInstance):
+class Extend(Inference):
     """
     The extension of a line of identity into the cut beside it, from
     ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
@@ -494,38 +495,40 @@ class Model(alpha.Model, Testable):
 
     # Cartesian bicategory, white (Fig. 2).
     @axiom
-    def copy_associativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(copy >> x @ copy), model(copy >> copy @ x))
+    def copy_associativity(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
+            model(copy >> x @ copy), model(copy >> copy @ x))
 
     @axiom
-    def copy_unitality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(copy >> x @ discard), model(Id(x)))
+    def copy_unitality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(copy >> x @ discard), model(Id(x)))
 
     @axiom
-    def copy_commutativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(copy >> swap), model(copy))
+    def copy_commutativity(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(copy >> swap), model(copy))
 
     @axiom
-    def merge_associativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(x @ merge >> merge), model(merge @ x >> merge))
+    def merge_associativity(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
+            model(x @ merge >> merge), model(merge @ x >> merge))
 
     @axiom
-    def merge_unitality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(x @ start >> merge), model(Id(x)))
+    def merge_unitality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(x @ start >> merge), model(Id(x)))
 
     @axiom
-    def merge_commutativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(swap >> merge), model(merge))
+    def merge_commutativity(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(swap >> merge), model(merge))
 
     @axiom
-    def frobenius_law(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def frobenius_law(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model(copy @ x >> x @ merge),
             model(x @ copy >> merge @ x))
 
     @axiom
-    def speciality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(copy >> merge), model(Id(x)))
+    def speciality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(copy >> merge), model(Id(x)))
 
     @axiom
     def discard_counit(cls, model: Self) -> Inequation[Tensor]:
@@ -556,48 +559,54 @@ class Model(alpha.Model, Testable):
     # As in Fig. 2 and 3, redundant on purpose: speciality implies one side
     # of its adjunction, copy_unit in white and black_merge_counit in black.
     @axiom
-    def black_copy_associativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_copy_associativity(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy).relative_sum(black_id(x).par(~copy))),
             model((~copy).relative_sum((~copy).par(black_id(x)))))
 
     @axiom
-    def black_copy_unitality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_copy_unitality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy).relative_sum(black_id(x).par(~discard))),
             model(black_id(x)))
 
     @axiom
-    def black_copy_commutativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model((~copy).relative_sum(~swap)), model(~copy))
+    def black_copy_commutativity(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
+            model((~copy).relative_sum(~swap)), model(~copy))
 
     @axiom
-    def black_merge_associativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_merge_associativity(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model(black_id(x).par(~merge).relative_sum(~merge)),
             model((~merge).par(black_id(x)).relative_sum(~merge)))
 
     @axiom
-    def black_merge_unitality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_merge_unitality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model(black_id(x).par(~start).relative_sum(~merge)),
             model(black_id(x)))
 
     @axiom
-    def black_merge_commutativity(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model((~swap).relative_sum(~merge)), model(~merge))
+    def black_merge_commutativity(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
+            model((~swap).relative_sum(~merge)), model(~merge))
 
     @axiom
-    def black_frobenius_law(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_frobenius_law(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy).par(black_id(x)).relative_sum(
                 black_id(x).par(~merge))),
             model(black_id(x).par(~copy).relative_sum(
                 (~merge).par(black_id(x)))))
 
     @axiom
-    def black_speciality(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def black_speciality(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy).relative_sum(~merge)),
             model(black_id(x)))
 
@@ -786,28 +795,30 @@ class Model(alpha.Model, Testable):
         return Inequation(model(discard >> ~start), model(black_id(x)))
 
     @axiom
-    def linear_frobenius_black_white(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def linear_frobenius_black_white(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy) @ x >> x @ merge),
             model(x @ copy >> (~merge) @ x))
 
     @axiom
-    def linear_frobenius_white_black(cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+    def linear_frobenius_white_black(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model(copy @ x >> x @ ~merge),
             model(x @ ~copy >> merge @ x))
 
     @axiom
     def black_linear_frobenius_white_black(
-            cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model(copy.par(black_id(x)).relative_sum(black_id(x).par(~merge))),
             model(black_id(x).par(~copy).relative_sum(merge.par(black_id(x)))))
 
     @axiom
     def black_linear_frobenius_black_white(
-            cls, model: Self) -> Equation[Tensor]:
-        return Equation(
+            cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
             model((~copy).par(black_id(x)).relative_sum(
                 black_id(x).par(merge))),
             model(black_id(x).par(copy).relative_sum(
@@ -815,16 +826,16 @@ class Model(alpha.Model, Testable):
 
     # De Morgan through the cut.
     @axiom
-    def double_cut(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(~~c), model(c))
+    def double_cut(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(~~c), model(c))
 
     @axiom
-    def de_morgan(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(~(a & b)), model(~a | ~b))
+    def de_morgan(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(~(a & b)), model(~a | ~b))
 
     @axiom
-    def cut_complement(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(~c), model(c.negative()))
+    def cut_complement(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(model(~c), model(c.negative()))
 
 
 export(__name__)

@@ -667,6 +667,7 @@ Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(pivotal.Equation):
     """ The :class:`pivotal.Equation` of ribbon diagrams. """
 

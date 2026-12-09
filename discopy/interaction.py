@@ -69,8 +69,8 @@ Example
 >>> image = F(noun_phrase).inside.to_hypergraph().interchange(1, 3)\\
 ...     .to_diagram().interchange(1, 2).naturality(2, left=False)
 
->>> from discopy.monoidal import Equation
->>> Equation(noun_phrase, image, symbol="$\\\\mapsto$").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(noun_phrase, image, symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/int/alice-loves-interaction.svg")
 
 .. image:: /_static/int/alice-loves-interaction.svg
@@ -676,12 +676,13 @@ class Ribbon[natural](
 
         This is what the snake equations look like:
 
-        >>> from discopy.monoidal import Equation
+        >>> from discopy.drawing import side_by_side
         >>> X = Ty("X")
-        >>> Equation(
+        >>> side_by_side(
         ...     Ribbon.caps(X, -X) @ X >> X @ Ribbon.cups(-X, X),
         ...     Ribbon.id(X),
-        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X).draw(
+        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X,
+        ...     symbol="=").draw(
         ...         doctest="docs/_static/int/int-snake-equations.svg")
 
         .. image:: /_static/int/int-snake-equations.svg
@@ -711,8 +712,8 @@ class Ribbon[natural](
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
         >>> f = Int(D)(B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
-        >>> from discopy.monoidal import Equation
-        >>> Equation(f, f[::-1], symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f[::-1], symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/int/dagger.svg")
 
         .. image:: /_static/int/dagger.svg
@@ -742,10 +743,9 @@ class Ribbon[natural](
         >>> right_snake = D.id(-x).transpose(left=False)
         >>> assert left_snake.simplify() == D.id(x) == right_snake.simplify()
 
-        >>> from discopy.monoidal import Equation
-        >>> Equation(left_snake, Equation(
-        ...     D.id(x), right_snake, symbol="$\\\\leftarrow$"),
-        ...         symbol="$\\\\rightarrow$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(left_snake, D.id(x), right_snake, symbols=[
+        ...     "$\\\\rightarrow$", "$\\\\leftarrow$"]).draw(
         ...             doctest="docs/_static/int/simplify.svg")
 
         .. image:: /_static/int/simplify.svg

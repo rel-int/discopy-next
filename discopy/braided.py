@@ -62,7 +62,8 @@ The hexagon equations hold on the nose.
 >>> right_hexagon = X @ Braid(Y, Z) >> Braid(X, Z) @ Y
 >>> assert right_hexagon == Diagram.braid(X @ Y, Z)
 
->>> Equation(left_hexagon, right_hexagon, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(left_hexagon, right_hexagon, symbol="").draw(
 ...     space=2, doctest="docs/_static/braided/hexagons.svg")
 
 .. image:: /_static/braided/hexagons.svg
@@ -775,11 +776,11 @@ Rewrite = rewrite.Rewrite[Diagram]
 TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Slide[category](rewrite.AxiomInstance):
+class Slide[category](rewrite.Equation):
     """
     A box slides through the braid with a wire next to it: the instance of
     ``braid_naturality`` with an identity, see
-    :class:`~discopy.rewrite.AxiomInstance` and :meth:`Diagram.naturality`,
+    :class:`~discopy.rewrite.Equation` and :meth:`Diagram.naturality`,
     a step of the rewrites of the ``category``, that of ``box`` when not
     given, with the braid given if any instead of that of the category.
 
@@ -804,15 +805,16 @@ class Slide[category](rewrite.AxiomInstance):
     >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The instances of the laws of the category, of which a slide is one.
+        The equations of the category, of which a slide is one.
 
-        >>> assert Slide.levels(Diagram) == (Diagram.AxiomInstance, )
+        >>> assert Slide.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.AxiomInstance[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -828,7 +830,7 @@ class Slide[category](rewrite.AxiomInstance):
         f, g = (identity, box) if left == down else (box, identity)
         terms = box.ar.braid_naturality.instance(f, g).terms if braid is None\
             else (f @ g >> braid(f.cod, g.cod), braid(f.dom, g.dom) >> g @ f)
-        rewrite.AxiomInstance.__init__(
+        rewrite.Equation.__init__(
             self, *(terms if down else terms[::-1]),
             name=f"Slide({box}, {wire}{self.flags})")
 
@@ -1120,6 +1122,7 @@ inverse.
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of braided diagrams. """
 

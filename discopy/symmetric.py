@@ -60,7 +60,9 @@ Hexagon
 
 >>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
 >>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
->>> Equation(Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
 ...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
 
 .. image:: /_static/symmetric/hexagons.svg
@@ -269,21 +271,6 @@ producer and one consumer.
     Plumbing = None
     Layer = Layer
     Twist = classmethod(lambda cls, dom: cls.id(dom))
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> AbstractEquation:
-        """
-        The equation of a law, compared up to the isomorphism of the
-        hypergraphs of its terms, the coherence theorem of symmetric
-        categories: sliding boxes past each other and composing swaps is
-        absorbed, while a free trace, curry or feedback is a box of the
-        hypergraph like any other.
-
-        >>> X = Ty("X")
-        >>> f, g = Box("f", Ty(), X), Box("g", X, Ty())
-        >>> assert Diagram.Equation(f @ g, g >> f)
-        """
-        return Equation(*terms)
 
     @classmethod
     def strategy(  # pylint: disable=arguments-differ,too-many-arguments
@@ -999,6 +986,7 @@ class Slide[category](rewrite.Step):
             wires[:offset], wires[offset + len(perm.dom):])
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to

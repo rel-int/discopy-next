@@ -84,13 +84,14 @@ X @ g >> Interchange(f, h, left=True)
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cached_property
 from typing import TYPE_CHECKING
 
-from discopy import cat, messages
+from discopy import cat, messages, testable
 from discopy.drawing import Drawing, tweened, to_gif
-from discopy.testable import Equation, Inequation, TestableGeneric
+from discopy.testable import TestableGeneric
 from discopy.utils import (
-    AxiomError, assert_isinstance, classproperty, category, factory_name)
+    AxiomError, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
     import sympy
@@ -415,6 +416,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     TypeError: Expected braided.Diagram, got monoidal.Box instead.
     """
     ob = classproperty(lambda cls: cls.category)
+    dimension = 2
+    """ The dimension of its cells: a rewrite is a 2-cell between arrows. """
     Layer = classproperty(lambda cls: Layer[cls.category])
     Box = classproperty(lambda cls: Step[cls.category])
 
@@ -753,10 +756,29 @@ h: X -> X @ X instead.
         if (self.dom.dom, self.dom.cod) != (self.cod.dom, self.cod.cod):
             raise AxiomError(messages.NOT_PARALLEL.format(*(
                 f"{d}: {d.dom} -> {d.cod}" for d in (self.dom, self.cod))))
-        self.hole = self.dom.ar.Box(
+
+    @cached_property
+    def hole(self) -> cat.Box:
+        """
+        The box named after the step with the step as ``data``, built when
+        the step is first used as a rewrite, so that an equation of a
+        category whose boxes hold arrays, e.g. tensors, is no box of it
+        until then.
+        """
+        return self.dom.ar.Box(
             str(self), self.dom.dom, self.dom.cod, data=self)
-        Rewrite.__init__(self, (Layer[self.category](self.hole), ),
-                         self.dom, self.cod, _scan=False)
+
+    @property
+    def inside(self) -> tuple[Layer, ...]:
+        """ The layers of the step, one with its :attr:`hole` by default. """
+        if "layers" not in vars(self):
+            self.layers = (Layer[self.category](self.hole), )
+        return self.layers
+
+    @inside.setter
+    def inside(self, layers: tuple):
+        if layers[:1] != (self, ):
+            self.layers = layers
 
     to_tree = Layer.to_tree
 
@@ -781,7 +803,8 @@ h: X -> X @ X instead.
         """
         The step with a substitution in its data and in each of its fields
         that is a diagram or a tuple of them, e.g. the boxes of an
-        interchanger or the arguments of a :class:`Law`.
+        interchanger or the arguments of a :class:`Peirce inference
+        <discopy.peirce.alpha.Inference>`.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> from discopy.monoidal import Box, Interchange, Ty
@@ -862,46 +885,53 @@ h: X -> X @ X instead.
         return self.name.split("(")[0].replace("_", " ")
 
 
-class AxiomInstance[category](Equation, Step):
+class Inequation[category](testable.Inequation, Step):
     """
-    The instance of a law at some arguments, see
-    :meth:`~discopy.testable.Axiom.instance`: the equation the law states
-    there, read as a step from its first term to its last, named after the
-    law. A chain ``a == b == c`` of more than two terms is read as the
-    :class:`Rewrite` of one instance between each two neighbouring terms.
-    The dagger of an instance is that of the law reversed. Its equality and
-    hash are those of an :class:`~discopy.testable.Equation`, which counts
-    the name.
+    An inequation of diagrams of the ``category``, its terms parallel: a
+    step from its first term to its last, e.g. the instance of a law, see
+    :meth:`~discopy.testable.Axiom.instance`, named after it. A chain ``a <=
+    b <= c`` of more than two terms is read as the :class:`Rewrite` of one
+    step between each two neighbouring terms. Its dagger is the reversed
+    inequation, a step from the larger term to the smaller read with
+    ``>=``, sound where the order is reversed, e.g. inside a cut, see
+    :mod:`~discopy.peirce.alpha`. Its equality and hash are those of an
+    :class:`~discopy.testable.Inequation`, which counts the name.
 
-    Each level of the hierarchy from :mod:`~discopy.monoidal` on builds its
-    own, as the factory ``Diagram.AxiomInstance``, and
-    ``Diagram.InequationInstance`` for an inequation, see
-    :class:`InequationInstance`.
+    Each category of diagrams has its own, its ``Inequation``, and its
+    ``Equation`` is the special case, see :class:`Equation`.
 
     Parameters:
-        terms : The terms of the instance, from its domain to its codomain.
-        name : The name of the law.
-        is_dagger : Whether it is the law read backwards.
+        terms : The terms of the inequation, from its domain to its
+            codomain.
+        symbol : The symbol between each pair of terms.
+        symbols : The symbols between each pair of consecutive terms.
+        up_to : The function up to which the terms are compared.
+        name : The name of the inequation, e.g. that of a law.
+        is_dagger : Whether it is read backwards.
 
     Example
     -------
-    >>> from discopy.markov import Diagram, Ty
+    >>> from discopy.monoidal import Box, Diagram, Ty
     >>> X = Ty("X")
-    >>> chain = Diagram.copy_counitality.instance(X)
-    >>> assert isinstance(chain, Diagram.AxiomInstance)
-    >>> for layer in chain.inside: print(*layer.steps[0].terms, sep=" | ")
-    Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
-    Id(X) | Copy(X) >> Cofunction(X @ X, [0])
-    >>> step = Diagram.copy_cocommutativity.instance(X)
-    >>> print(step, "|", step.dagger(), "|", step.dagger().dom)
-    copy_cocommutativity | copy_cocommutativity[::-1] | Copy(X)
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> step = Diagram.Inequation(f, g, name="f <= g")
+    >>> print(step, "|", step.dom, "|", step.cod)
+    Inequation(f, g, name='f <= g') | f | g
+    >>> print(repr(step.dagger().symbols), step.dagger().dom)
+    ('>=',) g
     >>> assert step.dagger().dagger() == step != step.dagger()
+    >>> Diagram.Inequation(f, Box("h", X, X @ X))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Expected parallel arrows, got f: X -> X and \
+h: X -> X @ X instead.
     """
     serialised_attrs = ("*terms", "name", "is_dagger")
+    dagger_symbol = ">="
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
-        """ The steps of the category, of which an instance is one. """
+        """ The steps of the category, of which an inequation is one. """
         return (Step[C], )
 
     @staticmethod
@@ -909,19 +939,28 @@ class AxiomInstance[category](Equation, Step):
         """ The category of the first term. """
         return (args[0] if args else kwargs["terms"][0]).ar
 
-    def __init__(self, *terms, name: str = "", is_dagger=False):
-        reversed_ = is_dagger and isinstance(self, Inequation)
-        Equation.__init__(self, *terms, name=name,
-                          symbol=">=" if reversed_ else None)
-        Step.__init__(self, name, terms[0], terms[-1], is_dagger=is_dagger)
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
+                 name: str | None = None, is_dagger=False):
+        if symbol is None and is_dagger:
+            symbol = self.dagger_symbol
+        testable.Inequation.__init__(
+            self, *terms, symbol=symbol, symbols=symbols, up_to=up_to,
+            name=name)
+        Step.__init__(self, name or "", terms[0], terms[-1],
+                      is_dagger=is_dagger)
+        self.name = name
         if len(terms) > 2:
-            root = InequationInstance if isinstance(self, Inequation)\
-                else AxiomInstance
             Rewrite.__init__(self, tuple(
-                Layer[self.category](root[self.category](
-                    a, b, name=name, is_dagger=is_dagger).hole)
-                for a, b in zip(terms, terms[1:])), terms[0], terms[-1],
+                Layer[self.category](self[i].hole)
+                for i in range(len(terms) - 1)), terms[0], terms[-1],
                 _scan=False)
+
+    @property
+    def root(self) -> type[Inequation]:
+        """ The ``Inequation`` or ``Equation`` of the category. """
+        return self.category.Equation if isinstance(self, testable.Equation)\
+            else self.category.Inequation
 
     def instantiate(self, law, *args, name: str, is_dagger=False):
         """
@@ -931,24 +970,25 @@ class AxiomInstance[category](Equation, Step):
         """
         instance = law.instance(*args)
         terms = instance.terms
-        AxiomInstance.__init__(
+        Inequation.__init__(
             self, *(terms[::-1] if is_dagger else terms), name=name,
             is_dagger=is_dagger)
         instance.with_up_to(self)
 
-    __eq__, __hash__ = Equation.__eq__, Equation.__hash__
+    __eq__ = testable.Inequation.__eq__
+    __hash__ = testable.Inequation.__hash__
 
     def __bool__(self):
-        if not isinstance(self, Inequation):
-            return Equation.__bool__(self)
-        terms = self.terms[::-1] if self.is_dagger else self.terms
-        return bool(Inequation(*terms, up_to=self.up_to))
-    __str__ = cat.Box.__str__
+        if not self.is_dagger:
+            return testable.Inequation.__bool__(self)
+        return bool(testable.Inequation.__bool__(self.dagger()))
+
+    __str__ = testable.Inequation.__str__
 
     def __repr__(self):
-        terms = ", ".join(map(repr, self.terms))
-        return factory_name(type(self)) + f"({terms}, name={self.name!r}" + (
-                ", is_dagger=True)" if self.is_dagger else ")")
+        result = testable.Inequation.__repr__(self)
+        return result if not self.is_dagger\
+            else result[:-1] + ", is_dagger=True)"
 
     def __getitem__(self, key):
         """
@@ -961,7 +1001,8 @@ class AxiomInstance[category](Equation, Step):
         """
         if isinstance(key, int) and len(self.terms) > 2:
             a, b = self.terms[key], self.terms[key + 1 or len(self.terms)]
-            return self.with_up_to(type(self)(a, b, name=self.name))
+            return self.with_up_to(self.root(
+                a, b, name=self.name, is_dagger=self.is_dagger))
         return super().__getitem__(key)
 
     def frame(self, t: float) -> Drawing:
@@ -983,32 +1024,50 @@ class AxiomInstance[category](Equation, Step):
         except ValueError:
             return (self.dom if t < .5 else self.cod).to_drawing()
 
-    def dagger(self) -> AxiomInstance:
+    def dagger(self) -> Inequation:
         return self.with_up_to(type(self)(
             *self.terms[::-1], name=self.name, is_dagger=not self.is_dagger))
 
-    def with_up_to(self, other: AxiomInstance) -> AxiomInstance:
-        """ The ``other`` instance compared up to what this one is. """
+    def with_up_to(self, other: Inequation) -> Inequation:
+        """ The ``other`` step compared up to what this one is. """
         if "up_to" in vars(self):
             other.up_to = self.up_to
         return other
 
 
-class InequationInstance[category](Inequation, AxiomInstance):
+class Equation[category](testable.Equation, Inequation):
     """
-    The instance of a law stated as an inequation, a step from a smaller
-    term to a larger one. Its dagger is the reversed inequation, a step
-    from the larger to the smaller read with ``>=``, sound where the order
-    is reversed, e.g. inside a cut, see :mod:`~discopy.peirce.alpha`.
+    An equation of diagrams of the ``category``, its terms parallel: the
+    :class:`Inequation` whose order is ``==``, so that its dagger is an
+    equation too. It is the ``Equation`` of each category of diagrams,
+    e.g. :class:`~discopy.monoidal.Equation`, which draws.
 
-    >>> from discopy.monoidal import Box, Diagram, Ty
+    Example
+    -------
+    >>> from discopy.markov import Diagram, Ty
     >>> X = Ty("X")
-    >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Diagram.InequationInstance(f, g, name="f <= g")
-    >>> print(repr(step.dagger().symbols), step.dagger().dom)
-    ('>=',) g
+    >>> chain = Diagram.copy_counitality.instance(X)
+    >>> assert isinstance(chain, Diagram.Equation)
+    >>> assert isinstance(chain, Diagram.Inequation)
+    >>> for layer in chain.inside: print(*layer.steps[0].terms, sep=" | ")
+    Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
+    Id(X) | Copy(X) >> Cofunction(X @ X, [0])
+    >>> step = Diagram.copy_cocommutativity.instance(X)
+    >>> print(step.dagger(), "|", step.dagger().caption)
+    Equation(Copy(X), Copy(X) >> Swap(X, X), name='copy_cocommutativity') \
+| copy cocommutativity
+    >>> assert step.dagger().dagger() == step != step.dagger()
     """
+    dagger_symbol = "="
+
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
-        """ The instances of the category, of which an inequation is one. """
-        return (AxiomInstance[C], )
+        """ The inequations of the category, of which an equation is one.
+        """
+        return (C.Inequation, )
+
+    __eq__ = testable.Equation.__eq__
+    __hash__ = testable.Equation.__hash__
+
+    def __bool__(self):
+        return testable.Equation.__bool__(self)

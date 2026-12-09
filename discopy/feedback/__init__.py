@@ -84,7 +84,8 @@ of the following shape:
 
 >>> X, Y, M = map(Ty, "XYM")
 >>> f = Box("f", X @ M.delay(), Y @ M)
->>> Equation(f, f.feedback(), symbol="$\\\\mapsto$").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(f, f.feedback(), symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/feedback/feedback-operator.svg")
 
 .. image:: /_static/feedback/feedback-operator.svg
@@ -96,7 +97,7 @@ The :class:`Trace` is a right trace by default:
 >>> g = Box("g", X @ Z, Y @ Z)
 >>> assert g.trace() == g.feedback() == g.feedback(mem=Z) == Trace(g)
 >>> assert str(g.trace()) == "Trace(g)"
->>> Equation(g, g.trace(), symbol="$\\\\mapsto$").draw(
+>>> side_by_side(g, g.trace(), symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/traced/right-trace.svg")
 
 .. image:: /_static/traced/right-trace.svg
@@ -105,7 +106,7 @@ The :class:`Trace` is a right trace by default:
 and a left trace with ``left=True``:
 
 >>> h = Box("h", Z @ X, Z @ Y)
->>> Equation(h, h.trace(left=True), symbol="$\\\\mapsto$").draw(
+>>> side_by_side(h, h.trace(left=True), symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/traced/left-trace.svg")
 
 .. image:: /_static/traced/left-trace.svg
@@ -209,7 +210,7 @@ this can only be checked up to extensional equivalence of streams.
 
 >>> LHS, RHS = sliding.terms
 >>> assert F(LHS).unroll(2).now.dom == stream.symmetric.Ty("X0", "X1", "X2")
->>> eq = Equation(*map(lambda f: F(f).unroll(2).now, sliding.terms),
+>>> eq = side_by_side(*map(lambda f: F(f).unroll(2).now, sliding.terms),
 ...     symbol="$\\\\sim$").draw(
 ...         doctest="docs/_static/feedback/slide-unroll.svg")
 >>> assert symmetric.Equation(
@@ -544,12 +545,12 @@ class Diagram(monoidal.Diagram, TracedCategory):
 
         Example
         -------
-        >>> from discopy.monoidal import Equation as Eq
+        >>> from discopy.drawing import side_by_side
         >>> X = Ty("X")
         >>> f = Box("f", X @ X, X @ X)
         >>> LHS, RHS = f.trace(left=True), f.trace(left=False)
-        >>> Eq(Eq(LHS, f, symbol="$\\\\mapsfrom$"),
-        ...     RHS, symbol="$\\\\mapsto$").draw(
+        >>> side_by_side(LHS, f, RHS, symbols=[
+        ...     "$\\\\mapsfrom$", "$\\\\mapsto$"]).draw(
         ...         doctest="docs/_static/traced/trace.svg")
 
         .. image:: /_static/traced/trace.svg
@@ -821,7 +822,8 @@ class Feedback(Box):
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X @ Y.delay(), Z @ Y)
     >>> fb = f.feedback()
-    >>> Equation(f, fb, symbol="$\\\\mapsto$").draw(
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(f, fb, symbol="$\\\\mapsto$").draw(
     ...     doctest="docs/_static/feedback/feedback-bubble.svg")
 
     .. image:: /_static/feedback/feedback-bubble.svg

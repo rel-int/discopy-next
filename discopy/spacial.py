@@ -74,6 +74,7 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         messages.FREE_SCALAR)
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of spacial diagrams. """
 

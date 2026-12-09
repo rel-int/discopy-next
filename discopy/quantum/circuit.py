@@ -63,7 +63,8 @@ Examples
 >>> assert abs(F(sentence).eval().array) ** 2
 
 >>> from discopy.monoidal import Equation
->>> Equation(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
 ...     sentence, F(sentence).foliation(), symbol="$\\\\mapsto$").draw(
 ...         doctest="docs/_static/quantum/functor-example.svg")
 

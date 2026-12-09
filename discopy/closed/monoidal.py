@@ -1727,13 +1727,14 @@ class Constraints:
         return self.prefix + self.suffix
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of biclosed diagrams. """
 
 
-class AlphaEquation(cat.AlphaEquation, Equation):
+class AlphaEquation(cat.AlphaEquation):
     """
-    An :class:`Equation` between terms which holds when they are
+    An equation between terms which holds when they are
     alpha-equivalent, see :meth:`~discopy.cat.AlphaEquivalence.alpha_eq`.
 
     Example

@@ -1372,7 +1372,7 @@ def test_Functor_and_Equation_tree():
         dumps(Functor({}, {}, colour_map=lambda colour: colour))
     equation = Equation(f, f >> Id(Y), space=3)
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and loaded.terms == equation.terms
+    assert type(loaded) is type(equation) and loaded.terms == equation.terms
     assert loaded.space == 3 and loads(dumps(Equation(f))).space == 1
     with raises(TypeError, match=r"Expected int \| float"):
         Equation.from_tree(equation.to_tree() | {"space": "x"})
@@ -1398,15 +1398,6 @@ def test_Equation_eq_and_repr_keep_space():
     assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
         == hash(equation)
     assert Equation(f, f, name="e").modulo(len).name == "e"
-
-
-def test_Equation_repr_without_terms():
-    for equation, expected in [
-            (Equation(space=2), "monoidal.Equation(space=2)"),
-            (Equation(space=2, name="e"),
-             "monoidal.Equation(name='e', space=2)")]:
-        assert repr(equation) == expected
-        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 X, Y, Z = map(Ty, "XYZ")

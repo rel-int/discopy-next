@@ -494,9 +494,9 @@ class Assertion(Diagram):
 
     >>> p = Box("p")
     >>> step = Assertion.erasure.instance(p)
-    >>> print(step, "|", step.dom, "|", step.cod.to_formula())
+    >>> print(step.name, "|", step.dom, "|", step.cod.to_formula())
     erasure | p | Top
-    >>> assert isinstance(step, Diagram.InequationInstance)
+    >>> assert isinstance(step, Diagram.Inequation)
     """
     @axiom
     def erasure(cls, d: Self) -> Inequation[Self]:
@@ -513,7 +513,7 @@ class Denial(Diagram):
 
     >>> p = Box("p").negative()
     >>> step = Denial.insertion.instance(p)
-    >>> print(step, "|", step.dom.to_formula(), "|", step.cod)
+    >>> print(step.name, "|", step.dom.to_formula(), "|", step.cod)
     insertion | ~Top | p
     """
     @axiom
@@ -655,7 +655,7 @@ got white inside white.
         return self.arg.negative().atoms()
 
 
-class Inference[category](rewrite.AxiomInstance):
+class Inference[category](rewrite.Inequation):
     """
     An inference of Peirce's, a step of the rewrites of the ``category`` of
     its diagram, an alpha or a beta :class:`Diagram`.
@@ -668,7 +668,7 @@ class Inference[category](rewrite.AxiomInstance):
     :meth:`~discopy.rewrite.Rewrite.bubble`, is as sound as it is outside.
     Each one is the instance of a law of :class:`Diagram` or of its region,
     :class:`Assertion` or :class:`Denial`, see
-    :class:`~discopy.rewrite.AxiomInstance`, which
+    :class:`~discopy.rewrite.Inequation`, which
     :class:`beta.Model <discopy.peirce.beta.Model>`
     checks. It is the :meth:`negative` that reverses an inference, so that the
     complement ``~r`` of an inference ``r`` from ``d`` to ``e`` goes from
@@ -683,12 +683,16 @@ class Inference[category](rewrite.AxiomInstance):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The instances of the laws of the category, of which an inference
-        is one.
+        The inequations of the category, of which an inference is one, an
+        equivalence being an equation too, e.g. :class:`DoubleCut`.
 
-        >>> assert Inference.levels(Diagram) == (Diagram.AxiomInstance, )
+        >>> assert Inference.levels(Diagram) == (Diagram.Inequation, )
+        >>> assert isinstance(DoubleCut(Box("p")), Diagram.Equation)
         """
-        return (rewrite.AxiomInstance[C], )
+        return (C.Equation[C], ) if issubclass(cls, Equation)\
+            else (C.Inequation, )
+
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -708,7 +712,7 @@ class Inference[category](rewrite.AxiomInstance):
         return self.negative().bubble()
 
 
-class DoubleCut(Inference):
+class DoubleCut(Inference, rewrite.Equation):
     """
     The elimination of a double cut, from ``~~d`` to ``d``, or its
     introduction when ``is_dagger``: an equivalence in either region, on a
@@ -744,7 +748,7 @@ class DoubleCut(Inference):
             self.diagram.negative(), is_dagger=not self.is_dagger)
 
 
-class Erase(Inference, rewrite.InequationInstance):
+class Erase(Inference):
     """
     The erasure of a diagram on the sheet of assertion, to the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
@@ -788,7 +792,7 @@ class Erase(Inference, rewrite.InequationInstance):
         return Insert(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Insert(Inference, rewrite.InequationInstance):
+class Insert(Inference):
     """
     The insertion of a diagram in the black region, from the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
@@ -829,7 +833,7 @@ class Insert(Inference, rewrite.InequationInstance):
         return Erase(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Iterate(Inference):
+class Iterate(Inference, rewrite.Equation):
     """
     The iteration of a diagram ``d`` into the cut ``~e`` beside it, from
     ``d & ~e`` to ``d & ~(d & e)``, or into its own area, from ``d`` to

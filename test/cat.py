@@ -787,7 +787,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
-    "rewrite.{AxiomInstance,InequationInstance}":
+    "rewrite.{Inequation,Equation} monoidal.Equation":
     'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
     "monoidal.Interchange":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
@@ -931,7 +931,8 @@ BROKEN = {
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step,AxiomInstance,InequationInstance} monoidal.Interchange braided.{Slide,Unbraid} "
+        "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchange "
+        "braided.{Slide,Unbraid} "
         "rigid.Unsnake symmetric.Slide interaction.Interaction "
         "peirce.alpha.{DoubleCut,Erase,Insert,Iterate} peirce.beta.Extend":
         "a rewrite has no tree yet, see next#856",
@@ -1041,7 +1042,7 @@ def test_Equation_tree():
     f = Box("f", X, X)
     equation = Equation(f >> f, f, Id(X), symbols=("=", "->"))
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and bool(loaded) is bool(equation)
+    assert type(loaded) is type(equation) and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))

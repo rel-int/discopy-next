@@ -45,6 +45,37 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
+    """
+    The drawings of some terms side by side, with a symbol between each two,
+    e.g. a diagram ``↦`` its image under a functor: a picture rather than an
+    equation, whose terms are parallel, see
+    :class:`~discopy.monoidal.Equation`, which draws itself the same way.
+
+    Parameters:
+        terms : Anything with a ``to_drawing`` method, e.g. diagrams.
+        symbol : The symbol between each two terms, none by default.
+        symbols : The symbol between each two consecutive terms, overriding
+            ``symbol``.
+        space : The space between the terms.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> side_by_side(f, f.dagger(), symbol="$\\mapsto$").draw(
+    ...     doctest="docs/_static/drawing/side-by-side.svg")
+
+    .. image:: /_static/drawing/side-by-side.svg
+        :align: center
+    """
+    symbols = (symbol, ) * (len(terms) - 1) if symbols is None else symbols
+    result = terms[0].to_drawing()
+    for symbol_, term in zip(symbols, terms[1:]):
+        result = result.add(term.to_drawing(), symbol_, space)
+    return result
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,

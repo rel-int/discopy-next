@@ -412,7 +412,8 @@ def test_axiom_of_an_inequation():
     assert isinstance(error.value.equation, Inequation)
     full = Matrix[bool]([1, 1, 1, 1], 2, 2)
     assert inhabits(law(f=full), law.output({Self: Matrix[bool]}))
-    assert not inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert not inhabits(law(f=full), Equation[Matrix[bool]])
     assert not inhabits(law(f=full), Inequation[Matrix[int]])
 
 

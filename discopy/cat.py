@@ -176,7 +176,7 @@ class Ob(Sortable, Serialisable["Ob"]):
     >>> X, X_, Y = Ob("X"), Ob("X"), Ob("Y")
     >>> assert X == X_ and X != Y
     """
-    Equation: ClassVar[type["Equation"]]
+    Equation: ClassVar[type[AbstractEquation]]
     serialised_attrs = ("name", )
     variable: str | None = None
 
@@ -2071,64 +2071,7 @@ class Transformation(Category[Functor, "Transformation"]):
             f"dom={self.dom!r}, cod={self.cod!r})")
 
 
-class Equation(AbstractEquation[Arrow]):
-    """
-    An :class:`.testable.Equation` between arrows, see its docstring for the
-    parameters and :meth:`.testable.Equation.modulo` for quotients.
-
-    Example
-    -------
-    >>> X = Ob("X")
-    >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> parity = lambda term: len(term.inside) % 2
-    >>> assert not Equation(f, f >> g >> g)
-    >>> assert Equation(f, f >> g >> g, up_to=parity)
-    """
-    def to_tree(self) -> dict:
-        """
-        Serialise an equation by its terms and symbols, which are strings,
-        and its name unless it is ``None``, unless it compares its terms up to
-        a function given to it, which has no tree.
-
-        Example
-        -------
-        >>> from discopy.utils import dumps, loads
-        >>> X = Ob("X")
-        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
-        >>> assert equation.terms == (Box("f", X, X), Id(X))
-        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
-        >>> assert loads(dumps(named)) == named != equation
-        >>> dumps(Equation(Id(X), up_to=len))
-        Traceback (most recent call last):
-        ...
-        TypeError: An equation has no tree: its up_to is a Python callable, \
-which JSON cannot hold.
-        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
-        Traceback (most recent call last):
-        ...
-        TypeError: Expected str, got int instead.
-        """
-        if "up_to" in vars(self):
-            raise TypeError(messages.NO_TREE_CALLABLE.format(
-                "An equation", "up_to"))
-        for symbol in self.symbols:
-            assert_isinstance(symbol, str)
-        return {"factory": factory_name(type(self)),
-                "terms": [term.to_tree() for term in self.terms],
-                "symbols": list(self.symbols)} | (
-                    {} if self.name is None else {"name": self.name})
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Equation:
-        """ Decode a serialised equation, see :meth:`to_tree`. """
-        for symbol in tree["symbols"]:
-            assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
-                   name=tree.get("name"))
-
-
-Ob.Equation = Equation
-Arrow.Equation = Equation  # ty: ignore[invalid-assignment]
+Ob.Equation = AbstractEquation
 Id = Arrow.id
 
 
@@ -3443,3 +3386,73 @@ class AlphaEquation(AbstractEquation):
 
 Arrow.TermBase = Ob.TermBase = TermBase
 TermBase.Equation = AlphaEquation
+
+
+# pylint: disable-next=wrong-import-position,cyclic-import  # it imports cat
+from discopy import rewrite  # noqa: E402
+
+Rewrite = rewrite.Rewrite[Arrow]
+Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
+Arrow.factory(rewrite.Inequation)
+
+
+@Arrow.factory
+class Equation(rewrite.Equation):
+    """
+    An equation between parallel arrows, a step of their rewrites, see
+    :class:`rewrite.Equation <discopy.rewrite.Equation>` for the parameters and
+    :meth:`.testable.Inequation.modulo` for quotients. It is the
+    ``Equation`` of :class:`Arrow`, a factory which each category of
+    diagrams extends, e.g. :class:`symmetric.Equation
+    <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+
+    Example
+    -------
+    >>> X = Ob("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> parity = lambda term: len(term.inside) % 2
+    >>> assert not Equation(f, f >> g >> g)
+    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    """
+    def to_tree(self) -> dict:
+        """
+        Serialise an equation by its terms and symbols, which are strings,
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
+
+        Example
+        -------
+        >>> from discopy.utils import dumps, loads
+        >>> X = Ob("X")
+        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
+        >>> assert equation.terms == (Box("f", X, X), Id(X))
+        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
+        >>> dumps(Equation(Id(X), up_to=len))
+        Traceback (most recent call last):
+        ...
+        TypeError: An equation has no tree: its up_to is a Python callable, \
+which JSON cannot hold.
+        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected str, got int instead.
+        """
+        if "up_to" in vars(self):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "An equation", "up_to"))
+        for symbol in self.symbols:
+            assert_isinstance(symbol, str)
+        origin = vars(type(self)).get("__origin__", type(self))
+        return {"factory": factory_name(origin),
+                "terms": [term.to_tree() for term in self.terms],
+                "symbols": list(self.symbols)} | (
+                    {} if self.name is None else {"name": self.name})
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Equation:
+        """ Decode a serialised equation, see :meth:`to_tree`. """
+        for symbol in tree["symbols"]:
+            assert_isinstance(symbol, str)
+        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
+                   name=tree.get("name"))

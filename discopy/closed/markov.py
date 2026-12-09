@@ -1824,6 +1824,7 @@ TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
 
 
+@Diagram.extend
 class Equation(markov.Equation):
     """ The :class:`markov.Equation` of closed diagrams. """
 
