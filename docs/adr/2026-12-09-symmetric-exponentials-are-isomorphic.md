@@ -29,6 +29,10 @@ between X >> Y and Y << X?", then "go ahead with the natural iso".
 
 ## Consequences
 
+- This reverses one consequence of
+  [`2026-11-25-closed-is-a-package.md`](2026-11-25-closed-is-a-package.md), that
+  `currying_symmetry` is inapplicable to every `abc.CompactCategory`, and leaves its decision
+  standing, so that record is not superseded.
 - `currying_symmetry` applies to compact categories and holds there. Its two sides are not
   equal as lists of layers: `exponential_swap` adds a cap and a cup, which form a snake with
   the curry. A compact category compares diagrams by their hypergraphs, where the snake is a
@@ -42,4 +46,4 @@ between X >> Y and Y << X?", then "go ahead with the natural iso".
 
 ## Status
 
-Accepted, 2026-12-09.
+Accepted, 2026-12-09, carried out by [#1021](https://github.com/rel-int/discopy-next/pull/1021).
