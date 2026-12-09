@@ -3428,6 +3428,26 @@ class Box(cat.Box, Diagram):
             if "locations" in self.serialised_attrs else {}
         return super().fields(**own | changes)
 
+    @classmethod
+    def construct(cls, fields: dict) -> Self:
+        """
+        The box of some fields, see :meth:`cat.Box.construct`, its layer
+        built again once the fields its constructor does not take are set,
+        e.g. the types of a delay or a dagger.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> class F(Box):
+        ...     def __init__(self):
+        ...         super().__init__("f", X, Y)
+        >>> f = F().dagger()
+        >>> layer, = f.inside
+        >>> assert (layer.dom, layer.cod) == (f.dom, f.cod) == (Y, X)
+        """
+        box = super().construct(fields)
+        if not box.is_identity:
+            box.inside = (box.Layer(box, normalise=False), )
+        return box
+
     def rebuild(self, **changes):
         """
         Rebuild a box, keeping the drawing attributes it was given that its
