@@ -29,8 +29,12 @@ between X >> Y and Y << X?", then "go ahead with the natural iso".
 
 ## Consequences
 
-- `currying_symmetry` applies to compact categories and holds there, modulo their
-  hypergraphs.
+- `currying_symmetry` applies to compact categories and holds there. Its two sides are not
+  equal as lists of layers: `exponential_swap` adds a cap and a cup, which form a snake with
+  the curry. A compact category compares diagrams by their hypergraphs, where the snake is a
+  wire, and there the two sides are equal. `interaction.Compact` declares the law
+  inapplicable, as it does its other currying laws, because a pair of types has no single
+  number of atoms to curry.
 - In a category whose exponentials are one object, such as Python functions,
   `exponential_swap` is the identity extensionally, not syntactically.
 - `ClosedSymmetricCategory` has no axiom independent of those of a symmetric

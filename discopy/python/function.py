@@ -74,13 +74,17 @@ def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
         seed : The first iterate.
 
     Raises:
-        Divergence : When the iterates cycle with no fixed point.
+        Divergence : When the iterates cycle with no fixed point, or an
+            iterate is not equal to itself, e.g. ``nan``, so that no
+            comparison can find one.
 
     >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
     """
     power = length = 1
     tortoise, hare = seed, step(seed)
     while tortoise != hare:
+        if hare != hare:  # pylint: disable=comparison-with-itself
+            raise Divergence(messages.NOT_REFLEXIVE.format(seed, hare))
         if power == length:
             tortoise, power, length = hare, 2 * power, 0
         hare = step(hare)

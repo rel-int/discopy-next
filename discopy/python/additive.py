@@ -295,8 +295,8 @@ class Function(
         >>> f.trace()(0)
         Traceback (most recent call last):
         ...
-        discopy.python.function.Divergence: No fixed point from 0: \
-the iterates cycle every 1 steps.
+        discopy.python.function.Divergence: No output from 0: the loop \
+feeds 0 back forever.
         """
         if n == 0:
             return self
@@ -310,10 +310,10 @@ the iterates cycle every 1 steps.
                 return state
             return self.apply(obj, tag - len(cod) + len(dom))
 
-        def inside(obj, tag=0):
-            obj, tag = fixed_point(step, self.apply(obj, tag))
+        def inside(x, tag=0):
+            obj, tag = fixed_point(step, self.apply(x, tag))
             if tag >= len(cod):
-                raise Divergence(messages.NO_FIXED_POINT.format(obj, 1))
+                raise Divergence(messages.NO_OUTPUT.format(x, obj))
             return pack_value(obj, tag, cod)
         return type(self)(inside, dom, cod)
 

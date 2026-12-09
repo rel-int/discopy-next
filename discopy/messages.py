@@ -18,6 +18,9 @@ NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
 NO_FIXED_POINT = (
     "No fixed point from {}: the iterates cycle every {} steps.")
+NOT_REFLEXIVE = (
+    "No fixed point from {}: the iterate {!r} is not equal to itself.")
+NO_OUTPUT = "No output from {}: the loop feeds {} back forever."
 SEEDED_TRACE = (
     "A trace of Python functions iterates from the default values of its "
     "memory, so its fixed point depends on where it starts and may not "
