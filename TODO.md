@@ -19,3 +19,4 @@
 - [WIP] @T-38162d3d-2026-12-09 14:36 Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
 - [ ] Changelog fragment, design record, checks
 - [WIP] @T-38162d3d-2026-12-09 17:39 Inequation is the general class, Equation the special case, compared by an order
+- [ ] Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
