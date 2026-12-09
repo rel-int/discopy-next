@@ -22,3 +22,4 @@
 - [x] Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
 - [x] Rewrite starts at cat
 - [ ] Assertion and Denial as two categories, the cut from one to the opposite of the other, both enrolled in the matrix
+- [ ] Functor boxes: cat.FunctorBox F[f], equations compared unfolded so F[f] = F(f), each functor image drawn as that equation; a functor acts on a functor box only through its ar_map
