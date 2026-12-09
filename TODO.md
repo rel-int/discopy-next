@@ -19,6 +19,6 @@
 - [WIP] @T-38162d3d-2026-12-09 14:36 Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
 - [ ] Changelog fragment, design record, checks
 - [x] Inequation is the general class, Equation the special case, compared by an order
-- [ ] Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
+- [WIP] @T-38162d3d-2026-12-09 19:01 Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
 - [ ] Rewrite starts at cat
 - [ ] Assertion and Denial as two categories, the cut from one to the opposite of the other, both enrolled in the matrix
