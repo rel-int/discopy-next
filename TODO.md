@@ -4,7 +4,7 @@
 >
 > > just make a branch and push it. i just don't want to open a PR prematurely
 
-- [ ] A regression test: Hypergraph[feedback.Diagram] refuses a scalar spider and its trace box round-trips
+- [x] A regression test: Hypergraph[feedback.Diagram] refuses a scalar spider and its trace box round-trips
 - [ ] The refusal says a traced category below symmetric keeps its traces as boxes, not that it has no trace
 - [ ] A changelog fragment
 - [ ] daydream6728 decides whether to open a pull request
