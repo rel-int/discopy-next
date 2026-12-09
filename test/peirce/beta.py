@@ -372,7 +372,7 @@ def test_model_of_formulas():
 def test_inferences_on_relations():
     R, S = Box("R", x, x), Box("S", x, x)
     steps = [DoubleCut(R), DoubleCut(R.negative()), DoubleCut(R & ~S),
-             Erase(R), Erase(R & S), Insert(R.negative()),
+             Erase(R), Erase(R & S), Erase(R.negative()),
              Iterate(R, S), Iterate(R, ~S, is_dagger=True),
              Iterate(R.negative(), S.negative())]
     assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
@@ -381,11 +381,12 @@ def test_inferences_on_relations():
         relations = list(product((0, 1), repeat=n * n))[::1 if n < 2 else 3]
         for r, s in product(relations, repeat=2):
             M = Model(ob={"x": n}, ar={"R": r, "S": s})
+            F = M.functor()
             for step in steps + [~step for step in steps]:
-                assert all((M(layer.dom).array <= M(layer.cod).array).all()
+                assert all((F(layer.dom).array <= F(layer.cod).array).all()
                            for layer in step.inside), step
             for step in steps:
-                if not isinstance(step, (Erase, Insert)):
+                if not isinstance(step, Erase):
                     assert M(step.dom) == M(step.cod), step
 
 

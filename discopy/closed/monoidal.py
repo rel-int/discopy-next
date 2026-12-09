@@ -784,12 +784,12 @@ class Normalising(Testable):
             cls, terms: Reducible[Self]) -> AbstractEquation:
         """ A normal form is its own normal form. """
         normal_form = terms[0].normal_form()
-        return Equation(normal_form.normal_form(), normal_form)
+        return AbstractEquation(normal_form.normal_form(), normal_form)
 
     @axiom
     def normal_form_typing(cls, terms: Reducible[Self]) -> AbstractEquation:
         """ Beta reduction preserves the type of a term. """
-        return Equation(terms[0].normal_form().cod, terms[0].cod)
+        return AbstractEquation(terms[0].normal_form().cod, terms[0].cod)
 
     @axiom
     def normal_form_confluence(

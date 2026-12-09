@@ -110,10 +110,10 @@ Some of the diagrams of the module can be converted to :class:`zw` diagrams.
 This includes the beam splitter. The :code:`zw` diagram is used to
 construct the tensor network for evaluation.
 
->>> from discopy.symmetric import Equation
+>>> from discopy.drawing import side_by_side
 >>> BS = BBS(0)
 >>> double_BS = BS.get_kraus()
->>> Equation(BS, double_BS, symbol="$\\\\mapsto$").draw(\\
+>>> side_by_side(BS, double_BS, symbol="$\\\\mapsto$").draw(\\
 ... doctest="docs/_static/optyx/double_BS.png")
 
 .. image:: /_static/optyx/double_BS.png

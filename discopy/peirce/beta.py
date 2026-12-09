@@ -29,8 +29,8 @@ Summary
     Model
 
 The inferences :class:`~discopy.peirce.alpha.DoubleCut`,
-:class:`~discopy.peirce.alpha.Erase`, :class:`~discopy.peirce.alpha.Insert`
-and :class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
+:class:`~discopy.peirce.alpha.Erase` and
+:class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
 are imported here, steps of :data:`Rewrite` on beta diagrams.
 
 The quantifiers :func:`~discopy.peirce.formula.Forall`,
@@ -166,7 +166,7 @@ from discopy import frobenius, hypergraph, monoidal, rewrite, testable
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.alpha import (  # noqa: F401
-    white, Inference, DoubleCut, Erase, Insert, Iterate)
+    white, Inference, DoubleCut, Erase, Iterate)
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.formula import (  # noqa: F401
     Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
@@ -247,6 +247,9 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def ar_map(box):
+            if isinstance(box, Cut):
+                return functor(box.arg).bubble(
+                    dom=functor(box.dom), cod=functor(box.cod), name=box.name)
             return frobenius.Box(
                 box.name, functor(box.dom), functor(box.cod), data=box.data)
         functor = frobenius.Functor(

@@ -185,11 +185,16 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             side : The function from a step to the diagram in its hole.
         """
+        def ar_map(box):
+            if isinstance(box.data, Step):
+                return side(box.data)
+            if isinstance(box, cat.FunctorBox):
+                return box.rebuild(args=tuple(map(functor, box.args)))
+            return box
         factory_ = self.context.ar
-        return self.context.Functor(
-            ob_map=lambda x: x, ar_map=lambda box: side(box.data)
-            if isinstance(box.data, Step) else box,
-            dom=factory_, cod=factory_)(self.context)
+        functor = self.context.Functor(
+            ob_map=lambda x: x, ar_map=ar_map, dom=factory_, cod=factory_)
+        return functor(self.context)
 
     def frame(self, t: float) -> Drawing:
         """
@@ -478,6 +483,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         context in the bubble, see :meth:`~discopy.monoidal.Diagram.bubble`,
         from the bubble of the domain to that of the codomain.
 
+        A bubble that is a contravariant :class:`~discopy.cat.FunctorBox`,
+        e.g. a cut, reverses the rewrite: from the bubble of the codomain to
+        that of the domain, each step reversed.
+
         Parameters:
             params : Passed to :meth:`~discopy.monoidal.Diagram.bubble`.
 
@@ -495,10 +504,12 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         .. image:: /_static/rewrite/bubble.gif
             :align: center
         """
+        rewrite = self.dagger() if getattr(
+            self.dom.bubble(**params), "is_contravariant", False) else self
         return self.ar(
             tuple(self.Layer(layer.context.bubble(**params))
-                  for layer in self.inside),
-            self.dom.bubble(**params), self.cod.bubble(**params))
+                  for layer in rewrite.inside),
+            rewrite.dom.bubble(**params), rewrite.cod.bubble(**params))
 
     def tensor(self, other: Rewrite | monoidal.Diagram) -> Rewrite:
         """
@@ -761,17 +772,18 @@ h: X -> X @ X instead.
     def hole(self) -> cat.Box:
         """
         The box named after the step with the step as ``data``, built when
-        the step is first used as a rewrite, so that an equation of a
-        category whose boxes hold arrays, e.g. tensors, is no box of it
-        until then.
+        the step is first used as a rewrite, its ``data`` set once built so
+        that a category whose boxes read their data as an array, e.g.
+        tensors, does not read the step as one.
 
         >>> from discopy.monoidal import Box, Ty
         >>> X = Ty("X")
         >>> step = Step("s", Box("f", X, X), Box("g", X, X))
         >>> assert step.hole.data is step and step.hole.dom == X
         """
-        return self.dom.ar.Box(
-            str(self), self.dom.dom, self.dom.cod, data=self)
+        hole = self.dom.ar.Box(str(self), self.dom.dom, self.dom.cod)
+        hole.data = self
+        return hole
 
     @property
     def inside(self) -> tuple[Layer, ...]:
@@ -962,11 +974,17 @@ h: X -> X @ X instead.
         Step.__init__(self, name or "", terms[0], terms[-1],
                       is_dagger=is_dagger)
         self.name = name
-        if len(terms) > 2:
-            Rewrite.__init__(self, tuple(
-                Layer[self.category](self[i].hole)
-                for i in range(len(terms) - 1)), terms[0], terms[-1],
-                _scan=False)
+
+    @property
+    def inside(self) -> tuple[Layer, ...]:
+        if "layers" not in vars(self) and len(self.terms) > 2:
+            self.layers = tuple(Layer[self.category](self[i].hole)
+                                for i in range(len(self.terms) - 1))
+        return Step.inside.fget(self)
+
+    @inside.setter
+    def inside(self, layers: tuple):
+        Step.inside.fset(self, layers)
 
     @property
     def root(self) -> type[Inequation]:
@@ -991,9 +1009,21 @@ h: X -> X @ X instead.
     __hash__ = testable.Inequation.__hash__
 
     def __bool__(self):
-        if not self.is_dagger:
-            return testable.Inequation.__bool__(self)
-        return bool(testable.Inequation.__bool__(self.dagger()))
+        """
+        Whether each term comes before the next, compared unfolded, see
+        :meth:`~discopy.cat.Arrow.unfold`, so that a functor box equals the
+        image of its arg, and backwards when reversed.
+
+        >>> from discopy.monoidal import Box, Diagram, Functor, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> F = Functor(lambda x: x, {f: g >> g})
+        >>> assert Diagram.Equation(F.box(f, name="F"), F(f))
+        """
+        step = self.dagger() if self.is_dagger else self
+        terms = [term.unfold() for term in step.terms]
+        terms = terms if step.up_to is None else list(map(step.up_to, terms))
+        return all(map(step.order, terms, terms[1:]))
 
     __str__ = testable.Inequation.__str__
 
@@ -1080,6 +1110,3 @@ class Equation[category](testable.Equation, Inequation):
 
     __eq__ = testable.Equation.__eq__
     __hash__ = testable.Equation.__hash__
-
-    def __bool__(self):
-        return testable.Equation.__bool__(self)

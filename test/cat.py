@@ -697,6 +697,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
     "{cat,markov}.Sum": "c((box(c, x, y, v), ))",
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
+    "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
+    'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
     "peirce.alpha.Box": 'c("f", data=v)',
     "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
     "peirce.alpha.Cut": 'c(c.ar.Box("f", c.ob.id(sys.modules['
@@ -798,8 +800,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '.Box("p"), A.Box("q"), is_dagger=True)',
     "peirce.alpha.Erase":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
-    "peirce.alpha.Insert":
-    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "peirce.beta.Extend": 'c((P := sys.modules["discopy.peirce.beta"])'
     '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
     "braided.Slide":
@@ -934,9 +934,9 @@ BROKEN = {
         "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchange "
         "braided.{Slide,Unbraid} "
         "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate} peirce.beta.Extend":
+        "peirce.alpha.{DoubleCut,Erase,Iterate} peirce.beta.Extend":
         "a rewrite has no tree yet, see next#856",
-        "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
+        "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",

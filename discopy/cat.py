@@ -710,6 +710,23 @@ class Arrow(
             f"sum {dom} -> {cod}", cls,
             lambda arrows: sum(arrows, cls.zero(dom, cod)))
 
+    def unfold(self) -> Arrow:
+        """
+        The arrow with each :class:`FunctorBox` inside it replaced by the
+        image of its arg, see :meth:`FunctorBox.unfold`, the arrow itself
+        when it has none.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert (f >> F.box(f, name="F")).unfold() == f >> f >> f
+        >>> assert f.unfold() is f
+        """
+        inside = [box.unfold() for box in self.inside]
+        if all(new is old for new, old in zip(inside, self.inside)):
+            return self
+        return self.id(self.dom).then(*inside)
+
     def bubble(self, *args, **kwargs) -> "Box":
         """
         The box with this arrow and some others as ``args``, i.e. an operator
@@ -1034,6 +1051,21 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
             raise ValueError(messages.NO_COMMON_BOUNDARY.format(
                 attr, ", ".join(map(repr, values))))
         return values[0]
+
+    def unfold(self) -> Box:
+        """
+        The box with its args unfolded, see :meth:`Arrow.unfold`, the box
+        itself when they are.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert F.box(f).bubble().unfold() == (f >> f).bubble()
+        """
+        args = tuple(arg.unfold() for arg in self.args)
+        if all(new is old for new, old in zip(args, self.args)):
+            return self
+        return self.rebuild(args=args)
 
     @property
     def arg(self):
@@ -1830,6 +1862,7 @@ which JSON cannot hold.
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
         if isinstance(other, Box) and other.args\
+                and not isinstance(other, FunctorBox)\
                 and hasattr(self.cod, other.method):
             dom, cod = map(self, (other.dom, other.cod))
             if other.method == "bubble" and issubclass(self.cod, Arrow):
@@ -1861,6 +1894,21 @@ which JSON cannot hold.
         for box in other.inside:
             result = result >> self(box)
         return result
+
+    def box(self, arrow: Arrow, name="") -> FunctorBox:
+        """
+        The :class:`FunctorBox` of this functor around an arrow, a box of the
+        codomain category.
+
+        Parameters:
+            arrow : The arrow inside the box.
+            name : The name of the functor, drawn on the box.
+
+        >>> X = Ob("X")
+        >>> F = Functor({X: X}, {})
+        >>> assert F.box(Arrow.id(X), name="F").unfold() == Arrow.id(X)
+        """
+        return self.cod.FunctorBox(self, arrow, name=name)
 
     def image(self, box: Box) -> Arrow:
         """
@@ -1910,6 +1958,8 @@ which JSON cannot hold.
         ...
         KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
         """
+        if isinstance(generator, FunctorBox):
+            raise KeyError(generator)
         if isinstance(generator, Box):
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
@@ -2069,6 +2119,102 @@ class Transformation(Category[Functor, "Transformation"]):
         return factory_name(type(self)) + (
             f"(components={self.components}, "
             f"dom={self.dom!r}, cod={self.cod!r})")
+
+
+@Arrow.factory
+class FunctorBox(Box):
+    """
+    A functor box ``F[f]``, the box with an arrow ``f`` inside it labelled by
+    a functor ``F``, from ``F(f.dom)`` to ``F(f.cod)``: the syntax of applying
+    ``F`` to ``f`` without applying it, which :meth:`unfold` does, see
+    :cite:t:`Mellies06`. The arrow inside may live in another category than
+    the box, the codomain of ``F``. An equation compares its terms unfolded,
+    see :class:`~discopy.rewrite.Inequation`, so the image of an arrow under
+    a functor is a true equation ``F[f] = F(f)``.
+
+    A functor ``G`` sends a functor box where its ``ar_map`` sends it, which
+    decides what happens to the arrow inside: there is no default, as ``G``
+    need not apply to the category inside. A box that is the syntax of an
+    operation that is no functor, e.g. the cut of
+    :class:`~discopy.peirce.alpha.Cut`, has no ``functor`` and is its own
+    unfolding. A contravariant box, e.g. the cut, reverses what happens
+    inside it, see :meth:`~discopy.rewrite.Rewrite.bubble`.
+
+    Parameters:
+        functor : The functor ``F``.
+        arg : The arrow ``f`` inside the box.
+        name : The name of the functor, drawn on the box.
+        is_dagger : Whether the box is reversed.
+
+    Example
+    -------
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+    >>> box = F.box(f, name="F")
+    >>> print(box, "|", box.dom, "->", box.cod, "|", box.unfold())
+    F[f] | Y -> X | f[::-1]
+    >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
+
+    A functor sends it where its ``ar_map`` does, and nowhere by default:
+
+    >>> G = Functor({X: X, Y: Y}, {box: f[::-1]})
+    >>> assert G(box) == f[::-1]
+    >>> try:
+    ...     Functor({X: X, Y: Y}, {})(box)
+    ... except KeyError:
+    ...     print("no default")
+    no default
+    """
+    serialised_attrs = ("functor", "arg", "*", "name", "is_dagger")
+    functor: Functor | None = None
+    """ The functor ``F`` of the box, ``None`` for an operation. """
+    is_contravariant = False
+    """ Whether the box reverses what happens inside it. """
+
+    def __new__(cls, *_, **__):
+        return object.__new__(cls)
+
+    def __init__(self, functor: Functor, arg: Arrow, *, name="",
+                 is_dagger=False):
+        dom, cod = functor(arg.dom), functor(arg.cod)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        self.functor = functor
+        vars(self)["drawing_name"] = name
+        super().__init__(name, dom, cod, is_dagger=is_dagger, args=(arg, ))
+
+    def unfold(self) -> Arrow:
+        """ The image ``F(f)`` of the arg, reversed if the box is. """
+        if self.functor is None:
+            return super().unfold()
+        image = self.functor(self.arg.unfold())
+        return image.dagger() if self.is_dagger else image
+
+    def rebuild(self, **changes) -> FunctorBox:
+        """ The box with some fields changed, its one arg as ``arg``. """
+        if "args" in changes:
+            changes["arg"], = changes.pop("args")
+        for attr in ("dom", "cod", "data", "method"):
+            changes.pop(attr, None)
+        return super().rebuild(**changes)
+
+    def dagger(self) -> FunctorBox:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def __hash__(self):
+        """
+        The hash of the name, boundary and arg, as a functor need not be
+        hashable.
+
+        >>> X = Ob("X")
+        >>> F = Functor({X: X}, {})
+        >>> assert hash(F.box(Arrow.id(X))) == hash(F.box(Arrow.id(X)))
+        """
+        return hash((self.name, self.dom, self.cod, self.arg, self.is_dagger))
+
+    def __str__(self):
+        return f"{self.name}[{self.arg}]" + (
+            "[::-1]" if self.is_dagger else "")
 
 
 Ob.Equation = AbstractEquation

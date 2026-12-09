@@ -230,6 +230,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    def tuple_equation(self, *terms):
+        """
+        The equation of tuples of terms, unchecked, Lean comparing tuples
+        component by component.
+
+        Example
+        -------
+        >>> from discopy.abc import Category
+        >>> assert Symbolic(Category).tuple_equation((1, 2), (1, 2))\\
+        ...     == Equation((1, 2), (1, 2))
+        """
+        return Equation(*terms)
+
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)

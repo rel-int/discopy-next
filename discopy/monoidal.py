@@ -2077,6 +2077,33 @@ instead.
         layer = cls.Layer(*inside, dom[position:])
         return cls((layer, ), layer.dom, layer.cod)
 
+    def unfold(self) -> Diagram:
+        """
+        The diagram with each :class:`~discopy.cat.FunctorBox` replaced by
+        the image of its arg, see :meth:`~discopy.cat.Arrow.unfold`, one box
+        a layer, the diagram itself when it has none.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor(lambda x: x @ x, {f: f @ f})
+        >>> assert (X @ F.box(f) >> f @ X @ X).unfold()\\
+        ...     == X @ f @ X >> X @ X @ f >> f @ X @ X
+        >>> assert f.unfold() is f
+        """
+        dom, layers = self.encode()
+        unfolded = [[(box.unfold(), offset) for box, offset in layer]
+                    for layer in layers]
+        if all(new is old for layer, new_layer in zip(layers, unfolded)
+               for (old, _), (new, _) in zip(layer, new_layer)):
+            return self
+        result = self.id(dom)
+        for layer in unfolded:
+            for box, offset in layer:
+                cod = result.cod
+                result = result >> cod[:offset] @ box\
+                    @ cod[offset + len(box.dom):]
+        return result
+
     def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
         """
         Called before :meth:`Diagram.draw`, with the class of the
@@ -3705,10 +3732,8 @@ class Functor(cat.Functor):
     >>> assert F(F(f0)) == f0
     >>> assert F(f0 @ f1) == f1 @ f0
     >>> assert F(f0 >> f0[::-1]) == f1 >> f1[::-1]
-    >>> source, target = f0 >> f0[::-1], F(f0 >> f0[::-1])
-
-    >>> from discopy.drawing import side_by_side
-    >>> side_by_side(source, target, symbol="$\\\\mapsto$").draw(
+    >>> source = f0 >> f0[::-1]
+    >>> Equation(F.box(source, name="F"), F(source)).draw(
     ...     doctest="docs/_static/monoidal/functor-example.svg")
 
     .. image:: /_static/monoidal/functor-example.svg
@@ -3873,6 +3898,7 @@ class Functor(cat.Functor):
                 self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping else self.ar_map[other]
         if isinstance(other, Box) and other.args\
+                and not isinstance(other, cat.FunctorBox)\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             fields = other.fields()
             kept = {

@@ -184,14 +184,14 @@ def test_diagram_agrees_with_its_formula():
 
 
 def entails(M, rewrite):
-    return all((M(layer.dom).array <= M(layer.cod).array).all()
+    F = M.functor()
+    return all((F(layer.dom).array <= F(layer.cod).array).all()
                for layer in rewrite.inside)
 
 
 white_graphs = [p, q, p @ ~q, ~(p @ q), ~~p, Id(Ty())]
-inferences = [DoubleCut(d) for d in white_graphs + [
-    d.negative() for d in white_graphs]] + [Erase(d) for d in white_graphs]\
-    + [Insert(d.negative()) for d in white_graphs] + [
+graphs = white_graphs + [d.negative() for d in white_graphs]
+inferences = [DoubleCut(d) for d in graphs] + [Erase(d) for d in graphs] + [
         Iterate(d, e) for d in white_graphs for e in white_graphs[:4]] + [
         Iterate(d.negative(), e.negative()) for d in white_graphs[:3]
         for e in white_graphs[:3]]
@@ -207,29 +207,27 @@ def test_inferences_are_sound():
             assert entails(M, step.whisker(left=side, right=side)), step
             if step.dom.colour == black:
                 assert entails(M, step.bubble()), step
-            if not isinstance(step, (Erase, Insert)):
+            if not isinstance(step, Erase):
                 assert M(step.dom) == M(step.cod), step
                 assert entails(M, step.dagger()), step
 
 
-def test_negative_reverses():
+def test_the_cut_reverses():
     for step in inferences:
         negative = step.negative()
         assert (negative.dom, negative.cod) == (
-            step.cod.negative(), step.dom.negative())
+            step.dom.negative(), step.cod.negative())
         assert negative.negative() == step
         assert ((~step).dom, (~step).cod) == (~step.cod, ~step.dom)
 
 
-def test_erase_and_insert_by_region():
-    with raises(AxiomError):
-        Erase(p.negative())
-    with raises(AxiomError):
-        Insert(p)
+def test_insert_is_erase_seen_through_the_cut():
     assert Erase(p).dagger().symbols == (">=", )
     assert Erase(p).dagger().cod == p and Erase(p).dagger().dagger() == Erase(p)
-    assert Insert(p.negative()).dagger().dom == p.negative()
-    assert Erase(p).negative() == Insert(p.negative())
+    assert Erase(p).negative() == Erase(p.negative())
+    insert = Erase(p.negative()).whisker(left=q.negative()).bubble()
+    assert (insert.dom, insert.cod) == (~q, ~(q @ p))
+    assert insert.captions == ["Insert"]
     assert (Erase(q).whisker(left=p).dom, Erase(q).whisker(left=p).cod)\
         == (p @ q, p)
 
@@ -246,8 +244,8 @@ def test_reversible_inferences():
 def test_deep_inference():
     step = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
     layer, = step.inside
-    assert layer.steps == (DoubleCut(q.negative()), )
-    assert (step.dom, step.cod) == (~(p @ ~~q), ~(p @ q))
+    assert layer.steps == (DoubleCut(q.negative(), is_dagger=True), )
+    assert (step.dom, step.cod) == (~(p @ q), ~(p @ ~~q))
     assert layer.frame(0) == step.dom.to_drawing()
     assert layer.frame(1) == step.cod.to_drawing()
     assert len(step.frames(2)) >= 3
