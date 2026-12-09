@@ -51,3 +51,8 @@ does, on a layer with several boxes when `i = j`.
 DisCoLean now uses DisCoPy's names, e.g. `to_staircases`, `normal_form` and
 `boxes_and_offsets`, and indents the namespaces of classes and data
 structures.
+DisCoLean gains a blueprint of the architecture of a level,
+`DisCoLean/Architecture.lean`, and the theory it rests on in
+`DisCoLean/Mathlib/CategoryTheory/Extrinsic/`: categories presented by raw
+arrows, a typing judgement and a relation, the categories of Mathlib they
+present, and coherence as an equivalence of categories.

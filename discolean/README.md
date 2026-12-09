@@ -336,6 +336,34 @@ model diamonds and typed normalisation. These are interface and computation
 checks, not proofs of normalisation or coherence. No new scaffold theorem
 has been added to the audited `Statements` surface.
 
+## The architecture of a level
+
+[`DisCoLean/Architecture.lean`](DisCoLean/Architecture.lean) is the blueprint
+every level of the hierarchy is to follow, worked on `monoidal` and built
+with the library. It keeps theory and implementation apart. The theory is
+[`DisCoLean/Mathlib/CategoryTheory/Extrinsic/`](DisCoLean/Mathlib/CategoryTheory/Extrinsic/),
+independent of DisCoPy and proved with no `sorry`: an `ExtrinsicCategory` is
+raw arrows with a typing judgement and laws up to a `Setoid`, `Extrinsic.Cat`
+is the `Category` of Mathlib it presents, a `MonoidalCategory` when the
+arrows tensor, an `ExtrinsicFunctor` presents a functor and one with an
+`Inverse` up to the relations an equivalence of categories, and
+`Extrinsic.Normalising` is a normal form that decides the relation. The
+quotient appears there alone. The implementation is Python's `Layer` and
+`Diagram`, raw and written once over the plumbing of a level, a monoid over
+the types.
+
+A level has eight parts: its `Signature`; its `Term`, the free category as
+theory, with a constructor for each rule and a relation with one for each
+axiom; `Free.lift`, Python's `Functor`; the data structure with its
+`Plumbing`; its inductive `Typing` with a checker; its `Congruence`, the
+steps it compares diagrams up to, with the laws of a monoidal category proved
+once for every level from the interchange step; its coherence, an inverse
+`quote` of `eval`, so that `Free S ≌ Diagram S`; and its normal form. The
+blueprint states all of them for `monoidal` and proves the typing lemmas by
+induction on derivations; the laws and the coherence are `sorry`, each with
+the induction it is by. The files of `DisCoLean/Monoidal/` have not migrated
+to it yet.
+
 ## General interfaces and proof migration
 
 The general boundary family and hom wrapper live under

@@ -1,4 +1,5 @@
 import DisCoLean.ABC
+import DisCoLean.Architecture
 import DisCoLean.Balanced
 import DisCoLean.Braided
 import DisCoLean.Cat
