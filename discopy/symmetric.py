@@ -652,8 +652,9 @@ class Permutation(Structural, Diagram.Box):
         if len(swaps) != 1:
             return rails(swaps)
         i = next(i for i, j in enumerate(self.perm) if i != j)
-        swap = self.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-        return rails(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
+        braid = rails.cod.DualRailBraid(
+            rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
+        return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
 
     @property
     def premises(self) -> dict:
@@ -807,8 +808,6 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
 
     def to_swaps(self):
         return self
-
-    to_rails = balanced.Diagram.Box.to_rails
 
     def to_drawing(self):
         return Diagram.Box.to_drawing(self)

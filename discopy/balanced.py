@@ -160,9 +160,12 @@ class Diagram(braided.Diagram, BalancedCategory):
         """
         The dual rail encoding of the category, a functor to itself doubling
         every object into the two rails of a ribbon, see :func:`double_rail`,
-        every box into its :meth:`Box.to_rails`, e.g. a :class:`Braid` into a
-        single :class:`DualRailBraid` crossing two ribbons as a whole, and a
-        plumbing box into the dual rail of its generators.
+        every box into the ``DualRail`` factory named after its class or the
+        first of its bases that has one, on the rails of its fields, e.g. a
+        :class:`Braid` into a single :class:`DualRailBraid` crossing two
+        ribbons as a whole, else into a box of the same name on its rails. A
+        plumbing box goes to the dual rail of its generators, unless it gives
+        its own image with ``to_rails``.
 
         It sends a braid or a twist to a box rather than to the same structure,
         so it is a monoidal functor and not a balanced one, which its maps
@@ -181,6 +184,8 @@ class Diagram(braided.Diagram, BalancedCategory):
         >>> X, Y = map(Ty, "XY")
         >>> F, G = Diagram.DualRail(), Diagram.DualRail(colour="red")
         >>> assert F(Braid(X, Y)) == DualRailBraid(F(X), F(Y))
+        >>> assert F(Twist(X)) == DualRailTwist(F(X))
+        >>> assert F(Box("f", X, Y)) == Box("f", F(X), F(Y))
         >>> f = Braid(X, Y) >> Twist(Y) @ X
         >>> assert (F >> G)(f) == G(F(f)) and len(G(F(X))) == 4
         """
@@ -190,11 +195,22 @@ class Diagram(braided.Diagram, BalancedCategory):
         if issubclass(level, FeedbackCategory):
             from discopy.feedback import Functor as functor
 
+        def image(box) -> monoidal.Diagram:
+            if hasattr(box, "to_generators"):
+                return rails(box.to_generators())
+            if hasattr(box, "to_rails"):
+                return box.to_rails(rails)
+            fields = (getattr(box, attr) for attr in box.serialised_attrs)
+            for base in type(box).__mro__:
+                if hasattr(level, factory := "DualRail" + base.__name__):
+                    return getattr(level, factory)(*(
+                        rails(x) if isinstance(x, monoidal.Ty) else x
+                        for x in fields))
+            return level.Box(box.name, rails(box.dom), rails(box.cod),
+                             is_dagger=box.is_dagger)
         rails = functor(
             ob_map=lambda x: level.ob(*double_rail(x, width, colour).inside),
-            ar_map=lambda box: rails(box.to_generators())
-            if hasattr(box, "to_generators") else box.to_rails(rails),
-            dom=level, cod=level)
+            ar_map=image, dom=level, cod=level)
         return rails
 
     @classmethod
@@ -243,40 +259,9 @@ class Diagram(braided.Diagram, BalancedCategory):
 
         .. image:: /_static/balanced/twist_dual_rail.svg
         """
-        return self if width == 0 else self.DualRail(width, colour)(self)
-
-
-@Diagram.extend
-class Box:
-    """
-    A box of balanced diagrams, which a dual rail encoding sends to a box
-    on its rails, see :meth:`to_rails`.
-
-    >>> f = Box("f", Ty("X"), Ty("Y"))
-    >>> assert f.to_braided() == f.to_rails(Diagram.DualRail())
-    """
-    # pylint: disable=no-member  # a mixin of each level's Box
-    def to_rails(self, rails: monoidal.Functor) -> Diagram:
-        """
-        The image of a box under a dual rail encoding :meth:`Diagram.DualRail`:
-        the ``DualRail`` factory named after its class or the first of its
-        bases that has one, on the rails of its fields, else a box of the same
-        name on its rails.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> rails = Diagram.DualRail()
-        >>> assert rails(Braid(X, Y)) == DualRailBraid(rails(X), rails(Y))
-        >>> assert rails(Twist(X)) == DualRailTwist(rails(X))
-        >>> assert rails(Box("f", X, Y)) == Box("f", rails(X), rails(Y))
-        """
-        fields = (getattr(self, attr) for attr in self.serialised_attrs)
-        for base in type(self).__mro__:
-            if hasattr(rails.cod, factory := "DualRail" + base.__name__):
-                return getattr(rails.cod, factory)(*(
-                    rails(x) if isinstance(x, monoidal.Ty) else x
-                    for x in fields))
-        return rails.cod.Box(self.name, rails(self.dom), rails(self.cod),
-                             is_dagger=self.is_dagger)
+        width = config.DRAWING_DEFAULT["ribbon_width"]\
+            if width is None else width
+        return self if not width else self.DualRail(width, colour)(self)
 
 
 @Diagram.factory
