@@ -140,10 +140,6 @@ class Function(
         .currying_naturality_right.extensionally()
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry\
         .extensionally()
-    exponential_symmetry_left = ClosedSymmetricCategory\
-        .exponential_symmetry_left.extensionally()
-    exponential_symmetry_right = ClosedSymmetricCategory\
-        .exponential_symmetry_right.extensionally()
 
     joining = TracedCategory.joining.failing(
         messages.SEEDED_TRACE)

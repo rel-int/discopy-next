@@ -1538,11 +1538,8 @@ for name in (
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
-for name in (
-        "currying_symmetry", "exponential_symmetry_left",
-        "exponential_symmetry_right"):
-    setattr(Compact, name, getattr(CompactCategory, name).inapplicable(
-        messages.PAIR_LENGTH))
+Compact.currying_symmetry = CompactCategory.currying_symmetry.inapplicable(
+    messages.PAIR_LENGTH)
 
 Compact[compact.Diagram].dagger_involution_rigid\
     = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)

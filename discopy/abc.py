@@ -3300,6 +3300,9 @@ class ClosedSymmetricCategory[
         The isomorphism ``base << exponent -> exponent >> base`` from the
         left exponential to the right, or its inverse when ``left=False``:
         the curry on one side of the evaluation on the other after a swap.
+        That the two are inverse follows from the currying laws of
+        :class:`ClosedMonoidalCategory` and the naturality of the swap, so
+        no law of its own states it.
 
         Parameters:
             base : The base of the exponentials.
@@ -3319,28 +3322,6 @@ class ClosedSymmetricCategory[
                     >> cls.ev(base, exponent)).curry(n, left=False)
         return (cls.swap(exponent >> base, exponent)
                 >> cls.ev(base, exponent, left=False)).curry(n)
-
-    @axiom
-    def exponential_symmetry_left[Y: Obj[C0], E: Obj[C0]](
-            cls, base: Var[C0, Y], exponent: Var[C0, E]
-    ) -> Equation[Hom[C1, Over[Y, E], Over[Y, E]]]:
-        """ The swap of exponentials and its inverse compose to the identity
-        on the left exponential. """
-        return cls.Equation(
-            cls.exponential_swap(base, exponent)
-            >> cls.exponential_swap(base, exponent, left=False),
-            cls.id(base << exponent))
-
-    @axiom
-    def exponential_symmetry_right[Y: Obj[C0], E: Obj[C0]](
-            cls, base: Var[C0, Y], exponent: Var[C0, E]
-    ) -> Equation[Hom[C1, Under[E, Y], Under[E, Y]]]:
-        """ The swap of exponentials and its inverse compose to the identity
-        on the right exponential. """
-        return cls.Equation(
-            cls.exponential_swap(base, exponent, left=False)
-            >> cls.exponential_swap(base, exponent),
-            cls.id(exponent >> base))
 
     @axiom
     def currying_symmetry[Γ: Obj[C0], E: Obj[C0], Z: Obj[C0]](
