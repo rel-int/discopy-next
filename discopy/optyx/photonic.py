@@ -426,17 +426,23 @@ class AbstractGate(Channel, ABC):
 
     def __init__(
         self,
-        dom: int,
-        cod: int,
+        dom: int | channel.Ty,
+        cod: int | channel.Ty,
         name: str,
-        data=None
+        data=None,
+        **params
     ):
 
         self.dtype = Expr if self._contains_expr(data) else complex
         self.data = data
+        dom, cod = (
+            x if isinstance(x, channel.Ty) else qmode ** x for x in (dom, cod))
         super().__init__(
             name,
-            self._normal_form(dom, cod)
+            self._normal_form(len(dom), len(cod)),
+            dom=dom,
+            cod=cod,
+            **params
         )
         self.data = data
 
@@ -524,12 +530,15 @@ class AbstractGate(Channel, ABC):
 
 class Gate(AbstractGate):
     """
-    Unitary LO gate in a diagram.
+    Unitary LO gate in a diagram, its constructor taking its fields: its
+    matrix, its domain and codomain, as numbers of modes or as types, e.g.
+    delayed ones, its name and its data. Its delay is the gate on the delayed
+    types, its dagger and conjugate delayed as it is (next#992).
 
     Parameters:
-        array : Unitary matrix (not checked on initialisation)
-        dom : int
-        cod : int
+        matrix : Unitary matrix (not checked on initialisation)
+        dom : int | channel.Ty
+        cod : int | channel.Ty
         name : str
 
     Example
@@ -539,42 +548,56 @@ class Gate(AbstractGate):
     >>> assert np.allclose(
     ...     (HBS.dagger() >> HBS).to_path().eval(2).array,
     ...                 diagram.Id(diagram.Mode(2)).to_path().eval(2).array)
+    >>> from discopy import optyx
+    >>> assert HBS.delay().dom == HBS.dom.delay()
+    >>> assert HBS.delay().dagger() == HBS.dagger().delay()
+    >>> assert eval(repr(HBS.delay())) == HBS.delay()
     """
 
     # pylint: disable=too-many-positional-arguments
     def __init__(
         self,
         matrix,
-        dom: int,
-        cod: int,
+        dom: int | channel.Ty,
+        cod: int | channel.Ty,
         name: str,
         data=None
     ):
-        self._matrix = np.asanyarray(matrix)
+        self.matrix = np.asanyarray(matrix)
         super().__init__(dom, cod, name, data=data)
 
     def _compute_array(self):
-        return self._matrix
+        return self.matrix
 
     def __repr__(self):
+        if self.time_step:
+            return super().__repr__()
+        dom, cod = (len(x) if x == qmode ** len(x) else repr(x)
+                    for x in (self.dom, self.cod))
         data = "" if self.data is None\
             else f", data={repr_nonfinite(self.data)}"
         array = repr_nonfinite(self.array.tolist())
         return f"{factory_name(type(self))}({array}, "\
-            f"{len(self.dom)}, {len(self.cod)}, {self.name!r}{data})"
+            f"{dom}, {cod}, {self.name!r}{data})"
 
     def to_tree(self) -> dict:
-        return {**super().to_tree(), "array": self.array.tolist()}
+        return {**super().to_tree(), "matrix": self.array.tolist()}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(
-            tree["array"],
-            len(from_tree(tree["dom"])),
-            len(from_tree(tree["cod"])),
-            tree["name"],
-            data=tree.get("data"),
-        )
+        """
+        The gate of a tree, its matrix under :code:`array` in a tree from
+        before next#992.
+
+        >>> from discopy.utils import dumps, loads
+        >>> gate = Gate([[0, 1], [1, 0]], 2, 2, "X").delay()
+        >>> assert loads(dumps(gate)) == gate
+        >>> tree = gate.to_tree() | {"array": gate.to_tree().pop("matrix")}
+        >>> assert Gate.from_tree(tree) == gate
+        """
+        tree = dict(tree)
+        return super().from_tree(
+            tree | {"matrix": tree.pop("array", tree.get("matrix"))})
 
     def lambdify(self, *symbols, **kwargs):
         if not self.free_symbols & set(symbols):
@@ -582,29 +605,23 @@ class Gate(AbstractGate):
         matrix = lambdify(symbols, self.array.tolist(), **kwargs)
         data = (lambda *xs: None) if self.data is None \
             else lambdify(symbols, self.data, **kwargs)
-        return lambda *xs: Gate(
-            matrix(*xs), len(self.dom), len(self.cod), self.name, data(*xs))
+        return lambda *xs: Gate.construct(self.fields(
+            matrix=matrix(*xs), data=data(*xs)))
 
     def dagger(self):
-        return Gate(
-            np.conjugate(self.array.T),
-            len(self.cod),
-            len(self.dom),
-            self.name,
-            self.data
-        )
+        return Gate.construct(self.fields(
+            matrix=np.conjugate(self.array.T), dom=self.cod, cod=self.dom))
 
     def conjugate(self):
         """
-        Conjugate defined on the underlying matrix.
+        Conjugate defined on the underlying matrix, on the same types.
+
+        >>> from discopy.optyx.channel import mode
+        >>> gate = Gate([[0, 1j], [1, 0]], mode ** 2, mode ** 2, "G")
+        >>> assert gate.conjugate().dom == gate.dagger().cod == mode ** 2
+        >>> assert gate.delay().conjugate() == gate.conjugate().delay()
         """
-        return Gate(
-            np.conjugate(self.array),
-            len(self.dom),
-            len(self.cod),
-            self.name,
-            self.data
-        )  # pragma: no cover
+        return Gate.construct(self.fields(matrix=np.conjugate(self.array)))
 
 
 class Phase(AbstractGate):
@@ -652,13 +669,13 @@ class Phase(AbstractGate):
         )
 
     def dagger(self):
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
 
 class NumOp(Channel):
@@ -733,19 +750,20 @@ class BBS(AbstractGate):
     serialised_attrs = (
         "bias", "is_conj", "dom", "cod", "is_dagger", "time_step")
 
-    def __init__(self, bias, is_conj=False):
-        self.bias = bias
-        self.is_conj = is_conj
+    def __init__(self, bias, is_conj=False, is_dagger=False):
+        self.bias, self.is_conj, self.is_dagger = bias, is_conj, is_dagger
         super().__init__(
             2, 2,
             f"BBS({bias})",
-            data=bias
+            data=bias,
+            is_dagger=is_dagger,
         )
 
     def _compute_array(self):
         module = self.module
-        sin = module.sin((0.25 + self.bias) * np.pi)
-        cos = module.cos((0.25 + self.bias) * np.pi)
+        bias = 0.5 - self.bias if self.is_dagger else self.bias
+        sin = module.sin((0.25 + bias) * np.pi)
+        cos = module.cos((0.25 + bias) * np.pi)
         if self.is_conj:
             array = [-1j * cos, sin, sin, -1j * cos]
         else:
@@ -754,17 +772,30 @@ class BBS(AbstractGate):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj
-        )
+            lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj,
+            self.is_dagger)
 
     def dagger(self):
-        return BBS(0.5 - self.bias, self.is_conj)
+        """
+        The beam splitter with :code:`is_dagger` flipped, its array that of
+        the bias :code:`0.5 - bias`, so that the dagger of a dagger is the
+        beam splitter it started from.
+
+        >>> BS = BBS(0)
+        >>> assert BS.dagger().dagger() == BS
+        >>> assert np.allclose(BS.dagger().array, BBS(0.5).array)
+        >>> assert BS.delay().dagger() == BS.dagger().delay()
+        """
+        return self.rebuild(is_dagger=not self.is_dagger)
 
     def conjugate(self):
         """
-        Conjugate defined on the underlying matrix.
+        Conjugate defined on the underlying matrix, delayed as the beam
+        splitter is.
+
+        >>> assert BBS(.3).delay().conjugate() == BBS(.3).conjugate().delay()
         """
-        return BBS(self.bias, not self.is_conj)
+        return self.rebuild(is_conj=not self.is_conj)
 
 
 class TBS(AbstractGate):
@@ -866,11 +897,12 @@ class TBS(AbstractGate):
         """
         Conjugate defined on the underlying matrix.
         """
-        return TBS(self.theta, self.is_gate_dagger, not self.is_conj)
+        return TBS(self.theta, self.is_gate_dagger, not self.is_conj).delay(
+            self.time_step or 0)
 
     def dagger(self):
         return TBS(self.theta, is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
 
 class MZI(AbstractGate):
@@ -981,13 +1013,15 @@ class MZI(AbstractGate):
     def dagger(self):
         return MZI(self.theta, self.phi,
                    is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return MZI(self.theta, self.phi, self.is_gate_dagger, not self.is_conj)
+        return MZI(
+            self.theta, self.phi, self.is_gate_dagger, not self.is_conj
+        ).delay(self.time_step or 0)
 
 
 def ansatz(width, depth):
@@ -1035,6 +1069,11 @@ class HadamardBS(Gate):
     An alternative version of the beam splitter
     which implements a Hadamard gate in dual rail
     encoding.
+
+    >>> from discopy import optyx
+    >>> bs = HadamardBS().delay()
+    >>> assert bs.dagger() == HadamardBS().dagger().delay()
+    >>> assert eval(repr(bs)) == bs
     """
 
     def __init__(self):
@@ -1044,12 +1083,12 @@ class HadamardBS(Gate):
         )
 
     def __repr__(self):
-        return f"{factory_name(type(self))}()"
+        return super().__repr__() if self.time_step\
+            else f"{factory_name(type(self))}()"
 
     @classmethod
     def from_tree(cls, tree: dict):
-        del tree
-        return cls()
+        return cls().delay(tree.get("time_step", 0))
 
 
 class DualRail(Channel):
@@ -1215,36 +1254,51 @@ class FusionTypeI(Diagram):
 
 class Swap(channel.Permutation):
     """
-    Swap channel of ``left`` qmodes past ``right`` qmodes.
+    Swap channel of ``left`` modes past ``right`` modes, its constructor
+    taking its fields: the two numbers of modes and the type ``typ`` of a
+    mode, :code:`qmode` or a delay of it. Its delay is the swap of the
+    delayed mode, as that of a structural box is (next#992).
 
     Example
     -------
     >>> assert Swap(2, 1).cod == Swap(1, 2).dom == qmode ** 3
     >>> assert Swap(2, 1) >> Swap(1, 2) == Swap(2, 1) >> Swap(2, 1).dagger()
+    >>> from discopy import optyx
+    >>> swap = Swap(1, 2).delay()
+    >>> assert swap.dom == Swap(1, 2).dom.delay()
+    >>> assert swap == Swap(1, 2, typ=qmode.delay())
+    >>> assert eval(repr(swap)) == swap and swap.dagger() == Swap(2, 1).delay()
     """
 
-    def __init__(self, left=1, right=1):
-        self.left, self.right = qmode**left, qmode**right
+    def __new__(cls, left=1, right=1, typ=qmode):
+        del left, right, typ
+        return super().__new__(cls)
+
+    def __init__(self, left=1, right=1, typ=qmode):
+        self.typ, self.left, self.right = typ, typ**left, typ**right
         super().__init__(self.left @ self.right, [
             *range(left, left + right), *range(left)])
 
     def __getnewargs__(self):
-        return len(self.left), len(self.right)
+        return len(self.left), len(self.right), self.typ
 
     def to_tree(self) -> dict:
+        typ = {} if self.typ == qmode else {"typ": self.typ.to_tree()}
         return {"factory": factory_name(type(self)),
-                "left": len(self.left), "right": len(self.right)}
+                "left": len(self.left), "right": len(self.right), **typ}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree["left"], tree["right"])
+        return cls(tree["left"], tree["right"],
+                   from_tree(tree["typ"]) if "typ" in tree else qmode)
 
     def dagger(self):
-        return type(self)(len(self.right), len(self.left))
+        return type(self)(len(self.right), len(self.left), self.typ)
 
     def __repr__(self):
+        typ = "" if self.typ == qmode else f", typ={self.typ!r}"
         return f"{factory_name(type(self))}"\
-            f"({len(self.left)}, {len(self.right)})"
+            f"({len(self.left)}, {len(self.right)}{typ})"
 
 
 class PhotonLoss(Channel):

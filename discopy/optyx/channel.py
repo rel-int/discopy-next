@@ -222,6 +222,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from importlib import import_module
+from inspect import signature
 from itertools import count, repeat
 import warnings
 from numbers import Integral, Real
@@ -233,7 +234,8 @@ from cotengra import (
 import numpy as np
 from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
-from discopy.abc import DelayCategory, FeedbackCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name
@@ -447,7 +449,6 @@ class Diagram(frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.OPTYX_FEEDBACK)
-    delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
 
     boundary = diagram.Diagram.boundary
     unroll = diagram.Diagram.unroll
@@ -1742,6 +1743,12 @@ class Channel(Diagram, frobenius.Box):
             dom = Ty.from_optyx(kraus.dom)
         if cod is None:
             cod = Ty.from_optyx(kraus.cod)
+        step = next(iter((dom @ cod).inside), Ob("bit")).time_step
+        if step and (kraus.dom, kraus.cod) != (
+                dom.single(), cod.single() @ env) and (
+                kraus.dom.delay(step), kraus.cod.delay(step)) == (
+                dom.single(), cod.single() @ env.delay(step)):
+            kraus, env = kraus.delay(step), env.delay(step)
         assert kraus.dom == dom.single()
         assert kraus.cod == cod.single() @ env
         self.kraus = kraus
@@ -1815,28 +1822,107 @@ class Channel(Diagram, frobenius.Box):
         bot = swap_env >> discard >> bot_perm >> bot_spiders
         return top >> self.kraus @ self.kraus.conjugate() >> bot
 
+    def rebuild(self, **changes):
+        """
+        The channel with some fields changed, its Kraus map delayed with it:
+        a constructor that takes the Kraus map is given it delayed, and one
+        that builds it from arguments of its own, at time step zero, has it
+        delayed once built (next#747).
+
+        >>> from discopy.optyx.qubits import Z
+        >>> f = Channel("f", dom=qubit, cod=bit)
+        >>> assert f.delay().kraus == f.kraus.delay()
+        >>> assert Z(1, 2).delay().kraus == Z(1, 2).kraus.delay()
+        """
+        step = changes.get("time_step", self.time_step) - self.time_step\
+            if isinstance(self.time_step, int) else 0
+        if step and "kraus" in signature(type(self).__init__).parameters:
+            changes = {"kraus": self.kraus.delay(step),
+                       "env": self.env.delay(step)} | changes
+        return super().rebuild(**changes)
+
     def dagger(self):
         """
         The adjoint of the channel as a CP map, :math:`\\rho \\mapsto
         \\sum_i K_i^\\dagger \\rho K_i`: its Kraus map is the dagger of
         the Kraus map with the environment bent back by a cap, so that it
-        is again a map to the domain and the environment.
+        is again a map to the domain and the environment. It is the channel
+        with :code:`is_dagger` flipped, so that the dagger of a dagger is the
+        channel of the same class it started from, built again from its
+        arguments when its constructor takes no Kraus map (next#810).
 
         >>> from discopy.optyx.photonic import PhotonLoss
         >>> loss = PhotonLoss(.1)
         >>> assert np.allclose(
         ...     loss.dagger().double().to_tensor().eval().array,
         ...     loss.double().dagger().to_tensor().eval().array)
+        >>> assert loss.dagger().dagger() == loss
+        >>> assert Measure(qubit).dagger().dagger() == Measure(qubit)
         """
-        kraus = self.cod.single() @ diagram.Diagram.spiders(
-            0, 2, self.env) >> self.kraus.dagger() @ self.env
-        return Channel(
-            name=self.name + ".dagger()",
-            kraus=kraus,
-            dom=self.cod,
-            cod=self.dom,
-            env=self.env,
-        )
+        if "kraus" not in signature(type(self).__init__).parameters:
+            return self.rebuild(
+                dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
+        return self.rebuild(
+            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
+            kraus=self.dagger_kraus(), env=self.env)
+
+    def dagger_kraus(self) -> diagram.Diagram:
+        """
+        The Kraus map of the dagger, see :meth:`dagger`: the dagger of the
+        Kraus map, the environment bent back by a cap.
+
+        >>> from discopy.optyx.photonic import PhotonLoss
+        >>> loss = PhotonLoss(.5)
+        >>> assert loss.dagger().kraus == loss.dagger_kraus()
+        >>> assert loss.dagger_kraus().dom == qmode.single()
+
+        It is taken at time step zero then delayed, as a box of the Kraus map
+        may dagger to a box of time step zero, e.g. a ``zw.Create``.
+
+        >>> from discopy.optyx.photonic import Create
+        >>> assert Create(1).delay().dagger() == Create(1).dagger().delay()
+        """
+        step = self.time_step or 0
+        cod, env = self.cod.single().delay(-step), self.env.delay(-step)
+        kraus = self.kraus.delay(-step).dagger()
+        return (cod @ diagram.Diagram.spiders(0, 2, env)
+                >> kraus @ env).delay(step)
+
+    @classmethod
+    def construct(cls, fields: dict):
+        """
+        The channel of some fields: one whose constructor builds its own
+        Kraus map from arguments of its own is built undaggered when it is a
+        dagger, and its map daggered once built, so that a dagger loads its
+        tree (next#731, #810). Its Kraus map, and its environment unless it
+        forwards keywords, are not passed: it derives them, e.g. a ket.
+
+        >>> from discopy.utils import dumps, loads
+        >>> assert loads(dumps(Measure(qubit).dagger())) == Measure(
+        ...     qubit).dagger()
+        """
+        takes = signature(cls.__init__).parameters
+        forwards = any(
+            param.kind == param.VAR_KEYWORD for param in takes.values())
+        derived = {"kraus"} if forwards else {"kraus", "env"}
+        fields = {key: value for key, value in fields.items()
+                  if key not in derived or key in takes}
+        dagger = fields.get("is_dagger")\
+            and "kraus" not in takes and "is_dagger" not in takes
+        box = super().construct(fields | {
+            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
+            if dagger else fields)
+        if box.time_step and "kraus" not in takes and (
+                not (box.dom @ box.cod).inside
+                or box.kraus.dom @ box.kraus.cod[:len(box.cod)]
+                != box.dom.single() @ box.cod.single()):
+            box.kraus = box.kraus.delay(box.time_step)
+            box.env = box.env.delay(box.time_step)
+        if dagger:
+            box.kraus, box.dom, box.cod, box.is_dagger = (
+                box.dagger_kraus(), box.cod, box.dom, True)
+            box.inside = (box.Layer(box, normalise=False), )
+        return box
 
     def decomp(self):
         """Image of a generator under :meth:`Diagram.decomp`."""
@@ -1967,13 +2053,13 @@ class CQMap(Diagram, frobenius.Box):
     serialised_attrs = (
         "name", "density_matrix", "dom", "cod", "is_dagger", "time_step")
 
-    def __init__(self, name, density_matrix, dom, cod):
+    def __init__(self, name, density_matrix, dom, cod, **params):
         assert isinstance(density_matrix, diagram.Diagram)
         assert density_matrix.dom == dom.double()
         assert density_matrix.cod == cod.double()
 
         self.density_matrix = density_matrix
-        super().__init__(name, dom, cod)
+        super().__init__(name, dom, cod, **params)
 
     semantic_attrs: tuple[str, ...] = ("density_matrix", )
 
@@ -2002,13 +2088,83 @@ class CQMap(Diagram, frobenius.Box):
     def double(self):
         return self.density_matrix
 
+    def rebuild(self, **changes):
+        """
+        The map with some fields changed, its density matrix delayed with
+        it, as that of a :meth:`Channel.rebuild` is (next#747).
+
+        >>> from discopy.optyx.classical import Not
+        >>> f = CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit)
+        >>> assert f.delay().density_matrix == f.density_matrix.delay()
+        >>> assert Not().delay().dom == bit.delay()
+        """
+        step = changes.get("time_step", self.time_step) - self.time_step\
+            if isinstance(self.time_step, int) else 0
+        if step and "density_matrix" in signature(
+                type(self).__init__).parameters:
+            changes = {
+                "density_matrix": self.density_matrix.delay(step)} | changes
+        return super().rebuild(**changes)
+
     def dagger(self):
-        return CQMap(
-            name=self.name + ".dagger()",
-            density_matrix=self.density_matrix.dagger(),
-            dom=self.cod,
-            cod=self.dom,
-        )
+        """
+        The map with :code:`is_dagger` flipped and its density matrix
+        daggered, so that the dagger of a dagger is the map it started from,
+        e.g. a :class:`classical.Not` (next#810).
+
+        >>> from discopy.optyx.classical import Not
+        >>> assert isinstance(Not().dagger(), Not)
+        >>> assert Not().dagger().dagger() == Not()
+        """
+        if "density_matrix" not in signature(type(self).__init__).parameters:
+            return self.rebuild(
+                dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
+        return self.rebuild(
+            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
+            density_matrix=self.dagger_density_matrix())
+
+    def dagger_density_matrix(self) -> diagram.Diagram:
+        """
+        The density matrix of the dagger, taken at time step zero then
+        delayed, as for :meth:`Channel.dagger_kraus`.
+
+        >>> from discopy.optyx.classical import Not
+        >>> assert Not().delay().dagger_density_matrix()\\
+        ...     == Not().dagger_density_matrix().delay()
+        """
+        step = self.time_step or 0
+        return self.density_matrix.delay(-step).dagger().delay(step)
+
+    @classmethod
+    def construct(cls, fields: dict):
+        """
+        The map of some fields, built undaggered and its density matrix
+        daggered once built when its constructor builds that matrix itself,
+        as for a :meth:`Channel.construct`.
+
+        >>> from discopy.optyx.classical import Not
+        >>> from discopy.utils import dumps, loads
+        >>> assert loads(dumps(Not().dagger())) == Not().dagger()
+        """
+        takes = signature(cls.__init__).parameters
+        if "density_matrix" not in takes:
+            fields = {key: value for key, value in fields.items()
+                      if key != "density_matrix"}
+        dagger = fields.get("is_dagger")\
+            and "density_matrix" not in takes and "is_dagger" not in takes
+        box = super().construct(fields | {
+            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
+            if dagger else fields)
+        if box.time_step and "density_matrix" not in takes and (
+                not (box.dom @ box.cod).inside
+                or box.density_matrix.dom @ box.density_matrix.cod
+                != box.dom.double() @ box.cod.double()):
+            box.density_matrix = box.density_matrix.delay(box.time_step)
+        if dagger:
+            box.density_matrix, box.dom, box.cod, box.is_dagger = (
+                box.dagger_density_matrix(), box.cod, box.dom, True)
+            box.inside = (box.Layer(box, normalise=False), )
+        return box
 
     def inflate(self, d):
         r"""
@@ -2097,7 +2253,8 @@ class Feedback(Diagram, frobenius.Box):
     >>> assert ladder.unroll(1).double().merge_layers()\\
     ...     == ladder.double().unroll(1).merge_layers()
     """
-    serialised_attrs = ("*args", "dom", "cod", "mem", "state", "effect")
+    serialised_attrs = (
+        "*args", "dom", "cod", "mem", "state", "effect", "left")
 
     @classmethod
     def default_state(cls, mem) -> Diagram:
@@ -2110,14 +2267,17 @@ class Feedback(Diagram, frobenius.Box):
         return Discard(mem)
 
     def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None):
+                 state=None, effect=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
         mem = arg.cod[-1:] if mem is None else mem
         dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
         cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
         if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
             raise AxiomError(
                 f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem = mem
+        self.mem, self.left = mem, left
         self.state = self.default_state(mem) if state is None else state
         self.effect = self.default_effect(mem) if effect is None else effect
         if self.state.cod != mem:
@@ -2132,11 +2292,25 @@ class Feedback(Diagram, frobenius.Box):
 
     __str__ = diagram.Feedback.__str__
     __repr__ = diagram.Feedback.__repr__
-    dagger = diagram.Feedback.dagger
+    delay = diagram.Feedback.delay
     to_drawing = diagram.Feedback.to_drawing
     to_tree = diagram.Feedback.to_tree
     from_tree = classmethod(diagram.Feedback.from_tree.__func__)
     grad = Channel.grad
+
+    def dagger(self):
+        """
+        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
+        the default state and effect, since a feedforward has neither.
+
+        >>> f = Box("f", qubit @ bit, qubit @ bit)
+        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
+        >>> assert f.feedback().dagger().dagger() == f.feedback()
+        """
+        if (self.state, self.effect) != (
+                self.default_state(self.mem), self.default_effect(self.mem)):
+            return diagram.Feedback.dagger(self)
+        return Feedforward(self.arg.dagger(), mem=self.mem)
 
     def double(self):
         """The feedback loop of the doubled diagram."""
@@ -2169,10 +2343,12 @@ class Measure(Channel):
 
     serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
 
-    def __init__(self, dom):
-        cod = Ty(*[Ob.classical[ob.name] for ob in dom.inside])
+    def __init__(self, dom, cod=None, **params):
+        cod = Ty(*[Ob(Ob.classical[ob.name], time_step=ob.time_step)
+                   for ob in dom.inside]) if cod is None else cod
         kraus = diagram.Id(dom.single())
-        super().__init__(name="Measure", kraus=kraus, dom=dom, cod=cod)
+        super().__init__(
+            name="Measure", kraus=kraus, dom=dom, cod=cod, **params)
 
     def inflate(self, d):
         r""" A specific choice of inflation for the Measure channel.
@@ -2202,7 +2378,8 @@ class Encode(Channel):
     def __init__(self,
                  dom,
                  internal_states: tuple[list[int]] = None):
-        cod = Ty(*[Ob.quantum[ob.name] for ob in dom.inside])
+        cod = Ty(*[Ob(Ob.quantum[ob.name], time_step=ob.time_step)
+                   for ob in dom.inside])
         kraus = diagram.Id(dom.single())
         if internal_states is not None:
             if not isinstance(internal_states, tuple):
@@ -2365,11 +2542,52 @@ class Feedforward(Diagram, frobenius.Feedforward):
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
 
+    As for a :class:`Feedback`, the delay is left unwritten and the memory is
+    on the right: ``arg`` goes from ``dom @ mem`` to ``cod @ mem``, and the
+    dagger is the feedback of the dagger of ``arg``.
+
     Example
     -------
     >>> assert Diagram.Feedforward is Feedforward
     >>> assert issubclass(Feedforward, frobenius.Feedforward)
+    >>> from discopy.optyx.qubits import qubit
+    >>> f = Box("f", qubit @ bit, qubit @ bit)
+    >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
+    fed_back = staticmethod(frobenius.Trace.fed_back)
+
+    def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
+        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the feedforward of a free box over an atomic memory, on the
+        right, the one side an optyx loop has.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> ff = find(Feedforward.strategy(), lambda box: True)
+        >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
+        """
+        from hypothesis import strategies as st
+
+        types = cls.ob.strategy() if types is None else types
+
+        def feedforwards(args):
+            mem, dom, cod = args
+            arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, False)
+            return cls.ar.Box.strategy(
+                types=types, dom=arg_dom, cod=arg_cod).map(
+                    lambda arg: cls(arg, mem=mem))
+
+        return st.tuples(
+            cls.atomic_strategy(types), types, types).flatmap(feedforwards)
 
 
 @Diagram.extend
@@ -2386,7 +2604,7 @@ class Functor(frobenius.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Feedback):
+        if isinstance(other, Feedback) and issubclass(self.cod, Diagram):
             return self(other.arg).feedback(
                 dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
                 state=self(other.state), effect=self(other.effect))
@@ -2394,8 +2612,11 @@ class Functor(frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph):
-    """ A hypergraph of channels, whose functor is that of channels. """
+class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+    """
+    A hypergraph of channels, whose functor is that of channels, a dagger
+    monoidal category as its subscript would be.
+    """
     functor = Functor
 
     @classmethod
@@ -2491,22 +2712,14 @@ Scalar = lambda s: Channel(  # noqa: E731
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
-        (messages.OPTYX_DELAY, (
-            "delay_unit", "delay_composition", "spider_delay")),
         (messages.CHANNEL_TREE, ("serialisation", )),
-        (messages.CHANNEL_STRING, ("str_transparency", )),
-        (messages.CHANNEL_DAGGER, (
-            "dagger_involution", "dagger_involution_traced",
-            "dagger_involution_rigid", "rotate_contravariance_rigid",
-            "adjunction_rigid", "generation"))):
+        (messages.CHANNEL_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-for reason, laws in (
-        (messages.CHANNEL_TREE, ("serialisation", )),
-        (messages.CHANNEL_DAGGER, ("dagger_involution", ))):
-    for law in laws:
-        setattr(Hypergraph, law, getattr(
-            hypergraph.Hypergraph, law).failing(reason))
+Hypergraph.serialisation = hypergraph.Hypergraph.serialisation.failing(
+    messages.CHANNEL_TREE)
+Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
+    messages.CHANNEL_STRING)
 
 
 export(__name__)

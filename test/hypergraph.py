@@ -201,6 +201,17 @@ def test_Hypergraph_rotate():
         assert graph.rotate() == box.rotate().to_hypergraph()
 
 
+def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
+    # next#989: optyx keeps its spiders as boxes, so its functor is symmetric
+    from discopy.optyx.core import diagram
+
+    x = diagram.Ty("bit")
+    f, g = diagram.Box("f", x, x @ x), diagram.Box("g", x @ x, x)
+    assert diagram.Diagram.Equation((f >> g).r, g.r >> f.r)
+    assert diagram.Diagram.Equation((f >> g).l, g.l >> f.l)
+    assert not diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
+
+
 def test_Box():
     box = Box("box", Ty("X"), Ty("Y")).to_hypergraph()
     assert box == box and box == box @ H.id() and box != 1
@@ -307,18 +318,16 @@ def test_spider_producers_and_consumers():
     f, g, h = (
         compact.Box("f", E, X), compact.Box("g", E, X), compact.Box("h", X, E))
     # A spider with two producers (f, g) and a consumer (h) is a genuine
-    # merge, not a cup, so the adjointness check should not apply even
-    # though x is not self-dual, see issue #390.
-    merge = K(E, E, (f, g, h),
-              ((), (((), (0,)), ((), (0,)), ((0,), ())), ()))
-    assert merge.spider_wires == [({0, 1}, {2})]
+    # merge, not a cup, which a compact category does not have: it is
+    # refused as such, not by the adjointness of x, see issue #390.
+    with raises(AxiomError, match="a spider with two ports"):
+        K(E, E, (f, g, h), ((), (((), (0,)), ((), (0,)), ((0,), ())), ()))
 
     # Symmetrically, a spider with a producer and two consumers is a
     # genuine copy, not a cap.
     g, h = compact.Box("g", X, E), compact.Box("h", X, E)
-    copy = K(E, E, (f, g, h),
-             ((), (((), (0,)), ((0,), ()), ((0,), ())), ()))
-    assert copy.spider_wires == [({0}, {1, 2})]
+    with raises(AxiomError, match="a spider with two ports"):
+        K(E, E, (f, g, h), ((), (((), (0,)), ((0,), ()), ((0,), ())), ()))
 
 
 def test_cups():
@@ -710,11 +719,50 @@ def test_a_spider_needs_a_category_with_spiders():
     from discopy import symmetric, compact
     from discopy.utils import AxiomError
     for module in (symmetric, compact):
-        spider = module.Hypergraph.spiders(1, 2, module.Ty("X"))
-        with raises(AxiomError, match="has no spiders"):
-            spider.make_bijective()
-    with raises(AxiomError, match="has no spiders"):
-        compact.Hypergraph.spiders(1, 2, compact.Ty("X")).to_diagram()
+        with raises(AxiomError, match="is no morphism of"):
+            module.Hypergraph.spiders(1, 2, module.Ty("X"))
+    from discopy import markov
+    with raises(AxiomError, match="each spider needs one producer"):
+        markov.Hypergraph.merge(markov.Ty("X"))
+
+
+def test_a_scalar_below_symmetric_is_planar():
+    from discopy import monoidal
+    from discopy.utils import AxiomError
+    X, Y, E = monoidal.Ty("X"), monoidal.Ty("Y"), monoidal.Ty()
+    s = monoidal.Box("s", E, X @ Y)
+    for e, wires, planar in [(monoidal.Box("e", X @ Y, E), (0, 1), True),
+                             (monoidal.Box("e", Y @ X, E), (1, 0), False)]:
+        boxes, wiring = (s, e), ((), (((), (0, 1)), (wires, ())), ())
+        if planar:
+            assert monoidal.Hypergraph(E, E, boxes, wiring).to_diagram()\
+                == s >> e
+            continue
+        with raises(AxiomError, match="it is not planar"):
+            monoidal.Hypergraph(E, E, boxes, wiring)
+
+
+def test_a_trace_below_symmetric_is_a_box():
+    from discopy import feedback
+    from discopy.utils import AxiomError
+    X, F = feedback.Ty("X"), Hypergraph[feedback.Diagram]
+    loop = feedback.Diagram.id(X).trace()
+    assert F.id(X).trace() == F.from_diagram(loop)
+    assert F.from_diagram(loop).to_diagram() == loop
+    with raises(AxiomError, match="it has a cycle and its traces are boxes"):
+        F.spiders(0, 0, X)
+
+
+def test_crossing_caps_below_symmetric_are_refused():
+    from discopy import rigid
+    from discopy.utils import AxiomError
+    X, Y, E = rigid.Ty("X"), rigid.Ty("Y"), rigid.Ty()
+    R = Hypergraph[rigid.Diagram]
+    nested = R(E, X @ Y @ Y.l @ X.l, (), ((), (), (0, 1, 1, 0)))
+    assert nested.to_diagram() == rigid.Cap(X, X.l) >> X @ rigid.Cap(
+        Y, Y.l) @ X.l
+    with raises(AxiomError, match="it is not planar"):
+        R(E, X @ Y @ X.l @ Y.l, (), ((), (), (0, 1, 0, 1)))
 
 
 def test_coloured_diagram_has_no_hypergraph():
@@ -1054,12 +1102,12 @@ def test_Rewriter_errors():
 
 
 def test_Rewriter_rules_are_rewritable():
-    from discopy import symmetric
-    X, f = symmetric.Ty("X"), symmetric.Box("f", symmetric.Ty("X"),
-                                            symmetric.Ty("X"))
+    from discopy import markov
+    X = markov.Ty("X")
+    f = markov.Box("f", X, X)
     host = (f >> f).to_hypergraph()
-    for cod, wires in [(X @ X, (1, 1)), (symmetric.Ty(), ())]:
-        rule = symmetric.Hypergraph(
+    for cod, wires in [(X @ X, (1, 1)), (markov.Ty(), ())]:
+        rule = markov.Hypergraph(
             X, cod, (f, ), ((0, ), (((0, ), (1, )), ), wires))
         with raises(AxiomError, match="not rewritable"):
             Rewriter(host).normalize((rule, rule))

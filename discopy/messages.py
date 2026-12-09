@@ -188,6 +188,15 @@ NO_BRAID_GROUP = (
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
 NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
+MERGE_IS_A_BOX = (
+    "A merge is a box of the hypergraph of a Markov category that is not a "
+    "hypergraph category, compared on the nose: a spider for both copy and "
+    "merge would prove the Frobenius law.")
+HYPERGRAPH_MARKOV_HAS_NO_DAGGER = (
+    "A hypergraph of a Markov category that is not a hypergraph category "
+    "has no dagger: the dagger of a copy, a spider, is a merge, which it "
+    "keeps as a box.")
 NOT_INVERTIBLE = "{} has no inverse, it is not sqrt(2) ** n times a phase."
 NOT_SYMMETRIC = "{} has no swaps to downgrade this map."
 NOT_MARKOV = "{} has no copy or discard."
@@ -289,28 +298,22 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")
-OPTYX_DELAY = (
-    "The delay of an optyx box with a constructor of its own raises "
-    "(next#804).")
 CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-CHANNEL_DAGGER = (
-    "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810).")
-OPTYX_ROTATE = (
-    "Rotating an optyx box rebuilds it with an is_dagger argument its "
-    "constructor does not take (next#410).")
+OPTYX_FEEDFORWARD_DAGGER = (
+    "The dagger of a core optyx feedforward is a feedback given a left "
+    "argument its constructor does not take (next#1012).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+OPTYX_TREE = (
+    "A ZW ZBox whose amplitudes are a function, e.g. ZBox(1, 2), has no "
+    "tree: JSON holds no function (next#1008).")
 OPTYX_HYPERGRAPH_STRING = (
     "The string of an optyx hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
-OPTYX_SPIDER = (
-    "An optyx diagram compares with its spiders as boxes, so the laws of "
-    "spiders, duals and traces fail (next#813).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
