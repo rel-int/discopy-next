@@ -251,6 +251,9 @@ class Box:
     """
     A box of balanced diagrams, which a dual rail encoding sends to a box
     on its rails, see :meth:`to_rails`.
+
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> assert f.to_braided() == f.to_rails(Diagram.DualRail())
     """
     # pylint: disable=no-member  # a mixin of each level's Box
     def to_rails(self, rails: monoidal.Functor) -> Diagram:
