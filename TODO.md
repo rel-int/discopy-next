@@ -26,7 +26,7 @@
 > > 7. discopy/python/additive.py:316 [cubic-dev-ai[bot]] thread-root-id=4861362396
 > > [P3] The `Divergence` message reports the fixed-point state's value, not the input. `obj` is overwritten by the `fixed_point` unpacking, so the message names the loop's output. Keep the input under a separate name and format that in the raise.
 
-- [ ] python/function.py: fixed_point raises Divergence on an iterate not equal to itself, e.g. NaN
+- [WIP] @T-751f3d98-2026-12-09 18:13 python/function.py: fixed_point raises Divergence on an iterate not equal to itself, e.g. NaN
 - [ ] python/multiplicative.py: Function.strategy on exponential boundaries
 - [ ] messages.py and python/additive.py: the Divergence message covers a fixed point stuck in the memory, and names the input
 - [ ] ADR: say what modulo hypergraphs means and why interaction.Compact is inapplicable
