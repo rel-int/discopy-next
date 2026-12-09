@@ -1442,7 +1442,7 @@ class Factory[**P, T](Declaration[P, T]):
         """
         if "category" in (param.__name__ for param in getattr(
                 self.function, "__type_params__", ())):
-            return self.function[level]
+            return self.function[level]  # ty: ignore[not-subscriptable]
         if level is self.category:
             return self.function
         if issubclass(level, self.function):
