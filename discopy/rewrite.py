@@ -764,13 +764,25 @@ h: X -> X @ X instead.
         the step is first used as a rewrite, so that an equation of a
         category whose boxes hold arrays, e.g. tensors, is no box of it
         until then.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> step = Step("s", Box("f", X, X), Box("g", X, X))
+        >>> assert step.hole.data is step and step.hole.dom == X
         """
         return self.dom.ar.Box(
             str(self), self.dom.dom, self.dom.cod, data=self)
 
     @property
     def inside(self) -> tuple[Layer, ...]:
-        """ The layers of the step, one with its :attr:`hole` by default. """
+        """
+        The layers of the step, one with its :attr:`hole` by default.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> step = Step("s", Box("f", X, X), Box("g", X, X))
+        >>> assert step.inside == (Layer(step.hole), )
+        """
         if "layers" not in vars(self):
             self.layers = (Layer[self.category](self.hole), )
         return self.layers

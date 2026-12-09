@@ -187,7 +187,11 @@ class Inequation[T]:
 
     @staticmethod
     def order(left, right) -> bool:
-        """ Whether ``left`` comes before ``right``, ``left <= right``. """
+        """
+        Whether ``left`` comes before ``right``, ``left <= right``.
+
+        >>> assert Inequation.order(1, 2) and not Inequation.order(2, 1)
+        """
         return left <= right
 
     def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
@@ -323,7 +327,11 @@ class Equation[T](Inequation[T]):
 
     @staticmethod
     def order(left, right) -> bool:
-        """ Whether ``left`` and ``right`` are equal. """
+        """
+        Whether ``left`` and ``right`` are equal.
+
+        >>> assert Equation.order(1, 1) and not Equation.order(1, 2)
+        """
         return left == right
 
 
