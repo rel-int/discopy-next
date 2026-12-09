@@ -27,7 +27,7 @@
 > > [P3] The `Divergence` message reports the fixed-point state's value, not the input. `obj` is overwritten by the `fixed_point` unpacking, so the message names the loop's output. Keep the input under a separate name and format that in the raise.
 
 - [x] python/function.py: fixed_point raises Divergence on an iterate not equal to itself, e.g. NaN
-- [WIP] @T-751f3d98-2026-12-09 18:13 python/multiplicative.py: Function.strategy on exponential boundaries
+- [x] python/multiplicative.py: Function.strategy on exponential boundaries
 - [x] messages.py and python/additive.py: the Divergence message covers a fixed point stuck in the memory, and names the input
 - [x] ADR: say what modulo hypergraphs means and why interaction.Compact is inapplicable
 - [x] changelog.d: every fragment cites next#1021, and added.md reads as two sentences
