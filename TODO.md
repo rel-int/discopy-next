@@ -28,6 +28,6 @@
 
 - [WIP] @T-751f3d98-2026-12-09 18:13 python/function.py: fixed_point raises Divergence on an iterate not equal to itself, e.g. NaN
 - [WIP] @T-751f3d98-2026-12-09 18:13 python/multiplicative.py: Function.strategy on exponential boundaries
-- [ ] messages.py and python/additive.py: the Divergence message covers a fixed point stuck in the memory, and names the input
+- [WIP] @T-751f3d98-2026-12-09 18:13 messages.py and python/additive.py: the Divergence message covers a fixed point stuck in the memory, and names the input
 - [ ] ADR: say what modulo hypergraphs means and why interaction.Compact is inapplicable
 - [ ] changelog.d: every fragment cites next#1021, and added.md reads as two sentences
