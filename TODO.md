@@ -6,5 +6,5 @@
 
 - [x] A regression test: Hypergraph[feedback.Diagram] refuses a scalar spider and its trace box round-trips
 - [x] The refusal says a traced category below symmetric keeps its traces as boxes, not that it has no trace
-- [ ] A changelog fragment
+- [x] A changelog fragment
 - [ ] daydream6728 decides whether to open a pull request
