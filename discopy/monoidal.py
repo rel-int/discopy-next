@@ -4045,15 +4045,17 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 Diagram.Rewrite = classproperty(
     lambda cls: rewrite.Rewrite[cls.ar])
+Diagram.factory(rewrite.AxiomInstance)
+Diagram.factory(rewrite.InequationInstance)
 
 
-class Interchange[category](rewrite.Law):
+class Interchange[category](rewrite.AxiomInstance):
     """
     The interchanger of a box ``top`` with a box ``bottom`` under it, which
     moves ``bottom`` above ``top``: the instance of ``bifunctoriality`` with
-    identities that :class:`Diagram` breaks, see :class:`~discopy.rewrite.Law`,
-    a step of the rewrites of the ``category``, that of ``top`` when not
-    given.
+    identities that :class:`Diagram` breaks, see
+    :class:`~discopy.rewrite.AxiomInstance`, a step of the rewrites of the
+    ``category``, that of ``top`` when not given.
 
     Parameters:
         top : The box above, i.e. before.
@@ -4073,19 +4075,21 @@ class Interchange[category](rewrite.Law):
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
     >>> assert step.dagger() == Interchange(g, f)
-    >>> print(step.law, *step.premises)
-    monoidal.Diagram.bifunctoriality Id(X) g f Id(X)
+    >>> assert isinstance(step, Diagram.AxiomInstance)
+    >>> assert step.terms == Diagram.bifunctoriality.instance(
+    ...     Diagram.id(X), g, f, Diagram.id(X)).terms[::-1]
     """
     serialised_attrs = ("top", "bottom", "left")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an interchanger is one.
+        The instances of the laws of the category, of which an
+        interchanger is one.
 
-        >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Interchange.levels(Diagram) == (Diagram.AxiomInstance, )
         """
-        return (rewrite.Step[C], )
+        return (rewrite.AxiomInstance[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -4097,12 +4101,11 @@ class Interchange[category](rewrite.Law):
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
-        identity = top.ar.id
-        rewrite.Law.__init__(
-            self, top.ar.bifunctoriality, *(
-                x if isinstance(x, Diagram) else identity(x)
-                for x in (first, second, third, fourth)),
-            sides=(1, 0) if left else (0, 1),
+        terms = top.ar.bifunctoriality.instance(*(
+            x if isinstance(x, Diagram) else top.ar.id(x)
+            for x in (first, second, third, fourth))).terms
+        rewrite.AxiomInstance.__init__(
+            self, *(terms[::-1] if left else terms),
             name=f"Interchange({top}, {bottom}"
             + (", left=True)" if left else ")"))
 

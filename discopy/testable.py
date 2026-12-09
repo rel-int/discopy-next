@@ -1047,42 +1047,36 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         """
         return self.arguments(**self.params)
 
-    def statement(self, *args, **kwargs) -> Equation:
+    def instance(self, *args, **kwargs):
         """
-        The equation the law states at the arguments, whether or not the
-        category satisfies it: that of the function it was declared with,
-        before :meth:`failing` or :meth:`modulo` wrapped it, and
-        :obj:`NotImplemented` once it is :meth:`inapplicable`.
+        The instance of the law at the arguments, whether or not the
+        category satisfies it: the equation of the function it was declared
+        with, before :meth:`failing` or :meth:`modulo` wrapped it, built by
+        the factory ``AxiomInstance`` of the category, or
+        ``InequationInstance`` for an :class:`Inequation`, a rewrite step
+        from its first term to its last, see
+        :class:`~discopy.rewrite.AxiomInstance`.
 
         >>> from discopy.monoidal import Box, Diagram, Ty
         >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> I = Diagram.id(X)
-        >>> print(Diagram.bifunctoriality.statement(I, g, f, I))
-        Equation(X @ g >> f @ X, f @ X >> X @ g)
-        """
-        if self.category is None:
-            raise TypeError(f"{self.name} is not bound to a class.")
-        return inspect.unwrap(self.function)(self.category, *args, **kwargs)
-
-    def rewrite(self, *args, **kwargs):
-        """
-        The step that rewrites one term of the law at the arguments into
-        another, the first into the last by default, see
-        :class:`~discopy.rewrite.Law`: a law applies as a rewrite of the
-        diagrams of the category that states it, broken or not.
-
-        >>> from discopy.monoidal import Box, Diagram, Ty
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Diagram.bifunctoriality.rewrite(
-        ...     Diagram.id(X), g, f, Diagram.id(X))
+        >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
+        >>> step = Diagram.bifunctoriality.instance(I, g, f, I)
         >>> print(step, "|", step.dom, "|", step.cod)
         bifunctoriality | X @ g >> f @ X | f @ X >> X @ g
         """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.rewrite import Law
-        return Law(self, *args, **kwargs)
+        if self.category is None:
+            raise TypeError(f"{self.name} is not bound to a class.")
+        equation = inspect.unwrap(self.function)(
+            self.category, *args, **kwargs)
+        if equation is NotImplemented:
+            raise TypeError(f"{self} does not apply, so has no instance.")
+        factory = self.category.InequationInstance\
+            if isinstance(equation, Inequation)\
+            else self.category.AxiomInstance
+        result = factory(*equation.terms, name=self.name)
+        if equation.up_to is not None:
+            result.up_to = equation.up_to
+        return result
 
     def canonical(self) -> Equation:
         """
@@ -1438,7 +1432,17 @@ class Factory[**P, T](Declaration[P, T]):
 
         >>> from discopy import braided
         >>> assert braided.Ty.Nat.Nat is braided.Ty.Nat
+
+        A root parametrised by its ``category`` is subscripted by the level,
+        e.g. the instances of the laws of braided diagrams:
+
+        >>> from discopy import rewrite
+        >>> assert braided.Diagram.AxiomInstance\\
+        ...     is rewrite.AxiomInstance[braided.Diagram]
         """
+        if "category" in (param.__name__ for param in getattr(
+                self.function, "__type_params__", ())):
+            return self.function[level]
         if level is self.category:
             return self.function
         if issubclass(level, self.function):

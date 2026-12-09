@@ -775,12 +775,13 @@ Rewrite = rewrite.Rewrite[Diagram]
 TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Slide[category](rewrite.Law):
+class Slide[category](rewrite.AxiomInstance):
     """
     A box slides through the braid with a wire next to it: the instance of
-    ``braid_naturality`` with an identity, see :class:`~discopy.rewrite.Law`
-    and :meth:`Diagram.naturality`, a step of the rewrites of the
-    ``category``, that of ``box`` when not given.
+    ``braid_naturality`` with an identity, see
+    :class:`~discopy.rewrite.AxiomInstance` and :meth:`Diagram.naturality`,
+    a step of the rewrites of the ``category``, that of ``box`` when not
+    given, with the braid given if any instead of that of the category.
 
     Parameters:
         box : The box that slides.
@@ -798,8 +799,8 @@ class Slide[category](rewrite.Law):
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> print(step.law, *step.premises)
-    braided.Diagram.braid_naturality Id(Z) f
+    >>> assert step.terms == Diagram.braid_naturality.instance(
+    ...     Diagram.id(Z), f).terms
     >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
@@ -807,11 +808,11 @@ class Slide[category](rewrite.Law):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a slide is one.
+        The instances of the laws of the category, of which a slide is one.
 
-        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Slide.levels(Diagram) == (Diagram.AxiomInstance, )
         """
-        return (rewrite.Step[C], )
+        return (rewrite.AxiomInstance[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -824,27 +825,12 @@ class Slide[category](rewrite.Law):
         self.box, self.wire, self.left, self.down = box, wire, left, down
         self.braid = braid
         identity = box.ar.id(wire)
-        rewrite.Law.__init__(
-            self, box.ar.braid_naturality,
-            *((identity, box) if left == down else (box, identity)),
-            sides=(0, 1) if down else (1, 0),
+        f, g = (identity, box) if left == down else (box, identity)
+        terms = box.ar.braid_naturality.instance(f, g).terms if braid is None\
+            else (f @ g >> braid(f.cod, g.cod), braid(f.dom, g.dom) >> g @ f)
+        rewrite.AxiomInstance.__init__(
+            self, *(terms if down else terms[::-1]),
             name=f"Slide({box}, {wire}{self.flags})")
-
-    def terms(self) -> tuple:
-        """
-        The terms of ``braid_naturality`` at the box and the identity of
-        the wire, with the braid given instead of that of the category.
-
-        >>> X, Y = Ty("X"), Ty("Y")
-        >>> step = Slide(Box("f", X, X), Y, braid=Braid)
-        >>> print(*step.terms(), sep=" | ")
-        Y @ f >> Braid(Y, X) | Braid(Y, X) >> f @ Y
-        """
-        if self.braid is None:
-            return super().terms()
-        f, g = self.premises
-        return (f @ g >> self.braid(f.cod, g.cod),
-                self.braid(f.dom, g.dom) >> g @ f)
 
     @property
     def flags(self) -> str:

@@ -173,7 +173,7 @@ from discopy.peirce.formula import (  # noqa: F401
     Implies, Iff, Forall, Exists, Eq)
 from discopy.tensor import Tensor
 from discopy.testable import Equation, Inequation, Testable, axiom
-from discopy.utils import AxiomError, category, export
+from discopy.utils import category, export
 
 
 class Wire(frobenius.Wire):
@@ -300,6 +300,19 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         return self.spiders(1, 2, self.dom) >> self @ other\
             >> self.spiders(2, 1, self.cod)
 
+
+for law in ("str_transparency", "yanking", "scalar_sliding"):
+    setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
+
+
+class Assertion(alpha.Assertion, Diagram):
+    """
+    The sheet of assertion of beta graphs, see :class:`alpha.Assertion`,
+    where a line of identity extends into a cut, see :meth:`extension`.
+
+    >>> x = Ty("x")
+    >>> assert Box("R", x, x).region is Assertion
+    """
     @axiom
     def extension(cls, d: Self, h: Self) -> Inequation[Self]:
         """
@@ -311,18 +324,24 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             (start >> d) @ ~(start >> h), start >> d.conjunction(~h))
 
 
-for law in ("str_transparency", "yanking", "scalar_sliding"):
-    setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
+class Denial(alpha.Denial, Diagram):
+    """
+    The region inside an odd number of cuts of beta graphs, see
+    :class:`alpha.Denial`.
 
-Diagram.extension = Diagram.extension.failing(
-    "a free diagram is no model: the law holds in every model, see Model")
+    >>> x = Ty("x")
+    >>> assert Box("R", x, x).negative().region is Denial
+    """
 
 
-class Extend(Inference):
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
+
+
+class Extend(Inference, rewrite.InequationInstance):
     """
     The extension of a line of identity into the cut beside it, from
     ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
-    :meth:`Diagram.extension`, sound in every model, see :class:`Model`.
+    :meth:`Assertion.extension`, sound in every model, see :class:`Model`.
 
     Parameters:
         diagram : The predicate ``d`` on the line, from its wire to nothing.
@@ -341,19 +360,22 @@ class Extend(Inference):
     ...         M = Model(ob={"x": n}, ar={"D": list(bits)})
     ...         assert M(step.dom).array <= M(step.cod).array
     """
-    serialised_attrs = ("diagram", "target")
+    serialised_attrs = ("diagram", "target", "*", "is_dagger")
 
-    def __init__(self, diagram: Diagram, target: Diagram):
+    def __init__(self, diagram: Diagram, target: Diagram, *,
+                 is_dagger=False):
         self.diagram, self.target = diagram, target
-        rewrite.Law.__init__(self, diagram.ar.extension, diagram, target,
-                             name=f"Extend({diagram}, {target})")
+        self.instantiate(diagram.ar.Assertion.extension, diagram, target,
+                         name=f"Extend({diagram}, {target})",
+                         is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"beta.Extend({self.diagram!r}, {self.target!r})"
+        return f"beta.Extend({self.diagram!r}, {self.target!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self):
-        """ None: an extension has no converse. """
-        raise AxiomError("An extension has no converse.")
+    def dagger(self) -> Extend:
+        return type(self)(
+            self.diagram, self.target, is_dagger=not self.is_dagger)
 
 
 @Diagram.extend

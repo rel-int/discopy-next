@@ -409,5 +409,5 @@ def test_extend_is_sound():
         for D, H in product(product((0, 1), repeat=n), repeat=2):
             M = Model(ob={"x": n}, ar={"D": list(D), "H": list(H)})
             assert (M(step.dom).array <= M(step.cod).array).all()
-    with raises(AxiomError):
-        step.dagger()
+    assert step.dagger().symbols == (">=", )
+    assert step.dagger().dagger() == step

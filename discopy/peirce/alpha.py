@@ -437,30 +437,23 @@ class Diagram(monoidal.Diagram):
         """
         return self.formula.from_diagram(self)
 
+    @property
+    def region(self) -> type[Assertion] | type[Denial]:
+        """
+        The category of the region around the diagram, :class:`Assertion`
+        for the white sheet, :class:`Denial` inside an odd number of cuts.
+
+        >>> p = Box("p")
+        >>> assert p.region is Assertion and p.negative().region is Denial
+        """
+        return self.ar.Assertion if self.colour == white else self.ar.Denial
+
     # Peirce's rules of inference, each the law of an :class:`Inference`.
     @axiom
     def double_negation(cls, d: Self) -> Equation[Self]:
         """ Two cuts with nothing between them vanish, see :class:`DoubleCut`.
         """
         return cls.Equation(~~d, d)
-
-    @axiom
-    def erasure(cls, d: Self) -> Inequation[Self]:
-        """ A graph in the white region entails the blank graph, see
-        :class:`Erase`. """
-        if d.colour != white:
-            raise AxiomError(
-                "Erase in the white region, insert in the black.")
-        return Inequation(d, d.blank(d.dom, d.cod))
-
-    @axiom
-    def insertion(cls, d: Self) -> Inequation[Self]:
-        """ The blank graph entails any graph in the black region, see
-        :class:`Insert`. """
-        if d.colour != black:
-            raise AxiomError(
-                "Insert in the black region, erase in the white.")
-        return Inequation(d.blank(d.dom, d.cod), d)
 
     @axiom
     def iteration(cls, d: Self, e: Self) -> Equation[Self]:
@@ -475,8 +468,7 @@ class Diagram(monoidal.Diagram):
         return cls.Equation(d, d.conjunction(d))
 
 
-for law in ("double_negation", "erasure", "insertion", "iteration",
-            "idempotence"):
+for law in ("double_negation", "iteration", "idempotence"):
     setattr(Diagram, law, getattr(Diagram, law).failing(
         "a free diagram is no model: the law holds in every model, "
         "see beta.Model"))
@@ -486,6 +478,51 @@ for law in ("hypergraph_identity", "hypergraph_composition",
     setattr(Diagram, law, getattr(Diagram, law).inapplicable(
         "a hypergraph or a map is symmetric, it would lose the colour of "
         "a region"))
+
+
+class Assertion(Diagram):
+    """
+    The sheet of assertion, the white region, as the category of its laws:
+    a diagram there entails another when a model reads the first as a
+    subset of the second, so that a graph may be erased, see
+    :meth:`erasure`. A cut sends it to :class:`Denial`, the order reversed:
+    the negative of an instance ``d <= e`` here is ``e' <= d'`` there, see
+    :meth:`Inference.negative`.
+
+    Its diagrams are those of :class:`Diagram`, its ``ar``, and so are the
+    instances of its laws, see :meth:`~discopy.testable.Axiom.instance`.
+
+    >>> p = Box("p")
+    >>> step = Assertion.erasure.instance(p)
+    >>> print(step, "|", step.dom, "|", step.cod.to_formula())
+    erasure | p | Top
+    >>> assert isinstance(step, Diagram.InequationInstance)
+    """
+    @axiom
+    def erasure(cls, d: Self) -> Inequation[Self]:
+        """ A graph entails the blank graph, see :class:`Erase`. """
+        return Inequation(d, d.blank(d.dom, d.cod))
+
+
+class Denial(Diagram):
+    """
+    The region inside an odd number of cuts, the black one, as the category
+    of its laws: the blank graph entails any graph there, see
+    :meth:`insertion`, being the negative of an :class:`Assertion`, where
+    the blank graph is entailed by any.
+
+    >>> p = Box("p").negative()
+    >>> step = Denial.insertion.instance(p)
+    >>> print(step, "|", step.dom.to_formula(), "|", step.cod)
+    insertion | ~Top | p
+    """
+    @axiom
+    def insertion(cls, d: Self) -> Inequation[Self]:
+        """ The blank graph entails any graph, see :class:`Insert`. """
+        return Inequation(d.blank(d.dom, d.cod), d)
+
+
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
 
 
 @Diagram.extend
@@ -618,7 +655,7 @@ got white inside white.
         return self.arg.negative().atoms()
 
 
-class Inference[category](rewrite.Law):
+class Inference[category](rewrite.AxiomInstance):
     """
     An inference of Peirce's, a step of the rewrites of the ``category`` of
     its diagram, an alpha or a beta :class:`Diagram`.
@@ -629,8 +666,9 @@ class Inference[category](rewrite.Law):
     context is monotone in that reading, a cut too, since ``M(Cut(d)) ==
     M(d)``: a rewrite inside a cut, see
     :meth:`~discopy.rewrite.Rewrite.bubble`, is as sound as it is outside.
-    Each one is the instance of a law of :class:`Diagram`, see
-    :class:`~discopy.rewrite.Law`, which
+    Each one is the instance of a law of :class:`Diagram` or of its region,
+    :class:`Assertion` or :class:`Denial`, see
+    :class:`~discopy.rewrite.AxiomInstance`, which
     :class:`beta.Model <discopy.peirce.beta.Model>`
     checks. It is the :meth:`negative` that reverses an inference, so that the
     complement ``~r`` of an inference ``r`` from ``d`` to ``e`` goes from
@@ -645,11 +683,12 @@ class Inference[category](rewrite.Law):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an inference is one.
+        The instances of the laws of the category, of which an inference
+        is one.
 
-        >>> assert Inference.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Inference.levels(Diagram) == (Diagram.AxiomInstance, )
         """
-        return (rewrite.Step[C], )
+        return (rewrite.AxiomInstance[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -690,9 +729,8 @@ class DoubleCut(Inference):
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
-        rewrite.Law.__init__(
-            self, diagram.ar.double_negation, diagram, is_dagger=is_dagger,
-            name=f"DoubleCut({diagram})")
+        self.instantiate(diagram.ar.double_negation, diagram,
+                         name=f"DoubleCut({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
@@ -706,50 +744,59 @@ class DoubleCut(Inference):
             self.diagram.negative(), is_dagger=not self.is_dagger)
 
 
-class Erase(Inference):
+class Erase(Inference, rewrite.InequationInstance):
     """
-    The erasure of a diagram in the white region, to the blank graph with
-    its boundary, see :meth:`Diagram.blank`: sound since the blank graph is
-    true, and whiskered it erases one of two graphs side by side.
+    The erasure of a diagram on the sheet of assertion, to the blank graph
+    with its boundary, see :meth:`Diagram.blank`: the instance of
+    :meth:`Assertion.erasure`, and whiskered it erases one of two graphs side
+    by side. Its dagger, from the blank graph back to the diagram, is the
+    reversed inequation, read with ``>=``.
 
     Parameters:
         diagram : The diagram to erase, in the white region.
+        is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
     >>> step = Erase(q).whisker(left=p)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
     p >> Erase(q) | p & q | p
+    >>> print(Erase(p).dagger().symbols, Erase(p).dagger().cod)
+    ('>=',) p
     >>> Erase(p.negative())
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Erase in the white region, insert in the black.
     """
-    serialised_attrs = ("diagram", )
+    serialised_attrs = ("diagram", "*", "is_dagger")
 
-    def __init__(self, diagram: Diagram):
+    def __init__(self, diagram: Diagram, *, is_dagger=False):
+        if diagram.region is not diagram.ar.Assertion:
+            raise AxiomError(
+                "Erase in the white region, insert in the black.")
         self.diagram = diagram
-        rewrite.Law.__init__(
-            self, diagram.ar.erasure, diagram, name=f"Erase({diagram})")
+        self.instantiate(diagram.region.erasure, diagram,
+                         name=f"Erase({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
-        return factory_name(type(self)) + f"({self.diagram!r})"
+        return factory_name(type(self)) + f"({self.diagram!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self):
-        """ None: an erasure has no converse, see :class:`Insert`. """
-        raise AxiomError("An erasure has no converse, see Insert.")
+    def dagger(self) -> Erase:
+        return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
     def negative(self) -> Insert:
-        return Insert(self.diagram.negative())
+        return Insert(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Insert(Inference):
+class Insert(Inference, rewrite.InequationInstance):
     """
     The insertion of a diagram in the black region, from the blank graph
-    with its boundary, see :meth:`Diagram.blank`: sound since the blank
-    black graph is false, the negative of an :class:`Erase`.
+    with its boundary, see :meth:`Diagram.blank`: the instance of
+    :meth:`Denial.insertion`, the negative of an :class:`Erase`.
 
     Parameters:
         diagram : The diagram to insert, in the black region.
+        is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
     >>> step = ~Erase(q)
@@ -760,23 +807,26 @@ class Insert(Inference):
     ...
     discopy.utils.AxiomError: Insert in the black region, erase in the white.
     """
-    serialised_attrs = ("diagram", )
+    serialised_attrs = ("diagram", "*", "is_dagger")
 
-    def __init__(self, diagram: Diagram):
+    def __init__(self, diagram: Diagram, *, is_dagger=False):
+        if diagram.region is not diagram.ar.Denial:
+            raise AxiomError(
+                "Insert in the black region, erase in the white.")
         self.diagram = diagram
-        rewrite.Law.__init__(
-            self, diagram.ar.insertion, diagram,
-            name=f"Insert({diagram.negative()})")
+        self.instantiate(diagram.region.insertion, diagram,
+                         name=f"Insert({diagram.negative()})",
+                         is_dagger=is_dagger)
 
     def __repr__(self):
-        return factory_name(type(self)) + f"({self.diagram!r})"
+        return factory_name(type(self)) + f"({self.diagram!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self):
-        """ None: an insertion has no converse, see :class:`Erase`. """
-        raise AxiomError("An insertion has no converse, see Erase.")
+    def dagger(self) -> Insert:
+        return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
     def negative(self) -> Erase:
-        return Erase(self.diagram.negative())
+        return Erase(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
 class Iterate(Inference):
@@ -812,8 +862,8 @@ class Iterate(Inference):
         self.diagram, self.target = diagram, target
         law, args = (diagram.ar.idempotence, (diagram, )) if target is None\
             else (diagram.ar.iteration, (diagram, target))
-        rewrite.Law.__init__(
-            self, law, *args, is_dagger=is_dagger,
+        self.instantiate(
+            law, *args, is_dagger=is_dagger,
             name="Iterate(" + ", ".join(map(str, args)) + ")")
 
     def __repr__(self):

@@ -226,10 +226,9 @@ def test_erase_and_insert_by_region():
         Erase(p.negative())
     with raises(AxiomError):
         Insert(p)
-    with raises(AxiomError):
-        Erase(p).dagger()
-    with raises(AxiomError):
-        Insert(p.negative()).dagger()
+    assert Erase(p).dagger().symbols == (">=", )
+    assert Erase(p).dagger().cod == p and Erase(p).dagger().dagger() == Erase(p)
+    assert Insert(p.negative()).dagger().dom == p.negative()
     assert Erase(p).negative() == Insert(p.negative())
     assert (Erase(q).whisker(left=p).dom, Erase(q).whisker(left=p).cod)\
         == (p @ q, p)

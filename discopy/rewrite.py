@@ -88,9 +88,9 @@ from typing import TYPE_CHECKING
 
 from discopy import cat, messages
 from discopy.drawing import Drawing, tweened, to_gif
-from discopy.testable import TestableGeneric
+from discopy.testable import Equation, Inequation, TestableGeneric
 from discopy.utils import (
-    AxiomError, assert_isinstance, classproperty, category)
+    AxiomError, assert_isinstance, classproperty, category, factory_name)
 
 if TYPE_CHECKING:
     import sympy
@@ -211,7 +211,8 @@ class Layer[category](cat.Box, TestableGeneric):
         def ar_map(box):
             if isinstance(box.data, Step):
                 return box.data.frame(t)
-            if any(next(self.holes(arg), None) for arg in box.args):
+            if any(next(self.holes(arg), None) is not None
+                   for arg in box.args):
                 return box.to_drawing([functor(arg) for arg in box.args])
             return box.to_drawing()
         functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
@@ -861,63 +862,107 @@ h: X -> X @ X instead.
         return self.name.split("(")[0].replace("_", " ")
 
 
-class Law[category](Step):
+class AxiomInstance[category](Equation, Step):
     """
-    The instance of a law at some arguments, as a step from one of its terms
-    to another, the first to the last by default: a law of the category
-    that states it, see :meth:`~discopy.testable.Axiom.rewrite`.
+    The instance of a law at some arguments, see
+    :meth:`~discopy.testable.Axiom.instance`: the equation the law states
+    there, read as a step from its first term to its last, named after the
+    law. A chain ``a == b == c`` of more than two terms is read as the
+    :class:`Rewrite` of one instance between each two neighbouring terms.
+    The dagger of an instance is that of the law reversed. Its equality and
+    hash are those of an :class:`~discopy.testable.Equation`, which counts
+    the name.
+
+    Each level of the hierarchy from :mod:`~discopy.monoidal` on builds its
+    own, as the factory ``Diagram.AxiomInstance``, and
+    ``Diagram.InequationInstance`` for an inequation, see
+    :class:`InequationInstance`.
 
     Parameters:
-        law : The law, an :class:`~discopy.testable.Axiom` bound to the
-            category of its diagrams.
-        premises : The arguments of the law.
-        sides : The index of the term it rewrites and of the term it
-            rewrites into.
-        data : Extra data in the step, default is ``None``.
-        kwargs : The arguments of the law by name.
+        terms : The terms of the instance, from its domain to its codomain.
+        name : The name of the law.
+        is_dagger : Whether it is the law read backwards.
 
     Example
     -------
     >>> from discopy.markov import Diagram, Ty
     >>> X = Ty("X")
-    >>> step = Diagram.copy_counitality.rewrite(X, sides=(0, 1))
-    >>> print(step, "|", step.dom, "|", step.cod)
-    copy_counitality | Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
-    >>> print(step.dagger(), "|", step.dagger().dom)
-    copy_counitality[::-1] | Id(X)
+    >>> chain = Diagram.copy_counitality.instance(X)
+    >>> assert isinstance(chain, Diagram.AxiomInstance)
+    >>> for layer in chain.inside: print(*layer.steps[0].terms, sep=" | ")
+    Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
+    Id(X) | Copy(X) >> Cofunction(X @ X, [0])
+    >>> step = Diagram.copy_cocommutativity.instance(X)
+    >>> print(step, "|", step.dagger(), "|", step.dagger().dom)
+    copy_cocommutativity | copy_cocommutativity[::-1] | Copy(X)
+    >>> assert step.dagger().dagger() == step != step.dagger()
     """
-    serialised_attrs = ("law", "*premises", "sides", "is_dagger", "name")
+    serialised_attrs = ("*terms", "name", "is_dagger")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
-        """ The steps of the category, of which a law is one. """
+        """ The steps of the category, of which an instance is one. """
         return (Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
-        """ The category the law is bound to, the first argument. """
-        return (args[0] if args else kwargs["law"]).category
+        """ The category of the first term. """
+        return (args[0] if args else kwargs["terms"][0]).ar
 
-    # pylint: disable-next=too-many-arguments  # a law's own arguments
-    def __init__(self, law, *premises, sides=(0, -1), is_dagger=False,
-                 name=None, data=None, **kwargs):
-        self.law, self.premises, self.kwargs = law, premises, kwargs
-        self.sides = sides
-        terms = self.terms()
-        dom, cod = (terms[i] for i in sides)
-        Step.__init__(self, name or law.name, *(
-            (cod, dom) if is_dagger else (dom, cod)), data=data,
+    def __init__(self, *terms, name: str = "", is_dagger=False):
+        reversed_ = is_dagger and isinstance(self, Inequation)
+        Equation.__init__(self, *terms, name=name,
+                          symbol=">=" if reversed_ else None)
+        Step.__init__(self, name, terms[0], terms[-1], is_dagger=is_dagger)
+        if len(terms) > 2:
+            root = InequationInstance if isinstance(self, Inequation)\
+                else AxiomInstance
+            Rewrite.__init__(self, tuple(
+                Layer[self.category](root[self.category](
+                    a, b, name=name, is_dagger=is_dagger).hole)
+                for a, b in zip(terms, terms[1:])), terms[0], terms[-1],
+                _scan=False)
+
+    def instantiate(self, law, *args, name: str, is_dagger=False):
+        """
+        Initialise a subclass as the instance of ``law`` at ``args``, read
+        backwards when ``is_dagger``, e.g. an interchanger of
+        ``bifunctoriality``, with a ``name`` of its own.
+        """
+        instance = law.instance(*args)
+        terms = instance.terms
+        AxiomInstance.__init__(
+            self, *(terms[::-1] if is_dagger else terms), name=name,
             is_dagger=is_dagger)
+        instance.with_up_to(self)
 
-    def terms(self) -> tuple:
-        """ The terms of the law at the arguments, see
-        :meth:`~discopy.testable.Axiom.statement`. """
-        return self.law.statement(*self.premises, **self.kwargs).terms
+    __eq__, __hash__ = Equation.__eq__, Equation.__hash__
+
+    def __bool__(self):
+        if not isinstance(self, Inequation):
+            return Equation.__bool__(self)
+        terms = self.terms[::-1] if self.is_dagger else self.terms
+        return bool(Inequation(*terms, up_to=self.up_to))
+    __str__ = cat.Box.__str__
 
     def __repr__(self):
-        args = ", ".join(map(repr, self.premises))
-        return f"{self.law!r}.rewrite({args})"\
-            + ("[::-1]" if self.is_dagger else "")
+        terms = ", ".join(map(repr, self.terms))
+        return factory_name(type(self)) + f"({terms}, name={self.name!r}" + (
+                ", is_dagger=True)" if self.is_dagger else ")")
+
+    def __getitem__(self, key):
+        """
+        The step between the terms ``key`` and ``key + 1`` of a chain, else
+        the slice of a step, e.g. its dagger ``[::-1]``.
+
+        >>> from discopy.markov import Diagram, Ty
+        >>> chain = Diagram.copy_counitality.instance(Ty("X"))
+        >>> assert chain[1].terms == chain.terms[1:]
+        """
+        if isinstance(key, int) and len(self.terms) > 2:
+            a, b = self.terms[key], self.terms[key + 1 or len(self.terms)]
+            return self.with_up_to(type(self)(a, b, name=self.name))
+        return super().__getitem__(key)
 
     def frame(self, t: float) -> Drawing:
         """
@@ -929,16 +974,41 @@ class Law[category](Step):
             t : The fraction of the way, from ``0`` to ``1``.
 
         >>> from discopy.markov import Diagram, Ty
-        >>> step = Diagram.copy_counitality.rewrite(Ty("X"), sides=(0, 1))
-        >>> assert step.frame(.4) == step.dom.to_drawing()
-        >>> assert step.frame(.5) == step.cod.to_drawing()
+        >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
         """
         try:
             return super().frame(t)
         except ValueError:
             return (self.dom if t < .5 else self.cod).to_drawing()
 
-    def dagger(self) -> Law:
-        return type(self)(
-            self.law, *self.premises, sides=self.sides,
-            is_dagger=not self.is_dagger, **self.kwargs)
+    def dagger(self) -> AxiomInstance:
+        return self.with_up_to(type(self)(
+            *self.terms[::-1], name=self.name, is_dagger=not self.is_dagger))
+
+    def with_up_to(self, other: AxiomInstance) -> AxiomInstance:
+        """ The ``other`` instance compared up to what this one is. """
+        if "up_to" in vars(self):
+            other.up_to = self.up_to
+        return other
+
+
+class InequationInstance[category](Inequation, AxiomInstance):
+    """
+    The instance of a law stated as an inequation, a step from a smaller
+    term to a larger one. Its dagger is the reversed inequation, a step
+    from the larger to the smaller read with ``>=``, sound where the order
+    is reversed, e.g. inside a cut, see :mod:`~discopy.peirce.alpha`.
+
+    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> step = Diagram.InequationInstance(f, g, name="f <= g")
+    >>> print(repr(step.dagger().symbols), step.dagger().dom)
+    ('>=',) g
+    """
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The instances of the category, of which an inequation is one. """
+        return (AxiomInstance[C], )
