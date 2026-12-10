@@ -10,5 +10,5 @@
 - [x] Drawing.to_manim: a drawing as a manim mobject, drawn by DisCoPy's own backend
 - [x] Rewrite.to_manim: an animation that plays each move continuously, with a doctest and tests
 - [x] manim as an optional extra in all, its build dependencies installed by CI, the library importing without it
-- [ ] Say whether interaction.Rewriter fits: it has no frames to play
+- [WIP] @T-9c3e1991-2026-12-10 22:44 Say whether interaction.Rewriter fits: it has no frames to play
 - [ ] Changelog fragment, next-checks, a rendered example
