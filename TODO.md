@@ -23,4 +23,4 @@ Relayed by Amp thread T-01a26088-4411-7096-b269-a1f01b62ca5f, on toumix's live a
 - [x] The laws of an n-sesquicategory in `discopy.abc` and `testable`, property tested and exported to Lean: one question to toumix on their names and statement, with a default
 - [x] The ADR, the changelog fragment and the module docstring
 - [ ] Every check of CONTRIBUTING.md's Run the unit tests
-- [WIP] @T-01a2608b-2026-12-10 17:54 toumix's ruling on whiskering: `MonoidalCategory` a `Precategory`, `whisker(left=, right=)` at every level, the classmethod `whisker(other)` inlined into `@`, `ABC.lean` regenerated
+- [x] toumix's ruling on whiskering: `MonoidalCategory` a `Precategory`, `whisker(left=, right=)` at every level, the classmethod `whisker(other)` inlined into `@`, `ABC.lean` regenerated
