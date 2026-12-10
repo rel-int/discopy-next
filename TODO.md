@@ -5,5 +5,5 @@
 > 3. changelog.d/amp-grothendieck.added.md:1 [P3] Qualify that recovering Markov lenses and Myers' charts holds for cartesian base categories `C`.
 
 - [x] discopy/op.py:168 include (arrow.dom, arrow.cod) in op.Category.Equation
-- [ ] discopy/cat.py:1835 restrict callable diagram shortcut to MonoidalCategory domains so free cat.Arrow subclasses keep box-by-box decomposition
+- [WIP] @T-f10388ce-2026-12-10 18:53 discopy/cat.py:1835 restrict callable diagram shortcut to MonoidalCategory domains so free cat.Arrow subclasses keep box-by-box decomposition
 - [ ] changelog.d/amp-grothendieck.added.md qualify cartesian base category C
