@@ -203,7 +203,8 @@ def test_Hypergraph_rotate():
 
 def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
     # next#989: optyx keeps its spiders as boxes, so its functor is symmetric
-    importorskip("cotengra")
+    for module in ("cotengra", "pyzx", "sympy"):  # what discopy.optyx imports
+        importorskip(module)
     from discopy.optyx.core import diagram
 
     x = diagram.Ty("bit")
