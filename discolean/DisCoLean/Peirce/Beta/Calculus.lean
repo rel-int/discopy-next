@@ -1,234 +1,532 @@
-import DisCoLean.Peirce.Beta.Translation
+import DisCoLean.Peirce.Beta.Wiring
 import Mathlib.Tactic.Tauto
 
 /-!
 # The calculus of neo-Peircean relations
 
 The axioms of NPR, Fig. 9 of Bonchi, Di Giorgio, Haydon and Sobociński
-(arXiv:2401.07055), as the laws of `beta.Model` state them: on one wire `x`,
-with the boxes `a`, `b`, `c`, `d : x → x` any diagrams. The black structure
-is the white one seen through a cut, as in `discopy.peirce.beta`: the black
-identity `~id`, the relative sum `~(~c >> ~d)` and the black tensor
-`~(~c @ ~d)`, and the linear adjoint `~c[::-1]` of a relation is the cut of its
-mirror image, bent with a cup and a cap. An equation of the paper is two
-inclusions.
+(arXiv:2401.07055), and its syntactic inclusion `≲`, relative to a `Theory`:
+`Le I` is the precongruence that the axioms and the theory `I` generate, the
+relation `≲_T` of the paper, and `Le Theory.empty` is `≲`. An equation of the
+paper is two inclusions.
 
-`Le` is the precongruence they generate, the syntactic inclusion `≲` of the
-paper: closed under composition and tensor, and reversed by a cut, since a cut
-is primitive here where the paper defines the complement. `Le.sound` is
-Proposition 6.7: an inclusion it derives holds in every model.
+The axioms are stated in white, and so are those of a theory: `Closure` adds
+their mirror images and their photographic negatives, the paper's remark that
+the laws are closed under both. The black half of Fig. 9 is the photographic
+negative of the white one, and the laws of `merge` and `start` are the mirror
+images of those of `copy` and `discard`.
+
+- `Equation` holds the structural congruence of Table 1, with the naturality
+  of the symmetry of `n` wires and one, the wirings `select` of functions,
+  which compose and tensor as functions do and give the comonoid of `copy` and
+  `discard` and the symmetry, the special Frobenius algebra, the two linear
+  Frobenius laws, and one law the paper does not need: the converse of a box
+  is the box with its wires bent, `box_slide`
+- `Inequation` holds the lax naturality of `copy` and `discard`, their
+  adjunctions with `merge` and `start`, linear distributivity, the linear
+  strength, and the linear adjunctions of the swap, of `copy`, `discard`,
+  `merge` and `start` and of a box
+
+`Le.sound` is Proposition 7.2: an inclusion derived in a theory holds in every
+model of it, and in every model when the theory is empty (Proposition 6.7).
 -/
 
 namespace DisCoLean.Peirce.Beta
 
 variable {S : Signature}
 
+/-- A theory: a relation on the diagrams of each type, its axioms. -/
+abbrev Theory (S : Signature) : Type :=
+  ∀ ⦃n m : ℕ⦄, Diagram S n m → Diagram S n m → Prop
+
+/-- The theory with no axiom. -/
+def Theory.empty : Theory S := fun _ _ _ _ => False
+
+@[inherit_doc] scoped infixl:60 " ⨾ " => Diagram.comp
+@[inherit_doc] scoped infixl:60 " ⨾• " => Diagram.rs
+@[inherit_doc] scoped infixl:70 " ⊗ " => Diagram.tensor
+@[inherit_doc] scoped infixl:70 " ⊗• " => Diagram.par
+
 namespace Diagram
 
-/-- The spiders on one wire. -/
-def cp : Diagram S 1 2 := spider 1 2 1
-def mg : Diagram S 2 1 := spider 2 1 1
-def dc : Diagram S 1 0 := spider 1 0 1
-def st : Diagram S 0 1 := spider 0 1 1
-def sw : Diagram S 2 2 := swap 1 1
-def cap1 : Diagram S 0 2 := spider 0 2 1
-def cup1 : Diagram S 2 0 := spider 2 0 1
+/-- The generators in a region, by name. -/
+abbrev cp (r : Region) : Diagram S 1 2 := gen r .copy
+abbrev dc (r : Region) : Diagram S 1 0 := gen r .discard
+abbrev mg (r : Region) : Diagram S 2 1 := gen r .merge
+abbrev st (r : Region) : Diagram S 0 1 := gen r .start
+abbrev empty (r : Region) : Diagram S 0 0 := gen r .empty
+abbrev wire (r : Region) : Diagram S 1 1 := gen r .wire
+abbrev sw (r : Region) : Diagram S 2 2 := gen r .swap
 
-/-- `x @ f`, the wire `x` on the left. -/
-def xl {n m : ℕ} (f : Diagram S n m) : Diagram S (1 + n) (1 + m) := tensor (id 1) f
+/-- `x @ c`, a white wire on the left of a diagram of literal type. -/
+abbrev xl {n m N M' : ℕ} (c : Diagram S n m) (hn : N = 1 + n := by rfl)
+    (hm : M' = 1 + m := by rfl) : Diagram S N M' := prod .white (wire .white) c hn hm
 
-/-- `f @ x`, the wire `x` on the right. -/
-def xr {n m : ℕ} (f : Diagram S n m) : Diagram S (n + 1) (m + 1) := tensor f (id 1)
+/-- `c @ x`, a white wire on the right of a diagram of literal type. -/
+abbrev xr {n m N M' : ℕ} (c : Diagram S n m) (hn : N = n + 1 := by rfl)
+    (hm : M' = m + 1 := by rfl) : Diagram S N M' := prod .white c (wire .white) hn hm
 
-/-- The black identity, the difference relation: `beta.black_id`. -/
-def bid (n : ℕ) : Diagram S n n := cut (id n)
-
-/-- The relative sum, the black composition: `alpha.Diagram.relative_sum`. -/
-def rs {n k m : ℕ} (c : Diagram S n k) (d : Diagram S k m) : Diagram S n m :=
-  cut (comp (cut c) (cut d))
-
-/-- The black tensor: `alpha.Diagram.par`. -/
-def par {n m n' m' : ℕ} (c : Diagram S n m) (d : Diagram S n' m') :
-    Diagram S (n + n') (m + m') :=
-  cut (tensor (cut c) (cut d))
-
-/-- The intersection of two relations on one wire: `beta.Diagram.conjunction`. -/
-def conj (c d : Diagram S 1 1) : Diagram S 1 1 := comp cp (comp (tensor c d) mg)
-
-/-- The mirror image of a relation on one wire, bent with a cap and a cup. -/
-def mirror (c : Diagram S 1 1) : Diagram S 1 1 :=
-  comp (xr cap1 : Diagram S 1 3) (comp (xr (xl c) : Diagram S 3 3) (xl cup1 : Diagram S 3 1))
-
-/-- The linear adjoint, the complement of the mirror image:
-`beta.linear_adjoint`. -/
-def ladj (c : Diagram S 1 1) : Diagram S 1 1 := cut (mirror c)
-
-/-- The inequations of Fig. 9, those its equations give in both directions
-listed in `Equation`, each named after its law of `beta.Model`. -/
-inductive Axiom : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
-  | discard_counit : Axiom (comp st dc) (id 0)
-  | copy_counit : Axiom (comp mg cp) (id 2)
-  | discard_unit : Axiom (id 1) (comp dc st)
-  | copy_unit : Axiom (id 1) (comp cp mg)
-  | copy_naturality (c : Diagram S 1 1) : Axiom (comp c cp) (comp cp (tensor c c))
-  | discard_naturality (c : Diagram S 1 1) : Axiom (comp c dc) dc
-  | black_start_counit : Axiom (rs (cut dc) (cut st)) (bid 1)
-  | black_merge_counit : Axiom (rs (cut cp) (cut mg)) (bid 1)
-  | black_start_unit : Axiom (bid 0) (rs (cut st) (cut dc))
-  | black_merge_unit : Axiom (par (bid 1) (bid 1)) (rs (cut mg) (cut cp))
-  | black_copy_naturality (c : Diagram S 1 1) :
-      Axiom (rs (cut cp) (par c c)) (rs c (cut cp))
-  | black_discard_naturality (c : Diagram S 1 1) : Axiom (cut dc) (rs c (cut dc))
-  | linear_distributivity_left (a b c : Diagram S 1 1) :
-      Axiom (comp a (rs b c)) (rs (comp a b) c)
-  | linear_distributivity_right (a b c : Diagram S 1 1) :
-      Axiom (comp (rs a b) c) (rs a (comp b c))
-  | swap_white_unit : Axiom (id 2) (rs sw (cut sw))
-  | swap_white_counit : Axiom (comp (cut sw) sw) (bid 2)
-  | swap_black_unit : Axiom (id 2) (rs (cut sw) sw)
-  | swap_black_counit : Axiom (comp sw (cut sw)) (bid 2)
-  | box_white_unit (c : Diagram S 1 1) : Axiom (id 1) (rs c (ladj c))
-  | box_white_counit (c : Diagram S 1 1) : Axiom (comp (ladj c) c) (bid 1)
-  | box_black_unit (c : Diagram S 1 1) : Axiom (id 1) (rs (cut c) (ladj (cut c)))
-  | box_black_counit (c : Diagram S 1 1) : Axiom (comp (ladj (cut c)) (cut c)) (bid 1)
-  | white_par_identity : Axiom (id 2) (par (id 1) (id 1))
-  | black_tensor_identity : Axiom (tensor (bid 1) (bid 1)) (bid 2)
-  | white_linear_strength_left (a b c d : Diagram S 1 1) :
-      Axiom (tensor (rs a b) (rs c d)) (rs (tensor a c) (par b d))
-  | black_linear_strength_left (a b c d : Diagram S 1 1) :
-      Axiom (comp (par a c) (tensor b d)) (par (comp a b) (comp c d))
-  | white_linear_strength_right (a b c d : Diagram S 1 1) :
-      Axiom (tensor (rs a b) (rs c d)) (rs (par a c) (tensor b d))
-  | black_linear_strength_right (a b c d : Diagram S 1 1) :
-      Axiom (comp (tensor a c) (par b d)) (par (comp a b) (comp c d))
-  | copy_black_merge_unit : Axiom (id 1) (rs cp (cut mg))
-  | copy_black_merge_counit : Axiom (comp (cut mg) cp) (bid 2)
-  | discard_black_start_unit : Axiom (id 1) (rs dc (cut st))
-  | discard_black_start_counit : Axiom (comp (cut st) dc) (bid 0)
-  | black_copy_merge_unit : Axiom (id 1) (rs (cut cp) mg)
-  | black_copy_merge_counit : Axiom (comp mg (cut cp)) (bid 2)
-  | black_discard_start_unit : Axiom (id 1) (rs (cut dc) st)
-  | black_discard_start_counit : Axiom (comp st (cut dc)) (bid 0)
-  | merge_black_copy_unit : Axiom (id 2) (rs mg (cut cp))
-  | merge_black_copy_counit : Axiom (comp (cut cp) mg) (bid 1)
-  | start_black_discard_unit : Axiom (id 0) (rs st (cut dc))
-  | start_black_discard_counit : Axiom (comp (cut dc) st) (bid 1)
-  | black_merge_copy_unit : Axiom (id 2) (rs (cut mg) cp)
-  | black_merge_copy_counit : Axiom (comp cp (cut mg)) (bid 1)
-  | black_start_discard_unit : Axiom (id 0) (rs (cut st) dc)
-  | black_start_discard_counit : Axiom (comp dc (cut st)) (bid 1)
-
-/-- The equations of Fig. 9, and those of the cut of `beta.Model`. -/
+/-- The equations of the calculus, in white. -/
 inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
-  | copy_associativity : Equation (comp cp (xl cp)) (comp cp (xr cp))
-  | copy_unitality : Equation (comp cp (xl dc)) (id 1)
-  | copy_commutativity : Equation (comp cp sw) cp
-  | merge_associativity : Equation (comp (xl mg) mg) (comp (xr mg) mg)
-  | merge_unitality : Equation (comp (xl st) mg) (id 1)
-  | merge_commutativity : Equation (comp sw mg) mg
-  | frobenius_law :
-      Equation (comp (xr cp) (xl mg)) (comp (xl cp) (xr mg))
-  | speciality : Equation (comp cp mg) (id 1)
-  | black_copy_associativity :
-      Equation (rs (cut cp) (par (bid 1) (cut cp) : Diagram S 2 3)) (rs (cut cp) (par (cut cp) (bid 1) : Diagram S 2 3))
-  | black_copy_unitality : Equation (rs (cut cp) (par (bid 1) (cut dc) : Diagram S 2 1)) (bid 1)
-  | black_copy_commutativity : Equation (rs (cut cp) (cut sw)) (cut cp)
-  | black_merge_associativity :
-      Equation (rs (par (bid 1) (cut mg) : Diagram S 3 2) (cut mg)) (rs (par (cut mg) (bid 1) : Diagram S 3 2) (cut mg))
-  | black_merge_unitality : Equation (rs (par (bid 1) (cut st) : Diagram S 1 2) (cut mg)) (bid 1)
-  | black_merge_commutativity : Equation (rs (cut sw) (cut mg)) (cut mg)
-  | black_frobenius_law : Equation (rs (par (cut cp) (bid 1) : Diagram S 2 3) (par (bid 1) (cut mg) : Diagram S 3 2))
-      (rs (par (bid 1) (cut cp) : Diagram S 2 3) (par (cut mg) (bid 1) : Diagram S 3 2))
-  | black_speciality : Equation (rs (cut cp) (cut mg)) (bid 1)
-  | linear_frobenius_black_white : Equation (comp (xr (cut cp)) (xl mg))
-      (comp (xl cp) (xr (cut mg)))
-  | linear_frobenius_white_black : Equation (comp (xr cp) (xl (cut mg)))
-      (comp (xl (cut cp)) (xr mg))
-  | black_linear_frobenius_white_black : Equation (rs (par cp (bid 1) : Diagram S 2 3) (par (bid 1) (cut mg) : Diagram S 3 2))
-      (rs (par (bid 1) (cut cp) : Diagram S 2 3) (par mg (bid 1) : Diagram S 3 2))
-  | black_linear_frobenius_black_white : Equation (rs (par (cut cp) (bid 1) : Diagram S 2 3) (par (bid 1) mg : Diagram S 3 2))
-      (rs (par (bid 1) cp : Diagram S 2 3) (par (cut mg) (bid 1) : Diagram S 3 2))
-  | double_cut (c : Diagram S 1 1) : Equation (cut (cut c)) c
-  | de_morgan (a b : Diagram S 1 1) :
-      Equation (cut (conj a b)) (cut (conj (cut (cut a)) (cut (cut b))))
+  | seq_assoc {n k l m : ℕ} (a : Diagram S n k) (b : Diagram S k l) (c : Diagram S l m) :
+      Equation (a ⨾ b ⨾ c) (a ⨾ (b ⨾ c))
+  | id_seq {n m : ℕ} (c : Diagram S n m) : Equation (id .white n ⨾ c) c
+  | prod_assoc {n₁ m₁ n₂ m₂ n₃ m₃ N M' : ℕ} (a : Diagram S n₁ m₁) (b : Diagram S n₂ m₂)
+      (c : Diagram S n₃ m₃) (hn : N = n₁ + n₂ + n₃) (hm : M' = m₁ + m₂ + m₃)
+      (hn' : N = n₁ + (n₂ + n₃)) (hm' : M' = m₁ + (m₂ + m₃)) :
+      Equation (prod .white (a ⊗ b) c hn hm) (prod .white a (b ⊗ c) hn' hm')
+  | empty_prod {n m : ℕ} (c : Diagram S n m) (hn : n = 0 + n) (hm : m = 0 + m) :
+      Equation (prod .white (empty .white) c hn hm) c
+  | prod_empty {n m : ℕ} (c : Diagram S n m) : Equation (c ⊗ empty .white) c
+  | interchange {n k m n' k' m' : ℕ} (a : Diagram S n k) (b : Diagram S n' k') (c : Diagram S k m)
+      (d : Diagram S k' m') : Equation ((a ⊗ b) ⨾ (c ⊗ d)) ((a ⨾ c) ⊗ (b ⨾ d))
+  | swapOne_natural {n m : ℕ} (c : Diagram S n m) (hn : n + 1 = 1 + n) (hm : m + 1 = 1 + m) :
+      Equation ((c ⊗ wire .white) ⨾ swapOne .white m)
+        (swapOne .white n ⨾ prod .white (wire .white) c hn hm)
+  | select_seq {n k m : ℕ} (f : Fin k → Fin n) (g : Fin m → Fin k) :
+      Equation (select f ⨾ select g) (select (f ∘ g))
+  | select_prod {n m n' m' : ℕ} (f : Fin m → Fin n) (g : Fin m' → Fin n') :
+      Equation (select f ⊗ select g)
+        (select (Fin.append (Fin.castAdd n' ∘ f) (Fin.natAdd n ∘ g)))
+  | copy_select : Equation (cp .white) (select fun _ => 0)
+  | discard_select : Equation (dc .white) (select Fin.elim0)
+  | empty_select : Equation (empty .white) (select Fin.elim0)
+  | wire_select : Equation (wire .white) (select _root_.id)
+  | swap_select : Equation (sw .white) (select Fin.rev)
+  | frobenius : Equation
+      (xr (cp .white) ⨾ xl (mg .white)) (xl (cp .white) ⨾ xr (mg .white))
+  | special (n : ℕ) : Equation (copy .white n ⨾ merge .white n) (id .white n)
+  | linear_frobenius_black_white : Equation
+      (xr (cp .black) ⨾ xl (mg .white)) (xl (cp .white) ⨾ xr (mg .black))
+  | linear_frobenius_white_black : Equation
+      (xr (cp .white) ⨾ xl (mg .black)) (xl (cp .black) ⨾ xr (mg .white))
+  | box_slide (R : S.Rel) : Equation
+      ((box R ⊗ id .white (S.cod R)) ⨾ cup .white (S.cod R))
+      ((id .white (S.dom R) ⊗ gen .white (.cobox R)) ⨾ cup .white (S.dom R))
 
-/-- Syntactic inclusion `≲`, the precongruence the axioms generate. -/
-inductive Le : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
-  | refl {n m : ℕ} (c : Diagram S n m) : Le c c
-  | trans {n m : ℕ} {c d e : Diagram S n m} : Le c d → Le d e → Le c e
-  | comp {n k m : ℕ} {c c' : Diagram S n k} {d d' : Diagram S k m} :
-      Le c c' → Le d d' → Le (comp c d) (comp c' d')
-  | tensor {n m n' m' : ℕ} {c c' : Diagram S n m} {d d' : Diagram S n' m'} :
-      Le c c' → Le d d' → Le (tensor c d) (tensor c' d')
-  | cut {n m : ℕ} {c d : Diagram S n m} : Le c d → Le (cut d) (cut c)
-  | ax {n m : ℕ} {c d : Diagram S n m} : Axiom c d → Le c d
-  | eq {n m : ℕ} {c d : Diagram S n m} : Equation c d → Le c d
-  | eq_symm {n m : ℕ} {c d : Diagram S n m} : Equation c d → Le d c
+/-- The inequations of the calculus, in white. -/
+inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
+  | copy_natural {n m : ℕ} (c : Diagram S n m) :
+      Inequation (c ⨾ copy .white m) (copy .white n ⨾ (c ⊗ c))
+  | discard_natural {n m : ℕ} (c : Diagram S n m) : Inequation (c ⨾ discard .white m) (discard .white n)
+  | start_discard (n : ℕ) : Inequation (start .white n ⨾ discard .white n) (empty .white)
+  | discard_start (n : ℕ) : Inequation (id .white n) (discard .white n ⨾ start .white n)
+  | merge_copy (n : ℕ) : Inequation (merge .white n ⨾ copy .white n) (id .white (n + n))
+  | linear_distributivity {n k l m : ℕ} (a : Diagram S n k) (b : Diagram S k l) (c : Diagram S l m) :
+      Inequation (a ⨾ (b ⨾• c)) (a ⨾ b ⨾• c)
+  | linear_strength {n k m n' k' m' : ℕ} (a : Diagram S n k) (b : Diagram S k m) (c : Diagram S n' k')
+      (d : Diagram S k' m') : Inequation ((a ⨾• b) ⊗ (c ⨾• d)) ((a ⊗ c) ⨾• (b ⊗• d))
+  | id_par (n m : ℕ) : Inequation (id .white (n + m)) (id .white n ⊗• id .white m)
+  | swap_adjoint : Inequation (id .white 2) (sw .white ⨾• sw .black)
+  | copy_adjoint (n : ℕ) : Inequation (id .white n) (copy .white n ⨾• merge .black n)
+  | merge_adjoint (n : ℕ) : Inequation (id .white (n + n)) (merge .white n ⨾• copy .black n)
+  | discard_adjoint (n : ℕ) : Inequation (id .white n) (discard .white n ⨾• start .black n)
+  | start_adjoint (n : ℕ) : Inequation (empty .white) (start .white n ⨾• discard .black n)
+  | box_adjoint (R : S.Rel) :
+      Inequation (id .white (S.dom R)) (box R ⨾• gen .black (.cobox R))
+  | cobox_adjoint (R : S.Rel) :
+      Inequation (id .white (S.cod R)) (gen .black (.cobox R) ⨾• box R)
+
+/-- The axioms of the calculus, in white: an equation is two inclusions. -/
+def Axiom : Theory S := fun _ _ c d => Inequation c d ∨ Equation c d ∨ Equation d c
+
+/-- A theory with the mirror image and the photographic negative of each of
+its axioms. -/
+inductive Closure (I : Theory S) : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
+  | base {n m : ℕ} {c d : Diagram S n m} : I c d → Closure I c d
+  | dagger {n m : ℕ} {c d : Diagram S n m} : I c d → Closure I (dagger c) (dagger d)
+  | cut {n m : ℕ} {c d : Diagram S n m} : I c d → Closure I (cut d) (cut c)
+  | ladj {n m : ℕ} {c d : Diagram S n m} : I c d → Closure I (ladj d) (ladj c)
+
+/-- Syntactic inclusion in a theory, `≲_T`: the precongruence that the axioms
+of the calculus and those of the theory generate. -/
+inductive Le (I : Theory S) : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
+  | refl {n m : ℕ} (c : Diagram S n m) : Le I c c
+  | trans {n m : ℕ} {c d e : Diagram S n m} : Le I c d → Le I d e → Le I c e
+  | seq (r : Region) {n k m : ℕ} {c c' : Diagram S n k} {d d' : Diagram S k m} :
+      Le I c c' → Le I d d' → Le I (seq r c d) (seq r c' d')
+  | prod (r : Region) {n m n' m' N M' : ℕ} {c c' : Diagram S n m} {d d' : Diagram S n' m'} (hn : N = n + n')
+      (hm : M' = m + m') : Le I c c' → Le I d d' → Le I (prod r c d hn hm) (prod r c' d' hn hm)
+  | ax {n m : ℕ} {c d : Diagram S n m} : Closure Axiom c d → Le I c d
+  | hyp {n m : ℕ} {c d : Diagram S n m} : Closure I c d → Le I c d
+
+@[inherit_doc] scoped notation:50 c " ≲[" I "] " d => Le I c d
+
+/-- Syntactic equivalence in a theory: inclusion both ways. -/
+def Equiv (I : Theory S) {n m : ℕ} (c d : Diagram S n m) : Prop := (c ≲[I] d) ∧ (d ≲[I] c)
+
+@[inherit_doc] scoped notation:50 c " ≈[" I "] " d => Equiv I c d
+
+variable {I : Theory S} {n m : ℕ}
+
+namespace Closure
+
+theorem dagger' {c d : Diagram S n m} (h : Closure I c d) :
+    Closure I (Diagram.dagger c) (Diagram.dagger d) := by
+  cases h with
+  | base h => exact .dagger h
+  | dagger h => simpa using Closure.base h
+  | cut h => simpa [dagger_cut, Diagram.ladj] using Closure.ladj h
+  | ladj h => simpa [dagger_ladj] using Closure.cut h
+
+theorem cut' {c d : Diagram S n m} (h : Closure I c d) :
+    Closure I (Diagram.cut d) (Diagram.cut c) := by
+  cases h with
+  | base h => exact .cut h
+  | dagger h => simpa [dagger_cut, Diagram.ladj] using Closure.ladj h
+  | cut h => simpa using Closure.base h
+  | ladj h => simpa [cut_ladj] using Closure.dagger h
+
+end Closure
+
+namespace Le
+
+theorem of_eq {c d : Diagram S n m} (h : c = d) : c ≲[I] d := h ▸ refl c
+
+/-- An inequation of the calculus holds in every theory. -/
+theorem inequation {c d : Diagram S n m} (h : Inequation c d) : c ≲[I] d :=
+  ax (.base (Or.inl h))
+
+/-- The mirror image of a derivation: `(·)†` is monotone. -/
+theorem dagger {c d : Diagram S n m} (h : c ≲[I] d) : c.dagger ≲[I] d.dagger := by
+  induction h with
+  | refl c => exact refl _
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | seq r _ _ ihc ihd => exact seq r ihd ihc
+  | prod r hn hm _ _ ihc ihd => exact prod r hm hn ihc ihd
+  | ax h => exact ax h.dagger'
+  | hyp h => exact hyp h.dagger'
+
+/-- The photographic negative of a derivation: a cut is antitone. -/
+theorem cut {c d : Diagram S n m} (h : c ≲[I] d) : d.cut ≲[I] c.cut := by
+  induction h with
+  | refl c => exact refl _
+  | trans _ _ ih₁ ih₂ => exact ih₂.trans ih₁
+  | seq r _ _ ihc ihd => exact seq _ ihc ihd
+  | prod r hn hm _ _ ihc ihd => exact prod _ hn hm ihc ihd
+  | ax h => exact ax h.cut'
+  | hyp h => exact hyp h.cut'
+
+/-- The linear adjoint is antitone. -/
+theorem ladj {c d : Diagram S n m} (h : c ≲[I] d) : d.ladj ≲[I] c.ladj := h.dagger.cut
+
+/-- A derivation in a theory holds in every theory that derives its axioms. -/
+theorem mono {J : Theory S} (hIJ : ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S n m⦄, I c d → c ≲[J] d)
+    {c d : Diagram S n m} (h : c ≲[I] d) : c ≲[J] d := by
+  induction h with
+  | refl c => exact refl _
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | seq r _ _ ihc ihd => exact seq r ihc ihd
+  | prod r hn hm _ _ ihc ihd => exact prod r hn hm ihc ihd
+  | ax h => exact ax h
+  | hyp h =>
+    cases h with
+    | base h => exact hIJ h
+    | dagger h => exact (hIJ h).dagger
+    | cut h => exact (hIJ h).cut
+    | ladj h => exact (hIJ h).ladj
+
+/-- What the calculus derives, every theory does. -/
+theorem of_empty {c d : Diagram S n m} (h : c ≲[Theory.empty] d) : c ≲[I] d :=
+  h.mono fun _ _ _ _ h => h.elim
+
+instance : Trans (Le I (n := n) (m := m)) (Le I) (Le I) := ⟨trans⟩
+
+end Le
+
+namespace Equiv
+
+theorem refl (c : Diagram S n m) : c ≈[I] c := ⟨.refl c, .refl c⟩
+
+theorem symm {c d : Diagram S n m} (h : c ≈[I] d) : d ≈[I] c := ⟨h.2, h.1⟩
+
+theorem trans {c d e : Diagram S n m} (h₁ : c ≈[I] d) (h₂ : d ≈[I] e) : c ≈[I] e :=
+  ⟨h₁.1.trans h₂.1, h₂.2.trans h₁.2⟩
+
+theorem le {c d : Diagram S n m} (h : c ≈[I] d) : c ≲[I] d := h.1
+
+theorem ge {c d : Diagram S n m} (h : c ≈[I] d) : d ≲[I] c := h.2
+
+theorem of_eq {c d : Diagram S n m} (h : c = d) : c ≈[I] d := h ▸ refl c
+
+/-- An equation of the calculus holds in every theory. -/
+theorem equation {c d : Diagram S n m} (h : Equation c d) : c ≈[I] d :=
+  ⟨.ax (.base (Or.inr (Or.inl h))), .ax (.base (Or.inr (Or.inr h)))⟩
+
+theorem seq (r : Region) {k : ℕ} {c c' : Diagram S n k} {d d' : Diagram S k m}
+    (hc : c ≈[I] c') (hd : d ≈[I] d') : Diagram.seq r c d ≈[I] Diagram.seq r c' d' :=
+  ⟨.seq r hc.1 hd.1, .seq r hc.2 hd.2⟩
+
+theorem prod (r : Region) {n' m' N M' : ℕ} {c c' : Diagram S n m} {d d' : Diagram S n' m'}
+    (hn : N = n + n') (hm : M' = m + m') (hc : c ≈[I] c') (hd : d ≈[I] d') :
+    Diagram.prod r c d hn hm ≈[I] Diagram.prod r c' d' hn hm :=
+  ⟨.prod r hn hm hc.1 hd.1, .prod r hn hm hc.2 hd.2⟩
+
+theorem dagger {c d : Diagram S n m} (h : c ≈[I] d) : c.dagger ≈[I] d.dagger :=
+  ⟨h.1.dagger, h.2.dagger⟩
+
+theorem cut {c d : Diagram S n m} (h : c ≈[I] d) : c.cut ≈[I] d.cut := ⟨h.2.cut, h.1.cut⟩
+
+theorem ladj {c d : Diagram S n m} (h : c ≈[I] d) : c.ladj ≈[I] d.ladj := ⟨h.2.ladj, h.1.ladj⟩
+
+theorem of_empty {c d : Diagram S n m} (h : c ≈[Theory.empty] d) : c ≈[I] d :=
+  ⟨h.1.of_empty, h.2.of_empty⟩
+
+instance : Trans (Equiv I (n := n) (m := m)) (Equiv I) (Equiv I) := ⟨trans⟩
+instance : Trans (Equiv I (n := n) (m := m)) (Le I) (Le I) := ⟨fun h₁ h₂ => h₁.1.trans h₂⟩
+instance : Trans (Le I (n := n) (m := m)) (Equiv I) (Le I) := ⟨fun h₁ h₂ => h₁.trans h₂.1⟩
+
+end Equiv
 
 /-! ## Soundness -/
 
 variable {X : Type*} (M : Model S X)
 
-/-- A relation on one wire, between two values. -/
-def rel1 (c : Diagram S 1 1) (p q : X) : Prop := sem M c (fun _ => p) (fun _ => q)
+theorem cons_comp_natAdd_one {α : Sort*} {k : ℕ} (a : α) (u : Fin k → α) (h : 1 + k = k + 1) :
+    (Fin.cons a u : Fin (k + 1) → α) ∘ Fin.cast h ∘ Fin.natAdd 1 = u := by
+  funext i
+  exact (congrArg (Fin.cons a u : Fin (k + 1) → α) (show _ = i.succ by fin_eq)).trans
+    (Fin.cons_succ _ _ _)
 
-theorem sem_one (c : Diagram S 1 1) (u v : Fin 1 → X) : sem M c u v ↔ rel1 M c (u 0) (v 0) := by
-  unfold rel1
-  have hu : u = fun _ => u 0 := funext fun i => by rw [Fin.fin_one_eq_zero i]
-  have hv : v = fun _ => v 0 := funext fun i => by rw [Fin.fin_one_eq_zero i]
-  rw [← hu, ← hv]
+theorem cons_cast_zero {α : Sort*} {k : ℕ} (a : α) (u : Fin k → α) (h : 1 + k = k + 1) :
+    (Fin.cons a u : Fin (k + 1) → α) (Fin.cast h (Fin.castAdd k 0)) = a :=
+  (congrArg (Fin.cons a u : Fin (k + 1) → α) (show _ = (0 : Fin (k + 1)) by fin_eq)).trans
+    (Fin.cons_zero _ _)
 
-theorem fin2 {p : Fin 2 → Prop} : (∀ i, p i) ↔ p 0 ∧ p 1 :=
-  ⟨fun h => ⟨h 0, h 1⟩, fun ⟨h0, h1⟩ i => by
-    rcases i with ⟨_ | _ | i, hi⟩
-    · exact h0
-    · exact h1
-    · omega⟩
-
-theorem fin1 {p : Fin 1 → Prop} : (∀ i, p i) ↔ p 0 :=
-  ⟨fun h => h 0, fun h i => by rw [Fin.fin_one_eq_zero i]; exact h⟩
-
-theorem fin0 {p : Fin 0 → Prop} : (∀ i, p i) ↔ True := ⟨fun _ => trivial, fun _ i => i.elim0⟩
-
-theorem fin3 {p : Fin (2 * 1) → Prop} : (∀ i, p i) ↔ p 0 ∧ p 1 := fin2
-
-@[simp] theorem modNat_one' {k : ℕ} (q : Fin (k * 1)) : Fin.modNat q = 0 := Subsingleton.elim _ _
-
-@[simp] theorem cons_two {k : ℕ} (a b c : X) (f : Fin k → X) :
-    (Fin.cons a (Fin.cons b (Fin.cons c f)) : Fin (k + 3) → X) 2 = c := rfl
-
-/-- Unfold a diagram on one wire into first-order logic on its values. -/
-macro "npr" : tactic => `(tactic| (
-  (try simp only [cp, mg, dc, st, sw, cap1, cup1, xl, xr, bid, rs, par, conj, ladj, mirror,
-    sem_comp, sem_tensor,
-    sem_cut, sem_id, sem_spider, sem_swap, funext_iff, fin0, fin1, fin2, fin3,
-    modNat_one', Fin.exists_fin_succ_pi, Fin.exists_fin_zero_pi, Fin.forall_fin_succ_pi,
-    Fin.forall_fin_zero_pi, Function.comp_apply, Fin.cons_zero, Fin.cons_succ] at *)
-  <;> (try simp only [sem_one] at *)
-  <;> (try simp [cons_two, Fin.castAdd, Fin.natAdd, Fin.castLE, Fin.append, Fin.addCases, Fin.subNat] at *)
-  <;> first | tauto | grind))
-
-theorem Axiom.sound {n m : ℕ} {c d : Diagram S n m} (h : Axiom c d) (x : Fin n → X)
-    (y : Fin m → X) : sem M c x y → sem M d x y := by
-  cases h <;> intro hc <;> npr
-
-theorem Equation.sound {n m : ℕ} {c d : Diagram S n m} (h : Equation c d) (x : Fin n → X)
+theorem Equation.sound {c d : Diagram S n m} (h : Equation c d) (x : Fin n → X)
     (y : Fin m → X) : sem M c x y ↔ sem M d x y := by
-  cases h <;> constructor <;> intro hc <;> npr
+  cases h with
+  | seq_assoc a b c =>
+    exact ⟨fun ⟨z, ⟨w, h₁, h₂⟩, h₃⟩ => ⟨w, h₁, z, h₂, h₃⟩,
+      fun ⟨w, h₁, z, h₂, h₃⟩ => ⟨z, ⟨w, h₁, h₂⟩, h₃⟩⟩
+  | id_seq c => simp only [sem_comp, sem_id, exists_eq_left]
+  | prod_assoc a b c hn hm hn' hm' =>
+    subst hn hm
+    simp only [sem_prod_white, and_assoc]
+    refine and_congr (iff_of_eq ?_) (and_congr (iff_of_eq ?_) (iff_of_eq ?_)) <;>
+      (congr 1 <;> (funext i; simp only [Function.comp_apply]; congr 1; fin_eq))
+  | empty_prod c hn hm =>
+    simp only [sem_prod_white, sem_gen, Region.read_white, Generator.sem, true_and]
+    refine iff_of_eq ?_
+    congr 1 <;> (funext i; simp only [Function.comp_apply]; congr 1; fin_eq)
+  | prod_empty c =>
+    simp only [sem_tensor, sem_gen, Region.read_white, Generator.sem, and_true]; rfl
+  | interchange a b c d =>
+    simp only [sem_comp, sem_tensor]
+    constructor
+    · rintro ⟨z, ⟨ha, hb⟩, hc, hd⟩; exact ⟨⟨_, ha, hc⟩, _, hb, hd⟩
+    · rintro ⟨⟨z, ha, hc⟩, w, hb, hd⟩
+      refine ⟨Fin.append z w, ?_, ?_⟩ <;> rw [append_comp_castAdd, append_comp_natAdd]
+      exacts [⟨ha, hb⟩, ⟨hc, hd⟩]
+  | swapOne_natural c hn hm =>
+    simp only [sem_comp, sem_tensor, sem_swapOne, sem_prod_white, sem_gen, Region.read_white,
+      Generator.sem, exists_eq_left, Function.comp_apply, natAdd_zero_eq_last]
+    constructor
+    · rintro ⟨z, ⟨hc, hl⟩, rfl⟩
+      refine ⟨?_, ?_⟩
+      · rw [cons_cast_zero, cons_cast_zero]; exact hl
+      · rw [cons_comp_natAdd_one, cons_comp_natAdd_one]; exact hc
+    · rintro ⟨h0, hc⟩
+      rw [cons_comp_natAdd_one] at hc
+      rw [cons_cast_zero] at h0
+      refine ⟨Fin.snoc (y ∘ Fin.cast hm.symm ∘ Fin.natAdd 1) (x (Fin.last _)), ⟨?_, ?_⟩, ?_⟩
+      · rw [show (Fin.snoc (y ∘ Fin.cast hm.symm ∘ Fin.natAdd 1) (x (Fin.last _)) :
+          Fin (_ + 1) → X) ∘ Fin.castAdd 1 = y ∘ Fin.cast hm.symm ∘ Fin.natAdd 1 from
+          funext fun i => by simp]
+        exact hc
+      · simp
+      · funext i
+        refine Fin.cases ?_ (fun j => ?_) i
+        · rw [Fin.cons_zero, Fin.snoc_last]
+          exact (congrArg y (by fin_eq)).trans h0
+        · rw [Fin.cons_succ]
+          simp only [Fin.init, Fin.snoc_castSucc, Function.comp_apply]
+          exact congrArg y (by fin_eq)
+  | select_seq f g => simp only [sem_comp, sem_select, exists_eq_left]; rfl
+  | select_prod f g =>
+    simp only [sem_tensor, sem_select, comp_append, eq_append_iff]; rfl
+  | copy_select =>
+    simp only [sem_gen, sem_select, Region.read_white, Generator.sem, funext_iff,
+      Fin.forall_fin_two, Function.comp_apply]
+  | discard_select =>
+    simp only [sem_gen, sem_select, Region.read_white, Generator.sem, true_iff]
+    exact fun_zero _ _
+  | empty_select =>
+    simp only [sem_gen, sem_select, Region.read_white, Generator.sem, true_iff]
+    exact fun_zero _ _
+  | wire_select =>
+    simp only [sem_gen, sem_select, Region.read_white, Generator.sem, funext_iff,
+      Fin.forall_fin_one, Function.comp_apply, _root_.id]
+  | swap_select =>
+    simp only [sem_gen, sem_select, Region.read_white, Generator.sem, funext_iff,
+      Fin.forall_fin_two, Function.comp_apply]
+    rfl
+  | frobenius =>
+    simp only [sem_comp, sem_prod_white, sem_gen, Region.read_white, Generator.sem]
+    show (∃ z : Fin 3 → X, ((z 0 = x 0 ∧ z 1 = x 0) ∧ z 2 = x 1) ∧ y 0 = z 0 ∧ z 1 = y 1 ∧ z 2 = y 1)
+      ↔ ∃ z : Fin 3 → X, (z 0 = x 0 ∧ z 1 = x 1 ∧ z 2 = x 1) ∧ (z 0 = y 0 ∧ z 1 = y 0) ∧ y 1 = z 2
+    constructor
+    · rintro ⟨z, ⟨⟨h1, h2⟩, h3⟩, h4, h5, h6⟩
+      refine ⟨Fin.cons (x 0) (Fin.cons (x 1) fun _ => x 1), ⟨rfl, rfl, rfl⟩, ⟨?_, ?_⟩, ?_⟩
+      · show x 0 = y 0; rw [h4, h1]
+      · show x 1 = y 0; rw [h4, h1, ← h2, h5, ← h6, h3]
+      · show y 1 = x 1; rw [← h6, h3]
+    · rintro ⟨z, ⟨h1, h2, h3⟩, ⟨h4, h5⟩, h6⟩
+      refine ⟨Fin.cons (x 0) (Fin.cons (x 0) fun _ => x 1), ⟨⟨rfl, rfl⟩, rfl⟩, ?_, ?_, ?_⟩
+      · show y 0 = x 0; rw [← h4, h1]
+      · show x 0 = y 1; rw [h6, h3, ← h2, h5, ← h4, h1]
+      · show x 1 = y 1; rw [h6, h3]
+  | special n =>
+    simp only [sem_comp, sem_copy, sem_merge, sem_id, exists_eq_left, append_inj, and_self]
+    exact eq_comm
+  | linear_frobenius_black_white =>
+    simp only [sem_comp, sem_prod_white, sem_gen, Region.read_white, Region.read_black,
+      Generator.sem]
+    show (∃ z : Fin 3 → X, (¬(z 0 = x 0 ∧ z 1 = x 0) ∧ z 2 = x 1) ∧ y 0 = z 0 ∧ z 1 = y 1
+        ∧ z 2 = y 1)
+      ↔ ∃ z : Fin 3 → X, (z 0 = x 0 ∧ z 1 = x 1 ∧ z 2 = x 1) ∧ ¬(z 0 = y 0 ∧ z 1 = y 0)
+        ∧ y 1 = z 2
+    constructor
+    · rintro ⟨z, ⟨h1, h3⟩, h4, h5, h6⟩
+      refine ⟨Fin.cons (x 0) (Fin.cons (x 1) fun _ => x 1), ⟨rfl, rfl, rfl⟩, ?_, ?_⟩
+      · rintro ⟨a, b⟩
+        have a : x 0 = y 0 := a
+        have b : x 1 = y 0 := b
+        exact h1 ⟨by rw [← h4, a], by rw [h5, ← h6, h3, b, a]⟩
+      · show y 1 = x 1; rw [← h6, h3]
+    · rintro ⟨z, ⟨h1, h2, h3⟩, h4, h6⟩
+      refine ⟨Fin.cons (y 0) (Fin.cons (y 1) fun _ => y 1), ⟨?_, ?_⟩, rfl, rfl, rfl⟩
+      · rintro ⟨a, b⟩
+        have a : y 0 = x 0 := a
+        have b : y 1 = x 0 := b
+        exact h4 ⟨by rw [h1, a], by rw [h2, ← h3, ← h6, b, a]⟩
+      · show y 1 = x 1; rw [h6, h3]
+  | linear_frobenius_white_black =>
+    simp only [sem_comp, sem_prod_white, sem_gen, Region.read_white, Region.read_black,
+      Generator.sem]
+    show (∃ z : Fin 3 → X, ((z 0 = x 0 ∧ z 1 = x 0) ∧ z 2 = x 1) ∧ y 0 = z 0
+        ∧ ¬(z 1 = y 1 ∧ z 2 = y 1))
+      ↔ ∃ z : Fin 3 → X, (z 0 = x 0 ∧ ¬(z 1 = x 1 ∧ z 2 = x 1)) ∧ (z 0 = y 0 ∧ z 1 = y 0)
+        ∧ y 1 = z 2
+    constructor
+    · rintro ⟨z, ⟨⟨h1, h2⟩, h3⟩, h4, h5⟩
+      refine ⟨Fin.cons (y 0) (Fin.cons (y 0) fun _ => y 1), ⟨?_, ?_⟩, ⟨rfl, rfl⟩, rfl⟩
+      · show y 0 = x 0; rw [h4, h1]
+      · rintro ⟨a, b⟩
+        have a : y 0 = x 1 := a
+        have b : y 1 = x 1 := b
+        exact h5 ⟨by rw [h2, ← h1, ← h4, a, b], by rw [h3, b]⟩
+    · rintro ⟨z, ⟨h1, h2⟩, ⟨h4, h5⟩, h6⟩
+      refine ⟨Fin.cons (x 0) (Fin.cons (x 0) fun _ => x 1), ⟨⟨rfl, rfl⟩, rfl⟩, ?_, ?_⟩
+      · show y 0 = x 0; rw [← h4, h1]
+      · rintro ⟨a, b⟩
+        have a : x 0 = y 1 := a
+        have b : x 1 = y 1 := b
+        exact h2 ⟨by rw [h5, ← h4, h1, a, b], by rw [← h6, b]⟩
+  | box_slide R =>
+    simp only [sem_comp, sem_tensor, sem_cup, sem_id, sem_gen, Region.read_white,
+      Generator.sem]
+    constructor
+    · rintro ⟨z, ⟨hR, hz⟩, hc⟩
+      refine ⟨Fin.append (x ∘ Fin.castAdd _) (x ∘ Fin.castAdd _), ?_, ?_⟩ <;>
+        rw [append_comp_castAdd, append_comp_natAdd]
+      exact ⟨rfl, by rwa [hc, hz] at hR⟩
+    · rintro ⟨z, ⟨hz, hR⟩, hc⟩
+      refine ⟨Fin.append (x ∘ Fin.natAdd _) (x ∘ Fin.natAdd _), ?_, ?_⟩ <;>
+        rw [append_comp_castAdd, append_comp_natAdd]
+      exact ⟨by rwa [← hc, hz] at hR, rfl⟩
 
-/-- Syntactic inclusion is sound, Proposition 6.7: what it derives holds in
-every model. -/
-theorem Le.sound {n m : ℕ} {c d : Diagram S n m} (h : Le c d) (x : Fin n → X)
+theorem Inequation.sound {c d : Diagram S n m} (h : Inequation c d) (x : Fin n → X)
+    (y : Fin m → X) : sem M c x y → sem M d x y := by
+  cases h with
+  | copy_natural c =>
+    simp only [sem_comp, sem_copy, sem_tensor, exists_eq_left, append_comp_castAdd,
+      append_comp_natAdd]
+    rintro ⟨z, hc, rfl⟩
+    rw [append_comp_castAdd, append_comp_natAdd]
+    exact ⟨hc, hc⟩
+  | discard_natural c => exact fun _ => sem_discard M _ _ _
+  | start_discard n => exact fun _ => trivial
+  | discard_start n => exact fun _ => ⟨Fin.elim0, sem_discard M _ _ _, sem_start M _ _ _⟩
+  | merge_copy n =>
+    simp only [sem_comp, sem_copy, sem_merge, sem_id]
+    rintro ⟨z, rfl, rfl⟩; rfl
+  | linear_distributivity a b c =>
+    rintro ⟨z, ha, h⟩ w
+    exact (h w).imp (fun hb => ⟨z, ha, hb⟩) _root_.id
+  | linear_strength a b c d =>
+    rintro ⟨h₁, h₂⟩ v
+    rcases h₁ (v ∘ Fin.castAdd _) with h | h
+    · rcases h₂ (v ∘ Fin.natAdd _) with h' | h'
+      · exact Or.inl ⟨h, h'⟩
+      · exact Or.inr (Or.inr h')
+    · exact Or.inr (Or.inl h)
+  | id_par n m =>
+    simp only [sem_id, sem_par]
+    rintro rfl; exact Or.inl rfl
+  | swap_adjoint =>
+    simp only [sem_id, sem_rs, sem_gen, Region.read_white, Region.read_black, Generator.sem]
+    rintro rfl z
+    by_cases h : z 0 = y 1 ∧ z 1 = y 0
+    · exact Or.inl h
+    · exact Or.inr fun h' => h ⟨h'.2.symm, h'.1.symm⟩
+  | copy_adjoint n =>
+    simp only [sem_id, sem_rs, sem_copy, sem_merge_black]
+    rintro rfl z; exact em _
+  | merge_adjoint n =>
+    simp only [sem_id, sem_rs, sem_merge, sem_copy_black]
+    rintro rfl z; exact em _
+  | discard_adjoint n => exact fun _ z => Or.inl (sem_discard M _ _ _)
+  | start_adjoint n => exact fun _ z => Or.inl (sem_start M _ _ _)
+  | box_adjoint R =>
+    simp only [sem_id, sem_rs, sem_gen, Region.read_black, Generator.sem]
+    rintro rfl z; exact em _
+  | cobox_adjoint R =>
+    simp only [sem_id, sem_rs, sem_gen, Region.read_black, Generator.sem]
+    rintro rfl z; exact (em _).symm
+
+/-- A model satisfies a theory when it satisfies each of its axioms. -/
+def _root_.DisCoLean.Peirce.Beta.Model.Satisfies (M : Model S X) (I : Theory S) : Prop :=
+  ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S n m⦄, I c d → ∀ x y, sem M c x y → sem M d x y
+
+theorem Closure.sound (hM : M.Satisfies I) {c d : Diagram S n m} (h : Closure I c d)
+    (x : Fin n → X) (y : Fin m → X) : sem M c x y → sem M d x y := by
+  cases h with
+  | base h => exact hM h x y
+  | dagger h => rw [sem_dagger, sem_dagger]; exact hM h y x
+  | cut h => rw [sem_cut, sem_cut]; exact mt (hM h x y)
+  | ladj h => rw [sem_ladj, sem_ladj]; exact mt (hM h y x)
+
+theorem axiom_sound : M.Satisfies (Axiom : Theory S) := by
+  rintro n m c d (h | h | h) x y
+  · exact h.sound M x y
+  · exact (h.sound M x y).1
+  · exact (h.sound M x y).2
+
+/-- Syntactic inclusion in a theory is sound, Proposition 7.2: what the theory
+derives holds in each of its models. -/
+theorem Le.sound (hM : M.Satisfies I) {c d : Diagram S n m} (h : c ≲[I] d) (x : Fin n → X)
     (y : Fin m → X) : sem M c x y → sem M d x y := by
   induction h with
   | refl => exact _root_.id
   | trans _ _ ih₁ ih₂ => exact fun h => ih₂ _ _ (ih₁ _ _ h)
-  | comp _ _ ihc ihd => exact fun ⟨z, h₁, h₂⟩ => ⟨z, ihc _ _ h₁, ihd _ _ h₂⟩
-  | tensor _ _ ihc ihd => exact fun ⟨h₁, h₂⟩ => ⟨ihc _ _ h₁, ihd _ _ h₂⟩
-  | cut _ ih => exact fun h h' => h (ih _ _ h')
-  | ax h => exact h.sound M _ _
-  | eq h => exact (h.sound M _ _).1
-  | eq_symm h => exact (h.sound M _ _).2
+  | seq r _ _ ihc ihd =>
+    cases r
+    · exact fun ⟨z, h₁, h₂⟩ => ⟨z, ihc _ _ h₁, ihd _ _ h₂⟩
+    · exact fun h z => (h z).imp (ihc _ _) (ihd _ _)
+  | prod r hn hm _ _ ihc ihd =>
+    subst hn hm
+    cases r
+    · exact fun ⟨h₁, h₂⟩ => ⟨ihc _ _ h₁, ihd _ _ h₂⟩
+    · exact fun h => h.imp (ihc _ _) (ihd _ _)
+  | ax h => exact Closure.sound M (axiom_sound M) h x y
+  | hyp h => exact Closure.sound M hM h x y
+
+/-- Syntactic inclusion is sound, Proposition 6.7: what the calculus derives
+holds in every model. -/
+theorem Le.sound_empty {c d : Diagram S n m} (h : c ≲[Theory.empty] d) (x : Fin n → X)
+    (y : Fin m → X) : sem M c x y → sem M d x y :=
+  h.sound M (fun _ _ _ _ h => h.elim) x y
 
 end Diagram
 

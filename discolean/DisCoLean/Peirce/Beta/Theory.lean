@@ -1,0 +1,151 @@
+import DisCoLean.Peirce.Beta.Calculus
+import Mathlib.Order.Zorn
+
+/-!
+# First-order theories
+
+§7 of Bonchi, Di Giorgio, Haydon and Sobociński (arXiv:2401.07055). A theory
+on a signature is the set of its axioms, `Theory S`, and `c ≲[I] d` its
+deduction relation, both of `DisCoLean.Peirce.Beta.Calculus`. Theories are
+ordered by inclusion, `I ≤ J`: `I.adjoin a b` is `I` with the axiom `a ≲ b`
+and `Theory.sUnion C` the union of a set of theories.
+
+- `Le.of_le`: a larger theory derives more
+- `Le.of_sUnion`: a derivation from the union of a chain uses one theory of
+  the chain, since it uses finitely many axioms, which gives Proposition G.3:
+  the union of a chain of non-contradictory theories is non-contradictory
+  (`Contradictory.of_sUnion`), and the same for non-trivial ones
+- a theory is `Contradictory` when it derives false from true, `Trivial` when
+  it derives that nothing exists, and `SyntacticallyComplete` when it decides
+  every closed diagram
+-/
+
+namespace DisCoLean.Peirce.Beta
+
+variable {S : Signature}
+
+namespace Theory
+
+theorem le_def {I J : Theory S} :
+    I ≤ J ↔ ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S n m⦄, I c d → J c d := Iff.rfl
+
+/-- A theory with one more axiom, `a ≲ b`. -/
+inductive adjoin (I : Theory S) {n₀ m₀ : ℕ} (a b : Diagram S n₀ m₀) :
+    ∀ ⦃n m : ℕ⦄, Diagram S n m → Diagram S n m → Prop
+  | old {n m : ℕ} {c d : Diagram S n m} : I c d → adjoin I a b c d
+  | new : adjoin I a b a b
+
+theorem le_adjoin (I : Theory S) {n m : ℕ} (a b : Diagram S n m) : I ≤ I.adjoin a b :=
+  fun _ _ _ _ h => .old h
+
+theorem adjoin_le {I J : Theory S} {n m : ℕ} {a b : Diagram S n m} (hIJ : I ≤ J)
+    (hab : J a b) : I.adjoin a b ≤ J := by
+  rintro _ _ _ _ (h | _)
+  exacts [hIJ _ _ _ _ h, hab]
+
+/-- The union of a set of theories. -/
+def sUnion (C : Set (Theory S)) : Theory S := fun _ _ c d => ∃ I ∈ C, I c d
+
+theorem le_sUnion {C : Set (Theory S)} {I : Theory S} (hI : I ∈ C) : I ≤ sUnion C :=
+  fun _ _ _ _ h => ⟨I, hI, h⟩
+
+end Theory
+
+namespace Diagram
+
+variable {I J : Theory S} {n m : ℕ}
+
+theorem Closure.of_le (hIJ : I ≤ J) {c d : Diagram S n m} (h : Closure I c d) :
+    Closure J c d := by
+  cases h with
+  | base h => exact .base (hIJ _ _ _ _ h)
+  | dagger h => exact .dagger (hIJ _ _ _ _ h)
+  | cut h => exact .cut (hIJ _ _ _ _ h)
+  | ladj h => exact .ladj (hIJ _ _ _ _ h)
+
+/-- An axiom of a theory is derived in it. -/
+theorem Le.of_mem {c d : Diagram S n m} (h : I c d) : c ≲[I] d := .hyp (.base h)
+
+/-- A larger theory derives more. -/
+theorem Le.of_le (hIJ : I ≤ J) {c d : Diagram S n m} (h : c ≲[I] d) : c ≲[J] d :=
+  h.mono fun _ _ _ _ h => .of_mem (hIJ _ _ _ _ h)
+
+theorem Equiv.of_le (hIJ : I ≤ J) {c d : Diagram S n m} (h : c ≈[I] d) : c ≈[J] d :=
+  ⟨h.1.of_le hIJ, h.2.of_le hIJ⟩
+
+theorem Closure.of_sUnion {C : Set (Theory S)} {c d : Diagram S n m}
+    (h : Closure (Theory.sUnion C) c d) : ∃ I ∈ C, Closure I c d := by
+  cases h with
+  | base h => exact let ⟨I, hI, h⟩ := h; ⟨I, hI, .base h⟩
+  | dagger h => exact let ⟨I, hI, h⟩ := h; ⟨I, hI, .dagger h⟩
+  | cut h => exact let ⟨I, hI, h⟩ := h; ⟨I, hI, .cut h⟩
+  | ladj h => exact let ⟨I, hI, h⟩ := h; ⟨I, hI, .ladj h⟩
+
+/-- A derivation from the union of a chain of theories uses one of them. -/
+theorem Le.of_sUnion {C : Set (Theory S)} (hC : IsChain (· ≤ ·) C) (hne : C.Nonempty)
+    {c d : Diagram S n m} (h : c ≲[Theory.sUnion C] d) : ∃ I ∈ C, c ≲[I] d := by
+  have both : ∀ {n m n' m' : ℕ} {a b : Diagram S n m} {a' b' : Diagram S n' m'},
+      (∃ I ∈ C, a ≲[I] b) → (∃ I ∈ C, a' ≲[I] b') → ∃ I ∈ C, (a ≲[I] b) ∧ (a' ≲[I] b') := by
+    rintro _ _ _ _ _ _ _ _ ⟨I₁, h₁, d₁⟩ ⟨I₂, h₂, d₂⟩
+    obtain ⟨I, hI, l₁, l₂⟩ := hC.directedOn I₁ h₁ I₂ h₂
+    exact ⟨I, hI, d₁.of_le l₁, d₂.of_le l₂⟩
+  induction h with
+  | refl c => exact let ⟨I, hI⟩ := hne; ⟨I, hI, .refl c⟩
+  | trans _ _ ih₁ ih₂ => exact let ⟨I, hI, d₁, d₂⟩ := both ih₁ ih₂; ⟨I, hI, d₁.trans d₂⟩
+  | seq r _ _ ih₁ ih₂ => exact let ⟨I, hI, d₁, d₂⟩ := both ih₁ ih₂; ⟨I, hI, .seq r d₁ d₂⟩
+  | prod r hn hm _ _ ih₁ ih₂ =>
+    exact let ⟨I, hI, d₁, d₂⟩ := both ih₁ ih₂; ⟨I, hI, .prod r hn hm d₁ d₂⟩
+  | ax h => exact let ⟨I, hI⟩ := hne; ⟨I, hI, .ax h⟩
+  | hyp h => exact let ⟨I, hI, h⟩ := h.of_sUnion; ⟨I, hI, .hyp h⟩
+
+end Diagram
+
+open Diagram
+
+namespace Theory
+
+variable {I J : Theory S}
+
+/-- A theory is contradictory when it derives false from true: it has no
+model, not even an empty one. -/
+def Contradictory (I : Theory S) : Prop := Diagram.empty .white ≲[I] Diagram.empty .black
+
+/-- A theory is trivial when it derives that nothing exists: its models are
+empty. -/
+def Trivial (I : Theory S) : Prop := st .white ≲[I] st .black
+
+/-- A theory is syntactically complete when it decides every closed
+diagram. -/
+def SyntacticallyComplete (I : Theory S) : Prop :=
+  ∀ c : Diagram S 0 0, (Diagram.empty .white ≲[I] c) ∨ (Diagram.empty .white ≲[I] c.cut)
+
+theorem Contradictory.of_le (hIJ : I ≤ J) (h : I.Contradictory) : J.Contradictory :=
+  Le.of_le hIJ h
+
+theorem Trivial.of_le (hIJ : I ≤ J) (h : I.Trivial) : J.Trivial := Le.of_le hIJ h
+
+/-- Proposition G.3 (1): the union of a chain of non-contradictory theories is
+non-contradictory. -/
+theorem Contradictory.of_sUnion {C : Set (Theory S)} (hC : IsChain (· ≤ ·) C)
+    (hne : C.Nonempty) (h : (sUnion C).Contradictory) : ∃ I ∈ C, I.Contradictory :=
+  Le.of_sUnion hC hne h
+
+/-- Proposition G.3 (2): the union of a chain of non-trivial theories is
+non-trivial. -/
+theorem Trivial.of_sUnion {C : Set (Theory S)} (hC : IsChain (· ≤ ·) C)
+    (hne : C.Nonempty) (h : (sUnion C).Trivial) : ∃ I ∈ C, I.Trivial :=
+  Le.of_sUnion hC hne h
+
+/-- A contradictory theory has no model. -/
+theorem Contradictory.not_satisfies {X : Type*} (M : Model S X) (h : I.Contradictory) :
+    ¬ M.Satisfies I := fun hM =>
+  h.sound M hM Fin.elim0 Fin.elim0 trivial trivial
+
+/-- The models of a trivial theory are empty. -/
+theorem Trivial.isEmpty {X : Type*} (M : Model S X) (h : I.Trivial) (hM : M.Satisfies I) :
+    IsEmpty X :=
+  ⟨fun x => h.sound M hM Fin.elim0 (fun _ => x) trivial trivial⟩
+
+end Theory
+
+end DisCoLean.Peirce.Beta
