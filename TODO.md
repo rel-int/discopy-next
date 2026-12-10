@@ -11,3 +11,4 @@ Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y
 - [x] Lean: the cup, the cap, and the feedback of the feedback category as a composition of the Int with the cup
 - [x] Lean: compact semicategories with no assumption on their objects (positive whiskerings, two bends, the loop); the Int is one, every one contains it fully and faithfully, and it is the free one
 - [ ] Lean: a tensor on the morphisms of the Int, and the laws of the positive whiskerings (functorial, associative, unital), which AbstractCompact does not ask
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-10 12:08 Lean: drop the feedback of P from AbstractCompact, derive it from the bends and prove its laws; say which do not follow and whether the bends are dinatural (toumix: "derive feedback from bends! are these still dinatural transformations?")
