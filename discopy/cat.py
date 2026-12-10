@@ -1832,6 +1832,10 @@ which JSON cannot hold.
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
+        if type(self) is Functor and self.dom is not Arrow\
+                and not isinstance(self.ar_map.mapping, Mapping)\
+                and isinstance(other, self.dom):
+            return self.ar_map[other]
         if isinstance(other, Sum):
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
@@ -1862,10 +1866,15 @@ which JSON cannot hold.
                 else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
-        if issubclass(self.dom, Functor) and not isinstance(other, Arrow):
-            return self.ob_map[other] if isinstance(other, type)\
-                else self.ar_map[other]
-        assert_isinstance(other, Arrow)
+        if not issubclass(self.dom, Arrow) and not isinstance(other, Arrow):
+            if issubclass(self.dom, Functor):
+                return self.ob_map[other] if isinstance(other, type)\
+                    else self.ar_map[other]
+            if isinstance(other, self.dom):
+                return self.ar_map[other]
+            if isinstance(other, get_origin(self.dom.ob)):
+                return self.ob_map[other]
+        assert_isinstance(other, self.dom)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
             result = result >> self(box)

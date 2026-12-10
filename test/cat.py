@@ -1252,3 +1252,20 @@ def test_legacy_Bubble_tree():
     tree = h.bubble().to_tree() | {"factory": "monoidal.Bubble"}
     del tree["name"]
     assert from_tree(tree) == h.bubble()
+
+
+    def test_Functor_non_free_domain():
+    from discopy import markov, matrix, python
+    M = matrix.Matrix[int]
+    F = Functor(lambda n: n @ matrix.Nat(1),
+                lambda m: m @ M.id(1), dom=M, cod=M)
+    assert F(matrix.Nat(2)) == matrix.Nat(3)
+    assert F(M.id(2)) == M.id(3)
+    assert Functor.id(M)(M.id(2)) == M.id(2)
+    assert Functor.id(python.Function)(python.Ty(int)) == python.Ty(int)
+    x, y = map(markov.Ty, "xy")
+    d = markov.Box("f", x, y) >> markov.Box("g", y, x)
+    assert Functor.id(markov.Diagram)(d) == d
+    with raises(TypeError):
+        F("not a matrix")
+
