@@ -11,4 +11,4 @@
 - [x] `Converse.lean`: NPR with a primitive converse is incomplete, a countermodel checked in Lean
 - [x] the laws that make the converse the mirror image, a relation sliding through cups and caps, and their soundness
 - [x] the same gap in the Python `beta.NPR`, filed as an issue, filed as #1060
-- [ ] changelog fragment, `discolean/README.md`, `Statements/Peirce.lean`, the checks
+- [WIP] @T-19385355-2026-12-10 20:21 changelog fragment, `discolean/README.md`, `Statements/Peirce.lean`, the checks
