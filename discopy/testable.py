@@ -1630,7 +1630,8 @@ class Factory[**P, T](Declaration[P, T]):
         references = " and ".join(
             f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
         namespace = rebound | {
-            "__module__": level.__module__, "__qualname__": name,
+            "__module__": level.__module__,
+            "__qualname__": f"{level.__qualname__}.{self.name}",
             "__doc__": extension.__doc__ if extension is not None
             and extension.__doc__ else
             f"A {references} in a "

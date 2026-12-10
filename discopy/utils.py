@@ -710,7 +710,12 @@ def factory_name(cls: type) -> str:
     if not isinstance(cls, type):
         return str(cls).removeprefix("discopy.")
     module = cls.__module__.removeprefix("discopy.")
-    return f"{module}.{cls.__name__}".removeprefix("builtins.")
+    name = cls.__name__
+    owner = sys.modules.get(cls.__module__)
+    if "." in cls.__qualname__ and not set("<[") & set(cls.__qualname__)\
+            and getattr(owner, name, None) is not cls:
+        name = cls.__qualname__
+    return f"{module}.{name}".removeprefix("builtins.")
 
 
 def factory_key(cls: type) -> tuple[str, str]:
@@ -813,6 +818,10 @@ def resolve_factory(name: str) -> type:
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
     *modules, factory = name.removeprefix("discopy.").split(".")
+    path = []
+    while modules and ".".join(["discopy", *modules]) not in sys.modules\
+            and modules[-1][:1].isupper() and factory[:1].isupper():
+        path.insert(0, modules.pop())
     import discopy  # pylint: disable=import-outside-toplevel
     if not modules and factory not in vars(discopy):
         import numpy
@@ -821,7 +830,9 @@ def resolve_factory(name: str) -> type:
                 return vars(module)[factory]
         raise AttributeError(messages.NO_SUCH_TYPE.format(factory))
     module = sys.modules.get(".".join(["discopy", *modules]))
-    cls = getattr(module, factory, None)
+    cls = module
+    for attr in (*path, factory):
+        cls = getattr(cls, attr, None)
     cls = getattr(cls, "__self__", cls)  # an alias, e.g. Box.from_args
     if not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))

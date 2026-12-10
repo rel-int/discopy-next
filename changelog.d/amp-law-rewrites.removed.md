@@ -1,1 +1,0 @@
-`peirce.alpha.Insert`: the insertion of a graph inside a cut is the `Erase` of it inside the cut, which the cut reverses, its frames captioned Insert ([next#1015](https://github.com/rel-int/discopy-next/pull/1015)).

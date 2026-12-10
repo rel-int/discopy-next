@@ -701,11 +701,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
     "peirce.alpha.Box": 'c("f", data=v)',
     "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.alpha.Cut": 'c(c.ar.Box("f", c.ob.id(sys.modules['
-    '"discopy.peirce.alpha"].black), data=v), name="b")',
-    "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
-    '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
-    'cod=k)), t, data=v), name="b")',
+    "peirce.alpha.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
+    "peirce.beta.Cut":
+    'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -800,6 +798,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '.Box("p"), A.Box("q"), is_dagger=True)',
     "peirce.alpha.Erase":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
+    "peirce.alpha.Insert":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "peirce.beta.Extend": 'c((P := sys.modules["discopy.peirce.beta"])'
     '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
     "braided.Slide":
@@ -934,7 +934,7 @@ BROKEN = {
         "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchange "
         "braided.{Slide,Unbraid} "
         "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Iterate} peirce.beta.Extend":
+        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate} peirce.beta.Extend":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",

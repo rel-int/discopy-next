@@ -279,7 +279,7 @@ class Formula(closed.markov.TermBase):
     functor, ob = Diagram.Functor.id(Diagram), Sort
     strategy = classmethod(closed.markov.TermBase.strategy.__func__)
     diagram = classproperty(
-        lambda cls: import_module("discopy.peirce.beta").Diagram)
+        lambda cls: import_module("discopy.peirce.beta").Assertion)
     """ The category of the diagrams of formulas, see :meth:`to_diagram`. """
 
     @classmethod
@@ -947,7 +947,7 @@ class Formula(closed.markov.TermBase):
         formulas = equations + [
             ~cls.read(box.arg, [terms[i] for i in ins],
                       [terms[i] for i in outs], fresh)
-            if isinstance(box, alpha.Cut) else cls.atom(box, [
+            if isinstance(box, alpha.Diagram.Cut) else cls.atom(box, [
                 terms[i] for i in (outs + ins if box.is_dagger
                                    else ins + outs)])
             for box, ins, outs in atoms]
@@ -1106,7 +1106,8 @@ def complement(diagram: alpha.Diagram) -> alpha.Diagram:
     >>> assert complement(p) == ~p and complement(~p) == p
     """
     box = diagram.boxes[0] if len(diagram.boxes) == 1 else None
-    if isinstance(box, alpha.Cut) and box == diagram and box.is_complement:
+    if isinstance(box, alpha.Diagram.Cut) and box == diagram\
+            and box.is_complement:
         return box.arg.negative()
     return ~diagram
 
@@ -1121,11 +1122,14 @@ def propositional(diagram: alpha.Diagram) -> alpha.Diagram:
     >>> p = beta.Box("p", unit, unit)
     >>> assert propositional(p @ ~p) == alpha.Box("p") @ ~alpha.Box("p")
     """
-    result = alpha.Id(alpha.Ty.id(diagram.dom.dom))
+    region = alpha.Assertion if diagram.colour == alpha.white\
+        else alpha.Denial
+    result = region.id(region.ob())
     for box in diagram.boxes:
         result = result @ (
-            alpha.Cut(propositional(box.arg)) if isinstance(box, alpha.Cut)
-            else alpha.Box(box.name, alpha.Ty.id(box.dom.dom)))
+            region.Cut(propositional(box.arg))
+            if isinstance(box, alpha.Diagram.Cut)
+            else region.Box(box.name))  # ty: ignore[missing-argument]
     return result
 
 

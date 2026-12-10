@@ -7,10 +7,15 @@ A white region is :class:`~discopy.tensor.Tensor` of ``bool`` as it is: a box
 is a relation, composition is ∃ over the middle wire and tensor is ∧. A black
 region is the same structure conjugated by elementwise negation ¬: a black
 box ``R`` is ¬R, black composition is the relative sum and black tensor is
-∨. A :class:`Cut` is where the colour changes: the diagram inside it is the
-:meth:`Diagram.negative` of the one outside, i.e. the same with its colours
-swapped, so that the complement ``~d`` is the cut of the negative of ``d``,
-with the boundary of ``d``.
+∨. The two regions are two categories, :class:`Assertion` and
+:class:`Denial`, each with its own types, :class:`AssertionTy` and
+:class:`DenialTy`, so that the colour of a diagram is its type, and
+:meth:`Diagram.negative` is the isomorphism between them that swaps the
+colours, reversing entailment. A :class:`Cut` is a box of one category
+around a diagram of the other, read as the identity on values, so that the
+complement ``~d`` is the cut of the negative of ``d``, with the boundary of
+``d``. :data:`Ty`, :data:`Box`, :data:`Cut` and :data:`Id` are those of the
+sheet of assertion.
 
 Summary
 -------
@@ -21,7 +26,11 @@ Summary
     :toctree:
 
     Ty
+    AssertionTy
+    DenialTy
     Diagram
+    Assertion
+    Denial
     Box
     Cut
     Functor
@@ -29,6 +38,7 @@ Summary
     Inference
     DoubleCut
     Erase
+    Insert
     Iterate
 
 The connectives and :class:`~discopy.peirce.formula.Formula` are those of
@@ -47,6 +57,16 @@ The double cut is the identity in every model:
 >>> for P, Q in product((False, True), repeat=2):
 ...     M = Model(ar={"p": P, "q": Q})
 ...     assert M(~~(p & ~q)) == M(p & ~q)
+
+A white diagram is one of :class:`Assertion`, a black one of
+:class:`Denial`, and they never compose:
+
+>>> assert isinstance(p, Assertion) and isinstance(p.negative(), Denial)
+>>> p >> p.negative()
+Traceback (most recent call last):
+...
+TypeError: Expected peirce.alpha.Assertion, got peirce.alpha.Denial.Box \
+instead.
 
 An implication is Peirce's scroll: the formula ``p <= q`` is compiled to
 ``p`` beside the cut of ``q``, all inside a cut, see
@@ -70,11 +90,12 @@ formula ``~(p & ~q)`` with :meth:`Diagram.to_formula`, equal in every model:
 Proofs
 ------
 Peirce's rules of inference are steps of :data:`Rewrite`, see
-:class:`Inference`: the :class:`DoubleCut`, the :class:`Erase` of a graph,
-an insertion when seen through a cut, and the :class:`Iterate` of a graph
-into a cut beside it. Each step goes from a diagram to one it entails in
-every model. Modus ponens, ``p & (p <= q)`` entails ``q``, deiterates ``p``
-out of the scroll, eliminates the double cut around ``q`` and erases ``p``:
+:class:`Inference`: the :class:`DoubleCut`, the :class:`Erase` of a graph in
+the white region, the :class:`Insert` of one in the black and the
+:class:`Iterate` of a graph into a cut beside it. Each step goes from a
+diagram to one it entails in every model, its region read as the model reads
+it. Modus ponens, ``p & (p <= q)`` entails ``q``, deiterates ``p`` out of the
+scroll, eliminates the double cut around ``q`` and erases ``p``:
 
 >>> proof = Iterate(p, ~q, is_dagger=True)\\
 ...     >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
@@ -94,34 +115,30 @@ p & q
 .. image:: /_static/peirce/modus-ponens.gif
     :align: center
 
-A cut reverses entailment, so a step inside a cut happens the other way
-round outside it, see :meth:`~discopy.rewrite.Rewrite.bubble`: eliminating a
-double cut inside a cut introduces it outside, and erasing a graph inside a
-cut inserts it. The complement ``~r`` of a step ``r`` is the cut of its
-negative:
+A step happens inside a cut as it does outside, see
+:meth:`~discopy.rewrite.Rewrite.bubble`, and the complement of a step is the
+cut of its negative, the other way round:
 
 >>> inside = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
 >>> print(inside.dom.to_formula(), "|", inside.cod.to_formula())
-~(p & q) | ~(p & ~~q)
->>> insert = ~Erase(q)
->>> print(insert.dom.to_formula(), "|", insert.cod.to_formula())
-~Top | ~q
->>> print(insert.captions, (~Iterate(p, q)).dom.to_formula())
-['Insert'] ~(p & ~(p & q))
+~(p & ~~q) | ~(p & q)
+>>> print((~Iterate(p, q)).dom.to_formula())
+~(p & ~(p & q))
 """
 
 from __future__ import annotations
 
 import operator
+import zlib
 from copy import copy
 from typing import Callable, Self
 
 import numpy
 
-from discopy import cat, closed, monoidal, rewrite
+from discopy import closed, monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
-from discopy.testable import Equation, Inequation, axiom
+from discopy.testable import Equation, Inequation, axiom, factories
 from discopy.utils import (
     export, AxiomError, category, classproperty, factory_name)
 
@@ -147,40 +164,91 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
 
 class Region:
     """
-    The colours of the regions as the sort a law quantifies over, drawn as
-    the :data:`white` page, the :data:`black` region being reached through
-    cuts: an independent draw of each object of a law would mix colours.
+    The colour of a region as the sort a law of its types quantifies over,
+    the :data:`white` page, :class:`BlackRegion` for the other.
 
     >>> from hypothesis import find
     >>> assert find(Region.strategy(), lambda _: True) == white
     """
-    @staticmethod
-    def strategy():
-        """ Generate the colour of the page. """
+    colour = white
+
+    @classmethod
+    def strategy(cls):
+        """ Generate the colour of the region. """
         from hypothesis import strategies as st
 
-        return st.just(white)
+        return st.just(cls.colour)
+
+
+class BlackRegion(Region):
+    """
+    The colour of the region inside an odd number of cuts, as a sort.
+
+    >>> from hypothesis import find
+    >>> assert find(BlackRegion.strategy(), lambda _: True) == black
+    """
+    colour = black
 
 
 @category
 class Ty(monoidal.Ty):
     """
-    An alpha type is the empty type of a region, :data:`white` by default: a
-    proposition has no wires.
+    An alpha type is the empty type of a region: a proposition has no wires.
+    The types of each region are a class of their own, :class:`AssertionTy`
+    and :class:`DenialTy`, of one :attr:`colour`, which is that of the
+    region.
 
-    >>> assert Ty() == Ty.id(white) and Ty.id(black).dom == black
-    >>> Ty("x")
+    >>> assert AssertionTy().dom == white and DenialTy().dom == black
+    >>> AssertionTy("x")
     Traceback (most recent call last):
     ...
     TypeError: An alpha type is the empty type of a region, got ('x',).
     """
+    colour: Colour | None = None
+    """ The colour of the region of the types of the class. """
+    region = Region
+    """ The colour of the region as a sort, see :meth:`typeparams`. """
+    opposite: type[Ty]
+    """ The types of the other region, see :meth:`negative`. """
+
     def __init__(self, *inside, dom=None, cod=None, **params):
         inside = tuple(params.pop("inside", inside))
         if inside:
             raise TypeError(
                 f"An alpha type is the empty type of a region, got {inside}.")
-        dom = white if dom is None else dom
-        super().__init__(dom=dom, cod=dom if cod is None else cod, **params)
+        dom, cod = self.coloured(dom, cod)
+        super().__init__(dom=dom, cod=cod, **params)
+
+    @classmethod
+    def coloured(cls, dom, cod) -> tuple[Colour, Colour]:
+        """
+        The colours of a type of the class, those of its region, else of
+        ``dom`` and ``cod``, :data:`white` by default.
+
+        >>> assert DenialTy.coloured(None, None) == (black, black)
+        >>> DenialTy.coloured(white, None)
+        Traceback (most recent call last):
+        ...
+        TypeError: A type of peirce.alpha.DenialTy is black, got white.
+        """
+        if cls.colour is None:
+            dom = white if dom is None else dom
+            return dom, dom if cod is None else cod
+        for given in (dom, cod):
+            if given is not None and given != cls.colour:
+                raise TypeError(
+                    f"A type of {factory_name(cls)} is {cls.colour.name}, "
+                    f"got {given.name}.")
+        return cls.colour, cls.colour
+
+    def negative(self) -> Ty:
+        """
+        The type of the other region with the same wires, none for an alpha
+        type.
+
+        >>> assert AssertionTy().negative() == DenialTy()
+        """
+        return self.opposite()
 
     Box = None
     """ No wire is named, so there is no canonical instance of a law, see
@@ -197,29 +265,55 @@ class Ty(monoidal.Ty):
         """
         if issubclass(cls, monoidal.Nat):
             return monoidal.Ty.typeparams.__func__(cls)
-        return Region, cls
+        return cls.region, cls
 
     @classmethod
     def strategy(cls, dom=None, cod=None):
         """
-        Generate the empty type of the page, or of the region ``dom`` or
-        ``cod`` when given: one draw of a law shares its objects, so a law
-        quantifies over the white region, the black one inside its cuts.
+        Generate the empty type of the region of the class, the types of a
+        region of no colour being no category of their own.
 
         >>> from hypothesis import find
-        >>> assert find(Ty.strategy(dom=black), lambda _: True) == Ty.id(black)
+        >>> assert find(DenialTy.strategy(), lambda _: True) == DenialTy()
         """
         from hypothesis import strategies as st
 
-        return st.just(cls.id(dom or cod or white))
+        if cls.colour is None:
+            raise NotImplementedError
+        return st.just(cls.id(dom or cod or cls.colour))
+
+
+@category
+class AssertionTy(Ty):
+    """
+    The types of the sheet of assertion, the :data:`white` region.
+
+    >>> assert AssertionTy() == AssertionTy.id(white)
+    """
+    colour = white
+
+
+@category
+class DenialTy(Ty):
+    """
+    The types of the region inside an odd number of cuts, :data:`black`.
+
+    >>> assert DenialTy() == DenialTy.id(black)
+    """
+    colour, region = black, BlackRegion
+
+
+AssertionTy.opposite, DenialTy.opposite = DenialTy, AssertionTy
 
 
 @category
 class Diagram(monoidal.Diagram):
     """
-    An alpha diagram is a monoidal diagram on regions coloured :data:`white`
-    or :data:`black`, the dunders its connectives: ``&`` and ``|`` are ∧ and
-    ∨ in either region, the tensor ∧ in the white one and ∨ in the black.
+    An alpha diagram is a monoidal diagram on a region, :class:`Assertion`
+    or :class:`Denial`, the dunders its connectives: ``&`` and ``|`` are ∧
+    and ∨ in either region, the tensor ∧ in the white one and ∨ in the
+    black. It is the class the two categories share, and no category of its
+    own.
 
     >>> p, q = Box("p"), Box("q")
     >>> assert p & q == p @ q and p | q == ~(~p & ~q)
@@ -235,7 +329,8 @@ class Diagram(monoidal.Diagram):
         Generate the boxes of a region and their cuts, nested at most twice.
 
         >>> from hypothesis import find
-        >>> cut = find(Diagram.generator_strategy(), lambda f: f.boxes[0].args)
+        >>> cut = find(Assertion.generator_strategy(),
+        ...            lambda f: f.boxes[0].args)
         >>> assert cut.colour == white and cut.boxes[0].arg.colour == black
         """
         from hypothesis import strategies as st
@@ -243,6 +338,30 @@ class Diagram(monoidal.Diagram):
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             lambda inner: inner.map(operator.invert), max_leaves=3)
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        Generate the diagrams of a region, those of :class:`Diagram` being
+        of no region.
+
+        >>> from hypothesis import find
+        >>> assert find(Denial.strategy(), lambda d: d.boxes).colour == black
+        """
+        cls.ob.strategy()
+        return super().strategy(**params)
+
+    @classproperty
+    # pylint: disable-next=no-self-argument  # a property of the class
+    def other(cls) -> type[Diagram]:
+        """
+        The category of the other region, which :meth:`negative` and a
+        :class:`Cut` go to.
+
+        >>> assert Assertion.other is Denial and Denial.other is Assertion
+        """
+        return cls.Denial if issubclass(cls.ar, cls.Assertion)\
+            else cls.Assertion
 
     @property
     def colour(self) -> Colour:
@@ -256,23 +375,26 @@ class Diagram(monoidal.Diagram):
     @classmethod
     def negative_functor(cls) -> Functor:
         """
-        The functor that swaps the colours of every region, from ``cls`` to
-        itself, the category of diagrams ``cls`` is a box of.
+        The functor that swaps the colours of every region, from the category
+        of ``cls`` to the :attr:`other`: an isomorphism, the box of each
+        class sent to the box of that class in the other category, the
+        negative of a cut the cut of the negative of its arg.
 
-        >>> F = Diagram.negative_functor()
-        >>> assert F(Ty()) == Ty.id(black) and F(F(Box("p"))) == Box("p")
+        >>> F = Assertion.negative_functor()
+        >>> assert F(Ty()) == DenialTy() and F(Box("p")) == Denial.Box("p")
+        >>> assert F(Box("p")).negative() == Box("p")
         """
-        diagram = cls.ar
-
-        def ob_map(typ):
-            return typ.ar(*map(negative_wire, typ.inside))
+        source, target = cls.ar, cls.ar.other
 
         def ar_map(box):
-            inside = {"arg": functor(box.arg)} if isinstance(box, Cut) else {}
-            return box.rebuild(
-                dom=functor(box.dom), cod=functor(box.cod), **inside)
-        functor = diagram.Functor(
-            ob_map, ar_map, dom=diagram, cod=diagram, colour_map=NEGATIVE)
+            changes = {"dom": functor(box.dom), "cod": functor(box.cod)}
+            if isinstance(box, Diagram.Cut):
+                changes["arg"] = box.arg.negative()
+            return getattr(target, type(box).__name__).construct(
+                box.fields(**changes))
+        functor = source.Functor(
+            lambda typ: typ.negative(), ar_map, dom=source, cod=target,
+            colour_map=NEGATIVE)
         return functor
 
     def negative(self) -> Diagram:
@@ -288,12 +410,12 @@ class Diagram(monoidal.Diagram):
 
     def bubble(self, *args, **params) -> Cut:
         """
-        The :class:`Cut` of a diagram, the bubble of this category.
+        The :class:`Cut` of a diagram, a box of the :attr:`other` category.
 
         >>> p = Box("p").negative()
         >>> assert p.bubble() == Cut(p) == ~Box("p")
         """
-        return self.Cut(self, *args, **params)
+        return self.other.Cut(self, *args, **params)
 
     def __invert__(self):
         """
@@ -373,15 +495,15 @@ class Diagram(monoidal.Diagram):
         """
         The blank graph of a region from ``dom`` to ``cod``, with no box:
         true in the white region and false in the black, see :class:`Erase`
-        and :class:`Cut`. An alpha type has no wire, so it is the
+        and :class:`Insert`. An alpha type has no wire, so it is the
         identity.
 
         Parameters:
             dom : The domain.
             cod : The codomain, equal to the domain.
 
-        >>> assert Diagram.blank(Ty(), Ty()) == Id(Ty())
-        >>> assert not Model()(Diagram.blank(*2 * (Ty.id(black), ))).array
+        >>> assert Assertion.blank(Ty(), Ty()) == Id(Ty())
+        >>> assert not Model()(Denial.blank(DenialTy(), DenialTy())).array
         """
         if dom != cod:
             raise AxiomError(f"An alpha type has no wire, got {dom}, {cod}.")
@@ -399,7 +521,8 @@ class Diagram(monoidal.Diagram):
         """
         for i, layer in enumerate(self.inside):
             for k, box in enumerate(layer.boxes_or_types):
-                found = box.double_cut() if isinstance(box, Cut) else None
+                found = box.double_cut()\
+                    if isinstance(box, Diagram.Cut) else None
                 if found is None:
                     continue
                 hole = found.inside[0].context
@@ -445,12 +568,13 @@ class Diagram(monoidal.Diagram):
     def region(self) -> type[Assertion] | type[Denial]:
         """
         The category of the region around the diagram, :class:`Assertion`
-        for the white sheet, :class:`Denial` inside an odd number of cuts.
+        for the white sheet, :class:`Denial` inside an odd number of cuts:
+        the category of the diagram.
 
         >>> p = Box("p")
         >>> assert p.region is Assertion and p.negative().region is Denial
         """
-        return self.ar.Assertion if self.colour == white else self.ar.Denial
+        return self.ar
 
     # Peirce's rules of inference, each the law of an :class:`Inference`.
     @axiom
@@ -471,6 +595,34 @@ class Diagram(monoidal.Diagram):
         """ A graph may be copied in its own area, see :class:`Iterate`. """
         return cls.Equation(d, d.conjunction(d))
 
+    # The photographic negative, a functor to the other region.
+    @axiom
+    def negative_composition(cls, f: Self) -> Equation:
+        """ The negative preserves composition, e.g. of ``f`` and its dagger.
+        """
+        # pylint: disable-next=no-member  # other is a classproperty
+        return cls.other.Equation(
+            (f >> f[::-1]).negative(), f.negative() >> f[::-1].negative())
+
+    @axiom
+    def negative_tensor(cls, f: Self, g: Self) -> Equation:
+        """ The negative preserves the tensor. """
+        # pylint: disable-next=no-member  # other is a classproperty
+        return cls.other.Equation(
+            (f @ g).negative(), f.negative() @ g.negative())
+
+    @axiom
+    def negative_identity(cls, f: Self) -> Equation:
+        """ The negative preserves identities. """
+        identity = cls.id(f.dom).negative()
+        # pylint: disable-next=no-member  # other is a classproperty
+        return cls.other.Equation(identity, cls.other.id(f.dom.negative()))
+
+    @axiom
+    def negative_involution(cls, f: Self) -> Equation[Self]:
+        """ The negative is its own inverse: an isomorphism. """
+        return cls.Equation(f.negative().negative(), f)
+
 
 for law in ("double_negation", "iteration", "idempotence"):
     setattr(Diagram, law, getattr(Diagram, law).failing(
@@ -484,44 +636,64 @@ for law in ("hypergraph_identity", "hypergraph_composition",
         "a region"))
 
 
+@category
 class Assertion(Diagram):
     """
-    The sheet of assertion, the white region, as the category of its laws:
-    a diagram there entails another when a model reads the first as a
-    subset of the second, so that a graph may be erased, see
-    :meth:`erasure`. A :class:`Cut` goes from :class:`Denial` to it and back,
-    contravariant: an instance ``d <= e`` in one region is ``~e <= ~d`` in
-    the other, see :meth:`~discopy.rewrite.Rewrite.bubble`.
-
-    Its diagrams are those of :class:`Diagram`, its ``ar``, and so are the
-    instances of its laws, see :meth:`~discopy.testable.Axiom.instance`.
+    The sheet of assertion, the category of white diagrams, on
+    :class:`AssertionTy`, whose laws are read by a :class:`Model` as
+    relations: a box ``R`` is ``R``, composition ∃ over the middle wire,
+    the identity equality. A diagram there entails another when a model
+    reads the first as a subset of the second, so that a graph may be
+    erased, see :meth:`erasure`. :meth:`Diagram.negative` sends it to
+    :class:`Denial`, the order reversed: the negative of an instance ``d <=
+    e`` here is ``e' <= d'`` there, see :meth:`Inference.negative`.
 
     >>> p = Box("p")
     >>> step = Assertion.erasure.instance(p)
     >>> print(step.name, "|", step.dom, "|", step.cod.to_formula())
     erasure | p | Top
-    >>> assert isinstance(step, Diagram.Inequation)
+    >>> assert isinstance(step, Assertion.Inequation)
     """
+    ob = AssertionTy
+
     @axiom
     def erasure(cls, d: Self) -> Inequation[Self]:
-        """ A graph entails the blank graph, see :class:`Erase`. """
-        return Inequation(d, d.blank(d.dom, d.cod))
+        """
+        A graph entails the blank graph, see :class:`Erase`, compared in
+        :meth:`Model.reading` on terms of little fuel, since a model reads
+        a wide permutation as a dense array.
+        """
+        return Inequation(d, d.blank(d.dom, d.cod), up_to=Model.reading)
+
+    erasure = erasure.weaken(fuel=1)
 
 
+@category
 class Denial(Diagram):
     """
-    The region inside an odd number of cuts, the black one, as the category
-    of its laws: the negative of :class:`Assertion`, a black diagram ordered
-    as the white one it is the negative of, so that a graph may be erased
-    there too, see :meth:`erasure`, an insertion when seen through the cut
-    around it.
+    The region inside an odd number of cuts, the category of black
+    diagrams, on :class:`DenialTy`, read by a :class:`Model` as the De Morgan
+    dual of relations: a box ``R`` is ¬R, composition the relative sum ⋆,
+    ``R ⋆ S = ¬(¬R ; ¬S)``, the identity inequality. The blank graph entails
+    any graph there, see :meth:`insertion`, being the negative of an
+    :class:`Assertion`, where the blank graph is entailed by any.
 
     >>> p = Box("p").negative()
-    >>> step = Denial.erasure.instance(p)
-    >>> print(step.name, "|", step.dom, "|", Cut(step.cod).to_formula())
-    erasure | p | ~Top
+    >>> step = Denial.insertion.instance(p)
+    >>> print(step.name, "|", step.dom.to_formula(), "|", step.cod)
+    insertion | ~Top | p
     """
-    erasure = axiom(Assertion.erasure.function)
+    ob = DenialTy
+
+    @axiom
+    def insertion(cls, d: Self) -> Inequation[Self]:
+        """
+        The blank graph entails any graph, see :class:`Insert`, compared as
+        :meth:`Assertion.erasure` is.
+        """
+        return Inequation(d.blank(d.dom, d.cod), d, up_to=Model.reading)
+
+    insertion = insertion.weaken(fuel=1)
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
@@ -530,64 +702,60 @@ Diagram.Assertion, Diagram.Denial = Assertion, Denial
 @Diagram.extend
 class Box(monoidal.Box, Diagram):
     """
-    An alpha box is a proposition, a box on the unit type of its region,
-    :data:`white` by default.
+    An alpha box is a proposition, a box on the unit type of its region.
 
-    >>> assert Box("p").dom == Box("p").cod == Diagram.ob.id(white)
+    >>> assert Box("p").dom == Box("p").cod == AssertionTy()
+    >>> assert Denial.Box("p").dom == DenialTy()
     """
     def __init__(self, name: str, dom=None, cod=None, **params):
-        dom = self.ob.id(white) if dom is None else dom
+        dom = self.ob() if dom is None else dom
         cod = dom if cod is None else cod
         super().__init__(name, dom, cod, **params)
 
 
 @Diagram.factory
-class Cut(cat.FunctorBox, Box):
+class Cut(Box):
     """
-    A cut is a bubble around a diagram of the other colour, its boundary the
-    :meth:`Diagram.negative` of that of the diagram by default. The cut of a
-    diagram denotes its complement, which commutes with the converse, so the
-    dagger of a cut is the cut of the dagger.
-
-    It is a contravariant :class:`~discopy.cat.FunctorBox` from
-    :class:`Denial` to :class:`Assertion`, and back: the complement reverses
-    entailment, so a rewrite inside a cut is reversed outside it, see
-    :meth:`~discopy.rewrite.Rewrite.bubble`. It is no functor, ``~p >> ~q``
-    is not ``~(p >> q)``, so it has no :attr:`functor` to unfold, and a
-    functor sends it where its ``ar_map`` does, e.g. into its own image for
-    :meth:`Diagram.negative`.
+    A cut is a box of a region around a diagram of the :attr:`other`
+    region, its boundary the :meth:`Diagram.negative` of that of the diagram
+    by default: :data:`Cut` from a diagram of :class:`Denial` to one of
+    :class:`Assertion`, ``Denial.Cut`` the other way round. A model reads it
+    as the identity, the negation being in how it reads the region inside,
+    see :class:`Model`, so that the cut of the negative of a diagram is its
+    complement, which commutes with the converse: the dagger of a cut is the
+    cut of the dagger. It is no functor box, the negation preserving neither
+    identities nor composition.
 
     >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
     >>> assert Cut(p).dagger() == Cut(p.dagger())
     >>> print(Cut(p), Cut(Cut(p).negative()))
     ~p ~~p
-    >>> Cut(Box("p"), dom=Box("p").dom)
+    >>> Cut(Box("p"))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: A cut changes the colour of its region, \
-got white inside white.
+    discopy.utils.AxiomError: A cut of peirce.alpha.Assertion holds a \
+diagram of peirce.alpha.Denial, got one of peirce.alpha.Assertion.
     """
     serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("*", "args", "method", "is_dagger")))
-    is_contravariant = True
 
     def __init__(self, arg: Diagram, dom=None, cod=None, name="", **params):
-        negative = arg.negative_functor()
-        dom = negative(arg.dom) if dom is None else dom
-        cod = negative(arg.cod) if cod is None else cod
-        if arg.colour in (dom.dom, cod.dom):
+        # pylint: disable-next=isinstance-second-argument-not-valid-type
+        if not isinstance(arg, self.other):  # a classproperty
             raise AxiomError(
-                "A cut changes the colour of its region, "
-                f"got {arg.colour.name} inside {dom.dom.name}.")
+                f"A cut of {factory_name(self.ar)} holds a diagram of "
+                f"{factory_name(self.other)}, got one of "
+                f"{factory_name(arg.ar)}.")
+        dom = arg.dom.negative() if dom is None else dom
+        cod = arg.cod.negative() if cod is None else cod
         if params.pop("method", "bubble") != "bubble":
             raise ValueError("A cut is a bubble, its method is 'bubble'.")
         if params.pop("is_dagger", False):
             raise ValueError(
                 "A cut commutes with the dagger: take the cut of the dagger.")
-        super(cat.FunctorBox, self).__init__(
-            name, dom, cod, args=(arg, ), **params)
+        super().__init__(name, dom, cod, args=(arg, ), **params)
 
     @property
     def is_complement(self) -> bool:
@@ -598,9 +766,8 @@ got white inside white.
         >>> assert (~Box("p")).is_complement
         >>> assert not Cut(Box("p").negative(), name="c").is_complement
         """
-        negative = self.negative_functor()
-        return (self.dom, self.cod) == tuple(map(negative, (
-            self.arg.dom, self.arg.cod))) and not self.name\
+        boundary = self.arg.dom.negative(), self.arg.cod.negative()
+        return (self.dom, self.cod) == boundary and not self.name\
             and self.data is None and not getattr(self, "z", 0)
 
     def rebuild(self, **changes) -> Cut:
@@ -613,10 +780,7 @@ got white inside white.
         """
         if "args" in changes:
             changes["arg"], = changes.pop("args")
-        return super(cat.FunctorBox, self).rebuild(**changes)
-
-    def __hash__(self):
-        return super(cat.FunctorBox, self).__hash__()
+        return super().rebuild(**changes)
 
     def double_cut(self) -> rewrite.Rewrite | None:
         """
@@ -633,13 +797,13 @@ got white inside white.
         """
         inner = self.arg
         box = inner.boxes[0] if len(inner.boxes) == 1 else None
-        if isinstance(box, Cut) and box == inner and box.is_complement\
+        if isinstance(box, Diagram.Cut) and box == inner and box.is_complement\
                 and DoubleCut(box.arg).dom == self:
             return DoubleCut(box.arg)
         found = inner.double_cut()
         fields = {attr: getattr(self, attr)
                   for attr in ("dom", "cod", "name", "data")}
-        return None if found is None else found.dagger().bubble(**fields)
+        return None if found is None else found.bubble(**fields)
 
     def dagger(self) -> Cut:
         """
@@ -675,18 +839,19 @@ class Inference[category](rewrite.Inequation):
     An inference of Peirce's, a step of the rewrites of the ``category`` of
     its diagram, an alpha or a beta :class:`Diagram`.
 
-    An inference is sound in the region of its diagrams, each region read
-    as the white one it is the negative of: ``F(r.dom) <= F(r.cod)`` for the
-    functor ``F`` of every :class:`Model`, see :meth:`Model.functor`. Every
-    context is monotone in that reading but a cut, which negates: a rewrite
-    inside a cut is reversed outside it, see
-    :meth:`~discopy.rewrite.Rewrite.bubble`, and sound there. Each one is
-    the instance of a law of :class:`Diagram` or of its region,
+    An inference is sound in the region of its diagrams: ``M(r.dom) <=
+    M(r.cod)`` in every :class:`Model` ``M``, which reads a black diagram as
+    the complement of its image, e.g. the blank black region as false. Every
+    context is monotone in that reading, a cut too, since ``M(Cut(d)) ==
+    M(d)``: a rewrite inside a cut, see
+    :meth:`~discopy.rewrite.Rewrite.bubble`, is as sound as it is outside.
+    Each one is the instance of a law of :class:`Diagram` or of its region,
     :class:`Assertion` or :class:`Denial`, see
     :class:`~discopy.rewrite.Inequation`, which
-    :class:`beta.Model <discopy.peirce.beta.Model>` checks. The complement
-    ``~r`` of an inference ``r`` from ``d`` to ``e`` is the cut of its
-    :meth:`negative`, from ``~e`` to ``~d``.
+    :class:`beta.Model <discopy.peirce.beta.Model>`
+    checks. It is the :meth:`negative` that reverses an inference, so that the
+    complement ``~r`` of an inference ``r`` from ``d`` to ``e`` goes from
+    ``~e`` to ``~d``, the cut of its negative.
 
     >>> p = Box("p")
     >>> step = ~Erase(p)
@@ -715,11 +880,10 @@ class Inference[category](rewrite.Inequation):
 
     def negative(self) -> Inference:
         """
-        The same inference on the negatives of its diagrams, in the other
-        region.
+        The inference on the negatives of its diagrams, the other way round.
 
         >>> p = Box("p")
-        >>> assert Erase(p).negative() == Erase(p.negative())
+        >>> assert Erase(p).negative() == Insert(p.negative())
         """
         raise NotImplementedError
 
@@ -742,7 +906,7 @@ class DoubleCut(Inference, rewrite.Equation):
     >>> print(step, "|", step.dom, "|", step.cod)
     DoubleCut(p) | ~~p | p
     >>> assert step.dagger() == DoubleCut(p, is_dagger=True)
-    >>> assert step.negative() == DoubleCut(p.negative())
+    >>> assert step.negative() == DoubleCut(p.negative()).dagger()
     """
     serialised_attrs = ("diagram", "*", "is_dagger")
 
@@ -759,37 +923,42 @@ class DoubleCut(Inference, rewrite.Equation):
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
     def negative(self) -> DoubleCut:
-        return type(self)(self.diagram.negative(), is_dagger=self.is_dagger)
+        return DoubleCut(
+            self.diagram.negative(), is_dagger=not self.is_dagger)
 
 
 class Erase(Inference):
     """
-    The erasure of a diagram, to the blank graph with its boundary, see
-    :meth:`Diagram.blank`: the instance of the ``erasure`` of its region,
-    :meth:`Assertion.erasure` or :meth:`Denial.erasure`, and whiskered it
-    erases one of two graphs side by side. Its dagger, from the blank graph
-    back to the diagram, is the reversed inequation, read with ``>=``, an
-    insertion: sound inside a cut, which reverses it, see :class:`Cut`.
+    The erasure of a diagram on the sheet of assertion, to the blank graph
+    with its boundary, see :meth:`Diagram.blank`: the instance of
+    :meth:`Assertion.erasure`, and whiskered it erases one of two graphs side
+    by side. Its dagger, from the blank graph back to the diagram, is the
+    reversed inequation, read with ``>=``.
 
     Parameters:
-        diagram : The diagram to erase.
-        is_dagger : Whether to insert it instead.
+        diagram : The diagram to erase, in the white region.
+        is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
     >>> step = Erase(q).whisker(left=p)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
     p >> Erase(q) | p & q | p
-    >>> insert = Erase(p).dagger()
-    >>> print(insert, insert.symbols, insert.caption, insert.cod)
-    Insert(p) ('>=',) Insert p
+    >>> print(Erase(p).dagger().symbols, Erase(p).dagger().cod)
+    ('>=',) p
+    >>> Erase(p.negative())
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Erase in the white region, insert in the black.
     """
     serialised_attrs = ("diagram", "*", "is_dagger")
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
+        if diagram.region is not diagram.ar.Assertion:
+            raise AxiomError(
+                "Erase in the white region, insert in the black.")
         self.diagram = diagram
-        self.instantiate(
-            diagram.region.erasure, diagram, is_dagger=is_dagger,
-            name=("Insert" if is_dagger else "Erase") + f"({diagram})")
+        self.instantiate(diagram.region.erasure, diagram,
+                         name=f"Erase({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
@@ -798,11 +967,49 @@ class Erase(Inference):
     def dagger(self) -> Erase:
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
-    def __str__(self):
-        return self.name
+    def negative(self) -> Insert:
+        return Insert(self.diagram.negative(), is_dagger=self.is_dagger)
+
+
+class Insert(Inference):
+    """
+    The insertion of a diagram in the black region, from the blank graph
+    with its boundary, see :meth:`Diagram.blank`: the instance of
+    :meth:`Denial.insertion`, the negative of an :class:`Erase`.
+
+    Parameters:
+        diagram : The diagram to insert, in the black region.
+        is_dagger : Whether to read it backwards.
+
+    >>> p, q = Box("p"), Box("q")
+    >>> step = ~Erase(q)
+    >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
+    ~Insert(q) | ~Top | ~q
+    >>> Insert(p)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Insert in the black region, erase in the white.
+    """
+    serialised_attrs = ("diagram", "*", "is_dagger")
+
+    def __init__(self, diagram: Diagram, *, is_dagger=False):
+        if diagram.region is not diagram.ar.Denial:
+            raise AxiomError(
+                "Insert in the black region, erase in the white.")
+        self.diagram = diagram
+        self.instantiate(diagram.region.insertion, diagram,
+                         name=f"Insert({diagram.negative()})",
+                         is_dagger=is_dagger)
+
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.diagram!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Insert:
+        return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
     def negative(self) -> Erase:
-        return type(self)(self.diagram.negative(), is_dagger=self.is_dagger)
+        return Erase(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
 class Iterate(Inference, rewrite.Equation):
@@ -824,7 +1031,8 @@ class Iterate(Inference, rewrite.Equation):
     >>> step = Iterate(p, q)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
     Iterate(p, q) | p & ~q | p & ~(p & q)
-    >>> assert step.negative() == Iterate(p.negative(), q.negative())
+    >>> assert step.negative() == Iterate(
+    ...     p.negative(), q.negative(), is_dagger=True)
     >>> print(step.caption, step.dagger().caption)
     Iterate Deiterate
     >>> print(Iterate(~p).cod.to_formula())
@@ -835,10 +1043,10 @@ class Iterate(Inference, rewrite.Equation):
     def __init__(self, diagram: Diagram, target: Diagram | None = None, *,
                  is_dagger=False):
         self.diagram, self.target = diagram, target
-        law, args = (diagram.ar.idempotence, (diagram, )) if target is None\
-            else (diagram.ar.iteration, (diagram, target))
+        statement, args = (diagram.ar.idempotence, (diagram, ))\
+            if target is None else (diagram.ar.iteration, (diagram, target))
         self.instantiate(
-            law, *args, is_dagger=is_dagger,
+            statement, *args, is_dagger=is_dagger,
             name="Iterate(" + ", ".join(map(str, args)) + ")")
 
     def __repr__(self):
@@ -862,22 +1070,27 @@ class Iterate(Inference, rewrite.Equation):
 
     def negative(self) -> Iterate:
         target = None if self.target is None else self.target.negative()
-        return type(self)(
-            self.diagram.negative(), target, is_dagger=self.is_dagger)
+        return Iterate(
+            self.diagram.negative(), target, is_dagger=not self.is_dagger)
 
 
 @Diagram.extend
 class Functor(monoidal.Functor):
     """
-    An alpha functor is a monoidal functor on alpha diagrams. A
-    :class:`Cut` is a functor box, which it sends where its ``ar_map``
-    does, e.g. to the elementwise negation of the image of its arg in a
-    :class:`Model`.
+    An alpha functor is a monoidal functor on the diagrams of a region,
+    which sends a :class:`Cut` where its ``ar_map`` does, the diagram inside
+    being of the other region: e.g. :meth:`Diagram.negative`, or a
+    :class:`Model`, which negates its image.
 
     >>> F = Model(ar={"p": True}).functor()
     >>> assert not F(~Box("p")).array.any()
     """
     dom = cod = Diagram
+
+    def __call__(self, other):
+        if isinstance(other, Diagram.Cut):
+            return self.image(other)
+        return super().__call__(other)
 
 
 class Model:
@@ -886,9 +1099,13 @@ class Model:
     relation, its truth values as a Boolean array: a box and its
     :meth:`Diagram.negative` share their name, and so their relation.
 
-    The image of a diagram is that of the functor :meth:`functor` gives,
-    which forgets the colours and negates each cut, negated once more when
-    the diagram is in the black region: a black box ``R`` is ¬R.
+    A model reads a diagram of :class:`Assertion` as relations and one of
+    :class:`Denial` as their De Morgan dual: a black box ``R`` is ¬R, black
+    composition the relative sum and the black identity inequality. A cut
+    is the identity on values: the cut of a black diagram is read as the
+    black diagram is. It is computed with the functor :meth:`functor`
+    gives, which forgets the colours and negates each cut, negated once more
+    when the diagram is black.
 
     Parameters:
         ob : The size of the set of each wire, by name.
@@ -929,9 +1146,10 @@ class Model:
 
     def functor(self, dom: type[Diagram] | None = None) -> monoidal.Functor:
         """
-        The functor from a category of diagrams ``dom`` into
+        The functor from the diagrams ``dom`` of both regions into
         :class:`~discopy.tensor.Tensor` of ``bool`` this model gives, which
-        forgets the colour of the region around a diagram.
+        forgets the colour of the region around a diagram, a cut the
+        negation of the image of its arg.
 
         >>> M = Model(ar={"p": True})
         >>> assert M.functor()(Box("p").negative()).array.all()
@@ -942,8 +1160,9 @@ class Model:
             return Dim(*(self.dim(wire.name) for wire in typ.inside))
 
         def ar_map(box):
-            if isinstance(box, Cut):
-                result = functor(box.arg).map(operator.not_, dtype=bool)
+            if isinstance(box, Diagram.Cut):
+                result = self.functor(box.arg.ar)(box.arg).map(
+                    operator.not_, dtype=bool)
                 for _ in range(abs(getattr(box, "z", 0))):
                     result = result.r if box.z > 0 else result.l
                 return result
@@ -1032,23 +1251,56 @@ class Model:
             return digits.reshape(function, *argument) == 1
         return digits[:, :, None] == numpy.arange(base)
 
+    @staticmethod
+    def reading(diagram: Diagram) -> Tensor:
+        """
+        The reading of a diagram in a model where every wire has two
+        elements and every box, inside a cut or not, truth values drawn
+        from a generator seeded by its name: two diagrams with the same
+        boxes are read in the same model, so that the entailments of the
+        free categories, which have no order of their own, are compared by
+        inclusion there, e.g. :meth:`Assertion.erasure`.
+
+        >>> p = Box("p")
+        >>> assert Model.reading(p) == Model.reading(~~p)
+        >>> assert Model.reading(p & ~p) <= Model.reading(Id())
+        """
+        def boxes(term):
+            for box in term.boxes:
+                yield box
+                for arg in getattr(box, "args", ()):
+                    yield from boxes(arg)
+        model = Model()
+        for box in boxes(diagram):
+            model.ob.update({w.name: 2 for w in (box.dom @ box.cod).inside})
+            size = 2 ** len((box.dom @ box.cod).inside)
+            model.ar[box.name] = numpy.random.default_rng(
+                zlib.crc32(box.name.encode())).integers(2, size=size) == 1
+        return model(diagram)
+
     def __call__(self, diagram: Diagram) -> Tensor:
-        if diagram.colour not in NEGATIVE:
-            raise ValueError(
-                f"A region is white or black, got {diagram.colour}.")
+        if not isinstance(diagram, (Assertion, Denial)):
+            raise TypeError(
+                "Expected a diagram of a region, "
+                f"got {factory_name(diagram.ar)}.")
         result = self.functor(diagram.ar)(diagram)
-        return result if diagram.colour == white\
+        return result if isinstance(diagram, Assertion)\
             else result.map(operator.not_, dtype=bool)
 
 
 Model.diagram = Diagram
-Id = Diagram.id
-Rewrite = rewrite.Rewrite[Diagram]
+Rewrite = rewrite.Rewrite[Assertion]
+Ty, Box, Cut, Id = (  # ty: ignore[invalid-assignment]
+    AssertionTy, Assertion.Box, Assertion.Cut, Assertion.id)
 
 # pylint: disable-next=wrong-import-position,unused-import  # re-exported
 from discopy.peirce.formula import (  # noqa: E402,F401  # re-exported
     Sort, Formula, Prop, Top, Bottom, Not, And, Or, Implies, Iff)
 
 Diagram.formula = Formula
+
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 export(__name__)

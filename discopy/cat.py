@@ -2134,11 +2134,7 @@ class FunctorBox(Box):
 
     A functor ``G`` sends a functor box where its ``ar_map`` sends it, which
     decides what happens to the arrow inside: there is no default, as ``G``
-    need not apply to the category inside. A box that is the syntax of an
-    operation that is no functor, e.g. the cut of
-    :class:`~discopy.peirce.alpha.Cut`, has no ``functor`` and is its own
-    unfolding. A contravariant box, e.g. the cut, reverses what happens
-    inside it, see :meth:`~discopy.rewrite.Rewrite.bubble`.
+    need not apply to the category inside.
 
     Parameters:
         functor : The functor ``F``.
@@ -2167,10 +2163,8 @@ class FunctorBox(Box):
     no default
     """
     serialised_attrs = ("functor", "arg", "*", "name", "is_dagger")
-    functor: Functor | None = None
-    """ The functor ``F`` of the box, ``None`` for an operation. """
-    is_contravariant = False
-    """ Whether the box reverses what happens inside it. """
+    functor: Functor
+    """ The functor ``F`` of the box. """
 
     def __new__(cls, *_, **__):
         return object.__new__(cls)
@@ -2185,8 +2179,6 @@ class FunctorBox(Box):
 
     def unfold(self) -> Arrow:
         """ The image ``F(f)`` of the arg, reversed if the box is. """
-        if self.functor is None:
-            return super().unfold()
         image = self.functor(self.arg.unfold())
         return image.dagger() if self.is_dagger else image
 

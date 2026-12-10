@@ -347,6 +347,8 @@ def test_canonical_instances():
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
+        if getattr(category, "colour", None) is not None:
+            continue  # the types of a peirce region, of its colour, not "A"
         try:
             category.ob("A")
         except TypeError:

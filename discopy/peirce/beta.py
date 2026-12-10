@@ -29,8 +29,8 @@ Summary
     Model
 
 The inferences :class:`~discopy.peirce.alpha.DoubleCut`,
-:class:`~discopy.peirce.alpha.Erase` and
-:class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
+:class:`~discopy.peirce.alpha.Erase`, :class:`~discopy.peirce.alpha.Insert`
+and :class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
 are imported here, steps of :data:`Rewrite` on beta diagrams.
 
 The quantifiers :func:`~discopy.peirce.formula.Forall`,
@@ -160,19 +160,23 @@ axioms of the paper quantify over, at the types ``n = m = 1``.
 
 from __future__ import annotations
 
-from typing import Self
+import operator
+from typing import Self, TypeVar, cast
+
+import numpy
 
 from discopy import frobenius, hypergraph, monoidal, rewrite, testable
+from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.alpha import (  # noqa: F401
-    white, Inference, DoubleCut, Erase, Iterate)
+    white, Inference, DoubleCut, Erase, Insert, Iterate)
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.formula import (  # noqa: F401
     Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
     Implies, Iff, Forall, Exists, Eq)
-from discopy.tensor import Tensor
-from discopy.testable import Inequation, Testable, axiom
+from discopy.tensor import Dim, Tensor
+from discopy.testable import Hom, Inequation, Obj, Testable, Unit, axiom
 from discopy.utils import category, export
 
 
@@ -191,22 +195,101 @@ class Wire(frobenius.Wire):
 @category
 class Ty(frobenius.Ty):
     """
-    A beta type is a frobenius type of :class:`Wire`, the empty one on the
-    :data:`white` region by default.
+    A beta type is a frobenius type of :class:`Wire`, each wire of the
+    colour of its region: the types of each region are a class of their
+    own, :class:`AssertionTy` and :class:`DenialTy`, see
+    :class:`alpha.Ty`.
 
-    >>> assert Ty("x", "y") == Ty(Wire("x"), Wire("y"))
-    >>> assert Ty().dom == Ty().cod == white
-    >>> from discopy.peirce.alpha import black
-    >>> assert Ty(dom=black).cod == black == Ty(cod=black).dom
+    >>> assert AssertionTy("x", "y") == AssertionTy(Wire("x"), Wire("y"))
+    >>> assert DenialTy("x").inside[0].dom == alpha.black
+    >>> assert AssertionTy("x").negative() == DenialTy("x")
+    >>> AssertionTy(Wire("x", dom=alpha.black))
+    Traceback (most recent call last):
+    ...
+    TypeError: A type of peirce.beta.AssertionTy is white, got black.
     """
     Atom = Wire
     typeparams = classmethod(alpha.Ty.typeparams.__func__)
+    coloured = classmethod(alpha.Ty.coloured.__func__)
+    colour, region = None, alpha.Region
+    opposite: type[Ty]
 
     def __init__(self, *inside, dom=None, cod=None, **params):
         if not inside and not params.get("inside"):
-            dom = (white if cod is None else cod) if dom is None else dom
-            cod = dom if cod is None else cod
+            dom, cod = self.coloured(dom, cod)
         super().__init__(*inside, dom=dom, cod=cod, **params)
+        for wire in self.inside:
+            self.coloured(wire.dom, wire.cod)
+
+    # pylint: disable-next=redefined-outer-name  # x as in monoidal.Ty
+    def cast_wire(self, x):
+        """
+        A wire of the type, a name given as a wire of its colour.
+
+        >>> assert DenialTy().cast_wire("x") == Wire("x", dom=alpha.black)
+        """
+        if isinstance(x, str) and self.colour is not None:
+            return self.Atom(x, dom=self.colour)
+        return super().cast_wire(x)
+
+    def negative(self) -> Ty:
+        """
+        The type of the other region with the same wires.
+
+        >>> assert DenialTy("x").negative() == AssertionTy("x")
+        """
+        return self.opposite(*map(alpha.negative_wire, self.inside))
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        Generate the types of a region, see :meth:`alpha.Ty.strategy`.
+
+        >>> from hypothesis import find
+        >>> assert find(DenialTy.strategy(), len).colour == alpha.black
+        """
+        if cls.colour is None:
+            raise NotImplementedError
+        return super().strategy(**params)
+
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None):
+        """
+        Generate the types of one wire of the colour of the region.
+
+        >>> from hypothesis import find
+        >>> x = find(AssertionTy.generator_strategy(), lambda _: True)
+        >>> assert len(x) == 1 and x.colour == white
+        """
+        return super().generator_strategy(dom=dom, cod=cod).map(
+            lambda typ: cls(*(wire.name for wire in typ.inside)))
+
+
+C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
+""" The objects and arrows of a sequent, as in :mod:`~discopy.abc`. """
+
+
+@category
+class AssertionTy(Ty):
+    """
+    The types of the sheet of assertion, their wires white.
+
+    >>> assert AssertionTy("x").inside[0].dom == white
+    """
+    colour = white
+
+
+@category
+class DenialTy(Ty):
+    """
+    The types of the region inside an odd number of cuts, their wires black.
+
+    >>> assert DenialTy("x").inside[0].dom == alpha.black
+    """
+    colour, region = alpha.black, alpha.BlackRegion
+
+
+AssertionTy.opposite, DenialTy.opposite = DenialTy, AssertionTy
 
 
 @category
@@ -221,6 +304,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
     """
     ob = Ty
+    strategy = classmethod(alpha.Diagram.strategy.__func__)
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     def up_to(self) -> hypergraph.Hypergraph | frozenset:
@@ -233,6 +317,24 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         >>> assert (R @ x >> x @ R).up_to() == (x @ R >> R @ x).up_to()
         """
         return frobenius.Equation.up_to(self.uncoloured())
+
+    def unfuse(self) -> Diagram:
+        """
+        The diagram with its spiders unfused, see
+        :meth:`frobenius.Diagram.unfuse`, those inside a cut too, in the
+        region of the cut.
+
+        >>> x = Ty("x")
+        >>> d = ~Spider(1, 3, x)
+        >>> spider = Denial.Spider(1, 3, x.negative())
+        >>> assert d.unfuse().boxes[0].arg == spider.unfuse() != spider
+        """
+        def ar_map(box):
+            if isinstance(box, Diagram.Cut):
+                return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
+            return box.unfuse() if isinstance(box, frobenius.Spider) else box
+        return self.ar.Functor(
+            lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
 
     def uncoloured(self) -> frobenius.Diagram:
         """
@@ -247,13 +349,10 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def ar_map(box):
-            if isinstance(box, Cut):
-                return functor(box.arg).bubble(
-                    dom=functor(box.dom), cod=functor(box.cod), name=box.name)
             return frobenius.Box(
                 box.name, functor(box.dom), functor(box.cod), data=box.data)
         functor = frobenius.Functor(
-            ob_map, ar_map, dom=self.ar, cod=frobenius.Diagram,
+            ob_map, ar_map, dom=Diagram, cod=frobenius.Diagram,
             colour_map=lambda _: None)
         return functor(self)
 
@@ -270,8 +369,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
 
         >>> x = Ty("x")
         >>> M = Model(ob={"x": 2})
-        >>> assert M(Diagram.blank(x, x)).array.all()
-        >>> assert not M(Diagram.blank(x, x).negative()).array.any()
+        >>> assert M(Assertion.blank(x, x)).array.all()
+        >>> assert not M(Denial.blank(x.negative(), x.negative())).array.any()
         """
         return cls.spiders(1, 0, dom) >> cls.spiders(0, 1, cod)
 
@@ -309,6 +408,7 @@ class Equation(frobenius.Equation):
     up_to = staticmethod(Diagram.up_to)
 
 
+@category
 class Assertion(alpha.Assertion, Diagram):
     """
     The sheet of assertion of beta graphs, see :class:`alpha.Assertion`,
@@ -317,25 +417,37 @@ class Assertion(alpha.Assertion, Diagram):
     >>> x = Ty("x")
     >>> assert Box("R", x, x).region is Assertion
     """
+    ob = AssertionTy
+
     @axiom
-    def extension(cls, d: Self, h: Self) -> Inequation[Self]:
+    def extension[A: Obj[C0]](
+            cls, f: Hom[C1, A, Unit[C0]], g: Hom[C1, A, Unit[C0]]
+    ) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """
-        A line of identity extends into a cut beside it: ``∃x d(x)`` and
-        ``¬∃y h(y)`` entail ``∃x (d(x) ∧ ¬h(x))``, see :class:`Extend`.
+        A line of identity extends into a cut beside it: ``∃x f(x)`` and
+        ``¬∃y g(y)`` entail ``∃x (f(x) ∧ ¬g(x))``, see :class:`Extend`,
+        compared as :meth:`alpha.Assertion.erasure` is.
         """
-        start = cls.spiders(0, 1, d.dom)
+        line = cls.spiders(0, 1, f.dom)
         return Inequation(
-            (start >> d) @ ~(start >> h), start >> d.conjunction(~h))
+            (line >> f) @ ~(line >> g), line >> f.conjunction(~g),
+            up_to=Model.reading)
+
+    extension = extension.weaken(fuel=1)
 
 
+@category
 class Denial(alpha.Denial, Diagram):
     """
     The region inside an odd number of cuts of beta graphs, see
-    :class:`alpha.Denial`.
+    :class:`alpha.Denial`, its generators those of :class:`Assertion` on
+    black wires.
 
     >>> x = Ty("x")
     >>> assert Box("R", x, x).negative().region is Denial
+    >>> assert Denial.Spider(1, 2, DenialTy("x")) == copy.negative()
     """
+    ob = DenialTy
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
@@ -411,7 +523,7 @@ class Spider(frobenius.Spider, Box):
 
 
 @Diagram.extend
-class Cut(alpha.Cut, Box):
+class Cut(alpha.Diagram.Cut, Box):  # ty: ignore[inconsistent-mro]
     """
     A beta cut is an :class:`alpha.Cut` around a frobenius diagram.
 
@@ -427,8 +539,10 @@ class Cut(alpha.Cut, Box):
                          is_affine=is_affine, **params)
 
 
-Id = Diagram.id
-Rewrite = rewrite.Rewrite[Diagram]
+Rewrite = rewrite.Rewrite[Assertion]
+Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
+    AssertionTy, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Swap, Assertion.id)
 
 x = Ty("x")
 """ The sort the axioms are stated on. """
@@ -441,7 +555,7 @@ a, b, c, d = (Box(name, x, x) for name in "abcd")
 
 copy, discard = Spider(1, 2, x), Spider(1, 0, x)
 merge, start = Spider(2, 1, x), Spider(0, 1, x)
-swap = Diagram.Swap(x, x)
+swap = Swap(x, x)
 
 
 def black_id(typ: monoidal.Ty) -> alpha.Diagram:
@@ -453,6 +567,16 @@ def black_id(typ: monoidal.Ty) -> alpha.Diagram:
     [[0, 1], [1, 0]]
     """
     return ~Id(typ)
+
+
+def complement(tensor: Tensor) -> Tensor:
+    """
+    The elementwise negation of a tensor of ``bool``.
+
+    >>> M = Model(ob={"x": 2})
+    >>> assert complement(M(Id(x))) == M(black_id(x))
+    """
+    return tensor.map(operator.not_, dtype=bool)
 
 
 def linear_adjoint(diagram: alpha.Diagram) -> alpha.Diagram:
@@ -840,5 +964,31 @@ class Model(alpha.Model, Testable):
     def cut_complement(cls, model: Self) -> testable.Equation[Tensor]:
         return testable.Equation(model(~c), model(c.negative()))
 
+    # Denial, the De Morgan dual: the negative an isomorphism of models.
+    @axiom
+    def negative_complement(cls, model: Self) -> testable.Equation[Tensor]:
+        return testable.Equation(
+            model((a >> b).negative()), complement(model(a >> b)))
+
+    @axiom
+    def denial_composition(cls, model: Self) -> testable.Equation[Tensor]:
+        """ Black composition is the relative sum ``¬(¬R ; ¬S)``. """
+        A, B = (model(box.negative()) for box in (a, b))
+        return testable.Equation(
+            model(a.negative() >> b.negative()),
+            complement(complement(A) >> complement(B)))
+
+    @axiom
+    def denial_identity(cls, model: Self) -> testable.Equation[Tensor]:
+        """ The black identity is inequality. """
+        n = model.dim("x")
+        return testable.Equation(
+            model(Id(x).negative()),
+            Tensor[bool](~numpy.eye(n, dtype=bool), Dim(n), Dim(n)))
+
+
+globals().update({
+    name: getattr(Assertion, name) for name in testable.factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 export(__name__)

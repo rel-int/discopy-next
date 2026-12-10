@@ -6,19 +6,19 @@ from pytest import raises
 from discopy.peirce.alpha import black, white
 from discopy.peirce.beta import *
 from discopy.tensor import Dim
-from discopy.utils import AxiomError
 
 x = Ty("x")
 R, S = Box("R", x, x), Box("S", x, x)
 
 
 def test_coloured_wires():
-    y = x.ar(Wire("x", dom=black))
-    for colour, typ in ((white, x), (black, y)):
-        for diagram in (Spider(1, 2, typ), Spider(2, 0, typ), Swap(typ, typ)):
+    y = x.negative()
+    for colour, C, typ in ((white, Assertion, x), (black, Denial, y)):
+        for diagram in (
+                C.Spider(1, 2, typ), C.Spider(2, 0, typ), C.Swap(typ, typ)):
             assert diagram.colour == colour
             assert diagram.negative().colour != colour
-    with raises(AxiomError):
+    with raises(TypeError):
         Swap(x, y)
     assert (~R).arg.dom == y and (~R).dom == x
 
@@ -46,7 +46,7 @@ def test_axioms_hold():
             models.append(Model(ob={"x": n}, ar={
                 name: [random.random() < .5 for _ in range(n * n)]
                 for name in "abcd"}))
-    assert len(Model.axioms) == 67
+    assert len(Model.axioms) == 70
     for law in Model.axioms.values():
         for model in models:
             assert law(model=model), (law.name, model)
@@ -56,7 +56,7 @@ def test_rotated_cut():
     model = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
     assert model((~R).r) == model(~R).r and model((~R).l) == model(~R).l
     assert (~R).r.up_to() == (~R).up_to().transpose()
-    assert Diagram.rotate_contravariance_rigid(f=~R, g=~S)
+    assert Assertion.rotate_contravariance_rigid(f=~R, g=~S)
 
 
 def test_boundaries():
@@ -85,7 +85,7 @@ def test_negative_keeps_flags():
 
 def test_cups_caps_traces():
     model = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
-    snake = x @ Diagram.caps(x, x) >> Diagram.cups(x, x) @ x
+    snake = x @ Assertion.caps(x, x) >> Assertion.cups(x, x) @ x
     assert model(snake) == model(Id(x))
     r = model(R).array.reshape(2, 2)
     assert (model((R @ x).trace()).array.reshape(2, 2) == r).all()
@@ -109,15 +109,15 @@ def test_permutations_keep_colours():
     swapped = S.permute(1, 0)
     assert swapped.cod == x @ x and swapped == S >> Swap(x, x)
     assert model(swapped) == model(S >> Swap(x, x))
-    assert Diagram.from_cospan(x, [0], [0, 0]) == Spider(1, 2, x)
-    y = Ty(Wire("y", dom=black, cod=black))
-    assert Diagram.permutation([1, 0], [y, y]).cod == y @ y
+    assert Assertion.from_cospan(x, [0], [0, 0]) == Spider(1, 2, x)
+    y = DenialTy("y")
+    assert Denial.permutation([1, 0], [y, y]).cod == y @ y
 
 
 def test_sums_stay_peirce():
     S = Box("S", x, x)
     model = Model(ob={"x": 2}, ar={"R": [1, 0, 0, 0], "S": [0, 0, 0, 1]})
-    assert isinstance(R + S, Sum) and isinstance((R + S).negative(), Sum)
+    assert isinstance(R + S, Sum) and isinstance((R + S).negative(), Diagram.Sum)
     assert model(R + S) == model(R) + model(S)
     assert model((R + S).negative()) == model(~(R + S))
 
@@ -137,12 +137,12 @@ def test_connectives_in_either_region():
 
 
 def test_black_spiders_on_any_boundary():
-    y = Ty(Wire("y", dom=black, cod=black))
+    y = DenialTy("y")
     model = Model(ob={"y": 2})
-    assert Diagram.copy(y @ y).cod == y @ y @ y @ y
-    assert Diagram.copy(Ty.id(black)).dom == Ty.id(black)
-    white_copy = Model(ob={"y": 2})(Diagram.copy(y @ y).negative())
-    assert model(Diagram.copy(y @ y)) == white_copy.map(
+    assert Denial.copy(y @ y).cod == y @ y @ y @ y
+    assert Denial.copy(DenialTy()).dom == DenialTy()
+    white_copy = Model(ob={"y": 2})(Denial.copy(y @ y).negative())
+    assert model(Denial.copy(y @ y)) == white_copy.map(
         lambda v: not v, dtype=bool)
 
 
@@ -169,12 +169,21 @@ def test_cut_of_a_subclass():
     from discopy.utils import category
 
     @category
-    class Gamma(Diagram):
+    class Gamma(Assertion):
         pass
+
+    @category
+    class GammaDenial(Denial):
+        pass
+
+    Gamma.Denial = GammaDenial.Denial = GammaDenial
+    Gamma.Assertion = GammaDenial.Assertion = Gamma
+    Gamma.ob.opposite, GammaDenial.ob.opposite = GammaDenial.ob, Gamma.ob
 
     y = Gamma.ob("x")
     box = Gamma.Box("R", y, y)
     assert isinstance(~box, Gamma.Cut) and issubclass(Gamma.Cut, Cut)
+    assert isinstance((~box).arg, GammaDenial)
     assert (~box).negative().arg == box
 
 
@@ -229,7 +238,7 @@ def models(sizes=(1, 2)):
 def relations():
     from hypothesis import strategies as st
     leaves = [R, S, Id(x), black_id(x), Spider(1, 2, x) >> Spider(2, 1, x),
-              x @ Diagram.caps(x, x) >> Diagram.cups(x, x) @ x,
+              x @ Assertion.caps(x, x) >> Assertion.cups(x, x) @ x,
               Spider(1, 0, x) >> Spider(0, 1, x),
               R[::-1]]
     return st.recursive(
@@ -348,7 +357,7 @@ def test_diagram_agrees_with_its_formula():
 
 def test_spiders_cups_and_caps_read_back():
     u = Ty("X")
-    for diagram in (Spider(2, 3, u), Diagram.cups(u, u), Diagram.caps(u, u),
+    for diagram in (Spider(2, 3, u), Assertion.cups(u, u), Assertion.caps(u, u),
                     Swap(u, u), Spider(0, 0, u), ~Id(u)):
         formula = diagram.to_formula()
         for n in (1, 2):
@@ -356,7 +365,7 @@ def test_spiders_cups_and_caps_read_back():
             assert model(formula.to_diagram(
                 dom=diagram.dom, cod=diagram.cod)) == model(diagram)
             assert formula.eval(model) == model(formula.to_diagram())
-    assert str(Diagram.cups(u, u).to_formula())\
+    assert str(Assertion.cups(u, u).to_formula())\
         == "X(lambda x0: X(lambda x1: Eq(x0, x1)))"
 
 
@@ -372,7 +381,7 @@ def test_model_of_formulas():
 def test_inferences_on_relations():
     R, S = Box("R", x, x), Box("S", x, x)
     steps = [DoubleCut(R), DoubleCut(R.negative()), DoubleCut(R & ~S),
-             Erase(R), Erase(R & S), Erase(R.negative()),
+             Erase(R), Erase(R & S), Insert(R.negative()),
              Iterate(R, S), Iterate(R, ~S, is_dagger=True),
              Iterate(R.negative(), S.negative())]
     assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
@@ -381,12 +390,11 @@ def test_inferences_on_relations():
         relations = list(product((0, 1), repeat=n * n))[::1 if n < 2 else 3]
         for r, s in product(relations, repeat=2):
             M = Model(ob={"x": n}, ar={"R": r, "S": s})
-            F = M.functor()
             for step in steps + [~step for step in steps]:
-                assert all((F(layer.dom).array <= F(layer.cod).array).all()
+                assert all((M(layer.dom).array <= M(layer.cod).array).all()
                            for layer in step.inside), step
             for step in steps:
-                if not isinstance(step, Erase):
+                if not isinstance(step, (Erase, Insert)):
                     assert M(step.dom) == M(step.cod), step
 
 

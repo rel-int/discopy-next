@@ -185,16 +185,33 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             side : The function from a step to the diagram in its hole.
         """
+        return self.fill_holes(self.context, side)
+
+    @staticmethod
+    def fill_holes(diagram: monoidal.Diagram, side) -> monoidal.Diagram:
+        """
+        The diagram with each hole replaced by ``side`` of its step, those
+        inside the args of a box too, which may be of another category,
+        e.g. inside a functor box or a cut.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Interchange(f, g)
+        >>> context = step.hole.bubble()
+        >>> assert Layer.fill_holes(context, lambda s: s.cod)\\
+        ...     == step.cod.bubble()
+        """
         def ar_map(box):
             if isinstance(box.data, Step):
                 return side(box.data)
-            if isinstance(box, cat.FunctorBox):
-                return box.rebuild(args=tuple(map(functor, box.args)))
+            if box.args:
+                return box.rebuild(args=tuple(
+                    Layer.fill_holes(arg, side) for arg in box.args))
             return box
-        factory_ = self.context.ar
-        functor = self.context.Functor(
-            ob_map=lambda x: x, ar_map=ar_map, dom=factory_, cod=factory_)
-        return functor(self.context)
+        return diagram.Functor(
+            ob_map=lambda x: x, ar_map=ar_map,
+            dom=diagram.ar, cod=diagram.ar)(diagram)
 
     def frame(self, t: float) -> Drawing:
         """
@@ -483,10 +500,6 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         context in the bubble, see :meth:`~discopy.monoidal.Diagram.bubble`,
         from the bubble of the domain to that of the codomain.
 
-        A bubble that is a contravariant :class:`~discopy.cat.FunctorBox`,
-        e.g. a cut, reverses the rewrite: from the bubble of the codomain to
-        that of the domain, each step reversed.
-
         Parameters:
             params : Passed to :meth:`~discopy.monoidal.Diagram.bubble`.
 
@@ -504,12 +517,11 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         .. image:: /_static/rewrite/bubble.gif
             :align: center
         """
-        rewrite = self.dagger() if getattr(
-            self.dom.bubble(**params), "is_contravariant", False) else self
-        return self.ar(
-            tuple(self.Layer(layer.context.bubble(**params))
-                  for layer in rewrite.inside),
-            rewrite.dom.bubble(**params), rewrite.cod.bubble(**params))
+        dom, cod = self.dom.bubble(**params), self.cod.bubble(**params)
+        result = dom.ar.Rewrite
+        return result(
+            tuple(result.Layer(layer.context.bubble(**params))
+                  for layer in self.inside), dom, cod)
 
     def tensor(self, other: Rewrite | monoidal.Diagram) -> Rewrite:
         """
