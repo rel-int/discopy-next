@@ -4,8 +4,9 @@ import DisCoLean.Peirce.Beta.Diagram
 # Models of Peirce's beta graphs
 
 A model is a set and a relation for each box, `discopy.peirce.beta.Model`,
-here a type and a relation on lists of its elements, read at the numbers of
-wires of the box. The set may be empty, as in the paper and unlike in
+here a type and a relation on lists of its elements. `eval` reads a box on
+lists of any length, but a diagram is only ever read on lists of the lengths
+of its wires, see `Entails`, and composition and tensor pass them on. The set may be empty, as in the paper and unlike in
 first-order logic, where the empty models are the propositional ones.
 
 A diagram reads as a relation (8 of the paper): a white generator as the

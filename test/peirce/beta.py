@@ -570,6 +570,4 @@ def test_headline_from_bobcat():
         "Diagrams are a sound and complete axiomatisation of first-order "
         "logic")
     formula, = Lexicon().readings(derivation.conjoin())
-    assert formula.to_lean(ob={
-        "E": "Calculus S", "(E >> Prop)": "(Calculus S → Prop)"}).split()\
-        == printed.split()
+    assert formula.to_lean(ob={"E": "Calculus S"}).split() == printed.split()

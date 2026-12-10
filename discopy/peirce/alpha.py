@@ -1314,17 +1314,29 @@ LEAN = {"Iff": (" ↔ ", 1, 2, 2), "Implies": (" → ", 2, 3, 2),
 arguments: ``∧``, ``∨`` and ``→`` associate to the right, ``↔`` to none. """
 
 
+LEAN_KEYWORDS = frozenset([
+    "abbrev", "at", "attribute", "axiom", "break", "by", "calc", "catch",
+    "class", "continue", "def", "deriving", "do", "else", "end",
+    "example", "export", "extends", "finally", "for", "from", "fun",
+    "have", "if", "import", "in", "inductive", "infix", "infixl",
+    "infixr", "instance", "let", "local", "macro", "match", "mutual",
+    "namespace", "noncomputable", "notation", "obtain", "opaque", "open",
+    "partial", "postfix", "prefix", "private", "protected", "return",
+    "scoped", "section", "set_option", "show", "structure", "suffices",
+    "syntax", "then", "theorem", "try", "universe", "unless", "unsafe",
+    "variable", "where", "with", "Prop", "Sort", "Type"])
+""" The keywords of Lean, which a name is not, see :func:`lean_name`. """
+
+
 def lean_name(name: str) -> str:
     """
     A name as a Lean identifier: itself when it is one, in guillemets
     otherwise.
 
-    >>> print(lean_name("mortal"), lean_name("first-order"), lean_name("fun"))
-    mortal «first-order» «fun»
+    >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
+    mortal «first-order» «fun» «class»
     """
-    keywords = ("fun", "let", "have", "show", "by", "at", "in", "do", "if",
-                "then", "else", "match", "with", "from", "theorem", "def")
-    return name if name.isidentifier() and name not in keywords\
+    return name if name.isidentifier() and name not in LEAN_KEYWORDS\
         and "λ" not in name else f"«{name}»"
 
 

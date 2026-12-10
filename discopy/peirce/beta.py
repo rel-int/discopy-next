@@ -212,10 +212,13 @@ one.
 Diagrams are a sound and complete axiomatisation of first-order logic
 ---------------------------------------------------------------------
 
-The sentence is a theorem of ``discolean/``, the Lean of DisCoPy, compiled
-from its parse. Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`,
-parses it into this derivation, with :meth:`~discopy.lambek.bobcat.\
-Derivation.conjoin` making *and* a word that coordinates two adjectives:
+The sentence compiles from its parse to a statement of ``discolean/``, the
+Lean of DisCoPy, proved equivalent to completeness, which is not proved yet.
+Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
+into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
+making *and* a word that coordinates two adjectives, written out here so that
+the example runs without PyTorch; a slow test parses the sentence and checks
+that it prints the same statement:
 
 >>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
 ...     {"type": "u", "cat": "NP", "children": [
@@ -246,8 +249,7 @@ prints it as Lean, the individuals ``E`` being the calculi on diagrams:
 
 >>> from discopy.montague import Lexicon
 >>> formula, = Lexicon().readings(headline)
->>> print(formula.to_lean(ob={
-...     "E": "Calculus S", "(E >> Prop)": "(Calculus S → Prop)"}))
+>>> print(formula.to_lean(ob={"E": "Calculus S"}))
 ∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
 axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
 («first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
@@ -266,7 +268,8 @@ laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
 empty one included, *sound* and *complete* say that a calculus derives only
 and all of it, and an *axiomatisation* of a logic derives what it does.
 ``soundness`` proves that the derivations of NPR hold in every model, and
-``headline_iff_complete`` that, given it, the headline is completeness.
+``headline_iff_complete`` that, given it, ``Headline`` is completeness: a
+statement, not yet a theorem.
 
 The reading is not the one a logician writes in three places. *And* needs
 ``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
@@ -297,9 +300,10 @@ Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 from __future__ import annotations
 
 import operator
+import re
 from functools import reduce
 from inspect import signature
-from itertools import count, product
+from itertools import chain, count, product
 from typing import Callable, Self, TypeVar, cast
 
 import numpy
@@ -1672,9 +1676,23 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         >>> print(X.forall(lambda x: P(x) <= X.exists(
         ...     lambda y: R(x, y) & Eq(x, y))).to_lean(ob={"X": "M.X"}))
         ∀ x : M.X, P x → (∃ y : M.X, R x y ∧ x = y)
+
+        A quantifier on a predicate binds a variable it does not use:
+
+        >>> print(Forall(X)(R(Variable("x", X))).to_lean())
+        ∀ x0 : X, (R x) x0
+
+        A sort of functions is a Lean function type:
+
+        >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
+        ∃ P : (X → Prop), P x
         """
         def sort(typ):
-            return ob.get(str(typ), alpha.lean_name(str(typ)))
+            if str(typ) in ob:
+                return ob[str(typ)]
+            if typ.is_exp:
+                return f"({sort(typ.exponent)} → {sort(typ.base)})"
+            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
@@ -1689,8 +1707,12 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             if isinstance(args[0], self.ob.Lambda):
                 var, body = args[0].var, args[0].body
                 return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
-            return f"{symbol} x : {sort(head.binder)}, "\
-                f"{args[0].to_lean(8, ob)} x", 0
+            predicate = args[0].to_lean(8, ob)
+            names = chain(["x"], map("x{}".format, count()))
+            var = next(name for name in names
+                       if name not in re.findall(r"[\w']+", predicate))
+            return f"{symbol} {var} : {sort(head.binder)}, "\
+                f"{predicate} {var}", 0
         if isinstance(head, self.ob.Lambda):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
