@@ -65,11 +65,18 @@ def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
     >>> f = Box("f", Ty("x"), Ty("y"))
     >>> side_by_side(f, f.dagger(), symbol="$\\mapsto$").draw(
     ...     doctest="docs/_static/drawing/side-by-side.svg")
+    >>> side_by_side(f, f, f, symbols=["="])
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected 2 symbols, got 1.
 
     .. image:: /_static/drawing/side-by-side.svg
         :align: center
     """
     symbols = (symbol, ) * (len(terms) - 1) if symbols is None else symbols
+    if len(symbols) != len(terms) - 1:
+        raise ValueError(
+            f"Expected {len(terms) - 1} symbols, got {len(symbols)}.")
     result = terms[0].to_drawing()
     for symbol_, term in zip(symbols, terms[1:]):
         result = result.add(term.to_drawing(), symbol_, space)
