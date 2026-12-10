@@ -238,12 +238,13 @@ Diagram.foliation` of the context, as short as it can be.
                 return box.data.frame(t)
             if any(next(self.holes(arg), None) is not None
                    for arg in box.args):
-                return box.to_drawing([functor(arg) for arg in box.args])
+                return box.to_drawing([draw(arg) for arg in box.args])
             return box.to_drawing()
-        functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
-                          dom=self.context.ar, cod=Drawing)
-        return functor(
-            self.context.foliation() if foliation else self.context)
+
+        def draw(diagram):
+            return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
+                           dom=diagram.ar, cod=Drawing)(diagram)
+        return draw(self.context.foliation() if foliation else self.context)
 
     def to_tree(self) -> dict:
         """
@@ -525,6 +526,42 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         return result(
             tuple(result.Layer(layer.context.bubble(**params))
                   for layer in self.inside), dom, cod)
+
+    def expand(self, proof: Callable[[Step], Rewrite | None]) -> Rewrite:
+        """
+        The rewrite with the step of each layer of one hole replaced by its
+        ``proof``, when it has one: a lemma, a step that a 3-cell equates to
+        a rewrite of other steps, unfolded in its context, each layer of the
+        proof filling its hole in turn. It is the image of the rewrite under
+        the functor that sends a lemma to its proof and every other step to
+        itself.
+
+        Parameters:
+            proof : The rewrite a step stands for, ``None`` for a generator.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> swap = Interchange(f, g)
+        >>> twice = swap >> swap.dagger() >> swap
+        >>> step = swap.whisker(above=f @ X)
+        >>> expanded = step.expand(lambda s: twice if s == swap else None)
+        >>> assert len(expanded.inside) == 3
+        >>> assert (expanded.dom, expanded.cod) == (step.dom, step.cod)
+        """
+        layers = []
+        for layer in self.inside:
+            steps = layer.steps
+            lemma = proof(steps[0]) if len(steps) == 1 else None
+            if lemma is None:
+                layers.append(layer)
+                continue
+            layers += [self.Layer(Layer.fill_holes(
+                layer.context, lambda _, inner=inner: inner.context))
+                for inner in lemma.inside]
+        return self.ar(tuple(layers), self.dom, self.cod)
 
     def tensor(self, other: Rewrite | monoidal.Diagram) -> Rewrite:
         """

@@ -439,3 +439,25 @@ def test_extend_is_sound():
             assert (M(step.dom).array <= M(step.cod).array).all()
     assert step.dagger().symbols == (">=", )
     assert step.dagger().dagger() == step
+
+
+def test_lemmas():
+    y = Ty("y")
+    d, e = Box("d", x, y), Box("e", x, y)
+    derived = 0
+    for d_, e_ in ((d, e), (d.negative(), e.negative())):
+        for is_dagger in (False, True):
+            for target in (None, e_):
+                step = Iterate(d_, target, is_dagger=is_dagger)
+                proof = derivation(step)
+                if proof is None:
+                    continue
+                derived += 1
+                assert (proof.dom, proof.cod) == (step.dom, step.cod)
+                assert lemma(step).terms == (step, proof)
+                for seed in range(6):
+                    model = Model(seed=seed)
+                    for layer in proof.inside:
+                        assert model(layer.dom) <= model(layer.cod)
+    assert derived == 6
+    assert derivation(Iterate(d, e).dagger()) is None
