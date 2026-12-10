@@ -1254,7 +1254,7 @@ def test_legacy_Bubble_tree():
     assert from_tree(tree) == h.bubble()
 
 
-    def test_Functor_non_free_domain():
+def test_Functor_non_free_domain():
     from discopy import markov, matrix, python
     M = matrix.Matrix[int]
     F = Functor(lambda n: n @ matrix.Nat(1),
