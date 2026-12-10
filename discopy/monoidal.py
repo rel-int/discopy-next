@@ -1067,8 +1067,9 @@ instead.
 @category
 class Dim(Ty):
     """
-    A dimension is a tuple of positive integers
-    with product ``@`` and unit ``Dim(1)``.
+    A dimension is a tuple of natural numbers
+    with product ``@`` and unit ``Dim(1)``: ``Dim(0)`` is the empty set,
+    a tensor on it has no entry.
 
     Example
     -------
@@ -1096,9 +1097,10 @@ class Dim(Ty):
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         for dim in inside:
             assert_isinstance(dim, int)
-            if dim < 1:
-                raise ValueError(f"Expected a positive dimension, got {dim}.")
-        inside = tuple(dim for dim in inside if dim > 1)
+            if dim < 0:
+                raise ValueError(
+                    f"Expected a non-negative dimension, got {dim}.")
+        inside = tuple(dim for dim in inside if dim != 1)
         cat.FreeCategory.__init__(self, inside, dom, cod, _scan=False)
         cat.Ob.__init__(self, type(self).__name__)
 

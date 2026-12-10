@@ -208,9 +208,10 @@ def test_Nat_is_natural():
     assert abc.Nat(np.int64(2)) == abc.Nat(2)
 
 
-def test_Dim_is_positive():
-    with raises(ValueError, match="positive dimension, got 0"):
-        Dim(2, 0)
+def test_Dim_is_natural():
+    with raises(ValueError, match="non-negative dimension, got -1"):
+        Dim(2, -1)
+    assert Dim(2, 0).inside == (2, 0) and Dim(0) @ Dim(1) == Dim(0)
 
 
 def test_Nat_tensor():

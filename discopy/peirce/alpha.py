@@ -428,6 +428,23 @@ class Diagram(monoidal.Diagram):
         """
         return self.negative_functor()(self)
 
+    def foliation(self) -> Diagram:
+        """
+        The foliation of the diagram, inside every cut too, see
+        :meth:`~discopy.monoidal.Diagram.foliation`: nested cuts are drawn
+        as short as they can be, side by side where they can.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> assert len((~(p >> q)).foliation().boxes[0].arg.inside) == 1
+        """
+        def ar_map(box):
+            if isinstance(box, Diagram.Cut):
+                return box.arg.foliation().bubble(dom=box.dom, cod=box.cod)
+            return box
+        return super(Diagram, self.ar.Functor(
+            lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
+        ).foliation()
+
     def bubble(self, *args, **params) -> Cut:
         """
         The :class:`Cut` of a diagram, a box of the :attr:`other` category.
@@ -1215,18 +1232,18 @@ class Model:
     def dim(self, name: str) -> int:
         """
         The size of the set of a wire, by name: 2 for ``"Prop"``, the truth
-        values, else the one given in :attr:`ob`, else 1 to 3 drawn from
-        the :meth:`generator` of the name.
+        values, else the one given in :attr:`ob`, else 0 to 3 drawn from
+        the :meth:`generator` of the name: the empty set is a model too.
 
         >>> M = Model(ob={"X": 3})
         >>> assert M.dim("X") == 3 and M.dim("Prop") == 2
-        >>> assert Model(seed=0).dim("X") in (1, 2, 3)
+        >>> assert Model(seed=0).dim("X") in (0, 1, 2, 3)
         """
         if name == "Prop":
             return 2
         if name in self.ob:
             return self.ob[name]
-        return int(self.generator(name).integers(1, 4))
+        return int(self.generator(name).integers(0, 4))
 
     def array(self, box: Diagram) -> list | numpy.ndarray:
         """

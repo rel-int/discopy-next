@@ -38,6 +38,17 @@ def test_model():
         assert (M(Id(x)) <= M(R)) == M(R).array.diagonal().all()
 
 
+def test_empty_domain():
+    M, start = Model(ob={"x": 0, "X": 0}, ar={"D": []}), Spider(0, 1, x)
+    assert M(Spider(1, 2, x)).array.shape == (0, 0, 0)
+    assert not M(start >> Spider(1, 0, x)).array
+    X = Sort("X")
+    D = (X >> Prop)("D")
+    drinker = X.exists(lambda a: D(a) <= X.forall(lambda b: D(b)))
+    assert not M(drinker.to_diagram()).array
+    assert M((X.exists(lambda a: Top) <= drinker).to_diagram()).array
+
+
 def test_axioms_hold():
     assert len(Model.axioms) == len(NPR) + 4
     for law in Model.axioms.values():

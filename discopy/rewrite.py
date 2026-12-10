@@ -213,7 +213,7 @@ class Layer[category](cat.Box, TestableGeneric):
             ob_map=lambda x: x, ar_map=ar_map,
             dom=diagram.ar, cod=diagram.ar)(diagram)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float, foliation: bool = False) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -221,6 +221,8 @@ class Layer[category](cat.Box, TestableGeneric):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            foliation : Whether to draw the :meth:`~discopy.monoidal.\
+Diagram.foliation` of the context, as short as it can be.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
@@ -240,7 +242,8 @@ class Layer[category](cat.Box, TestableGeneric):
             return box.to_drawing()
         functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                           dom=self.context.ar, cod=Drawing)
-        return functor(self.context)
+        return functor(
+            self.context.foliation() if foliation else self.context)
 
     def to_tree(self) -> dict:
         """
@@ -601,7 +604,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
-    def frames(self, tween: int = 1) -> list[Drawing]:
+    def frames(self, tween: int = 1, foliation: bool = False
+               ) -> list[Drawing]:
         """
         The drawings of each layer at times ``k / tween`` for ``k`` from
         ``0`` to ``tween``, see :meth:`Layer.frame`, from the drawing of the
@@ -612,6 +616,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
+            foliation : Whether to draw the foliation of each diagram, see
+                :meth:`Layer.frame`, a layer from its domain to its codomain
+                drawn as theirs, so that the frames of consecutive layers
+                agree.
 
         Example
         -------
@@ -627,13 +635,19 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        result = [self.dom.to_drawing()]
+
+        def draw(diagram):
+            return (diagram.foliation() if foliation else diagram).to_drawing()
+        result = [draw(self.dom)]
         for layer in self.inside:
-            first, *others = (layer.frame(k / tween) for k in range(tween + 1))
+            first, *others = (
+                layer.frame(k / tween, foliation) for k in range(tween + 1))
+            if foliation:
+                first, others[-1] = draw(layer.dom), draw(layer.cod)
             if result[-1] != first:
                 result += tweened([result[-1], first], tween)[1:]
             result += others
-        last = self.cod.to_drawing()
+        last = draw(self.cod)
         if result[-1] != last:
             result += tweened([result[-1], last], tween)[1:]
         return result
@@ -652,7 +666,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         return [", ".join(step.caption for step in layer.steps)
                 for layer in self.inside]
 
-    def to_gif(self, tween: int = 1, captions=None, **params):
+    def to_gif(self, tween: int = 1, captions=None, foliation=False,
+               **params):
         """
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
@@ -665,12 +680,15 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             captions : The caption of the domain then of each layer, e.g.
                 its :attr:`captions`, and of one more frame of the codomain
                 at the end if given.
+            foliation : Whether to draw the foliation of each diagram, as
+                short as it can be, see :meth:`frames`.
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         if captions is None:
-            frames = self.frames(tween)
+            frames = self.frames(tween, foliation)
         else:
-            frames, captions = self.captioned_frames(list(captions), tween)
+            frames, captions = self.captioned_frames(
+                list(captions), tween, foliation)
             params["captions"] = captions
         height = max(frame.height for frame in frames)
         frames = [frame.stretch(height - frame.height) for frame in frames]
@@ -684,7 +702,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         params.setdefault("ylim", (0, height))
         return to_gif(*frames, **params)
 
-    def captioned_frames(self, captions: list, tween: int = 1
+    def captioned_frames(self, captions: list, tween: int = 1,
+                         foliation: bool = False
                          ) -> tuple[list[Drawing], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
@@ -695,6 +714,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             captions : The caption of the domain then of each layer, and
                 optionally of the codomain.
             tween : The number of frames for each layer and each laxator.
+            foliation : Whether to draw the foliation of each diagram.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
@@ -707,9 +727,11 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         if len(captions) not in (len(self.inside) + 1, len(self.inside) + 2):
             raise ValueError(messages.NOT_CAPTIONS.format(
                 len(self.inside) + 1, len(captions)))
-        frames, result = [self.dom.to_drawing()], captions[:1]
+        frames = self.ar((), self.dom, self.dom).frames(tween, foliation)
+        result = captions[:1]
         for layer, caption in zip(self.inside, captions[1:]):
-            new = self.ar((layer, ), layer.dom, layer.cod).frames(tween)[1:]
+            new = self.ar((layer, ), layer.dom, layer.cod).frames(
+                tween, foliation)[1:]
             frames, result = frames + new, result + [caption] * len(new)
         if len(captions) == len(self.inside) + 2:
             frames, result = frames + frames[-1:], result + captions[-1:]

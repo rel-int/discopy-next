@@ -83,14 +83,13 @@ intersection with its converse, its relative sum with itself:
 >>> M(R.relative_sum(R)).array.astype(int).tolist()
 [[1, 1], [1, 1]]
 
-Each dunder is the relation of its definition, in every model of 1 to 3
-elements, on all their relations for one and two elements, a sample for
-three:
+Each dunder is the relation of its definition, in every model of 0 to 3
+elements, on all their relations up to two elements, a sample for three:
 
 >>> from itertools import product
 >>> import numpy as np
 >>> S = Box("S", x, x)
->>> for n in (1, 2, 3):
+>>> for n in (0, 1, 2, 3):
 ...     relations = list(product((0, 1), repeat=n * n))[::1 if n < 3 else 17]
 ...     for r, s in zip(relations, reversed(relations)):
 ...         M = Model(ob={"x": n}, ar={"R": r, "S": s})
@@ -103,10 +102,10 @@ three:
 ...         assert (rel(R.relative_sum(S)) == ~(~r @ ~s > 0)).all()
 ...         assert (rel(R[::-1]) == r.T).all()
 
-The double cut is the identity in every model of 1 to 3 elements, on every
+The double cut is the identity in every model of 0 to 3 elements, on every
 relation of each:
 
->>> for n in (1, 2, 3):
+>>> for n in (0, 1, 2, 3):
 ...     for r in product((0, 1), repeat=n * n):
 ...         M = Model(ob={"x": n}, ar={"R": r})
 ...         assert M(~~R) == M(R)
@@ -1001,7 +1000,7 @@ class Model(alpha.Model, Testable):
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(), lambda _: True)
-        >>> assert M.seed is not None and M.dim("x") in (1, 2, 3)
+        >>> assert M.seed is not None and M.dim("x") in (0, 1, 2, 3)
         """
         from hypothesis import strategies as st
 
