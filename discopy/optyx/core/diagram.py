@@ -1734,7 +1734,8 @@ class Feedback(Box):
     .. image:: /_static/optyx/cnot_ladder.svg
         :align: center
     """
-    serialised_attrs = ("*args", "dom", "cod", "mem", "state", "effect")
+    serialised_attrs = (
+        "*args", "dom", "cod", "mem", "state", "effect", "left")
 
     @classmethod
     def default_state(cls, mem) -> Diagram:
@@ -1747,14 +1748,17 @@ class Feedback(Box):
         return Diagram.id(mem)
 
     def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None):
+                 state=None, effect=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
         mem = arg.cod[-1:] if mem is None else mem
         dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
         cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
         if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
             raise AxiomError(
                 f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem = mem
+        self.mem, self.left = mem, left
         self.state = self.default_state(mem) if state is None else state
         self.effect = self.default_effect(mem) if effect is None else effect
         if self.state.cod != mem:
@@ -1834,8 +1838,20 @@ class Feedback(Box):
             effect=self.effect.inflate(d))
 
     def dagger(self):
-        raise NotImplementedError(
-            "The dagger of a feedback loop is not defined.")
+        """
+        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
+        the default state and effect, since a feedforward has neither.
+
+        >>> f = Box("f", bit @ mode, mode @ mode)
+        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
+        >>> assert f.feedback().dagger().dagger() == f.feedback()
+        """
+        if (self.state, self.effect) != (
+                self.default_state(self.mem), self.default_effect(self.mem)):
+            raise NotImplementedError(
+                "The dagger of a feedback loop with a state or an effect "
+                "is not defined.")
+        return Feedforward(self.arg.dagger(), mem=self.mem)
 
     def delay(self, n_steps=1):
         """
@@ -1872,6 +1888,58 @@ class Feedback(Box):
         body = factory.id(self.dom) @ start >> self.arg\
             >> factory.id(self.cod) @ end
         return body.to_drawing().trace(len(mem))
+
+
+@Diagram.extend
+class Feedforward(  # ty: ignore[inconsistent-mro]
+        frobenius.Feedforward, Box):
+    """
+    A feedforward of optyx diagrams, the dagger of a :class:`Feedback`.
+
+    As for a :class:`Feedback`, the delay is left unwritten and the memory is
+    on the right: ``arg`` goes from ``dom @ mem`` to ``cod @ mem``, and the
+    dagger is the feedback of the dagger of ``arg``.
+
+    Example
+    -------
+    >>> f = Box("f", bit @ mode, mode @ mode)
+    >>> assert Diagram.Feedforward is Feedforward
+    >>> assert Feedforward(f).dagger() == f.dagger().feedback()
+    """
+    fed_back = staticmethod(frobenius.Trace.fed_back)
+
+    def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
+        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the feedforward of a free box over an atomic memory, on the
+        right, the one side an optyx loop has.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> ff = find(Feedforward.strategy(), lambda box: True)
+        >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
+        """
+        from hypothesis import strategies as st
+
+        types = cls.ob.strategy() if types is None else types
+
+        def feedforwards(args):
+            mem, dom, cod = args
+            arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, False)
+            return cls.ar.Box.strategy(
+                types=types, dom=arg_dom, cod=arg_cod).map(
+                    lambda arg: cls(arg, mem=mem))
+
+        return st.tuples(
+            cls.atomic_strategy(types), types, types).flatmap(feedforwards)
 
 
 @Diagram.extend
@@ -1948,16 +2016,11 @@ Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
-        (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
-        (messages.OPTYX_TREE, ("serialisation", )),
-        (messages.OPTYX_FEEDFORWARD_DAGGER, ("generation", ))):
+        (messages.OPTYX_STRING, ("str_transparency", "repr_transparency"))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-for reason, law in (
-        (messages.OPTYX_HYPERGRAPH_STRING, "str_transparency"),
-        (messages.OPTYX_TREE, "serialisation")):
-    setattr(Hypergraph, law, getattr(
-        hypergraph.Hypergraph, law).failing(reason))
+Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
+    messages.OPTYX_HYPERGRAPH_STRING)
 
 
 export(__name__)

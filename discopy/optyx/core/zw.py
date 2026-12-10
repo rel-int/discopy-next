@@ -149,7 +149,7 @@ from typing import List, Union, Tuple, Iterable
 import numpy as np
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
-from discopy import tensor
+from discopy import messages, tensor
 from discopy.utils import factory_key, factory_name
 from discopy.quantum.gates import format_number
 from discopy.optyx.core import diagram
@@ -213,7 +213,15 @@ class IndexableAmplitudes:
         return "function"  # pragma: no cover
 
     def conjugate(self):
-        """Conjugate the amplitudes"""
+        """
+        Conjugate the amplitudes, but the :func:`occupation` numbers, which
+        are real and so their own conjugate.
+
+        >>> real = IndexableAmplitudes(occupation)
+        >>> assert real.conjugate() == real
+        """
+        if self.func is occupation:
+            return self
         return IndexableAmplitudes(
             self.func, conj=not self.conj, name=self.name
         )
@@ -372,6 +380,27 @@ class ZBox(diagram.Spider, ZWBox):
 
     def __getnewargs__(self):
         return self.legs_in, self.legs_out, self.amplitudes, self.typ
+
+    def to_tree(self) -> dict:
+        """
+        The tree of a box, its amplitudes left out when they are the default
+        :func:`occupation` numbers, as any field equal to its default is: a
+        box with any other function as amplitudes has no tree.
+
+        >>> from discopy.utils import dumps, loads
+        >>> assert loads(dumps(ZBox(1, 2))) == ZBox(1, 2)
+        >>> dumps(ZBox(1, 2, lambda i: i))
+        Traceback (most recent call last):
+        ...
+        TypeError: A ZBox has no tree: its amplitude function is a Python ...
+        """
+        if not isinstance(self.amplitudes, IndexableAmplitudes):
+            return super().to_tree()
+        if self.amplitudes != IndexableAmplitudes(occupation):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "A ZBox", "amplitude function"))
+        return {key: value for key, value in super().to_tree().items()
+                if key != "amplitudes"}
 
     def conjugate(self):
         return type(self)(

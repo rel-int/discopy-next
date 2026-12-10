@@ -683,3 +683,12 @@ def test_zbox_fuses_merged_photons():
 def test_create_loads_its_own_tree(create):
     from discopy.utils import dumps, loads
     assert loads(dumps(create)) == create
+
+
+def test_zbox_tree():
+    from discopy.utils import dumps, loads
+    for box in (ZBox(1, 2), ZBox(1, 2).dagger(), ZBox(2, 1)):
+        assert loads(dumps(box)) == box
+    assert ZBox(1, 2).dagger() == ZBox(2, 1)
+    with pytest.raises(TypeError, match="callable"):
+        dumps(ZBox(0, 1, lambda i: i))
