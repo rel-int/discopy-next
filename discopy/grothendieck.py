@@ -658,7 +658,7 @@ class Simple[category, context](abc.Category, TestableGeneric):
         assert_isinstance(self.context, self.ob)
         assert_isinstance(self.dom, self.ob)
         assert_isinstance(self.cod, self.ob)
-        assert_isinstance(self.inside, self.category)
+        assert_exact(self.inside, self.category)
         identity = self.category.id
         assert_iscomposable(identity(self.context @ self.dom), self.inside)
         assert_iscomposable(self.inside, identity(self.cod))

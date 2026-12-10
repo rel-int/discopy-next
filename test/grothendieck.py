@@ -433,6 +433,8 @@ def test_errors_and_repr():
         Simple[symmetric.Diagram, symmetric.Ty("x")](
             symmetric.Ty("x"), symmetric.Ty("x"),
             symmetric.Diagram.id(symmetric.Ty("x", "x")))
+    with raises(TypeError):
+        Simple[M, Nat(1)](Nat(1), Nat(1), Matrix[float]([1.0, 0.0], 2, 1))
 
     # Empty / disconnected base paths and strategies
     x, y = cat.Ob("x"), cat.Ob("y")
