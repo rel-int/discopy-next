@@ -31,9 +31,27 @@ Summary
     Erase
     Insert
     Iterate
+    Formula
+    Prop
+    Connective
 
-The connectives and :class:`~discopy.peirce.formula.Formula` are those of
-:mod:`~discopy.peirce.formula`, imported here.
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        latex_name
+        complement
+
+.. autodata:: Top
+.. autodata:: Bottom
+.. autodata:: Not
+.. autodata:: And
+.. autodata:: Or
+.. autodata:: Implies
+.. autodata:: Iff
 
 Example
 -------
@@ -51,10 +69,9 @@ The double cut is the identity in every model:
 
 An implication is Peirce's scroll: the formula ``p <= q`` is compiled to
 ``p`` beside the cut of ``q``, all inside a cut, see
-:meth:`~discopy.peirce.formula.Formula.to_diagram`, which reads back as the
+:meth:`Formula.to_diagram`, which reads back as the
 formula ``~(p & ~q)`` with :meth:`Diagram.to_formula`, equal in every model:
 
->>> from discopy.peirce.formula import Prop
 >>> implication = Prop("p") <= Prop("q")
 >>> scroll = implication.to_diagram()
 >>> assert scroll == ~(p @ ~q)
@@ -111,17 +128,19 @@ from __future__ import annotations
 
 import operator
 from copy import copy
-from typing import Callable
+from functools import reduce
 
 import numpy
 
-from discopy import closed, monoidal, rewrite
+from discopy import monoidal, rewrite
 from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.drawing import Drawing
 from discopy.tensor import Dim, Tensor
+from discopy.testable import Serialisable, Sortable
 from discopy.utils import (
-    export, AxiomError, category, classproperty, factory_name)
+    export, AxiomError, category, classproperty, factory_key, factory_name,
+    from_tree)
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -894,79 +913,21 @@ class Model:
     def dim(self, name: str) -> int:
         """
         The size of the set of a wire, by name: 2 for ``"Prop"``, the truth
-        values, else the one given in :attr:`ob`, and ``n ** m`` for the
-        name ``"(X >> Y)"`` of the functions from a set of size ``m`` to one
-        of size ``n``, e.g. the subsets of ``X`` for ``"(X >> Prop)"``, see
-        :meth:`Formula.to_diagram`.
+        values, else the one given in :attr:`ob`.
 
         >>> M = Model(ob={"X": 3})
-        >>> assert M.dim("X") == 3 and M.dim("((X >> Prop) >> Prop)") == 256
+        >>> assert M.dim("X") == 3 and M.dim("Prop") == 2
         """
-        if name == "Prop":
-            return 2
-        if name in self.ob:
-            return self.ob[name]
-        depth = 0
-        for i, char in enumerate(name):
-            depth += {"(": 1, ")": -1}.get(char, 0)
-            if depth == 1 and name.startswith(" >> ", i):
-                exponent, base = name[1:i], name[i + 4:-1]
-                return self.dim(base) ** self.dim(exponent)
-        raise KeyError(name)
-
-    def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
-        """
-        The value of a function of a sort ``typ = T >> U``, given as a
-        Python ``function`` on the values of ``T``: the number written
-        ``function(0) function(1) ...`` in base the size of ``U``, see
-        :meth:`apply`.
-
-        >>> M = Model(ob={"X": 3})
-        >>> X = Sort("X")
-        >>> assert M.tabulate(X >> Prop, lambda a: a != 1) == 0b101
-        """
-        size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
-        return sum(function(a) * base ** (size - 1 - a) for a in range(size))
-
-    def apply(self, value: int, argument: int, typ: closed.markov.Ty) -> int:
-        """
-        The value of a function of a sort ``typ = T >> U`` on an argument,
-        the digit of its value at that argument, see :meth:`tabulate`.
-
-        >>> M = Model(ob={"X": 3})
-        >>> X = Sort("X")
-        >>> assert [M.apply(5, a, X >> Prop) for a in range(3)] == [1, 0, 1]
-        """
-        size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
-        return value // base ** (size - 1 - argument) % base
+        return 2 if name == "Prop" else self.ob[name]
 
     def array(self, box: Diagram) -> list | numpy.ndarray:
         """
-        The truth values of a box, by name: the one given in :attr:`ar`,
-        else that of the box ``Ev`` from ``(X >> Y) @ X`` to ``Y``, which
-        evaluates a function, and of ``In`` from ``(X >> Prop) @ X`` to the
-        unit, which is membership, see :meth:`Formula.to_diagram`.
+        The truth values of a box, by name, as given in :attr:`ar`.
 
-        >>> from discopy.peirce import beta
-        >>> F, x = beta.Ty("(X >> Prop)"), beta.Ty("X")
-        >>> In = beta.Box("In", F @ x, beta.unit)
-        >>> M = Model(ob={"X": 2})
-        >>> numpy.asarray(M.array(In)).astype(int).tolist()
-        [[0, 0], [0, 1], [1, 0], [1, 1]]
+        >>> M = Model(ar={"p": True})
+        >>> assert M.array(Box("p")) is True
         """
-        if box.name in self.ar:
-            return self.ar[box.name]
-        if box.name not in ("Ev", "In"):
-            raise KeyError(box.name)
-        function, *argument = (self.dim(w.name) for w in box.dom.inside)
-        base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
-        size = argument[0] if argument else 1
-        digits = numpy.array([[
-            f // base ** (size - 1 - a) % base for a in range(size)]
-            for f in range(function)])
-        if box.name == "In":
-            return digits.reshape(function, *argument) == 1
-        return digits[:, :, None] == numpy.arange(base)
+        return self.ar[box.name]
 
     def __call__(self, diagram: Diagram) -> Tensor:
         if diagram.colour not in NEGATIVE:
@@ -977,14 +938,474 @@ class Model:
             else result.map(operator.not_, dtype=bool)
 
 
+CONNECTIVES = {
+    "Top": 0, "Bottom": 0, "Not": 1,
+    "And": 2, "Or": 2, "Implies": 2, "Iff": 2}
+""" The propositional connectives by name, with the number of their
+arguments. """
+
+PYTHON = {"Or": (" | ", 2, 2, 3), "And": (" & ", 4, 4, 5),
+          "Implies": (" <= ", 1, 2, 2)}
+LATEX = {"Iff": (r" \leftrightarrow ", 1, 2, 2),
+         "Implies": (r" \to ", 2, 3, 2),
+         "Or": (r" \vee ", 3, 3, 4), "And": (r" \wedge ", 4, 4, 5)}
+SYMBOLS = {"Top": r"\top", "Bottom": r"\bot"}
+
+
+def latex_name(name: str) -> str:
+    """
+    A name as LaTeX: itself when it is one letter, upright otherwise.
+
+    >>> print(latex_name("x"), latex_name("mortal"), latex_name("x_1"))
+    x \\mathrm{mortal} \\mathrm{x\\_1}
+    """
+    escaped = name.replace("_", r"\_")
+    return name if len(name) == 1 else rf"\mathrm{{{escaped}}}"
+
+
+def complement(diagram: Diagram) -> Diagram:
+    """
+    The complement ``~d`` of a diagram, or ``e`` when it is ``~e``, so that
+    the diagram of a formula has no double cut its connectives make, see
+    :meth:`Formula.to_diagram`.
+
+    >>> p = Box("p")
+    >>> assert complement(p) == ~p and complement(~p) == p
+    """
+    box = diagram.boxes[0] if len(diagram.boxes) == 1 else None
+    if isinstance(box, Cut) and box == diagram and box.is_complement:
+        return box.arg.negative()
+    return ~diagram
+
+
+class Formula(Sortable, Serialisable):
+    """
+    A formula of propositional logic, built from atomic propositions
+    :class:`Prop` and the connectives :data:`Top`, :data:`Bottom`, :data:`Not`,
+    :data:`And`, :data:`Or`, :data:`Implies` and :data:`Iff`.
+
+    Each dunder is sugar for applying a connective, so that the formula is the
+    same either way:
+
+    ==============  ======================  ==============
+    Python          formula                 dunder
+    ==============  ======================  ==============
+    ``~p``          ``Not(p)``              ``__invert__``
+    ``p & q``       ``And(p)(q)``           ``__and__``
+    ``p | q``       ``Or(p)(q)``            ``__or__``
+    ``p ^ q``       ``Not(Iff(p)(q))``      ``__xor__``
+    ``p <= q``      ``Implies(p)(q)``       ``__le__``
+    ``p >= q``      ``Implies(q)(p)``       ``__ge__``
+    ==============  ======================  ==============
+
+    >>> p, q = Prop("p"), Prop("q")
+    >>> assert ~p == Not(p) and p & q == And(p)(q) and p | q == Or(p)(q)
+    >>> assert p ^ q == Not(Iff(p)(q)) and (p <= q) == Implies(p)(q)
+    >>> assert (p >= q) == Implies(q)(p) and Iff(p, q) == Iff(p)(q)
+
+    Note
+    ----
+    ``==`` is the syntactic equality of formulas, and ``bool`` is not
+    overloaded either. ``<=`` and ``>=`` are implication, so Python reads the
+    chain ``p <= q <= r`` as ``(p <= q) and (q <= r)``: write ``(p <= q) <= r``
+    or ``p <= (q <= r)``. Formulas are still sorted by ``<`` and ``>``, see
+    :class:`~discopy.testable.Sortable`.
+
+    The string of a formula reads back in Python, :meth:`to_latex` prints it
+    as on the board:
+
+    >>> print(p & ~q, p <= (q | p), p ^ q, (p <= q) <= p)
+    p & ~q p <= q | p p ^ q (p <= q) <= p
+    >>> print((p & ~q <= Bottom).to_latex())
+    p \\wedge \\neg q \\to \\bot
+
+    A formula evaluates in a :class:`Model` to the same truth value as its
+    diagram, see :meth:`eval` and :meth:`to_diagram`, and the formula of a
+    diagram is read with :meth:`Diagram.to_formula`:
+
+    >>> M = Model(ar={"p": True, "q": False})
+    >>> formula = (p | q) & ~q
+    >>> assert formula.eval(M) == M(formula.to_diagram())
+    >>> assert formula.eval(M).array.all()
+    >>> assert M(formula.to_diagram().to_formula().to_diagram()).array.all()
+    """
+    @classmethod
+    def logical(cls, name: str) -> Formula:
+        """
+        The propositional connective of a name.
+
+        Parameters:
+            name : The name of a connective in :data:`CONNECTIVES`.
+
+        >>> assert Formula.logical("Not") == Not
+        """
+        return Connective(name)
+
+    @property
+    def logic(self) -> str | None:
+        """
+        The name of the logical connective this formula is, if it is one.
+
+        >>> assert And.logic == "And" and Prop("And").logic is None
+        """
+        return None
+
+    def __call__(self, *args: Formula) -> Formula:
+        raise TypeError(f"{self} is not callable.")
+
+    def __invert__(self):
+        return self.logical("Not")(self)
+
+    def __and__(self, other):
+        return self.logical("And")(self, other)
+
+    def __or__(self, other):
+        return self.logical("Or")(self, other)
+
+    def __xor__(self, other):
+        return ~self.logical("Iff")(self, other)
+
+    def __le__(self, other):
+        return self.logical("Implies")(self, other)
+
+    def __ge__(self, other):
+        return self.logical("Implies")(other, self)
+
+    def spine(self) -> tuple[Formula, list[Formula]]:
+        """
+        The head of a formula and the arguments it is applied to, in order.
+
+        >>> p, q = Prop("p"), Prop("q")
+        >>> assert (p & q).spine() == (And, [p, q])
+        """
+        return self, []
+
+    def __str__(self):
+        return self.to_python()
+
+    def to_python(self, level: int = 0) -> str:
+        """
+        The formula as Python, in parentheses when its precedence is below
+        ``level``: 1 for ``<=``, 2 for ``|``, 3 for ``^``, 4 for ``&``, 5 for
+        ``~`` and 6 for a call.
+
+        >>> p, q = Prop("p"), Prop("q")
+        >>> assert (p | q).to_python(level=4) == "(p | q)"
+        """
+        text, precedence = self.python_and_precedence()
+        return f"({text})" if precedence < level else text
+
+    def to_argument(self) -> str:
+        """ The formula as Python in the arguments of a call. """
+        return self.to_python()
+
+    def python_and_precedence(self) -> tuple[str, int]:
+        """
+        The formula as Python with its precedence, see :meth:`to_python`.
+        """
+        head, args = self.spine()
+        name = head.logic
+        if name == "Not" and len(args) == 1:
+            inner, pair = args[0].spine()
+            if inner.logic == "Iff" and len(pair) == 2:
+                return f"{pair[0].to_python(3)} ^ {pair[1].to_python(4)}", 3
+            return "~" + args[0].to_python(5), 5
+        if name in PYTHON and len(args) == 2:
+            symbol, level, left, right = PYTHON[name]
+            return args[0].to_python(left) + symbol\
+                + args[1].to_python(right), level
+        text = str(head.name)
+        if args:
+            text += f"({', '.join(arg.to_argument() for arg in args)})"
+        return text, 6
+
+    def to_latex(self, level: int = 0) -> str:
+        """
+        The formula in the notation of logic as LaTeX, in parentheses when its
+        precedence is below ``level``: 0 for a binder, 1 for ↔, 2 for →, 3
+        for ∨, 4 for ∧, 5 for =, 6 for ¬ and 7 for an application.
+
+        >>> p, q = Prop("p"), Prop("q")
+        >>> print((p | q <= Iff(q, Top)).to_latex())
+        p \\vee q \\to (q \\leftrightarrow \\top)
+        """
+        text, precedence = self.latex_and_precedence()
+        return f"({text})" if precedence < level else text
+
+    def _repr_latex_(self) -> str:
+        """
+        The formula in math mode, which a notebook shows.
+
+        >>> print(Prop("p")._repr_latex_())
+        $p$
+        """
+        return f"${self.to_latex()}$"
+
+    def latex_and_precedence(self) -> tuple[str, int]:
+        """ The formula as LaTeX with its precedence, see :meth:`to_latex`. """
+        head, args = self.spine()
+        name = head.logic
+        if name in ("Top", "Bottom"):
+            return SYMBOLS[name], 7
+        if name == "Not" and len(args) == 1:
+            return r"\neg " + args[0].to_latex(6), 6
+        if name in LATEX and len(args) == 2:
+            symbol, level, left, right = LATEX[name]
+            return args[0].to_latex(left) + symbol\
+                + args[1].to_latex(right), level
+        text = latex_name(name or str(head.name))
+        if args:
+            text += f"({', '.join(arg.to_latex() for arg in args)})"
+        return text, 7
+
+    @staticmethod
+    def connective(name: str, values: list[int]) -> int:
+        """
+        The truth value of a propositional connective on truth values ``0`` or
+        ``1``.
+
+        >>> assert Formula.connective("Implies", [1, 0]) == 0
+        """
+        a, b = (values + [0, 0])[:2]
+        return int({
+            "Top": True, "Bottom": False, "Not": not a, "And": a and b,
+            "Or": a or b, "Implies": not a or b, "Iff": a == b}[name])
+
+    def value(self, model: Model) -> int:
+        """ The truth value of a propositional formula in a model, 0 or 1. """
+        raise NotImplementedError
+
+    def eval(self, model: Model) -> Tensor:
+        """
+        The truth value of a propositional formula in a :class:`Model`, as a
+        scalar Boolean tensor.
+
+        Parameters:
+            model : The model assigning truth values to atomic propositions.
+
+        >>> p, q = Prop("p"), Prop("q")
+        >>> M = Model(ar={"p": True, "q": False})
+        >>> assert (p & ~q).eval(M).array.all()
+        >>> assert not (p <= q).eval(M).array.any()
+        """
+        return Tensor[bool](
+            numpy.array([bool(self.value(model))], dtype=bool), Dim(), Dim(1))
+
+    def to_diagram(self) -> Diagram:
+        """
+        The alpha diagram of a propositional formula: a conjunction is a
+        tensor, a negation a :class:`Cut`, a disjunction ``~(~p & ~q)`` and an
+        implication Peirce's scroll ``~(p & ~q)``, with no double cut its
+        connectives make, see :func:`complement`.
+
+        >>> p, q = Prop("p"), Prop("q")
+        >>> assert (p & q).to_diagram() == Box("p") @ Box("q")
+        >>> assert (p <= q).to_diagram() == ~(Box("p") @ ~Box("q"))
+        """
+        raise NotImplementedError
+
+    @classmethod
+    def read(cls, diagram: Diagram) -> Formula:
+        """
+        The propositional formula of an alpha diagram in one region, see
+        :meth:`from_diagram`.
+        """
+        formulas = [
+            ~cls.read(box.arg) if isinstance(box, Cut) else Prop(box.name)
+            for box in diagram.boxes]
+        return reduce(operator.and_, formulas) if formulas\
+            else cls.logical("Top")
+
+    @classmethod
+    def from_diagram(cls, diagram: Diagram) -> Formula:
+        """
+        The propositional formula of an alpha diagram: a box is a
+        :class:`Prop`, boxes side by side are a conjunction, a cut is a
+        negation and a diagram in the black region is the negation of the one
+        in white.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> print(Formula.from_diagram(p @ ~q))
+        p & ~q
+        >>> print((p | q).negative().to_formula())
+        ~~(~p & ~q)
+        """
+        result = cls.read(diagram)
+        return ~result if diagram.colour == black else result
+
+    @classmethod
+    def strategy(cls):
+        """
+        Generate propositional formulas on ``p``, ``q``, ``r``, :data:`Top`
+        and :data:`Bottom`.
+
+        >>> from hypothesis import find
+        >>> assert isinstance(find(Formula.strategy(), lambda _: True),
+        ...                   Formula)
+        """
+        from hypothesis import strategies as st
+
+        leaves = st.sampled_from([
+            Prop("p"), Prop("q"), Prop("r"), Top, Bottom])
+        return st.recursive(
+            leaves, lambda inner: st.one_of(
+                inner.map(operator.invert),
+                *(st.builds(op, inner, inner) for op in (
+                    operator.and_, operator.or_, operator.xor,
+                    operator.le, operator.ge, Iff))),
+            max_leaves=5)
+
+
+class Prop(Formula):
+    """
+    An atomic proposition of propositional logic.
+
+    Parameters:
+        name : The name of the proposition.
+
+    >>> p = Prop("p")
+    >>> assert isinstance(p, Formula) and p.to_diagram() == Box("p")
+    """
+    serialised_attrs = ("name", )
+
+    def __init__(self, name: str):
+        if not isinstance(name, str):
+            raise TypeError(f"Expected a proposition name, got {name!r}.")
+        self.name = name
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.name == other.name
+
+    def __hash__(self):
+        return hash((factory_key(type(self)), self.name))
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.name!r})"
+
+    def to_tree(self) -> dict:
+        return {"factory": factory_name(type(self)), "name": self.name}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Prop:
+        return cls(tree["name"])
+
+    def atoms(self) -> list:
+        """ The atomic proposition itself. """
+        return [self]
+
+    def value(self, model: Model) -> int:
+        return int(bool(numpy.asarray(model.array(Box(self.name)),
+                                      dtype=bool).item()))
+
+    def to_diagram(self) -> Diagram:
+        return Box(self.name)
+
+
+class Connective(Formula):
+    """
+    A propositional connective, applied to zero or more formulas up to its
+    arity in :data:`CONNECTIVES`.
+
+    Parameters:
+        name : The name of the connective.
+        args : The formulas it is applied to.
+
+    >>> p, q = Prop("p"), Prop("q")
+    >>> assert Connective("And", p, q) == And(p)(q) == p & q
+    """
+    serialised_attrs = ("name", "args")
+
+    def __init__(self, name: str, *args: Formula, **params):
+        if name not in CONNECTIVES:
+            raise ValueError(
+                f"Unknown connective {name!r}, "
+                f"use Prop({name!r}) for an atom.")
+        args = tuple(params.pop("args", args))
+        if len(args) > CONNECTIVES[name]:
+            raise TypeError(
+                f"{name} takes at most {CONNECTIVES[name]} arguments, "
+                f"got {len(args)}.")
+        for arg in args:
+            if not isinstance(arg, (Prop, Connective))\
+                    or (isinstance(arg, Connective)
+                        and len(arg.args) != arg.arity):
+                raise TypeError(
+                    f"Expected a propositional formula, got {arg}.")
+        self.name, self.args = name, args
+
+    @property
+    def logic(self) -> str:
+        return self.name
+
+    @property
+    def arity(self) -> int:
+        """ The number of propositional arguments this connective takes. """
+        return CONNECTIVES[self.name]
+
+    def __call__(self, *args: Formula) -> Connective:
+        return Connective(self.name, *self.args, *args)
+
+    def spine(self) -> tuple[Formula, list[Formula]]:
+        return (Connective(self.name), list(self.args)) if self.args\
+            else (self, [])
+
+    def __eq__(self, other):
+        return type(self) is type(other)\
+            and (self.name, self.args) == (other.name, other.args)
+
+    def __hash__(self):
+        return hash((factory_key(type(self)), self.name, self.args))
+
+    def __repr__(self):
+        args = "".join(f", {arg!r}" for arg in self.args)
+        return f"{factory_name(type(self))}({self.name!r}{args})"
+
+    def to_tree(self) -> dict:
+        return {"factory": factory_name(type(self)), "name": self.name,
+                "args": [arg.to_tree() for arg in self.args]}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Connective:
+        return cls(tree["name"], *(from_tree(arg)
+                                   for arg in tree.get("args", ())))
+
+    def atoms(self) -> list:
+        """ The atomic propositions occurring in this formula. """
+        return list(dict.fromkeys(
+            atom for arg in self.args for atom in arg.atoms()))
+
+    def value(self, model: Model) -> int:
+        if len(self.args) != self.arity:
+            raise TypeError(
+                f"Expected a propositional formula, got {self}.")
+        return self.connective(
+            self.name, [arg.value(model) for arg in self.args])
+
+    def to_diagram(self) -> Diagram:
+        if len(self.args) != self.arity:
+            raise TypeError(
+                f"Expected a propositional formula, got {self}.")
+        if self.name == "Top":
+            return Id(Ty())
+        if self.name == "Bottom":
+            return ~Id(Ty())
+        if self.name == "Not":
+            return ~self.args[0].to_diagram()
+        p, q = self.args
+        if self.name == "And":
+            return p.to_diagram() @ q.to_diagram()
+        if self.name == "Or":
+            return ~(complement(p.to_diagram()) @ complement(q.to_diagram()))
+        if self.name == "Implies":
+            return ~(p.to_diagram() @ complement(q.to_diagram()))
+        return ((p <= q) & (q <= p)).to_diagram()
+
+
+Top, Bottom, Not, And, Or, Implies, Iff = map(Formula.logical, CONNECTIVES)
+
 Model.diagram = Diagram
 Id = Diagram.id
 Rewrite = rewrite.Rewrite[Diagram]
-
-# pylint: disable-next=wrong-import-position,unused-import  # re-exported
-from discopy.peirce.formula import (  # noqa: E402,F401  # re-exported
-    Sort, Formula, Prop, Top, Bottom, Not, And, Or, Implies, Iff)
-
 Diagram.formula = Formula
 
 export(__name__)
