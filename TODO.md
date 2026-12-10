@@ -12,3 +12,4 @@
 - [x] File the bugs the oracle finds that already happen on main
 - [ ] Changelog fragments
 - [ ] Rules for the boxes that still tell their level by isinstance(functor, Functor) or by a class in __call__: plumbing, Curry, Trace, Feedback, Wait, the delay of a box (next#1054), the bang boxes, the crossed compositions, and a dagger rule
+- [ ] Build X.Functor by its factory with no class written, requires derived from the level and the codomain checked at construction
