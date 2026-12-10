@@ -36,10 +36,10 @@ Summary
     Functor
     Model
     Inference
-    DoubleCut
-    Erase
-    Insert
-    Iterate
+    DoubleCutting
+    Erasing
+    Inserting
+    Iterating
     Formula
     Prop
     Connective
@@ -107,15 +107,15 @@ formula ``~(p & ~q)`` with :meth:`Diagram.to_formula`, equal in every model:
 Proofs
 ------
 Peirce's rules of inference are steps of :data:`Rewrite`, see
-:class:`Inference`: the :class:`DoubleCut`, the :class:`Erase` of a graph in
-the white region, the :class:`Insert` of one in the black and the
-:class:`Iterate` of a graph into a cut beside it. Each step goes from a
+:class:`Inference`: the :class:`DoubleCutting`, the :class:`Erasing` of a
+graph in the white region, the :class:`Inserting` of one in the black and the
+:class:`Iterating` of a graph into a cut beside it. Each step goes from a
 diagram to one it entails in every model, its region read as the model reads
 it. Modus ponens, ``p & (p <= q)`` entails ``q``, deiterates ``p`` out of the
 scroll, eliminates the double cut around ``q`` and erases ``p``:
 
->>> proof = Iterate(p, ~q, is_dagger=True)\\
-...     >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+>>> proof = Iterating(p, ~q, is_dagger=True)\\
+...     >> DoubleCutting(q).whisker(left=p) >> Erasing(p).whisker(right=q)
 >>> print(proof.dom.to_formula(), "|", proof.cod.to_formula())
 p & ~(p & ~q) | q
 >>> for layer in proof.inside: print(layer.dom.to_formula())
@@ -136,10 +136,10 @@ A step happens inside a cut as it does outside, see
 :meth:`~discopy.rewrite.Rewrite.bubble`, and the complement of a step is the
 cut of its negative, the other way round:
 
->>> inside = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
+>>> inside = DoubleCutting(q.negative()).whisker(left=p.negative()).bubble()
 >>> print(inside.dom.to_formula(), "|", inside.cod.to_formula())
 ~(p & ~~q) | ~(p & q)
->>> print((~Iterate(p, q)).dom.to_formula())
+>>> print((~Iterating(p, q)).dom.to_formula())
 ~(p & ~(p & q))
 """
 
@@ -532,8 +532,8 @@ class Diagram(monoidal.Diagram):
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
         """
         The blank graph of a region from ``dom`` to ``cod``, with no box:
-        true in the white region and false in the black, see :class:`Erase`
-        and :class:`Insert`. An alpha type has no wire, so it is the
+        true in the white region and false in the black, see :class:`Erasing`
+        and :class:`Inserting`. An alpha type has no wire, so it is the
         identity.
 
         Parameters:
@@ -550,12 +550,12 @@ class Diagram(monoidal.Diagram):
     def double_cut(self) -> rewrite.Rewrite | None:
         """
         The elimination of the first double cut of a diagram, the outermost
-        first, as a rewrite of one :class:`DoubleCut`, ``None`` when there
+        first, as a rewrite of one :class:`DoubleCutting`, ``None`` when there
         is none, see :meth:`eliminate_double_cuts`.
 
         >>> p, q = Box("p"), Box("q")
         >>> print(p.double_cut(), "|", (p @ ~~q).double_cut())
-        None | p >> DoubleCut(q)
+        None | p >> DoubleCutting(q)
         """
         for i, layer in enumerate(self.inside):
             for k, box in enumerate(layer.boxes_or_types):
@@ -575,15 +575,15 @@ class Diagram(monoidal.Diagram):
     def eliminate_double_cuts(self) -> rewrite.Rewrite:
         """
         The rewrite that eliminates every double cut of a diagram, the
-        outermost first, each with a :class:`DoubleCut`: a proof that it is
+        outermost first, each with a :class:`DoubleCutting`: a proof that it is
         equivalent to its codomain, with no double cut.
 
         >>> p, q = Box("p"), Box("q")
         >>> proof = (~~(p @ ~~~~q)).eliminate_double_cuts()
         >>> for layer in proof.inside: print(layer)
-        DoubleCut(p >> ~~~~q)
-        p >> DoubleCut(~~q)
-        p >> DoubleCut(q)
+        DoubleCutting(p >> ~~~~q)
+        p >> DoubleCutting(~~q)
+        p >> DoubleCutting(q)
         >>> assert proof.cod == p @ q
         """
         result = self.Rewrite.id(self)
@@ -617,20 +617,22 @@ class Diagram(monoidal.Diagram):
     # Peirce's rules of inference, each the law of an :class:`Inference`.
     @axiom
     def double_negation(cls, d: Self) -> Equation[Self]:
-        """ Two cuts with nothing between them vanish, see :class:`DoubleCut`.
+        """
+        Two cuts with nothing between them vanish, see
+        :class:`DoubleCutting`.
         """
         return cls.Equation(~~d, d)
 
     @axiom
     def iteration(cls, d: Self, e: Self) -> Equation[Self]:
-        """ A graph beside a cut may be copied into it, see :class:`Iterate`.
+        """ A graph beside a cut may be copied into it, see :class:`Iterating`.
         """
         return cls.Equation(
             d.conjunction(~e), d.conjunction(~d.conjunction(e)))
 
     @axiom
     def idempotence(cls, d: Self) -> Equation[Self]:
-        """ A graph may be copied in its own area, see :class:`Iterate`. """
+        """ A graph may be copied in its own area, see :class:`Iterating`. """
         return cls.Equation(d, d.conjunction(d))
 
     # The photographic negative, a functor to the other region.
@@ -697,7 +699,7 @@ class Assertion(Diagram):
     @axiom
     def erasure(cls, d: Self) -> Inequation[Self]:
         """
-        A graph entails the blank graph, see :class:`Erase`, compared in
+        A graph entails the blank graph, see :class:`Erasing`, compared in
         :meth:`Model.reading` on terms of little fuel, since a model reads
         a wide permutation as a dense array.
         """
@@ -726,7 +728,7 @@ class Denial(Diagram):
     @axiom
     def insertion(cls, d: Self) -> Inequation[Self]:
         """
-        The blank graph entails any graph, see :class:`Insert`, compared as
+        The blank graph entails any graph, see :class:`Inserting`, compared as
         :meth:`Assertion.erasure` is.
         """
         return Inequation(d.blank(d.dom, d.cod), d, up_to=Model.reading)
@@ -827,17 +829,17 @@ diagram of peirce.alpha.Denial, got one of peirce.alpha.Assertion.
 
         >>> p = Box("p")
         >>> print((~p).double_cut(), "|", (~~p).double_cut())
-        None | DoubleCut(p)
+        None | DoubleCutting(p)
         >>> print((~~~p).double_cut(), "|", (~(p @ ~~p)).double_cut())
-        DoubleCut(~p) | ~(p >> DoubleCut(p))
+        DoubleCutting(~p) | ~(p >> DoubleCutting(p))
         >>> named = Cut((p @ ~~p).negative(), name="c")
         >>> assert named.double_cut().cod == Cut((p @ p).negative(), name="c")
         """
         inner = self.arg
         box = inner.boxes[0] if len(inner.boxes) == 1 else None
         if isinstance(box, Diagram.Cut) and box == inner and box.is_complement\
-                and DoubleCut(box.arg).dom == self:
-            return DoubleCut(box.arg)
+                and DoubleCutting(box.arg).dom == self:
+            return DoubleCutting(box.arg)
         found = inner.double_cut()
         fields = {attr: getattr(self, attr)
                   for attr in ("dom", "cod", "name", "data")}
@@ -892,19 +894,19 @@ class Inference[category](rewrite.Inequation):
     ``~e`` to ``~d``, the cut of its negative.
 
     >>> p = Box("p")
-    >>> step = ~Erase(p)
+    >>> step = ~Erasing(p)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
-    ~Insert(p) | ~Top | ~p
+    ~Inserting(p) | ~Top | ~p
     >>> assert not Model(ar={"p": False})(step.dom).array
     """
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
         The inequations of the category, of which an inference is one, an
-        equivalence being an equation too, e.g. :class:`DoubleCut`.
+        equivalence being an equation too, e.g. :class:`DoubleCutting`.
 
         >>> assert Inference.levels(Diagram) == (Diagram.Inequation, )
-        >>> assert isinstance(DoubleCut(Box("p")), Diagram.Equation)
+        >>> assert isinstance(DoubleCutting(Box("p")), Diagram.Equation)
         """
         return (C.Equation[C], ) if issubclass(cls, Equation)\
             else (C.Inequation, )
@@ -921,7 +923,7 @@ class Inference[category](rewrite.Inequation):
         The inference on the negatives of its diagrams, the other way round.
 
         >>> p = Box("p")
-        >>> assert Erase(p).negative() == Insert(p.negative())
+        >>> assert Erasing(p).negative() == Inserting(p.negative())
         """
         raise NotImplementedError
 
@@ -929,7 +931,7 @@ class Inference[category](rewrite.Inequation):
         return self.negative().bubble()
 
 
-class DoubleCut(Inference, rewrite.Equation):
+class DoubleCutting(Inference, rewrite.Equation):
     """
     The elimination of a double cut, from ``~~d`` to ``d``, or its
     introduction when ``is_dagger``: an equivalence in either region, on a
@@ -940,32 +942,32 @@ class DoubleCut(Inference, rewrite.Equation):
         is_dagger : Whether to introduce the double cut instead.
 
     >>> p = Box("p")
-    >>> step = DoubleCut(p)
+    >>> step = DoubleCutting(p)
     >>> print(step, "|", step.dom, "|", step.cod)
-    DoubleCut(p) | ~~p | p
-    >>> assert step.dagger() == DoubleCut(p, is_dagger=True)
-    >>> assert step.negative() == DoubleCut(p.negative()).dagger()
+    DoubleCutting(p) | ~~p | p
+    >>> assert step.dagger() == DoubleCutting(p, is_dagger=True)
+    >>> assert step.negative() == DoubleCutting(p.negative()).dagger()
     """
     serialised_attrs = ("diagram", "*", "is_dagger")
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
         self.instantiate(diagram.ar.double_negation, diagram,
-                         name=f"DoubleCut({diagram})", is_dagger=is_dagger)
+                         name=f"DoubleCutting({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> DoubleCut:
+    def dagger(self) -> DoubleCutting:
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
-    def negative(self) -> DoubleCut:
-        return DoubleCut(
+    def negative(self) -> DoubleCutting:
+        return DoubleCutting(
             self.diagram.negative(), is_dagger=not self.is_dagger)
 
 
-class Erase(Inference):
+class Erasing(Inference):
     """
     The erasure of a diagram on the sheet of assertion, to the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
@@ -978,12 +980,12 @@ class Erase(Inference):
         is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
-    >>> step = Erase(q).whisker(left=p)
+    >>> step = Erasing(q).whisker(left=p)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
-    p >> Erase(q) | p & q | p
-    >>> print(Erase(p).dagger().symbols, Erase(p).dagger().cod)
+    p >> Erasing(q) | p & q | p
+    >>> print(Erasing(p).dagger().symbols, Erasing(p).dagger().cod)
     ('>=',) p
-    >>> Erase(p.negative())
+    >>> Erasing(p.negative())
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Erase in the white region, insert in the black.
@@ -996,34 +998,34 @@ class Erase(Inference):
                 "Erase in the white region, insert in the black.")
         self.diagram = diagram
         self.instantiate(diagram.region.erasure, diagram,
-                         name=f"Erase({diagram})", is_dagger=is_dagger)
+                         name=f"Erasing({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Erase:
+    def dagger(self) -> Erasing:
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
-    def negative(self) -> Insert:
-        return Insert(self.diagram.negative(), is_dagger=self.is_dagger)
+    def negative(self) -> Inserting:
+        return Inserting(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Insert(Inference):
+class Inserting(Inference):
     """
     The insertion of a diagram in the black region, from the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
-    :meth:`Denial.insertion`, the negative of an :class:`Erase`.
+    :meth:`Denial.insertion`, the negative of an :class:`Erasing`.
 
     Parameters:
         diagram : The diagram to insert, in the black region.
         is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
-    >>> step = ~Erase(q)
+    >>> step = ~Erasing(q)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
-    ~Insert(q) | ~Top | ~q
-    >>> Insert(p)
+    ~Inserting(q) | ~Top | ~q
+    >>> Inserting(p)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Insert in the black region, erase in the white.
@@ -1036,21 +1038,21 @@ class Insert(Inference):
                 "Insert in the black region, erase in the white.")
         self.diagram = diagram
         self.instantiate(diagram.region.insertion, diagram,
-                         name=f"Insert({diagram.negative()})",
+                         name=f"Inserting({diagram.negative()})",
                          is_dagger=is_dagger)
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Insert:
+    def dagger(self) -> Inserting:
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
-    def negative(self) -> Erase:
-        return Erase(self.diagram.negative(), is_dagger=self.is_dagger)
+    def negative(self) -> Erasing:
+        return Erasing(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Iterate(Inference, rewrite.Equation):
+class Iterating(Inference, rewrite.Equation):
     """
     The iteration of a diagram ``d`` into the cut ``~e`` beside it, from
     ``d & ~e`` to ``d & ~(d & e)``, or into its own area, from ``d`` to
@@ -1066,14 +1068,14 @@ class Iterate(Inference, rewrite.Equation):
         is_dagger : Whether to deiterate instead.
 
     >>> p, q = Box("p"), Box("q")
-    >>> step = Iterate(p, q)
+    >>> step = Iterating(p, q)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
-    Iterate(p, q) | p & ~q | p & ~(p & q)
-    >>> assert step.negative() == Iterate(
+    Iterating(p, q) | p & ~q | p & ~(p & q)
+    >>> assert step.negative() == Iterating(
     ...     p.negative(), q.negative(), is_dagger=True)
     >>> print(step.caption, step.dagger().caption)
-    Iterate Deiterate
-    >>> print(Iterate(~p).cod.to_formula())
+    Iterating Deiterating
+    >>> print(Iterating(~p).cod.to_formula())
     ~p & ~p
     """
     serialised_attrs = ("diagram", "target", "*", "is_dagger")
@@ -1085,7 +1087,7 @@ class Iterate(Inference, rewrite.Equation):
             if target is None else (diagram.ar.iteration, (diagram, target))
         self.instantiate(
             statement, *args, is_dagger=is_dagger,
-            name="Iterate(" + ", ".join(map(str, args)) + ")")
+            name="Iterating(" + ", ".join(map(str, args)) + ")")
 
     def __repr__(self):
         target = "" if self.target is None else f", {self.target!r}"
@@ -1095,20 +1097,20 @@ class Iterate(Inference, rewrite.Equation):
     @property
     def caption(self) -> str:
         """
-        Deiterate when reversed, else Iterate.
+        Deiterating when reversed, else Iterating.
 
-        >>> print(Iterate(Box("p")).dagger().caption)
-        Deiterate
+        >>> print(Iterating(Box("p")).dagger().caption)
+        Deiterating
         """
-        return "Deiterate" if self.is_dagger else "Iterate"
+        return "Deiterating" if self.is_dagger else "Iterating"
 
-    def dagger(self) -> Iterate:
+    def dagger(self) -> Iterating:
         return type(self)(
             self.diagram, self.target, is_dagger=not self.is_dagger)
 
-    def negative(self) -> Iterate:
+    def negative(self) -> Iterating:
         target = None if self.target is None else self.target.negative()
-        return Iterate(
+        return Iterating(
             self.diagram.negative(), target, is_dagger=not self.is_dagger)
 
 

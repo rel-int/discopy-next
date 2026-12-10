@@ -399,12 +399,12 @@ def test_model_of_formulas():
 
 def test_inferences_on_relations():
     R, S = Box("R", x, x), Box("S", x, x)
-    steps = [DoubleCut(R), DoubleCut(R.negative()), DoubleCut(R & ~S),
-             Erase(R), Erase(R & S), Insert(R.negative()),
-             Iterate(R, S), Iterate(R, ~S, is_dagger=True),
-             Iterate(R.negative(), S.negative())]
-    assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
-    assert Iterate(R, S).cod == R & ~(R & S)
+    steps = [DoubleCutting(R), DoubleCutting(R.negative()), DoubleCutting(R & ~S),
+             Erasing(R), Erasing(R & S), Inserting(R.negative()),
+             Iterating(R, S), Iterating(R, ~S, is_dagger=True),
+             Iterating(R.negative(), S.negative())]
+    assert Erasing(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
+    assert Iterating(R, S).cod == R & ~(R & S)
     for n in (1, 2):
         relations = list(product((0, 1), repeat=n * n))[::1 if n < 2 else 3]
         for r, s in product(relations, repeat=2):
@@ -413,7 +413,7 @@ def test_inferences_on_relations():
                 assert all((M(layer.dom).array <= M(layer.cod).array).all()
                            for layer in step.inside), step
             for step in steps:
-                if not isinstance(step, (Erase, Insert)):
+                if not isinstance(step, (Erasing, Inserting)):
                     assert M(step.dom) == M(step.cod), step
 
 
@@ -432,7 +432,7 @@ def test_double_cuts_of_formulas():
 def test_extend_is_sound():
     x = Ty("x")
     d, h = Box("D", x, Ty()), Box("H", x, Ty())
-    step = Extend(d, h)
+    step = Extending(d, h)
     for n in (1, 2, 3):
         for D, H in product(product((0, 1), repeat=n), repeat=2):
             M = Model(ob={"x": n}, ar={"D": list(D), "H": list(H)})
@@ -448,7 +448,7 @@ def test_lemmas():
     for d_, e_ in ((d, e), (d.negative(), e.negative())):
         for is_dagger in (False, True):
             for target in (None, e_):
-                step = Iterate(d_, target, is_dagger=is_dagger)
+                step = Iterating(d_, target, is_dagger=is_dagger)
                 proof = derivation(step)
                 if proof is None:
                     continue
@@ -460,4 +460,4 @@ def test_lemmas():
                     for layer in proof.inside:
                         assert model(layer.dom) <= model(layer.cod)
     assert derived == 6
-    assert derivation(Iterate(d, e).dagger()) is None
+    assert derivation(Iterating(d, e).dagger()) is None

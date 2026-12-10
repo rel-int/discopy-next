@@ -1205,7 +1205,7 @@ class Unsnake[category](rewrite.Step):
     >>> f, g = Box("f", n, n), Box("g", n, n)
     >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
-    g >> n @ Cap(n.r, n) >> Interchange(f, Cup(n, n.r))
+    g >> n @ Cap(n.r, n) >> Interchanging(f, Cup(n, n.r))
     g >> Unsnake(n) >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,

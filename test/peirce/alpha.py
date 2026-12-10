@@ -203,11 +203,11 @@ def entails(M, rewrite):
 
 
 white_graphs = [p, q, p @ ~q, ~(p @ q), ~~p, Id(Ty())]
-inferences = [DoubleCut(d) for d in white_graphs + [
-    d.negative() for d in white_graphs]] + [Erase(d) for d in white_graphs]\
-    + [Insert(d.negative()) for d in white_graphs] + [
-        Iterate(d, e) for d in white_graphs for e in white_graphs[:4]] + [
-        Iterate(d.negative(), e.negative()) for d in white_graphs[:3]
+inferences = [DoubleCutting(d) for d in white_graphs + [
+    d.negative() for d in white_graphs]] + [Erasing(d) for d in white_graphs]\
+    + [Inserting(d.negative()) for d in white_graphs] + [
+        Iterating(d, e) for d in white_graphs for e in white_graphs[:4]] + [
+        Iterating(d.negative(), e.negative()) for d in white_graphs[:3]
         for e in white_graphs[:3]]
 
 
@@ -221,7 +221,7 @@ def test_inferences_are_sound():
             assert entails(M, step.whisker(left=side, right=side)), step
             if step.dom.colour == black:
                 assert entails(M, step.bubble()), step
-            if not isinstance(step, (Erase, Insert)):
+            if not isinstance(step, (Erasing, Inserting)):
                 assert M(step.dom) == M(step.cod), step
                 assert entails(M, step.dagger()), step
 
@@ -237,30 +237,30 @@ def test_negative_reverses():
 
 def test_erase_and_insert_by_region():
     with raises(AxiomError):
-        Erase(p.negative())
+        Erasing(p.negative())
     with raises(AxiomError):
-        Insert(p)
-    assert Erase(p).dagger().symbols == (">=", )
-    assert Erase(p).dagger().cod == p and Erase(p).dagger().dagger() == Erase(p)
-    assert Insert(p.negative()).dagger().dom == p.negative()
-    assert Erase(p).negative() == Insert(p.negative())
-    assert (Erase(q).whisker(left=p).dom, Erase(q).whisker(left=p).cod)\
+        Inserting(p)
+    assert Erasing(p).dagger().symbols == (">=", )
+    assert Erasing(p).dagger().cod == p and Erasing(p).dagger().dagger() == Erasing(p)
+    assert Inserting(p.negative()).dagger().dom == p.negative()
+    assert Erasing(p).negative() == Inserting(p.negative())
+    assert (Erasing(q).whisker(left=p).dom, Erasing(q).whisker(left=p).cod)\
         == (p @ q, p)
 
 
 def test_reversible_inferences():
-    for step in (DoubleCut(p @ ~q), Iterate(p, ~q)):
+    for step in (DoubleCutting(p @ ~q), Iterating(p, ~q)):
         assert step.dagger().dagger() == step
         assert (step >> step.dagger()).cod == step.dom
-    assert Iterate(p, q).dom == p @ ~q
-    assert Iterate(p, q).cod == p @ ~(p @ q)
-    assert DoubleCut(p).dom == ~~p == Cut(Denial.Cut(p))
+    assert Iterating(p, q).dom == p @ ~q
+    assert Iterating(p, q).cod == p @ ~(p @ q)
+    assert DoubleCutting(p).dom == ~~p == Cut(Denial.Cut(p))
 
 
 def test_deep_inference():
-    step = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
+    step = DoubleCutting(q.negative()).whisker(left=p.negative()).bubble()
     layer, = step.inside
-    assert layer.steps == (DoubleCut(q.negative()), )
+    assert layer.steps == (DoubleCutting(q.negative()), )
     assert (step.dom, step.cod) == (~(p @ ~~q), ~(p @ q))
     assert layer.frame(0) == step.dom.to_drawing()
     assert layer.frame(1) == step.cod.to_drawing()
@@ -271,7 +271,7 @@ def test_eliminate_double_cuts():
     for d in (~~~p, ~(p @ ~~(q @ ~~~~p)), ~~p @ ~~~~q, p @ q):
         proof = d.eliminate_double_cuts()
         assert proof.cod.double_cut() is None
-        assert all(isinstance(step, DoubleCut)
+        assert all(isinstance(step, DoubleCutting)
                    for layer in proof.inside for step in layer.steps)
         for P, Q in product((False, True), repeat=2):
             M = Model(ar={"p": P, "q": Q})
@@ -282,8 +282,8 @@ def test_eliminate_double_cuts():
 
 
 def test_modus_ponens_gif():
-    proof = Iterate(p, ~q, is_dagger=True)\
-        >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+    proof = Iterating(p, ~q, is_dagger=True)\
+        >> DoubleCutting(q).whisker(left=p) >> Erasing(p).whisker(right=q)
     assert (proof.dom, proof.cod) == (p @ ~(p @ ~q), q)
     frames = proof.frames(2)
     assert frames[0] == proof.dom.to_drawing()

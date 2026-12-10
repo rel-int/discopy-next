@@ -59,10 +59,11 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-The inferences :class:`~discopy.peirce.alpha.DoubleCut`,
-:class:`~discopy.peirce.alpha.Erase`, :class:`~discopy.peirce.alpha.Insert`
-and :class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
-are imported here, steps of :data:`Rewrite` on beta diagrams.
+The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
+:class:`~discopy.peirce.alpha.Erasing`,
+:class:`~discopy.peirce.alpha.Inserting` and
+:class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
+imported here, steps of :data:`Rewrite` on beta diagrams.
 
 Example
 -------
@@ -165,14 +166,14 @@ elements, and the last diagram is ``S`` in each:
 
 >>> R, S = Box("R", x, x), Box("S", x, x)
 >>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
->>> proof = Iterate(R, ~S, is_dagger=True)\\
-...     >> DoubleCut(S).whisker(above=copy, left=R, below=merge)\\
-...     >> Erase(R).whisker(above=copy, right=S, below=merge)
+>>> proof = Iterating(R, ~S, is_dagger=True)\\
+...     >> DoubleCutting(S).whisker(above=copy, left=R, below=merge)\\
+...     >> Erasing(R).whisker(above=copy, right=S, below=merge)
 >>> assert proof.dom == R & ~(R & ~S)
 >>> for layer in proof.inside: print(layer)
-Iterate(R, ~S)[::-1]
-Spider(1, 2, x) >> R @ x >> x @ DoubleCut(S) >> Spider(2, 1, x)
-Spider(1, 2, x) >> Erase(R) @ x >> x @ S >> Spider(2, 1, x)
+Iterating(R, ~S)[::-1]
+Spider(1, 2, x) >> R @ x >> x @ DoubleCutting(S) >> Spider(2, 1, x)
+Spider(1, 2, x) >> Erasing(R) @ x >> x @ S >> Spider(2, 1, x)
 >>> for n in (1, 2):
 ...     for r, s in product(product((0, 1), repeat=n * n), repeat=2):
 ...         M = Model(ob={"x": n}, ar={"R": r, "S": s})
@@ -191,7 +192,7 @@ universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 >>> twice = X.forall(lambda x: ~~(P(x) <= Q(x))).to_diagram()
 >>> proof = twice.eliminate_double_cuts()
 >>> print(*proof.inside)
-~(Spider(0, 1, X) >> DoubleCut(Spider(1, 2, X) >> P @ X >> ~Q))
+~(Spider(0, 1, X) >> DoubleCutting(Spider(1, 2, X) >> P @ X >> ~Q))
 >>> assert proof.cod == diagram
 
 Axioms
@@ -228,7 +229,7 @@ from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.alpha import (  # noqa: F401
-    white, Inference, DoubleCut, Erase, Insert, Iterate)
+    white, Inference, DoubleCutting, Erasing, Inserting, Iterating)
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
@@ -417,7 +418,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         """
         The blank graph of a region from ``dom`` to ``cod``: its lines of
         identity loose, discarded and started, the full relation in the
-        white region and the empty one in the black, see :class:`Erase`.
+        white region and the empty one in the black, see :class:`Erasing`.
 
         Parameters:
             dom : The domain.
@@ -760,7 +761,7 @@ class Assertion(alpha.Assertion, Diagram):
     ) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """
         A line of identity extends into a cut beside it: ``∃x p(x)`` and
-        ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extend`,
+        ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extending`,
         compared as :meth:`alpha.Assertion.erasure` is.
         """
         line = cls.spiders(0, 1, p.dom)
@@ -790,7 +791,7 @@ class Denial(alpha.Denial, Diagram):
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
 
 
-class Extend(Inference):
+class Extending(Inference):
     """
     The extension of a line of identity into the cut beside it, from
     ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
@@ -803,9 +804,9 @@ class Extend(Inference):
     >>> from itertools import product
     >>> x = Ty("x")
     >>> D = Box("D", x, Ty())
-    >>> step = Extend(Spider(1, 0, x), D)
+    >>> step = Extending(Spider(1, 0, x), D)
     >>> print(step.caption, "|", step.dom.to_formula())
-    Extend | x.exists(lambda x0: ~x.exists(lambda x1: D(x1)))
+    Extending | x.exists(lambda x0: ~x.exists(lambda x1: D(x1)))
     >>> print(step.cod.to_formula())
     x.exists(lambda x0: ~D(x0))
     >>> for n in (1, 2):
@@ -819,14 +820,14 @@ class Extend(Inference):
                  is_dagger=False):
         self.diagram, self.target = diagram, target
         self.instantiate(diagram.ar.Assertion.extension, diagram, target,
-                         name=f"Extend({diagram}, {target})",
+                         name=f"Extending({diagram}, {target})",
                          is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"beta.Extend({self.diagram!r}, {self.target!r}"\
+        return f"beta.Extending({self.diagram!r}, {self.target!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Extend:
+    def dagger(self) -> Extending:
         return type(self)(
             self.diagram, self.target, is_dagger=not self.is_dagger)
 
@@ -923,7 +924,7 @@ def projection(d: Diagram, e: Diagram) -> list[rewrite.Rewrite]:
 
 def derivation(step: rewrite.Step) -> rewrite.Rewrite | None:
     """
-    The rewrite an :class:`Iterate` step of beta stands for, from the
+    The rewrite an :class:`Iterating` step of beta stands for, from the
     axioms of NPR, ``None`` for any other step and for the two that need
     lemmas not derived yet, see `next#1045
     <https://github.com/rel-int/discopy-next/issues/1045>`_: deiteration
@@ -934,11 +935,11 @@ def derivation(step: rewrite.Step) -> rewrite.Rewrite | None:
 
     >>> x = Ty("x")
     >>> d, e = Box("d", x, x), Box("e", x, x)
-    >>> proof = derivation(Iterate(d, e))
-    >>> assert (proof.dom, proof.cod) == (Iterate(d, e).dom, Iterate(d, e).cod)
-    >>> assert derivation(Iterate(d, e).dagger()) is None
+    >>> proof = derivation(Iterating(d, e))
+    >>> assert (proof.dom, proof.cod) == (Iterating(d, e).dom, Iterating(d, e).cod)
+    >>> assert derivation(Iterating(d, e).dagger()) is None
     """
-    if not isinstance(step, Iterate)\
+    if not isinstance(step, Iterating)\
             or not isinstance(step.diagram, Diagram):
         return None
     d, e, region = step.diagram, step.target, step.diagram.ar
@@ -962,9 +963,9 @@ def lemma(step: rewrite.Step) -> rewrite.Equation:
     to its :func:`derivation`, named after the step.
 
     >>> x = Ty("x")
-    >>> cell = lemma(Iterate(Box("d", x, x)))
+    >>> cell = lemma(Iterating(Box("d", x, x)))
     >>> print(cell.name, "|", *cell.cod.captions)
-    Iterate | copy unit copy naturality
+    Iterating | copy unit copy naturality
     """
     return step.ar.Equation(step, derivation(step), name=step.caption)
 

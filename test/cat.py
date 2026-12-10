@@ -790,23 +790,23 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
     "rewrite.{Inequation,Equation} monoidal.Equation":
     'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
-    "monoidal.Interchange":
+    "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
-    "peirce.alpha.DoubleCut":
+    "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
-    "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
     '.Box("p"), A.Box("q"), is_dagger=True)',
-    "peirce.alpha.Erase":
+    "peirce.alpha.Erasing":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
-    "peirce.alpha.Insert":
+    "peirce.alpha.Inserting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
-    "peirce.beta.Extend": 'c((P := sys.modules["discopy.peirce.beta"])'
+    "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
     '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
-    "braided.Slide":
+    "braided.Sliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "symmetric.Sliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
@@ -932,10 +932,10 @@ BROKEN = {
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchange "
-        "braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate} peirce.beta.Extend":
+        "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchanging "
+        "braided.{Sliding,Unbraid} "
+        "rigid.Unsnake symmetric.Sliding interaction.Interaction "
+        "peirce.alpha.{DoubleCutting,Erasing,Inserting,Iterating} peirce.beta.Extending":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
