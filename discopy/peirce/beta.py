@@ -167,8 +167,8 @@ elements, and the last diagram is ``S`` in each:
 >>> R, S = Box("R", x, x), Box("S", x, x)
 >>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
 >>> proof = Iterate(R, ~S, is_dagger=True)\\
-...     >> DoubleCut(S).whisker(above=copy, left=R, below=merge)\\
-...     >> Erase(R).whisker(above=copy, right=S, below=merge)
+...     >> (R @ DoubleCut(S)).whisker(left=copy, right=merge)\\
+...     >> (Erase(R) @ S).whisker(left=copy, right=merge)
 >>> assert proof.dom == R & ~(R & ~S)
 >>> for layer in proof.inside: print(layer)
 Iterate(R, ~S)[::-1]

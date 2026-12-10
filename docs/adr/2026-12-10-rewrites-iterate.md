@@ -21,9 +21,18 @@ Mimram, i.e. a strict n-category with no interchange law in any dimension, of wh
 sesquicategory is the case n = 2. Interchangers stay generating cells one dimension up.
 
 - `abc.Precategory` states the laws: a category whose objects are the arrows of a category, with a
-  whiskering `whisker(above=, below=)` that is a functor on each side (`above_whiskering`,
-  `below_whiskering`), associative (`whisker_associativity`) and whiskers twice as once by the
+  whiskering `whisker(left=, right=)` that is a functor on each side (`left_whiskering`,
+  `right_whiskering`), associative (`whisker_associativity`) and whiskers twice as once by the
   composite (`whisker_composition`). No law states interchange. `discopy.lean` exports it.
+- `abc.MonoidalCategory` is a precategory over its objects, by toumix's ruling on #1048: the
+  composite of two objects is their tensor (`object_composition`) and whiskering by an object is
+  the tensor with its identity (`left_whisker_is_tensor`, `right_whisker_is_tensor`), so its
+  `left_whiskering` and `right_whiskering` are those of `Precategory`. The classmethod
+  `whisker(other)` that cast an object to its identity behind `@` is gone: `whisker` means one
+  thing at every level, and `@` stays sugar for whiskering by and tensoring with 1-cells.
+- `Rewrite.whisker(left=, right=)` dispatches on the dimension of each argument: a cell one
+  dimension down is composed before or after each layer, a cell lower still whiskers each layer.
+  `>>` stays strict composition in one dimension.
 - The equation of the cells of a precategory is a cell one dimension up: `Rewrite[C].Equation`
   gives a `rewrite.Equation`, the rewrite of a step named after the equation between each pair of
   consecutive terms, which is still an equation, true when its terms are equal.
@@ -39,8 +48,9 @@ sesquicategory is the case n = 2. Interchangers stay generating cells one dimens
 
 - The Eckmann–Hilton pair is a 4-cell that composes, whiskers by cells of every lower dimension,
   tensors and serialises; a 5-cell comes from the same code.
-- `monoidal.Equation` is not a 3-cell: diagrams are not declared a precategory, so the equation
-  of two diagrams is still an equation and nothing more.
+- The equation of two diagrams is still an equation and nothing more: making
+  `monoidal.Diagram.Equation` a `rewrite.Equation` is left to a later ruling, since such an
+  equation must have parallel terms and `symmetric.Diagram.Equation` compares up to hypergraphs.
 - The matrix checks the laws on loops of one hom, whose boundary is fixed, and on free steps only:
   it says nothing about interchangers or user steps.
 - The string of a rewrite does not read back, so `str_transparency` is declared failing

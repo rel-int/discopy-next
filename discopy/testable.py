@@ -707,7 +707,9 @@ class Then[*Objects](Constructor):
     """
     The composite of objects in a signature, when the objects are themselves
     arrows, as the objects of a :class:`~discopy.abc.Precategory` are the
-    cells one dimension down: ``Then[A, B]`` is the object ``A >> B``.
+    cells one dimension down: ``Then[A, B]`` is the object ``A.then(B)``,
+    which is ``A >> B`` but for the types of a closed category, where
+    ``>>`` is the exponential.
 
     >>> from discopy.monoidal import Box, Ty
     >>> f, g = Box("f", Ty("x"), Ty("x")), Box("g", Ty("x"), Ty("x"))
@@ -715,7 +717,7 @@ class Then[*Objects](Constructor):
     """
     @staticmethod
     def form(*objects):
-        return reduce(lambda left, right: left >> right, objects)
+        return reduce(lambda left, right: left.then(right), objects)
 
 
 def position(variable: TypeVar, category: type) -> int | None:

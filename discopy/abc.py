@@ -300,74 +300,75 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     """
     A precategory is a :class:`Category` whose objects are the arrows of a
     category ``C0``, the cells one dimension down, with a method
-    :code:`whisker` that composes a cell ``above`` and ``below`` each of its
-    arrows, with no interchange law: an :math:`n`-precategory
-    :cite:p:`ForestMimram22`, of which a sesquicategory :cite:p:`Street96`
-    is the case :math:`n = 2`. Its arrows are the :math:`n`-cells, and its
+    :code:`whisker` that composes a cell on the ``left`` and on the
+    ``right`` of each of its arrows, with no interchange law: an
+    :math:`n`-precategory :cite:p:`ForestMimram22`, of which a
+    sesquicategory :cite:p:`Street96` is the case :math:`n = 2`. Its arrows
+    are the :math:`n`-cells. A :class:`MonoidalCategory` is one with a
+    single 0-cell, its types the 1-cells and its morphisms the 2-cells, and
+    its rewrites are again one, e.g. ``Rewrite[Rewrite[Diagram]]``, whose
     :meth:`~Category.Equation` gives an :math:`(n + 1)`-cell between them,
-    a :class:`~discopy.rewrite.Equation`, so that the rewrites of a
-    precategory are again one, e.g.
-    ``Rewrite[Rewrite[Diagram]]``.
+    a :class:`~discopy.rewrite.Equation`.
 
-    Whiskering is a functor on each side, see :meth:`above_whiskering` and
-    :meth:`below_whiskering`, it is associative, see
+    Whiskering is a functor on each side, see :meth:`left_whiskering` and
+    :meth:`right_whiskering`, it is associative, see
     :meth:`whisker_associativity`, and whiskering twice on one side is
     whiskering once by the composite, see :meth:`whisker_composition`. Two
-    arrows whiskered by each other, one above and one below, are not
-    composed in either order: that is the interchange law, which does not
-    hold.
+    arrows whiskered by each other, one on the left and one on the right,
+    are not composed in either order: that is the interchange law, which
+    does not hold.
 
     >>> from discopy.monoidal import Box, Interchange, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
     >>> f = Interchange(s0, s1, left=True)
-    >>> assert isinstance(f, Precategory)
-    >>> assert type(f).ar.above_whiskering(s0, f, f.dagger())
+    >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
+    >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
     """
     @abstractmethod
-    def whisker(self, *, above: C0 | None = None,
-                below: C0 | None = None) -> C1:
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
         """
-        The arrow in the context ``above >> - >> below``, to be instantiated.
+        The arrow in the context ``left >> - >> right``, to be instantiated.
 
         Parameters:
-            above : The cell one dimension down composed above, if any.
-            below : The cell one dimension down composed below, if any.
+            left : The cell one dimension down composed on the left, if any.
+            right : The cell one dimension down composed on the right, if any.
         """
 
     @axiom
-    def above_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
             cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
     ) -> Equation[Hom[C1, Then[X, A], Then[X, C]]]:
-        """ Whiskering above is a functor. """
+        """ Whiskering on the left is a functor. """
         return cls.Equation(
-            f.then(g).whisker(above=x),
-            f.whisker(above=x).then(g.whisker(above=x)))
+            f.then(g).whisker(left=x),
+            f.whisker(left=x).then(g.whisker(left=x)))
 
     @axiom
-    def below_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], X: Obj[C0]](
+    def right_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], X: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, B, C], x: Var[C0, X]
     ) -> Equation[Hom[C1, Then[A, X], Then[C, X]]]:
-        """ Whiskering below is a functor. """
+        """ Whiskering on the right is a functor. """
         return cls.Equation(
-            f.then(g).whisker(below=x),
-            f.whisker(below=x).then(g.whisker(below=x)))
+            f.then(g).whisker(right=x),
+            f.whisker(right=x).then(g.whisker(right=x)))
 
     @axiom
     def whisker_associativity[X: Obj[C0], A: Obj[C0], B: Obj[C0], Y: Obj[C0]](
             cls, x: Var[C0, X], f: Hom[C1, A, B], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, B, Y]]]:
-        """ Whiskering above then below is whiskering below then above. """
+        """ Whiskering left then right is whiskering right then left. """
         return cls.Equation(
-            f.whisker(above=x).whisker(below=y),
-            f.whisker(below=y).whisker(above=x))
+            f.whisker(left=x).whisker(right=y),
+            f.whisker(right=y).whisker(left=x))
 
     @axiom
     def whisker_composition[X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y], f: Hom[C1, A, B]
     ) -> Equation[Hom[C1, Then[X, Y, A], Then[X, Y, B]]]:
-        """ Whiskering above twice is whiskering by the composite. """
+        """ Whiskering on the left twice is whiskering by the composite. """
         return cls.Equation(
-            f.whisker(above=y).whisker(above=x), f.whisker(above=x >> y))
+            f.whisker(left=y).whisker(left=x), f.whisker(left=x.then(y)))
 
 
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
@@ -445,21 +446,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
             return cls(*atoms)
         return cls(atoms)  # ty: ignore[too-many-positional-arguments]
 
-    @classmethod
-    def whisker(cls: type[C1], other: C0 | C1) -> C1:
-        """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
-
-        Parameters:
-            other : The object or morphism to be tensored on the left or right.
-        """
-        return other if isinstance(other, cls) else cls.id(other)
-
     def __matmul__(self, other):
         return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, type(self)):
+            other = type(self).id(other)
+        return other.tensor(self)
 
 
 class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
@@ -467,10 +460,9 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
     ob = NoneType
     dom = cod = None
 
-    @classmethod
-    def whisker(cls: type[C1], other) -> C1:
+    def __rmatmul__(self, other):
         """
-        Do nothing if ``other`` is an element, else raise ``TypeError``: the
+        The product of an element on the left, else raise ``TypeError``: the
         product ``@`` of a monoid takes elements on either side, so its one
         colour does not whisker as the colours of a coloured monoid do.
 
@@ -482,10 +474,10 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
             ...
         TypeError: Expected abc.Nat, got NoneType instead.
         """
-        if not isinstance(other, cls):
+        if not isinstance(other, type(self)):
             raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(cls), factory_name(type(other))))
-        return other
+                factory_name(type(self)), factory_name(type(other))))
+        return other.tensor(self)
 
 
 class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
@@ -744,12 +736,16 @@ instance, the least that is neither the unit nor a single wire. """
 
 
 class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
-        Category[C0, C1]):
+        Precategory[C0, C1]):
     """
     A monoidal category is a :class:`Category` with a method :code:`tensor` for
     both its objects and its morphisms.
 
-    This base class also implements syntactic sugar :code:`@` for whiskering.
+    It is a :class:`Precategory` over its objects, the composition of two
+    objects being their tensor: whiskering by an object is the tensor with
+    its identity, see :meth:`left_whisker_is_tensor` and
+    :meth:`right_whisker_is_tensor`, for which this base class also
+    implements syntactic sugar :code:`@`.
 
     A ``trace`` defined in a subclass, in the positional form
     ``trace(n, left)``, takes the keyword form ``trace(dom=, cod=, mem=)``
@@ -780,23 +776,37 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
-    @classmethod
-    def whisker(cls, other: C0 | C1) -> C1:
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
         """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
+        The morphism with the identity on ``left`` tensored on its left and
+        the identity on ``right`` on its right.
 
         Parameters:
-            other : The object or morphism to be tensored on the left or right.
+            left : The object on the left, if any.
+            right : The object on the right, if any.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> x, y, f = Ty("x"), Ty("y"), Box("f", Ty("a"), Ty("b"))
+        >>> assert f.whisker(left=x, right=y) == x @ f @ y
         """
-        return (
-            other  # ty: ignore[invalid-return-type]
-            if isinstance(other, MonoidalCategory) else cls.id(other))
+        result = self if left is None else self.id(left).tensor(self)
+        return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):
-        return self.tensor(self.whisker(other))
+        if isinstance(other, Precategory)\
+                and not isinstance(other, MonoidalCategory):
+            return NotImplemented  # A cell one dimension up tensors itself.
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return other.tensor(self)
 
     @axiom
     def bifunctoriality[
@@ -833,18 +843,26 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return cls.Equation(unit @ f, f, f @ unit)
 
     @axiom
-    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, C]]]:
-        """ Whiskering on the left is a functor. """
-        return cls.Equation(x @ (f >> g), x @ f >> x @ g)
+    def object_composition[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
+        """ The composite of two objects, as cells of a precategory, is their
+        tensor. """
+        return cls.Equation(cls.id(x.then(y)), cls.id(x @ y))
 
     @axiom
-    def right_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[C, X]]]:
-        """ Whiskering on the right is a functor. """
-        return cls.Equation((f >> g) @ x, f @ x >> g @ x)
+    def left_whisker_is_tensor[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, B]]]:
+        """ Whiskering on the left is the tensor with an identity. """
+        return cls.Equation(f.whisker(left=x), x @ f)
+
+    @axiom
+    def right_whisker_is_tensor[A: Obj[C0], B: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[B, X]]]:
+        """ Whiskering on the right is the tensor with an identity. """
+        return cls.Equation(f.whisker(right=x), f @ x)
 
     @axiom
     def tensor_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](

@@ -296,7 +296,7 @@ class Layer[category](cat.Box, TestableGeneric):
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchange(f, g).whisker(above=f @ X, below=f @ X)
+        >>> step = Interchange(f, g).whisker(left=f @ X, right=f @ X)
         >>> layer, = step.inside
         >>> print(layer)
         f @ X >> Interchange(f, g) >> f @ X
@@ -339,8 +339,8 @@ class Layer[category](cat.Box, TestableGeneric):
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchange(f, g).whisker(below=f @ X >> X @ g)
-        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> first = Interchange(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Interchange(f, g, left=True).whisker(left=first.cod[:2])
         >>> k, q, step = first.inside[0].position(then.inside[0])
         >>> print(k, q, step)
         2 1 Interchange(f, g, left=True)
@@ -370,8 +370,8 @@ class Layer[category](cat.Box, TestableGeneric):
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchange(f, g).whisker(below=f @ X >> X @ g)
-        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> first = Interchange(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Interchange(f, g, left=True).whisker(left=first.cod[:2])
         >>> before, after = first.inside[0].commute(then.inside[0])
         >>> print(before)
         X @ f >> g @ X >> Interchange(f, g, left=True)
@@ -404,8 +404,8 @@ class Layer[category](cat.Box, TestableGeneric):
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchange(f, g).whisker(below=f @ X >> X @ g)
-        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> first = Interchange(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Interchange(f, g, left=True).whisker(left=first.cod[:2])
         >>> both = first.inside[0].merge(then.inside[0])
         >>> print(both)
         Interchange(f, g) >> Interchange(f, g, left=True)
@@ -566,19 +566,15 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         return steps[0] if len(steps) == 1 and layer.context == steps[0].hole\
             else layer
 
-    def whisker(self, above=None, below=None, left=None, right=None
-                ) -> Rewrite:
+    def whisker(self, *, left=None, right=None) -> Rewrite:
         """
-        The rewrite in the context ``above >> left @ - @ right >> below``,
-        where each of them is a cell of any lower dimension: a type, a
-        diagram, or for a rewrite of rewrites a rewrite too. A cell of one
-        dimension lower than the rewrite, the dimension of its domain, is
-        composed and tensored with each layer; a cell lower still whiskers
-        each layer in turn.
+        The rewrite in the context ``left >> - >> right``, where each of
+        them is a cell of any lower dimension: a cell one dimension down,
+        e.g. a diagram for a rewrite of diagrams, is composed before and
+        after each layer, and a cell lower still, e.g. a type, whiskers each
+        layer in turn, i.e. is tensored on its left and right.
 
         Parameters:
-            above : The cell above, if any.
-            below : The cell below, if any.
             left : The cell on the left, if any.
             right : The cell on the right, if any.
 
@@ -587,7 +583,7 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchange(f, g).whisker(above=f @ X @ X, right=X)
+        >>> step = Interchange(f, g).whisker(right=X).whisker(left=f @ X @ X)
         >>> print(step)
         f @ X @ X >> Interchange(f, g) @ X
         >>> print(step.cod)
@@ -597,23 +593,18 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
 
         >>> up = Step("up", Interchange(f, g), Interchange(f, g))
         >>> after = Interchange(g, f, left=True)
-        >>> print(up.whisker(below=after).whisker(left=X).dom)
+        >>> print(up.whisker(right=after).whisker(left=X).dom)
         X @ Interchange(f, g) >> X @ Interchange(g, f, left=True)
         """
-        params = {key: value for key, value in dict(
-            above=above, below=below, left=left, right=right).items()
-            if value is not None}
-        lower = {key: value for key, value in params.items()
-                 if issubclass(self.category, Rewrite)
-                 and not isinstance(value, self.category)}
-
         def around(cell):
-            cell = cell.whisker(**lower) if lower else cell
-            same = {key: params[key] for key in params if key not in lower}
-            cell = same["left"] @ cell if "left" in same else cell
-            cell = cell @ same["right"] if "right" in same else cell
-            cell = same["above"] >> cell if "above" in same else cell
-            return cell >> same["below"] if "below" in same else cell
+            for side, other in (("left", left), ("right", right)):
+                if other is None:
+                    continue
+                if not isinstance(other, self.category):
+                    cell = cell.whisker(**{side: other})
+                else:
+                    cell = other >> cell if side == "left" else cell >> other
+            return cell
         return self.ar(
             tuple(self.Layer(around(layer.context))
                   for layer in self.inside),
@@ -652,8 +643,8 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         The rewrites side by side, at once: the layers of both in turn, each
         tensored with the one of the other at the same position, the shorter
         padded with layers with no holes. A cell of lower dimension, e.g. a
-        type or a diagram, whiskers the rewrite on the right, see
-        :meth:`whisker`. Called with ``@``.
+        type or a diagram, is tensored on the right of each layer. Called
+        with ``@``, which tensors a lower cell on the left too.
 
         Parameters:
             other : The rewrite or the cell on the right.
@@ -668,9 +659,14 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         >>> assert len(layer.steps) == 2
         >>> print(both.cod)
         X @ g @ X @ X >> f @ X @ X @ X >> X @ X @ X @ f >> X @ X @ g @ X
+        >>> print((f @ Interchange(f, g)).dom)
+        f @ X @ X >> X @ X @ f >> X @ g @ X
         """
         if not isinstance(other, self.ar):
-            return self.whisker(right=other)
+            return self.ar(
+                tuple(self.Layer(layer.context @ other)
+                      for layer in self.inside),
+                self.dom @ other, self.cod @ other)
         length = max(len(self.inside), len(other.inside))
 
         def padded(rewrite):
@@ -682,6 +678,12 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
             self.dom @ other.dom, self.cod @ other.cod)
 
     __matmul__ = tensor
+
+    def __rmatmul__(self, other):
+        return self.ar(
+            tuple(self.Layer(other @ layer.context)
+                  for layer in self.inside),
+            other @ self.dom, other @ self.cod)
 
     def foliation(self) -> Rewrite:
         """
@@ -744,7 +746,7 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         >>> X = Ty("X")
         >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
         >>> m = Box("m", X @ X, X)
-        >>> rewrite = Interchange(e, s, left=True).whisker(above=m)
+        >>> rewrite = Interchange(e, s, left=True).whisker(left=m)
         >>> layer, = rewrite.inside
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
         >>> assert len(rewrite.frames(4)) == 1 + 4 + 4

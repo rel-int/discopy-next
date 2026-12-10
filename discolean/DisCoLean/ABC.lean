@@ -92,39 +92,39 @@ structure DaggerCategory.Laws (cat : DaggerCategory Ob Hom) : Prop extends toCat
 structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_dagger : ∀ (f : Hom), map (cat.dagger f) = cat'.dagger (map f)
 
-/-- `discopy.abc.Precategory`: A precategory is a `Category` whose objects are the arrows of a category `C0`, the cells one dimension down, with a method `whisker` that composes a cell `above` and `below` each of its arrows, with no interchange law: an `n`-precategory `ForestMimram22`, of which a sesquicategory `Street96` is the case `n = 2`. -/
+/-- `discopy.abc.Precategory`: A precategory is a `Category` whose objects are the arrows of a category `C0`, the cells one dimension down, with a method `whisker` that composes a cell on the `left` and on the `right` of each of its arrows, with no interchange law: an `n`-precategory `ForestMimram22`, of which a sesquicategory `Street96` is the case `n = 2`. -/
 structure Precategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
-  whiskerAbove : Hom → Ob → Hom
-  whiskerBelow : Hom → Ob → Hom
+  whiskerLeft : Hom → Ob → Hom
+  whiskerRight : Hom → Ob → Hom
   compOb : Ob → Ob → Ob
 
-/-- Whiskering above is a functor. -/
-def Precategory.above_whiskering (cat : Precategory Ob Hom) : Prop :=
-  ∀ (X A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerAbove (cat.comp f g) X = cat.comp (cat.whiskerAbove f X) (cat.whiskerAbove g X)
+/-- Whiskering on the left is a functor. -/
+def Precategory.left_whiskering (cat : Precategory Ob Hom) : Prop :=
+  ∀ (X A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerLeft (cat.comp f g) X = cat.comp (cat.whiskerLeft f X) (cat.whiskerLeft g X)
 
-/-- Whiskering below is a functor. -/
-def Precategory.below_whiskering (cat : Precategory Ob Hom) : Prop :=
-  ∀ (A B C X : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerBelow (cat.comp f g) X = cat.comp (cat.whiskerBelow f X) (cat.whiskerBelow g X)
+/-- Whiskering on the right is a functor. -/
+def Precategory.right_whiskering (cat : Precategory Ob Hom) : Prop :=
+  ∀ (A B C X : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerRight (cat.comp f g) X = cat.comp (cat.whiskerRight f X) (cat.whiskerRight g X)
 
-/-- Whiskering above then below is whiskering below then above. -/
+/-- Whiskering left then right is whiskering right then left. -/
 def Precategory.whisker_associativity (cat : Precategory Ob Hom) : Prop :=
-  ∀ (X A B Y : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerBelow (cat.whiskerAbove f X) Y = cat.whiskerAbove (cat.whiskerBelow f Y) X
+  ∀ (X A B Y : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerRight (cat.whiskerLeft f X) Y = cat.whiskerLeft (cat.whiskerRight f Y) X
 
-/-- Whiskering above twice is whiskering by the composite. -/
+/-- Whiskering on the left twice is whiskering by the composite. -/
 def Precategory.whisker_composition (cat : Precategory Ob Hom) : Prop :=
-  ∀ (X Y A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerAbove (cat.whiskerAbove f Y) X = cat.whiskerAbove f (cat.compOb X Y)
+  ∀ (X Y A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerLeft (cat.whiskerLeft f Y) X = cat.whiskerLeft f (cat.compOb X Y)
 
 /-- The laws of `Precategory`. -/
 structure Precategory.Laws (cat : Precategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
-  above_whiskering : cat.above_whiskering
-  below_whiskering : cat.below_whiskering
+  left_whiskering : cat.left_whiskering
+  right_whiskering : cat.right_whiskering
   whisker_associativity : cat.whisker_associativity
   whisker_composition : cat.whisker_composition
 
 /-- A functor of `Precategory`: it preserves each of its operations. -/
 structure Precategory.Functor (cat : Precategory Ob Hom) (cat' : Precategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_whiskerAbove : ∀ (f : Hom) (X : Ob), map (cat.whiskerAbove f X) = cat'.whiskerAbove (map f) (ob X)
-  map_whiskerBelow : ∀ (f : Hom) (X : Ob), map (cat.whiskerBelow f X) = cat'.whiskerBelow (map f) (ob X)
+  map_whiskerLeft : ∀ (f : Hom) (X : Ob), map (cat.whiskerLeft f X) = cat'.whiskerLeft (map f) (ob X)
+  map_whiskerRight : ∀ (f : Hom) (X : Ob), map (cat.whiskerRight f X) = cat'.whiskerRight (map f) (ob X)
   ob_compOb : ∀ (X Y : Ob), ob (cat.compOb X Y) = cat'.compOb (ob X) (ob Y)
 
 /-- `discopy.abc.ColouredMonoid`: A coloured monoid is a category whose sequential composition `then` is given by a monoidal `tensor`, with the objects `C0` (its colours) as the boundaries of its morphisms. -/
@@ -245,7 +245,7 @@ structure Ring.Functor (cat : Ring Hom) (cat' : Ring Hom') extends toRig : Rig.F
   map_neg : ∀ (A B : Unit) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.neg f) = cat'.neg (map f)
 
 /-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
-structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
   unitOb : Ob
@@ -268,30 +268,35 @@ def MonoidalCategory.tensor_associativity (cat : MonoidalCategory Ob Hom) : Prop
 def MonoidalCategory.tensor_unit (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.tensor (cat.id cat.unitOb) f = f ∧ f = cat.tensor f (cat.id cat.unitOb)
 
-/-- Whiskering on the left is a functor. -/
-def MonoidalCategory.left_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
-  ∀ (X A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.tensor (cat.id X) (cat.comp f g) = cat.comp (cat.tensor (cat.id X) f) (cat.tensor (cat.id X) g)
+/-- The composite of two objects, as cells of a precategory, is their tensor. -/
+def MonoidalCategory.object_composition (cat : MonoidalCategory Ob Hom) : Prop :=
+  ∀ (X Y : Ob), cat.id (cat.compOb X Y) = cat.id (cat.tensorOb X Y)
 
-/-- Whiskering on the right is a functor. -/
-def MonoidalCategory.right_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
-  ∀ (X A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.tensor (cat.comp f g) (cat.id X) = cat.comp (cat.tensor f (cat.id X)) (cat.tensor g (cat.id X))
+/-- Whiskering on the left is the tensor with an identity. -/
+def MonoidalCategory.left_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Prop :=
+  ∀ (X A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerLeft f X = cat.tensor (cat.id X) f
+
+/-- Whiskering on the right is the tensor with an identity. -/
+def MonoidalCategory.right_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B X : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerRight f X = cat.tensor f (cat.id X)
 
 /-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `bifunctoriality` hold of `discopy.monoidal`. -/
 def MonoidalCategory.tensor_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.tensor f g = cat.comp (cat.tensor f (cat.id (cat.dom g))) (cat.tensor (cat.id (cat.cod f)) g)
 
 /-- The laws of `MonoidalCategory`. -/
-structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends toPrecategory : Precategory.Laws cat.toPrecategory where
   bifunctoriality : cat.bifunctoriality
   tensor_unitality : cat.tensor_unitality
   tensor_associativity : cat.tensor_associativity
   tensor_unit : cat.tensor_unit
-  left_whiskering : cat.left_whiskering
-  right_whiskering : cat.right_whiskering
+  object_composition : cat.object_composition
+  left_whisker_is_tensor : cat.left_whisker_is_tensor
+  right_whisker_is_tensor : cat.right_whisker_is_tensor
   tensor_whiskering : cat.tensor_whiskering
 
 /-- A functor of `MonoidalCategory`: it preserves each of its operations. -/
-structure MonoidalCategory.Functor (cat : MonoidalCategory Ob Hom) (cat' : MonoidalCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+structure MonoidalCategory.Functor (cat : MonoidalCategory Ob Hom) (cat' : MonoidalCategory Ob' Hom') extends toPrecategory : Precategory.Functor cat.toPrecategory cat'.toPrecategory where
   map_tensor : ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → map (cat.tensor f g) = cat'.tensor (map f) (map g)
   ob_tensorOb : ∀ (X Y : Ob), ob (cat.tensorOb X Y) = cat'.tensorOb (ob X) (ob Y)
   ob_unitOb : ob cat.unitOb = cat'.unitOb
@@ -617,6 +622,6 @@ structure PROB.Functor (cat : PROB Hom) (cat' : PROB Hom') extends toPRO : PRO.F
 
 /-- The laws of `MonoidalCategory` that `monoidal.Diagram` does not declare broken. -/
 def monoidal (cat : MonoidalCategory Ob Hom) : Prop :=
-  cat.unitality ∧ cat.associativity ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.tensor_whiskering
+  cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.whisker_associativity ∧ cat.whisker_composition ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧ cat.tensor_whiskering
 
 end DisCoLean.ABC

@@ -40,13 +40,14 @@ def test_eckmann_hilton_as_a_4_cell():
     assert Rewrite[type(left).ar].id(left) >> eh == eh
     assert (eh >> eh.dagger()).cod == left
 
-    below, above = eh.whisker(below=back), eh.whisker(above=back)
+    below, above = eh.whisker(right=back), eh.whisker(left=back)
     assert (below.dom, below.cod) == (left >> back, right >> back)
     assert (above.dom, above.cod) == (back >> left, back >> right)
-    whiskered = eh.whisker(left=f) @ X
+    whiskered = f @ eh @ X
     assert whiskered.dom.dom == (f @ (s0 >> s1)) @ X
-    assert whiskered.cod == right.whisker(left=f) @ X
-    assert whiskered.dagger() == eh.dagger().whisker(left=f) @ X
+    assert whiskered.cod == f @ right @ X
+    assert whiskered.dagger() == f @ eh.dagger() @ X
+    assert eh.whisker(left=X, right=X) == X @ eh @ X
     assert eh.bubble().cod == right.bubble()
 
     long = Step("long", left, left >> left.dagger() >> left)
@@ -65,8 +66,8 @@ def test_a_5_cell_from_the_same_code():
     loop = eh >> eh.dagger() >> eh
     up = Step("up", eh, loop)
     assert isinstance(up, Rewrite[type(eh).ar])
-    whiskered = up.whisker(below=eh.dagger()).whisker(left=X)
-    assert whiskered.cod == (loop >> eh.dagger()).whisker(left=X)
+    whiskered = X @ up.whisker(right=eh.dagger())
+    assert whiskered.cod == X @ (loop >> eh.dagger())
     assert (up @ up).dom == eh @ eh and (up @ up).cod == loop @ loop
     assert whiskered.dagger().dagger() == whiskered
 
@@ -92,7 +93,7 @@ def test_trees_of_rewrites_of_every_dimension():
     left = Interchange(s0, s1, left=True)
     eh = Step("eh", left, Interchange(s0, s1))
     up = Step("up", eh, eh >> eh.dagger() >> eh)
-    for cell in (left.whisker(left=f) @ X, left >> left.dagger(),
-                 eh.whisker(left=f) @ eh, eh.bubble(), up.whisker(left=X)):
+    for cell in (f @ left @ X, left >> left.dagger(),
+                 f @ eh @ eh, eh.bubble(), X @ up):
         for back in (from_tree(cell.to_tree()), loads(dumps(cell))):
             assert type(back) is type(cell) and back == cell

@@ -182,6 +182,8 @@ class CQ:
     def __matmul__(self, other):
         return self.tensor(other) if isinstance(other, CQ) else NotImplemented
 
+    then = tensor
+
     def __pow__(self, n_times: int) -> CQ:
         """
         The tensor of ``n_times`` copies of a classical-quantum dimension.

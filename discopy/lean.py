@@ -140,7 +140,8 @@ class Term:
     def __matmul__(self, other):
         """
         The tensor, whiskering an object beside a morphism into its identity
-        as :meth:`~discopy.abc.MonoidalCategory.whisker` does.
+        as ``@`` does on a
+        :class:`~discopy.abc.MonoidalCategory`.
         """
         left, right = (
             apply("id", (term, ), {}, "Hom") if term.sort == "Ob"
@@ -690,9 +691,12 @@ def theory(category: type, cls: type) -> str:
     >>> from discopy.monoidal import Diagram
     >>> print(theory(Diagram, abc.MonoidalCategory).splitlines()[-1])
     ... # doctest: +NORMALIZE_WHITESPACE
-      cat.unitality ∧ cat.associativity ∧ cat.tensor_unitality ∧
-      cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.left_whiskering ∧
-      cat.right_whiskering ∧ cat.tensor_whiskering
+      cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧
+      cat.right_whiskering ∧ cat.whisker_associativity ∧
+      cat.whisker_composition ∧ cat.tensor_unitality ∧
+      cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧
+      cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧
+      cat.tensor_whiskering
     """
     laws = [
         name for klass in reversed(cls.__mro__)

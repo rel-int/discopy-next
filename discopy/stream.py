@@ -352,6 +352,7 @@ class Ty[base](NamedGeneric):
             types.map(lambda x: cls(x).delay()))
 
     __matmul__ = symmetric.Ty.__matmul__
+    then = tensor
     __pow__ = monoidal.List.__pow__
 
 

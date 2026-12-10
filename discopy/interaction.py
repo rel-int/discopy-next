@@ -2925,8 +2925,8 @@ class Interaction[category](rewrite.Step):
                 step = cls(alpha, below.dagger(), system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
-                    diagram[:i], diagram[i + 2:], wires[:port],
-                    wires[port + len(alpha.dom):])
+                    left=wires[:port], right=wires[port + len(alpha.dom):]
+                ).whisker(left=diagram[:i], right=diagram[i + 2:])
             else:
                 break
         raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))
