@@ -16,7 +16,7 @@
 - [x] Peirce's inferences as laws of alpha.Diagram checked by beta.Model, the Inference steps their instances; Extend a loose end into a cut, Iterate into the same area
 - [x] Move the NPR axioms from beta.Model to beta.Diagram, or file it
 - [x] Captions: Rewrite.to_gif(captions=...) and drawing.to_gif, clean rule names, a reversed Iterate read as Deiterate
-- [WIP] @T-38162d3d-2026-12-09 14:36 Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
+- [x] Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
 - [ ] Changelog fragment, design record, checks
 - [x] Inequation is the general class, Equation the special case, compared by an order
 - [x] Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
