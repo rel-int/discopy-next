@@ -16,4 +16,4 @@
 - [x] Move discopy/optyx to discopy/photonic and photonic.py to modes.py, no alias
 - [x] Rename every import, string and name that says optyx: messages, extras, workflows, proptest, test/optyx, docs, notebooks
 - [x] Record the ruling: an ADR, a changelog fragment, the colliding items
-- [ ] Run next-checks, the proptest corpus and the photonic notebooks
+- [x] Run next-checks, the proptest corpus and the photonic notebooks
