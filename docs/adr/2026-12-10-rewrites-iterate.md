@@ -51,4 +51,4 @@ sesquicategory is the case n = 2. Interchangers stay generating cells one dimens
 ## Status
 
 Accepted, 2026-12-10, carried out by
-[#1043](https://github.com/rel-int/discopy-next/issues/1043).
+[#1048](https://github.com/rel-int/discopy-next/pull/1048).
