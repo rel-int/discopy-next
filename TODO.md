@@ -3,7 +3,7 @@
 Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y⁺,Y⁻)) = C(X⁺ ⊗ ∂Y⁻, X⁻ ⊗ Y⁺), which toumix's compact semicategories were meant to axiomatise (next#982). Stacked on next#983 for its `Semicategory`.
 
 - [x] Lean: symmetric feedback categories, a symmetry the delay preserves, and the feedback over a memory in the middle with its laws (tightening, strength on both sides, two feedbacks commute)
-- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-10 10:40 Lean: the Int of a symmetric feedback category, composed by feedback, is a semicategory
+- [x] Lean: the Int of a symmetric feedback category, composed by feedback, is a semicategory
 - [ ] Lean: the feedback category is its full subcategory on positive objects, with its identities; a negative morphism is a delayed one
 - [ ] Lean: tensor, cup, cap, the feedback as a loop, and the delayed closure Hom(A ⊗ ∂⁺B, C) ≅ Hom(A, C ⊗ B*)
 - [ ] Statements, README, changelog fragment, checks
