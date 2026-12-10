@@ -8,3 +8,4 @@ Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y
 - [ ] Lean: tensor, cup, cap, the feedback as a loop, and the delayed closure Hom(A ⊗ ∂⁺B, C) ≅ Hom(A, C ⊗ B*)
 - [ ] Statements, README, changelog fragment, checks
 - [ ] Python: the same construction in discopy, after the Lean
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-10 10:46 Lean: the cup, the cap, and the feedback of the feedback category as a composition of the Int with the cup
