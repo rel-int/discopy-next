@@ -6,6 +6,7 @@ import DisCoLean.Monoidal.Layer
 import DisCoLean.Monoidal.Diagram
 import DisCoLean.Monoidal.Congruence
 import DisCoLean.Monoidal.Coherence
+import DisCoLean.Monoidal.Formal
 import DisCoLean.Monoidal.Encoding
 import DisCoLean.Monoidal.Normalisation
 import DisCoLean.Monoidal.Oracle

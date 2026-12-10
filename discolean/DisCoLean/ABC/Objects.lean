@@ -1,4 +1,5 @@
 import DisCoLean.ABC.ColouredMonoid
+import Mathlib.Algebra.FreeMonoid.Basic
 
 /-!
 # The objects of a monoidal category
@@ -53,6 +54,33 @@ variable [OnTheNose C0] {a b c d : K}
 
 end ColouredMonoid
 
+/-- A monoid of Mathlib as a coloured monoid with one colour, compared with
+`=`: every element goes from the colour to itself. -/
+@[reducible] def ColouredMonoid.ofMonoid (M : Type u) [_root_.Monoid M] : ColouredMonoid Unit M where
+  Typing _ _ _ := True
+  r := Eq
+  iseqv := ⟨Eq.refl, Eq.symm, Eq.trans⟩
+  id _ := ⟨1, trivial⟩
+  comp m n := ⟨m.val * n.val, trivial⟩
+  tensor m n := ⟨m.val * n.val, trivial⟩
+  unitality m := ⟨one_mul m.val, (mul_one m.val).symm⟩
+  associativity m n k := mul_assoc m.val n.val k.val
+  comp_congruence := @fun _ _ _ _ _ _ _ hm hn => congrArg₂ (· * ·) hm hn
+  then_is_tensor _ _ := rfl
+  tensor_congruence := @fun _ _ _ _ _ _ _ hm hn => congrArg₂ (· * ·) hm hn
+
+/-- A coloured monoid with one colour where every object is typed, as the
+types of a monoidal category that is not a 2-category. -/
+class OneColour (C0 : Type v) [ColouredMonoid Unit C0] : Prop where
+  typing (A : C0) : CategoryTheory.ExtrinsicQuiver.Typing A () ()
+
+/-- A free monoid, the types of `discopy.monoidal`. -/
+instance (α : Type u) : ColouredMonoid Unit (FreeMonoid α) := .ofMonoid _
+
+instance (α : Type u) : OnTheNose (FreeMonoid α) := ⟨id⟩
+
+instance (α : Type u) : OneColour (FreeMonoid α) := ⟨fun _ => trivial⟩
+
 /-- The natural numbers under addition, the objects of a `discopy.abc.PRO`:
 a monoid, i.e. a coloured monoid with one colour. -/
 instance : ColouredMonoid Unit ℕ where
@@ -73,5 +101,7 @@ instance : ColouredMonoid Unit ℕ where
     exact congrArg₂ (· + ·) hm hn
 
 instance : OnTheNose ℕ := ⟨id⟩
+
+instance : OneColour ℕ := ⟨fun _ => trivial⟩
 
 end DisCoLean.ABC

@@ -272,7 +272,29 @@ compares them with `==`:
 hand: `OnTheNose`, the unit of a coloured monoid, the laws of its tensor as
 `simp` lemmas, and the natural numbers as the objects of a `PRO`.
 [`DisCoLean/Mathlib.lean`](DisCoLean/Mathlib.lean) makes an `ABC.Category` an
-`ExtrinsicCategory`, hence a category of Mathlib, `Extrinsic.Cat C1`.
+`ExtrinsicCategory`, hence a category of Mathlib, `Extrinsic.Cat C1`, and an
+`ABC.MonoidalCategory` whose objects have one colour (`OneColour C0`) a
+strict `MonoidalCategory` of Mathlib on it.
+
+### Coherence against the free monoidal category of Mathlib
+
+[`Mathlib/CategoryTheory/Monoidal/Free/Generators.lean`](DisCoLean/Mathlib/CategoryTheory/Monoidal/Free/Generators.lean)
+is the free monoidal category on generating morphisms,
+`FreeMonoidalCategory.On V`, written as Mathlib's `FreeMonoidalCategory` with
+one more constructor: formal objects, formal morphisms quotiented by the
+relations of a monoidal category, and `On.project`, the monoidal functor of
+its universal property. It depends on Mathlib alone.
+
+[`Monoidal/Formal.lean`](DisCoLean/Monoidal/Formal.lean) makes
+`monoidal.Diagram` an `ABC.MonoidalCategory` up to interchange and defines
+`Formal.eval S : On (V S) ⥤ Cat (Diagram S (Ty S))` by `On.project`, a box
+going to its diagram. `Formal.coherence` is that it is an equivalence of
+categories. It is essentially surjective, proved; that it is full and
+faithful, `Formal.eval_full_faithful`, is admitted: it is Joyal and Street's
+theorem, which `Monoidal.free` proves of the strict terms of `Monoidal.Free`,
+together with Mac Lane's strictification of formal objects, which is not
+proved here yet. Until it is, `Monoidal/Free.lean`, `Monoidal/Functor.lean`,
+`Monoidal/Coherence.lean` and the levels built on them stay.
 
 
 ## The model of `discopy.egraph`
