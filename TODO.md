@@ -14,4 +14,4 @@
 - [x] State the axioms of NPR (Fig. 9 of Bonchi et al.) as syntactic inclusion and prove soundness (Prop. 6.7)
 - [ ] Prove completeness (Theorem 3.2 of Bonchi et al.) on top of the translations
 - [WIP] @T-3110e0ef-2026-12-10 11:01 Restate the definitions and theorems in DisCoLean/Statements/Peirce.lean, audited with no sorry or extra axiom
-- [ ] Document it in discolean/README.md and CONTRIBUTING.md, and run the lean workflow on discopy/peirce changes
+- [ ] Document it in discolean/README.md and CONTRIBUTING.md (the lean workflow stays on its paths: no differential test reads discopy/peirce)

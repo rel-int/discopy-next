@@ -1,0 +1,173 @@
+import DisCoLean.Peirce
+
+/-!
+# What is proved of `discopy.peirce`
+
+The alpha graphs of `discopy.peirce.alpha` and propositional formulae, and
+the beta diagrams of `discopy.peirce.beta` with one sort and first-order
+formulae, after Bonchi, Di Giorgio, Haydon and Sobociński
+(arXiv:2401.07055): the translations both ways between graphs, diagrams,
+formulae and Mathlib's `FirstOrder.Language.BoundedFormula`, each round trip,
+and the soundness of the calculus of neo-Peircean relations (Proposition 6.7).
+Its completeness, Theorem 3.2 of the paper, is not proved here.
+
+The model mirrors the Python and no theorem here is about the Python itself.
+The definitions are restated by `rfl` and `Audit.lean` covers this file.
+-/
+
+namespace DisCoLean.Statements.Peirce
+
+open _root_.DisCoLean.Peirce _root_.DisCoLean.Peirce.Beta FirstOrder FirstOrder.Language
+
+/-! ## Alpha -/
+
+section Alpha
+open _root_.DisCoLean.Peirce.Alpha
+
+variable {P : Type}
+
+/-- A formula compiles as `alpha.Formula.to_diagram`: a conjunction is
+juxtaposition, a negation a cut, a disjunction `~(~p & ~q)` and an implication
+the scroll `~(p & ~q)`, with no double cut their connectives make. -/
+theorem toGraph_def (p : P) (φ ψ : Alpha.Formula P) :
+    toGraph (.prop p) = .cons (.box p) .nil
+    ∧ toGraph (.top : Alpha.Formula P) = .nil
+    ∧ toGraph (.not φ) = .cons (.cut (toGraph φ)) .nil
+    ∧ toGraph (.and φ ψ) = (toGraph φ).append (toGraph ψ)
+    ∧ toGraph (.or φ ψ)
+      = .cons (.cut ((complement (toGraph φ)).append (complement (toGraph ψ)))) .nil
+    ∧ toGraph (.implies φ ψ)
+      = .cons (.cut ((toGraph φ).append (complement (toGraph ψ)))) .nil :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Reading a white graph and compiling its formula gives the same graph:
+`Formula.from_diagram(d).to_diagram() == d`. A reading that dropped a cut or
+reordered the boxes would break it. -/
+theorem graph_round_trip (g : Graph P) : toGraph g.read = g := toGraph_read g
+
+/-- The graph of a formula is true when the formula is. -/
+theorem graph_sound (v : P → Prop) (φ : Alpha.Formula P) :
+    (toGraph φ).eval v ↔ φ.eval v := eval_toGraph v φ
+
+/-- The formula of a graph in a region is true when the graph is, a black
+region being the negation of the white one. -/
+theorem formula_sound (v : P → Prop) (r : Alpha.Region) (g : Graph P) :
+    (fromGraph r g).eval v ↔ Alpha.eval v r g := eval_fromGraph v r g
+
+end Alpha
+
+/-! ## Beta: diagrams and formulae -/
+
+variable {S : Signature} {X : Type*} (M : Model S X)
+
+/-- A cut denotes the complement, a black region the complement of the white
+one. -/
+theorem sem_cut_def {n m : ℕ} (c : Diagram S n m) (x : Fin n → X) (y : Fin m → X) :
+    (Diagram.sem M (.cut c) x y = ¬ Diagram.sem M c x y)
+    ∧ (Diagram.eval M .black c x y = ¬ Diagram.sem M c x y) := ⟨rfl, rfl⟩
+
+/-- A composition is the existential of the wires in the middle, a tensor the
+conjunction of both sides. -/
+theorem sem_comp_def {n k m n' m' : ℕ} (c : Diagram S n k) (d : Diagram S k m)
+    (e : Diagram S n' m') (x y) (x' : Fin (n + n') → X) (y' : Fin (k + m') → X) :
+    (Diagram.sem M (.comp c d) x y = ∃ z, Diagram.sem M c x z ∧ Diagram.sem M d z y)
+    ∧ Diagram.sem M (.tensor c e) x' y'
+      = (Diagram.sem M c (x' ∘ Fin.castAdd _) (y' ∘ Fin.castAdd _)
+        ∧ Diagram.sem M e (x' ∘ Fin.natAdd _) (y' ∘ Fin.natAdd _)) := ⟨rfl, rfl⟩
+
+/-- A formula compiles as `beta.Formula.relation`: an existential is a line
+of identity out of nothing, a universal `~Exists(~…)`, a conjunction copies
+the context into both sides. -/
+theorem toDiagram_def {n : ℕ} (φ ψ : Beta.Formula S n) (θ : Beta.Formula S (n + 1)) :
+    Diagram.toDiagram (.ex θ) = .comp (.tensor (.id n) Diagram.start) (Diagram.toDiagram θ)
+    ∧ Diagram.toDiagram (.all θ) = .cut (.comp (.tensor (.id n) Diagram.start)
+        (Diagram.complement (Diagram.toDiagram θ)))
+    ∧ Diagram.toDiagram (.and φ ψ)
+      = .comp (Diagram.copy n) (.tensor (Diagram.toDiagram φ) (Diagram.toDiagram ψ))
+    ∧ Diagram.toDiagram (.not φ) = .cut (Diagram.toDiagram φ) := ⟨rfl, rfl, rfl, rfl⟩
+
+/-- The formula of a diagram is true of the values of its wires exactly when
+the diagram relates them. A box read with its inputs and outputs swapped would
+break it. -/
+theorem toFormula_sound {n m : ℕ} (d : Diagram S n m) (x : Fin n → X) (y : Fin m → X) :
+    (Diagram.toFormula d).realize M (Fin.append x y) ↔ Diagram.sem M d x y :=
+  Diagram.realize_toFormula M d x y
+
+/-- The diagram of a formula holds of the values of its wires exactly when
+the formula is true of them. A universal compiled without its two cuts would
+break it. -/
+theorem toDiagram_sound {n : ℕ} (φ : Beta.Formula S n) (x : Fin n → X) (y : Fin 0 → X) :
+    Diagram.sem M (Diagram.toDiagram φ) x y ↔ φ.realize M x :=
+  Diagram.sem_toDiagram M φ x y
+
+/-- The diagram of a formula with its last wires bent to outputs relates
+their values exactly when the formula is true of them. -/
+theorem ofFormula_sound {n m : ℕ} (φ : Beta.Formula S (n + m)) (x : Fin n → X)
+    (y : Fin m → X) : Diagram.sem M (Diagram.ofFormula φ) x y ↔ φ.realize M (Fin.append x y) :=
+  Diagram.sem_ofFormula M φ x y
+
+/-- The round trip from a diagram: the diagram of its formula is the same
+relation in every model. -/
+theorem diagram_round_trip {n m : ℕ} (d : Diagram S n m) (x : Fin n → X) (y : Fin m → X) :
+    Diagram.sem M (Diagram.ofFormula (Diagram.toFormula d)) x y ↔ Diagram.sem M d x y :=
+  Diagram.sem_ofFormula_toFormula M d x y
+
+/-- The round trip from a formula: the formula of its diagram is equivalent
+to it in every model. -/
+theorem formula_round_trip {n : ℕ} (φ : Beta.Formula S n) (x : Fin n → X) :
+    (Diagram.toFormula (Diagram.toDiagram φ)).realize M (Fin.append x (fun i => i.elim0))
+      ↔ φ.realize M x :=
+  Diagram.realize_toFormula_toDiagram M φ x
+
+/-! ## Beta: Mathlib's first-order logic -/
+
+/-- A box `R` is a relation symbol of Mathlib of arity `dom R + cod R`, and
+there is no function symbol. -/
+theorem language_def :
+    ((language S).Relations = fun k => {R : S.Rel // S.dom R + S.cod R = k})
+    ∧ (language S).Functions = fun _ => Empty := ⟨rfl, rfl⟩
+
+/-- Mathlib to DisCoPy to Mathlib is the identity. A reading that sent `⊥`
+to `¬⊤` would break it. -/
+theorem mathlib_round_trip {n : ℕ} (ψ : (language S).BoundedFormula Empty n) :
+    (Beta.Formula.ofBounded ψ).toBounded = ψ := Beta.Formula.toBounded_ofBounded ψ
+
+/-- The models of a signature are the structures of its language. -/
+theorem model_structure : @Model.ofStructure S X M.structure = M :=
+  Model.ofStructure_structure M
+
+/-- A formula is true in a model exactly when its formula of Mathlib is true
+in the structure of the model. -/
+theorem toBounded_sound {n : ℕ} (φ : Beta.Formula S n) (x : Fin n → X) :
+    @BoundedFormula.Realize _ _ M.structure _ _ φ.toBounded Empty.elim x ↔ φ.realize M x :=
+  Beta.Formula.realize_toBounded M φ x
+
+/-- A formula of Mathlib is true in a structure exactly when the formula it
+is read as is true in the model of the structure. -/
+theorem ofBounded_sound [(language S).Structure X] {n : ℕ}
+    (ψ : (language S).BoundedFormula Empty n) (x : Fin n → X) :
+    (Beta.Formula.ofBounded ψ).realize (Model.ofStructure X) x ↔ ψ.Realize Empty.elim x :=
+  Beta.Formula.realize_ofBounded ψ x
+
+/-- DisCoPy to Mathlib to DisCoPy keeps the truth of a formula. -/
+theorem discopy_round_trip {n : ℕ} (φ : Beta.Formula S n) (x : Fin n → X) :
+    (Beta.Formula.ofBounded φ.toBounded).realize M x ↔ φ.realize M x :=
+  Beta.Formula.realize_ofBounded_toBounded M φ x
+
+/-! ## Beta: the calculus of neo-Peircean relations -/
+
+/-- The relative sum and the black tensor are the white ones through a cut,
+the black identity the cut of the white one. -/
+theorem black_def {n k m : ℕ} (c : Diagram S n k) (d : Diagram S k m) :
+    Diagram.rs c d = .cut (.comp (.cut c) (.cut d))
+    ∧ Diagram.par c d = .cut (.tensor (.cut c) (.cut d))
+    ∧ (Diagram.bid n : Diagram S n n) = .cut (.id n) := ⟨rfl, rfl, rfl⟩
+
+/-- Syntactic inclusion is sound, Proposition 6.7 of the paper: an inclusion
+derived from the axioms of Fig. 9 holds in every model. An axiom stated the
+wrong way round, e.g. `copy_naturality` as an equation, would break it. -/
+theorem npr_sound {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le c d) (x : Fin n → X)
+    (y : Fin m → X) : Diagram.sem M c x y → Diagram.sem M d x y :=
+  Diagram.Le.sound M h x y
+
+end DisCoLean.Statements.Peirce
