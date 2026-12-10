@@ -9,3 +9,4 @@ Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y
 - [ ] Statements, README, changelog fragment, checks
 - [ ] Python: the same construction in discopy, after the Lean
 - [x] Lean: the cup, the cap, and the feedback of the feedback category as a composition of the Int with the cup
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-10 11:44 Lean: compact semicategories with no assumption on their objects (positive whiskerings, two bends, the loop); the Int is one, every one contains it fully and faithfully, and it is the free one
