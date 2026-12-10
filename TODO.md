@@ -6,7 +6,7 @@
 >
 > And cubic-dev-ai's review of 9a77934 (29 threads): old `*.markov` trees do not load in a fresh process since no package imports the alias modules; the aliases break star imports without `__all__`; tests dropped the alias names from their parametrisations; leftover "Markov" prose in `proptest/corpus/hypergraph.py`, `feedback/biproduct.py`, `neural/network.py`, `examples.md`, `dataflow.copydiscard.MarkovDiagram` and `proptest/test_strategies.py`'s `MARKOV`; stale line numbers in `.github/vulture_whitelist.py`; the ADR status format, and the ADR and changelog fragment saying every old name goes to `copydiscard` when `markov.Merge` goes to `comarkov`.
 
-- [ ] `discopy.markov`: the free Markov category over `copydiscard`, with `Diagram.remove_discarded` and an `Equation` up to it
+- [WIP] @amp-T-01a2617e-2026-12-10 20:38 `discopy.markov`: the free Markov category over `copydiscard`, with `Diagram.remove_discarded` and an `Equation` up to it
 - [ ] old trees and pickles: `markov.*` load as the new module, the nested `*.markov` aliases imported by their packages, `__all__` on each alias
 - [ ] tests and property tests of the normal form, the alias tests in a fresh process
 - [ ] `docs/api/syntax.rst`, the architecture table and its picture of discard naturality
