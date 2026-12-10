@@ -1516,7 +1516,7 @@ class Diagram(frobenius.Diagram):
         of a :class:`Diagram`, or a formal
         :class:`~discopy.photonic.core.path.Sum` of them for a sum of diagrams.
         In other words, it is the underlying matrix
-        representation of a :class:`path` and :class:`photonic` diagrams."""
+        representation of a :class:`path` and :class:`modes` diagrams."""
         assert self.is_pure, "Diagram must be pure to convert to path."
 
         return frobenius.Functor.below(path.Matrix[dtype])(
