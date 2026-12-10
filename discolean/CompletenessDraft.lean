@@ -31,7 +31,8 @@ variable {I : Theory S} {n m k l n' m' : ℕ}
 
 axiom IsMap (I : Theory S) {n m : ℕ} (k : Diagram S n m) : Prop
 axiom seq_id (c : Diagram S n m) : c ⨾ id .white m ≈[I] c
-axiom scalar_le (b : Diagram S 0 0) : b ≲[I] empty .white
+/-- PR 2's name, on PR 1's structure. -/
+axiom Le.closed_le_empty (c : Diagram S 0 0) : c ≲[I] empty .white
 axiom IsMap.copy {k : Diagram S n m} (h : IsMap I k) :
     k ⨾ copy .white m ≈[I] copy .white n ⨾ (k ⊗ k)
 axiom IsMap.discard {k : Diagram S n m} (h : IsMap I k) :
@@ -71,8 +72,8 @@ both. -/
 theorem derives_seq {a b : Diagram S 0 0} : (⊢[I] a ⨾ b) ↔ (⊢[I] a) ∧ (⊢[I] b) := by
   constructor
   · intro h
-    exact ⟨h.trans ((Le.seq .white (.refl a) (scalar_le b)).trans (seq_empty a).1),
-      h.trans ((Le.seq .white (scalar_le a) (.refl b)).trans (empty_seq b).1)⟩
+    exact ⟨h.trans ((Le.seq .white (.refl a) (Le.closed_le_empty b)).trans (seq_empty a).1),
+      h.trans ((Le.seq .white (Le.closed_le_empty a) (.refl b)).trans (empty_seq b).1)⟩
   · rintro ⟨ha, hb⟩
     exact (empty_seq (empty .white)).2.trans (.seq .white ha hb)
 
@@ -343,9 +344,12 @@ theorem holds (hnc : ¬ ⊢[I] empty .black) (hsc : ∀ c : Diagram S 0 0, (⊢[
 axiom implication (c d : Diagram S n m) : Diagram S 0 0
 axiom le_iff_implication {c d : Diagram S n m} :
     (c ≲[I] d) ↔ ⊢[I] implication c d
-axiom corollary78 (c : Diagram S 0 0) :
-    (⊢[I] c) ↔ Theory.Contradictory (I.adjoin (Diagram.empty .white) c.cut)
-axiom lindenbaum (h : ¬ I.Contradictory) :
+/-- Corollary 7.8 and Proposition G.4, with PR 2's names. Until PR 1 proves
+`c ≲[I] c.dagger` for a closed `c` (Proposition 6.2 at type `0 → 0`), PR 2
+states both with that hypothesis; they are taken here as they will be. -/
+axiom _root_.DisCoLean.Peirce.Beta.Theory.le_iff_contradictory {c : Diagram S 0 0} :
+    (⊢[I] c) ↔ (I.adjoin (Diagram.empty .white) c.cut).Contradictory
+axiom _root_.DisCoLean.Peirce.Beta.Theory.exists_syntacticallyComplete (h : ¬ I.Contradictory) :
     ∃ J : Theory S, I ≤ J ∧ ¬ J.Contradictory ∧ J.SyntacticallyComplete
 def HasWitnesses (I : Theory S) : Prop :=
   ∀ c : Diagram S 1 0, ∃ k : Diagram S 0 1, IsMap I k ∧ (st .white ⨾ c ≲[I] k ⨾ c)
@@ -447,7 +451,7 @@ theorem witnessed_of_trivial (ht : I.Trivial) (hnc : ¬ I.Contradictory) : Witne
 /-- (General): a theory that is not contradictory has a model. -/
 theorem exists_model (hnc : ¬ I.Contradictory) : ∃ (X : Type) (M : Model S X), M.Satisfies I := by
   by_cases ht : I.Trivial
-  · obtain ⟨J, hIJ, hJ, hsc⟩ := lindenbaum hnc
+  · obtain ⟨J, hIJ, hJ, hsc⟩ := Theory.exists_syntacticallyComplete hnc
     exact ⟨Henkin J, henkin J, fun _ _ c d h =>
       henkin_satisfies hJ hsc (witnessed_of_trivial (ht.of_le hIJ) hJ) (hIJ _ _ _ _ h)⟩
   · obtain ⟨S', ι, J, hIJ, hH, hsc, hJ⟩ := henkin_extension ht
@@ -461,7 +465,7 @@ theorem complete {c d : Diagram S n m}
       sem M c x y → sem M d x y) : c ≲[Theory.empty] d := by
   rw [le_iff_implication]
   by_contra hs
-  obtain ⟨X, M, hM⟩ := exists_model fun hc => hs ((corollary78 _).2 hc)
+  obtain ⟨X, M, hM⟩ := exists_model fun hc => hs (Theory.le_iff_contradictory.2 hc)
   have h₁ : sem M (implication c d).cut Fin.elim0 Fin.elim0 := hM Theory.adjoin.new _ _ trivial
   have hJ : M.Satisfies (Theory.empty.adjoin c d) := by
     rintro _ _ _ _ (h' | _)
