@@ -189,7 +189,7 @@ Spider(1, 2, x) >> Erase(R) @ x >> x @ S >> Spider(2, 1, x)
 A double cut is eliminated wherever it is, e.g. inside the cut of a
 universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 
->>> twice = Forall(X)(lambda x: ~~(P(x) <= Q(x))).to_diagram()
+>>> twice = X.forall(lambda x: ~~(P(x) <= Q(x))).to_diagram()
 >>> proof = twice.eliminate_double_cuts()
 >>> print(*proof.inside)
 ~(Spider(0, 1, X) >> DoubleCut(Spider(1, 2, X) >> P @ X >> ~Q))
