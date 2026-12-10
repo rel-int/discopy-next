@@ -4,16 +4,20 @@ import DisCoLean.Peirce.Beta.Model
 # The axioms of NPR and their soundness
 
 The laws of `discopy.peirce.beta.NPR`, Fig. 9 of Bonchi, Di Giorgio, Haydon
-and Sobociński (arXiv:2401.07055), under the same names, each stated once in
-white, with the equations of the symmetric monoidal structure the paper
+and Sobociński (arXiv:2401.07055), under the same names but for
+`copy_counitality` and `merge_unitality`, each split in a `_left` and a
+`_right` law, with the equations of the symmetric monoidal structure the paper
 calls structural congruence (Table 1). `double_cut` and `de_morgan` are
 identities of diagrams here, `Diagram.neg_neg` and `Diagram.de_morgan`.
 
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
 is how `discopy.peirce.beta` states a law once on `Diagram` and applies it in
-`Assertion` as stated and in `Denial` backwards, on black diagrams. The black
-laws of the paper are the `negate` of the white ones.
+`Assertion` as stated and in `Denial` backwards, on black diagrams. Each law
+is stated in the sheet of assertion, with black generators where the Python
+states it with cuts, e.g. `linear_frobenius_black_white` and the linear
+adjunctions of Fig. 4 and 5; the black figures of the paper, Fig. 3, are
+their `negate`.
 
 `soundness`: what is derived holds in every model, the empty one included.
 -/
