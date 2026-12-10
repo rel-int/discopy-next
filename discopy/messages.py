@@ -406,6 +406,12 @@ NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_REQUIRED = "{} requires a codomain of {}, got {}."
+NO_FUNCTOR_STRATEGY = (
+    "No strategy implemented for {}: it is not the class of functors of a "
+    "free category with named objects that generates its terms.")
+ONE_LEVEL = (
+    "A functor is generated from its level to itself, not between the "
+    "categories a law of composition would sample.")
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (

@@ -135,8 +135,8 @@ from discopy import messages, utils
 from discopy.abc import (
     Category, DaggerCategory, FeedbackCategory, Nat, TracedCategory)
 from discopy.testable import (
-    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, Sortable, TestableGeneric, axiom)
+    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Preservation,
+    Rule, Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
     category,
@@ -1621,6 +1621,110 @@ class Functor(Category[type, "Functor"]):
     cod: type[Any] = Arrow
     requires: type[Category] = Category
 
+    unitality = Category.unitality.inapplicable(messages.ONE_LEVEL)
+    associativity = Category.associativity.inapplicable(messages.ONE_LEVEL)
+
+    def __init_subclass__(cls, **kwargs):
+        """
+        The functors of a level are a category of their own, which states
+        that they preserve each rule of the level that the functors above
+        do not already, see :class:`~discopy.testable.Preservation`.
+
+        >>> from discopy import braided, monoidal
+        >>> assert {"preserves_ax", "preserves_cut"} <= set(vars(Functor))
+        >>> assert "preserves_braiding" in vars(braided.Functor)
+        >>> assert not hasattr(monoidal.Functor, "preserves_braiding")
+        >>> assert "preserves_cut" not in vars(braided.Functor)
+        """
+        super().__init_subclass__(**kwargs)
+        cls.ar = cls
+        for name in cls.dom.rules:
+            if not hasattr(cls, f"preserves_{name}"):
+                setattr(cls, f"preserves_{name}", Preservation.of(name))
+
+    @classmethod
+    def strategy(cls, **_):
+        """
+        Generate the functors of a level into itself: an object for each of
+        its generating objects, named by
+        :data:`~discopy.testable.GENERATORS`, and for each box that of the
+        same name on the image of its boundary, see :meth:`default`. Only
+        the class of functors of a free category with named objects that
+        generates its own terms generates them, e.g. not one of tensors,
+        whose objects are numbers.
+
+        The generators of a level satisfy equations, which their images have
+        to satisfy for the functor to exist. An object that is its own
+        adjoint goes to one that is, e.g. a wire of a hypergraph category to
+        a palindrome: the adjoint of a type reverses it, and a functor
+        preserves adjoints. A box that concludes two rules goes to one
+        conclusion, see :meth:`relations`.
+
+        >>> from hypothesis import find
+        >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
+        >>> assert F.dom is F.cod is Arrow and not F.ar_map
+        """
+        from hypothesis import strategies as st
+
+        level = cls.dom
+        if getattr(level, "Functor", None) is not cls\
+                or not issubclass(level, FreeCategory):
+            raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
+                factory_name(cls)))
+        try:
+            keys = [level.ob(name) for name in GENERATORS]
+        except TypeError as error:
+            raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
+                factory_name(cls))) from error
+        level.strategy()
+        types, relations = level.ob.strategy(), cls.relations()
+        return st.fixed_dictionaries({
+            key: types.map(lambda x: x if x.r == x else x @ x.r)
+            if getattr(key, "r", None) == key else types for key in keys
+        }).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level)).filter(
+            lambda F: all(
+                F.cod.Equation(F(box), rule.fold(F, premises))
+                for rule, premises, box in relations))
+
+    @classmethod
+    def relations(cls) -> list[tuple[Rule, dict, Box]]:
+        """
+        The equations between the generators of the level: each rule, object
+        and box such that the rule on the object is the box and the box
+        concludes another rule, e.g. the cup of a wire of a ZX diagram is a
+        spider with two legs. A functor sends the box to one image, so it
+        exists only when the two rules agree on the image of the object in
+        its codomain, e.g. a wire of a ZX diagram cannot go to two wires,
+        whose cup is nested and whose spider is not. A free category has
+        none.
+
+        >>> from discopy import frobenius
+        >>> from discopy.quantum import zx
+        >>> assert not frobenius.Functor.relations()
+        >>> for rule, premises, box in zx.Functor.relations():
+        ...     print(rule.name, premises, box, box.rule.name)
+        counit {'x': rigid.Nat(1)} Z(2, 0) spider
+        unit {'x': rigid.Nat(1)} Z(0, 2) spider
+        """
+        level, result = cls.dom, []
+        keys = dict.fromkeys(level.ob(name) for name in GENERATORS)
+        for rule in level.rules.values():
+            sorts = {name: kind for name, kind in rule.annotations().items()
+                     if name != "return"}
+            if len(sorts) != 1 or not rule.applicable or rule.broken\
+                    or not rule.takes_object(*sorts):
+                continue
+            for key in keys:
+                premises = dict.fromkeys(sorts, key)
+                conclusion = rule(**premises)
+                box = next(iter(getattr(
+                    conclusion, "boxes", conclusion.inside)), None)
+                if box != conclusion or box.is_dagger\
+                        or box.rule in (None, rule):
+                    continue
+                result.append((rule, premises, box))
+        return result
+
     @classmethod
     def id(cls, dom: type | None = None) -> Self:
         """
@@ -1919,6 +2023,9 @@ which JSON cannot hold.
 
 
 Arrow.Atom = Box
+
+
+Functor.__init_subclass__()
 
 
 @category
