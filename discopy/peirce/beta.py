@@ -197,12 +197,19 @@ universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 
 Axioms
 ------
-The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are stated on
-:class:`Model` as inclusions of relations, each one a cell of the property
-matrix, checked on the boxes ``f1``, ``f2``, ``f3``, ``f4`` of type ``x → x``:
-every relation of that type is the image of a box in some model, so
-quantifying over models of the boxes is quantifying over the relations the
-axioms of the paper quantify over, at the types ``n = m = 1``.
+The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
+:data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
+:meth:`Diagram.copy_naturality`, its figure in its documentation. A law of
+:class:`Denial` is read with the order reversed, see
+:meth:`Diagram.entailment`, so the black figures are the :class:`Denial`
+cells of the white laws. A free diagram is no model, so the matrix declares
+them failing, and :class:`Model` checks the canonical instance of each in
+both regions, in models drawn by their seed:
+
+>>> step = Denial.copy_naturality.canonical()
+>>> print(step.terms[0], "|", step.terms[1])
+Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
+>>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
 """
 
 from __future__ import annotations
@@ -225,7 +232,7 @@ from discopy.peirce.alpha import (  # noqa: F401
     white, Inference, DoubleCut, Erase, Insert, Iterate)
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
-    Hom, Inequation, Obj, Testable, Unit, axiom)
+    Hom, Inequation, Obj, Testable, Unit, Var, axiom)
 from discopy.utils import category, export
 
 
@@ -436,9 +443,288 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         return self.spiders(1, 2, self.dom) >> self @ other\
             >> self.spiders(2, 1, self.cod)
 
+    @classmethod
+    def entailment(cls, left: Diagram, right: Diagram) -> Inequation:
+        """
+        The entailment of a white law in the region of ``cls``: ``left <=
+        right`` in :class:`Assertion`, reversed in :class:`Denial`, where
+        the negative reverses the order, so that the laws of the paper's
+        black figures are the :class:`Denial` instances of the white ones.
+        It compares the hypergraphs of its terms, see :meth:`up_to`, which
+        have no order: a free diagram is no model.
+
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
+        >>> assert Assertion.entailment(f, g).terms == (f, g)
+        >>> F, G = f.negative(), g.negative()
+        >>> assert Denial.entailment(F, G).terms == (G, F)
+        """
+        terms = (right, left) if issubclass(cls, cls.Denial) else (left, right)
+        return Inequation(*terms, up_to=cls.up_to)
+
+    # The axioms of NPR, Fig. 9 of the paper, each stated once in white: the
+    # black figures are their instances in Denial, the order reversed, see
+    # entailment. The equations of Fig. 2 are the inherited laws of copy,
+    # merge and spiders, e.g. copy_coassociativity and spider_specialness.
+    @axiom
+    def discard_counit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ Starting then discarding a line entails nothing (Fig. 2). """
+        start = cls.spiders(0, 1, x)
+        return cls.entailment(
+            start >> cls.spiders(1, 0, x), cls.id(start.dom))
+
+    @axiom
+    def copy_counit[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """ Merging then copying two lines entails them (Fig. 2). """
+        return cls.entailment(
+            cls.spiders(2, 1, x) >> cls.spiders(1, 2, x), cls.id(x @ x))
+
+    @axiom
+    def discard_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """ A line entails a discarded and a started one (Fig. 2). """
+        return cls.entailment(
+            cls.id(x), cls.spiders(1, 0, x) >> cls.spiders(0, 1, x))
+
+    @axiom
+    def copy_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """
+        A line entails its copy merged (Fig. 2), redundant on purpose as in
+        the paper: :meth:`spider_specialness` is the equation.
+        """
+        return cls.entailment(
+            cls.id(x), cls.spiders(1, 2, x) >> cls.spiders(2, 1, x))
+
+    @axiom
+    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Inequation[Hom[C1, A, testable.Tensor[B, B]]]:
+        """ A relation then copy entails copy then two of it (Fig. 2). """
+        return cls.entailment(
+            f >> cls.spiders(1, 2, f.cod), cls.spiders(1, 2, f.dom) >> f @ f)
+
+    @axiom
+    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Inequation[Hom[C1, A, Unit[C0]]]:
+        """ A relation then discard entails discard (Fig. 2). """
+        return cls.entailment(
+            f >> cls.spiders(1, 0, f.cod), cls.spiders(1, 0, f.dom))
+
+    @axiom
+    def frobenius_law[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> testable.Equation[
+            Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """ The Frobenius law of copy and merge (Fig. 2). """
+        copy, merge = cls.spiders(1, 2, x), cls.spiders(2, 1, x)
+        return cls.Equation(copy @ x >> x @ merge, x @ copy >> merge @ x)
+
+    @axiom
+    def linear_distributivity_left[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, C, D]
+    ) -> Inequation[Hom[C1, A, D]]:
+        """ Composition distributes over the relative sum (Fig. 4). """
+        return cls.entailment(f >> ~(~g >> ~h), ~(~(f >> g) >> ~h))
+
+    @axiom
+    def linear_distributivity_right[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, C, D]
+    ) -> Inequation[Hom[C1, A, D]]:
+        """ The mirror image of :meth:`linear_distributivity_left` (Fig. 4).
+        """
+        return cls.entailment(~(~f >> ~g) >> h, ~(~f >> ~(g >> h)))
+
+    @axiom
+    def swap_white_unit[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, Y], testable.Tensor[X, Y]]]:
+        """
+        The white swap is left linear adjoint to the black one, its unit
+        (Fig. 4): the counit is its :class:`Denial` instance.
+        """
+        return cls.entailment(
+            cls.id(x @ y), ~(~cls.swap(x, y) >> ~~cls.swap(y, x)))
+
+    @axiom
+    def swap_black_unit[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, Y], testable.Tensor[X, Y]]]:
+        """
+        The black swap is left linear adjoint to the white one, its unit
+        (Fig. 4): the counit is its :class:`Denial` instance.
+        """
+        return cls.entailment(
+            cls.id(x @ y), ~(~~cls.swap(x, y) >> ~cls.swap(y, x)))
+
+    @axiom
+    def box_unit[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Inequation[Hom[C1, A, A]]:
+        """
+        A relation is left linear adjoint to the complement of its converse
+        (Fig. 4): the counit is the :class:`Denial` instance on ``f[::-1]``,
+        the black unit and counit the instances on ``~f``.
+        """
+        return cls.entailment(cls.id(f.dom), ~(~f >> ~~f[::-1]))
+
+    @axiom
+    def par_identity[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, Y], testable.Tensor[X, Y]]]:
+        """ The white identity entails its black product (Fig. 4). """
+        return cls.entailment(
+            cls.id(x @ y), ~(~cls.id(x) @ ~cls.id(y)))
+
+    @axiom
+    def linear_strength_left[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0],
+            E: Obj[C0], F: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C],
+            h: Hom[C1, D, E], k: Hom[C1, E, F]
+    ) -> Inequation[Hom[C1, testable.Tensor[A, D], testable.Tensor[C, F]]]:
+        """
+        The tensor is linearly strong over the relative sum (Fig. 4): the
+        black product over composition is its :class:`Denial` instance on
+        the complements ``~f``, ``~g``, ``~h``, ``~k``.
+        """
+        return cls.entailment(
+            ~(~f >> ~g) @ ~(~h >> ~k), ~(~(f @ h) >> ~~(~g @ ~k)))
+
+    @axiom
+    def linear_strength_right[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0],
+            E: Obj[C0], F: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C],
+            h: Hom[C1, D, E], k: Hom[C1, E, F]
+    ) -> Inequation[Hom[C1, testable.Tensor[A, D], testable.Tensor[C, F]]]:
+        """ The mirror image of :meth:`linear_strength_left` (Fig. 4). """
+        return cls.entailment(
+            ~(~f >> ~g) @ ~(~h >> ~k), ~(~~(~f @ ~h) >> ~(g @ k)))
+
+    @axiom
+    def copy_black_merge_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """
+        Copy is left linear adjoint to the black merge (Fig. 5): the counit
+        of black copy and merge is its :class:`Denial` instance.
+        """
+        return cls.entailment(cls.id(x), ~(
+            ~cls.spiders(1, 2, x) >> ~~cls.spiders(2, 1, x)))
+
+    @axiom
+    def discard_black_start_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """ Discard is left linear adjoint to the black start (Fig. 5). """
+        return cls.entailment(cls.id(x), ~(
+            ~cls.spiders(1, 0, x) >> ~~cls.spiders(0, 1, x)))
+
+    @axiom
+    def black_copy_merge_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """ The black copy is left linear adjoint to merge (Fig. 5). """
+        return cls.entailment(cls.id(x), ~(
+            ~~cls.spiders(1, 2, x) >> ~cls.spiders(2, 1, x)))
+
+    @axiom
+    def black_discard_start_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
+        """ The black discard is left linear adjoint to start (Fig. 5). """
+        return cls.entailment(cls.id(x), ~(
+            ~~cls.spiders(1, 0, x) >> ~cls.spiders(0, 1, x)))
+
+    @axiom
+    def merge_black_copy_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """ Merge is left linear adjoint to the black copy (Fig. 5). """
+        return cls.entailment(cls.id(x @ x), ~(
+            ~cls.spiders(2, 1, x) >> ~~cls.spiders(1, 2, x)))
+
+    @axiom
+    def start_black_discard_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ Start is left linear adjoint to the black discard (Fig. 5). """
+        start = cls.spiders(0, 1, x)
+        return cls.entailment(cls.id(start.dom), ~(
+            ~start >> ~~cls.spiders(1, 0, x)))
+
+    @axiom
+    def black_merge_copy_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """ The black merge is left linear adjoint to copy (Fig. 5). """
+        return cls.entailment(cls.id(x @ x), ~(
+            ~~cls.spiders(2, 1, x) >> ~cls.spiders(1, 2, x)))
+
+    @axiom
+    def black_start_discard_unit[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The black start is left linear adjoint to discard (Fig. 5). """
+        start = cls.spiders(0, 1, x)
+        return cls.entailment(cls.id(start.dom), ~(
+            ~~start >> ~cls.spiders(1, 0, x)))
+
+    @axiom
+    def linear_frobenius_black_white[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> testable.Equation[
+            Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """
+        The Frobenius law of the black copy and the white merge (Fig. 5),
+        that of the white copy and the black merge in the black region its
+        :class:`Denial` instance.
+        """
+        copy, merge = cls.spiders(1, 2, x), cls.spiders(2, 1, x)
+        return cls.Equation(~copy @ x >> x @ merge, x @ copy >> ~merge @ x)
+
+    @axiom
+    def linear_frobenius_white_black[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> testable.Equation[
+            Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
+        """ The Frobenius law of the white copy and the black merge (Fig. 5).
+        """
+        copy, merge = cls.spiders(1, 2, x), cls.spiders(2, 1, x)
+        return cls.Equation(copy @ x >> x @ ~merge, x @ ~copy >> merge @ x)
+
+    @axiom
+    def de_morgan[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]
+    ) -> testable.Equation[Hom[C1, A, B]]:
+        """ The complement of a conjunction is the disjunction of the
+        complements. """
+        return cls.Equation(~(f & g), ~f | ~g)
+
 
 for law in ("str_transparency", "yanking", "scalar_sliding"):
     setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
+
+NPR = (
+    "copy_coassociativity", "copy_counitality", "copy_cocommutativity",
+    "merge_associativity", "merge_unitality", "merge_commutativity",
+    "frobenius_law", "spider_specialness", "double_negation",
+    "discard_counit", "copy_counit",
+    "discard_unit", "copy_unit", "copy_naturality", "discard_naturality",
+    "linear_distributivity_left", "linear_distributivity_right",
+    "swap_white_unit", "swap_black_unit", "box_unit", "par_identity",
+    "linear_strength_left", "linear_strength_right", "copy_black_merge_unit",
+    "discard_black_start_unit", "black_copy_merge_unit",
+    "black_discard_start_unit", "merge_black_copy_unit",
+    "start_black_discard_unit", "black_merge_copy_unit",
+    "black_start_discard_unit", "linear_frobenius_black_white",
+    "linear_frobenius_white_black", "de_morgan")
+""" The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, by name, each
+checked by :class:`Model` on its canonical instance in both regions. """
+
+for law in NPR[NPR.index("discard_counit"):]:
+    setattr(Diagram, law, getattr(Diagram, law).failing(
+        "a free diagram is no model: the law holds in every model, "
+        "see Model"))
 
 
 @Diagram.extend
@@ -494,7 +780,7 @@ class Denial(alpha.Denial, Diagram):
 
     >>> x = Ty("x")
     >>> assert Box("R", x, x).negative().region is Denial
-    >>> assert Denial.Spider(1, 2, DenialTy("x")) == copy.negative()
+    >>> assert Denial.Spider(1, 2, DenialTy("x")) == Spider(1, 2, x).negative()
     """
     ob = DenialTy
 
@@ -593,29 +879,15 @@ Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
     AssertionTy, Assertion.Box, Assertion.Spider, Assertion.Cut,
     Assertion.Swap, Assertion.id)
 
-x = Ty("x")
-""" The sort the axioms are stated on. """
-
 unit = Ty.id(white)
 """ The unit type of the white region. """
-
-BOXES = ("f1", "f2", "f3", "f4")
-""" The names of the boxes the axioms are stated on, apart from those the
-strategies draw, so that a term with a box of one of them reads back. """
-
-f1, f2, f3, f4 = (Box(name, x, x) for name in BOXES)
-""" The boxes the axioms are stated on. """
-
-copy, discard = Spider(1, 2, x), Spider(1, 0, x)
-merge, start = Spider(2, 1, x), Spider(0, 1, x)
-swap = Swap(x, x)
 
 
 def black_id(typ: monoidal.Ty) -> alpha.Diagram:
     """
     The black identity, the difference relation.
 
-    >>> M = Model(ob={"x": 2})
+    >>> x, M = Ty("x"), Model(ob={"x": 2})
     >>> M(black_id(x)).array.astype(int).tolist()
     [[0, 1], [1, 0]]
     """
@@ -626,27 +898,19 @@ def complement(tensor: Tensor) -> Tensor:
     """
     The elementwise negation of a tensor of ``bool``.
 
-    >>> M = Model(ob={"x": 2})
+    >>> x, M = Ty("x"), Model(ob={"x": 2})
     >>> assert complement(M(Id(x))) == M(black_id(x))
     """
     return tensor.map(operator.not_, dtype=bool)
 
 
-def linear_adjoint(diagram: alpha.Diagram) -> alpha.Diagram:
-    """
-    The linear adjoint of a relation, the complement of its converse.
-
-    >>> assert linear_adjoint(f1) == ~f1[::-1]
-    """
-    return ~diagram[::-1]
-
-
 class Model(alpha.Model, Testable):
     """
-    A beta model is a model of the sort ``x`` of 1 to 3 elements, each box a
-    relation, the axioms of NPR its laws.
+    A beta model sends each wire to a finite set and each box to a
+    relation, those it is not given drawn from its seed, the axioms of NPR
+    its laws: each holds on its canonical instance, see :data:`NPR`.
 
-    >>> M = Model(ob={"x": 2}, ar=dict.fromkeys(BOXES, [1, 0, 1, 1]))
+    >>> M = Model(ob={"f": 2}, seed=3)
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
     >>> assert Model.copy_naturality(M) and Model.linear_distributivity_left(M)
@@ -660,7 +924,7 @@ class Model(alpha.Model, Testable):
         values, else the one given in :attr:`ob`, and ``n ** m`` for the
         name ``"(X >> Y)"`` of the functions from a set of size ``m`` to one
         of size ``n``, e.g. the subsets of ``X`` for ``"(X >> Prop)"``, see
-        :meth:`Formula.to_diagram`.
+        :meth:`Formula.to_diagram`, else the one its seed draws.
 
         >>> M = Model(ob={"X": 3})
         >>> assert M.dim("X") == 3 and M.dim("((X >> Prop) >> Prop)") == 256
@@ -675,7 +939,7 @@ class Model(alpha.Model, Testable):
             if depth == 1 and name.startswith(" >> ", i):
                 exponent, base = name[1:i], name[i + 4:-1]
                 return self.dim(base) ** self.dim(exponent)
-        raise KeyError(name)
+        return super().dim(name)
 
     def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
         """
@@ -708,7 +972,8 @@ class Model(alpha.Model, Testable):
         The truth values of a box, by name: the one given in :attr:`ar`,
         else that of the box ``Ev`` from ``(X >> Y) @ X`` to ``Y``, which
         evaluates a function, and of ``In`` from ``(X >> Prop) @ X`` to the
-        unit, which is membership, see :meth:`Formula.to_diagram`.
+        unit, which is membership, see :meth:`Formula.to_diagram`, else the
+        one its seed draws.
 
         >>> F, x = Ty("(X >> Prop)"), Ty("X")
         >>> In = Box("In", F @ x, unit)
@@ -716,10 +981,8 @@ class Model(alpha.Model, Testable):
         >>> numpy.asarray(M.array(In)).astype(int).tolist()
         [[0, 0], [0, 1], [1, 0], [1, 1]]
         """
-        if box.name in self.ar:
-            return self.ar[box.name]
-        if box.name not in ("Ev", "In"):
-            raise KeyError(box.name)
+        if box.name in self.ar or box.name not in ("Ev", "In"):
+            return super().array(box)
         function, *argument = (self.dim(w.name) for w in box.dom.inside)
         base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
         size = argument[0] if argument else 1
@@ -731,391 +994,90 @@ class Model(alpha.Model, Testable):
         return digits[:, :, None] == numpy.arange(base)
 
     @classmethod
-    def strategy(cls, sizes: tuple[int, ...] = (1, 2, 3)):
+    def strategy(cls):
         """
-        Generate a model of the sort ``x`` of a size in ``sizes``, each of
-        the boxes ``f1``, ``f2``, ``f3``, ``f4`` a relation of ``x``.
+        Generate a model by its seed, the size of each wire and the truth
+        values of each box drawn by name, see :meth:`alpha.Model.generator`.
 
         >>> from hypothesis import find
-        >>> M = find(Model.strategy(sizes=(2, )), lambda _: True)
-        >>> assert M.ob == {"x": 2} and sorted(M.ar) == list(BOXES)
+        >>> M = find(Model.strategy(), lambda _: True)
+        >>> assert M.seed is not None and M.dim("x") in (1, 2, 3)
         """
         from hypothesis import strategies as st
 
-        def relations(n):
-            relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
-            return st.fixed_dictionaries(
-                dict.fromkeys(BOXES, relation)).map(
-                    lambda ar: cls(ob={"x": n}, ar=ar))
-        return st.sampled_from(sizes).flatmap(relations)
-
-    # Cartesian bicategory, white (Fig. 2).
-    @axiom
-    def copy_associativity(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(copy >> x @ copy), model(copy >> copy @ x))
-
-    @axiom
-    def copy_unitality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(copy >> x @ discard), model(Id(x)))
-
-    @axiom
-    def copy_commutativity(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(copy >> swap), model(copy))
-
-    @axiom
-    def merge_associativity(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(x @ merge >> merge), model(merge @ x >> merge))
-
-    @axiom
-    def merge_unitality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(x @ start >> merge), model(Id(x)))
-
-    @axiom
-    def merge_commutativity(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(swap >> merge), model(merge))
-
-    @axiom
-    def frobenius_law(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(copy @ x >> x @ merge),
-            model(x @ copy >> merge @ x))
-
-    @axiom
-    def speciality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(copy >> merge), model(Id(x)))
-
-    @axiom
-    def discard_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(start >> discard), model(Id(unit)))
-
-    @axiom
-    def copy_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(merge >> copy), model(Id(x @ x)))
-
-    @axiom
-    def discard_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model(discard >> start))
-
-    @axiom
-    def copy_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model(copy >> merge))
-
-    @axiom
-    def copy_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(f3 >> copy), model(copy >> f3 @ f3))
-
-    @axiom
-    def discard_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(f3 >> discard), model(discard))
-
-    # Cocartesian bicategory, black (Fig. 3): the white laws through a cut,
-    # the order reversed, the adjunctions named after their left adjoints.
-    # As in Fig. 2 and 3, redundant on purpose: speciality implies one side
-    # of its adjunction, copy_unit in white and black_merge_counit in black.
-    @axiom
-    def black_copy_associativity(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).relative_sum(black_id(x).par(~copy))),
-            model((~copy).relative_sum((~copy).par(black_id(x)))))
-
-    @axiom
-    def black_copy_unitality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).relative_sum(black_id(x).par(~discard))),
-            model(black_id(x)))
-
-    @axiom
-    def black_copy_commutativity(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).relative_sum(~swap)), model(~copy))
-
-    @axiom
-    def black_merge_associativity(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(black_id(x).par(~merge).relative_sum(~merge)),
-            model((~merge).par(black_id(x)).relative_sum(~merge)))
-
-    @axiom
-    def black_merge_unitality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(black_id(x).par(~start).relative_sum(~merge)),
-            model(black_id(x)))
-
-    @axiom
-    def black_merge_commutativity(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~swap).relative_sum(~merge)), model(~merge))
-
-    @axiom
-    def black_frobenius_law(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).par(black_id(x)).relative_sum(
-                black_id(x).par(~merge))),
-            model(black_id(x).par(~copy).relative_sum(
-                (~merge).par(black_id(x)))))
-
-    @axiom
-    def black_speciality(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).relative_sum(~merge)),
-            model(black_id(x)))
-
-    @axiom
-    def black_start_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model((~discard).relative_sum(~start)),
-            model(black_id(x)))
-
-    @axiom
-    def black_merge_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model((~copy).relative_sum(~merge)),
-            model(black_id(x)))
-
-    @axiom
-    def black_start_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(black_id(unit)),
-            model((~start).relative_sum(~discard)))
-
-    @axiom
-    def black_merge_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(black_id(x).par(black_id(x))),
-            model((~merge).relative_sum(~copy)))
-
-    @axiom
-    def black_copy_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model((~copy).relative_sum(f3.par(f3))),
-            model(f3.relative_sum(~copy)))
-
-    @axiom
-    def black_discard_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~discard), model(f3.relative_sum(~discard)))
-
-    # Linear bicategory (Fig. 4).
-    @axiom
-    def linear_distributivity_left(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1 >> f2.relative_sum(f3)),
-            model((f1 >> f2).relative_sum(f3)))
-
-    @axiom
-    def linear_distributivity_right(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1.relative_sum(f2) >> f3),
-            model(f1.relative_sum(f2 >> f3)))
-
-    @axiom
-    def swap_white_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x @ x)), model(swap.relative_sum(~swap)))
-
-    @axiom
-    def swap_white_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~swap >> swap), model(black_id(x @ x)))
-
-    @axiom
-    def swap_black_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x @ x)), model((~swap).relative_sum(swap)))
-
-    @axiom
-    def swap_black_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(swap >> ~swap), model(black_id(x @ x)))
-
-    @axiom
-    def box_white_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(Id(x)),
-            model(f3.relative_sum(linear_adjoint(f3))))
-
-    @axiom
-    def box_white_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(linear_adjoint(f3) >> f3), model(black_id(x)))
-
-    @axiom
-    def box_black_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(Id(x)),
-            model((~f3).relative_sum(linear_adjoint(~f3))))
-
-    @axiom
-    def box_black_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(linear_adjoint(~f3) >> ~f3), model(black_id(x)))
-
-    @axiom
-    def white_par_identity(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x @ x)), model(Id(x).par(Id(x))))
-
-    @axiom
-    def black_tensor_identity(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(black_id(x) @ black_id(x)),
-            model(black_id(x @ x)))
-
-    @axiom
-    def white_linear_strength_left(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1.relative_sum(f2) @ f3.relative_sum(f4)),
-            model((f1 @ f3).relative_sum(f2.par(f4))))
-
-    @axiom
-    def black_linear_strength_left(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1.par(f3) >> f2 @ f4),
-            model((f1 >> f2).par(f3 >> f4)))
-
-    @axiom
-    def white_linear_strength_right(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1.relative_sum(f2) @ f3.relative_sum(f4)),
-            model(f1.par(f3).relative_sum(f2 @ f4)))
-
-    @axiom
-    def black_linear_strength_right(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(f1 @ f3 >> f2.par(f4)),
-            model((f1 >> f2).par(f3 >> f4)))
-
-    # First order bicategory: linear adjunctions and Frobenius (Fig. 5).
-    @axiom
-    def copy_black_merge_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model(copy.relative_sum(~merge)))
-
-    @axiom
-    def copy_black_merge_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~merge >> copy), model(black_id(x @ x)))
-
-    @axiom
-    def discard_black_start_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model(discard.relative_sum(~start)))
-
-    @axiom
-    def discard_black_start_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~start >> discard), model(black_id(unit)))
-
-    @axiom
-    def black_copy_merge_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model((~copy).relative_sum(merge)))
-
-    @axiom
-    def black_copy_merge_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(merge >> ~copy), model(black_id(x @ x)))
-
-    @axiom
-    def black_discard_start_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x)), model((~discard).relative_sum(start)))
-
-    @axiom
-    def black_discard_start_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(start >> ~discard), model(black_id(unit)))
-
-    @axiom
-    def merge_black_copy_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x @ x)), model(merge.relative_sum(~copy)))
-
-    @axiom
-    def merge_black_copy_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~copy >> merge), model(black_id(x)))
-
-    @axiom
-    def start_black_discard_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(unit)), model(start.relative_sum(~discard)))
-
-    @axiom
-    def start_black_discard_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~discard >> start), model(black_id(x)))
-
-    @axiom
-    def black_merge_copy_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Id(x @ x)), model((~merge).relative_sum(copy)))
-
-    @axiom
-    def black_merge_copy_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(copy >> ~merge), model(black_id(x)))
-
-    @axiom
-    def black_start_discard_unit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(
-            model(Id(unit)),
-            model((~start).relative_sum(discard)))
-
-    @axiom
-    def black_start_discard_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(discard >> ~start), model(black_id(x)))
-
-    @axiom
-    def linear_frobenius_black_white(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy) @ x >> x @ merge),
-            model(x @ copy >> (~merge) @ x))
-
-    @axiom
-    def linear_frobenius_white_black(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(copy @ x >> x @ ~merge),
-            model(x @ ~copy >> merge @ x))
-
-    @axiom
-    def black_linear_frobenius_white_black(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model(copy.par(black_id(x)).relative_sum(black_id(x).par(~merge))),
-            model(black_id(x).par(~copy).relative_sum(merge.par(black_id(x)))))
-
-    @axiom
-    def black_linear_frobenius_black_white(
-            cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(
-            model((~copy).par(black_id(x)).relative_sum(
-                black_id(x).par(merge))),
-            model(black_id(x).par(copy).relative_sum(
-                (~merge).par(black_id(x)))))
-
-    # De Morgan through the cut.
-    @axiom
-    def double_cut(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~~f3), model(f3))
-
-    @axiom
-    def de_morgan(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~(f1 & f2)), model(~f1 | ~f2))
-
+        return st.integers(0, 2 ** 32 - 1).map(lambda seed: cls(seed=seed))
+
+    def instance(self, statement: testable.Axiom) -> Inequation[Tensor]:
+        """
+        The reading of the canonical instance of a law of a region, see
+        :meth:`~discopy.testable.Axiom.canonical`: an inequation of
+        relations, an equation for a law that is one.
+
+        >>> M = Model(seed=0)
+        >>> assert M.instance(Assertion.copy_naturality)
+        >>> assert M.instance(Denial.copy_naturality)
+        """
+        equation = statement.canonical()
+        kind = testable.Equation if isinstance(equation, testable.Equation)\
+            else Inequation
+        return kind(*map(self, equation.terms))
+
+    # De Morgan through the cut, the laws of the reading itself.
     @axiom
     def cut_complement(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~f3), model(f3.negative()))
+        """ A cut reads as the complement, its arg as the black diagram. """
+        f = Box("f", Ty("x"), Ty("x"))
+        return testable.Equation(model(~f), model(f.negative()))
 
-    # Denial, the De Morgan dual: the negative an isomorphism of models.
     @axiom
     def negative_complement(cls, model: Self) -> testable.Equation[Tensor]:
+        """ The negative reads as the complement: an isomorphism of models.
+        """
+        f, g = (Box(name, Ty("x"), Ty("x")) for name in "fg")
         return testable.Equation(
-            model((f1 >> f2).negative()), complement(model(f1 >> f2)))
+            model((f >> g).negative()), complement(model(f >> g)))
 
     @axiom
     def denial_composition(cls, model: Self) -> testable.Equation[Tensor]:
         """ Black composition is the relative sum ``¬(¬R ; ¬S)``. """
-        A, B = (model(box.negative()) for box in (f1, f2))
+        f, g = (Box(name, Ty("x"), Ty("x")) for name in "fg")
+        R, S = (model(box.negative()) for box in (f, g))
         return testable.Equation(
-            model(f1.negative() >> f2.negative()),
-            complement(complement(A) >> complement(B)))
+            model(f.negative() >> g.negative()),
+            complement(complement(R) >> complement(S)))
 
     @axiom
     def denial_identity(cls, model: Self) -> testable.Equation[Tensor]:
         """ The black identity is inequality. """
         n = model.dim("x")
         return testable.Equation(
-            model(Id(x).negative()),
+            model(Id(Ty("x")).negative()),
             Tensor[bool](~numpy.eye(n, dtype=bool), Dim(n), Dim(n)))
 
+
+def holds(name: str) -> testable.Axiom:
+    """
+    The law of :class:`Model` that a law of NPR holds, its canonical instance
+    read in both regions, the order reversed in :class:`Denial`, see
+    :meth:`Diagram.entailment`.
+
+    >>> law = holds("copy_naturality").bind(Model)
+    >>> assert law(Model(seed=1))
+    """
+    # pylint: disable-next=unused-argument  # a law quantifies over models
+    def check(cls, model: Self  # ty: ignore[invalid-type-form]
+              ) -> Inequation[Tensor]:
+        readings = [model.instance(getattr(region, name))
+                    for region in (Assertion, Denial)]
+        return next((reading for reading in readings if not reading),
+                    readings[0])
+    check.__name__ = check.__qualname__ = name
+    check.__doc__ = f"The canonical instance of :meth:`Diagram.{name}`."
+    return axiom(check)
+
+
+for law in NPR:
+    setattr(Model, law, holds(law))
 
 globals().update({
     name: getattr(Assertion, name) for name in testable.factories(Assertion)
@@ -1791,6 +1753,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         the same, a wire inside is an existential and a cut a negation.
         A diagram in the black region is the negation of the one in white.
 
+        >>> x = Ty("x")
         >>> R = Box("R", x, x)
         >>> print(Formula.from_diagram(R & ~R))
         x(lambda x0: x(lambda x1: R(x0, x1) & ~R(x0, x1)))

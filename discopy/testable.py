@@ -860,8 +860,9 @@ class Declaration[**P, T]:
         evaluates to on the arguments when that is an :class:`Inequation`
         which holds on them, or :obj:`NotImplemented`, and otherwise raises
         an :class:`AxiomFailure` with the reason as message and what it
-        evaluates to, or the error raised when the implementation refuses
-        to build it, e.g. ``braid_naturality =
+        evaluates to, e.g. an inequation of terms with no order, or the
+        error raised when the implementation refuses to build it, e.g.
+        ``braid_naturality =
         BraidedCategory.braid_naturality.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.
@@ -872,8 +873,12 @@ class Declaration[**P, T]:
                 evaluated = self.function(*args, **kwargs)
             except Exception as error:
                 raise AxiomFailure(reason, error) from error
-            if evaluated is NotImplemented\
-                    or isinstance(evaluated, Inequation) and evaluated:
+            try:
+                holds = evaluated is NotImplemented\
+                    or isinstance(evaluated, Inequation) and bool(evaluated)
+            except TypeError:
+                holds = False
+            if holds:
                 return evaluated
             raise AxiomFailure(reason, evaluated)
         equation.__doc__ = reason

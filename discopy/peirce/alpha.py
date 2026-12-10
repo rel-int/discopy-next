@@ -1130,15 +1130,19 @@ class Model:
     Parameters:
         ob : The size of the set of each wire, by name.
         ar : The truth values of each box, by name.
+        seed : The seed of the sizes and truth values of the names not
+            given, see :meth:`generator`, ``None`` for none.
 
     >>> p = Box("p")
     >>> M = Model(ar={"p": True})
     >>> assert M(p).array.all() and not M(p.negative()).array.any()
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
+    >>> assert Model(seed=1)(p) == Model(seed=1)(p)
     """
-    def __init__(self, ob: dict | None = None, ar: dict | None = None):
-        self.ob, self.ar = dict(ob or {}), dict(ar or {})
+    def __init__(self, ob: dict | None = None, ar: dict | None = None,
+                 seed: int | None = None):
+        self.ob, self.ar, self.seed = dict(ob or {}), dict(ar or {}), seed
 
     def __eq__(self, other):
         """
@@ -1154,12 +1158,14 @@ class Model:
                 for key, value in mapping.items())
         return type(self) is type(other) and all(
             values(getattr(self, attr)) == values(getattr(other, attr))
-            for attr in ("ob", "ar"))
+            for attr in ("ob", "ar")) and self.seed == other.seed
 
     __hash__ = None
 
     def __repr__(self):
-        return f"{factory_name(type(self))}(ob={self.ob!r}, ar={self.ar!r})"
+        seed = "" if self.seed is None else f", seed={self.seed!r}"
+        return f"{factory_name(type(self))}(ob={self.ob!r}, ar={self.ar!r}"\
+            + seed + ")"
 
     diagram: type[Diagram]
     """ The category of diagrams the model interprets, by default. """
@@ -1194,51 +1200,63 @@ class Model:
             colour_map=lambda _: None)
         return functor
 
+    def generator(self, name: str) -> numpy.random.Generator:
+        """
+        The generator of the size or truth values of a name not given, seeded
+        by the :attr:`seed` and the name, so that every diagram with a box of
+        that name reads it the same.
+
+        >>> assert Model(seed=0).generator("p").integers(9) == 6
+        """
+        if self.seed is None:
+            raise KeyError(name)
+        return numpy.random.default_rng((self.seed, zlib.crc32(name.encode())))
+
     def dim(self, name: str) -> int:
         """
         The size of the set of a wire, by name: 2 for ``"Prop"``, the truth
-        values, else the one given in :attr:`ob`.
+        values, else the one given in :attr:`ob`, else 1 to 3 drawn from
+        the :meth:`generator` of the name.
 
         >>> M = Model(ob={"X": 3})
         >>> assert M.dim("X") == 3 and M.dim("Prop") == 2
+        >>> assert Model(seed=0).dim("X") in (1, 2, 3)
         """
-        return 2 if name == "Prop" else self.ob[name]
+        if name == "Prop":
+            return 2
+        if name in self.ob:
+            return self.ob[name]
+        return int(self.generator(name).integers(1, 4))
 
     def array(self, box: Diagram) -> list | numpy.ndarray:
         """
-        The truth values of a box, by name, as given in :attr:`ar`.
+        The truth values of a box, by name, as given in :attr:`ar`, else
+        drawn from the :meth:`generator` of the name.
 
         >>> M = Model(ar={"p": True})
         >>> assert M.array(Box("p")) is True
+        >>> assert Model(seed=0).array(Box("p")).shape == (1, )
         """
-        return self.ar[box.name]
+        if box.name in self.ar:
+            return self.ar[box.name]
+        size = reduce(operator.mul, (
+            self.dim(wire.name) for wire in (box.dom @ box.cod).inside), 1)
+        return self.generator(box.name).integers(2, size=size) == 1
 
     @staticmethod
     def reading(diagram: Diagram) -> Tensor:
         """
-        The reading of a diagram in a model where every wire has two
-        elements and every box, inside a cut or not, truth values drawn
-        from a generator seeded by its name: two diagrams with the same
-        boxes are read in the same model, so that the entailments of the
-        free categories, which have no order of their own, are compared by
-        inclusion there, e.g. :meth:`Assertion.erasure`.
+        The reading of a diagram in the model of seed 0, where every wire
+        and box not given is drawn by name, inside a cut or not: two
+        diagrams with the same boxes are read in the same model, so that the
+        entailments of the free categories, which have no order of their
+        own, are compared by inclusion there, e.g. :meth:`Assertion.erasure`.
 
         >>> p = Box("p")
         >>> assert Model.reading(p) == Model.reading(~~p)
         >>> assert Model.reading(p & ~p) <= Model.reading(Id())
         """
-        def boxes(term):
-            for box in term.boxes:
-                yield box
-                for arg in getattr(box, "args", ()):
-                    yield from boxes(arg)
-        model = Model()
-        for box in boxes(diagram):
-            model.ob.update({w.name: 2 for w in (box.dom @ box.cod).inside})
-            size = 2 ** len((box.dom @ box.cod).inside)
-            model.ar[box.name] = numpy.random.default_rng(
-                zlib.crc32(box.name.encode())).integers(2, size=size) == 1
-        return model(diagram)
+        return Model(seed=0)(diagram)
 
     def __call__(self, diagram: Diagram) -> Tensor:
         if not isinstance(diagram, (Assertion, Denial)):

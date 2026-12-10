@@ -39,17 +39,18 @@ def test_model():
 
 
 def test_axioms_hold():
-    from random import Random
-    random, models = Random(0), []
-    for n in (1, 2, 3):
-        for _ in range(3):
-            models.append(Model(ob={"x": n}, ar={
-                name: [random.random() < .5 for _ in range(n * n)]
-                for name in BOXES}))
-    assert len(Model.axioms) == 70
+    assert len(Model.axioms) == len(NPR) + 4
     for law in Model.axioms.values():
-        for model in models:
-            assert law(model=model), (law.name, model)
+        for seed in range(9):
+            assert law(model=Model(seed=seed)), (law.name, seed)
+
+
+def test_axioms_reversed_fail():
+    from discopy.testable import Inequation
+    for region in (Assertion, Denial):
+        instance = region.copy_naturality.canonical()
+        assert not all(Inequation(*map(Model(seed=seed), instance.terms[::-1]))
+                       for seed in range(9))
 
 
 def test_rotated_cut():
