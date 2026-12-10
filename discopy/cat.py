@@ -1867,7 +1867,7 @@ which JSON cannot hold.
                 else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
-        if not issubclass(self.dom, Arrow) and not isinstance(other, Arrow):
+        if not issubclass(self.dom, Arrow):
             if issubclass(self.dom, Functor):
                 return self.ob_map[other] if isinstance(other, type)\
                     else self.ar_map[other]
@@ -1875,7 +1875,8 @@ which JSON cannot hold.
                 return self.ar_map[other]
             if isinstance(other, get_origin(self.dom.ob)):
                 return self.ob_map[other]
-        assert_isinstance(other, self.dom)
+            assert_isinstance(other, self.dom)
+        assert_isinstance(other, Arrow)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
             result = result >> self(box)

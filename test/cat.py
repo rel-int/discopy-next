@@ -1273,6 +1273,10 @@ def test_Functor_non_free_domain():
         lambda o: o, lambda box: (seen.append(box), box)[1],
         dom=linear.cat.Arrow, cod=linear.cat.Arrow)
     assert G(u >> v) == u >> v and seen == [u, v]
+    assert Functor(lambda o: o, lambda box: box, dom=Box)(Id(Ob("x")))\
+        == Id(Ob("x"))
     with raises(TypeError):
         F("not a matrix")
+    with raises(TypeError):
+        F(Id(Ob("x")))
 
