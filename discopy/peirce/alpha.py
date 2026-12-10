@@ -4,13 +4,13 @@ colours of region, the page :data:`white` and the inside of an odd number of
 cuts :data:`black`, see :cite:t:`BonchiEtAl24`.
 
 A white region is :class:`~discopy.tensor.Tensor` of ``bool`` on the unit
-type: there are no wires, a box ``p`` is a truth value, and composition is
-tensor is conjunction ∧. A black region is the same structure conjugated by
-negation ¬: a black box ``p`` is ¬p, and black composition is black tensor is
-disjunction ∨. A :class:`Cut` is where the colour changes: the diagram inside
-it is the :meth:`Diagram.negative` of the one outside, i.e. the same with its
-colours swapped, so that the complement ``~d`` is the cut of the negative of
-``d``, with the boundary of ``d``.
+type: there are no wires, a box ``p`` is a truth value, and both composition
+and tensor are conjunction ∧. A black region is the same structure conjugated
+by negation ¬: a black box ``p`` is ¬p, and both black composition and black
+tensor are disjunction ∨. A :class:`Cut` is where the colour changes: the
+diagram inside it is the :meth:`Diagram.negative` of the one outside, i.e.
+the same with its colours swapped, so that the complement ``~d`` is the cut
+of the negative of ``d``, with the boundary of ``d``.
 
 Summary
 -------
