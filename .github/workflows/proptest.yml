@@ -59,9 +59,9 @@ jobs:
     - uses: ./.github/actions/setup
       with:
         python-version: "3.14"
-        # The matrix enrols the categories of discopy.optyx, which imports
+        # The matrix enrols the categories of discopy.photonic, which imports
         # cotengra and sympy.
-        groups: dev optyx
+        groups: dev photonic
     - name: Download the example database
       # Pull requests also replay remembered counterexamples, without
       # rewriting the uploaded artifact below. `branch: main` for the reason

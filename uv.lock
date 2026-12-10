@@ -1088,7 +1088,7 @@ notebooks = [
 optimiser = [
     { name = "osqp" },
 ]
-optyx = [
+photonic = [
     { name = "cotengra" },
     { name = "graphix", version = "0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
     { name = "graphix", version = "0.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -1174,7 +1174,7 @@ typst = [
 [package.dev-dependencies]
 all = [
     { name = "coverage" },
-    { name = "discopy", extra = ["docs", "lambek", "notebooks", "optimiser", "optyx", "quantum", "tensor", "typst"] },
+    { name = "discopy", extra = ["docs", "lambek", "notebooks", "optimiser", "photonic", "quantum", "tensor", "typst"] },
     { name = "egglog" },
     { name = "hypothesis" },
     { name = "marimo" },
@@ -1213,8 +1213,8 @@ notebooks = [
 optimiser = [
     { name = "discopy", extra = ["optimiser"] },
 ]
-optyx = [
-    { name = "discopy", extra = ["optyx"] },
+photonic = [
+    { name = "discopy", extra = ["photonic"] },
 ]
 quantum = [
     { name = "discopy", extra = ["quantum"] },
@@ -1229,12 +1229,12 @@ typst = [
 [package.metadata]
 requires-dist = [
     { name = "anywidget", marker = "extra == 'notebooks'" },
-    { name = "cotengra", marker = "extra == 'optyx'" },
+    { name = "cotengra", marker = "extra == 'photonic'" },
     { name = "cotengra", marker = "extra == 'tensor'" },
     { name = "coverage", marker = "extra == 'test'" },
-    { name = "discopy", extras = ["lambek", "notebooks", "optimiser", "optyx", "quantum"], marker = "extra == 'test'" },
-    { name = "discopy", extras = ["notebooks", "optyx"], marker = "extra == 'docs'" },
-    { name = "graphix", marker = "extra == 'optyx'", specifier = ">=0.4" },
+    { name = "discopy", extras = ["lambek", "notebooks", "optimiser", "photonic", "quantum"], marker = "extra == 'test'" },
+    { name = "discopy", extras = ["notebooks", "photonic"], marker = "extra == 'docs'" },
+    { name = "graphix", marker = "extra == 'photonic'", specifier = ">=0.4" },
     { name = "hypothesis", marker = "extra == 'test'" },
     { name = "ipykernel", marker = "extra == 'notebooks'", specifier = "==6.23.*" },
     { name = "ipython", marker = "extra == 'notebooks'" },
@@ -1251,31 +1251,31 @@ requires-dist = [
     { name = "networkx" },
     { name = "nltk", marker = "extra == 'lambek'" },
     { name = "numpy" },
-    { name = "opt-einsum", marker = "extra == 'optyx'" },
+    { name = "opt-einsum", marker = "extra == 'photonic'" },
     { name = "opt-einsum", marker = "extra == 'tensor'" },
     { name = "osqp", marker = "extra == 'optimiser'", specifier = ">=1.1.3" },
     { name = "pennylane", marker = "extra == 'quantum'", specifier = ">=0.45.0" },
     { name = "pennylane-qiskit", marker = "extra == 'quantum'", specifier = ">=0.45.0" },
-    { name = "perceval-quandela", marker = "extra == 'optyx'", specifier = ">=1.3" },
+    { name = "perceval-quandela", marker = "extra == 'photonic'", specifier = ">=1.3" },
     { name = "pillow" },
-    { name = "pylatexenc", marker = "extra == 'optyx'", specifier = ">=2.10" },
+    { name = "pylatexenc", marker = "extra == 'photonic'", specifier = ">=2.10" },
     { name = "pylint", marker = "extra == 'test'" },
     { name = "pyproject-flake8", marker = "extra == 'test'" },
     { name = "pytest", marker = "extra == 'test'" },
     { name = "pytest-xdist", marker = "extra == 'test'" },
-    { name = "pytket", marker = "extra == 'optyx'", specifier = ">=2.6.0" },
+    { name = "pytket", marker = "extra == 'photonic'", specifier = ">=2.6.0" },
     { name = "pytket", marker = "extra == 'quantum'" },
-    { name = "pytket-pyzx", marker = "extra == 'optyx'", specifier = ">=0.36" },
-    { name = "pytket-qiskit", extras = ["aer"], marker = "extra == 'optyx'", specifier = ">=0.68.3" },
-    { name = "pyzx", marker = "extra == 'optyx'", specifier = "==0.10.7" },
+    { name = "pytket-pyzx", marker = "extra == 'photonic'", specifier = ">=0.36" },
+    { name = "pytket-qiskit", extras = ["aer"], marker = "extra == 'photonic'", specifier = ">=0.68.3" },
+    { name = "pyzx", marker = "extra == 'photonic'", specifier = "==0.10.7" },
     { name = "pyzx", marker = "extra == 'quantum'", specifier = "==0.10.7" },
     { name = "qiskit", marker = "extra == 'quantum'" },
     { name = "qiskit-aer", marker = "extra == 'quantum'" },
     { name = "qoolqit", marker = "extra == 'quantum'" },
-    { name = "quimb", marker = "extra == 'optyx'" },
+    { name = "quimb", marker = "extra == 'photonic'" },
     { name = "quimb", marker = "extra == 'quantum'" },
     { name = "quimb", marker = "extra == 'tensor'" },
-    { name = "scipy", marker = "extra == 'optyx'" },
+    { name = "scipy", marker = "extra == 'photonic'" },
     { name = "scipy", marker = "extra == 'quantum'" },
     { name = "seaborn", marker = "extra == 'notebooks'" },
     { name = "spacy", marker = "extra == 'lambek'" },
@@ -1284,7 +1284,7 @@ requires-dist = [
     { name = "sphinxcontrib-bibtex", marker = "extra == 'docs'", specifier = "==2.5.*" },
     { name = "sphinxcontrib-tikz", marker = "extra == 'docs'", specifier = "==0.4.*" },
     { name = "sphinxcontrib-youtube", marker = "extra == 'docs'", specifier = "==1.4.*" },
-    { name = "sympy", marker = "extra == 'optyx'" },
+    { name = "sympy", marker = "extra == 'photonic'" },
     { name = "sympy", marker = "extra == 'quantum'" },
     { name = "tensornetwork", marker = "extra == 'quantum'" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'docs'", index = "https://download.pytorch.org/whl/cpu" },
@@ -1297,7 +1297,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'lambek'" },
     { name = "typst", marker = "extra == 'typst'", specifier = ">=0.15.0" },
 ]
-provides-extras = ["tensor", "quantum", "lambek", "optyx", "test", "notebooks", "docs", "typst", "optimiser"]
+provides-extras = ["tensor", "quantum", "lambek", "photonic", "test", "notebooks", "docs", "typst", "optimiser"]
 
 [package.metadata.requires-dev]
 all = [
@@ -1306,7 +1306,7 @@ all = [
     { name = "discopy", extras = ["lambek"] },
     { name = "discopy", extras = ["notebooks"] },
     { name = "discopy", extras = ["optimiser"] },
-    { name = "discopy", extras = ["optyx"] },
+    { name = "discopy", extras = ["photonic"] },
     { name = "discopy", extras = ["quantum"] },
     { name = "discopy", extras = ["tensor"] },
     { name = "discopy", extras = ["typst"] },
@@ -1340,7 +1340,7 @@ docs = [{ name = "discopy", extras = ["docs"] }]
 lambek = [{ name = "discopy", extras = ["lambek"] }]
 notebooks = [{ name = "discopy", extras = ["notebooks"] }]
 optimiser = [{ name = "discopy", extras = ["optimiser"] }]
-optyx = [{ name = "discopy", extras = ["optyx"] }]
+photonic = [{ name = "discopy", extras = ["photonic"] }]
 quantum = [{ name = "discopy", extras = ["quantum"] }]
 tensor = [{ name = "discopy", extras = ["tensor"] }]
 typst = [{ name = "discopy", extras = ["typst"] }]
