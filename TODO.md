@@ -26,4 +26,5 @@
 - [ ] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`
 - [ ] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited
 - [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
+- [ ] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly
 
