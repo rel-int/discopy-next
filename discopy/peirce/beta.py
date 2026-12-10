@@ -247,8 +247,7 @@ prints it as Lean, the individuals ``E`` being the calculi on diagrams:
 
 >>> from discopy.montague import Lexicon
 >>> formula, = Lexicon().readings(headline)
->>> print(formula.to_lean(ob={
-...     "E": "Calculus S", "(E >> Prop)": "(Calculus S → Prop)"}))
+>>> print(formula.to_lean(ob={"E": "Calculus S"}))
 ∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
 axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
 («first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
@@ -1680,9 +1679,18 @@ class Formula(alpha.Formula, closed.markov.TermBase):
 
         >>> print(Forall(X)(R(Variable("x", X))).to_lean())
         ∀ x0 : X, (R x) x0
+
+        A sort of functions is a Lean function type:
+
+        >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
+        ∃ P : (X → Prop), P x
         """
         def sort(typ):
-            return ob.get(str(typ), alpha.lean_name(str(typ)))
+            if str(typ) in ob:
+                return ob[str(typ)]
+            if typ.is_exp:
+                return f"({sort(typ.exponent)} → {sort(typ.base)})"
+            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
