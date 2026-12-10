@@ -45,6 +45,13 @@ theorem entails_def {n m} (d e : Diagram S n m) :
 theorem eval_neg {n m} (d : Diagram S n m) (xs ys : List M.X) :
     M.eval d.neg xs ys ↔ ¬ M.eval d xs ys := Model.eval_neg d xs ys
 
+/-- A relation slides through a cup as its mirror image: the converse of a
+box is a generator, and this law, with `Equation.converse_cap`, is what ties
+it to the box. -/
+theorem converse_cup {n m} (d : Diagram S n m) :
+    (d ⊗ ids .white m) ⨾ cups .white m ≲ (ids .white n ⊗ d.op) ⨾ cups .white n :=
+  .equation (.converse_cup d)
+
 /-- What NPR derives holds in every model. -/
 theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e :=
   _root_.DisCoLean.Peirce.Beta.soundness h

@@ -259,6 +259,20 @@ theorem eval_starts (n : ℕ) (xs ys : List M.X) :
     M.eval (Diagram.starts .white n) xs ys ↔ ys.length = n ∧ xs = [] := by
   rw [Diagram.starts, eval_op, (isFun_discards n).2]
 
+theorem eval_cups (n : ℕ) (xs ys : List M.X) :
+    M.eval (Diagram.cups .white n) xs ys ↔ ys = [] ∧ ∃ zs, zs.length = n ∧ xs = zs ++ zs := by
+  simp only [Diagram.cups, eval, eval_merges, (isFun_discards n).2]
+  constructor
+  · rintro ⟨zs, hz, ⟨-, rfl⟩, -, rfl⟩; exact ⟨rfl, zs, hz, rfl⟩
+  · rintro ⟨rfl, zs, hz, rfl⟩; exact ⟨zs, hz, ⟨hz, rfl⟩, hz, rfl⟩
+
+theorem eval_caps (n : ℕ) (xs ys : List M.X) :
+    M.eval (Diagram.caps .white n) xs ys ↔ xs = [] ∧ ∃ zs, zs.length = n ∧ ys = zs ++ zs := by
+  simp only [Diagram.caps, eval, eval_starts, (isFun_copies n).2]
+  constructor
+  · rintro ⟨zs, hz, ⟨-, rfl⟩, -, rfl⟩; exact ⟨rfl, zs, hz, rfl⟩
+  · rintro ⟨rfl, zs, hz, rfl⟩; exact ⟨zs, hz, ⟨hz, rfl⟩, hz, rfl⟩
+
 end Model
 
 end DisCoLean.Peirce.Beta

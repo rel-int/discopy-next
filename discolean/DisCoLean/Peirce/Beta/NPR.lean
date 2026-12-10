@@ -9,6 +9,16 @@ white, with the equations of the symmetric monoidal structure the paper
 calls structural congruence (Table 1). `double_cut` and `de_morgan` are
 identities of diagrams here, `Diagram.neg_neg` and `Diagram.de_morgan`.
 
+The paper defines the mirror image of a box by bending its wires (Table 1).
+Here `converse c R` is a generator, as `R[::-1]` is in the Python, and
+`box_unit` alone says only that each of a box and its converse is linear
+adjoint to the cut of the other: reading the converse as a second, unrelated
+box validates every other law, so that `box R ≲ converse R` has no derivation
+for a proposition `R` (commit f7e3292a1 checks this countermodel).
+`converse_cup` and `converse_cap` say what the paper defines: a relation slides
+through a cup or a cap as its mirror image. `discopy.peirce.beta.NPR` has
+neither yet.
+
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
 is how `discopy.peirce.beta` states a law once on `Diagram` and applies it in
@@ -75,6 +85,10 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
   | linear_frobenius_white_black :
       Equation ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .black : Diagram S 3 2))
         ((wire .white ⊗ copy .black : Diagram S 2 3) ⨾ (merge .white ⊗ wire .white : Diagram S 3 2))
+  | converse_cup {n m} (d : Diagram S n m) :
+      Equation ((d ⊗ ids .white m) ⨾ cups .white m) ((ids .white n ⊗ d.op) ⨾ cups .white n)
+  | converse_cap {n m} (d : Diagram S n m) :
+      Equation (caps .white m ⨾ (d.op ⊗ ids .white m)) (caps .white n ⨾ (ids .white n ⊗ d))
 
 /-- The inequations of NPR, each in white: the first entails the second. -/
 inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
@@ -260,6 +274,54 @@ theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
       refine ⟨c' ++ c, by simp; omega, ⟨by simpa [List.take_left' hc'] using h1, by simp,
         by simp [List.drop_left' hc']⟩, by simp; omega, by simp [List.drop_left' hc',
         List.take_left' hc']⟩
+  | converse_cup d =>
+    intro M xs ys hx hy
+    obtain ⟨a, b, rfl, ha, hb⟩ := split hx
+    obtain rfl := List.length_eq_zero_iff.1 hy
+    have l : M.eval ((d ⊗ ids .white _) ⨾ cups .white _) (a ++ b) [] ↔ M.eval d a b := by
+      simp only [eval, eval_cups, (isFun_ids _).2, id, List.take_left' ha, List.drop_left' ha]
+      constructor
+      · rintro ⟨_, -, ⟨h1, -, h2⟩, -, zs, hz, rfl⟩
+        rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+        exact h2 ▸ h1
+      · intro h
+        exact ⟨b ++ b, by simp [hb], ⟨by rwa [List.take_left' hb], hb,
+          by rw [List.drop_left' hb]⟩, trivial, b, hb, rfl⟩
+    have r : M.eval ((ids .white _ ⊗ d.op) ⨾ cups .white _) (a ++ b) [] ↔ M.eval d a b := by
+      simp only [eval, eval_cups, (isFun_ids _).2, id, eval_op, List.take_left' ha,
+        List.drop_left' ha]
+      constructor
+      · rintro ⟨_, -, ⟨⟨-, h1⟩, h2⟩, -, zs, hz, rfl⟩
+        rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+        exact h1 ▸ h2
+      · intro h
+        exact ⟨a ++ a, by simp [ha], ⟨⟨ha, by rw [List.take_left' ha]⟩,
+          by rwa [List.drop_left' ha]⟩, trivial, a, ha, rfl⟩
+    rw [l, r]
+  | converse_cap d =>
+    intro M xs ys hx hy
+    obtain ⟨a, b, rfl, ha, hb⟩ := split hy
+    obtain rfl := List.length_eq_zero_iff.1 hx
+    have l : M.eval (caps .white _ ⨾ (d.op ⊗ ids .white _)) [] (a ++ b) ↔ M.eval d a b := by
+      simp only [eval, eval_caps, (isFun_ids _).2, id, eval_op, List.take_left' ha,
+        List.drop_left' ha]
+      constructor
+      · rintro ⟨_, -, ⟨-, zs, hz, rfl⟩, h1, -, h2⟩
+        rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+        exact h2 ▸ h1
+      · intro h
+        exact ⟨b ++ b, by simp [hb], ⟨trivial, b, hb, rfl⟩, by rwa [List.take_left' hb],
+          by rw [List.drop_left' hb]; exact hb, by rw [List.drop_left' hb]⟩
+    have r : M.eval (caps .white _ ⨾ (ids .white _ ⊗ d)) [] (a ++ b) ↔ M.eval d a b := by
+      simp only [eval, eval_caps, (isFun_ids _).2, id, List.take_left' ha, List.drop_left' ha]
+      constructor
+      · rintro ⟨_, -, ⟨-, zs, hz, rfl⟩, ⟨-, h1⟩, h2⟩
+        rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+        exact h1 ▸ h2
+      · intro h
+        exact ⟨a ++ a, by simp [ha], ⟨trivial, a, ha, rfl⟩, ⟨by rw [List.take_left' ha]; exact ha,
+          by rw [List.take_left' ha]⟩, by rwa [List.drop_left' ha]⟩
+    rw [l, r]
   | swap_involution => npr_auto
   | copy_coassociativity => npr_auto
   | copy_counitality_left => npr_auto

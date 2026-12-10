@@ -150,6 +150,12 @@ def merges (c : Colour) (n : ℕ) : Diagram S (n + n) n := (copies c n).op
 /-- Starting `n` wires, the mirror image of `discards`. -/
 def starts (c : Colour) (n : ℕ) : Diagram S 0 n := (discards c n).op
 
+/-- The cup of `n` wires: two copies of them merged and discarded. -/
+def cups (c : Colour) (n : ℕ) : Diagram S (n + n) 0 := comp c (merges c n) (discards c n)
+
+/-- The cap of `n` wires, the mirror image of `cups`. -/
+def caps (c : Colour) (n : ℕ) : Diagram S 0 (n + n) := comp c (starts c n) (copies c n)
+
 /-- The conjunction of two relations, `d & e`: copy, both, merge. -/
 def conj {n m} (d e : Diagram S n m) : Diagram S n m :=
   copies .white n ⨾ (d ⊗ e) ⨾ merges .white m
