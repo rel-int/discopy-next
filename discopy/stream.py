@@ -114,7 +114,7 @@ from functools import cache
 from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DataflowCategory, DelayCategory, FeedbackCategory,
-    MarkovCategory, Monoid, NamedGeneric, SymmetricCategory)
+    MarkovCategory, Monoid, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -124,7 +124,7 @@ from discopy.utils import (
 
 
 @dataclass
-class Ty[base](NamedGeneric, Monoid):
+class Ty[base](Monoid, TestableGeneric):
     """
     A stream of types from some underlying class `base`.
 
@@ -168,6 +168,17 @@ class Ty[base](NamedGeneric, Monoid):
 
     now: base
     _later: Callable[[], Ty[base]] | None = None
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The underlying class of types, so that the property matrix checks
+        the monoid of streams of them.
+
+        >>> from discopy import symmetric
+        >>> assert Ty.checked_params() == (symmetric.Ty, )
+        """
+        return (cls.base, )
 
     @classmethod
     def Equation(cls, *terms: Ty) -> testable.Equation:
