@@ -1969,6 +1969,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         checked = {
             generic[param] for generic in TestableGeneric.subclasses()[1:]
             if "__is_named_generic__" not in vars(generic)
+            and not is_subscripted(generic)
             for param in generic.checked_params()}
         return tuple(sorted((
             testable for testable in cls.subclasses()
