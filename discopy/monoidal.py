@@ -3500,9 +3500,15 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             return {}
         box, result = type(self).construct(self.fields()), {}
         for attr, default in BOX_DRAWING_ATTRIBUTES.items():
-            expected = vars(box)[attr] if attr in vars(box) else default(box)
+            if attr in vars(box):
+                expected = vars(box)[attr]
+            else:
+                try:
+                    expected = default(box)
+                except TypeError:  # e.g. the width of a symbolic name
+                    expected = None
             value = vars(self).get(attr, expected)
-            if not same(expected, value):
+            if attr in vars(self) and not same(expected, value):
                 result[attr] = value
             vars(box)[attr] = value
         return result
