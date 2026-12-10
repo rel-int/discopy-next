@@ -92,6 +92,41 @@ structure DaggerCategory.Laws (cat : DaggerCategory Ob Hom) : Prop extends toCat
 structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_dagger : ∀ (f : Hom), map (cat.dagger f) = cat'.dagger (map f)
 
+/-- `discopy.abc.Precategory`: A precategory is a `Category` whose objects are the arrows of a category `C0`, the cells one dimension down, with a method `whisker` that composes a cell `above` and `below` each of its arrows, with no interchange law: an `n`-precategory `ForestMimram22`, of which a sesquicategory `Street96` is the case `n = 2`. -/
+structure Precategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+  whiskerAbove : Hom → Ob → Hom
+  whiskerBelow : Hom → Ob → Hom
+  compOb : Ob → Ob → Ob
+
+/-- Whiskering above is a functor. -/
+def Precategory.above_whiskering (cat : Precategory Ob Hom) : Prop :=
+  ∀ (X A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerAbove (cat.comp f g) X = cat.comp (cat.whiskerAbove f X) (cat.whiskerAbove g X)
+
+/-- Whiskering below is a functor. -/
+def Precategory.below_whiskering (cat : Precategory Ob Hom) : Prop :=
+  ∀ (A B C X : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.whiskerBelow (cat.comp f g) X = cat.comp (cat.whiskerBelow f X) (cat.whiskerBelow g X)
+
+/-- Whiskering above then below is whiskering below then above. -/
+def Precategory.whisker_associativity (cat : Precategory Ob Hom) : Prop :=
+  ∀ (X A B Y : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerBelow (cat.whiskerAbove f X) Y = cat.whiskerAbove (cat.whiskerBelow f Y) X
+
+/-- Whiskering above twice is whiskering by the composite. -/
+def Precategory.whisker_composition (cat : Precategory Ob Hom) : Prop :=
+  ∀ (X Y A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerAbove (cat.whiskerAbove f Y) X = cat.whiskerAbove f (cat.compOb X Y)
+
+/-- The laws of `Precategory`. -/
+structure Precategory.Laws (cat : Precategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  above_whiskering : cat.above_whiskering
+  below_whiskering : cat.below_whiskering
+  whisker_associativity : cat.whisker_associativity
+  whisker_composition : cat.whisker_composition
+
+/-- A functor of `Precategory`: it preserves each of its operations. -/
+structure Precategory.Functor (cat : Precategory Ob Hom) (cat' : Precategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_whiskerAbove : ∀ (f : Hom) (X : Ob), map (cat.whiskerAbove f X) = cat'.whiskerAbove (map f) (ob X)
+  map_whiskerBelow : ∀ (f : Hom) (X : Ob), map (cat.whiskerBelow f X) = cat'.whiskerBelow (map f) (ob X)
+  ob_compOb : ∀ (X Y : Ob), ob (cat.compOb X Y) = cat'.compOb (ob X) (ob Y)
+
 /-- `discopy.abc.ColouredMonoid`: A coloured monoid is a category whose sequential composition `then` is given by a monoidal `tensor`, with the objects `C0` (its colours) as the boundaries of its morphisms. -/
 structure ColouredMonoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   tensor : Hom → Hom → Hom

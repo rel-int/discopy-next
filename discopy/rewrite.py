@@ -15,7 +15,8 @@ where every hole is filled by a :class:`Step`, a generating 2-cell, e.g. an
 a box through a braid. Each step
 of a layer happens at once, so that a rewrite can rewrite in parallel.
 
-Rewrites form a sesquicategory :cite:p:`Street96`: they compose vertically
+Rewrites form a precategory :cite:p:`ForestMimram22`, see
+:class:`~discopy.abc.Precategory`: they compose vertically
 with ``>>``, as in :mod:`~discopy.cat`, and they are whiskered by diagrams
 (:meth:`Rewrite.whisker`) and tensored (:meth:`Rewrite.tensor`), but they do
 not satisfy the interchange law of a 2-category. Their equality is strict:
@@ -23,6 +24,14 @@ two rewrites are equal when their layers are, so the two orders in which two
 steps can happen one after the other differ, as do both and doing them at
 once. The axioms of the free monoidal 2-category, e.g. the naturality of the
 interchanger, are not checked.
+
+The construction iterates: the objects of ``Rewrite[Rewrite[Diagram]]`` are
+rewrites and its arrows rewrites of rewrites, e.g. a 4-cell between the two
+interchangers of two scalars, whose layers are rewrites with holes filled by
+a :class:`Functor` of rewrites, see :meth:`Layer.fill`, and whiskered by
+cells of every lower dimension. The equation of the cells of a precategory is
+a cell one dimension up, an :class:`Equation`, which the laws of
+:class:`~discopy.abc.Precategory` return.
 
 Drawing a rewrite is a pseudofunctor into animations, see
 :meth:`Rewrite.to_gif`: the frame of a layer at time ``t`` is the drawing of
@@ -43,6 +52,7 @@ Summary
     Rewrite
     Layer
     Step
+    Equation
     Functor
 
 Example
@@ -87,16 +97,42 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from discopy import cat, messages
+from discopy import abc, cat, messages
 from discopy.drawing import Drawing, tweened, to_gif
-from discopy.testable import TestableGeneric
+from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
-    AxiomError, assert_isinstance, classproperty, category)
+    AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
     import sympy
 
     from discopy import monoidal
+
+
+class Parallel[category](NamedGeneric):
+    """
+    The cells of a ``category`` in one hom, from and to its
+    :meth:`boundary`, which the property matrix draws the objects of a law of
+    rewrites from, see :meth:`Rewrite.typeparams`: a step goes between
+    parallel cells only, and objects drawn each with its own boundary are
+    seldom parallel.
+
+    >>> from discopy.monoidal import Diagram, Ty
+    >>> assert Parallel[Diagram].boundary() == Ty("x")
+    >>> assert Parallel[Rewrite[Diagram]].boundary() == Diagram.id(Ty("x"))
+    """
+    @classmethod
+    def boundary(cls):
+        """ The object named ``x``, or the identity on the boundary of the
+        cells one dimension down for a category of rewrites. """
+        if issubclass(cls.category, Rewrite):
+            return cls.category.ob.id(Parallel[cls.category.ob].boundary())
+        return cls.category.ob("x")
+
+    @classmethod
+    def strategy(cls):
+        """ The cells of the category from and to the :meth:`boundary`. """
+        return cls.category.strategy(dom=cls.boundary(), cod=cls.boundary())
 
 
 class Layer[category](cat.Box, TestableGeneric):
@@ -194,8 +230,9 @@ class Layer[category](cat.Box, TestableGeneric):
         """
         The context with each hole replaced by ``side`` of its step: the
         image of the context by its ``Functor``, a
-        :class:`~discopy.monoidal.Functor` when it is a diagram and a
-        :class:`Functor` of rewrites when it is a rewrite, i.e. when the
+        :class:`monoidal.Functor <discopy.monoidal.Functor>` when it is a
+        diagram and a :class:`rewrite.Functor <Functor>` when it is a
+        rewrite, i.e. when the
         layer is a cell of dimension four or more.
 
         Parameters:
@@ -389,7 +426,7 @@ class Layer[category](cat.Box, TestableGeneric):
 
 
 @category
-class Rewrite[category](cat.Arrow, TestableGeneric):
+class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     """
     A rewrite of diagrams of the ``category`` is a sequence of composable
     :class:`Layer` from a diagram ``dom`` to a diagram ``cod``. Each level
@@ -418,6 +455,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     """
     ob = classproperty(lambda cls: cls.category)
     Layer = classproperty(lambda cls: Layer[cls.category])
+    str_transparency = Serialisable.str_transparency.failing(
+        "the string of a rewrite does not read back, see next#1047")
     Box = classproperty(lambda cls: Step[cls.category])
 
     @classmethod
@@ -429,15 +468,69 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     @classmethod
     def checked_params(cls) -> tuple:
         """
-        None: the property matrix does not check rewrites yet, since a step
-        goes between parallel diagrams only and the matrix draws each object
-        of a law with its own boundary, not from one hom.
+        The rewrites the property matrix checks: those of monoidal diagrams,
+        the 3-cells, and the rewrites of those, the 4-cells, so that it
+        checks the laws of :class:`~discopy.abc.Precategory` in two
+        dimensions with the same code.
 
         >>> from discopy.testable import Testable
         >>> from discopy.monoidal import Diagram
-        >>> assert Rewrite[Diagram] not in Testable.enrolled()
+        >>> assert Rewrite[Rewrite[Diagram]] in Testable.enrolled()
         """
-        return ()
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy import monoidal
+        return (monoidal.Diagram, Rewrite[monoidal.Diagram])
+
+    @classmethod
+    def typeparams(cls) -> tuple[type, type]:
+        """
+        The cells one dimension down, in one hom, see :class:`Parallel`,
+        and the rewrites: a step goes between parallel cells only, so the
+        property matrix draws every object of a law in the same hom.
+
+        >>> from discopy.monoidal import Diagram, Ty
+        >>> assert Rewrite[Diagram].typeparams()[0].boundary() == Ty("x")
+        """
+        return Parallel[cls.category], cls
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        The rewrites the rules of a precategory derive from free steps,
+        see :meth:`~discopy.cat.Arrow.search`, between the cells ``dom``
+        and ``cod`` when given, else from one hom, see :class:`Parallel`.
+        """
+        from hypothesis import strategies as st
+
+        cells = Parallel[cls.category].strategy()
+        dom, cod = params.pop("dom", None), params.pop("cod", None)
+        return st.tuples(
+            cells if dom is None else st.just(dom),
+            cells if cod is None else st.just(cod)).flatmap(
+                lambda boundary: cls.search(
+                    dom=boundary[0], cod=boundary[1], **params))
+
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None, **_):
+        """ Free steps from ``dom`` to ``cod``, named by identifiers. """
+        from hypothesis import strategies as st
+
+        return st.uuids().map(lambda uuid: Step(f"s_{uuid.hex}", dom, cod))
+
+    @classmethod
+    def Equation(cls, *terms, **params) -> cat.Equation:
+        """
+        The equation of the cells of a precategory is a cell one dimension
+        up, see :class:`Equation`.
+
+        >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> left, right = Interchange(s0, s1, left=True), Interchange(s0, s1)
+        >>> eh = Rewrite.Equation(left, right, name="eh")
+        >>> assert (eh.dom, eh.cod) == (left, right) and not eh
+        """
+        return Equation[cls](  # ty: ignore[invalid-type-form]
+            *terms, **params)
 
     @property
     def generator(self) -> cat.Box | None:
@@ -869,3 +962,68 @@ h: X -> X @ X instead.
             t : The fraction of the way, from ``0`` to ``1``.
         """
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+
+
+class Equation[category](cat.Equation, Rewrite):
+    """
+    An equation of the cells of a ``category`` of rewrites, its
+    :meth:`~discopy.abc.Category.Equation`, is a cell one dimension up: the
+    rewrite of a step named after the equation from each term to the next,
+    the symbol between them if it has no name. It is still an equation:
+    ``bool`` says whether its terms are equal, up to ``up_to``, i.e. whether
+    each step is between equal cells, and it is equal to another equation
+    with the same terms, symbols, name and ``up_to``, see
+    :class:`~discopy.testable.Equation`.
+
+    Parameters:
+        terms : The parallel cells of the equation.
+        symbol : The symbol between each pair of terms.
+        symbols : The symbols between each pair of consecutive terms.
+        up_to : The function up to which ``bool`` compares the terms.
+        name : The name of the equation, and of each of its steps.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Interchange, Ty
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> left, right = Interchange(s0, s1, left=True), Interchange(s0, s1)
+    >>> eh = Equation(left, right, left, name="eh")
+    >>> print(eh, "|", eh.inside[0])
+    Equation(Interchange(s0, s1, left=True), Interchange(s0, s1), \
+Interchange(s0, s1, left=True), name='eh') | eh
+    >>> assert isinstance(eh, Rewrite[type(left).ar]) and len(eh.inside) == 2
+    >>> assert eh.dom == eh.cod == left and not eh
+    >>> assert Equation(left, left)
+    """
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The rewrites of the category, of which an equation is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Equation.levels(Diagram) == (Rewrite[Diagram], )
+        """
+        return (Rewrite[C], )
+
+    def __new__(cls, *terms, **_):
+        return object.__new__(
+            cls if cls.category is not None else cls[terms[0].ar])
+
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
+                 name: str | None = None):
+        cat.Equation.__init__(self, *terms, symbol=symbol, symbols=symbols,
+                              up_to=up_to, name=name)
+        steps = [Step(symbol if name is None else name, left, right)
+                 for symbol, left, right in zip(
+                     self.symbols, self.terms, self.terms[1:])]
+        Rewrite.__init__(
+            self, tuple(layer for step in steps for layer in step.inside),
+            self.terms[0], self.terms[-1], _scan=False)
+
+    __eq__, __hash__ = cat.Equation.__eq__, cat.Equation.__hash__
+    __repr__ = cat.Equation.__repr__
+
+    def __str__(self):
+        return "Equation" + cat.Equation.__str__(self).removeprefix(
+            type(self).__name__)

@@ -29,6 +29,7 @@ Summary
 
     Category
     DaggerCategory
+    Precategory
     ColouredMonoid
     Monoid
     Groupoid
@@ -100,7 +101,7 @@ from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Times, Under, Unit, Var, axiom, rule)
+    Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -293,6 +294,74 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
         """ The dagger reverses composition. """
         return cls.Equation(
             f.then(g).dagger(), g.dagger().then(f.dagger()))
+
+
+class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
+    """
+    A precategory is a :class:`Category` whose objects are the arrows of a
+    category ``C0``, the cells one dimension down, with a method
+    :code:`whisker` that composes a cell ``above`` and ``below`` each of its
+    arrows, with no interchange law: an :math:`n`-precategory
+    :cite:p:`ForestMimram22`, of which a sesquicategory :cite:p:`Street96`
+    is the case :math:`n = 2`. Its arrows are the :math:`n`-cells, and its
+    :meth:`~Category.Equation` gives an :math:`(n + 1)`-cell between them,
+    a :class:`~discopy.rewrite.Equation`, so that the rewrites of a
+    precategory are again one, e.g.
+    ``Rewrite[Rewrite[Diagram]]``.
+
+    Whiskering is a functor on each side, see :meth:`above_whiskering` and
+    :meth:`below_whiskering`, it is associative, see
+    :meth:`whisker_associativity`, and whiskering twice on one side is
+    whiskering once by the composite, see :meth:`whisker_composition`. Two
+    arrows whiskered by each other, one above and one below, are not
+    composed in either order: that is the interchange law, which does not
+    hold.
+    """
+    @abstractmethod
+    def whisker(self, *, above: C0 | None = None,
+                below: C0 | None = None) -> C1:
+        """
+        The arrow in the context ``above >> - >> below``, to be instantiated.
+
+        Parameters:
+            above : The cell one dimension down composed above, if any.
+            below : The cell one dimension down composed below, if any.
+        """
+
+    @axiom
+    def above_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, Then[X, A], Then[X, C]]]:
+        """ Whiskering above is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(above=x),
+            f.whisker(above=x).then(g.whisker(above=x)))
+
+    @axiom
+    def below_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Then[A, X], Then[C, X]]]:
+        """ Whiskering below is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(below=x),
+            f.whisker(below=x).then(g.whisker(below=x)))
+
+    @axiom
+    def whisker_associativity[X: Obj[C0], A: Obj[C0], B: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, B, Y]]]:
+        """ Whiskering above then below is whiskering below then above. """
+        return cls.Equation(
+            f.whisker(above=x).whisker(below=y),
+            f.whisker(below=y).whisker(above=x))
+
+    @axiom
+    def whisker_composition[X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Then[X, Y, A], Then[X, Y, B]]]:
+        """ Whiskering above twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(above=y).whisker(above=x), f.whisker(above=x >> y))
 
 
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
