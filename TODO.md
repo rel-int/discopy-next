@@ -7,7 +7,7 @@
 > Do the work yourself and do not start another thread. When it is done, reply to thread T-01a26175-0cf8-7430-bc5a-469bce85fd1f with the pull request and a rendered example.
 
 - [x] Split Rewrite.frames into continuous moves, one function of time per layer and per laxator, which frames samples
-- [ ] Drawing.to_manim: a drawing as a manim mobject, drawn by DisCoPy's own backend
+- [WIP] @T-9c3e1991-2026-12-10 22:27 Drawing.to_manim: a drawing as a manim mobject, drawn by DisCoPy's own backend
 - [ ] Rewrite.to_manim: an animation that plays each move continuously, with a doctest and tests
 - [ ] manim as an optional extra in all, its build dependencies installed by CI, the library importing without it
 - [ ] Say whether interaction.Rewriter fits: it has no frames to play
