@@ -1615,6 +1615,16 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
     >>> assert list(F.ar_map.mapping) == [f]
     >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
+
+    A functor whose domain is :class:`Functor`, i.e. the category of
+    categories, sends a category, i.e. a class, by :code:`ob_map` and
+    anything else, e.g. a functor, by :code:`ar_map`. A functor into it, i.e.
+    an indexed category sending each object to a category and each box to a
+    functor, then composes with one.
+
+    >>> I = Functor({X: Arrow, Y: Arrow}, {f: Functor.id()}, cod=Functor)
+    >>> Same = Functor(lambda C: C, lambda F: F, dom=Functor, cod=Functor)
+    >>> assert Same(Arrow) is Arrow and (I >> Same)(f) == Functor.id()
     """
     ob = type[Category]
     dom: type[Any] = Arrow
@@ -1851,6 +1861,9 @@ which JSON cannot hold.
                 else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
+        if issubclass(self.dom, Functor) and not isinstance(other, Arrow):
+            return self.ob_map[other] if isinstance(other, type)\
+                else self.ar_map[other]
         assert_isinstance(other, Arrow)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
