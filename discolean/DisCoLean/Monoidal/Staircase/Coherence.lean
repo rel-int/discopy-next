@@ -2,20 +2,17 @@ import DisCoLean.ABC
 import DisCoLean.Monoidal.Staircase.Functor
 
 /-!
-# Staircases are a model of `ABC.monoidal`
+# Staircases are an `ABC.PremonoidalCategory`
 
-`DisCoLean.ABC.monoidal` is the theory of `monoidal.Diagram` on the nose: the
-laws of `abc.MonoidalCategory` but bifunctoriality, which the Python declares
-broken for `==`. `toABC` makes a strict premonoidal category, e.g. the
-staircases of `Staircase.Diagram`, a model of it, with the tensor of two
-morphisms the first one first.
+`DisCoLean.ABC.PremonoidalCategory` is the theory of `monoidal.Diagram` on
+the nose: the laws of `abc.MonoidalCategory` but bifunctoriality, which the
+Python declares broken for `==`. `toABC` makes a strict premonoidal category,
+e.g. the staircases of `Staircase.Diagram`, a structure of it with `=` as
+its relation, the tensor of two morphisms the first one first. Its objects
+are a monoid, i.e. a `ColouredMonoid` with one colour.
 -/
 
 universe u v
-
-/-- Equality: the laws here hold on the nose, so `≈` is `=`. -/
-local instance (priority := low) onTheNose {α : Sort _} : Setoid α :=
-  ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
 
 namespace DisCoLean.Monoidal.StrictPremonoidal
 
@@ -62,11 +59,29 @@ theorem tensorHom_assoc (f g h : C.Hom) :
     C.tensorHom_eq g h, C.whiskerLeft_comp _ _ _ (C.composable_tensorHom g h),
     C.assoc _ _ _ first second]
 
-/-- A strict premonoidal category as an `abc.MonoidalCategory`, the tensor
-of morphisms `f ⋉ dom g` then `cod f ⋊ g`. -/
-def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
-  dom := C.dom
-  cod := C.cod
+/-- The objects of a strict premonoidal category are a monoid, compared
+with `=`. -/
+instance colouredMonoid : DisCoLean.ABC.ColouredMonoid Unit C.Ob where
+  Typing _ _ _ := True
+  r := Eq
+  iseqv := ⟨Eq.refl, Eq.symm, Eq.trans⟩
+  id _ := ⟨C.unit, trivial⟩
+  comp X Y := ⟨C.tensor X.val Y.val, trivial⟩
+  tensor X Y := ⟨C.tensor X.val Y.val, trivial⟩
+  unitality X := ⟨C.unit_tensor X.val, (C.tensor_unit X.val).symm⟩
+  associativity X Y Z := C.tensor_assoc X.val Y.val Z.val
+  comp_congruence := @fun _ _ _ _ _ _ _ hX hY => congrArg₂ C.tensor hX hY
+  then_is_tensor _ _ := rfl
+  tensor_congruence := @fun _ _ _ _ _ _ _ hX hY => congrArg₂ C.tensor hX hY
+
+instance onTheNose : DisCoLean.ABC.OnTheNose C.Ob := ⟨id⟩
+
+/-- A strict premonoidal category as an `abc.PremonoidalCategory` with `=` as
+its relation, the tensor of morphisms `f ⋉ dom g` then `cod f ⋊ g`. -/
+@[reducible] def toABC : DisCoLean.ABC.PremonoidalCategory Unit C.Ob C.Hom where
+  Typing f A B := C.dom f = A ∧ C.cod f = B
+  r := Eq
+  iseqv := ⟨Eq.refl, Eq.symm, Eq.trans⟩
   id X := ⟨C.id X, C.dom_id X, C.cod_id X⟩
   comp f g := ⟨C.comp f.val g.val,
     (C.dom_comp _ _ (f.property.2.trans g.property.1.symm)).trans f.property.1,
@@ -74,56 +89,47 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
   tensor f g := ⟨C.tensorHom f.val g.val,
     (C.dom_tensorHom _ _).trans (congrArg₂ C.tensor f.property.1 g.property.1),
     (C.cod_tensorHom _ _).trans (congrArg₂ C.tensor f.property.2 g.property.2)⟩
-  tensorOb := C.tensor
-  unitOb := C.unit
-  tensorOb_assoc := C.tensor_assoc
-  unitOb_tensor := C.unit_tensor
-  tensorOb_unit := C.tensor_unit
-
-/-- A strict premonoidal category has the laws of `monoidal.Diagram`. -/
-theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro A B f
+  unitality := @fun A B f => by
     change C.comp (C.id A) f.val = f.val ∧ f.val = C.comp f.val (C.id B)
     have dom : C.dom f.val = A := f.property.1
     have cod : C.cod f.val = B := f.property.2
     exact ⟨by simpa only [dom] using C.id_comp f.val,
       by simpa only [cod] using (C.comp_id f.val).symm⟩
-  · exact fun _ _ _ _ f g h =>
-      C.assoc f.val g.val h.val (f.property.2.trans g.property.1.symm)
-        (g.property.2.trans h.property.1.symm)
-  · exact fun X Y => (C.id_tensorHom X (C.id Y)).trans (C.whiskerLeft_id X Y)
-  · exact fun _ _ _ _ _ _ f g h => C.tensorHom_assoc f.val g.val h.val
-  · exact fun _ _ f => ⟨(C.id_tensorHom _ f.val).trans (C.unit_whiskerLeft f.val),
-      ((C.tensorHom_id f.val _).trans (C.whiskerRight_unit f.val)).symm⟩
-  · intro X _ _ _ f g
-    show C.tensorHom (C.id X) (C.comp f.val g.val)
-      = C.comp (C.tensorHom (C.id X) f.val) (C.tensorHom (C.id X) g.val)
+  associativity f g h :=
+    C.assoc f.val g.val h.val (f.property.2.trans g.property.1.symm)
+      (g.property.2.trans h.property.1.symm)
+  comp_congruence := @fun _ _ _ _ _ _ _ hf hg => congrArg₂ C.comp hf hg
+  tensor_unitality X Y := (C.id_tensorHom X.val (C.id Y.val)).trans (C.whiskerLeft_id X.val Y.val)
+  tensor_associativity f g h := C.tensorHom_assoc f.val g.val h.val
+  tensor_unit f := ⟨(C.id_tensorHom _ f.val).trans (C.unit_whiskerLeft f.val),
+    ((C.tensorHom_id f.val _).trans (C.whiskerRight_unit f.val)).symm⟩
+  left_whiskering X _ _ _ f g := by
+    show C.tensorHom (C.id X.val) (C.comp f.val g.val)
+      = C.comp (C.tensorHom (C.id X.val) f.val) (C.tensorHom (C.id X.val) g.val)
     rw [C.id_tensorHom, C.id_tensorHom, C.id_tensorHom,
       C.whiskerLeft_comp _ _ _ (f.property.2.trans g.property.1.symm)]
-  · intro X _ _ _ f g
-    show C.tensorHom (C.comp f.val g.val) (C.id X)
-      = C.comp (C.tensorHom f.val (C.id X)) (C.tensorHom g.val (C.id X))
+  right_whiskering X _ _ _ f g := by
+    show C.tensorHom (C.comp f.val g.val) (C.id X.val)
+      = C.comp (C.tensorHom f.val (C.id X.val)) (C.tensorHom g.val (C.id X.val))
     rw [C.tensorHom_id, C.tensorHom_id, C.tensorHom_id,
       C.comp_whiskerRight _ _ _ (f.property.2.trans g.property.1.symm)]
-  · intro A B D E f g
-    show C.tensorHom f.val g.val = C.comp (C.tensorHom f.val (C.id D))
-      (C.tensorHom (C.id B) g.val)
-    have cod : C.cod f.val = B := f.property.2
-    have dom : C.dom g.val = D := g.property.1
+  tensor_whiskering := @fun _ _ _ A B D E f g => by
+    show C.tensorHom f.val g.val = C.comp (C.tensorHom f.val (C.id D.val))
+      (C.tensorHom (C.id B.val) g.val)
+    have cod : C.cod f.val = B.val := f.property.2
+    have dom : C.dom g.val = D.val := g.property.1
     simpa only [C.tensorHom_id, C.id_tensorHom, dom, cod] using C.tensorHom_eq f.val g.val
+  tensor_congruence := @fun _ _ _ _ _ _ _ _ _ _ _ hf hg => congrArg₂ C.tensorHom hf hg
 
 end DisCoLean.Monoidal.StrictPremonoidal
 
 namespace DisCoLean.Monoidal.Staircase.Diagram
 
-open DisCoLean.ABC
-open CategoryTheory.ArrowBoundary (Hom)
-
 variable (S : Signature) [DecidableEq S.Ob]
 
-/-- Diagram(S) has the laws of `monoidal.Diagram`. -/
-theorem monoidal : DisCoLean.ABC.monoidal (premonoidal S).toABC :=
-  (premonoidal S).toABC_monoidal
+/-- Diagram(S) has the laws of `monoidal.Diagram`, those of
+`abc.PremonoidalCategory`, on the nose. -/
+abbrev monoidal : DisCoLean.ABC.PremonoidalCategory Unit (premonoidal S).Ob (premonoidal S).Hom :=
+  (premonoidal S).toABC
 
 end DisCoLean.Monoidal.Staircase.Diagram
