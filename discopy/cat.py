@@ -1503,6 +1503,16 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
+    def __bool__(self):
+        """
+        A sum is false when it is the zero arrow, i.e. it has no terms: it is
+        one box, not the sequence of its terms, which :attr:`terms` gives.
+
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> assert f + f and not Sum((), f.dom, f.cod)
+        """
+        return bool(self.terms)
+
     @unbiased
     def then(self, other):
         assert_iscomposable(self, other)
