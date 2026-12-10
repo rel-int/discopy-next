@@ -241,6 +241,18 @@ theorem sliding_from_cup_and_cap (D : CompactSemicategory) (X Y M N : D.pos.Ob)
   ⟨D.cup_sliding Y M N k dom_k cod_k, D.cap_sliding X M N k dom_k cod_k,
     D.sliding_of_cup_cap X Y M N f k dom_f cod_f dom_k cod_k⟩
 
+/-- The joining of the feedback is the cup and the cap of a tensor: the two
+loops are equal with no use of the joining law of the positive category. A
+broken definition would have a cup or a cap that is not monoidal. -/
+theorem joining_from_cup_and_cap (D : CompactSemicategory) (X Y M N : D.pos.Ob)
+    (f : D.pos.Hom)
+    (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb (D.pos.tensor M N)))
+    (cod_f : D.pos.cod f = D.pos.tensor Y (D.pos.tensor M N)) :
+    D.eqv (D.posHom (D.pos.feedback X Y (D.pos.tensor M N) f))
+      (D.posHom (D.pos.feedback X Y M
+        (D.pos.feedback (D.pos.tensor X (D.pos.delayOb M)) (D.pos.tensor Y M) N f))) :=
+  D.joining_of_cup_cap X Y M N f dom_f cod_f
+
 /-- Every pair of objects has an identity, that of the positive object
 whiskered by the negative one: it is a unit for every term from the pair and
 for every term to it. The equations ask for one on a positive and on a

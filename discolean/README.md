@@ -94,7 +94,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Identity.lean`](DisCoLean/Feedback/Identity.lean) | every pair of objects has an identity: the terms are a category |
 | [`DisCoLean/Feedback/Semicategory.lean`](DisCoLean/Feedback/Semicategory.lean) | strict premonoidal and monoidal semicategories: whiskering by an object in place of the tensor with an identity |
-| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
+| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap, and its joining the cup and the cap of a tensor |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Feedback/Delayed.lean`](DisCoLean/Feedback/Delayed.lean) | symmetric categories with a delay: what a symmetric feedback category is before its feedback |
 | [`DisCoLean/Feedback/Symmetric.lean`](DisCoLean/Feedback/Symmetric.lean) | symmetric feedback categories: a symmetry the delay preserves, and a feedback whiskered on the right |
@@ -468,6 +468,45 @@ preserves composition; that the Int maps into the terms of the previous
 section; that no pair has an identity, which needs a feedback category with
 no morphism from the delay of an object to it; and that sliding, joining and
 the delay do not follow from the other laws.
+
+### With negatives, or without
+
+There are two definitions in this directory, and they are not the same
+structure.
+
+`CompactSemicategory` has a feedback category of positives and the opposite
+of one for its negatives, a feedforward category: a category whose opposite
+is a feedback category, i.e. with an operator from `X ⊗ M ⟶ Y ⊗ ∂M` to
+`X ⟶ Y` and the laws of Katis, Sabadini and Walters (2002), with the delay of
+Di Lavore, de Felice and Román (2022), read backwards. No source names it. A
+morphism `k : N ⟶ M` has a negative `k* : M* ⟶ N*`, that of its half-delay,
+both legs of the hexagon are morphisms, and the cup and the cap are
+dinatural (`cup_nat`, `cap_nat`). Then:
+
+- sliding follows from the two dinaturalities (`sliding_from_cup_and_cap`)
+  and joining from the cup and the cap of a tensor
+  (`joining_from_cup_and_cap`); that the delay preserves the feedback does
+  not, and is asked of the half-delays;
+- the free one on a feedback category is its terms, a formal opposite then
+  cups and caps (`free_exists`, `free_unique`), and the inclusion is faithful
+  and full (`inclusion_faithful`, `inclusion_full`): a term between positive
+  objects may pass through negatives, and running it removes them all;
+- the free one is a category: every pair of its objects has an identity
+  (`terms_have_identities`), and the cap then the cup is not one but the wait
+  from an object to its delay;
+- the Int composed by feedback is not a model, its negative morphisms being
+  delayed (`int_negative`), and nothing says the objects of a model are
+  pairs: they are by definition.
+
+`AbstractCompact` has no negative morphism but those of the Int. Its bends
+are bijections, its morphisms are those of the feedback category, the pairs
+are a theorem and the Int is the free one; its cup and its cap are not
+dinatural, and sliding and joining are asked of the loop.
+
+Not proved: that the second maps into the first, a morphism
+`A ⊗ ∂B' ⟶ B ⊗ A'` bent by a cap and a cup, onto the terms whose negative
+inputs all pass a cap; and a description of the morphisms of the first
+between two pairs, which are not single morphisms of the feedback category.
 
 ## Planar double-pushout rewriting is sound
 
