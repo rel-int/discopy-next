@@ -15,9 +15,11 @@ objects has an identity, so that the terms are a category. Strict
 monoidal semicategories are defined with whiskerings in place of the tensor
 with an identity. The Int of a symmetric feedback category, composed by
 feedback, is a semicategory in which the feedback category is the full
-subcategory of positive objects. It is a compact semicategory in an abstract
-sense, with no assumption on the objects, every one of which contains it, and
-the free one on the feedback category. The
+subcategory of positive objects. A compact semicategory is stated over a
+symmetric category with a delay, with no assumption on its objects and no
+feedback: its loop is a feedback with every law of one, the Int is a compact
+semicategory, every one contains the Int of the feedback it makes, and the
+Int is the free one on a feedback category. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -384,23 +386,28 @@ theorem int_feedback_is_composition (X Y M : S.Ob) (f : S.Hom)
 
 /-! ## Compact semicategories, abstractly: definitions -/
 
-variable (D : AbstractCompact S)
+end Int
 
-/-- In a compact semicategory over `S` the object `ob A B` is read `A ⊗ B*`,
-and the two bends are bijections: a morphism from `ob (A ⊗ ∂M) B` to
-`ob A' I` bends into one from `ob A B` to `ob A' M`, and every morphism
-between the latter is the bend of one; a morphism from `ob A I` to
-`ob (M ⊗ A') B'` bends into one from `ob A M` to `ob A' B'`, and likewise. -/
-theorem compact_bends_def (A M B A' B' : S.Ob) (t : D.Hom) :
-    (D.dom t = D.ob (S.tensor A (S.delayOb M)) B → D.cod t = D.ob A' S.unit →
+section Compact
+
+variable {Q : SymmetricDelay} (D : AbstractCompact Q)
+
+/-- In a compact semicategory over `Q`, a symmetric category with a delay and
+no feedback, the object `ob A B` is read `A ⊗ B*`, and the two bends are
+bijections: a morphism from `ob (A ⊗ ∂M) B` to `ob A' I` bends into one from
+`ob A B` to `ob A' M`, and every morphism between the latter is the bend of
+one; a morphism from `ob A I` to `ob (M ⊗ A') B'` bends into one from
+`ob A M` to `ob A' B'`, and likewise. -/
+theorem compact_bends_def (A M B A' B' : Q.Ob) (t : D.Hom) :
+    (D.dom t = D.ob (Q.tensor A (Q.delayOb M)) B → D.cod t = D.ob A' Q.unit →
       D.dom (D.bendCod A M t) = D.ob A B ∧ D.cod (D.bendCod A M t) = D.ob A' M)
     ∧ (D.dom t = D.ob A B → D.cod t = D.ob A' M → ∃ s,
-      D.dom s = D.ob (S.tensor A (S.delayOb M)) B ∧ D.cod s = D.ob A' S.unit
+      D.dom s = D.ob (Q.tensor A (Q.delayOb M)) B ∧ D.cod s = D.ob A' Q.unit
       ∧ D.bendCod A M s = t)
-    ∧ (D.dom t = D.ob A S.unit → D.cod t = D.ob (S.tensor M A') B' →
+    ∧ (D.dom t = D.ob A Q.unit → D.cod t = D.ob (Q.tensor M A') B' →
       D.dom (D.bendDom M A' t) = D.ob A M ∧ D.cod (D.bendDom M A' t) = D.ob A' B')
     ∧ (D.dom t = D.ob A M → D.cod t = D.ob A' B' → ∃ s,
-      D.dom s = D.ob A S.unit ∧ D.cod s = D.ob (S.tensor M A') B'
+      D.dom s = D.ob A Q.unit ∧ D.cod s = D.ob (Q.tensor M A') B'
       ∧ D.bendDom M A' s = t) :=
   ⟨fun dom_t cod_t => ⟨D.dom_bendCod A M B A' t dom_t cod_t,
       D.cod_bendCod A M B A' t dom_t cod_t⟩,
@@ -409,23 +416,160 @@ theorem compact_bends_def (A M B A' B' : S.Ob) (t : D.Hom) :
       D.cod_bendDom M A' A B' t dom_t cod_t⟩,
     D.bendDom_surjective M A' A B' t⟩
 
-/-- The axiom that ties the composition to the feedback: a morphism
-`a : X ⊗ ∂M ⟶ Y` with `M` bent into its codomain, then `b : Y ⟶ M ⊗ Z` with
-`M` bent into its domain, is the feedback of `a` then `b` over `M`. -/
-theorem compact_loop_def (X Y Z M : S.Ob) (a b : S.Hom)
-    (dom_a : S.dom a = S.tensor X (S.delayOb M)) (cod_a : S.cod a = Y)
-    (dom_b : S.dom b = Y) (cod_b : S.cod b = S.tensor M Z) :
-    D.comp (D.bendCod X M (D.pos a)) (D.bendDom M Z (D.pos b))
-      = D.pos (S.feedback X Z M (S.comp (S.comp a b) (S.swap M Z))) :=
-  D.loop X Y Z M a b dom_a cod_a dom_b cod_b
+/-- Each bend is natural on the side it leaves alone, for every morphism of
+the semicategory: bending the codomain in the domain, with the delayed input
+whiskered, and bending the domain in the codomain, with the output
+whiskered. -/
+theorem compact_bends_natural_def (M A₀ B₀ A B A' B' A'' B'' : Q.Ob) (g f p h : D.Hom) :
+    (D.dom g = D.ob A₀ B₀ → D.cod g = D.ob A B →
+      D.dom f = D.ob (Q.tensor A (Q.delayOb M)) B → D.cod f = D.ob A' Q.unit →
+      D.comp g (D.bendCod A M f)
+        = D.bendCod A₀ M (D.comp (D.whiskerRight g (Q.delayOb M)) f))
+    ∧ (D.dom p = D.ob A Q.unit → D.cod p = D.ob (Q.tensor M A') B' →
+      D.dom h = D.ob A' B' → D.cod h = D.ob A'' B'' →
+      D.comp (D.bendDom M A' p) h = D.bendDom M A'' (D.comp p (D.whiskerLeft M h))) :=
+  ⟨D.comp_bendCod M A₀ B₀ A B A' g f, D.bendDom_comp M A A' B' A'' B'' p h⟩
 
-/-- The cup and the cap are the bends of two identities, and a morphism
-`a : A ⊗ ∂B' ⟶ B ⊗ A'` bends twice into one from `ob A B` to `ob A' B'`. -/
-theorem compact_cup_cap_def (M A B A' B' : S.Ob) (a : S.Hom) :
-    D.cup M = D.bendDom M S.unit (D.pos (S.id M))
-    ∧ D.cap M = D.bendCod S.unit M (D.pos (S.id (S.delayOb M)))
-    ∧ D.bend A B A' B' a = D.bendDom B A' (D.bendCod A B' (D.pos a)) :=
+/-- The loop of `g : X ⊗ ∂M ⟶ M ⊗ Z` is the morphism of `Q` that is its
+delayed input bent into its codomain, then the cup of `M` beside `Z`, and the
+feedback is the loop with the memory swapped to the left. -/
+theorem compact_loop_def (X Y Z M : Q.Ob) (g f : Q.Hom)
+    (dom_g : Q.dom g = Q.tensor X (Q.delayOb M)) (cod_g : Q.cod g = Q.tensor M Z) :
+    Q.dom (D.loop X Z M g) = X ∧ Q.cod (D.loop X Z M g) = Z
+    ∧ D.pos (D.loop X Z M g) = D.comp (D.bendCod X M (D.pos g))
+      (D.bendDom M Z (D.pos (Q.id (Q.tensor M Z))))
+    ∧ D.feedback X Y M f = D.loop X Y M (Q.comp f (Q.swap Y M)) :=
+  ⟨(D.loop_spec dom_g cod_g).1, (D.loop_spec dom_g cod_g).2.1, (D.loop_spec dom_g cod_g).2.2,
+    rfl⟩
+
+/-- The two laws of the loop that stand for the dinaturality of a cup and a
+cap. Balance: the loop of two morphisms is that of their composition, so a
+morphism passes from one bend to the other. Sliding: a morphism of the memory
+slides around the loop, delayed on its way back in. -/
+theorem compact_balance_sliding_def (X Y Z M N : Q.Ob) (a b k : Q.Hom)
+    (dom_a : Q.dom a = Q.tensor X (Q.delayOb M)) :
+    (Q.cod a = Y → Q.dom b = Y → Q.cod b = Q.tensor M Z →
+      D.comp (D.bendCod X M (D.pos a)) (D.bendDom M Z (D.pos b))
+        = D.comp (D.bendCod X M (D.pos (Q.comp a b)))
+          (D.bendDom M Z (D.pos (Q.id (Q.tensor M Z)))))
+    ∧ (Q.cod a = Q.tensor N Z → Q.dom k = N → Q.cod k = M →
+      D.comp (D.bendCod X M (D.pos (Q.comp a (Q.whiskerRight k Z))))
+          (D.bendDom M Z (D.pos (Q.id (Q.tensor M Z))))
+        = D.comp (D.bendCod X N (D.pos (Q.comp (Q.whiskerLeft X (Q.delay k)) a)))
+          (D.bendDom N Z (D.pos (Q.id (Q.tensor N Z))))) :=
+  ⟨D.balance X Y Z M a b dom_a, D.sliding X Z M N a k dom_a⟩
+
+/-- The two other laws of the loop: that of a tensor is two loops, and the
+delay preserves it. -/
+theorem compact_joining_delay_def (X Z M N : Q.Ob) (g c : Q.Hom) :
+    (Q.dom g = Q.tensor X (Q.delayOb (Q.tensor M N)) →
+      Q.cod g = Q.tensor (Q.tensor M N) Z →
+      D.comp (D.bendCod X (Q.tensor M N) (D.pos g))
+          (D.bendDom (Q.tensor M N) Z (D.pos (Q.id (Q.tensor (Q.tensor M N) Z))))
+        = D.comp (D.bendCod X M (D.comp
+            (D.bendCod (Q.tensor X (Q.delayOb M)) N
+              (D.pos (Q.comp g (Q.whiskerRight (Q.swap M N) Z))))
+            (D.bendDom N (Q.tensor M Z) (D.pos (Q.id (Q.tensor N (Q.tensor M Z)))))))
+          (D.bendDom M Z (D.pos (Q.id (Q.tensor M Z)))))
+    ∧ (Q.dom g = Q.tensor X (Q.delayOb M) → Q.cod g = Q.tensor M Z →
+      D.comp (D.bendCod X M (D.pos g)) (D.bendDom M Z (D.pos (Q.id (Q.tensor M Z))))
+        = D.pos c →
+      D.comp (D.bendCod (Q.delayOb X) (Q.delayOb M) (D.pos (Q.delay g)))
+          (D.bendDom (Q.delayOb M) (Q.delayOb Z)
+            (D.pos (Q.id (Q.tensor (Q.delayOb M) (Q.delayOb Z)))))
+        = D.pos (Q.delay c)) :=
+  ⟨D.joining X Z M N g, D.delay_loop X Z M g c⟩
+
+/-- The cup and the cap are the bends of two identities. -/
+theorem compact_cup_cap_def (M : Q.Ob) :
+    D.cup M = D.bendDom M Q.unit (D.pos (Q.id M))
+    ∧ D.cap M = D.bendCod Q.unit M (D.pos (Q.id (Q.delayOb M))) :=
+  ⟨rfl, rfl⟩
+
+/-- The feedback category a compact semicategory makes is `Q` itself, with
+the loop for its feedback, and the compact semicategory is one over it. -/
+theorem compact_feedback_category_def :
+    D.feedbackCategory.toSymmetricDelay = Q ∧ D.feedbackCategory.feedback = D.feedback
+    ∧ D.over = D :=
   ⟨rfl, rfl, rfl⟩
+
+/-! ## Compact semicategories, abstractly: theorems -/
+
+/-- The cup of `M` goes from `M ⊗ M*` to the unit and the cap from the unit
+to `∂M ⊗ M*`: they do not compose into a snake. -/
+theorem compact_cup_cap (M : Q.Ob) :
+    D.dom (D.cup M) = D.ob M M ∧ D.cod (D.cup M) = D.ob Q.unit Q.unit
+    ∧ D.dom (D.cap M) = D.ob Q.unit Q.unit ∧ D.cod (D.cap M) = D.ob (Q.delayOb M) M :=
+  ⟨D.dom_cup M, D.cod_cup M, D.dom_cap M, D.cod_cap M⟩
+
+/-- No identity is asked, and the identities of `Q` are units for every
+morphism from or to a positive object. -/
+theorem compact_units (t : D.Hom) (X A M : Q.Ob) :
+    (D.dom t = D.ob X Q.unit → D.cod t = D.ob A M → D.comp (D.pos (Q.id X)) t = t)
+    ∧ (D.dom t = D.ob A M → D.cod t = D.ob X Q.unit → D.comp t (D.pos (Q.id X)) = t) :=
+  ⟨D.pos_id_comp t X A M, D.comp_pos_id t A M X⟩
+
+/-- Not asked but proved: the positive morphisms are whiskered as in `Q`. -/
+theorem compact_positive (a : Q.Hom) (U : Q.Ob) :
+    D.whiskerLeft U (D.pos a) = D.pos (Q.whiskerLeft U a)
+    ∧ D.whiskerRight (D.pos a) U = D.pos (Q.whiskerRight a U) :=
+  ⟨D.whiskerLeft_pos U a, D.pos_whiskerRight a U⟩
+
+/-- The feedback is derived, with every law of a feedback category: the loop
+of a compact semicategory over a symmetric category with a delay is a feedback
+on it. Vanishing, tightening and strength are the laws of the bends, with
+balance; sliding, joining and the delay are the laws of the loop. A broken
+definition would leave one of the six out. -/
+theorem compact_feedback (X Y M N U : Q.Ob) (f g h k : Q.Hom) :
+    (Q.dom f = X → Q.cod f = Y → D.feedback X Y Q.unit f = f)
+    ∧ (Q.dom f = Q.tensor X (Q.delayOb (Q.tensor M N)) →
+      Q.cod f = Q.tensor Y (Q.tensor M N) → D.feedback X Y (Q.tensor M N) f
+        = D.feedback X Y M (D.feedback (Q.tensor X (Q.delayOb M)) (Q.tensor Y M) N f))
+    ∧ (Q.dom f = Q.tensor X (Q.delayOb M) → Q.cod f = Q.tensor Y M →
+      Q.whiskerLeft U (D.feedback X Y M f)
+        = D.feedback (Q.tensor U X) (Q.tensor U Y) M (Q.whiskerLeft U f))
+    ∧ (Q.dom f = Q.tensor X (Q.delayOb M) → Q.cod f = Q.tensor Y M → Q.cod g = X →
+      Q.dom h = Y → D.feedback (Q.dom g) (Q.cod h) M
+          (Q.comp (Q.comp (Q.whiskerRight g (Q.delayOb M)) f) (Q.whiskerRight h M))
+        = Q.comp (Q.comp g (D.feedback X Y M f)) h)
+    ∧ (Q.dom f = Q.tensor X (Q.delayOb M) → Q.cod f = Q.tensor Y N → Q.dom k = N →
+      Q.cod k = M → D.feedback X Y M (Q.comp f (Q.whiskerLeft Y k))
+        = D.feedback X Y N (Q.comp (Q.whiskerLeft X (Q.delay k)) f))
+    ∧ (Q.dom f = Q.tensor X (Q.delayOb M) → Q.cod f = Q.tensor Y M →
+      Q.delay (D.feedback X Y M f)
+        = D.feedback (Q.delayOb X) (Q.delayOb Y) (Q.delayOb M) (Q.delay f)) :=
+  ⟨D.vanishing X Y f, D.feedback_joining X M Y f N, D.strength X M Y f U,
+    D.tightening X M Y f g h, D.feedback_sliding X M Y f N k, D.delay_feedback X M Y f⟩
+
+/-- Composing through the negative object `M*` is the feedback over `M`, the
+law that was asked while the feedback was assumed. -/
+theorem compact_composition_through_negative (X Y Z M : Q.Ob) (a b : Q.Hom)
+    (dom_a : Q.dom a = Q.tensor X (Q.delayOb M)) (cod_a : Q.cod a = Y)
+    (dom_b : Q.dom b = Y) (cod_b : Q.cod b = Q.tensor M Z) :
+    D.comp (D.bendCod X M (D.pos a)) (D.bendDom M Z (D.pos b))
+      = D.pos (D.feedback X Z M (Q.comp (Q.comp a b) (Q.swap M Z)))
+    ∧ D.over.IsLoop :=
+  ⟨D.comp_bends X Y Z M a b dom_a cod_a dom_b cod_b, D.isLoop_over⟩
+
+/-- Composition through a negative object is dinatural in it: a morphism
+`k : N ⟶ M` acts on the output the second morphism bends or, delayed, on the
+input the first one bends. The cup and the cap alone are not dinatural, `k`
+giving no morphism from `M*` to `N*`. -/
+theorem compact_dinatural (X Y Z M N : Q.Ob) (a b k : Q.Hom)
+    (dom_a : Q.dom a = Q.tensor X (Q.delayOb M)) (cod_a : Q.cod a = Y)
+    (dom_b : Q.dom b = Y) (cod_b : Q.cod b = Q.tensor N Z) (dom_k : Q.dom k = N)
+    (cod_k : Q.cod k = M) :
+    D.comp (D.bendCod X M (D.pos a))
+        (D.bendDom M Z (D.pos (Q.comp b (Q.whiskerRight k Z))))
+      = D.comp (D.bendCod X N (D.pos (Q.comp (Q.whiskerLeft X (Q.delay k)) a)))
+        (D.bendDom N Z (D.pos b)) :=
+  D.comp_dinatural X Y Z M N a b k dom_a cod_a dom_b cod_b dom_k cod_k
+
+end Compact
+
+section Int
+
+variable {S : SymmetricFeedback} (D : AbstractCompact S.toSymmetricDelay)
 
 /-- The compact semicategory of the Int: the pair `(A, B)` is the object
 `A ⊗ B*`, and both bends keep the morphism of the feedback category. An
@@ -445,53 +589,47 @@ theorem int_compact_def (A B M U : S.Ob) (f : IntHom S) :
         (S.whiskerRight f.hom U) :=
   ⟨rfl, rfl, rfl, rfl, rfl, IntHom.hom_bendCod A M f, IntHom.hom_bendDom M A f, rfl, rfl⟩
 
-/-! ## Compact semicategories, abstractly: theorems -/
+/-- The feedback of `S` is the loop of a compact semicategory over it when
+composing through `M*` is the feedback over `M`. -/
+theorem is_loop_def : D.IsLoop ↔ ∀ X Y Z M a b, S.dom a = S.tensor X (S.delayOb M) →
+    S.cod a = Y → S.dom b = Y → S.cod b = S.tensor M Z →
+    D.comp (D.bendCod X M (D.pos a)) (D.bendDom M Z (D.pos b))
+      = D.pos (S.feedback X Z M (S.comp (S.comp a b) (S.swap M Z))) :=
+  Iff.rfl
 
-/-- The cup of `M` goes from `M ⊗ M*` to the unit and the cap from the unit
-to `∂M ⊗ M*`: they do not compose into a snake. -/
-theorem compact_cup_cap (M : S.Ob) :
-    D.dom (D.cup M) = D.ob M M ∧ D.cod (D.cup M) = D.ob S.unit S.unit
-    ∧ D.dom (D.cap M) = D.ob S.unit S.unit ∧ D.cod (D.cap M) = D.ob (S.delayOb M) M :=
-  ⟨D.dom_cup M, D.cod_cup M, D.dom_cap M, D.cod_cap M⟩
-
-/-- No identity is asked, and the identities of the feedback category are
-units for every morphism from or to a positive object. -/
-theorem compact_units (t : D.Hom) (X A M : S.Ob) :
-    (D.dom t = D.ob X S.unit → D.cod t = D.ob A M → D.comp (D.pos (S.id X)) t = t)
-    ∧ (D.dom t = D.ob A M → D.cod t = D.ob X S.unit → D.comp t (D.pos (S.id X)) = t) :=
-  ⟨D.pos_id_comp t X A M, D.comp_pos_id t A M X⟩
-
-/-- Not asked but proved: the positive morphisms compose as in the feedback
-category, and are whiskered as in it. -/
-theorem compact_positive (a b : S.Hom) (U : S.Ob) :
-    (S.cod a = S.dom b → D.pos (S.comp a b) = D.comp (D.pos a) (D.pos b))
-    ∧ D.whiskerLeft U (D.pos a) = D.pos (S.whiskerLeft U a)
-    ∧ D.whiskerRight (D.pos a) U = D.pos (S.whiskerRight a U) :=
-  ⟨D.pos_comp a b, D.whiskerLeft_pos U a, D.pos_whiskerRight a U⟩
+/-- The Int of a symmetric feedback category is a compact semicategory whose
+loop is its feedback, and a compact semicategory decides the feedback: the
+one that its loop is, is the one it makes. -/
+theorem int_is_loop (loop : D.IsLoop) (X Y M : S.Ob) (f : S.Hom)
+    (dom_f : S.dom f = S.tensor X (S.delayOb M)) (cod_f : S.cod f = S.tensor Y M) :
+    (IntHom.abstractCompact S).IsLoop ∧ S.feedback X Y M f = D.feedback X Y M f :=
+  ⟨IntHom.isLoop S, loop.unique D X Y M f dom_f cod_f⟩
 
 /-- Composition is feedback: two morphisms of the feedback category, each
 bent twice, compose into their feedback over the object in the middle, bent
-twice. A broken definition would leave a bend unnatural, or the loop out. -/
-theorem compact_composition_is_feedback (A B A' B' A'' B'' : S.Ob) (a b : S.Hom)
-    (dom_a : S.dom a = S.tensor A (S.delayOb B')) (cod_a : S.cod a = S.tensor B A')
-    (dom_b : S.dom b = S.tensor A' (S.delayOb B'')) (cod_b : S.cod b = S.tensor B' A'') :
+twice. A broken definition would leave a bend unnatural, or balance out. -/
+theorem compact_composition_is_feedback (loop : D.IsLoop) (A B A' B' A'' B'' : S.Ob)
+    (a b : S.Hom) (dom_a : S.dom a = S.tensor A (S.delayOb B'))
+    (cod_a : S.cod a = S.tensor B A') (dom_b : S.dom b = S.tensor A' (S.delayOb B''))
+    (cod_b : S.cod b = S.tensor B' A'') :
     D.comp (D.bend A B A' B' a) (D.bend A' B' A'' B'' b)
       = D.bend A B A'' B'' (S.feedbackMid A (S.delayOb B'') B A'' B'
         (S.comp (S.whiskerRight a (S.delayOb B'')) (S.whiskerLeft B b))) :=
-  D.bend_comp A B A' B' A'' B'' a b dom_a cod_a dom_b cod_b
+  D.bend_comp loop A B A' B' A'' B'' a b dom_a cod_a dom_b cod_b
 
-/-- The pairs, as a theorem: a compact semicategory over `S` contains the Int
-of `S`. The map from the Int is a semifunctor from the pair `(A, B)` to the
-object `ob A B`, faithful and full, so that the morphisms from `ob A B` to
-`ob A' B'` are those of `S` from `A ⊗ ∂B'` to `B ⊗ A'`, composed by
-feedback. -/
-theorem compact_contains_int (s t : IntHom S) (u : D.Hom) (A B A' B' : S.Ob) :
+/-- The pairs, as a theorem: a compact semicategory contains the Int of the
+feedback category it makes. The map from the Int is a semifunctor from the
+pair `(A, B)` to the object `ob A B`, faithful and full, so that the
+morphisms from `ob A B` to `ob A' B'` are those of `S` from `A ⊗ ∂B'` to
+`B ⊗ A'`, composed by feedback. -/
+theorem compact_contains_int (loop : D.IsLoop) (s t : IntHom S) (u : D.Hom)
+    (A B A' B' : S.Ob) :
     D.dom (D.ofInt t) = D.ob t.dom.1 t.dom.2 ∧ D.cod (D.ofInt t) = D.ob t.cod.1 t.cod.2
     ∧ (s.cod = t.dom → D.ofInt (s.comp t) = D.comp (D.ofInt s) (D.ofInt t))
     ∧ (s.dom = t.dom → s.cod = t.cod → D.ofInt s = D.ofInt t → s = t)
     ∧ (D.dom u = D.ob A B → D.cod u = D.ob A' B' →
       ∃ r : IntHom S, r.dom = (A, B) ∧ r.cod = (A', B') ∧ D.ofInt r = u) :=
-  ⟨D.dom_ofInt t, D.cod_ofInt t, D.ofInt_comp s t, D.ofInt_faithful s t,
+  ⟨D.dom_ofInt t, D.cod_ofInt t, D.ofInt_comp loop s t, D.ofInt_faithful s t,
     D.ofInt_full u A B A' B'⟩
 
 /-- When every object is some `ob A B`, every morphism is one of the Int. -/
@@ -512,8 +650,8 @@ theorem compact_int_structure (a : S.Hom) (A M B A' B' U : S.Ob) (f : IntHom S) 
   ⟨D.ofInt_pos a, D.ofInt_bendCod A M B A' f, D.ofInt_bendDom M A' A B' f,
     D.ofInt_whiskerLeft U f, D.ofInt_whiskerRight f U⟩
 
-/-- The Int is the initial compact semicategory over `S`: a map from it that
-preserves the positive morphisms and the two bends is the one above. -/
+/-- The Int is initial: a map from it that preserves the positive morphisms
+and the two bends is the one above. -/
 theorem int_initial (G : IntHom S → D.Hom) (pos : ∀ a, G (IntHom.pos a) = D.pos a)
     (bendCod : ∀ A M B A' f, f.dom = (S.tensor A (S.delayOb M), B) → f.cod = (A', S.unit) →
       G (IntHom.bendCod A M f) = D.bendCod A M (G f))
@@ -524,12 +662,13 @@ theorem int_initial (G : IntHom S → D.Hom) (pos : ∀ a, G (IntHom.pos a) = D.
 
 /-- The Int is the free compact semicategory on a symmetric feedback
 category: a symmetric feedback functor `F` from `T` to `S` lifts to a
-semifunctor from the Int of `T` to a compact semicategory over `S`, which is
-`F` on the positive morphisms and preserves the bends, and it is the only map
-that does. With `int_inclusion_fully_faithful`, a feedback category is a full
-subcategory of the free compact semicategory it generates. -/
-theorem int_free {T : SymmetricFeedback} (F : SymmetricFeedback.Functor T S)
-    (s t : IntHom T) (a : T.Hom) (G : IntHom T → D.Hom) :
+semifunctor from the Int of `T` to a compact semicategory whose loop is the
+feedback of `S`, which is `F` on the positive morphisms and preserves the
+bends, and it is the only map that does. With `int_inclusion_fully_faithful`,
+a feedback category is a full subcategory of the free compact semicategory it
+generates. -/
+theorem int_free {T : SymmetricFeedback} (loop : D.IsLoop)
+    (F : SymmetricFeedback.Functor T S) (s t : IntHom T) (a : T.Hom) (G : IntHom T → D.Hom) :
     (s.cod = t.dom → D.lift F (s.comp t) = D.comp (D.lift F s) (D.lift F t))
     ∧ D.lift F (IntHom.pos a) = D.pos (F.map a)
     ∧ (∀ A M B A' f, f.dom = (T.tensor A (T.delayOb M), B) → f.cod = (A', T.unit) →
@@ -542,7 +681,7 @@ theorem int_free {T : SymmetricFeedback} (F : SymmetricFeedback.Functor T S)
       (∀ M A' A B' f, f.dom = (A, T.unit) → f.cod = (T.tensor M A', B') →
         G (IntHom.bendDom M A' f) = D.bendDom (F.ob M) (F.ob A') (G f)) →
       G t = D.lift F t) :=
-  ⟨D.lift_comp F s t, D.lift_pos F a, D.lift_bendCod F, D.lift_bendDom F,
+  ⟨D.lift_comp F loop s t, D.lift_pos F a, D.lift_bendCod F, D.lift_bendDom F,
     fun pos bendCod bendDom => D.lift_unique F G pos bendCod bendDom t⟩
 
 end Int

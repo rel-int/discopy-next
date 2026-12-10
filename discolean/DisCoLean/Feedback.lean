@@ -1,12 +1,14 @@
 import DisCoLean.Feedback.Abstract
 import DisCoLean.Feedback.Category
 import DisCoLean.Feedback.Compact
+import DisCoLean.Feedback.Delayed
 import DisCoLean.Feedback.Free
 import DisCoLean.Feedback.Full
 import DisCoLean.Feedback.Functor
 import DisCoLean.Feedback.Identity
 import DisCoLean.Feedback.Int
 import DisCoLean.Feedback.Interaction
+import DisCoLean.Feedback.Loop
 import DisCoLean.Feedback.Middle
 import DisCoLean.Feedback.Model
 import DisCoLean.Feedback.Pairs

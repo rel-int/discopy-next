@@ -1,21 +1,24 @@
-import DisCoLean.Feedback.Abstract
 import DisCoLean.Feedback.Int
+import DisCoLean.Feedback.Loop
 
 /-!
 # The Int is a compact semicategory
 
 The Int of a symmetric feedback category `C` is a compact semicategory over
-`C`, `IntHom.abstractCompact`, with the pair `(A, B)` for the object
-`A ⊗ B*`. A morphism from `(X⁺, X⁻)` to `(Y⁺, Y⁻)` being one of `C` from
-`X⁺ ⊗ ∂Y⁻` to `X⁻ ⊗ Y⁺`, both bends keep the morphism of `C` and move an
-object between the two pairs, `IntHom.reshape`: neither needs a symmetry. An
-object of `C` whiskers a morphism on the left past its negative domain,
+`C` without its feedback, `IntHom.abstractCompact`, with the pair `(A, B)`
+for the object `A ⊗ B*`. A morphism from `(X⁺, X⁻)` to `(Y⁺, Y⁻)` being one of
+`C` from `X⁺ ⊗ ∂Y⁻` to `X⁻ ⊗ Y⁺`, both bends keep the morphism of `C` and move
+an object between the two pairs, `IntHom.reshape`: neither needs a symmetry.
+An object of `C` whiskers a morphism on the left past its negative domain,
 `IntHom.whiskerLeft`, and on the right past its delayed negative codomain,
 `IntHom.whiskerRight`.
 
 The two naturalities of the bends are the two ways an object beside the
 memory of a feedback passes it, `feedbackMid_shift_dom` and
-`feedbackMid_shift_cod`.
+`feedbackMid_shift_cod`. The four laws of the loop are four laws of the
+feedback of `C`: `balance` is tightening, and `sliding`, `joining` and
+`delay_loop` the laws of the same names. The feedback of `C` is the loop of
+its Int, `IntHom.isLoop`, so the feedback its Int makes is its own.
 -/
 
 namespace DisCoLean.Feedback
@@ -400,6 +403,113 @@ theorem loop (X Y Z M : C.Ob) (a b : C.Hom) (dom_a : C.dom a = X ⊗ ∂M) (cod_
       C.unit_whiskerLeft, C.swap_unit_left, C.whiskerLeft_id, C.tensor_unit, C.unit_tensor]
     rw [C.id_comp_of (by typing)]
 
+/-- The loop of a morphism with the cup is its feedback, the memory swapped
+to the right. -/
+theorem loop_id (X Z M : C.Ob) (g : C.Hom) (dom_g : C.dom g = X ⊗ ∂M)
+    (cod_g : C.cod g = M ⊗ Z) :
+    (bendCod X M (pos g)).comp (bendDom M Z (pos (C.id (M ⊗ Z))))
+      = pos (C.feedback X Z M (g ≫ σ M Z)) := by
+  rw [loop X (M ⊗ Z) Z M g (C.id (M ⊗ Z)) dom_g cod_g (C.dom_id _) (C.cod_id _),
+    C.comp_id_of cod_g]
+
+/-- The loop of two morphisms is that of their composition with the cup. -/
+theorem balance (X Y Z M : C.Ob) (a b : C.Hom) (dom_a : C.dom a = X ⊗ ∂M)
+    (cod_a : C.cod a = Y) (dom_b : C.dom b = Y) (cod_b : C.cod b = M ⊗ Z) :
+    (bendCod X M (pos a)).comp (bendDom M Z (pos b))
+      = (bendCod X M (pos (a ≫ b))).comp (bendDom M Z (pos (C.id (M ⊗ Z)))) := by
+  rw [loop X Y Z M a b dom_a cod_a dom_b cod_b, loop_id X Z M (a ≫ b) (by typing) (by typing)]
+
+/-- A morphism slides around the loop, delayed on its way back in: the
+sliding of the feedback. -/
+theorem sliding (X Z M N : C.Ob) (a k : C.Hom) (dom_a : C.dom a = X ⊗ ∂M)
+    (cod_a : C.cod a = N ⊗ Z) (dom_k : C.dom k = N) (cod_k : C.cod k = M) :
+    (bendCod X M (pos (a ≫ k ▷ Z))).comp (bendDom M Z (pos (C.id (M ⊗ Z))))
+      = (bendCod X N (pos (X ◁ C.delay k ≫ a))).comp
+        (bendDom N Z (pos (C.id (N ⊗ Z)))) := by
+  have natural := C.swap_natural k Z
+  rw [dom_k, cod_k] at natural
+  have key := C.sliding X Z M N (a ≫ σ N Z) k (by typing) (by typing) dom_k cod_k
+  rw [loop_id X Z M _ (by typing) (by typing), loop_id X Z N _ (by typing) (by typing),
+    C.assoc a (k ▷ Z) (σ M Z) (by typing) (by typing), natural,
+    ← C.assoc a _ _ (by typing) (by typing), key, C.assoc _ a _ (by typing) (by typing)]
+
+/-- The loop of a tensor is the loop of its second factor inside that of its
+first: the joining of the feedback. -/
+theorem joining (X Z M N : C.Ob) (g : C.Hom) (dom_g : C.dom g = X ⊗ ∂(M ⊗ N))
+    (cod_g : C.cod g = (M ⊗ N) ⊗ Z) :
+    (bendCod X (M ⊗ N) (pos g)).comp (bendDom (M ⊗ N) Z (pos (C.id ((M ⊗ N) ⊗ Z))))
+      = (bendCod X M ((bendCod (X ⊗ ∂M) N (pos (g ≫ σ M N ▷ Z))).comp
+          (bendDom N (M ⊗ Z) (pos (C.id (N ⊗ M ⊗ Z)))))).comp
+        (bendDom M Z (pos (C.id (M ⊗ Z)))) := by
+  have inner : C.feedback (X ⊗ ∂M) (M ⊗ Z) N ((g ≫ σ M N ▷ Z) ≫ σ N (M ⊗ Z)) ≫ σ M Z
+      = C.feedback (X ⊗ ∂M) (Z ⊗ M) N (g ≫ σ (M ⊗ N) Z) := by
+    have tight := C.tightening_right (X ⊗ ∂M) (M ⊗ Z) N
+      ((g ≫ σ M N ▷ Z) ≫ σ N (M ⊗ Z)) (σ M Z) (by typing) (by typing) (by typing)
+    rw [C.cod_swap] at tight
+    rw [← tight]
+    congr 1
+    reassoc
+    rw [C.swap_swap_tensor]
+  rw [loop_id X Z (M ⊗ N) g dom_g cod_g,
+    loop_id (X ⊗ ∂M) (M ⊗ Z) N _ (by typing) (by typing),
+    loop_id X Z M _ (by typing) (by typing), inner,
+    C.joining X Z M N _ (by typing) (by typing)]
+
+/-- The delay preserves the loop, as it does the feedback. -/
+theorem delay_loop (X Z M : C.Ob) (g c : C.Hom) (dom_g : C.dom g = X ⊗ ∂M)
+    (cod_g : C.cod g = M ⊗ Z)
+    (equal : (bendCod X M (pos g)).comp (bendDom M Z (pos (C.id (M ⊗ Z)))) = pos c) :
+    (bendCod (∂X) (∂M) (pos (C.delay g))).comp
+        (bendDom (∂M) (∂Z) (pos (C.id (∂M ⊗ ∂Z))))
+      = pos (C.delay c) := by
+  rw [loop_id X Z M g dom_g cod_g] at equal
+  rw [← pos_injective equal, loop_id (∂X) (∂Z) (∂M) _ (by typing) (by typing),
+    C.delay_feedback X Z M _ (by typing) (by typing), C.delay_comp _ _ (by typing),
+    C.delay_swap]
+
+/-- Whiskering on the left preserves composition, on the morphisms of the
+feedback category: the object passes the memory on its way out. -/
+theorem whiskerLeft_compHom (U A B A' B' A'' B'' : C.Ob) (s t : C.Hom)
+    (dom_s : C.dom s = A ⊗ ∂B') (cod_s : C.cod s = B ⊗ A')
+    (dom_t : C.dom t = A' ⊗ ∂B'') (cod_t : C.cod t = B' ⊗ A'') :
+    U ◁ C.feedbackMid A (∂B'') B A'' B' (s ▷ ∂B'' ≫ B ◁ t) ≫ σ U B ▷ A''
+      = C.feedbackMid (U ⊗ A) (∂B'') B (U ⊗ A'') B'
+        ((U ◁ s ≫ σ U B ▷ A') ▷ ∂B'' ≫ B ◁ (U ◁ t ≫ σ U B' ▷ A'')) := by
+  have exchange := C.exchange (σ U B) t
+  rw [C.dom_swap, C.cod_swap, dom_t, cod_t] at exchange
+  have natural := C.feedbackMid_comp_whiskerRight (U ⊗ A) (∂B'') (U ⊗ B) A'' B'
+    (U ◁ (s ▷ ∂B'' ≫ B ◁ t)) (σ U B) (by typing) (by typing) (by typing)
+  rw [C.cod_swap] at natural
+  have shift := C.feedbackMid_shift_cod (U ⊗ A) (∂B'') B A'' B'
+    (U ◁ (s ▷ ∂B'' ≫ B ◁ t) ≫ σ U B ▷ (B' ⊗ A'')) U (by typing) (by typing)
+  rw [C.whiskerLeft_feedbackMid A (∂B'') B A'' B' _ U (by typing) (by typing), ← natural,
+    shift]
+  congr 1
+  rw [C.whiskerLeft_comp U _ _ (by typing), C.comp_whiskerRight _ _ _ (by typing),
+    C.whiskerLeft_comp B _ _ (by typing), ← C.tensor_whiskerLeft, ← C.tensor_whiskerLeft,
+    ← C.whiskerRight_tensor, C.whisker_assoc]
+  reassoc
+  rw [← C.assoc ((U ⊗ B) ◁ t) _ _ (by typing) (by typing), ← exchange,
+    C.assoc _ _ _ (by typing) (by typing)]
+
+/-- Whiskering on the left preserves composition. -/
+theorem whiskerLeft_comp (U : C.Ob) (s t : IntHom C) (composable : s.cod = t.dom) :
+    whiskerLeft U (s.comp t) = (whiskerLeft U s).comp (whiskerLeft U t) := by
+  have composable' : (whiskerLeft U s).cod = (whiskerLeft U t).dom := by
+    simp only [whiskerLeft, composable]
+  have dom_t := t.dom_hom
+  have cod_t := t.cod_hom
+  rw [← composable] at dom_t cod_t
+  apply ext
+  · rw [dom_comp composable']
+    simp only [whiskerLeft, dom_comp composable]
+  · rw [cod_comp composable']
+    simp only [whiskerLeft, cod_comp composable]
+  · rw [hom_comp composable']
+    simp only [whiskerLeft, compHom, dom_comp composable, cod_comp composable,
+      hom_comp composable, ← composable]
+    exact whiskerLeft_compHom U _ _ _ _ _ _ s.hom t.hom s.dom_hom s.cod_hom dom_t cod_t
+
 /-- Every morphism is a positive one, bent twice. -/
 theorem bend_pos (t : IntHom C) :
     bendDom t.dom.2 t.cod.1 (bendCod t.dom.1 t.cod.2 (pos t.hom)) = t := by
@@ -414,14 +524,16 @@ theorem bend_pos (t : IntHom C) :
     rfl
 
 /-- The Int of a symmetric feedback category is a compact semicategory over
-it, the pair `(A, B)` being the object `A ⊗ B*`. -/
+it, its feedback forgotten, the pair `(A, B)` being the object `A ⊗ B*`. -/
 noncomputable def abstractCompact (C : SymmetricFeedback.{u, v}) :
-    AbstractCompact.{u, v, u, max u v} C :=
+    AbstractCompact.{u, v, u, max u v} C.toSymmetricDelay :=
   { C.int with
     ob := fun A B => (A, B)
     pos := pos
     dom_pos := fun _ => rfl
     cod_pos := fun _ => rfl
+    pos_comp := pos_comp
+    whiskerLeft_comp := whiskerLeft_comp
     pos_injective := fun _ _ => pos_injective
     pos_full := fun t X Y dom_t cod_t =>
       let ⟨dom_hom, cod_hom, equal⟩ := full t X Y dom_t cod_t
@@ -457,7 +569,13 @@ noncomputable def abstractCompact (C : SymmetricFeedback.{u, v}) :
     whiskerLeft_bendCod := whiskerLeft_bendCod
     bendCod_whiskerRight := bendCod_whiskerRight
     whiskerLeft_bendDom := whiskerLeft_bendDom
-    loop := loop }
+    balance := balance
+    sliding := sliding
+    joining := joining
+    delay_loop := delay_loop }
+
+/-- The feedback of `C` is the loop of its Int. -/
+theorem isLoop (C : SymmetricFeedback.{u, v}) : (abstractCompact C).IsLoop := loop
 
 end IntHom
 

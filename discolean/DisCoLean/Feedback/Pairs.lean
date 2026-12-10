@@ -3,12 +3,13 @@ import DisCoLean.Feedback.Model
 /-!
 # The pairs, as a theorem
 
-A compact semicategory `D` over `P` contains the Int of `P`. A morphism
-`a : A ⊗ ∂B' ⟶ B ⊗ A'` of `P` bends twice into a morphism from `ob A B` to
-`ob A' B'`, `AbstractCompact.bend`, and that of a composition of the Int, a
-feedback over the middle, is the composition of the two in `D`,
-`AbstractCompact.bend_comp`. This is where every axiom of `AbstractCompact`
-but the two on the unit is used.
+A compact semicategory `D` contains the Int of the feedback category it
+makes. Stated for a symmetric feedback category `P` whose feedback is the loop
+of `D`, `AbstractCompact.IsLoop`, which the feedback `D` makes is,
+`AbstractCompact.isLoop_over`: a morphism `a : A ⊗ ∂B' ⟶ B ⊗ A'` of `P` bends
+twice into a morphism from `ob A B` to `ob A' B'`, `AbstractCompact.bend`, and
+that of a composition of the Int, a feedback over the middle, is the
+composition of the two in `D`, `AbstractCompact.bend_comp`.
 
 So `ofInt : IntHom P → D.Hom` is a semifunctor, `ofInt_comp`, faithful,
 `ofInt_faithful`, and full, `ofInt_full`: the morphisms of `D` from `ob A B`
@@ -20,7 +21,7 @@ It preserves what a compact semicategory has: the positive morphisms,
 `ofInt_pos`, the bends, `ofInt_bendCod` and `ofInt_bendDom`, and the
 whiskerings, `ofInt_whiskerLeft` and `ofInt_whiskerRight`. It is the only map
 that preserves the first three, `ofInt_unique`: the Int of `P` is the initial
-compact semicategory over `P`.
+compact semicategory whose loop is the feedback of `P`.
 -/
 
 namespace DisCoLean.Feedback
@@ -31,7 +32,7 @@ open DisCoLean.Cat DisCoLean.Monoidal
 
 namespace AbstractCompact
 
-variable {P : SymmetricFeedback.{u, v}} (D : AbstractCompact.{u, v, u', v'} P)
+variable {P : SymmetricFeedback.{u, v}} (D : AbstractCompact.{u, v, u', v'} P.toSymmetricDelay)
 
 local infixr:80 " ≫ " => P.comp
 local infixr:90 " ⊗ " => P.tensor
@@ -51,22 +52,6 @@ section typed
 
 variable {A B A' B' : P.Ob} {a : P.Hom}
 
-theorem dom_bendCod_pos (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A') :
-    D.dom (D.bendCod A B' (D.pos a)) = D.ob A I :=
-  D.dom_bendCod A B' I (B ⊗ A') _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
-
-theorem cod_bendCod_pos (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A') :
-    D.cod (D.bendCod A B' (D.pos a)) = D.ob (B ⊗ A') B' :=
-  D.cod_bendCod A B' I (B ⊗ A') _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
-
-theorem dom_bendDom_pos (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A') :
-    D.dom (D.bendDom B A' (D.pos a)) = D.ob (A ⊗ ∂B') B :=
-  D.dom_bendDom B A' (A ⊗ ∂B') I _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
-
-theorem cod_bendDom_pos (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A') :
-    D.cod (D.bendDom B A' (D.pos a)) = D.ob A' I :=
-  D.cod_bendDom B A' (A ⊗ ∂B') I _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
-
 theorem dom_bend (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A') :
     D.dom (D.bend A B A' B' a) = D.ob A B :=
   D.dom_bendDom B A' A B' _ (D.dom_bendCod_pos dom_a cod_a) (D.cod_bendCod_pos dom_a cod_a)
@@ -84,7 +69,7 @@ end typed
 
 /-- Composition is feedback: the composition of two morphisms of `P`, each
 bent twice, is their feedback over the object in the middle, bent twice. -/
-theorem bend_comp (A B A' B' A'' B'' : P.Ob) (a b : P.Hom)
+theorem bend_comp (loop : D.IsLoop) (A B A' B' A'' B'' : P.Ob) (a b : P.Hom)
     (dom_a : P.dom a = A ⊗ ∂B') (cod_a : P.cod a = B ⊗ A')
     (dom_b : P.dom b = A' ⊗ ∂B'') (cod_b : P.cod b = B' ⊗ A'') :
     D.comp (D.bend A B A' B' a) (D.bend A' B' A'' B'' b)
@@ -106,7 +91,7 @@ theorem bend_comp (A B A' B' A'' B'' : P.Ob) (a b : P.Hom)
     D.comp_bendCod B'' A I (B ⊗ A') B' (B ⊗ A'') _ _ dom_p cod_p
       (D.dom_bendDom_pos dom_b' cod_b') (D.cod_bendDom_pos dom_b' cod_b'),
     D.bendCod_whiskerRight A B' (B ⊗ A') (∂B'') a dom_a cod_a,
-    D.loop (A ⊗ ∂B'') ((B ⊗ A') ⊗ ∂B'') (B ⊗ A'') B' _ _ dom_a' cod_a' dom_b' cod_b',
+    loop (A ⊗ ∂B'') ((B ⊗ A') ⊗ ∂B'') (B ⊗ A'') B' _ _ dom_a' cod_a' dom_b' cod_b',
     P.feedback_loop A B A' B' A'' B'' a b dom_a cod_a dom_b cod_b]
   rfl
 
@@ -122,7 +107,7 @@ theorem cod_ofInt (t : IntHom P) : D.cod (D.ofInt t) = D.ob t.cod.1 t.cod.2 :=
 
 /-- The Int is in `D` as a semicategory: its composition, by feedback, is the
 composition of `D`. -/
-theorem ofInt_comp (s t : IntHom P) (composable : s.cod = t.dom) :
+theorem ofInt_comp (loop : D.IsLoop) (s t : IntHom P) (composable : s.cod = t.dom) :
     D.ofInt (s.comp t) = D.comp (D.ofInt s) (D.ofInt t) := by
   have dom_t := t.dom_hom
   have cod_t := t.cod_hom
@@ -130,7 +115,7 @@ theorem ofInt_comp (s t : IntHom P) (composable : s.cod = t.dom) :
   unfold ofInt
   rw [IntHom.dom_comp composable, IntHom.cod_comp composable, IntHom.hom_comp composable,
     ← composable]
-  exact (D.bend_comp _ _ _ _ _ _ _ _ s.dom_hom s.cod_hom dom_t cod_t).symm
+  exact (D.bend_comp loop _ _ _ _ _ _ _ _ s.dom_hom s.cod_hom dom_t cod_t).symm
 
 /-- Faithful: two morphisms of the Int between the same pairs that are equal
 in `D` are equal. -/

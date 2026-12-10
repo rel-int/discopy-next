@@ -7,12 +7,15 @@ import DisCoLean.Feedback.Pairs
 A symmetric feedback functor `F` from `C` to `P` sends the Int of `C` to that
 of `P`, `IntHom.map`, a semifunctor since `F` preserves a feedback over the
 middle. Composed with the inclusion of the Int of `P` in a compact
-semicategory `D` over `P`, it is the lift of `F`, `AbstractCompact.lift`: a
-semifunctor from the Int of `C` to `D`, `lift_comp`, which is `F` on the
-positive morphisms, `lift_pos`, preserves the bends, `lift_bendCod` and
-`lift_bendDom`, and is the only map that does, `lift_unique`.
+semicategory `D` whose loop is the feedback of `P`, it is the lift of `F`,
+`AbstractCompact.lift`: a semifunctor from the Int of `C` to `D`,
+`lift_comp`, which is `F` on the positive morphisms, `lift_pos`, preserves the
+bends, `lift_bendCod` and `lift_bendDom`, and is the only map that does,
+`lift_unique`.
 
-With `IntHom.full` and `IntHom.pos_injective`, this is the theorem of Joyal,
+Every compact semicategory is one whose loop is the feedback of a feedback
+category, the one it makes, `AbstractCompact.isLoop_over`. With
+`IntHom.full` and `IntHom.pos_injective`, this is the theorem of Joyal,
 Street and Verity for a feedback in place of a trace: a symmetric feedback
 category is a full subcategory of the free compact semicategory it generates.
 -/
@@ -130,7 +133,8 @@ end IntHom
 namespace AbstractCompact
 
 variable {C : SymmetricFeedback.{u, v}} {P : SymmetricFeedback.{u', v'}}
-  (D : AbstractCompact.{u', v', u'', v''} P) (F : SymmetricFeedback.Functor C P)
+  (D : AbstractCompact.{u', v', u'', v''} P.toSymmetricDelay)
+  (F : SymmetricFeedback.Functor C P)
 
 local infixr:90 " ⊗ " => C.tensor
 local prefix:max "∂" => C.delayOb
@@ -147,10 +151,10 @@ theorem cod_lift (t : IntHom C) :
     D.cod (D.lift F t) = D.ob (F.ob t.cod.1) (F.ob t.cod.2) := D.cod_ofInt _
 
 /-- The lift is a semifunctor. -/
-theorem lift_comp (s t : IntHom C) (composable : s.cod = t.dom) :
+theorem lift_comp (loop : D.IsLoop) (s t : IntHom C) (composable : s.cod = t.dom) :
     D.lift F (s.comp t) = D.comp (D.lift F s) (D.lift F t) := by
   rw [lift, IntHom.map_comp F s t composable]
-  exact D.ofInt_comp _ _ (by simp only [IntHom.map, composable])
+  exact D.ofInt_comp loop _ _ (by simp only [IntHom.map, composable])
 
 /-- The lift is the functor on the positive morphisms. -/
 theorem lift_pos (a : C.Hom) : D.lift F (IntHom.pos a) = D.pos (F.map a) := by

@@ -1,4 +1,4 @@
-import DisCoLean.Feedback.Middle
+import DisCoLean.Feedback.Delayed
 import DisCoLean.Feedback.Semicategory
 
 /-!
@@ -6,9 +6,10 @@ import DisCoLean.Feedback.Semicategory
 
 Joyal, Street and Verity (1996) characterise the Int of a traced category
 `P` as the compact closed category that has `P` as a full subcategory and in
-which every object is `A ⊗ B*` for `A` and `B` in `P`. `AbstractCompact P` is
-the same for a symmetric feedback category `P`: a semicategory with objects
-`ob A B`, read `A ⊗ B*`, and
+which every object is `A ⊗ B*` for `A` and `B` in `P`, and the trace of `P`
+is then a composition with its cup and its cap. `AbstractCompact P` is the
+same for a symmetric category `P` with a delay, of which no feedback is
+asked: a semicategory with objects `ob A B`, read `A ⊗ B*`, and
 
 - the positive morphisms `pos a : ob X I ⟶ ob Y I` for `a : X ⟶ Y` in `P`, a
   full subcategory;
@@ -23,20 +24,31 @@ the same for a symmetric feedback category `P`: a semicategory with objects
   a delayed input bends into a negative output, and an output into a
   negative input;
 - the bends are natural on the side they leave alone, `comp_bendCod` and
-  `bendDom_comp`, commute with each other and with the whiskerings, do
-  nothing to the unit, and composing through `M*` is the feedback over `M`,
-  `loop`.
+  `bendDom_comp`, commute with each other and with the whiskerings, and do
+  nothing to the unit;
+- four laws of the loop, the composition of a positive morphism with `M` bent
+  into its codomain and one with `M` bent into its domain: it is that of their
+  composition with the cup, `balance`, a morphism slides around it, delayed
+  on its way back in, `sliding`, the loop of a tensor is two loops,
+  `joining`, and the delay preserves it, `delay_loop`.
+
+Neither bend is natural in the object it bends, nor on the side it bends: a
+morphism `k : N ⟶ M` of `P` gives none from `M*` to `N*`, and none is
+whiskered by `M*`. What is left of the dinaturality of a cup and a cap is
+`balance` and `sliding`, on the loop where the two meet.
 
 Nothing is asked of an object that is not an `ob A B`, and `ob` need not be
 injective: the pairs are not the objects by definition. That the positive
-morphisms compose and are whiskered as in `P` is derived, `pos_comp`,
-`whiskerLeft_pos` and `pos_whiskerRight`: a feedback over the unit is no
-feedback. An identity is asked on no object, and the identities of `P` are
-derived to be units, `pos_id_comp` and `comp_pos_id`. The cup `ob M M ⟶ ob I I` and the cap
-`ob I I ⟶ ob (∂M) M` are the bends of two identities.
+morphisms are whiskered as in `P` is derived, `whiskerLeft_pos` and
+`pos_whiskerRight`. An identity is asked on no object, and the identities of
+`P` are derived to be units, `pos_id_comp` and `comp_pos_id`. The cup
+`ob M M ⟶ ob I I` and the cap `ob I I ⟶ ob (∂M) M` are the bends of two
+identities.
 
-The Int of `P` is one, `DisCoLean.Feedback.IntHom.abstractCompact`, and every
-one contains it, `DisCoLean.Feedback.AbstractCompact.ofInt`.
+The loop is a feedback on `P`, with every law of one, see
+`DisCoLean.Feedback.Loop`. The Int of a symmetric feedback category is a
+compact semicategory, `DisCoLean.Feedback.IntHom.abstractCompact`, and every
+one contains the Int of its feedback, `DisCoLean.Feedback.AbstractCompact.ofInt`.
 -/
 
 namespace DisCoLean.Feedback
@@ -47,7 +59,7 @@ open DisCoLean.Cat DisCoLean.Monoidal
 
 section
 
-variable (P : SymmetricFeedback.{u, v})
+variable (P : SymmetricDelay.{u, v})
 
 local infixr:80 " ≫ " => P.comp
 local infixr:90 " ⊗ " => P.tensor
@@ -57,8 +69,8 @@ local prefix:max "∂" => P.delayOb
 local notation "σ" => P.swap
 local notation "I" => P.unit
 
-/-- A compact semicategory over a symmetric feedback category `P`, with no
-assumption on what its objects are. -/
+/-- A compact semicategory over a symmetric category `P` with a delay, with
+no assumption on what its objects are, nor a feedback on `P`. -/
 structure AbstractCompact extends Semicategory.{u', v'} where
   /-- `ob A B` is the object `A ⊗ B*`. -/
   ob : P.Ob → P.Ob → Ob
@@ -66,6 +78,7 @@ structure AbstractCompact extends Semicategory.{u', v'} where
   pos : P.Hom → Hom
   dom_pos : ∀ a, dom (pos a) = ob (P.dom a) I
   cod_pos : ∀ a, cod (pos a) = ob (P.cod a) I
+  pos_comp : ∀ a b, P.cod a = P.dom b → pos (a ≫ b) = comp (pos a) (pos b)
   pos_injective : ∀ a b, pos a = pos b → a = b
   pos_full : ∀ t X Y, dom t = ob X I → cod t = ob Y I →
     ∃ a, P.dom a = X ∧ P.cod a = Y ∧ pos a = t
@@ -76,6 +89,9 @@ structure AbstractCompact extends Semicategory.{u', v'} where
   cod_whiskerLeft : ∀ U t A B, cod t = ob A B → cod (whiskerLeft U t) = ob (U ⊗ A) B
   dom_whiskerRight : ∀ t U A B, dom t = ob A B → dom (whiskerRight t U) = ob (A ⊗ U) B
   cod_whiskerRight : ∀ t U A B, cod t = ob A B → cod (whiskerRight t U) = ob (A ⊗ U) B
+  /-- Whiskering on the left preserves composition. -/
+  whiskerLeft_comp : ∀ U s t, cod s = dom t →
+    whiskerLeft U (comp s t) = comp (whiskerLeft U s) (whiskerLeft U t)
   /-- `bendCod A M t : ob A B ⟶ ob A' M` for `t : ob (A ⊗ ∂M) B ⟶ ob A' I`:
   a delayed input bends into a negative output. -/
   bendCod : P.Ob → P.Ob → Hom → Hom
@@ -126,16 +142,35 @@ structure AbstractCompact extends Semicategory.{u', v'} where
   whiskerLeft_bendDom : ∀ U A M Z b, P.dom b = A → P.cod b = M ⊗ Z →
     whiskerLeft U (bendDom M Z (pos b))
       = bendDom M (U ⊗ Z) (pos (U ◁ b ≫ σ U M ▷ Z))
-  /-- Composing through the negative object `M*` is the feedback over `M`. -/
-  loop : ∀ X Y Z M a b, P.dom a = X ⊗ ∂M → P.cod a = Y → P.dom b = Y →
+  /-- The loop of two morphisms is that of their composition with the cup:
+  what comes between the two bends is on either side of them. -/
+  balance : ∀ X Y Z M a b, P.dom a = X ⊗ ∂M → P.cod a = Y → P.dom b = Y →
     P.cod b = M ⊗ Z → comp (bendCod X M (pos a)) (bendDom M Z (pos b))
-      = pos (P.feedback X Z M ((a ≫ b) ≫ σ M Z))
+      = comp (bendCod X M (pos (a ≫ b))) (bendDom M Z (pos (P.id (M ⊗ Z))))
+  /-- A morphism slides around the loop, delayed on its way back in. -/
+  sliding : ∀ X Z M N a k, P.dom a = X ⊗ ∂M → P.cod a = N ⊗ Z → P.dom k = N →
+    P.cod k = M →
+    comp (bendCod X M (pos (a ≫ k ▷ Z))) (bendDom M Z (pos (P.id (M ⊗ Z))))
+      = comp (bendCod X N (pos (X ◁ P.delay k ≫ a))) (bendDom N Z (pos (P.id (N ⊗ Z))))
+  /-- The loop of a tensor is the loop of its second factor inside that of
+  its first. -/
+  joining : ∀ X Z M N g, P.dom g = X ⊗ ∂(M ⊗ N) → P.cod g = (M ⊗ N) ⊗ Z →
+    comp (bendCod X (M ⊗ N) (pos g)) (bendDom (M ⊗ N) Z (pos (P.id ((M ⊗ N) ⊗ Z))))
+      = comp (bendCod X M (comp (bendCod (X ⊗ ∂M) N (pos (g ≫ σ M N ▷ Z)))
+          (bendDom N (M ⊗ Z) (pos (P.id (N ⊗ M ⊗ Z))))))
+        (bendDom M Z (pos (P.id (M ⊗ Z))))
+  /-- The delay preserves the loop. -/
+  delay_loop : ∀ X Z M g c, P.dom g = X ⊗ ∂M → P.cod g = M ⊗ Z →
+    comp (bendCod X M (pos g)) (bendDom M Z (pos (P.id (M ⊗ Z)))) = pos c →
+    comp (bendCod (∂X) (∂M) (pos (P.delay g)))
+        (bendDom (∂M) (∂Z) (pos (P.id (∂M ⊗ ∂Z))))
+      = pos (P.delay c)
 
 end
 
 namespace AbstractCompact
 
-variable {P : SymmetricFeedback.{u, v}} (D : AbstractCompact.{u, v, u', v'} P)
+variable {P : SymmetricDelay.{u, v}} (D : AbstractCompact.{u, v, u', v'} P)
 
 local infixr:80 " ≫ " => P.comp
 local infixr:90 " ⊗ " => P.tensor
@@ -165,15 +200,36 @@ theorem dom_cap (M : P.Ob) : D.dom (D.cap M) = D.ob I I :=
 theorem cod_cap (M : P.Ob) : D.cod (D.cap M) = D.ob (∂M) M :=
   D.cod_bendCod I M I (∂M) _ (by rw [D.dom_pos]; typing) (by rw [D.cod_pos, P.cod_id])
 
-/-- The positive morphisms compose as in `P`: a feedback over the unit. -/
-theorem pos_comp (a b : P.Hom) (composable : P.cod a = P.dom b) :
-    D.pos (a ≫ b) = D.comp (D.pos a) (D.pos b) := by
-  have key := D.loop (P.dom a) (P.cod a) (P.cod b) I a b (by typing) rfl composable.symm
-    (by typing)
-  rw [D.bendCod_unit (P.dom a) I (P.cod a) _ (D.dom_pos a) (D.cod_pos a),
-    D.bendDom_unit (P.dom b) (P.cod b) I _ (D.dom_pos b) (D.cod_pos b), P.swap_unit_left,
-    P.comp_id_of (by typing), P.vanishing _ _ _ (by typing) (by typing)] at key
-  exact key.symm
+section typed
+
+variable {X Y Z M : P.Ob} {a : P.Hom}
+
+theorem dom_bendCod_pos (dom_a : P.dom a = X ⊗ ∂M) (cod_a : P.cod a = Y) :
+    D.dom (D.bendCod X M (D.pos a)) = D.ob X I :=
+  D.dom_bendCod X M I Y _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
+
+theorem cod_bendCod_pos (dom_a : P.dom a = X ⊗ ∂M) (cod_a : P.cod a = Y) :
+    D.cod (D.bendCod X M (D.pos a)) = D.ob Y M :=
+  D.cod_bendCod X M I Y _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
+
+theorem dom_bendDom_pos (dom_a : P.dom a = Y) (cod_a : P.cod a = M ⊗ Z) :
+    D.dom (D.bendDom M Z (D.pos a)) = D.ob Y M :=
+  D.dom_bendDom M Z Y I _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
+
+theorem cod_bendDom_pos (dom_a : P.dom a = Y) (cod_a : P.cod a = M ⊗ Z) :
+    D.cod (D.bendDom M Z (D.pos a)) = D.ob Z I :=
+  D.cod_bendDom M Z Y I _ (by rw [D.dom_pos, dom_a]) (by rw [D.cod_pos, cod_a])
+
+end typed
+
+/-- Every morphism from `N ⊗ M*` to the unit is the bend of a morphism from
+`N` to `M`: the cup is that of the identity. -/
+theorem exists_cup (t : D.Hom) (N M : P.Ob) (dom_t : D.dom t = D.ob N M)
+    (cod_t : D.cod t = D.ob I I) :
+    ∃ k, P.dom k = N ∧ P.cod k = M ∧ D.bendDom M I (D.pos k) = t := by
+  obtain ⟨s, dom_s, cod_s, rfl⟩ := D.bendDom_surjective M I N I t dom_t cod_t
+  obtain ⟨k, dom_k, cod_k, rfl⟩ := D.pos_full s N (M ⊗ I) dom_s cod_s
+  exact ⟨k, dom_k, cod_k.trans (P.tensor_unit M), rfl⟩
 
 /-- A positive morphism is whiskered on the left as in `P`. -/
 theorem whiskerLeft_pos (U : P.Ob) (a : P.Hom) : D.whiskerLeft U (D.pos a) = D.pos (U ◁ a) := by
