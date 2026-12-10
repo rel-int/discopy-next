@@ -717,6 +717,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         >>> animation = loop.to_manim(run_time=2)  # doctest: +EXTRA
         >>> print(len(animation.animations), animation.run_time)
         2 4.0
+        >>> loop.to_manim(tween=0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
 
         Played in a scene, e.g. rendered by ``manim -qm eckmann_hilton.py``:
 
@@ -731,9 +735,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         from manim import config, Succession, UpdateFromAlphaFunc
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
-        height, params = self.canvas(
-            [move(k / tween) for move in moves for k in range(tween + 1)],
-            **params)
+        height, params = self.canvas(self.frames(tween), **params)
 
         def draw(drawing):
             return drawing.stretch(height - drawing.height).to_manim(**params)
