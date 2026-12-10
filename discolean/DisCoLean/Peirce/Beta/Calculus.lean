@@ -20,8 +20,9 @@ images of those of `copy` and `discard`.
   of the symmetry of `n` wires and one, the wirings `select` of functions,
   which compose and tensor as functions do and give the comonoid of `copy` and
   `discard` and the symmetry, the special Frobenius algebra, the two linear
-  Frobenius laws, and one law the paper does not need: the converse of a box
-  is the box with its wires bent, `box_slide`
+  Frobenius laws, and one law the paper derives (its Lemmas E.5 and E.6, with
+  the mirror image defined by bending): `slide`, a diagram slides along a cup
+  as its mirror image, which says that `dagger` is the bent diagram
 - `Inequation` holds the lax naturality of `copy` and `discard`, their
   adjunctions with `merge` and `start`, linear distributivity, the linear
   strength, and `adjoint`: each generator has its linear adjoint, the mirror
@@ -100,9 +101,9 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
       (xr (cp .black) ⨾ xl (mg .white)) (xl (cp .white) ⨾ xr (mg .black))
   | linear_frobenius_white_black : Equation
       (xr (cp .white) ⨾ xl (mg .black)) (xl (cp .black) ⨾ xr (mg .white))
-  | box_slide (R : S.Rel) : Equation
-      ((box R ⊗ id .white (S.cod R)) ⨾ cup .white (S.cod R))
-      ((id .white (S.dom R) ⊗ gen .white (.cobox R)) ⨾ cup .white (S.dom R))
+  | slide {n m N : ℕ} (c : Diagram S n m) (hn : N = n + m) : Equation
+      (prod .white c (id .white m) hn rfl ⨾ cup .white m)
+      (prod .white (id .white n) c.dagger hn rfl ⨾ cup .white n)
 
 /-- The inequations of the calculus, in white. -/
 inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
@@ -415,9 +416,9 @@ theorem Equation.sound {c d : Diagram S n m} (h : Equation c d) (x : Fin n → X
         have a : x 0 = y 1 := a
         have b : x 1 = y 1 := b
         exact h2 ⟨by rw [h5, ← h4, h1, a, b], by rw [← h6, b]⟩
-  | box_slide R =>
-    simp only [sem_comp, sem_tensor, sem_cup, sem_id, sem_gen, Region.read_white,
-      Generator.sem]
+  | slide c hn =>
+    subst hn
+    simp only [sem_comp, sem_tensor, sem_cup, sem_id, sem_dagger]
     constructor
     · rintro ⟨z, ⟨hR, hz⟩, hc⟩
       refine ⟨Fin.append (x ∘ Fin.castAdd _) (x ∘ Fin.castAdd _), ?_, ?_⟩ <;>

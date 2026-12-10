@@ -69,6 +69,32 @@ theorem unit_left (c : Diagram S n m) : id .white m ≲[I] (c.ladj ⨾• c) := 
 theorem counit_left (c : Diagram S n m) : (c ⨾ c.ladj) ≲[I] id .black n := by
   simpa using counit (I := I) c.ladj
 
+/-- The linear adjunctions of the diagrams on `n` wires, the axioms `τ` of
+Fig. 9: their `γ` are `counit`. -/
+theorem copy_adjoint (n : ℕ) :
+    id .white n ≲[I] (copy .white n ⨾• merge .black n : Diagram S n n) := by
+  have h := unit (I := I) (copy .white n : Diagram S _ _)
+  simp only [Diagram.ladj, dagger_copy, cut_merge, Region.negative] at h
+  exact h
+
+theorem merge_adjoint (n : ℕ) :
+    id .white (n + n) ≲[I] (merge .white n ⨾• copy .black n : Diagram S _ _) := by
+  have h := unit (I := I) (merge .white n : Diagram S _ _)
+  simp only [Diagram.ladj, dagger_merge, cut_copy, Region.negative] at h
+  exact h
+
+theorem discard_adjoint (n : ℕ) :
+    id .white n ≲[I] (discard .white n ⨾• start .black n : Diagram S n n) := by
+  have h := unit (I := I) (discard .white n : Diagram S _ _)
+  simp only [Diagram.ladj, dagger_discard, cut_start, Region.negative] at h
+  exact h
+
+theorem start_adjoint (n : ℕ) :
+    empty .white ≲[I] (start .white n ⨾• discard .black n : Diagram S 0 0) := by
+  have h := unit (I := I) (start .white n : Diagram S _ _)
+  simp only [Diagram.ladj, dagger_start, cut_discard, Region.negative] at h
+  exact h
+
 theorem dagger_iff {c d : Diagram S n m} : (c.dagger ≲[I] d.dagger) ↔ (c ≲[I] d) :=
   ⟨fun h => by simpa using h.dagger, fun h => h.dagger⟩
 
