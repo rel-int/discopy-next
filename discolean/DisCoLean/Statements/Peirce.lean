@@ -8,8 +8,10 @@ the beta diagrams of `discopy.peirce.beta` with one sort and first-order
 formulae, after Bonchi, Di Giorgio, Haydon and Sobociński
 (arXiv:2401.07055): the translations both ways between graphs, diagrams,
 formulae and Mathlib's `FirstOrder.Language.BoundedFormula`, each round trip,
-and the soundness of the calculus of neo-Peircean relations (Proposition 6.7).
-Its completeness, Theorem 3.2 of the paper, is not proved here.
+the soundness of the calculus of neo-Peircean relations (Proposition 6.7),
+and its first-order theories: the deduction theorem and the syntactically
+complete extension of a non-contradictory theory (Theorem 7.7, Proposition
+G.4). Its completeness, Theorem 3.2 of the paper, is not proved here.
 
 The model mirrors the Python and no theorem here is about the Python itself.
 The definitions are restated by `rfl` and `Audit.lean` covers this file.
@@ -190,5 +192,101 @@ theorem theory_sound {I : Theory S} (hM : ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S
     {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le I c d) (x : Fin n → X) (y : Fin m → X) :
     Diagram.sem M c x y → Diagram.sem M d x y :=
   Diagram.Le.sound M hM h x y
+
+/-! ## Beta: first-order theories -/
+
+section Theories
+
+variable {I J : Theory S} {S' : Signature}
+
+/-- A theory with one more axiom `a ≲ b` has the axioms of the theory and that
+one, and no other. -/
+theorem adjoin_def (I : Theory S) {n₀ m₀ n m : ℕ} (a b : Diagram S n₀ m₀)
+    (c d : Diagram S n m) :
+    I.adjoin a b c d
+      ↔ I c d ∨ ∃ (hn : n₀ = n) (hm : m₀ = m), a.cast hn hm = c ∧ b.cast hn hm = d := by
+  constructor
+  · rintro (h | _)
+    exacts [.inl h, .inr ⟨rfl, rfl, rfl, rfl⟩]
+  · rintro (h | ⟨rfl, rfl, rfl, rfl⟩)
+    exacts [.old h, .new]
+
+/-- A theory is contradictory when it derives false from true, trivial when it
+derives that nothing exists, and syntactically complete when it derives each
+closed diagram or its negation. -/
+theorem theory_def (I : Theory S) :
+    (I.Contradictory ↔ Diagram.Le I (Diagram.empty .white) (Diagram.empty .black))
+    ∧ (I.Trivial ↔ Diagram.Le I (Diagram.st .white) (Diagram.st .black))
+    ∧ (I.SyntacticallyComplete ↔ ∀ c : Diagram S 0 0,
+        Diagram.Le I (Diagram.empty .white) c ∨ Diagram.Le I (Diagram.empty .white) c.cut) :=
+  ⟨Iff.rfl, Iff.rfl, Iff.rfl⟩
+
+/-- A contradictory theory has no model, not even an empty one, and the models
+of a trivial theory are empty. -/
+theorem contradictory_trivial_sound :
+    (I.Contradictory → ¬ M.Satisfies I) ∧ (I.Trivial → M.Satisfies I → IsEmpty X) :=
+  ⟨fun h => h.not_satisfies M, fun h => h.isEmpty M⟩
+
+/-- A contradictory theory is trivial, Lemma 7.5 of the paper. -/
+theorem contradictory_trivial (h : I.Contradictory) : I.Trivial := h.trivial
+
+/-- A diagram beside a closed one is their conjunction. -/
+theorem beside_sound {n m : ℕ} (a : Diagram S n m) (c : Diagram S 0 0) (x : Fin n → X)
+    (y : Fin m → X) :
+    a.beside c = .prod .white a c rfl rfl
+    ∧ (Diagram.sem M (a.beside c) x y
+      ↔ Diagram.sem M a x y ∧ Diagram.sem M c Fin.elim0 Fin.elim0) := by
+  refine ⟨rfl, and_congr Iff.rfl ?_⟩
+  rw [Diagram.fun_zero (x ∘ Fin.natAdd n) Fin.elim0, Diagram.fun_zero (y ∘ Fin.natAdd m) Fin.elim0]
+
+/-- The deduction theorem, Theorem 7.7 of the paper: a theory with one more
+closed axiom `c` derives `a ≲ b` exactly when the theory derives it beside `c`.
+A calculus that could not copy or discard a closed diagram would break it. -/
+theorem deduction {n m : ℕ} {c : Diagram S 0 0} {a b : Diagram S n m} :
+    Diagram.Le (I.adjoin (Diagram.empty .white) c) a b ↔ Diagram.Le I (a.beside c) b :=
+  ⟨Diagram.Le.deduction, Diagram.Le.of_beside⟩
+
+/-- The deduction theorem as the paper states it, with the relative sum and the
+linear adjoint: `c` on `n` wires is included in the residual of `b` by `a`. -/
+theorem deduction_ladj {n m : ℕ} {c : Diagram S 0 0} {a b : Diagram S n m}
+    (h : Diagram.Le (I.adjoin (Diagram.empty .white) c) a b) :
+    Diagram.Le I ((Diagram.id .white n).beside c) (.rs b a.ladj) := h.deduction_ladj
+
+/-- Corollary 7.8 of the paper: a theory derives a closed diagram exactly when
+the negation of the diagram makes it contradictory. -/
+theorem le_iff_contradictory {c : Diagram S 0 0} :
+    Diagram.Le I (Diagram.empty .white) c
+      ↔ (I.adjoin (Diagram.empty .white) c.cut).Contradictory :=
+  Theory.le_iff_contradictory
+
+/-- A larger theory derives more, and a derivation from the union of a chain of
+theories uses one of them: the union of a chain of non-contradictory theories
+is non-contradictory, Proposition G.3 of the paper. -/
+theorem chain {C : Set (Theory S)} (hC : IsChain (· ≤ ·) C) (hne : C.Nonempty) {n m : ℕ}
+    {c d : Diagram S n m} :
+    (I ≤ J → Diagram.Le I c d → Diagram.Le J c d)
+    ∧ (Diagram.Le (Theory.sUnion C) c d ↔ ∃ I ∈ C, Diagram.Le I c d) :=
+  ⟨fun h => Diagram.Le.of_le h, Diagram.Le.of_sUnion hC hne,
+    fun ⟨_, hI, h⟩ => h.of_le (Theory.le_sUnion hI)⟩
+
+/-- Proposition G.4 of the paper: a non-contradictory theory has an extension
+on the same signature that is non-contradictory and syntactically complete, by
+Zorn's lemma. -/
+theorem exists_syntacticallyComplete (h : ¬ I.Contradictory) :
+    ∃ J : Theory S, I ≤ J ∧ ¬ J.Contradictory ∧ J.SyntacticallyComplete :=
+  Theory.exists_syntacticallyComplete h
+
+/-- Lemma 7.12 of the paper, along a morphism of signatures: what a theory
+derives, its image derives on the larger signature, and a diagram denotes in
+the reduct of a model what its image denotes in the model, so that the reduct
+of a model of the image is a model of the theory. -/
+theorem signature_map (ι : S.Hom S') (N : Model S' X) {n m : ℕ} {c d : Diagram S n m}
+    (x : Fin n → X) (y : Fin m → X) :
+    (Diagram.Le I c d → Diagram.Le (I.map ι) (c.map ι) (d.map ι))
+    ∧ (Diagram.sem N (c.map ι) x y ↔ Diagram.sem (N.reduct ι) c x y)
+    ∧ (N.Satisfies (I.map ι) ↔ (N.reduct ι).Satisfies I) :=
+  ⟨Diagram.Le.map ι, Diagram.sem_map ι N c x y, N.satisfies_map ι I⟩
+
+end Theories
 
 end DisCoLean.Statements.Peirce

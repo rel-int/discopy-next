@@ -100,6 +100,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Peirce/Beta/Translation.lean`](DisCoLean/Peirce/Beta/Translation.lean) | diagrams to formulae and back, both preserving the semantics |
 | [`DisCoLean/Peirce/Beta/Mathlib.lean`](DisCoLean/Peirce/Beta/Mathlib.lean) | formulae to and from Mathlib's `FirstOrder.Language.BoundedFormula` |
 | [`DisCoLean/Peirce/Beta/Calculus.lean`](DisCoLean/Peirce/Beta/Calculus.lean) | the axioms of NPR, the precongruence they generate and its soundness |
+| [`DisCoLean/Peirce/Beta/Closed.lean`](DisCoLean/Peirce/Beta/Closed.lean) | closed diagrams, i.e. closed formulae: between false and true, copied, sliding along a diagram and central |
+| [`DisCoLean/Peirce/Beta/Signature.lean`](DisCoLean/Peirce/Beta/Signature.lean) | morphisms of signatures: the map on diagrams, theories and derivations, and the reduct of a model |
+| [`DisCoLean/Peirce/Beta/Theory.lean`](DisCoLean/Peirce/Beta/Theory.lean) | first-order theories: chains, the deduction theorem, contradictory and trivial theories, and the syntactically complete extension by Zorn's lemma |
 | [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of `discopy.peirce`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -328,11 +331,22 @@ and denotes a relation in a model, a cut its complement. Proved:
   the identity (`mathlib_round_trip`), and truth agrees both ways
 - the axioms of Fig. 9, as the laws of `beta.Model` state them, generate a
   syntactic inclusion that is sound (`npr_sound`, Proposition 6.7)
+- a first-order theory is the set of its axioms: with one more closed axiom
+  `c` it derives `a ≲ b` exactly when it derives it beside `c` (`deduction`,
+  Theorem 7.7), it derives a closed diagram exactly when the negation of the
+  diagram makes it contradictory (`le_iff_contradictory`, Corollary 7.8), a
+  contradictory theory is trivial (`contradictory_trivial`, Lemma 7.5), and a
+  non-contradictory theory has a non-contradictory, syntactically complete
+  extension by Zorn's lemma (`exists_syntacticallyComplete`, Proposition G.4)
+- what a theory derives, its image along a morphism of signatures derives, and
+  the reduct of a model of the image is a model of the theory
+  (`signature_map`, Lemma 7.12)
 
 What it leaves out:
 
-- Completeness, Theorem 3.2 of the paper, is not proved: it needs Henkin's
-  construction carried out with derivations from the axioms of Fig. 9.
+- Completeness, Theorem 3.2 of the paper, is not proved: what is left is
+  Henkin's construction, the witnesses and the model of a non-contradictory,
+  syntactically complete theory that has them.
 - One sort, first order: the sorts of higher order of `beta.Formula`, its
   comprehension and the boxes `In` and `Ev` are not modelled, nor colours of
   wires, which the number of cuts around a region fixes.
