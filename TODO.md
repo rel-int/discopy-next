@@ -4,4 +4,4 @@
 
 - [x] Keep black spiders on coloured regions static in dark mode and fix legless spider foreground colour
 - [x] Verify docs diagrams for domain-wire margins and regenerate affected static SVGs
-- [WIP] @amp-T-01a25f19-2026-12-10 09:00 Add regression tests and changelog fragment, run checks
+- [x] Add regression tests and changelog fragment, run checks
