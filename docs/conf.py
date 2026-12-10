@@ -62,13 +62,13 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_images_path and html_extra_path.
-# The marimo notebooks under ``notebooks/`` and ``notebooks/optyx/`` are
+# The marimo notebooks under ``notebooks/`` and ``notebooks/photonic/`` are
 # plain-text ``.md`` files; ``export_notebooks.py`` exports them to the
 # ``.ipynb`` pages next to them, keeping a copy in ``_static/notebooks/``,
 # so neither must be parsed as a Sphinx source page.
 exclude_patterns = [
     "_build", "Thumbs.db", ".DS_Store", "notebooks/*.md",
-    "notebooks/optyx/*.md", "_static/notebooks"]
+    "notebooks/photonic/*.md", "_static/notebooks"]
 
 
 # -- Options for HTML output -------------------------------------------------
@@ -133,7 +133,7 @@ if os.environ.get("READTHEDOCS") == "True":
 
 def setup(app):
     # Run the marimo notebooks (docs/notebooks/*.md and
-    # docs/notebooks/optyx/*.md) and export them to the .ipynb pages
+    # docs/notebooks/photonic/*.md) and export them to the .ipynb pages
     # myst-nb renders, before Sphinx reads the sources.
     import export_notebooks
     app.connect("builder-inited", lambda _app: export_notebooks.generate())
