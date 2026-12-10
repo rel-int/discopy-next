@@ -1618,7 +1618,8 @@ class Functor(Category[type, "Functor"]):
 
     A functor whose domain is :class:`Functor`, i.e. the category of
     categories, sends a category, i.e. a class, by :code:`ob_map` and
-    anything else, e.g. a functor, by :code:`ar_map`. A functor into it, i.e.
+    anything else, e.g. a functor, by :code:`ar_map`, which is then a
+    callable since functors are not hashable. A functor into it, i.e.
     an indexed category sending each object to a category and each box to a
     functor, then composes with one.
 
