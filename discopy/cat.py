@@ -1505,13 +1505,16 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     def __bool__(self):
         """
-        A sum is false when it is the zero arrow, i.e. it has no terms: it is
-        one box, not the sequence of its terms, which :attr:`terms` gives.
+        A sum is false when it is the zero arrow, i.e. each of its terms is a
+        zero sum, none if it has none: it is one box, not the sequence of its
+        terms, which :attr:`terms` gives.
 
         >>> f = Box("f", Ob("X"), Ob("Y"))
-        >>> assert f + f and not Sum((), f.dom, f.cod)
+        >>> zero = Sum((), f.dom, f.cod)
+        >>> assert f + f and not zero and not Sum((zero, ))
+        >>> assert Sum((Arrow.id(f.dom), ))
         """
-        return bool(self.terms)
+        return any(not isinstance(term, Sum) or term for term in self.terms)
 
     @unbiased
     def then(self, other):
