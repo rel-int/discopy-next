@@ -17,7 +17,7 @@
 - [x] Move the NPR axioms from beta.Model to beta.Diagram, or file it
 - [x] Captions: Rewrite.to_gif(captions=...) and drawing.to_gif, clean rule names, a reversed Iterate read as Deiterate
 - [x] Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
-- [WIP] @T-38162d3d-2026-12-10 17:49 Changelog fragment, design record, checks
+- [x] Changelog fragment, design record, checks
 - [x] Inequation is the general class, Equation the special case, compared by an order
 - [x] Equation and Inequation are factories of every category, the law instances of a diagram category; drop AxiomInstance and InequationInstance
 - [x] Rewrite starts at cat
