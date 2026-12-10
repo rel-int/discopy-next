@@ -86,6 +86,22 @@ theorem feedbackMid_comp_whiskerLeft (h : C.Hom) (dom_f : C.dom f = X ⊗ ∂M �
   rw [C.tensor_whiskerLeft, ← C.whiskerLeft_comp _ _ _ (by typing), natural,
     C.whiskerLeft_comp _ _ _ (by typing)]
 
+/-- Feedback over the middle is natural in the left of its codomain. -/
+theorem feedbackMid_comp_whiskerRight (h : C.Hom) (dom_f : C.dom f = X ⊗ ∂M ⊗ X')
+    (cod_f : C.cod f = Y ⊗ M ⊗ Y') (dom_h : C.dom h = Y) :
+    C.feedbackMid X X' (C.cod h) Y' M (f ≫ h ▷ (M ⊗ Y'))
+      = C.feedbackMid X X' Y Y' M f ≫ h ▷ Y' := by
+  unfold feedbackMid
+  have exchange := C.exchange h (σ M Y')
+  rw [C.dom_swap, C.cod_swap, dom_h] at exchange
+  have key := C.tightening_right (X ⊗ X') (Y ⊗ Y') M ((X ◁ σ X' (∂M) ≫ f) ≫ Y ◁ σ M Y')
+    (h ▷ Y') (by typing) (by typing) (by typing)
+  rw [C.cod_whiskerRight, ← C.whiskerRight_tensor] at key
+  rw [← key]
+  congr 1
+  reassoc
+  rw [exchange]
+
 /-- Feedback over the middle is whiskered on the left. -/
 theorem whiskerLeft_feedbackMid (U : C.Ob) (dom_f : C.dom f = X ⊗ ∂M ⊗ X')
     (cod_f : C.cod f = Y ⊗ M ⊗ Y') :

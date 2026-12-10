@@ -1,13 +1,11 @@
-import DisCoLean.Feedback.Category
+import DisCoLean.Feedback.Delayed
 
 /-!
 # Symmetric feedback categories
 
-A symmetric feedback category is a feedback category with a symmetry
-`swap X Y : X ⊗ Y ⟶ Y ⊗ X`, natural, its own inverse and compatible with the
-tensor, that the delay preserves. One naturality and one hexagon are asked:
-the others follow, `swap_natural'` and `swap_tensor'`, and the symmetry with
-the unit is an identity, `swap_unit_left` and `swap_unit_right`.
+A symmetric feedback category is a feedback category with a symmetry that
+the delay preserves: a `StrictFeedback` and a `SymmetricDelay` on the same
+strict monoidal category, with the same delay.
 
 With a symmetry the memory of a feedback need not be on the right. The
 feedback over a tensor is the feedback over the tensor the other way round,
@@ -21,20 +19,10 @@ universe u v
 
 open DisCoLean.Cat DisCoLean.Monoidal
 
-/-- A symmetric strict feedback category: the symmetry is natural, its own
-inverse, compatible with the tensor and preserved by the delay. -/
-structure SymmetricFeedback extends StrictFeedback.{u, v} where
-  swap : Ob → Ob → Hom
-  dom_swap : ∀ X Y, dom (swap X Y) = tensor X Y
-  cod_swap : ∀ X Y, cod (swap X Y) = tensor Y X
-  swap_swap : ∀ X Y, comp (swap X Y) (swap Y X) = id (tensor X Y)
-  /-- The symmetry is natural in its first object. -/
-  swap_natural : ∀ f Z, comp (whiskerRight f Z) (swap (cod f) Z)
-    = comp (swap (dom f) Z) (whiskerLeft Z f)
-  /-- The hexagon: the symmetry of a tensor is two symmetries. -/
-  swap_tensor : ∀ X Y Z, swap (tensor X Y) Z
-    = comp (whiskerLeft X (swap Y Z)) (whiskerRight (swap X Z) Y)
-  delay_swap : ∀ X Y, delay (swap X Y) = swap (delayOb X) (delayOb Y)
+/-- A symmetric strict feedback category: a feedback category and a symmetric
+category with a delay, on the same strict monoidal category with the same
+delay. -/
+structure SymmetricFeedback extends StrictFeedback.{u, v}, SymmetricDelay.{u, v}
 
 macro_rules
   | `(tactic| typing) => `(tactic| simp (maxDischargeDepth := 12) [*, Category.dom_id,
@@ -45,10 +33,9 @@ macro_rules
     StrictFeedback.dom_delay, StrictFeedback.cod_delay, StrictFeedback.delayOb_unit,
     StrictFeedback.delayOb_tensor, StrictFeedback.dom_feedback,
     StrictFeedback.cod_feedback, SymmetricFeedback.dom_swap,
-    SymmetricFeedback.cod_swap])
-
-/-- Nest every composition to the right, composable by the typing rules. -/
-macro "reassoc" : tactic => `(tactic| simp (disch := typing) only [Category.assoc])
+    SymmetricFeedback.cod_swap, SymmetricDelay.dom_delay, SymmetricDelay.cod_delay,
+    SymmetricDelay.delayOb_unit, SymmetricDelay.delayOb_tensor, SymmetricDelay.dom_swap,
+    SymmetricDelay.cod_swap])
 
 /-- Two morphisms that compose to an identity cancel before a third. -/
 theorem StrictFeedback.cancel_left (C : StrictFeedback.{u, v}) {a b t : C.Hom} {X : C.Ob}
@@ -80,51 +67,36 @@ local notation "σ" => C.swap
 
 /-- The symmetry is natural in its second object. -/
 theorem swap_natural' (f : C.Hom) (Z : C.Ob) :
-    Z ◁ f ≫ σ Z (C.cod f) = σ Z (C.dom f) ≫ f ▷ Z := by
-  have step : σ Z (C.dom f) ≫ (f ▷ Z ≫ σ (C.cod f) Z) = Z ◁ f := by
-    rw [C.swap_natural f Z]
-    exact C.cancel_left (C.swap_swap Z (C.dom f)) (by typing) (by typing) (by typing)
-  rw [← step]
-  reassoc
-  rw [C.swap_swap, C.comp_id_of (by typing)]
+    Z ◁ f ≫ σ Z (C.cod f) = σ Z (C.dom f) ≫ f ▷ Z :=
+  C.toSymmetricDelay.swap_natural' f Z
 
 theorem whiskerLeft_swap_swap (X Y Z : C.Ob) :
-    X ◁ σ Y Z ≫ X ◁ σ Z Y = C.id (X ⊗ Y ⊗ Z) := by
-  rw [← C.whiskerLeft_comp _ _ _ (by typing), C.swap_swap, C.whiskerLeft_id]
+    X ◁ σ Y Z ≫ X ◁ σ Z Y = C.id (X ⊗ Y ⊗ Z) :=
+  C.toSymmetricDelay.whiskerLeft_swap_swap X Y Z
 
 theorem swap_swap_whiskerRight (X Y Z : C.Ob) :
-    σ X Y ▷ Z ≫ σ Y X ▷ Z = C.id (X ⊗ Y ⊗ Z) := by
-  rw [← C.comp_whiskerRight _ _ _ (by typing), C.swap_swap, C.id_whiskerRight,
-    C.tensor_assoc]
+    σ X Y ▷ Z ≫ σ Y X ▷ Z = C.id (X ⊗ Y ⊗ Z) :=
+  C.toSymmetricDelay.swap_swap_whiskerRight X Y Z
 
 /-- The other hexagon: the symmetry with a tensor is two symmetries. -/
-theorem swap_tensor' (X Y Z : C.Ob) : σ X (Y ⊗ Z) = σ X Y ▷ Z ≫ Y ◁ σ X Z := by
-  have cancel : σ X Y ▷ Z ≫ (Y ◁ σ X Z ≫ σ (Y ⊗ Z) X) = C.id (X ⊗ Y ⊗ Z) := by
-    rw [C.swap_tensor, C.cancel_left (C.whiskerLeft_swap_swap Y X Z) (by typing)
-      (by typing) (by typing), C.swap_swap_whiskerRight]
-  have step : (σ X Y ▷ Z ≫ Y ◁ σ X Z) ≫ (σ (Y ⊗ Z) X ≫ σ X (Y ⊗ Z)) = σ X (Y ⊗ Z) := by
-    reassoc
-    rw [← C.assoc (Y ◁ σ X Z) _ _ (by typing) (by typing),
-      ← C.assoc _ _ _ (by typing) (by typing), cancel, C.id_comp_of (by typing)]
-  rw [← step, C.swap_swap, C.comp_id_of (by typing)]
+theorem swap_tensor' (X Y Z : C.Ob) : σ X (Y ⊗ Z) = σ X Y ▷ Z ≫ Y ◁ σ X Z :=
+  C.toSymmetricDelay.swap_tensor' X Y Z
 
 /-- The symmetry with the unit on the left is an identity. -/
-theorem swap_unit_left (Z : C.Ob) : σ C.unit Z = C.id Z := by
-  have idempotent : σ C.unit Z ≫ σ C.unit Z = σ C.unit Z := by
-    have key := C.swap_tensor C.unit C.unit Z
-    rw [C.unit_tensor, C.unit_whiskerLeft, C.whiskerRight_unit] at key
-    exact key.symm
-  have inverse := C.swap_swap C.unit Z
-  rw [C.unit_tensor] at inverse
-  have step : σ C.unit Z ≫ (σ C.unit Z ≫ σ Z C.unit) = σ C.unit Z := by
-    rw [inverse, C.comp_id_of (by typing)]
-  rw [← step, ← C.assoc _ _ _ (by typing) (by typing), idempotent, inverse]
+theorem swap_unit_left (Z : C.Ob) : σ C.unit Z = C.id Z :=
+  C.toSymmetricDelay.swap_unit_left Z
 
 /-- The symmetry with the unit on the right is an identity. -/
-theorem swap_unit_right (Z : C.Ob) : σ Z C.unit = C.id Z := by
-  have inverse := C.swap_swap Z C.unit
-  rw [C.swap_unit_left, C.comp_id_of (by typing), C.tensor_unit] at inverse
-  exact inverse
+theorem swap_unit_right (Z : C.Ob) : σ Z C.unit = C.id Z :=
+  C.toSymmetricDelay.swap_unit_right Z
+
+theorem swap_tensor_swap (U B B' : C.Ob) :
+    σ (U ⊗ B) B' ≫ B' ◁ σ U B = σ U (B ⊗ B') ≫ σ B B' ▷ U :=
+  C.toSymmetricDelay.swap_tensor_swap U B B'
+
+theorem swap_swap_tensor (M N Z : C.Ob) :
+    σ M N ▷ Z ≫ (σ N (M ⊗ Z) ≫ σ M Z ▷ N) = σ (M ⊗ N) Z :=
+  C.toSymmetricDelay.swap_swap_tensor M N Z
 
 /-- The feedback over a tensor is the feedback over the tensor the other way
 round, the memory swapped on its way in and on its way out. -/
