@@ -84,10 +84,11 @@ X @ g >> Interchange(f, h, left=True)
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from discopy import cat, messages
-from discopy.drawing import Drawing, tweened, to_gif
+from discopy.drawing import Drawing, to_gif
 from discopy.testable import TestableGeneric
 from discopy.utils import (
     AxiomError, assert_isinstance, classproperty, category)
@@ -574,14 +575,45 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
+    def moves(self) -> list[Callable[[float], Drawing]]:
+        """
+        The moves of the animation of the rewrite, each a function from time,
+        from ``0`` to ``1``, to drawings: the frame of each layer, see
+        :meth:`Layer.frame`, and between two drawings of one diagram that are
+        not equal, e.g. the drawing of the domain and the first frame of a
+        layer, the laxator from one to the other, see
+        :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
+        the drawing of the domain and the last ends at that of the codomain.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+        >>> m = Box("m", X @ X, X)
+        >>> rewrite = Interchange(e, s, left=True).whisker(above=m)
+        >>> laxator, layer = rewrite.moves()
+        >>> assert laxator(0) == rewrite.dom.to_drawing()
+        >>> assert laxator(1) == layer(0) != laxator(0)
+        >>> assert layer(1) == rewrite.cod.to_drawing()
+        >>> assert Rewrite.id(m).moves() == []
+        """
+        result, last = [], self.dom.to_drawing()
+        for layer in self.inside:
+            first = layer.frame(0)
+            if last != first:
+                result.append(partial(last.interpolate, first))
+            result.append(layer.frame)
+            last = layer.frame(1)
+        if last != (cod := self.cod.to_drawing()):
+            result.append(partial(last.interpolate, cod))
+        return result
+
     def frames(self, tween: int = 1) -> list[Drawing]:
         """
-        The drawings of each layer at times ``k / tween`` for ``k`` from
-        ``0`` to ``tween``, see :meth:`Layer.frame`, from the drawing of the
-        domain to that of the codomain. Two drawings of one diagram need not
-        be equal, e.g. the frame of a layer and the drawing of its domain:
-        between them the laxator moves from one to the other in ``tween``
-        frames, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        The drawings of each move at times ``k / tween`` for ``k`` from
+        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
+        domain.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -600,16 +632,9 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        result = [self.dom.to_drawing()]
-        for layer in self.inside:
-            first, *others = (layer.frame(k / tween) for k in range(tween + 1))
-            if result[-1] != first:
-                result += tweened([result[-1], first], tween)[1:]
-            result += others
-        last = self.cod.to_drawing()
-        if result[-1] != last:
-            result += tweened([result[-1], last], tween)[1:]
-        return result
+        return [self.dom.to_drawing()] + [
+            move(k / tween) for move in self.moves()
+            for k in range(1, tween + 1)]
 
     def to_gif(self, tween: int = 1, **params):
         """
