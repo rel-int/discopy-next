@@ -441,8 +441,10 @@ class NamedGeneric:
                for value in values):
             return super().__class_getitem__(
                 values[0] if len(values) == 1 else values)
-        if hasattr(cls, "__is_named_generic__"):
+        if "__is_named_generic__" in vars(cls):
             cls = cls.__bases__[0]
+        elif hasattr(cls, "__is_named_generic__"):
+            raise TypeError(messages.SUBSCRIPTED_SUBCLASS.format(cls))
         attributes = next((
             [param.__name__ for param in c.__type_params__]
             for c in cls.__mro__ if c.__type_params__), None)

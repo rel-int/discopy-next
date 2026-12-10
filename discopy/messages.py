@@ -253,6 +253,11 @@ STR_SPLITS_LAYERS = (
     "several layers, equal to it only up to interchange.")
 NO_TYPE_PARAMETER = (
     "{} has no type parameter to subscript, declare one as in class C[name].")
+PERMUTATION_NEEDS_DOM = (
+    "{} has no default boundary for a permutation of {} wires: give one.")
+SUBSCRIPTED_SUBCLASS = (
+    "{} subclasses a subscripted class, its type parameters are already "
+    "taken.")
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
