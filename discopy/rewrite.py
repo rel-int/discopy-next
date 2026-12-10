@@ -1076,10 +1076,11 @@ h: X -> X @ X instead.
 
         >>> from discopy.markov import Diagram, Ty
         >>> chain = Diagram.copy_counitality.instance(Ty("X"))
-        >>> assert chain[1].terms == chain.terms[1:]
+        >>> assert chain[1].terms == chain[-1].terms == chain.terms[1:]
         """
         if isinstance(key, int) and len(self.terms) > 2:
-            a, b = self.terms[key], self.terms[key + 1 or len(self.terms)]
+            key = range(len(self.terms) - 1)[key]
+            a, b = self.terms[key:key + 2]
             return self.with_up_to(self.root(
                 a, b, name=self.name, is_dagger=self.is_dagger))
         return super().__getitem__(key)
