@@ -199,7 +199,7 @@ Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are stated on
 :class:`Model` as inclusions of relations, each one a cell of the property
-matrix, checked on the boxes ``a``, ``b``, ``c``, ``d`` of type ``x → x``:
+matrix, checked on the boxes ``f1``, ``f2``, ``f3``, ``f4`` of type ``x → x``:
 every relation of that type is the image of a box in some model, so
 quantifying over models of the boxes is quantifying over the relations the
 axioms of the paper quantify over, at the types ``n = m = 1``.
@@ -225,7 +225,7 @@ from discopy.peirce.alpha import (  # noqa: F401
     white, Inference, DoubleCut, Erase, Insert, Iterate)
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
-    Equation, Hom, Inequation, Obj, Testable, Unit, axiom)
+    Hom, Inequation, Obj, Testable, Unit, axiom)
 from discopy.utils import category, export
 
 
@@ -470,16 +470,16 @@ class Assertion(alpha.Assertion, Diagram):
 
     @axiom
     def extension[A: Obj[C0]](
-            cls, f: Hom[C1, A, Unit[C0]], g: Hom[C1, A, Unit[C0]]
+            cls, p: Hom[C1, A, Unit[C0]], q: Hom[C1, A, Unit[C0]]
     ) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """
-        A line of identity extends into a cut beside it: ``∃x f(x)`` and
-        ``¬∃y g(y)`` entail ``∃x (f(x) ∧ ¬g(x))``, see :class:`Extend`,
+        A line of identity extends into a cut beside it: ``∃x p(x)`` and
+        ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extend`,
         compared as :meth:`alpha.Assertion.erasure` is.
         """
-        line = cls.spiders(0, 1, f.dom)
+        line = cls.spiders(0, 1, p.dom)
         return Inequation(
-            (line >> f) @ ~(line >> g), line >> f.conjunction(~g),
+            (line >> p) @ ~(line >> q), line >> p.conjunction(~q),
             up_to=Model.reading)
 
     extension = extension.weaken(fuel=1)
@@ -599,7 +599,11 @@ x = Ty("x")
 unit = Ty.id(white)
 """ The unit type of the white region. """
 
-a, b, c, d = (Box(name, x, x) for name in "abcd")
+BOXES = ("f1", "f2", "f3", "f4")
+""" The names of the boxes the axioms are stated on, apart from those the
+strategies draw, so that a term with a box of one of them reads back. """
+
+f1, f2, f3, f4 = (Box(name, x, x) for name in BOXES)
 """ The boxes the axioms are stated on. """
 
 copy, discard = Spider(1, 2, x), Spider(1, 0, x)
@@ -632,7 +636,7 @@ def linear_adjoint(diagram: alpha.Diagram) -> alpha.Diagram:
     """
     The linear adjoint of a relation, the complement of its converse.
 
-    >>> assert linear_adjoint(a) == ~a[::-1]
+    >>> assert linear_adjoint(f1) == ~f1[::-1]
     """
     return ~diagram[::-1]
 
@@ -642,7 +646,7 @@ class Model(alpha.Model, Testable):
     A beta model is a model of the sort ``x`` of 1 to 3 elements, each box a
     relation, the axioms of NPR its laws.
 
-    >>> M = Model(ob={"x": 2}, ar=dict.fromkeys("abcd", [1, 0, 1, 1]))
+    >>> M = Model(ob={"x": 2}, ar=dict.fromkeys(BOXES, [1, 0, 1, 1]))
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
     >>> assert Model.copy_naturality(M) and Model.linear_distributivity_left(M)
@@ -730,18 +734,18 @@ class Model(alpha.Model, Testable):
     def strategy(cls, sizes: tuple[int, ...] = (1, 2, 3)):
         """
         Generate a model of the sort ``x`` of a size in ``sizes``, each of
-        the boxes ``a``, ``b``, ``c``, ``d`` a relation of ``x``.
+        the boxes ``f1``, ``f2``, ``f3``, ``f4`` a relation of ``x``.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, )), lambda _: True)
-        >>> assert M.ob == {"x": 2} and sorted(M.ar) == list("abcd")
+        >>> assert M.ob == {"x": 2} and sorted(M.ar) == list(BOXES)
         """
         from hypothesis import strategies as st
 
         def relations(n):
             relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
             return st.fixed_dictionaries(
-                dict.fromkeys("abcd", relation)).map(
+                dict.fromkeys(BOXES, relation)).map(
                     lambda ar: cls(ob={"x": n}, ar=ar))
         return st.sampled_from(sizes).flatmap(relations)
 
@@ -800,11 +804,11 @@ class Model(alpha.Model, Testable):
 
     @axiom
     def copy_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(c >> copy), model(copy >> c @ c))
+        return Inequation(model(f3 >> copy), model(copy >> f3 @ f3))
 
     @axiom
     def discard_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(c >> discard), model(discard))
+        return Inequation(model(f3 >> discard), model(discard))
 
     # Cocartesian bicategory, black (Fig. 3): the white laws through a cut,
     # the order reversed, the adjunctions named after their left adjoints.
@@ -889,25 +893,25 @@ class Model(alpha.Model, Testable):
     @axiom
     def black_copy_naturality(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model((~copy).relative_sum(c.par(c))),
-            model(c.relative_sum(~copy)))
+            model((~copy).relative_sum(f3.par(f3))),
+            model(f3.relative_sum(~copy)))
 
     @axiom
     def black_discard_naturality(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(~discard), model(c.relative_sum(~discard)))
+        return Inequation(model(~discard), model(f3.relative_sum(~discard)))
 
     # Linear bicategory (Fig. 4).
     @axiom
     def linear_distributivity_left(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a >> b.relative_sum(c)),
-            model((a >> b).relative_sum(c)))
+            model(f1 >> f2.relative_sum(f3)),
+            model((f1 >> f2).relative_sum(f3)))
 
     @axiom
     def linear_distributivity_right(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a.relative_sum(b) >> c),
-            model(a.relative_sum(b >> c)))
+            model(f1.relative_sum(f2) >> f3),
+            model(f1.relative_sum(f2 >> f3)))
 
     @axiom
     def swap_white_unit(cls, model: Self) -> Inequation[Tensor]:
@@ -929,21 +933,22 @@ class Model(alpha.Model, Testable):
     def box_white_unit(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
             model(Id(x)),
-            model(c.relative_sum(linear_adjoint(c))))
+            model(f3.relative_sum(linear_adjoint(f3))))
 
     @axiom
     def box_white_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(linear_adjoint(c) >> c), model(black_id(x)))
+        return Inequation(model(linear_adjoint(f3) >> f3), model(black_id(x)))
 
     @axiom
     def box_black_unit(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
             model(Id(x)),
-            model((~c).relative_sum(linear_adjoint(~c))))
+            model((~f3).relative_sum(linear_adjoint(~f3))))
 
     @axiom
     def box_black_counit(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(linear_adjoint(~c) >> ~c), model(black_id(x)))
+        return Inequation(
+            model(linear_adjoint(~f3) >> ~f3), model(black_id(x)))
 
     @axiom
     def white_par_identity(cls, model: Self) -> Inequation[Tensor]:
@@ -958,26 +963,26 @@ class Model(alpha.Model, Testable):
     @axiom
     def white_linear_strength_left(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a.relative_sum(b) @ c.relative_sum(d)),
-            model((a @ c).relative_sum(b.par(d))))
+            model(f1.relative_sum(f2) @ f3.relative_sum(f4)),
+            model((f1 @ f3).relative_sum(f2.par(f4))))
 
     @axiom
     def black_linear_strength_left(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a.par(c) >> b @ d),
-            model((a >> b).par(c >> d)))
+            model(f1.par(f3) >> f2 @ f4),
+            model((f1 >> f2).par(f3 >> f4)))
 
     @axiom
     def white_linear_strength_right(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a.relative_sum(b) @ c.relative_sum(d)),
-            model(a.par(c).relative_sum(b @ d)))
+            model(f1.relative_sum(f2) @ f3.relative_sum(f4)),
+            model(f1.par(f3).relative_sum(f2 @ f4)))
 
     @axiom
     def black_linear_strength_right(cls, model: Self) -> Inequation[Tensor]:
         return Inequation(
-            model(a @ c >> b.par(d)),
-            model((a >> b).par(c >> d)))
+            model(f1 @ f3 >> f2.par(f4)),
+            model((f1 >> f2).par(f3 >> f4)))
 
     # First order bicategory: linear adjunctions and Frobenius (Fig. 5).
     @axiom
@@ -1079,28 +1084,28 @@ class Model(alpha.Model, Testable):
     # De Morgan through the cut.
     @axiom
     def double_cut(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~~c), model(c))
+        return testable.Equation(model(~~f3), model(f3))
 
     @axiom
     def de_morgan(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~(a & b)), model(~a | ~b))
+        return testable.Equation(model(~(f1 & f2)), model(~f1 | ~f2))
 
     @axiom
     def cut_complement(cls, model: Self) -> testable.Equation[Tensor]:
-        return testable.Equation(model(~c), model(c.negative()))
+        return testable.Equation(model(~f3), model(f3.negative()))
 
     # Denial, the De Morgan dual: the negative an isomorphism of models.
     @axiom
     def negative_complement(cls, model: Self) -> testable.Equation[Tensor]:
         return testable.Equation(
-            model((a >> b).negative()), complement(model(a >> b)))
+            model((f1 >> f2).negative()), complement(model(f1 >> f2)))
 
     @axiom
     def denial_composition(cls, model: Self) -> testable.Equation[Tensor]:
         """ Black composition is the relative sum ``¬(¬R ; ¬S)``. """
-        A, B = (model(box.negative()) for box in (a, b))
+        A, B = (model(box.negative()) for box in (f1, f2))
         return testable.Equation(
-            model(a.negative() >> b.negative()),
+            model(f1.negative() >> f2.negative()),
             complement(complement(A) >> complement(B)))
 
     @axiom

@@ -45,7 +45,7 @@ def test_axioms_hold():
         for _ in range(3):
             models.append(Model(ob={"x": n}, ar={
                 name: [random.random() < .5 for _ in range(n * n)]
-                for name in "abcd"}))
+                for name in BOXES}))
     assert len(Model.axioms) == 70
     for law in Model.axioms.values():
         for model in models:
