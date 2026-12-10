@@ -137,4 +137,46 @@ theorem feedbackMid_comm (A B A' B' Y Z : C.Ob) (f : C.Hom)
   reassoc
   rw [C.whiskerLeft_swap_exchange_cod, exchange _ (by typing)]
 
+/-- An object on the left of the memory in the codomain passes to its right,
+through their symmetry. -/
+theorem feedbackMid_shift_cod (U : C.Ob) (dom_f : C.dom f = X ⊗ ∂M ⊗ X')
+    (cod_f : C.cod f = Y ⊗ U ⊗ M ⊗ Y') :
+    C.feedbackMid X X' (Y ⊗ U) Y' M f
+      = C.feedbackMid X X' Y (U ⊗ Y') M (f ≫ Y ◁ (σ U M ▷ Y')) := by
+  have cancel : Y ◁ (σ U M ▷ Y') ≫ Y ◁ σ M (U ⊗ Y') = (Y ⊗ U) ◁ σ M Y' := by
+    rw [C.swap_tensor', ← C.whiskerLeft_comp _ _ _ (by typing),
+      ← C.assoc _ _ _ (by typing) (by typing), C.swap_swap_whiskerRight,
+      C.id_comp_of (by typing), C.tensor_whiskerLeft]
+  unfold feedbackMid
+  rw [C.tensor_assoc, ← cancel]
+  congr 1
+  reassoc
+
+/-- An object on the left of the memory in the domain passes to its right,
+through their symmetry. -/
+theorem feedbackMid_shift_dom (U : C.Ob) (dom_f : C.dom f = X ⊗ ∂M ⊗ U ⊗ X')
+    (cod_f : C.cod f = Y ⊗ M ⊗ Y') :
+    C.feedbackMid (X ⊗ U) X' Y Y' M ((X ◁ σ U (∂M)) ▷ X' ≫ f)
+      = C.feedbackMid X (U ⊗ X') Y Y' M f := by
+  unfold feedbackMid
+  rw [C.tensor_assoc, C.swap_tensor, C.whiskerLeft_comp _ _ _ (by typing),
+    C.tensor_whiskerLeft, C.whisker_assoc]
+  congr 1
+  reassoc
+
+/-- A feedback over the middle, of two morphisms side by side, is a feedback
+of their composition: the first whiskered past the delayed memory, the second
+past the memory, which comes out on the left. -/
+theorem feedback_loop (A B A' B' A'' B'' : C.Ob) (a b : C.Hom)
+    (dom_a : C.dom a = A ⊗ ∂B') (cod_a : C.cod a = B ⊗ A')
+    (dom_b : C.dom b = A' ⊗ ∂B'') (cod_b : C.cod b = B' ⊗ A'') :
+    C.feedback (A ⊗ ∂B'') (B ⊗ A'') B'
+        (((A ◁ σ (∂B'') (∂B') ≫ a ▷ ∂B'') ≫ (B ◁ b ≫ σ B B' ▷ A'')) ≫ σ B' (B ⊗ A''))
+      = C.feedbackMid A (∂B'') B A'' B' (a ▷ ∂B'' ≫ B ◁ b) := by
+  unfold feedbackMid
+  congr 1
+  rw [C.swap_tensor']
+  reassoc
+  rw [C.cancel_left (C.swap_swap_whiskerRight B B' A'') (by typing) (by typing) (by typing)]
+
 end DisCoLean.Feedback.SymmetricFeedback
