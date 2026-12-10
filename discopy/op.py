@@ -164,8 +164,8 @@ class Category[category](
         >>> OpFn = Category[Function]
         >>> assert OpFn.Equation(OpFn(f), OpFn(g))
         """
-        return Equation(*terms, up_to=lambda arrow: quotient(
-            cls.category, arrow.inside))
+        return Equation(*terms, up_to=lambda arrow: (
+            arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
     def id(cls, dom=None) -> Category:
