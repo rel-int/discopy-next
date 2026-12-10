@@ -52,6 +52,12 @@ theorem converse_cup {n m} (d : Diagram S n m) :
     (d ⊗ ids .white m) ⨾ cups .white m ≲ (ids .white n ⊗ d.op) ⨾ cups .white n :=
   .equation (.converse_cup d)
 
+/-- A relation slides through a cap as its mirror image, the mirror image
+of `converse_cup`. -/
+theorem converse_cap {n m} (d : Diagram S n m) :
+    caps .white m ⨾ (d.op ⊗ ids .white m) ≲ caps .white n ⨾ (ids .white n ⊗ d) :=
+  .equation (.converse_cap d)
+
 /-- What NPR derives holds in every model. -/
 theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e :=
   _root_.DisCoLean.Peirce.Beta.soundness h
