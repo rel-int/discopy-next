@@ -690,7 +690,7 @@ class Box(monoidal.Box, Diagram):
         constructor takes no time step, as :meth:`cat.Box.__repr__` writes a
         dagger.
 
-        >>> from discopy.optyx.classical import Not
+        >>> from discopy.optyx.classical import Not  # doctest: +EXTRA
         >>> print(repr(Not().delay(2)))
         optyx.classical.Not().delay(2)
         """
