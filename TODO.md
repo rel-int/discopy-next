@@ -78,7 +78,7 @@
 - [x] drawing/__init__.py:252 a direct caption survives without captions
 - [x] monoidal.py:4073 Interchanging is a Diagram.Equation
 - [x] backend.py:161 the legend does not cover the caption
-- [WIP] @T-38162d3d-2026-12-10 18:05 drawing/__init__.py:74 side_by_side checks the number of symbols
+- [x] drawing/__init__.py:74 side_by_side checks the number of symbols
 - [ ] test/testable.py:350 canonical instances keep alpha and beta diagrams
 - [ ] backend.py:169 captions adapt to dark mode
 - [ ] ADR: only steps with an opposite caption change it reversed
