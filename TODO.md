@@ -83,4 +83,4 @@
 - [ ] backend.py:169 captions adapt to dark mode
 - [ ] ADR: only steps with an opposite caption change it reversed
 - [ ] changelog: the count of beta.Model's laws
-- [WIP] @T-38162d3d-2026-12-10 17:59 rewrite.py:1082 chain[-1] is the last step
+- [x] rewrite.py:1082 chain[-1] is the last step
