@@ -1205,6 +1205,7 @@ class Functor(monoidal.Functor):
 
     .. image:: /_static/traced/golden.svg
     """
+    dom = cod = Diagram
     requires = FeedbackCategory
 
     def __call__(self, other):

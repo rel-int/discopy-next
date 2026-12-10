@@ -386,6 +386,7 @@ class Functor(braided.Functor):
         cod (Category) :
             The codomain, :code:`Diagram` by default.
     """
+    dom = cod = Diagram
     requires = BalancedCategory
 
 

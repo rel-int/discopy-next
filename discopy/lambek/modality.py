@@ -113,6 +113,7 @@ class Functor(bang.Functor, categorial.Functor):
     TypeError: lambek.modality.Functor requires a codomain of \
 abc.ClosedMonoidalCategory, got monoidal.Diagram.
     """
+    dom = cod = Diagram
     requires = ClosedMonoidalCategory
 
 

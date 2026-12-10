@@ -85,10 +85,14 @@ class Ty(closed.monoidal.Ty):
 class Over(closed.monoidal.Over):
     "Categorial grammar type ``base << exponent``."
 
+    ob = Ty
+
 
 @Ty.extend
 class Under(closed.monoidal.Under):
     "Categorial grammar type ``exponent >> base``."
+
+    ob = Ty
 
 
 @category
@@ -221,6 +225,7 @@ class Functor(closed.monoidal.Functor):
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """
+    dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, ForwardCrossedComposition):

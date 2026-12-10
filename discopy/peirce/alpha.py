@@ -810,6 +810,7 @@ class Functor(monoidal.Functor):
     >>> F = Model(ar={"p": True}).functor()
     >>> assert not F(~Box("p")).array.any()
     """
+    dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, Cut) and issubclass(self.cod, Array):

@@ -1109,6 +1109,7 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
         cod (Category) : The codomain of the functor.
     """
 
+    dom = cod = Diagram
     requires = HypergraphCategory
 
     def __call__(self, other):

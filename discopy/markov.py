@@ -852,6 +852,7 @@ class Functor(symmetric.Functor):
 
     .. image:: /_static/markov/bialgebra.svg
     """
+    dom = cod = Diagram
     requires = MarkovCategory
 
     def __call__(self, other):
