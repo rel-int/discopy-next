@@ -146,6 +146,16 @@ def test_coloured_spiders_keep_static_colours():
     assert 'id="dark-' not in monoidal.Box(
         "=", monoidal.Ty.id(alpha.white), monoidal.Ty.id(alpha.white),
         draw_as_spider=True, color=config.TRANSPARENT).to_svg()
+    dark_label_svg = monoidal.Box(
+        "=", monoidal.Ty.id(alpha.black), monoidal.Ty.id(alpha.black),
+        draw_as_spider=True, color=config.TRANSPARENT).to_svg()
+    assert 'id="dark-' not in dark_label_svg
+    assert 'style="fill: #ffffff"' in dark_label_svg.split('id="text_1"')[1]
+    white_dot_svg = monoidal.Box(
+        "p", monoidal.Ty.id(alpha.black), monoidal.Ty.id(alpha.black),
+        draw_as_spider=True, color="black").to_svg()
+    assert 'style="fill: #ffffff"' not in white_dot_svg.split(
+        'id="text_1"')[1]
     assert backend.Backend.spider_color(beta.Spider(0, 0, x)) == "black"
     assert backend.Backend.spider_color(
         beta.Spider(0, 0, x).negative()) == "white"

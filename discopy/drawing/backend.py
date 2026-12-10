@@ -3110,12 +3110,16 @@ class Matplotlib(Backend):
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:
+                    transparent = self.is_transparent(node.box.color)
+                    label_color = self.foreground(
+                        "black", node.box.dom, node.box.cod)\
+                        if transparent else "black"
                     self.draw_text(
                         node.box.drawing_name, *graph.positions[node],
                         ha="center", va="center",
                         fontsize=DEFAULT["fontsize_spiders"],
-                        adaptive=self.is_transparent(node.box.color)
-                        and self.on_neutral_canvas(
+                        color=label_color,
+                        adaptive=transparent and self.on_neutral_canvas(
                             node.box.dom, node.box.cod))
         super().draw_spiders(graph, draw_box_labels)
 
