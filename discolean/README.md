@@ -99,6 +99,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Symmetric.lean`](DisCoLean/Feedback/Symmetric.lean) | symmetric feedback categories: a symmetry the delay preserves, and a feedback whiskered on the right |
 | [`DisCoLean/Feedback/Middle.lean`](DisCoLean/Feedback/Middle.lean) | the feedback over a memory in the middle, and two of them commute |
 | [`DisCoLean/Feedback/Int.lean`](DisCoLean/Feedback/Int.lean) | the Int of a symmetric feedback category, composed by feedback: a semicategory with the feedback category for its positive objects |
+| [`DisCoLean/Feedback/Abstract.lean`](DisCoLean/Feedback/Abstract.lean) | compact semicategories over a feedback category with no assumption on their objects: positive whiskerings, two bends and a loop |
+| [`DisCoLean/Feedback/Model.lean`](DisCoLean/Feedback/Model.lean) | the Int is one |
+| [`DisCoLean/Feedback/Pairs.lean`](DisCoLean/Feedback/Pairs.lean) | every one contains the Int, fully and faithfully: the pairs as a theorem, and the Int is initial |
+| [`DisCoLean/Feedback/Universal.lean`](DisCoLean/Feedback/Universal.lean) | symmetric feedback functors, and the Int is the free compact semicategory on a feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -346,12 +350,74 @@ It is not the terms of the previous section, which have every identity.
   the unit to `(∂M, M)`: they have the boundaries of the cup and the cap of
   the terms, and compose into no snake.
 
-Not proved: a tensor on the morphisms of the Int, hence the sliding of its cup
-and cap and the feedback as a loop with a cap in it, the bijection between
-`Hom(A ⊗ ∂⁺B, C)` and `Hom(A, C ⊗ B*)` that would axiomatise it, and that the
-Int maps into the terms of the previous section. That no pair has an
-identity is not a theorem either: it needs a feedback category with no
-morphism from the delay of an object to it.
+### Compact semicategories, abstractly
+
+Joyal, Street and Verity characterise the Int of a traced category `P` as the
+compact closed category with `P` for a full subcategory in which every object
+is `A ⊗ B*`. [`DisCoLean/Feedback/Abstract.lean`](DisCoLean/Feedback/Abstract.lean)
+states the same for a symmetric feedback category, with no assumption on what
+the objects are: `AbstractCompact P` is a semicategory with an object
+`ob A B`, read `A ⊗ B*`, for two objects of `P`, and
+
+- The morphisms of `P` for those between the objects `ob A I` (`pos`),
+  faithfully and fully. That they compose as in `P` is not asked but proved
+  (`compact_positive`), a feedback over the unit being no feedback, and no
+  identity is asked:
+  those of `P` are proved to be units for every morphism from or to a
+  positive object (`compact_units`).
+- Whiskering by an object of `P`, on either side. A compact closed category
+  whiskers by every object, which is tensoring with an identity, and a
+  negative object has none: in the Int, `f ⊗ M*` would need a morphism from
+  the delay of `M` to `M`.
+- Two bends, both bijections (`compact_bends_def`): the closure of a compact
+  closed category, with a delay.
+
+      bendCod A M : Hom(ob (A ⊗ ∂M) B, ob A' I) ≅ Hom(ob A B, ob A' M)
+      bendDom M A' : Hom(ob A I, ob (M ⊗ A') B') ≅ Hom(ob A M, ob A' B')
+
+  A compact closed category derives its closure from the cup and the cap by
+  the snake equations. Here the cap then the cup is the wait from `M` to its
+  delay, not an identity, so the bends are primitive and the cup and the cap
+  are the bends of two identities (`compact_cup_cap`).
+- Each bend is natural on the side it leaves alone, and on that side only:
+  naturality on the other side would whisker by `M*`. They commute with each
+  other and with the whiskerings, and do nothing to the unit.
+- One axiom ties the composition to the feedback of `P` (`compact_loop_def`):
+  `a : X ⊗ ∂M ⟶ Y` with `M` bent into its codomain, then `b : Y ⟶ M ⊗ Z` with
+  `M` bent into its domain, is the feedback of `a` then `b` over `M`.
+
+Proved, both ways:
+
+- The Int of `P` is one (`IntHom.abstractCompact`, `int_compact_def`), with
+  the pair `(A, B)` for `ob A B`. Both bends keep the morphism of `P` and move
+  an object from one pair to the other, with no symmetry.
+- Every one contains the Int (`compact_contains_int`): the morphisms from
+  `ob A B` to `ob A' B'` are those of `P` from `A ⊗ ∂B'` to `B ⊗ A'`, each bent
+  twice, and they compose by feedback (`compact_composition_is_feedback`).
+  The pairs are a theorem: nothing asks `ob` to be injective, nor every object
+  to be an `ob A B`, and when every object is one, every morphism is one of
+  the Int (`compact_generated`).
+- The map from the Int preserves the positive morphisms, the bends and the
+  whiskerings (`compact_int_structure`) and is the only one that preserves the
+  first two (`int_initial`).
+- The Int is the free compact semicategory on a symmetric feedback category
+  (`int_free`): a symmetric feedback functor from `C` to `P` lifts uniquely
+  to the Int of `C`. With `int_inclusion_fully_faithful`, a symmetric feedback
+  category is a full subcategory of the free compact semicategory it
+  generates.
+
+This is not the `CompactSemicategory` of the previous sections, which has two
+feedback categories, half-delays, and identities on its negative objects: the
+Int has none of the three.
+
+Not proved: a tensor on the morphisms of the Int, and the laws of the
+whiskerings (functorial, associative, unital), which the axioms do not ask;
+that the Int maps into the terms of the previous section; and that no pair
+has an identity, which needs a feedback category with no morphism from the
+delay of an object to it. Whether fewer axioms force the same theorem is
+open: each of the ten laws of the bends is used in `bend_comp` or in
+`compact_int_structure`, and three more were laws until they were derived
+from these, that the positive morphisms compose and are whiskered as in `P`.
 
 ## Planar double-pushout rewriting is sound
 

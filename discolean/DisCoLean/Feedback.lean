@@ -1,3 +1,4 @@
+import DisCoLean.Feedback.Abstract
 import DisCoLean.Feedback.Category
 import DisCoLean.Feedback.Compact
 import DisCoLean.Feedback.Free
@@ -7,7 +8,10 @@ import DisCoLean.Feedback.Identity
 import DisCoLean.Feedback.Int
 import DisCoLean.Feedback.Interaction
 import DisCoLean.Feedback.Middle
+import DisCoLean.Feedback.Model
+import DisCoLean.Feedback.Pairs
 import DisCoLean.Feedback.Semicategory
 import DisCoLean.Feedback.Sliding
 import DisCoLean.Feedback.Symmetric
 import DisCoLean.Feedback.Term
+import DisCoLean.Feedback.Universal
