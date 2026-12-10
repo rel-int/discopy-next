@@ -7,6 +7,6 @@
 > - Pick names and API that fit the library's conventions (see `docs/adr`) and say what you chose.
 
 - [x] cat.Functor maps non-free domains and callable diagram indexings; op.Category.Equation compares up to quotient
-- [WIP] @T-f10388ce-2026-12-10 18:28 discopy.grothendieck: Ob, Category, Contravariant, Grothendieck, Simple and simple with testable enrollment
+- [x] discopy.grothendieck: Ob, Category, Contravariant, Grothendieck, Simple and simple with testable enrollment
 - [ ] tests for covariant/contravariant Grothendieck, lenses vs discopy.lens, Myers' charts and strictness checks
 - [ ] docs, doctests, proptest, next-checks and changelog fragment
