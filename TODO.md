@@ -23,3 +23,4 @@
 - [x] Rewrite starts at cat
 - [x] Assertion and Denial as two categories, the cut from one to the opposite of the other, both enrolled in the matrix
 - [x] Functor boxes: cat.FunctorBox F[f], equations compared unfolded so F[f] = F(f), each functor image drawn as that equation; a functor acts on a functor box only through its ar_map
+- [WIP] @T-38162d3d-2026-12-10 13:01 beta's str_transparency: rename the bound boxes a, b, c, d apart from the names the strategies draw
