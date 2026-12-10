@@ -8,7 +8,7 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [WIP] @T-19385355-2026-12-10 21:09 derived laws, free of induction on wires: derivable equality, the black laws by a cut, residuation (Lemma 5.7 of arXiv:2505.05306), maps as left adjoints and their closure under composition and tensor, negation through a map
+- [x] derived laws, free of induction on wires: derivable equality, the black laws by a cut, residuation (Lemma 5.7 of arXiv:2505.05306), maps as left adjoints and their closure under composition and tensor, negation through a map
 - [ ] the mirror image is monotone, `Derives.op`, from isomorphisms and mates
 - [ ] changelog fragment, `discolean/README.md` row, Statements restatement
 - [ ] later pull requests: the laws of a context of `n` wires by induction (counits, Frobenius, excluded middle of equality), formulas in context and the tuples of projections, the chain of conditions with witnesses, the truth lemma, completeness and `Headline S`
