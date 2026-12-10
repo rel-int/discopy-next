@@ -51,9 +51,13 @@ def checking(module):
                         scope[alias.asname or alias.name] = getattr(
                             importlib.import_module(statement.module),
                             alias.name)
-                    elif isinstance(statement, ast.Import):
-                        scope[alias.asname or alias.name] =\
-                            importlib.import_module(alias.name)
+                    elif alias.asname:  # import a.b as c binds c to a.b
+                        scope[alias.asname] = importlib.import_module(
+                            alias.name)
+                    else:  # import a.b binds a, once a.b is imported
+                        importlib.import_module(alias.name)
+                        top = alias.name.split(".")[0]
+                        scope[top] = importlib.import_module(top)
                 except (AttributeError, ImportError):
                     continue
     return scope
