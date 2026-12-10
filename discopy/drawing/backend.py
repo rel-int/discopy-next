@@ -560,13 +560,16 @@ class Backend(ABC):
         >>> black, red = Colour("black"), Colour("red")
         >>> Backend.foreground("black", Ty(Wire("x", black, black)))
         'white'
+        >>> Backend.foreground("black", Ty.id(black))
+        'white'
         >>> Backend.foreground("black", Ty(Wire("x", red, red)))
         'black'
         >>> Backend.foreground("black", Ty(Wire("x", black, red)))
         'black'
         """
         regions = {getattr(region, "name", None)
-                   for typ in types for obj in getattr(typ, "inside", ())
+                   for typ in types
+                   for obj in (typ, *getattr(typ, "inside", ()))
                    for region in (getattr(obj, "dom", None),
                                   getattr(obj, "cod", None))}
         if not isinstance(colour, str) or colour != "black"\
@@ -3092,10 +3095,11 @@ class Matplotlib(Backend):
     def draw_spiders(self, graph, draw_box_labels=True, **params):
         """
         Draws the spiders, grouped by shape and by whether they adapt to a
-        dark page: black spiders lie on the neutral canvas so they turn
-        white, coloured ones keep their colour. A transparent spider is just
-        its label, e.g. the symbol of an :class:`~discopy.monoidal.Equation`,
-        which leaves no patch on a coloured page. The labels are drawn at
+        dark page: black spiders on the neutral canvas turn white, spiders on
+        coloured regions and coloured ones keep their colour. A transparent
+        spider is just its label, e.g. the symbol of an
+        :class:`~discopy.monoidal.Equation`, which leaves no patch on a
+        coloured page. The labels are drawn at
         ``DRAWING_DEFAULT["fontsize_spiders"]``, whatever the ``fontsize``.
         """
         import networkx as nx
@@ -3106,7 +3110,9 @@ class Matplotlib(Backend):
             color = self.spider_color(node.box)
             groups.setdefault(
                 (node.box.shape, isinstance(color, str)
-                 and color == "black"), []).append(node)
+                 and color == "black"
+                 and self.on_neutral_canvas(node.box.dom, node.box.cod)),
+                []).append(node)
         for (shape, adaptive), group in groups.items():
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
@@ -3117,11 +3123,17 @@ class Matplotlib(Backend):
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:
+                    transparent = self.is_transparent(node.box.color)
+                    label_color = self.foreground(
+                        "black", node.box.dom, node.box.cod)\
+                        if transparent else "black"
                     self.draw_text(
                         node.box.drawing_name, *graph.positions[node],
                         ha="center", va="center",
                         fontsize=DEFAULT["fontsize_spiders"],
-                        adaptive=self.is_transparent(node.box.color))
+                        color=label_color,
+                        adaptive=transparent and self.on_neutral_canvas(
+                            node.box.dom, node.box.cod))
         super().draw_spiders(graph, draw_box_labels)
 
     def output(self, path=None, show=True, **params):

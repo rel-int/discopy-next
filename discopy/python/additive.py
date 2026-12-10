@@ -12,6 +12,16 @@ Summary
     :toctree:
 
     Function
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        pack_value
+        unpack_value
 """
 
 from __future__ import annotations
@@ -22,17 +32,41 @@ from itertools import accumulate
 from typing import Self
 
 from discopy import messages
-from discopy.abc import ComarkovCategory, TracedCategory
-from discopy.testable import values
+from discopy.abc import CocartesianCategory, TracedCategory
+from discopy.testable import Extensional, values
 from discopy.utils import assert_isinstance
 from discopy.python import finset, function
-from discopy.python.function import Ty
+from discopy.python.function import Divergence, Ty, fixed_point
+
+
+def pack_value(value, tag: int, ty: Ty):
+    """
+    A value of the summand ``tag`` of ``ty`` as a function returns it: the
+    value itself when ``ty`` has one summand, with its tag otherwise, as
+    :func:`kleisli.additive.pack_value <discopy.kleisli.additive.pack_value>`
+    with a pair rather than a :class:`~discopy.kleisli.additive.Tagged`.
+
+    >>> assert pack_value("x", 0, Ty(str)) == "x"
+    >>> assert pack_value("x", 1, Ty(int, str)) == ("x", 1)
+    """
+    return value if len(ty) == 1 else (value, tag)
+
+
+def unpack_value(value, ty: Ty) -> tuple:
+    """
+    A value as a function on ``ty`` returns it, back into a pair of a value
+    and its tag, inverse to :func:`pack_value`.
+
+    >>> assert unpack_value("x", Ty(str)) == ("x", 0)
+    >>> assert unpack_value(("x", 1), Ty(int, str)) == ("x", 1)
+    """
+    return (value, 0) if len(ty) == 1 else value
 
 
 class Function(
-        function.Function, ComarkovCategory, TracedCategory):
+        function.Function, CocartesianCategory, TracedCategory):
     """
-    Python functions with disjoint union as tensor: a comarkov category,
+    Python functions with disjoint union as tensor: a cocartesian category,
     whose merge is the codiagonal and whose noise is the empty function.
 
     Parameters:
@@ -69,12 +103,81 @@ class Function(
             (value, tag) for tag, typ in enumerate(dom.inside)
             for value in values(typ))
 
+    def apply(self, obj, tag=0) -> tuple:
+        """
+        The output on a value of the summand ``tag`` of the domain, as a
+        value and the tag of its summand of the codomain.
+
+        >>> f = Function(lambda x: (x, 1), int, (str, int))
+        >>> assert f.apply(42) == (42, 1)
+        >>> assert Function(lambda x: -x, int, int).apply(42) == (-42, 0)
+        """
+        return unpack_value(self(obj, tag), self.cod)
+
+    @classmethod
+    def graph(cls, term: Function) -> tuple:
+        """
+        The outputs of a function on the :meth:`arguments` of its domain, in
+        their order, each a value and its tag, or ``None`` when the function
+        diverges, see :class:`~discopy.python.function.Divergence`.
+
+        >>> f = Function(lambda x: (x, 0) if x else (x, 1), bool, (bool, bool))
+        >>> assert Function.graph(f) == ((False, 1), (True, 0))
+        """
+        def point(args):
+            try:
+                return term.apply(*args)
+            except Divergence:
+                return None
+        return tuple(map(point, cls.arguments(term.dom)))
+
+    @classmethod
+    def Equation(cls, *terms: Function) -> Extensional:
+        """
+        The equation of functions, compared by their :meth:`graph`, where a
+        loop that does not terminate is the value ⊥.
+
+        >>> X = Ty(int)
+        >>> loop = Function(lambda x, tag: (x, 1), X @ X, X @ X).trace()
+        >>> assert Function.Equation(loop, loop >> Function.id(X))
+        """
+        return Extensional(*terms).modulo(cls.graph)
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None):
+        """
+        Generate tabled functions: each argument of ``dom``, a value of one
+        of its summands with its tag, goes to an argument of ``cod`` drawn at
+        random, rejecting a domain with arguments and a codomain with none.
+
+        >>> from hypothesis import find
+        >>> f = find(Function.strategy(dom=bool, cod=(int, str)),
+        ...          lambda f: f.apply(True)[1] == 1)
+        >>> assert f.apply(True)[1] == 1 and f.apply(False)[1] in (0, 1)
+        """
+        from hypothesis import reject, strategies as st
+
+        @st.composite
+        def functions(draw):
+            x, y = (draw(cls.ob.strategy()) if z is None else cls.ob.cast(z)
+                    for z in (dom, cod))
+            xs, ys = cls.arguments(x), cls.arguments(y)
+            if xs and not ys:
+                return reject()
+            table = {args: draw(st.sampled_from(ys)) for args in xs}
+
+            def inside(obj, tag=0):
+                value, tag = table[obj, tag]
+                return pack_value(value, tag, y)
+            return cls(inside, x, y)
+        return functions()
+
     def __call__(self, obj, tag=0):
         if self.type_checking:
             assert_isinstance(obj, self.dom.inside[tag])
         result = self.inside(obj, *(() if len(self.dom) == 1 else (tag, )))
         if self.type_checking:
-            obj, tag = (result, 0) if len(self.cod) == 1 else result
+            obj, tag = unpack_value(result, self.cod)
             assert_isinstance(obj, self.cod.inside[tag])
         return result
 
@@ -100,10 +203,8 @@ class Function(
 
         def inside(obj, tag=0):
             i = bisect_right(doms, tag) - 1
-            factor = factors[i]
-            result = factor(obj, tag - doms[i])
-            obj, tag = (result, 0) if len(factor.cod) == 1 else result
-            return obj if len(cod) == 1 else (obj, tag + cods[i])
+            obj, tag = factors[i].apply(obj, tag - doms[i])
+            return pack_value(obj, tag + cods[i], cod)
         return type(self)(inside, dom, cod)
 
     @classmethod
@@ -127,7 +228,7 @@ class Function(
         phi = tuple(phi)
 
         def inside(obj, tag=0):
-            return obj if len(cod) == 1 else (obj, phi[tag])
+            return pack_value(obj, phi[tag], cod)
         return cls(inside, dom, cod, **params)
 
     @classmethod
@@ -172,12 +273,30 @@ class Function(
 
     def trace(self, n=1, left=False) -> Self:
         """
-        The additive trace of a function.
+        The additive trace of a function, i.e. a ``while`` loop: an output
+        in one of the last ``n`` summands of the codomain goes back in as an
+        input in the matching summand of the domain, until it lands in
+        another. A loop whose values cycle raises :class:`Divergence`, the
+        value ⊥ of a loop that does not terminate, see :func:`fixed_point`.
 
         Parameters:
             n : The number of types to trace over.
             left : Whether to trace the first ``n`` types instead, see
                 :meth:`~discopy.abc.SymmetricCategory.left_trace`.
+
+        Example
+        -------
+        Halving until odd, from ``int`` to ``int`` through a loop on ``int``:
+
+        >>> X = Ty(int)
+        >>> f = Function(lambda x, tag: (x // 2, 1) if x % 2 == 0 else (x, 0),
+        ...              X @ X, X @ X)
+        >>> assert f.trace()(12) == 3
+        >>> f.trace()(0)
+        Traceback (most recent call last):
+        ...
+        discopy.python.function.Divergence: No output from 0: the loop \
+feeds 0 back forever.
         """
         if n == 0:
             return self
@@ -185,15 +304,17 @@ class Function(
             return self.left_trace(n)
         dom, cod = self.dom[:-n], self.cod[:-n]
 
-        def inside(obj, tag=0):
-            run_at_least_once = True
-            while run_at_least_once or tag >= len(cod):
-                if not run_at_least_once:
-                    tag = tag - len(cod) + len(dom)
-                run_at_least_once = False
-                result = self(obj, tag)
-                obj, tag = (result, 0) if len(self.cod) == 1 else result
-            return obj if len(cod) == 1 else result
+        def step(state):
+            obj, tag = state
+            if tag < len(cod):
+                return state
+            return self.apply(obj, tag - len(cod) + len(dom))
+
+        def inside(x, tag=0):
+            obj, tag = fixed_point(step, self.apply(x, tag))
+            if tag >= len(cod):
+                raise Divergence(messages.NO_OUTPUT.format(x, obj))
+            return pack_value(obj, tag, cod)
         return type(self)(inside, dom, cod)
 
     @classmethod
@@ -206,8 +327,8 @@ class Function(
             n : The number of copies.
         """
         x = cls.ob.cast(x)
-        return cls.reindex(
-            [tag % len(x) for tag in range(n * len(x))], x ** n, x)
+        dom = x ** n
+        return cls.reindex([tag % len(x) for tag in range(len(dom))], dom, x)
 
     @classmethod
     def twist(cls, dom: Ty) -> Self:

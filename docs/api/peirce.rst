@@ -9,4 +9,3 @@ peirce
 
     alpha
     beta
-    formula

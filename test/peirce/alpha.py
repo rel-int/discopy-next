@@ -138,8 +138,8 @@ def test_formula_printing():
         P ^ Q: ("p ^ q", r"\neg (p \leftrightarrow q)"),
         Iff(Top, Bottom): ("Iff(Top, Bottom)", r"\top \leftrightarrow \bot"),
         ~(P & Q): ("~(p & q)", r"\neg (p \wedge q)"),
-        Prop(lambda r: r & P): ("Prop(lambda r: r & p)",
-                                r"\lambda r.\, r \wedge p")}
+        And(P): ("And(p)", r"\mathrm{And}(p)"),
+        Not: ("Not", r"\mathrm{Not}")}
     for formula, (string, latex) in cases.items():
         assert str(formula) == string and formula.to_latex() == latex
         assert formula._repr_latex_() == f"${latex}$"
@@ -147,10 +147,23 @@ def test_formula_printing():
         assert eval(repr(formula), Formula.environment()) == formula
 
 
-def test_formula_normal_form():
-    term = Prop(lambda r: r & P)(Q)
-    assert term.normal_form() == Q & P
-    assert term.eval(Model(ar={"p": 1, "q": 1})).array.all()
+def test_formula_propositional_types():
+    from discopy.utils import from_tree
+    assert type((P & Q).to_diagram()) is Assertion
+    assert type(p.to_formula()) is Prop
+    assert from_tree((P <= ~Q).to_tree()) == (P <= ~Q)
+    assert from_tree(And(P).to_tree()) == And(P)
+    assert (P & Q).atoms() == [P, Q]
+    with raises(TypeError):
+        Prop(lambda r: r)
+    with raises(ValueError):
+        Connective("p")
+    with raises(TypeError):
+        Not(P, Q)
+    with raises(TypeError):
+        Not(Not)
+    with raises(TypeError):
+        And(P).eval(Model(ar={"p": True}))
 
 
 def test_formula_diagrams():
@@ -278,8 +291,6 @@ def test_modus_ponens_gif():
 
 
 def test_formula_has_no_double_cut():
-    from discopy.peirce.formula import Prop, Not
-    P, Q = Prop("p"), Prop("q")
     for formula in (P <= Q, Not(P) | Q, Not(P) <= Not(Q), (P <= Q) | P):
         diagram = formula.to_diagram()
         assert diagram.double_cut() is None, formula

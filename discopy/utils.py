@@ -586,6 +586,12 @@ def built(module_name: str) -> Iterator[type]:
                 value = factory.__get__(None, level)
             if not isinstance(value, type) or value.__module__ != module_name:
                 continue
+            existing = vars(module).get(value.__name__)
+            if existing is not None and existing is not value\
+                    and value is not level\
+                    and value.__qualname__ == value.__name__\
+                    and getattr(level, value.__name__, None) is value:
+                value.__qualname__ = f"{level.__qualname__}.{value.__name__}"
             yield value
             if is_level(value) and value not in seen:
                 seen.add(value)
@@ -710,11 +716,8 @@ def factory_name(cls: type) -> str:
     if not isinstance(cls, type):
         return str(cls).removeprefix("discopy.")
     module = cls.__module__.removeprefix("discopy.")
-    name = cls.__name__
-    owner = sys.modules.get(cls.__module__)
-    if "." in cls.__qualname__ and not set("<[") & set(cls.__qualname__)\
-            and getattr(owner, name, None) is not cls:
-        name = cls.__qualname__
+    name = cls.__name__ if "<locals>" in cls.__qualname__\
+        else cls.__qualname__
     return f"{module}.{name}".removeprefix("builtins.")
 
 
@@ -817,24 +820,29 @@ def resolve_factory(name: str) -> type:
         origin, parameter = name[:-1].split("[", 1)
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
-    *modules, factory = name.removeprefix("discopy.").split(".")
-    path = []
-    while modules and ".".join(["discopy", *modules]) not in sys.modules\
-            and modules[-1][:1].isupper() and factory[:1].isupper():
-        path.insert(0, modules.pop())
+    parts = name.removeprefix("discopy.").split(".")
     import discopy  # pylint: disable=import-outside-toplevel
-    if not modules and factory not in vars(discopy):
+    if len(parts) == 1 and parts[0] not in vars(discopy):
         import numpy
         for module in (builtins, numpy):
-            if isinstance(vars(module).get(factory), type):
-                return vars(module)[factory]
-        raise AttributeError(messages.NO_SUCH_TYPE.format(factory))
-    module = sys.modules.get(".".join(["discopy", *modules]))
-    cls = module
-    for attr in (*path, factory):
-        cls = getattr(cls, attr, None)
-    cls = getattr(cls, "__self__", cls)  # an alias, e.g. Box.from_args
-    if not is_discopy_class(cls):
+            if isinstance(vars(module).get(parts[0]), type):
+                return vars(module)[parts[0]]
+        raise AttributeError(messages.NO_SUCH_TYPE.format(parts[0]))
+    cls = None
+    for i in range(len(parts) - 1, -1, -1):
+        module = sys.modules.get(".".join(["discopy", *parts[:i]]))
+        if module is not None:
+            cls = getattr(module, parts[i], None)
+            if len(parts) - i == 1:
+                cls = getattr(cls, "__self__", cls)  # alias, e.g. Bubble
+            else:
+                for attr in parts[i + 1:]:
+                    if not is_discopy_class(cls):
+                        cls = None
+                        break
+                    cls = getattr(cls, attr, None)
+            break
+    if not isinstance(cls, type) or not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))
     return cls
 

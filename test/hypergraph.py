@@ -1,6 +1,6 @@
 import random
 
-from pytest import raises
+from pytest import importorskip, raises
 
 from discopy.hypergraph import *
 from discopy.abc import DaggerMonoidalCategory
@@ -203,6 +203,8 @@ def test_Hypergraph_rotate():
 
 def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
     # next#989: optyx keeps its spiders as boxes, so its functor is symmetric
+    for module in ("cotengra", "pyzx", "sympy"):  # what discopy.optyx imports
+        importorskip(module)
     from discopy.optyx.core import diagram
 
     x = diagram.Ty("bit")
@@ -741,6 +743,17 @@ def test_a_scalar_below_symmetric_is_planar():
             continue
         with raises(AxiomError, match="it is not planar"):
             monoidal.Hypergraph(E, E, boxes, wiring)
+
+
+def test_a_trace_below_symmetric_is_a_box():
+    from discopy import feedback
+    from discopy.utils import AxiomError
+    X, F = feedback.Ty("X"), Hypergraph[feedback.Diagram]
+    loop = feedback.Diagram.id(X).trace()
+    assert F.id(X).trace() == F.from_diagram(loop)
+    assert F.from_diagram(loop).to_diagram() == loop
+    with raises(AxiomError, match="it has a cycle and its traces are boxes"):
+        F.spiders(0, 0, X)
 
 
 def test_crossing_caps_below_symmetric_are_refused():

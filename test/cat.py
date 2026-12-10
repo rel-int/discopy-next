@@ -699,10 +699,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
     "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
     'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
-    "peirce.alpha.Box": 'c("f", data=v)',
-    "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.alpha.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
-    "peirce.beta.Cut":
+    "peirce.alpha.{Diagram,Assertion,Denial}.Box": 'c("f", data=v)',
+    "peirce.beta.{Diagram,Assertion,Denial}.Box":
+    'c("f", x, y, data=v, is_deterministic=True)',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
+    "peirce.beta.{Diagram,Assertion,Denial}.Cut":
     'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
@@ -898,7 +899,7 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,peirce.formula,"
+        "{closed.markov,markov,lambek.abstract,peirce.beta,"
         "feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
         ".{Copy,Discard,Cofunction} "

@@ -85,6 +85,7 @@ Summary
         substitute
         is_open
         position
+        draw_morphisms
 """
 
 from __future__ import annotations
@@ -210,7 +211,7 @@ class Inequation[T]:
         if up_to is not None:
             self.up_to = up_to
 
-    def modulo(self, up_to: Callable) -> Inequation[T]:
+    def modulo(self, up_to: Callable) -> Self:
         """
         The same equation compared up to the given function, rebinding
         :attr:`up_to`, whose name the attribute already takes.
@@ -406,6 +407,32 @@ class Extensional[T](Equation[T]):
         """ The graph of a term on the arguments of its domain. """
         return tuple(
             (args, term(*args)) for args in type(term).arguments(term.dom))
+
+
+def draw_morphisms(category, dom, cod, max_size: int) -> list:
+    """
+    Between one and ``max_size`` morphisms from ``dom`` to ``cod`` drawn from
+    the strategy of a category, in the run of Hypothesis that calls it, else
+    the smallest list the strategy finds, the same every time, see
+    :meth:`Axiom.extensionally`.
+
+    >>> from discopy.python import Function
+    >>> f, = draw_morphisms(Function, bool, bool, 3)
+    >>> assert (f.dom, f.cod) == (Function.ob(bool), Function.ob(bool))
+    """
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis import find, settings, strategies as st
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis.control import current_build_context
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis.errors import InvalidArgument
+    strategy = st.lists(category.strategy(dom=dom, cod=cod),
+                        min_size=1, max_size=max_size)
+    try:
+        return current_build_context().data.draw(strategy)
+    except InvalidArgument:
+        return find(strategy, lambda _: True, settings=settings(
+            database=None, derandomize=True))
 
 
 class AxiomFailure(AxiomError):
@@ -651,19 +678,39 @@ class Reflexive[Coarse](Constructor):
 
 
 class Over[Base, Exponent](Constructor):
-    """ The exponential on the left in a signature, ``base << exponent``. """
+    """
+    The exponential on the left in a signature, ``base << exponent``, called
+    by its name :meth:`~discopy.abc.ResiduatedMonoid.over`: in a monoid
+    with no exponential, ``<<`` is composition, see
+    :class:`~discopy.abc.Monoid`.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Over[Ty("x"), Ty("y")] == Ty("x") << Ty("y")
+    >>> from discopy.monoidal import List
+    >>> Over[List[int](1), List[int](2)]
+    Traceback (most recent call last):
+     ...
+    AttributeError: 'List[int]' object has no attribute 'over'
+    """
     @staticmethod
     def form(*args):
         base, exponent = args
-        return base << exponent
+        return base.over(exponent)
 
 
 class Under[Exponent, Base](Constructor):
-    """ The exponential on the right in a signature, ``exponent >> base``. """
+    """
+    The exponential on the right in a signature, ``exponent >> base``,
+    called by its name :meth:`~discopy.abc.ResiduatedMonoid.under`, as
+    :class:`Over` is.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Under[Ty("x"), Ty("y")] == Ty("x") >> Ty("y")
+    """
     @staticmethod
     def form(*args):
         exponent, base = args
-        return exponent >> base
+        return base.under(exponent)
 
 
 class Repeat[Object, N](Constructor):
@@ -1050,6 +1097,41 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         @wraps(self.function)
         def equation(*args, **kwargs):
             return self.function(*args, **kwargs).modulo(up_to)
+        return replace(self, function=equation)
+
+    def extensionally(self, max_size=3) -> Axiom[P, T]:
+        """
+        The same law with its equation compared by the graph of each term,
+        ``category.graph(term, sample)``, as :meth:`modulo` compares up to a
+        function, where a function among the arguments of a term is a
+        morphism of the category: ``sample(dom, cod)`` is a few morphisms
+        from ``dom`` to ``cod`` drawn from the strategy of the category,
+        the same for every term of the equation, so that its sides are
+        called on the same functions. Drawn in a run of Hypothesis, e.g. a
+        cell of the property matrix or :meth:`falsify`, they shrink with
+        the other arguments; outside of one, the sample is the smallest the
+        strategy finds, the same every time.
+
+        Parameters:
+            max_size : The number of morphisms ``sample`` draws at most.
+
+        >>> from discopy.python import Function, Ty, exp
+        >>> eta = Function.currying_eta_left
+        >>> X = Ty(bool)
+        >>> assert eta(X, X)
+        >>> assert exp(X, X) == eta(X, X).terms[0].dom
+        """
+        @wraps(self.function)
+        def equation(category, *args, **kwargs):
+            samples = {}
+
+            def sample(dom, cod):
+                if (dom, cod) not in samples:
+                    samples[dom, cod] = draw_morphisms(
+                        category, dom, cod, max_size)
+                return samples[dom, cod]
+            return self.function(category, *args, **kwargs).modulo(
+                lambda term: category.graph(term, sample))
         return replace(self, function=equation)
 
     def weaken(self, **params) -> Axiom[P, T]:
@@ -1629,9 +1711,12 @@ class Factory[**P, T](Declaration[P, T]):
             *((level, ) if self.of_category else ()))))
         references = " and ".join(
             f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
+        module = sys.modules.get(level.__module__)
+        existing = vars(module).get(name) if module is not None else None
+        qualname = f"{level.__qualname__}.{name}"\
+            if existing is not None and existing is not extension else name
         namespace = rebound | {
-            "__module__": level.__module__,
-            "__qualname__": f"{level.__qualname__}.{self.name}",
+            "__module__": level.__module__, "__qualname__": qualname,
             "__doc__": extension.__doc__ if extension is not None
             and extension.__doc__ else
             f"A {references} in a "
