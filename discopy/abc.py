@@ -316,6 +316,12 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     arrows whiskered by each other, one above and one below, are not
     composed in either order: that is the interchange law, which does not
     hold.
+
+    >>> from discopy.monoidal import Box, Interchange, Ty
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> f = Interchange(s0, s1, left=True)
+    >>> assert isinstance(f, Precategory)
+    >>> assert type(f).ar.above_whiskering(s0, f, f.dagger())
     """
     @abstractmethod
     def whisker(self, *, above: C0 | None = None,

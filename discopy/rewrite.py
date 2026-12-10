@@ -499,6 +499,11 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         The rewrites the rules of a precategory derive from free steps,
         see :meth:`~discopy.cat.Arrow.search`, between the cells ``dom``
         and ``cod`` when given, else from one hom, see :class:`Parallel`.
+
+        >>> from hypothesis import find
+        >>> from discopy.monoidal import Diagram
+        >>> f = find(Rewrite[Diagram].strategy(), lambda f: len(f.inside) > 1)
+        >>> assert f.dom.dom == f.dom.cod == Parallel[Diagram].boundary()
         """
         from hypothesis import strategies as st
 
@@ -512,7 +517,16 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None, **_):
-        """ Free steps from ``dom`` to ``cod``, named by identifiers. """
+        """
+        Free steps from ``dom`` to ``cod``, named by identifiers.
+
+        >>> from hypothesis import find
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> f = Box("f", Ty("x"), Ty("x"))
+        >>> step = find(Rewrite[Diagram].generator_strategy(dom=f, cod=f),
+        ...             lambda _: True)
+        >>> assert isinstance(step, Step) and step.dom == step.cod == f
+        """
         from hypothesis import strategies as st
 
         return st.uuids().map(lambda uuid: Step(f"s_{uuid.hex}", dom, cod))
