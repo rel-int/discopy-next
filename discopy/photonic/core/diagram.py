@@ -15,7 +15,7 @@ with generators :class:`zw.Z`, :class:`zw.W`, creations and selections.
 Mode and Bit types can moreover be combined using :class:`DualRail`
 or other instances of :class:`Box`.
 Note that the permanent method is only defined for a subclass
-of :class:`zw` diagrams, including :class:`photonic` circuits.
+of :class:`zw` diagrams, including :class:`modes` circuits.
 These are also known as QPath diagrams [FC23]_,
 or matrices with creations and annihilation.
 They are implemented in the :class:`path.Matrix` class,
@@ -26,7 +26,7 @@ implementation of tensor networks,
 with dimensions as types and tensors as boxes,
 with an interface :class:`backends.QuimbBackend`
 or the internal evaluation method :class:`eval`.
-Linear optical circuits, built from the generators of :class:`photonic`,
+Linear optical circuits, built from the generators of :class:`modes`,
 can be evaluated as tensor networks,
 since the Kraus map of each gate is a :class:`zw` diagram.
 
@@ -104,7 +104,7 @@ We can also compose boxes in parallel (tensor) using the :code:`@` operator :
 .. image:: /_static/photonic/parallel_comp_example.svg
     :align: center
 
-A beam-splitter from the :class:`photonic` calculus can be
+A beam-splitter from the :class:`modes` calculus can be
 expressed using the :class:`zw` calculus:
 
 >>> from discopy.photonic.modes import BS
@@ -116,7 +116,7 @@ expressed using the :class:`zw` calculus:
 
 Photonic diagrams can combine the generators from
 :class:`zw` (Mode type),
-:class:`photonic` (Mode type) and :class:`zx` calculi (Bit type).
+:class:`modes` (Mode type) and :class:`zx` calculi (Bit type).
 We can check their equivalence as tensors.
 
 **Branching Law**
@@ -358,7 +358,7 @@ class Bit(Ty):
 class Diagram(frobenius.Diagram):
     """Photonic diagram combining :class:`zw`,
     :class:`zx` and
-    :class:`photonic` calculi."""
+    :class:`modes` calculi."""
 
     grad = tensor.Diagram.grad
     __pow__ = monoidal.Ty.__pow__
@@ -450,7 +450,7 @@ class Diagram(frobenius.Diagram):
         of a :class:`Diagram`, or a formal
         :class:`~discopy.photonic.core.path.Sum` of them for a sum of diagrams.
         In other words, it is the underlying matrix
-        representation of a :class:`path` and :class:`photonic` diagrams.
+        representation of a :class:`path` and :class:`modes` diagrams.
 
         Feedback loops have no path semantics: they raise, asking for the
         diagram to be unrolled first.

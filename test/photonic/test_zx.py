@@ -104,7 +104,7 @@ def test_ZXBox_equals_its_diagram():
 
 
 def test_H_is_its_own_dagger():
-    """#387's sibling, #366: the photonic dagger renamed a box, so `H[::-1]`
+    """#387's sibling, #366: the optyx dagger renamed a box, so `H[::-1]`
     was a box called `H.dagger()` that `H` did not equal and `to_pyzx`
     refused. `H` declares itself self-adjoint with `is_dagger=None`, as
     `quantum.gates.SWAP` does."""

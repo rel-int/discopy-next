@@ -33,4 +33,4 @@ on 2026-12-10, live: `discopy.optyx` is `discopy.photonic`, and its module `phot
 
 ## Status
 
-Accepted, 2026-12-10.
+Accepted, 2026-12-10, carried out by [#1055](https://github.com/rel-int/discopy-next/pull/1055).
