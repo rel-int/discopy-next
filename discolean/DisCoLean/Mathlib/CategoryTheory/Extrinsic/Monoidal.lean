@@ -48,6 +48,14 @@ class ExtrinsicMonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid O
   one_tensor {A B : Ob} (f : Hom Ar A B) : (tensor (id 1) f).val ≈ f.val
   tensor_one {A B : Ob} (f : Hom Ar A B) : (tensor f (id 1)).val ≈ f.val
 
+/-- The tensor of morphisms that are equal up to equalities of objects. -/
+theorem MonoidalCategory.heq_tensorHom {C : Type*} [Category* C] [MonoidalCategory C]
+    {W X Y Z W' X' Y' Z' : C} (hW : W = W') (hX : X = X') (hY : Y = Y') (hZ : Z = Z')
+    {f : W ⟶ Y} {f' : W' ⟶ Y'} {g : X ⟶ Z} {g' : X' ⟶ Z'} (hf : f ≍ f') (hg : g ≍ g') :
+    MonoidalCategoryStruct.tensorHom f g ≍ MonoidalCategoryStruct.tensorHom f' g' := by
+  subst hW hX hY hZ
+  rw [eq_of_heq hf, eq_of_heq hg]
+
 namespace Extrinsic
 
 section cast

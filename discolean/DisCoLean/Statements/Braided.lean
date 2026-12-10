@@ -43,4 +43,14 @@ that the axioms do not relate. -/
 theorem free [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
   _root_.DisCoLean.Braided.free S
 
+/-- **Coherence of `discopy.braided`, against formal objects**: the free
+braided category in the style of Mathlib, i.e. the free monoidal category on
+the generators of the level with formal objects, up to its axioms in any
+context, is equivalent to diagrams up to interchange and those axioms.
+Rules out: a bracketing of a type with no diagram, and two formal morphisms
+with related diagrams that the axioms do not relate. -/
+theorem coherence [DecidableEq S.Ob] :
+    (Monoidal.Formal.eval S.toMonoidal).IsEquivalence :=
+  _root_.DisCoLean.Braided.coherence S
+
 end DisCoLean.Statements.Braided

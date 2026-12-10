@@ -41,6 +41,13 @@ universe v v' u u'
 
 namespace CategoryTheory
 
+/-- Morphisms that are equal up to equalities of objects commute with the
+`eqToHom` of these: a naturality square whose components are `eqToHom`. -/
+theorem comp_eqToHom_of_heq {C : Type*} [Category* C] {W X Y Z : C} {f : W ⟶ X} {g : Y ⟶ Z}
+    (h : W = Y) (h' : X = Z) (e : f ≍ g) : f ≫ eqToHom h' = eqToHom h ≫ g := by
+  subst h h'
+  rw [eq_of_heq e, eqToHom_refl, eqToHom_refl, Category.comp_id, Category.id_comp]
+
 /-- Raw arrows with a typing judgement. -/
 class ExtrinsicQuiver (Ob : outParam (Type u)) (Ar : Type v) where
   /-- The judgement `f : A ⟶ B`. -/
@@ -153,6 +160,12 @@ theorem homMk_comp_eqToHom {A B A' B' : Ob} (f : Hom Ar A B) (g : Hom Ar A' B')
   subst hA hB
   rw [eqToHom_refl, eqToHom_refl, Category.comp_id, Category.id_comp]
   exact homMk_eq_iff.2 h
+
+/-- The morphism of a retyped arrow is that of the arrow. -/
+theorem homMk_cast_heq {A B A' B' : Ob} (f : Hom Ar A B) (hA : A = A') (hB : B = B') :
+    homMk (f.cast hA hB) ≍ homMk f := by
+  subst hA hB
+  rfl
 
 end Cat
 end Extrinsic

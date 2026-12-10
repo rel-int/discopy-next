@@ -33,4 +33,14 @@ that the axioms do not relate. -/
 theorem free [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
   _root_.DisCoLean.Spacial.free S
 
+/-- **Coherence of `discopy.spacial`, against formal objects**: the free
+spacial category in the style of Mathlib, i.e. the free monoidal category on
+the generators of the level with formal objects, up to its axioms in any
+context, is equivalent to diagrams up to interchange and those axioms.
+Rules out: a bracketing of a type with no diagram, and two formal morphisms
+with related diagrams that the axioms do not relate. -/
+theorem coherence [DecidableEq S.Ob] :
+    (Monoidal.Formal.eval S.toMonoidal).IsEquivalence :=
+  _root_.DisCoLean.Spacial.coherence S
+
 end DisCoLean.Statements.Spacial

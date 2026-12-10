@@ -1,5 +1,5 @@
 import DisCoLean.Spacial.Free
-import DisCoLean.Monoidal.Coherence
+import DisCoLean.Monoidal.Formal
 
 /-!
 # Coherence: spacial diagrams are the free spacial category
@@ -33,5 +33,18 @@ theorem free (S : Signature) [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalen
 example (S : Signature) : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
 example (S : Signature) [DecidableEq S.Ob] : MonoidalCategory (Extrinsic.Cat (Diagram S)) :=
   inferInstance
+
+/-- The free spacial category in the style of Mathlib: the free monoidal
+category on the generators of the level, with formal objects, up to its
+axioms in any context. -/
+abbrev Formal (S : Signature) : Type := Monoidal.Formal S.toMonoidal
+
+/-- **Coherence for `discopy.spacial`, against formal objects**: the free
+spacial category in the style of Mathlib is equivalent to diagrams up to
+interchange and the axioms of the level, by `Monoidal.Formal.coherence`,
+proved once for every level whose plumbing is its types. -/
+theorem coherence (S : Signature) [DecidableEq S.Ob] :
+    (Monoidal.Formal.eval S.toMonoidal).IsEquivalence :=
+  Monoidal.Formal.coherence S.toMonoidal
 
 end DisCoLean.Spacial

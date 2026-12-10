@@ -285,16 +285,41 @@ one more constructor: formal objects, formal morphisms quotiented by the
 relations of a monoidal category, and `On.project`, the monoidal functor of
 its universal property. It depends on Mathlib alone.
 
+[`Mathlib/CategoryTheory/Quotient/Monoidal.lean`](DisCoLean/Mathlib/CategoryTheory/Quotient/Monoidal.lean)
+makes the quotient of a monoidal category by a relation stable under
+whiskering a monoidal category, which Mathlib does not have, and
+[`Mathlib/CategoryTheory/Monoidal/Free/Strictification.lean`](DisCoLean/Mathlib/CategoryTheory/Monoidal/Free/Strictification.lean)
+strictifies `On V`. A formal object has a word in the free monoid, and Mac
+Lane's coherence theorem, Mathlib's `FreeMonoidalCategory.subsingleton_hom`,
+gives one morphism of structure `can` between two objects with the same
+word. The morphisms between the formal objects of words, with the tensor
+conjugated by `can`, are a strict monoidal category on the free monoid,
+`On.Strict V`, on the nose and up to any relation stable under whiskering.
+
 [`Monoidal/Formal.lean`](DisCoLean/Monoidal/Formal.lean) makes
 `monoidal.Diagram` an `ABC.MonoidalCategory` up to interchange and defines
-`Formal.eval S : On (V S) ⥤ Cat (Diagram S (Ty S))` by `On.project`, a box
-going to its diagram. `Formal.coherence` is that it is an equivalence of
-categories. It is essentially surjective, proved; that it is full and
-faithful, `Formal.eval_full_faithful`, is admitted: it is Joyal and Street's
-theorem, which `Monoidal.free` proves of the strict terms of `Monoidal.Free`,
-together with Mac Lane's strictification of formal objects, which is not
-proved here yet. Until it is, `Monoidal/Free.lean`, `Monoidal/Functor.lean`,
-`Monoidal/Coherence.lean` and the levels built on them stay.
+the free category of a level in the style of Mathlib, `Formal S`: the free
+monoidal category on the signature, quotiented by the axioms of the level in
+any context. `Formal.coherence` is that `Formal.eval S : Formal S ⥤ Cat
+(Diagram S (Ty S))`, a box going to its diagram, is an equivalence of
+categories, proved for any `Free.Axioms S`, hence for `monoidal` and the
+eight levels above it at once, each a one-line `coherence` in its
+`Coherence.lean`. The proof factors through the strict terms:
+
+| step | statement | how |
+| --- | --- | --- |
+| `Formal.lift` | a typed term is a formal morphism | `Functor.__call__` into `On.Strict` |
+| `Formal.lift_congr` | related terms have the same lift | `Functor.apply_congr`, each axiom a law of `On.Strict` |
+| `Formal.exists_lift` | every formal morphism is a lift up to `can` | induction on the morphism |
+| `Functor.formal_map_lift` | `On.project` on a lift is `Functor.__call__` | induction on the typing |
+| `Formal.strictification` | `ofFree : Cat (Free S) ⥤ Formal S` is an equivalence | full and essentially surjective by `exists_lift`, faithful since `Monoidal.free` is |
+| `Formal.coherence` | `eval` is an equivalence | `ofFree ⋙ eval ≅ Monoidal.eval`, two out of three |
+
+`Monoidal.Free` and `Monoidal.Functor` are what the proof goes through, so
+they stay. What a level still owes is its presentation: here a braid, a cup
+or a twist is a generator on wires and its axioms are those of
+`Free.Axioms`, not yet the `BraidedCategory` of Mathlib on `Formal S`, nor
+the plumbing of Python that absorbs them.
 
 
 ## The model of `discopy.egraph`

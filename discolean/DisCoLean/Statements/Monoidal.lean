@@ -357,4 +357,24 @@ theorem free (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
     (eval S).toFunctor.IsEquivalence :=
   _root_.DisCoLean.Monoidal.free S
 
+/-- **Strictification**: the terms of the free monoidal category on types,
+where the tensor is strictly associative and unital, are equivalent to the
+free monoidal category of Mathlib on the signature, whose objects are formal.
+Rules out: a formal morphism that is no term up to associators and unitors,
+and two unrelated terms with the same formal morphism. -/
+theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
+    (Formal.ofFree S).IsEquivalence :=
+  Formal.strictification S
+
+/-- **Coherence of `discopy.monoidal`, against formal objects**: the free
+monoidal category of Mathlib on a signature is equivalent to its diagrams up
+to interchange, by the functor of its universal property that sends a box to
+itself.
+Rules out: a bracketing of a type with no diagram, and two formal morphisms
+with the same diagram up to interchange that the axioms of a monoidal
+category do not relate. -/
+theorem coherence (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
+    (Formal.eval S).IsEquivalence :=
+  Formal.coherence S
+
 end DisCoLean.Statements.Monoidal.Free

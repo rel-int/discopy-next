@@ -308,6 +308,22 @@ def project : On V ⥤ D where
 /-- The functor of the universal property sends a generator where it is told. -/
 @[simp] theorem project_map_of {X Y : F C} (g : V X Y) : (project f φ).map (of g) = φ g := rfl
 
+theorem project_map_tensorHom {W X Y Z : On V} (g : W ⟶ Y) (h : X ⟶ Z) :
+    (project f φ).map (g ⊗ₘ h) = (project f φ).map g ⊗ₘ (project f φ).map h := by
+  induction g using Quotient.inductionOn
+  induction h using Quotient.inductionOn
+  rfl
+
+theorem project_map_whiskerLeft (X : On V) {Y Z : On V} (g : Y ⟶ Z) :
+    (project f φ).map (X ◁ g) = projectObj f X.as ◁ (project f φ).map g := by
+  induction g using Quotient.inductionOn
+  rfl
+
+theorem project_map_whiskerRight {X Y : On V} (g : X ⟶ Y) (Z : On V) :
+    (project f φ).map (g ▷ Z) = (project f φ).map g ▷ projectObj f Z.as := by
+  induction g using Quotient.inductionOn
+  rfl
+
 set_option backward.isDefEq.respectTransparency false in
 instance : (project f φ).Monoidal :=
   Functor.CoreMonoidal.toMonoidal
