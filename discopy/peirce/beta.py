@@ -209,6 +209,76 @@ one.
 .. image:: /_static/peirce/drinker.gif
     :align: center
 
+Diagrams are a sound and complete axiomatisation of first-order logic
+---------------------------------------------------------------------
+
+The sentence compiles from its parse to a statement of ``discolean/``, the
+Lean of DisCoPy, proved equivalent to completeness, which is not proved yet.
+Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
+into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
+making *and* a word that coordinates two adjectives, written out here so that
+the example runs without PyTorch; a slow test parses the sentence and checks
+that it prints the same statement:
+
+>>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
+...     {"type": "u", "cat": "NP", "children": [
+...         {"cat": "N", "word": "Diagrams"}]},
+...     {"type": "fa", "cat": r"S[dcl]\\NP", "children": [
+...         {"cat": r"(S[dcl]\\NP)/NP", "word": "are"},
+...         {"type": "fa", "cat": "NP", "children": [
+...             {"cat": "NP[nb]/N", "word": "a"},
+...             {"type": "fa", "cat": "N", "children": [
+...                 {"type": "ba", "cat": "N/N", "children": [
+...                     {"cat": "N/N", "word": "sound"},
+...                     {"type": "fa", "cat": r"(N/N)\\(N/N)", "children": [
+...                         {"cat": r"((N/N)\\(N/N))/(N/N)", "word": "and"},
+...                         {"cat": "N/N", "word": "complete"}]}]},
+...                 {"type": "fa", "cat": "N", "children": [
+...                     {"cat": "N/PP", "word": "axiomatisation"},
+...                     {"type": "fa", "cat": "PP", "children": [
+...                         {"cat": "PP/NP", "word": "of"},
+...                         {"type": "u", "cat": "NP", "children": [
+...                             {"type": "fa", "cat": "N", "children": [
+...                                 {"cat": "N/N", "word": "first-order"},
+...                                 {"cat": "N", "word": "logic"}
+...                             ]}]}]}]}]}]}]}]}
+
+A Montague lexicon, :class:`~discopy.montague.Lexicon`, evaluates it to a
+formula, its one reading, and :meth:`~discopy.peirce.alpha.Formula.to_lean`
+prints it as Lean, the individuals ``E`` being the calculi on diagrams:
+
+>>> from discopy.montague import Lexicon
+>>> formula, = Lexicon().readings(headline)
+>>> print(formula.to_lean(ob={"E": "Calculus S"}))
+∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
+axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
+(«first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
+(fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic \
+y) ∧ Q y)) y_) ∧ y = y_)
+>>> from discopy.lambek.categorial import tree2diagram
+>>> tree2diagram(headline).draw(
+...     figsize=(12, 7), doctest="docs/_static/peirce/headline.svg")
+
+.. image:: /_static/peirce/headline.svg
+    :align: center
+
+That proposition is ``Headline`` in ``discolean/DisCoLean/Statements/\
+Peirce.lean``, which defines each word: *diagrams* are the derivations of the
+laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
+empty one included, *sound* and *complete* say that a calculus derives only
+and all of it, and an *axiomatisation* of a logic derives what it does.
+``soundness`` proves that the derivations of NPR hold in every model, and
+``headline_iff_complete`` that, given it, ``Headline`` is completeness: a
+statement, not yet a theorem.
+
+The reading is not the one a logician writes in three places. *And* needs
+``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
+``N/N[conj]`` read as a composition. The bare plural *diagrams* is a
+predicate and the copula an existential, so the subject is some calculus of
+diagrams, the one there is. *Sound* and *complete* are intersective
+adjectives, so they cannot say of what logic a calculus is sound, and their
+definitions in Lean name first-order logic themselves.
+
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
@@ -230,9 +300,10 @@ Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 from __future__ import annotations
 
 import operator
+import re
 from functools import reduce
 from inspect import signature
-from itertools import count, product
+from itertools import chain, count, product
 from typing import Callable, Self, TypeVar, cast
 
 import numpy
@@ -1593,6 +1664,78 @@ class Formula(alpha.Formula, closed.markov.TermBase):
                 text += f"({', '.join(arg.to_latex() for arg in args)})"
             return text, 7
         return super().latex_and_precedence()
+
+    def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
+        """
+        The term as Lean with its precedence, see
+        :meth:`~discopy.peirce.alpha.Formula.to_lean`: a quantifier binds its
+        variable with the Lean type of its sort, ``ob`` or its name.
+
+        >>> X = Sort("X")
+        >>> P, R = (X >> Prop)("P"), (X >> (X >> Prop))("R")
+        >>> print(X.forall(lambda x: P(x) <= X.exists(
+        ...     lambda y: R(x, y) & Eq(x, y))).to_lean(ob={"X": "M.X"}))
+        ∀ x : M.X, P x → (∃ y : M.X, R x y ∧ x = y)
+
+        A quantifier on a predicate binds a variable it does not use:
+
+        >>> print(Forall(X)(R(Variable("x", X))).to_lean())
+        ∀ x0 : X, (R x) x0
+
+        A bound variable is renamed when a free one of another sort has its
+        name:
+
+        >>> Y = Sort("Y")
+        >>> Q = (Y >> (X >> Prop))("Q")
+        >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
+        ∃ x0 : X, Q x x0
+
+        A sort of functions is a Lean function type:
+
+        >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
+        ∃ P : (X → Prop), P x
+        """
+        def sort(typ):
+            if str(typ) in ob:
+                return ob[str(typ)]
+            if typ.is_exp:
+                return f"({sort(typ.exponent)} → {sort(typ.base)})"
+            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+
+        def bind(var):
+            return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+
+        def open_lambda(term):
+            var, body = term.var, term.body
+            names = {v.name for v in body.freevars if v != var}
+            if var.name in names:
+                var = self.ob.Variable(next(
+                    name for name in map(f"{var.name}{{}}".format, count())
+                    if name not in names), var.cod)
+                body = closed.markov.Substitution({term.var: var})(body)
+            return var, body
+        if isinstance(self, self.ob.Lambda):
+            var, body = open_lambda(self)
+            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+        head, args = self.spine()
+        name = head.logic
+        if name == "Eq" and len(args) == 2:
+            return f"{args[0].to_lean(6, ob)} = {args[1].to_lean(6, ob)}", 5
+        if name in ("Forall", "Exists") and len(args) == 1:
+            symbol = {"Forall": "∀", "Exists": "∃"}[name]
+            if isinstance(args[0], self.ob.Lambda):
+                var, body = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+            predicate = args[0].to_lean(8, ob)
+            names = chain(["x"], map("x{}".format, count()))
+            var = next(name for name in names
+                       if name not in re.findall(r"[\w']+", predicate))
+            return f"{symbol} {var} : {sort(head.binder)}, "\
+                f"{predicate} {var}", 0
+        if isinstance(head, self.ob.Lambda):
+            return head.to_lean(8, ob) + "".join(
+                " " + arg.to_lean(8, ob) for arg in args), 7
+        return super().lean_and_precedence(ob)
 
     def eval(self, functor=None, context=None):
         """

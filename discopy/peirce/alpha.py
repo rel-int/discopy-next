@@ -50,6 +50,7 @@ Summary
         :toctree:
 
         latex_name
+        lean_name
         complement
 
 .. autodata:: Top
@@ -1307,6 +1308,36 @@ LATEX = {"Iff": (r" \leftrightarrow ", 1, 2, 2),
          "Implies": (r" \to ", 2, 3, 2),
          "Or": (r" \vee ", 3, 3, 4), "And": (r" \wedge ", 4, 4, 5)}
 SYMBOLS = {"Top": r"\top", "Bottom": r"\bot"}
+LEAN = {"Iff": (" ↔ ", 1, 2, 2), "Implies": (" → ", 2, 3, 2),
+        "Or": (" ∨ ", 3, 4, 3), "And": (" ∧ ", 4, 5, 4)}
+""" The binary connectives in Lean, with the precedence of each and of its
+arguments: ``∧``, ``∨`` and ``→`` associate to the right, ``↔`` to none. """
+
+
+LEAN_KEYWORDS = frozenset([
+    "abbrev", "at", "attribute", "axiom", "break", "by", "calc", "catch",
+    "class", "continue", "def", "deriving", "do", "else", "end",
+    "example", "export", "extends", "finally", "for", "from", "fun",
+    "have", "if", "import", "in", "inductive", "infix", "infixl",
+    "infixr", "instance", "let", "local", "macro", "match", "mutual",
+    "namespace", "noncomputable", "notation", "obtain", "opaque", "open",
+    "partial", "postfix", "prefix", "private", "protected", "return",
+    "scoped", "section", "set_option", "show", "structure", "suffices",
+    "syntax", "then", "theorem", "try", "universe", "unless", "unsafe",
+    "variable", "where", "with", "Prop", "Sort", "Type"])
+""" The keywords of Lean, which a name is not, see :func:`lean_name`. """
+
+
+def lean_name(name: str) -> str:
+    """
+    A name as a Lean identifier: itself when it is one, in guillemets
+    otherwise.
+
+    >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
+    mortal «first-order» «fun» «class»
+    """
+    return name if name.isidentifier() and name not in LEAN_KEYWORDS\
+        and "λ" not in name else f"«{name}»"
 
 
 def latex_name(name: str) -> str:
@@ -1515,6 +1546,52 @@ class Formula(Sortable, Serialisable):
         if args:
             text += f"({', '.join(arg.to_latex() for arg in args)})"
         return text, 7
+
+    def to_lean(self, level: int = 0, ob: dict[str, str] | None = None
+                ) -> str:
+        """
+        The formula as a Lean proposition, in parentheses when its precedence
+        is below ``level``: 0 for a binder, 1 for ↔, 2 for →, 3 for ∨, 4 for
+        ∧, 5 for =, 6 for ¬, 7 for an application and 8 for an atom. A name
+        is a Lean identifier, see :func:`lean_name`.
+
+        Parameters:
+            level : The precedence the context asks for.
+            ob : The Lean type of each sort, by name, see
+                :meth:`beta.Formula.to_lean
+                <discopy.peirce.beta.Formula.to_lean>`.
+
+        >>> p, q = Prop("p"), Prop("q-r")
+        >>> print((p & q | ~p & Top).to_lean())
+        p ∧ «q-r» ∨ ¬p ∧ True
+        >>> print(((p & q) & p).to_lean())
+        (p ∧ «q-r») ∧ p
+        """
+        text, precedence = self.lean_and_precedence(ob or {})
+        return f"({text})" if precedence < level else text
+
+    def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
+        """
+        The formula as Lean with its precedence, see :meth:`to_lean`.
+
+        >>> print(*(~Prop("p")).lean_and_precedence({}))
+        ¬p 6
+        """
+        head, args = self.spine()
+        name = head.logic
+        if name in ("Top", "Bottom"):
+            return {"Top": "True", "Bottom": "False"}[name], 8
+        if name == "Not" and len(args) == 1:
+            return "¬" + args[0].to_lean(6, ob), 6
+        if name in LEAN and len(args) == 2:
+            symbol, level, left, right = LEAN[name]
+            return args[0].to_lean(left, ob) + symbol\
+                + args[1].to_lean(right, ob), level
+        text = lean_name(name or str(head.name))
+        if args:
+            return text + "".join(
+                " " + arg.to_lean(8, ob) for arg in args), 7
+        return text, 8
 
     @staticmethod
     def connective(name: str, values: list[int]) -> int:
