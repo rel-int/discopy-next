@@ -4,7 +4,7 @@
 
 PR 2 of 4 of the stack on #1030, the theories of §7 and the Zorn step: based on `amp/peirce-complete-calculus` (#1040), with `amp/peirce-complete-henkin` and `amp/peirce-complete-model` built on it.
 
-- [WIP] @T-01a26044-a794-2026-12-10 15:02 Theories as sets of axioms: inclusion, a theory with one more axiom, the union of a chain, and a derivation from that union uses one theory of the chain (Prop. G.3)
+- [x] Theories as sets of axioms: inclusion, a theory with one more axiom, the union of a chain, and a derivation from that union uses one theory of the chain (Prop. G.3)
 - [ ] Contradictory, trivial and syntactically complete theories, and a contradictory theory is trivial (Lemmas 7.5 and F.1)
 - [ ] Signature morphisms: the map on diagrams, theories and derivations (Lemma 7.12) and the reduct of a model
 - [ ] The deduction theorem (Theorem 7.7) and Corollary 7.8
