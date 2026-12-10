@@ -15,6 +15,7 @@ and one bound to anything else, e.g. a type parameter or the type alias
 
 import ast
 import importlib
+import importlib.util
 import inspect
 from collections import ChainMap
 from functools import cache
@@ -48,9 +49,14 @@ def checking(module):
             for alias in getattr(statement, "names", ()):
                 try:
                     if isinstance(statement, ast.ImportFrom):
+                        base = importlib.util.resolve_name(
+                            "." * statement.level + (statement.module or ""),
+                            importlib.import_module(module).__package__)
+                        parent = importlib.import_module(base)
                         scope[alias.asname or alias.name] = getattr(
-                            importlib.import_module(statement.module),
-                            alias.name)
+                            parent, alias.name) if hasattr(
+                            parent, alias.name) else importlib.import_module(
+                            f"{base}.{alias.name}")
                     elif alias.asname:  # import a.b as c binds c to a.b
                         scope[alias.asname] = importlib.import_module(
                             alias.name)
