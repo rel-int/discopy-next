@@ -9,5 +9,5 @@
 - [x] Record the design as an architecture decision record: a functor is the fold of a presentation
 - [x] The oracle: a strategy of functors and one generated law per rule of the domain, F(r(p)) = r(F(p)) in the codomain's Equation, measured against today's hand-written functors
 - [ ] The typed fold: cat.Functor maps the conclusion of any rule by the sorts of its sequent, objects, arrows, tuples and numbers alike, so that args and method are a rule and its premises
-- [ ] File the bugs the oracle finds that already happen on main
+- [WIP] @T-01a25126-3329-7795-8453-9309e8fa335b-2026-12-10 19:19 File the bugs the oracle finds that already happen on main
 - [ ] Changelog fragments
