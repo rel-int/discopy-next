@@ -104,6 +104,10 @@ from discopy.testable import (
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
+# pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
+# as an undefined name; ruff's F821 checks undefined names here instead.
+# pylint: disable=undefined-variable
+
 
 class Category[C0, C1: Category](Testable[C1], ABC):
     """
