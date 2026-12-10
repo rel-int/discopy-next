@@ -353,7 +353,8 @@ class Ty[base](Monoid, TestableGeneric):
             lambda name: cls.sequence(cls.base(name)))
 
     @classmethod
-    def strategy(cls, **_):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate a stream of types of at most three wires per step, built
         one of the four ways that differ in their tail: constant, a

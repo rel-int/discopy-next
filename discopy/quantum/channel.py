@@ -77,7 +77,8 @@ class CQ(Monoid):
         self.classical, self.quantum = classical, quantum
 
     @classmethod
-    def strategy(cls, **_):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate the unit, a classical bit or a qubit, so that the arrays of
         three of them stay small.

@@ -17,8 +17,8 @@ n-precategory is an (n + 1)-cell. The work is tracked by
 ## Decision
 
 `Rewrite[C]` is a construction that iterates: an n-precategory in the sense of Forest and
-Mimram, i.e. a strict n-category with no interchange law in any dimension, of which a
-sesquicategory is the case n = 2. Interchangers stay generating cells one dimension up.
+Mimram, i.e. cells of every dimension with strictly associative and unital composition and
+whiskering but no interchange law in any dimension, of which a sesquicategory is the case n = 2. Interchangers stay generating cells one dimension up.
 
 - `abc.Precategory` states the laws: a category whose objects are the arrows of a category, with a
   whiskering `whisker(left=, right=)` that is a functor on each side (`left_whiskering`,
@@ -49,6 +49,11 @@ sesquicategory is the case n = 2. Interchangers stay generating cells one dimens
   step between parallel cells.
 
 ## Consequences
+
+The dimensions count a monoidal category as a precategory with one 0-cell, as
+`abc.MonoidalCategory` is: types are 1-cells, diagrams 2-cells, rewrites of diagrams 3-cells and
+rewrites of those 4-cells. The record of 2026-11-25 counts from the diagrams instead, so its
+2-cells are the 3-cells here.
 
 - The Eckmann–Hilton pair is a 4-cell that composes, whiskers by cells of every lower dimension,
   tensors and serialises; a 5-cell comes from the same code.
