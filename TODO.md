@@ -74,7 +74,7 @@
 
 - [x] cat.py:2196 FunctorBox equality includes the functor
 - [ ] abc.py:194 tuple_equation compares each component up to its quotient
-- [ ] rewrite.py:1196 rewrite.Functor keeps a layer with no steps
+- [WIP] @T-38162d3d-2026-12-10 18:00 rewrite.py:1196 rewrite.Functor keeps a layer with no steps
 - [ ] drawing/__init__.py:252 a direct caption survives without captions
 - [ ] monoidal.py:4073 Interchanging is a Diagram.Equation
 - [ ] backend.py:161 the legend does not cover the caption
