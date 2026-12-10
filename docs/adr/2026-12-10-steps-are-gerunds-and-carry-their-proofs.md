@@ -8,8 +8,7 @@ an `Inequation` or an `Equation` of its category, and its instance at some argum
 of `discopy.rewrite`. The steps were verbs (`Interchange`, `Slide`, `Erase`, `Iterate`) and so
 were some laws (`double_negation`), and a derived rule such as iteration in `peirce.beta` had
 its proof as a free function (`lemma`) next to helpers that composed lists of steps in the
-order of their region (`compose`). The black region reverses the order, which a helper
-(`Diagram.entailment`) reversed by hand for each law. toumix ruled on the names and the
+order of their region (`compose`). The black region reverses the order. toumix ruled on the names and the
 structure in thread
 [T-01a259c7](https://ampcode.com/threads/T-01a259c7-75bb-76e5-ba42-d9b5ea876a46) on 2026-12-10.
 
@@ -25,17 +24,19 @@ steps. A `rewrite.Functor` that sends each step to its proof unfolds a rewrite i
 nothing else expands lemmas. A rewrite is carried into a cut by `negative` and
 `Rewrite.bubble`, as `~step` does.
 
-The order of the black region is reversed by its category: the `Inequation` of `Denial` takes
-its terms in the white order and is a step from its last term to its first, so that a law is
-stated once with `cls.Inequation` and its `Denial` instance is the black figure.
+A law of Peirce's regions is stated once, in white, as `cls.entailment(left, right)`: the step
+`cls.Inequation(left, right)` in `Assertion` and `cls.Inequation(right, left)` in `Denial`, so
+that its `Denial` instance is the black figure. Every step stores its terms in the order it
+goes, domain first, and is sound as written, read with `<=` in a model; the `Inequation` of
+`Denial` is the ordinary one.
 
 ## Consequences
 
 - Renamed steps keep no alias, as for modules ([2026-11-20](2026-11-20-renames-take-no-alias.md)):
   branches stacked on #1015, e.g. [#1046](https://github.com/rel-int/discopy-next/pull/1046),
   rename their uses when they merge it.
-- A step of `Denial.Inequation` breaks the rule that a step goes from its first term to its
-  last; code that reads a step's boundary reads `dom` and `cod`, not `terms`.
+- A step goes from its first term to its last in either region: `entailment` is the one place
+  that reads the region, so a black law stated with `cls.Inequation` directly is not reversed.
 - Deiteration stays a law of `peirce.alpha`: two of the eight cases of iteration in `beta`
   need lemmas not derived yet, [#1045](https://github.com/rel-int/discopy-next/issues/1045),
   and their `proof` is `None`.

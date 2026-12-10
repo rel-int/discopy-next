@@ -29,7 +29,6 @@ Summary
     Diagram
     Assertion
     Denial
-    DenialInequation
     Box
     Cut
     Functor
@@ -156,7 +155,7 @@ from discopy import monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
-    Equation, Factory, Inequation, Serialisable, Sortable, axiom, factories)
+    Equation, Inequation, Serialisable, Sortable, axiom, factories)
 from discopy.utils import (
     export, AxiomError, category, classproperty, factory_key, factory_name,
     from_tree)
@@ -358,6 +357,30 @@ class Diagram(monoidal.Diagram):
         """
         return cls.Denial if issubclass(cls.ar, cls.Assertion)\
             else cls.Assertion
+
+    @classmethod
+    def entailment(cls, left: Diagram, right: Diagram,
+                   **params) -> Inequation:
+        """
+        The entailment of a law stated in white, ``left <= right``, in the
+        region of ``cls``: the step from ``left`` to ``right`` in
+        :class:`Assertion`, from ``right`` to ``left`` in :class:`Denial`,
+        where the negative reverses the order, so that a law stated once
+        gives the black figure of the paper as its :class:`Denial` instance.
+
+        Parameters:
+            left : The term that entails the other in the white region.
+            right : The term it entails.
+            params : Passed to the ``Inequation`` of ``cls``, e.g. ``up_to``.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> assert Assertion.entailment(p, q).terms == (p, q)
+        >>> P, Q = p.negative(), q.negative()
+        >>> assert Denial.entailment(P, Q).terms == (Q, P)
+        """
+        terms = (right, left) if issubclass(cls.ar, cls.Denial)\
+            else (left, right)
+        return cls.Inequation(*terms, **params)
 
     @property
     def colour(self) -> Colour:
@@ -689,7 +712,7 @@ class Assertion(Diagram):
         category having no order of its own, on terms of little fuel, since
         a model reads a wide permutation as a dense array.
         """
-        return cls.Inequation(
+        return cls.entailment(
             d, d.blank(d.dom, d.cod), up_to=Model(seed=0))
 
     erasure = erasure.weaken(fuel=1)
@@ -727,51 +750,13 @@ class Denial(Diagram):
         The blank graph entails any graph, see :class:`Inserting`, compared as
         :meth:`Assertion.erasure` is.
         """
-        return cls.Inequation(d, d.blank(d.dom, d.cod), up_to=Model(seed=0))
+        return cls.entailment(d, d.blank(d.dom, d.cod), up_to=Model(seed=0))
 
     insertion = insertion.weaken(fuel=1)
 
 
-class DenialInequation[category](rewrite.Inequation):
-    """
-    The ``Inequation`` of :class:`Denial`, the order reversed: its terms are
-    given in the order of the white region, ``Denial.Inequation(d, e)`` read
-    ``d >= e`` there, a step from ``e`` to ``d``, so that a law stated once
-    with the ``Inequation`` of its category, e.g.
-    :meth:`beta.Diagram.copy_naturality
-    <discopy.peirce.beta.Diagram.copy_naturality>`, gives the black figure
-    of the paper as its :class:`Denial` instance.
-
-    >>> p, q = Denial.Box("p"), Denial.Box("q")
-    >>> step = Denial.Inequation(p, q)
-    >>> print(step.dom, "|", step.cod, "|", step.symbols)
-    q | p | ('>=',)
-    >>> assert step.dagger().dom == p and step.dagger().dagger() == step
-    """
-    symbol, dagger_symbol = ">=", "<="
-
-    @staticmethod
-    def order(left, right) -> bool:
-        """
-        Whether ``left`` comes after ``right``, the reverse of
-        :meth:`testable.Inequation.order <discopy.testable.Inequation.order>`.
-
-        >>> assert DenialInequation.order(2, 1)
-        """
-        return Inequation.order(right, left)
-
-    def __init__(self, *terms, **params):
-        super().__init__(*terms, **params)
-        if not isinstance(self, Equation):
-            name = self.name
-            rewrite.Step.__init__(self, name or "", terms[-1], terms[0],
-                                  is_dagger=self.is_dagger)
-            self.name = name
-
-
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
 Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
-Denial.declare(Factory(DenialInequation), "Inequation")
 
 
 @Diagram.extend
