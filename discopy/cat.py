@@ -1376,12 +1376,13 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Decode a box from its tree, see :meth:`to_tree`. A tree from before
         #560 holds its one arg as :code:`arg`, and a bubble of a tree from
-        before its name was kept has the empty name. A ``data`` with a
-        factory is the tree of an arrow.
+        before its name was kept has the empty name. A ``data`` whose
+        factory names an arrow of DisCoPy is the tree of that arrow, any
+        other ``data`` is read as it is, see :func:`is_arrow_tree`.
         """
         fields = {
-            key: utils.field_value(value) if key != "data" or (
-                isinstance(value, dict) and "factory" in value) else value
+            key: utils.field_value(value)
+            if key != "data" or is_arrow_tree(value) else value
             for key, value in tree.items() if key != "factory"}
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
@@ -1391,6 +1392,27 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 for param in parameters(cls)):
             fields = {"name": ""} | fields
         return cls.construct(fields)
+
+
+def is_arrow_tree(data) -> bool:
+    """
+    Whether the ``data`` of a box tree is the tree of an arrow, e.g. the step
+    in the hole of a rewrite, see :class:`~discopy.rewrite.Layer`: a dict
+    whose factory names a subclass of :class:`Arrow`. Any other dict, e.g.
+    one naming an object or a node no class of DisCoPy reads, is data.
+
+    >>> f = Box("f", Ob("x"), Ob("y"))
+    >>> assert is_arrow_tree(f.to_tree())
+    >>> assert not is_arrow_tree(Ob("x").to_tree())
+    >>> assert not is_arrow_tree({"factory": "sympy.sin", "args": []})
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("factory"), str):
+        return False
+    try:
+        cls = resolve_factory(data["factory"])
+    except (AttributeError, ImportError, TypeError, ValueError):
+        return False
+    return isinstance(cls, type) and issubclass(cls, Arrow)
 
 
 class Structural:
