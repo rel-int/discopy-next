@@ -6,4 +6,4 @@
 
 - [x] discopy/op.py:168 include (arrow.dom, arrow.cod) in op.Category.Equation
 - [x] discopy/cat.py:1835 restrict callable diagram shortcut to MonoidalCategory domains so free cat.Arrow subclasses keep box-by-box decomposition
-- [WIP] @T-f10388ce-2026-12-10 18:56 changelog.d/amp-grothendieck.added.md qualify cartesian base category C
+- [x] changelog.d/amp-grothendieck.added.md qualify cartesian base category C
