@@ -314,6 +314,51 @@ def between(a: Point, b: Point, t: float) -> Point:
     return Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
 
 
+def ease(t: float) -> float:
+    """ The smoothstep of ``t``, slow at both ends, see :meth:`Drawing.morph`.
+
+    >>> [ease(t) for t in (0, .25, .5, 1)]
+    [0, 0.15625, 0.5, 1]
+    """
+    return t * t * (3 - 2 * t)
+
+
+def corners(points) -> tuple[Point, Point]:
+    """ The lower left and upper right corners of the box around ``points``.
+
+    >>> corners([Point(0, 2), Point(1, 1)])
+    (Point(x=0, y=1), Point(x=1, y=2))
+    """
+    points = list(points)
+    return (Point(min(p.x for p in points), min(p.y for p in points)),
+            Point(max(p.x for p in points), max(p.y for p in points)))
+
+
+def align(xs: Sequence, ys: Sequence, score) -> list[tuple[int, int]]:
+    """
+    The pairs ``(i, j)``, increasing in both, of the order-preserving
+    matching of ``xs`` with ``ys`` of greatest total ``score``, which pairs
+    no two items of score ``0`` or less, as a longest common subsequence.
+
+    >>> align("abcd", "acxd", lambda x, y: float(x == y))
+    [(0, 0), (2, 1), (3, 3)]
+    """
+    best = [[0.] * (len(ys) + 1) for _ in range(len(xs) + 1)]
+    for i, x in reversed(list(enumerate(xs))):
+        for j, y in reversed(list(enumerate(ys))):
+            best[i][j] = max(best[i + 1][j], best[i][j + 1],
+                             best[i + 1][j + 1] + max(score(x, y), 0))
+    pairs, i, j = [], 0, 0
+    while i < len(xs) and j < len(ys):
+        if best[i][j] == best[i + 1][j]:
+            i += 1
+        elif best[i][j] == best[i][j + 1]:
+            j += 1
+        else:
+            pairs, i, j = pairs + [(i, j)], i + 1, j + 1
+    return pairs
+
+
 def meet(test, path: list, other: list) -> bool:
     """ Whether ``test`` holds of a segment of ``path`` and of ``other``. """
     return any(test(*p, *q) for p in path for q in other)
@@ -800,7 +845,8 @@ which to_drawing recomputes.
         pushed apart are still feasible drawings of their diagrams, see
         :meth:`is_feasible`, e.g. a state that goes from under an effect to
         the left of it moves left. When the drawings are not an
-        interchanger apart, this is :meth:`slide`.
+        interchanger apart, this is :meth:`slide`, and when they are not one
+        slide apart either, :meth:`morph`.
 
         Parameters:
             other : The drawing to move to.
@@ -808,9 +854,6 @@ which to_drawing recomputes.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
                 :class:`~discopy.monoidal.Interchange`.
-
-        Raises:
-            ValueError : When the drawings are not one move apart.
 
         Example
         -------
@@ -822,11 +865,8 @@ which to_drawing recomputes.
         >>> box = Node("box", box=f, j=0)
         >>> a.interpolate(b, .5).positions[box]
         Point(x=0.5, y=1.0)
-        >>> a.interpolate(f.to_drawing(), .5)
-        Traceback (most recent call last):
-        ...
-        ValueError: These drawings are not of diagrams one move apart.
-
+        >>> assert a.interpolate(f.to_drawing(), .5)\\
+        ...     == a.morph(f.to_drawing(), .5)
         """
         source = dict(zip(self.nodes, self.nodes))
         edges = set(self.edges)
@@ -841,7 +881,10 @@ which to_drawing recomputes.
                     (mapping[a], mapping[b]) for a, b in other.edges}:
                 break
         else:
-            return self.slide(other, t)
+            try:
+                return self.slide(other, t)
+            except ValueError:
+                return self.morph(other, t)
         if t == 1:
             return other
         start = dict(self.positions)
@@ -1073,6 +1116,335 @@ which to_drawing recomputes.
         return drawing.relabel_nodes(positions={
             node: position(node, p)
             for node, p in drawing.positions.items()}).resized(self, other, t)
+
+    def matching(self, other: Drawing) -> dict[Node, Node]:
+        """
+        The nodes of ``other`` matched with those of ``self``: the boxes of
+        both in their order, see :func:`align`, equal boxes before boxes of
+        the same name in a region of the same colour, of which the closest
+        to the centre of its drawing when there is a choice, then the equal
+        boxes left, which the foliation may have reordered. A bubble matches
+        a bubble with its contents, so that nothing is matched across its
+        boundary, see :meth:`forest`, but for a bubble around one bubble and
+        nothing else, e.g. a double cut, whose contents may match those of
+        its parent, since crossing both keeps the colour of each region.
+        Then the ports of two matched boxes in their order, by their types,
+        the corners of their boxes, see :meth:`add_box_corners`, and the
+        wires of their boundaries.
+
+        Parameters:
+            other : The drawing to match with this one.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X, X)
+        >>> a, b = (f >> g >> h).to_drawing(), (f >> h).to_drawing()
+        >>> for node, match in sorted(a.matching(b).items(),
+        ...         key=lambda item: item[0].index):
+        ...     if node.kind == "box": print(node.box, node.j, match.j)
+        f 0 0
+        h 1 2
+        """
+        def kin(x, y):
+            return 1. if x == y else .5 if str(x) == str(y) else 0.
+
+        def centred(drawing, node):
+            point = drawing.positions[node]
+            return Point(point.x - drawing.width / 2,
+                         point.y - drawing.height / 2)
+        bonus = .25 / (len(self.boxes) + len(other.boxes) + 1)
+
+        def score(a, b):
+            p, q = centred(self, a), centred(other, b)
+            kind = kin(a.box, b.box) if (a.box.dom.dom, a.box.cod.cod) == (
+                b.box.dom.dom, b.box.cod.cod) else 0
+            distance = abs(p.x - q.x) + abs(p.y - q.y)
+            return kind and kind + bonus / (1 + distance)
+        result = {}
+
+        def ports(drawing, kind, j=None):
+            return sorted((node for node in drawing.nodes if node.kind == kind
+                           and node.data.get("j") == j),
+                          key=lambda node: node.i)
+        closings, boxes, cache = self.closings(), {}, {}
+
+        def solve(xs, ys):
+            if not xs or not ys:
+                return 0., ()
+            if (xs, ys) not in cache:
+                (x, inside), (y, theirs) = xs[0], ys[0]
+                kind = (inside is None) == (theirs is None) and score(x, y)
+                options = [solve(xs[1:], ys), solve(xs, ys[1:])]
+                if kind:
+                    rest = solve(xs[1:], ys[1:])
+                    options.append((kind + rest[0] + (
+                        inside is not None and solve(inside, theirs)[0]),
+                        ((xs[0], ys[0]), ) + rest[1]))
+                for k, (zs, ws) in enumerate(((xs, ys), (ys, xs))):
+                    dissolved = double(zs[0])
+                    if dissolved is not None:
+                        score_, pairs = solve(*((dissolved + zs[1:], ws)[
+                            ::1 - 2 * k]))
+                        options.append((score_, pairs))
+                cache[xs, ys] = max(options, key=lambda option: option[0])
+            return cache[xs, ys]
+
+        def double(item):
+            _, inside = item
+            if inside is not None and len(inside) == 1\
+                    and inside[0][1] is not None:
+                return inside[0][1]
+            return None
+
+        def match(xs, ys):
+            for (a, inside), (b, theirs) in solve(xs, ys)[1]:
+                boxes[b] = a
+                if inside is not None:
+                    boxes[other.closings()[b]] = closings[a]
+                    match(inside, theirs)
+        match(self.forest(), other.forest())
+
+        def parents(forest, parent=None):
+            for node, inside in forest:
+                yield node, parent
+                yield from parents(inside or (), node)
+        mine, theirs = dict(parents(self.forest())), dict(
+            parents(other.forest()))
+
+        def matched(parent, family, matches):
+            while parent is not None and parent not in matches:
+                parent = family[parent]
+            return parent
+        found = set(boxes.values())
+        left = [a for a in mine if a not in found and a not in closings]
+        for b in theirs:
+            equal = [a for a in left if b not in boxes and a.box == b.box
+                     and b not in other.closings()
+                     and matched(mine[a], mine, found) == boxes.get(
+                         matched(theirs[b], theirs, boxes))]
+            if equal:
+                boxes[b] = max(equal, key=lambda a, b=b: score(a, b))
+                left.remove(boxes[b])
+        for b, a in boxes.items():
+            result[b] = a
+            for kind in ("box_dom", "box_cod"):
+                xs, ys = ports(self, kind, a.j), ports(other, kind, b.j)
+                result.update({ys[n]: xs[m] for m, n in align(
+                    xs, ys, lambda u, v: kin(u.x, v.x))})
+            result.update({
+                Node(f"box-corner-{c}", j=b.j): Node(f"box-corner-{c}", j=a.j)
+                for c in ("00", "01", "10", "11")})
+        for kind in ("dom", "cod"):
+            xs, ys = ports(self, kind), ports(other, kind)
+            result.update({ys[n]: xs[m] for m, n in align(
+                xs, ys, lambda u, v: kin(u.x, v.x))})
+        return {node: match for node, match in result.items()
+                if node in other.positions and match in self.positions}
+
+    def forest(self) -> tuple[tuple[Node, tuple | None], ...]:
+        """
+        The box nodes in their order, each a pair of its node and ``None``,
+        but for the opening of a bubble, paired with the forest inside it,
+        see :meth:`closings`.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("x"))
+        >>> for node, inside in f.bubble().to_drawing().forest():
+        ...     print(node.box, [(n.box, more) for n, more in inside])
+        top [(monoidal.Box('f', monoidal.Ty(monoidal.Wire('x')), \
+monoidal.Ty(monoidal.Wire('x'))), None)]
+        """
+        closings, stack = self.closings(), [[]]
+        for node in self.box_nodes:
+            if node in closings:
+                stack.append([node])
+            elif node in closings.values():
+                top, *inside = stack.pop()
+                stack[-1].append((top, tuple(inside)))
+            else:
+                stack[-1].append((node, None))
+        return tuple(stack[0])
+
+    def closings(self) -> dict[Node, Node]:
+        """
+        The box node closing each bubble, keyed by the one opening it.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("x"))
+        >>> drawing = f.bubble().bubble().to_drawing()
+        >>> for top, bot in drawing.closings().items(): print(top.j, bot.j)
+        1 3
+        0 4
+        """
+        stack, result = [], {}
+        for node in self.box_nodes:
+            if getattr(node.box, "bubble_opening", False):
+                stack.append(node)
+            elif getattr(node.box, "bubble_closing", False) and stack:
+                result[stack.pop()] = node
+        return result
+
+    def morph(  # pylint: disable=too-many-locals  # its three phases
+            self, other: Drawing, t: float) -> Drawing:
+        """
+        The drawing a fraction ``t`` of the way from ``self`` to ``other``,
+        whatever the diagrams they are drawings of: the nodes they share, see
+        :meth:`matching`, move in a straight line from one drawing to the
+        other, those of ``self`` that ``other`` lacks shrink away before, and
+        those of ``other`` that ``self`` lacks grow after, each phase taking
+        the same time, a phase with nothing to do none.
+
+        A connected group of nodes shrinks onto the shared nodes it encloses,
+        e.g. a double cut around a diagram, or to the point in its middle,
+        each node carried by the shared node nearest to it, so that it is
+        never drawn across a wire or a box that it was not across, and the
+        regions it bounds are those of ``self`` until they have no area. A
+        box that shrinks to less than half its size loses its label, a
+        spider its dot and a wire its label. Growing is the same backwards,
+        from ``other``.
+
+        Parameters:
+            other : The drawing to move to.
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> a, b = (f >> g).to_drawing(), f.to_drawing()
+        >>> assert a.morph(b, 0) == a and a.morph(b, 1) == b
+        >>> half = a.morph(b, .5)
+        >>> low, high = corners(p for node, p in half.positions.items()
+        ...     if node.kind.startswith("box-corner") and node.j == 1)
+        >>> assert high.x - low.x < .01 and high.y - low.y < .01
+        """
+        if t <= 0 or t >= 1:
+            return self if t <= 0 else other
+        source, target = self.framed(), other.framed()
+        back = source.matching(target)
+        forth = {match: node for node, match in back.items()}
+        gone = [node for node in source.nodes if node not in forth]
+        new = [node for node in target.nodes if node not in back]
+        moves = any(source.positions[match] != target.positions[node]
+                    for node, match in back.items())
+        phases = [name for name, active in zip(
+            ("shrink", "move", "grow"), (gone, moves, new)) if active]
+        if not phases:
+            return target
+        at = t * len(phases)
+        phase = phases[min(int(at), len(phases) - 1)]
+        progress = {name: float(phases.index(name) < at) if name != phase
+                    else at - phases.index(phase) for name in phases}
+        move = ease(progress.get("move", 0))
+
+        def current(node):
+            return between(source.positions[node],
+                           target.positions[forth[node]], move)
+        positions = {match: current(match) for match in forth}
+        if new and progress.get("grow", 0) > 0 or not gone and new:
+            drawing, hidden = target, new
+            positions = {forth[match]: p for match, p in positions.items()}
+            amount = 1 - ease(progress["grow"])
+        else:
+            drawing, hidden = source, gone
+            amount = ease(progress.get("shrink", 0))
+        positions.update(drawing.collapsed(hidden, positions, amount))
+        mapping = {}
+        if amount >= .5:
+            boxes = list(drawing.boxes)
+            for node in hidden:
+                if node.kind in ("dom", "cod", "box_dom", "box_cod"):
+                    wire, typ = copy(node.x.inside[0]), copy(node.x)
+                    wire.skip_label, typ.inside = True, (wire, )
+                    mapping[node] = Node(node.kind, **dict(node.data, x=typ))
+                if node.kind == "box":
+                    box = copy(node.box)
+                    box.drawing_name = ""
+                    if box.draw_as_spider:
+                        box.color = TRANSPARENT
+                    boxes[node.j], mapping[node] = box, Node(
+                        "box", j=node.j, box=box)
+            drawing = Drawing(drawing.inside, drawing.dom, drawing.cod,
+                              tuple(boxes), drawing.width, drawing.height,
+                              _check=False)
+        return drawing.relabel_nodes(mapping, positions).resized(
+            self, other, move if moves else t)
+
+    def collapsed(self, nodes, shared: dict[Node, Point], amount: float
+                  ) -> dict[Node, Point]:
+        """
+        The positions of ``nodes`` a fraction ``amount`` of the way to their
+        collapse, see :meth:`morph`. A port of a shared box stays on its box,
+        so that a wire grows out of the box rather than the box out of
+        shape. Every other connected group of them, a box with its ports and
+        its corners, shrinks onto the rectangle around the shared nodes
+        inside the bubbles it opens and closes, e.g. a double cut, else onto
+        the node it is wired to nearest its middle, so that a wire grows out
+        of what it is wired to, else onto its middle. It shrinks to a
+        thousandth of its size, so that nested bubbles stay nested and the
+        regions between them keep their order, if not their area, and
+        collapsed, it follows where it shrank to as the shared nodes move.
+
+        Parameters:
+            nodes : The nodes to collapse.
+            shared : The current position of each other node.
+            amount : From ``0``, where they are, to ``1``, collapsed.
+        """
+        graph = nx.Graph(self.graph.subgraph(nodes).to_undirected())
+        graph.add_edges_from(
+            (node, Node("box", j=node.j, box=self.boxes[node.j]))
+            for node in nodes if node.kind != "box"
+            and node.data.get("j") is not None)
+        result, closings = {}, self.closings()
+        for node in nodes:
+            if node.kind not in ("box_dom", "box_cod"):
+                continue
+            box = Node("box", j=node.j, box=self.boxes[node.j])
+            if box in shared:
+                p, q = self.positions[node], self.positions[box]
+                result[node] = Point(p.x + shared[box].x - q.x,
+                                     p.y + shared[box].y - q.y)
+        nodes = [node for node in nodes if node not in result]
+        for group in nx.connected_components(graph.subgraph(nodes)):
+            points = [self.positions[node] for node in group]
+            rims = {node.j for pair in closings.items()
+                    if set(pair) <= group for node in pair}
+            rim = [self.positions[node] for node in group
+                   if node.data.get("j") in rims]
+            inside = [node for node in shared if rim and all(
+                min(p[k] for p in rim) < self.positions[node][k]
+                < max(p[k] for p in rim) for k in (0, 1))]
+            if inside:
+                was = corners(self.positions[node] for node in inside)
+                now = corners(shared[node] for node in inside)
+            else:
+                middle = between(*corners(points), .5)
+                current = {**shared, **result}
+                ends = {n for u in group for n in nx.all_neighbors(
+                    self.graph, u) if n not in group and n in current}
+                node = min(ends or shared, default=None, key=lambda n: (
+                    abs(self.positions[n].x - middle.x)
+                    + abs(self.positions[n].y - middle.y), n.index))
+                if ends:
+                    middle = self.positions[node]
+                moved = middle if node is None else Point(
+                    middle.x + current[node].x - self.positions[node].x,
+                    middle.y + current[node].y - self.positions[node].y)
+                was, now = (middle, middle), (moved, moved)
+            for node in group:
+                p = self.positions[node]
+                c = Point(min(max(p.x, was[0].x), was[1].x),
+                          min(max(p.y, was[0].y), was[1].y))
+                end = Point(*(
+                    now[0][k] + (c[k] - was[0][k]) * (
+                        (now[1][k] - now[0][k]) / (was[1][k] - was[0][k])
+                        if was[1][k] != was[0][k] else 1)
+                    + 1e-3 * (p[k] - c[k]) for k in (0, 1)))
+                result[node] = between(p, end, amount)
+        return result
 
     def strands(self) -> dict[Node, int]:
         """
