@@ -21,6 +21,7 @@ DisCoPy documentation
     api/optyx
     api/quantum
     api/neural
+    api/utils
 
 .. toctree::
     :caption: What is a diagram?

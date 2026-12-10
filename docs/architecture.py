@@ -18,16 +18,14 @@ PICTURES = DOCS / "_static" / "architecture"
 HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
-    [["cat"], ["feedback.cat"], [], []],
-    [["monoidal"], ["feedback"], ["closed.monoidal"], ["rigid", "pivotal"]],
-    [["spacial"], ["feedback.spacial"], [], []],
-    [["braided"], [], [], []],
-    [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
-    [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
-     ["compact"]],
-    [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
-     ["closed.markov"], ["frobenius"]],
-    [["biproduct"], ["feedback.biproduct"], [], []],
+    ["cat", "feedback.cat", "closed.monoidal", "rigid"],
+    ["monoidal", "feedback", "feedback.closed", "pivotal"],
+    ["spacial", "feedback.spacial", None, None],
+    ["braided", None, None, None],
+    ["balanced", "feedback.balanced", None, "ribbon"],
+    ["symmetric", "feedback.symmetric", "closed.symmetric", "compact"],
+    ["markov", "feedback.markov", "closed.markov", "frobenius"],
+    ["biproduct", "feedback.biproduct", None, None],
 ]
 
 
@@ -41,7 +39,8 @@ def picture(name):
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
+        "cat": "monoidal", "feedback.cat": "feedback",
+        "feedback.closed": "feedback.closed.monoidal"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
@@ -67,8 +66,6 @@ def picture(name):
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
     if name == "markov":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
-    if name == "comarkov":
-        return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,
@@ -90,12 +87,12 @@ def picture(name):
     if name == "feedback.markov":
         fix = (f >> m.Copy(x)).trace()
         return eq(fix, fix >> f)
-    if name == "feedback.comarkov":
-        cofix = (m.Merge(x) >> f).trace()
-        return eq(cofix, f >> cofix)
     if name == "feedback.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
+    if name == "feedback.closed":
+        ev = m.Eval(x << y)
+        return eq(ev >> m.Wait(x), m.Wait(ev.dom) >> ev.delay())
     if name.startswith("closed."):
         z = m.Ty("z")
         f = m.Box("f", x @ y, z)
@@ -141,13 +138,10 @@ def link(name, text=None):
     return f'<a href="../_api/discopy.{name}.html">{text or name}</a>'
 
 
-def cell(names):
-    """ The modules of a cell, each with its picture. """
-    items = [f'{link(name)}<br><img src="../_static/architecture/{name}.svg"'
-             f' alt="{name}"/>' for name in names]
-    if len(names) == 2:
-        return "".join(f'<span class="pair">{item}</span>' for item in items)
-    return "<br>".join(items)
+def cell(name):
+    """ The module of a cell with its picture. """
+    return (f'{link(name)}<br><img src="../_static/architecture/{name}.svg"'
+            f' alt="{name}"/>')
 
 
 def table():
@@ -162,9 +156,8 @@ def table():
     lines += ["    </tr>", "    </thead>", "    <tbody>"]
     for row in GRID:
         lines.append("    <tr>")
-        for names in row:
-            lines.append(f"        <td>{cell(names) if names else ''}"
-                         "</td>")
+        for name in row:
+            lines.append(f"        <td>{cell(name) if name else ''}</td>")
         lines.append("    </tr>")
     lines += ["    </tbody>", "</table>", ""]
     return "\n".join(lines)
@@ -174,9 +167,8 @@ def main():
     """ Draw every picture and write the table. """
     PICTURES.mkdir(parents=True, exist_ok=True)
     for row in GRID:
-        for names in row:
-            for name in names:
-                draw(name)
+        for name in filter(None, row):
+            draw(name)
     (DOCS / "api" / "architecture.html").write_text(table())
 
 
