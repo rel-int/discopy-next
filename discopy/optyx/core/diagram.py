@@ -209,7 +209,7 @@ import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    compact, monoidal, symmetric, frobenius, tensor, hypergraph, messages
+    monoidal, symmetric, frobenius, tensor, hypergraph, messages
 )
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
@@ -1268,7 +1268,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
                 "0", dom, cod,
                 np.zeros((*dom.inside, *cod.inside), dtype=complex))
 
-        terms = [t.to_tensor(input_dims) for t in self]
+        terms = [t.to_tensor(input_dims) for t in self.terms]
         cods = [list(t.cod.inside) for t in terms]
 
         # figure out the max dims for each idx and set it for all the terms
@@ -2011,8 +2011,6 @@ mode = Mode(1)
 
 Diagram.ob = Ty
 Id = Diagram.id
-
-Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),

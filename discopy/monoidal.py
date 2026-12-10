@@ -202,9 +202,12 @@ from discopy.utils import (
     classproperty,
     deprecated_alias,
     dumps,
+    field_repr,
+    field_tree,
     loads,
     MappingOrCallable,
     RichDisplay,
+    same,
     text_width,
     unbiased,
 )
@@ -3465,6 +3468,69 @@ class Box(cat.Box, Diagram):
                 box, self.draw_as_frame, self.draw_as_square,
                 self.draw_vertically)
         return box
+
+    def drawing_attributes(self) -> dict:
+        """
+        The drawing attributes the box was given that differ from those its
+        constructor gives it, or else from their default in
+        :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`, e.g. a colour: they
+        belong to the box, so its :meth:`__repr__` and :meth:`to_tree` carry
+        them, while equality ignores them.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"), color="red", height=1)
+        >>> f.drawing_attributes()
+        {'color': 'red'}
+        >>> print(repr(f))
+        monoidal.Box('f', monoidal.Ty(monoidal.Wire('X')), \
+monoidal.Ty(monoidal.Wire('Y')), color='red')
+        >>> g, h = eval(repr(f), Box.environment()), from_tree(f.to_tree())
+        >>> assert g == h == f and g.color == h.color == "red"
+        """
+        if not any(attr in vars(self) for attr in BOX_DRAWING_ATTRIBUTES):
+            return {}
+        box, result = type(self).construct(self.fields()), {}
+        for attr, default in BOX_DRAWING_ATTRIBUTES.items():
+            if attr in vars(box):
+                expected = vars(box)[attr]
+            else:
+                try:
+                    expected = default(box)
+                except TypeError:  # e.g. the width of a symbolic name
+                    expected = None
+            value = vars(self).get(attr, expected)
+            if attr in vars(self) and not same(expected, value):
+                result[attr] = value
+            vars(box)[attr] = value
+        for attr in ("draw_as_frame", "draw_as_square", "draw_vertically")\
+                if self.args else ():
+            if not same(getattr(box, attr), getattr(self, attr)):
+                result[attr] = getattr(self, attr)
+        return result
+
+    def __repr__(self):
+        result = super().__repr__()
+        attributes = self.drawing_attributes()
+        if not attributes or self.is_dagger and result.endswith(".dagger()"):
+            return result
+        written = ", ".join(
+            f"{attr}={field_repr(value)}"
+            for attr, value in attributes.items())
+        if any(param.kind == param.VAR_KEYWORD for param in cat.code_signature(
+                type(self).__init__).parameters.values()):
+            return f"{result[:-1]}, {written})"
+        return f"{result}.rebuild({written})"
+
+    def to_tree(self) -> dict:
+        """
+        That of :class:`cat.Box`, with the :meth:`drawing_attributes`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"), shape="triangle")
+        >>> f.to_tree()["shape"]
+        'triangle'
+        """
+        return super().to_tree() | {
+            attr: field_tree(value)
+            for attr, value in self.drawing_attributes().items()}
 
     def setoid(self):
         """

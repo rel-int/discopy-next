@@ -6,10 +6,6 @@ discopy error messages.
 
 TYPE_ERROR = "Expected {}, got {} instead."
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
-NO_COMPOSITE = (
-    "{} composes with no functor but the identity, as its maps do not "
-    "determine it: apply them in turn instead, i.e. E(D(f)) rather than "
-    "(D >> E)(f).")
 NOT_PARALLEL = "Expected parallel arrows, got {} and {} instead."
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
@@ -252,6 +248,12 @@ STR_SPLITS_LAYERS = (
     "several layers, equal to it only up to interchange.")
 NO_TYPE_PARAMETER = (
     "{} has no type parameter to subscript, declare one as in class C[name].")
+PERMUTATION_NEEDS_DOM = (
+    "{} has no default boundary for a permutation of {} wires: give its "
+    "types, the doms of permutation or the dom of from_permutation.")
+SUBSCRIPTED_SUBCLASS = (
+    "{} subclasses a subscripted class, its type parameters are already "
+    "taken.")
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
