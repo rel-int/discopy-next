@@ -1,7 +1,7 @@
 import operator
 from itertools import product
 
-from pytest import raises
+from pytest import mark, raises
 
 from discopy.peirce.alpha import black, white
 from discopy.peirce.beta import *
@@ -474,3 +474,64 @@ def test_lemmas():
                     assert model(layer.dom) <= model(layer.cod)
     assert derived == 8
     assert Iterating(d, into=e).dagger().proof is None
+
+
+@mark.slow
+def test_drinker():
+    """ The drinker's paradox from the premise that the domain is not
+    empty, ``∃x ⊤ ⊢ ∃x (D(x) → ∀y D(y))``, proved from the blank sheet: a
+    proof of ``l ⊢ T`` by excluded middle on ``G = l & ~T``, sound step by
+    step in every model of 0 to 3 elements, the gif of the docs. """
+    X = Sort("X")
+    D = (X >> Prop)("D")
+    some = X.exists(lambda x: Top)
+    drinker = X.exists(lambda x: D(x) <= X.forall(lambda y: D(y)))
+    theorem = some <= drinker
+
+    x, I, d = Ty("X"), Id(Ty()), D.to_box()
+    l, T = some.to_diagram(), drinker.to_diagram()
+    start, discard, copy = Spider(0, 1, x), Spider(1, 0, x), Spider(1, 2, x)
+    E, A, G = start >> ~d, ~(start >> ~d), l @ ~T
+
+    refute_G = (  # l, ~T |- false, inside the cut of ~(G & ~G)
+        Iterating(~T).whisker(left=l)
+        >> Erasing(E).whisker(above=d).bubble()
+        .whisker(above=start.negative()).bubble().whisker(left=l @ ~T)
+        >> Extending(discard, ~(d @ E)).whisker(right=A)
+        >> DoubleCutting(d @ E).whisker(
+            above=start >> copy >> discard @ x, right=A)
+        >> Assertion.copy_counitality.instance(x)[0]
+        .whisker(above=start, below=d @ E).whisker(right=A)
+        >> Erasing(start >> d).whisker(right=E @ A)
+        >> Iterating(E, into=I, is_dagger=True)
+        >> Erasing(E).whisker(right=~I))
+    l_entails_T = (  # excluded middle ~(G & ~G), refute G, unwrap T
+        DoubleCutting(I, is_dagger=True).whisker(left=l)
+        >> Inserting(G.negative()).whisker(right=~I.negative()).bubble()
+        .whisker(left=l)
+        >> Iterating(G.negative(), into=I.negative()).bubble()
+        .whisker(left=l)
+        >> refute_G.bubble().whisker(left=G.negative()).bubble()
+        .whisker(left=l)
+        >> DoubleCutting(I.negative()).whisker(left=G.negative()).bubble()
+        .whisker(left=l)
+        >> Iterating(l, into=~T, is_dagger=True)
+        >> DoubleCutting(T).whisker(left=l) >> Erasing(l).whisker(right=T))
+    proof = (  # from the blank sheet to ~(l & ~T)
+        DoubleCutting(I, is_dagger=True)
+        >> Inserting(l.negative()).whisker(right=(~I).negative()).bubble()
+        >> Iterating(l.negative(), into=I.negative()).bubble()
+        >> l_entails_T.bubble().whisker(left=l.negative()).bubble())
+    assert proof.dom == I and proof.cod == theorem.to_diagram()
+    for n in (0, 1, 2, 3):
+        for bits in product((0, 1), repeat=n):
+            M = Model(ob={"X": n}, ar={"D": list(bits)})
+            assert all(M(layer.dom) <= M(layer.cod) for layer in proof.inside)
+            assert M(proof.cod).array
+    assert not Model(ob={"X": 0}, ar={"D": []})(drinker.to_diagram()).array
+    proof.to_gif(
+        captions=[f"$\\vdash {theorem.to_latex()}$", *proof.captions,
+                  f"${theorem.to_latex()}$"],
+        foliation=True, figsize=(6, 6), timestep=1200,
+        doctest="docs/_static/peirce/drinker.gif")
+

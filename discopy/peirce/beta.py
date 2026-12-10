@@ -200,6 +200,15 @@ universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 ~(Spider(0, 1, X) >> DoubleCutting(Spider(1, 2, X) >> P @ X >> ~Q))
 >>> assert proof.cod == diagram
 
+The drinker's paradox, in a bar that is not empty someone is such that if
+they drink then everybody drinks, ``∃x ⊤ ⊢ ∃x (D(x) → ∀y D(y))``, is proved
+from the blank sheet in 18 steps, by excluded middle: each step is sound in
+every model of 0 to 3 elements, and the drinker alone is false in the empty
+one.
+
+.. image:: /_static/peirce/drinker.gif
+    :align: center
+
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
