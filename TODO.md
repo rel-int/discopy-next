@@ -20,4 +20,5 @@
 - [ ] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`
 - [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
 - [WIP] @T-6b0a3467-2026-12-10 16:11 `abc.PremonoidalCategory`, the parent of `MonoidalCategory` that holds its laws but bifunctoriality, and a rule typing the tensor of a `ColouredMonoid`
+- [ ] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
 
