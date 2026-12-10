@@ -10,7 +10,7 @@ PR 1 of 4 of the stack on #1030, the calculus: `amp/peirce-complete-theories`, `
 - [x] Tell the three threads above the names and the branch, open the draft pull request and ask the change of syntax on it
 - [x] Linear adjoints of every diagram, residuation and Lemma 6.6 (Lemmas 5.3, 5.4, E.15 to E.18)
 - [x] Maps and Prop. 6.4, with the colour exchange laws of copy, discard, merge and start
-- [ ] The mirror image is the bent diagram (Prop. 6.2, Cor. 6.3)
+- [x] The mirror image is the bent diagram (Prop. 6.2, Cor. 6.3)
 - [ ] The Boolean algebra of each homset and the enrichments (Prop. 6.5, Lemmas E.9 to E.13)
 - [ ] What the theories, Henkin and model pull requests ask of the calculus: scalars, wirings as functions on Fin, Trans and congruence for rewriting
 - [ ] Restate the results in Statements/Peirce.lean, audited, with the README and a changelog fragment
