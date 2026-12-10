@@ -6,7 +6,7 @@ PR 2 of 4 of the stack on #1030, the theories of §7 and the Zorn step: based on
 
 - [x] Theories as sets of axioms: inclusion, a theory with one more axiom, the union of a chain, and a derivation from that union uses one theory of the chain (Prop. G.3)
 - [ ] Contradictory, trivial and syntactically complete theories, and a contradictory theory is trivial (Lemmas 7.5 and F.1)
-- [ ] Signature morphisms: the map on diagrams, theories and derivations (Lemma 7.12) and the reduct of a model
+- [x] Signature morphisms: the map on diagrams, theories and derivations (Lemma 7.12) and the reduct of a model
 - [ ] The deduction theorem (Theorem 7.7) and Corollary 7.8
 - [ ] A non-contradictory theory has a syntactically complete, non-contradictory extension, by Zorn's lemma (Prop. G.4)
 - [ ] Tell the Henkin and model threads the names and the branch, and open the draft pull request
