@@ -117,10 +117,18 @@ class Parallel[category](NamedGeneric):
     parallel cells only, and objects drawn each with its own boundary are
     seldom parallel.
 
+    Called with no arguments, it is the identity cell on the boundary, the
+    unit a cell of the category is whiskered by as the identity, see
+    :meth:`~discopy.abc.Precategory.whisker_unit`.
+
     >>> from discopy.monoidal import Diagram, Ty
     >>> assert Parallel[Diagram].boundary() == Ty("x")
     >>> assert Parallel[Rewrite[Diagram]].boundary() == Diagram.id(Ty("x"))
+    >>> assert Parallel[Diagram]() == Diagram.id(Ty("x"))
     """
+    def __new__(cls):
+        return cls.category.id(cls.boundary())
+
     @classmethod
     def boundary(cls):
         """ The object named ``x``, or the identity on the boundary of the
@@ -133,6 +141,30 @@ class Parallel[category](NamedGeneric):
     def strategy(cls):
         """ The cells of the category from and to the :meth:`boundary`. """
         return cls.category.strategy(dom=cls.boundary(), cod=cls.boundary())
+
+
+def above(cell, category: type) -> bool:
+    """
+    Whether a cell is of higher dimension than the cells of a ``category``,
+    i.e. a rewrite of them, or of rewrites of them, and so on.
+
+    Parameters:
+        cell : Any cell, e.g. a type, a diagram or a rewrite.
+        category : The category of the cells to compare with.
+
+    >>> from discopy.monoidal import Box, Diagram, Interchange, Ty
+    >>> f = Box("f", Ty(), Ty())
+    >>> step = Interchange(f, f)
+    >>> assert above(step, Diagram) and not above(f, Diagram)
+    >>> assert above(Step("s", step, step), Diagram)
+    >>> assert not above(step, type(step).ar)
+    """
+    ar = getattr(cell, "ar", None)
+    while isinstance(ar, type) and issubclass(ar, Rewrite):
+        ar = ar.category
+        if ar is category:
+            return True
+    return False
 
 
 class Layer[category](cat.Box, TestableGeneric):
@@ -226,24 +258,29 @@ class Layer[category](cat.Box, TestableGeneric):
             for arg in getattr(box, "args", ()):
                 yield from Layer.holes(arg)
 
-    def fill(self, side) -> monoidal.Diagram | Rewrite:
+    def fill(self, side, functor=None) -> monoidal.Diagram | Rewrite:
         """
-        The context with each hole replaced by ``side`` of its step: the
-        image of the context by its ``Functor``, a
+        The context with each hole replaced by ``side`` of its step, and the
+        rest sent by ``functor``, the identity by default: the image of the
+        context by its ``Functor``, a
         :class:`monoidal.Functor <discopy.monoidal.Functor>` when it is a
         diagram and a :class:`rewrite.Functor <Functor>` when it is a
-        rewrite, i.e. when the
-        layer is a cell of dimension four or more.
+        rewrite, i.e. when the layer is a cell of dimension four or more.
 
         Parameters:
             side : The function from a step to the diagram in its hole, or
                 to the rewrite when the context is a rewrite.
+            functor : The functor on the cells one dimension down that sends
+                the context around the holes, if any.
         """
         factory_ = self.context.ar
+        below = functor.lower if isinstance(functor, Functor) else functor
         return self.context.Functor(
-            ob_map=lambda x: x, ar_map=lambda box: side(box.data)
-            if isinstance(box.data, Step) else box,
-            dom=factory_, cod=factory_)(self.context)
+            ob_map=below or (lambda x: x),
+            ar_map=lambda box: side(box.data) if isinstance(box.data, Step)
+            else box if functor is None else functor(box),
+            dom=factory_, cod=factory_ if functor is None else functor.cod
+        )(self.context)
 
     def frame(self, t: float) -> Drawing:
         """
@@ -595,7 +632,25 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         >>> after = Interchange(g, f, left=True)
         >>> print(up.whisker(right=after).whisker(left=X).dom)
         X @ Interchange(f, g) >> X @ Interchange(g, f, left=True)
+
+        For a rewrite of diagrams, ``whisker(left=f)`` composes ``f``
+        before it, whereas ``f @ step`` tensors ``f`` beside it, as for any
+        cell of lower dimension; a cell of higher dimension does not
+        whisker:
+
+        >>> assert Interchange(f, g).whisker(left=f @ X).dom\\
+        ...     == f @ X >> Interchange(f, g).dom
+        >>> assert (f @ Interchange(f, g)).dom == f @ Interchange(f, g).dom
+        >>> Interchange(f, g).whisker(left=up)
+        Traceback (most recent call last):
+        ...
+        TypeError: Cannot whisker Interchange(f, g) by up, a cell of higher \
+dimension: whisker the higher cell instead, e.g. with @.
         """
+        for other in (left, right):
+            if above(other, self.category) or above(other, self.ar):
+                raise TypeError(messages.WHISKER_BY_HIGHER.format(self, other))
+
         def around(cell):
             for side, other in (("left", left), ("right", right)):
                 if other is None:
@@ -662,6 +717,8 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         >>> print((f @ Interchange(f, g)).dom)
         f @ X @ X >> X @ X @ f >> X @ g @ X
         """
+        if above(other, self.ar):
+            raise TypeError(messages.WHISKER_BY_HIGHER.format(self, other))
         if not isinstance(other, self.ar):
             return self.ar(
                 tuple(self.Layer(layer.context @ other)
@@ -677,7 +734,8 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
             for this, that in zip(padded(self), padded(other))),
             self.dom @ other.dom, self.cod @ other.cod)
 
-    __matmul__ = tensor
+    def __matmul__(self, other):
+        return NotImplemented if above(other, self.ar) else self.tensor(other)
 
     def __rmatmul__(self, other):
         return self.ar(
@@ -795,23 +853,29 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
 class Functor(cat.Functor):
     """
     A functor of rewrites, from the rewrites ``dom`` to the rewrites ``cod``,
-    sends each step to a rewrite parallel to it, its image by ``ar_map``,
-    and is the identity on the diagrams around the steps: a step that
-    ``ar_map`` does not name is its own image. The image of a layer is as
-    many layers as the longest image of its steps, the ``k``-th with each
-    step replaced by the ``k``-th layer of its image, or by the codomain of
-    that image once it is done, so that a step whose image is an identity
-    is done at once and the steps of a layer stay in parallel.
+    i.e. a functor of precategories: ``ob_map`` is a functor on the cells
+    one dimension down, the identity by default, and ``ar_map`` sends each
+    step to a rewrite from the image of its domain to that of its codomain,
+    a step that it does not name being its own image, and the dagger of a
+    step the dagger of its image. The image of a layer
+    is its context sent by ``ob_map``, see :meth:`Layer.fill`, as many
+    times as the longest image of its steps, the ``k``-th with each step
+    replaced by the ``k``-th layer of its image, or by the codomain of that
+    image once it is done, so that a step whose image is an identity is
+    done at once and the steps of a layer stay in parallel.
 
     This is how a layer of a rewrite of rewrites fills its holes, see
     :meth:`Layer.fill`, as a monoidal functor fills those of a layer of
-    diagrams, so that the same code gives every dimension.
+    diagrams, so that the same code gives every dimension, e.g. a functor
+    of rewrites of rewrites with a functor of rewrites as ``ob_map``.
 
     Parameters:
-        ob_map : The map on diagrams, the identity by default.
-        ar_map : The map from steps to rewrites parallel to them.
-        dom : The rewrites the functor maps.
-        cod : The rewrites it maps them to.
+        ob_map : The functor on the cells one dimension down, if any.
+        ar_map : The map from steps to rewrites between their images.
+        dom : The rewrites the functor maps, those of the domain of
+            ``ob_map`` by default.
+        cod : The rewrites it maps them to, those of the codomain of
+            ``ob_map`` by default.
 
     Example
     -------
@@ -823,10 +887,27 @@ class Functor(cat.Functor):
     ...             dom=Rewrite, cod=Rewrite)
     >>> assert (F(step).dom, F(step).cod) == (step.dom, step.cod)
     >>> assert len(F(step).inside) == 5 and F(loop.dagger()) == loop.dagger()
+
+    With a functor on diagrams, e.g. one that doubles a box, each step is
+    sent to a rewrite between the images of its boundaries:
+
+    >>> from discopy import monoidal
+    >>> G = monoidal.Functor(ar_map={s0: s0 >> s0})
+    >>> H = Functor(G, {step: Interchange(s0 >> s0, s1, left=True)})
+    >>> assert H(step).dom == G(step.dom) and H(step).cod == G(step.cod)
+    >>> Functor(G, {step: step})(step)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: The image of Interchange(s0, s1, left=True) \
+goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
     """
     dom = cod = Rewrite
 
     def __init__(self, ob_map=None, ar_map=None, dom=None, cod=None):
+        self.lower = ob_map if isinstance(ob_map, cat.Functor) else None
+        if self.lower is not None:
+            dom = Rewrite[ob_map.dom] if dom is None else dom
+            cod = Rewrite[ob_map.cod] if cod is None else cod
         super().__init__(ob_map or (lambda x: x), ar_map, dom, cod)
 
     def default(self, generator: Step) -> Step:
@@ -835,13 +916,22 @@ class Functor(cat.Functor):
 
     def __call__(self, other):
         if isinstance(other, Layer):
-            images = {step: self.image(step) for step in other.steps}
+            images = {}
+            for step in other.steps:
+                image = self.image(step.dagger()).dagger()\
+                    if step.is_dagger else self.image(step)
+                expected = self(step.dom), self(step.cod)
+                if (image.dom, image.cod) != expected:
+                    raise AxiomError(messages.NOT_AN_IMAGE.format(
+                        step, image.dom, image.cod, *expected))
+                images[step] = image
             length = max(
                 (len(rewrite.inside) for rewrite in images.values()),
                 default=1)
-            return self.cod(tuple(type(other)(other.fill(
+            return self.cod(tuple(self.cod.Layer(other.fill(
                 lambda step, k=k: images[step].inside[k].context
-                if k < len(images[step].inside) else images[step].cod))
+                if k < len(images[step].inside) else images[step].cod,
+                self.lower))
                 for k in range(length)), self(other.dom), self(other.cod))
         if isinstance(other, self.dom):
             return self.cod.id(self(other.dom)).then(
@@ -1010,6 +1100,18 @@ Interchange(s0, s1, left=True), name='eh') | eh
     >>> assert isinstance(eh, Rewrite[type(left).ar]) and len(eh.inside) == 2
     >>> assert eh.dom == eh.cod == left and not eh
     >>> assert Equation(left, left)
+
+    Its ``__eq__`` and ``__hash__`` are those of
+    :class:`~discopy.cat.Equation`, not of a rewrite: an equation is equal
+    to an equation only, so neither the rewrite of its steps nor its
+    composite with an identity is equal to it, though both are equal to
+    the rewrite of its steps.
+
+    >>> R = Rewrite[type(left).ar]
+    >>> one = Equation(left, right, name="eh")
+    >>> step = Step("eh", left, right)
+    >>> assert one != R(step.inside, left, right) and R.id(left) >> one != one
+    >>> assert R.id(left) >> one == step == R(step.inside, left, right)
     """
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

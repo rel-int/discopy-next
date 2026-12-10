@@ -311,12 +311,24 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     a :class:`~discopy.rewrite.Equation`.
 
     Whiskering is a functor on each side, see :meth:`left_whiskering` and
-    :meth:`right_whiskering`, it is associative, see
+    :meth:`right_whiskering`, it preserves identities, see
+    :meth:`whisker_unitality`, the identity cell whiskers as the identity,
+    see :meth:`whisker_unit`, it is associative, see
     :meth:`whisker_associativity`, and whiskering twice on one side is
-    whiskering once by the composite, see :meth:`whisker_composition`. Two
+    whiskering once by the composite, see :meth:`whisker_composition` and
+    :meth:`right_whisker_composition`. Two
     arrows whiskered by each other, one on the left and one on the right,
     are not composed in either order: that is the interchange law, which
     does not hold.
+
+    The laws are stated on objects with no boundaries of their own: a
+    cell whiskered by ``x`` is assumed to compose with it, so the property
+    matrix draws the objects of a law in one hom, see
+    :class:`~discopy.rewrite.Parallel`, and :mod:`discopy.lean` compiles
+    the precategories with a single 0-cell, whose objects compose with any
+    other, with no composability hypotheses: that is exact for a
+    :class:`MonoidalCategory`, the composite of two objects being their
+    tensor, and the rewrites of one hom of a precategory.
 
     >>> from discopy.monoidal import Box, Interchange, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
@@ -369,6 +381,32 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
         """ Whiskering on the left twice is whiskering by the composite. """
         return cls.Equation(
             f.whisker(left=y).whisker(left=x), f.whisker(left=x.then(y)))
+
+    @axiom
+    def right_whisker_composition[
+            A: Obj[C0], B: Obj[C0], X: Obj[C0], Y: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[A, X, Y], Then[B, X, Y]]]:
+        """ Whiskering on the right twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(right=x).whisker(right=y), f.whisker(right=x.then(y)))
+
+    @axiom
+    def whisker_unitality[X: Obj[C0], A: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], a: Var[C0, A], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, A, Y]]]:
+        """ Whiskering preserves identities, on each side. """
+        return cls.Equation(
+            cls.id(a).whisker(left=x).whisker(right=y),
+            cls.id(x.then(a).then(y)))
+
+    @axiom
+    def whisker_unit[A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ Whiskering by the identity cell one dimension down is the
+        identity, on each side. """
+        return cls.Equation(f.whisker(left=unit), f, f.whisker(right=unit))
 
 
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
@@ -792,6 +830,11 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> x, y, f = Ty("x"), Ty("y"), Box("f", Ty("a"), Ty("b"))
         >>> assert f.whisker(left=x, right=y) == x @ f @ y
         """
+        for other in (left, right):
+            if isinstance(other, Precategory)\
+                    and not isinstance(other, MonoidalCategory):
+                raise TypeError(
+                    messages.WHISKER_BY_HIGHER.format(self, other))
         result = self if left is None else self.id(left).tensor(self)
         return result if right is None else result.tensor(self.id(right))
 

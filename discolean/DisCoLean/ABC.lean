@@ -97,6 +97,7 @@ structure Precategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   whiskerLeft : Hom → Ob → Hom
   whiskerRight : Hom → Ob → Hom
   compOb : Ob → Ob → Ob
+  unitOb : Ob
 
 /-- Whiskering on the left is a functor. -/
 def Precategory.left_whiskering (cat : Precategory Ob Hom) : Prop :=
@@ -114,18 +115,34 @@ def Precategory.whisker_associativity (cat : Precategory Ob Hom) : Prop :=
 def Precategory.whisker_composition (cat : Precategory Ob Hom) : Prop :=
   ∀ (X Y A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerLeft (cat.whiskerLeft f Y) X = cat.whiskerLeft f (cat.compOb X Y)
 
+/-- Whiskering on the right twice is whiskering by the composite. -/
+def Precategory.right_whisker_composition (cat : Precategory Ob Hom) : Prop :=
+  ∀ (A B X Y : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerRight (cat.whiskerRight f X) Y = cat.whiskerRight f (cat.compOb X Y)
+
+/-- Whiskering preserves identities, on each side. -/
+def Precategory.whisker_unitality (cat : Precategory Ob Hom) : Prop :=
+  ∀ (X A Y : Ob), cat.whiskerRight (cat.whiskerLeft (cat.id A) X) Y = cat.id (cat.compOb (cat.compOb X A) Y)
+
+/-- Whiskering by the identity cell one dimension down is the identity, on each side. -/
+def Precategory.whisker_unit (cat : Precategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerLeft f cat.unitOb = f ∧ f = cat.whiskerRight f cat.unitOb
+
 /-- The laws of `Precategory`. -/
 structure Precategory.Laws (cat : Precategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
   left_whiskering : cat.left_whiskering
   right_whiskering : cat.right_whiskering
   whisker_associativity : cat.whisker_associativity
   whisker_composition : cat.whisker_composition
+  right_whisker_composition : cat.right_whisker_composition
+  whisker_unitality : cat.whisker_unitality
+  whisker_unit : cat.whisker_unit
 
 /-- A functor of `Precategory`: it preserves each of its operations. -/
 structure Precategory.Functor (cat : Precategory Ob Hom) (cat' : Precategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_whiskerLeft : ∀ (f : Hom) (X : Ob), map (cat.whiskerLeft f X) = cat'.whiskerLeft (map f) (ob X)
   map_whiskerRight : ∀ (f : Hom) (X : Ob), map (cat.whiskerRight f X) = cat'.whiskerRight (map f) (ob X)
   ob_compOb : ∀ (X Y : Ob), ob (cat.compOb X Y) = cat'.compOb (ob X) (ob Y)
+  ob_unitOb : ob cat.unitOb = cat'.unitOb
 
 /-- `discopy.abc.ColouredMonoid`: A coloured monoid is a category whose sequential composition `then` is given by a monoidal `tensor`, with the objects `C0` (its colours) as the boundaries of its morphisms. -/
 structure ColouredMonoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
@@ -248,7 +265,6 @@ structure Ring.Functor (cat : Ring Hom) (cat' : Ring Hom') extends toRig : Rig.F
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
-  unitOb : Ob
   /-- `mix`: The mix rule: the tensor of two morphisms. -/
   mix : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
 
@@ -299,7 +315,6 @@ structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends t
 structure MonoidalCategory.Functor (cat : MonoidalCategory Ob Hom) (cat' : MonoidalCategory Ob' Hom') extends toPrecategory : Precategory.Functor cat.toPrecategory cat'.toPrecategory where
   map_tensor : ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → map (cat.tensor f g) = cat'.tensor (map f) (map g)
   ob_tensorOb : ∀ (X Y : Ob), ob (cat.tensorOb X Y) = cat'.tensorOb (ob X) (ob Y)
-  ob_unitOb : ob cat.unitOb = cat'.unitOb
 
 /-- `discopy.abc.DaggerMonoidalCategory`: A dagger monoidal category is a `DaggerCategory` and a `MonoidalCategory` whose dagger distributes over the tensor, see `Selinger10`. -/
 structure DaggerMonoidalCategory (Ob : Type u) (Hom : Type v) extends DaggerCategory Ob Hom, MonoidalCategory Ob Hom where
@@ -622,6 +637,6 @@ structure PROB.Functor (cat : PROB Hom) (cat' : PROB Hom') extends toPRO : PRO.F
 
 /-- The laws of `MonoidalCategory` that `monoidal.Diagram` does not declare broken. -/
 def monoidal (cat : MonoidalCategory Ob Hom) : Prop :=
-  cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.whisker_associativity ∧ cat.whisker_composition ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧ cat.tensor_whiskering
+  cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.whisker_associativity ∧ cat.whisker_composition ∧ cat.right_whisker_composition ∧ cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧ cat.tensor_whiskering
 
 end DisCoLean.ABC

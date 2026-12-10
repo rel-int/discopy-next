@@ -1405,6 +1405,17 @@ def is_arrow_tree(data) -> bool:
     >>> assert is_arrow_tree(f.to_tree())
     >>> assert not is_arrow_tree(Ob("x").to_tree())
     >>> assert not is_arrow_tree({"factory": "sympy.sin", "args": []})
+
+    A user ``data`` dict whose factory names an arrow is read back as the
+    tree of that arrow, so one that is not the tree of an arrow does not
+    read back:
+
+    >>> from discopy.utils import from_tree
+    >>> g = Box("g", Ob("x"), Ob("x"), data={"factory": "cat.Arrow"})
+    >>> from_tree(g.to_tree())
+    Traceback (most recent call last):
+    ...
+    KeyError: 'dom'
     """
     if not isinstance(data, dict) or not isinstance(data.get("factory"), str):
         return False

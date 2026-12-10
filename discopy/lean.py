@@ -693,7 +693,8 @@ def theory(category: type, cls: type) -> str:
     ... # doctest: +NORMALIZE_WHITESPACE
       cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧
       cat.right_whiskering ∧ cat.whisker_associativity ∧
-      cat.whisker_composition ∧ cat.tensor_unitality ∧
+      cat.whisker_composition ∧ cat.right_whisker_composition ∧
+      cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧
       cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧
       cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧
       cat.tensor_whiskering

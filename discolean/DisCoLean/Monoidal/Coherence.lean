@@ -86,7 +86,7 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
 
 /-- A strict premonoidal category has the laws of `monoidal.Diagram`. -/
 theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun _ _ f _ _ => ⟨C.id_comp f, (C.comp_id f).symm⟩
   · exact fun _ _ _ _ f g h _ cod_f dom_g cod_g dom_h _ =>
       C.assoc f g h (cod_f.trans dom_g.symm) (cod_g.trans dom_h.symm)
@@ -96,6 +96,11 @@ theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
       C.comp_whiskerRight f g X (cod_f.trans dom_g.symm)
   · exact fun X _ _ Y f _ _ => C.whisker_assoc X f Y
   · exact fun X Y _ _ f _ _ => (C.tensor_whiskerLeft X Y f).symm
+  · exact fun _ _ X Y f _ _ => (C.whiskerRight_tensor f X Y).symm
+  · intro X A Y
+    show C.whiskerRight (C.whiskerLeft X (C.id A)) Y = C.id (C.tensor (C.tensor X A) Y)
+    rw [C.whiskerLeft_id, C.id_whiskerRight]
+  · exact fun _ _ f _ _ => ⟨C.unit_whiskerLeft f, (C.whiskerRight_unit f).symm⟩
   · exact fun X Y => (C.id_tensorHom X (C.id Y)).trans (C.whiskerLeft_id X Y)
   · exact fun _ _ _ _ _ _ f g h _ _ _ _ _ _ => C.tensorHom_assoc f g h
   · exact fun _ _ f _ _ => ⟨(C.id_tensorHom _ f).trans (C.unit_whiskerLeft f),
@@ -149,31 +154,31 @@ theorem comp_assoc (f g h : Hom) (fg : M.cod f = M.dom g) (gh : M.cod g = M.dom 
 
 theorem tensor_id_id (X Y : Ob) :
     M.tensor (M.id X) (M.id Y) = M.id (M.tensorOb X Y) := by
-  obtain ⟨-, -, -, -, -, -, h, -⟩ := laws; exact h X Y
+  obtain ⟨-, -, -, -, -, -, -, -, -, h, -⟩ := laws; exact h X Y
 
 theorem tensor_assoc (f g h : Hom) :
     M.tensor (M.tensor f g) h = M.tensor f (M.tensor g h) := by
-  obtain ⟨-, -, -, -, -, -, -, a, -⟩ := laws
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, a, -⟩ := laws
   exact a _ _ _ _ _ _ f g h rfl rfl rfl rfl rfl rfl
 
 theorem tensor_unit_left (f : Hom) : M.tensor (M.id M.unitOb) f = f := by
-  obtain ⟨-, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).1
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).1
 
 theorem tensor_unit_right (f : Hom) : M.tensor f (M.id M.unitOb) = f := by
-  obtain ⟨-, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).2.symm
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).2.symm
 
 theorem compOb_eq (X Y : Ob) : M.compOb X Y = M.tensorOb X Y := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, o, -⟩ := laws; exact M.ob_eq (o X Y)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, o, -⟩ := laws; exact M.ob_eq (o X Y)
 
 theorem whiskerLeft_eq (f : Hom) (X : Ob) : M.whiskerLeft f X = M.tensor (M.id X) f := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, l, -⟩ := laws; exact l X _ _ f rfl rfl
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, l, -⟩ := laws; exact l X _ _ f rfl rfl
 
 theorem whiskerRight_eq (f : Hom) (X : Ob) : M.whiskerRight f X = M.tensor f (M.id X) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, r, -⟩ := laws; exact r _ _ X f rfl rfl
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, r, -⟩ := laws; exact r _ _ X f rfl rfl
 
 theorem tensor_whisker (f g : Hom) :
     M.comp (M.tensor f (M.id (M.dom g))) (M.tensor (M.id (M.cod f)) g) = M.tensor f g := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, t⟩ := laws
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, t⟩ := laws
   exact (t _ _ _ _ f g rfl rfl rfl rfl).symm
 
 theorem whiskerLeft_comp (X : Ob) (f g : Hom) (h : M.cod f = M.dom g) :
@@ -312,7 +317,7 @@ theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob → Ob) (ar : S.Box �
     (fun b => (ar_G b).trans (Lift.map_box C ob ar hcod b).symm)
   have ob_eq : G.ob = L.ob := congrArg DisCoLean.Monoidal.Functor.ob h
   have map_eq : G.map = L.map := congrArg DisCoLean.Monoidal.Functor.map h
-  rcases G with ⟨⟨⟨_, _, _, _, _, _⟩, _, _, _⟩, _, _, _⟩
+  rcases G with ⟨⟨⟨_, _, _, _, _, _⟩, _, _, _, _⟩, _, _⟩
   cases ob_eq
   cases map_eq
   rfl

@@ -7,6 +7,11 @@ discopy error messages.
 TYPE_ERROR = "Expected {}, got {} instead."
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
 NOT_PARALLEL = "Expected parallel arrows, got {} and {} instead."
+NOT_AN_IMAGE = (
+    "The image of {} goes from {} to {}, expected from {} to {}.")
+WHISKER_BY_HIGHER = (
+    "Cannot whisker {} by {}, a cell of higher dimension: whisker the "
+    "higher cell instead, e.g. with @.")
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."

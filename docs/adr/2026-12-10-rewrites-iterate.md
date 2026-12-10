@@ -22,8 +22,9 @@ sesquicategory is the case n = 2. Interchangers stay generating cells one dimens
 
 - `abc.Precategory` states the laws: a category whose objects are the arrows of a category, with a
   whiskering `whisker(left=, right=)` that is a functor on each side (`left_whiskering`,
-  `right_whiskering`), associative (`whisker_associativity`) and whiskers twice as once by the
-  composite (`whisker_composition`). No law states interchange. `discopy.lean` exports it.
+  `right_whiskering`), preserves identities (`whisker_unitality`), whiskers by the identity cell as
+  the identity (`whisker_unit`), is associative (`whisker_associativity`) and whiskers twice as
+  once by the composite (`whisker_composition`, `right_whisker_composition`). No law states interchange. `discopy.lean` exports it.
 - `abc.MonoidalCategory` is a precategory over its objects, by toumix's ruling on #1048: the
   composite of two objects is their tensor (`object_composition`) and whiskering by an object is
   the tensor with its identity (`left_whisker_is_tensor`, `right_whisker_is_tensor`), so its
@@ -37,9 +38,12 @@ sesquicategory is the case n = 2. Interchangers stay generating cells one dimens
   gives a `rewrite.Equation`, the rewrite of a step named after the equation between each pair of
   consecutive terms, which is still an equation, true when its terms are equal.
 - A layer of dimension n + 1 is an n-cell with holes, filled by the `Functor` of its context: a
-  monoidal functor for a diagram, a `rewrite.Functor` for a rewrite, which sends each step to a
-  rewrite parallel to it and keeps the steps of a layer in parallel. The same code gives every
-  dimension.
+  monoidal functor for a diagram, a `rewrite.Functor` for a rewrite. A `rewrite.Functor` is a
+  functor of precategories, by toumix's ruling on #1048: its `ob_map` is a functor on the cells
+  one dimension down, the identity by default, which sends the context around each hole, and its
+  `ar_map` sends each step to a rewrite between the images of its boundary, checked, keeping the
+  steps of a layer in parallel. The same code gives every dimension, e.g. a functor of 4-cells
+  over a functor of 3-cells.
 - The property matrix checks `Rewrite[monoidal.Diagram]` and `Rewrite[Rewrite[monoidal.Diagram]]`,
   drawing every object of a law in one hom (`rewrite.Parallel`) and every generator as a free
   step between parallel cells.
