@@ -966,7 +966,7 @@ def lemma(step: rewrite.Step) -> rewrite.Equation:
     >>> print(cell.name, "|", *cell.cod.captions)
     Iterate | copy unit copy naturality
     """
-    return rewrite.Equation[step.ar](step, derivation(step), name=step.caption)
+    return step.ar.Equation(step, derivation(step), name=step.caption)
 
 
 @Diagram.extend

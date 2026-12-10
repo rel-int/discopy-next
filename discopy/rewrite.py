@@ -1170,6 +1170,12 @@ class Equation[category](testable.Equation, Inequation):
     Equation(Copy(X), Copy(X) >> Swap(X, X), name='copy_cocommutativity') \
 | copy cocommutativity
     >>> assert step.dagger().dagger() == step != step.dagger()
+
+    The equations and inequations of the rewrites of a category are its
+    3-cells, as those of its diagrams are its 2-cells:
+
+    >>> R = Diagram.Rewrite
+    >>> assert R.Equation is Equation[R] and R.Inequation is Inequation[R]
     """
     dagger_symbol = "="
 
@@ -1181,3 +1187,6 @@ class Equation[category](testable.Equation, Inequation):
 
     __eq__ = testable.Equation.__eq__
     __hash__ = testable.Equation.__hash__
+
+
+Rewrite.factory(Equation)
