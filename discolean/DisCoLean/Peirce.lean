@@ -9,5 +9,6 @@ import DisCoLean.Peirce.Beta.Structure
 import DisCoLean.Peirce.Beta.Adjoint
 import DisCoLean.Peirce.Beta.Map
 import DisCoLean.Peirce.Beta.Bend
+import DisCoLean.Peirce.Beta.Closed
 import DisCoLean.Peirce.Beta.Signature
 import DisCoLean.Peirce.Beta.Theory

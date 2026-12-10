@@ -1,4 +1,4 @@
-import DisCoLean.Peirce.Beta.Calculus
+import DisCoLean.Peirce.Beta.Closed
 import Mathlib.Order.Zorn
 
 /-!
@@ -15,9 +15,17 @@ and `Theory.sUnion C` the union of a set of theories.
   the chain, since it uses finitely many axioms, which gives Proposition G.3:
   the union of a chain of non-contradictory theories is non-contradictory
   (`Contradictory.of_sUnion`), and the same for non-trivial ones
+- `Le.deduction`, the deduction theorem (Theorem 7.7): what a theory derives
+  with one more closed axiom `c`, it derives beside `c`, and conversely
+  (`Le.of_beside`); `Le.deduction_ladj` is the statement of the paper
 - a theory is `Contradictory` when it derives false from true, `Trivial` when
   it derives that nothing exists, and `SyntacticallyComplete` when it decides
-  every closed diagram
+  every closed diagram; a contradictory theory is trivial
+  (`Contradictory.trivial`, Lemma 7.5)
+- `le_iff_contradictory`, Corollary 7.8: a theory derives a closed diagram
+  exactly when the negation of the diagram makes it contradictory
+- `exists_syntacticallyComplete`, Proposition G.4: a non-contradictory theory
+  has a non-contradictory, syntactically complete extension, by Zorn's lemma
 -/
 
 namespace DisCoLean.Peirce.Beta
@@ -97,6 +105,58 @@ theorem Le.of_sUnion {C : Set (Theory S)} (hC : IsChain (· ≤ ·) C) (hne : C.
   | ax h => exact let ⟨I, hI⟩ := hne; ⟨I, hI, .ax h⟩
   | hyp h => exact let ⟨I, hI, h⟩ := h.of_sUnion; ⟨I, hI, .hyp h⟩
 
+/-! ## The deduction theorem -/
+
+/-- The deduction theorem, Theorem 7.7: what a theory derives with one more
+closed axiom `c`, it derives beside `c`. -/
+theorem Le.deduction {c : Diagram S 0 0} {a b : Diagram S n m}
+    (h : a ≲[I.adjoin (empty .white) c] b) : a.beside c ≲[I] b := by
+  induction h with
+  | refl a => exact Le.beside_le a c
+  | trans _ _ ih₁ ih₂ => exact (Le.le_beside_beside _ c).trans ((Le.beside ih₁ (.refl c)).trans ih₂)
+  | seq r _ _ ih₁ ih₂ =>
+    cases r
+    · exact (Le.beside_seq_white _ _ c).trans (.seq .white ih₁ ih₂)
+    · exact (Le.beside_seq_black _ _ c).trans (.seq .black ih₁ ih₂)
+  | prod r hn hm _ _ ih₁ ih₂ =>
+    subst hn hm
+    cases r
+    · exact (Le.beside_prod_white _ _ c).trans (.prod .white rfl rfl ih₁ ih₂)
+    · exact (Le.beside_prod_black _ _ c).trans (.prod .black rfl rfl ih₁ ih₂)
+  | ax h => exact (Le.beside_le _ c).trans (.ax h)
+  | hyp h =>
+    cases h with
+    | base h =>
+      cases h with
+      | old h => exact (Le.beside_le _ c).trans (.of_mem h)
+      | new => exact (Equiv.empty_beside c).le
+    | dagger h =>
+      cases h with
+      | old h => exact (Le.beside_le _ c).trans (.hyp (.dagger h))
+      | new => exact (Equiv.empty_beside c).le.trans (Equiv.dagger_closed c).le
+    | cut h =>
+      cases h with
+      | old h => exact (Le.beside_le _ c).trans (.hyp (.cut h))
+      | new =>
+        have h := Le.counit (I := I) c.dagger
+        rw [Diagram.ladj, dagger_dagger] at h
+        exact (Equiv.closed_seq c.cut c).ge.trans ((Le.seq .white (.refl _) (Equiv.dagger_closed c).le).trans h)
+    | ladj h =>
+      cases h with
+      | old h => exact (Le.beside_le _ c).trans (.hyp (.ladj h))
+      | new => exact (Equiv.closed_seq c.ladj c).ge.trans (Le.counit c)
+
+/-- The converse of the deduction theorem, modus ponens. -/
+theorem Le.of_beside {c : Diagram S 0 0} {a b : Diagram S n m} (h : a.beside c ≲[I] b) :
+    a ≲[I.adjoin (empty .white) c] b :=
+  ((Equiv.beside_empty a).ge.trans (Le.beside (.refl a) (.of_mem .new))).trans
+    (h.of_le (I.le_adjoin _ _))
+
+/-- The deduction theorem as the paper states it. -/
+theorem Le.deduction_ladj {c : Diagram S 0 0} {a b : Diagram S n m}
+    (h : a ≲[I.adjoin (empty .white) c] b) : (id .white n).beside c ≲[I] (b ⨾• a.ladj) :=
+  Le.seq_le_iff.1 ((Equiv.beside_left a c).le.trans h.deduction)
+
 end Diagram
 
 open Diagram
@@ -144,6 +204,44 @@ theorem Contradictory.not_satisfies {X : Type*} (M : Model S X) (h : I.Contradic
 theorem Trivial.isEmpty {X : Type*} (M : Model S X) (h : I.Trivial) (hM : M.Satisfies I) :
     IsEmpty X :=
   ⟨fun x => h.sound M hM Fin.elim0 (fun _ => x) trivial trivial⟩
+
+/-- A contradictory theory is trivial, Lemma 7.5. -/
+theorem Contradictory.trivial (h : I.Contradictory) : I.Trivial :=
+  (Equiv.id_seq .white (st .white)).ge.trans ((Le.seq .white h (.refl _)).trans
+    (Le.seq_le_iff.2 (Le.empty_le_closed _)))
+
+/-- Corollary 7.8: a theory derives a closed diagram when its negation makes
+the theory contradictory. -/
+theorem le_iff_contradictory {c : Diagram S 0 0} :
+    (Diagram.empty .white ≲[I] c) ↔ (I.adjoin (Diagram.empty .white) c.cut).Contradictory := by
+  constructor
+  · intro h
+    have h₁ : Diagram.empty .white ≲[I.adjoin (Diagram.empty .white) c.cut] c.ladj := by
+      have h₀ : (Diagram.empty .white).dagger ≲[I.adjoin (Diagram.empty .white) c.cut]
+          c.cut.dagger := .hyp (.dagger .new)
+      rw [dagger_cut] at h₀
+      exact h₀
+    exact (Equiv.id_seq .white (Diagram.empty .white)).ge.trans
+      ((Le.seq .white (h.of_le (I.le_adjoin _ _)) h₁).trans (Le.counit_left c))
+  · intro h
+    have h' : c.cut ≲[I] Diagram.empty .black :=
+      (Equiv.empty_beside c.cut).ge.trans (Le.deduction h)
+    simpa [Region.negative] using h'.cut
+
+/-- Proposition G.4: a non-contradictory theory has a non-contradictory,
+syntactically complete extension, by Zorn's lemma. -/
+theorem exists_syntacticallyComplete (h : ¬ I.Contradictory) :
+    ∃ J : Theory S, I ≤ J ∧ ¬ J.Contradictory ∧ J.SyntacticallyComplete := by
+  obtain ⟨J, hIJ, hmax⟩ := zorn_le_nonempty₀ {J : Theory S | ¬ J.Contradictory}
+    (fun C hCS hC J hJ => ⟨sUnion C,
+      fun h => let ⟨J, hJ, h'⟩ := Contradictory.of_sUnion hC ⟨J, hJ⟩ h; hCS hJ h',
+      fun _ hJ => le_sUnion hJ⟩) I h
+  refine ⟨J, hIJ, hmax.prop, fun c => ?_⟩
+  by_cases hc : (J.adjoin (Diagram.empty .white) c).Contradictory
+  · right
+    exact le_iff_contradictory.2 (by simpa using hc)
+  · left
+    exact .of_mem (hmax.le_of_ge hc (J.le_adjoin _ _) _ _ _ _ .new)
 
 end Theory
 
