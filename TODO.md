@@ -7,7 +7,7 @@
 > Q15: only open issues for bugs that happen on main, not those coming from our branches. don't make a swarm of small PRs, don't worry about going above the 1000 LOC limit, i find it easier to review work being done at once or in a few bulks rather than a bunch of small PRs. for now, implement all steps in a few coarsely-split branches, we'll open PRs once the entire refactor is ready
 
 - [x] Record the design as an architecture decision record: a functor is the fold of a presentation
-- [WIP] @T-01a25126-3329-7795-8453-9309e8fa335b-2026-12-10 19:19 The oracle: a strategy of functors and one generated law per rule of the domain, F(r(p)) = r(F(p)) in the codomain's Equation, measured against today's hand-written functors
+- [x] The oracle: a strategy of functors and one generated law per rule of the domain, F(r(p)) = r(F(p)) in the codomain's Equation, measured against today's hand-written functors
 - [ ] The typed fold: cat.Functor maps the conclusion of any rule by the sorts of its sequent, objects, arrows, tuples and numbers alike, so that args and method are a rule and its premises
 - [ ] File the bugs the oracle finds that already happen on main
 - [ ] Changelog fragments
