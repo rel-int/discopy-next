@@ -24,8 +24,8 @@ images of those of `copy` and `discard`.
   is the box with its wires bent, `box_slide`
 - `Inequation` holds the lax naturality of `copy` and `discard`, their
   adjunctions with `merge` and `start`, linear distributivity, the linear
-  strength, and the linear adjunctions of the swap, of `copy`, `discard`,
-  `merge` and `start` and of a box
+  strength, and `adjoint`: each generator has its linear adjoint, the mirror
+  image of its photographic negative, on its right
 
 `Le.sound` is Proposition 7.2: an inclusion derived in a theory holds in every
 model of it, and in every model when the theory is empty (Proposition 6.7).
@@ -117,15 +117,7 @@ inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
   | linear_strength {n k m n' k' m' : ℕ} (a : Diagram S n k) (b : Diagram S k m) (c : Diagram S n' k')
       (d : Diagram S k' m') : Inequation ((a ⨾• b) ⊗ (c ⨾• d)) ((a ⊗ c) ⨾• (b ⊗• d))
   | id_par (n m : ℕ) : Inequation (id .white (n + m)) (id .white n ⊗• id .white m)
-  | swap_adjoint : Inequation (id .white 2) (sw .white ⨾• sw .black)
-  | copy_adjoint (n : ℕ) : Inequation (id .white n) (copy .white n ⨾• merge .black n)
-  | merge_adjoint (n : ℕ) : Inequation (id .white (n + n)) (merge .white n ⨾• copy .black n)
-  | discard_adjoint (n : ℕ) : Inequation (id .white n) (discard .white n ⨾• start .black n)
-  | start_adjoint (n : ℕ) : Inequation (empty .white) (start .white n ⨾• discard .black n)
-  | box_adjoint (R : S.Rel) :
-      Inequation (id .white (S.dom R)) (box R ⨾• gen .black (.cobox R))
-  | cobox_adjoint (R : S.Rel) :
-      Inequation (id .white (S.cod R)) (gen .black (.cobox R) ⨾• box R)
+  | adjoint (g : Generator S) : Inequation (id .white g.dom) (gen .white g ⨾• ladj (gen .white g))
 
 /-- The axioms of the calculus, in white: an equation is two inclusions. -/
 def Axiom : Theory S := fun _ _ c d => Inequation c d ∨ Equation c d ∨ Equation d c
@@ -464,26 +456,10 @@ theorem Inequation.sound {c d : Diagram S n m} (h : Inequation c d) (x : Fin n �
   | id_par n m =>
     simp only [sem_id, sem_par]
     rintro rfl; exact Or.inl rfl
-  | swap_adjoint =>
-    simp only [sem_id, sem_rs, sem_gen, Region.read_white, Region.read_black, Generator.sem]
+  | adjoint g =>
+    simp only [sem_id, sem_rs]
     rintro rfl z
-    by_cases h : z 0 = y 1 ∧ z 1 = y 0
-    · exact Or.inl h
-    · exact Or.inr fun h' => h ⟨h'.2.symm, h'.1.symm⟩
-  | copy_adjoint n =>
-    simp only [sem_id, sem_rs, sem_copy, sem_merge_black]
-    rintro rfl z; exact em _
-  | merge_adjoint n =>
-    simp only [sem_id, sem_rs, sem_merge, sem_copy_black]
-    rintro rfl z; exact em _
-  | discard_adjoint n => exact fun _ z => Or.inl (sem_discard M _ _ _)
-  | start_adjoint n => exact fun _ z => Or.inl (sem_start M _ _ _)
-  | box_adjoint R =>
-    simp only [sem_id, sem_rs, sem_gen, Region.read_black, Generator.sem]
-    rintro rfl z; exact em _
-  | cobox_adjoint R =>
-    simp only [sem_id, sem_rs, sem_gen, Region.read_black, Generator.sem]
-    rintro rfl z; exact (em _).symm
+    exact (em _).imp_right (sem_ladj M _ _ _).2
 
 /-- A model satisfies a theory when it satisfies each of its axioms. -/
 def _root_.DisCoLean.Peirce.Beta.Model.Satisfies (M : Model S X) (I : Theory S) : Prop :=
