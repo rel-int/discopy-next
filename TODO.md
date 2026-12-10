@@ -13,7 +13,7 @@
 >
 > Open items this collides with: nightmare6728's #995 (dual rail functor, draft), giodefelice-agents' #461 (optyx notebook), our #997 (optyx boxes shadowing `function`), and the planned optyx names pull request from #939. Name them on the item, and record the ruling as the desire rules say for a ruling.
 
-- [ ] Move discopy/optyx to discopy/photonic and photonic.py to modes.py, no alias
+- [x] Move discopy/optyx to discopy/photonic and photonic.py to modes.py, no alias
 - [ ] Rename every import, string and name that says optyx: messages, extras, workflows, proptest, test/optyx, docs, notebooks
 - [ ] Record the ruling: an ADR, a changelog fragment, the colliding items
 - [ ] Run next-checks, the proptest corpus and the photonic notebooks
