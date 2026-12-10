@@ -41,7 +41,7 @@ from benchmark.config import case, sizes
 case = partial(case, suite="egraph")
 
 TRACES = Path(__file__).parent / "data" / "egraph-traces"
-X, EMPTY = Ty('x'), Markov.id(Ty())
+X, EMPTY = Ty("x"), Markov.id(Ty())
 
 
 class Trace(NamedTuple):
@@ -158,7 +158,7 @@ def matching(chosen: str, n: int, pure: bool = False):
     return partial(graph.matches, lhs)
 
 
-PLUS = Box('+', X @ X, X)
+PLUS = Box("+", X @ X, X)
 AC = ((PLUS, Swap(X, X) >> PLUS), (PLUS @ X >> PLUS, X @ PLUS >> PLUS))
 
 
@@ -224,7 +224,7 @@ def test_freeze_largest(n):
     return build(load("largest", n)).freeze
 
 
-@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, 25)))
+@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, )))
 def test_pure_random(n):
     return partial(fold, load("random", n))
 

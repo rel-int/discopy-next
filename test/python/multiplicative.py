@@ -10,6 +10,7 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
+from discopy.python.function import Divergence
 from discopy.utils import AxiomError
 
 
@@ -23,6 +24,15 @@ def test_Function():
     assert f.uncurry(left=False).curry(left=False)(True)(1j) == f(True)(1j)
     assert g.curry().uncurry()(1j, True) == g(1j, True)
     assert g.curry(left=False).uncurry(left=False)(1j, True) == g(1j, True)
+
+
+def test_curry_the_unit():
+    """ Currying the unit is the identity on objects too, see #1000. """
+    B = Ty(bool)
+    f = Function(lambda x: not x, B, B)
+    assert exp(B, Ty()) == f.curry(0).cod == B
+    assert Function.currying_eta_right(B, Ty())
+    assert Function.currying_symmetry(f, Ty())
 
 
 def test_curry_uncurry_n():
@@ -74,6 +84,8 @@ def test_fixed_point():
     assert pair.fix(2).dom == Ty(int) and pair.fix(2)(3) == (3, 3)
     with raises(AxiomError):
         Function(lambda x, y: x, (int, int), str).fix()
+    with raises(Divergence):
+        Function(lambda x: (x + 1) % 3, int, int).fix()()
 
 
 def test_trace():
@@ -128,14 +140,14 @@ def test_Functor_into_Function_folds_with_matmul():
     from discopy import monoidal
     from discopy.monoidal import Ty, Box, Functor
 
-    # python.Function.ob is the free monoid List[type], so a Functor folds the
+    # python.Function.ob is a free monoid List[type], so a Functor folds the
     # image of a type with the monoid product @, not tuple + (issue #728).
-    assert Function.ob is monoidal.List[type]
-    x = Ty('x')
-    g = Box('g', x @ x, x)
+    assert issubclass(Function.ob, monoidal.List[type])
+    x = Ty("x")
+    g = Box("g", x @ x, x)
     F = Functor(ob_map={x: bool}, ar_map={g: lambda a, b: a and b}, cod=Function)
-    assert F(x @ x) == F(x) @ F(x) == monoidal.List[type](bool, bool)
-    assert F(Ty()) == monoidal.List[type]()
+    assert F(x @ x) == F(x) @ F(x) == Function.ob(bool, bool)
+    assert F(Ty()) == Function.ob()
     assert F(g)(True, True) is True and F(g)(True, False) is False
 
 
@@ -200,10 +212,9 @@ def test_Hypergraph_axioms():
         not_causal(5)
 
     # Not left-monogamous: wire 0 is produced by the input and the box.
-    not_left_monogamous = Hypergraph[Function](
-        Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
-    with raises(AxiomError, match="is not left-monogamous"):
-        not_left_monogamous(5)
+    with raises(AxiomError, match="each spider needs one producer"):
+        Hypergraph[Function](
+            Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
 
 
 def test_Hypergraph_representation():
@@ -223,8 +234,8 @@ def test_Functor_wraps_callables():
 
     # A raw callable in ar_map is wrapped into a Function whose boundaries are
     # the images of the box's, mapped atom by atom like the spider types.
-    x = T('x')
-    f = Box('f', x @ x, x)
+    x = T("x")
+    f = Box("f", x @ x, x)
     F = Functor({x: int}, {f: lambda a, b: a + b}, cod=Function)
     assert F(x @ x) == Ty(int, int) and F(T()) == Ty()
     assert F(f.to_hypergraph())(1, 2) == 3
@@ -252,8 +263,8 @@ def test_Hypergraph_adder():
     hypergraph of Python functions rather than compiled to a diagram. """
     from discopy.symmetric import Ty, Box
 
-    bit = Ty('bit')
-    full_adder = Box('FA', bit @ bit @ bit, bit @ bit)
+    bit = Ty("bit")
+    full_adder = Box("FA", bit @ bit @ bit, bit @ bit)
 
     def full_adder_function(a, b, carry_in):
         return a ^ b ^ carry_in, (a & b) | (carry_in & (a ^ b))
@@ -309,7 +320,7 @@ def test_tuple_valued_wire():
 
 
 def test_functor_casts_a_tuple_image():
-    x = feedback.Ty('x')
+    x = feedback.Ty("x")
     F = feedback.Functor(
         ob_map={x: (float, int)}, ar_map={}, cod=Function)
     assert F(x) == Ty(float, int) and len(F(x)) == 2
@@ -320,13 +331,13 @@ def test_functor_casts_a_tuple_image():
 def test_subclass_as_functor_codomain():
     """ The reproducer of rel-int/discopy-next#463. """
     from discopy import markov
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Sub(Function):
         """ A subclass of ``Function``, e.g. one with its own ``__call__``. """
 
-    G = markov.Ty('G')
+    G = markov.Ty("G")
     F = markov.Functor({G: tuple}, {}, cod=Sub)
     structure = [F(box) for box in (
         markov.Id(G), markov.Copy(G), markov.Discard(G),

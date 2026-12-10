@@ -12,7 +12,7 @@ import marimo as mo
 [Tiurin, Barrett, Ghica and Hu (2024)](https://arxiv.org/abs/2406.15882) give e-graphs a categorical semantics: an acyclic e-graph is a string diagram of the free semilattice-enriched Cartesian category, where an e-class is the join of its e-nodes, drawn as an *e-box*.
 Their e-hypergraphs are the combinatorial representation of such diagrams, with double-pushout rewriting, and since only the monoidal structure is needed they extend e-graphs from algebraic theories to monoidal ones.
 
-[`discopy.egraph`](../../_api/discopy.egraph.html) arrived at the e-graph case independently: an `EGraph` over a copy-discard category is a diagram with sharing and an equivalence on its wires, whose classes are the e-classes.
+[`discopy.egraph`](../_api/discopy.egraph.html) arrived at the e-graph case independently: an `EGraph` over a copy-discard category is a diagram with sharing and an equivalence on its wires, whose classes are the e-classes.
 This notebook checks it against the paper and reproduces its examples.
 
 ## Joins
@@ -102,7 +102,7 @@ The terms an e-graph represents choose per occurrence instead, here $r(p, q)$ an
 p, q, r = Box("p", Ty(), x), Box("q", Ty(), x), Box("r", x @ x, x)
 shared = Markov.from_diagram(p >> Diagram.copy(x) >> r)
 shared = shared.rewrite((0, ), (), (0, ), q.to_hypergraph())
-assert len(shared.sections()) == len(distribute(shared.to_diagram())) == 2
+assert len(shared.sections()) == len(distribute(shared.to_diagram()).terms) == 2
 Equation(shared.to_diagram(), distribute(shared.to_diagram()),
          symbol="$\\mapsto$")
 ```

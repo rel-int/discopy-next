@@ -14,7 +14,7 @@ description = "The Python toolkit for computing with string diagrams."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "BSD-3-Clause AND Apache-2.0"
-license-files = ["LICENSE", "discopy/optyx/LICENSE", "discopy/optyx/NOTICE"]
+license-files = ["LICENSE", "discopy/photonic/LICENSE", "discopy/photonic/NOTICE"]
 keywords = [
     "category theory",
     "string diagrams",
@@ -63,7 +63,7 @@ notebooks = ["discopy[notebooks]"]
 tensor = ["discopy[tensor]"]
 quantum = ["discopy[quantum]"]
 lambek = ["discopy[lambek]"]
-optyx = ["discopy[optyx]"]
+photonic = ["discopy[photonic]"]
 typst = ["discopy[typst]"]
 optimiser = ["discopy[optimiser]"]
 all = [
@@ -73,7 +73,7 @@ all = [
     { include-group = "tensor" },
     { include-group = "quantum" },
     { include-group = "lambek" },
-    { include-group = "optyx" },
+    { include-group = "photonic" },
     { include-group = "typst" },
     { include-group = "optimiser" },
 ]
@@ -106,8 +106,8 @@ lambek = [
     "torch",
     "transformers",
 ]
-# discopy.optyx, under Apache-2.0: see discopy/optyx/LICENSE
-optyx = [
+# discopy.photonic, under Apache-2.0: see discopy/photonic/LICENSE
+photonic = [
     "cotengra",
     "graphix >= 0.4",
     "opt_einsum",
@@ -122,7 +122,7 @@ optyx = [
     "sympy",
 ]
 test = [
-    "discopy[optimiser,lambek,notebooks,optyx,quantum]",
+    "discopy[optimiser,lambek,notebooks,photonic,quantum]",
     "coverage",
     "hypothesis",
     "marimo",
@@ -136,16 +136,17 @@ notebooks = [
     "anywidget",
     "ipykernel == 6.23.*",
     "marimo",
-    # imported by the notebooks in docs/notebooks/optyx
+    # imported by the notebooks in docs/notebooks/photonic
     "seaborn",
     "tqdm",
     # cotengra pools over joblib when it can: its concurrent.futures fallback
-    # re-runs the .md file of a marimo notebook as a script (optyx/fixpoints)
+    # re-runs the .md file of a marimo notebook as a script (photonic/fixpoints)
     "joblib",
 ]
 docs  = [
-    "discopy[notebooks,optyx]",
+    "discopy[notebooks,photonic]",
     "jinja2 == 3.1.*",
+    "myst-nb == 1.1.*",
     "myst-parser == 2.0.*",
     # executed by marimo when rendering the notebooks at docs build time
     "jax",
@@ -205,12 +206,12 @@ per-file-ignores = [
 paths = ["discopy", "test", "proptest", "docs", "benchmark",
          ".github/vulture_whitelist.py"]
 exclude = ["discopy/version.py", "docs/_build/"]
-ignore_decorators = ["@axiom"]
+ignore_decorators = ["@axiom", "@rule"]
 
 [tool.ruff.lint]
 select = [
     "E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF",
-    "ARG", "C4", "PERF", "PIE", "SIM", "UP",
+    "ARG", "C4", "PERF", "PIE", "Q", "SIM", "UP",
 ]
 # The first four are flake8's; the rest are rules `main` breaks today, each
 # removed from this list by the pull request that fixes its last instance.
@@ -293,11 +294,11 @@ no-matching-overload = "warn"
 too-many-positional-arguments = "warn"
 unsupported-operator = "warn"
 
-# optyx moved in with its own history (#276): the rules it alone still breaks
-# warn there, each set back to "error" by the pull request that fixes its last
-# instance in optyx.
+# discopy.photonic moved in as optyx with its own history (#276): the rules it
+# alone still breaks warn there, each set back to "error" by the pull request
+# that fixes its last instance there.
 [[tool.ty.overrides]]
-include = ["discopy/optyx/**"]
+include = ["discopy/photonic/**"]
 
 [tool.ty.overrides.rules]
 call-non-callable = "warn"
@@ -319,7 +320,7 @@ testpaths = [
     "test/*.py",
     "test/*/*.py",
     "test/lambek/*/*.py",
-    "test/optyx/compiler/*.py",
+    "test/photonic/compiler/*.py",
 ]
 norecursedirs = [
     ".hypothesis",
@@ -344,11 +345,6 @@ fail_under = 98
 exclude_also = [
     "if TYPE_CHECKING",
 ]
-
-[tool.marimo.display]
-# The docs embed the exported notebooks in iframes, where only the browser's
-# prefers-color-scheme reaches: "system" follows it, "light" ignores it.
-theme = "system"
 
 [tool.towncrier]
 directory = "changelog.d"

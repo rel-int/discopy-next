@@ -198,7 +198,7 @@ def test_multiplicative_Channel_tensor():
     increment = Safe(lambda x: x + 1, int, int)
 
     parallel = half @ increment
-    assert parallel.dom == Ty(int, int) == parallel.cod
+    assert parallel.dom == Safe.ob(int, int) == parallel.cod
     assert parallel(4, 10) == (2, 11)
     assert parallel(3, 10) is None
 
@@ -207,7 +207,7 @@ def test_multiplicative_Channel_tensor():
     assert triple(3, 10, 6) is None
 
     left_whiskered = (int, ) @ half
-    assert left_whiskered.dom == Ty(int, int) == left_whiskered.cod
+    assert left_whiskered.dom == Safe.ob(int, int) == left_whiskered.cod
     assert left_whiskered(99, 4) == (99, 2)
 
     with raises(TypeError):
@@ -532,8 +532,8 @@ def test_additive_Channel_tensor_is_nary():
     assert half.tensor(increment, half)(4, 2) == Tagged(2, 2)
 
     # A functor maps a layer with one n-ary tensor.
-    x = T('x')
-    f = Box('f', x, x)
+    x = T("x")
+    f = Box("f", x, x)
     F = Functor({x: int}, {f: increment}, cod=Safe)
     assert [F(Layer(f, x, f))(1, tag) for tag in range(3)]\
         == [Tagged(2, 0), Tagged(1, 1), Tagged(2, 2)]

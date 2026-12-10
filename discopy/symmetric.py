@@ -18,9 +18,9 @@ Summary
     Diagram
     Box
     Swap
+    Slide
     Sum
     Functor
-    DualRail
     Equation
     TermBase
     Variable
@@ -37,30 +37,30 @@ A symmetric diagram with exactly one output reads as a term of the linear
 kappa calculus, see :class:`TermBase`: a swap is the order of the variables,
 and the term evaluates back to the diagram up to the axioms below.
 
->>> x, y = Ty('x'), Ty('y')
->>> diagram = Swap(x, y) >> Box('f', y @ x, x)
+>>> X, Y = map(Ty, "XY")
+>>> diagram = Swap(X, Y) >> Box("f", Y @ X, X)
 >>> print(diagram.to_term())
-(x @ y)(lambda x0, x1: f(x1, x0))
+(X @ Y)(lambda x0, x1: f(x1, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
 
 Axioms
 ------
 
->>> x, y, z, w = map(Ty, "xyzw")
->>> f, g = Box("f", x, y), Box("g", z, w)
+>>> X, Y, Z, W = map(Ty, "XYZW")
+>>> f, g = Box("f", X, Y), Box("g", Z, W)
 
 Triangle
 ========
 
->>> assert Diagram.swap(Ty(), x) == Id(x) == Diagram.swap(x, Ty())
+>>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
 
 Hexagon
 =======
 
->>> assert Diagram.swap(x, y @ z) == Swap(x, y) @ z >> y @ Swap(x, z)
->>> assert Diagram.swap(x @ y, z) == x @ Swap(y, z) >> Swap(x, z) @ y
->>> Equation(Diagram.swap(x, y @ z), Diagram.swap(x @ y, z), symbol='').draw(
-...     space=2, doctest='docs/_static/symmetric/hexagons.svg', figsize=(5, 2))
+>>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
+>>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
+>>> Equation(Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
+...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
 
 .. image:: /_static/symmetric/hexagons.svg
     :align: center
@@ -69,10 +69,10 @@ Involution
 ==========
 a.k.a. Reidemeister move 2
 
->>> assert Swap(x, y)[::-1] == Swap(y, x)
->>> assert Equation(Swap(x, y) >> Swap(y, x), Id(x @ y))
->>> Equation(Swap(x, y) >> Swap(y, x), Id(x @ y)).draw(
-...     doctest='docs/_static/symmetric/inverse.svg', figsize=(3, 2))
+>>> assert Swap(X, Y)[::-1] == Swap(Y, X)
+>>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
+>>> Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y)).draw(
+...     doctest="docs/_static/symmetric/inverse.svg", figsize=(3, 2))
 
 .. image:: /_static/symmetric/inverse.svg
     :align: center
@@ -84,7 +84,7 @@ Naturality
 ...     f @ g >> Swap(f.cod, g.cod), Swap(f.dom, g.dom) >> g @ f)
 >>> assert naturality
 >>> naturality.draw(
-...     doctest='docs/_static/symmetric/naturality.svg', figsize=(3, 2))
+...     doctest="docs/_static/symmetric/naturality.svg", figsize=(3, 2))
 
 .. image:: /_static/symmetric/naturality.svg
     :align: center
@@ -95,17 +95,17 @@ a.k.a. Reidemeister move 3
 
 This is a special case of naturality.
 
->>> yang_baxter_left = Swap(x, y) @ z >> y @ Swap(x, z) >> Swap(y, z) @ x
->>> yang_baxter_right = x @ Swap(y, z) >> Swap(x, z) @ y >> z @ Swap(x, y)
+>>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
+>>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
 >>> assert Equation(yang_baxter_left, yang_baxter_right)
 
 Both sides foliate to the same single permutation.
 
 >>> yang_baxter_middle = yang_baxter_left.foliation()
 >>> assert yang_baxter_middle == yang_baxter_right.foliation()
->>> assert yang_baxter_middle == Permutation(x @ y @ z, [2, 1, 0])
+>>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
 >>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
-...     doctest='docs/_static/symmetric/yang-baxter.svg', figsize=(5, 2))
+...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
 
 .. image:: /_static/symmetric/yang-baxter.svg
     :align: center
@@ -118,47 +118,23 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
-from discopy import cat, monoidal, balanced, hypergraph, cmap, messages
+from discopy import (
+    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
-    BalancedCategory, DaggerMonoidalCategory, SpacialCategory,
+    BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
+    CompactCategory,
+    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
     SymmetricCategory)
 from discopy.testable import (
-    FUEL, Equation as AbstractEquation, axiom)
-from discopy.cat import factory
+    FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
+from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
 from discopy.utils import (
-    BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    export,
+    AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
     classproperty, factory_key, factory_name, from_tree)
-
-
-@factory
-class Ty(balanced.Ty):
-    """
-    A symmetric type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(balanced.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
 
 
 class Layer(monoidal.Layer):
@@ -182,11 +158,11 @@ class Layer(monoidal.Layer):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, perm = Box('f', x, y), Permutation(x @ y, [1, 0])
-    >>> assert Layer(x, f, y).boxes_or_types == (x, f, y)
-    >>> assert Layer(x, f, perm).boxes_or_types == (x, f, perm)
-    >>> assert Layer(x, perm, y) == Layer(Permutation(x @ x @ y @ y,
+    >>> X, Y = map(Ty, "XY")
+    >>> f, perm = Box("f", X, Y), Permutation(X @ Y, [1, 0])
+    >>> assert Layer(X, f, Y).boxes_or_types == (X, f, Y)
+    >>> assert Layer(X, f, perm).boxes_or_types == (X, f, perm)
+    >>> assert Layer(X, perm, Y) == Layer(Permutation(X @ X @ Y @ Y,
     ...     [0, 2, 1, 3]))
 
     Forgetting the distinction between plumbing and generators, a
@@ -194,11 +170,11 @@ class Layer(monoidal.Layer):
     :attr:`boxes_and_offsets` and the rewrites indexed by them count it as
     one.
 
-    >>> assert Layer(x, f, perm).boxes_and_offsets == [(f, 1), (perm, 2)]
+    >>> assert Layer(X, f, perm).boxes_and_offsets == [(f, 1), (perm, 2)]
     """
 
 
-@factory
+@category
 class Diagram(balanced.Diagram, SymmetricCategory):
     """
     A symmetric diagram is a balanced diagram with :class:`Swap` boxes.
@@ -216,26 +192,26 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     trace plumbing) use ``from discopy.symmetric import Equation``, i.e. the
     :class:`Equation` whose :attr:`~Equation.up_to` is :attr:`to_hypergraph`.
 
-    >>> x, y = Ty("x"), Ty("y")
-    >>> a = Swap(x, y) >> Swap(y, x)
-    >>> assert a != Id(x @ y)
-    >>> assert Equation(a, Id(x @ y))
+    >>> X, Y = map(Ty, "XY")
+    >>> a = Swap(X, Y) >> Swap(Y, X)
+    >>> assert a != Id(X @ Y)
+    >>> assert Equation(a, Id(X @ Y))
 
     Note
     ----
     Symmetric diagrams can be defined using the standard syntax for functions.
 
-    >>> x = Ty('x')
-    >>> f = Box('f', x @ x, x)
-    >>> g = Box('g', x, x @ x)
+    >>> X = Ty("X")
+    >>> f = Box("f", X @ X, X)
+    >>> g = Box("g", X, X @ X)
 
-    >>> @Diagram.from_callable(x @ x @ x, x @ x @ x)
+    >>> @Diagram.from_callable(X @ X @ X, X @ X @ X)
     ... def diagram(x0, x1, x2):
     ...     x3 = f(x2, x0)
     ...     x4, x5 = g(x1)
     ...     return x5, x3, x4
     >>> diagram.draw(wire_labels=False,
-    ...              doctest='docs/_static/symmetric/decorator.svg')
+    ...              doctest="docs/_static/symmetric/decorator.svg")
 
     .. image:: /_static/symmetric/decorator.svg
         :align: center
@@ -246,28 +222,30 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     >>> from discopy.utils import AxiomError
 
     >>> with raises(AxiomError) as err:
-    ...     Diagram.from_callable(x, x @ x)(lambda x: (x, x))
+    ...     Diagram.from_callable(X, X @ X)(lambda x: (x, x))
     >>> print(err.value)
-    symmetric.Diagram has no cups or caps for the wiring of this map.
+    This wiring is no morphism of symmetric.Diagram: each spider needs one \
+producer and one consumer.
 
     >>> with raises(AxiomError) as err:
-    ...     Diagram.from_callable(x, Ty())(lambda x: ())
+    ...     Diagram.from_callable(X, Ty())(lambda x: ())
     >>> print(err.value)
-    symmetric.Diagram has no cups or caps for the wiring of this map.
+    This wiring is no morphism of symmetric.Diagram: each spider needs one \
+producer and one consumer.
 
     Note
     ----
-    The swaps of atomic types are generated by :attr:`swap_factory`, which
-    subclasses should set to their own subclass of :class:`Swap`. It is the
-    braid of a symmetric category, i.e. :attr:`braided.Diagram.braid_factory`
-    reads it:
+    The swaps of atomic types are generated by :attr:`Swap`, which every
+    subclass decorated with :func:`category` builds as its own subclass of
+    :class:`Swap`. It is the braid of a symmetric category, i.e.
+    :attr:`braided.Diagram.Braid` reads it:
 
-    >>> class Permutation(Diagram): ...
-    >>> class Transposition(Swap, Permutation): ...
-    >>> Permutation.swap_factory = Transposition
-    >>> assert Permutation.braid_factory is Transposition
+    >>> @category
+    ... class Shuffle(Diagram): ...
+    >>> assert issubclass(Shuffle.Swap, Swap)
+    >>> assert issubclass(Shuffle.Swap, Shuffle)
+    >>> assert Shuffle.Braid is Shuffle.Swap
     """
-    ob = Ty
     # A hypergraph is faithful from symmetric categories on.
     bifunctoriality = SymmetricCategory.bifunctoriality
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
@@ -281,18 +259,18 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     inverse_braiding = SymmetricCategory.inverse_braiding
     twist_naturality = BalancedCategory.twist_naturality
 
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
-    sum_factory: ClassVar[type["Sum"]]
-    braid_factory = classproperty(lambda cls: cls.swap_factory)
-    plumbing_factory = None
-    layer_factory = Layer
-    twist_factory = classmethod(lambda cls, dom: cls.id(dom))
+    Box: ClassVar[type["balanced.Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Swap: ClassVar[type["Swap"]]
+    Permutation: ClassVar[type["Permutation"]]
+    Sum: ClassVar[type["balanced.Sum"]]
+    Braid = classproperty(lambda cls: cls.Swap)
+    Plumbing = None
+    Layer = Layer
+    Twist = classmethod(lambda cls, dom: cls.id(dom))
 
     @classmethod
-    def equation_factory(cls, *terms: Diagram) -> Equation:
+    def Equation(cls, *terms: Diagram) -> AbstractEquation:
         """
         The equation of a law, compared up to the isomorphism of the
         hypergraphs of its terms, the coherence theorem of symmetric
@@ -300,9 +278,9 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         absorbed, while a free trace, curry or feedback is a box of the
         hypergraph like any other.
 
-        >>> x = Ty('x')
-        >>> f, g = Box('f', Ty(), x), Box('g', x, Ty())
-        >>> assert Diagram.equation_factory(f @ g, g >> f)
+        >>> X = Ty("X")
+        >>> f, g = Box("f", Ty(), X), Box("g", X, Ty())
+        >>> assert Diagram.Equation(f @ g, g >> f)
         """
         return Equation(*terms)
 
@@ -326,10 +304,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         :meth:`~discopy.monoidal.Box.strategy`.
 
         >>> from hypothesis import find
-        >>> x = Ty('x')
-        >>> diagram = find(Diagram.strategy(dom=x, cod=x),
+        >>> X = Ty("X")
+        >>> diagram = find(Diagram.strategy(dom=X, cod=X),
         ...                lambda d: len(d.boxes) > 1)
-        >>> assert (diagram.dom, diagram.cod) == (x, x)
+        >>> assert (diagram.dom, diagram.cod) == (X, X)
         """
         from hypothesis import strategies as st
 
@@ -365,37 +343,65 @@ class Diagram(balanced.Diagram, SymmetricCategory):
 
         Note
         ----
-        This calls :func:`balanced.hexagon` and :attr:`swap_factory`.
+        This calls :func:`balanced.hexagon` and :attr:`Swap`.
         """
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
     @classmethod
+    def nat(cls, n: int) -> monoidal.Ty:
+        """
+        The default boundary of a permutation of ``n`` wires: the natural
+        number ``n`` of the level, when it is a type of the category. A
+        category whose objects say more than a number of wires, e.g. the
+        dimensions of :class:`tensor.Diagram`, needs the boundary given.
+
+        Example
+        -------
+        >>> assert Diagram.nat(2) == Ty.Nat(2)
+        >>> from discopy.tensor import Diagram as TensorDiagram
+        >>> TensorDiagram.nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: tensor.Diagram has no default boundary for a \
+permutation of 2 wires: give its types, the doms of permutation or the dom \
+of from_permutation.
+        """
+        if not issubclass(cls.ob.Nat, cls.ob):
+            raise TypeError(messages.PERMUTATION_NEEDS_DOM.format(
+                factory_name(cls), n))
+        return cls.ob.Nat(n)
+
+    @classmethod
     def permutation(
             cls, xs: Sequence[int],
-            doms: Sequence[monoidal.Ty] | Nat | None = None) -> Diagram:
+            doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
+    ) -> Diagram:
         """
-        The permutation of the blocks of wires ``doms`` by ``xs``, widened
-        into one native :class:`Permutation` box on their wires when the
-        category has a matching factory, a composition of swaps otherwise.
+        The diagram that permutes the types in ``doms``, one block each: a
+        native :class:`Permutation` of their wires when the category has
+        one, see :meth:`from_permutation`, a composition of swaps otherwise,
+        see :meth:`Permutation.to_swaps`.
 
         Parameters:
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
-        Examples
-        --------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> assert Diagram.permutation([1, 0], [x @ y, z])\\
-        ...     == Permutation(x @ y @ z, [2, 0, 1])
-        >>> assert Diagram.permutation([0, 1], [x @ y, z]) == Id(x @ y @ z)
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Diagram.permutation([1, 0], [X @ Y, Z])\\
+        ...     == Permutation(X @ Y @ Z, [2, 0, 1])
+        >>> assert Diagram.permutation([0, 1], [X @ Y, Z]) == Id(X @ Y @ Z)
         """
 
-        types = cls.ob.nat_factory(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
-        nat = types if isinstance(types, Nat) else next(iter(types), None)
-        unit = type(nat)() if isinstance(nat, Nat)\
+        nat = types if isinstance(types, monoidal.Nat)\
+            else next(iter(types), None)
+        unit = type(nat)() if isinstance(nat, monoidal.Nat)\
             else cls.ob() if nat is None else nat.id(nat.dom)
         tensor = lambda tys: unit.tensor(*tys)
         dom = tensor(types)
@@ -403,10 +409,45 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         xs = finset.Permutation(xs, size)
         if xs.is_identity:
             return cls.id(dom)
-        if cls.permutation_factory.ar is cls:
-            return cls.permutation_factory(dom, finset.Permutation(
-                finset.Function.permutation(
-                    xs, [len(typ) for typ in types])).dagger())
+        if cls.Permutation.ar is cls:
+            sizes = [1] * size if isinstance(types, monoidal.Nat)\
+                else [len(typ) for typ in types]
+            return cls.Permutation(dom, finset.Permutation(
+                finset.Function.permutation(xs, sizes)).dagger())
+        return cls.swaps(xs, types)
+
+    @classmethod
+    def swaps(
+            cls, xs: Sequence[int],
+            doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
+    ) -> Diagram:
+        """
+        The composition of swaps that permutes the types in ``doms``, one
+        block each, see :meth:`permutation`.
+
+        Parameters:
+            xs : A permutation, as a sequence of integers or a
+                 :class:`finset.Permutation`.
+            doms : A sequence of types of the same length as :code:`xs`,
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Equation(Diagram.swaps([1, 2, 0], [X, Y, Z]),
+        ...                 Permutation(X @ Y @ Z, [1, 2, 0]))
+        """
+        types = cls.nat(len(xs)) if doms is None else doms
+        size = len(types)
+        nat = types if isinstance(types, monoidal.Nat)\
+            else next(iter(types), None)
+        unit = type(nat)() if isinstance(nat, monoidal.Nat)\
+            else cls.ob() if nat is None else nat.id(nat.dom)
+        tensor = lambda tys: unit.tensor(*tys)
+        xs = finset.Permutation(xs, size)
+        if xs.is_identity:
+            return cls.id(tensor(types))
         i = xs[0]
         left, head, right = (
             types[slice]
@@ -418,7 +459,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
                 else left + right)  # ty: ignore[unsupported-operator]
         return cls.swap(
             tensor(left), head  # ty: ignore[invalid-argument-type]
-        ) @ tensor(right) >> head @ cls.permutation(
+        ) @ tensor(right) >> head @ cls.swaps(
             [x - 1 if x > i else x for x in xs[1:]], rest)
 
     @classmethod
@@ -432,29 +473,41 @@ class Diagram(balanced.Diagram, SymmetricCategory):
             perm : A permutation, as a sequence of integers or a
                    :class:`finset.Permutation`.
             dom : A type of the same length as :code:`perm`,
-                  default is :code:`Nat(len(perm))`.
+                  default is :code:`nat(len(perm))`,
+                  see :meth:`nat`.
 
         Examples
         --------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> assert Diagram.from_permutation([1, 2, 0], x @ y @ z)\\
-        ...     == Permutation(x @ y @ z, [1, 2, 0])
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Diagram.from_permutation([1, 2, 0], X @ Y @ Z)\\
+        ...     == Permutation(X @ Y @ Z, [1, 2, 0])
         """
+        dom = cls.nat(len(perm)) if dom is None else dom
+        perm = finset.Permutation(perm, len(dom))
+        if perm.is_identity:
+            return cls.id(dom)
+        if cls.Permutation.ar is cls:
+            return cls.Permutation(dom, perm)
         return cls.permutation(perm, dom)
 
     def permute(self, *xs: int) -> Diagram:
         """
-        Post-compose with the :meth:`permutation` of the output wires.
+        Post-compose with a permutation written as the historical swap
+        decomposition, i.e. its :meth:`swaps`, one transposition each. Use
+        :meth:`permutation` or :meth:`from_permutation` to construct a
+        native :class:`Permutation` box.
 
         Parameters:
             xs : A list of integers representing a permutation.
 
         Examples
         --------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> assert Id(x @ y @ z).permute(2, 0, 1).cod == z @ x @ y
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> diagram = Id(X @ Y @ Z).permute(2, 0, 1)
+        >>> assert diagram.cod == Z @ X @ Y
+        >>> assert len(diagram) == 2
         """
-        return self >> self.permutation(list(xs), self.cod)
+        return self >> self.swaps(list(xs), self.cod)
 
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
@@ -466,11 +519,11 @@ class Diagram(balanced.Diagram, SymmetricCategory):
 
         Examples
         --------
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
-        >>> assert Id(x).depth() == Id().depth() == 0
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> assert Id(X).depth() == Id().depth() == 0
         >>> assert f.depth() == (f @ f).depth() == 1
-        >>> assert (f @ f >> Swap(x, x)).depth() == 1
+        >>> assert (f @ f >> Swap(X, X)).depth() == 1
         >>> assert (f >> f).depth() == 2 and (f >> f >> f).depth() == 3
         """
         return self.to_hypergraph().depth()
@@ -478,18 +531,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     hypergraph_section = monoidal.Diagram.hypergraph_section
 
 
-class Box(balanced.Box, Diagram):
-    """
-    A symmetric box is a balanced box in a symmetric diagram.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (monoidal.Ty) : The domain of the box, i.e. its input.
-        cod (monoidal.Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Permutation(Box):
+@Diagram.factory(SymmetricCategory.permuting)
+class Permutation(Structural, Diagram.Box):
     """
     A permutation box, i.e. a :class:`Box` that reorders its input wires.
 
@@ -510,29 +553,29 @@ class Permutation(Box):
 
     Examples
     --------
-    >>> x, y, z, w = map(Ty, "xyzw")
-    >>> perm = Permutation(x @ y @ z, [1, 2, 0])
-    >>> assert perm.cod == y @ z @ x
-    >>> assert perm.dagger() == Permutation(y @ z @ x, [2, 0, 1])
-    >>> assert Equation(perm >> perm.dagger(), Id(x @ y @ z))
-    >>> assert perm @ Id(w) == Permutation(x @ y @ z @ w, [1, 2, 0, 3])
-    >>> assert Permutation(x @ y, [1, 0]) == Swap(x, y)
-    >>> assert Permutation(x @ y, [0, 1]) == Id(x @ y)
-    >>> assert Permutation(x @ y, iter([1, 0])) == Swap(x, y)
+    >>> X, Y, Z, W = map(Ty, "XYZW")
+    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
+    >>> assert perm.cod == Y @ Z @ X
+    >>> assert perm.dagger() == Permutation(Y @ Z @ X, [2, 0, 1])
+    >>> assert Equation(perm >> perm.dagger(), Id(X @ Y @ Z))
+    >>> assert perm @ Id(W) == Permutation(X @ Y @ Z @ W, [1, 2, 0, 3])
+    >>> assert Permutation(X @ Y, [1, 0]) == Swap(X, Y)
+    >>> assert Permutation(X @ Y, [0, 1]) == Id(X @ Y)
+    >>> assert Permutation(X @ Y, iter([1, 0])) == Swap(X, Y)
 
     Writing permutations by hand keeps swap-heavy diagrams compact: a whole
     permutation occupies a single layer rather than a quadratic staircase of
     swaps. Reversing four wires before a single layer of boxes is a
     permutation layer followed by a box layer.
 
-    >>> f0, f1 = Box("f0", w, x), Box("f1", z, y)
-    >>> g0, g1 = Box("g0", y, z), Box("g1", x, w)
-    >>> reverse = Permutation(x @ y @ z @ w, [3, 2, 1, 0])
+    >>> f0, f1 = Box("f0", W, X), Box("f1", Z, Y)
+    >>> g0, g1 = Box("g0", Y, Z), Box("g1", X, W)
+    >>> reverse = Permutation(X @ Y @ Z @ W, [3, 2, 1, 0])
     >>> diagram = reverse >> f0 @ f1 @ g0 @ g1
     >>> diagram.depth()
     1
     >>> diagram.draw(
-    ...     doctest='docs/_static/symmetric/foliation.svg', figsize=(4, 4))
+    ...     doctest="docs/_static/symmetric/foliation.svg", figsize=(4, 4))
 
     .. image:: /_static/symmetric/foliation.svg
         :align: center
@@ -545,8 +588,8 @@ class Permutation(Box):
             if isinstance(dom, monoidal.Ty) and perm is not None\
             and not isinstance(perm, Sequence | monoidal.Ty) else None
         perm = perm if listed is None else listed
-        factory = cls.ar.swap_factory\
-            if dom is not None and cls is not cls.ar.swap_factory\
+        factory = cls.ar.Swap\
+            if dom is not None and cls is not cls.ar.Swap\
             and isinstance(perm, Sequence)\
             and finset.Permutation.is_swap(perm) else cls
         result = super(Permutation, factory).__new__(factory)
@@ -585,22 +628,12 @@ class Permutation(Box):
         return atoms.map(lambda xs: xs[0].tensor(*xs[1:])).flatmap(
             permutations).filter(lambda perm: not perm.is_identity)
 
-    def __getnewargs__(self):
-        """
-        The arguments of :meth:`__new__`, which a pickle reads.
-
-        >>> x, y, z = map(Ty, "xyz")
-        >>> perm = Permutation(x @ y @ z, [2, 0, 1])
-        >>> assert Permutation(*perm.__getnewargs__()) == perm
-        """
-        return self.dom, list(self.perm)
-
     @property
     def is_identity(self) -> bool:
         """
         Whether the underlying permutation is the identity.
 
-        >>> assert Permutation(Ty('x', 'y'), [0, 1]).is_identity
+        >>> assert Permutation(Ty("X", "Y"), [0, 1]).is_identity
         """
         return self.perm.is_identity
 
@@ -624,34 +657,63 @@ class Permutation(Box):
         """
         The same permutation built as a composition of swaps.
 
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> perm = Permutation(x @ y @ z, [1, 2, 0])
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
         >>> assert Equation(perm.to_swaps(), perm)
         """
-        if self.is_identity:
-            return self.ar.id(self.dom)
-        i = self.perm[0]
-        left, head, right = self.dom[:i], self.dom[i:i + 1], self.dom[i + 1:]
-        rest = self.ar.from_permutation(
-            [x - 1 if x > i else x for x in self.perm[1:]], left @ right)
-        return self.ar.swap(left, head) @ right >> head @ (
-            rest.to_swaps() if isinstance(rest, Permutation) else rest)
+        doms = self.dom if isinstance(self.dom, monoidal.Nat)\
+            else list(map(self.ob, self.dom.inside))
+        return self.ar.swaps(self.perm, doms)
+
+    def to_rails(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The dual rail braids of its swaps, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> rails = Diagram.DualRail()
+        >>> diagram = rails(Permutation(X @ Y @ Z, [1, 2, 0]))
+        >>> assert diagram == rails(Swap(X, Y) @ Z >> Y @ Swap(X, Z))
+        """
+        swaps, dom = self.to_swaps(), self.dom
+        if len(swaps) != 1:
+            return rails(swaps)
+        i = next(i for i, j in enumerate(self.perm) if i != j)
+        braid = rails.cod.DualRailBraid(
+            rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
+        return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
+
+    @property
+    def premises(self) -> dict:
+        """
+        The permutation and the wires it permutes, which the permutation is
+        the :attr:`~discopy.abc.SymmetricCategory.permuting` of.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> perm = Permutation(X @ Y @ X, [1, 2, 0])
+        >>> assert perm.premises == {"xs": (1, 2, 0), "doms": (X, Y, X)}
+        >>> assert Equation(perm.rule(**perm.premises), perm)
+        """
+        doms = (self.ob.Nat(1), ) * len(self.dom)\
+            if isinstance(self.dom, monoidal.Nat)\
+            else tuple(map(self.ob, self.dom.inside))
+        return {"xs": tuple(self.perm), "doms": doms}
 
     def to_tree(self) -> dict:
         """
         Serialise a permutation, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert loads(dumps(Permutation(x @ y, [1, 0])))\\
-        ...     == Permutation(x @ y, [1, 0])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert loads(dumps(Permutation(X @ Y, [1, 0])))\\
+        ...     == Permutation(X @ Y, [1, 0])
         """
         return dict(factory=factory_name(type(self)),
                     dom=self.dom.to_tree(), perm=list(self.perm))
 
     @classmethod
     def from_tree(cls, tree: dict) -> Permutation:
-        return cls(from_tree(tree['dom']), tree['perm'])
+        return cls(from_tree(tree["dom"]), tree["perm"])
 
     def dagger(self) -> Permutation:
         return type(self)(self.cod, self.perm.dagger())
@@ -664,8 +726,8 @@ class Permutation(Box):
         Parameters:
             other : The permutation to compose with.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Swap(x, y).fuse(Swap(y, x)) == Id(x @ y)
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Swap(X, Y).fuse(Swap(Y, X)) == Id(X @ Y)
         """
         assert_iscomposable(self, other)
         return self.ar.from_permutation(
@@ -680,10 +742,10 @@ class Permutation(Box):
         A generator interrupts the run, from which point the layers are
         those of an ordinary :meth:`.monoidal.Diagram.tensor`.
 
-        >>> x = Ty('x')
-        >>> perm = Permutation(x @ x, [1, 0])
-        >>> assert perm.tensor(x, perm) == Permutation(
-        ...     x ** 5, [1, 0, 2, 4, 3])
+        >>> X = Ty("X")
+        >>> perm = Permutation(X @ X, [1, 0])
+        >>> assert perm.tensor(X, perm) == Permutation(
+        ...     X ** 5, [1, 0, 2, 4, 3])
         """
         perms, dom, plumbing = [self.perm], self.dom, 0
         while plumbing < len(others) and (
@@ -698,7 +760,7 @@ class Permutation(Box):
                 typ = other if isinstance(other, monoidal.Ty) else other.dom
                 perms.append(finset.Permutation.id(len(typ)))
                 dom = dom @ typ
-        result = self if len(perms) == 1 else self.permutation_factory(
+        result = self if len(perms) == 1 else self.Permutation(
             dom, perms[0].tensor(*perms[1:]))
         rest = others[plumbing:]
         return result if not rest\
@@ -708,7 +770,7 @@ class Permutation(Box):
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
         perm = finset.Permutation.id(len(other)).tensor(self.perm)
-        return self.permutation_factory(other @ self.dom, perm)
+        return self.Permutation(other @ self.dom, perm)
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.dom!r}, {list(self.perm)})"
@@ -720,7 +782,9 @@ class Permutation(Box):
 Layer.plumbing = (monoidal.Ty, Permutation)
 
 
-class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
+@Diagram.factory
+class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
+           Diagram.Box):
     """
     The permutation ``[1, 0]`` of two atomic types.
 
@@ -736,7 +800,7 @@ class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     def __setstate__(self, state):
-        state.setdefault('perm', finset.Permutation([1, 0], 2))
+        state.setdefault("perm", finset.Permutation([1, 0], 2))
         super().__setstate__(state)
 
     def __init__(self, left, right):
@@ -747,9 +811,9 @@ class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
                 raise ValueError(messages.NOT_A_SWAP.format(list(perm)))
             left, right = left[:1], left[1:]
         self.perm = finset.Permutation([1, 0], 2)
-        balanced.Braid.__init__(self, left, right)
-        Box.__init__(self, self.name, self.dom, self.cod,
-                     draw_as_wires=True, draw_as_braid=False)
+        balanced.Diagram.Braid.__init__(self, left, right)
+        Diagram.Box.__init__(self, self.name, self.dom, self.cod,
+                             draw_as_wires=True, draw_as_braid=False)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -769,33 +833,20 @@ class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
     def dagger(self):
         return type(self)(self.right, self.left)
 
-    def __getnewargs__(self):
-        return self.left, self.right
-
     def to_swaps(self):
         return self
 
     def to_drawing(self):
-        return Box.to_drawing(self)
+        return Diagram.Box.to_drawing(self)
 
     def __repr__(self):
-        return balanced.Braid.__repr__(self)
+        return balanced.Diagram.Braid.__repr__(self)
 
     def __str__(self):
         return self.name
 
 
-class Sum(balanced.Sum, Box):
-    """
-    A symmetric sum is a balanced sum and a symmetric box.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
+@Diagram.extend
 class Functor(balanced.Functor):
     """
     A symmetric functor is a monoidal functor that preserves swaps.
@@ -809,71 +860,165 @@ class Functor(balanced.Functor):
 
     Note
     ----
-    A :class:`Permutation` is sent to the codomain's ``permutation`` of the
-    images of its wires, one block per wire, when the codomain is a
-    :class:`~discopy.abc.SymmetricCategory`: a free one widens it into one
-    native permutation box, see :meth:`Diagram.permutation`, so that the
-    identity functor is the identity. Into any other codomain, it is sent to
-    the images of the swaps of :meth:`Permutation.to_swaps`, so that a
-    whiskered swap maps like a swap.
+    A :class:`Permutation`, a :class:`Swap` included, is the conclusion of
+    the rule :attr:`~discopy.abc.SymmetricCategory.permuting` and is sent to
+    that rule in the codomain, on the images of its wires, one block per
+    wire, as any generator is, see :meth:`cat.Functor.__call__`: a native
+    permutation box when the codomain has one, so that the identity functor
+    is the identity and a functor commutes with whiskering on the nose.
 
-    A :class:`Swap` is a permutation of two wires and goes the same way, so
-    that a functor commutes with whiskering on the nose even when it sends an
-    atomic type to a longer one.
-
-    >>> x, y, z = map(Ty, "xyz")
-    >>> perm = Permutation(x @ y @ z, [1, 2, 0])
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
     >>> assert Functor.id(Diagram)(perm) == perm
-    >>> assert Functor.id(Diagram)(Swap(x, y)) == Swap(x, y)
+    >>> assert Functor.id(Diagram)(Swap(X, Y)) == Swap(X, Y)
     >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
-    >>> assert G(Swap(x, y) @ z) == G(Swap(x, y)) @ G(z)
-    >>> F = Functor({x: x, y: y, z: z}, {}, cod=balanced.Diagram)
-    >>> print(F(Swap(x, y) @ z))
-    Braid(x, y) @ z
+    >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
+
+    A balanced category is not symmetric, so it is no codomain of a symmetric
+    functor:
+
+    >>> Functor({}, {}, cod=balanced.Diagram)
+    Traceback (most recent call last):
+    ...
+    TypeError: symmetric.Functor requires a codomain of \
+abc.SymmetricCategory, got balanced.Diagram.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Permutation) and issubclass(
-                self.cod.ar, SymmetricCategory):
-            return self.cod.ar.permutation(
-                other.perm, list(map(self, other.dom)))
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.swap_factory(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
-
-
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a symmetric diagram to its dual rail encoding, i.e.
-    :class:`~discopy.balanced.DualRail` sending a :class:`Permutation` to the
-    dual rail braids of its swaps.
-
-    >>> x, y, z = map(Ty, "xyz")
-    >>> diagram = (Swap(x, y) @ z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [balanced.DualRailBraid]
-    """
-    def __call__(self, other):
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            return Functor.__call__(self, other)
-        return super().__call__(other)
+    requires = SymmetricCategory
 
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.dual_rail_factory = DualRail
+for level in (
+        ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
+        PivotalCategory, CompactCategory):
+    for name, law in vars(level).items():
+        if isinstance(law, (Axiom, Rule)):
+            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
 Id = Diagram.id
+
+
+class Slide[category](rewrite.Step):
+    """
+    A box slides down through a permutation that keeps the wires of its
+    codomain together, in order: the naturality of the symmetry, a step of
+    the rewrites of the ``category``, that of ``box`` when not given. Under
+    the permutation, the box sits where its codomain went, and the
+    permutation carries the wires of its domain instead.
+
+    Parameters:
+        box : The box that slides.
+        perm : The permutation under it.
+        i : The wire of ``perm.dom`` where the codomain of ``box`` starts.
+        is_dagger : Whether the box slides up instead.
+
+    Example
+    -------
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> f = Box("f", X @ X, Y)
+    >>> step = Slide(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
+    >>> print(step.dom)
+    Z @ f @ Z >> Permutation(Z @ Y @ Z, [1, 2, 0])
+    >>> print(step.cod)
+    Permutation(Z @ X @ X @ Z, [1, 2, 3, 0]) >> f @ Z @ Z
+    >>> assert step.dagger().dom == step.cod
+    >>> g = Box("g", X, Y @ Y)
+    >>> Slide(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
+    """
+    serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a slide is one.
+
+        >>> from discopy import rewrite
+        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert issubclass(Slide[Diagram], rewrite.Step[Diagram])
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box that slides, the first argument. """
+        return (args[0] if args else kwargs["box"]).ar
+
+    def __init__(self, box: monoidal.Box, perm: Permutation, i: int,
+                 is_dagger=False):
+        self.box, self.perm, self.i = box, perm, i
+        n, k, xs = len(box.cod), len(box.dom), list(perm.perm)
+        j = xs.index(i) if i in xs else None
+        if not n or j is None or perm.dom[i:i + n] != box.cod\
+                or xs[j:j + n] != list(range(i, i + n)):
+            raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                box, perm, i))
+        blocks = [x if x <= i else x - n + 1 for x in xs[:j + 1] + xs[j + n:]]
+        dom = perm.dom[:i] @ box @ perm.dom[i + n:] >> perm
+        cod = box.ar.from_permutation(
+            [b + (k - 1) * (b > i) + t for b in blocks
+             for t in range(k if b == i else 1)],
+            perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
+            >> perm.cod[:j] @ box @ perm.cod[j + n:]
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Step.__init__(
+            self, f"Slide({box}, {perm}, {i})", dom, cod, is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"symmetric.Slide({self.box!r}, {self.perm!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Slide:
+        return type(self)(
+            self.box, self.perm, self.i, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float):
+        """
+        The crossings shrink into the box and grow out of its other side,
+        see :meth:`~discopy.drawing.Drawing.slide`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+        """
+        The slide of box ``k`` of a diagram with one box in each layer
+        down through the permutation under it, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            k : The index of the box to slide.
+
+        Raises:
+            AxiomError : When the box under it is not a permutation that
+                keeps its codomain together.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
+        >>> print(Slide.at(diagram, 0))
+        Slide(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
+        box, perm = diagram.boxes[k], diagram.boxes[k + 1]
+        offset, wires = diagram.offsets[k + 1], diagram.inside[k + 1].dom
+        if not isinstance(perm, Permutation):
+            raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                box, perm, diagram.offsets[k] - offset))
+        step = cls(box, perm, diagram.offsets[k] - offset)
+        return step.whisker(
+            diagram[:k], diagram[k + 2:],
+            wires[:offset], wires[offset + len(perm.dom):])
 
 
 class Equation(monoidal.Equation):
@@ -883,8 +1028,8 @@ class Equation(monoidal.Equation):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Equation(Swap(x, y) >> Swap(y, x), Id(x @ y))
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
     """
     up_to = staticmethod(Diagram.to_hypergraph)
 
@@ -906,24 +1051,33 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', x @ y, z)
-    >>> term = (Swap(y, x) >> f).to_term()
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> f = Box("f", X @ Y, Z)
+    >>> term = (Swap(Y, X) >> f).to_term()
     >>> print(term)
-    (y @ x)(lambda x0, x1: f(x1, x0))
-    >>> assert term.eval() == Swap(y, x) >> f
+    (Y @ X)(lambda x0, x1: f(x1, x0))
+    >>> assert term.eval() == Swap(Y, X) >> f
 
     A diagram reads box for box up to its swaps, which a term does not
     remember but as the order of its variables:
 
-    >>> g = Box('g', x, y)
-    >>> diagram = Swap(x, x) >> x @ g >> Swap(x, y) >> Swap(y, x) >> f
+    >>> g = Box("g", X, Y)
+    >>> diagram = Swap(X, X) >> X @ g >> Swap(X, Y) >> Swap(Y, X) >> f
     >>> print(diagram.to_term())
-    (x @ x)(lambda x0, x1: f(x1, g(x0)))
-    >>> assert diagram.to_term().eval() == Swap(x, x) >> x @ g >> f
+    (X @ X)(lambda x0, x1: f(x1, g(x0)))
+    >>> assert diagram.to_term().eval() == Swap(X, X) >> X @ g >> f
     >>> assert diagram.to_term().eval() != diagram
     >>> assert Equation(diagram.to_term().eval(), diagram)
+
+    A statement may use its variables in any order:
+
+    >>> from discopy.monoidal import let
+    >>> k, h = Constant(Box("k", X, Y @ X)), Constant(Box("h", X @ Y, X))
+    >>> term = let(k(Variable("a", X)), lambda b, c: h(c, b))
+    >>> assert isinstance(term, TermBase.Let)
+    >>> assert term.eval() == k.box >> Swap(Y, X) >> h.box
     """
+    arrow = Diagram
     strategy = classmethod(balanced.TermBase.strategy.__func__)
 
     @classmethod
@@ -933,7 +1087,7 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
             if isinstance(box, Permutation) else None
 
     @staticmethod
-    def wire(functor, wiring: list[int], dom: Ty):
+    def wire(functor, wiring: list[int], dom: monoidal.Ty):
         """
         The image under a functor of the wiring from a type to its wires
         at the given indices: that of their permutation in its domain, the
@@ -956,39 +1110,8 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         return Equation(term.eval(), term.normal_form().eval())
 
 
-class Variable(TermBase, balanced.Variable):  # ty: ignore[unsupported-base]
-    """
-    A variable with a name and a type of one wire, an identity diagram.
-
-    Parameters:
-        name : The name of the variable.
-        cod : The type of the variable.
-    """
-
-
-class Constant(TermBase, balanced.Constant):  # ty: ignore[unsupported-base]
-    """
-    A box as a term, with its domain as stack.
-
-    Parameters:
-        box : The box.
-    """
-
-
-class Application(
-        TermBase, balanced.Application):  # ty: ignore[unsupported-base]
-    """
-    The application of a term to an argument with no stack, as in a
-    monoidal category: the context of the argument goes where the first
-    inputs of the stack were.
-
-    Parameters:
-        func : The term that is applied.
-        arg : The argument, a term with no stack.
-    """
-
-
-class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
+@TermBase.extend
+class Kappa(TermBase, balanced.Kappa):
     """
     The abstraction of some of the free ``variables`` of the ``body``, in
     any order and from anywhere in its context: they join its stack, which
@@ -1004,16 +1127,16 @@ class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Constant(Box('f', x @ y, x)), Constant(Box('g', x @ x @ y, x))
-    >>> a, b, c = Variable('a', x), Variable('b', y), Variable('c', x)
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Constant(Box("f", X @ Y, X)), Constant(Box("g", X @ X @ Y, X))
+    >>> a, b, c = Variable("a", X), Variable("b", Y), Variable("c", X)
     >>> term = Kappa((b, a), f(a, b))
-    >>> assert term == (y @ x)(lambda b, a: f(a, b))
-    >>> assert term.stack == y @ x and term.eval() == Swap(y, x) >> f.box
+    >>> assert term == (Y @ X)(lambda b, a: f(a, b))
+    >>> assert term.stack == Y @ X and term.eval() == Swap(Y, X) >> f.box
     >>> term = Kappa((c, a), g(a, c, b))
     >>> assert term.freevars == [b] and term.offset == 0
     >>> assert term.eval()\\
-    ...     == Diagram.permutation([1, 0, 2], x @ x @ y) >> g.box
+    ...     == Diagram.permutation([1, 0, 2], X @ X @ Y) >> g.box
     >>> Kappa((a, a), f(a, b))
     Traceback (most recent call last):
         ...
@@ -1034,7 +1157,8 @@ class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
         anchor = body.offset if body.stack else body.freevars.index(used[0])
         return len(set(body.freevars[:anchor]).difference(variables))
 
-    def __init__(self, variables: tuple[Variable, ...], body: cat.TermBase,
+    def __init__(self, variables: tuple[cat.Variable, ...],
+                 body: cat.TermBase,
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # no block of variables
         assert_isinstance(body, cat.TermBase)
@@ -1052,32 +1176,11 @@ class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
         source = self.freevars[:self.offset] + list(self.variables) + stack\
             + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
-        return self.wire(functor, wiring, self.dom) >> body.eval(functor)
+        return self.name_inputs(
+            self.wire(functor, wiring, self.dom) >> body.eval(functor))
 
 
-class Let(Application, balanced.Let):  # ty: ignore[unsupported-base]
-    """
-    The statement ``let x = c in e`` of a symmetric category, see
-    :class:`~discopy.monoidal.Let`, whose body may use its variables in any
-    order.
-
-    Parameters:
-        func : The kappa of the variables over the body.
-        arg : The expression.
-
-    Example
-    -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> k, h = Constant(Box('k', x, y @ x)), Constant(Box('h', x @ y, x))
-    >>> term = let(k(Variable('a', x)), lambda b, c: h(c, b))
-    >>> assert isinstance(term, Let)
-    >>> assert term.eval() == k.box >> Swap(y, x) >> h.box
-    """
-
-
-type Term = Variable | Constant | Application | Kappa | Let
-
-
+@TermBase.extend
 @dataclass
 class Sampler(monoidal.Sampler):
     """
@@ -1087,9 +1190,9 @@ class Sampler(monoidal.Sampler):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> sampler = Sampler(TermBase, iter([0, 1]), [x], "a")
-    >>> print(sampler.state(y, (Variable('v', x), Variable('w', x))))
+    >>> X, Y = map(Ty, "XY")
+    >>> sampler = Sampler(TermBase, iter([0, 1]), [X], "a")
+    >>> print(sampler.state(Y, (Variable("v", X), Variable("w", X))))
     c0(w, v)
     """
     def shuffle(self, bound):
@@ -1098,11 +1201,9 @@ class Sampler(monoidal.Sampler):
         return bound[start:] + bound[:start]
 
 
-TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
-TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
-TermBase.let_factory = Let
-Diagram.term_factory = Ty.term_factory = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

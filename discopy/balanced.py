@@ -29,7 +29,6 @@ Summary
     Application
     Kappa
     Let
-    DualRail
     Equation
 
 .. admonition:: Functions
@@ -42,17 +41,17 @@ Summary
         double_rail
 
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
-balanced diagram into its two rails, see :class:`DualRail` and
+balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
 :func:`double_rail`.
 
 Axioms
 ------
 The axiom for the twist holds on the nose.
 
->>> x, y = Ty('x'), Ty('y')
->>> assert Diagram.twist(x @ y) == (Braid(x, y)
-...     >> Twist(y) @ Twist(x) >> Braid(y, x))
->>> Diagram.twist(x @ y).draw(doctest="docs/_static/balanced/twist.svg")
+>>> X, Y = map(Ty, "XY")
+>>> assert Diagram.twist(X @ Y) == (Braid(X, Y)
+...     >> Twist(Y) @ Twist(X) >> Braid(Y, X))
+>>> Diagram.twist(X @ Y).draw(doctest="docs/_static/balanced/twist.svg")
 
 .. image:: /_static/balanced/twist.svg
 """
@@ -63,10 +62,11 @@ from copy import copy
 from dataclasses import dataclass
 
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
-from discopy.abc import BalancedCategory
-from discopy.cat import factory, kappa_calculus
-from discopy.monoidal import Colour
-from discopy.utils import factory_name, assert_isatomic, from_tree
+from discopy.abc import BalancedCategory, FeedbackCategory
+from discopy.cat import category, kappa_calculus, Structural
+from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
+    Colour)
+from discopy.utils import export, factory_name, assert_isatomic
 
 
 @dataclass(frozen=True)
@@ -111,8 +111,8 @@ class Ribbon(Colour):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['name'], label=tree.get('label'),
-                   width=tree['width'])
+        return cls(tree["name"], label=tree.get("label"),
+                   width=tree["width"])
 
 
 def double_rail(
@@ -139,35 +139,7 @@ def double_rail(
     return type(typ)(*rails)
 
 
-@factory
-class Ty(braided.Ty):
-    """
-    A balanced type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(braided.Nat, Ty):
-    """
-    A natural number ``n`` seen as a balanced type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
-
-
-@factory
+@category
 class Diagram(braided.Diagram, BalancedCategory):
     """
     A balanced diagram is a braided diagram with :class:`Twist`, see
@@ -181,7 +153,65 @@ class Diagram(braided.Diagram, BalancedCategory):
     twist_naturality = BalancedCategory.twist_naturality.failing(
         messages.FREE_TWIST)
 
-    ob = Ty
+    @classmethod
+    def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
+            cls, width: float | None = None, colour="gray"
+    ) -> monoidal.Functor:
+        """
+        The dual rail encoding of the category, a functor to itself doubling
+        every object into the two rails of a ribbon, see :func:`double_rail`,
+        every box into the ``DualRail`` factory named after its class or the
+        first of its bases that has one, on the rails of its fields, e.g. a
+        :class:`Braid` into a single :class:`DualRailBraid` crossing two
+        ribbons as a whole, else into a box of the same name on its rails. A
+        plumbing box goes to the dual rail of its generators, unless it gives
+        its own image with ``to_rails``.
+
+        It sends a braid or a twist to a box rather than to the same structure,
+        so it is a monoidal functor and not a balanced one, which its maps
+        determine and which composes as any other. In a feedback category it
+        is a feedback functor, so that a trace goes to a trace.
+
+        Parameters:
+            width : The gap between the two rails of each ribbon, defaults
+                to the ``ribbon_width`` of
+                :data:`~discopy.config.DRAWING_DEFAULT`.
+            colour : The name of the colour filling the inside of each ribbon
+                (or a function from object to colour name).
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> F, G = Diagram.DualRail(), Diagram.DualRail(colour="red")
+        >>> assert F(Braid(X, Y)) == DualRailBraid(F(X), F(Y))
+        >>> assert F(Twist(X)) == DualRailTwist(F(X))
+        >>> assert F(Box("f", X, Y)) == Box("f", F(X), F(Y))
+        >>> f = Braid(X, Y) >> Twist(Y) @ X
+        >>> assert (F >> G)(f) == G(F(f)) and len(G(F(X))) == 4
+        """
+        width = config.DRAWING_DEFAULT["ribbon_width"]\
+            if width is None else width
+        level, functor = cls.ar, monoidal.Functor
+        if issubclass(level, FeedbackCategory):
+            from discopy.feedback import Functor as functor
+
+        def image(box) -> monoidal.Diagram:
+            if hasattr(box, "to_generators"):
+                return rails(box.to_generators())
+            if hasattr(box, "to_rails"):
+                return box.to_rails(rails)
+            fields = (getattr(box, attr) for attr in box.serialised_attrs)
+            for base in type(box).__mro__:
+                if hasattr(level, factory := "DualRail" + base.__name__):
+                    return getattr(level, factory)(*(
+                        rails(x) if isinstance(x, monoidal.Ty) else x
+                        for x in fields))
+            return level.Box(box.name, rails(box.dom), rails(box.cod),
+                             is_dagger=box.is_dagger)
+        rails = functor(
+            ob_map=lambda x: level.ob(*double_rail(x, width, colour).inside),
+            ar_map=image, dom=level, cod=level)
+        return rails
 
     @classmethod
     def twist(cls, dom: monoidal.Ty) -> Diagram:
@@ -193,17 +223,17 @@ class Diagram(braided.Diagram, BalancedCategory):
 
         Note
         ----
-        This calls :attr:`twist_factory`.
+        This calls :attr:`Twist`.
         """
         if len(dom) == 0:
             return cls.id()
         return cls.braid(dom[0], dom[1:])\
-            >> cls.twist(dom[1:]) @ cls.twist_factory(dom[0])\
+            >> cls.twist(dom[1:]) @ cls.Twist(dom[0])\
             >> cls.braid(dom[1:], dom[0])
 
     def to_braided(self, width: float | None = None, colour="gray"):
         """
-        The dual rail encoding of a diagram, see :class:`DualRail`: it doubles
+        The dual rail encoding of a diagram, see :meth:`DualRail`: it doubles
         every object and sends the twist to its two rails crossing twice. It
         lands in balanced :class:`Diagram`, as the dual rail of a ribbon
         diagram lands in ribbon diagrams.
@@ -220,10 +250,10 @@ class Diagram(braided.Diagram, BalancedCategory):
         Example
         -------
 
-        >>> x = Ty('x')
-        >>> braided_twist = Diagram.twist(x).to_braided()
+        >>> X = Ty("X")
+        >>> braided_twist = Diagram.twist(X).to_braided()
 
-        >>> Equation(Twist(x), braided_twist, symbol='$\\\\mapsto$').draw(
+        >>> Equation(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -231,37 +261,11 @@ class Diagram(braided.Diagram, BalancedCategory):
         """
         width = config.DRAWING_DEFAULT["ribbon_width"]\
             if width is None else width
-        return self if not width\
-            else self.dual_rail_factory(width, colour)(self)
+        return self if not width else self.DualRail(width, colour)(self)
 
 
-class Box(braided.Box, Diagram):
-    """
-    A balanced box is a braided box in a balanced diagram.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (monoidal.Ty) : The domain of the box, i.e. its input.
-        cod (monoidal.Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class BraidWord(braided.BraidWord, Box):
-    """
-    A braid word in a balanced diagram.
-
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
-    """
-
-
-class Braid(braided.Braid, Box):
-    """
-    Braid in a balanced category.
-    """
-
-
-class DualRailBraid(Box):
+@Diagram.factory
+class DualRailBraid(Structural, Diagram.Box):
     """
     The crossing of two ribbons in the dual rail encoding of a swap.
 
@@ -279,14 +283,9 @@ class DualRailBraid(Box):
     def __init__(self, left: monoidal.Ty, right: monoidal.Ty, is_dagger=False):
         self.left, self.right = left, right
         name = type(self).__name__ + f"({left}, {right})"
-        Box.__init__(
+        Diagram.Box.__init__(
             self, name, left @ right, right @ left,
             is_dagger=is_dagger, draw_as_dual_rail_braid=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.left, self.right, self.is_dagger
 
     def __repr__(self):
         str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -296,30 +295,9 @@ class DualRailBraid(Box):
     def dagger(self):
         return type(self)(self.right, self.left, not self.is_dagger)
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a dual rail braid, keeping which ribbon goes over.
 
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> braid = DualRailBraid(x @ x, y @ y)
-        >>> assert loads(dumps(braid)) == braid
-        >>> assert loads(dumps(braid.dagger())) == braid.dagger()
-        """
-        tree = {
-            'factory': factory_name(type(self)),
-            'left': self.left.to_tree(), 'right': self.right.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> DualRailBraid:
-        left, right = map(from_tree, (tree['left'], tree['right']))
-        return cls(left, right, is_dagger=tree.get('is_dagger', False))
-
-
-class DualRailTwist(Box):
+@Diagram.factory
+class DualRailTwist(Structural, Diagram.Box):
     """
     The twist of a ribbon in the dual rail encoding, i.e. its two rails
     crossing each other twice. It is only used by :meth:`Diagram.to_braided`.
@@ -332,14 +310,9 @@ class DualRailTwist(Box):
 
     def __init__(self, dom: monoidal.Ty, is_dagger=False):
         name = type(self).__name__ + f"({dom})"
-        Box.__init__(
+        Diagram.Box.__init__(
             self, name, dom, dom,
             is_dagger=is_dagger, draw_as_dual_rail_twist=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.dom, self.is_dagger
 
     def __repr__(self):
         str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -348,22 +321,9 @@ class DualRailTwist(Box):
     def dagger(self):
         return type(self)(self.dom, not self.is_dagger)
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> DualRailTwist:
-        """
-        Decode a dual rail twist, which the inherited :meth:`to_tree` writes
-        with the ribbon it twists as both its domain and its codomain.
 
-        >>> from discopy.utils import dumps, loads
-        >>> twist = DualRailTwist(Ty('x') @ Ty('x'))
-        >>> assert loads(dumps(twist)) == twist
-        >>> assert loads(dumps(twist.dagger())) == twist.dagger()
-        """
-        return cls(
-            from_tree(tree['dom']), is_dagger=tree.get('is_dagger', False))
-
-
-class Twist(Box):
+@Diagram.factory(BalancedCategory.twisting)
+class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.
 
@@ -377,17 +337,24 @@ class Twist(Box):
     For complex types, use :meth:`Diagram.twist` instead.
     """
     serialised_attrs = ("dom", "is_dagger")
+
+    @property
+    def premises(self) -> dict[str, monoidal.Ty]:
+        """
+        The atom the twist is the :attr:`rule` of.
+
+        Example
+        -------
+        >>> twist = Twist(Ty("X"))
+        >>> assert twist.rule(**twist.premises) == twist
+        """
+        return {"x": self.dom}
     drawing_name = "Twist"
 
     def __init__(self, dom: monoidal.Ty, is_dagger=False):
         assert_isatomic(dom, monoidal.Ty)
         name = type(self).__name__ + f"({dom})"
-        Box.__init__(self, name, dom, dom, is_dagger=is_dagger)
-
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        return factory_name(type(self)) + f"({self.dom!r})"
+        Diagram.Box.__init__(self, name, dom, dom, is_dagger=is_dagger)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -406,40 +373,8 @@ class Twist(Box):
     def dagger(self):
         return type(self)(self.dom, not self.is_dagger)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.dom, self.is_dagger
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a twist by its type, keeping whether it is an inverse.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Twist(x).dagger())) == Twist(x).dagger()
-        """
-        tree = {'factory': factory_name(type(self)), 'dom': self.dom.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Twist:
-        return cls(from_tree(tree['dom']), tree.get('is_dagger', False))
-
-
-class Sum(braided.Sum, Box):
-    """
-    A balanced sum is a braided sum and a balanced box.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
+@Diagram.extend
 class Functor(braided.Functor):
     """
     A balanced functor is a braided functor that twists.
@@ -452,82 +387,11 @@ class Functor(braided.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Twist) and not other.is_dagger\
-                and hasattr(self.cod, "twist"):
-            return self.cod.twist(self(other.dom))
-        return super().__call__(other)
+    requires = BalancedCategory
 
 
-class DualRail(Functor):
-    """
-    The functor sending a balanced diagram to its dual rail encoding, i.e.
-    doubling every object into the two rails of a ribbon, every generator into
-    a box on the rails of its ribbons and every :class:`Twist` and
-    :class:`Braid` into a single box crossing the two ribbons of a wire as a
-    whole. It lands in balanced :class:`Diagram`, as
-    :class:`~discopy.ribbon.DualRail` lands in ribbon diagrams.
-
-    Parameters:
-        width : The gap between the two rails of each ribbon, defaults to the
-            ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.
-        colour : The name of the colour filling the inside of each ribbon (or
-            a function from object to colour name), see :func:`double_rail`.
-
-    Note
-    ----
-    A dual rail encoding is not determined by its maps: it sends a twist or a
-    braid, and at the levels above a swap, a cup or a cap, to a box rather
-    than to the same structure on the encoded wires. So it composes with no
-    functor but the identity, see :meth:`~discopy.cat.Functor.then`: apply the
-    two in turn instead.
-
-    >>> x = Ty('x')
-    >>> D, E = DualRail(), DualRail(colour="red")
-    >>> D >> E
-    Traceback (most recent call last):
-    ...
-    discopy.utils.AxiomError: balanced.DualRail composes with no functor...
-    >>> assert len(E(D(x))) == 4 and D >> Functor.id(Diagram) is D
-
-    See also
-    --------
-    :meth:`Diagram.to_braided`
-    """
-    cod = Diagram
-    composes = False
-    dual_rail_twist_factory = DualRailTwist
-    dual_rail_braid_factory = DualRailBraid
-
-    def __init__(self, width: float | None = None, colour="gray"):
-        self.width = config.DRAWING_DEFAULT["ribbon_width"]\
-            if width is None else width
-        self.colour = colour
-        super().__init__(
-            ob_map=lambda x: double_rail(x, self.width, self.colour),
-            ar_map=lambda f: self.cod.box_factory(
-                f.name, self(f.dom), self(f.cod)))
-
-    def __call__(self, other):
-        if isinstance(other, Twist):
-            return self.dual_rail_twist_factory(
-                self(other.dom), other.is_dagger)
-        if isinstance(other, Braid):
-            return self.dual_rail_braid_factory(
-                self(other.left), self(other.right), other.is_dagger)
-        return super().__call__(other)
-
-
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Diagram.braid_factory = Braid
-Diagram.braid_word_factory = BraidWord
-Diagram.twist_factory = Twist
-Diagram.sum_factory = Sum
-Diagram.dual_rail_factory = DualRail
 Id = Diagram.id
 
 
@@ -535,9 +399,11 @@ class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)
