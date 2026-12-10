@@ -4,7 +4,7 @@
 
 PR 4 of 4 of the stack that proves Theorem 3.2 of arXiv:2401.07055, on `amp/peirce-complete-henkin` (PR 3): the Henkin interpretation, Proposition 8.5, Theorem 8.6, (Gödel), (Prop), (General) and Theorem 3.2 itself.
 
-- [ ] The vector of constants `vec`, the tensor of maps `0 → 1` (Prop. G.1), with what the calculus as pushed proves of it
+- [WIP] @T-b73942a8-dd62-2026-12-10 15:05 The vector of constants `vec`, the tensor of maps `0 → 1` (Prop. G.1), with what the calculus as pushed proves of it
 - [ ] The Henkin interpretation (Def. 8.4): the maps `0 → 1` of a theory up to its equivalence, a box holding of two vectors when the theory derives the closed diagram
 - [ ] Prop. 8.5 for a non-contradictory, syntactically complete theory with witnesses of every arity (Lemma G.8 gives them from Henkin witnesses), by induction on the diagram
 - [ ] Theorem 8.6, the Henkin interpretation is a model, and (Gödel) with Theorem 8.3 and the reduct of PR 2
