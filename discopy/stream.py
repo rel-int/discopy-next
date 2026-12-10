@@ -114,7 +114,7 @@ from functools import cache
 from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DataflowCategory, DelayCategory, FeedbackCategory,
-    MarkovCategory, NamedGeneric, SymmetricCategory)
+    MarkovCategory, Monoid, NamedGeneric, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -124,7 +124,7 @@ from discopy.utils import (
 
 
 @dataclass
-class Ty[base](NamedGeneric):
+class Ty[base](NamedGeneric, Monoid):
     """
     A stream of types from some underlying class `base`.
 
@@ -169,7 +169,17 @@ class Ty[base](NamedGeneric):
     now: base
     _later: Callable[[], Ty[base]] | None = None
 
-    ob = classproperty(lambda cls: cls)
+    @classmethod
+    def Equation(cls, *terms: Ty) -> testable.Equation:
+        """
+        The equation of a law of the monoid of stream types, compared up to
+        :data:`STEPS` steps, see :func:`up_to_steps`, as
+        :meth:`Stream.Equation` is.
+
+        >>> X = Ty.sequence("X")
+        >>> assert Ty.Equation(X @ Ty(), X) and not Ty.Equation(X, X @ X)
+        """
+        return testable.Equation(*terms, up_to=up_to_steps)
 
     def __init__(
             self, now: base | None = None,
@@ -332,7 +342,7 @@ class Ty[base](NamedGeneric):
             lambda name: cls.sequence(cls.base(name)))
 
     @classmethod
-    def strategy(cls):
+    def strategy(cls, **_):
         """
         Generate a stream of types of at most three wires per step, built
         one of the four ways that differ in their tail: constant, a
@@ -352,7 +362,6 @@ class Ty[base](NamedGeneric):
             types.map(lambda x: cls(x).delay()))
 
     __matmul__ = symmetric.Ty.__matmul__
-    then = tensor
     __pow__ = monoidal.List.__pow__
 
 
