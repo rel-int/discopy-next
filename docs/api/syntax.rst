@@ -1,8 +1,7 @@
 syntax
 ======
 
-DisCoPy's mathematical core: a zoo of diagrams, categories and functors,
-and the property tests that check their axioms.
+DisCoPy's mathematical core: a zoo of diagrams, categories and functors.
 
 .. raw:: html
     :file: architecture.html
@@ -27,9 +26,7 @@ table.
     :template: module.rst
     :toctree: ../_api
 
-    testable
     abc
-    lean
     cat
     monoidal
     spacial
@@ -48,15 +45,6 @@ table.
     ribbon
     compact
     frobenius
-    hypergraph
     cmap
+    hypergraph
     rewrite
-
-Utilities shared by every module: serialisation, factories and configuration.
-
-.. autosummary::
-    :template: module.rst
-    :toctree: ../_api
-
-    utils
-    config
