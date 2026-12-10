@@ -60,11 +60,21 @@ end Alpha
 
 variable {S : Signature} {X : Type*} (M : Model S X)
 
+/-- A cut swaps the two colours of a diagram, and twice is the identity. -/
+theorem cut_def {n k m n' m' : ℕ} (r : Region) (g : Generator S) (c : Diagram S n k)
+    (d : Diagram S k m) (e : Diagram S n' m') :
+    Diagram.cut (.gen r g) = .gen r.negative g
+    ∧ (Diagram.seq r c d).cut = .seq r.negative c.cut d.cut
+    ∧ (Diagram.prod r c e rfl rfl).cut = .prod r.negative c.cut e.cut rfl rfl
+    ∧ c.cut.cut = c
+    ∧ Region.negative .white = .black ∧ Region.negative .black = .white :=
+  ⟨rfl, rfl, rfl, Diagram.cut_cut c, rfl, rfl⟩
+
 /-- A cut denotes the complement, a black region the complement of the white
 one. -/
 theorem sem_cut_def {n m : ℕ} (c : Diagram S n m) (x : Fin n → X) (y : Fin m → X) :
-    (Diagram.sem M (.cut c) x y = ¬ Diagram.sem M c x y)
-    ∧ (Diagram.eval M .black c x y = ¬ Diagram.sem M c x y) := ⟨rfl, rfl⟩
+    (Diagram.sem M c.cut x y ↔ ¬ Diagram.sem M c x y)
+    ∧ (Diagram.eval M .black c x y = ¬ Diagram.sem M c x y) := ⟨Diagram.sem_cut M c x y, rfl⟩
 
 /-- A composition is the existential of the wires in the middle, a tensor the
 conjunction of both sides. -/
@@ -79,11 +89,12 @@ theorem sem_comp_def {n k m n' m' : ℕ} (c : Diagram S n k) (d : Diagram S k m)
 of identity out of nothing, a universal `~Exists(~…)`, a conjunction copies
 the context into both sides. -/
 theorem toDiagram_def {n : ℕ} (φ ψ : Beta.Formula S n) (θ : Beta.Formula S (n + 1)) :
-    Diagram.toDiagram (.ex θ) = .comp (.tensor (.id n) Diagram.start) (Diagram.toDiagram θ)
-    ∧ Diagram.toDiagram (.all θ) = .cut (.comp (.tensor (.id n) Diagram.start)
-        (Diagram.complement (Diagram.toDiagram θ)))
+    Diagram.toDiagram (.ex θ)
+      = .comp (.tensor (.id .white n) (.gen .white .start)) (Diagram.toDiagram θ)
+    ∧ Diagram.toDiagram (.all θ) = .cut (.comp (.tensor (.id .white n) (.gen .white .start))
+        (Diagram.toDiagram θ).cut)
     ∧ Diagram.toDiagram (.and φ ψ)
-      = .comp (Diagram.copy n) (.tensor (Diagram.toDiagram φ) (Diagram.toDiagram ψ))
+      = .comp (Diagram.copy .white n) (.tensor (Diagram.toDiagram φ) (Diagram.toDiagram ψ))
     ∧ Diagram.toDiagram (.not φ) = .cut (Diagram.toDiagram φ) := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- The formula of a diagram is true of the values of its wires exactly when
@@ -161,13 +172,23 @@ the black identity the cut of the white one. -/
 theorem black_def {n k m : ℕ} (c : Diagram S n k) (d : Diagram S k m) :
     Diagram.rs c d = .cut (.comp (.cut c) (.cut d))
     ∧ Diagram.par c d = .cut (.tensor (.cut c) (.cut d))
-    ∧ (Diagram.bid n : Diagram S n n) = .cut (.id n) := ⟨rfl, rfl, rfl⟩
+    ∧ (Diagram.id .black n : Diagram S n n) = .cut (.id .white n) :=
+  ⟨by simp [Region.negative], by simp [Region.negative], (Diagram.cut_id .white n).symm⟩
 
 /-- Syntactic inclusion is sound, Proposition 6.7 of the paper: an inclusion
 derived from the axioms of Fig. 9 holds in every model. An axiom stated the
 wrong way round, e.g. `copy_naturality` as an equation, would break it. -/
-theorem npr_sound {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le c d) (x : Fin n → X)
-    (y : Fin m → X) : Diagram.sem M c x y → Diagram.sem M d x y :=
-  Diagram.Le.sound M h x y
+theorem npr_sound {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le Theory.empty c d)
+    (x : Fin n → X) (y : Fin m → X) : Diagram.sem M c x y → Diagram.sem M d x y :=
+  Diagram.Le.sound_empty M h x y
+
+/-- Syntactic inclusion in a theory is sound, Proposition 7.2 of the paper:
+an inclusion derived from the axioms of a theory holds in every model of
+them. -/
+theorem theory_sound {I : Theory S} (hM : ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S n m⦄, I c d →
+      ∀ x y, Diagram.sem M c x y → Diagram.sem M d x y)
+    {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le I c d) (x : Fin n → X) (y : Fin m → X) :
+    Diagram.sem M c x y → Diagram.sem M d x y :=
+  Diagram.Le.sound M hM h x y
 
 end DisCoLean.Statements.Peirce
