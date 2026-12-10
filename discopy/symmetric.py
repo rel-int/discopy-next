@@ -364,7 +364,8 @@ producer and one consumer.
         Traceback (most recent call last):
         ...
         TypeError: tensor.Diagram has no default boundary for a \
-permutation of 2 wires: give one.
+permutation of 2 wires: give its types, the doms of permutation or the dom \
+of from_permutation.
         """
         if not issubclass(cls.ob.Nat, cls.ob):
             raise TypeError(messages.PERMUTATION_NEEDS_DOM.format(
@@ -386,7 +387,8 @@ permutation of 2 wires: give one.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -428,7 +430,8 @@ permutation of 2 wires: give one.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -471,7 +474,8 @@ permutation of 2 wires: give one.
             perm : A permutation, as a sequence of integers or a
                    :class:`finset.Permutation`.
             dom : A type of the same length as :code:`perm`,
-                  default is :code:`Nat(len(perm))`.
+                  default is :code:`nat(len(perm))`,
+                  see :meth:`nat`.
 
         Examples
         --------

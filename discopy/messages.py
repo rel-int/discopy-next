@@ -254,7 +254,8 @@ STR_SPLITS_LAYERS = (
 NO_TYPE_PARAMETER = (
     "{} has no type parameter to subscript, declare one as in class C[name].")
 PERMUTATION_NEEDS_DOM = (
-    "{} has no default boundary for a permutation of {} wires: give one.")
+    "{} has no default boundary for a permutation of {} wires: give its "
+    "types, the doms of permutation or the dom of from_permutation.")
 SUBSCRIPTED_SUBCLASS = (
     "{} subclasses a subscripted class, its type parameters are already "
     "taken.")
