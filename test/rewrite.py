@@ -33,3 +33,11 @@ def test_dict_functor_into_drawing_draws_bubbles():
                 cod=Drawing)
     assert F(f.bubble()) == f.bubble().to_drawing()
 
+
+def test_functor_keeps_a_layer_with_no_hole():
+    """ A functor of rewrites sends a layer with no step to itself. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Functor, Layer
+    f = Box("f", Ty("X"), Ty("X"))
+    rewrite = Diagram.Rewrite((Layer[Diagram](f), ), f, f)
+    assert Functor(ar_map=lambda step: step)(rewrite) == rewrite

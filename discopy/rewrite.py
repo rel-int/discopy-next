@@ -1166,8 +1166,8 @@ class Functor(cat.Functor):
     the context of the step, each layer of the image filling its hole in
     turn, e.g. a derived step to its proof, see
     :meth:`peirce.beta.Iterating.proof
-    <discopy.peirce.beta.Iterating.proof>`. A layer with several holes is
-    sent to itself.
+    <discopy.peirce.beta.Iterating.proof>`. A layer with no hole or several
+    holes is sent to itself.
 
     Parameters:
         ar_map : The rewrite of each step, the step itself if it is a
@@ -1194,8 +1194,8 @@ class Functor(cat.Functor):
         layers = []
         for layer in other.inside:
             steps = layer.steps
-            image = self.ar_map[steps[0]] if len(steps) == 1 else steps[0]
-            layers += [layer] if image is steps[0] else [
+            image = self.ar_map[steps[0]] if len(steps) == 1 else None
+            layers += [layer] if image is None or image is steps[0] else [
                 other.Layer(Layer.fill_holes(
                     layer.context, lambda _, inner=inner: inner.context))
                 for inner in image.inside]
