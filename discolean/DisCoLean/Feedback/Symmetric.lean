@@ -37,8 +37,8 @@ structure SymmetricFeedback extends StrictFeedback.{u, v} where
   delay_swap : ∀ X Y, delay (swap X Y) = swap (delayOb X) (delayOb Y)
 
 macro_rules
-  | `(tactic| typing) => `(tactic| simp (maxDischargeDepth := 12) [*, Category.dom_id, Category.cod_id,
-    Category.dom_comp, Category.cod_comp, StrictPremonoidal.dom_whiskerLeft,
+  | `(tactic| typing) => `(tactic| simp (maxDischargeDepth := 12) [*, Category.dom_id,
+    Category.cod_id, Category.dom_comp, Category.cod_comp, StrictPremonoidal.dom_whiskerLeft,
     StrictPremonoidal.cod_whiskerLeft, StrictPremonoidal.dom_whiskerRight,
     StrictPremonoidal.cod_whiskerRight, StrictPremonoidal.unit_tensor,
     StrictPremonoidal.tensor_unit, StrictPremonoidal.tensor_assoc,

@@ -96,6 +96,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Semicategory.lean`](DisCoLean/Feedback/Semicategory.lean) | strict premonoidal and monoidal semicategories: whiskering by an object in place of the tensor with an identity |
 | [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
+| [`DisCoLean/Feedback/Symmetric.lean`](DisCoLean/Feedback/Symmetric.lean) | symmetric feedback categories: a symmetry the delay preserves, and a feedback whiskered on the right |
+| [`DisCoLean/Feedback/Middle.lean`](DisCoLean/Feedback/Middle.lean) | the feedback over a memory in the middle, and two of them commute |
+| [`DisCoLean/Feedback/Int.lean`](DisCoLean/Feedback/Int.lean) | the Int of a symmetric feedback category, composed by feedback: a semicategory with the feedback category for its positive objects |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -296,6 +299,51 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   feedback category: the forward leg and the backward leg a term runs to,
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
+
+## The Int of a feedback category
+
+The compact semicategories above were meant to axiomatise one construction,
+the Int of Joyal, Street and Verity (1996) with a feedback where they have a
+trace, and [`DisCoLean/Feedback/Int.lean`](DisCoLean/Feedback/Int.lean) is
+that construction itself, restated at the end of
+[`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean).
+It is not the terms of the previous section, which have every identity.
+
+- A symmetric feedback category (`SymmetricFeedback`) is a `StrictFeedback`
+  with a symmetry, natural, its own inverse, compatible with the tensor, that
+  the delay preserves. One naturality and one hexagon are asked, the others
+  proved.
+- An object of the Int is a pair `(X⁺, X⁻)` and a morphism to `(Y⁺, Y⁻)` is a
+  morphism `X⁺ ⊗ ∂Y⁻ ⟶ X⁻ ⊗ Y⁺` of `C` (`IntHom`): the negative object of the
+  codomain comes in delayed. The codomain is `X⁻ ⊗ Y⁺` and not `Y⁺ ⊗ X⁻`,
+  the same up to the symmetry, so that two morphisms sit side by side with
+  nothing crossing between them.
+- The composition of `f` and `g` is `f ⊗ ∂Z⁻` then `X⁻ ⊗ g`, under a feedback
+  over the negative object they share, which sits in the middle:
+  `feedbackMid` swaps a memory to the right on its way in and on its way out.
+- It is associative (`int_semicategory`): either bracketing is the three
+  morphisms side by side under two feedbacks, and two feedbacks over the
+  middle commute (`feedbacks_commute`), by joining, and by sliding for the
+  symmetry of the two memories, which is where the delay has to preserve the
+  symmetry. Yanking is not used, as in the traced case.
+- There is no identity on a pair: it would be a morphism
+  `X⁺ ⊗ ∂X⁻ ⟶ X⁻ ⊗ X⁺`. Hence a semicategory, `SymmetricFeedback.int`.
+- The feedback category is its full subcategory on the positive objects
+  `(X, I)`: a morphism between them is a morphism of `C`, composed as in `C`
+  since the feedback is over the unit, and the identities of `C` are units
+  for every morphism from or to a positive object (`int_inclusion_functor`,
+  `int_inclusion_fully_faithful`).
+- A morphism between negative objects, from `(I, B)` to `(I, A)`, is a
+  morphism `∂A ⟶ B` (`int_negative`): composing two of them costs a delay,
+  so the negative morphisms are not the opposite of `C`, as a compact
+  semicategory asks.
+
+Not proved: a tensor on the Int, its cup `(X, X) ⟶ I` and cap
+`I ⟶ (∂X, X)`, the feedback of `C` as their loop, the bijection between
+`Hom(A ⊗ ∂⁺B, C)` and `Hom(A, C ⊗ B*)` that would axiomatise it, and that the
+Int maps into the terms of the previous section. That no pair has an
+identity is not a theorem either: it needs a feedback category with no
+morphism from the delay of an object to it.
 
 ## Planar double-pushout rewriting is sound
 

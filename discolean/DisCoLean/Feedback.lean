@@ -4,7 +4,10 @@ import DisCoLean.Feedback.Free
 import DisCoLean.Feedback.Full
 import DisCoLean.Feedback.Functor
 import DisCoLean.Feedback.Identity
+import DisCoLean.Feedback.Int
 import DisCoLean.Feedback.Interaction
+import DisCoLean.Feedback.Middle
 import DisCoLean.Feedback.Semicategory
 import DisCoLean.Feedback.Sliding
+import DisCoLean.Feedback.Symmetric
 import DisCoLean.Feedback.Term

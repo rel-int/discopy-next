@@ -13,7 +13,9 @@ terms is the law `StrictFeedback.delay_feedback` of `C`. The sliding of
 the feedback is that of the cup then that of the cap, and every pair of
 objects has an identity, so that the terms are a category. Strict
 monoidal semicategories are defined with whiskerings in place of the tensor
-with an identity. The
+with an identity. The Int of a symmetric feedback category, composed by
+feedback, is a semicategory in which the feedback category is the full
+subcategory of positive objects. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -268,5 +270,90 @@ theorem unit_idempotent_central (S : StrictMonoidalSemicategory) (e t : S.Hom) (
     S.comp (S.whiskerRight e (S.dom t)) t = S.comp t (S.whiskerRight e (S.cod t))
     ∧ S.comp (S.whiskerRight e X) (S.whiskerRight e X) = S.whiskerRight e X :=
   ⟨S.whiskerRight_central e t dom_e cod_e, S.whiskerRight_idempotent e X dom_e cod_e idempotent⟩
+
+/-! ## The Int of a symmetric feedback category: definitions -/
+
+section Int
+
+variable {S : SymmetricFeedback}
+
+/-- The feedback over a memory in the middle of
+`f : X ⊗ ∂M ⊗ X' ⟶ Y ⊗ M ⊗ Y'` swaps it to the right on its way in and on its
+way out. -/
+theorem feedbackMid_def (X X' Y Y' M : S.Ob) (f : S.Hom) :
+    S.feedbackMid X X' Y Y' M f = S.feedback (S.tensor X X') (S.tensor Y Y') M
+      (S.comp (S.comp (S.whiskerLeft X (S.swap X' (S.delayOb M))) f)
+        (S.whiskerLeft Y (S.swap M Y'))) := rfl
+
+/-- A morphism of the Int from `(X⁺, X⁻)` to `(Y⁺, Y⁻)` is a morphism
+`X⁺ ⊗ ∂Y⁻ ⟶ X⁻ ⊗ Y⁺`, and two that compose are composed side by side, the
+negative object they share fed back from the middle. -/
+theorem int_def (f g : IntHom S) :
+    S.dom f.hom = S.tensor f.dom.1 (S.delayOb f.cod.2)
+    ∧ S.cod f.hom = S.tensor f.dom.2 f.cod.1
+    ∧ f.compHom g = S.feedbackMid f.dom.1 (S.delayOb g.cod.2) f.dom.2 g.cod.1 f.cod.2
+      (S.comp (S.whiskerRight f.hom (S.delayOb g.cod.2)) (S.whiskerLeft f.dom.2 g.hom))
+    ∧ (f.cod = g.dom → (f.comp g).hom = f.compHom g) :=
+  ⟨f.dom_hom, f.cod_hom, rfl, IntHom.hom_comp⟩
+
+/-- A morphism of the feedback category is one of its Int, between positive
+objects. -/
+theorem int_pos_def (f : S.Hom) :
+    (IntHom.pos f).dom = (S.dom f, S.unit) ∧ (IntHom.pos f).cod = (S.cod f, S.unit)
+    ∧ (IntHom.pos f).hom = f := ⟨rfl, rfl, rfl⟩
+
+/-! ## The Int of a symmetric feedback category: theorems -/
+
+/-- Two feedbacks over the middle commute: which of two memories is fed back
+first does not matter. A broken definition would have a delay that does not
+preserve the symmetry, where the two memories could not be exchanged. -/
+theorem feedbacks_commute (A B A' B' Y Z : S.Ob) (f : S.Hom)
+    (dom_f : S.dom f = S.tensor A (S.tensor (S.delayOb Y) (S.tensor (S.delayOb Z) B)))
+    (cod_f : S.cod f = S.tensor A' (S.tensor Y (S.tensor Z B'))) :
+    S.feedbackMid A B A' B' Z
+        (S.feedbackMid A (S.tensor (S.delayOb Z) B) A' (S.tensor Z B') Y f)
+      = S.feedbackMid A B A' B' Y
+        (S.feedbackMid (S.tensor A (S.delayOb Y)) B (S.tensor A' Y) B' Z f) :=
+  S.feedbackMid_comm A B A' B' Y Z f dom_f cod_f
+
+/-- The Int is a semicategory: the composition of two morphisms that compose
+goes from the domain of the first to the codomain of the second, and it is
+associative. A broken composition would feed back with the memory undelayed,
+which a feedback category cannot. -/
+theorem int_semicategory (f g k : IntHom S) (composable : f.cod = g.dom)
+    (composable' : g.cod = k.dom) :
+    (f.comp g).dom = f.dom ∧ (f.comp g).cod = g.cod
+    ∧ (f.comp g).comp k = f.comp (g.comp k) :=
+  ⟨IntHom.dom_comp composable, IntHom.cod_comp composable,
+    IntHom.assoc f g k composable composable'⟩
+
+/-- The feedback category is a subcategory of its Int: the inclusion
+preserves composition, and the identity of a positive object is one for every
+morphism from or to it. -/
+theorem int_inclusion_functor (f g : S.Hom) (composable : S.cod f = S.dom g)
+    (t : IntHom S) (X : S.Ob) :
+    IntHom.pos (S.comp f g) = (IntHom.pos f).comp (IntHom.pos g)
+    ∧ (t.dom = (X, S.unit) → (IntHom.pos (S.id X)).comp t = t)
+    ∧ (t.cod = (X, S.unit) → t.comp (IntHom.pos (S.id X)) = t) :=
+  ⟨IntHom.pos_comp f g composable, IntHom.pos_id_comp t X, IntHom.comp_pos_id t X⟩
+
+/-- The inclusion is fully faithful: equal positive morphisms are equal in
+the feedback category, and every morphism of the Int between positive objects
+is a morphism of the feedback category between them. -/
+theorem int_inclusion_fully_faithful {f g : S.Hom} (t : IntHom S) (X Y : S.Ob) :
+    (IntHom.pos f = IntHom.pos g → f = g)
+    ∧ (t.dom = (X, S.unit) → t.cod = (Y, S.unit) →
+      S.dom t.hom = X ∧ S.cod t.hom = Y ∧ t = IntHom.pos t.hom) :=
+  ⟨IntHom.pos_injective, IntHom.full t X Y⟩
+
+/-- A morphism between negative objects, from `(I, B)` to `(I, A)`, is a
+morphism from the delay of `A` to `B`: the negative morphisms are not the
+opposite of the feedback category, and an identity among them would be a
+morphism from the delay of an object to it. -/
+theorem int_negative (t : IntHom S) (A B : S.Ob) (dom_t : t.dom = (S.unit, B))
+    (cod_t : t.cod = (S.unit, A)) : S.dom t.hom = S.delayOb A ∧ S.cod t.hom = B :=
+  IntHom.negative t A B dom_t cod_t
+
+end Int
 
 end DisCoLean.Statements.Feedback
