@@ -13,4 +13,4 @@ PR 1 of 4 of the stack on #1030, the calculus: `amp/peirce-complete-theories`, `
 - [x] The mirror image is the bent diagram (Prop. 6.2, Cor. 6.3)
 - [ ] The Boolean algebra of each homset and the enrichments (Prop. 6.5, Lemmas E.9 to E.13)
 - [ ] What the theories, Henkin and model pull requests ask of the calculus: scalars, wirings as functions on Fin, Trans and congruence for rewriting
-- [ ] Restate the results in Statements/Peirce.lean, audited, with the README and a changelog fragment
+- [x] Restate the results in Statements/Peirce.lean, audited, with the README and a changelog fragment
