@@ -71,6 +71,80 @@ theorem state_seq (p : Diagram S 0 o) (q : Diagram S o 0) :
 
 end Equiv
 
+/-! ## The name of a diagram and the closed form of an inclusion -/
+
+/-- The name of a diagram: its inputs bent to outputs by a cap. -/
+def name (c : Diagram S n m) : Diagram S 0 (n + m) := cap .white n ⨾ (id .white n ⊗ c)
+
+/-- A diagram is its name bent back by a cup. -/
+theorem Equiv.yank (c : Diagram S n m) (h : n + n + m = n + (n + m)) (h₀ : m = 0 + m) :
+    (Diagram.prod .white (id .white n) (name c) rfl h
+      ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀) ≈[I] c := by
+  have h₁ : n + n + n = n + (n + n) := Nat.add_assoc n n n
+  have hn : n = 0 + n := (Nat.zero_add n).symm
+  have e₁ : Diagram.prod .white (id .white n) (name c) rfl h
+      ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+        ⨾ (id .white (n + n) ⊗ c)) :=
+    calc Diagram.prod .white (id .white n) (name c) rfl h
+        ≈[I] Diagram.prod .white (id .white n ⨾ id .white n) (name c) rfl h :=
+          prod .white rfl h (id_seq .white _).symm (refl _)
+      _ ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+          ⨾ Diagram.prod .white (id .white n) (id .white n ⊗ c) h₁ h) :=
+          (interchange' .white _ _ _ _ rfl h₁ h).symm
+      _ ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+          ⨾ ((id .white n ⊗ id .white n) ⊗ c)) :=
+          seq .white (refl _) (prod_assoc .white _ _ _ rfl rfl h₁ h).symm
+      _ ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+          ⨾ (id .white (n + n) ⊗ c)) :=
+          seq .white (refl _) (prod .white rfl rfl (id_prod .white n n) (refl _))
+  have e₂ : ((id .white (n + n) ⊗ c) ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀)
+      ≈[I] (Diagram.prod .white (cup .white n) (id .white n) rfl hn ⨾ c) :=
+    calc ((id .white (n + n) ⊗ c) ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀)
+        ≈[I] Diagram.prod .white (id .white (n + n) ⨾ cup .white n) (c ⨾ id .white m) rfl h₀ :=
+          interchange' .white _ _ _ _ rfl rfl h₀
+      _ ≈[I] Diagram.prod .white (cup .white n ⨾ empty .white) (id .white n ⨾ c) rfl h₀ :=
+          prod .white rfl h₀ ((id_seq .white _).trans (seq_id .white _).symm)
+            ((seq_id .white _).trans (id_seq .white _).symm)
+      _ ≈[I] (Diagram.prod .white (cup .white n) (id .white n) rfl hn
+          ⨾ Diagram.prod .white (empty .white) c hn h₀) :=
+          (interchange' .white _ _ _ _ rfl hn h₀).symm
+      _ ≈[I] (Diagram.prod .white (cup .white n) (id .white n) rfl hn ⨾ c) :=
+          seq .white (refl _) (empty_prod .white c hn h₀)
+  calc (Diagram.prod .white (id .white n) (name c) rfl h
+        ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀)
+      ≈[I] ((Diagram.prod .white (id .white n) (cap .white n) rfl h₁ ⨾ (id .white (n + n) ⊗ c))
+        ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀) := seq .white e₁ (refl _)
+    _ ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+        ⨾ ((id .white (n + n) ⊗ c) ⨾ Diagram.prod .white (cup .white n) (id .white m) rfl h₀)) :=
+        seq_assoc .white _ _ _
+    _ ≈[I] (Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+        ⨾ (Diagram.prod .white (cup .white n) (id .white n) rfl hn ⨾ c)) :=
+        seq .white (refl _) e₂
+    _ ≈[I] ((Diagram.prod .white (id .white n) (cap .white n) rfl h₁
+        ⨾ Diagram.prod .white (cup .white n) (id .white n) rfl hn) ⨾ c) :=
+        (seq_assoc .white _ _ _).symm
+    _ ≈[I] (id .white n ⨾ c) := seq .white (equation (.snake h₁ rfl hn)) (refl _)
+    _ ≈[I] c := id_seq .white c
+
+/-- An inclusion of diagrams is the inclusion of their names. -/
+theorem Le.name_iff {c d : Diagram S n m} : (name c ≲[I] name d) ↔ (c ≲[I] d) := by
+  constructor
+  · intro h
+    have h₁ : n + n + m = n + (n + m) := Nat.add_assoc n n m
+    have h₀ : m = 0 + m := (Nat.zero_add m).symm
+    exact (Equiv.yank c h₁ h₀).ge.trans
+      ((Le.seq _ (Le.prod _ rfl h₁ (.refl _) h) (.refl _)).trans (Equiv.yank d h₁ h₀).le)
+  · intro h
+    exact Le.seq _ (.refl _) (Le.prod _ rfl rfl (.refl _) h)
+
+/-- The closed diagram of an inclusion, Lemma 6.6 (5): it holds when the
+first diagram is included in the second. -/
+def closed (c d : Diagram S n m) : Diagram S 0 0 := name d ⨾• (name c).ladj
+
+/-- Lemma 6.6 (5): an inclusion holds exactly when its closed diagram does. -/
+theorem Le.closed_iff {c d : Diagram S n m} : (c ≲[I] d) ↔ (empty .white ≲[I] closed c d) :=
+  Le.name_iff.symm.trans Le.residuation
+
 end Diagram
 
 end DisCoLean.Peirce.Beta

@@ -22,7 +22,8 @@ images of those of `copy` and `discard`.
   `discard` and the symmetry, the special Frobenius algebra, the two linear
   Frobenius laws, and one law the paper derives (its Lemmas E.5 and E.6, with
   the mirror image defined by bending): `slide`, a diagram slides along a cup
-  as its mirror image, which says that `dagger` is the bent diagram
+  as its mirror image, which says that `dagger` is the bent diagram, with the
+  `snake` equation of the cup and the cap of `n` wires
 - `Inequation` holds the lax naturality of `copy` and `discard`, their
   adjunctions with `merge` and `start`, linear distributivity, the linear
   strength, and `adjoint`: each generator has its linear adjoint, the mirror
@@ -101,6 +102,10 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
       (xr (cp .black) ⨾ xl (mg .white)) (xl (cp .white) ⨾ xr (mg .black))
   | linear_frobenius_white_black : Equation
       (xr (cp .white) ⨾ xl (mg .black)) (xl (cp .black) ⨾ xr (mg .white))
+  | snake {n K : ℕ} (h : K = n + (n + n)) (h' : K = n + n + n) (h₀ : n = 0 + n) : Equation
+      (prod .white (id .white n) (cap .white n) rfl h
+        ⨾ prod .white (cup .white n) (id .white n) h' h₀)
+      (id .white n)
   | slide {n m N : ℕ} (c : Diagram S n m) (hn : N = n + m) : Equation
       (prod .white c (id .white m) hn rfl ⨾ cup .white m)
       (prod .white (id .white n) c.dagger hn rfl ⨾ cup .white n)
@@ -281,6 +286,19 @@ theorem cons_comp_natAdd_one {α : Sort*} {k : ℕ} (a : α) (u : Fin k → α) 
   exact (congrArg (Fin.cons a u : Fin (k + 1) → α) (show _ = i.succ by fin_eq)).trans
     (Fin.cons_succ _ _ _)
 
+/-- A fact on the value of an index. -/
+macro "fin_val" : tactic => `(tactic| first | (simp; done) | (simp; omega) | omega)
+
+theorem append_three {α : Sort*} {k : ℕ} (x : Fin k → α) (j : Fin (k + (k + k))) (i : Fin k)
+    (h : j.val = i.val ∨ j.val = k + i.val ∨ j.val = k + k + i.val) :
+    Fin.append x (Fin.append x x) j = x i := by
+  rcases h with h | h | h
+  · rw [append_of_lt _ _ _ (by omega)]; exact congrArg x (Fin.ext h)
+  · rw [append_of_ge _ _ _ (by omega), append_of_lt _ _ _ (by simp; omega)]
+    exact congrArg x (Fin.ext (by simp; omega))
+  · rw [append_of_ge _ _ _ (by omega), append_of_ge _ _ _ (by simp; omega)]
+    exact congrArg x (Fin.ext (by simp; omega))
+
 theorem cons_cast_zero {α : Sort*} {k : ℕ} (a : α) (u : Fin k → α) (h : 1 + k = k + 1) :
     (Fin.cons a u : Fin (k + 1) → α) (Fin.cast h (Fin.castAdd k 0)) = a :=
   (congrArg (Fin.cons a u : Fin (k + 1) → α) (show _ = (0 : Fin (k + 1)) by fin_eq)).trans
@@ -416,6 +434,31 @@ theorem Equation.sound {c d : Diagram S n m} (h : Equation c d) (x : Fin n → X
         have a : x 0 = y 1 := a
         have b : x 1 = y 1 := b
         exact h2 ⟨by rw [h5, ← h4, h1, a, b], by rw [← h6, b]⟩
+  | snake h h' h₀ =>
+    subst h
+    refine Iff.trans ?_ (sem_id M _ x y).symm
+    simp only [sem_comp, sem_prod_white, sem_id, sem_cap, sem_cup]
+    constructor
+    · rintro ⟨z, ⟨h1, h2⟩, h3, h4⟩
+      funext i
+      have e1 := congrFun h1 i
+      have e2 := congrFun h2 i
+      have e3 := congrFun h3 i
+      have e4 := congrFun h4 i
+      simp only [Function.comp_apply] at e1 e2 e3 e4
+      exact (congrArg y (by fin_eq)).trans (e4.trans ((congrArg z (by fin_eq)).trans
+        (e2.symm.trans ((congrArg z (by fin_eq)).trans (e3.symm.trans
+          ((congrArg z (by fin_eq)).trans (e1.trans (congrArg x (by fin_eq)))))))))
+    · rintro rfl
+      refine ⟨Fin.append y (Fin.append y y), ⟨?_, ?_⟩, ?_, ?_⟩ <;> funext i <;>
+        simp only [Function.comp_apply]
+      · exact (append_three y _ i (Or.inl (by fin_val))).trans (congrArg y (by fin_eq))
+      · exact (append_three y _ i (Or.inr (Or.inl (by fin_val)))).trans
+          (append_three y _ i (Or.inr (Or.inr (by fin_val)))).symm
+      · exact (append_three y _ i (Or.inl (by fin_val))).trans
+          (append_three y _ i (Or.inr (Or.inl (by fin_val)))).symm
+      · exact (congrArg y (by fin_eq)).trans
+          (append_three y _ i (Or.inr (Or.inr (by fin_val)))).symm
   | slide c hn =>
     subst hn
     simp only [sem_comp, sem_tensor, sem_cup, sem_id, sem_dagger]

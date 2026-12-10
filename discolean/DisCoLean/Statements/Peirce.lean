@@ -8,8 +8,15 @@ the beta diagrams of `discopy.peirce.beta` with one sort and first-order
 formulae, after Bonchi, Di Giorgio, Haydon and Sobociński
 (arXiv:2401.07055): the translations both ways between graphs, diagrams,
 formulae and Mathlib's `FirstOrder.Language.BoundedFormula`, each round trip,
-and the soundness of the calculus of neo-Peircean relations (Proposition 6.7).
-Its completeness, Theorem 3.2 of the paper, is not proved here.
+and the soundness of the calculus of neo-Peircean relations (Proposition 6.7),
+with what it derives in every theory: the linear adjoint of every diagram,
+maps and Proposition 6.4, and the ways to state an inclusion of Lemma 6.6.
+Its completeness, Theorem 3.2 of the paper, is not proved here, and neither
+are the Boolean algebra of a homset and the enrichments of Proposition 6.5.
+
+The calculus is not Fig. 9 of the paper word for word. Its laws of the wirings
+`select`, its `slide` and its `snake` are sound, and the paper derives them
+from Fig. 9: here they are axioms.
 
 The model mirrors the Python and no theorem here is about the Python itself.
 The definitions are restated by `rfl` and `Audit.lean` covers this file.
@@ -190,5 +197,65 @@ theorem theory_sound {I : Theory S} (hM : ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S
     {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le I c d) (x : Fin n → X) (y : Fin m → X) :
     Diagram.sem M c x y → Diagram.sem M d x y :=
   Diagram.Le.sound M hM h x y
+
+/-! ## Beta: what the calculus derives, in every theory -/
+
+variable {I : Theory S}
+
+/-- The linear adjoint is the mirror image of the photographic negative, and a
+cut reverses a derivation where a mirror image keeps it. -/
+theorem ladj_def {n m : ℕ} {c d : Diagram S n m} (h : Diagram.Le I c d) :
+    c.ladj = c.dagger.cut ∧ Diagram.Le I d.cut c.cut ∧ Diagram.Le I c.dagger d.dagger
+    ∧ Diagram.Le I d.ladj c.ladj := ⟨rfl, h.cut, h.dagger, h.ladj⟩
+
+/-- Every diagram has its linear adjoint, on its right and on its left:
+Lemmas E.15 and E.18 of the paper. -/
+theorem linear_adjoint {n m : ℕ} (c : Diagram S n m) :
+    Diagram.Le I (.id .white n) (.rs c c.ladj) ∧ Diagram.Le I (.comp c.ladj c) (.id .black m)
+    ∧ Diagram.Le I (.id .white m) (.rs c.ladj c)
+    ∧ Diagram.Le I (.comp c c.ladj) (.id .black n) :=
+  ⟨Diagram.Le.unit c, Diagram.Le.counit c, Diagram.Le.unit_left c, Diagram.Le.counit_left c⟩
+
+/-- The closed diagram of an inclusion is a relative sum of names, a name the
+diagram with its inputs bent to outputs by a cap. -/
+theorem closed_def {n m : ℕ} (c d : Diagram S n m) :
+    Diagram.closed c d = .rs (Diagram.name d) (Diagram.name c).ladj
+    ∧ Diagram.name c = .comp (.cap .white n) (.tensor (.id .white n) c) := ⟨rfl, rfl⟩
+
+/-- Four ways to state an inclusion, Lemma 6.6 of the paper (1), (2), (3) and
+(5): derived, by residuation on either side, and as a closed diagram that the
+empty one is included in. A residuation with `c` in place of its linear
+adjoint would break it. -/
+theorem entailment {n m : ℕ} (c d : Diagram S n m) :
+    (Diagram.Le I c d ↔ Diagram.Le I (.id .white n) (.rs d c.ladj))
+    ∧ (Diagram.Le I c d ↔ Diagram.Le I (.id .white m) (.rs c.ladj d))
+    ∧ (Diagram.Le I c d ↔ Diagram.Le I (.gen .white .empty) (Diagram.closed c d)) :=
+  ⟨Diagram.Le.residuation, Diagram.Le.residuation_right, Diagram.Le.closed_iff⟩
+
+/-- A map is total and single valued: its mirror image is its right adjoint. -/
+theorem isMap_def {n m : ℕ} (f : Diagram S n m) :
+    Diagram.IsMap I f ↔ Diagram.Le I (.id .white n) (.comp f f.dagger)
+      ∧ Diagram.Le I (.comp f.dagger f) (.id .white m) :=
+  ⟨fun h => ⟨h.total, h.single⟩, fun h => ⟨h.1, h.2⟩⟩
+
+/-- A map commutes with `copy` and `discard`, Definition 4.2 of the paper, and
+goes through a cut, Proposition 6.4: `f ⨾ ¬c` is `¬(f ⨾ c)`. A diagram that is
+not single valued would break the first, one that is not total the last. -/
+theorem map_sound {n m l : ℕ} {f : Diagram S n m} (hf : Diagram.IsMap I f)
+    (c : Diagram S m l) :
+    Diagram.Equiv I (.comp f (.copy .white m)) (.comp (.copy .white n) (.tensor f f))
+    ∧ Diagram.Equiv I (.comp f (.discard .white m)) (.discard .white n)
+    ∧ Diagram.Equiv I (.comp f c.cut) (Diagram.comp f c).cut :=
+  ⟨hf.seq_copy, hf.seq_discard, hf.seq_cut c⟩
+
+/-- The mirror image is the bent diagram: a diagram with no wire is its own
+mirror image, and a state against an effect is the cap of the mirror image of
+the state beside the effect. A diagram with no wire is included in the empty
+one. -/
+theorem bent {o : ℕ} (b : Diagram S 0 0) (p : Diagram S 0 o) (q : Diagram S o 0) :
+    Diagram.Equiv I b b.dagger
+    ∧ Diagram.Equiv I (.comp p q) (.comp (.cap .white o) (.tensor p.dagger q))
+    ∧ Diagram.Le I b (.gen .white .empty) :=
+  ⟨Diagram.Equiv.dagger_closed b, Diagram.Equiv.state_seq p q, Diagram.Le.scalar b⟩
 
 end DisCoLean.Statements.Peirce
