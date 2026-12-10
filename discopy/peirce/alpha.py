@@ -1559,7 +1559,12 @@ class Formula(Sortable, Serialisable):
         return f"({text})" if precedence < level else text
 
     def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
-        """ The formula as Lean with its precedence, see :meth:`to_lean`. """
+        """
+        The formula as Lean with its precedence, see :meth:`to_lean`.
+
+        >>> print(*(~Prop("p")).lean_and_precedence({}))
+        ¬p 6
+        """
         head, args = self.spine()
         name = head.logic
         if name in ("Top", "Bottom"):
