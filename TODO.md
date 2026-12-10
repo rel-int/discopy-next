@@ -7,6 +7,6 @@
 > Build the docs to check nothing breaks (no new warnings, cross-references to those modules still resolve).
 
 - [x] Add docs/api/utils.rst with testable, lean, utils and config, in the Reference API toctree
-- [ ] Take them out of docs/api/syntax.rst, fix its intro, put cmap before hypergraph
+- [x] Take them out of docs/api/syntax.rst, fix its intro, put cmap before hypergraph
 - [ ] Build the docs: no new warnings, cross-references resolve
 - [ ] Architecture table: closed.monoidal and rigid to the cat row, pivotal alone, a feedback.closed cell with its picture, comarkov and feedback.comarkov out, syntax.rst prose fixed (follow-up request from the coordinating thread)
