@@ -7,3 +7,5 @@ import DisCoLean.Peirce.Beta.Mathlib
 import DisCoLean.Peirce.Beta.Calculus
 import DisCoLean.Peirce.Beta.Signature
 import DisCoLean.Peirce.Beta.Theory
+import DisCoLean.Peirce.Beta.Constant
+import DisCoLean.Peirce.Beta.Henkin

@@ -2,13 +2,13 @@
 >
 > spawn high-reasoning Fable threads for the completeness results as a stack of PRs
 
-PR 2 of 4 of the stack on #1030, the theories of §7 and the Zorn step: based on `amp/peirce-complete-calculus` (#1040), with `amp/peirce-complete-henkin` and `amp/peirce-complete-model` built on it.
+PR 3 of 4 of the stack that proves Theorem 3.2 of arXiv:2401.07055, on `amp/peirce-complete-theories` (PR 2): Lemma 8.2 and Theorem 8.3.
 
-- [x] Theories as sets of axioms: inclusion, a theory with one more axiom, the union of a chain, and a derivation from that union uses one theory of the chain (Prop. G.3)
-- [ ] Contradictory, trivial and syntactically complete theories, and a contradictory theory is trivial (Lemmas 7.5 and F.1)
-- [x] Signature morphisms: the map on diagrams, theories and derivations (Lemma 7.12) and the reduct of a model
-- [ ] The deduction theorem (Theorem 7.7) and Corollary 7.8
-- [ ] A non-contradictory theory has a syntactically complete, non-contradictory extension, by Zorn's lemma (Prop. G.4)
-- [x] Tell the Henkin and model threads the names and the branch, and open the draft pull request
-- [ ] Restate the results in Statements/Peirce.lean, audited, with the README and a changelog fragment
-- [ ] Tell the Henkin and model threads when the deduction theorem, Corollary 7.8, Lemma 7.5 and Prop. G.4 are pushed, and the coordinator when the pull request is ready
+- [x] Add constants `k : 0 → 1` to a signature, on the `Signature.Hom`, `Diagram.map` and `Model.reduct` that PR 2 defines (`sem (M.reduct ι) c ↔ sem M (c.map ι)` is its `Diagram.sem_map`)
+- [x] Witness constants indexed by the diagrams `1 → 0` themselves, level by level, so that no `Countable` hypothesis is needed: every diagram on them has its constant
+- [WIP] @T-01a26044-6b6f-74fe-a52b-df14fa81b897-2026-12-10 15:24 Erase a constant (Def. G.5), and prove that the erasure of a constant-free diagram discards the new wire (Lemma G.6)
+- [ ] Prove that erasure preserves the deduction relation of a theory (Lemma G.7)
+- [ ] Prove that adding a witness keeps a theory non-trivial (Lemma 8.2), and that so does adding every witness, by the finite character of the deduction relation
+- [ ] Prove Theorem 8.3: a non-trivial theory extends to one with Henkin witnesses that is syntactically complete and non-contradictory
+- [ ] Restate the definitions and theorems in `DisCoLean/Statements/Peirce.lean`, audited with no `sorry` or extra axiom
+- [ ] Document it in `discolean/README.md` and add the `changelog.d/` fragment
