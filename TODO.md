@@ -8,4 +8,4 @@
 - [x] Add propositional `Formula`, `Prop`, `Connective` to `discopy/peirce/alpha.py` and keep `alpha.Model` propositional
 - [x] Move `Sort`, `Exp`, `Syntax`, `Formula`, `Graph`, quantifiers, equality, and higher-order `Model` methods into `discopy/peirce/beta.py`
 - [x] Remove `discopy/peirce/formula.py` and update `discopy/peirce/__init__.py`, `docs/api/peirce.rst`, `discopy/montague/__init__.py`, and tests
-- [WIP] @T-01a25f19-2026-12-10 09:22 Add changelog fragment and verify all checks (`next-checks`, `doctest_coverage`, `proptest`, `api_names`, `test_every_box`)
+- [x] Add changelog fragment and verify all checks (`next-checks`, `doctest_coverage`, `proptest`, `api_names`, `test_every_box`)
