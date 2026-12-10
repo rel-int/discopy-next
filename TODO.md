@@ -6,4 +6,4 @@
 
 - [x] docs/_ext/typehints.py:55 bind a plain `import a.b` to `a`
 - [x] changelog.d fragment: from 2,220 to 35
-- [ ] discopy/tensor.py:1379 confirm the ignore is unused
+- [x] discopy/tensor.py:1379 confirm the ignore is unused
