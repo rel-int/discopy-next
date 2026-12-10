@@ -112,10 +112,24 @@ theorem op_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) :
     (d.cast h h').op = d.op.cast h' h := by
   subst h; subst h'; rfl
 
+/-- The mirror image of the mirror image is the diagram. -/
+@[simp] theorem op_op {n m} (d : Diagram S n m) : d.op.op = d := by
+  induction d <;> simp_all [op]
+
+/-- The mirror image of a cut is the cut of the mirror image. -/
+@[simp] theorem neg_op {n m} (d : Diagram S n m) : d.neg.op = d.op.neg := by
+  induction d <;> simp_all [op, neg]
+
 /-- The identity of `n` wires. -/
 def ids (c : Colour) : (n : ℕ) → Diagram S n n
   | 0 => unit c
   | n + 1 => tensor c (ids c n) (wire c)
+
+@[simp] theorem ids_neg (c : Colour) (n : ℕ) : (ids c n : Diagram S n n).neg = ids c.swap n := by
+  induction n <;> simp_all [ids, neg]
+
+@[simp] theorem ids_op (c : Colour) (n : ℕ) : (ids c n : Diagram S n n).op = ids c n := by
+  induction n <;> simp_all [ids, op]
 
 /-- Moving the last of `m + 1` wires to the front. -/
 def swapLast (c : Colour) : (m : ℕ) → Diagram S (m + 1) (1 + m)
