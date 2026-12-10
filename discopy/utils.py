@@ -79,6 +79,7 @@ from networkx import Graph, connected_components
 import discopy.messages as messages
 
 if TYPE_CHECKING:
+    import manim
     import numpy
     import sympy
     from discopy.monoidal import Ty
@@ -1830,6 +1831,55 @@ class RichDisplay:
         self.to_drawing().draw(
             path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
+
+    def to_manim(self, **params) -> "manim.SVGMobject":
+        """
+        Draw as a `manim <https://www.manim.community>`_ mobject, the SVG of
+        :meth:`to_svg` on a transparent canvas the size of its figure, which
+        needs manim. On the dark background of a scene, e.g. manim's default,
+        the wires and labels on no coloured region are white, as the SVG
+        draws them in dark mode, and the halo that breaks a wire under
+        another is the colour of the background.
+
+        Parameters:
+            params : Passed to :meth:`to_svg`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> mobject = f.to_manim(figsize=(2, 1))  # doctest: +EXTRA
+        >>> print(round(mobject.width / mobject.height, 2))
+        2.0
+        >>> wire = mobject.id_to_vgroup_dict["dark-stroke-2"]
+        >>> print(wire.get_stroke_color().to_hex(), wire.get_stroke_width())
+        #FFFFFF 4
+        """
+        import os
+        from tempfile import TemporaryDirectory
+        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from discopy.drawing.backend import Backend
+        with TemporaryDirectory() as directory:
+            path = os.path.join(directory, "drawing.svg")
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(self.to_svg(**params))
+            mobject = SVGMobject(path, use_svg_cache=False, svg_default={
+                key: 1 if key == "stroke_width" else None for key in (
+                    "color", "opacity", "fill_color", "fill_opacity",
+                    "stroke_width", "stroke_color", "stroke_opacity")})
+        for part in mobject.family_members_with_points():
+            part.set_stroke(
+                width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+        background = config.background_color
+        if Backend.readable_foreground(background.to_hex()) == "white":
+            for name, group in mobject.id_to_vgroup_dict.items():
+                if name.startswith("dark-stroke"):
+                    group.set_stroke(WHITE)
+                if name.startswith("dark-fill"):
+                    group.set_fill(WHITE).set_stroke(WHITE)
+                if name.startswith("dark-halo"):
+                    group.set_stroke(background)
+        return mobject
 
     def _repr_svg_(self) -> str:
         return self.to_svg()
