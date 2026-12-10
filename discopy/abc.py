@@ -324,7 +324,7 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     The laws are stated on objects with no boundaries of their own: a
     cell whiskered by ``x`` is assumed to compose with it, so the property
     matrix draws the objects of a law in one hom, see
-    :class:`~discopy.rewrite.Parallel`, and :mod:`discopy.lean` compiles
+    :class:`~discopy.rewrite.Parallel`, and :mod:`~discopy.lean` compiles
     the precategories with a single 0-cell, whose objects compose with any
     other, with no composability hypotheses: that is exact for a
     :class:`MonoidalCategory`, the composite of two objects being their
