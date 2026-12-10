@@ -16,7 +16,7 @@
 
 Relayed by Amp thread T-01a26088-4411-7096-b269-a1f01b62ca5f, on toumix's live approval of 2026-12-10. Tracked by #1043.
 
-- [WIP] @T-01a2608b-2026-12-10 15:42 A substitution on `Rewrite`, each step replaced by a rewrite parallel to it, and `Layer.fill` through it when the context is a rewrite
+- [x] A substitution on `Rewrite`, each step replaced by a rewrite parallel to it, and `Layer.fill` through it when the context is a rewrite
 - [ ] Whiskering by cells of every lower dimension, tensor, bubble and dagger of a rewrite of rewrites, by recursion on the context
 - [ ] Tests: the Eckmann–Hilton pair as a 4-cell, in a context, whiskered and tensored; a 5-cell from the same code
 - [ ] Trees of layers and steps, in every dimension (#856)
