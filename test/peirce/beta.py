@@ -535,3 +535,41 @@ def test_drinker():
         foliation=True, figsize=(6, 6), timestep=1200,
         doctest="docs/_static/peirce/drinker.gif")
 
+
+def test_headline_to_lean():
+    """ discolean/DisCoLean/Statements/Peirce.lean defines as ``Headline``
+    what the parse of the headline of beta prints. """
+    import doctest
+    from pathlib import Path
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    lean = Path(__file__).parents[2] / "discolean" / "DisCoLean"\
+        / "Statements" / "Peirce.lean"
+    text = lean.read_text(encoding="utf-8")
+    _, statement = text.split("def Headline (S : Signature) : Prop :=\n")
+    statement, _ = statement.split("\n\n", 1)
+    assert printed.split() == statement.split()
+
+
+@mark.slow
+def test_headline_from_bobcat():
+    """ Bobcat's parse of the headline prints the statement of the docs. """
+    import doctest
+    from pytest import importorskip
+    importorskip("torch")
+    importorskip("transformers")
+    from discopy.lambek.bobcat import Parser
+    from discopy.montague import Lexicon
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    derivation = Parser.from_pretrained().derive(
+        "Diagrams are a sound and complete axiomatisation of first-order "
+        "logic")
+    formula, = Lexicon().readings(derivation.conjoin())
+    assert formula.to_lean(ob={
+        "E": "Calculus S", "(E >> Prop)": "(Calculus S → Prop)"}).split()\
+        == printed.split()

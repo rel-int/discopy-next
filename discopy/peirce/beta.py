@@ -209,6 +209,73 @@ one.
 .. image:: /_static/peirce/drinker.gif
     :align: center
 
+Diagrams are a sound and complete axiomatisation of first-order logic
+---------------------------------------------------------------------
+
+The sentence is a theorem of ``discolean/``, the Lean of DisCoPy, compiled
+from its parse. Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`,
+parses it into this derivation, with :meth:`~discopy.lambek.bobcat.\
+Derivation.conjoin` making *and* a word that coordinates two adjectives:
+
+>>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
+...     {"type": "u", "cat": "NP", "children": [
+...         {"cat": "N", "word": "Diagrams"}]},
+...     {"type": "fa", "cat": r"S[dcl]\\NP", "children": [
+...         {"cat": r"(S[dcl]\\NP)/NP", "word": "are"},
+...         {"type": "fa", "cat": "NP", "children": [
+...             {"cat": "NP[nb]/N", "word": "a"},
+...             {"type": "fa", "cat": "N", "children": [
+...                 {"type": "ba", "cat": "N/N", "children": [
+...                     {"cat": "N/N", "word": "sound"},
+...                     {"type": "fa", "cat": r"(N/N)\\(N/N)", "children": [
+...                         {"cat": r"((N/N)\\(N/N))/(N/N)", "word": "and"},
+...                         {"cat": "N/N", "word": "complete"}]}]},
+...                 {"type": "fa", "cat": "N", "children": [
+...                     {"cat": "N/PP", "word": "axiomatisation"},
+...                     {"type": "fa", "cat": "PP", "children": [
+...                         {"cat": "PP/NP", "word": "of"},
+...                         {"type": "u", "cat": "NP", "children": [
+...                             {"type": "fa", "cat": "N", "children": [
+...                                 {"cat": "N/N", "word": "first-order"},
+...                                 {"cat": "N", "word": "logic"}
+...                             ]}]}]}]}]}]}]}]}
+
+A Montague lexicon, :class:`~discopy.montague.Lexicon`, evaluates it to a
+formula, its one reading, and :meth:`~discopy.peirce.alpha.Formula.to_lean`
+prints it as Lean, the individuals ``E`` being the calculi on diagrams:
+
+>>> from discopy.montague import Lexicon
+>>> formula, = Lexicon().readings(headline)
+>>> print(formula.to_lean(ob={
+...     "E": "Calculus S", "(E >> Prop)": "(Calculus S → Prop)"}))
+∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
+axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
+(«first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
+(fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic \
+y) ∧ Q y)) y_) ∧ y = y_)
+>>> from discopy.lambek.categorial import tree2diagram
+>>> tree2diagram(headline).draw(
+...     figsize=(12, 7), doctest="docs/_static/peirce/headline.svg")
+
+.. image:: /_static/peirce/headline.svg
+    :align: center
+
+That proposition is ``Headline`` in ``discolean/DisCoLean/Statements/\
+Peirce.lean``, which defines each word: *diagrams* are the derivations of the
+laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
+empty one included, *sound* and *complete* say that a calculus derives only
+and all of it, and an *axiomatisation* of a logic derives what it does.
+``soundness`` proves that the derivations of NPR hold in every model, and
+``headline_iff_complete`` that, given it, the headline is completeness.
+
+The reading is not the one a logician writes in three places. *And* needs
+``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
+``N/N[conj]`` read as a composition. The bare plural *diagrams* is a
+predicate and the copula an existential, so the subject is some calculus of
+diagrams, the one there is. *Sound* and *complete* are intersective
+adjectives, so they cannot say of what logic a calculus is sound, and their
+definitions in Lean name first-order logic themselves.
+
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
@@ -1593,6 +1660,41 @@ class Formula(alpha.Formula, closed.markov.TermBase):
                 text += f"({', '.join(arg.to_latex() for arg in args)})"
             return text, 7
         return super().latex_and_precedence()
+
+    def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
+        """
+        The term as Lean with its precedence, see
+        :meth:`~discopy.peirce.alpha.Formula.to_lean`: a quantifier binds its
+        variable with the Lean type of its sort, ``ob`` or its name.
+
+        >>> X = Sort("X")
+        >>> P, R = (X >> Prop)("P"), (X >> (X >> Prop))("R")
+        >>> print(X.forall(lambda x: P(x) <= X.exists(
+        ...     lambda y: R(x, y) & Eq(x, y))).to_lean(ob={"X": "M.X"}))
+        ∀ x : M.X, P x → (∃ y : M.X, R x y ∧ x = y)
+        """
+        def sort(typ):
+            return ob.get(str(typ), alpha.lean_name(str(typ)))
+
+        def bind(var):
+            return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+        if isinstance(self, self.ob.Lambda):
+            return f"fun {bind(self.var)} => {self.body.to_lean(0, ob)}", 0
+        head, args = self.spine()
+        name = head.logic
+        if name == "Eq" and len(args) == 2:
+            return f"{args[0].to_lean(6, ob)} = {args[1].to_lean(6, ob)}", 5
+        if name in ("Forall", "Exists") and len(args) == 1:
+            symbol = {"Forall": "∀", "Exists": "∃"}[name]
+            if isinstance(args[0], self.ob.Lambda):
+                var, body = args[0].var, args[0].body
+                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+            return f"{symbol} x : {sort(head.binder)}, "\
+                f"{args[0].to_lean(8, ob)} x", 0
+        if isinstance(head, self.ob.Lambda):
+            return head.to_lean(8, ob) + "".join(
+                " " + arg.to_lean(8, ob) for arg in args), 7
+        return super().lean_and_precedence(ob)
 
     def eval(self, functor=None, context=None):
         """
