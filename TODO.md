@@ -22,4 +22,5 @@
 - [WIP] @T-6b0a3467-2026-12-10 16:11 `abc.PremonoidalCategory`, the parent of `MonoidalCategory` that holds its laws but bifunctoriality, and a rule typing the tensor of a `ColouredMonoid`
 - [ ] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
 - [ ] The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
+- [ ] Monoidal coherence as an equivalence of categories from the free monoidal category to `Cat (Diagram S)`, for one colour, deleting the extrinsic `Cat.Free`, `Monoidal.Free`, `Monoidal.Functor` and `ExtrinsicMonoidalCategory`
 
