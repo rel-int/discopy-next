@@ -5,5 +5,9 @@ import DisCoLean.Peirce.Beta.Formula
 import DisCoLean.Peirce.Beta.Translation
 import DisCoLean.Peirce.Beta.Mathlib
 import DisCoLean.Peirce.Beta.Calculus
+import DisCoLean.Peirce.Beta.Structure
+import DisCoLean.Peirce.Beta.Adjoint
+import DisCoLean.Peirce.Beta.Map
+import DisCoLean.Peirce.Beta.Bend
 import DisCoLean.Peirce.Beta.Signature
 import DisCoLean.Peirce.Beta.Theory

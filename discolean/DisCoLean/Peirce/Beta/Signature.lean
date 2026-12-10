@@ -46,6 +46,10 @@ theorem dagger_cast {a b : ℕ} (h : n = a) (h' : m = b) (c : Diagram S n m) :
     dagger (c.cast h h') = (dagger c).cast h' h := by
   subst h h'; rfl
 
+theorem ladj_cast {a b : ℕ} (h : n = a) (h' : m = b) (c : Diagram S n m) :
+    ladj (c.cast h h') = (ladj c).cast h' h := by
+  subst h h'; rfl
+
 /-- The diagram of the larger signature, each box renamed. -/
 def map : {n m : ℕ} → Diagram S n m → Diagram S' n m
   | _, _, gen r (.box R) => (gen r (.box (ι.rel R))).cast (ι.dom R) (ι.cod R)
@@ -142,12 +146,8 @@ theorem map_cobox (r : Region) (R : S.Rel) :
 theorem Equation.map {c d : Diagram S n m} (h : Equation c d) :
     Equation (c.map ι) (d.map ι) := by
   cases h with
-  | box_slide R =>
-    have key : ∀ {a b : ℕ} (ha : S'.dom (ι.rel R) = a) (hb : S'.cod (ι.rel R) = b),
-        Equation ((((box (ι.rel R)).cast ha hb) ⊗ id .white b) ⨾ cup .white b)
-          ((id .white a ⊗ (gen .white (.cobox (ι.rel R))).cast hb ha) ⨾ cup .white a) := by
-      intro a b ha hb; subst ha hb; exact .box_slide _
-    simpa [map_box, map_cobox] using key (ι.dom R) (ι.cod R)
+  | slide c hn =>
+    simp only [map_seq, map_prod, map_id, map_cup, map_dagger]; exact .slide _ hn
   | _ => simp only [map_seq, map_prod, map_id, map_swapOne, map_copy, map_merge, map_select,
       map_cp, map_dc, map_mg, map_empty, map_wire, map_sw]; constructor
 
@@ -155,22 +155,25 @@ theorem Equation.map {c d : Diagram S n m} (h : Equation c d) :
 theorem Inequation.map {c d : Diagram S n m} (h : Inequation c d) :
     Inequation (c.map ι) (d.map ι) := by
   cases h with
-  | box_adjoint R =>
-    have key : ∀ {a b : ℕ} (ha : S'.dom (ι.rel R) = a) (hb : S'.cod (ι.rel R) = b),
+  | adjoint g =>
+    have key : ∀ (g' : Generator S') {a b : ℕ} (ha : g'.dom = a) (hb : g'.cod = b),
         Inequation (id .white a)
-          (((box (ι.rel R)).cast ha hb) ⨾• (gen .black (.cobox (ι.rel R))).cast hb ha) := by
-      intro a b ha hb; subst ha hb; exact .box_adjoint _
-    simpa [map_box, map_cobox] using key (ι.dom R) (ι.cod R)
-  | cobox_adjoint R =>
-    have key : ∀ {a b : ℕ} (ha : S'.dom (ι.rel R) = a) (hb : S'.cod (ι.rel R) = b),
-        Inequation (id .white b)
-          ((gen .black (.cobox (ι.rel R))).cast hb ha ⨾• ((box (ι.rel R)).cast ha hb)) := by
-      intro a b ha hb; subst ha hb; exact .cobox_adjoint _
-    simpa [map_box, map_cobox] using key (ι.dom R) (ι.cod R)
+          ((gen .white g').cast ha hb ⨾• (ladj (gen .white g')).cast hb ha) := by
+      intro g' a b ha hb; subst ha hb; exact .adjoint g'
+    cases g with
+    | box R => simpa [map_box, ladj_cast] using key (.box (ι.rel R)) (ι.dom R) (ι.cod R)
+    | cobox R => simpa [map_cobox, ladj_cast] using key (.cobox (ι.rel R)) (ι.cod R) (ι.dom R)
+    | copy => exact .adjoint .copy
+    | discard => exact .adjoint .discard
+    | merge => exact .adjoint .merge
+    | start => exact .adjoint .start
+    | empty => exact .adjoint .empty
+    | wire => exact .adjoint .wire
+    | swap => exact .adjoint .swap
   | start_discard n =>
     simp only [map_seq, map_discard, map_start, map_empty]; exact .start_discard n
-  | _ => simp only [map_seq, map_prod, map_id, map_copy, map_discard, map_merge, map_start,
-      map_empty, map_sw]; constructor
+  | _ => simp only [map_seq, map_prod, map_id, map_copy, map_discard, map_merge,
+      map_start]; constructor
 
 end Diagram
 
