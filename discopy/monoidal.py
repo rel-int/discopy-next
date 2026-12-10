@@ -1026,6 +1026,12 @@ instead.
     def __repr__(self):
         return factory_name(type(self)) + f"({self.n})"
 
+    def __str__(self):
+        name = type(self).__qualname__
+        if "<locals>" in name:
+            name = type(self).__name__
+        return f"{name}({self.n})"
+
     def __eq__(self, other):
         return isinstance(other, self.ar) and self.n == other.n
 
