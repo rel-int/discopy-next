@@ -245,7 +245,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         try:
             negatives = self.negatives(self.negative)
             return " @ ".join(list(map(str, self.positive)) + [
-                f"-{x}" for x in negatives])  # ty: ignore[not-iterable]
+                f"-{x}" for x in negatives])
         except TypeError:  # e.g. when Ty.natural == int
             return repr(self)
 

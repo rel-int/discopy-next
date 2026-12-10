@@ -523,7 +523,7 @@ class FollowedBy(Diagram.Box):
     def delay(self, n_steps=1):
         return type(self)(
             self.arg, self.is_dagger,
-            self.time_step + n_steps)  # ty: ignore[unsupported-operator]
+            self.time_step + n_steps)
 
     def reset(self):
         return type(self)(self.arg, self.is_dagger)

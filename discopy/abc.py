@@ -104,6 +104,10 @@ from discopy.testable import (
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
+# pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
+# as an undefined name; ruff's F821 checks undefined names here instead.
+# pylint: disable=undefined-variable
+
 
 class Category[C0, C1: Category](Testable[C1], ABC):
     """
@@ -1392,9 +1396,9 @@ class TracedCategory[
         # pylint: disable-next=no-member  # stated where there is a swap
         swap = cls.swap(x, x)
         return cls.Equation(
-            swap.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
+            swap.trace(mem=x, left=True),
             cls.id(x),
-            swap.trace(mem=x))  # ty: ignore[unknown-argument]
+            swap.trace(mem=x))
 
     @axiom
     def trace_vanishing[A: Obj[C0], B: Obj[C0]](
