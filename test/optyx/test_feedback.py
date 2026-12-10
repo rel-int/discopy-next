@@ -264,8 +264,18 @@ def test_dagger():
             build(swap, left=True)
     with pytest.raises(NotImplementedError):
         delay(effect=Diagram.id(qmode)).dagger()
+
+
+def test_core_dagger():
+    f = core.Box("f", core.bit @ core.mode, core.mode @ core.mode)
+    assert core.Diagram.Feedforward(f).dagger() == f.dagger().feedback()
+    assert f.feedback().dagger() == core.Diagram.Feedforward(f.dagger())
+    assert f.feedback().dagger().dagger() == f.feedback()
+    for build in (core.Feedback, core.Diagram.Feedforward):
+        with pytest.raises(AxiomError):
+            build(f, left=True)
     with pytest.raises(NotImplementedError):
-        core.Diagram.swap(core.mode, core.mode).feedback().dagger()
+        f.feedback(state=zw.Create(1)).dagger()
 
 
 def test_to_drawing():
