@@ -10,3 +10,4 @@ Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y
 - [ ] Python: the same construction in discopy, after the Lean
 - [x] Lean: the cup, the cap, and the feedback of the feedback category as a composition of the Int with the cup
 - [x] Lean: compact semicategories with no assumption on their objects (positive whiskerings, two bends, the loop); the Int is one, every one contains it fully and faithfully, and it is the free one
+- [ ] Lean: a tensor on the morphisms of the Int, and the laws of the positive whiskerings (functorial, associative, unital), which AbstractCompact does not ask
