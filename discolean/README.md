@@ -95,11 +95,16 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`DisCoLean/Peirce/Alpha.lean`](DisCoLean/Peirce/Alpha.lean) | alpha graphs and propositional formulae, the translations both ways and the round trip |
-| [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | beta diagrams on one sort and the relations they denote |
+| [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | beta diagrams on one sort, generators on one wire in two colours, with the cut, the mirror image and the relations they denote |
+| [`DisCoLean/Peirce/Beta/Wiring.lean`](DisCoLean/Peirce/Beta/Wiring.lean) | the diagrams on `n` wires and the wiring of a function |
 | [`DisCoLean/Peirce/Beta/Formula.lean`](DisCoLean/Peirce/Beta/Formula.lean) | first-order formulae with de Bruijn levels and their truth |
 | [`DisCoLean/Peirce/Beta/Translation.lean`](DisCoLean/Peirce/Beta/Translation.lean) | diagrams to formulae and back, both preserving the semantics |
 | [`DisCoLean/Peirce/Beta/Mathlib.lean`](DisCoLean/Peirce/Beta/Mathlib.lean) | formulae to and from Mathlib's `FirstOrder.Language.BoundedFormula` |
-| [`DisCoLean/Peirce/Beta/Calculus.lean`](DisCoLean/Peirce/Beta/Calculus.lean) | the axioms of NPR, the precongruence they generate and its soundness |
+| [`DisCoLean/Peirce/Beta/Calculus.lean`](DisCoLean/Peirce/Beta/Calculus.lean) | the axioms of NPR, the precongruence they generate with a theory and its soundness |
+| [`DisCoLean/Peirce/Beta/Structure.lean`](DisCoLean/Peirce/Beta/Structure.lean) | the structural laws in both colours |
+| [`DisCoLean/Peirce/Beta/Adjoint.lean`](DisCoLean/Peirce/Beta/Adjoint.lean) | the linear adjoint of every diagram and residuation |
+| [`DisCoLean/Peirce/Beta/Map.lean`](DisCoLean/Peirce/Beta/Map.lean) | maps and Proposition 6.4 |
+| [`DisCoLean/Peirce/Beta/Bend.lean`](DisCoLean/Peirce/Beta/Bend.lean) | the mirror image as the bent diagram and the closed form of an inclusion |
 | [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of `discopy.peirce`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -315,8 +320,10 @@ models [`discopy.peirce`](../discopy/peirce/) as of `fd66a5b27`, after
 Bonchi, Di Giorgio, Haydon and Sobociński
 ([arXiv:2401.07055](https://arxiv.org/abs/2401.07055)). An alpha graph is the
 list of its boxes, each a proposition or a cut around a graph; a beta diagram
-is built from boxes, identities, swaps, spiders, composition, tensor and cuts,
-and denotes a relation in a model, a cut its complement. Proved:
+is a term of the paper, built from generators on one wire in a white or a
+black region by a composition and a tensor of either colour, and denotes a
+relation in a model. A cut swaps the two colours and denotes the complement;
+identities, spiders, cups and caps on `n` wires are derived. Proved:
 
 - reading a white alpha graph and compiling its formula gives the same graph
   (`graph_round_trip`), and both translations keep the truth value
@@ -326,13 +333,24 @@ and denotes a relation in a model, a cut its complement. Proved:
 - a formula is a `BoundedFormula Empty n` of Mathlib's relational language of
   the signature, a model a structure of it: Mathlib to DisCoPy to Mathlib is
   the identity (`mathlib_round_trip`), and truth agrees both ways
-- the axioms of Fig. 9, as the laws of `beta.Model` state them, generate a
-  syntactic inclusion that is sound (`npr_sound`, Proposition 6.7)
+- the axioms of the calculus and those of a theory generate a syntactic
+  inclusion that is sound in every model of the theory (`npr_sound`,
+  `theory_sound`, Propositions 6.7 and 7.2)
+- in every theory, each diagram has its linear adjoint on both sides
+  (`linear_adjoint`), an inclusion is a residuation and a closed diagram
+  (`entailment`, Lemma 6.6), a map commutes with `copy` and `discard` and goes
+  through a cut (`map_sound`, Proposition 6.4), and a closed diagram is its
+  own mirror image (`bent`)
 
 What it leaves out:
 
-- Completeness, Theorem 3.2 of the paper, is not proved: it needs Henkin's
-  construction carried out with derivations from the axioms of Fig. 9.
+- Completeness, Theorem 3.2 of the paper, is not proved here: it needs
+  Henkin's construction carried out with derivations in the calculus.
+- The calculus is not Fig. 9 word for word: the laws of the wirings `select`,
+  `slide` (the mirror image is the bent diagram) and `snake` are axioms, sound
+  and derivable from Fig. 9 in the paper but not derived here.
+- The Boolean algebra of a homset and the enrichments (Proposition 6.5) are
+  not proved, nor that a homomorphism of comonoids is a map (Proposition C.3).
 - One sort, first order: the sorts of higher order of `beta.Formula`, its
   comprehension and the boxes `In` and `Ev` are not modelled, nor colours of
   wires, which the number of cuts around a region fixes.

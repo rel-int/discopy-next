@@ -3,24 +3,39 @@ import Mathlib.Data.Fin.Tuple.Basic
 /-!
 # The diagrams of `discopy.peirce.beta`
 
-A beta diagram is a frobenius diagram with a region colour, the calculus of
-neo-Peircean relations of Bonchi, Di Giorgio, Haydon and Sobociński
-(arXiv:2401.07055). It is built from
+A beta diagram is a frobenius diagram with a region colour, a term of the
+calculus of neo-Peircean relations of Bonchi, Di Giorgio, Haydon and
+Sobociński (arXiv:2401.07055). The syntax is the paper's (NPR): every
+generator is on one wire and comes in two colours, `Region.white` and
+`Region.black`.
 
-- `box R`, a relation symbol `R : n → m`, i.e. `beta.Box`
-- `id n`, `swap n m` and `spider a b n`, the spider with `a` legs in and `b`
-  legs out on `n` wires, i.e. `beta.Spider(a, b, x ** n)`: copy, merge,
-  discard, start, cup and cap are spiders on one wire
-- `comp c d`, `tensor c d` and `cut c`, i.e. `>>`, `@` and `beta.Cut`
+- `gen r g` is a `Generator` in a region of colour `r`: a relation symbol
+  `box R : n → m`, i.e. `beta.Box`, its converse `cobox R : m → n`, the
+  `copy`, `discard`, `merge` and `start` of one wire, the `empty` diagram, a
+  `wire` and the `swap` of two wires
+- `seq r c d` is the composition of colour `r`: `comp`, i.e. `>>`, in white and
+  the relative sum `rs` in black
+- `prod r c d` is the tensor of colour `r`: `tensor`, i.e. `@`, in white and
+  `par` in black. It carries the equations `N = n + n'` and `M = m + m'` of its
+  numbers of wires, so that `(a ⊗ b) ⊗ c` and `a ⊗ (b ⊗ c)` have the same type
+  with no cast
 
-The model has one sort, as the paper does: every wire is `x`. A diagram is
-given without its colours, as `beta.Diagram.uncoloured` gives it, since the
-colour of every region inside it is fixed by the number of cuts around it:
-a `Region` says the colour of the outermost one. A `Model` interprets the
-wire as a type `X`, possibly empty, and each box as a relation, as
-`beta.Model` does with a finite set; a diagram denotes the relation that
-`beta.Model.functor` computes, a cut its complement, and a black diagram is
-the complement of the white one, as `beta.Model.__call__` reads it.
+A cut of `discopy.peirce.beta` is the photographic negative: `cut` swaps the
+two colours, `dagger` is the mirror image and `ladj`, the linear adjoint, is
+both. The diagrams on `n` wires are derived as in Table 1 of the paper: `id`,
+`copy`, `discard`, `merge`, `start`, `cup`, `cap` and `swap`, and so is
+`select`, the wiring of a function.
+
+The paper has one box `R◦ : n → m` and its linear adjoint `R• : m → n`, here
+`gen .white (.box R)` and `gen .black (.cobox R)`: the other two are the
+complement `gen .black (.box R)`, a box inside a cut, and the converse
+`gen .white (.cobox R)`, which the paper derives by bending wires.
+
+The model has one sort, as the paper does: every wire is `x`. A `Model`
+interprets the wire as a type `X`, possibly empty, and each box as a relation,
+as `beta.Model` does with a finite set. A white diagram denotes the relation
+that `beta.Model.functor` computes, a black generator its complement, a black
+composition `∀ z, c x z ∨ d z y` and a black tensor a disjunction.
 
 The model mirrors `discopy/peirce/beta.py` as of `fd66a5b27`.
 -/
@@ -46,43 +61,122 @@ def Region.negative : Region → Region
   | .white => .black
   | .black => .white
 
+@[simp] theorem Region.negative_negative (r : Region) : r.negative.negative = r := by
+  cases r <;> rfl
+
+/-- A proposition read in a region: its negation in a black one. -/
+def Region.read : Region → Prop → Prop
+  | .white, p => p
+  | .black, p => ¬ p
+
+@[simp] theorem Region.read_white (p : Prop) : Region.white.read p ↔ p := Iff.rfl
+@[simp] theorem Region.read_black (p : Prop) : Region.black.read p ↔ ¬ p := Iff.rfl
+
+theorem Region.read_negative (r : Region) (p : Prop) : r.negative.read p ↔ ¬ r.read p := by
+  cases r <;> simp [Region.negative]
+
 variable {S : Signature}
 
+/-- The generators of the calculus, each on at most two wires. -/
+inductive Generator (S : Signature) : Type
+  | box (R : S.Rel)
+  | cobox (R : S.Rel)
+  | copy
+  | discard
+  | merge
+  | start
+  | empty
+  | wire
+  | swap
+
+namespace Generator
+
+/-- The number of wires into a generator. -/
+@[reducible] def dom : Generator S → ℕ
+  | box R => S.dom R
+  | cobox R => S.cod R
+  | copy => 1
+  | discard => 1
+  | merge => 2
+  | start => 0
+  | empty => 0
+  | wire => 1
+  | swap => 2
+
+/-- The number of wires out of a generator. -/
+@[reducible] def cod : Generator S → ℕ
+  | box R => S.cod R
+  | cobox R => S.dom R
+  | copy => 2
+  | discard => 0
+  | merge => 1
+  | start => 1
+  | empty => 0
+  | wire => 1
+  | swap => 2
+
+end Generator
+
 /-- The beta diagrams of a signature, typed by their numbers of wires in and
-out. -/
+out: the terms of NPR. -/
 inductive Diagram (S : Signature) : ℕ → ℕ → Type
-  | box (R : S.Rel) : Diagram S (S.dom R) (S.cod R)
-  | id (n : ℕ) : Diagram S n n
-  | swap (n m : ℕ) : Diagram S (n + m) (m + n)
-  | spider (a b n : ℕ) : Diagram S (a * n) (b * n)
-  | comp {n k m : ℕ} : Diagram S n k → Diagram S k m → Diagram S n m
-  | tensor {n m n' m' : ℕ} :
-      Diagram S n m → Diagram S n' m' → Diagram S (n + n') (m + m')
-  | cut {n m : ℕ} : Diagram S n m → Diagram S n m
+  | gen (r : Region) (g : Generator S) : Diagram S g.dom g.cod
+  | seq (r : Region) {n k m : ℕ} : Diagram S n k → Diagram S k m → Diagram S n m
+  | prod (r : Region) {n m n' m' N M : ℕ} : Diagram S n m → Diagram S n' m' →
+      N = n + n' → M = m + m' → Diagram S N M
 
 /-- A model of a signature in a type `X`, its one sort: a relation for each
 box, between the values of its wires in and out. -/
 structure Model (S : Signature) (X : Type*) where
   rel : (R : S.Rel) → (Fin (S.dom R) → X) → (Fin (S.cod R) → X) → Prop
 
+/-- The relation a white generator denotes in a model. -/
+def Generator.sem {X : Type*} (M : Model S X) :
+    (g : Generator S) → (Fin g.dom → X) → (Fin g.cod → X) → Prop
+  | .box R, x, y => M.rel R x y
+  | .cobox R, x, y => M.rel R y x
+  | .copy, x, y => y (0 : Fin 2) = x (0 : Fin 1) ∧ y (1 : Fin 2) = x (0 : Fin 1)
+  | .discard, _, _ => True
+  | .merge, x, y => x (0 : Fin 2) = y (0 : Fin 1) ∧ x (1 : Fin 2) = y (0 : Fin 1)
+  | .start, _, _ => True
+  | .empty, _, _ => True
+  | .wire, x, y => y (0 : Fin 1) = x (0 : Fin 1)
+  | .swap, x, y => y (0 : Fin 2) = x (1 : Fin 2) ∧ y (1 : Fin 2) = x (0 : Fin 2)
+
 namespace Diagram
+
+variable {n m k n' m' N M' : ℕ}
+
+/-- A relation symbol `R : n → m` in a white region, i.e. `beta.Box`. -/
+abbrev box (R : S.Rel) : Diagram S (S.dom R) (S.cod R) := gen .white (.box R)
+
+/-- The white composition, `>>`. -/
+abbrev comp (c : Diagram S n k) (d : Diagram S k m) : Diagram S n m := seq .white c d
+
+/-- The relative sum, the black composition: `alpha.Diagram.relative_sum`. -/
+abbrev rs (c : Diagram S n k) (d : Diagram S k m) : Diagram S n m := seq .black c d
+
+/-- The white tensor, `@`. -/
+abbrev tensor (c : Diagram S n m) (d : Diagram S n' m') : Diagram S (n + n') (m + m') :=
+  prod .white c d rfl rfl
+
+/-- The black tensor: `alpha.Diagram.par`. -/
+abbrev par (c : Diagram S n m) (d : Diagram S n' m') : Diagram S (n + n') (m + m') :=
+  prod .black c d rfl rfl
 
 variable {X : Type*} (M : Model S X)
 
-/-- The relation a diagram denotes in a model, with every region read as
-white: a spider relates the values whose `k`-th wire on every leg is the
-`k`-th wire of its centre, `centres[i % width]` in `beta.Graph.plumb`. -/
+/-- The relation a diagram denotes in a model, on a white page. -/
 def sem : {n m : ℕ} → Diagram S n m → (Fin n → X) → (Fin m → X) → Prop
-  | _, _, box R, x, y => M.rel R x y
-  | _, _, id _, x, y => y = x
-  | _, _, swap n m, x, y => y = Fin.append (x ∘ Fin.natAdd n) (x ∘ Fin.castAdd m)
-  | _, _, spider _ _ k, x, y =>
-      ∃ z : Fin k → X, (∀ p, x p = z (Fin.modNat p)) ∧ ∀ q, y q = z (Fin.modNat q)
-  | _, _, comp c d, x, y => ∃ z, sem c x z ∧ sem d z y
-  | _, _, tensor c d, x, y =>
+  | _, _, gen r g, x, y => r.read (g.sem M x y)
+  | _, _, seq .white c d, x, y => ∃ z, sem c x z ∧ sem d z y
+  | _, _, seq .black c d, x, y => ∀ z, sem c x z ∨ sem d z y
+  | _, _, prod .white c d rfl rfl, x, y =>
       sem c (x ∘ Fin.castAdd _) (y ∘ Fin.castAdd _)
         ∧ sem d (x ∘ Fin.natAdd _) (y ∘ Fin.natAdd _)
-  | _, _, cut c, x, y => ¬ sem c x y
+  | _, _, prod .black c d rfl rfl, x, y =>
+      sem c (x ∘ Fin.castAdd _) (y ∘ Fin.castAdd _)
+        ∨ sem d (x ∘ Fin.natAdd _) (y ∘ Fin.natAdd _)
 
 /-- The relation a diagram denotes in a region: the complement of the white
 one in the black region, as `alpha.Model.__call__` reads it. -/
@@ -90,26 +184,38 @@ def eval : Region → Diagram S n m → (Fin n → X) → (Fin m → X) → Prop
   | .white, c, x, y => sem M c x y
   | .black, c, x, y => ¬ sem M c x y
 
+@[simp] theorem sem_gen (r : Region) (g : Generator S) (x y) :
+    sem M (gen r g) x y ↔ r.read (g.sem M x y) := Iff.rfl
 @[simp] theorem sem_box (R : S.Rel) (x y) : sem M (box R) x y ↔ M.rel R x y := Iff.rfl
-@[simp] theorem sem_id (n : ℕ) (x y : Fin n → X) : sem M (id n) x y ↔ y = x := Iff.rfl
-@[simp] theorem sem_comp {n k m} (c : Diagram S n k) (d : Diagram S k m) (x y) :
+@[simp] theorem sem_comp (c : Diagram S n k) (d : Diagram S k m) (x y) :
     sem M (comp c d) x y ↔ ∃ z, sem M c x z ∧ sem M d z y := Iff.rfl
-@[simp] theorem sem_tensor {n m n' m'} (c : Diagram S n m) (d : Diagram S n' m') (x y) :
+@[simp] theorem sem_rs (c : Diagram S n k) (d : Diagram S k m) (x y) :
+    sem M (rs c d) x y ↔ ∀ z, sem M c x z ∨ sem M d z y := Iff.rfl
+@[simp] theorem sem_tensor (c : Diagram S n m) (d : Diagram S n' m') (x y) :
     sem M (tensor c d) x y ↔ sem M c (x ∘ Fin.castAdd _) (y ∘ Fin.castAdd _)
       ∧ sem M d (x ∘ Fin.natAdd _) (y ∘ Fin.natAdd _) := Iff.rfl
-@[simp] theorem sem_cut {n m} (c : Diagram S n m) (x y) :
-    sem M (cut c) x y ↔ ¬ sem M c x y := Iff.rfl
-@[simp] theorem sem_spider (a b n : ℕ) (x y) :
-    sem M (spider a b n : Diagram S _ _) x y
-      ↔ ∃ z : Fin n → X, (∀ p, x p = z (Fin.modNat p)) ∧ ∀ q, y q = z (Fin.modNat q) :=
-  Iff.rfl
-@[simp] theorem sem_swap (n m : ℕ) (x y) :
-    sem M (swap n m : Diagram S _ _) x y
-      ↔ y = Fin.append (x ∘ Fin.natAdd n) (x ∘ Fin.castAdd m) := Iff.rfl
+@[simp] theorem sem_par (c : Diagram S n m) (d : Diagram S n' m') (x y) :
+    sem M (par c d) x y ↔ sem M c (x ∘ Fin.castAdd _) (y ∘ Fin.castAdd _)
+      ∨ sem M d (x ∘ Fin.natAdd _) (y ∘ Fin.natAdd _) := Iff.rfl
 
-@[simp] theorem eval_white {n m} (c : Diagram S n m) (x y) :
+/-- A tensor along the equations of its numbers of wires. -/
+theorem sem_prod_white (c : Diagram S n m) (d : Diagram S n' m') (hn : N = n + n')
+    (hm : M' = m + m') (x y) :
+    sem M (prod .white c d hn hm) x y
+      ↔ sem M c (x ∘ Fin.cast hn.symm ∘ Fin.castAdd _) (y ∘ Fin.cast hm.symm ∘ Fin.castAdd _)
+        ∧ sem M d (x ∘ Fin.cast hn.symm ∘ Fin.natAdd _) (y ∘ Fin.cast hm.symm ∘ Fin.natAdd _) := by
+  subst hn hm; rfl
+
+theorem sem_prod_black (c : Diagram S n m) (d : Diagram S n' m') (hn : N = n + n')
+    (hm : M' = m + m') (x y) :
+    sem M (prod .black c d hn hm) x y
+      ↔ sem M c (x ∘ Fin.cast hn.symm ∘ Fin.castAdd _) (y ∘ Fin.cast hm.symm ∘ Fin.castAdd _)
+        ∨ sem M d (x ∘ Fin.cast hn.symm ∘ Fin.natAdd _) (y ∘ Fin.cast hm.symm ∘ Fin.natAdd _) := by
+  subst hn hm; rfl
+
+@[simp] theorem eval_white (c : Diagram S n m) (x y) :
     eval M .white c x y ↔ sem M c x y := Iff.rfl
-@[simp] theorem eval_black {n m} (c : Diagram S n m) (x y) :
+@[simp] theorem eval_black (c : Diagram S n m) (x y) :
     eval M .black c x y ↔ ¬ sem M c x y := Iff.rfl
 
 /-- A diagram along equal numbers of wires. -/
@@ -122,173 +228,125 @@ def cast {n m n' m' : ℕ} (h : n = n') (h' : m = m') (c : Diagram S n m) :
   subst h h'
   rfl
 
-/-- The complement of a diagram, its cut, or `c` when it is the cut of `c`,
-so that the diagram of a formula has no double cut its connectives make:
-`alpha.complement`. -/
-def complement : {n m : ℕ} → Diagram S n m → Diagram S n m
-  | _, _, cut c => c
-  | _, _, c => cut c
+/-! ## The photographic negative, the mirror image and the linear adjoint -/
 
-@[simp] theorem sem_complement {n m} (c : Diagram S n m) (x y) :
-    sem M (complement c) x y ↔ ¬ sem M c x y := by
-  cases c <;> simp [complement]
+/-- The photographic negative of a diagram, every colour swapped: a cut of
+`discopy.peirce.beta`, the complement. -/
+def cut : {n m : ℕ} → Diagram S n m → Diagram S n m
+  | _, _, gen r g => gen r.negative g
+  | _, _, seq r c d => seq r.negative (cut c) (cut d)
+  | _, _, prod r c d hn hm => prod r.negative (cut c) (cut d) hn hm
 
-/-- The spider with one leg in and none out on `n` wires, which discards
-them. -/
-def discard (n : ℕ) : Diagram S n 0 :=
-  (spider 1 0 n).cast (Nat.one_mul n) (Nat.zero_mul n)
+/-- The mirror image of a generator. -/
+def genDagger (r : Region) : (g : Generator S) → Diagram S g.cod g.dom
+  | .box R => gen r (.cobox R)
+  | .cobox R => gen r (.box R)
+  | .copy => gen r .merge
+  | .discard => gen r .start
+  | .merge => gen r .copy
+  | .start => gen r .discard
+  | .empty => gen r .empty
+  | .wire => gen r .wire
+  | .swap => gen r .swap
 
-/-- The spider with one leg in and two out on `n` wires, which copies them:
-`frobenius.Diagram.spiders(1, 2, typ)`. -/
-def copy (n : ℕ) : Diagram S n (n + n) :=
-  (spider 1 2 n).cast (Nat.one_mul n) (Nat.two_mul n)
+/-- The mirror image of a diagram, the converse relation. -/
+def dagger : {n m : ℕ} → Diagram S n m → Diagram S m n
+  | _, _, gen r g => genDagger r g
+  | _, _, seq r c d => seq r (dagger d) (dagger c)
+  | _, _, prod r c d hn hm => prod r (dagger c) (dagger d) hm hn
 
-/-- The spider with no leg in and one out on one wire, a line of identity
-out of nothing. -/
-def start : Diagram S 0 1 :=
-  (spider 0 1 1).cast (Nat.zero_mul 1) (Nat.one_mul 1)
+/-- The linear adjoint of a diagram, the mirror image of its photographic
+negative: `beta.linear_adjoint`. -/
+def ladj (c : Diagram S n m) : Diagram S m n := cut (dagger c)
 
-/-- The spider with two legs in and none out on `n` wires, the cup. -/
-def cup (n : ℕ) : Diagram S (n + n) 0 :=
-  (spider 2 0 n).cast (Nat.two_mul n) (Nat.zero_mul n)
+@[simp] theorem cut_gen (r : Region) (g : Generator S) : cut (gen r g) = gen r.negative g := rfl
+@[simp] theorem cut_seq (r : Region) (c : Diagram S n k) (d : Diagram S k m) :
+    cut (seq r c d) = seq r.negative (cut c) (cut d) := rfl
+@[simp] theorem cut_prod (r : Region) (c : Diagram S n m) (d : Diagram S n' m')
+    (hn : N = n + n') (hm : M' = m + m') :
+    cut (prod r c d hn hm) = prod r.negative (cut c) (cut d) hn hm := rfl
+@[simp] theorem dagger_seq (r : Region) (c : Diagram S n k) (d : Diagram S k m) :
+    dagger (seq r c d) = seq r (dagger d) (dagger c) := rfl
+@[simp] theorem dagger_prod (r : Region) (c : Diagram S n m) (d : Diagram S n' m')
+    (hn : N = n + n') (hm : M' = m + m') :
+    dagger (prod r c d hn hm) = prod r (dagger c) (dagger d) hm hn := rfl
 
-/-- The spider with no leg in and two out on `n` wires, the cap. -/
-def cap (n : ℕ) : Diagram S 0 (n + n) :=
-  (spider 0 2 n).cast (Nat.zero_mul n) (Nat.two_mul n)
+/-- A double cut is no cut. -/
+@[simp] theorem cut_cut (c : Diagram S n m) : cut (cut c) = c := by
+  induction c <;> simp_all
 
-@[simp] theorem append_addNat {α : Sort*} {n : ℕ} (u v : Fin n → α) (i : Fin n) :
-    Fin.append u v (i.addNat n) = v i := by
-  simpa using Fin.append_right u v i
+@[simp] theorem dagger_genDagger (r : Region) (g : Generator S) :
+    dagger (genDagger r g) = gen r g := by
+  cases g <;> rfl
 
-@[simp] theorem castAdd_one {n : ℕ} (i : Fin n) : Fin.castAdd 1 i = i.castSucc := rfl
+@[simp] theorem dagger_dagger (c : Diagram S n m) : dagger (dagger c) = c := by
+  induction c with
+  | gen r g => exact dagger_genDagger r g
+  | seq r c d ihc ihd => simp [ihc, ihd]
+  | prod r c d hn hm ihc ihd => simp [ihc, ihd]
 
-@[simp] theorem natAdd_zero_eq_last (m : ℕ) : Fin.natAdd m (0 : Fin 1) = Fin.last m := rfl
+theorem cut_genDagger (r : Region) (g : Generator S) :
+    cut (genDagger r g) = genDagger r.negative g := by
+  cases g <;> rfl
 
-theorem modNat_one {n : ℕ} (p : Fin (1 * n)) :
-    Fin.modNat p = Fin.cast (Nat.one_mul n) p := by
-  ext; simp [Nat.mod_eq_of_lt (by simpa using p.isLt)]
+theorem dagger_cut (c : Diagram S n m) : dagger (cut c) = cut (dagger c) := by
+  induction c with
+  | gen r g => exact (cut_genDagger r g).symm
+  | seq r c d ihc ihd => simp [ihc, ihd]
+  | prod r c d hn hm ihc ihd => simp [ihc, ihd]
 
-@[simp] theorem modNat_two_castAdd {n : ℕ} (i : Fin n) :
-    Fin.modNat (Fin.cast (Nat.two_mul n).symm (Fin.castAdd n i)) = i := by
-  ext; simp [Nat.mod_eq_of_lt i.isLt]
+@[simp] theorem ladj_ladj (c : Diagram S n m) : ladj (ladj c) = c := by
+  simp [ladj, dagger_cut]
 
-@[simp] theorem modNat_two_addNat {n : ℕ} (i : Fin n) :
-    Fin.modNat (Fin.cast (Nat.two_mul n).symm (i.addNat n)) = i := by
-  ext; simp [Nat.mod_eq_of_lt i.isLt]
+theorem ladj_seq (r : Region) (c : Diagram S n k) (d : Diagram S k m) :
+    ladj (seq r c d) = seq r.negative (ladj d) (ladj c) := rfl
 
-/-- There is no wire in `0 * n`. -/
-def elim_zero_mul {n : ℕ} {α : Sort*} (q : Fin (0 * n)) : α :=
-  (Nat.not_lt_zero q.val (by simpa using q.isLt)).elim
+theorem ladj_prod (r : Region) (c : Diagram S n m) (d : Diagram S n' m')
+    (hn : N = n + n') (hm : M' = m + m') :
+    ladj (prod r c d hn hm) = prod r.negative (ladj c) (ladj d) hm hn := rfl
 
-/-- The two halves of a tuple of `2 * n`, read as `n + n`. -/
-theorem forall_two_mul {n : ℕ} {P : Fin (2 * n) → Prop} :
-    (∀ q, P q) ↔ ∀ k : Fin (n + n), P (Fin.cast (Nat.two_mul n).symm k) :=
-  ⟨fun h k => h _, fun h q => by simpa using h (Fin.cast (Nat.two_mul n) q)⟩
+theorem cut_ladj (c : Diagram S n m) : cut (ladj c) = dagger c := by simp [ladj]
 
-@[simp] theorem sem_discard (n : ℕ) (x y) : sem M (discard n : Diagram S _ _) x y := by
-  simp only [discard, sem_cast, sem_spider]
-  exact ⟨x, fun p => by simp [modNat_one], fun q => elim_zero_mul q⟩
+theorem dagger_ladj (c : Diagram S n m) : dagger (ladj c) = cut c := by
+  simp [ladj, dagger_cut]
 
-theorem sem_copy (n : ℕ) (x : Fin n → X) (y) :
-    sem M (copy n : Diagram S _ _) x y ↔ y = Fin.append x x := by
-  simp only [copy, sem_cast, sem_spider, Function.comp_apply, forall_two_mul,
-    Fin.cast_cast, Fin.cast_eq_self]
-  constructor
-  · rintro ⟨z, hx, hy⟩
-    have hz : z = x := funext fun i => by
-      simpa [modNat_one] using (hx (Fin.cast (Nat.one_mul n).symm i)).symm
-    subst hz
-    funext k
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) k
-    · simpa using hy (Fin.castAdd n i)
-    · simpa using hy (Fin.natAdd n i)
-  · rintro rfl
-    refine ⟨x, fun p => by simp [modNat_one], fun k => ?_⟩
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) k <;> simp
+/-- A cut denotes the complement. -/
+@[simp] theorem sem_cut (c : Diagram S n m) (x y) : sem M (cut c) x y ↔ ¬ sem M c x y := by
+  induction c with
+  | gen r g => exact Region.read_negative r _
+  | seq r c d ihc ihd =>
+    cases r
+    · simp only [cut, Region.negative, sem, ihc, ihd, not_exists, not_and_or]
+    · simp only [cut, Region.negative, sem, ihc, ihd, not_forall, not_or]
+  | prod r c d hn hm ihc ihd =>
+    subst hn hm
+    cases r
+    · simp only [cut, Region.negative, sem, ihc, ihd, not_and_or]
+    · simp only [cut, Region.negative, sem, ihc, ihd, not_or]
 
-@[simp] theorem sem_start (x : Fin 0 → X) (y : Fin 1 → X) :
-    sem M (start : Diagram S _ _) x y := by
-  simp only [start, sem_cast, sem_spider]
-  exact ⟨y, fun p => elim_zero_mul p, fun q => by simp [modNat_one]⟩
+theorem sem_genDagger (r : Region) (g : Generator S) (x y) :
+    sem M (genDagger r g) y x ↔ sem M (gen r g) x y := by
+  cases g <;> first
+    | exact Iff.rfl
+    | (cases r <;> simp [genDagger, Generator.sem, eq_comm, and_comm])
 
-theorem sem_cup (n : ℕ) (x : Fin (n + n) → X) (y) :
-    sem M (cup n : Diagram S _ _) x y ↔ x ∘ Fin.castAdd n = x ∘ Fin.natAdd n := by
-  simp only [cup, sem_cast, sem_spider, Function.comp_apply, forall_two_mul,
-    Fin.cast_cast, Fin.cast_eq_self]
-  constructor
-  · rintro ⟨z, hx, -⟩
-    funext i
-    have h₁ := hx (Fin.castAdd n i)
-    have h₂ := hx (Fin.natAdd n i)
-    simp only [modNat_two_castAdd, Fin.natAdd_eq_addNat, modNat_two_addNat] at h₁ h₂
-    simp [h₁, h₂]
-  · intro h
-    refine ⟨x ∘ Fin.castAdd n, fun k => ?_, fun q => elim_zero_mul q⟩
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) k
-    · simp
-    · simpa using (congrFun h i).symm
+/-- A mirror image denotes the converse. -/
+@[simp] theorem sem_dagger (c : Diagram S n m) (x y) : sem M (dagger c) y x ↔ sem M c x y := by
+  induction c with
+  | gen r g => exact sem_genDagger M r g x y
+  | seq r c d ihc ihd =>
+    cases r
+    · simp only [dagger, sem, ihc, ihd]
+      exact ⟨fun ⟨z, h₁, h₂⟩ => ⟨z, h₂, h₁⟩, fun ⟨z, h₁, h₂⟩ => ⟨z, h₂, h₁⟩⟩
+    · simp only [dagger, sem, ihc, ihd]
+      exact forall_congr' fun z => or_comm
+  | prod r c d hn hm ihc ihd =>
+    subst hn hm
+    cases r <;> simp only [dagger, sem, ihc, ihd]
 
-theorem sem_cap (n : ℕ) (x : Fin 0 → X) (y : Fin (n + n) → X) :
-    sem M (cap n : Diagram S _ _) x y ↔ y ∘ Fin.castAdd n = y ∘ Fin.natAdd n := by
-  simp only [cap, sem_cast, sem_spider, Function.comp_apply, forall_two_mul,
-    Fin.cast_cast, Fin.cast_eq_self]
-  constructor
-  · rintro ⟨z, -, hy⟩
-    funext i
-    have h₁ := hy (Fin.castAdd n i)
-    have h₂ := hy (Fin.natAdd n i)
-    simp only [modNat_two_castAdd, Fin.natAdd_eq_addNat, modNat_two_addNat] at h₁ h₂
-    simp [h₁, h₂]
-  · intro h
-    refine ⟨y ∘ Fin.castAdd n, fun p => elim_zero_mul p, fun k => ?_⟩
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) k
-    · simp
-    · simpa using (congrFun h i).symm
-
-/-- The wire `i` of `n`, every other one discarded. -/
-def proj : {n : ℕ} → Fin n → Diagram S n 1
-  | n + 1, i =>
-      if h : i = Fin.last n then tensor (discard n) (id 1)
-      else tensor (proj (i.castPred h)) (discard 1)
-
-@[simp] theorem sem_proj {n : ℕ} (i : Fin n) (x : Fin n → X) (y : Fin 1 → X) :
-    sem M (proj i : Diagram S _ _) x y ↔ y 0 = x i := by
-  induction n generalizing y with
-  | zero => exact i.elim0
-  | succ n ih =>
-    unfold proj
-    split_ifs with h
-    · subst h
-      simp only [sem_tensor, sem_discard, sem_id, true_and]
-      constructor
-      · intro hy; simpa using congrFun hy 0
-      · intro hy; funext j; rw [Fin.fin_one_eq_zero j]; simpa using hy
-    · simp only [sem_tensor, sem_discard, and_true]
-      rw [ih]
-      simp
-
-/-- The wires `f 0, …, f (m - 1)` of `n`, each copied as many times as it is
-named and discarded if it is not: `beta.Formula.wiring`, built here one
-output at a time. -/
-def select {n : ℕ} : {m : ℕ} → (Fin m → Fin n) → Diagram S n m
-  | 0, _ => discard n
-  | _ + 1, f => comp (copy n) (tensor (select (f ∘ Fin.castSucc)) (proj (f (Fin.last _))))
-
-@[simp] theorem sem_select {n m : ℕ} (f : Fin m → Fin n) (x : Fin n → X) (y : Fin m → X) :
-    sem M (select f : Diagram S _ _) x y ↔ y = x ∘ f := by
-  induction m with
-  | zero => simp only [select, sem_discard, true_iff]; funext i; exact i.elim0
-  | succ m ih =>
-    simp only [select, sem_comp, sem_copy, sem_tensor, ih, sem_proj, exists_eq_left,
-      Function.comp_def, Fin.append_left, Fin.append_right]
-    constructor
-    · rintro ⟨h₁, h₂⟩
-      funext i
-      refine Fin.lastCases ?_ (fun j => ?_) i
-      · simpa using h₂
-      · simpa using congrFun h₁ j
-    · rintro rfl
-      exact ⟨rfl, by simp⟩
+/-- A linear adjoint denotes the complement of the converse. -/
+theorem sem_ladj (c : Diagram S n m) (x y) : sem M (ladj c) y x ↔ ¬ sem M c x y := by
+  simp [ladj]
 
 end Diagram
 
