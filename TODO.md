@@ -5,5 +5,5 @@
 > 3. discopy/tensor.py:1379 [P3] Removing this `# ty: ignore` may re-expose an `invalid-argument-type` warning. Please confirm with `ty check` that the warning is gone, or restore the ignore.
 
 - [x] docs/_ext/typehints.py:55 bind a plain `import a.b` to `a`
-- [ ] changelog.d fragment: from 2,220 to 35
+- [x] changelog.d fragment: from 2,220 to 35
 - [ ] discopy/tensor.py:1379 confirm the ignore is unused
