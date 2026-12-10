@@ -79,3 +79,20 @@ def test_dict_functor_into_drawing_draws_bubbles():
     F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
                 cod=Drawing)
     assert F(f.bubble()) == f.bubble().to_drawing()
+
+
+def test_trees_of_rewrites_of_every_dimension():
+    """ A rewrite reads back from its tree and from JSON in every dimension:
+    the step in each hole is written as its tree, see next#856. """
+    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import dumps, from_tree, loads
+    X = Ty("X")
+    s0, s1, f = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty()), Box("f", X, X)
+    left = Interchange(s0, s1, left=True)
+    eh = Step("eh", left, Interchange(s0, s1))
+    up = Step("up", eh, eh >> eh.dagger() >> eh)
+    for cell in (left.whisker(left=f) @ X, left >> left.dagger(),
+                 eh.whisker(left=f) @ eh, eh.bubble(), up.whisker(left=X)):
+        for back in (from_tree(cell.to_tree()), loads(dumps(cell))):
+            assert type(back) is type(cell) and back == cell

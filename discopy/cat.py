@@ -1345,13 +1345,18 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         The tree of a box: its :meth:`fields`, each a tree in turn when it
         has one, but those equal to their default in the constructor of the
-        box or of a base, the nearest first.
+        box or of a base, the nearest first. Its ``data`` is written as it
+        is, but for an arrow, e.g. the step in the hole of a rewrite, see
+        :class:`~discopy.rewrite.Layer`, which is written as its tree.
 
         >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
          'dom': {'factory': 'cat.Ob', 'name': 'X'},
          'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
+        >>> g = Box("g", Ob("X"), Ob("Y"), data=f)
+        >>> assert g.to_tree()["data"] == f.to_tree()
+        >>> assert Box.from_tree(g.to_tree()) == g
         """
         defaults = {
             name: param.default for klass in reversed(type(self).__mro__)
@@ -1359,7 +1364,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 klass.__init__).parameters.items()
             if param.default is not param.empty}
         return {"factory": factory_name(type(self))} | {
-            name: value if name == "data" else utils.field_tree(value)
+            name: utils.field_tree(value)
+            if name != "data" or isinstance(value, Arrow) else value
             for name, value in self.fields().items()
             if name not in defaults
             or type(value) is not type(defaults[name])
@@ -1370,10 +1376,12 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Decode a box from its tree, see :meth:`to_tree`. A tree from before
         #560 holds its one arg as :code:`arg`, and a bubble of a tree from
-        before its name was kept has the empty name.
+        before its name was kept has the empty name. A ``data`` with a
+        factory is the tree of an arrow.
         """
         fields = {
-            key: value if key == "data" else utils.field_value(value)
+            key: utils.field_value(value) if key != "data" or (
+                isinstance(value, dict) and "factory" in value) else value
             for key, value in tree.items() if key != "factory"}
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
