@@ -7,7 +7,7 @@
 > Do the work directly in this thread without spawning child threads.
 
 - [x] Model the beta diagrams of discopy.peirce (one sort, the generators of discopy.peirce.beta: boxes, spiders, swaps, cuts, composition, tensor) and their relational semantics, region colour included
-- [WIP] @T-3110e0ef-2026-12-10 10:32 Model the first-order formulae of discopy.peirce.beta (Top, Bottom, Not, And, Or, Implies, Iff, Eq, Forall, Exists, atoms) and their semantics
+- [x] Model the first-order formulae of discopy.peirce.beta (Top, Bottom, Not, And, Or, Implies, Iff, Eq, Forall, Exists, atoms) and their semantics
 - [WIP] @T-3110e0ef-2026-12-10 10:32 Translate beta diagrams to formulae (to_formula) and formulae to diagrams (to_diagram), and prove both preserve the semantics, so that each round trip is the identity up to semantics
 - [ ] Model alpha diagrams and propositional formulae as discopy.peirce.alpha computes them, prove to_diagram(to_formula d) = d for a white diagram and the semantic equivalences
 - [ ] Translate formulae to and from Mathlib's FirstOrder.Language.BoundedFormula, prove Realize agrees both ways and that Mathlib -> DisCoPy -> Mathlib is the identity
