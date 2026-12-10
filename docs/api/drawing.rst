@@ -13,3 +13,4 @@ drawing
     widget
     nicer
     optimiser
+    polygon

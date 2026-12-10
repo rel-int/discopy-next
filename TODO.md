@@ -1,0 +1,10 @@
+> can we package this into discopy.drawing?
+
+Following the drawing spec of @user_01M7T5GQRECSPJCKP791K3757G, quoted on rel-int/bio#78: one strand along the backbone, cups for the pairs, regions coloured by their number of adjacent boxes, all edges the same length.
+
+- [x] `discopy.drawing.polygon`: `to_polygons` of a closed planar diagram, every wire of length one, every bounded region a regular polygon, read from `optimiser.PlanarMap`
+- [x] doctest with drawing baseline, test of unit edges and right angles, changelog fragment
+- [ ] decide: regular polygons, or equal lengths only with the angles left to an optimiser
+- [ ] decide: whether the outside region is coloured
+- [ ] overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
+- [ ] bio#78: compile with the trace and call `to_polygons` instead of its own layout
