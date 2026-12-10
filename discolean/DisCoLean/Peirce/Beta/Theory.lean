@@ -30,8 +30,7 @@ theorem le_def {I J : Theory S} :
     I ≤ J ↔ ∀ ⦃n m : ℕ⦄ ⦃c d : Diagram S n m⦄, I c d → J c d := Iff.rfl
 
 /-- A theory with one more axiom, `a ≲ b`. -/
-inductive adjoin (I : Theory S) {n₀ m₀ : ℕ} (a b : Diagram S n₀ m₀) :
-    ∀ ⦃n m : ℕ⦄, Diagram S n m → Diagram S n m → Prop
+inductive adjoin (I : Theory S) {n₀ m₀ : ℕ} (a b : Diagram S n₀ m₀) : Theory S
   | old {n m : ℕ} {c d : Diagram S n m} : I c d → adjoin I a b c d
   | new : adjoin I a b a b
 

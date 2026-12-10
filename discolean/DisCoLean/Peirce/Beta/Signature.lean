@@ -175,7 +175,7 @@ theorem Inequation.map {c d : Diagram S n m} (h : Inequation c d) :
 end Diagram
 
 /-- The image of a theory: the images of its axioms. -/
-inductive Theory.map (I : Theory S) : ∀ ⦃n m : ℕ⦄, Diagram S' n m → Diagram S' n m → Prop
+inductive Theory.map (I : Theory S) : Theory S'
   | intro {n m : ℕ} {c d : Diagram S n m} : I c d → Theory.map I (c.map ι) (d.map ι)
 
 namespace Diagram
