@@ -211,6 +211,8 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         The caption above each diagram, drawn above its frames too when
         :code:`tween > 1`, in a band of every frame, see
         :data:`discopy.config.DRAWING_DEFAULT`.
+    caption : str, optional
+        The caption of every diagram, when no :code:`captions` are given.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
     """
@@ -221,8 +223,9 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
     steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
-    captions = params.pop("captions", None)
-    captions = [None] * len(steps) if captions is None else list(captions)
+    caption, captions = params.pop("caption", None), params.pop(
+        "captions", None)
+    captions = [caption] * len(steps) if captions is None else list(captions)
     if len(captions) != len(steps):
         raise ValueError(
             f"Expected {len(steps)} captions, got {len(captions)}.")
