@@ -178,6 +178,9 @@ PRISM_BRAID_NATURALITY = (
 NO_SWAP = "{} is not symmetric, it has no swaps."
 NOT_BALANCED_TRACED = "{} is not a balanced traced category."
 NOT_SYMMETRIC_CATEGORY = "{} is not a symmetric category."
+NOT_INDEXING = "Expected a functor into cat.Functor, got {} instead."
+NO_INDEXING = (
+    "A Grothendieck category needs an indexing functor, use Grothendieck(F).")
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (

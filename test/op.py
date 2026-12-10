@@ -58,3 +58,16 @@ def test_not_a_category():
         op.Op(42)
     with raises(TypeError):
         op.opposite(42)
+
+
+def test_equation_quotient():
+    from discopy.python import Function
+    OpFn = op.Category[Function]
+    f = Function(lambda x: x + 1, int, int)
+    g = Function(lambda x: 1 + x, int, int)
+    h = Function(lambda x: x + 2, int, int)
+    k = Function(lambda x: x + 1, int, object)
+    assert OpFn.Equation(OpFn(f), OpFn(g))
+    assert not OpFn.Equation(OpFn(f), OpFn(h))
+    assert not OpFn.Equation(OpFn(f), OpFn(k))
+
