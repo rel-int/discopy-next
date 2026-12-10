@@ -133,7 +133,8 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, Nat, TracedCategory)
+    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    TracedCategory)
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -1832,7 +1833,7 @@ which JSON cannot hold.
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
-        if type(self) is Functor and self.dom is not Arrow\
+        if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
                 and not isinstance(self.ar_map.mapping, Mapping)\
                 and isinstance(other, self.dom):
             return self.ar_map[other]
