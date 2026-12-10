@@ -43,6 +43,7 @@ Summary
     Rewrite
     Layer
     Step
+    Functor
 
 Example
 -------
@@ -191,18 +192,16 @@ class Layer[category](cat.Box, TestableGeneric):
 
     def fill(self, side) -> monoidal.Diagram | Rewrite:
         """
-        The context with each hole replaced by ``side`` of its step. When the
-        context is a rewrite, i.e. the layer is a cell of dimension four or
-        more, this is :meth:`Rewrite.substitute`.
+        The context with each hole replaced by ``side`` of its step: the
+        image of the context by its ``Functor``, a
+        :class:`~discopy.monoidal.Functor` when it is a diagram and a
+        :class:`Functor` of rewrites when it is a rewrite, i.e. when the
+        layer is a cell of dimension four or more.
 
         Parameters:
             side : The function from a step to the diagram in its hole, or
                 to the rewrite when the context is a rewrite.
         """
-        if isinstance(self.context, Rewrite):
-            return self.context.substitute(
-                lambda step: side(step.data)
-                if isinstance(step.data, Step) else step)
         factory_ = self.context.ar
         return self.context.Functor(
             ob_map=lambda x: x, ar_map=lambda box: side(box.data)
@@ -236,21 +235,6 @@ class Layer[category](cat.Box, TestableGeneric):
         functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                           dom=self.context.ar, cod=Drawing)
         return functor(self.context)
-
-    def to_tree(self) -> dict:
-        """
-        Not implemented: a rewrite has no tree yet, see
-        `next#856 <https://github.com/rel-int/discopy-next/issues/856>`_, so
-        that none is written that does not decode.
-
-        >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> X = Ty("X")
-        >>> Interchange(Box("f", X, X), Box("g", X, X)).to_tree()
-        Traceback (most recent call last):
-        ...
-        NotImplementedError: Interchange[monoidal.Diagram] has no tree yet.
-        """
-        raise NotImplementedError(messages.NO_TREE.format(type(self).__name__))
 
     def dagger(self) -> Layer:
         """ The layer in the same context, with each step reversed. """
@@ -475,43 +459,6 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         return steps[0] if len(steps) == 1 and layer.context == steps[0].hole\
             else layer
 
-    def substitute(self, image: Callable[[Step], Rewrite]) -> Rewrite:
-        """
-        The rewrite with each step replaced by its ``image``, a rewrite
-        parallel to it: each layer becomes as many layers as the longest
-        image of its steps, the ``k``-th with each step replaced by the
-        ``k``-th layer of its image, or by the codomain of that image once
-        it is done. A step that is its own image stays, a step whose image
-        is an identity is done at once, and a layer whose steps all are goes.
-
-        This is how the layer of a rewrite of rewrites fills its holes, see
-        :meth:`Layer.fill`, so that the same code gives every dimension.
-
-        Parameters:
-            image : The function from a step to the rewrite replacing it.
-
-        Example
-        -------
-        >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-        >>> step = Interchange(s0, s1, left=True)
-        >>> loop = step >> Interchange(s1, s0, left=True)
-        >>> twice = step.substitute(lambda _: loop >> loop.dagger() >> step)
-        >>> assert (twice.dom, twice.cod) == (step.dom, step.cod)
-        >>> assert len(twice.inside) == 5
-        >>> assert step.substitute(lambda step: step).inside == step.inside
-        """
-        inside = []
-        for layer in self.inside:
-            images = {step: image(step) for step in layer.steps}
-            for k in range(max(
-                    (len(rewrite.inside) for rewrite in images.values()),
-                    default=1)):
-                inside.append(type(layer)(layer.fill(
-                    lambda step, k=k: images[step].inside[k].context
-                    if k < len(images[step].inside) else images[step].cod)))
-        return self.ar(tuple(inside), self.dom, self.cod)
-
     def whisker(self, above=None, below=None, left=None, right=None
                 ) -> Rewrite:
         """
@@ -735,6 +682,64 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         return to_gif(*frames, **params)
 
 
+@Rewrite.extend
+class Functor(cat.Functor):
+    """
+    A functor of rewrites, from the rewrites ``dom`` to the rewrites ``cod``,
+    sends each step to a rewrite parallel to it, its image by ``ar_map``,
+    and is the identity on the diagrams around the steps: a step that
+    ``ar_map`` does not name is its own image. The image of a layer is as
+    many layers as the longest image of its steps, the ``k``-th with each
+    step replaced by the ``k``-th layer of its image, or by the codomain of
+    that image once it is done, so that a step whose image is an identity
+    is done at once and the steps of a layer stay in parallel.
+
+    This is how a layer of a rewrite of rewrites fills its holes, see
+    :meth:`Layer.fill`, as a monoidal functor fills those of a layer of
+    diagrams, so that the same code gives every dimension.
+
+    Parameters:
+        ob_map : The map on diagrams, the identity by default.
+        ar_map : The map from steps to rewrites parallel to them.
+        dom : The rewrites the functor maps.
+        cod : The rewrites it maps them to.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> step = Interchange(s0, s1, left=True)
+    >>> loop = step >> Interchange(s1, s0, left=True)
+    >>> F = Functor(ar_map={step: loop >> loop.dagger() >> step},
+    ...             dom=Rewrite, cod=Rewrite)
+    >>> assert (F(step).dom, F(step).cod) == (step.dom, step.cod)
+    >>> assert len(F(step).inside) == 5 and F(loop.dagger()) == loop.dagger()
+    """
+    dom = cod = Rewrite
+
+    def __init__(self, ob_map=None, ar_map=None, dom=None, cod=None):
+        super().__init__(ob_map or (lambda x: x), ar_map, dom, cod)
+
+    def default(self, generator: Step) -> Step:
+        """ A step that ``ar_map`` does not name is its own image. """
+        return generator
+
+    def __call__(self, other):
+        if isinstance(other, Layer):
+            images = {step: self.image(step) for step in other.steps}
+            length = max(
+                (len(rewrite.inside) for rewrite in images.values()),
+                default=1)
+            return self.cod(tuple(type(other)(other.fill(
+                lambda step, k=k: images[step].inside[k].context
+                if k < len(images[step].inside) else images[step].cod))
+                for k in range(length)), self(other.dom), self(other.cod))
+        if isinstance(other, self.dom):
+            return self.cod.id(self(other.dom)).then(
+                *map(self, other.inside))
+        return self.ob_map[other]
+
+
 class Step[category](cat.Box, Rewrite):
     """
     A step is a generating rewrite from a diagram ``dom`` to a diagram
@@ -802,8 +807,6 @@ h: X -> X @ X instead.
             str(self), self.dom.dom, self.dom.cod, data=self)
         Rewrite.__init__(self, (Layer[self.category](self.hole), ),
                          self.dom, self.cod, _scan=False)
-
-    to_tree = Layer.to_tree
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
