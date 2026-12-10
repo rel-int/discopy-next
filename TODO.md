@@ -4,7 +4,7 @@
 >
 > Note that toumix is concurrently pushing work splitting `beta` into two categories (`Assertion` and `Denial`), so keep the `beta` changes clean and easy to rebase if needed.
 
-- [WIP] @T-01a25f19-2026-12-10 09:04 Support qualified factory names for secondary categories in one module (`discopy/utils.py`, `discopy/testable.py`)
+- [x] Support qualified factory names for secondary categories in one module (`discopy/utils.py`, `discopy/testable.py`)
 - [ ] Add propositional `Formula`, `Prop`, `Connective` to `discopy/peirce/alpha.py` and keep `alpha.Model` propositional
 - [ ] Move `Sort`, `Exp`, `Syntax`, `Formula`, `Graph`, quantifiers, equality, and higher-order `Model` methods into `discopy/peirce/beta.py`
 - [ ] Remove `discopy/peirce/formula.py` and update `discopy/peirce/__init__.py`, `docs/api/peirce.rst`, `discopy/montague/__init__.py`, and tests
