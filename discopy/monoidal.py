@@ -3511,6 +3511,10 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             if attr in vars(self) and not same(expected, value):
                 result[attr] = value
             vars(box)[attr] = value
+        for attr in ("draw_as_frame", "draw_as_square", "draw_vertically")\
+                if self.args else ():
+            if not same(getattr(box, attr), getattr(self, attr)):
+                result[attr] = getattr(self, attr)
         return result
 
     def __repr__(self):
