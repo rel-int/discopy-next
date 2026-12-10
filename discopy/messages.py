@@ -6,16 +6,23 @@ discopy error messages.
 
 TYPE_ERROR = "Expected {}, got {} instead."
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
-NO_COMPOSITE = (
-    "{} composes with no functor but the identity, as its maps do not "
-    "determine it: apply them in turn instead, i.e. E(D(f)) rather than "
-    "(D >> E)(f).")
 NOT_PARALLEL = "Expected parallel arrows, got {} and {} instead."
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
+NO_FIXED_POINT = (
+    "No fixed point from {}: the iterates cycle every {} steps.")
+NOT_REFLEXIVE = (
+    "No fixed point from {}: the iterate {!r} is not equal to itself.")
+NO_OUTPUT = "No output from {}: the loop feeds {} back forever."
+SEEDED_TRACE = (
+    "A trace of Python functions iterates from the default values of its "
+    "memory, so its fixed point depends on where it starts and may not "
+    "exist: a morphism does not slide around it, tracing a tensor one "
+    "factor at a time restarts the inner iteration, and iterates that cycle "
+    "raise Divergence, see rel-int/discopy-next#1001.")
 NOT_UNCURRIABLE = "Cannot uncurry {} of the {} objects in the exponent of {}."
 NEGATIVE_STEPS = "Expected a non-negative number of steps, got {} instead."
 UNEQUAL_BOUNDARIES = "Expected boundaries of equal length, got {} and {}."
@@ -131,13 +138,6 @@ ONLY_BIJECTION_INVERSE = (
     "dagger.")
 NOT_ONE_ROW = "Expected one row, got {}."
 NOT_FACTOR = "Cannot factor {} out of {}."
-SEEDED_TRACE = (
-    "A trace of Python functions iterates from the default values of its "
-    "memory, so its fixed point depends on where it starts: a morphism does "
-    "not slide around it, and tracing a tensor one factor at a time restarts "
-    "the inner iteration, see rel-int/discopy-next#1001.")
-NO_FIXED_POINT = (
-    "No fixed point from {}: the iterates cycle every {} steps.")
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
     "from symmetric categories on, and there is no normal form for this "
@@ -193,6 +193,15 @@ NO_BRAID_GROUP = (
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
 NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
+MERGE_IS_A_BOX = (
+    "A merge is a box of the hypergraph of a Markov category that is not a "
+    "hypergraph category, compared on the nose: a spider for both copy and "
+    "merge would prove the Frobenius law.")
+HYPERGRAPH_MARKOV_HAS_NO_DAGGER = (
+    "A hypergraph of a Markov category that is not a hypergraph category "
+    "has no dagger: the dagger of a copy, a spider, is a merge, which it "
+    "keeps as a box.")
 NOT_INVERTIBLE = "{} has no inverse, it is not sqrt(2) ** n times a phase."
 NOT_SYMMETRIC = "{} has no swaps to downgrade this map."
 NOT_MARKOV = "{} has no copy or discard."
@@ -234,10 +243,6 @@ COMARKOV_HAS_NO_DAGGER = (
 NO_SYMMETRIC_CLOSED_TERMS = (
     "A symmetric closed type has no terms yet, see discopy.closed.markov.")
 
-COMPACT_EXPONENTIALS = (
-    "A compact category has left and right exponentials y @ x.l and x.r @ y, "
-    "isomorphic and not equal, which the law takes to be one.")
-
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
     "rigid has no adjoints or curries for the laws to quantify over.")
@@ -250,6 +255,12 @@ STR_SPLITS_LAYERS = (
     "several layers, equal to it only up to interchange.")
 NO_TYPE_PARAMETER = (
     "{} has no type parameter to subscript, declare one as in class C[name].")
+PERMUTATION_NEEDS_DOM = (
+    "{} has no default boundary for a permutation of {} wires: give its "
+    "types, the doms of permutation or the dom of from_permutation.")
+SUBSCRIPTED_SUBCLASS = (
+    "{} subclasses a subscripted class, its type parameters are already "
+    "taken.")
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
@@ -298,28 +309,16 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")
-OPTYX_DELAY = (
-    "The delay of an optyx box with a constructor of its own raises "
-    "(next#804).")
 CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-CHANNEL_DAGGER = (
-    "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810).")
-OPTYX_ROTATE = (
-    "Rotating an optyx box rebuilds it with an is_dagger argument its "
-    "constructor does not take (next#410).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
 OPTYX_HYPERGRAPH_STRING = (
     "The string of an optyx hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
-OPTYX_SPIDER = (
-    "An optyx diagram compares with its spiders as boxes, so the laws of "
-    "spiders, duals and traces fail (next#813).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")

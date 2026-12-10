@@ -46,16 +46,16 @@ from typing import Self, get_origin
 
 from discopy import abc, messages
 from discopy.abc import (
-    AdditiveComarkov, AdditiveTraced, CartesianCategory,
-    ClosedMarkovCategory, NearSemiring, ResiduatedMonoid, RigCategory,
-    TracedCategory)
+    AdditiveCocartesian, AdditiveTraced, CartesianCategory,
+    ClosedMarkovCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
+    NearSemiring, ResiduatedMonoid, RigCategory, TracedCategory)
 from discopy.monoidal import List
 from discopy.testable import Extensional, values
 from discopy.utils import (
     AxiomError, category, factory_name, tuplify,
     untuplify)
 from discopy.python import finset, function
-from discopy.python.function import check
+from discopy.python.function import Divergence, check, fixed_point
 
 Row = function.Ty
 """ A product of Python types, i.e. a list of them. """
@@ -326,47 +326,6 @@ def exponential(typ) -> tuple[Ty, Ty] | None:
     return Ty(*base.__args__), Ty(*exponent)
 
 
-class Divergence(ValueError):
-    """
-    A trace with no fixed point to reach: its iterates cycle, or its memory
-    has no value to start from.
-
-    >>> Function(lambda x: not x, bool, bool).fix()()
-    Traceback (most recent call last):
-    ...
-    discopy.python.rig.Divergence: No fixed point from ((False,), 0): \
-the iterates cycle every 2 steps.
-    """
-
-
-def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
-    """
-    The fixed point of ``step`` reached by iterating it from ``seed``,
-    found by Brent's cycle detection, which compares iterates for equality
-    and never hashes them. It stops on every finite type; on an infinite one
-    it runs as long as the iterates neither repeat nor stop.
-
-    Parameters:
-        step : The function to iterate.
-        seed : The first iterate.
-
-    Raises:
-        Divergence : When the iterates cycle with no fixed point.
-
-    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
-    """
-    power = length = 1
-    tortoise, hare = seed, step(seed)
-    while tortoise != hare:
-        if power == length:
-            tortoise, power, length = hare, 2 * power, 0
-        hare = step(hare)
-        length += 1
-    if length > 1:
-        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
-    return hare
-
-
 @dataclass(frozen=True)
 class Reindexing:
     """
@@ -465,6 +424,17 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
     """
     ob = Ty
 
+    currying_eta_left = ClosedMonoidalCategory.currying_eta_left\
+        .extensionally()
+    currying_eta_right = ClosedMonoidalCategory.currying_eta_right\
+        .extensionally()
+    currying_naturality_left = ClosedMonoidalCategory\
+        .currying_naturality_left.extensionally()
+    currying_naturality_right = ClosedMonoidalCategory\
+        .currying_naturality_right.extensionally()
+    currying_symmetry = ClosedSymmetricCategory.currying_symmetry\
+        .extensionally()
+
     joining = TracedCategory.joining.failing(messages.SEEDED_TRACE)
     trace_iteration_left = TracedCategory.trace_iteration_left.failing(
         messages.SEEDED_TRACE)
@@ -487,56 +457,55 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         return cls.reindex(range(len(dom.inside)), dom, dom)
 
     @classmethod
-    def arguments(cls, dom: Ty) -> tuple[tuple, ...]:
+    def arguments(cls, dom: Ty, sample=None) -> tuple[tuple, ...]:
         """
         The arguments a function on ``dom`` is called with by an
-        extensional equation: the values of a row, with its tag.
+        extensional equation: the values of a row, with its tag, those of a
+        function type the functions ``sample`` gives from its exponent to
+        its base, see :meth:`graph`.
 
         >>> assert Function.arguments(Ty(bool) | Ty(type(None))) == (
         ...     (False, 0), (True, 0), (None, 1))
         """
+        def points(typ):
+            parts = exponential(typ)
+            if parts is None:
+                return values(typ)
+            if sample is None:
+                raise TypeError(messages.NO_VALUES.format(typ))
+            return tuple(sample(*parts[::-1]))
         dom = cls.ob.cast(dom)
         return tuple(
             dom.join(xs, tag) for tag, row in enumerate(dom.inside)
-            for xs in product(*map(cls.sample, row.inside)))
+            for xs in product(*map(points, row.inside)))
 
     @classmethod
-    def sample(cls, typ) -> tuple:
+    def graph(cls, term: Function, sample=None) -> tuple:
         """
-        The values of a type an extensional equation calls functions on:
-        :func:`testable.values <discopy.testable.values>`, and for the
-        exponential of ``base`` by ``exponent`` the constant functions, one
-        for each argument of ``base``.
+        The outputs of a function on the :meth:`arguments` of its domain, in
+        their order, which :meth:`~discopy.testable.Axiom.extensionally`
+        compares: for each, the tag and values of its output, a function
+        among them replaced by its own graph, or ``None`` when the function
+        diverges, see :class:`~discopy.python.function.Divergence`.
 
-        >>> f, g = Function.sample(exp(Ty(bool), Ty(int)).row.inside[0])
-        >>> assert (f(42), g(42)) == (False, True)
-        """
-        parts = exponential(typ)
-        if parts is None:
-            return values(typ)
-        base, _ = parts
-
-        def constant(point):
-            return lambda *_: base.wrap(*base.split(point))
-        return tuple(map(constant, cls.arguments(base)))
-
-    @classmethod
-    def graph(cls, term: Function) -> tuple:
-        """
-        The graph of a function on the arguments of its domain, in their
-        order, which those of a function type do not show since they are
-        functions themselves: for each, the tag and values of its output, a
-        function among them replaced by its own graph, or ``None`` when the
-        function diverges, see :class:`Divergence`.
+        Parameters:
+            term : The function to tabulate.
+            sample : The functions to call ``term`` on, for each function
+                type of its domain, by its exponent and its base.
 
         >>> f = Function(lambda x: lambda y: x, bool, exp(Ty(bool), Ty(bool)))
         >>> assert Function.graph(f) == (
         ...     (0, (((0, (False, )), (0, (False, ))), )),
         ...     (0, (((0, (True, )), (0, (True, ))), )))
+        >>> ev = Function.ev(Ty(bool), Ty(bool))
+        >>> sample = lambda dom, cod: [Function(lambda x: not x, dom, cod)]
+        >>> assert Function.graph(ev, sample) == (
+        ...     (0, (True, )), (0, (False, )))
         """
         def normal(x, typ):
             parts = exponential(typ)
-            return x if parts is None else cls.graph(cls(x, *parts[::-1]))
+            return x if parts is None\
+                else cls.graph(cls(x, *parts[::-1]), sample)
 
         def point(args):
             try:
@@ -544,7 +513,7 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
             except Divergence:
                 return None
             return tag, tuple(map(normal, xs, term.cod.inside[tag].inside))
-        return tuple(map(point, cls.arguments(term.dom)))
+        return tuple(map(point, cls.arguments(term.dom, sample)))
 
     @classmethod
     def Equation(cls, *terms: Function) -> Extensional:
@@ -1070,7 +1039,7 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         def inside(*args):
             xs, tag = fixed_point(step, self.apply(*dom.split(args)))
             if tag >= k:
-                raise Divergence(messages.NO_FIXED_POINT.format(args, 1))
+                raise Divergence(messages.NO_OUTPUT.format(args, xs))
             return cod.wrap(xs, tag)
         return type(self)(inside, dom, cod)
 
@@ -1098,7 +1067,7 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         return Additive
 
 
-class Additive(AdditiveComarkov, AdditiveTraced, abc.Additive[Function]):
+class Additive(AdditiveCocartesian, AdditiveTraced, abc.Additive[Function]):
     """
     Python functions with the disjoint union as tensor: the additive view
     of the rig category :class:`Function`, a comarkov category whose merge

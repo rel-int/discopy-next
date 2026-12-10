@@ -808,12 +808,12 @@ class Prism(Symmetric):
     it. The prism on the first case of `int + str`:
 
     >>> from discopy.python import additive
-    >>> S, A = Ty[additive.Ty]((int, str), (int, str)), Ty[additive.Ty](
-    ...     (int, ), (int, ))
+    >>> X, N = additive.Ty(int, str), additive.Ty(int)
+    >>> S, A = Ty[additive.Ty](X, X), Ty[additive.Ty](N, N)
     >>> left = Prism[additive.Function](S, A,
     ...     additive.Function(lambda obj, tag: (obj, 2 if tag == 0 else 1),
-    ...                       (int, str), (int, str, int)),
-    ...     additive.Function(lambda obj: (obj, 0), (int, ), (int, str)))
+    ...                       X, X @ N),
+    ...     additive.Function(lambda obj: (obj, 0), N, X))
     >>> left.match(1, 0)
     (1, 2)
     >>> left.match("b", 1)

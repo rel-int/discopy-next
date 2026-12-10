@@ -14,6 +14,16 @@ Summary
     Function
     Composition
     EndoFunctor
+    Divergence
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        fixed_point
 """
 from __future__ import annotations
 
@@ -54,6 +64,52 @@ def check(values: tuple, row: Ty, error: type[Exception] = ValueError):
     for value, typ in zip(values, row.inside):
         if not callable(value):
             assert_isinstance(value, typ)
+
+
+class Divergence(ValueError):
+    """
+    A fixed point the iterates never reach, as they cycle: the value ⊥ of a
+    loop that does not terminate, which the trace of Python functions raises
+    rather than looping forever, see :func:`fixed_point`.
+
+    >>> fixed_point(lambda x: not x, False)
+    Traceback (most recent call last):
+    ...
+    discopy.python.function.Divergence: No fixed point from False: \
+the iterates cycle every 2 steps.
+    """
+
+
+def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
+    """
+    The fixed point of ``step`` reached by iterating it from ``seed``,
+    found by Brent's cycle detection, which compares iterates for equality
+    and never hashes them. It stops on every finite type; on an infinite one
+    it runs as long as the iterates neither repeat nor stop.
+
+    Parameters:
+        step : The function to iterate.
+        seed : The first iterate.
+
+    Raises:
+        Divergence : When the iterates cycle with no fixed point, or an
+            iterate is not equal to itself, e.g. ``nan``, so that no
+            comparison can find one.
+
+    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
+    """
+    power = length = 1
+    tortoise, hare = seed, step(seed)
+    while tortoise != hare:
+        if hare != hare:  # pylint: disable=comparison-with-itself
+            raise Divergence(messages.NOT_REFLEXIVE.format(seed, hare))
+        if power == length:
+            tortoise, power, length = hare, 2 * power, 0
+        hare = step(hare)
+        length += 1
+    if length > 1:
+        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
+    return hare
 
 
 @category

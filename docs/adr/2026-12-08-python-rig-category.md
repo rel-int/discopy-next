@@ -29,7 +29,7 @@ agreed with toumix, "@ means multiplicative tensor by default and | is oplus", f
   normal form makes identities.
 - `RigCategory.additive()` is `abc.Additive[C]`, a wrapper of an arrow, built like
   `op.Symmetric[C]`: its tensor is the sum, its swap `oplus_swap`, its objects `abc.Sums` of
-  those of `C`. `AdditiveComarkov` adds `merge` and `AdditiveTraced` reads its trace as
+  those of `C`. `AdditiveCocartesian` adds `merge` and `AdditiveTraced` reads its trace as
   `oplus_trace`.
 - `python.rig.Function` is the rig category of Python functions. Its objects `python.rig.Ty`
   are sums of rows, `Ty(int, str)` the one row int × str and `Ty(int) | Ty(str)` the sum
@@ -59,10 +59,9 @@ agreed with toumix, "@ means multiplicative tensor by default and | is oplus", f
   `joining` broken, see [next#1001](https://github.com/rel-int/discopy-next/issues/1001).
   The trace and currying laws are stated by object, see
   [Trace and curry by object](2026-12-08-trace-and-curry-by-object.md).
-- The merge of the additive view forgets the tag and is natural, so the view is cocartesian.
-  A `CocartesianCategory`, the naturality of merge and noise moved out of
-  `BiproductCategory`, would be the parent of `AdditiveComarkov`; it is left to another pull
-  request.
+- The merge of the additive view forgets the tag and is natural, so the view is cocartesian:
+  `AdditiveCocartesian` is a `CocartesianCategory`, as `python.additive.Function` was on
+  `main`.
 
 ## Status
 

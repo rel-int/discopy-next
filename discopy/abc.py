@@ -62,11 +62,12 @@ Summary
     RigCategory
     Sums
     Additive
-    AdditiveComarkov
+    AdditiveCocartesian
     AdditiveTraced
     MarkovCategory
     CartesianCategory
     ComarkovCategory
+    CocartesianCategory
     BiproductCategory
     ClosedSymmetricCategory
     ClosedMarkovCategory
@@ -105,6 +106,10 @@ from discopy.testable import (
     Plus, TestableGeneric, Under, Unit, Var, Zero, axiom, quotient, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name, get_origin)
+
+# pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
+# as an undefined name; ruff's F821 checks undefined names here instead.
+# pylint: disable=undefined-variable
 
 
 class Category[C0, C1: Category](Testable[C1], ABC):
@@ -352,7 +357,7 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         return cls.Equation(f.then(g), f.tensor(g))
 
     @classmethod
-    def cast(cls: type[C1], atoms) -> C1:
+    def cast(cls, atoms) -> Self:
         """
         The element of a tuple of atoms, or of a single atom; an element of
         the monoid is unchanged.
@@ -3196,6 +3201,41 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
+class CocartesianCategory[
+        C0: ColouredMonoid, C1: CocartesianCategory](ComarkovCategory[C0, C1]):
+    """
+    A cocartesian category is a :class:`ComarkovCategory` where merge and
+    noise are natural, i.e. where the tensor is the categorical coproduct,
+    the dual of a :class:`CartesianCategory`: a morphism out of ``x @ y`` is
+    a pair of morphisms, by cases, and the copairing of ``f`` and ``g`` is
+    ``f @ g >> merge``.
+
+    Example
+    -------
+    Python functions with disjoint union are cocartesian: merging the two
+    cases of a sum then applying a function is applying it in either case.
+
+    >>> from discopy.python import additive
+    >>> f = additive.Function(lambda x: x + 1, int, int)
+    >>> merge = additive.Function.merge(additive.Ty(int))
+    >>> assert issubclass(additive.Function, CocartesianCategory)
+    >>> assert (merge >> f)(41, 1) == (f @ f >> merge)(41, 1) == 42
+    """
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.Equation(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.Equation(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+
 class Sums[summand](Monoid["Sums"], TestableGeneric):
     """
     An element of a near-semiring ``summand`` seen with its sum as tensor
@@ -3343,17 +3383,17 @@ class Additive[category](SymmetricCategory, TestableGeneric):
         return cls(cls.category.oplus_swap(left.inside, right.inside))
 
 
-class AdditiveComarkov(Additive, ComarkovCategory):
+class AdditiveCocartesian(Additive, CocartesianCategory):
     """
-    The additive view of a rig category whose sum has merges, e.g. the
-    codiagonal of a disjoint union.
+    The additive view of a rig category whose sum is a coproduct, with
+    natural merges, e.g. the codiagonal of a disjoint union.
 
     >>> from discopy.python import Function, Ty
     >>> view = Function.additive()
     >>> assert view.merge(Ty(int)).inside(3, 1) == 3
     """
     @classmethod
-    def merge(cls, x: Sums, n: int = 2) -> AdditiveComarkov:
+    def merge(cls, x: Sums, n: int = 2) -> AdditiveCocartesian:
         """ The merge of ``n`` summands ``x`` in the category. """
         return cls(cls.category.merge(cls.ob.cast(x).inside, n))
 
@@ -3379,11 +3419,11 @@ class AdditiveTraced(Additive, TracedCategory):
 
 
 class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
-        CartesianCategory[C0, C1], ComarkovCategory[C0, C1]):
+        CartesianCategory[C0, C1], CocartesianCategory[C0, C1]):
     """
     A biproduct category is a :class:`CartesianCategory` and a
-    :class:`ComarkovCategory` where copy, discard, merge and noise are
-    natural, i.e. where the tensor is both a product and a coproduct, see
+    :class:`CocartesianCategory`, i.e. where copy, discard, merge and noise
+    are natural, so that the tensor is both a product and a coproduct, see
     :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
     copying then merging, and composition is bilinear. The bialgebra laws
     between copy and merge are the naturality of one in the other.
@@ -3459,20 +3499,6 @@ class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
                           [cod[j:j + 1] for j in range(len(cod))])
 
     @axiom
-    def merge_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
-        """ Merging the inputs is applying the box to each and merging. """
-        return cls.Equation(
-            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
-
-    @axiom
-    def noise_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
-        """ Applying a box to noise is noise. """
-        return cls.Equation(
-            cls.noise(f.dom) >> f, cls.noise(f.cod))
-
-    @axiom
     def bialgebra[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[
                 C1, Tensor[X, X], Tensor[X, X]]]:
@@ -3511,15 +3537,51 @@ class ClosedSymmetricCategory[
     A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
     i.e. a symmetric monoidal closed category, see
     :class:`ClosedMarkovCategory` for one with copy and discard.
+
+    Its two exponentials need not be equal objects, e.g. ``x @ y.l`` and
+    ``y.r @ x`` in a :class:`CompactCategory`: they are isomorphic, naturally
+    in both, by :meth:`exponential_swap`.
     """
+    @classmethod
+    def exponential_swap(
+            cls, base: C0, exponent: C0, left: bool = True) -> C1:
+        """
+        The isomorphism ``base << exponent -> exponent >> base`` from the
+        left exponential to the right, or its inverse when ``left=False``:
+        the curry on one side of the evaluation on the other after a swap.
+        That the two are inverse follows from the currying laws of
+        :class:`ClosedMonoidalCategory` and the naturality of the swap, so
+        no law of its own states it.
+
+        Parameters:
+            base : The base of the exponentials.
+            exponent : Their exponent.
+            left : Whether to go from the left exponential to the right.
+
+        Example
+        -------
+        >>> from discopy.python import Function, Ty
+        >>> f = Function.exponential_swap(Ty(int), Ty(str))
+        >>> assert f.dom == Ty(int) << Ty(str) and f.cod == Ty(str) >> Ty(int)
+        >>> assert f(len)("abc") == 3
+        """
+        if left:
+            return (cls.swap(exponent, base << exponent)
+                    >> cls.ev(base, exponent)).curry(
+                dom=base << exponent, exponent=exponent, left=False)
+        return (cls.swap(exponent >> base, exponent)
+                >> cls.ev(base, exponent, left=False)).curry(
+            dom=exponent >> base, exponent=exponent)
 
     @axiom
     def currying_symmetry[Γ: Obj[C0], E: Obj[C0], Z: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, E], Z], dom: Var[C0, Γ],
-            exponent: Var[C0, E]) -> Equation[Hom[C1, Γ, Over[Z, E]]]:
-        """ Currying on the left is currying on the right after a swap. """
+            exponent: Var[C0, E]) -> Equation[Hom[C1, Γ, Under[E, Z]]]:
+        """ Currying on the left then swapping the exponentials is currying
+        on the right after a swap. """
         return cls.Equation(
-            f.curry(dom=dom, exponent=exponent),
+            f.curry(dom=dom, exponent=exponent)
+            >> cls.exponential_swap(f.cod, exponent),
             (cls.swap(exponent, dom) >> f).curry(
                 dom=dom, exponent=exponent, left=False))
 
@@ -3769,9 +3831,6 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
 
-    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.inapplicable(
-        messages.COMPACT_EXPONENTIALS)
-
     @axiom
     def reidemeister_1_cap[X: Obj[C0]](
             cls, x: Var[C0, X]
@@ -3798,7 +3857,8 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
 
     This makes it a :class:`CompactCategory`, a :class:`MarkovCategory` and
     a :class:`ComarkovCategory`, the Frobenius law and speciality
-    identifying the comonoids with the monoids.
+    identifying the comonoids with the monoids, hence a
+    :class:`ClosedMarkovCategory` since compact categories are closed.
     """
     @classmethod
     @abstractmethod

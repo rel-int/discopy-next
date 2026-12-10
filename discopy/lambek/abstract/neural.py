@@ -412,7 +412,7 @@ class Linker(nn.Module):
             (i, self.signature.atoms.index(atom), polarity, j)
             for i, ty, given in owners + [(len(owners), sequent.goal, False)]
             for j, (atom, polarity) in enumerate(
-                ports(ty, given))],  # ty: ignore[invalid-argument-type]
+                ports(ty, given))],
             device=states.device)
         states = torch.cat([states, states.mean(0, keepdim=True)])
         rows, atoms, polarities, indices = features.T

@@ -11,6 +11,7 @@ from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
 from discopy.testable import AxiomFailure
+from discopy.python.function import Divergence
 from discopy.utils import AxiomError
 
 
@@ -24,6 +25,15 @@ def test_Function():
     assert f.uncurry(left=False).curry(left=False)(True)(1j) == f(True)(1j)
     assert g.curry().uncurry()(1j, True) == g(1j, True)
     assert g.curry(left=False).uncurry(left=False)(1j, True) == g(1j, True)
+
+
+def test_curry_the_unit():
+    """ Currying the unit is the identity on objects too, see #1000. """
+    B = Ty(bool)
+    f = Function(lambda x: not x, B, B)
+    assert exp(B, Ty()) == f.curry(0).cod == B
+    assert Function.currying_eta_right(B, Ty())
+    assert Function.currying_symmetry(f, B, Ty())
 
 
 def test_curry_uncurry_n():
@@ -75,6 +85,8 @@ def test_fixed_point():
     assert pair.fix(2).dom == Ty(int) and pair.fix(2)(3) == (3, 3)
     with raises(AxiomError):
         Function(lambda x, y: x, (int, int), str).fix()
+    with raises(Divergence):
+        Function(lambda x: (x + 1) % 3, int, int).fix()()
 
 
 def test_trace():
@@ -114,11 +126,9 @@ def test_trace_axioms():
     assert eq((X @ f).trace(), X @ f.trace())  # Superposing
 
 
-def test_curry_and_trace_of_a_sum():
-    """ Currying the unit is the identity on objects too, and a seeded trace
-    is not dinatural: the counterexample of the review of the rig. """
-    assert exp(Ty(int), Ty()) == Ty(int)
-    assert Function.currying_eta_left(Ty(int), Ty())
+def test_trace_and_curry_of_a_sum():
+    """ A seeded trace is not dinatural, the counterexample of #1001, and a
+    sum curries in one step. """
     B = Ty(bool)
     f = Function(lambda m: (m, not m), B, B @ B)
     g = Function(lambda n: not n, B, B)
@@ -218,10 +228,9 @@ def test_Hypergraph_axioms():
         not_causal(5)
 
     # Not left-monogamous: wire 0 is produced by the input and the box.
-    not_left_monogamous = Hypergraph[Function](
-        Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
-    with raises(AxiomError, match="is not left-monogamous"):
-        not_left_monogamous(5)
+    with raises(AxiomError, match="each spider needs one producer"):
+        Hypergraph[Function](
+            Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
 
 
 def test_Hypergraph_representation():

@@ -959,7 +959,7 @@ class Slide[category](rewrite.Step):
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
         wire = left_wires[-1:] if left else right_wires[:1]
         step = cls(
-            box, wire,  # ty: ignore[invalid-argument-type]
+            box, wire,
             left=left, down=down, braid=braid)
         start = i if down else i - len(step.dom) + 1
         outside = (left_wires[:-1], right_wires) if left\

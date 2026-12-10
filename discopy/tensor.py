@@ -1376,7 +1376,7 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
                 f"{self} has a phase, which Tensor does not interpret.")
         return Tensor.spiders(
             len(self.dom), len(self.cod),
-            self.typ).array  # ty: ignore[invalid-argument-type]
+            self.typ).array
 
 
 def func_repr(func: Callable) -> str:

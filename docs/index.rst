@@ -17,10 +17,10 @@ DisCoPy documentation
     api/semantics
     api/drawing
     api/lambek
-    api/neural
-    api/optyx
     api/peirce
+    api/optyx
     api/quantum
+    api/neural
 
 .. toctree::
     :caption: What is a diagram?

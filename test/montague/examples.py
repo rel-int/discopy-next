@@ -6,7 +6,7 @@ from discopy.lambek.abstract import Ty
 from discopy.montague import (
     E, Lexicon, Predicate, Relation)
 from discopy.peirce import beta
-from discopy.peirce.formula import Exists, Forall, Prop
+from discopy.peirce.beta import Exists, Forall, Prop
 
 n, np_, s = Ty("n"), Ty("np"), Ty("s")
 a, every, no = ((n >> np_)(name) for name in ("a", "every", "no"))

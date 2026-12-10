@@ -1503,11 +1503,18 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
-    def __iter__(self):
-        yield from self.terms
+    def __bool__(self):
+        """
+        A sum is false when it is the zero arrow, i.e. each of its terms is a
+        zero sum, none if it has none: it is one box, not the sequence of its
+        terms, which :attr:`terms` gives.
 
-    def __len__(self):
-        return len(self.terms)
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> zero = Sum((), f.dom, f.cod)
+        >>> assert f + f and not zero and not Sum((zero, ))
+        >>> assert Sum((Arrow.id(f.dom), ))
+        """
+        return any(not isinstance(term, Sum) or term for term in self.terms)
 
     @unbiased
     def then(self, other):
@@ -1613,7 +1620,6 @@ class Functor(Category[type, "Functor"]):
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
     requires: type[Category] = Category
-    composes = True
 
     @classmethod
     def id(cls, dom: type | None = None) -> Self:
@@ -1638,10 +1644,6 @@ class Functor(Category[type, "Functor"]):
         Parameters:
             other : The other functor with which to compose.
 
-        Raises:
-            AxiomError : When a functor other than the identity is composed
-                with one whose ``composes`` is false.
-
         Note
         ----
         An identity functor, see :meth:`id`, is dropped on either side so that
@@ -1649,10 +1651,7 @@ class Functor(Category[type, "Functor"]):
         as functions, e.g. their composition is associative only in action.
 
         The composite sends each object and box to its image under ``other``
-        of its image under ``self``: it is the composite of two functors that
-        their maps determine. A functor that its maps do not determine, e.g.
-        :class:`~discopy.balanced.DualRail`, has ``composes`` false: apply the
-        two in turn instead.
+        of its image under ``self``.
 
         Example
         -------
@@ -1670,10 +1669,6 @@ class Functor(Category[type, "Functor"]):
         if other.ob_map.mapping is other.ar_map.mapping is identity\
                 and other == other.id(other.dom):
             return self
-        for functor in (self, other):
-            if not functor.composes:
-                raise utils.AxiomError(messages.NO_COMPOSITE.format(
-                    factory_name(type(functor))))
         ob_map, ar_map = (
             {key: other(value if isinstance(
                 value := mapping[key], AlphaEquivalence) else self(key))
