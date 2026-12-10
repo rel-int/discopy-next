@@ -3039,18 +3039,22 @@ class Matplotlib(Backend):
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
     def draw_halo(self, points):
-        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`.
+        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`,
+        its id prefixed ``dark-halo`` so that a dark page can paint it its
+        own colour, e.g. :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         >>> backend = Matplotlib()
         >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
-        >>> assert len(backend.axis.patches) == 1
+        >>> halo, = backend.axis.patches
+        >>> print(halo.get_gid())
+        dark-halo-1
         >>> plt.close(backend.axis.figure)
         """
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
             facecolor="none", edgecolor="white", capstyle="butt",
-            linewidth=7 * self.linewidth))
+            linewidth=7 * self.linewidth, gid=self.dark_gid("halo")))
 
     def draw_bezier(self, points, adaptive=True, color="black"):
         path = Path(
