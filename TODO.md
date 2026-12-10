@@ -9,7 +9,7 @@
 - [x] `discopy.markov`: the free Markov category over `copydiscard`, with `Diagram.remove_discarded` and an `Equation` up to it
 - [x] old trees and pickles: `markov.*` load as the new module, the nested `*.markov` aliases imported by their packages, `__all__` on each alias
 - [x] tests and property tests of the normal form, the alias tests in a fresh process
-- [ ] `docs/api/syntax.rst`, the architecture table and its picture of discard naturality
+- [x] `docs/api/syntax.rst`, the architecture table and its picture of discard naturality
 - [ ] ADR and changelog fragment, with the `markov.Merge` exception
 - [ ] cubic's prose and naming findings: corpus, biproduct, network, examples, `MarkovDiagram`, `MARKOV`, vulture whitelist lines
 - [ ] checks, then reply on every thread
