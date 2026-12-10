@@ -5,4 +5,5 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
+import DisCoLean.Peirce
 import DisCoLean.Statements
