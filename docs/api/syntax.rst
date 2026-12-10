@@ -13,18 +13,20 @@ row adds structure to the category: ``feedback`` a delay and a trace,
 ``closed`` exponentials, and the last column duals, i.e. cups and caps. In the
 last two columns, the first row has no trace and the second adds one:
 ``feedback.closed`` adds a delay and a trace to ``closed.monoidal``, and from
-``pivotal`` down, the trace at delay zero is a cap and a cup. A module imports
-the ones above it in its column, except that ``closed.symmetric`` and
-``closed.markov`` import ``closed.monoidal`` and not ``feedback.closed``;
-``feedback.closed`` imports ``feedback`` and ``closed.monoidal``, and each
-module with duals from ``pivotal`` down imports the level of
-``feedback.closed`` it extends. Forgetful functors between the categories go
-the other way. The table leaves out ``comarkov`` and ``feedback.comarkov``,
-which add merges where ``markov`` adds copies, ``linear``, which adds a bang,
-and ``dataflow``, which adds the head, tail and followed-by of streams. Each
-module is pictured by its characteristic generator or equation, drawn by the
-module itself: ``docs/architecture.py`` draws the pictures and writes the
-table.
+``pivotal`` down, the trace at delay zero is a cap and a cup. A module extends
+the one above it in its column, except where it skips one: ``braided`` and
+``feedback.balanced`` skip ``spacial`` and ``feedback.spacial``, ``feedback``
+skips ``feedback.cat``, and ``closed.symmetric`` and ``closed.markov`` skip
+``feedback.closed``; ``biproduct`` also extends ``comarkov``,
+``feedback.closed`` extends ``feedback`` and ``closed.monoidal``, and each
+module with duals from ``pivotal`` down extends the level of
+``feedback.closed`` with its structure. Forgetful functors between the
+categories go the other way. The table leaves out ``comarkov`` and
+``feedback.comarkov``, which add merges where ``markov`` adds copies,
+``linear``, which adds a bang, and ``dataflow``, which adds the head, tail and
+followed-by of streams. Each module is pictured by its characteristic
+generator or equation, drawn by the module itself: ``docs/architecture.py``
+draws the pictures and writes the table.
 
 .. currentmodule:: discopy
 
