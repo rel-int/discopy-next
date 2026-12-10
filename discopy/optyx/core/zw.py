@@ -149,7 +149,7 @@ from typing import List, Union, Tuple, Iterable
 import numpy as np
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
-from discopy import tensor
+from discopy import messages, tensor
 from discopy.utils import factory_key, factory_name
 from discopy.quantum.gates import format_number
 from discopy.optyx.core import diagram
@@ -213,7 +213,15 @@ class IndexableAmplitudes:
         return "function"  # pragma: no cover
 
     def conjugate(self):
-        """Conjugate the amplitudes"""
+        """
+        Conjugate the amplitudes, but the :func:`occupation` numbers, which
+        are real and so their own conjugate.
+
+        >>> real = IndexableAmplitudes(occupation)
+        >>> assert real.conjugate() == real
+        """
+        if self.func is occupation:
+            return self
         return IndexableAmplitudes(
             self.func, conj=not self.conj, name=self.name
         )
@@ -285,7 +293,23 @@ class W(ZWBox):
         return Matrix[dtype](array, 1, int(self.n_legs))
 
     def dagger(self) -> diagram.Diagram:
-        return W(self.n_legs, not self.is_dagger)
+        """
+        The W node the other way round, delayed as the node is.
+
+        >>> assert W(2).delay().dagger() == W(2).dagger().delay()
+        """
+        return W(self.n_legs, not self.is_dagger).delay(self.time_step or 0)
+
+    def rotate(self, left=False):
+        """
+        The rotation of a W node, its dagger: its amplitudes are real and
+        symmetric in its legs.
+
+        >>> assert W(2).r == W(2, is_dagger=True) == W(2).l
+        >>> assert W(2, is_dagger=True).r.dom == diagram.Mode(1)
+        """
+        del left
+        return self.dagger()
 
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -311,6 +335,14 @@ class ZBox(diagram.Spider, ZWBox):
     Tensor[complex]([2.+0.j], dom=Dim(1), cod=Dim(1))
     >>> ZBox(0, 0, lambda i: i + 1).to_tensor().eval()
     Tensor[complex]([1.+0.j], dom=Dim(1), cod=Dim(1))
+
+    Its constructor takes its fields, the type of its legs last, so that it
+    loads its tree and its delay is the box on the delayed type (next#731):
+
+    >>> from discopy.utils import dumps, loads
+    >>> box = ZBox(1, 2, [1, 2])
+    >>> assert loads(dumps(box)) == box
+    >>> assert box.delay() == ZBox(1, 2, [1, 2], diagram.Mode(1).delay())
     """
 
     def __init__(
@@ -320,20 +352,59 @@ class ZBox(diagram.Spider, ZWBox):
         amplitudes: Union[
             np.ndarray, list, callable, IndexableAmplitudes
         ] = occupation,
+        typ: diagram.Ty | None = None,
     ):
         # if amplitudes are a function then make it indexable, "conjugable"
         if callable(amplitudes):
             self.amplitudes = IndexableAmplitudes(amplitudes)
         else:
             self.amplitudes = amplitudes
-        super().__init__(legs_in, legs_out, diagram.Mode(1))
+        typ = diagram.Mode(1) if typ is None else typ
+        super().__init__(legs_in, legs_out, typ)
         self.legs_in = legs_in
         self.legs_out = legs_out
         self.photon_preservation_behaviour = \
             diagram.PhotonNumberPreservation.NON_LO
 
+    @property
+    def phase(self):
+        """
+        The amplitudes of the box, which make it a generator rather than
+        the structural spider of a mode, see
+        :class:`~discopy.optyx.core.diagram.Hypergraph`.
+
+        >>> assert ZBox(1, 1, [1, 2]).phase == [1, 2]
+        >>> assert ZBox(1, 1, [1, 2]).rule is None
+        """
+        return self.amplitudes
+
+    def __getnewargs__(self):
+        return self.legs_in, self.legs_out, self.amplitudes, self.typ
+
+    def to_tree(self) -> dict:
+        """
+        The tree of a box, its amplitudes left out when they are the default
+        :func:`occupation` numbers, as any field equal to its default is: a
+        box with any other function as amplitudes has no tree.
+
+        >>> from discopy.utils import dumps, loads
+        >>> assert loads(dumps(ZBox(1, 2))) == ZBox(1, 2)
+        >>> dumps(ZBox(1, 2, lambda i: i))
+        Traceback (most recent call last):
+        ...
+        TypeError: A ZBox has no tree: its amplitude function is a Python ...
+        """
+        if not isinstance(self.amplitudes, IndexableAmplitudes):
+            return super().to_tree()
+        if self.amplitudes != IndexableAmplitudes(occupation):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "A ZBox", "amplitude function"))
+        return {key: value for key, value in super().to_tree().items()
+                if key != "amplitudes"}
+
     def conjugate(self):
-        return ZBox(self.legs_in, self.legs_out, np.conj(self.amplitudes))
+        return type(self)(
+            self.legs_in, self.legs_out, np.conj(self.amplitudes), self.typ)
 
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
@@ -430,8 +501,9 @@ class ZBox(diagram.Spider, ZWBox):
         if isinstance(self.amplitudes, IndexableAmplitudes):
             return str(self)
         amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
+        typ = "" if self.typ == diagram.Mode(1) else f", {self.typ!r}"
         return f"{factory_name(type(self))}"\
-            f"({self.legs_in}, {self.legs_out}, {amplitudes})"
+            f"({self.legs_in}, {self.legs_out}, {amplitudes}{typ})"
 
     def __str__(self):
         if not isinstance(self.amplitudes, IndexableAmplitudes):
@@ -468,9 +540,11 @@ class ZBox(diagram.Spider, ZWBox):
         Whether two Z boxes agree up to rounding on their common amplitudes.
 
         >>> assert ZBox(1, 1, [1]).is_close(ZBox(1, 1, [1 + 1e-10, 2]))
+        >>> assert not ZBox(1, 1, [1]).is_close(ZBox(1, 1, [1]).delay())
         """
         if (
             not isinstance(other, ZBox)
+            or self.typ != other.typ
             or self.legs_in != other.legs_in
             or self.legs_out != other.legs_out
         ):
@@ -482,7 +556,21 @@ class ZBox(diagram.Spider, ZWBox):
         )
 
     def dagger(self) -> diagram.Diagram:
-        return ZBox(self.legs_out, self.legs_in, np.conj(self.amplitudes))
+        return type(self)(
+            self.legs_out, self.legs_in, np.conj(self.amplitudes), self.typ)
+
+    def rotate(self, left=False):
+        """
+        The rotation of a Z box, its legs swapped: it is diagonal in the
+        basis of occupation numbers, whose spiders are the cups and caps of
+        a mode.
+
+        >>> box = ZBox(1, 2, [1, 2])
+        >>> assert box.r == ZBox(2, 1, [1, 2]) == box.l
+        """
+        del left
+        return type(self)(
+            self.legs_out, self.legs_in, self.amplitudes, self.typ)
 
 
 class Create(ZWBox):
@@ -588,8 +676,8 @@ class Create(ZWBox):
         ]
 
     def dagger(self) -> diagram.Diagram:
-        return Select(*self.photons,
-                      internal_states=self.internal_states)
+        return Select(*self.photons, internal_states=self.internal_states
+                      ).delay(self.time_step or 0)
 
     def inflate(self, d):
 
@@ -637,11 +725,14 @@ class Select(ZWBox):
 
     draw_as_spider = True
     color = "blue"
+    serialised_attrs = Create.serialised_attrs
 
     def __init__(self,
                  *photons: int,
                  internal_states: tuple[list[int]] = None):
-
+        if isinstance(internal_states, list) and internal_states\
+                and isinstance(internal_states[0], list):
+            internal_states = tuple(internal_states)  # read from a tree
         if internal_states is not None:
             # we define an internal state for each photon
             if not isinstance(internal_states, tuple):
@@ -701,7 +792,8 @@ class Select(ZWBox):
         return []
 
     def dagger(self) -> diagram.Diagram:
-        return Create(*self.photons, internal_states=self.internal_states)
+        return Create(*self.photons, internal_states=self.internal_states
+                      ).delay(self.time_step or 0)
 
 
 class Endo(ZWBox):
@@ -753,7 +845,7 @@ class Endo(ZWBox):
 
     def conjugate(self):
         with backend(diagram.array_backend(self.scalar)) as module:
-            return Endo(module.conj(self.scalar))
+            return Endo(module.conj(self.scalar)).delay(self.time_step or 0)
 
     def to_path(self, dtype=complex) -> Matrix:
         """Returns an equivalent :class:`Matrix` object"""
@@ -829,7 +921,7 @@ class Add(ZWBox):
         return [int(sum(input_dims))]
 
     def dagger(self):
-        return Add(self.n, not self.is_dagger)
+        return Add(self.n, not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -882,7 +974,7 @@ class Multiply(ZWBox):
         return self
 
     def dagger(self):
-        return Multiply(not self.is_dagger)
+        return Multiply(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
@@ -933,7 +1025,7 @@ class Divide(ZWBox):
         return self
 
     def dagger(self):
-        return Divide(not self.is_dagger)
+        return Divide(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
@@ -992,7 +1084,7 @@ class Mod2(ZWBox):
         return self
 
     def dagger(self):
-        return Mod2(not self.is_dagger)
+        return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""

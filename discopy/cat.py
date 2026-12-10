@@ -1503,11 +1503,18 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
-    def __iter__(self):
-        yield from self.terms
+    def __bool__(self):
+        """
+        A sum is false when it is the zero arrow, i.e. each of its terms is a
+        zero sum, none if it has none: it is one box, not the sequence of its
+        terms, which :attr:`terms` gives.
 
-    def __len__(self):
-        return len(self.terms)
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> zero = Sum((), f.dom, f.cod)
+        >>> assert f + f and not zero and not Sum((zero, ))
+        >>> assert Sum((Arrow.id(f.dom), ))
+        """
+        return any(not isinstance(term, Sum) or term for term in self.terms)
 
     @unbiased
     def then(self, other):

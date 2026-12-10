@@ -267,7 +267,9 @@ def test_formula_printing():
         Forall(X >> Prop)(lambda P: P(k)): (
             "(X >> Prop).forall(lambda P: P(k))", r"\forall P.\, P(k)"),
         Exists(X)(Pred): ("X.exists(S)", r"\exists\, S"),
-        Eq(X): ("Eq(X)", r"\mathrm{Eq}")}
+        Eq(X): ("Eq(X)", r"\mathrm{Eq}"),
+        Prop(lambda r: r & Prop("p")): ("Prop(lambda r: r & p)",
+                                        r"\lambda r.\, r \wedge p")}
     for formula, (string, latex) in cases.items():
         assert str(formula) == string and formula.to_latex() == latex
         assert eval(str(formula), Formula.str_environment(formula)) == formula
@@ -284,6 +286,11 @@ def test_formula_normal_form():
         lambda Q: Forall(X)(lambda u: P(u) <= Q(u))))
     term = every.nested()(Pred)(X(lambda u: Rel(u, k)).nested())
     assert term.normal_form() == Forall(X)(lambda u: Pred(u) <= Rel(u, k))
+    prop_term = Prop(lambda r: r & Prop("p"))(Prop("q"))
+    assert prop_term.normal_form() == Prop("q") & Prop("p")
+    assert prop_term.eval(Model(ar={"p": 1, "q": 1})).array.all()
+    assert type((Prop("p") & Prop("q")).to_diagram()) is Diagram
+    assert isinstance((Prop("p") & Prop("q")).eval(), Syntax)
 
 
 def test_formula_to_diagram_splits():

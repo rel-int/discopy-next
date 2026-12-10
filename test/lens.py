@@ -307,9 +307,12 @@ def test_comarkov_copy_merges_backward():
     assert discard.dom == A and discard.cod == Ty[Dims]()
     assert discard.get == Network.discard(a)
     assert discard.put == Network.discard(a) @ Network.noise(a)
-    for law in (lenses.copy_counitality, lenses.copy_cocommutativity,
-                lenses.copy_coassociativity):
-        assert law(A), law
+    from discopy import frobenius
+    x = frobenius.Ty('x')
+    for law in (Comarkov[frobenius.Diagram].copy_counitality,
+                Comarkov[frobenius.Diagram].copy_cocommutativity,
+                Comarkov[frobenius.Diagram].copy_coassociativity):
+        assert law(Ty[frobenius.Ty](x, x)), law
     assert lenses.copy_coherence(A, Ty[Dims](b, b))
     assert lenses.discard_coherence(A, Ty[Dims](b, b))
     layer = lenses(A, Ty[Dims](b, b), Layer("f", a, b), Layer("f'", a @ b, a))
@@ -427,13 +430,13 @@ def test_prism_without_merge():
 
 
 def test_prism_of_sum_types():
-    S, A = (Ty[python.Ty](types, types) for types in ((int, str), (int, )))
+    S, A = (Ty[additive.Ty](types, types) for types in ((int, str), (int, )))
     left = Prism[additive.Function](
         S, A,
         additive.Function(lambda obj, tag: (obj, 2 if tag == 0 else 1),
                           (int, str), (int, str, int)),
         additive.Function(lambda obj: (obj, 0), (int, ), (int, str)))
-    nested = Ty[python.Ty]((int, str, str), (int, str, str))
+    nested = Ty[additive.Ty]((int, str, str), (int, str, str))
     outer = Prism[additive.Function](
         nested, S,
         additive.Function(lambda obj, tag: (obj, 2 if tag == 2 else tag + 3),

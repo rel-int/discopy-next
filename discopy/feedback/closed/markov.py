@@ -64,7 +64,7 @@ class Wire(symmetric.Wire, closed.markov.Wire):
 
 
 @category
-class Ty(  # ty: ignore[inconsistent-mro]
+class Ty(
         closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     Atom = Wire
@@ -193,7 +193,7 @@ class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     A closed feedback diagram is a closed diagram and a Markov feedback
     diagram.
     """
-    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
+    Trace: ClassVar[type["feedback.Trace"]]
     ob = Ty
 
     def to_drawing(self):

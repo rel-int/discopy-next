@@ -582,8 +582,8 @@ def test_Sum():
     lazy = Sum((f, f))
     assert "name" not in vars(lazy) and lazy.name == repr(lazy)\
         == f"cat.Sum(terms=({f!r}, {f!r}))"
-    assert list(Sum((f, ), X, Y)) == [f]
-    assert len(Sum((), X, Y)) == 0
+    assert list(Sum((f, f), X, Y)) == [Sum((f, f), X, Y)]
+    assert len(Sum((), X, Y)) == 1
     assert Sum((), X, X).then(f, g) == Sum((), X, Z)
     assert Sum((), X, Y).dagger() == Sum((), Y, X)
     h = Box("h", Z, X)
@@ -894,7 +894,7 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,peirce.formula,"
+        "{closed.markov,markov,lambek.abstract,peirce.beta,"
         "feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
         ".{Copy,Discard,Cofunction} "
@@ -906,7 +906,7 @@ BROKEN = {
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
     },
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
@@ -922,7 +922,10 @@ BROKEN = {
         "the adjoint of a product is no product, for it to pack",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
+        "quantum.gates.{Measure,Encode}":
+        "a boundary of bits and qubits rotates reversed, by swaps that cancel "
+        "in the hypergraph, not as a circuit",
     },
     "subs": {},
     "tree": {

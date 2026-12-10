@@ -360,6 +360,18 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         >>> x0, x1 = Variable("x0", X), Variable("x1", Y)
         >>> assert term.freevars == [x1, x0] and term.eval().dom == Y @ X
         >>> assert term.eval(context=[x0, x1]).dom == X @ Y
+
+        A box with one output of :class:`Product` type binds a fresh variable
+        to each factor, which are tupled again where the output is read; a
+        :class:`Pack` reads as the tuple of its inputs and an :class:`Unpack`
+        as its input, so that evaluating a term and reading it back works:
+
+        >>> Z = Ty("Z")
+        >>> h, k = Box("h", X, Y * Z), Box("k", Y * Z, X)
+        >>> print((h >> k).to_term())
+        let(h(x0), lambda x3, x4: k(Tuple(x3, x4)))
+        >>> print((Pack(X * Y) >> Unpack(X * Y)).to_term())
+        Tuple(x0, x1)
         """
         graph = Hypergraph.from_diagram(self)
         if not graph.is_causal:
@@ -367,15 +379,32 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         variables = [self.ob.Variable(
             f"x{i}", typ)
                      for i, typ in enumerate(graph.spider_types)]
-        outputs = [variables[i] for i in graph.cod_wires]
+        terms, fresh, statements = list(variables), len(variables), []
+        for box, (dom_wires, cod_wires) in zip(
+                graph.boxes, graph.box_wires):
+            args = [terms[i] for i in dom_wires]
+            if isinstance(box, Pack):
+                terms[cod_wires[0]] = self.ob.Tuple(*args)
+                continue
+            if isinstance(box, Unpack) and isinstance(args[0], Tuple):
+                for i, term in zip(cod_wires, args[0].terms):
+                    terms[i] = term
+                continue
+            expression = args[0] if isinstance(box, Unpack)\
+                else self.box_to_term(box, args)
+            bound = [variables[i] for i in cod_wires]
+            if box.cod.is_product:
+                bound = [self.ob.Variable(f"x{fresh + j}", typ)
+                         for j, typ in enumerate(box.cod.factors)]
+                fresh += len(bound)
+                terms[cod_wires[0]] = self.ob.Tuple(*bound)
+            statements.append(
+                (expression, bound, [terms[i] for i in cod_wires]))
+        outputs = [terms[i] for i in graph.cod_wires]
         result = outputs[0] if len(outputs) == 1\
             else self.ob.Tuple(*outputs)
-        for box, (dom_wires, cod_wires) in reversed(list(zip(
-                graph.boxes, graph.box_wires))):
-            expression = self.box_to_term(
-                box, [variables[i] for i in dom_wires])
-            bound = [variables[i] for i in cod_wires]
-            trivial = bound == [result] or not bound\
+        for expression, bound, cod_terms in reversed(statements):
+            trivial = cod_terms == [result] or not bound\
                 and isinstance(result, Tuple) and not result.terms
             result = expression if trivial\
                 else self.ob.Let(expression, tuple(bound), result)
@@ -539,10 +568,6 @@ CMap = cmap.CMap[Diagram]
 
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
@@ -808,7 +833,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             if constant not in constants:
                 constants.append(constant)
         return (strategy or self.Strategy)(budget)(
-            self, tuple(self.freevars)  # ty: ignore[invalid-argument-type]
+            self, tuple(self.freevars)
             + tuple(constants))
 
     def normal_form(self, budget: int | None = None,
@@ -1062,7 +1087,7 @@ class Tuple(Compound):
         cod = self.ob()
         if terms:
             product = self.ob.Product(
-                *[t.cod for t in terms])  # ty: ignore[invalid-argument-type]
+                *[t.cod for t in terms])
             cod = self.ob(product)
         super().__init__(dom, cod)
 
@@ -1591,7 +1616,7 @@ class BohmTree:
         for i, var in reversed(bound):
             binder = var.cod.Kappa if i == self.kappa else var.cod.Lambda
             result = binder(var, result)
-        return result  # ty: ignore[invalid-return-type]
+        return result
 
     def __repr__(self):
         kappa = "" if self.kappa is None else f", kappa={self.kappa}"
@@ -1648,13 +1673,13 @@ class Strategy:
                 scope.append(term.var)
                 term = term.body
         assert_isinstance(term, (Variable, Constant))
-        index = scope[::-1].index(term)  # ty: ignore[invalid-argument-type]
+        index = scope[::-1].index(term)
         head = len(scope) - 1 - index
         cod = term.cod
         for _ in spine:
             cod = cod.base
         return BohmTree(
-            cod,  # ty: ignore[invalid-argument-type]
+            cod,
             tuple(scope), head, self, tuple(reversed(spine)),
             kappa=kappa)
 

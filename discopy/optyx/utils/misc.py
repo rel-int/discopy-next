@@ -313,7 +313,7 @@ def calculate_num_creations_selections(dgrm) -> tuple:
                 n_selections += sum(box.photons)
     else:
         arr_selections_creations = []
-        for term in dgrm:
+        for term in dgrm.terms:
             arr_selections_creations.append(
                 calculate_num_creations_selections(term)
             )

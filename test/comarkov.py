@@ -129,8 +129,8 @@ def test_hypergraph():
     assert Equation(decoded, h @ h >> Merge(X))
     assert decoded.boxes == [h, h, Merge(X)]
     assert Diagram.permutation([1, 0], X @ X).simplify() == Swap(X, X)
-    with raises(ValueError, match="only spiders of comarkov.Diagram"):
-        Hypergraph.spiders(1, 2, X).to_diagram()
+    with raises(AxiomError, match="each spider needs one consumer"):
+        Hypergraph.spiders(1, 2, X)
 
 
 def test_hypergraph_trace():
@@ -196,7 +196,8 @@ def test_Functor_sends_a_Function_to_one_Function():
     f = Function(X @ Y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({X: X @ Y, Y: X}, {})
-    assert G(f) == Function(X @ Y @ X, [2, 0, 1, 0, 1])
+    assert G(f) == Function(X @ Y @ X, [2, 0, 1, 0, 1])\
+        == Diagram.function([1, 0, 0], [X @ Y, X])
 
 
 def test_Layer():

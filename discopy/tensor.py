@@ -1138,7 +1138,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
                     continue
                 else:
                     node = tn.CopyNode(
-                        sum(dims), box.typ.inside[0],
+                        sum(dims), self.dim(box.typ).inside[0],
                         dtype=dtype)  # ty: ignore[invalid-argument-type]
             else:
                 array = box.eval(dtype=dtype).array
@@ -1376,7 +1376,7 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
                 f"{self} has a phase, which Tensor does not interpret.")
         return Tensor.spiders(
             len(self.dom), len(self.cod),
-            self.typ).array  # ty: ignore[invalid-argument-type]
+            self.typ).array
 
 
 def func_repr(func: Callable) -> str:
