@@ -11,3 +11,4 @@ PR 2 of 4 of the stack on #1030, the theories of §7 and the Zorn step: based on
 - [ ] A non-contradictory theory has a syntactically complete, non-contradictory extension, by Zorn's lemma (Prop. G.4)
 - [x] Tell the Henkin and model threads the names and the branch, and open the draft pull request
 - [ ] Restate the results in Statements/Peirce.lean, audited, with the README and a changelog fragment
+- [ ] Tell the Henkin and model threads when the deduction theorem, Corollary 7.8, Lemma 7.5 and Prop. G.4 are pushed, and the coordinator when the pull request is ready
