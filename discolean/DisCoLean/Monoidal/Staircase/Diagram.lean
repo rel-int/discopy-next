@@ -28,26 +28,26 @@ structure Layer (S : Signature) where
 
 namespace Layer
 
-  def dom (l : Layer S) : List S.Ob := l.left ++ S.dom l.box ++ l.right
-  def cod (l : Layer S) : List S.Ob := l.left ++ S.cod l.box ++ l.right
+def dom (l : Layer S) : List S.Ob := l.left ++ S.dom l.box ++ l.right
+def cod (l : Layer S) : List S.Ob := l.left ++ S.cod l.box ++ l.right
 
-  def whiskerLeft (Z : List S.Ob) (l : Layer S) : Layer S :=
-    { l with left := Z ++ l.left }
+def whiskerLeft (Z : List S.Ob) (l : Layer S) : Layer S :=
+  { l with left := Z ++ l.left }
 
-  def whiskerRight (l : Layer S) (Z : List S.Ob) : Layer S :=
-    { l with right := l.right ++ Z }
+def whiskerRight (l : Layer S) (Z : List S.Ob) : Layer S :=
+  { l with right := l.right ++ Z }
 
-  @[simp] theorem dom_whiskerLeft (Z : List S.Ob) (l : Layer S) :
-      (whiskerLeft Z l).dom = Z ++ l.dom := by simp [whiskerLeft, dom]
+@[simp] theorem dom_whiskerLeft (Z : List S.Ob) (l : Layer S) :
+    (whiskerLeft Z l).dom = Z ++ l.dom := by simp [whiskerLeft, dom]
 
-  @[simp] theorem cod_whiskerLeft (Z : List S.Ob) (l : Layer S) :
-      (whiskerLeft Z l).cod = Z ++ l.cod := by simp [whiskerLeft, cod]
+@[simp] theorem cod_whiskerLeft (Z : List S.Ob) (l : Layer S) :
+    (whiskerLeft Z l).cod = Z ++ l.cod := by simp [whiskerLeft, cod]
 
-  @[simp] theorem dom_whiskerRight (l : Layer S) (Z : List S.Ob) :
-      (whiskerRight l Z).dom = l.dom ++ Z := by simp [whiskerRight, dom]
+@[simp] theorem dom_whiskerRight (l : Layer S) (Z : List S.Ob) :
+    (whiskerRight l Z).dom = l.dom ++ Z := by simp [whiskerRight, dom]
 
-  @[simp] theorem cod_whiskerRight (l : Layer S) (Z : List S.Ob) :
-      (whiskerRight l Z).cod = l.cod ++ Z := by simp [whiskerRight, cod]
+@[simp] theorem cod_whiskerRight (l : Layer S) (Z : List S.Ob) :
+    (whiskerRight l Z).cod = l.cod ++ Z := by simp [whiskerRight, cod]
 
 end Layer
 
@@ -179,196 +179,196 @@ namespace Diagram
   theorem items_eq (f : Diagram S) : f.boxes_and_offsets = f.inside.map Layer.item :=
     (items_decode f.fits).symm
 
-  @[ext] theorem ext {f g : Diagram S} (dom : f.dom = g.dom)
-      (inside : f.inside = g.inside) : f = g := by
-    have boxes_and_offsets : f.boxes_and_offsets = g.boxes_and_offsets := by rw [items_eq f, items_eq g, inside]
-    cases f; cases g; cases dom; cases boxes_and_offsets; rfl
+@[ext] theorem ext {f g : Diagram S} (dom : f.dom = g.dom)
+    (inside : f.inside = g.inside) : f = g := by
+  have boxes_and_offsets : f.boxes_and_offsets = g.boxes_and_offsets := by rw [items_eq f, items_eq g, inside]
+  cases f; cases g; cases dom; cases boxes_and_offsets; rfl
 
-  /-- A diagram is its domain and its boxes_and_offsets. -/
-  theorem ext_items {f g : Diagram S} (dom : f.dom = g.dom) (boxes_and_offsets : f.boxes_and_offsets = g.boxes_and_offsets) :
-      f = g := by
-    cases f; cases g; cases dom; cases boxes_and_offsets; rfl
+/-- A diagram is its domain and its boxes_and_offsets. -/
+theorem ext_items {f g : Diagram S} (dom : f.dom = g.dom) (boxes_and_offsets : f.boxes_and_offsets = g.boxes_and_offsets) :
+    f = g := by
+  cases f; cases g; cases dom; cases boxes_and_offsets; rfl
 
-  theorem ofLayers_self (f : Diagram S) : ofLayers f.dom f.inside f.composable = f :=
-    ext rfl (inside_ofLayers _)
+theorem ofLayers_self (f : Diagram S) : ofLayers f.dom f.inside f.composable = f :=
+  ext rfl (inside_ofLayers _)
 
-  def cod (f : Diagram S) : List S.Ob := codFrom f.dom f.inside
+def cod (f : Diagram S) : List S.Ob := codFrom f.dom f.inside
 
-  /-- The identity is the empty list of layers. -/
-  def id (X : List S.Ob) : Diagram S := ⟨X, [], trivial⟩
+/-- The identity is the empty list of layers. -/
+def id (X : List S.Ob) : Diagram S := ⟨X, [], trivial⟩
 
-  @[simp] theorem inside_id (X : List S.Ob) : (id X).inside = [] := rfl
+@[simp] theorem inside_id (X : List S.Ob) : (id X).inside = [] := rfl
 
-  theorem ofLayers_nil {X : List S.Ob} (h : Composable X []) : ofLayers X [] h = id X := rfl
+theorem ofLayers_nil {X : List S.Ob} (h : Composable X []) : ofLayers X [] h = id X := rfl
 
-  /-- Composition is concatenation; a diagram that does not compose with the
-  next is left as it is, where the Python raises. -/
-  def comp [DecidableEq S.Ob] (f g : Diagram S) : Diagram S :=
-    if h : f.cod = g.dom then
-      ofLayers f.dom (f.inside ++ g.inside)
-        (composable_append.2 ⟨f.composable, by rw [← cod, h]; exact g.composable⟩)
-    else f
+/-- Composition is concatenation; a diagram that does not compose with the
+next is left as it is, where the Python raises. -/
+def comp [DecidableEq S.Ob] (f g : Diagram S) : Diagram S :=
+  if h : f.cod = g.dom then
+    ofLayers f.dom (f.inside ++ g.inside)
+      (composable_append.2 ⟨f.composable, by rw [← cod, h]; exact g.composable⟩)
+  else f
 
-  /-- `Z ⋊ f` adds `Z` to the left of every layer. -/
-  def whiskerLeft (Z : List S.Ob) (f : Diagram S) : Diagram S :=
-    ofLayers (Z ++ f.dom) (f.inside.map (Layer.whiskerLeft Z))
-      (composable_whiskerLeft Z f.composable)
+/-- `Z ⋊ f` adds `Z` to the left of every layer. -/
+def whiskerLeft (Z : List S.Ob) (f : Diagram S) : Diagram S :=
+  ofLayers (Z ++ f.dom) (f.inside.map (Layer.whiskerLeft Z))
+    (composable_whiskerLeft Z f.composable)
 
-  /-- `f ⋉ Z` adds `Z` to the right of every layer. -/
-  def whiskerRight (f : Diagram S) (Z : List S.Ob) : Diagram S :=
-    ofLayers (f.dom ++ Z) (f.inside.map (Layer.whiskerRight · Z))
-      (composable_whiskerRight Z f.composable)
+/-- `f ⋉ Z` adds `Z` to the right of every layer. -/
+def whiskerRight (f : Diagram S) (Z : List S.Ob) : Diagram S :=
+  ofLayers (f.dom ++ Z) (f.inside.map (Layer.whiskerRight · Z))
+    (composable_whiskerRight Z f.composable)
 
-  /-- A box as a diagram of one layer. -/
-  def box (b : S.Box) : Diagram S :=
-    ofLayers (S.dom b) [⟨[], b, []⟩] (by simp [Composable, Layer.dom])
+/-- A box as a diagram of one layer. -/
+def box (b : S.Box) : Diagram S :=
+  ofLayers (S.dom b) [⟨[], b, []⟩] (by simp [Composable, Layer.dom])
 
-  @[simp] theorem dom_box (b : S.Box) : (box b).dom = S.dom b := rfl
+@[simp] theorem dom_box (b : S.Box) : (box b).dom = S.dom b := rfl
 
-  @[simp] theorem inside_box (b : S.Box) : (box b).inside = [⟨[], b, []⟩] := inside_ofLayers _
+@[simp] theorem inside_box (b : S.Box) : (box b).inside = [⟨[], b, []⟩] := inside_ofLayers _
 
-  @[simp] theorem cod_box (b : S.Box) : (box b).cod = S.cod b := by
-    rw [cod, inside_box]; simp [codFrom, Layer.cod]
+@[simp] theorem cod_box (b : S.Box) : (box b).cod = S.cod b := by
+  rw [cod, inside_box]; simp [codFrom, Layer.cod]
 
-  @[simp] theorem dom_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
-      (whiskerLeft Z f).dom = Z ++ f.dom := rfl
+@[simp] theorem dom_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
+    (whiskerLeft Z f).dom = Z ++ f.dom := rfl
 
-  @[simp] theorem inside_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
-      (whiskerLeft Z f).inside = f.inside.map (Layer.whiskerLeft Z) := inside_ofLayers _
+@[simp] theorem inside_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
+    (whiskerLeft Z f).inside = f.inside.map (Layer.whiskerLeft Z) := inside_ofLayers _
 
-  @[simp] theorem dom_whiskerRight (f : Diagram S) (Z : List S.Ob) :
-      (whiskerRight f Z).dom = f.dom ++ Z := rfl
+@[simp] theorem dom_whiskerRight (f : Diagram S) (Z : List S.Ob) :
+    (whiskerRight f Z).dom = f.dom ++ Z := rfl
 
-  @[simp] theorem inside_whiskerRight (f : Diagram S) (Z : List S.Ob) :
-      (whiskerRight f Z).inside = f.inside.map (Layer.whiskerRight · Z) := inside_ofLayers _
+@[simp] theorem inside_whiskerRight (f : Diagram S) (Z : List S.Ob) :
+    (whiskerRight f Z).inside = f.inside.map (Layer.whiskerRight · Z) := inside_ofLayers _
 
-  theorem cod_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
-      (whiskerLeft Z f).cod = Z ++ f.cod := by
-    rw [cod, inside_whiskerLeft]; exact codFrom_whiskerLeft Z f.dom f.inside
+theorem cod_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
+    (whiskerLeft Z f).cod = Z ++ f.cod := by
+  rw [cod, inside_whiskerLeft]; exact codFrom_whiskerLeft Z f.dom f.inside
 
-  theorem cod_whiskerRight (f : Diagram S) (Z : List S.Ob) :
-      (whiskerRight f Z).cod = f.cod ++ Z := by
-    rw [cod, inside_whiskerRight]; exact codFrom_whiskerRight Z f.dom f.inside
+theorem cod_whiskerRight (f : Diagram S) (Z : List S.Ob) :
+    (whiskerRight f Z).cod = f.cod ++ Z := by
+  rw [cod, inside_whiskerRight]; exact codFrom_whiskerRight Z f.dom f.inside
 
-  variable [DecidableEq S.Ob]
+variable [DecidableEq S.Ob]
 
-  theorem dom_comp {f g : Diagram S} (h : f.cod = g.dom) :
-      (comp f g).dom = f.dom := by simp [comp, h]
+theorem dom_comp {f g : Diagram S} (h : f.cod = g.dom) :
+    (comp f g).dom = f.dom := by simp [comp, h]
 
-  theorem inside_comp {f g : Diagram S} (h : f.cod = g.dom) :
-      (comp f g).inside = f.inside ++ g.inside := by simp [comp, h]
+theorem inside_comp {f g : Diagram S} (h : f.cod = g.dom) :
+    (comp f g).inside = f.inside ++ g.inside := by simp [comp, h]
 
-  theorem cod_comp {f g : Diagram S} (h : f.cod = g.dom) :
-      (comp f g).cod = g.cod := by
-    simp only [cod, dom_comp h, inside_comp h, codFrom_append]
-    exact congrArg (codFrom · g.inside) h
+theorem cod_comp {f g : Diagram S} (h : f.cod = g.dom) :
+    (comp f g).cod = g.cod := by
+  simp only [cod, dom_comp h, inside_comp h, codFrom_append]
+  exact congrArg (codFrom · g.inside) h
 
-  theorem whiskerLeft_comp (Z : List S.Ob) {f g : Diagram S} (h : f.cod = g.dom) :
-      whiskerLeft Z (comp f g) = comp (whiskerLeft Z f) (whiskerLeft Z g) := by
-    have h' : (whiskerLeft Z f).cod = (whiskerLeft Z g).dom := by
-      rw [cod_whiskerLeft, h]; rfl
+theorem whiskerLeft_comp (Z : List S.Ob) {f g : Diagram S} (h : f.cod = g.dom) :
+    whiskerLeft Z (comp f g) = comp (whiskerLeft Z f) (whiskerLeft Z g) := by
+  have h' : (whiskerLeft Z f).cod = (whiskerLeft Z g).dom := by
+    rw [cod_whiskerLeft, h]; rfl
+  apply ext
+  · rw [dom_comp h']; simp [whiskerLeft, dom_comp h]
+  · rw [inside_comp h']; simp [whiskerLeft, inside_comp h]
+
+theorem comp_whiskerRight {f g : Diagram S} (Z : List S.Ob) (h : f.cod = g.dom) :
+    whiskerRight (comp f g) Z = comp (whiskerRight f Z) (whiskerRight g Z) := by
+  have h' : (whiskerRight f Z).cod = (whiskerRight g Z).dom := by
+    rw [cod_whiskerRight, h]; rfl
+  apply ext
+  · rw [dom_comp h']; simp [whiskerRight, dom_comp h]
+  · rw [inside_comp h']; simp [whiskerRight, inside_comp h]
+
+/-- Diagram(S) is a strict premonoidal category: objects are lists of
+generating objects under concatenation. -/
+def premonoidal (S : Signature) [DecidableEq S.Ob] : StrictPremonoidal where
+  Ob := List S.Ob
+  Hom := Diagram S
+  dom := dom
+  cod := cod
+  id := id
+  comp := comp
+  dom_id _ := rfl
+  cod_id _ := rfl
+  dom_comp _ _ := dom_comp
+  cod_comp _ _ := cod_comp
+  id_comp f := by
+    have h : (id f.dom).cod = f.dom := rfl
     apply ext
-    · rw [dom_comp h']; simp [whiskerLeft, dom_comp h]
-    · rw [inside_comp h']; simp [whiskerLeft, inside_comp h]
-
-  theorem comp_whiskerRight {f g : Diagram S} (Z : List S.Ob) (h : f.cod = g.dom) :
-      whiskerRight (comp f g) Z = comp (whiskerRight f Z) (whiskerRight g Z) := by
-    have h' : (whiskerRight f Z).cod = (whiskerRight g Z).dom := by
-      rw [cod_whiskerRight, h]; rfl
+    · rw [dom_comp h]; rfl
+    · rw [inside_comp h]; rfl
+  comp_id f := by
+    have h : f.cod = (id f.cod).dom := rfl
     apply ext
-    · rw [dom_comp h']; simp [whiskerRight, dom_comp h]
-    · rw [inside_comp h']; simp [whiskerRight, inside_comp h]
+    · rw [dom_comp h]
+    · rw [inside_comp h, inside_id, List.append_nil]
+  assoc f g k fg gk := by
+    have fg' : f.cod = (comp g k).dom := by rw [dom_comp gk]; exact fg
+    have gk' : (comp f g).cod = k.dom := by rw [cod_comp fg]; exact gk
+    apply ext
+    · rw [dom_comp gk', dom_comp fg, dom_comp fg']
+    · rw [inside_comp gk', inside_comp fg, inside_comp fg', inside_comp gk,
+        List.append_assoc]
+  unit := []
+  tensor := (· ++ ·)
+  unit_tensor := List.nil_append
+  tensor_unit := List.append_nil
+  tensor_assoc := List.append_assoc
+  whiskerLeft := whiskerLeft
+  whiskerRight := whiskerRight
+  dom_whiskerLeft _ _ := rfl
+  cod_whiskerLeft := cod_whiskerLeft
+  dom_whiskerRight _ _ := rfl
+  cod_whiskerRight := cod_whiskerRight
+  whiskerLeft_id _ _ := rfl
+  id_whiskerRight _ _ := rfl
+  whiskerLeft_comp Z _ _ := whiskerLeft_comp Z
+  comp_whiskerRight _ _ Z := comp_whiskerRight Z
+  unit_whiskerLeft f := by
+    apply ext
+    · rfl
+    · rw [inside_whiskerLeft]; exact List.map_id'' (fun _ => rfl) _
+  whiskerRight_unit f := by
+    apply ext
+    · exact List.append_nil _
+    · rw [inside_whiskerRight]
+      exact List.map_id'' (fun l => by cases l; simp [Layer.whiskerRight]) _
+  tensor_whiskerLeft X Y f := by
+    apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerLeft]
+  whiskerRight_tensor f X Y := by
+    apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerRight]
+  whisker_assoc X f Y := by
+    apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerLeft,
+      Layer.whiskerRight]
 
-  /-- Diagram(S) is a strict premonoidal category: objects are lists of
-  generating objects under concatenation. -/
-  def premonoidal (S : Signature) [DecidableEq S.Ob] : StrictPremonoidal where
-    Ob := List S.Ob
-    Hom := Diagram S
-    dom := dom
-    cod := cod
-    id := id
-    comp := comp
-    dom_id _ := rfl
-    cod_id _ := rfl
-    dom_comp _ _ := dom_comp
-    cod_comp _ _ := cod_comp
-    id_comp f := by
-      have h : (id f.dom).cod = f.dom := rfl
-      apply ext
-      · rw [dom_comp h]; rfl
-      · rw [inside_comp h]; rfl
-    comp_id f := by
-      have h : f.cod = (id f.cod).dom := rfl
-      apply ext
-      · rw [dom_comp h]
-      · rw [inside_comp h, inside_id, List.append_nil]
-    assoc f g k fg gk := by
-      have fg' : f.cod = (comp g k).dom := by rw [dom_comp gk]; exact fg
-      have gk' : (comp f g).cod = k.dom := by rw [cod_comp fg]; exact gk
-      apply ext
-      · rw [dom_comp gk', dom_comp fg, dom_comp fg']
-      · rw [inside_comp gk', inside_comp fg, inside_comp fg', inside_comp gk,
-          List.append_assoc]
-    unit := []
-    tensor := (· ++ ·)
-    unit_tensor := List.nil_append
-    tensor_unit := List.append_nil
-    tensor_assoc := List.append_assoc
-    whiskerLeft := whiskerLeft
-    whiskerRight := whiskerRight
-    dom_whiskerLeft _ _ := rfl
-    cod_whiskerLeft := cod_whiskerLeft
-    dom_whiskerRight _ _ := rfl
-    cod_whiskerRight := cod_whiskerRight
-    whiskerLeft_id _ _ := rfl
-    id_whiskerRight _ _ := rfl
-    whiskerLeft_comp Z _ _ := whiskerLeft_comp Z
-    comp_whiskerRight _ _ Z := comp_whiskerRight Z
-    unit_whiskerLeft f := by
-      apply ext
-      · rfl
-      · rw [inside_whiskerLeft]; exact List.map_id'' (fun _ => rfl) _
-    whiskerRight_unit f := by
-      apply ext
-      · exact List.append_nil _
-      · rw [inside_whiskerRight]
-        exact List.map_id'' (fun l => by cases l; simp [Layer.whiskerRight]) _
-    tensor_whiskerLeft X Y f := by
-      apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerLeft]
-    whiskerRight_tensor f X Y := by
-      apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerRight]
-    whisker_assoc X f Y := by
-      apply ext <;> simp [List.map_map, Function.comp_def, Layer.whiskerLeft,
-        Layer.whiskerRight]
+/-- The tensor of two diagrams, the first one first. -/
+def tensor (f g : Diagram S) : Diagram S := (premonoidal S).tensorHom f g
 
-  /-- The tensor of two diagrams, the first one first. -/
-  def tensor (f g : Diagram S) : Diagram S := (premonoidal S).tensorHom f g
-
-  /-- Interchange holds for two boxes only when they are one scalar. -/
-  theorem interchange_iff (f g : S.Box) :
-      comp (whiskerRight (box f) (S.dom g)) (whiskerLeft (S.cod f) (box g))
-        = comp (whiskerLeft (S.dom f) (box g)) (whiskerRight (box f) (S.cod g))
-      ↔ f = g ∧ S.dom f = [] ∧ S.cod f = [] := by
-    have left : (whiskerRight (box f) (S.dom g)).cod
-        = (whiskerLeft (S.cod f) (box g)).dom := by
-      simp [cod, codFrom, Layer.cod, Layer.whiskerRight]
-    have right : (whiskerLeft (S.dom f) (box g)).cod
-        = (whiskerRight (box f) (S.cod g)).dom := by
-      simp [cod, codFrom, Layer.cod, Layer.whiskerLeft]
-    constructor
-    · intro h
-      have layers := congrArg Diagram.inside h
-      rw [inside_comp left, inside_comp right] at layers
+/-- Interchange holds for two boxes only when they are one scalar. -/
+theorem interchange_iff (f g : S.Box) :
+    comp (whiskerRight (box f) (S.dom g)) (whiskerLeft (S.cod f) (box g))
+      = comp (whiskerLeft (S.dom f) (box g)) (whiskerRight (box f) (S.cod g))
+    ↔ f = g ∧ S.dom f = [] ∧ S.cod f = [] := by
+  have left : (whiskerRight (box f) (S.dom g)).cod
+      = (whiskerLeft (S.cod f) (box g)).dom := by
+    simp [cod, codFrom, Layer.cod, Layer.whiskerRight]
+  have right : (whiskerLeft (S.dom f) (box g)).cod
+      = (whiskerRight (box f) (S.cod g)).dom := by
+    simp [cod, codFrom, Layer.cod, Layer.whiskerLeft]
+  constructor
+  · intro h
+    have layers := congrArg Diagram.inside h
+    rw [inside_comp left, inside_comp right] at layers
+    simp [Layer.whiskerRight,
+      Layer.whiskerLeft] at layers
+    obtain ⟨⟨hdom, hfg, _⟩, hcod, _, _⟩ := layers
+    exact ⟨hfg, hdom, hcod⟩
+  · rintro ⟨rfl, hdom, hcod⟩
+    apply ext
+    · rw [dom_comp left, dom_comp right]; simp [hdom]
+    · rw [inside_comp left, inside_comp right]
       simp [Layer.whiskerRight,
-        Layer.whiskerLeft] at layers
-      obtain ⟨⟨hdom, hfg, _⟩, hcod, _, _⟩ := layers
-      exact ⟨hfg, hdom, hcod⟩
-    · rintro ⟨rfl, hdom, hcod⟩
-      apply ext
-      · rw [dom_comp left, dom_comp right]; simp [hdom]
-      · rw [inside_comp left, inside_comp right]
-        simp [Layer.whiskerRight,
-          Layer.whiskerLeft, hdom, hcod]
+        Layer.whiskerLeft, hdom, hcod]
 
 end Diagram
 
