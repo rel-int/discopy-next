@@ -136,6 +136,21 @@ def test_coloured_wires_keep_static_colours(tmp_path):
     assert 'id="dark-' not in path.read_text()
 
 
+def test_coloured_spiders_keep_static_colours():
+    from discopy import frobenius
+    from discopy.peirce import alpha, beta
+    assert 'id="dark-fill-' in frobenius.Spider(
+        0, 1, frobenius.Ty("X")).to_svg()
+    x = beta.Ty("X")
+    assert 'id="dark-' not in beta.Spider(0, 1, x).to_svg()
+    assert 'id="dark-' not in monoidal.Box(
+        "=", monoidal.Ty.id(alpha.white), monoidal.Ty.id(alpha.white),
+        draw_as_spider=True, color=config.TRANSPARENT).to_svg()
+    assert backend.Backend.spider_color(beta.Spider(0, 0, x)) == "black"
+    assert backend.Backend.spider_color(
+        beta.Spider(0, 0, x).negative()) == "white"
+
+
 def test_transparent_spiders_are_unfilled(tmp_path):
     def spider_svg(color):
         path = tmp_path / f"{color}.svg"
