@@ -72,7 +72,7 @@
 >             a, b = self.terms[key:key + 2]
 > ```
 
-- [ ] cat.py:2196 FunctorBox equality includes the functor
+- [WIP] @T-38162d3d-2026-12-10 17:58 cat.py:2196 FunctorBox equality includes the functor
 - [ ] abc.py:194 tuple_equation compares each component up to its quotient
 - [ ] rewrite.py:1196 rewrite.Functor keeps a layer with no steps
 - [ ] drawing/__init__.py:252 a direct caption survives without captions
