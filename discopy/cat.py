@@ -1875,8 +1875,7 @@ which JSON cannot hold.
                 return self.ar_map[other]
             if isinstance(other, get_origin(self.dom.ob)):
                 return self.ob_map[other]
-            assert_isinstance(other, self.dom)
-        assert_isinstance(other, Arrow)
+        assert_isinstance(other, self.dom.ar)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
             result = result >> self(box)

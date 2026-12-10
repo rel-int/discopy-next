@@ -146,3 +146,11 @@ def test_to_stream_keeps_the_data_of_a_box():
     assert f.to_stream().later.now.data == 1
     assert up_to_streams(f) != up_to_streams(g)
 
+
+def test_to_stream_of_head_and_tail():
+    X = Ty(Wire("X", is_constant=False))
+    f = Box("f", X, X)
+    stream = f.to_stream()
+    assert f.head.to_stream().now == stream.now
+    assert f.tail.to_stream().now == stream.later.now
+    assert f.tail.to_stream().later.now == stream.later.later.now

@@ -1279,4 +1279,7 @@ def test_Functor_non_free_domain():
         F("not a matrix")
     with raises(TypeError):
         F(Id(Ob("x")))
-
+    from discopy import monoidal
+    with raises(TypeError):
+        Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
+            Id(Ob("x")))
