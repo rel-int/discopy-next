@@ -2193,6 +2193,18 @@ class FunctorBox(Box):
     def dagger(self) -> FunctorBox:
         return self.rebuild(is_dagger=not self.is_dagger)
 
+    def __eq__(self, other):
+        """
+        Two functor boxes are equal when their functors are and so are their
+        name, boundary and arg.
+
+        >>> X, f = Ob("X"), Box("f", Ob("X"), Ob("X"))
+        >>> F, G = Functor({X: X}, {f: f}), Functor({X: X}, {f: f[::-1]})
+        >>> assert F[f] == F[f] and F[f] != G[f]
+        """
+        return super().__eq__(other) and (
+            not isinstance(other, FunctorBox) or self.functor == other.functor)
+
     def __hash__(self):
         """
         The hash of the name, boundary and arg, as a functor need not be
