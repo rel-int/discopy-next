@@ -146,6 +146,8 @@ namespace Free
 
   theorem Rel.of_eq {t u : Free S} (h : t = u) : Rel t u := h ▸ .refl t
 
+  instance : Trans (Rel (S := S)) (Rel (S := S)) (Rel (S := S)) := ⟨Rel.trans⟩
+
   /-- Related terms check alike and have the same boundary: by induction, an
   axiom at a time, each one a computation. -/
   theorem Rel.check_eq [DecidableEq S.Ob] {t u : Free S} (h : Rel t u) :

@@ -10,7 +10,9 @@
 - [x] scaffold the hierarchy for diagrams up to symmetric
 - [x] Implement this contract through symmetric, and figure out a way to account for 2-categories and coloured regions. it should make use of the same idea that discopy uses, where object structure is categorified by default (over a single object for 1-categories) which can be used to represent coloured wires for 2-categories
 - [x] Rewrite `cat` and `monoidal` on the architecture of `Mathlib/CategoryTheory/Extrinsic/`, with the oracle
-- [ ] Prove what `monoidal` owes: `tensor_congr`, `tensor_comp` and `tensor_assoc` of `Diagram.category`, `coherence`, `interchangeEquation_iff`, `normalising`
+- [x] Prove the laws of `Diagram.category` (`tensor_congr`, `tensor_comp`, `tensor_assoc`) and `Monoidal.coherence`, with no `sorry`
+- [ ] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`
+- [ ] The levels up to `compact` on the architecture, each with its laws and its coherence proved: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
 - [ ] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`
 - [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
 

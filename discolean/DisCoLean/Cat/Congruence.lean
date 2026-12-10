@@ -97,6 +97,33 @@ namespace Arrow
         simp only [e] at hl' hr' ⊢
         exact .step s hl' hr'
 
+    /-- A step in a context is a step: related lists of boxes stay related
+    between two typed lists. -/
+    theorem context {pre as bs post : List Box} {W X Y Z : Ob} (hpre : Typing ⟨pre, W, X⟩ W X)
+        (has : Typing ⟨as, X, Y⟩ X Y) (hpost : Typing ⟨post, Y, Z⟩ Y Z)
+        (h : Rel ⟨as, X, Y⟩ ⟨bs, X, Y⟩) :
+        Rel ⟨pre ++ as ++ post, W, Z⟩ ⟨pre ++ bs ++ post, W, Z⟩ :=
+      comp_right (comp_left h hpre has) (hpre.append has) hpost
+
+    /-- A map of boxes that keeps their typing and their steps, along a map of
+    objects, keeps the relation: by induction on the relation. -/
+    theorem map (F : Ob → Ob) (w : Box → Box)
+        (hw : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (w b) (F U) (F V))
+        (hs : ∀ {ls ls' : List Box}, Congruence.Step ls ls' →
+          Congruence.Step (ls.map w) (ls'.map w))
+        (h : Rel f g) :
+        Rel ⟨f.inside.map w, F f.dom, F f.cod⟩ ⟨g.inside.map w, F g.dom, F g.cod⟩ := by
+      induction h with
+      | refl => exact .refl _
+      | symm _ ih => exact ih.symm
+      | trans _ _ ih ih' => exact ih.trans ih'
+      | step s hl hr =>
+        have hl' := Typing.map F w hw hl
+        have hr' := Typing.map F w hw hr
+        simp only [List.map_append] at hl' hr' ⊢
+        exact .step (hs s) hl' hr'
+
   end Rel
 
   /-- Arrows are a category up to the steps of the level. Identities are

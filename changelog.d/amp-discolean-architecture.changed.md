@@ -65,3 +65,9 @@ categories, and so is the universal property of the free monoidal category;
 the laws and the coherence of monoidal diagrams are stated and owed. The
 scaffolds of the levels up to `symmetric`, `ABC/Model.lean` and the earlier
 proofs on staircase encodings are removed.
+The laws of monoidal diagrams and their coherence are now proved in Lean with
+no `sorry`, for any plumbing: the tensor is associative and unital on the
+nose, a congruence, and bifunctorial up to interchange, and evaluating a term
+of the free monoidal category as a diagram is an equivalence of categories up
+to interchange. That the orbit and the normal form compute this relation is
+still owed.

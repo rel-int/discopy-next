@@ -46,28 +46,40 @@ namespace Diagram
       Cat.Arrow.Typing (box b : Diagram S P) (S.dom b) (S.cod b) :=
     .cons (Layer.typing_box b) (.id _)
 
-  /-- Whiskering keeps the judgement: by induction on the derivation, a layer
-  at a time, `Layer.whisker` keeping a layer typed and normalised, and a layer
-  with no box left having the same domain and codomain. -/
+  /-- A typed diagram keeps its layers when it is whiskered, as a layer keeps
+  its boxes: the filter of `whisker` is there for the layers of types alone
+  that `Diagram.__init__` refuses. -/
+  theorem whisker_eq {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B) (X Y : Ty S) :
+      whisker X f Y = ⟨f.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := by
+    have hk : (f.inside.map (Layer.whisker X · Y)).filter (!·.boxes.isEmpty) =
+        f.inside.map (Layer.whisker X · Y) := by
+      refine List.filter_eq_self.2 fun l hl => ?_
+      obtain ⟨l', hl', rfl⟩ := List.mem_map.1 hl
+      obtain ⟨U, V, hl''⟩ := Cat.Arrow.Typing.forall_mem h.self l' hl'
+      simpa using Layer.boxes_whisker_ne_nil hl''.1.2 X Y
+    obtain rfl := h.dom_eq
+    obtain rfl := h.cod_eq
+    show Cat.Arrow.mk _ _ _ = _
+    rw [hk]
+
+  /-- The rule `whisker`: a map of typed layers. -/
   theorem Typing.whisker {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B)
       (X Y : Ty S) : Cat.Arrow.Typing (whisker X f Y) (X * A * Y) (X * B * Y) := by
-    induction h with
-    | id A => exact .id _
-    | @cons l ls A B C hl _ ih =>
-      have ht := Layer.Typing.whisker hl.2 X Y
-      show Cat.Arrow.Typing ⟨((l :: ls).map (Layer.whisker X · Y)).filter (!·.boxes.isEmpty),
-        X * A * Y, X * C * Y⟩ _ _
-      rw [List.map_cons, List.filter_cons]
-      split
-      · rename_i hb
-        exact .cons ⟨Layer.valid_whisker X l Y (by simpa using hb), ht⟩ ih
-      · rename_i hb
-        have e : X * A * Y = X * B * Y := by
-          obtain ⟨hd, hc⟩ := Layer.typing_iff.1 ht
-          rw [← hd, ← hc]
-          exact Layer.dom_eq_cod_of_boxes_eq_nil (by simpa using hb)
-        rw [e]
-        exact ih
+    rw [whisker_eq h]
+    exact Cat.Arrow.Typing.map (X * · * Y) (Layer.whisker X · Y)
+      (fun hl => Layer.typing_whisker hl X Y) h.self
+
+  theorem typing_whisker_right {ls : List (Layer S P)} {A B : Ty S}
+      (h : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) (Y : Ty S) :
+      Cat.Arrow.Typing ⟨ls.map (Layer.whisker 1 · Y), A * Y, B * Y⟩ (A * Y) (B * Y) :=
+    Cat.Arrow.Typing.map (· * Y) (Layer.whisker 1 · Y)
+      (fun hl => Layer.typing_whisker_right hl Y) h
+
+  theorem typing_whisker_left (X : Ty S) {ls : List (Layer S P)} {A B : Ty S}
+      (h : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) :
+      Cat.Arrow.Typing ⟨ls.map (Layer.whisker X · 1), X * A, X * B⟩ (X * A) (X * B) :=
+    Cat.Arrow.Typing.map (X * ·) (Layer.whisker X · 1)
+      (fun hl => Layer.typing_whisker_left X hl) h
 
   /-- Whiskering by the empty type on both sides does nothing to a diagram, by
   induction on its typing. -/
@@ -97,6 +109,18 @@ namespace Diagram
     rw [one_mul, one_mul] at h
     rw [mul_one, mul_one] at h'
     exact Cat.Arrow.Typing.comp h h' (h.cod_eq.trans h'.dom_eq.symm)
+
+  /-- The tensor of typed diagrams, layer by layer. -/
+  theorem tensor_eq {f g : Diagram S P} {A B C D : Ty S} (hf : Cat.Arrow.Typing f A B)
+      (hg : Cat.Arrow.Typing g C D) :
+      tensor f g = ⟨f.inside.map (Layer.whisker 1 · C) ++ g.inside.map (Layer.whisker B · 1),
+        A * C, B * D⟩ := by
+    obtain rfl := hf.cod_eq
+    obtain rfl := hg.dom_eq
+    show Cat.Arrow.mk ((whisker 1 f g.dom).inside ++ (whisker f.cod g 1).inside)
+      (whisker 1 f g.dom).dom (whisker f.cod g 1).cod = _
+    rw [whisker_eq hf, whisker_eq hg]
+    simp only [one_mul, mul_one]
 
 end Diagram
 

@@ -66,6 +66,36 @@ namespace Arrow
       obtain rfl := h.cod_eq
       exact h
 
+    /-- A typed arrow is its boxes between its types. -/
+    theorem eq_mk (h : f.Typing A B) : f = ⟨f.inside, A, B⟩ := by
+      obtain ⟨bs, X, Y⟩ := f
+      obtain rfl := h.dom_eq
+      obtain rfl := h.cod_eq
+      rfl
+
+    /-- Every box of a typed arrow is typed. -/
+    theorem forall_mem (h : Typing ⟨bs, X, Y⟩ X Y) :
+        ∀ b ∈ bs, ∃ U V, ExtrinsicQuiver.Typing b U V := by
+      induction bs generalizing X with
+      | nil => simp
+      | cons b bs ih =>
+        cases h with
+        | cons hb hbs =>
+          intro c hc
+          rcases List.mem_cons.1 hc with rfl | hc
+          · exact ⟨_, _, hb⟩
+          · exact ih hbs c hc
+
+    /-- A map of boxes that keeps their typing, along a map of objects, keeps
+    the typing of arrows. -/
+    theorem map {Ob' Box' : Type} [ExtrinsicQuiver Ob' Box'] (F : Ob → Ob') (w : Box → Box')
+        (hw : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (w b) (F U) (F V))
+        (h : Typing ⟨bs, X, Y⟩ X Y) : Typing ⟨bs.map w, F X, F Y⟩ (F X) (F Y) := by
+      induction bs generalizing X with
+      | nil => cases h; exact .id _
+      | cons b bs ih => cases h with | cons hb hbs => exact .cons (hw hb) (ih hbs)
+
     /-- Two lists of boxes that meet compose. -/
     theorem append (hf : Typing ⟨bs, X, Y⟩ X Y) (hg : Typing ⟨cs, Y, Z⟩ Y Z) :
         Typing ⟨bs ++ cs, X, Z⟩ X Z := by

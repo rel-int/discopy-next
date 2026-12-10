@@ -89,21 +89,45 @@ an equivalence of categories from the free category to arrows compared on the
 nose. Its three proofs are inductions on a judgement: the relation of arrows,
 the typing of terms and the typing of arrows.
 
-### `monoidal`: stated, half proved
+### `monoidal`: laws and coherence proved, normalisation owed
 
-[`DisCoLean/Monoidal/`](DisCoLean/Monoidal/) follows the same files.
-`Monoidal.Free`, the typing of terms, its checker, that related terms have the
-same types, and the universal property `Monoidal.Functor.apply_congr` are
-proved, as are the typing of layers and its checker. `Layer.Normal` is the
-judgement of the words `Layer.normalise` returns, which keeps the boundary and
-is idempotent; whiskering and the tensor keep the typing of a diagram
-(`Diagram.Typing.whisker`, `Typing.tensor`), and the unit laws of the tensor
-hold on the nose, each by induction on a derivation. These are owed, each
-`sorry` saying the induction it is by:
+[`DisCoLean/Monoidal/`](DisCoLean/Monoidal/) follows the same files, and all
+of them but `Normalisation.lean` have no `sorry`.
 
-- three laws of `Diagram.category`: the congruence of the tensor,
-  bifunctoriality up to interchange and the associativity of the tensor;
-- the three fields of `Monoidal.coherence`, hence `Monoidal.free`;
+- `Monoidal.Free`, the typing of terms, its checker, that related terms have
+  the same types, and the universal property `Monoidal.Functor.apply_congr`.
+- `Layer.lean`: `Layer.Normal` is the judgement of the words `Layer.normalise`
+  returns, which keeps the boundary and the boxes and is idempotent. Two words
+  are the same layer when they have the same normal form, a congruence for the
+  concatenation of words (`normalise_append_congr`), and the laws of
+  `Layer.whisker` and `Layer.tensor` are equations of words up to it, e.g.
+  `whisker_whisker` and `whisker_tensor`.
+- `Diagram.lean`: a typed diagram keeps its layers when it is whiskered
+  (`whisker_eq`), so whiskering and the tensor are maps of typed layers.
+- `Congruence.lean`: `Diagram.category`, the laws of `abc.MonoidalCategory` up
+  to the steps of a level, for any plumbing. The tensor is associative and
+  unital on the nose; it is a congruence since a step whiskered is a step, by
+  induction on the relation; and bifunctoriality is `rel_exchange`, a diagram
+  going past a diagram beside it, by induction on the typing of each from the
+  interchange of two layers.
+- `Coherence.lean`: `Monoidal.free`, evaluation is an equivalence of
+  categories from the free monoidal category to diagrams up to interchange.
+  Its three proofs are inductions on a judgement: on the relation of diagrams,
+  an interchange read back being an instance of bifunctoriality
+  (`Diagram.quote_congr`); on the typing of a term, reading back sending the
+  composition and the tensor of diagrams to those of terms
+  (`quote_eval`); and on the typing of a diagram, a layer read back as the
+  tensor of its components evaluating to itself, a type at a time on the nose
+  and a box at a time by interchange (`eval_quote`).
+
+The plumbing of a level is a monoid over the monoid of types with one law
+beyond those of a strict monoidal category: plumbing that tensors into a type
+is types (`Plumbing.eq_id_of_mul_eq_id`), so that a layer keeps its boxes when
+it is whiskered. The steps of a level are closed under whiskering
+(`Congruence.whisker`), which holds of the interchange law.
+
+These are owed, in `Normalisation.lean`:
+
 - `Diagram.interchangeEquation_iff` and `Diagram.normalising`: that the orbit
   and the normal form of Python compute the relation, the latter on
   boundary-connected diagrams by Delpeuch and Vicary, Normalization for planar

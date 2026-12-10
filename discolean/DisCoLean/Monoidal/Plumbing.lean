@@ -23,9 +23,23 @@ class Plumbing (S : Signature) (P : Type) [Monoid P] where
   id : Ty S →* P
   dom_id (X : Ty S) : dom (id X) = X
   cod_id (X : Ty S) : cod (id X) = X
+  /-- Plumbing that tensors into a type is types: the tensor is side by
+  side, so a layer keeps its boxes when it is whiskered. It holds of types,
+  braids, permutations and Brauer diagrams. -/
+  eq_id_of_mul_eq_id {p q : P} : p * q = id (dom (p * q)) → p = id (dom p) ∧ q = id (dom q)
+
+namespace Plumbing
+
   /-- Plumbing that tensors into the empty one is empty: a layer has no
   plumbing hidden in its empty types. -/
-  eq_one_of_mul_eq_one {p q : P} : p * q = 1 → p = 1 ∧ q = 1
+  theorem eq_one_of_mul_eq_one {S : Signature} {P : Type} [Monoid P] [Plumbing S P] {p q : P}
+      (h : p * q = 1) : p = 1 ∧ q = 1 := by
+    have hd : dom (S := S) p * dom (S := S) q = 1 := by rw [← map_mul, h, map_one]
+    have hd' : dom (S := S) p = 1 ∧ dom (S := S) q = 1 := List.append_eq_nil_iff.1 hd
+    obtain ⟨hp, hq⟩ := eq_id_of_mul_eq_id (S := S) (p := p) (q := q) (by rw [h, map_one, map_one])
+    exact ⟨by rw [hp, hd'.1, map_one], by rw [hq, hd'.2, map_one]⟩
+
+end Plumbing
 
 /-- `monoidal.Layer.plumbing = Ty`: the plumbing of `monoidal` is its types. -/
 @[reducible] def Plumbing.ty (S : Signature) : Plumbing S (Ty S) where
@@ -34,8 +48,17 @@ class Plumbing (S : Signature) (P : Type) [Monoid P] where
   id := MonoidHom.id _
   dom_id _ := rfl
   cod_id _ := rfl
-  eq_one_of_mul_eq_one h := List.append_eq_nil_iff.1 h
+  eq_id_of_mul_eq_id _ := ⟨rfl, rfl⟩
 
 instance {S : Signature} : Plumbing S (Ty S) := Plumbing.ty S
+
+@[simp] theorem Plumbing.ty_dom {S : Signature} (X : Ty S) :
+    Plumbing.dom (S := S) (P := Ty S) X = X := rfl
+
+@[simp] theorem Plumbing.ty_cod {S : Signature} (X : Ty S) :
+    Plumbing.cod (S := S) (P := Ty S) X = X := rfl
+
+@[simp] theorem Plumbing.ty_id {S : Signature} (X : Ty S) :
+    Plumbing.id (S := S) (P := Ty S) X = X := rfl
 
 end DisCoLean.Monoidal

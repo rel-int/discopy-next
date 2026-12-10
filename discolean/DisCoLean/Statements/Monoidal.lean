@@ -273,9 +273,9 @@ end DisCoLean.Statements.Monoidal.Coherence
 
 `Monoidal.Free` is the free monoidal category as theory: the terms of the
 rules of `abc.MonoidalCategory` up to its axioms. The data structure
-`Monoidal.Diagram` is `discopy.monoidal.Diagram`, an arrow of layers; that it
-is equivalent to `Monoidal.Free` up to interchange is stated in
-`DisCoLean/Monoidal/Coherence.lean` and not proved yet.
+`Monoidal.Diagram` is `discopy.monoidal.Diagram`, an arrow of layers, and
+coherence relates the two: up to interchange, diagrams are the free monoidal
+category.
 -/
 
 namespace DisCoLean.Statements.Monoidal.Free
@@ -309,5 +309,46 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
         (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
           (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
   ⟨F.toExtrinsicFunctor, fun _ => rfl, fun b => Functor.apply_box b (.box b), F.map_tensor⟩
+
+/-- The interchange law, as `monoidal.InterchangeEquation` states it on two
+layers: their tensor is the left one then the right one, and the right one
+then the left one.
+Rules out: an interchange that forgets to whisker a layer by the boundary of
+the other. -/
+theorem interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
+    Layer.Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ∧
+      Layer.Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
+  ⟨.left l m, .right l m⟩
+
+/-- The tensor of typed diagrams is associative on the nose.
+Rules out: a whiskering that does not normalise its layers. -/
+theorem tensor_assoc [DecidableEq S.Ob] {f g h : Diagram S (Ty S)} {A B C D E F : Ty S}
+    (hf : Cat.Arrow.Typing f A B) (hg : Cat.Arrow.Typing g C D) (hh : Cat.Arrow.Typing h E F) :
+    (f.tensor g).tensor h = f.tensor (g.tensor h) :=
+  Diagram.tensor_assoc hf hg hh
+
+/-- Bifunctoriality: up to interchange, the tensor of two composites is the
+composite of the tensors.
+Rules out: a relation on diagrams that misses the interchange of two boxes
+side by side. -/
+theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
+    (f : Hom (Diagram S (Ty S)) A B) (g : Hom (Diagram S (Ty S)) B C)
+    (h : Hom (Diagram S (Ty S)) A' B') (k : Hom (Diagram S (Ty S)) B' C') :
+    Cat.Arrow.Rel
+      (ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.comp f g)
+        (ExtrinsicCategory.comp h k)).val
+      (ExtrinsicCategory.comp (ExtrinsicMonoidalCategory.tensor f h)
+        (ExtrinsicMonoidalCategory.tensor g k)).val :=
+  ExtrinsicMonoidalCategory.tensor_comp f g h k
+
+/-- **Coherence of `discopy.monoidal`**: evaluating a term as a diagram is an
+equivalence of categories, from the free monoidal category to diagrams up to
+interchange, i.e. full, faithful and essentially surjective.
+Rules out: a diagram that is not the composite of its layers, a layer that is
+not the tensor of its components, and two terms with the same diagram up to
+interchange that the axioms of a monoidal category do not relate. -/
+theorem free (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
+    (eval S).toFunctor.IsEquivalence :=
+  _root_.DisCoLean.Monoidal.free S
 
 end DisCoLean.Statements.Monoidal.Free

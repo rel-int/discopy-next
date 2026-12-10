@@ -262,6 +262,253 @@ namespace Layer
     simp only [↓reduceIte]
     rw [normalise_append_one, h.1]
 
+  /-! ### Words up to `normalise`
+
+  Two words are the same layer when `normalise` sends them to the same word:
+  it is a congruence for the concatenation of words, where consecutive
+  plumbing tensors and empty plumbing is dropped. The laws of `Layer.whisker`
+  and `Layer.tensor` are equations of words up to it. -/
+
+  omit [Plumbing S P] [DecidableEq P] in
+  theorem push_push (p q : P) (ds : List (Component S P)) :
+      Layer.push p (Layer.push q ds) = Layer.push (p * q) ds := by
+    cases ds with
+    | nil => rfl
+    | cons d ds => cases d <;> simp [Layer.push, mul_assoc]
+
+  omit [Plumbing S P] in
+  /-- Empty plumbing is dropped. -/
+  theorem normalise_cons_one (cs : List (Component S P)) :
+      normalise (.plumbing 1 :: cs) = normalise cs := by
+    simp [normalise]
+
+  /-- Consecutive plumbing tensors. -/
+  theorem normalise_cons_mul (p q : P) (cs : List (Component S P)) :
+      normalise (.plumbing p :: .plumbing q :: cs) = normalise (.plumbing (p * q) :: cs) := by
+    by_cases hp : p = 1
+    · subst hp
+      rw [normalise_cons_one, one_mul]
+    by_cases hq : q = 1
+    · subst hq
+      simp [normalise, hp]
+    have hpq : p * q ≠ 1 := fun e => hp (Plumbing.eq_one_of_mul_eq_one (S := S) e).1
+    simp [normalise, hp, hq, hpq, push_push]
+
+  theorem normalise_push_append (p : P) (ds bs : List (Component S P)) :
+      normalise (Layer.push p ds ++ bs) = normalise (.plumbing p :: ds ++ bs) := by
+    cases ds with
+    | nil => rfl
+    | cons d ds =>
+      cases d with
+      | box b => rfl
+      | plumbing q => exact (normalise_cons_mul p q (ds ++ bs)).symm
+
+  /-- `normalise` is a congruence on the left of a concatenation, by induction
+  on the word. -/
+  theorem normalise_normalise_append (as bs : List (Component S P)) :
+      normalise (normalise as ++ bs) = normalise (as ++ bs) := by
+    induction as with
+    | nil => rfl
+    | cons c as ih =>
+      cases c with
+      | box b => simp [normalise, ih]
+      | plumbing p =>
+        by_cases hp : p = 1
+        · simp [normalise, hp, ih]
+        · have e : normalise (.plumbing p :: as) = Layer.push p (normalise as) := by
+            simp [normalise, hp]
+          rw [e, normalise_push_append]
+          simp [normalise, hp, ih]
+
+  /-- `normalise` is a congruence on the right of a concatenation. -/
+  theorem normalise_append_normalise (as bs : List (Component S P)) :
+      normalise (as ++ normalise bs) = normalise (as ++ bs) := by
+    induction as with
+    | nil => exact normalise_normalise bs
+    | cons c as ih => cases c <;> simp [normalise, ih]
+
+  theorem normalise_append_congr {as as' bs bs' : List (Component S P)}
+      (ha : normalise as = normalise as') (hb : normalise bs = normalise bs') :
+      normalise (as ++ bs) = normalise (as' ++ bs') :=
+    calc normalise (as ++ bs)
+      _ = normalise (normalise as ++ normalise bs) := by
+        rw [normalise_append_normalise, normalise_normalise_append]
+      _ = normalise (as' ++ bs') := by
+        rw [ha, hb, normalise_append_normalise, normalise_normalise_append]
+
+  namespace Component
+
+    omit [DecidableEq P] in
+    theorem ty_one : (ty 1 : Component S P) = .plumbing 1 := by rw [ty, map_one]
+
+    omit [DecidableEq P] in
+    theorem ty_mul (X Y : Ty S) : (ty (X * Y) : Component S P) =
+        .plumbing (Plumbing.id (S := S) X * Plumbing.id (S := S) Y) := by
+      rw [ty, map_mul]
+
+    omit [DecidableEq P] in
+    theorem dom_ty (X : Ty S) : (ty X : Component S P).dom = X := Plumbing.dom_id X
+
+    omit [DecidableEq P] in
+    theorem cod_ty (X : Ty S) : (ty X : Component S P).cod = X := Plumbing.cod_id X
+
+    omit [DecidableEq P] in
+    /-- Empty plumbing is not a box. -/
+    theorem not_isBox_one : ¬(plumbing 1 : Component S P).isBox := by
+      simp [isBox]
+
+  end Component
+
+  /-- Two types on a side of a word tensor. -/
+  theorem normalise_ty_ty (X Y : Ty S) (cs : List (Component S P)) :
+      normalise (.ty X :: .ty Y :: cs) = normalise (.ty (X * Y) :: cs) := by
+    rw [Component.ty_mul]
+    exact normalise_cons_mul _ _ cs
+
+  theorem dom_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) : (l.whisker X Y).dom = X * l.dom * Y := by
+    rw [Layer.whisker, dom_normalise]
+    simp [dom, Component.dom_ty, mul_assoc]
+
+  theorem cod_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) : (l.whisker X Y).cod = X * l.cod * Y := by
+    rw [Layer.whisker, cod_normalise]
+    simp [cod, Component.cod_ty, mul_assoc]
+
+  theorem dom_tensor (l m : Layer S P) : (l.tensor m).dom = l.dom * m.dom := by
+    rw [Layer.tensor, dom_normalise]
+    simp [dom]
+
+  theorem cod_tensor (l m : Layer S P) : (l.tensor m).cod = l.cod * m.cod := by
+    rw [Layer.tensor, cod_normalise]
+    simp [cod]
+
+  /-- Whiskering twice is whiskering by the tensors. -/
+  theorem whisker_whisker (X X' : Ty S) (l : Layer S P) (Y' Y : Ty S) :
+      (l.whisker X' Y').whisker X Y = l.whisker (X * X') (Y' * Y) := by
+    have hr : normalise ([.ty Y', .ty Y] : List (Component S P)) = normalise [.ty (Y' * Y)] :=
+      normalise_ty_ty Y' Y []
+    refine congrArg Layer.mk ?_
+    show normalise (([.ty X] ++ normalise (.ty X' :: l.inside ++ [.ty Y'])) ++ [.ty Y]) = _
+    calc normalise (([.ty X] ++ normalise (.ty X' :: l.inside ++ [.ty Y'])) ++ [.ty Y])
+      _ = normalise (([.ty X] ++ (.ty X' :: l.inside ++ [.ty Y'])) ++ [.ty Y]) :=
+        normalise_append_congr (normalise_append_normalise [.ty X] _) rfl
+      _ = normalise (.ty X :: .ty X' :: (l.inside ++ [.ty Y', .ty Y])) := by simp
+      _ = normalise ((.ty (X * X') :: l.inside) ++ [.ty Y', .ty Y]) := normalise_ty_ty X X' _
+      _ = normalise (.ty (X * X') :: l.inside ++ [.ty (Y' * Y)]) := normalise_append_congr rfl hr
+
+  /-- Whiskering a tensor whiskers the left layer on the left and the right
+  one on the right. -/
+  theorem whisker_tensor (X : Ty S) (l m : Layer S P) (Y : Ty S) :
+      (l.tensor m).whisker X Y = (l.whisker X 1).tensor (m.whisker 1 Y) := by
+    have hl : normalise (normalise (.ty X :: l.inside ++ [.ty 1])) = normalise (.ty X :: l.inside) := by
+      rw [normalise_normalise, Component.ty_one]
+      exact normalise_append_one (.ty X :: l.inside)
+    have hm : normalise (normalise (.ty 1 :: m.inside ++ [.ty Y])) = normalise (m.inside ++ [.ty Y]) := by
+      rw [normalise_normalise, Component.ty_one]
+      exact normalise_cons_one _
+    refine congrArg Layer.mk ?_
+    show normalise (([.ty X] ++ normalise (l.inside ++ m.inside)) ++ [.ty Y]) = _
+    calc normalise (([.ty X] ++ normalise (l.inside ++ m.inside)) ++ [.ty Y])
+      _ = normalise (([.ty X] ++ (l.inside ++ m.inside)) ++ [.ty Y]) :=
+        normalise_append_congr (normalise_append_normalise [.ty X] _) rfl
+      _ = normalise ((.ty X :: l.inside) ++ (m.inside ++ [.ty Y])) := by simp
+      _ = normalise (normalise (.ty X :: l.inside ++ [.ty 1]) ++
+            normalise (.ty 1 :: m.inside ++ [.ty Y])) := (normalise_append_congr hl hm).symm
+
+  /-! ### A layer keeps its boxes -/
+
+  theorem boxes_ne_nil_iff {l : Layer S P} : l.boxes ≠ [] ↔ ∃ c ∈ l.inside, c.isBox := by
+    simp [boxes, List.filter_eq_nil_iff]
+
+  omit [DecidableEq P] in
+  /-- Plumbing tensored into a word keeps its boxes, as plumbing that tensors
+  into a type is types. -/
+  theorem exists_isBox_push {p : P} {ds : List (Component S P)}
+      (h : (Component.plumbing p : Component S P).isBox ∨ ∃ c ∈ ds, c.isBox) :
+      ∃ c ∈ Layer.push p ds, c.isBox := by
+    match ds, h with
+    | [], h => simpa [Layer.push] using h
+    | .box b :: ds, _ => exact ⟨.box b, by simp [Layer.push], trivial⟩
+    | .plumbing q :: ds, h =>
+      by_cases hpq : (Component.plumbing (p * q) : Component S P).isBox
+      · exact ⟨_, by simp [Layer.push], hpq⟩
+      · obtain ⟨hp, hq⟩ := Plumbing.eq_id_of_mul_eq_id (S := S) (not_not.1 hpq)
+        rcases h with h | ⟨c, hc, hb⟩
+        · exact absurd hp h
+        · rcases List.mem_cons.1 hc with rfl | hc
+          · exact absurd hq hb
+          · exact ⟨c, by simp [Layer.push, hc], hb⟩
+
+  /-- `normalise` keeps the boxes of a word, by induction on the word. -/
+  theorem exists_isBox_normalise {cs : List (Component S P)} (h : ∃ c ∈ cs, c.isBox) :
+      ∃ c ∈ normalise cs, c.isBox := by
+    induction cs with
+    | nil => simp at h
+    | cons c cs ih =>
+      obtain ⟨d, hd, hb⟩ := h
+      cases c with
+      | box b => exact ⟨.box b, by simp [normalise], trivial⟩
+      | plumbing p =>
+        rw [normalise]
+        split
+        · rename_i hp
+          subst hp
+          rcases List.mem_cons.1 hd with rfl | hd
+          · exact absurd hb Component.not_isBox_one
+          · exact ih ⟨d, hd, hb⟩
+        · refine exists_isBox_push ?_
+          rcases List.mem_cons.1 hd with rfl | hd
+          · exact .inl hb
+          · exact .inr (ih ⟨d, hd, hb⟩)
+
+  theorem boxes_normalise_ne_nil {cs : List (Component S P)} (h : boxes ⟨cs⟩ ≠ []) :
+      boxes ⟨normalise cs⟩ ≠ [] :=
+    boxes_ne_nil_iff.2 (exists_isBox_normalise (boxes_ne_nil_iff.1 h))
+
+  /-- A word with no box is the type of its domain. -/
+  theorem normalise_eq_of_boxes_eq_nil {cs : List (Component S P)} (h : boxes ⟨cs⟩ = []) :
+      normalise cs = normalise [.ty (dom ⟨cs⟩)] := by
+    induction cs with
+    | nil =>
+      show normalise [] = normalise [Component.ty 1]
+      rw [Component.ty_one, normalise_cons_one]
+    | cons c cs ih =>
+      have h' := List.filter_eq_nil_iff.1 h
+      have hc : ¬c.isBox := by simpa using h' c (by simp)
+      have hcs : boxes ⟨cs⟩ = [] :=
+        List.filter_eq_nil_iff.2 fun a ha => h' a (List.mem_cons_of_mem _ ha)
+      cases c with
+      | box b => exact absurd trivial hc
+      | plumbing p =>
+        have hp : p = Plumbing.id (S := S) (Plumbing.dom (S := S) p) := not_not.1 hc
+        have hd : dom (⟨.plumbing p :: cs⟩ : Layer S P) = Plumbing.dom (S := S) p * dom ⟨cs⟩ :=
+          List.prod_cons
+        calc normalise (.plumbing p :: cs)
+          _ = normalise ([.plumbing p] ++ [.ty (dom ⟨cs⟩)]) :=
+            normalise_append_congr (as := [.plumbing p]) (bs := cs) rfl (ih hcs)
+          _ = normalise [.plumbing (p * Plumbing.id (S := S) (dom ⟨cs⟩))] :=
+            normalise_cons_mul _ _ []
+          _ = normalise [.ty (dom ⟨.plumbing p :: cs⟩)] := by rw [hd, Component.ty_mul, ← hp]
+
+  /-- A type on the left of a normalised word. -/
+  theorem whisker_left_normalise (X : Ty S) (cs : List (Component S P)) :
+      (⟨normalise cs⟩ : Layer S P).whisker X 1 = ⟨normalise (.ty X :: cs)⟩ := by
+    refine congrArg Layer.mk ?_
+    show normalise (([Component.ty X] ++ normalise cs) ++ [Component.ty 1]) =
+      normalise ([Component.ty X] ++ cs)
+    rw [Component.ty_one, normalise_append_one, normalise_append_normalise]
+
+  /-- A layer keeps its boxes when it is whiskered. -/
+  theorem boxes_whisker_ne_nil {l : Layer S P} (h : l.boxes ≠ []) (X Y : Ty S) :
+      (l.whisker X Y).boxes ≠ [] := by
+    obtain ⟨c, hc, hb⟩ := boxes_ne_nil_iff.1 h
+    exact boxes_ne_nil_iff.2 (exists_isBox_normalise ⟨c, by simp [hc], hb⟩)
+
+  /-- The tensor of a layer with a word is a layer. -/
+  theorem boxes_tensor_ne_nil {l : Layer S P} (h : l.boxes ≠ []) (m : Layer S P) :
+      (l.tensor m).boxes ≠ [] := by
+    obtain ⟨c, hc, hb⟩ := boxes_ne_nil_iff.1 h
+    exact boxes_ne_nil_iff.2 (exists_isBox_normalise ⟨c, by simp [hc], hb⟩)
+
   /-- A layer with no box, i.e. of types alone, has the same domain and codomain. -/
   theorem dom_eq_cod_of_boxes_eq_nil {l : Layer S P} (h : l.boxes = []) : l.dom = l.cod := by
     have hc : ∀ c ∈ l.inside, Component.dom c = Component.cod c := by
@@ -278,6 +525,39 @@ namespace Layer
 
   /-- A generator of diagrams: a layer `Layer.__init__` accepts, with its boundary. -/
   instance quiver : ExtrinsicQuiver (Ty S) (Layer S P) := ⟨fun l X Y => l.valid ∧ l.Typing X Y⟩
+
+  omit [DecidableEq P] in
+  /-- A layer goes from its domain to its codomain. -/
+  theorem typing_self (l : Layer S P) : l.Typing l.dom l.cod := typing_iff.2 ⟨rfl, rfl⟩
+
+  /-- A word with a box is a layer, once normalised. -/
+  theorem typing_normalise {cs : List (Component S P)} (h : boxes ⟨cs⟩ ≠ []) :
+      ExtrinsicQuiver.Typing (⟨normalise cs⟩ : Layer S P) (dom ⟨cs⟩) (cod ⟨cs⟩) :=
+    ⟨⟨normalise_normalise cs, boxes_normalise_ne_nil h⟩,
+      typing_iff.2 ⟨dom_normalise cs, cod_normalise cs⟩⟩
+
+  /-- The rule `whisker` on layers. -/
+  theorem typing_whisker {l : Layer S P} {A B : Ty S} (h : ExtrinsicQuiver.Typing l A B)
+      (X Y : Ty S) : ExtrinsicQuiver.Typing (l.whisker X Y) (X * A * Y) (X * B * Y) :=
+    ⟨valid_whisker X l Y (boxes_whisker_ne_nil h.1.2 X Y), h.2.whisker X Y⟩
+
+  theorem typing_whisker_right {l : Layer S P} {A B : Ty S} (h : ExtrinsicQuiver.Typing l A B)
+      (Y : Ty S) : ExtrinsicQuiver.Typing (l.whisker 1 Y) (A * Y) (B * Y) := by
+    have h := typing_whisker h 1 Y
+    rwa [one_mul, one_mul] at h
+
+  theorem typing_whisker_left (X : Ty S) {l : Layer S P} {A B : Ty S}
+      (h : ExtrinsicQuiver.Typing l A B) : ExtrinsicQuiver.Typing (l.whisker X 1) (X * A) (X * B) := by
+    have h := typing_whisker h X 1
+    rwa [mul_one, mul_one] at h
+
+  /-- The tensor of two layers is a layer. -/
+  theorem typing_tensor {l m : Layer S P} {A B C D : Ty S} (hl : ExtrinsicQuiver.Typing l A B)
+      (hm : ExtrinsicQuiver.Typing m C D) : ExtrinsicQuiver.Typing (l.tensor m) (A * C) (B * D) := by
+    obtain ⟨rfl, rfl⟩ := typing_iff.1 hl.2
+    obtain ⟨rfl, rfl⟩ := typing_iff.1 hm.2
+    exact ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl.1.2 m⟩,
+      typing_iff.2 ⟨dom_tensor l m, cod_tensor l m⟩⟩
 
   /-- The checks of `Layer.__init__`. -/
   instance checker [DecidableEq S.Box] : Checker (Layer S P) where
