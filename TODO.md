@@ -4,7 +4,7 @@ Context: the Int of a feedback category composed by feedback, Hom((X⁺,X⁻),(Y
 
 - [x] Lean: symmetric feedback categories, a symmetry the delay preserves, and the feedback over a memory in the middle with its laws (tightening, strength on both sides, two feedbacks commute)
 - [x] Lean: the Int of a symmetric feedback category, composed by feedback, is a semicategory
-- [ ] Lean: the feedback category is its full subcategory on positive objects, with its identities; a negative morphism is a delayed one
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-10 10:43 Lean: the feedback category is its full subcategory on positive objects, with its identities; a negative morphism is a delayed one
 - [ ] Lean: tensor, cup, cap, the feedback as a loop, and the delayed closure Hom(A ⊗ ∂⁺B, C) ≅ Hom(A, C ⊗ B*)
 - [ ] Statements, README, changelog fragment, checks
 - [ ] Python: the same construction in discopy, after the Lean
