@@ -2554,40 +2554,9 @@ class Feedforward(Diagram, frobenius.Feedforward):
     >>> f = Box("f", qubit @ bit, qubit @ bit)
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
-    fed_back = staticmethod(frobenius.Trace.fed_back)
-
-    def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
-        if left:
-            raise AxiomError(messages.WRONG_SIDE.format(
-                False, factory_name(type(self)), left))
-        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
-
-    @classmethod
-    # pylint: disable-next=arguments-differ  # drawn with no boundary
-    def strategy(cls, *, types=None):
-        """
-        Generate the feedforward of a free box over an atomic memory, on the
-        right, the one side an optyx loop has.
-
-        Example
-        -------
-        >>> from hypothesis import find
-        >>> ff = find(Feedforward.strategy(), lambda box: True)
-        >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
-        """
-        from hypothesis import strategies as st
-
-        types = cls.ob.strategy() if types is None else types
-
-        def feedforwards(args):
-            mem, dom, cod = args
-            arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, False)
-            return cls.ar.Box.strategy(
-                types=types, dom=arg_dom, cod=arg_cod).map(
-                    lambda arg: cls(arg, mem=mem))
-
-        return st.tuples(
-            cls.atomic_strategy(types), types, types).flatmap(feedforwards)
+    fed_back = staticmethod(diagram.Feedforward.fed_back)
+    __init__ = diagram.Feedforward.__init__
+    strategy = classmethod(diagram.Feedforward.strategy.__func__)
 
 
 @Diagram.extend
@@ -2688,7 +2657,7 @@ class Box(Channel):
             photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
             photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
             photonic.PhotonThresholdMeasurement(),
-            photonic.Swap(1, 2),  # ty: ignore[invalid-argument-type]
+            photonic.Swap(1, 2),
             classical.Not(), classical.Xor(), classical.Add(2),
             classical.BinaryMatrix([[1, 0], [1, 1]]),
             Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))

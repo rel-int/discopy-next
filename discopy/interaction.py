@@ -245,7 +245,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         try:
             negatives = self.negatives(self.negative)
             return " @ ".join(list(map(str, self.positive)) + [
-                f"-{x}" for x in negatives])  # ty: ignore[not-iterable]
+                f"-{x}" for x in negatives])
         except TypeError:  # e.g. when Ty.natural == int
             return repr(self)
 
@@ -1538,6 +1538,8 @@ for name in (
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
+Compact.currying_symmetry = CompactCategory.currying_symmetry.inapplicable(
+    messages.PAIR_LENGTH)
 
 Compact[compact.Diagram].dagger_involution_rigid\
     = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)

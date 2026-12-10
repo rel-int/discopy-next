@@ -102,7 +102,7 @@ The terms an e-graph represents choose per occurrence instead, here $r(p, q)$ an
 p, q, r = Box("p", Ty(), x), Box("q", Ty(), x), Box("r", x @ x, x)
 shared = Markov.from_diagram(p >> Diagram.copy(x) >> r)
 shared = shared.rewrite((0, ), (), (0, ), q.to_hypergraph())
-assert len(shared.sections()) == len(distribute(shared.to_diagram())) == 2
+assert len(shared.sections()) == len(distribute(shared.to_diagram()).terms) == 2
 Equation(shared.to_diagram(), distribute(shared.to_diagram()),
          symbol="$\\mapsto$")
 ```

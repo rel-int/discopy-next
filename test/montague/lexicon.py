@@ -7,7 +7,7 @@ from discopy.montague import (
     E, Lexicon, Quantifier, coordinator, determiner,
     intensional_verb, intransitive_verb, negation, proper_noun,
     surface_order, transitive_verb)
-from discopy.peirce.formula import Formula, Prop
+from discopy.peirce.beta import Formula, Prop
 
 
 def w(word, cat):

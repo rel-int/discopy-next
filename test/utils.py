@@ -202,6 +202,18 @@ def test_NamedGeneric_without_type_parameter():
     with pytest.raises(TypeError):
         X[int]
 
+
+def test_NamedGeneric_subclass_of_subscripted():
+    from discopy.tensor import Tensor
+
+    class Real(Tensor[float]):
+        """ A subclass of a subscripted class. """
+
+    assert Tensor[float][int] is Tensor[int]
+    with pytest.raises(TypeError):
+        Real[int]
+
+
 def test_encode_complex():
     assert encode_complex(1 + 2j) == {
         "factory": "complex", "re": 1.0, "im": 2.0}
