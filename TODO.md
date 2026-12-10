@@ -13,6 +13,6 @@
 
 - [WIP] @T-b7777cd4-2026-12-10 17:47 op.Functor: the action of the opposite on a functor, evaluated on op arrows
 - [WIP] @T-b7777cd4-2026-12-10 17:47 op.Transformation: the action on a transformation, contravariant
-- [ ] Op: one entry point on classes, functors and transformations, involutive
+- [WIP] @T-b7777cd4-2026-12-10 17:47 Op: one entry point on classes, functors and transformations, involutive
 - [ ] a cat.Functor on Cat sends a class and a functor by its maps, so that F >> Op works
 - [ ] doctests, tests and a changelog fragment
