@@ -10,13 +10,13 @@ as a formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`.
 
 Example
 -------
-``Exists(X)(lambda x: P(x) & ~Q(x))``, some ``P`` is not ``Q``, is a line of
+``X.exists(lambda x: P(x) & ~Q(x))``, some ``P`` is not ``Q``, is a line of
 identity out of nothing, copied to ``P`` and to ``Q`` inside a cut:
 
->>> from discopy.peirce.formula import Sort, Prop, Exists
+>>> from discopy.peirce.formula import Sort, Prop
 >>> X = Sort("X")
 >>> P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
->>> formula = Exists(X)(lambda x: P(x) & ~Q(x))
+>>> formula = X.exists(lambda x: P(x) & ~Q(x))
 >>> diagram = formula.to_diagram()
 >>> print(diagram)
 Spider(0, 1, X) >> Spider(1, 2, X) >> P @ X >> ~Q

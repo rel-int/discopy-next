@@ -86,8 +86,8 @@ relation of each:
 ...         assert M(~~R) == M(R)
 
 A formula of first-order logic is compiled to a beta graph, see
-:meth:`~discopy.peirce.formula.Formula.to_diagram`: ``Forall(X)(lambda x:
-P(x) <= Q(x))``, every ``P`` is ``Q``, is ``~Exists(X)(lambda x: P(x) &
+:meth:`~discopy.peirce.formula.Formula.to_diagram`: ``X.forall(lambda x:
+P(x) <= Q(x))``, every ``P`` is ``Q``, is ``~X.exists(lambda x: P(x) &
 ~Q(x))``, a cut around a line of identity out of nothing into ``P`` and the
 cut of ``Q``: Peirce's scroll, with no double cut. It reads back as that
 formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`, equal in
@@ -95,7 +95,7 @@ every model of two elements:
 
 >>> X = Sort("X")
 >>> P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
->>> formula = Forall(X)(lambda x: P(x) <= Q(x))
+>>> formula = X.forall(lambda x: P(x) <= Q(x))
 >>> diagram = formula.to_diagram()
 >>> print(diagram.to_formula())
 ~X.exists(lambda x0: P(x0) & ~Q(x0))
@@ -142,7 +142,7 @@ Spider(1, 2, x) >> Erase(R) @ x >> x @ S >> Spider(2, 1, x)
 A double cut is eliminated wherever it is, e.g. inside the cut of a
 universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 
->>> twice = Forall(X)(lambda x: ~~(P(x) <= Q(x))).to_diagram()
+>>> twice = X.forall(lambda x: ~~(P(x) <= Q(x))).to_diagram()
 >>> proof = twice.eliminate_double_cuts()
 >>> print(*proof.inside)
 ~(Spider(0, 1, X) >> DoubleCut(Spider(1, 2, X) >> P @ X >> ~Q))
