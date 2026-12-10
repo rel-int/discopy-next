@@ -1,0 +1,13 @@
+> i just upgraded your brain power to fable 5.2, make use of your newfound intellect to design this feature from first principles. Inspect the current plan from your past dumb self running on opus 5.5, and prove yourself superior.
+>
+> Q11: yes
+> Q12: yes
+> Q13: yes
+> Q14: yes
+> Q15: only open issues for bugs that happen on main, not those coming from our branches. don't make a swarm of small PRs, don't worry about going above the 1000 LOC limit, i find it easier to review work being done at once or in a few bulks rather than a bunch of small PRs. for now, implement all steps in a few coarsely-split branches, we'll open PRs once the entire refactor is ready
+
+- [ ] Record the design as an architecture decision record: a functor is the fold of a presentation
+- [ ] The oracle: a strategy of functors and one generated law per rule of the domain, F(r(p)) = r(F(p)) in the codomain's Equation, measured against today's hand-written functors
+- [ ] The typed fold: cat.Functor maps the conclusion of any rule by the sorts of its sequent, objects, arrows, tuples and numbers alike, so that args and method are a rule and its premises
+- [ ] File the bugs the oracle finds that already happen on main
+- [ ] Changelog fragments
