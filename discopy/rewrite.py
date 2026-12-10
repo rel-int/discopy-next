@@ -107,7 +107,9 @@ class Layer[category](cat.Box, TestableGeneric):
     its step and its codomain the same with their codomains.
 
     Parameters:
-        context : The diagram with holes.
+        context : The diagram with holes, or for a rewrite of rewrites the
+            rewrite with holes, its steps with a step as ``data``, see
+            :meth:`holes`.
 
     Example
     -------
@@ -125,7 +127,7 @@ class Layer[category](cat.Box, TestableGeneric):
     ob = classproperty(lambda cls: cls.category)
     serialised_attrs = ("context", )
 
-    def __new__(cls, context: monoidal.Diagram):
+    def __new__(cls, context: monoidal.Diagram | Rewrite):
         return object.__new__(
             cls if cls.category is not None else cls[context.ar])
 
@@ -135,7 +137,7 @@ class Layer[category](cat.Box, TestableGeneric):
         :meth:`Rewrite.checked_params`. """
         return ()
 
-    def __init__(self, context: monoidal.Diagram):
+    def __init__(self, context: monoidal.Diagram | Rewrite):
         self.context = context
         dom = self.fill(lambda step: step.dom)
         cod = self.fill(lambda step: step.cod)
@@ -159,31 +161,48 @@ class Layer[category](cat.Box, TestableGeneric):
         return tuple(self.holes(self.context))
 
     @staticmethod
-    def holes(diagram: monoidal.Diagram):
+    def holes(diagram: monoidal.Diagram | Rewrite):
         """
-        The steps of the holes of a diagram, inside the args of its boxes too.
+        The steps of the holes of a diagram, inside the args of its boxes too,
+        or of a rewrite: those of its steps with a :class:`Step` as ``data``,
+        each the :attr:`Step.hole` of a step one dimension up.
 
         Parameters:
-            diagram : The diagram with holes.
+            diagram : The diagram or the rewrite with holes.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> step = Interchange(Box("f", X, X), Box("g", X, X))
         >>> assert list(Layer.holes(step.hole.bubble().bubble())) == [step]
+        >>> up = Step("up", step, step)
+        >>> assert list(Layer.holes(up.hole)) == [up]
         """
+        if isinstance(diagram, Rewrite):
+            for layer in diagram.inside:
+                yield from (
+                    step.data for step in layer.steps
+                    if isinstance(step.data, Step))
+            return
         for box in diagram.boxes:
             if isinstance(box.data, Step):
                 yield box.data
             for arg in getattr(box, "args", ()):
                 yield from Layer.holes(arg)
 
-    def fill(self, side) -> monoidal.Diagram:
+    def fill(self, side) -> monoidal.Diagram | Rewrite:
         """
-        The context with each hole replaced by ``side`` of its step.
+        The context with each hole replaced by ``side`` of its step. When the
+        context is a rewrite, i.e. the layer is a cell of dimension four or
+        more, this is :meth:`Rewrite.substitute`.
 
         Parameters:
-            side : The function from a step to the diagram in its hole.
+            side : The function from a step to the diagram in its hole, or
+                to the rewrite when the context is a rewrite.
         """
+        if isinstance(self.context, Rewrite):
+            return self.context.substitute(
+                lambda step: side(step.data)
+                if isinstance(step.data, Step) else step)
         factory_ = self.context.ar
         return self.context.Functor(
             ob_map=lambda x: x, ar_map=lambda box: side(box.data)
@@ -436,16 +455,78 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         """
         return ()
 
+    @property
+    def generator(self) -> cat.Box | None:
+        """
+        The step of a rewrite of one layer that is the hole of that step
+        and nothing else, else its layer, so that a step is equal to the
+        rewrite of its hole, as a box is equal to the diagram of its layer.
+
+        >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> step = Interchange(Box("f", X, X), Box("g", X, X))
+        >>> assert Rewrite.id(step.dom) >> step == step
+        >>> assert Rewrite(step.inside, step.dom, step.cod).generator == step
+        """
+        layer = super().generator
+        if layer is None or isinstance(self, Step):
+            return layer
+        steps = layer.steps
+        return steps[0] if len(steps) == 1 and layer.context == steps[0].hole\
+            else layer
+
+    def substitute(self, image: Callable[[Step], Rewrite]) -> Rewrite:
+        """
+        The rewrite with each step replaced by its ``image``, a rewrite
+        parallel to it: each layer becomes as many layers as the longest
+        image of its steps, the ``k``-th with each step replaced by the
+        ``k``-th layer of its image, or by the codomain of that image once
+        it is done. A step that is its own image stays, a step whose image
+        is an identity is done at once, and a layer whose steps all are goes.
+
+        This is how the layer of a rewrite of rewrites fills its holes, see
+        :meth:`Layer.fill`, so that the same code gives every dimension.
+
+        Parameters:
+            image : The function from a step to the rewrite replacing it.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> step = Interchange(s0, s1, left=True)
+        >>> loop = step >> Interchange(s1, s0, left=True)
+        >>> twice = step.substitute(lambda _: loop >> loop.dagger() >> step)
+        >>> assert (twice.dom, twice.cod) == (step.dom, step.cod)
+        >>> assert len(twice.inside) == 5
+        >>> assert step.substitute(lambda step: step).inside == step.inside
+        """
+        inside = []
+        for layer in self.inside:
+            images = {step: image(step) for step in layer.steps}
+            for k in range(max(
+                    (len(rewrite.inside) for rewrite in images.values()),
+                    default=1)):
+                inside.append(type(layer)(layer.fill(
+                    lambda step, k=k: images[step].inside[k].context
+                    if k < len(images[step].inside) else images[step].cod)))
+        return self.ar(tuple(inside), self.dom, self.cod)
+
     def whisker(self, above=None, below=None, left=None, right=None
                 ) -> Rewrite:
         """
-        The rewrite in the context ``above >> left @ - @ right >> below``.
+        The rewrite in the context ``above >> left @ - @ right >> below``,
+        where each of them is a cell of any lower dimension: a type, a
+        diagram, or for a rewrite of rewrites a rewrite too. A cell of one
+        dimension lower than the rewrite, the dimension of its domain, is
+        composed and tensored with each layer; a cell lower still whiskers
+        each layer in turn.
 
         Parameters:
-            above : The diagram above, if any.
-            below : The diagram below, if any.
-            left : The type or diagram on the left, if any.
-            right : The type or diagram on the right, if any.
+            above : The cell above, if any.
+            below : The cell below, if any.
+            left : The cell on the left, if any.
+            right : The cell on the right, if any.
 
         Example
         -------
@@ -457,12 +538,28 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         f @ X @ X >> Interchange(f, g) @ X
         >>> print(step.cod)
         f @ X @ X >> g @ X @ X >> X @ f @ X
+
+        A rewrite of rewrites is whiskered by rewrites, diagrams and types:
+
+        >>> up = Step("up", Interchange(f, g), Interchange(f, g))
+        >>> after = Interchange(g, f, left=True)
+        >>> print(up.whisker(below=after).whisker(left=X).dom)
+        X @ Interchange(f, g) >> X @ Interchange(g, f, left=True)
         """
-        def around(diagram):
-            diagram = diagram if left is None else left @ diagram
-            diagram = diagram if right is None else diagram @ right
-            diagram = diagram if above is None else above >> diagram
-            return diagram if below is None else diagram >> below
+        params = {key: value for key, value in dict(
+            above=above, below=below, left=left, right=right).items()
+            if value is not None}
+        lower = {key: value for key, value in params.items()
+                 if issubclass(self.category, Rewrite)
+                 and not isinstance(value, self.category)}
+
+        def around(cell):
+            cell = cell.whisker(**lower) if lower else cell
+            same = {key: params[key] for key in params if key not in lower}
+            cell = same["left"] @ cell if "left" in same else cell
+            cell = cell @ same["right"] if "right" in same else cell
+            cell = same["above"] >> cell if "above" in same else cell
+            return cell >> same["below"] if "below" in same else cell
         return self.ar(
             tuple(self.Layer(around(layer.context))
                   for layer in self.inside),
@@ -500,11 +597,12 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         """
         The rewrites side by side, at once: the layers of both in turn, each
         tensored with the one of the other at the same position, the shorter
-        padded with layers with no holes. A diagram is its identity rewrite.
-        Called with ``@``.
+        padded with layers with no holes. A cell of lower dimension, e.g. a
+        type or a diagram, whiskers the rewrite on the right, see
+        :meth:`whisker`. Called with ``@``.
 
         Parameters:
-            other : The rewrite on the right.
+            other : The rewrite or the cell on the right.
 
         Example
         -------
@@ -517,8 +615,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         >>> print(both.cod)
         X @ g @ X @ X >> f @ X @ X @ X >> X @ X @ X @ f >> X @ X @ g @ X
         """
-        if not isinstance(other, Rewrite):
-            other = self.id(other)
+        if not isinstance(other, self.ar):
+            return self.whisker(right=other)
         length = max(len(self.inside), len(other.inside))
 
         def padded(rewrite):
