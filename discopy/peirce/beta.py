@@ -936,8 +936,9 @@ Sort.Under = Sort.Over = staticmethod(Exp)
 @category
 class Syntax(closed.copydiscard.Diagram):
     """
-    The closed Markov diagrams of sorts, which a :class:`Formula` evaluates
-    to with no model, its constants as boxes, see :meth:`Formula.eval`.
+    The closed copy-discard diagrams of sorts, which a :class:`Formula`
+    evaluates to with no model, its constants as boxes, see
+    :meth:`Formula.eval`.
 
     >>> p, q = Prop("p"), Prop("q")
     >>> assert isinstance((p & q).eval(), Syntax)

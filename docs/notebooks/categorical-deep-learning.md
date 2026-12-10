@@ -82,7 +82,7 @@ edge to node: {tying(nodes, edges).max() + 1} weights
 ## Architectures are parametric maps
 
 In the 2-category $\mathbf{Para}$, a map $A \to B$ is a pair of a parameter object $P$ and a map $P \times A \to B$, drawn with $P$ as one more wire.
-[`discopy.para`](../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category with feedback of [`discopy.feedback.copydiscard`](../_api/discopy.feedback.copydiscard.html).
+[`discopy.para`](../_api/discopy.para.html) implements it over any symmetric category, here the free copy-discard category with feedback of [`discopy.feedback.copydiscard`](../_api/discopy.feedback.copydiscard.html).
 Composition puts the parameters side by side (Figure 4):
 
 ```python {.marimo}

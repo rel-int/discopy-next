@@ -1255,7 +1255,7 @@ def test_legacy_Bubble_tree():
 
 
 def test_Functor_non_free_domain():
-    from discopy import linear, markov, matrix, python
+    from discopy import linear, copydiscard, matrix, python
     M = matrix.Matrix[int]
     F = Functor(lambda n: n @ matrix.Nat(1),
                 lambda m: m @ M.id(1), dom=M, cod=M)
@@ -1263,9 +1263,9 @@ def test_Functor_non_free_domain():
     assert F(M.id(2)) == M.id(3)
     assert Functor.id(M)(M.id(2)) == M.id(2)
     assert Functor.id(python.Function)(python.Ty(int)) == python.Ty(int)
-    x, y = map(markov.Ty, "xy")
-    d = markov.Box("f", x, y) >> markov.Box("g", y, x)
-    assert Functor.id(markov.Diagram)(d) == d
+    x, y = map(copydiscard.Ty, "xy")
+    d = copydiscard.Box("f", x, y) >> copydiscard.Box("g", y, x)
+    assert Functor.id(copydiscard.Diagram)(d) == d
     a, b, c = map(linear.cat.Ob, "abc")
     u, v = linear.cat.Box("u", a, b), linear.cat.Box("v", b, c)
     seen = []

@@ -16,8 +16,8 @@ last two columns, the first row has no trace and the second adds one:
 ``pivotal`` down, the trace at delay zero is a cap and a cup. A module extends
 the one above it in its column, except where it skips one: ``braided`` and
 ``feedback.balanced`` skip ``spacial`` and ``feedback.spacial``, ``feedback``
-skips ``feedback.cat``, and ``closed.symmetric`` and ``closed.copydiscard`` skip
-``feedback.closed``; ``biproduct`` also extends ``comarkov``,
+skips ``feedback.cat``, and ``closed.symmetric`` and ``closed.copydiscard``
+skip ``feedback.closed``; ``biproduct`` also extends ``comarkov``,
 ``feedback.closed`` extends ``feedback`` and ``closed.monoidal``, and each
 module with duals from ``pivotal`` down extends the level of
 ``feedback.closed`` with its structure. Forgetful functors between the

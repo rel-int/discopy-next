@@ -4,7 +4,8 @@ from hypothesis import find, given, settings
 from hypothesis import strategies as st
 from pytest import raises
 
-from discopy import biproduct, cat, lens, markov, op, python, symmetric
+from discopy import (
+    biproduct, cat, copydiscard, lens, op, python, symmetric)
 from discopy.grothendieck import (
     Category, Contravariant, Grothendieck, Ob, Simple, indexing_name,
     paths, simple)
@@ -21,7 +22,7 @@ def test_enrolled_and_isolation():
     M = Matrix[int]
     I = simple(M)
     assert Simple[M, Nat(1)] in enrolled
-    assert Simple[markov.Diagram, markov.Ty("x")] in enrolled
+    assert Simple[copydiscard.Diagram, copydiscard.Ty("x")] in enrolled
     assert Grothendieck(I, op=True) in enrolled
     assert Grothendieck(Contravariant.checked_params()[2], op=True) in enrolled
     assert set(Testable.enrolled()) == enrolled
@@ -212,7 +213,7 @@ def test_lenses_python_function():
 def test_lenses_biproduct_and_markov_boundary():
     """ Over biproduct.Diagram (cartesian up to path matrices), composition
     matches lens.Markov on the nose and the category axioms hold up to
-    Equation. Over free markov.Diagram (non-cartesian), composition still
+    Equation. Over free copydiscard.Diagram (non-cartesian), composition still
     matches lens.Markov on the nose, and right unitality and associativity
     fail for the same reason: copy and discard are not natural. """
     B = biproduct.Diagram
@@ -234,17 +235,20 @@ def test_lenses_biproduct_and_markov_boundary():
                              bg1 >> B_Lenses.id(bg1.cod))
     assert B_Lenses.Equation((bg1 >> bg2) >> bg3, bg1 >> (bg2 >> bg3))
 
-    D = markov.Diagram
+    D = copydiscard.Diagram
     M_Lenses = Grothendieck(simple(D) >> op.Op, op=True)
     ML = lens.Markov[D]
     mx, mx_, my, my_, mz, mz_, mw, mw_ = map(
-        markov.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
+        copydiscard.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
     ml1 = ML(ML.ob(mx, mx_), ML.ob(my, my_),
-             markov.Box("f", mx, my), markov.Box("p1", mx @ my_, mx_))
+             copydiscard.Box("f", mx, my),
+             copydiscard.Box("p1", mx @ my_, mx_))
     ml2 = ML(ML.ob(my, my_), ML.ob(mz, mz_),
-             markov.Box("g", my, mz), markov.Box("p2", my @ mz_, my_))
+             copydiscard.Box("g", my, mz),
+             copydiscard.Box("p2", my @ mz_, my_))
     ml3 = ML(ML.ob(mz, mz_), ML.ob(mw, mw_),
-             markov.Box("h", mz, mw), markov.Box("p3", mz @ mw_, mz_))
+             copydiscard.Box("h", mz, mw),
+             copydiscard.Box("p3", mz @ mw_, mz_))
     mg1, mg2, mg3 = (to_grothendieck_lens(M_Lenses, m)
                      for m in (ml1, ml2, ml3))
     assert M_Lenses.id(mg1.dom).fibre.inside.inside == ML.id(ml1.dom).put
@@ -289,7 +293,7 @@ def test_myers_charts():
     """ Without op.Op, Grothendieck(simple(C), op=True) recovers Myers'
     charts: forward-mode AD on python.Function, strict linear charts on
     Matrix[int], and diagrammatic charts on biproduct.Diagram and
-    markov.Diagram. """
+    copydiscard.Diagram. """
     Charts = Grothendieck(simple(Function), op=True)
     R = PyTy(float)
     inc = Charts(Charts.ob(R, R), Charts.ob(R, R),
@@ -324,11 +328,12 @@ def test_myers_charts():
     assert B_Charts.Equation(B_Charts.id(c1.dom) >> c1, c1,
                              c1 >> B_Charts.id(c1.cod))
 
-    D = markov.Diagram
+    D = copydiscard.Diagram
     M_Charts = Grothendieck(simple(D), op=True)
-    mx, mu, my, mv, mz, mw = map(markov.Ty, "xuyvzw")
-    mf, mg = markov.Box("f", mx, my), markov.Box("g", my, mz)
-    mdf, mdg = markov.Box("df", mx @ mu, mv), markov.Box("dg", my @ mv, mw)
+    mx, mu, my, mv, mz, mw = map(copydiscard.Ty, "xuyvzw")
+    mf, mg = copydiscard.Box("f", mx, my), copydiscard.Box("g", my, mz)
+    mdf = copydiscard.Box("df", mx @ mu, mv)
+    mdg = copydiscard.Box("dg", my @ mv, mw)
     mc1 = M_Charts(M_Charts.ob(mx, mu), M_Charts.ob(my, mv), mf,
                    Simple[D, mx](mu, mv, mdf))
     mc2 = M_Charts(M_Charts.ob(my, mv), M_Charts.ob(mz, mw), mg,

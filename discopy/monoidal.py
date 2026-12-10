@@ -1786,7 +1786,7 @@ instead.
         A box that a factory builds, of the same class, reads back from its
         representation, its pickle, its deep copy, its tree and the JSON of
         its tree, whatever the laws of the diagrams of its category, e.g.
-        the string of a Markov diagram splitting its layers, say of them.
+        the string of a copy-discard diagram splitting its layers, say of them.
         """
         environment = type(box).environment()
         return AbstractEquation(*((type(term), term) for term in (
@@ -2264,7 +2264,7 @@ instead.
         A term has one output: a diagram with any other number of them is
         refused. Every box is a constant, structural ones included, e.g. a
         swap, and no wire is ever copied, discarded or crossed. Closed
-        Markov diagrams read as lambda terms instead, see
+        copy-discard diagrams read as lambda terms instead, see
         :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
 
         Example

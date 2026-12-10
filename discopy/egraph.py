@@ -60,9 +60,9 @@ Summary
 Example
 -------
 ``Markov`` is ``EGraph[copydiscard.Diagram]``, the e-graphs over
-Markov diagrams. Egg's example, ``(a * 2) / 2`` with ``a`` an input and each
-constant a box with no input, the two ``2`` one class from the start as egg
-hash-conses them, saturates in three rounds with egg's classes and extracts
+copy-discard diagrams. Egg's example, ``(a * 2) / 2`` with ``a`` an input and
+each constant a box with no input, the two ``2`` one class from the start as
+egg hash-conses them, saturates in three rounds with egg's classes and extracts
 ``a``:
 
 >>> from discopy.copydiscard import Ty, Box, Diagram
@@ -755,7 +755,7 @@ class EGraph[category](
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ The free Markov category, whose diagrams it shares. """
+        """ The free copy-discard category, whose diagrams it shares. """
         return (copydiscard.Diagram, )
 
     def __init__(

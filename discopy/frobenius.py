@@ -180,8 +180,8 @@ class Wire(compact.Wire):
 class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
-    closed Markov feedback type, as a frobenius diagram is a compact diagram
-    and a traced closed Markov one.
+    closed copy-discard feedback type, as a frobenius diagram is a compact
+    diagram and a traced closed copy-discard one.
 
     >>> from discopy import closed
     >>> X = Ty("X")
@@ -584,7 +584,7 @@ class Cospan(Box):
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
     It is the plumbing of Frobenius diagrams alone, not a factory, and their
-    functions, copies and discards are those of Markov diagrams, their
+    functions, copies and discards are those of copy-discard diagrams, their
     cofunctions, merges and noise those of comarkov ones: a level below,
     e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
     own spiders and permutations instead.

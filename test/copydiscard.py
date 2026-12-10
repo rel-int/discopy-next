@@ -6,7 +6,7 @@ from pytest import importorskip, raises, warns
 
 from discopy.copydiscard import *
 from discopy import *
-from discopy.utils import AxiomError
+from discopy.utils import AxiomError, dumps, loads
 
 
 def test_Discard_has_no_copies():
