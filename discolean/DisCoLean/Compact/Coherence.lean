@@ -1,0 +1,36 @@
+import DisCoLean.Compact.Free
+import DisCoLean.Monoidal.Coherence
+
+/-!
+# Coherence: compact diagrams are the free compact category
+
+Cups, caps and swaps are boxes of the diagrams of this file, and the axioms
+of `abc.CompactCategory` are steps between them: coherence is that of
+`Monoidal.free`, proved once for every level whose plumbing is its types.
+Python stores the cups, the caps and the swaps of a layer as plumbing,
+`compact.Brauer` and `compact.Permutation`. That plumbing is not written here
+yet: these are the diagrams whose cups, caps and swaps are boxes.
+-/
+
+namespace DisCoLean.Compact
+
+open CategoryTheory
+
+/-- Evaluate a term as a monoidal diagram on the generators of the level: the
+functor that is the identity on boxes. -/
+abbrev eval (S : Signature) [DecidableEq S.Ob] :
+    ExtrinsicFunctor (Free S) (Monoidal.Diagram S.toMonoidal (Monoidal.Ty S.toMonoidal)) :=
+  Monoidal.eval S.toMonoidal
+
+/-- **Coherence for `discopy.compact`**: evaluating a term as a diagram is an
+equivalence of categories, from the free compact category to diagrams up to
+interchange and the axioms of `abc.CompactCategory`. -/
+theorem free (S : Signature) [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
+  Monoidal.free S.toMonoidal
+
+/-- Both sides are monoidal categories of Mathlib. -/
+example (S : Signature) : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
+example (S : Signature) [DecidableEq S.Ob] : MonoidalCategory
+    (Extrinsic.Cat (Monoidal.Diagram S.toMonoidal (Monoidal.Ty S.toMonoidal))) := inferInstance
+
+end DisCoLean.Compact

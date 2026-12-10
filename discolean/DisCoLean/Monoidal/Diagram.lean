@@ -1,4 +1,5 @@
 import DisCoLean.Monoidal.Layer
+import DisCoLean.Monoidal.Free
 
 /-!
 # Diagrams
@@ -69,6 +70,24 @@ namespace Diagram
     exact Cat.Arrow.Typing.map (X * · * Y) (Layer.whisker X · Y)
       (fun hl => Layer.typing_whisker hl X Y) h.self
 
+  theorem typing_whisker_inside {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B)
+      (X Y : Ty S) :
+      Cat.Arrow.Typing ⟨f.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ (X * A * Y)
+        (X * B * Y) :=
+    Cat.Arrow.Typing.map (X * · * Y) (Layer.whisker X · Y)
+      (fun hl => Layer.typing_whisker hl X Y) h.self
+
+  /-- What comes after layers of a known type, in a typed diagram. -/
+  theorem typing_post {pre ms post : List (Layer S P)} {D C X Y : Ty S} (hne : ms ≠ [])
+      (hm : Cat.Arrow.Typing ⟨ms, D, C⟩ D C)
+      (h : Cat.Arrow.Typing ⟨pre ++ ms ++ post, X, Y⟩ X Y) :
+      Cat.Arrow.Typing ⟨post, C, Y⟩ C Y := by
+    rw [List.append_assoc] at h
+    obtain ⟨U, -, h⟩ := h.split
+    obtain ⟨V, hm', hp⟩ := h.split
+    obtain ⟨-, rfl⟩ := Cat.Arrow.Typing.unique (fun h h' => Layer.typing_unique h h') hne hm hm'
+    exact hp
+
   theorem typing_whisker_right {ls : List (Layer S P)} {A B : Ty S}
       (h : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) (Y : Ty S) :
       Cat.Arrow.Typing ⟨ls.map (Layer.whisker 1 · Y), A * Y, B * Y⟩ (A * Y) (B * Y) :=
@@ -123,5 +142,36 @@ namespace Diagram
     simp only [one_mul, mul_one]
 
 end Diagram
+
+namespace Free
+
+  /-- Evaluate a term as a diagram, by recursion on the term: the functor
+  that is the identity on boxes, on raw terms. -/
+  def toDiagram : Free S → Diagram S P
+    | .id X => Diagram.id X
+    | .box b => Diagram.box b
+    | .comp f g => ⟨f.toDiagram.inside ++ g.toDiagram.inside, f.toDiagram.dom, g.toDiagram.cod⟩
+    | .tensor f g => Diagram.tensor f.toDiagram g.toDiagram
+
+  /-- The diagram of a typed term is typed, by induction on its typing. -/
+  theorem toDiagram_typing {t : Free S} {A B : Ty S} (h : t.Typing A B) :
+      Cat.Arrow.Typing (t.toDiagram : Diagram S P) A B := by
+    induction h with
+    | id X => exact .id X
+    | box b => exact Diagram.Typing.box b
+    | @comp f g A B C _ _ ihf ihg =>
+      show Cat.Arrow.Typing (Cat.Arrow.mk (f.toDiagram.inside ++ g.toDiagram.inside)
+        f.toDiagram.dom g.toDiagram.cod) A C
+      rw [ihf.dom_eq, ihg.cod_eq]
+      exact ihf.self.append ihg.self
+    | tensor _ _ ihf ihg => exact Diagram.Typing.tensor ihf ihg
+
+  theorem toDiagram_comp {f g : Free S} {A B C : Ty S} (hf : f.Typing A B) (hg : g.Typing B C) :
+      ((f.comp g).toDiagram : Diagram S P) =
+        ⟨f.toDiagram.inside ++ g.toDiagram.inside, A, C⟩ := by
+    show Cat.Arrow.mk _ (f.toDiagram : Diagram S P).dom (g.toDiagram : Diagram S P).cod = _
+    rw [(toDiagram_typing hf).dom_eq, (toDiagram_typing hg).cod_eq]
+
+end Free
 
 end DisCoLean.Monoidal

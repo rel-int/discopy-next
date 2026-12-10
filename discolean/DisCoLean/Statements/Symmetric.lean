@@ -1,0 +1,36 @@
+import DisCoLean.Symmetric
+
+/-!
+# The free symmetric category and its diagrams
+
+`Symmetric.Free` is the free symmetric category as theory: the terms of the rules of
+`abc.MonoidalCategory` on the generators of the level, up to its axioms and
+those of `abc.SymmetricCategory`. Its diagrams are monoidal diagrams on these generators,
+and coherence relates the two.
+-/
+
+namespace DisCoLean.Statements.Symmetric
+open _root_.DisCoLean.Symmetric CategoryTheory
+open _root_.DisCoLean.Monoidal (Ty)
+open FreeMonoid (of)
+
+variable (S : _root_.DisCoLean.Symmetric.Signature)
+
+/-- The axiom `swap_inverse`, on wires: a swap then the swap back is the
+identity.
+Rules out: a symmetric category whose swap is only a braid. -/
+theorem swap_inverse (x y : S.toMonoidal.Ob) :
+    Monoidal.Free.Rel (S := S.toMonoidal)
+      (.comp (.box (.inr (.Swap x y))) (.box (.inr (.Swap y x)))) (.id (of x * of y)) :=
+  .ax (Ax.balanced (.braided (.braid_then_inverse x y)))
+
+/-- **Coherence of `discopy.symmetric`**: evaluating a term as a diagram is an
+equivalence of categories, from the free symmetric category to diagrams up to
+interchange and the axioms of `abc.SymmetricCategory`, i.e. full, faithful and
+essentially surjective.
+Rules out: a diagram that is no term, and two terms with related diagrams
+that the axioms do not relate. -/
+theorem free [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
+  _root_.DisCoLean.Symmetric.free S
+
+end DisCoLean.Statements.Symmetric

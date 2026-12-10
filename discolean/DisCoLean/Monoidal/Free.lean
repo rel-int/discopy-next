@@ -75,6 +75,10 @@ namespace Free
     theorem unique (h : f.Typing A B) (h' : f.Typing A' B') : A = A' ∧ B = B' :=
       ⟨h.dom_eq.symm.trans h'.dom_eq, h.cod_eq.symm.trans h'.cod_eq⟩
 
+    /-- Retype a term along equalities of types. -/
+    theorem cast (h : f.Typing A B) (hA : A = A') (hB : B = B') : f.Typing A' B' :=
+      hA ▸ hB ▸ h
+
     theorem comp_inv (h : (Free.comp f g).Typing A C) : f.Typing A f.cod ∧ g.Typing f.cod C := by
       cases h with | comp hf hg => exact ⟨hf.cod_eq ▸ hf, hf.cod_eq ▸ hg⟩
 
@@ -116,8 +120,22 @@ namespace Free
 
   instance checker [DecidableEq S.Ob] : Checker (Free S) := ⟨dom, cod, check, typing_iff⟩
 
-  /-- A constructor for each axiom of `abc.MonoidalCategory`, one for the
-  congruence of each rule, and an equivalence. -/
+  /-- The axioms a level adds to those of `abc.MonoidalCategory`, each between
+  two terms of the same type: the free category of the level is the free
+  monoidal category on its generators up to them. -/
+  class Axioms (S : Signature) where
+    Ax : Free S → Free S → Prop
+    typing {t u : Free S} : Ax t u → ∃ A B, t.Typing A B ∧ u.Typing A B
+
+  /-- `monoidal` adds none. It is not a global instance, so that a level
+  never falls back on it for want of an import: a file about `monoidal` alone
+  opens it with `attribute [local instance]`. -/
+  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => False, fun h => h.elim⟩
+
+  variable [Axioms S]
+
+  /-- A constructor for each axiom of `abc.MonoidalCategory`, one for those
+  of the level, one for the congruence of each rule, and an equivalence. -/
   inductive Rel : Free S → Free S → Prop
     | refl (f : Free S) : Rel f f
     | symm {f g : Free S} : Rel f g → Rel g f
@@ -143,6 +161,8 @@ namespace Free
     | one_tensor (f : Free S) : Rel (.tensor (.id 1) f) f
     /-- The axiom `tensor_unit`, on the right. -/
     | tensor_one (f : Free S) : Rel (.tensor f (.id 1)) f
+    /-- The axioms of the level. -/
+    | ax {t u : Free S} : Axioms.Ax t u → Rel t u
 
   theorem Rel.of_eq {t u : Free S} (h : t = u) : Rel t u := h ▸ .refl t
 
@@ -172,6 +192,10 @@ namespace Free
     | tensor_assoc => simp [check, dom, cod, mul_assoc, Bool.and_assoc]
     | one_tensor => simp [check, dom, cod]
     | tensor_one => simp [check, dom, cod]
+    | ax h =>
+      obtain ⟨A, B, ht, hu⟩ := Axioms.typing h
+      exact ⟨(typing_iff.1 ht).1.trans (typing_iff.1 hu).1.symm, ht.dom_eq.trans hu.dom_eq.symm,
+        ht.cod_eq.trans hu.cod_eq.symm⟩
 
   /-- Related terms have the same types. -/
   theorem Rel.typing_iff {t u : Free S} (h : Rel t u) {A B : Ty S} :

@@ -4,3 +4,11 @@ import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
+import DisCoLean.Statements.Spacial
+import DisCoLean.Statements.Braided
+import DisCoLean.Statements.Balanced
+import DisCoLean.Statements.Symmetric
+import DisCoLean.Statements.Rigid
+import DisCoLean.Statements.Pivotal
+import DisCoLean.Statements.Ribbon
+import DisCoLean.Statements.Compact

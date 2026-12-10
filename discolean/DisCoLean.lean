@@ -5,4 +5,12 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
+import DisCoLean.Spacial
+import DisCoLean.Braided
+import DisCoLean.Balanced
+import DisCoLean.Symmetric
+import DisCoLean.Rigid
+import DisCoLean.Pivotal
+import DisCoLean.Ribbon
+import DisCoLean.Compact
 import DisCoLean.Statements

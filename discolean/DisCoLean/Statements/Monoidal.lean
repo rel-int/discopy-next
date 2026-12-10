@@ -283,6 +283,9 @@ open _root_.DisCoLean.Monoidal CategoryTheory Extrinsic
 
 variable {S : _root_.DisCoLean.Monoidal.Signature}
 
+/-! `monoidal` has no axiom beyond those of `abc.MonoidalCategory`. -/
+attribute [local instance] Free.Axioms.none
+
 /-- The typing of terms is decided by a checker.
 Rules out: a composite typed when its two terms do not meet. -/
 theorem typing_decidable [DecidableEq S.Ob] (t : Free S) (A B : Ty S) :
@@ -308,7 +311,8 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
       ∀ {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D),
         (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
           (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
-  ⟨F.toExtrinsicFunctor, fun _ => rfl, fun b => Functor.apply_box b (.box b), F.map_tensor⟩
+  ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl, fun b => Functor.apply_box b (.box b),
+    F.map_tensor F.sound_none⟩
 
 /-- The interchange law, as `monoidal.InterchangeEquation` states it on two
 layers: their tensor is the left one then the right one, and the right one

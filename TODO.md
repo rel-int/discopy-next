@@ -12,7 +12,11 @@
 - [x] Rewrite `cat` and `monoidal` on the architecture of `Mathlib/CategoryTheory/Extrinsic/`, with the oracle
 - [x] Prove the laws of `Diagram.category` (`tensor_congr`, `tensor_comp`, `tensor_assoc`) and `Monoidal.coherence`, with no `sorry`
 - [ ] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`
-- [ ] The levels up to `compact` on the architecture, each with its laws and its coherence proved: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
+- [x] The levels up to `compact` on the architecture, each with its signature, its axioms and its coherence proved for types as plumbing: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
+- [x] `symmetric.Permutation` as plumbing, and Moore's presentation of the symmetric group admitted on Mathlib alone
+- [ ] The steps of symmetric diagrams with permutations as plumbing, and that they are equivalent to those whose swaps are boxes, from Moore's presentation
+- [ ] The plumbing of the other levels, each with the theorem it admits: `BraidWord`, `TemperleyLieb`, `Tangle`, `Brauer`
+- [ ] The braided, symmetric and rigid categories of Mathlib that the levels present
 - [ ] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`
 - [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
 

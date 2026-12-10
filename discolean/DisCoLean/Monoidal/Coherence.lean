@@ -27,55 +27,36 @@ variable {S : Signature}
 
 section coherence
 
-  variable [DecidableEq S.Ob]
+  variable [DecidableEq S.Ob] [Free.Axioms S]
 
   /-- A box, as a typed diagram. -/
   def box (b : S.Box) : Hom (Diagram S (Ty S)) (S.dom b) (S.cod b) :=
     ⟨.box b, Diagram.Typing.box b⟩
 
   /-- The functor of DisCoPy that is the identity on boxes. -/
-  def evalFunctor (S : Signature) [DecidableEq S.Ob] : Functor S (Diagram S (Ty S)) :=
+  def evalFunctor (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+      Functor S (Diagram S (Ty S)) :=
     Functor.mk (MonoidHom.id _) box
 
-  /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
-  def eval (S : Signature) [DecidableEq S.Ob] : ExtrinsicFunctor (Free S) (Diagram S (Ty S)) :=
-    (evalFunctor S).toExtrinsicFunctor
-
-  /-! ### Evaluation -/
-
-  namespace Free
-
-    variable {f g : Free S} {A B C D X Y : Ty S}
-
-    /-- The diagram of a typed term. -/
-    def toDiagram (t : Free S) {A B : Ty S} (h : t.Typing A B) : Diagram S (Ty S) :=
-      ((evalFunctor S).apply t h).val
-
-    theorem toDiagram_typing (h : f.Typing A B) : Cat.Arrow.Typing (f.toDiagram h) A B :=
-      ((evalFunctor S).apply f h).property
-
-    theorem toDiagram_id (X : Ty S) (h : (Free.id X).Typing A B) :
-        (Free.id X).toDiagram h = Diagram.id X :=
-      Functor.apply_id X h
-
-    theorem toDiagram_box (b : S.Box) (h : (Free.box b).Typing A B) :
-        (Free.box b).toDiagram h = Diagram.box b :=
-      Functor.apply_box b h
-
-    theorem toDiagram_comp (hf : f.Typing A B) (hg : g.Typing B C) (h : (f.comp g).Typing A C) :
-        (f.comp g).toDiagram h =
-          ⟨(f.toDiagram hf).inside ++ (g.toDiagram hg).inside, A, C⟩ := by
-      refine (congrArg Subtype.val (Functor.apply_comp (F := evalFunctor S) hf hg h)).trans ?_
-      show Cat.Arrow.mk _ (f.toDiagram hf).dom (g.toDiagram hg).cod = _
-      rw [(toDiagram_typing hf).dom_eq, (toDiagram_typing hg).cod_eq]
+  /-- `Functor.__call__` of the identity on boxes is `Free.toDiagram`, by
+  induction on the typing of the term. -/
+  theorem Free.apply_evalFunctor {t : Free S} {A B : Ty S} (h : t.Typing A B) :
+      ((evalFunctor S).apply t h).val = t.toDiagram := by
+    induction h with
+    | id X => exact Functor.apply_id X _
+    | box b => exact Functor.apply_box b _
+    | @comp f g A B C hf hg ihf ihg =>
+      rw [Functor.apply_comp hf hg]
+      show Cat.Arrow.mk (((evalFunctor S).apply f hf).val.inside ++
+        ((evalFunctor S).apply g hg).val.inside) ((evalFunctor S).apply f hf).val.dom
+        ((evalFunctor S).apply g hg).val.cod = _
+      rw [ihf, ihg]
       rfl
-
-    theorem toDiagram_tensor (hf : f.Typing A B) (hg : g.Typing C D)
-        (h : (f.tensor g).Typing X Y) :
-        (f.tensor g).toDiagram h = Diagram.tensor (f.toDiagram hf) (g.toDiagram hg) :=
-      Functor.apply_tensor hf hg h
-
-  end Free
+    | @tensor f g A B C D hf hg ihf ihg =>
+      refine (Functor.apply_tensor hf hg _).trans ?_
+      show Diagram.tensor ((evalFunctor S).apply f hf).val ((evalFunctor S).apply g hg).val = _
+      rw [ihf, ihg]
+      rfl
 
   /-! ### Reading back -/
 
@@ -93,20 +74,21 @@ section coherence
   def Diagram.quote (f : Diagram S (Ty S)) : Free S :=
     f.inside.foldr (.comp ·.quote ·) (.id f.cod)
 
-  omit [DecidableEq S.Ob] in
+  omit [DecidableEq S.Ob] [Free.Axioms S] in
   theorem Layer.Component.Typing.quote {c : Layer.Component S (Ty S)} {X Y : Ty S}
       (h : c.Typing X Y) : c.quote.Typing X Y := by
     cases h with
     | plumbing X => exact .id X
     | box b => exact .box b
 
-  omit [DecidableEq S.Ob] in
+  omit [DecidableEq S.Ob] [Free.Axioms S] in
   theorem Layer.Typing.quote {l : Layer S (Ty S)} {X Y : Ty S} (h : l.Typing X Y) :
       l.quote.Typing X Y := by
     induction h with
     | nil => exact .id 1
     | cons hc _ ih => exact .tensor hc.quote ih
 
+  omit [Free.Axioms S] in
   /-- Reading back keeps the typing, by induction on the derivation. -/
   theorem Diagram.Typing.quote {f : Diagram S (Ty S)} {A B : Ty S} (h : Cat.Arrow.Typing f A B) :
       (Diagram.quote f).Typing A B := by
@@ -218,20 +200,6 @@ section coherence
       | nil => exact h
       | cons l ls ih => exact .comp_congr (.refl _) ih
 
-    /-- Related diagrams read back as related terms: by induction on the
-    relation, an interchange anywhere in a diagram being `bifunctoriality`. -/
-    theorem quote_congr {f g : Diagram S (Ty S)} (h : Cat.Arrow.Rel f g) :
-        Free.Rel (quote f) (quote g) := by
-      induction h with
-      | refl => exact .refl _
-      | symm _ ih => exact .symm ih
-      | trans _ _ ih ih' => exact .trans ih ih'
-      | @step pre ls ls' post X Y s _ _ =>
-        show Free.Rel ((pre ++ ls ++ post).foldr (.comp ·.quote ·) (.id Y))
-          ((pre ++ ls' ++ post).foldr (.comp ·.quote ·) (.id Y))
-        simp only [List.foldr_append]
-        exact quote_foldr_congr pre (Layer.Interchange.quote s _)
-
     /-- Reading a composite back gives the composite, up to associativity. -/
     theorem quote_append {ls ms : List (Layer S (Ty S))} {X Y Z : Ty S}
         (h : Cat.Arrow.Typing ⟨ls, X, Y⟩ X Y) (h' : Cat.Arrow.Typing ⟨ms, Y, Z⟩ Y Z) :
@@ -315,25 +283,105 @@ section coherence
 
   end Diagram
 
-  /-- A term is related to the reading of its evaluation, by induction on its
+  /-- A term is related to the reading of its diagram, by induction on its
   typing. -/
   theorem quote_eval {t : Free S} {A B : Ty S} (h : t.Typing A B) :
-      Free.Rel (Diagram.quote (t.toDiagram h)) t := by
+      Free.Rel (Diagram.quote t.toDiagram) t := by
     induction h with
-    | id X =>
-      rw [Free.toDiagram_id]
-      exact .refl _
-    | box b =>
-      rw [Free.toDiagram_box]
-      exact .trans (.comp_congr (.tensor_one _) (.refl _)) (.comp_id (.box b))
-    | comp hf hg ihf ihg =>
+    | id X => exact .refl _
+    | box b => exact .trans (.comp_congr (.tensor_one _) (.refl _)) (.comp_id (.box b))
+    | @comp f g A B C hf hg ihf ihg =>
       rw [Free.toDiagram_comp hf hg]
       exact .trans (Diagram.quote_comp (Free.toDiagram_typing hf) (Free.toDiagram_typing hg))
         (.comp_congr ihf ihg)
-    | tensor hf hg ihf ihg =>
-      rw [Free.toDiagram_tensor hf hg]
+    | @tensor f g A B C D hf hg ihf ihg =>
       exact .trans (Diagram.quote_tensor (Free.toDiagram_typing hf) (Free.toDiagram_typing hg))
         (.tensor_congr ihf ihg)
+
+  /-! ### An axiom of the level, as diagrams
+
+  An axiom relates the diagrams of its two sides, in any context, and the
+  readings of those diagrams: the steps of the level are its axioms. -/
+
+  namespace Diagram
+
+    /-- An axiom holds of the diagrams of its two sides, whiskered. -/
+    theorem rel_ax_whisker {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S}
+        (ht : t.Typing A B) (hu : u.Typing A B) (X Y : Ty S) :
+        Cat.Arrow.Rel
+          (⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ : Diagram S (Ty S))
+          ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := by
+      have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing ht) X Y
+      have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing hu) X Y
+      have e := Cat.Arrow.Rel.step (pre := []) (post := []) (X := X * A * Y) (Y := X * B * Y)
+        (show Cat.Congruence.Step _ _ from Layer.Step.ax (P := Ty S) X Y h)
+        (by rw [List.nil_append, List.append_nil]; exact hT)
+        (by rw [List.nil_append, List.append_nil]; exact hU)
+      simpa only [List.nil_append, List.append_nil] using e
+
+    /-- An axiom holds of the diagrams of its two sides. -/
+    theorem rel_ax {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S} (ht : t.Typing A B)
+        (hu : u.Typing A B) : Cat.Arrow.Rel (t.toDiagram : Diagram S (Ty S)) u.toDiagram := by
+      have e := rel_ax_whisker h ht hu 1 1
+      rwa [← whisker_eq (Free.toDiagram_typing ht), ← whisker_eq (Free.toDiagram_typing hu),
+        whisker_one_one (Free.toDiagram_typing ht), whisker_one_one (Free.toDiagram_typing hu)] at e
+
+    /-- An axiom whiskered, read back, is the axiom between two identities. -/
+    theorem quote_ax_whisker {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S}
+        (ht : t.Typing A B) (hu : u.Typing A B) (X Y : Ty S) :
+        Free.Rel (quote ⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
+          (quote ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
+      calc Free.Rel (quote ⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
+            (.tensor (.id X) (.tensor (quote t.toDiagram) (.id Y))) :=
+          quote_whisker (Free.toDiagram_typing ht) X Y
+        Free.Rel _ (.tensor (.id X) (.tensor (quote u.toDiagram) (.id Y))) :=
+          .tensor_congr (.refl _) (.tensor_congr
+            (.trans (quote_eval ht) (.trans (.ax h) (.symm (quote_eval hu)))) (.refl _))
+        Free.Rel _ (quote ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
+          .symm (quote_whisker (Free.toDiagram_typing hu) X Y)
+
+    /-- Layers then layers read back as the composite of their readings. -/
+    theorem quote_foldr {ls post : List (Layer S (Ty S))} {X Y Z : Ty S}
+        (h : Cat.Arrow.Typing ⟨ls, X, Y⟩ X Y) (h' : Cat.Arrow.Typing ⟨post, Y, Z⟩ Y Z) :
+        Free.Rel (ls.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Z)))
+          (.comp (quote ⟨ls, X, Y⟩) (quote ⟨post, Y, Z⟩)) := by
+      have e := quote_append h h'
+      rwa [show quote ⟨ls ++ post, X, Z⟩ =
+        ls.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Z)) from
+        List.foldr_append ..] at e
+
+    /-- Related diagrams read back as related terms: by induction on the
+    relation, an interchange anywhere in a diagram being `bifunctoriality`
+    and an axiom of the level itself. -/
+    theorem quote_congr {f g : Diagram S (Ty S)} (h : Cat.Arrow.Rel f g) :
+        Free.Rel (quote f) (quote g) := by
+      induction h with
+      | refl => exact .refl _
+      | symm _ ih => exact .symm ih
+      | trans _ _ ih ih' => exact .trans ih ih'
+      | @step pre ls ls' post X Y s hl hr =>
+        show Free.Rel ((pre ++ ls ++ post).foldr (.comp ·.quote ·) (.id Y))
+          ((pre ++ ls' ++ post).foldr (.comp ·.quote ·) (.id Y))
+        simp only [List.foldr_append]
+        refine quote_foldr_congr pre ?_
+        cases s with
+        | interchange s => exact Layer.Interchange.quote s _
+        | @ax t u X' Y' h =>
+          obtain ⟨A, B, ht, hu⟩ := Free.Axioms.typing h
+          have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing ht) X' Y'
+          have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing hu) X' Y'
+          by_cases hn : (t.toDiagram : Diagram S (Ty S)).inside = [] ∧
+              (u.toDiagram : Diagram S (Ty S)).inside = []
+          · rw [hn.1, hn.2]
+            exact .refl _
+          · have hpost : Cat.Arrow.Typing ⟨post, X' * B * Y', Y⟩ (X' * B * Y') Y := by
+              by_cases h1 : (t.toDiagram : Diagram S (Ty S)).inside = []
+              · exact typing_post (by simpa using fun h2 => hn ⟨h1, h2⟩) hU hr
+              · exact typing_post (by simpa using h1) hT hl
+            exact (quote_foldr hT hpost).trans <| .trans
+              (.comp_congr (quote_ax_whisker h ht hu X' Y') (.refl _)) (quote_foldr hU hpost).symm
+
+  end Diagram
 
   /-! ### Evaluating a layer read back
 
@@ -347,14 +395,17 @@ section coherence
     def toDiagram (l : Layer S (Ty S)) : Diagram S (Ty S) :=
       if l.boxes.isEmpty then Diagram.id l.dom else ⟨[⟨normalise l.inside⟩], l.dom, l.cod⟩
 
+    omit [Free.Axioms S] in
     theorem toDiagram_of_isEmpty {l : Layer S (Ty S)} (h : l.boxes.isEmpty = true) :
         l.toDiagram = Diagram.id l.dom := by
       simp only [toDiagram, h, ↓reduceIte]
 
+    omit [Free.Axioms S] in
     theorem toDiagram_of_not_isEmpty {l : Layer S (Ty S)} (h : ¬l.boxes.isEmpty = true) :
         l.toDiagram = ⟨[⟨normalise l.inside⟩], l.dom, l.cod⟩ := by
       simp [toDiagram, h]
 
+    omit [Free.Axioms S] in
     theorem toDiagram_typing (l : Layer S (Ty S)) : Cat.Arrow.Typing l.toDiagram l.dom l.cod := by
       by_cases h : l.boxes.isEmpty = true
       · rw [toDiagram_of_isEmpty h, ← dom_eq_cod_of_boxes_eq_nil (List.isEmpty_iff.1 h)]
@@ -362,11 +413,13 @@ section coherence
       · rw [toDiagram_of_not_isEmpty h]
         exact .cons (typing_normalise fun e => h (List.isEmpty_iff.2 e)) (.id _)
 
+    omit [Free.Axioms S] in
     /-- The diagram of a layer is the layer. -/
     theorem toDiagram_of_valid {l : Layer S (Ty S)} (h : l.valid) :
         l.toDiagram = ⟨[l], l.dom, l.cod⟩ := by
       rw [toDiagram_of_not_isEmpty fun e => h.2 (List.isEmpty_iff.1 e), h.1]
 
+    omit [Free.Axioms S] in
     /-- A type beside the diagram of a word is the diagram of the longer word. -/
     theorem id_tensor_toDiagram (X : Ty S) (cs : List (Component S (Ty S))) :
         Diagram.tensor (Diagram.id X) (toDiagram ⟨cs⟩) = toDiagram ⟨.plumbing X :: cs⟩ := by
@@ -419,68 +472,79 @@ section coherence
         exact r.symm
 
     /-- A word read back evaluates to its diagram, by induction on the word. -/
-    theorem toDiagram_quote (cs : List (Component S (Ty S))) {A B : Ty S}
-        (h : (Layer.quote ⟨cs⟩).Typing A B) :
-        Cat.Arrow.Rel ((Layer.quote ⟨cs⟩).toDiagram h) (toDiagram ⟨cs⟩) := by
-      induction cs generalizing A B with
-      | nil => exact .of_eq (Free.toDiagram_id 1 h)
+    theorem toDiagram_quote (cs : List (Component S (Ty S))) :
+        Cat.Arrow.Rel (Layer.quote ⟨cs⟩).toDiagram (toDiagram ⟨cs⟩) := by
+      induction cs with
+      | nil => exact .refl _
       | cons c cs ih =>
-        have hcs := (typing_self ⟨cs⟩).quote
-        have ht := Free.toDiagram_typing hcs
+        have ht := Free.toDiagram_typing (P := Ty S) (typing_self ⟨cs⟩).quote
         cases c with
         | plumbing X =>
-          have e : (Layer.quote ⟨.plumbing X :: cs⟩).toDiagram h = Diagram.tensor
-              ((Free.id X).toDiagram (.id X)) ((Layer.quote ⟨cs⟩).toDiagram hcs) :=
-            Free.toDiagram_tensor (.id X) hcs h
-          rw [e, Free.toDiagram_id]
+          show Cat.Arrow.Rel (Diagram.tensor (Diagram.id X) (Layer.quote ⟨cs⟩).toDiagram) _
           exact (Diagram.rel_tensor (.id X) (.id X) ht (toDiagram_typing ⟨cs⟩) (.refl _)
-            (ih hcs)).trans (.of_eq (id_tensor_toDiagram X cs))
+            ih).trans (.of_eq (id_tensor_toDiagram X cs))
         | box b =>
-          have e : (Layer.quote ⟨.box b :: cs⟩).toDiagram h = Diagram.tensor
-              ((Free.box b).toDiagram (.box b)) ((Layer.quote ⟨cs⟩).toDiagram hcs) :=
-            Free.toDiagram_tensor (.box b) hcs h
-          rw [e, Free.toDiagram_box]
+          show Cat.Arrow.Rel (Diagram.tensor (Diagram.box b) (Layer.quote ⟨cs⟩).toDiagram) _
           exact (Diagram.rel_tensor (Diagram.Typing.box b) (Diagram.Typing.box b) ht
-            (toDiagram_typing ⟨cs⟩) (.refl _) (ih hcs)).trans (box_tensor_toDiagram b cs)
+            (toDiagram_typing ⟨cs⟩) (.refl _) ih).trans (box_tensor_toDiagram b cs)
 
   end Layer
 
-  /-- A diagram is related to the evaluation of its reading, by induction on
-  its typing. -/
+  /-- A diagram is related to the diagram of its reading, by induction on its
+  typing. -/
   theorem eval_quote {f : Diagram S (Ty S)} {A B : Ty S} (h : Cat.Arrow.Typing f A B) :
-      Cat.Arrow.Rel ((Diagram.quote f).toDiagram (Diagram.Typing.quote h)) f := by
+      Cat.Arrow.Rel (Diagram.quote f).toDiagram f := by
     induction h with
-    | id X => exact .of_eq (Free.toDiagram_id X _)
+    | id X => exact .refl _
     | @cons l ls A M B hl hls ih =>
-      have hl' := hl.2.quote
-      have hls' := Diagram.Typing.quote hls
-      have r : Cat.Arrow.Rel (l.quote.toDiagram hl') ⟨[l], A, M⟩ := by
-        have r := Layer.toDiagram_quote l.inside hl'
+      have hl' := Free.toDiagram_typing (P := Ty S) hl.2.quote
+      have hls' := Free.toDiagram_typing (P := Ty S) (Diagram.Typing.quote hls)
+      have r : Cat.Arrow.Rel l.quote.toDiagram ⟨[l], A, M⟩ := by
+        have r := Layer.toDiagram_quote l.inside
         rwa [Layer.toDiagram_of_valid hl.1, (Layer.typing_iff.1 hl.2).1,
           (Layer.typing_iff.1 hl.2).2] at r
-      have e : (Diagram.quote ⟨l :: ls, A, B⟩).toDiagram (Diagram.Typing.quote (.cons hl hls)) =
-          ⟨(l.quote.toDiagram hl').inside ++ ((Diagram.quote ⟨ls, M, B⟩).toDiagram hls').inside,
-            A, B⟩ :=
-        Free.toDiagram_comp hl' hls' _
-      have r' := (Cat.Arrow.Rel.comp_right r (Free.toDiagram_typing hl')
-        (Free.toDiagram_typing hls')).trans
-        (Cat.Arrow.Rel.comp_left ih (.cons hl (.id M)) (Free.toDiagram_typing hls'))
-      rw [(Free.toDiagram_typing hl').dom_eq, (Free.toDiagram_typing hls').cod_eq] at r'
+      have r' := (Cat.Arrow.Rel.comp_right r hl' hls').trans
+        (Cat.Arrow.Rel.comp_left ih (.cons hl (.id M)) hls')
+      rw [hl'.dom_eq, hls'.cod_eq] at r'
+      have e : (Diagram.quote ⟨l :: ls, A, B⟩).toDiagram = (⟨l.quote.toDiagram.inside ++
+          (Diagram.quote ⟨ls, M, B⟩).toDiagram.inside, A, B⟩ : Diagram S (Ty S)) :=
+        Free.toDiagram_comp hl.2.quote (Diagram.Typing.quote hls)
       rw [e]
       exact r'
 
-  /-- **Coherence for monoidal diagrams**: evaluation has an inverse up to the
-  relations. -/
-  def coherence (S : Signature) [DecidableEq S.Ob] : (eval S).Inverse where
+  /-- The identity on boxes respects the axioms of the level, which are steps
+  of its diagrams. -/
+  theorem evalFunctor_sound : (evalFunctor S).Sound := fun h _ _ ht hu => by
+    rw [Free.apply_evalFunctor ht, Free.apply_evalFunctor hu]
+    exact Diagram.rel_ax h ht hu
+
+  /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
+  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+      ExtrinsicFunctor (Free S) (Diagram S (Ty S)) :=
+    (evalFunctor S).toExtrinsicFunctor evalFunctor_sound
+
+  /-- **Coherence for a level whose plumbing is its types**: evaluation has an
+  inverse up to the relations, those of `abc.MonoidalCategory` and the axioms
+  of the level on terms, the interchange law and the same axioms on diagrams. -/
+  def coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] : (eval S).Inverse where
     quote f := ⟨Diagram.quote f.val, Diagram.Typing.quote f.property⟩
     quote_congr h := Diagram.quote_congr h
-    quote_map f := quote_eval f.property
-    map_quote g := eval_quote g.property
+    quote_map f := by
+      show Free.Rel (Diagram.quote ((evalFunctor S).apply f.val f.property).val) f.val
+      rw [Free.apply_evalFunctor]
+      exact quote_eval f.property
+    map_quote g := by
+      show Cat.Arrow.Rel ((evalFunctor S).apply (Diagram.quote g.val) _).val g.val
+      rw [Free.apply_evalFunctor]
+      exact eval_quote g.property
     obj_surjective A := ⟨A, rfl⟩
 
-  /-- Monoidal diagrams up to interchange are the free monoidal category:
-  `eval` is full, faithful and essentially surjective. -/
-  theorem free (S : Signature) [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
+  /-- Diagrams up to interchange and the axioms of a level are its free
+  category: `eval` is full, faithful and essentially surjective. For
+  `monoidal`, which has no axiom of its own, monoidal diagrams up to
+  interchange are the free monoidal category. -/
+  theorem free (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+      (eval S).toFunctor.IsEquivalence :=
     (coherence S).isEquivalence
 
   /-- Both sides are monoidal categories of Mathlib. -/

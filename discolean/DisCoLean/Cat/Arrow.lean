@@ -96,6 +96,28 @@ namespace Arrow
       | nil => cases h; exact .id _
       | cons b bs ih => cases h with | cons hb hbs => exact .cons (hw hb) (ih hbs)
 
+    /-- When a box has one type, so does a list of boxes that is not empty. -/
+    theorem unique
+        (hu : ∀ {b : Box} {U V U' V' : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing b U' V' → U = U' ∧ V = V')
+        {X' Y' : Ob} (hne : bs ≠ []) (h : Typing ⟨bs, X, Y⟩ X Y)
+        (h' : Typing ⟨bs, X', Y'⟩ X' Y') : X = X' ∧ Y = Y' := by
+      induction bs generalizing X X' with
+      | nil => exact absurd rfl hne
+      | cons b bs ih =>
+        cases h with
+        | cons hb hbs =>
+          cases h' with
+          | cons hb' hbs' =>
+            obtain ⟨rfl, rfl⟩ := hu hb hb'
+            refine ⟨rfl, ?_⟩
+            by_cases hn : bs = []
+            · subst hn
+              cases hbs
+              cases hbs'
+              rfl
+            · exact (ih hn hbs hbs').2
+
     /-- Two lists of boxes that meet compose. -/
     theorem append (hf : Typing ⟨bs, X, Y⟩ X Y) (hg : Typing ⟨cs, Y, Z⟩ Y Z) :
         Typing ⟨bs ++ cs, X, Z⟩ X Z := by

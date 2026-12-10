@@ -78,6 +78,9 @@ judgement, its checker and the laws of a category
 monoid of types: the types themselves for `monoidal`. A level below gives its
 plumbing and the steps its plumbing does not absorb, the interchange law among
 them (`Monoidal.Congruence`), and inherits the laws of a monoidal category.
+A level also gives the axioms it adds to those of `abc.MonoidalCategory`
+(`Monoidal.Free.Axioms`), and inherits the free category, the universal
+property and, where its plumbing is its types, the coherence theorem.
 
 ### `cat`: proved
 
@@ -146,10 +149,87 @@ Colours are to be a second judgement, not a second data structure: a type is
 a raw path of wires, and a coloured type a path the colours of its wires type,
 as `cat.Arrow` checks. This is not written yet.
 
+### The levels up to `compact`: free categories and coherence proved, plumbing owed
+
+A level below `monoidal` adds generators and axioms, and both are data of the
+same shape at every level, in `DisCoLean/X/`:
+
+- `Signature.lean`: `X.Signature`, the objects and the boxes; `X.Structural`,
+  the boundaries of the generators the level adds, e.g. `Braid(left, right,
+  is_dagger)`; and `Signature.toMonoidal`, the monoidal signature on both. A
+  class `X.Structure` on a monoidal signature says where these generators
+  are, as typed terms, so that a level inherits from its parents as the
+  Python classes do: `symmetric` gives a `Balanced.Structure` whose braid is
+  its swap and whose twist is the identity, and inherits the axioms of
+  `balanced`.
+- `Free.lean`: `X.Ax`, an inductive with a constructor for each `@axiom` of
+  `abc.XCategory` and one for those of each parent, proved to relate terms of
+  the same type; it is the instance of `Monoidal.Free.Axioms` of the level,
+  so that `X.Free S` is the free monoidal category on its generators up to
+  its axioms.
+- `Coherence.lean`: `X.free`, evaluation is an equivalence of categories from
+  `X.Free S` to monoidal diagrams on the generators of the level, up to
+  interchange and the axioms.
+
+`Monoidal.free` is proved once, for any axioms: a step of the diagrams of a
+level is an interchange or an axiom, evaluated and whiskered (`Layer.Step`),
+and the three inductions of the coherence of `monoidal` each gain one case.
+No level has a `sorry` in these files.
+
+| Level | Wires | Generators | Axioms of its own | Plumbing in Python |
+| --- | --- | --- | --- | --- |
+| `Spacial` | objects | none | `scalar_sliding` | types |
+| `Braided` | objects | `Braid` | `braid_then_inverse`, `inverse_then_braid`, `braid_naturality` | `BraidWord` |
+| `Balanced` | objects | `Braid`, `Twist` | the twist and its dagger, `twist_naturality` | `BraidWord` |
+| `Symmetric` | objects | `Swap` | those of `balanced`, on the swaps | `Permutation` |
+| `Rigid` | an object and a winding number | `Cup`, `Cap` | `snake_equations` | types |
+| `Pivotal` | an object, an adjoint or not | `Cup`, `Cap` | `pivotality` | `TemperleyLieb` |
+| `Ribbon` | as `pivotal` | those of `pivotal` and `balanced` | `yanking` | `Tangle`, `BraidWord` |
+| `Compact` | as `pivotal` | `Cup`, `Cap`, `Swap` | `reidemeister_1_cap`, `reidemeister_1_cup` | `Brauer`, `Permutation` |
+
+Where `abc` states an axiom that defines a morphism on a type from those on
+its wires, the morphism is defined by it here and the axiom holds by
+construction: the hexagons define `Braided.braid`, `balanced_twist` and
+`twist_unit` define `Balanced.twist`, `cups_coherence` and `caps_coherence`
+define `Rigid.cups` and `Rigid.caps`, and `trace_duals` the traces of
+`yanking`. Three things differ from `abc` and are not proved equivalent to it:
+the snake equations are stated of the wires and not of the types, a box has
+its transposes and no adjoint boxes `Box.r` and `Box.l`, and the axioms of
+`permutation` are left to the plumbing.
+
+The diagrams of these files have types as plumbing, so that a braid, a swap,
+a cup or a cap is a box. They are the diagrams of Python for `spacial` and
+`rigid`, whose plumbing is types. For the other six, Python stores these
+generators as plumbing that absorbs some of the axioms, and this is what is
+owed:
+
+- [`Symmetric/Plumbing.lean`](DisCoLean/Symmetric/Plumbing.lean) has
+  `symmetric.Permutation` with what `__init__` checks, its tensor and its
+  codomain, proved to be plumbing in the sense of `Monoidal.Plumbing`, and
+  `symmetric.Diagram` on it. That it is equivalent to the diagrams whose
+  swaps are boxes is not stated yet: it needs the steps symmetric diagrams
+  are compared up to. It rests on Moore's presentation of the symmetric group
+  by adjacent transpositions, stated on Mathlib alone and admitted with its
+  references in
+  [`Mathlib/GroupTheory/Perm/Coxeter.lean`](DisCoLean/Mathlib/GroupTheory/Perm/Coxeter.lean):
+  Mathlib has Coxeter systems and the matrix of type A, and not that the
+  symmetric group is one.
+- `BraidWord`, `TemperleyLieb`, `Tangle` and `Brauer` are not written. Each
+  comes with a theorem to admit and cite when it is: that the Garside normal
+  form is a complete invariant of a braid (Garside, The braid group and other
+  groups, 1969; El-Rifai and Morton, Algorithms for positive braids, 1994),
+  for which Mathlib has no braid group, and the coherence theorems of pivotal,
+  ribbon and compact closed categories (Selinger, A survey of graphical
+  languages for monoidal categories, 2010, and the references there: Joyal
+  and Street 1993, Shum 1994, Kelly and Laplaza 1980).
+
+The categories of Mathlib these levels present are monoidal ones
+(`Extrinsic.Cat`): a `BraidedCategory`, a `SymmetricCategory` or a
+`RigidCategory` of Mathlib on them is not given yet.
+
 ### What has not migrated
 
-`symmetric` and the levels between it and `monoidal` are not written on this
-architecture yet. The files below are the proofs of `main`, on their own
+The files below are the proofs of `main`, on their own
 interfaces: `Cat.Category` and `Monoidal.StrictPremonoidal`, with a raw arrow
 field called `Hom`, total composition and separate boundary laws, used by the
 staircases of [`DisCoLean/Monoidal/Staircase/`](DisCoLean/Monoidal/Staircase/),

@@ -23,6 +23,9 @@ open CategoryTheory Extrinsic
 
 variable {S : Signature} {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P]
 
+/-! `monoidal` compares its diagrams up to interchange alone. -/
+attribute [local instance] Free.Axioms.none
+
 namespace Diagram
 
   variable [DecidableEq S.Ob]

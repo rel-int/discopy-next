@@ -49,14 +49,34 @@ class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [Decidable
   whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Step ls ls' →
     Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
 
-/-- `monoidal` compares diagrams up to interchange alone. -/
-@[reducible] def Congruence.interchangeOnly (S : Signature) (P : Type) [Monoid P] [Plumbing S P]
-    [DecidableEq P] : Congruence S P where
-  Step := Layer.Interchange
-  interchange h := h
+/-- The steps of a level whose plumbing absorbs none of its axioms: the
+interchange law, and each axiom evaluated and whiskered. -/
+inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Prop
+  | interchange {ls ls' : List (Layer S P)} : Interchange ls ls' → Step ls ls'
+  | ax {t u : Free S} (X Y : Ty S) : Free.Axioms.Ax t u →
+      Step (t.toDiagram.inside.map (Layer.whisker X · Y))
+        (u.toDiagram.inside.map (Layer.whisker X · Y))
+
+theorem Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
+    (X Y : Ty S) : Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
+  cases h with
+  | interchange h => exact .interchange (h.whisker X Y)
+  | ax X' Y' h =>
+    have e : ∀ ms : List (Layer S P), (ms.map (Layer.whisker X' · Y')).map (Layer.whisker X · Y) =
+        ms.map (Layer.whisker (X * X') · (Y' * Y)) := fun ms => by
+      simp [List.map_map, Function.comp_def, Layer.whisker_whisker]
+    rw [e, e]
+    exact .ax _ _ h
+
+/-- A level compares its diagrams up to interchange and its axioms: up to
+interchange alone for `monoidal`, which has none. -/
+@[reducible] def Congruence.ofAxioms (S : Signature) (P : Type) [Monoid P] [Plumbing S P]
+    [DecidableEq P] [Free.Axioms S] : Congruence S P where
+  Step := Layer.Step
+  interchange := .interchange
   whisker X Y h := h.whisker X Y
 
-instance [DecidableEq S.Ob] : Congruence S (Ty S) := .interchangeOnly S (Ty S)
+instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S (Ty S)
 
 namespace Diagram
 

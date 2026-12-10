@@ -82,9 +82,23 @@ namespace Functor
         (map_mul F.ob A C).symm (map_mul F.ob B D).symm :=
     Subtype.ext (apply_tensor hf hg _)
 
+  /-- `monoidal` has no axiom of its own for a functor to respect. -/
+  theorem sound_none (F : Functor S Ar') :
+      ∀ {t u : Free S}, Free.Axioms.Ax (self := Free.Axioms.none) t u → ∀ {A B : Ty S}
+        (ht : t.Typing A B) (hu : u.Typing A B), (F.apply t ht).val ≈ (F.apply u hu).val :=
+    fun h => h.elim
+
+  variable [Free.Axioms S]
+
+  variable (F) in
+  /-- A functor respects the axioms of a level: the two sides of each have
+  related images. -/
+  def Sound : Prop := ∀ {t u : Free S}, Free.Axioms.Ax t u → ∀ {A B : Ty S} (ht : t.Typing A B)
+    (hu : u.Typing A B), (F.apply t ht).val ≈ (F.apply u hu).val
+
   /-- Related terms have related images: by induction on the relation, each
   axiom closed by the law of the same name in the codomain. -/
-  theorem apply_congr {t u : Free S} (h : Free.Rel t u) :
+  theorem apply_congr (hF : F.Sound) {t u : Free S} (h : Free.Rel t u) :
       ∀ {A B : Ty S} (ht : t.Typing A B) (hu : u.Typing A B),
         (F.apply t ht).val ≈ (F.apply u hu).val := by
     induction h with
@@ -155,14 +169,16 @@ namespace Functor
       refine Setoid.trans ?_ (tensor_one _)
       rw [← tensor_id_val_congr _ (map_one F.ob)]
       exact tensor_congr (Setoid.refl _) (equiv_of_eq (apply_id _ _))
+    | ax h => intro _ _ ht hu; exact hF h ht hu
 
   variable (F)
 
-  /-- A functor of DisCoPy is a functor from the free monoidal category. -/
-  def toExtrinsicFunctor : ExtrinsicFunctor (Free S) Ar' where
+  /-- A functor of DisCoPy that respects the axioms of the level is a functor
+  from its free category. -/
+  def toExtrinsicFunctor (hF : F.Sound) : ExtrinsicFunctor (Free S) Ar' where
     obj := F.ob
     map f := F.apply f.val f.property
-    map_congr h := apply_congr h _ _
+    map_congr h := apply_congr hF h _ _
     map_id X := equiv_of_eq (apply_id X (.id X))
     map_comp f g := by
       rw [show ExtrinsicCategory.comp f g = ⟨.comp f.val g.val, .comp f.property g.property⟩
@@ -170,9 +186,10 @@ namespace Functor
       exact Setoid.refl _
 
   /-- The functor of a functor of DisCoPy preserves the tensor. -/
-  theorem map_tensor {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D) :
-      (F.toExtrinsicFunctor.map (tensor f g)).val =
-        (tensor (F.toExtrinsicFunctor.map f) (F.toExtrinsicFunctor.map g)).val :=
+  theorem map_tensor (hF : F.Sound) {A B C D : Ty S} (f : Hom (Free S) A B)
+      (g : Hom (Free S) C D) :
+      ((F.toExtrinsicFunctor hF).map (tensor f g)).val =
+        (tensor ((F.toExtrinsicFunctor hF).map f) ((F.toExtrinsicFunctor hF).map g)).val :=
     apply_tensor f.property g.property (.tensor f.property g.property)
 
 end Functor

@@ -365,11 +365,13 @@ namespace Layer
     rw [Component.ty_mul]
     exact normalise_cons_mul _ _ cs
 
-  theorem dom_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) : (l.whisker X Y).dom = X * l.dom * Y := by
+  theorem dom_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) :
+      (l.whisker X Y).dom = X * l.dom * Y := by
     rw [Layer.whisker, dom_normalise]
     simp [dom, Component.dom_ty, mul_assoc]
 
-  theorem cod_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) : (l.whisker X Y).cod = X * l.cod * Y := by
+  theorem cod_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) :
+      (l.whisker X Y).cod = X * l.cod * Y := by
     rw [Layer.whisker, cod_normalise]
     simp [cod, Component.cod_ty, mul_assoc]
 
@@ -399,10 +401,12 @@ namespace Layer
   one on the right. -/
   theorem whisker_tensor (X : Ty S) (l m : Layer S P) (Y : Ty S) :
       (l.tensor m).whisker X Y = (l.whisker X 1).tensor (m.whisker 1 Y) := by
-    have hl : normalise (normalise (.ty X :: l.inside ++ [.ty 1])) = normalise (.ty X :: l.inside) := by
+    have hl : normalise (normalise (.ty X :: l.inside ++ [.ty 1])) =
+        normalise (.ty X :: l.inside) := by
       rw [normalise_normalise, Component.ty_one]
       exact normalise_append_one (.ty X :: l.inside)
-    have hm : normalise (normalise (.ty 1 :: m.inside ++ [.ty Y])) = normalise (m.inside ++ [.ty Y]) := by
+    have hm : normalise (normalise (.ty 1 :: m.inside ++ [.ty Y])) =
+        normalise (m.inside ++ [.ty Y]) := by
       rw [normalise_normalise, Component.ty_one]
       exact normalise_cons_one _
     refine congrArg Layer.mk ?_
@@ -547,17 +551,25 @@ namespace Layer
     rwa [one_mul, one_mul] at h
 
   theorem typing_whisker_left (X : Ty S) {l : Layer S P} {A B : Ty S}
-      (h : ExtrinsicQuiver.Typing l A B) : ExtrinsicQuiver.Typing (l.whisker X 1) (X * A) (X * B) := by
+      (h : ExtrinsicQuiver.Typing l A B) :
+      ExtrinsicQuiver.Typing (l.whisker X 1) (X * A) (X * B) := by
     have h := typing_whisker h X 1
     rwa [mul_one, mul_one] at h
 
   /-- The tensor of two layers is a layer. -/
   theorem typing_tensor {l m : Layer S P} {A B C D : Ty S} (hl : ExtrinsicQuiver.Typing l A B)
-      (hm : ExtrinsicQuiver.Typing m C D) : ExtrinsicQuiver.Typing (l.tensor m) (A * C) (B * D) := by
+      (hm : ExtrinsicQuiver.Typing m C D) :
+      ExtrinsicQuiver.Typing (l.tensor m) (A * C) (B * D) := by
     obtain ⟨rfl, rfl⟩ := typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := typing_iff.1 hm.2
     exact ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl.1.2 m⟩,
       typing_iff.2 ⟨dom_tensor l m, cod_tensor l m⟩⟩
+
+  /-- A layer has one type. -/
+  theorem typing_unique {l : Layer S P} {A B A' B' : Ty S} (h : ExtrinsicQuiver.Typing l A B)
+      (h' : ExtrinsicQuiver.Typing l A' B') : A = A' ∧ B = B' := by
+    obtain ⟨rfl, rfl⟩ := typing_iff.1 h.2
+    exact typing_iff.1 h'.2
 
   /-- The checks of `Layer.__init__`. -/
   instance checker [DecidableEq S.Box] : Checker (Layer S P) where

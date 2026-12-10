@@ -71,3 +71,13 @@ nose, a congruence, and bifunctorial up to interchange, and evaluating a term
 of the free monoidal category as a diagram is an equivalence of categories up
 to interchange. That the orbit and the normal form compute this relation is
 still owed.
+DisCoLean now has the levels up to `compact`: `spacial`, `braided`,
+`balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon` and `compact` each have
+a signature, the boundaries of the generators they add, their axioms as an
+inductive that inherits those of its parents, and a coherence theorem proved
+with no `sorry`: the free category of the level is equivalent to monoidal
+diagrams on its generators, up to interchange and its axioms. The coherence
+of `monoidal` is proved once for any such axioms. `symmetric.Permutation` is
+plumbing in Lean; that plumbing absorbs axioms is owed, and rests for
+`symmetric` on Moore's presentation of the symmetric group, admitted and
+stated on Mathlib alone.
