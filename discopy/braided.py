@@ -528,6 +528,21 @@ class BraidWord(Diagram.Box):
     def __str__(self):
         return f"BraidWord({self.dom}, {list(self.word)})"
 
+    def fold(self, functor: monoidal.Functor):
+        """
+        A braided ``functor`` sends the word to the image of its braids, see
+        :meth:`~discopy.monoidal.Box.unfold`, and any other reads it off its
+        :code:`ar_map`, as a generator.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> word = BraidWord(X @ X, [1])
+        >>> assert word.fold(Functor({X: Y}, {})) == Braid(Y, Y)
+        >>> F = monoidal.Functor({X: Y}, {}, cod=Diagram)
+        >>> assert word.fold(F) == Box(word.name, Y @ Y, Y @ Y)
+        """
+        return self.unfold(functor) if isinstance(functor, Functor)\
+            else super().fold(functor)
+
     def to_generators(self) -> Diagram:
         """
         The same braid as a composition of :class:`Braid` boxes, one for
@@ -761,13 +776,6 @@ class Functor(monoidal.Functor):
     """
     dom = cod = Diagram
     requires = BraidedCategory
-
-    def __call__(self, other):
-        if isinstance(other, BraidWord):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
 
 
 Layer.plumbing = (monoidal.Ty, BraidWord)

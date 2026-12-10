@@ -280,6 +280,25 @@ class Function(Diagram.Box):
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
+    def fold(self, functor: symmetric.Functor):
+        """
+        A comarkov ``functor`` sends a function of merges that is neither a
+        permutation nor the conclusion of a rule to the
+        :meth:`~discopy.abc.ComarkovCategory.function` of its codomain on
+        the image of its outputs' types, and any other reads it off its
+        :code:`ar_map`, as a generator.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> function = Function(X @ X, [0, 0, 1])
+        >>> assert function.fold(Functor({X: Y}, {})) == Function(
+        ...     Y @ Y, [0, 0, 1])
+        """
+        if self.rule is not None or isinstance(self, symmetric.Permutation)\
+                or not isinstance(functor, Functor):
+            return super().fold(functor)
+        return functor.cod.function(
+            list(self.func), list(map(functor, self.cod)))
+
     def __getnewargs__(self):
         """
         The arguments of :meth:`__new__`, which a pickle reads.
@@ -559,13 +578,6 @@ class Functor(symmetric.Functor):
     """
     dom = cod = Diagram
     requires = ComarkovCategory
-
-    def __call__(self, other):
-        if isinstance(other, Function) and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            return self.cod.function(
-                list(other.func), list(map(self, other.cod)))
-        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

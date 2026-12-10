@@ -67,7 +67,7 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, monoidal, rigid, feedback
+from discopy import cat, cmap, messages, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
@@ -804,6 +804,20 @@ class TemperleyLieb(Diagram.Box):
         result = self.compose(other)
         return self.id(self.dom) if result.is_identity else result
 
+    def fold(self, functor: rigid.Functor):
+        """
+        A pivotal ``functor`` sends the matching to the image of its cups
+        and caps, see :meth:`~discopy.monoidal.Box.unfold`, and any other
+        reads it off its :code:`ar_map`, as a generator.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
+        >>> assert matching.fold(Functor({X: Y}, {})) == TemperleyLieb(
+        ...     Y @ Y.r, Y @ Y.r, [(0, 1), (2, 3)])
+        """
+        return self.unfold(functor) if isinstance(functor, Functor)\
+            else super().fold(functor)
+
     def to_generators(self) -> Diagram:
         """
         The matching as cups below caps: the strands of the domain are
@@ -973,13 +987,6 @@ class Functor:
     >>> assert Functor.id(Diagram)(matching) == matching
     """
     requires = PivotalCategory
-
-    def __call__(self, other):
-        if isinstance(other, TemperleyLieb):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)

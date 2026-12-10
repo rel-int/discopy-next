@@ -554,6 +554,24 @@ class Matrix(Diagram.Box):
                         dom[i:i + 1], cod[j:j + 1]))
         return rows
 
+    def fold(self, functor: symmetric.Functor):
+        """
+        A biproduct ``functor`` sends a matrix that is not a permutation to
+        the :meth:`~discopy.abc.BiproductCategory.matrix` of its codomain on
+        the image of its types, and any other reads it off its
+        :code:`ar_map`, as a generator.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y}, {})
+        >>> assert Matrix(X, X, [[2]]).fold(F) == Matrix(Y, Y, [[2]])
+        """
+        if isinstance(self, symmetric.Permutation)\
+                or not isinstance(functor, Functor):
+            return super().fold(functor)
+        return functor.cod.matrix(
+            self.rows, list(map(functor, self.dom)),
+            list(map(functor, self.cod)))
+
     def __getnewargs__(self):
         """
         The arguments of :meth:`__new__`, which a pickle reads.
@@ -1014,13 +1032,6 @@ class Functor(markov.Functor, comarkov.Functor):
     """
     dom = cod = Diagram
     requires = BiproductCategory
-
-    def __call__(self, other):
-        if not isinstance(other, Matrix)\
-                or isinstance(other, symmetric.Permutation):
-            return super().__call__(other)
-        return self.cod.matrix(
-            other.rows, list(map(self, other.dom)), list(map(self, other.cod)))
 
 
 Id = Diagram.id

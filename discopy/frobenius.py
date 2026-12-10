@@ -684,6 +684,23 @@ class Cospan(Box):
             self.legs.left), tuple(
             self.legs.right)
 
+    def fold(self, functor: compact.Functor):
+        """
+        A hypergraph ``functor`` sends the cospan to the image of its
+        spiders, see :meth:`to_spiders`, and any other reads it off its
+        :code:`ar_map`, as a generator, while a permutation concludes
+        :meth:`~discopy.abc.SymmetricCategory.permuting`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> cospan, F = Cospan(X @ Y, [0, 1, 0], [1, 1]), Functor({X: Y}, {})
+        >>> assert cospan.fold(F) == F(cospan.to_spiders())
+        >>> assert Equation(cospan.fold(F), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
+        """
+        if isinstance(self, symmetric.Permutation)\
+                or not isinstance(functor, Functor):
+            return super().fold(functor)
+        return functor(self.to_spiders())
+
     def to_spiders(self) -> Diagram:
         """
         The same cospan as the permutation that gathers the inputs of each
@@ -1111,17 +1128,6 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
 
     dom = cod = Diagram
     requires = HypergraphCategory
-
-    def __call__(self, other):
-        if isinstance(other, Cospan)\
-                and not isinstance(other, symmetric.Permutation):
-            return self(other.to_spiders())
-        if isinstance(other, markov.Copy)\
-                or isinstance(other, Box) and other.args:
-            return markov.Functor.__call__(self, other)
-        if isinstance(other, comarkov.Merge):
-            return comarkov.Functor.__call__(self, other)
-        return compact.Functor.__call__(self, other)
 
 
 def interleaving(cls: type, factory: Callable

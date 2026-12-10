@@ -516,6 +516,20 @@ class Tangle(Diagram.Box):
         """
         return type(self)(self.generators >> other.generators)
 
+    def fold(self, functor: pivotal.Functor):
+        """
+        A ribbon ``functor`` sends the tangle to the image of its
+        generators, see :meth:`~discopy.monoidal.Box.unfold`, and any other
+        reads it off its :code:`ar_map`, as a generator.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> tangle = Tangle(Cap(X, X.r) >> Twist(X) @ X.r)
+        >>> assert tangle.fold(Functor({X: Y}, {})) == Tangle(
+        ...     Cap(Y, Y.r) >> Twist(Y) @ Y.r)
+        """
+        return self.unfold(functor) if isinstance(functor, Functor)\
+            else super().fold(functor)
+
     def to_generators(self) -> Diagram:
         """
         The crossings, cups, caps and twists of the tangle.
@@ -622,15 +636,6 @@ class Functor(pivotal.Functor, traced.Functor):
     """
     dom = cod = Diagram
     requires = RibbonCategory
-
-    def __call__(self, other):
-        if isinstance(other, Tangle):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, Diagram) else result
-        if isinstance(other, Braid):
-            return balanced.Functor.__call__(self, other)
-        return pivotal.Functor.__call__(self, other)
 
 
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)
