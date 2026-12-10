@@ -21,5 +21,5 @@ Relayed by Amp thread T-01a26088-4411-7096-b269-a1f01b62ca5f, on toumix's live a
 - [x] Tests: the Eckmann–Hilton pair as a 4-cell, in a context, whiskered and tensored; a 5-cell from the same code
 - [x] Trees of layers and steps, in every dimension (#856)
 - [x] The laws of an n-sesquicategory in `discopy.abc` and `testable`, property tested and exported to Lean: one question to toumix on their names and statement, with a default
-- [WIP] @T-01a2608b-2026-12-10 16:52 The ADR, the changelog fragment and the module docstring
+- [x] The ADR, the changelog fragment and the module docstring
 - [ ] Every check of CONTRIBUTING.md's Run the unit tests
