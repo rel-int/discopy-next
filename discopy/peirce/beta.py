@@ -316,8 +316,8 @@ class Ty(frobenius.Ty):
         >>> x = find(AssertionTy.generator_strategy(), lambda _: True)
         >>> assert len(x) == 1 and x.colour == white
         """
-        return super().generator_strategy(dom=dom, cod=cod).map(
-            lambda typ: cls(*(wire.name for wire in typ.inside)))
+        # pylint: disable=unused-argument  # the colour is the region's
+        return cls.Atom.strategy().map(lambda wire: cls(wire.name))
 
 
 C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
@@ -332,6 +332,7 @@ class AssertionTy(Ty):
     >>> assert AssertionTy("x").inside[0].dom == white
     """
     colour = white
+    Nat = Ty.Nat  # pylint: disable=no-member  # @category sets it
 
 
 @category
@@ -782,6 +783,8 @@ class Denial(alpha.Denial, Diagram):
     >>> assert Denial.Spider(1, 2, DenialTy("x")) == Spider(1, 2, x).negative()
     """
     ob = DenialTy
+    str_transparency = Diagram.str_transparency.failing(
+        "a string prints no colour: a black generator reads back white")
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
@@ -826,6 +829,144 @@ class Extend(Inference):
     def dagger(self) -> Extend:
         return type(self)(
             self.diagram, self.target, is_dagger=not self.is_dagger)
+
+
+def compose(steps: list[rewrite.Rewrite], region: type[Diagram]
+            ) -> rewrite.Rewrite:
+    """
+    The rewrite of a list of steps of a region, in the order of the white
+    region: their composite in :class:`Assertion`, and in :class:`Denial`,
+    where the order is reversed, the composite of the list backwards, each
+    equation read backwards too, so that one list proves an entailment in
+    white and its negative in black.
+
+    Parameters:
+        steps : The steps, each the instance of a law in a context.
+        region : The region of their diagrams.
+
+    >>> x = Ty("x")
+    >>> d = Box("d", x, x).negative()
+    >>> proof = compose(copying(d), Denial)
+    >>> assert proof.dom == d.conjunction(d) and proof.cod == d
+    """
+    if issubclass(region, Denial):
+        steps = [step.dagger() if isinstance(
+            step.inside[0].steps[0], rewrite.Equation) else step
+            for step in reversed(steps)]
+    return reduce(operator.rshift, steps)
+
+
+def copying(d: Diagram) -> list[rewrite.Rewrite]:
+    """
+    The steps from ``d`` to ``d & d`` read in white, from the axioms of
+    NPR: ``copy_unit`` then ``copy_naturality``, see :func:`compose`.
+
+    >>> x = Ty("x")
+    >>> d = Box("d", x, x)
+    >>> print(*compose(copying(d), Assertion).captions, sep=", ")
+    copy unit, copy naturality
+    """
+    C, B = d.ar, d.cod
+    return [C.copy_unit.instance(B).whisker(above=d),
+            C.copy_naturality.instance(d).whisker(below=C.spiders(2, 1, B))]
+
+
+def deleting(d: Diagram) -> list[rewrite.Rewrite]:
+    """
+    The steps from ``d & d`` to ``d`` read in white: the second copy is
+    entailed by the top relation, which is discarded.
+
+    >>> x = Ty("x")
+    >>> d = Box("d", x, x)
+    >>> proof = compose(deleting(d), Assertion)
+    >>> assert proof.dom == d.conjunction(d) and proof.cod == d
+    """
+    C, A, B = d.ar, d.dom, d.cod
+    copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
+    discard, start = C.spiders(1, 0, A), C.spiders(0, 1, B)
+    return [
+        C.discard_unit.instance(B).whisker(above=d).whisker(
+            left=B, above=copy >> d @ A, below=merge),
+        C.discard_naturality.instance(d).whisker(
+            left=B, above=copy >> d @ A, below=B @ start >> merge),
+        C.merge_unitality.instance(B)[1].dagger().whisker(
+            above=copy >> d @ A >> B @ discard),
+        C.bifunctoriality.instance(C.id(A), discard, d, C.id()).dagger()
+        .whisker(above=copy),
+        C.copy_counitality.instance(A)[1].dagger().whisker(below=d)]
+
+
+def projection(d: Diagram, e: Diagram) -> list[rewrite.Rewrite]:
+    """
+    The steps from ``d & e`` to ``e`` read in white: ``d`` is entailed by
+    the top relation, which is discarded.
+
+    >>> x = Ty("x")
+    >>> d, e = Box("d", x, x), Box("e", x, x)
+    >>> proof = compose(projection(d, e), Assertion)
+    >>> assert proof.dom == d.conjunction(e) and proof.cod == e
+    """
+    C, A, B = d.ar, d.dom, d.cod
+    copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
+    start = C.spiders(0, 1, B)
+    return [
+        C.discard_unit.instance(B).whisker(above=d).whisker(
+            right=A, above=copy, below=B @ e >> merge),
+        C.discard_naturality.instance(d).whisker(
+            right=A, above=copy, below=start @ A >> B @ e >> merge),
+        C.copy_counitality.instance(A)[0].whisker(
+            below=start @ A >> B @ e >> merge),
+        C.bifunctoriality.instance(C.id(), e, start, C.id(B)).dagger()
+        .whisker(below=merge),
+        C.merge_unitality.instance(B)[0].whisker(above=e)]
+
+
+def derivation(step: rewrite.Step) -> rewrite.Rewrite | None:
+    """
+    The rewrite an :class:`Iterate` step of beta stands for, from the
+    axioms of NPR, ``None`` for any other step and for the two that need
+    lemmas not derived yet, see `next#1045
+    <https://github.com/rel-int/discopy-next/issues/1045>`_: deiteration
+    out of a cut in white, iteration into a cut in black, its negative.
+    Idempotence is :func:`copying` and :func:`deleting`, iteration
+    :func:`projection` in the cut. :meth:`~discopy.rewrite.Rewrite.expand`
+    unfolds the lemmas of a proof into their derivations.
+
+    >>> x = Ty("x")
+    >>> d, e = Box("d", x, x), Box("e", x, x)
+    >>> proof = derivation(Iterate(d, e))
+    >>> assert (proof.dom, proof.cod) == (Iterate(d, e).dom, Iterate(d, e).cod)
+    >>> assert derivation(Iterate(d, e).dagger()) is None
+    """
+    if not isinstance(step, Iterate)\
+            or not isinstance(step.diagram, Diagram):
+        return None
+    d, e, region = step.diagram, step.target, step.diagram.ar
+    on_sheet = issubclass(region, Assertion)
+    if e is None:
+        return compose(
+            (deleting if step.is_dagger == on_sheet else copying)(d), region)
+    if step.is_dagger == on_sheet:
+        return None
+    inside = compose(
+        projection(d.negative(), e.negative()), region.other)
+    A, B = d.dom, d.cod
+    return inside.bubble(dom=e.dom, cod=e.cod).whisker(
+        left=B, above=region.spiders(1, 2, A) >> d @ A,
+        below=region.spiders(2, 1, B))
+
+
+def lemma(step: rewrite.Step) -> rewrite.Equation:
+    """
+    The 3-cell that proves a lemma, an equation of rewrites from the step
+    to its :func:`derivation`, named after the step.
+
+    >>> x = Ty("x")
+    >>> cell = lemma(Iterate(Box("d", x, x)))
+    >>> print(cell.name, "|", *cell.cod.captions)
+    Iterate | copy unit copy naturality
+    """
+    return rewrite.Equation[step.ar](step, derivation(step), name=step.caption)
 
 
 @Diagram.extend
