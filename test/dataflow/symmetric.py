@@ -97,8 +97,8 @@ def test_HeadOb_TailOb_dagger():
 
 
 def test_terms_evaluate_back_to_dataflow():
-    from discopy.dataflow import markov
-    for diagram in (Diagram, markov.Diagram):
+    from discopy.dataflow import copydiscard
+    for diagram in (Diagram, copydiscard.Diagram):
         d = diagram.id(diagram.ob("x"))
         assert d.to_term().eval() == d
         assert type(d.to_term().eval()) is diagram

@@ -103,16 +103,17 @@ Traceback (most recent call last):
 ValueError: Expected exactly one output, got Y @ Z: a term has one.
 
 This loses no diagram where the category has products: a
-:class:`~discopy.closed.markov.Pack` box turns any closed diagram into one
-with exactly one output, of :class:`~discopy.closed.markov.Product` type. A
-closed diagram reads as a lambda term by default, see
-:meth:`~discopy.closed.markov.Diagram.to_term`, and as a kappa term with
+:class:`~discopy.closed.copydiscard.Pack` box turns any closed diagram into one
+with exactly one output, of :class:`~discopy.closed.copydiscard.Product` type.
+A closed diagram reads as a lambda term by default, see
+:meth:`~discopy.closed.copydiscard.Diagram.to_term`, and as a kappa term with
 :meth:`TermBase.from_diagram`.
 
 >>> from discopy import closed
->>> X1, Y1, Z1 = map(closed.markov.Ty, "XYZ")
->>> f1, g1 = closed.markov.Box("f", X1, Y1), closed.markov.Box("g", X1, Z1)
->>> packed = f1 @ g1 >> closed.markov.Pack(Y1 * Z1)
+>>> X1, Y1, Z1 = map(closed.copydiscard.Ty, "XYZ")
+>>> f1 = closed.copydiscard.Box("f", X1, Y1)
+>>> g1 = closed.copydiscard.Box("g", X1, Z1)
+>>> packed = f1 @ g1 >> closed.copydiscard.Pack(Y1 * Z1)
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
@@ -158,8 +159,9 @@ A term is drawn as its diagram:
 The modules above have terms of their own, down to
 :mod:`~discopy.closed.monoidal` where they are lambda terms: a
 :class:`symmetric.Kappa <discopy.symmetric.Kappa>` binds its variables in any
-order, a :class:`markov.Kappa <discopy.markov.Kappa>` need not use them and a
-:class:`~discopy.markov.Application` may use one twice.
+order, a :class:`copydiscard.Kappa <discopy.copydiscard.Kappa>` need not use
+them and a
+:class:`~discopy.copydiscard.Application` may use one twice.
 """
 
 from __future__ import annotations
@@ -2263,7 +2265,7 @@ instead.
         refused. Every box is a constant, structural ones included, e.g. a
         swap, and no wire is ever copied, discarded or crossed. Closed
         Markov diagrams read as lambda terms instead, see
-        :meth:`~discopy.closed.markov.Diagram.to_term`.
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
 
         Example
         -------

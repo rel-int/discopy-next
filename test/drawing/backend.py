@@ -264,7 +264,7 @@ def test_typst_fills_regions_frames_and_ribbons():
     pytest.importorskip("typst")
     from discopy import ribbon
     from discopy.egraph import Join
-    from discopy.markov import Ty as MTy, Box as MBox
+    from discopy.copydiscard import Ty as MTy, Box as MBox
     from discopy.drawing.backend import Typst
     x, y = MTy("x"), ribbon.Ty("y")
     join = Join(MBox("f", x, x), MBox("g", x, x))

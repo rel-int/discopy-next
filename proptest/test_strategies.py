@@ -18,7 +18,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from discopy import (
-    balanced, braided, closed, compact, feedback, frobenius, markov,
+    balanced, braided, closed, compact, feedback, frobenius, copydiscard,
     monoidal, pivotal, ribbon, rigid, symmetric, traced)
 from discopy.cmap import CMap
 from discopy.hypergraph import Hypergraph
@@ -31,7 +31,7 @@ PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-MARKOV = (markov, closed.markov, frobenius)
+MARKOV = (copydiscard, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
 MODULES = PLANAR + SYMMETRIC + MARKOV + (feedback, )
@@ -46,9 +46,9 @@ def parameters(modules):
 SHAPES = {
     symmetric: lambda graph: graph.is_monogamous,
     compact: lambda graph: graph.is_bijective,
-    markov: lambda graph: graph.is_left_monogamous,
+    copydiscard: lambda graph: graph.is_left_monogamous,
     closed.symmetric: lambda graph: graph.is_monogamous,
-    closed.markov: lambda graph: graph.is_left_monogamous,
+    closed.copydiscard: lambda graph: graph.is_left_monogamous,
     frobenius: lambda graph: True,
 }
 """ The shape of the hypergraphs each category generates. """
@@ -82,7 +82,7 @@ def test_hypergraph_shape(module, data):
     assert (graph.dom, graph.cod) == (dom, cod)
     assert SHAPES[module](graph)
     if acyclic and module in (
-            symmetric, closed.symmetric, markov, closed.markov):
+            symmetric, closed.symmetric, copydiscard, closed.copydiscard):
         assert graph.is_acyclic
 
 

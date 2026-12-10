@@ -24,7 +24,7 @@ GRID = [
     ["braided", None, None, None],
     ["balanced", "feedback.balanced", None, "ribbon"],
     ["symmetric", "feedback.symmetric", "closed.symmetric", "compact"],
-    ["markov", "feedback.markov", "closed.markov", "frobenius"],
+    ["copydiscard", "feedback.copydiscard", "closed.copydiscard", "frobenius"],
     ["biproduct", "feedback.biproduct", None, None],
 ]
 
@@ -64,7 +64,7 @@ def picture(name):
             rhs.to_drawing().stretch(.5), "=")
     if name == "symmetric":
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
-    if name == "markov":
+    if name == "copydiscard":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
@@ -84,7 +84,7 @@ def picture(name):
             m.Braid(x, x).trace(), m.Twist(x))))
     if name == "feedback.symmetric":
         return eq(m.Swap(x, x.delay()).feedback(), m.Wait(x))
-    if name == "feedback.markov":
+    if name == "feedback.copydiscard":
         fix = (f >> m.Copy(x)).trace()
         return eq(fix, fix >> f)
     if name == "feedback.biproduct":
@@ -101,7 +101,7 @@ def picture(name):
                   x @ f.curry(left=False) >> m.Eval(x >> z, left=False))
     if name == "closed.symmetric":
         return eq(f.curry(), (m.Swap(y, x) >> f).curry(left=False))
-    if name == "closed.markov":
+    if name == "closed.copydiscard":
         return eq(x @ m.Copy(y) >> f.curry() @ y @ y >> m.Eval(z << y) @ y,
                   x @ m.Copy(y) >> f @ y)
     if name == "rigid":

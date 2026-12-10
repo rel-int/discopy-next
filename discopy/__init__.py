@@ -17,7 +17,7 @@ from discopy import (
     pivotal,
     ribbon,
     compact,
-    markov,
+    copydiscard,
     comarkov,
     biproduct,
     closed,

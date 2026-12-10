@@ -209,7 +209,7 @@ def test_Layer():
 
 
 def test_dagger():
-    from discopy import frobenius, markov
+    from discopy import frobenius, copydiscard
     from discopy.neural.network import Cofunction as C, Dims, Function as F
     x, y = Dims(2), Dims(3)
     assert C(x @ y, [1, 0, 0]).dagger() == F(x @ y, [1, 0, 0])

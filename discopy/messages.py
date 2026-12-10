@@ -238,7 +238,8 @@ COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
-    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+    "A symmetric closed type has no terms yet, "
+    "see discopy.closed.copydiscard.")
 
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "

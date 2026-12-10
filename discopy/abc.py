@@ -2914,7 +2914,7 @@ class MarkovCategory[
         """
         The cofunction on the atomic objects of ``dom`` by
         :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.markov.Diagram.from_cofunction`.
+        see :meth:`~discopy.copydiscard.Diagram.from_cofunction`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\

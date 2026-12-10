@@ -16,13 +16,13 @@ last two columns, the first row has no trace and the second adds one:
 ``pivotal`` down, the trace at delay zero is a cap and a cup. A module extends
 the one above it in its column, except where it skips one: ``braided`` and
 ``feedback.balanced`` skip ``spacial`` and ``feedback.spacial``, ``feedback``
-skips ``feedback.cat``, and ``closed.symmetric`` and ``closed.markov`` skip
+skips ``feedback.cat``, and ``closed.symmetric`` and ``closed.copydiscard`` skip
 ``feedback.closed``; ``biproduct`` also extends ``comarkov``,
 ``feedback.closed`` extends ``feedback`` and ``closed.monoidal``, and each
 module with duals from ``pivotal`` down extends the level of
 ``feedback.closed`` with its structure. Forgetful functors between the
 categories go the other way. The table leaves out ``comarkov`` and
-``feedback.comarkov``, which add merges where ``markov`` adds copies,
+``feedback.comarkov``, which add merges where ``copydiscard`` adds copies,
 ``linear``, which adds a bang, and ``dataflow``, which adds the head, tail and
 followed-by of streams. Each module is pictured by its characteristic
 generator or equation, drawn by the module itself: ``docs/architecture.py``
@@ -43,7 +43,7 @@ draws the pictures and writes the table.
     dataflow
     balanced
     symmetric
-    markov
+    copydiscard
     comarkov
     biproduct
     closed

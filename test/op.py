@@ -40,7 +40,7 @@ def test_wrong_category():
 
 def test_functor_into_matrices():
     """ The action of a functor into matrices reads its image backwards. """
-    from discopy.markov import Ty, Box, Diagram, Functor
+    from discopy.copydiscard import Ty, Box, Diagram, Functor
     x = Ty("x")
     f = Box("f", x, x @ x)
     F = Functor({x: 1}, {f: Matrix[int]([1, 1], 1, 2)}, cod=Matrix[int])

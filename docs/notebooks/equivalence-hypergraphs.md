@@ -22,7 +22,7 @@ Composition and tensor distribute over joins, which are associative, commutative
 Here is the first equation of Fig. 4:
 
 ```python {.marimo}
-from discopy.markov import Box, Diagram, Ty
+from discopy.copydiscard import Box, Diagram, Ty
 from discopy.monoidal import Equation
 from discopy.egraph import Join, Markov, distribute
 

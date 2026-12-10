@@ -176,7 +176,7 @@ the model to the Python but its definitions: there is no differential test.
   to it, box for box. The reading gives a `let` to every box, the last one
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
-  `symmetric` or `markov`.
+  `symmetric` or `copydiscard`.
 
 ## The geometry of delayed interaction
 

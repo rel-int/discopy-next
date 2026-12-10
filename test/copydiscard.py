@@ -4,7 +4,7 @@ from inspect import Parameter, signature
 
 from pytest import importorskip, raises, warns
 
-from discopy.markov import *
+from discopy.copydiscard import *
 from discopy import *
 from discopy.utils import AxiomError
 
@@ -23,19 +23,29 @@ def test_spider_factory():
     X = Ty("X")
     assert Diagram.Spider(1, 3, X) == Copy(X, 3)
     for n_legs_in, n_legs_out, phase in [(2, 2, None), (2, 1, None), (1, 2, .5)]:
-        with raises(ValueError, match="only spiders of markov.Diagram"):
+        with raises(ValueError, match="only spiders of copydiscard.Diagram"):
             Diagram.Spider(n_legs_in, n_legs_out, X, phase)
 
 
 def test_Copy_dagger():
-    """ A Markov category is not a dagger category, see #94 on next. """
+    """ A copy-discard category is not a dagger category, see #94 on next. """
     X = Ty("X")
     for box in (Copy(X), Copy(X, 3), Discard(X)):
         with raises(AxiomError, match="not a dagger category"):
             box.dagger()
 
 
-def test_deprecated_merge():
+def test_deprecated_markov():
+    from discopy import markov
+    from discopy.closed import markov as closed_markov
+    with warns(DeprecationWarning, match="use discopy.copydiscard.Diagram"):
+        assert markov.Diagram is Diagram
+    with warns(DeprecationWarning, match="closed.copydiscard.Diagram"):
+        assert closed_markov.Diagram is closed.copydiscard.Diagram
+    X = Ty("X")
+    tree = dumps(Copy(X) >> Discard(X) @ X).replace("copydiscard.", "markov.")
+    with warns(DeprecationWarning):
+        assert loads(tree) == Copy(X) >> Discard(X) @ X
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
     assert not hasattr(Diagram, "merge")
@@ -56,7 +66,7 @@ def test_Discard():
 
 
 def test_equations():
-    """ The laws of an abelian group in a Markov category, in the integers. """
+    """ The laws of an abelian group in a copy-discard category, in the integers. """
     X = Ty("X")
     copy, discard = Copy(X), Copy(X, 0)
     add, minus, zero = Box("+", X @ X, X), Box("-", X, X), Box("0", Ty(), X)
@@ -119,7 +129,7 @@ def test_copy_serialisation():
     for box in (Copy(X), Copy(X, 3), Discard(X)):
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(X) >> Discard(X) @ X)) == Copy(X) >> Discard(X) @ X
-    assert repr(Copy(X, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('X')), 3)"
+    assert repr(Copy(X, 3)) == "copydiscard.Copy(copydiscard.Ty(monoidal.Wire('X')), 3)"
     merge = comarkov.Merge(comarkov.Ty("X"), 3)
     tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
@@ -204,7 +214,7 @@ def test_from_callable():
 
 
 def test_functor_python_stream():
-    from discopy.feedback.markov import Box, Diagram, Functor, Ty
+    from discopy.feedback.copydiscard import Box, Diagram, Functor, Ty
     X = Ty("X")
     zero, wait = Box("zero", Ty(), X), Diagram.wait(X)
     F = Functor(
@@ -215,7 +225,7 @@ def test_functor_python_stream():
 
 
 def test_Permutation_delay():
-    from discopy.feedback.markov import Permutation, Swap, Ty
+    from discopy.feedback.copydiscard import Permutation, Swap, Ty
     X, Y, Z = map(Ty, "XYZ")
     perm = Permutation(X @ Y @ Z, [2, 0, 1])
     assert perm.delay() == Permutation((X @ Y @ Z).delay(), [2, 0, 1])
@@ -225,7 +235,7 @@ def test_Permutation_delay():
 
 
 def test_Discard_delay():
-    from discopy.feedback.markov import Diagram, Discard, Ty
+    from discopy.feedback.copydiscard import Diagram, Discard, Ty
     X = Ty("X")
     discard = Diagram.copy(X, n=0)
     assert isinstance(discard, Diagram) and isinstance(discard, Discard)
@@ -234,7 +244,7 @@ def test_Discard_delay():
 
 
 def test_delayed_Copy_pickle():
-    from discopy.feedback.markov import Copy, Discard, Ty
+    from discopy.feedback.copydiscard import Copy, Discard, Ty
     from pickle import dumps, loads
     X = Ty("X")
     for box in (Copy(X), Discard(X), Copy(X).delay(), Discard(X).delay()):
@@ -305,8 +315,8 @@ def test_Box_flags():
     condition = Box("condition", X, Ty(), is_affine=False)
     assert Box("sample", P, X) != sample
     assert hash(sample) == hash(Box("sample", P, X, is_deterministic=False))
-    assert repr(Box("f", P, X)) == "markov.Box('f', "\
-        "markov.Ty(monoidal.Wire('P')), markov.Ty(monoidal.Wire('X')))"
+    assert repr(Box("f", P, X)) == "copydiscard.Box('f', "\
+        "copydiscard.Ty(monoidal.Wire('P')), copydiscard.Ty(monoidal.Wire('X')))"
     for box in (sample, condition, sample.dagger(), sample @ condition):
         assert eval(repr(box)) == box
         assert loads(dumps(box)) == box == pickle.loads(pickle.dumps(box))
@@ -349,7 +359,7 @@ def test_Box_flags_cooperate():
     assert sample.r.l == sample and sample.r.flags() == sample.flags()
     assert eval(repr(sample), {
         "Word": Word, "lambek": lambek, "rigid": rigid}) == sample
-    constant = closed.markov.Constant("c", closed.markov.Ty("X"))
+    constant = closed.copydiscard.Constant("c", closed.copydiscard.Ty("X"))
     assert loads(dumps(constant)) == constant
     t = tensor.Box("t", d, d, data=[[1, 2j], [3, 4]])
     assert np.allclose(t.r.dagger().eval().array, t.r.eval().dagger().array)
@@ -469,7 +479,7 @@ def test_term_kappa_discards_what_its_body_does_not_use():
         Kappa((a, a), f(a))
     low = symmetric.Constant(symmetric.Box(
         "f", symmetric.Ty("X"), symmetric.Ty("Y")))
-    with raises(TypeError, match="Expected markov.Diagram"):
+    with raises(TypeError, match="Expected copydiscard.Diagram"):
         (Y @ X)(lambda b, a: low(a))
     assert type((Y @ X)(lambda b, a: a)) is Kappa
     assert type(X(lambda a: a)) is Kappa
