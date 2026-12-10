@@ -1627,8 +1627,12 @@ class Factory[**P, T](Declaration[P, T]):
             *((level, ) if issubclass(self.function, self.category) else ()))))
         references = " and ".join(
             f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
+        module = sys.modules.get(level.__module__)
+        existing = vars(module).get(name) if module is not None else None
+        qualname = f"{level.__name__}.{name}"\
+            if existing is not None and existing is not extension else name
         namespace = rebound | {
-            "__module__": level.__module__, "__qualname__": name,
+            "__module__": level.__module__, "__qualname__": qualname,
             "__doc__": extension.__doc__ if extension is not None
             and extension.__doc__ else
             f"A {references} in a "
