@@ -1268,7 +1268,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
                 "0", dom, cod,
                 np.zeros((*dom.inside, *cod.inside), dtype=complex))
 
-        terms = [t.to_tensor(input_dims) for t in self]
+        terms = [t.to_tensor(input_dims) for t in self.terms]
         cods = [list(t.cod.inside) for t in terms]
 
         # figure out the max dims for each idx and set it for all the terms

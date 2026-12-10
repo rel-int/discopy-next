@@ -1085,6 +1085,8 @@ def test_Sum():
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(X).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
+    assert len(f + f) == (f + f).depth() == 1
+    assert (f + f).normal_form() == f + f
 
 
 def test_Layer_merge_cup_cap():

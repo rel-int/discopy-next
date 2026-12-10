@@ -1503,12 +1503,6 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
-    def __iter__(self):
-        yield from self.terms
-
-    def __len__(self):
-        return len(self.terms)
-
     @unbiased
     def then(self, other):
         assert_iscomposable(self, other)
