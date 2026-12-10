@@ -804,7 +804,8 @@ instead.
         return self
 
     def __str__(self):
-        name = type(self).__name__
+        name = type(self).__name__ if "<locals>" in type(self).__qualname__\
+            else type(self).__qualname__
         if not self.inside:
             if self.dom is None:
                 return f"{name}()"
