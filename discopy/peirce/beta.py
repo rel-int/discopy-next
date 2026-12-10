@@ -216,7 +216,9 @@ The sentence compiles from its parse to a statement of ``discolean/``, the
 Lean of DisCoPy, proved equivalent to completeness, which is not proved yet.
 Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
 into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
-making *and* a word that coordinates two adjectives:
+making *and* a word that coordinates two adjectives, written out here so that
+the example runs without PyTorch; a slow test parses the sentence and checks
+that it prints the same statement:
 
 >>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
 ...     {"type": "u", "cat": "NP", "children": [
