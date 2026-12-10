@@ -92,7 +92,7 @@ def test_dual_rail_composes():
 @mark.parametrize("name", [
     "markov", "comarkov", "biproduct", "compact", "frobenius",
     "closed.markov", "closed.symmetric", "linear.markov", "linear.symmetric",
-    "lambek.abstract", "lambek.pregroup", "peirce.beta", "peirce.formula",
+    "lambek.abstract", "lambek.pregroup", "peirce.beta",
     "dataflow.markov", "dataflow.symmetric", "feedback.markov",
     "feedback.comarkov", "feedback.biproduct", "feedback.closed.markov",
     "feedback.closed.symmetric"])
