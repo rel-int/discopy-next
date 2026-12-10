@@ -55,13 +55,13 @@ Example
 -------
 A formula of higher-order logic is compiled in the same way: a variable of
 the sort ``X >> Prop`` is a wire of the subsets of ``X``, applied by the box
-``In`` of membership. ``Forall(X >> Prop)(lambda P: Exists(X)(lambda x:
+``In`` of membership. ``(X >> Prop).forall(lambda P: X.exists(lambda x:
 P(x)))``, every subset has an element, reads back with ``In`` as an atom and
 is false in every model, the empty subset having none:
 
 >>> from discopy.peirce.alpha import Model
 >>> X = Sort("X")
->>> formula = Forall(X >> Prop)(lambda P: Exists(X)(lambda x: P(x)))
+>>> formula = (X >> Prop).forall(lambda P: X.exists(lambda x: P(x)))
 >>> diagram = formula.to_diagram()
 >>> print(diagram)
 ~(Spider(0, 1, (X >> Prop)) >> ~((X >> Prop) @ Spider(0, 1, X) >> In))
@@ -249,7 +249,7 @@ class Formula(closed.markov.TermBase):
 
     >>> X = Sort("X")
     >>> R, S = (X >> (X >> Prop))("R"), (X >> Prop)("S")
-    >>> formula = Forall(X)(lambda y: R(y, y) & ~S(y))
+    >>> formula = X.forall(lambda y: R(y, y) & ~S(y))
     >>> print(formula)
     X.forall(lambda y: R(y, y) & ~S(y))
     >>> print(formula.to_latex())
@@ -261,8 +261,8 @@ class Formula(closed.markov.TermBase):
     Higher order is the same syntax, here comprehension on a set of two:
 
     >>> P = Variable("P", X >> Prop)
-    >>> comprehension = Forall(X >> Prop)(lambda P: Exists(X >> Prop)(
-    ...     lambda Q: Forall(X)(lambda y: Iff(Q(y), ~P(y)))))
+    >>> comprehension = (X >> Prop).forall(lambda P: (X >> Prop).exists(
+    ...     lambda Q: X.forall(lambda y: Iff(Q(y), ~P(y)))))
     >>> M = Model(ob={"X": 2})
     >>> assert comprehension.eval(M).array.all()
     >>> assert M(comprehension.to_diagram()).array.all()
@@ -692,7 +692,7 @@ class Formula(closed.markov.TermBase):
         existential a spider out of nothing, a universal ``~Exists(~...)``
         and equality a spider into nothing, all white. The complement of a
         cut is the diagram inside it, see :func:`complement`, so
-        ``Forall(X)(lambda x: P(x) <= Q(x))`` is ``~Exists(X)(lambda x: P(x)
+        ``X.forall(lambda x: P(x) <= Q(x))`` is ``~X.exists(lambda x: P(x)
         & ~Q(x))``, with no double cut.
 
         A variable of a sort ``T >> Prop`` is a wire of the subsets of
@@ -790,8 +790,8 @@ class Formula(closed.markov.TermBase):
 
     def quantified(self, name: str, typ: Sort, predicate: Formula):
         """
-        The diagram of ``Exists(typ)(predicate)``, a spider out of nothing
-        on the wire of ``typ``, or of ``Forall(typ)(predicate)`` the cut of
+        The diagram of ``typ.exists(predicate)``, a spider out of nothing
+        on the wire of ``typ``, or of ``typ.forall(predicate)`` the cut of
         that of the existential of the negation.
         """
         D, free = self.diagram, self.freevars
