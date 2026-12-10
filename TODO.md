@@ -11,5 +11,5 @@
 - [x] tests and property tests of the normal form, the alias tests in a fresh process
 - [x] `docs/api/syntax.rst`, the architecture table and its picture of discard naturality
 - [x] ADR and changelog fragment, with the `markov.Merge` exception
-- [ ] cubic's prose and naming findings: corpus, biproduct, network, examples, `MarkovDiagram`, `MARKOV`, vulture whitelist lines
+- [x] cubic's prose and naming findings: corpus, biproduct, network, examples, `MarkovDiagram`, `MARKOV`, vulture whitelist lines
 - [ ] checks, then reply on every thread
