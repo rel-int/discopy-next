@@ -1,7 +1,7 @@
 import DisCoLean.Feedback.Compact
 
 /-!
-# Sliding, from the cup and the cap
+# Sliding and joining, from the cup and the cap
 
 In a compact semicategory the sliding of the feedback is two slidings, one
 after the other. A morphism `k : N ⟶ M` on the memory of a loop slides first
@@ -19,6 +19,11 @@ In between, the negative morphism passes the positive one, `nat_pos`: they
 are on different wires. `sliding_of_cup_cap` is this chain, and uses neither
 the sliding law of the positive category nor that its inclusion is injective;
 with the latter, `sliding_pos` is the law itself.
+
+Joining is the same for the tensor: the cap of `M ⊗ N` is that of `M` then
+that of `N` inside it, `cap_tensor`, and the cup the other way round,
+`cup_tensor`, so the loop over `M ⊗ N` is the loop over `N` inside that over
+`M`, `joining_of_cup_cap`, with no use of the joining law.
 -/
 
 namespace DisCoLean.Feedback.CompactSemicategory
@@ -144,5 +149,78 @@ theorem sliding_pos (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb M))
     D.pos.feedback X Y M (D.pos.comp f (D.pos.whiskerLeft Y k))
       = D.pos.feedback X Y N (D.pos.comp (D.pos.whiskerLeft X (D.pos.delay k)) f) :=
   D.posHom_injective (D.sliding_of_cup_cap X Y M N f k dom_f cod_f dom_k cod_k)
+
+/-- `boundary`, with the tensor of the objects associated to the right and
+the delay and the half-delay of a tensor taken apart. -/
+macro "boundary'" : tactic => `(tactic| simp [*, CompactSemicategory.dom_comp,
+  CompactSemicategory.cod_comp, CompactSemicategory.dom_whisk,
+  CompactSemicategory.cod_whisk, CompactSemicategory.dom_posHom,
+  CompactSemicategory.cod_posHom, CompactSemicategory.dom_cup,
+  CompactSemicategory.cod_cup, CompactSemicategory.dom_cap,
+  CompactSemicategory.cod_cap, CompactSemicategory.negHalf_posHalf_ob,
+  Monoidal.Functor.ob_tensor, StrictPremonoidal.unit_tensor,
+  StrictPremonoidal.tensor_unit, StrictPremonoidal.tensor_assoc,
+  StrictFeedback.delayOb_tensor])
+
+/-- The joining of the feedback is the cup and the cap of a tensor, with no
+use of the joining law of the positive category: the cap of `M ⊗ N` is that
+of `M` then that of `N` inside it, and the cup the other way round. -/
+theorem joining_of_cup_cap
+    (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb (D.pos.tensor M N)))
+    (cod_f : D.pos.cod f = D.pos.tensor Y (D.pos.tensor M N)) : D.eqv
+    (D.posHom (D.pos.feedback X Y (D.pos.tensor M N) f))
+    (D.posHom (D.pos.feedback X Y M (D.pos.feedback (D.pos.tensor X (D.pos.delayOb M))
+      (D.pos.tensor Y M) N f))) := by
+  have dom_f' : D.pos.dom f
+      = D.pos.tensor (D.pos.tensor X (D.pos.delayOb M)) (D.pos.delayOb N) := by typing
+  have cod_f' : D.pos.cod f = D.pos.tensor (D.pos.tensor Y M) N := by typing
+  have capTensor : D.eqv
+      (D.whisk X D.neg.unit (D.cap (D.posHalf.ob (D.pos.tensor M N))))
+      (D.comp (D.whisk X D.neg.unit (D.cap (D.posHalf.ob M)))
+        (D.whisk (D.pos.tensor X (D.pos.delayOb M)) (D.posHalf.ob M)
+          (D.cap (D.posHalf.ob N)))) := by
+    have key := D.cap_tensor (D.posHalf.ob M) (D.posHalf.ob N)
+    rw [← D.posHalf.ob_tensor, D.negHalf_posHalf_ob] at key
+    refine D.eqv_trans (D.whisk_congr X D.neg.unit key) ?_
+    refine D.eqv_trans (D.whisk_comp X D.neg.unit _ _ (by boundary')) ?_
+    exact D.comp_congr (D.eqv_refl _) (D.whisk_whisk_of _ rfl (D.neg.unit_tensor _))
+  have cupTensor : D.eqv (D.whisk Y D.neg.unit (D.cup (D.pos.tensor M N)))
+      (D.comp (D.whisk (D.pos.tensor Y M) (D.posHalf.ob M) (D.cup N))
+        (D.whisk Y D.neg.unit (D.cup M))) := by
+    refine D.eqv_trans (D.whisk_congr Y D.neg.unit (D.cup_tensor M N)) ?_
+    refine D.eqv_trans (D.whisk_comp Y D.neg.unit _ _ (by boundary')) ?_
+    exact D.comp_congr (D.whisk_whisk_of _ rfl (D.neg.unit_tensor _)) (D.eqv_refl _)
+  have inner : D.eqv
+      (D.whisk D.pos.unit (D.posHalf.ob M) (D.posHom (D.pos.feedback
+        (D.pos.tensor X (D.pos.delayOb M)) (D.pos.tensor Y M) N f)))
+      (D.comp (D.comp
+          (D.whisk (D.pos.tensor X (D.pos.delayOb M)) (D.posHalf.ob M)
+            (D.cap (D.posHalf.ob N)))
+          (D.whisk D.pos.unit (D.posHalf.ob (D.pos.tensor M N)) (D.posHom f)))
+        (D.whisk (D.pos.tensor Y M) (D.posHalf.ob M) (D.cup N))) := by
+    refine D.eqv_trans (D.whisk_congr _ _ (D.loop_pos _ _ N f dom_f' cod_f')) ?_
+    refine D.eqv_trans (D.whisk_comp _ _ _ _ (by boundary')) ?_
+    refine D.comp_congr ?_ (D.whisk_whisk_of _ (D.pos.unit_tensor _) (D.neg.tensor_unit _))
+    refine D.eqv_trans (D.whisk_comp _ _ _ _ (by boundary')) ?_
+    exact D.comp_congr (D.whisk_whisk_of _ (D.pos.unit_tensor _) (D.neg.tensor_unit _))
+      (D.whisk_whisk_of _ (D.pos.unit_tensor _) (D.posHalf.ob_tensor M N).symm)
+  refine D.eqv_trans (D.loop_pos X Y (D.pos.tensor M N) f dom_f cod_f) ?_
+  refine D.eqv_trans (D.comp_congr (D.comp_congr capTensor (D.eqv_refl _)) cupTensor) ?_
+  refine D.eqv_symm ?_
+  refine D.eqv_trans (D.loop_pos X Y M _ (by typing) (by typing)) ?_
+  refine D.eqv_trans (D.comp_congr (D.comp_congr (D.eqv_refl _) inner) (D.eqv_refl _)) ?_
+  refine D.eqv_trans (D.comp_congr
+    (D.eqv_symm (D.assoc _ _ _ (by boundary') (by boundary'))) (D.eqv_refl _)) ?_
+  refine D.eqv_trans (D.assoc _ _ _ (by boundary') (by boundary')) ?_
+  exact D.comp_congr (D.eqv_symm (D.assoc _ _ _ (by boundary') (by boundary'))) (D.eqv_refl _)
+
+/-- The joining law of the positive category, from the cup and the cap. -/
+theorem joining_pos
+    (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb (D.pos.tensor M N)))
+    (cod_f : D.pos.cod f = D.pos.tensor Y (D.pos.tensor M N)) :
+    D.pos.feedback X Y (D.pos.tensor M N) f
+      = D.pos.feedback X Y M (D.pos.feedback (D.pos.tensor X (D.pos.delayOb M))
+        (D.pos.tensor Y M) N f) :=
+  D.posHom_injective (D.joining_of_cup_cap X Y M N f dom_f cod_f)
 
 end DisCoLean.Feedback.CompactSemicategory

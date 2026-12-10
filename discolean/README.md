@@ -94,8 +94,17 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Identity.lean`](DisCoLean/Feedback/Identity.lean) | every pair of objects has an identity: the terms are a category |
 | [`DisCoLean/Feedback/Semicategory.lean`](DisCoLean/Feedback/Semicategory.lean) | strict premonoidal and monoidal semicategories: whiskering by an object in place of the tensor with an identity |
-| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
+| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap, and its joining the cup and the cap of a tensor |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
+| [`DisCoLean/Feedback/Delayed.lean`](DisCoLean/Feedback/Delayed.lean) | symmetric categories with a delay: what a symmetric feedback category is before its feedback |
+| [`DisCoLean/Feedback/Symmetric.lean`](DisCoLean/Feedback/Symmetric.lean) | symmetric feedback categories: a symmetry the delay preserves, and a feedback whiskered on the right |
+| [`DisCoLean/Feedback/Middle.lean`](DisCoLean/Feedback/Middle.lean) | the feedback over a memory in the middle, and two of them commute |
+| [`DisCoLean/Feedback/Int.lean`](DisCoLean/Feedback/Int.lean) | the Int of a symmetric feedback category, composed by feedback: a semicategory with the feedback category for its positive objects |
+| [`DisCoLean/Feedback/Abstract.lean`](DisCoLean/Feedback/Abstract.lean) | compact semicategories over a symmetric category with a delay, with no assumption on their objects and no feedback: positive whiskerings, two bends and the laws of their loop |
+| [`DisCoLean/Feedback/Loop.lean`](DisCoLean/Feedback/Loop.lean) | the loop of a compact semicategory is a feedback, with every law of one, and composition through a negative object is dinatural |
+| [`DisCoLean/Feedback/Model.lean`](DisCoLean/Feedback/Model.lean) | the Int is one |
+| [`DisCoLean/Feedback/Pairs.lean`](DisCoLean/Feedback/Pairs.lean) | every one contains the Int of the feedback it makes, fully and faithfully: the pairs as a theorem, and the Int is initial |
+| [`DisCoLean/Feedback/Universal.lean`](DisCoLean/Feedback/Universal.lean) | symmetric feedback functors, and the Int is the free compact semicategory on a feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -296,6 +305,208 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   feedback category: the forward leg and the backward leg a term runs to,
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
+
+## The Int of a feedback category
+
+The compact semicategories above were meant to axiomatise one construction,
+the Int of Joyal, Street and Verity (1996) with a feedback where they have a
+trace, and [`DisCoLean/Feedback/Int.lean`](DisCoLean/Feedback/Int.lean) is
+that construction itself, restated at the end of
+[`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean).
+It is not the terms of the previous section, which have every identity.
+
+- A symmetric feedback category (`SymmetricFeedback`) is a `StrictFeedback`
+  with a symmetry, natural, its own inverse, compatible with the tensor, that
+  the delay preserves. One naturality and one hexagon are asked, the others
+  proved.
+- An object of the Int is a pair `(X⁺, X⁻)` and a morphism to `(Y⁺, Y⁻)` is a
+  morphism `X⁺ ⊗ ∂Y⁻ ⟶ X⁻ ⊗ Y⁺` of `C` (`IntHom`): the negative object of the
+  codomain comes in delayed. The codomain is `X⁻ ⊗ Y⁺` and not `Y⁺ ⊗ X⁻`,
+  the same up to the symmetry, so that two morphisms sit side by side with
+  nothing crossing between them.
+- The composition of `f` and `g` is `f ⊗ ∂Z⁻` then `X⁻ ⊗ g`, under a feedback
+  over the negative object they share, which sits in the middle:
+  `feedbackMid` swaps a memory to the right on its way in and on its way out.
+- It is associative (`int_semicategory`): either bracketing is the three
+  morphisms side by side under two feedbacks, and two feedbacks over the
+  middle commute (`feedbacks_commute`), by joining, and by sliding for the
+  symmetry of the two memories, which is where the delay has to preserve the
+  symmetry. Yanking is not used, as in the traced case.
+- There is no identity on a pair: it would be a morphism
+  `X⁺ ⊗ ∂X⁻ ⟶ X⁻ ⊗ X⁺`. Hence a semicategory, `SymmetricFeedback.int`.
+- The feedback category is its full subcategory on the positive objects
+  `(X, I)`: a morphism between them is a morphism of `C`, composed as in `C`
+  since the feedback is over the unit, and the identities of `C` are units
+  for every morphism from or to a positive object (`int_inclusion_functor`,
+  `int_inclusion_fully_faithful`).
+- A morphism between negative objects, from `(I, B)` to `(I, A)`, is a
+  morphism `∂A ⟶ B` (`int_negative`): composing two of them costs a delay,
+  so the negative morphisms are not the opposite of `C`, as a compact
+  semicategory asks.
+
+- The inclusion sends the feedback to a composition
+  (`int_feedback_is_composition`): the feedback of `f : X ⊗ ∂M ⟶ Y ⊗ M` is
+  `f` bent into a morphism from `(X, I)` to `(Y ⊗ M, M)`, then the cup of `M`
+  beside `Y`, from `(Y ⊗ M, M)` to `(Y, I)`. The cup of `M` is the identity
+  of `M`, from `(M, M)` to the unit, and the cap the identity of `∂M`, from
+  the unit to `(∂M, M)`: they have the boundaries of the cup and the cap of
+  the terms, and compose into no snake.
+
+### Compact semicategories, abstractly
+
+Joyal, Street and Verity characterise the Int of a traced category `P` as the
+compact closed category with `P` for a full subcategory in which every object
+is `A ⊗ B*`, and the trace of `P` is then a composition with its cup and its
+cap. [`DisCoLean/Feedback/Abstract.lean`](DisCoLean/Feedback/Abstract.lean)
+states the same with a delay, with no assumption on what the objects are and
+no feedback on `P`: `AbstractCompact P`, for a symmetric strict monoidal
+category `P` with a delay (`SymmetricDelay`), is a semicategory with an object
+`ob A B`, read `A ⊗ B*`, for two objects of `P`, and
+
+- `P` for a full subcategory, on the objects `ob A I` (`pos`). No identity is
+  asked: those of `P` are proved to be units for every morphism from or to a
+  positive object (`compact_units`).
+- Whiskering by an object of `P`, on either side. A compact closed category
+  whiskers by every object, which is tensoring with an identity, and a
+  negative object has none: in the Int, `f ⊗ M*` would need a morphism from
+  the delay of `M` to `M`.
+- Two bends, both bijections (`compact_bends_def`): the closure of a compact
+  closed category, with a delay.
+
+      bendCod A M : Hom(ob (A ⊗ ∂M) B, ob A' I) ≅ Hom(ob A B, ob A' M)
+      bendDom M A' : Hom(ob A I, ob (M ⊗ A') B') ≅ Hom(ob A M, ob A' B')
+
+  A compact closed category derives its closure from the cup and the cap by
+  the snake equations. Here the cap then the cup is the wait from `M` to its
+  delay, not an identity, so the bends are primitive and the cup and the cap
+  are the bends of two identities (`compact_cup_cap`).
+- Each bend is natural on the side it leaves alone, for every morphism of the
+  semicategory (`compact_bends_natural_def`), commutes with the other and
+  with the whiskerings, and does nothing to the unit.
+- Four laws of the loop, the composition of a positive morphism with `M` bent
+  into its codomain and one with `M` bent into its domain: balance and sliding
+  (`compact_balance_sliding_def`), joining and the delay
+  (`compact_joining_delay_def`).
+
+The feedback is derived
+([`DisCoLean/Feedback/Loop.lean`](DisCoLean/Feedback/Loop.lean)). The loop
+of `g : X ⊗ ∂M ⟶ M ⊗ Z` is `g` with its delayed input bent, then the cup of
+`M`: a morphism from `ob X I` to `ob Z I`, so one of `P` from `X` to `Z`
+(`compact_loop_def`). With the memory swapped to the right it is a feedback
+with the six laws of a feedback category (`compact_feedback`), which makes
+`P` a `SymmetricFeedback` (`compact_feedback_category_def`):
+
+| law of the feedback | from |
+| --- | --- |
+| vanishing | the bends do nothing to the unit |
+| tightening | each bend is natural on the side it leaves alone, and balance |
+| strength | whiskering on the left preserves composition and commutes with the bends, and balance |
+| sliding | the law of the loop of that name |
+| joining | the law of the loop of that name |
+| the delay preserves it | the law of the loop of that name |
+
+The last three are asked, not derived, and no proof says they cannot be: no
+other law has a morphism act on the object that is bent, bends a tensor, or
+delays a morphism. In a compact closed category they are the dinaturality of
+the cup and the cap, their monoidality, and a functor preserving them, each
+stated with a whiskering by `M*` that a compact semicategory has not; the law
+of the loop is what is left when the two are composed.
+
+**Are the cup and the cap dinatural?** No, and neither are the bends in the
+object they bend. A dinatural cup would equate `k ⊗ M*` then the cup of `M`
+with `N ⊗ k*` then the cup of `N`, for `k : N ⟶ M`. Neither leg is a morphism
+of a compact semicategory: `ob A B` is not a functor of `B`, nor of `A` unless
+`B` is the unit, since in the Int a morphism from `(N, M)` to `(M, M)` is one
+from `N ⊗ ∂M` to `M ⊗ M`, and `k` gives none. What there is:
+
+- Each bend is a natural isomorphism in one variable. `bendCod A M` is
+  natural in the domain `ob A B`, between the functors `Hom(— ⊗ ∂M, ob A' I)`
+  and `Hom(—, ob A' M)`; `bendDom M A'` is natural in the codomain
+  `ob A' B'`, between `Hom(ob A I, M ⊗ —)` and `Hom(ob A M, —)`. On the side
+  it bends, and in `M`, a bend has no naturality to state.
+- The diagonal of the hexagon exists without its legs: every morphism from
+  `ob N M` to the unit is the bend of one `k : N ⟶ M`
+  (`AbstractCompact.exists_cup`), the cup being that of the identity.
+- Composition through a negative object is dinatural in it
+  (`compact_dinatural`): `k` acts on the output that the second morphism
+  bends or, delayed, on the input that the first one bends. This is sliding
+  with balance, the dinaturality of the cup and that of the cap in one
+  equation, the morphism `k*` between them left out.
+
+Proved, both ways:
+
+- The Int of a symmetric feedback category is a compact semicategory
+  (`IntHom.abstractCompact`, `int_compact_def`), with the pair `(A, B)` for
+  `ob A B`. Both bends keep the morphism and move an object from one pair to
+  the other, with no symmetry. Its loop is the feedback it started from
+  (`int_is_loop`), and a compact semicategory decides the feedback: two
+  feedbacks with the same loop are equal.
+- Every compact semicategory contains the Int of the feedback category it
+  makes (`compact_contains_int`, with `compact_composition_through_negative`
+  for its hypothesis): the morphisms from `ob A B` to `ob A' B'` are those of
+  `P` from `A ⊗ ∂B'` to `B ⊗ A'`, each bent twice, and they compose by
+  feedback (`compact_composition_is_feedback`). The pairs are a theorem:
+  nothing asks `ob` to be injective, nor every object to be an `ob A B`, and
+  when every object is one, every morphism is one of the Int
+  (`compact_generated`).
+- The map from the Int preserves the positive morphisms, the bends and the
+  whiskerings (`compact_int_structure`) and is the only one that preserves the
+  first two (`int_initial`).
+- The Int is the free compact semicategory on a symmetric feedback category
+  (`int_free`): a symmetric feedback functor from `C` to `P` lifts uniquely
+  to the Int of `C`. With `int_inclusion_fully_faithful`, a symmetric feedback
+  category is a full subcategory of the free compact semicategory it
+  generates.
+
+This is not the `CompactSemicategory` of the previous sections, which has two
+feedback categories, half-delays, and identities on its negative objects: the
+Int has none of the three.
+
+Not proved: a tensor on the morphisms of the Int, and the laws of the
+whiskerings beyond the one that is asked, that whiskering on the left
+preserves composition; that the Int maps into the terms of the previous
+section; that no pair has an identity, which needs a feedback category with
+no morphism from the delay of an object to it; and that sliding, joining and
+the delay do not follow from the other laws.
+
+### With negatives, or without
+
+There are two definitions in this directory, and they are not the same
+structure.
+
+`CompactSemicategory` has a feedback category of positives and the opposite
+of one for its negatives, a feedforward category: a category whose opposite
+is a feedback category, i.e. with an operator from `X ⊗ M ⟶ Y ⊗ ∂M` to
+`X ⟶ Y` and the laws of Katis, Sabadini and Walters (2002), with the delay of
+Di Lavore, de Felice and Román (2022), read backwards. No source names it. A
+morphism `k : N ⟶ M` has a negative `k* : M* ⟶ N*`, that of its half-delay,
+both legs of the hexagon are morphisms, and the cup and the cap are
+dinatural (`cup_nat`, `cap_nat`). Then:
+
+- sliding follows from the two dinaturalities (`sliding_from_cup_and_cap`)
+  and joining from the cup and the cap of a tensor
+  (`joining_from_cup_and_cap`); that the delay preserves the feedback does
+  not, and is asked of the half-delays;
+- the free one on a feedback category is its terms, a formal opposite then
+  cups and caps (`free_exists`, `free_unique`), and the inclusion is faithful
+  and full (`inclusion_faithful`, `inclusion_full`): a term between positive
+  objects may pass through negatives, and running it removes them all;
+- the free one is a category: every pair of its objects has an identity
+  (`terms_have_identities`), and the cap then the cup is not one but the wait
+  from an object to its delay;
+- the Int composed by feedback is not a model, its negative morphisms being
+  delayed (`int_negative`), and nothing says the objects of a model are
+  pairs: they are by definition.
+
+`AbstractCompact` has no negative morphism but those of the Int. Its bends
+are bijections, its morphisms are those of the feedback category, the pairs
+are a theorem and the Int is the free one; its cup and its cap are not
+dinatural, and sliding and joining are asked of the loop.
+
+Not proved: that the second maps into the first, a morphism
+`A ⊗ ∂B' ⟶ B ⊗ A'` bent by a cap and a cup, onto the terms whose negative
+inputs all pass a cap; and a description of the morphisms of the first
+between two pairs, which are not single morphisms of the feedback category.
 
 ## Planar double-pushout rewriting is sound
 
