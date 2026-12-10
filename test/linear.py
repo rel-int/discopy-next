@@ -96,7 +96,7 @@ def test_Functor_sends_the_bang_through_the_codomain():
     assert G(Dereliction(X)) == tensor.Box("e", tensor.Dim(4), tensor.Dim(2))
 
 
-def test_symmetric_and_markov_structure_of_the_bang():
+def test_symmetric_and_copydiscard_structure_of_the_bang():
     from discopy.linear import copydiscard, symmetric
     X, Y = Ty("X"), Ty("Y")
     f = Box("f", X, Y)
@@ -191,7 +191,7 @@ def test_a_term_with_no_box_is_a_bang_term():
         (X @ Y)(lambda a, b: b)
 
 
-def test_symmetric_and_markov_terms_swap_and_share_only_banged():
+def test_symmetric_and_copydiscard_terms_swap_and_share_only_banged():
     from discopy.linear import copydiscard, symmetric
     for level in (symmetric, copydiscard):
         x, y, z = map(level.Ty, "xyz")

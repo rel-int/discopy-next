@@ -557,12 +557,12 @@ def test_Bubble_dagger():
 
 def test_Bubble_every_level():
     from discopy import (
-        spacial, feedback, braided, balanced, symmetric, copydiscard, comarkov,
-        closed, rigid, pivotal, ribbon, compact, frobenius)
+        spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
+        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback, braided, balanced, symmetric, copydiscard,
-            comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
+            markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -1316,8 +1316,9 @@ def test_box_factory():
     reads: the diagrams of the hierarchy, the tensors, the grammars, the
     circuits and the networks. """
     from discopy import (
-        cat, monoidal, braided, balanced, symmetric, traced, copydiscard, rigid,
-        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
+        cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
+        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1325,10 +1326,10 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, copydiscard, rigid,
-            pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.copydiscard, compact, frobenius, feedback, tensor, categorial,
-            abstract, pregroup, zx):
+            monoidal, braided, balanced, symmetric, traced, copydiscard,
+            markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.copydiscard, compact, frobenius, feedback, tensor,
+            categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
 

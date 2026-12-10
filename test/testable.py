@@ -640,7 +640,8 @@ def test_compare_computes_repr_only_on_order_key_tie():
 
 
 @mark.parametrize("module", (
-    "braided", "balanced", "symmetric", "copydiscard", "comarkov", "biproduct",
+    "braided", "balanced", "symmetric", "copydiscard", "markov", "comarkov",
+    "biproduct",
     "feedback", "feedback.biproduct", "rigid", "pivotal", "compact",
     "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):

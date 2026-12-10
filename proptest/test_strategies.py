@@ -19,7 +19,7 @@ from hypothesis import strategies as st
 
 from discopy import (
     balanced, braided, closed, compact, feedback, frobenius, copydiscard,
-    monoidal, pivotal, ribbon, rigid, symmetric, traced)
+    markov, monoidal, pivotal, ribbon, rigid, symmetric, traced)
 from discopy.cmap import CMap
 from discopy.hypergraph import Hypergraph
 from discopy.utils import factory_name
@@ -31,7 +31,7 @@ PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-COPY_DISCARD = (copydiscard, closed.copydiscard, frobenius)
+COPY_DISCARD = (copydiscard, markov, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
 MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback, )
@@ -47,6 +47,7 @@ SHAPES = {
     symmetric: lambda graph: graph.is_monogamous,
     compact: lambda graph: graph.is_bijective,
     copydiscard: lambda graph: graph.is_left_monogamous,
+    markov: lambda graph: graph.is_left_monogamous,
     closed.symmetric: lambda graph: graph.is_monogamous,
     closed.copydiscard: lambda graph: graph.is_left_monogamous,
     frobenius: lambda graph: True,
