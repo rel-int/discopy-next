@@ -21,7 +21,7 @@
 - [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
 - [x] `abc.PremonoidalCategory`, the parent of `MonoidalCategory` that holds its laws but bifunctoriality, and a rule typing the tensor of a `ColouredMonoid`
 - [x] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
-- [WIP] @T-6b0a3467-2026-12-10 17:22 The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
+- [x] The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
 - [ ] Monoidal coherence as an equivalence of categories from the free monoidal category to `Cat (Diagram S)`, for one colour, deleting the extrinsic `Cat.Free`, `Monoidal.Free`, `Monoidal.Functor` and `ExtrinsicMonoidalCategory`
 - [ ] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`
 - [ ] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited
