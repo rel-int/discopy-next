@@ -6,4 +6,4 @@
 
 - [x] Move api/peirce after api/lambek and api/neural last in docs/index.rst
 - [x] Prefer X.exists / X.forall syntax in discopy/peirce docstrings and examples
-- [ ] Fix discopy/peirce/alpha.py module docstring (no wires in alpha)
+- [WIP] @T-01a25f19-938b-716d-b7e0-ca3495c99771-2026-12-10 08:43 Fix discopy/peirce/alpha.py module docstring (no wires in alpha)
