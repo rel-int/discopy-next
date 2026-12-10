@@ -311,6 +311,7 @@ class AssertionTy(Ty):
     >>> assert AssertionTy() == AssertionTy.id(white)
     """
     colour = white
+    Nat = Ty.Nat  # pylint: disable=no-member  # @category sets it
 
 
 @category
@@ -437,13 +438,13 @@ class Diagram(monoidal.Diagram):
         >>> p, q = Box("p"), Box("q")
         >>> assert len((~(p >> q)).foliation().boxes[0].arg.inside) == 1
         """
-        def ar_map(box):
+        def inside(box):
             if isinstance(box, Diagram.Cut):
                 return box.arg.foliation().bubble(dom=box.dom, cod=box.cod)
             return box
-        return super(Diagram, self.ar.Functor(
-            lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
-        ).foliation()
+        layers = tuple(type(layer)(*map(inside, layer.boxes_or_types))
+                       for layer in self.inside)
+        return super(Diagram, self.ar(layers, self.dom, self.cod)).foliation()
 
     def bubble(self, *args, **params) -> Cut:
         """
@@ -1754,8 +1755,21 @@ Top, Bottom, Not, And, Or, Implies, Iff = map(Formula.logical, CONNECTIVES)
 
 Model.diagram = Diagram
 Rewrite = rewrite.Rewrite[Assertion]
-Ty, Box, Cut, Id = (  # ty: ignore[invalid-assignment]
-    AssertionTy, Assertion.Box, Assertion.Cut, Assertion.id)
+Ty, Box, Cut = (  # ty: ignore[invalid-assignment]
+    AssertionTy, Assertion.Box, Assertion.Cut)
+
+
+def Id(typ: Ty | None = None) -> Diagram:
+    """
+    The identity of a type in the region of its colour, as the string of an
+    identity prints it, :class:`Assertion` by default.
+
+    >>> assert Id(DenialTy()) == Denial.id(DenialTy())
+    >>> assert Id() == Assertion.id()
+    """
+    region = Denial if isinstance(typ, DenialTy) else Assertion
+    return region.id() if typ is None else region.id(typ)
+
 
 Diagram.formula = Formula
 

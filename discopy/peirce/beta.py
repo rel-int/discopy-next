@@ -316,8 +316,8 @@ class Ty(frobenius.Ty):
         >>> x = find(AssertionTy.generator_strategy(), lambda _: True)
         >>> assert len(x) == 1 and x.colour == white
         """
-        return super().generator_strategy(dom=dom, cod=cod).map(
-            lambda typ: cls(*(wire.name for wire in typ.inside)))
+        # pylint: disable=unused-argument  # the colour is the region's
+        return cls.Atom.strategy().map(lambda wire: cls(wire.name))
 
 
 C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
@@ -332,6 +332,7 @@ class AssertionTy(Ty):
     >>> assert AssertionTy("x").inside[0].dom == white
     """
     colour = white
+    Nat = Ty.Nat  # pylint: disable=no-member  # @category sets it
 
 
 @category
@@ -782,6 +783,8 @@ class Denial(alpha.Denial, Diagram):
     >>> assert Denial.Spider(1, 2, DenialTy("x")) == Spider(1, 2, x).negative()
     """
     ob = DenialTy
+    str_transparency = Diagram.str_transparency.failing(
+        "a string prints no colour: a black generator reads back white")
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
