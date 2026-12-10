@@ -2,5 +2,5 @@
 
 - [WIP] @T-01a26028-2026-12-10 14:10 Type hints link the object their name means in its module, and a type parameter links nothing (#1035)
 - [x] Remove ty's 27 unused-ignore-comment
-- [ ] Fix ty's 38 unsupported-base
+- [x] Fix ty's 38 unsupported-base, filed as #1036
 - [x] Fix pylint's 44 false undefined-variable on abc.py's PEP 695 bounds
