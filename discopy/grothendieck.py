@@ -85,11 +85,10 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any, ClassVar, TypeVar
 
-from discopy import abc, cat, messages
+from discopy import abc, cat, messages, testable
 from discopy import op as opposite_mod
 from discopy.abc import MarkovCategory
-from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
+from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_iscomposable, assert_isinstance,
     classproperty, factory_name, get_origin, unbiased)
@@ -98,9 +97,16 @@ CACHE: dict[type, list[tuple[cat.Functor, type]]] = {}
 
 
 def assert_exact(value: Any, cls: type) -> None:
-    """ Raise ``TypeError`` unless ``isinstance(value, cls)`` (without
-    stripping the subscript of a :class:`NamedGeneric` as
-    :func:`assert_isinstance` does). """
+    """
+    Raise ``TypeError`` unless ``isinstance(value, cls)`` (without stripping
+    the subscript of a :class:`NamedGeneric` as :func:`assert_isinstance`
+    does).
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix, Nat
+    >>> assert_exact(Matrix[int].id(1), Matrix[int])
+    """
     if not isinstance(value, cls):
         raise TypeError(messages.TYPE_ERROR.format(
             factory_name(cls), factory_name(type(value))))
@@ -110,6 +116,11 @@ def assert_isindexing(indexing: Any) -> None:
     """
     Assert that ``indexing`` is a :class:`cat.Functor <discopy.cat.Functor>`
     whose codomain is :class:`cat.Functor <discopy.cat.Functor>`.
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix
+    >>> assert_isindexing(simple(Matrix[int]))
     """
     if not isinstance(indexing, cat.Functor)\
             or not issubclass(indexing.cod, cat.Functor):
@@ -122,6 +133,12 @@ def indexing_name(indexing: cat.Functor) -> str:
     """
     A deterministic short name for an indexing functor, with no memory
     addresses.
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix
+    >>> indexing_name(simple(Matrix[int]))
+    'matrix.Matrix[int]->grothendieck.Simple'
     """
     dom = factory_name(indexing.dom)
     mapping = indexing.ob_map.mapping
@@ -138,32 +155,36 @@ def indexing_name(indexing: cat.Functor) -> str:
     return f"{dom}->{factory_name(get_origin(fibre))}"
 
 
-def subscript(cls: type, indexing: Any) -> type:
+def subscript(cls: type[NamedGeneric], indexing: Any) -> type:
     """
     Build or retrieve the cached subclass of ``cls`` parameterised by
     ``indexing``, comparing indexings by equality since functors are not
     hashable.
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix
+    >>> I = simple(Matrix[int])
+    >>> assert subscript(Contravariant, I) is Grothendieck(I, op=True)
     """
     if isinstance(indexing, TypeVar) and indexing.__infer_variance__:
         return super(NamedGeneric, cls).__class_getitem__(indexing)
-    if "__is_named_generic__" in vars(cls):
-        cls = cls.__bases__[0]
+    origin = get_origin(
+        cls.__bases__[0] if "__is_named_generic__" in vars(cls) else cls)
     assert_isindexing(indexing)
-    origin = get_origin(cls)
     entries = CACHE.setdefault(origin, [])
     for cached, subcls in entries:
         if cached == indexing:
             return subcls
 
-    class C(origin):
-        __is_named_generic__ = True
-
-    C.__module__ = origin.__module__
-    C.__name__ = C.__qualname__ = (
-        f"{origin.__name__}[{indexing_name(indexing)}]")
-    C.__origin__ = origin
-    C.__values__ = (indexing, )
-    C.indexing = indexing
+    C = type(
+        f"{origin.__name__}[{indexing_name(indexing)}]",
+        (origin, ),
+        {"__is_named_generic__": True,
+         "__module__": origin.__module__,
+         "__origin__": origin,
+         "__values__": (indexing, ),
+         "indexing": indexing})
     entries.append((indexing, C))
     return C
 
@@ -173,6 +194,13 @@ def paths(category: type, generators: tuple, dom, cod,
     """
     All composable paths of at most ``max_length`` arrows from
     ``generators`` going from ``dom`` to ``cod`` in ``category``.
+
+    Example
+    -------
+    >>> from discopy import cat
+    >>> x, y = cat.Ob("x"), cat.Ob("y")
+    >>> f = cat.Box("f", x, y)
+    >>> assert paths(cat.Arrow, (f, ), x, y) == [f]
     """
     result = [category.id(dom)] if dom == cod else []
     frontier = [(dom, category.id(dom))]
@@ -211,12 +239,13 @@ class Ob[indexing](TestableGeneric):
     >>> c, x = obj
     >>> assert (c, x) == (Nat(1), Nat(2))
     """
-    indexing: ClassVar[Any] = None
-    base: Any
+    # pylint: disable=not-callable  # the indexing, set by subscripting
+    indexing: ClassVar[cat.Functor]
+    base: Any  # ty: ignore[invalid-attribute-override]
     fibre: Any
 
-    def __class_getitem__(cls, value):
-        return subscript(cls, value)
+    def __class_getitem__(cls, values):  # pylint: disable=function-redefined
+        return subscript(cls, values)
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -241,13 +270,16 @@ class Ob[indexing](TestableGeneric):
         return f"({self.base}, {self.fibre})"
 
     @classmethod
-    def strategy(cls):
+    def strategy(cls, **params):
         """
         Generate pairs ``(base, fibre)`` by drawing ``base`` from the base
         category (or the keys of ``ob_map`` when it is a finite mapping) and
         ``fibre`` from ``indexing(base)``.
         """
-        from hypothesis import reject, strategies as st
+        del params
+        # pylint: disable-next=import-outside-toplevel  # optional test dep
+        from hypothesis import reject
+        from hypothesis import strategies as st
 
         @st.composite
         def objects(draw):
@@ -272,6 +304,11 @@ def sample_indexings() -> tuple[cat.Functor, cat.Functor]:
     categories (integer matrices and their opposite) and non-trivial object
     and morphism actions, one covariant and one contravariant, for the
     property matrix.
+
+    Example
+    -------
+    >>> cov, contra = sample_indexings()
+    >>> assert cov.cod is cat.Functor and contra.cod is cat.Functor
     """
     # pylint: disable-next=import-outside-toplevel  # matrix imports op
     from discopy.matrix import Matrix, Nat
@@ -281,16 +318,21 @@ def sample_indexings() -> tuple[cat.Functor, cat.Functor]:
     f, g = cat.Box("f", x, y), cat.Box("g", y, x)
     to_op = cat.Functor(
         lambda n: n @ Nat(1),
-        lambda m: M_op((m @ M.id(1)).dagger()),
+        lambda m: M_op(  # ty: ignore[invalid-argument-type]
+            (m @ M.id(1)).dagger()),
         dom=M, cod=M_op)
     from_op = cat.Functor(
         lambda n: n @ Nat(1),
         lambda m: (m.inside @ M.id(1)).dagger(),
         dom=M_op, cod=M)
     covariant = cat.Functor(
-        {x: M, y: M_op}, {f: to_op, g: from_op}, cod=cat.Functor)
+        {x: M, y: M_op},  # ty: ignore[invalid-argument-type]
+        {f: to_op, g: from_op},  # ty: ignore[invalid-argument-type]
+        cod=cat.Functor)
     contravariant = cat.Functor(
-        {x: M, y: M_op}, {f: from_op, g: to_op}, cod=cat.Functor)
+        {x: M, y: M_op},  # ty: ignore[invalid-argument-type]
+        {f: from_op, g: to_op},  # ty: ignore[invalid-argument-type]
+        cod=cat.Functor)
     return covariant, contravariant
 
 
@@ -322,18 +364,19 @@ class Category[indexing](abc.Category, TestableGeneric):
     >>> arrow = G(X, Y, f, M.id(2))
     >>> assert (G.id(X) >> arrow) == arrow == (arrow >> G.id(Y))
     """
-    indexing: ClassVar[Any] = None
+    # pylint: disable=not-callable  # the indexing, set by subscripting
+    indexing: ClassVar[cat.Functor]
     contravariant: ClassVar[bool] = False
     ob = classproperty(
         lambda cls: Ob if cls.indexing is None else Ob[cls.indexing])
 
     dom: Any
     cod: Any
-    base: Any
+    base: Any  # ty: ignore[invalid-attribute-override]
     fibre: Any
 
-    def __class_getitem__(cls, value):
-        return subscript(cls, value)
+    def __class_getitem__(cls, item):  # pylint: disable=function-redefined
+        return subscript(cls, item)
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -387,7 +430,7 @@ class Category[indexing](abc.Category, TestableGeneric):
                 f"{self.base!r}, {self.fibre!r})")
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category) -> testable.Equation:
         """
         The equation of a law, compared by boundary and up to the equations
         of the base and fibre categories.
@@ -458,7 +501,9 @@ class Category[indexing](abc.Category, TestableGeneric):
         ``f : c -> d`` (or a composable path in ``ar_map`` when it is a
         finite mapping) and then a fibre arrow of the reindexed boundary.
         """
-        from hypothesis import reject, strategies as st
+        # pylint: disable-next=import-outside-toplevel  # optional test dep
+        from hypothesis import reject
+        from hypothesis import strategies as st
 
         @st.composite
         def arrows(draw):
@@ -520,7 +565,13 @@ class Contravariant(Category):
 
 @cache
 def contravariant_checked_params() -> tuple[cat.Functor, ...]:
-    """ Cached indexings enrolled for :class:`Contravariant`. """
+    """
+    Cached indexings enrolled for :class:`Contravariant`.
+
+    Example
+    -------
+    >>> assert len(contravariant_checked_params()) == 3
+    """
     # pylint: disable-next=import-outside-toplevel  # matrix imports op
     from discopy.matrix import Matrix
 
@@ -617,7 +668,7 @@ class Simple[category, context](abc.Category, TestableGeneric):
                 f"{self.inside!r})")
 
     @classmethod
-    def Equation(cls, *terms: Simple) -> AbstractEquation:
+    def Equation(cls, *terms: Simple) -> testable.Equation:
         """
         The equation of a law, compared by boundary and up to the equation
         of ``category``.
@@ -708,16 +759,19 @@ def simple(category: type) -> cat.Functor:
         raise AxiomError(messages.NOT_MARKOV.format(name))
 
     def reindex(arrow):
-        dom = Simple[category, arrow.cod]
-        cod = Simple[category, arrow.dom]
+        dom = Simple[category, arrow.cod]  # ty: ignore[invalid-type-form]
+        cod = Simple[category, arrow.dom]  # ty: ignore[invalid-type-form]
         return cat.Functor(
             ob_map=lambda x: x,
-            ar_map=lambda alpha: cod(
+            ar_map=lambda alpha: cod(  # ty: ignore[invalid-argument-type]
                 alpha.dom, alpha.cod,
                 (arrow @ category.id(alpha.dom)) >> alpha.inside),
             dom=dom, cod=cod)
 
+    def fibre(c):
+        return Simple[category, c]  # ty: ignore[invalid-type-form]
+
     return cat.Functor(
-        ob_map=lambda c: Simple[category, c],
+        ob_map=fibre,
         ar_map=reindex,
         dom=category, cod=cat.Functor)

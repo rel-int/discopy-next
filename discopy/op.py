@@ -88,12 +88,11 @@ import sys
 from dataclasses import dataclass
 from typing import overload
 
-from discopy import abc, cat, messages, monoidal, symmetric
+from discopy import abc, cat, messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, MonoidalCategory, SymmetricCategory)
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, Serialisable, TestableGeneric,
-    quotient)
+    Equation, Serialisable, TestableGeneric, quotient)
 from discopy.python import finset
 from discopy.utils import (
     assert_isinstance, classproperty, factory_name, get_origin, unbiased)
@@ -152,7 +151,7 @@ class Category[category](
         return f"{factory}[{category}]({self.inside!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category) -> testable.Equation:
         """
         The equation of a law, compared up to the equation of the underlying
         category.
