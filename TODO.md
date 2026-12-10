@@ -10,7 +10,7 @@
 - [x] Model the first-order formulae of discopy.peirce.beta (Top, Bottom, Not, And, Or, Implies, Iff, Eq, Forall, Exists, atoms) and their semantics
 - [x] Translate beta diagrams to formulae (to_formula) and formulae to diagrams (to_diagram), and prove both preserve the semantics, so that each round trip is the identity up to semantics
 - [ ] Model alpha diagrams and propositional formulae as discopy.peirce.alpha computes them, prove to_diagram(to_formula d) = d for a white diagram and the semantic equivalences
-- [ ] Translate formulae to and from Mathlib's FirstOrder.Language.BoundedFormula, prove Realize agrees both ways and that Mathlib -> DisCoPy -> Mathlib is the identity
+- [WIP] @T-3110e0ef-2026-12-10 10:50 Translate formulae to and from Mathlib's FirstOrder.Language.BoundedFormula, prove Realize agrees both ways and that Mathlib -> DisCoPy -> Mathlib is the identity
 - [ ] State the axioms of NPR (Fig. 9 of Bonchi et al.) as syntactic inclusion and prove soundness (Prop. 6.7)
 - [ ] Prove completeness (Theorem 3.2 of Bonchi et al.) on top of the translations
 - [ ] Restate the definitions and theorems in DisCoLean/Statements/Peirce.lean, audited with no sorry or extra axiom
