@@ -349,6 +349,29 @@ producer and one consumer.
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
     @classmethod
+    def nat(cls, n: int) -> monoidal.Ty:
+        """
+        The default boundary of a permutation of ``n`` wires: the natural
+        number ``n`` of the level, when it is a type of the category. A
+        category whose objects say more than a number of wires, e.g. the
+        dimensions of :class:`tensor.Diagram`, needs the boundary given.
+
+        Example
+        -------
+        >>> assert Diagram.nat(2) == Ty.Nat(2)
+        >>> from discopy.tensor import Diagram as TensorDiagram
+        >>> TensorDiagram.nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: tensor.Diagram has no default boundary for a \
+permutation of 2 wires: give one.
+        """
+        if not issubclass(cls.ob.Nat, cls.ob):
+            raise TypeError(messages.PERMUTATION_NEEDS_DOM.format(
+                factory_name(cls), n))
+        return cls.ob.Nat(n)
+
+    @classmethod
     def permutation(
             cls, xs: Sequence[int],
             doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
@@ -373,7 +396,7 @@ producer and one consumer.
         >>> assert Diagram.permutation([0, 1], [X @ Y, Z]) == Id(X @ Y @ Z)
         """
 
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -413,7 +436,7 @@ producer and one consumer.
         >>> assert Equation(Diagram.swaps([1, 2, 0], [X, Y, Z]),
         ...                 Permutation(X @ Y @ Z, [1, 2, 0]))
         """
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -456,7 +479,7 @@ producer and one consumer.
         >>> assert Diagram.from_permutation([1, 2, 0], X @ Y @ Z)\\
         ...     == Permutation(X @ Y @ Z, [1, 2, 0])
         """
-        dom = cls.ob.Nat(len(perm)) if dom is None else dom
+        dom = cls.nat(len(perm)) if dom is None else dom
         perm = finset.Permutation(perm, len(dom))
         if perm.is_identity:
             return cls.id(dom)
