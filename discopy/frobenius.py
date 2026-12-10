@@ -1128,6 +1128,9 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
 
     dom = cod = Diagram
     requires = HypergraphCategory
+    preserves_delaying = compact.Functor.preserves_delaying.failing(
+        "The delay of a spider with a phase is a spider of delayed type, "
+        "whose image is not the delay of its image, see next#1054.")
 
 
 def interleaving(cls: type, factory: Callable

@@ -1742,20 +1742,21 @@ class Functor(Category[type, "Functor"]):
     @classmethod
     def strategy(cls, **_):
         """
-        Generate the functors of a level into itself: an object for each of
-        its generating objects, named by
-        :data:`~discopy.testable.GENERATORS`, and for each box that of the
-        same name on the image of its boundary, see :meth:`default`. Only
-        the class of functors of a free category with named objects that
-        generates its own terms generates them, e.g. not one of tensors,
-        whose objects are numbers.
+        Generate the functors of a level into itself: a type for each of
+        some of its generating objects, at least one, drawn as the level
+        draws them, and for each box that of the same name on
+        the image of its boundary, see :meth:`default`. Only the class of
+        functors of a free category that generates its own terms generates
+        them, and only when its objects have names, so that an object the
+        functor does not name has a default image, e.g. not a network, whose
+        objects are dimensions.
 
         The generators of a level satisfy equations, which their images have
         to satisfy for the functor to exist. An object that is its own
         adjoint goes to one that is, e.g. a wire of a hypergraph category to
         a palindrome: the adjoint of a type reverses it, and a functor
         preserves adjoints. A box that concludes two rules goes to one
-        conclusion, see :meth:`relations`.
+        conclusion, see :meth:`respects`.
 
         >>> from hypothesis import find
         >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
@@ -1769,58 +1770,74 @@ class Functor(Category[type, "Functor"]):
             raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
                 factory_name(cls)))
         try:
-            keys = [level.ob(name) for name in GENERATORS]
+            level.ob(GENERATORS[0])
         except TypeError as error:
             raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
                 factory_name(cls))) from error
         level.strategy()
-        types, relations = level.ob.strategy(), cls.relations()
-        return st.fixed_dictionaries({
-            key: types.map(lambda x: x if x.r == x else x @ x.r)
-            if getattr(key, "r", None) == key else types for key in keys
-        }).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level)).filter(
-            lambda F: all(
-                F.cod.Equation(F(box), rule.fold(F, premises))
-                for rule, premises, box in relations))
+        types = level.ob.strategy()
+        atoms = getattr(level.ob, "generator_strategy", level.ob.strategy)()
+
+        def images(key):
+            candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
+                if getattr(key, "r", None) == key else types
+            return candidates.filter(lambda x: cls.respects(key, x))
+
+        return st.lists(
+            atoms, unique=True, min_size=1, max_size=len(GENERATORS)
+        ).flatmap(lambda keys: st.fixed_dictionaries(
+            {key: images(key) for key in keys})
+        ).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level))
 
     @classmethod
-    def relations(cls) -> list[tuple[Rule, dict, Box]]:
+    def relations(cls, x: Ob) -> list[tuple[Rule, dict, Box]]:
         """
-        The equations between the generators of the level: each rule, object
-        and box such that the rule on the object is the box and the box
-        concludes another rule, e.g. the cup of a wire of a ZX diagram is a
-        spider with two legs. A functor sends the box to one image, so it
-        exists only when the two rules agree on the image of the object in
-        its codomain, e.g. a wire of a ZX diagram cannot go to two wires,
-        whose cup is nested and whose spider is not. A free category has
-        none.
+        The equations of the level on a generating object ``x``: each rule
+        of one object whose conclusion on ``x`` is a box that concludes
+        another rule, e.g. the cup of a wire of a ZX diagram is a spider
+        with two legs. A free category has none.
 
         >>> from discopy import frobenius
         >>> from discopy.quantum import zx
-        >>> assert not frobenius.Functor.relations()
-        >>> for rule, premises, box in zx.Functor.relations():
+        >>> assert not frobenius.Functor.relations(frobenius.Ty("x"))
+        >>> for rule, premises, box in zx.Functor.relations(zx.Diagram.ob(1)):
         ...     print(rule.name, premises, box, box.rule.name)
         counit {'x': rigid.Nat(1)} Z(2, 0) spider
         unit {'x': rigid.Nat(1)} Z(0, 2) spider
         """
-        level, result = cls.dom, []
-        keys = dict.fromkeys(level.ob(name) for name in GENERATORS)
-        for rule in level.rules.values():
-            sorts = {name: kind for name, kind in rule.annotations().items()
-                     if name != "return"}
-            if len(sorts) != 1 or not rule.applicable or rule.broken\
-                    or not rule.takes_object(*sorts):
+        result = []
+        for rule in cls.dom.rules.values():
+            names = [name for name in rule.annotations() if name != "return"]
+            if len(names) != 1 or not rule.applicable or rule.broken\
+                    or not rule.takes_object(*names):
                 continue
-            for key in keys:
-                premises = dict.fromkeys(sorts, key)
-                conclusion = rule(**premises)
-                box = next(iter(getattr(
-                    conclusion, "boxes", conclusion.inside)), None)
-                if box != conclusion or box.is_dagger\
-                        or box.rule in (None, rule):
-                    continue
+            premises = {names[0]: x}
+            conclusion = rule(**premises)
+            box = next(iter(getattr(
+                conclusion, "boxes", conclusion.inside)), None)
+            if box == conclusion and not box.is_dagger\
+                    and box.rule not in (None, rule):
                 result.append((rule, premises, box))
         return result
+
+    @classmethod
+    def respects(cls, x: Ob, image: Ob) -> bool:
+        """
+        Whether a functor of the level into itself may send a generating
+        object ``x`` to ``image``: a functor sends a box to one image, so
+        when the box concludes two rules, see :meth:`relations`, they have
+        to agree on the image of the object, e.g. a wire of a ZX diagram
+        cannot go to two wires, whose cup is nested and whose spider is not.
+
+        >>> from discopy.quantum import zx
+        >>> one, two = map(zx.Diagram.ob, (1, 2))
+        >>> assert zx.Functor.respects(one, one)
+        >>> assert not zx.Functor.respects(one, two)
+        """
+        functor = cls({x: image}, {}, dom=cls.dom, cod=cls.dom)
+        return all(
+            functor.cod.Equation(functor(box), rule.fold(functor, premises))
+            for rule, premises, box in cls.relations(x))
 
     @classmethod
     def id(cls, dom: type | None = None) -> Self:
@@ -2037,9 +2054,19 @@ which JSON cannot hold.
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> F = Functor({X: Y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
+
+        A box that cannot be hashed, e.g. one whose data is a function, is
+        the key of no dictionary, hence missing from it.
+
+        >>> h = Box("h", X, X, data=[])
+        >>> assert F.image(h) == Box("h", Y, Y, data=[])
         """
-        if isinstance(self.ar_map.mapping, Mapping)\
-                and box not in self.ar_map.mapping:
+        mapping = self.ar_map.mapping
+        try:
+            missing = isinstance(mapping, Mapping) and box not in mapping
+        except TypeError:
+            missing = True
+        if missing:
             return self.default(box)
         result = self.ar_map[box]
         if isinstance(result, AlphaEquivalence):

@@ -59,10 +59,10 @@ of the generators: the fold of the terms.
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
   a box that concludes two rules, see `Functor.relations`, goes to an object on which the two
-  agree in the codomain. ZX is the one level with the second kind: its cup is the spider
-  `Z(2, 0)`, the cup of two wires is nested and their spider is not, so no functor of ZX
-  diagrams sends a wire to two. The strategy draws only such data; a constructor cannot check
-  an equation and does not try.
+  agree in the codomain, see `Functor.respects`. ZX and optyx have the second kind: their cup is
+  a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
+  of ZX diagrams sends a wire to two. The strategy draws only such data; a constructor cannot
+  check an equation and does not try.
 - **Parsing is a law of the domain**, stated before any functor: for every term,
   `rule(**premises)` gives the term back. With it the fold satisfies every preservation law
   whose rule is a constructor by construction, and the others as far as the codomain is a
@@ -91,13 +91,19 @@ of the generators: the fold of the terms.
 
 - The laws come first: they are stated and drawn against the functors as written, so that each
   later step says which cells it changed. `Functor.strategy` draws the functors of a free
-  category with named objects into itself, a type for each generating object and the box of the
-  same name for each box. Drawn so on 2026-12-10, 501 laws of 54 classes of functors hold or do
-  not apply, after two fixes: the strategy respects the presentation, as above, and a ZX spider
-  with no phase concludes `spider`, where a functor sent it to a box of the same name.
+  category into itself: a type for each of some generating objects, drawn as the level draws
+  its own, so that the objects a law draws are keys of the functor it draws, and the box of the
+  same name for each box. Two fixes made the laws hold as drawn on 2026-12-10: the strategy
+  respects the presentation, as above, and a ZX spider with no phase concludes `spider`, where
+  a functor sent it to a box of the same name.
 - The oracle is as strong as its strategy. It draws no functor into a concrete category, e.g.
   tensors or Python functions, and no box whose image is a composite diagram: both are the
   next laws to draw, the first being the test that a codomain is a model.
+- The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
+  box of plumbing says how the functors of its level map it, which empties the `__call__` of
+  `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `markov`, `comarkov` and `biproduct`.
+  Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
+  instead, and the remaining classes of functors go.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and
   its last, that a functor class of two levels requires the abc of its first base, is replaced:
   it requires the rules of both.
