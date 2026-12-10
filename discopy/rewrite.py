@@ -94,6 +94,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
+    import manim
     import sympy
 
     from discopy import monoidal
@@ -649,17 +650,106 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         frames = self.frames(tween)
-        height = max(frame.height for frame in frames)
-        frames = [frame.stretch(height - frame.height) for frame in frames]
         params.setdefault("smooth_wires", tween > 1)
+        height, params = self.canvas(frames, **params)
+        return to_gif(*(frame.stretch(height - frame.height)
+                        for frame in frames), **params)
+
+    def canvas(self, frames: list[Drawing], **params) -> tuple[float, dict]:
+        """
+        The height of the tallest of the ``frames``, to which each is
+        stretched, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
+        boundary wires reach the top and the bottom, and the ``params`` that
+        draw every frame on one canvas the size of the largest.
+
+        Parameters:
+            frames : The frames, e.g. :meth:`frames`.
+            params : The params of the drawing, which are kept.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Interchange(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> height, params = rewrite.canvas(rewrite.frames(2))
+        >>> assert params["figsize"] == (2, height) == (2, 2)
+        >>> assert (params["xlim"], params["ylim"]) == ((0, 2), (0, 2))
+        """
         params.setdefault("left_to_right", getattr(
             type(self.dom), "draw_left_to_right", False))
-        width = max(frame.width for frame in frames)
-        if params["left_to_right"]:
-            width, height = height, width
-        params.setdefault("xlim", (0, width))
-        params.setdefault("ylim", (0, height))
-        return to_gif(*frames, **params)
+        width, height = (max(getattr(frame, attr) for frame in frames)
+                         for attr in ("width", "height"))
+        size = (height, width) if params["left_to_right"] else (width, height)
+        params.setdefault("xlim", (0, size[0]))
+        params.setdefault("ylim", (0, size[1]))
+        params.setdefault("figsize", size)
+        return height, params
+
+    def to_manim(self, run_time: float = 1., tween: int = 8, **params
+                 ) -> "manim.Succession":
+        """
+        Animate the rewrite with `manim <https://www.manim.community>`_,
+        which needs manim: each of its :meth:`moves` plays for ``run_time``
+        seconds, eased by manim's ``smooth``, every frame of the video drawn
+        at its own time by DisCoPy, see
+        :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
+        :meth:`canvas`. So the boxes and wires move continuously, at the
+        frame rate of the scene, rather than through a fixed number of
+        frames as in :meth:`to_gif`.
+
+        The animation draws on one mobject, its ``mobject``, which fits the
+        frame of the scene and may be moved or scaled before it plays: each
+        frame keeps its height and its centre. A frame replaces the parts of
+        the one before, which it empties, since manim's renderer draws the
+        parts a mobject had when the animation began.
+
+        Parameters:
+            run_time : The seconds of each move.
+            tween : The number of frames of each move that size the canvas.
+            params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> loop = Interchange(s0, s1, left=True)\\
+        ...     >> Interchange(s1, s0, left=True)
+        >>> animation = loop.to_manim(run_time=2)  # doctest: +EXTRA
+        >>> print(len(animation.animations), animation.run_time)
+        2 4.0
+
+        Played in a scene, e.g. rendered by ``manim -qm eckmann_hilton.py``:
+
+        .. code-block:: python
+
+            from manim import Scene
+
+            class EckmannHilton(Scene):
+                def construct(self):
+                    self.play(loop.to_manim(run_time=2))
+        """
+        from manim import config, Succession, UpdateFromAlphaFunc
+        moves = self.moves() or [lambda _: self.dom.to_drawing()]
+        params.setdefault("smooth_wires", True)
+        height, params = self.canvas(
+            [move(k / tween) for move in moves for k in range(tween + 1)],
+            **params)
+
+        def draw(drawing):
+            return drawing.stretch(height - drawing.height).to_manim(**params)
+
+        def update(mobject, drawing):
+            frame = draw(drawing).match_height(mobject).move_to(mobject)
+            for part in mobject.family_members_with_points():
+                part.clear_points()
+            mobject.submobjects = frame.submobjects
+
+        mobject = draw(moves[0](0))
+        mobject.scale(min(config.frame_width / mobject.width,
+                          config.frame_height / mobject.height))
+        return Succession(*(UpdateFromAlphaFunc(
+            mobject, lambda m, t, move=move: update(m, move(t)),
+            run_time=run_time) for move in moves))
 
 
 class Step[category](cat.Box, Rewrite):
