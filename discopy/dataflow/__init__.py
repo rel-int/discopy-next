@@ -26,4 +26,5 @@ classes into the class of the feedback level it extends. See
     copydiscard
 """
 
-from discopy.dataflow import symmetric, copydiscard  # noqa: F401
+from discopy.dataflow import (  # noqa: F401
+    symmetric, copydiscard, markov)

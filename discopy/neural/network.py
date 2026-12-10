@@ -12,8 +12,8 @@ of such layers: composition ``>>`` feeds the outputs of one into the inputs
 of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
-network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`~discopy.feedback.copydiscard` and
+network does. Networks form the free traced copy-discard and comarkov
+category on their boxes, see :mod:`~discopy.feedback.copydiscard` and
 :mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
 :mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
@@ -230,7 +230,7 @@ class Dims(monoidal.Ty):
 @category
 class Network(copydiscard.Diagram, comarkov.Diagram):
     """
-    A network is a Markov and comarkov diagram with lists of shapes as
+    A network is a copy-discard and comarkov diagram with lists of shapes as
     objects and :class:`Box` layers inside, together with the trace.
 
     Parameters:

@@ -81,8 +81,8 @@ class Layer(biproduct.Layer, copydiscard.Layer, comarkov.Layer):
 @category
 class Diagram(biproduct.Diagram, copydiscard.Diagram, comarkov.Diagram):
     """
-    A biproduct feedback diagram is a biproduct diagram and a Markov and a
-    comarkov feedback diagram.
+    A biproduct feedback diagram is a biproduct diagram and a copy-discard
+    and a comarkov feedback diagram.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.

@@ -387,9 +387,8 @@ def test_generated_boxes_at_every_level():
         balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
-    for module in (balanced, symmetric, copydiscard, comarkov, biproduct, pivotal,
-                   ribbon,
-                   compact, frobenius, closed.monoidal, closed.balanced,
+    for module in (balanced, symmetric, copydiscard, comarkov, biproduct,
+                   pivotal, ribbon, compact, frobenius, closed.monoidal, closed.balanced,
                    closed.symmetric, closed.copydiscard, network,
                    dataflow.symmetric, dataflow.copydiscard):
         diagram = getattr(module, "Diagram", getattr(module, "Network", None))

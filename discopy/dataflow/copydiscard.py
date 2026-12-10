@@ -176,7 +176,7 @@ from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Tuple, let, wait)
 from discopy.feedback import copydiscard
 from discopy.copydiscard import (  # noqa: F401  pylint: disable=unused-import
-    Diagram as MarkovDiagram, Equation)
+    Diagram as CopyDiscardDiagram, Equation)
 from discopy.utils import export
 
 
@@ -202,7 +202,7 @@ class Diagram(copydiscard.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    stream_factory = stream.Stream[MarkovDiagram]
+    stream_factory = stream.Stream[CopyDiscardDiagram]
     (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
      head_of_delay, tail_of_delay) = (
             law.modulo(symmetric.up_to_streams).weaken(

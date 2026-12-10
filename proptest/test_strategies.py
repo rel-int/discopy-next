@@ -31,10 +31,10 @@ PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-MARKOV = (copydiscard, closed.copydiscard, frobenius)
+COPY_DISCARD = (copydiscard, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
-MODULES = PLANAR + SYMMETRIC + MARKOV + (feedback, )
+MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback, )
 
 
 def parameters(modules):
@@ -66,7 +66,7 @@ def test_boundaries(module, data):
     assert (diagram.dom, diagram.cod) == (dom, cod)
 
 
-@pytest.mark.parametrize("module", parameters(SYMMETRIC + MARKOV))
+@pytest.mark.parametrize("module", parameters(SYMMETRIC + COPY_DISCARD))
 @given(data=st.data())
 def test_hypergraph_shape(module, data):
     """

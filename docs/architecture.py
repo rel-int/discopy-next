@@ -25,6 +25,7 @@ GRID = [
     ["balanced", "feedback.balanced", None, "ribbon"],
     ["symmetric", "feedback.symmetric", "closed.symmetric", "compact"],
     ["copydiscard", "feedback.copydiscard", "closed.copydiscard", "frobenius"],
+    ["markov", None, None, None],
     ["biproduct", "feedback.biproduct", None, None],
 ]
 
@@ -66,6 +67,8 @@ def picture(name):
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
     if name == "copydiscard":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
+    if name == "markov":
+        return eq(f >> m.Discard(x), m.Discard(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,

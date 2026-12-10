@@ -20,4 +20,4 @@ duals sit under them: :mod:`~discopy.pivotal` under ``monoidal``,
 """
 
 from discopy.feedback.closed import (  # noqa: F401
-    monoidal, balanced, symmetric, copydiscard)
+    monoidal, balanced, symmetric, copydiscard, markov)

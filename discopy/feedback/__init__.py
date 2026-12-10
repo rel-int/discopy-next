@@ -2212,7 +2212,7 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, spacial, balanced, symmetric, copydiscard, comarkov, biproduct,
-    closed)
+    cat, spacial, balanced, symmetric, copydiscard, markov, comarkov,
+    biproduct, closed)
 
 export(__name__)

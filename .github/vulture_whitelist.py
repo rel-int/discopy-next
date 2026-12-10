@@ -6,7 +6,7 @@ names, or once something uses it. Regenerate with
 """
 # flake8: noqa
 
-_.__signature__  # unused attribute (benchmark/config.py:34, discopy/abc.py:944, discopy/copydiscard.py:881)
+_.__signature__  # unused attribute (benchmark/config.py:34, discopy/abc.py:944, discopy/copydiscard.py:868)
 collect_ignore  # unused variable (benchmark/conftest.py:4)
 delaying  # unused function (discopy/abc.py:734)
 ev_left  # unused function (discopy/abc.py:1445)
@@ -14,7 +14,7 @@ ev_right  # unused function (discopy/abc.py:1452)
 comultiplication  # unused function (discopy/abc.py:2421)
 multiplication  # unused function (discopy/abc.py:2531)
 twisting  # unused function (discopy/abc.py:2607)
-dagger_monoidality_monoidal  # unused variable (discopy/closed/copydiscard.py:326, discopy/closed/monoidal.py:478, discopy/pivotal.py:304)
+dagger_monoidality_monoidal  # unused variable (discopy/closed/copydiscard.py:331, discopy/closed/monoidal.py:478, discopy/pivotal.py:304)
 dagger_contravariance_monoidal  # unused variable (discopy/closed/monoidal.py:474, discopy/pivotal.py:303)
 _.is_progressive  # unused property (discopy/cmap.py:2322)
 _.dagger_involution_rigid  # unused attribute (discopy/compact.py:258)

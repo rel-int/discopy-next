@@ -6,7 +6,7 @@ from pytest import importorskip, raises, warns
 
 from discopy.copydiscard import *
 from discopy import *
-from discopy.utils import AxiomError, dumps, loads
+from discopy.utils import AxiomError
 
 
 def test_Discard_has_no_copies():
@@ -36,21 +36,10 @@ def test_Copy_dagger():
 
 
 def test_deprecated_markov():
-    from discopy import markov
     from discopy.closed import markov as closed_markov
-    with warns(DeprecationWarning, match="use discopy.copydiscard.Diagram"):
-        assert markov.Diagram is Diagram
     with warns(DeprecationWarning, match="closed.copydiscard.Diagram"):
         assert closed_markov.Diagram is closed.copydiscard.Diagram
-    X = Ty("X")
-    tree = dumps(Copy(X) >> Discard(X) @ X).replace("copydiscard.", "markov.")
-    with warns(DeprecationWarning):
-        assert loads(tree) == Copy(X) >> Discard(X) @ X
-    with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
-        assert markov.Merge is comarkov.Merge
     assert not hasattr(Diagram, "merge")
-    with raises(AttributeError):
-        markov.Codiagonal
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         frobenius.Diagram.merge(frobenius.Ty("X"))

@@ -23,4 +23,5 @@ diagram is a symmetric closed one, with ``x ⊸ y = x* @ y``, and a
 :mod:`~discopy.rigid` diagram a biclosed one.
 """
 
-from discopy.closed import monoidal, symmetric, copydiscard  # noqa: F401
+from discopy.closed import (  # noqa: F401
+    monoidal, symmetric, copydiscard, markov)

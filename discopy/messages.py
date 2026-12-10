@@ -234,6 +234,8 @@ FEEDBACK_HAS_NO_ROTATION = (
 MARKOV_HAS_NO_DAGGER = (
     "A copy or a discard has no dagger: a Markov category is not a dagger "
     "category.")
+MARKOV_IS_AFFINE = (
+    "Every box of {} is affine, discarding being natural: {} is not.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")

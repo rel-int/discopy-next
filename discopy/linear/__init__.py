@@ -28,4 +28,5 @@ a banged object for its contraction and weakening. Linear logic and
 :class:`~discopy.abc.GoISituation`.
 """
 
-from discopy.linear import cat, monoidal, symmetric, copydiscard  # noqa: F401
+from discopy.linear import (  # noqa: F401
+    cat, monoidal, symmetric, copydiscard, markov)

@@ -138,14 +138,14 @@ mx, my = copydiscard.Ty('x'), copydiscard.Ty('y')
 mf = copydiscard.Box('f', mx @ mx, my)
 
 @copydiscard.Diagram.from_callable(mx @ mx, my)
-def markov_diagram(a, b):  # Take two wires as inputs
+def copydiscard_diagram(a, b):  # Take two wires as inputs
     _ = mf(b, a)     # Swap, apply f and discard the result.
     return mf(a, b)  # Apply f again and return the result.
 
-assert markov_diagram == (copydiscard.Copy(mx) @ copydiscard.Copy(mx)\
+assert copydiscard_diagram == (copydiscard.Copy(mx) @ copydiscard.Copy(mx)\
     >> mx @ (copydiscard.Swap(mx, mx) >> mf >> copydiscard.Discard(my)) @ mx >> mf).foliation()
 
-markov_diagram
+copydiscard_diagram
 ```
 
 ## The hypergraph representation of a diagram

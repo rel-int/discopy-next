@@ -12,4 +12,6 @@ ALIASES = {
     name: f"discopy.linear.copydiscard.{name}"
     for name in dir(new) if not name.startswith("_")}
 
+# pylint: disable-next=undefined-all-variable
+__all__ = tuple(ALIASES)  # noqa: F822
 __getattr__ = deprecated_alias(__name__, ALIASES)

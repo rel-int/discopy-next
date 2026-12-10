@@ -723,7 +723,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
     "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
     "feedback.Wait feedback.cat.Wait": "c(x)",
-    "copydiscard.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
     "interaction.Feedforward":
@@ -731,11 +731,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
     "feedback.{copydiscard,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "copydiscard.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "{copydiscard,markov}.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
     "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
-    "copydiscard.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
+    "{copydiscard,markov}.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "copydiscard.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
+    "{copydiscard,markov}.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -894,7 +894,7 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.copydiscard,copydiscard,lambek.abstract,peirce.beta,"
+        "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
         "feedback.closed.copydiscard,"
         "feedback.copydiscard,linear.copydiscard,dataflow.copydiscard}"
         ".{Copy,Discard,Cofunction} "
@@ -1133,6 +1133,7 @@ def test_term_errors():
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
+    ("markov", lambda module, x, y: module.Id(x @ y)),
     ("feedback.balanced", lambda module, x, y: module.Twist(x) @ y),
     ("feedback.symmetric", lambda module, x, y: module.Id(x @ y)),
     ("feedback.copydiscard", lambda module, x, y: module.Id(x @ y)),
@@ -1162,7 +1163,7 @@ def test_terms_of_a_level(level, structure):
 
 @pytest.mark.parametrize("level", [
     "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
-    "comarkov", "symmetric", "copydiscard", "feedback.balanced",
+    "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
     "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",
     "dataflow.copydiscard"])
