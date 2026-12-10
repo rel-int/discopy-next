@@ -9,6 +9,6 @@
 - [x] Split Rewrite.frames into continuous moves, one function of time per layer and per laxator, which frames samples
 - [x] Drawing.to_manim: a drawing as a manim mobject, drawn by DisCoPy's own backend
 - [x] Rewrite.to_manim: an animation that plays each move continuously, with a doctest and tests
-- [ ] manim as an optional extra in all, its build dependencies installed by CI, the library importing without it
+- [WIP] @T-9c3e1991-2026-12-10 22:40 manim as an optional extra in all, its build dependencies installed by CI, the library importing without it
 - [ ] Say whether interaction.Rewriter fits: it has no frames to play
 - [ ] Changelog fragment, next-checks, a rendered example
