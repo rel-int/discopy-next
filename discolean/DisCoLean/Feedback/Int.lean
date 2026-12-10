@@ -25,6 +25,12 @@ them is a morphism of `C`, `IntHom.full`, composed as in `C`,
 them, `IntHom.pos_id_comp` and `IntHom.comp_pos_id`. A morphism between
 negative objects, from `(I, B)` to `(I, A)`, is one of `C` from the delay of
 `A` to `B`, `IntHom.negative`.
+
+The feedback of `C` is a composition of its Int, `IntHom.pos_feedback`: a
+morphism `f : X ⊗ ∂M ⟶ Y ⊗ M` with its memory bent into a negative output,
+`IntHom.bend`, then the cup of the memory, `IntHom.cup`. The cup goes from
+`(M, M)` to the unit and the cap, `IntHom.cap`, from the unit to `(∂M, M)`:
+the two do not compose into a snake unless the delay is the identity.
 -/
 
 namespace DisCoLean.Feedback
@@ -229,6 +235,49 @@ theorem negative (t : IntHom C) (A B : C.Ob) (dom_t : t.dom = (C.unit, B))
   have cod_hom := t.cod_hom
   rw [dom_t, cod_t] at dom_hom cod_hom
   exact ⟨by typing, by typing⟩
+
+/-- A morphism `f : X ⊗ ∂M ⟶ P` with its delayed input bent into a negative
+output: a morphism from `(X, I)` to `(P, M)`. -/
+def bend (X P M : C.Ob) (f : C.Hom) (dom_f : C.dom f = X ⊗ ∂M) (cod_f : C.cod f = P) :
+    IntHom C where
+  dom := (X, C.unit)
+  cod := (P, M)
+  hom := f
+  dom_hom := dom_f
+  cod_hom := by typing
+
+/-- The cup of `M` beside `Y`, from `(Y ⊗ M, M)` to `(Y, I)`: the symmetry of
+`Y` and `M`, which is the identity of `M` when `Y` is the unit. -/
+def cup (Y M : C.Ob) : IntHom C where
+  dom := (Y ⊗ M, M)
+  cod := (Y, C.unit)
+  hom := C.swap Y M
+  dom_hom := by typing
+  cod_hom := by typing
+
+/-- The cap of `M`, from `(I, I)` to `(∂M, M)`: the identity of its delay. -/
+def cap (M : C.Ob) : IntHom C := bend C.unit (∂M) M (C.id (∂M)) (by typing) (by typing)
+
+/-- The cup of `M` beside the unit is the identity of `M`. -/
+theorem hom_cup_unit (M : C.Ob) : (cup C.unit M).hom = C.id M := C.swap_unit_left M
+
+/-- The feedback of the feedback category is a composition of its Int: the
+morphism with its memory bent, then the cup of the memory. -/
+theorem pos_feedback (X Y M : C.Ob) (f : C.Hom) (dom_f : C.dom f = X ⊗ ∂M)
+    (cod_f : C.cod f = Y ⊗ M) :
+    pos (C.feedback X Y M f) = (bend X (Y ⊗ M) M f dom_f cod_f).comp (cup Y M) := by
+  have composable : (bend X (Y ⊗ M) M f dom_f cod_f).cod = (cup Y M).dom := rfl
+  apply ext
+  · rw [dom_comp composable]
+    simp only [pos, bend, C.dom_feedback X Y M f dom_f cod_f]
+  · rw [cod_comp composable]
+    simp only [pos, cup, C.cod_feedback X Y M f dom_f cod_f]
+  · rw [hom_comp composable]
+    simp only [compHom, SymmetricFeedback.feedbackMid, pos, bend, cup, C.delayOb_unit,
+      C.whiskerRight_unit, C.unit_whiskerLeft, C.swap_unit_left, C.whiskerLeft_id,
+      C.tensor_unit, C.unit_tensor]
+    rw [C.id_comp_of (by typing), C.assoc _ _ _ (by typing) (by typing), C.swap_swap,
+      C.comp_id_of cod_f]
 
 end IntHom
 

@@ -302,6 +302,21 @@ theorem int_pos_def (f : S.Hom) :
     (IntHom.pos f).dom = (S.dom f, S.unit) ∧ (IntHom.pos f).cod = (S.cod f, S.unit)
     ∧ (IntHom.pos f).hom = f := ⟨rfl, rfl, rfl⟩
 
+/-- A morphism `f : X ⊗ ∂M ⟶ P` bends into one from `(X, I)` to `(P, M)`. The
+cup of `M` beside `Y` goes from `(Y ⊗ M, M)` to `(Y, I)` and is their
+symmetry, and the cap of `M` goes from `(I, I)` to `(∂M, M)` and is the
+identity of the delay of `M`. -/
+theorem int_cup_cap_def (X P Y M : S.Ob) (f : S.Hom)
+    (dom_f : S.dom f = S.tensor X (S.delayOb M)) (cod_f : S.cod f = P) :
+    (IntHom.bend X P M f dom_f cod_f).dom = (X, S.unit)
+    ∧ (IntHom.bend X P M f dom_f cod_f).cod = (P, M)
+    ∧ (IntHom.bend X P M f dom_f cod_f).hom = f
+    ∧ (IntHom.cup Y M).dom = (S.tensor Y M, M) ∧ (IntHom.cup Y M).cod = (Y, S.unit)
+    ∧ (IntHom.cup Y M).hom = S.swap Y M
+    ∧ (IntHom.cap M).dom = (S.unit, S.unit) ∧ (IntHom.cap M).cod = (S.delayOb M, M)
+    ∧ (IntHom.cap M).hom = S.id (S.delayOb M) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 /-! ## The Int of a symmetric feedback category: theorems -/
 
 /-- Two feedbacks over the middle commute: which of two memories is fed back
@@ -353,6 +368,17 @@ morphism from the delay of an object to it. -/
 theorem int_negative (t : IntHom S) (A B : S.Ob) (dom_t : t.dom = (S.unit, B))
     (cod_t : t.cod = (S.unit, A)) : S.dom t.hom = S.delayOb A ∧ S.cod t.hom = B :=
   IntHom.negative t A B dom_t cod_t
+
+/-- The inclusion sends the feedback to a composition: the feedback of `f` is
+`f` with its memory bent into a negative output, then the cup of the memory,
+which beside the unit is an identity. A broken composition would not delay
+the negative object it feeds back, and `f` would not bend. -/
+theorem int_feedback_is_composition (X Y M : S.Ob) (f : S.Hom)
+    (dom_f : S.dom f = S.tensor X (S.delayOb M)) (cod_f : S.cod f = S.tensor Y M) :
+    IntHom.pos (S.feedback X Y M f)
+      = (IntHom.bend X (S.tensor Y M) M f dom_f cod_f).comp (IntHom.cup Y M)
+    ∧ (IntHom.cup S.unit M).hom = S.id M :=
+  ⟨IntHom.pos_feedback X Y M f dom_f cod_f, IntHom.hom_cup_unit M⟩
 
 end Int
 

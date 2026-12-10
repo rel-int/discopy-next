@@ -338,8 +338,16 @@ It is not the terms of the previous section, which have every identity.
   so the negative morphisms are not the opposite of `C`, as a compact
   semicategory asks.
 
-Not proved: a tensor on the Int, its cup `(X, X) ⟶ I` and cap
-`I ⟶ (∂X, X)`, the feedback of `C` as their loop, the bijection between
+- The inclusion sends the feedback to a composition
+  (`int_feedback_is_composition`): the feedback of `f : X ⊗ ∂M ⟶ Y ⊗ M` is
+  `f` bent into a morphism from `(X, I)` to `(Y ⊗ M, M)`, then the cup of `M`
+  beside `Y`, from `(Y ⊗ M, M)` to `(Y, I)`. The cup of `M` is the identity
+  of `M`, from `(M, M)` to the unit, and the cap the identity of `∂M`, from
+  the unit to `(∂M, M)`: they have the boundaries of the cup and the cap of
+  the terms, and compose into no snake.
+
+Not proved: a tensor on the morphisms of the Int, hence the sliding of its cup
+and cap and the feedback as a loop with a cap in it, the bijection between
 `Hom(A ⊗ ∂⁺B, C)` and `Hom(A, C ⊗ B*)` that would axiomatise it, and that the
 Int maps into the terms of the previous section. That no pair has an
 identity is not a theorem either: it needs a feedback category with no
