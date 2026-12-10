@@ -16,6 +16,17 @@ NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
+NO_FIXED_POINT = (
+    "No fixed point from {}: the iterates cycle every {} steps.")
+NOT_REFLEXIVE = (
+    "No fixed point from {}: the iterate {!r} is not equal to itself.")
+NO_OUTPUT = "No output from {}: the loop feeds {} back forever."
+SEEDED_TRACE = (
+    "A trace of Python functions iterates from the default values of its "
+    "memory, so its fixed point depends on where it starts and may not "
+    "exist: a morphism does not slide around it, tracing a tensor one "
+    "factor at a time restarts the inner iteration, and iterates that cycle "
+    "raise Divergence, see rel-int/discopy-next#1001.")
 NOT_UNCURRIABLE = "Cannot uncurry {} of the {} objects in the exponent of {}."
 NEGATIVE_STEPS = "Expected a non-negative number of steps, got {} instead."
 UNEQUAL_BOUNDARIES = "Expected boundaries of equal length, got {} and {}."
@@ -229,10 +240,6 @@ COMARKOV_HAS_NO_DAGGER = (
     "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
     "A symmetric closed type has no terms yet, see discopy.closed.markov.")
-
-COMPACT_EXPONENTIALS = (
-    "A compact category has left and right exponentials y @ x.l and x.r @ y, "
-    "isomorphic and not equal, which the law takes to be one.")
 
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
