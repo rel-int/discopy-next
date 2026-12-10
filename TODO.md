@@ -11,3 +11,4 @@
 - [WIP] @T-01a25126-3329-7795-8453-9309e8fa335b-2026-12-10 19:19 The typed fold: cat.Functor maps the conclusion of any rule by the sorts of its sequent, objects, arrows, tuples and numbers alike, so that args and method are a rule and its premises
 - [x] File the bugs the oracle finds that already happen on main
 - [ ] Changelog fragments
+- [ ] Rules for the boxes that still tell their level by isinstance(functor, Functor) or by a class in __call__: plumbing, Curry, Trace, Feedback, Wait, the delay of a box (next#1054), the bang boxes, the crossed compositions, and a dagger rule
