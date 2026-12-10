@@ -15,4 +15,4 @@
 - [x] op.Transformation: the action on a transformation, contravariant
 - [x] Op: one entry point on classes, functors and transformations, involutive
 - [x] a cat.Functor on Cat sends a class and a functor by its maps, so that F >> Op works
-- [WIP] @T-b7777cd4-2026-12-10 17:47 doctests, tests and a changelog fragment
+- [x] doctests, tests and a changelog fragment
