@@ -1,4 +1,6 @@
 import DisCoLean.Peirce.Beta.Constant
+import DisCoLean.Peirce.Beta.Theory
+import Mathlib.Data.Finset.Basic
 
 /-!
 # Witness constants
@@ -12,6 +14,11 @@ constants of the levels below, `Henkin.Below S n`, and it is the witness of
 that diagram. `Henkin.sig S` adds all of them to `S`, and `exists_const` says
 that they are enough: a diagram has finitely many boxes, so every diagram
 `1 → 0` of `Henkin.sig S` is one of some level and has its constant.
+
+`Henkin.theory I A` is a theory `I` with the axioms of the witnesses in a set
+`A`: a witness `κ` of `c` is a map, total and single valued, and `c` holds of
+it if it holds of anything, `st ⨾ c ≲ κ ⨾ c`. A derivation uses finitely many
+axioms, hence the witnesses of a finite set, `Le.finite`.
 -/
 
 namespace DisCoLean.Peirce.Beta
@@ -143,6 +150,71 @@ theorem exists_const (d : Diagram (sig S) 1 0) : ∃ κ : Const S, κ.diagram = 
   obtain ⟨n, h⟩ := exists_up d
   obtain ⟨c, hc⟩ := h n le_rfl
   exact ⟨⟨n, c⟩, hc⟩
+
+/-- A witness constant, as a diagram. -/
+abbrev Const.box (κ : Const S) : Diagram (sig S) 0 1 := Diagram.box (S := sig S) (Sum.inr κ)
+
+/-- The axioms of a witness constant `κ` of a diagram `c`: it is a map, i.e.
+total and single valued, and `c` holds of it if it holds of anything. -/
+inductive Axioms (κ : Const S) : Theory (sig S)
+  | total : Axioms κ (Diagram.empty .white) (κ.box ⨾ κ.box.dagger)
+  | single : Axioms κ (κ.box.dagger ⨾ κ.box) (Diagram.id .white 1)
+  | witness : Axioms κ (Diagram.st .white ⨾ κ.diagram) (κ.box ⨾ κ.diagram)
+
+/-- A theory with the axioms of the witnesses in a set `A`. -/
+def theory (I : Theory S) (A : Set (Const S)) : Theory (sig S) :=
+  fun _ _ c d => I.map (S.incl (Const S)) c d ∨ ∃ κ ∈ A, Axioms κ c d
+
+theorem theory_mono (I : Theory S) {A B : Set (Const S)} (h : A ⊆ B) :
+    theory I A ≤ theory I B :=
+  fun _ _ _ _ hc => hc.imp_right fun ⟨κ, hκ, hc⟩ => ⟨κ, h hκ, hc⟩
+
+open Diagram in
+/-- A derivation uses the witnesses of a finite set. -/
+theorem Le.finite {I : Theory S} {A : Set (Const S)} {n m : ℕ} {c d : Diagram (sig S) n m}
+    (h : c ≲[theory I A] d) :
+    ∃ F : Finset (Const S), ↑F ⊆ A ∧ (c ≲[theory I (↑F : Set (Const S))] d) := by
+  classical
+  have both (F₁ F₂ : Finset (Const S)) (h₁ : (↑F₁ : Set (Const S)) ⊆ A)
+      (h₂ : (↑F₂ : Set (Const S)) ⊆ A) :
+      (↑(F₁ ∪ F₂) : Set (Const S)) ⊆ A
+        ∧ theory I (↑F₁ : Set (Const S)) ≤ theory I (↑(F₁ ∪ F₂) : Set (Const S))
+        ∧ theory I (↑F₂ : Set (Const S)) ≤ theory I (↑(F₁ ∪ F₂) : Set (Const S)) := by
+    refine ⟨?_, theory_mono I ?_, theory_mono I ?_⟩
+    · intro κ hκ
+      rcases Finset.mem_union.1 (Finset.mem_coe.1 hκ) with hκ | hκ
+      exacts [h₁ (Finset.mem_coe.2 hκ), h₂ (Finset.mem_coe.2 hκ)]
+    · exact fun κ hκ => Finset.mem_coe.2 (Finset.mem_union_left _ (Finset.mem_coe.1 hκ))
+    · exact fun κ hκ => Finset.mem_coe.2 (Finset.mem_union_right _ (Finset.mem_coe.1 hκ))
+  have one {n m : ℕ} {c d : Diagram (sig S) n m} (h : theory I A c d) :
+      ∃ F : Finset (Const S), ↑F ⊆ A ∧ theory I (↑F : Set (Const S)) c d := by
+    rcases h with h | ⟨κ, hκ, h⟩
+    · exact ⟨∅, by simp, Or.inl h⟩
+    · exact ⟨{κ}, by simpa using hκ, Or.inr ⟨κ, by simp, h⟩⟩
+  induction h with
+  | refl c => exact ⟨∅, by simp, .refl c⟩
+  | trans _ _ ih₁ ih₂ =>
+    obtain ⟨F₁, h₁, d₁⟩ := ih₁
+    obtain ⟨F₂, h₂, d₂⟩ := ih₂
+    obtain ⟨hA, l₁, l₂⟩ := both F₁ F₂ h₁ h₂
+    exact ⟨F₁ ∪ F₂, hA, (d₁.of_le l₁).trans (d₂.of_le l₂)⟩
+  | seq r _ _ ih₁ ih₂ =>
+    obtain ⟨F₁, h₁, d₁⟩ := ih₁
+    obtain ⟨F₂, h₂, d₂⟩ := ih₂
+    obtain ⟨hA, l₁, l₂⟩ := both F₁ F₂ h₁ h₂
+    exact ⟨F₁ ∪ F₂, hA, .seq r (d₁.of_le l₁) (d₂.of_le l₂)⟩
+  | prod r hn hm _ _ ih₁ ih₂ =>
+    obtain ⟨F₁, h₁, d₁⟩ := ih₁
+    obtain ⟨F₂, h₂, d₂⟩ := ih₂
+    obtain ⟨hA, l₁, l₂⟩ := both F₁ F₂ h₁ h₂
+    exact ⟨F₁ ∪ F₂, hA, .prod r hn hm (d₁.of_le l₁) (d₂.of_le l₂)⟩
+  | ax h => exact ⟨∅, by simp, .ax h⟩
+  | hyp h =>
+    cases h with
+    | base h => obtain ⟨F, hF, h⟩ := one h; exact ⟨F, hF, .hyp (.base h)⟩
+    | dagger h => obtain ⟨F, hF, h⟩ := one h; exact ⟨F, hF, .hyp (.dagger h)⟩
+    | cut h => obtain ⟨F, hF, h⟩ := one h; exact ⟨F, hF, .hyp (.cut h)⟩
+    | ladj h => obtain ⟨F, hF, h⟩ := one h; exact ⟨F, hF, .hyp (.ladj h)⟩
 
 end Henkin
 
