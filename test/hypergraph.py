@@ -1,6 +1,6 @@
 import random
 
-from pytest import raises
+from pytest import importorskip, raises
 
 from discopy.hypergraph import *
 from discopy.abc import DaggerMonoidalCategory
@@ -203,6 +203,7 @@ def test_Hypergraph_rotate():
 
 def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
     # next#989: optyx keeps its spiders as boxes, so its functor is symmetric
+    importorskip("cotengra")
     from discopy.optyx.core import diagram
 
     x = diagram.Ty("bit")
