@@ -1629,7 +1629,7 @@ class Factory[**P, T](Declaration[P, T]):
             f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
         module = sys.modules.get(level.__module__)
         existing = vars(module).get(name) if module is not None else None
-        qualname = f"{level.__name__}.{name}"\
+        qualname = f"{level.__qualname__}.{name}"\
             if existing is not None and existing is not extension else name
         namespace = rebound | {
             "__module__": level.__module__, "__qualname__": qualname,

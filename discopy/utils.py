@@ -588,8 +588,10 @@ def built(module_name: str) -> Iterator[type]:
                 continue
             existing = vars(module).get(value.__name__)
             if existing is not None and existing is not value\
+                    and value is not level\
+                    and value.__qualname__ == value.__name__\
                     and getattr(level, value.__name__, None) is value:
-                value.__qualname__ = f"{level.__name__}.{value.__name__}"
+                value.__qualname__ = f"{level.__qualname__}.{value.__name__}"
             yield value
             if is_level(value) and value not in seen:
                 seen.add(value)
@@ -840,7 +842,7 @@ def resolve_factory(name: str) -> type:
                         break
                     cls = getattr(cls, attr, None)
             break
-    if not is_discopy_class(cls):
+    if not isinstance(cls, type) or not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))
     return cls
 
