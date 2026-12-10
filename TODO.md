@@ -9,7 +9,7 @@
 > 1. No abstract class: move `Rig` and `Ring` (and `CMonCategory` if it only serves them, check its other uses first) out of `discopy.abc` into `discopy.rig`, so `discopy.rig.Rig` is the one class. This also removes the name clash with `abc.Rig`. Keep the laws and Lean generation working wherever they end up.
 > 2. `Nat` and `Natural` look like duplicates: merge them into one. Find where `Nat` is defined and used (see also #1002, rig classes for `Dims` and `Nat`), pick the name that fits the repo's conventions, and say which you chose and why.
 
-- [ ] Rename discopy.scalar to discopy.rig, Scalar to Rig and RingScalar to Ring, with every reference
+- [WIP] @T-50860444-2026-12-10 19:24 Rename discopy.scalar to discopy.rig, Scalar to Rig and RingScalar to Ring, with every reference
 - [ ] Move CMonCategory, Rig and Ring out of discopy.abc into discopy.rig, the laws and Lean generation with them
 - [ ] Record the rulings in the ADR
 - [ ] Merge Nat and Natural, or ask: they differ on @
