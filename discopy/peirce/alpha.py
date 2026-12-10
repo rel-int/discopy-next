@@ -3,14 +3,14 @@ Peirce's alpha graphs: propositions as diagrams on the unit type, with two
 colours of region, the page :data:`white` and the inside of an odd number of
 cuts :data:`black`, see :cite:t:`BonchiEtAl24`.
 
-A white region is :class:`~discopy.tensor.Tensor` of ``bool`` as it is: a box
-is a relation, composition is ∃ over the middle wire and tensor is ∧. A black
-region is the same structure conjugated by elementwise negation ¬: a black
-box ``R`` is ¬R, black composition is the relative sum and black tensor is
-∨. A :class:`Cut` is where the colour changes: the diagram inside it is the
-:meth:`Diagram.negative` of the one outside, i.e. the same with its colours
-swapped, so that the complement ``~d`` is the cut of the negative of ``d``,
-with the boundary of ``d``.
+A white region is :class:`~discopy.tensor.Tensor` of ``bool`` on the unit
+type: there are no wires, a box ``p`` is a truth value, and composition is
+tensor is conjunction ∧. A black region is the same structure conjugated by
+negation ¬: a black box ``p`` is ¬p, and black composition is black tensor is
+disjunction ∨. A :class:`Cut` is where the colour changes: the diagram inside
+it is the :meth:`Diagram.negative` of the one outside, i.e. the same with its
+colours swapped, so that the complement ``~d`` is the cut of the negative of
+``d``, with the boundary of ``d``.
 
 Summary
 -------
