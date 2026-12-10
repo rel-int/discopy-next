@@ -1360,6 +1360,18 @@ def test_a_drawing_reads_back_from_its_repr():
         assert repr(eval(repr(drawing))) == repr(drawing)
 
 
+def test_a_drawing_reads_back_its_boxes_drawing_attributes():
+    x = monoidal.Ty("x")
+    swap = Swap(Ty("x"), Ty("y"))
+    for diagram in [monoidal.Box("f", x, x).bubble(), swap,
+                    monoidal.Box("g", x, x, color="red")]:
+        drawing = diagram.to_drawing()
+        back = eval(repr(drawing))
+        back.validate_attributes()
+        assert [box.drawing_attributes() for box in back.boxes]\
+            == [box.drawing_attributes() for box in drawing.boxes]
+
+
 def test_a_coloured_drawing_reads_back_from_its_repr():
     red, green = map(monoidal.Colour, ("red", "green"))
     x, y = (monoidal.Ty(monoidal.Wire("x", *colours))

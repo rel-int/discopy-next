@@ -1085,6 +1085,22 @@ def test_Sum():
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(X).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
+    assert len(f + f) == (f + f).depth() == 1
+    assert (f + f).normal_form() == f + f
+
+
+def test_bubble_layout_reads_back():
+    from discopy.utils import from_tree
+    x = Ty("x")
+    f = Box("f", x, x)
+    for layout in ({"draw_as_frame": True}, {"draw_as_square": True},
+                   {"draw_as_frame": True, "draw_vertically": True}):
+        bubble = Box.from_args(f, name="b", **layout)
+        for back in (eval(repr(bubble), Box.environment()),
+                     from_tree(bubble.to_tree())):
+            assert back == bubble
+            for attr in ("draw_as_frame", "draw_as_square", "draw_vertically"):
+                assert getattr(back, attr) == getattr(bubble, attr)
 
 
 def test_Layer_merge_cup_cap():
