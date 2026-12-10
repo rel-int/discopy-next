@@ -132,6 +132,11 @@ class ColouredMonoid (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 
 instance : ArrowBoundaryClass (ColouredMonoid C0 C1) C0 C1 :=
   ⟨fun cat => cat.toArrowBoundary⟩
 
+/-- `product`: The product rule: the tensor of two elements that meet at a colour, which is their composition `Category.cut`. -/
+def ColouredMonoid.product (cat : ColouredMonoid C0 C1) (A B C : C0) (f : Hom cat A B) (g : Hom cat B C) :
+    Hom cat A C :=
+  cat.tensor f g
+
 /-- Sequential composition is the monoid product. -/
 def ColouredMonoid.then_is_tensor (cat : ColouredMonoid C0 C1) [Setoid C1] : Prop :=
   ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), ((Hom.cast (cat.comp f (Hom.cast g (by simp) rfl)) (by simp) (by simp) : Hom cat A C) : C1) ≈ ((Hom.cast (cat.tensor f g) (by simp) (by simp) : Hom cat A C) : C1)
@@ -294,8 +299,8 @@ preserving typing by construction. -/
 structure Ring.Functor (cat : Ring C1) (cat' : Ring C1') [Setoid C1] [Setoid C1'] extends toRig : Rig.Functor cat.toRig cat'.toRig where
   map_neg : ∀ (A B : Unit) (f : Hom cat A B), (map (cat.neg f) : C1') ≈ (cat'.neg (map f) : C1')
 
-/-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
-class MonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
+/-- `discopy.abc.PremonoidalCategory`: A strict [premonoidal category](https://ncatlab.org/nlab/show/premonoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms, where whiskering an object on either side is a functor and the tensor of two morphisms is the first whiskered then the second: two morphisms side by side need not commute, which `MonoidalCategory.bifunctoriality` adds. -/
+class PremonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
   tensorOb : C0 → C0 → C0
   unitOb : C0
   tensor : {A B C D : C0} → (f : Hom toArrowBoundary A B) → (g : Hom toArrowBoundary C D) → Hom toArrowBoundary (tensorOb A C) (tensorOb B D)
@@ -303,51 +308,46 @@ class MonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C
   unitOb_tensor : ∀ X, tensorOb unitOb X = X
   tensorOb_unit : ∀ X, tensorOb X unitOb = X
 
-instance : ArrowBoundaryClass (MonoidalCategory C0 C1) C0 C1 :=
+instance : ArrowBoundaryClass (PremonoidalCategory C0 C1) C0 C1 :=
   ⟨fun cat => cat.toArrowBoundary⟩
 
-attribute [simp] MonoidalCategory.tensorOb_assoc MonoidalCategory.unitOb_tensor MonoidalCategory.tensorOb_unit
+attribute [simp] PremonoidalCategory.tensorOb_assoc PremonoidalCategory.unitOb_tensor PremonoidalCategory.tensorOb_unit
 
 /-- `mix`: The mix rule: the tensor of two morphisms. -/
-def MonoidalCategory.mix (cat : MonoidalCategory C0 C1) (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D) :
+def PremonoidalCategory.mix (cat : PremonoidalCategory C0 C1) (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D) :
     Hom cat (cat.tensorOb A C) (cat.tensorOb B D) :=
   cat.tensor f g
 
-/-- Bifunctoriality of the tensor, i.e. the interchange law. -/
-def MonoidalCategory.bifunctoriality (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
-  ∀ (A B C D U V : C0) (f : Hom cat A B) (g : Hom cat C D) (h : Hom cat B U) (k : Hom cat D V), ((Hom.cast (cat.comp (cat.tensor f g) (Hom.cast (cat.tensor h k) (by simp) rfl)) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb U V)) : C1) ≈ ((Hom.cast (cat.tensor (cat.comp f (Hom.cast h (by simp) rfl)) (cat.comp g (Hom.cast k (by simp) rfl))) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb U V)) : C1)
-
 /-- Preservation of identities by tensor. -/
-def MonoidalCategory.tensor_unitality (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.tensor_unitality (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (X Y : C0), ((Hom.cast (cat.tensor (cat.id X) (cat.id Y)) (by simp) (by simp) : Hom cat (cat.tensorOb X Y) (cat.tensorOb X Y)) : C1) ≈ ((Hom.cast (cat.id (cat.tensorOb X Y)) (by simp) (by simp) : Hom cat (cat.tensorOb X Y) (cat.tensorOb X Y)) : C1)
 
 /-- Associativity of the tensor of morphisms. -/
-def MonoidalCategory.tensor_associativity (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.tensor_associativity (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (A B C D U V : C0) (f : Hom cat A B) (g : Hom cat C D) (h : Hom cat U V), ((Hom.cast (cat.tensor (cat.tensor f g) h) (by simp) (by simp) : Hom cat (cat.tensorOb (cat.tensorOb A C) U) (cat.tensorOb (cat.tensorOb B D) V)) : C1) ≈ ((Hom.cast (cat.tensor f (cat.tensor g h)) (by simp) (by simp) : Hom cat (cat.tensorOb (cat.tensorOb A C) U) (cat.tensorOb (cat.tensorOb B D) V)) : C1)
 
 /-- The unit object is a unit for the tensor of morphisms. -/
-def MonoidalCategory.tensor_unit (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.tensor_unit (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (A B : C0) (f : Hom cat A B), ((Hom.cast (cat.tensor (cat.id cat.unitOb) f) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (f) (by simp) (by simp) : Hom cat A B) : C1) ∧ ((Hom.cast (f) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.tensor f (cat.id cat.unitOb)) (by simp) (by simp) : Hom cat A B) : C1)
 
 /-- Whiskering on the left is a functor. -/
-def MonoidalCategory.left_whiskering (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.left_whiskering (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (X A B C : C0) (f : Hom cat A B) (g : Hom cat B C), ((Hom.cast (cat.tensor (cat.id X) (cat.comp f (Hom.cast g (by simp) rfl))) (by simp) (by simp) : Hom cat (cat.tensorOb X A) (cat.tensorOb X C)) : C1) ≈ ((Hom.cast (cat.comp (cat.tensor (cat.id X) f) (Hom.cast (cat.tensor (cat.id X) g) (by simp) rfl)) (by simp) (by simp) : Hom cat (cat.tensorOb X A) (cat.tensorOb X C)) : C1)
 
 /-- Whiskering on the right is a functor. -/
-def MonoidalCategory.right_whiskering (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.right_whiskering (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (X A B C : C0) (f : Hom cat A B) (g : Hom cat B C), ((Hom.cast (cat.tensor (cat.comp f (Hom.cast g (by simp) rfl)) (cat.id X)) (by simp) (by simp) : Hom cat (cat.tensorOb A X) (cat.tensorOb C X)) : C1) ≈ ((Hom.cast (cat.comp (cat.tensor f (cat.id X)) (Hom.cast (cat.tensor g (cat.id X)) (by simp) rfl)) (by simp) (by simp) : Hom cat (cat.tensorOb A X) (cat.tensorOb C X)) : C1)
 
-/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `bifunctoriality` hold of `discopy.monoidal`. -/
-def MonoidalCategory.tensor_whiskering (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first. -/
+def PremonoidalCategory.tensor_whiskering (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D), ((Hom.cast (cat.tensor f g) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb B D)) : C1) ≈ ((Hom.cast (cat.comp (cat.tensor f (cat.id C)) (Hom.cast (cat.tensor (cat.id B) g) (by simp) rfl)) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb B D)) : C1)
 
 /-- `tensor` respects equivalence of typed arrows. -/
-def MonoidalCategory.tensor_congruence (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+def PremonoidalCategory.tensor_congruence (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop :=
   ∀ (A B C D : C0) (f f' : Hom cat A B) (g g' : Hom cat C D), f ≈ f' → g ≈ g' → (cat.tensor f g : C1) ≈ (cat.tensor f' g' : C1)
 
-/-- The laws of `MonoidalCategory`, up to the `Setoid` of `C1`. -/
-class MonoidalCategory.Laws (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop extends toCategory : Category.Laws cat.toCategory where
-  bifunctoriality : cat.bifunctoriality
+/-- The laws of `PremonoidalCategory`, up to the `Setoid` of `C1`. -/
+class PremonoidalCategory.Laws (cat : PremonoidalCategory C0 C1) [Setoid C1] : Prop extends toCategory : Category.Laws cat.toCategory where
   tensor_unitality : cat.tensor_unitality
   tensor_associativity : cat.tensor_associativity
   tensor_unit : cat.tensor_unit
@@ -356,12 +356,30 @@ class MonoidalCategory.Laws (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop ex
   tensor_whiskering : cat.tensor_whiskering
   tensor_congruence : cat.tensor_congruence
 
-/-- A functor of `MonoidalCategory`
+/-- A functor of `PremonoidalCategory`
 preserving typing by construction. -/
-structure MonoidalCategory.Functor (cat : MonoidalCategory C0 C1) (cat' : MonoidalCategory C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+structure PremonoidalCategory.Functor (cat : PremonoidalCategory C0 C1) (cat' : PremonoidalCategory C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_tensor : ∀ (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D), (map (cat.tensor f g) : C1') ≈ (cat'.tensor (map f) (map g) : C1')
   ob_tensorOb : ∀ (X Y : C0), ob (cat.tensorOb X Y) = cat'.tensorOb (ob X) (ob Y)
   ob_unitOb : ob cat.unitOb = cat'.unitOb
+
+/-- `discopy.abc.MonoidalCategory`: A monoidal category is a `PremonoidalCategory` whose tensor is a functor of two arguments, i.e. where two morphisms side by side commute: the interchange law, which holds of `discopy.monoidal` up to `discopy.monoidal.Diagram.interchange` and not on the nose. -/
+class MonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends PremonoidalCategory C0 C1 where
+
+instance : ArrowBoundaryClass (MonoidalCategory C0 C1) C0 C1 :=
+  ⟨fun cat => cat.toArrowBoundary⟩
+
+/-- Bifunctoriality of the tensor, i.e. the interchange law. -/
+def MonoidalCategory.bifunctoriality (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B C D U V : C0) (f : Hom cat A B) (g : Hom cat C D) (h : Hom cat B U) (k : Hom cat D V), ((Hom.cast (cat.comp (cat.tensor f g) (Hom.cast (cat.tensor h k) (by simp) rfl)) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb U V)) : C1) ≈ ((Hom.cast (cat.tensor (cat.comp f (Hom.cast h (by simp) rfl)) (cat.comp g (Hom.cast k (by simp) rfl))) (by simp) (by simp) : Hom cat (cat.tensorOb A C) (cat.tensorOb U V)) : C1)
+
+/-- The laws of `MonoidalCategory`, up to the `Setoid` of `C1`. -/
+class MonoidalCategory.Laws (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop extends toPremonoidalCategory : PremonoidalCategory.Laws cat.toPremonoidalCategory where
+  bifunctoriality : cat.bifunctoriality
+
+/-- A functor of `MonoidalCategory`
+preserving typing by construction. -/
+structure MonoidalCategory.Functor (cat : MonoidalCategory C0 C1) (cat' : MonoidalCategory C0' C1') [Setoid C1] [Setoid C1'] extends toPremonoidalCategory : PremonoidalCategory.Functor cat.toPremonoidalCategory cat'.toPremonoidalCategory where
 
 /-- `discopy.abc.DaggerMonoidalCategory`: A dagger monoidal category is a `DaggerCategory` and a `MonoidalCategory` whose dagger distributes over the tensor, see `Selinger10`. -/
 class DaggerMonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends DaggerCategory C0 C1, MonoidalCategory C0 C1 where

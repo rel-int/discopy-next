@@ -639,10 +639,6 @@ def operation_rule(cls: type, name: str) -> Compiled | None:
         for decl, compiled in declarations(klass).values():
             if isinstance(decl, Rule) and compiled.output.name == name:
                 return compiled
-    if name == "tensor" and cls is abc.ColouredMonoid:
-        rule = declaration(abc.Category, abc.Category.cut)
-        rule.output = Term("tensor", rule.output.args, applied=True)
-        return rule
     # Dagger has no @rule yet: its abstract operation reverses a hom.
     if name == "dagger":
         a, b = Term("A", sort="Ob"), Term("B", sort="Ob")
@@ -716,7 +712,7 @@ Hom toArrowBoundary B A
               for operation, signature in ordered
               if operation not in ("dom", "cod")
               and (parents or operation not in ("id", "comp"))]
-    if cls is abc.MonoidalCategory:
+    if cls is abc.PremonoidalCategory:
         lines += [
             "  tensorOb_assoc : ∀ X Y Z, tensorOb (tensorOb X Y) Z = "
             "tensorOb X (tensorOb Y Z)",
@@ -726,10 +722,10 @@ Hom toArrowBoundary B A
     lines += [f"instance : ArrowBoundaryClass ({name} "
               f"{type_arguments(cls)}) C0 C1 :=",
               "  ⟨fun cat => cat.toArrowBoundary⟩", ""]
-    if cls is abc.MonoidalCategory:
-        lines += ["attribute [simp] MonoidalCategory.tensorOb_assoc "
-                  "MonoidalCategory.unitOb_tensor "
-                  "MonoidalCategory.tensorOb_unit", ""]
+    if cls is abc.PremonoidalCategory:
+        lines += ["attribute [simp] PremonoidalCategory.tensorOb_assoc "
+                  "PremonoidalCategory.unitOb_tensor "
+                  "PremonoidalCategory.tensorOb_unit", ""]
     for law_name, (decl, compiled) in declared.items():
         if isinstance(decl, Rule):
             result = " ".join(

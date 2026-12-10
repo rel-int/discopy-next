@@ -37,6 +37,7 @@ Summary
     Rig
     Ring
     Nat
+    PremonoidalCategory
     MonoidalCategory
     DaggerMonoidalCategory
     SpacialCategory
@@ -353,6 +354,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         """ Sequential composition is the monoid product. """
         return cls.Equation(f.then(g), f.tensor(g))
 
+    @rule
+    def product[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
+        """ The product rule: the tensor of two elements that meet at a
+        colour, which is their composition :meth:`Category.cut`. """
+        return f.tensor(g)
+
     @classmethod
     def cast(cls, atoms) -> Self:
         """
@@ -668,13 +676,26 @@ Nat.canonical = Nat(2)
 instance, the least that is neither the unit nor a single wire. """
 
 
-class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
+class PremonoidalCategory[C0: ColouredMonoid, C1: PremonoidalCategory](
         Category[C0, C1]):
     """
-    A monoidal category is a :class:`Category` with a method :code:`tensor` for
-    both its objects and its morphisms.
+    A strict `premonoidal category
+    <https://ncatlab.org/nlab/show/premonoidal+category>`_ is a
+    :class:`Category` with a method :code:`tensor` for both its objects and
+    its morphisms, where whiskering an object on either side is a functor
+    and the tensor of two morphisms is the first whiskered then the second:
+    two morphisms side by side need not commute, which
+    :meth:`MonoidalCategory.bifunctoriality` adds.
 
     This base class also implements syntactic sugar :code:`@` for whiskering.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Ty, Box
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Box("f", x, y), Box("g", y, x)
+    >>> assert isinstance(f, PremonoidalCategory)
+    >>> assert f @ g == f @ y >> y @ g != x @ g >> f @ x
 
     A ``trace`` defined in a subclass, in the positional form
     ``trace(n, left)``, takes the keyword form ``trace(dom=, cod=, mem=)``
@@ -715,24 +736,13 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         return (
             other  # ty: ignore[invalid-return-type]
-            if isinstance(other, MonoidalCategory) else cls.id(other))
+            if isinstance(other, PremonoidalCategory) else cls.id(other))
 
     def __matmul__(self, other):
         return self.tensor(self.whisker(other))
 
     def __rmatmul__(self: C1, other):
         return self.whisker(other).tensor(self)
-
-    @axiom
-    def bifunctoriality[
-            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
-            V: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
-            k: Hom[C1, D, V]
-    ) -> Equation[Hom[C1, Tensor[A, C], Tensor[U, V]]]:
-        """ Bifunctoriality of the tensor, i.e. the interchange law. """
-        return cls.Equation(
-            f @ g >> h @ k, (f >> h) @ (g >> k))
 
     @axiom
     def tensor_unitality[X: Obj[C0], Y: Obj[C0]](
@@ -777,9 +787,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     ) -> Equation[Hom[C1, Tensor[A, C], Tensor[B, D]]]:
         """
         The tensor of two morphisms is the first whiskered by the domain of
-        the second, then the second whiskered by the codomain of the first:
-        with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`bifunctoriality` hold of :mod:`~discopy.monoidal`.
+        the second, then the second whiskered by the codomain of the first.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
@@ -789,6 +797,26 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """ The mix rule: the tensor of two morphisms. """
         return f.tensor(g)
+
+
+class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
+        PremonoidalCategory[C0, C1]):
+    """
+    A monoidal category is a :class:`PremonoidalCategory` whose tensor is a
+    functor of two arguments, i.e. where two morphisms side by side commute:
+    the interchange law, which holds of :mod:`~discopy.monoidal` up to
+    :meth:`~discopy.monoidal.Diagram.interchange` and not on the nose.
+    """
+    @axiom
+    def bifunctoriality[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
+            k: Hom[C1, D, V]
+    ) -> Equation[Hom[C1, Tensor[A, C], Tensor[U, V]]]:
+        """ Bifunctoriality of the tensor, i.e. the interchange law. """
+        return cls.Equation(
+            f @ g >> h @ k, (f >> h) @ (g >> k))
 
 
 class DaggerMonoidalCategory[C0: ColouredMonoid, C1: DaggerMonoidalCategory](
