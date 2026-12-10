@@ -385,7 +385,7 @@ class Sequent:
     def ports(self) -> list[Port]:
         "The ports of the words, given, then those of the goal, wanted."
         given = [
-            ports(word.cod)  # ty: ignore[invalid-argument-type]
+            ports(word.cod)
             for word in self.words]
         return sum(given, []) + ports(self.goal, False)
 
@@ -393,7 +393,7 @@ class Sequent:
     def offsets(self) -> list[int]:
         "The index of the first port of each word, then of the goal."
         return list(itertools.accumulate(
-            [len(ports(word.cod))  # ty: ignore[invalid-argument-type]
+            [len(ports(word.cod))
              for word in self.words], initial=0))
 
     @cached_property
@@ -582,7 +582,7 @@ class ProofNet(Testable):
         given = constants if words is None else words
         sequent = Sequent(
             given,  # ty: ignore[invalid-argument-type]
-            term.cod)  # ty: ignore[invalid-argument-type]
+            term.cod)
         unused, position = list(range(len(sequent.words))), []
         for constant in constants:
             match = [i for i in unused if sequent.words[i] == constant]
@@ -718,7 +718,7 @@ class ProofNet(Testable):
             sampler = closed.monoidal.Sampler(
                 TermBase, iter(choices), types, letters)
             term = sampler.term(cod, closed.monoidal.Constraints(extra=False))
-            return cls.from_term(term)  # ty: ignore[invalid-argument-type]
+            return cls.from_term(term)
         return st.builds(net, TermBase.shapes(**params), TermBase.namings())
 
     @axiom

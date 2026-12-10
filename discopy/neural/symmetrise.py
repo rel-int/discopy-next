@@ -141,7 +141,7 @@ def haar(dom: Dims, d: int, copies: int = 0) -> Box:
     noise = gaussian(dom, Dims(Dim(*shape)))
     return Box("haar", dom, Dims(Dim(*shape)),
                module=lambda x: gram_schmidt(
-                   noise.module(x)),  # ty: ignore[call-non-callable]
+                   noise.module(x)),
                vjp=noise.vjp)
 
 

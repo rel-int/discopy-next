@@ -1392,9 +1392,9 @@ class TracedCategory[
         # pylint: disable-next=no-member  # stated where there is a swap
         swap = cls.swap(x, x)
         return cls.Equation(
-            swap.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
+            swap.trace(mem=x, left=True),
             cls.id(x),
-            swap.trace(mem=x))  # ty: ignore[unknown-argument]
+            swap.trace(mem=x))
 
     @axiom
     def trace_vanishing[A: Obj[C0], B: Obj[C0]](

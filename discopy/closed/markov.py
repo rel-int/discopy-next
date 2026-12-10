@@ -833,7 +833,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             if constant not in constants:
                 constants.append(constant)
         return (strategy or self.Strategy)(budget)(
-            self, tuple(self.freevars)  # ty: ignore[invalid-argument-type]
+            self, tuple(self.freevars)
             + tuple(constants))
 
     def normal_form(self, budget: int | None = None,
@@ -1087,7 +1087,7 @@ class Tuple(Compound):
         cod = self.ob()
         if terms:
             product = self.ob.Product(
-                *[t.cod for t in terms])  # ty: ignore[invalid-argument-type]
+                *[t.cod for t in terms])
             cod = self.ob(product)
         super().__init__(dom, cod)
 
@@ -1616,7 +1616,7 @@ class BohmTree:
         for i, var in reversed(bound):
             binder = var.cod.Kappa if i == self.kappa else var.cod.Lambda
             result = binder(var, result)
-        return result  # ty: ignore[invalid-return-type]
+        return result
 
     def __repr__(self):
         kappa = "" if self.kappa is None else f", kappa={self.kappa}"
@@ -1673,13 +1673,13 @@ class Strategy:
                 scope.append(term.var)
                 term = term.body
         assert_isinstance(term, (Variable, Constant))
-        index = scope[::-1].index(term)  # ty: ignore[invalid-argument-type]
+        index = scope[::-1].index(term)
         head = len(scope) - 1 - index
         cod = term.cod
         for _ in spine:
             cod = cod.base
         return BohmTree(
-            cod,  # ty: ignore[invalid-argument-type]
+            cod,
             tuple(scope), head, self, tuple(reversed(spine)),
             kappa=kappa)
 

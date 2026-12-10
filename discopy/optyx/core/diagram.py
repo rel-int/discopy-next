@@ -283,7 +283,7 @@ class Ty(frobenius.Ty):
         from hypothesis import strategies as st
 
         if cls is not Ty:
-            return st.just(cls(1))  # ty: ignore[invalid-argument-type]
+            return st.just(cls(1))
         return st.sampled_from(("bit", "mode")).map(cls)
 
     @classmethod
