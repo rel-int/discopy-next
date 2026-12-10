@@ -12,4 +12,4 @@
 - [x] Rename discopy.scalar to discopy.rig, Scalar to Rig and RingScalar to Ring, with every reference
 - [x] Move CMonCategory, Rig and Ring out of discopy.abc into discopy.rig, the laws and Lean generation with them
 - [x] Record the rulings in the ADR
-- [ ] Merge Nat and Natural, or ask: they differ on @
+- [x] Merge Nat and Natural, or ask: they differ on @, filed as #1002
