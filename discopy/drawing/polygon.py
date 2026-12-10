@@ -97,6 +97,16 @@ class Polygons(NamedTuple):
         edges : The two vertices of each wire that is drawn.
         faces : The vertices around each region, in order, the outside
             first, the others each a regular polygon.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> polygons = to_polygons(square)
+    >>> polygons.labels, polygons.positions.round(2).tolist()
+    (('f', 'u', 'u', 'g'), [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     """
     labels: tuple[str, ...]
     positions: np.ndarray
@@ -162,6 +172,16 @@ def plane_graph(diagram) -> tuple:
     The plane graph of a closed diagram, its leaves removed: the name of the
     box at each vertex, the two vertices at the ends of each wire and the
     darts out of each vertex, in clockwise order.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> labels, ends, rotation = plane_graph(square)
+    >>> labels, ends
+    (('f', 'u', 'u', 'g'), ((0, 1), (1, 2), (2, 3), (3, 0), (0, 3)))
     """
     if diagram.dom or diagram.cod:
         raise NotImplementedError(messages.POLYGON_OPEN)
@@ -194,6 +214,18 @@ def regions(rotation: dict) -> list[list[Dart]]:
     The regions of a plane graph, as the darts around each: with the
     darts out of each vertex in clockwise order, the bounded regions go
     round anticlockwise and the outside clockwise.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> for face in regions(plane_graph(square)[2]):
+    ...     print(face)
+    [(0, 0), (1, 0), (2, 0), (4, 1)]
+    [(0, 1), (3, 1), (2, 1), (1, 1)]
+    [(3, 0), (4, 0)]
     """
     successor = {
         here: there for darts in rotation.values()
@@ -216,6 +248,16 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
     others are cycles of boxes glued along wires into a tree, and the
     vertices that are no corners: those with two wires, each shared by two
     of the others.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> _, ends, rotation = plane_graph(square)
+    >>> outer_region(regions(rotation), ends, rotation)
+    (0, set())
     """
     for outer in sorted(range(len(faces)), key=lambda i: -len(faces[i])):
         bounded = [face for i, face in enumerate(faces) if i != outer]
@@ -234,7 +276,19 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
 
 
 def sides(face: list[Dart], ends, inner: set[int]) -> list[list[Dart]]:
-    """ The sides of a region from its first dart, split at its corners. """
+    """
+    The sides of a region from its first dart, split at its corners.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> _, ends, rotation = plane_graph(square)
+    >>> sides(regions(rotation)[2], ends, set())
+    [[(3, 0)], [(4, 0)]]
+    """
     result, side = [], []
     for w, e in face:
         side.append((w, e))
@@ -250,6 +304,16 @@ def place(bounded, ends, inner: set[int], size: int) -> np.ndarray:
     regular polygon on the unit segment from the origin, and each other is
     the regular polygon on the other side of the side it shares with a
     region placed before it.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> _, ends, rotation = plane_graph(square)
+    >>> place(regions(rotation)[1:], ends, set(), 4).round(2).tolist()
+    [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
     """
     of_dart = {d: i for i, face in enumerate(bounded) for d in face}
     positions = np.zeros((size, 2))
@@ -287,6 +351,15 @@ def to_polygons(diagram) -> Polygons:
     Raises:
         NotImplementedError : When the diagram is open, or its regions but
             one are not cycles of boxes glued along wires into a tree.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box, Cup
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+    >>> square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    >>> to_polygons(square).faces
+    ((0, 1, 2, 3), (1, 0, 3, 2), (3, 0))
     """
     labels, ends, rotation = plane_graph(diagram)
     faces = regions(rotation)
