@@ -97,6 +97,15 @@ from discopy.utils import (
 CACHE: dict[type, list[tuple[cat.Functor, type]]] = {}
 
 
+def assert_exact(value: Any, cls: type) -> None:
+    """ Raise ``TypeError`` unless ``isinstance(value, cls)`` (without
+    stripping the subscript of a :class:`NamedGeneric` as
+    :func:`assert_isinstance` does). """
+    if not isinstance(value, cls):
+        raise TypeError(messages.TYPE_ERROR.format(
+            factory_name(cls), factory_name(type(value))))
+
+
 def assert_isindexing(indexing: Any) -> None:
     """
     Assert that ``indexing`` is a :class:`cat.Functor <discopy.cat.Functor>`
@@ -354,8 +363,8 @@ class Category[indexing](abc.Category, TestableGeneric):
     def __post_init__(self):
         if self.indexing is None:
             raise TypeError(messages.NO_INDEXING)
-        assert_isinstance(self.dom, self.ob)
-        assert_isinstance(self.cod, self.ob)
+        assert_exact(self.dom, self.ob)
+        assert_exact(self.cod, self.ob)
         assert_isinstance(self.base, self.indexing.dom)
         base_id = self.indexing.dom.id
         assert_iscomposable(base_id(self.dom.base), self.base)
@@ -369,7 +378,7 @@ class Category[indexing](abc.Category, TestableGeneric):
             fibre_cat = self.indexing(self.cod.base)
             dom_fibre = reindexed(self.dom.fibre)
             cod_fibre = self.cod.fibre
-        assert_isinstance(self.fibre, fibre_cat)
+        assert_exact(self.fibre, fibre_cat)
         assert_iscomposable(fibre_cat.id(dom_fibre), self.fibre)
         assert_iscomposable(self.fibre, fibre_cat.id(cod_fibre))
 
@@ -400,7 +409,7 @@ class Category[indexing](abc.Category, TestableGeneric):
         Parameters:
             dom : The object ``(c, x)``.
         """
-        assert_isinstance(dom, cls.ob)
+        assert_exact(dom, cls.ob)
         base = cls.indexing.dom.id(dom.base)
         fibre = cls.indexing(dom.base).id(dom.fibre)
         return cls(dom, dom, base, fibre)
@@ -414,7 +423,7 @@ class Category[indexing](abc.Category, TestableGeneric):
         Parameters:
             other : The arrow to compose with.
         """
-        assert_isinstance(other, type(self))
+        assert_exact(other, type(self))
         assert_iscomposable(self, other)
         base = self.base >> other.base
         if self.contravariant:
@@ -506,11 +515,17 @@ class Contravariant(Category):
         """ A strict contravariant indexing on the free category, plus the
         simple indexing (charts) and its fibrewise opposite (lenses) over
         integer matrices. """
-        # pylint: disable-next=import-outside-toplevel  # matrix imports op
-        from discopy.matrix import Matrix
+        return contravariant_checked_params()
 
-        I = simple(Matrix[int])
-        return (sample_indexings()[1], I, I >> opposite_mod.Op)
+
+@cache
+def contravariant_checked_params() -> tuple[cat.Functor, ...]:
+    """ Cached indexings enrolled for :class:`Contravariant`. """
+    # pylint: disable-next=import-outside-toplevel  # matrix imports op
+    from discopy.matrix import Matrix
+
+    I = simple(Matrix[int])
+    return (sample_indexings()[1], I, I >> opposite_mod.Op)
 
 
 def Grothendieck(indexing: cat.Functor, op: bool = False) -> type[Category]:
@@ -630,7 +645,7 @@ class Simple[category, context](abc.Category, TestableGeneric):
         Parameters:
             other : The fibre arrow to compose with.
         """
-        assert_isinstance(other, type(self))
+        assert_exact(other, type(self))
         assert_iscomposable(self, other)
         C, c = self.category, self.context
         inside = (C.copy(c) @ C.id(self.dom)
@@ -656,6 +671,7 @@ class Simple[category, context](abc.Category, TestableGeneric):
         return arrows()
 
 
+@cache
 def simple(category: type) -> cat.Functor:
     """
     The simple fibration indexing ``I : category^op -> Cat`` of a Markov
