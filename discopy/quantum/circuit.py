@@ -62,7 +62,7 @@ Examples
 >>> F = pregroup.Functor(ob, ar, cod=Circuit)
 >>> assert abs(F(sentence).eval().array) ** 2
 
->>> Circuit.Equation(F.box(sentence, name="F"), F(sentence)).draw(
+>>> Circuit.Equation(F[sentence], F(sentence)).draw(
 ...     doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg

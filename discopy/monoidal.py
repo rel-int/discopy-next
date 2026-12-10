@@ -2094,7 +2094,7 @@ instead.
         >>> X = Ty("X")
         >>> f = Box("f", X, X)
         >>> F = Functor(lambda x: x @ x, {f: f @ f})
-        >>> assert (X @ F.box(f) >> f @ X @ X).unfold()\\
+        >>> assert (X @ F[f] >> f @ X @ X).unfold()\\
         ...     == X @ f @ X >> X @ X @ f >> f @ X @ X
         >>> assert f.unfold() is f
         """
@@ -3741,7 +3741,7 @@ class Functor(cat.Functor):
     >>> assert F(f0 @ f1) == f1 @ f0
     >>> assert F(f0 >> f0[::-1]) == f1 >> f1[::-1]
     >>> source = f0 >> f0[::-1]
-    >>> Equation(F.box(source, name="F"), F(source)).draw(
+    >>> Equation(F[source], F(source)).draw(
     ...     doctest="docs/_static/monoidal/functor-example.svg")
 
     .. image:: /_static/monoidal/functor-example.svg

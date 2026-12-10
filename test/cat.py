@@ -803,6 +803,15 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
     '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
+    "peirce.alpha.DenialInequation":
+    'c((A := sys.modules["discopy.peirce.alpha"]).Denial.Box("p"), '
+    'A.Denial.Box("q"), name="law")',
+    "peirce.beta.{Copying,Deleting}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), is_dagger=True)',
+    "peirce.beta.{Iterating,Projecting}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
     "braided.Sliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
@@ -935,7 +944,9 @@ BROKEN = {
         "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchanging "
         "braided.{Sliding,Unbraid} "
         "rigid.Unsnake symmetric.Sliding interaction.Interaction "
-        "peirce.alpha.{DoubleCutting,Erasing,Inserting,Iterating} peirce.beta.Extending":
+        "peirce.alpha.{DoubleCutting,Erasing,Inserting,Iterating,"
+        "DenialInequation,DenialInequation?*} "
+        "peirce.beta.{Extending,Iterating,Copying,Deleting,Projecting}":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",

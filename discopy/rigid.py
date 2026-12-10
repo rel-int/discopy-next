@@ -1096,7 +1096,7 @@ class Functor(closed.monoidal.Functor):
     >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
     >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
 
-    >>> Equation(F.box(sentence, name="F"), F(sentence)).draw(
+    >>> Equation(F[sentence], F(sentence)).draw(
     ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
 
     .. image:: /_static/rigid/functor-example.svg

@@ -230,8 +230,8 @@ Diagram.foliation` of the context, as short as it can be.
         >>> layer = Layer(Interchanging(f, g).hole.bubble())
         >>> assert layer.frame(0) == layer.dom.to_drawing()
         """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.monoidal import Functor
+        # pylint: disable-next=import-outside-toplevel,redefined-outer-name
+        from discopy.monoidal import Functor  # monoidal imports this module
 
         def ar_map(box):
             if isinstance(box.data, Step):
@@ -526,42 +526,6 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         return result(
             tuple(result.Layer(layer.context.bubble(**params))
                   for layer in self.inside), dom, cod)
-
-    def expand(self, proof: Callable[[Step], Rewrite | None]) -> Rewrite:
-        """
-        The rewrite with the step of each layer of one hole replaced by its
-        ``proof``, when it has one: a lemma, a step that a 3-cell equates to
-        a rewrite of other steps, unfolded in its context, each layer of the
-        proof filling its hole in turn. It is the image of the rewrite under
-        the functor that sends a lemma to its proof and every other step to
-        itself.
-
-        Parameters:
-            proof : The rewrite a step stands for, ``None`` for a generator.
-
-        Example
-        -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> swap = Interchanging(f, g)
-        >>> twice = swap >> swap.dagger() >> swap
-        >>> step = swap.whisker(above=f @ X)
-        >>> expanded = step.expand(lambda s: twice if s == swap else None)
-        >>> assert len(expanded.inside) == 3
-        >>> assert (expanded.dom, expanded.cod) == (step.dom, step.cod)
-        """
-        layers = []
-        for layer in self.inside:
-            steps = layer.steps
-            lemma = proof(steps[0]) if len(steps) == 1 else None
-            if lemma is None:
-                layers.append(layer)
-                continue
-            layers += [self.Layer(Layer.fill_holes(
-                layer.context, lambda _, inner=inner: inner.context))
-                for inner in lemma.inside]
-        return self.ar(tuple(layers), self.dom, self.cod)
 
     def tensor(self, other: Rewrite | monoidal.Diagram) -> Rewrite:
         """
@@ -1073,7 +1037,7 @@ h: X -> X @ X instead.
         """
         instance = law.instance(*args)
         terms = instance.terms
-        Inequation.__init__(
+        self.root.__init__(
             self, *(terms[::-1] if is_dagger else terms), name=name,
             is_dagger=is_dagger)
         instance.with_up_to(self)
@@ -1091,7 +1055,7 @@ h: X -> X @ X instead.
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> F = Functor(lambda x: x, {f: g >> g})
-        >>> assert Diagram.Equation(F.box(f, name="F"), F(f))
+        >>> assert Diagram.Equation(F[f], F(f))
         """
         step = self.dagger() if self.is_dagger else self
         terms = [term.unfold() for term in step.terms]
@@ -1192,3 +1156,46 @@ class Equation[category](testable.Equation, Inequation):
 
 
 Rewrite.factory(Equation)
+
+
+class Functor(cat.Functor):
+    """
+    A functor on rewrites, the identity on diagrams: it sends each step
+    where its ``ar_map`` does, to a rewrite between the same diagrams, in
+    the context of the step, each layer of the image filling its hole in
+    turn, e.g. a derived step to its proof, see
+    :meth:`peirce.beta.Iterating.proof
+    <discopy.peirce.beta.Iterating.proof>`. A layer with several holes is
+    sent to itself.
+
+    Parameters:
+        ar_map : The rewrite of each step, the step itself if it is a
+            generator.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Interchanging, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> swap = Interchanging(f, g)
+    >>> twice = swap >> swap.dagger() >> swap
+    >>> F = Functor(ar_map=lambda step: twice if step == swap else step)
+    >>> rewrite = swap.whisker(above=f @ X)
+    >>> assert len(F(rewrite).inside) == 3
+    >>> assert (F(rewrite).dom, F(rewrite).cod) == (rewrite.dom, rewrite.cod)
+    """
+    def __init__(self, ar_map: Callable[[Step], Rewrite]):
+        super().__init__(ar_map=ar_map, dom=Rewrite, cod=Rewrite)
+
+    def __call__(self, other):
+        if not isinstance(other, Rewrite):
+            return other
+        layers = []
+        for layer in other.inside:
+            steps = layer.steps
+            image = self.ar_map[steps[0]] if len(steps) == 1 else steps[0]
+            layers += [layer] if image is steps[0] else [
+                other.Layer(Layer.fill_holes(
+                    layer.context, lambda _, inner=inner: inner.context))
+                for inner in image.inside]
+        return other.ar(tuple(layers), other.dom, other.cod)

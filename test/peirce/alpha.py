@@ -73,7 +73,7 @@ def test_cut_fields():
 
 
 def test_types_are_empty():
-    assert Ty() == Ty.id(white) and DenialTy() == DenialTy.id(black)
+    assert Ty() == Ty.id(white) and Denial.Ty() == Denial.Ty.id(black)
     for build in (lambda: Ty.id(black), lambda: Ty("x")):
         with raises(TypeError):
             build()
@@ -270,7 +270,7 @@ def test_deep_inference():
 def test_eliminate_double_cuts():
     for d in (~~~p, ~(p @ ~~(q @ ~~~~p)), ~~p @ ~~~~q, p @ q):
         proof = d.eliminate_double_cuts()
-        assert proof.cod.double_cut() is None
+        assert proof.cod.find_double_cut() is None
         assert all(isinstance(step, DoubleCutting)
                    for layer in proof.inside for step in layer.steps)
         for P, Q in product((False, True), repeat=2):
@@ -293,7 +293,7 @@ def test_modus_ponens_gif():
 def test_formula_has_no_double_cut():
     for formula in (P <= Q, Not(P) | Q, Not(P) <= Not(Q), (P <= Q) | P):
         diagram = formula.to_diagram()
-        assert diagram.double_cut() is None, formula
+        assert diagram.find_double_cut() is None, formula
         for a, b in product((False, True), repeat=2):
             M = Model(ar={"p": a, "q": b})
             assert formula.eval(M) == M(diagram)

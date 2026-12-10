@@ -719,7 +719,7 @@ class Arrow(
         >>> X = Ob("X")
         >>> f = Box("f", X, X)
         >>> F = Functor({X: X}, {f: f >> f})
-        >>> assert (f >> F.box(f, name="F")).unfold() == f >> f >> f
+        >>> assert (f >> F[f]).unfold() == f >> f >> f
         >>> assert f.unfold() is f
         """
         inside = [box.unfold() for box in self.inside]
@@ -1060,7 +1060,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         >>> X = Ob("X")
         >>> f = Box("f", X, X)
         >>> F = Functor({X: X}, {f: f >> f})
-        >>> assert F.box(f).bubble().unfold() == (f >> f).bubble()
+        >>> assert F[f].bubble().unfold() == (f >> f).bubble()
         """
         args = tuple(arg.unfold() for arg in self.args)
         if all(new is old for new, old in zip(args, self.args)):
@@ -1895,20 +1895,19 @@ which JSON cannot hold.
             result = result >> self(box)
         return result
 
-    def box(self, arrow: Arrow, name="") -> FunctorBox:
+    def __getitem__(self, arrow: Arrow) -> FunctorBox:
         """
-        The :class:`FunctorBox` of this functor around an arrow, a box of the
-        codomain category.
+        The :class:`FunctorBox` ``F[f]`` of this functor around an arrow, a
+        box of the codomain category.
 
         Parameters:
             arrow : The arrow inside the box.
-            name : The name of the functor, drawn on the box.
 
         >>> X = Ob("X")
         >>> F = Functor({X: X}, {})
-        >>> assert F.box(Arrow.id(X), name="F").unfold() == Arrow.id(X)
+        >>> assert F[Arrow.id(X)].unfold() == Arrow.id(X)
         """
-        return self.cod.FunctorBox(self, arrow, name=name)
+        return self.cod.FunctorBox(self, arrow)
 
     def image(self, box: Box) -> Arrow:
         """
@@ -2139,7 +2138,8 @@ class FunctorBox(Box):
     Parameters:
         functor : The functor ``F``.
         arg : The arrow ``f`` inside the box.
-        name : The name of the functor, drawn on the box.
+        name : The name of the functor, drawn on the box, ``"F"`` by
+            default.
         is_dagger : Whether the box is reversed.
 
     Example
@@ -2147,7 +2147,7 @@ class FunctorBox(Box):
     >>> X, Y = Ob("X"), Ob("Y")
     >>> f = Box("f", X, Y)
     >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
-    >>> box = F.box(f, name="F")
+    >>> box = F[f]
     >>> print(box, "|", box.dom, "->", box.cod, "|", box.unfold())
     F[f] | Y -> X | f[::-1]
     >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
@@ -2169,7 +2169,7 @@ class FunctorBox(Box):
     def __new__(cls, *_, **__):
         return object.__new__(cls)
 
-    def __init__(self, functor: Functor, arg: Arrow, *, name="",
+    def __init__(self, functor: Functor, arg: Arrow, *, name="F",
                  is_dagger=False):
         dom, cod = functor(arg.dom), functor(arg.cod)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
@@ -2200,7 +2200,7 @@ class FunctorBox(Box):
 
         >>> X = Ob("X")
         >>> F = Functor({X: X}, {})
-        >>> assert hash(F.box(Arrow.id(X))) == hash(F.box(Arrow.id(X)))
+        >>> assert hash(F[Arrow.id(X)]) == hash(F[Arrow.id(X)])
         """
         return hash((self.name, self.dom, self.cod, self.arg, self.is_dagger))
 

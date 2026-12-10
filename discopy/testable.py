@@ -230,9 +230,10 @@ class Inequation[T]:
     def __eq__(self, other):
         """
         Two equations are equal when they have the same type, terms,
-        symbols and name, and the same ``up_to``: a callable is the same
-        only if it is identical, as when both equations take it from their
-        type. Whether an equation holds is :meth:`__bool__`, not this.
+        symbols and name, and equal ``up_to``: a function is equal only to
+        itself, as when both equations take it from their type, a model of
+        :mod:`~discopy.peirce` to one that reads every name the same. Whether
+        an equation holds is :meth:`__bool__`, not this.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> x = Ob("x")
@@ -246,7 +247,7 @@ class Inequation[T]:
         """
         return type(self) is type(other) and self.terms == other.terms\
             and self.symbols == other.symbols and self.name == other.name\
-            and self.up_to is other.up_to
+            and self.up_to == other.up_to
 
     def __hash__(self):
         """

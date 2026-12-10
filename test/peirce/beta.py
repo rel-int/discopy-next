@@ -60,8 +60,9 @@ def test_axioms_reversed_fail():
     from discopy.testable import Inequation
     for region in (Assertion, Denial):
         instance = region.copy_naturality.canonical()
-        assert not all(Inequation(*map(Model(seed=seed), instance.terms[::-1]))
-                       for seed in range(9))
+        assert not all(Inequation(*map(
+            Model(seed=seed), (instance.cod, instance.dom)))
+            for seed in range(9))
 
 
 def test_rotated_cut():
@@ -122,7 +123,7 @@ def test_permutations_keep_colours():
     assert swapped.cod == x @ x and swapped == S >> Swap(x, x)
     assert model(swapped) == model(S >> Swap(x, x))
     assert Assertion.from_cospan(x, [0], [0, 0]) == Spider(1, 2, x)
-    y = DenialTy("y")
+    y = Denial.Ty("y")
     assert Denial.permutation([1, 0], [y, y]).cod == y @ y
 
 
@@ -149,10 +150,10 @@ def test_connectives_in_either_region():
 
 
 def test_black_spiders_on_any_boundary():
-    y = DenialTy("y")
+    y = Denial.Ty("y")
     model = Model(ob={"y": 2})
     assert Denial.copy(y @ y).cod == y @ y @ y @ y
-    assert Denial.copy(DenialTy()).dom == DenialTy()
+    assert Denial.copy(Denial.Ty()).dom == Denial.Ty()
     white_copy = Model(ob={"y": 2})(Denial.copy(y @ y).negative())
     assert model(Denial.copy(y @ y)) == white_copy.map(
         lambda v: not v, dtype=bool)
@@ -421,7 +422,7 @@ def test_double_cuts_of_formulas():
     X = Sort("X")
     P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
     clean = Forall(X)(lambda v: P(v) <= Q(v)).to_diagram()
-    assert clean.double_cut() is None
+    assert clean.find_double_cut() is None
     twice = Forall(X)(lambda v: ~~(P(v) <= Q(v))).to_diagram()
     proof = twice.eliminate_double_cuts()
     assert type(proof) is Rewrite and proof.cod == clean
@@ -442,22 +443,34 @@ def test_extend_is_sound():
 
 
 def test_lemmas():
+    """ Six of the eight iterations and both projections are proved, each
+    unfolded by the functor that sends a step to its proof into a rewrite of
+    axioms, sound step by step in seeded models. """
+    from discopy import rewrite
+
+    def unfold(step):
+        proof = getattr(step, "proof", None)
+        return step if proof is None else F(proof.cod)
+    F = rewrite.Functor(unfold)
     y = Ty("y")
     d, e = Box("d", x, y), Box("e", x, y)
     derived = 0
     for d_, e_ in ((d, e), (d.negative(), e.negative())):
-        for is_dagger in (False, True):
-            for target in (None, e_):
-                step = Iterating(d_, target, is_dagger=is_dagger)
-                proof = derivation(step)
-                if proof is None:
-                    continue
-                derived += 1
-                assert (proof.dom, proof.cod) == (step.dom, step.cod)
-                assert lemma(step).terms == (step, proof)
-                for seed in range(6):
-                    model = Model(seed=seed)
-                    for layer in proof.inside:
-                        assert model(layer.dom) <= model(layer.cod)
-    assert derived == 6
-    assert derivation(Iterating(d, e).dagger()) is None
+        steps = [Projecting(d_, e_)] + [
+            Iterating(d_, into, is_dagger=is_dagger)
+            for is_dagger in (False, True) for into in (None, e_)]
+        for step in steps:
+            if step.proof is None:
+                continue
+            derived += 1
+            assert step.proof.terms[0] == step
+            proof = F(step)
+            assert (proof.dom, proof.cod) == (step.dom, step.cod)
+            assert all(isinstance(layer.steps[0], (Copying, Deleting))
+                       or layer.steps[0].name in Diagram.axioms for layer in proof.inside)
+            for seed in range(6):
+                model = Model(seed=seed)
+                for layer in proof.inside:
+                    assert model(layer.dom) <= model(layer.cod)
+    assert derived == 8
+    assert Iterating(d, into=e).dagger().proof is None

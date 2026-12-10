@@ -32,7 +32,8 @@ environment bent round and shared:
 >>> double = frobenius.Functor(lambda x: x.double(), lambda f: f.double(),
 ...                            dom=Diagram, cod=diagram.Diagram)
 >>> loss = photonic.PhotonLoss(.5)
->>> diagram.Diagram.Equation(double.box(loss, name="double"), loss.double()
+>>> diagram.Diagram.Equation(diagram.Diagram.FunctorBox(
+...     double, loss, name="double"), loss.double()
 ...     ).draw(figsize=(10, 4), doctest="docs/_static/optyx/doubling.png")
 
 .. image:: /_static/optyx/doubling.png
