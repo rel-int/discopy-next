@@ -4,7 +4,7 @@
 
 PR 1 of 4 of the stack on #1030, the calculus: `amp/peirce-complete-theories`, `amp/peirce-complete-henkin` and `amp/peirce-complete-model` build on it.
 
-- [ ] Move the syntax to the paper's: generators on one wire in two colours, composition and tensor in two colours, the diagrams on n wires derived as in Table 1, with cut, dagger and linear adjoint as functions and the relational semantics
+- [WIP] @T-01a26044-f30c-2026-12-10 14:30 Move the syntax to the paper's: generators on one wire in two colours, composition and tensor in two colours, the diagrams on n wires derived as in Table 1, with cut, dagger and linear adjoint as functions and the relational semantics
 - [ ] Port the translations to and from formulae and every statement of Statements/Peirce.lean, keeping their meaning
 - [ ] State the calculus relative to a theory: the structural laws and the axioms of Fig. 9 at every arity, closed under mirror image and photographic negative, and prove it sound (Prop. 6.7, 7.2)
 - [ ] Tell the three threads above the names and the branch, open the draft pull request and ask the change of syntax on it
