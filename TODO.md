@@ -6,5 +6,5 @@
 >
 > 3. `changelog.d/amp-lamping.added.md:1` [P3] This fragment is one long run-on sentence that stacks many clauses, so the user-facing change is hard to pick out. Split it into two or three shorter sentences, each naming one addition.
 
-- [WIP] @T-d2821982-2026-12-11 18:30 `Rewriter.execute` lets a token exit after exactly `max_steps` agents: look for the boundary before rejecting the next agent, with a test that fails first
+- [x] `Rewriter.execute` lets a token exit after exactly `max_steps` agents: look for the boundary before rejecting the next agent, with a test that fails first
 - [ ] the changelog fragment in three sentences, one per addition, saying `readback` does not read a net of level fans alone (#1112)
