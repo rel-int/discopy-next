@@ -6,4 +6,4 @@
 
 - [x] Title module pages with their path after discopy in docs/_templates/module.rst
 - [ ] Check the sidebar, toctrees and architecture table links
-- [WIP] @T-515faec9-5915-4324-96b0-b68d13073435-2026-12-11 08:26 Compare docs build warnings against main
+- [x] Compare docs build warnings against main
