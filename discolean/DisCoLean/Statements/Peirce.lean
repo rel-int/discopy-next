@@ -302,6 +302,25 @@ theorem statement_substitution {k n : ℕ} {f : Diagram S k n} (hf : IsMap f)
     ∧ f ⨾ (discards .white n).neg ≋ (discards .white k).neg :=
   ⟨hf.comp_conj p q, hf.comp_false⟩
 
+/-- The renaming along a function of variables is the tuple of the variables
+it picks, a map, and renamings compose as their functions do. -/
+theorem statement_renamings {M N n : ℕ} (g : Fin N → Fin M) (f : Fin n → Fin N) (i : Fin n) :
+    (ren f : Diagram S N n) = tuple n (fun i => proj N (f i))
+    ∧ IsMap (ren f : Diagram S N n)
+    ∧ (ren f ⨾ proj n i : Diagram S N 1) ≋ proj N (f i)
+    ∧ (ren g ⨾ ren f : Diagram S M n) ≋ ren (g ∘ f) :=
+  ⟨rfl, IsMap.ren f, ren_proj f i, ren_comp g f⟩
+
+/-- The projections of a product, a pair of renamings, the identity and the
+copy are renamings. -/
+theorem statement_renamings_of {N n m : ℕ} (f : Fin n → Fin N) (g : Fin m → Fin N) :
+    (fst n m : Diagram S (n + m) n) ≋ ren (Fin.castAdd m)
+    ∧ (snd n m : Diagram S (n + m) m) ≋ ren (Fin.natAdd n)
+    ∧ (pair (ren f) (ren g) : Diagram S N (n + m)) ≋ ren (Fin.append f g)
+    ∧ (ren id : Diagram S n n) ≋ ids .white n
+    ∧ (copies .white n : Diagram S n (n + n)) ≋ ren (Fin.append id id) :=
+  ⟨fst_eqv_ren n m, snd_eqv_ren n m, pair_ren f g, ren_id n, copies_eqv_ren n⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
