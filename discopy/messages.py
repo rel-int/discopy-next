@@ -454,3 +454,12 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+
+NOT_IDEMPOTENT = "{} is not idempotent."
+NOT_SELF_ADJOINT = "{} is not its own dagger."
+NOT_ABSORBED = "{} is not absorbed by its domain and codomain."
+KAROUBI_COUNT = (
+    "{} is an idempotent, not a sequence of atoms to slice: only an "
+    "identity, i.e. an object of the category, splits into atoms.")
+NO_DAGGER_CATEGORY = "{} has no dagger."
+NOT_ENDO = "Expected an endomorphism, got {} instead."
