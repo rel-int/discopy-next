@@ -17,7 +17,10 @@ With both counits the conjunction of two relations is below each of them,
 
 `copies_fst_snd`: `n + m` wires are the product of `n` wires and `m`
 (Proposition 4.4 of Bonchi, Di Giorgio, Haydon and Sobociński,
-arXiv:2401.07055), by induction on `m` from `copies_init_last`.
+arXiv:2401.07055), by induction on `m` from `copies_init_last`. So a tensor
+is a pair, `tensor_eqv_pair`, a pair of maps has its two parts back,
+`pair_fst` and `pair_snd`, and a map into `n + m` wires is the pair of its
+two parts, `IsMap.eqv_pair_fst_snd`.
 -/
 
 namespace DisCoLean.Peirce.Beta
