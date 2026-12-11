@@ -2449,14 +2449,27 @@ class BraidedCategory[
     def atomic_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[X, Y], Tensor[Y, X]]:
-        """ The braid of two atoms. """
+        """
+        The braid of two atoms.
+
+        >>> from discopy.braided import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_braid(x, y) == Diagram.braid(x, y)
+        """
         return cls.braid(x, y)
 
     @rule
     def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
-        """ The inverse of the braid of two atoms. """
+        """
+        The inverse of the braid of two atoms.
+
+        >>> from discopy.braided import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_inverse_braid(x, y)\\
+        ...     == Diagram.braid(x, y).dagger()
+        """
         return cls.braid_inverse(x, y)
 
 
@@ -2519,13 +2532,24 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
 
     @rule
     def atomic_twist[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The twist of an atom. """
+        """
+        The twist of an atom.
+
+        >>> from discopy.balanced import Ty, Diagram
+        >>> assert Diagram.atomic_twist(Ty("x")) == Diagram.twist(Ty("x"))
+        """
         return cls.twist(x)
 
     @rule
     def atomic_inverse_twist[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The inverse of the twist of an atom. """
+        """
+        The inverse of the twist of an atom.
+
+        >>> from discopy.balanced import Ty, Diagram
+        >>> assert Diagram.atomic_inverse_twist(Ty("x"))\\
+        ...     == Diagram.twist(Ty("x")).dagger()
+        """
         return cls.twist(x).dagger()
 
 
@@ -2670,7 +2694,13 @@ class SymmetricCategory[
     def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
-        """ The inverse of the braid of two atoms, the swap the other way. """
+        """
+        The inverse of the braid of two atoms, the swap the other way.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_inverse_braid(x, y) == Diagram.swap(y, x)
+        """
         return cls.swap(y, x)
 
     @rule
