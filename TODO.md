@@ -31,5 +31,5 @@
 - [x] A typed eliminator `Rel.hom_induction` for `Cat.Arrow.Rel` and `Free.Rel`, and the laws of the extrinsic classes and `Normalising` restated on `Hom`s
 - [x] Retire the raw `Functor.apply_*` lemmas: `Formal.lift` and the reading back of `Coherence` on `Free.Hom`, through `Functor.map`
 - [x] Move the remaining lemmas onto `Hom`s: the diagram tensor and whisker lemmas, the reading back of `Coherence`, `Arrow.Rel.context`
-- [WIP] @T-6b0a3467-2026-12-11 15:06 Merge main's `abc.Precategory`: `PremonoidalCategory` extends it, the rules `whisker_left` and `whisker_right` type whiskering, `discopy.lean` compiles it over the category of its objects and the rigs of `discopy.rig`
+- [x] Merge main's `abc.Precategory`: `PremonoidalCategory` extends it, the rules `whisker_left` and `whisker_right` type whiskering, `discopy.lean` compiles it over the category of its objects and the rigs of `discopy.rig`
 
