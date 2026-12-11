@@ -231,7 +231,12 @@ class Box(cat.Box, Arrow):
 
     @property
     def premises(self) -> dict[str, Box]:
-        """ The box one time step before, which :attr:`rule` delays. """
+        """
+        The box one time step before, which :attr:`rule` delays.
+
+        >>> f = Box("f", "X", "Y")
+        >>> assert f.delay(2).premises == {"f": f.d}
+        """
         return {"f": self.delay(-1)}
 
     def delay(self, n_steps: int = 1) -> Box:
@@ -286,7 +291,11 @@ class Wait(Box):
 
     @property
     def premises(self) -> dict[str, Ob]:
-        """ The object waited on, see :attr:`rule`. """
+        """
+        The object waited on, see :attr:`rule`.
+
+        >>> assert Wait(Ob("X")).premises == {"x": Ob("X")}
+        """
         return {"x": self.arg}
 
     def __init__(self, arg: Ob, is_dagger: bool = False):

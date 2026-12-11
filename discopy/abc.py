@@ -1020,7 +1020,14 @@ class FeedbackCategory[
             cls, f: Hom[C1, Tensor[Delay[C1, M], Γ], Tensor[M, Δ]],
             dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
     ) -> Hom[C1, Γ, Δ]:
-        """ The feedback of a memory on the left. """
+        """
+        The feedback of a memory on the left.
+
+        >>> from discopy.feedback import Ty, Box, Diagram
+        >>> X, Y, M = map(Ty, "XYM")
+        >>> f = Box("f", M.d @ X, M @ Y)
+        >>> assert Diagram.feedback_left(f, X, Y, M) == f.feedback(left=True)
+        """
         return f.feedback(dom=dom, cod=cod, mem=mem, left=True)
 
     def split_memory(

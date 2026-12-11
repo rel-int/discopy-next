@@ -596,7 +596,13 @@ class Curry(Diagram.Box):
 
     @property
     def premises(self) -> dict:
-        """ The diagram curried and the exponent, see :attr:`rule`. """
+        """
+        The diagram curried and the exponent, see :attr:`rule`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().premises == {"f": f, "exponent": Y}
+        """
         dom, n = self.arg.dom, self.n
         return {"f": self.arg,
                 "exponent": dom[len(dom) - n:] if self.left else dom[:n]}

@@ -1223,12 +1223,28 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         """
         The inverse of the braid of two modules, the braid under of
         ``right`` and ``left``: its dagger is no intertwiner.
+
+        >>> from discopy.group import Cyclic
+        >>> D = Double(GroupAlgebra(Cyclic[2]))
+        >>> V = Representation[D].anyon(1, 1)
+        >>> braid, inverse = Intertwiner[D].braid, Intertwiner[D].braid_inverse
+        >>> identity = (braid(V, V) >> inverse(V, V)).eval(dtype=complex)
+        >>> assert identity.is_close(Id(V @ V).eval(dtype=complex))
         """
         return cls.braid(right, left, is_dagger=True)
 
     @classmethod
     def twist_inverse(cls, dom):
-        """ The inverse of the twist of a module, the action of :math:`v`. """
+        """
+        The inverse of the twist of a module, the action of :math:`v`.
+
+        >>> from discopy.group import Cyclic
+        >>> D = Double(GroupAlgebra(Cyclic[3]))
+        >>> V = Representation[D].anyon(1, np.exp(2j * np.pi / 3))
+        >>> twist, inverse = Intertwiner[D].twist, Intertwiner[D].twist_inverse
+        >>> assert (twist(V) >> inverse(V)).eval(dtype=complex).is_close(
+        ...     Id(V).eval(dtype=complex))
+        """
         return cls.twist(dom, is_dagger=True)
 
     @classmethod

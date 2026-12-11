@@ -183,7 +183,12 @@ class Timed(Box):
 
     @property
     def premises(self) -> dict:
-        """ The premises of the :attr:`rule`. """
+        """
+        The premises of the :attr:`rule`.
+
+        >>> ev = Eval(Ty("X") << Ty("Y"))
+        >>> assert ev.d.premises == {"f": ev}
+        """
         return {"f": self.delay(-1)} if self.time_step\
             else super().premises
 

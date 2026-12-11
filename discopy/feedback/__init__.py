@@ -726,6 +726,9 @@ class Box(monoidal.Box, Diagram):
         """
         The premises of the :attr:`rule`: those of its own, or else the box
         one time step before, which the category delays.
+
+        >>> f = Box("f", Ty("X"), Ty("X"))
+        >>> assert f.delay(2).premises == {"f": f.d}
         """
         if super().rule is not None:
             return super().premises  # ty: ignore[unresolved-attribute]
@@ -900,7 +903,14 @@ class Feedback(Box):
 
     @property
     def premises(self) -> dict:
-        """ The diagram fed back, its boundary and the memory. """
+        """
+        The diagram fed back, its boundary and the memory.
+
+        >>> X, Y, M = map(Ty, "XYM")
+        >>> f = Box("f", X @ M.d, Y @ M)
+        >>> assert f.feedback().premises == {
+        ...     "f": f, "dom": X, "cod": Y, "mem": M}
+        """
         return {"f": self.arg, "dom": self.dom, "cod": self.cod,
                 "mem": self.mem}
 
@@ -1214,7 +1224,11 @@ class Wait(Structural, Box):
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The type waited on, see :attr:`rule`. """
+        """
+        The type waited on, see :attr:`rule`.
+
+        >>> assert Wait(Ty("X")).premises == {"x": Ty("X")}
+        """
         return {"x": self.arg}
 
     def __init__(self, arg: Ty, is_dagger: bool = False):

@@ -3773,8 +3773,7 @@ class Plumbing:
 
     def fold(self, functor: cat.Functor):
         """ The image of the plumbing by a ``functor``, see above. """
-        rule = self.rule  # ty: ignore[unresolved-attribute]
-        if rule is None and functor.preserves(self.level):
+        if functor.rule(self) is None and functor.preserves(self.level):
             return self.unfold(functor)
         return super().fold(functor)  # ty: ignore[unresolved-attribute]
 
