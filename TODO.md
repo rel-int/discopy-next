@@ -10,4 +10,4 @@
 
 - [x] the swap, the copy and the discard are renamings; the model of a Henkin theory on the classes of its variables
 - [x] the truth lemma: a diagram reads in the model as what holds in the theory, Proposition 8.4
-- [WIP] @T-19385355-2026-12-11 17:44 restate in Statements/Peirce.lean, README row, changelog fragment
+- [x] restate in Statements/Peirce.lean, README row, changelog fragment
