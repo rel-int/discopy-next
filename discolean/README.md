@@ -117,6 +117,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Sum.lean`](DisCoLean/ZW/Sum.lean) | the sum of two controlled states is a controlled state (`Ctrl.plus`) |
 | [`DisCoLean/ZW/Natural.lean`](DisCoLean/ZW/Natural.lean) | the morphisms the merge is natural in (`MergeHom`), the swap among them; a swap of the first two wires of a controlled state |
 | [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) | the states in normal form are closed under a swap and under a label at any position; a generator needs its closure on the first wires only |
+| [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | towards the tensor of two controlled states: a morphism is `Additive` on the legs of `w`, the base case and the `\|0⟩` branch |
 | [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, `axiom`s there: six closures |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |

@@ -9,6 +9,12 @@ the name the thesis gives it, on top of those of a PROP: the diagrams are the
 arrows of a strict monoidal category, with a symmetry natural in every
 diagram.
 
+Two of them differ in form from the figures of the thesis. `rei1`, equation
+(5.3), stands for the axioms `frm` and `frm'` of Definition 5.3, which the
+thesis says it can replace, under the name of the list at the end of
+Section 5.2. And `m` is the mirror image of the transpose drawn in
+Definition 5.4, see `Diagram.m`.
+
 The axioms with no label are data, `Axiom`, with the two sides of each as
 diagrams over any ring: their soundness over the integers is a computation,
 which every ring inherits.

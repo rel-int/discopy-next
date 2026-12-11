@@ -90,7 +90,9 @@ def w : Diagram R 1 2 := not ⨾ (id 1 ⊗ w3) ⨾ (cap ⊗ id 2)
 /-- The counit `εw` of `w`, the effect `⟨0|`. -/
 def discardW : Diagram R 1 0 := w ⨾ cap
 
-/-- The multiplication `m`, the transpose of `w`, Definition 5.4. -/
+/-- The multiplication `m`, the transpose of `w`, Definition 5.4: the mirror
+image of the picture there, with the cup on the left and the caps on the
+right. -/
 def m : Diagram R 2 1 :=
   (cup ⊗ id 2) ⨾ (id 1 ⊗ w ⊗ id 2) ⨾ (id 2 ⊗ cap ⊗ id 1) ⨾ (id 1 ⊗ cap)
 
