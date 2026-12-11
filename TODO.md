@@ -6,5 +6,5 @@
 >
 > > changelog.d/amp-photonic-truncation.changed.md:4 [P2] The removals (`PhotonNumberPreservation`, the `Mode`/`Bit` classes, and their `from_tree`/`cast`) are listed under `changed`. Move that text to `changelog.d/amp-photonic-truncation.removed.md`, and add the `from_tree`/`cast` removal, since `isinstance` and `from_tree` callers break.
 
-- [WIP] @T-01a262af-2026-12-11 06:46 test_feed_forward.py:198 compare the box's own state before and after evaluation
+- [x] test_feed_forward.py:198 compare the box's own state before and after evaluation
 - [WIP] @T-01a262af-2026-12-11 06:46 changelog: move the removals to a removed fragment
