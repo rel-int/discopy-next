@@ -7,5 +7,5 @@
 > > 3. discopy/photonic/interaction.py:202 [P2] `from_wires` consumes `inputs` and `outputs` while computing `dom` and `cod`, then iterates them again to build edges. Generator arguments therefore lose their boundary wires; materialize both iterables before the first pass.
 
 - [WIP] @T-01a262af-2026-12-11 06:45 contextuality.py:293 reject a codomain wire no box writes with a ValueError
-- [ ] interaction.py:210 validate the box index in from_wires
+- [WIP] @T-01a262af-2026-12-11 06:45 interaction.py:210 validate the box index in from_wires
 - [ ] interaction.py:202 materialise inputs and outputs in from_wires
