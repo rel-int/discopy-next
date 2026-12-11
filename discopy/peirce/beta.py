@@ -212,8 +212,8 @@ one.
 Diagrams are a sound and complete axiomatisation of first-order logic
 ---------------------------------------------------------------------
 
-The sentence compiles from its parse to a statement of ``discolean/``, the
-Lean of DisCoPy, proved equivalent to completeness, which is not proved yet.
+The sentence compiles from its parse to a theorem of ``discolean/``, the
+Lean of DisCoPy: it is proved equivalent to completeness, which is proved.
 Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
 into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
 making *and* a word that coordinates two adjectives, written out here so that
@@ -267,9 +267,13 @@ Peirce.lean``, which defines each word: *diagrams* are the derivations of the
 laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
 empty one included, *sound* and *complete* say that a calculus derives only
 and all of it, and an *axiomatisation* of a logic derives what it does.
-``soundness`` proves that the derivations of NPR hold in every model, and
-``headline_iff_complete`` that, given it, ``Headline`` is completeness: a
-statement, not yet a theorem.
+``soundness`` proves that the derivations of NPR hold in every model,
+``headline_iff_complete`` that, given it, ``Headline`` is completeness, and
+``completeness`` that every inclusion that holds in every model is derived,
+with the model of a Henkin theory: ``headline`` is a theorem. The laws of the
+Lean are those of :data:`NPR` with two it does not have yet, ``converse_cup``
+and ``converse_cap``, a box sliding through a cup or a cap as its converse,
+without which completeness fails.
 
 The reading is not the one a logician writes in three places. *And* needs
 ``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
