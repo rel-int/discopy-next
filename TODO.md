@@ -4,5 +4,5 @@
 >
 > The Lean of this pull request indexes a bubble by a relation `r : S.Rel` between worlds, the agent a name: it models #1123 as it was at 879dce5, not as it is.
 
-- [WIP] @T-7830d379-2026-12-11 21:59 An accessibility relation takes agent wires: `S.agents r` of them, a bubble goes from the agents and the domain of its diagram to its codomain, a Kripke model relates a world and the agents to a world, and the translation, the agreement and completeness follow
+- [x] An accessibility relation takes agent wires: `S.agents r` of them, a bubble goes from the agents and the domain of its diagram to its codomain, a Kripke model relates a world and the agents to a world, and the translation, the agreement and completeness follow
 - [ ] The statements, the README rows, the changelog fragment and the description of the pull request say so
