@@ -54,6 +54,7 @@ def test_typed():
     negate = Typed(Function(lambda b: not b, object, object), boolean, boolean)
     assert Typed.Equation(to_bool >> negate >> negate, to_bool)
     assert not Typed.Equation(to_bool >> negate, to_bool)
+    assert to_str.inside(1.5) == "1.5" and to_str.cod == string
     pair = boolean.product(string)
     assert pair.idempotent((0, 0)) == (False, "0")
     function = string.exponential(boolean)
