@@ -34,6 +34,7 @@ from discopy import (
     para,
     lens,
     op,
+    grothendieck,
     neural,
     python,
     kleisli,

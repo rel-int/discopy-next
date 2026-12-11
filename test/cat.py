@@ -673,14 +673,14 @@ whose generators cannot be built from its objects.
 def box_classes():
     """
     Every class of box that the package defines, see #169, but for those of
-    :mod:`discopy.optyx`, vendored with constructors of its own.
+    :mod:`discopy.photonic`, vendored with constructors of its own.
     """
     import importlib
     import pkgutil
     import discopy
     classes = {}
     for info in pkgutil.walk_packages(discopy.__path__, "discopy."):
-        if info.name.startswith("discopy.optyx"):
+        if info.name.startswith("discopy.photonic"):
             continue
         try:
             module = importlib.import_module(info.name)
@@ -1252,3 +1252,31 @@ def test_legacy_Bubble_tree():
     tree = h.bubble().to_tree() | {"factory": "monoidal.Bubble"}
     del tree["name"]
     assert from_tree(tree) == h.bubble()
+
+
+def test_Functor_non_free_domain():
+    from discopy import linear, markov, matrix, python
+    M = matrix.Matrix[int]
+    F = Functor(lambda n: n @ matrix.Nat(1),
+                lambda m: m @ M.id(1), dom=M, cod=M)
+    assert F(matrix.Nat(2)) == matrix.Nat(3)
+    assert F(M.id(2)) == M.id(3)
+    assert Functor.id(M)(M.id(2)) == M.id(2)
+    assert Functor.id(python.Function)(python.Ty(int)) == python.Ty(int)
+    x, y = map(markov.Ty, "xy")
+    d = markov.Box("f", x, y) >> markov.Box("g", y, x)
+    assert Functor.id(markov.Diagram)(d) == d
+    a, b, c = map(linear.cat.Ob, "abc")
+    u, v = linear.cat.Box("u", a, b), linear.cat.Box("v", b, c)
+    seen = []
+    G = Functor(
+        lambda o: o, lambda box: (seen.append(box), box)[1],
+        dom=linear.cat.Arrow, cod=linear.cat.Arrow)
+    assert G(u >> v) == u >> v and seen == [u, v]
+    assert Functor(lambda o: o, lambda box: box, dom=Box)(Id(Ob("x")))\
+        == Id(Ob("x"))
+    with raises(TypeError):
+        F("not a matrix")
+    with raises(TypeError):
+        F(Id(Ob("x")))
+

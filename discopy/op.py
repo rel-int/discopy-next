@@ -88,10 +88,11 @@ import sys
 from dataclasses import dataclass
 from typing import overload
 
-from discopy import abc, cat, messages, monoidal, symmetric
+from discopy import abc, cat, messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, MonoidalCategory, SymmetricCategory)
-from discopy.testable import Serialisable, TestableGeneric
+from discopy.testable import (
+    Equation, Serialisable, TestableGeneric, quotient)
 from discopy.python import finset
 from discopy.utils import (
     assert_isinstance, classproperty, factory_name, get_origin, unbiased)
@@ -148,6 +149,23 @@ class Category[category](
         factory, category = map(
             factory_name, (get_origin(type(self)), self.category))
         return f"{factory}[{category}]({self.inside!r})"
+
+    @classmethod
+    def Equation(cls, *terms: Category) -> testable.Equation:
+        """
+        The equation of a law, compared up to the equation of the underlying
+        category.
+
+        Example
+        -------
+        >>> from discopy.python import Function
+        >>> f = Function(lambda x: x + 1, int, int)
+        >>> g = Function(lambda x: 1 + x, int, int)
+        >>> OpFn = Category[Function]
+        >>> assert OpFn.Equation(OpFn(f), OpFn(g))
+        """
+        return Equation(*terms, up_to=lambda arrow: (
+            arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
     def id(cls, dom=None) -> Category:
