@@ -231,6 +231,15 @@ class Diagram(beta.Diagram):
         return result if steps else result >> D.spiders(1, 0, world) @ typ
 
 
+def names(typ: beta.Ty) -> list[str]:
+    """
+    The names of the wires of a type, forgetting their colours and delays.
+
+    >>> assert names(Ty("x", "y")) == ["x", "y"] == names(beta.Ty("x", "y"))
+    """
+    return [wire.name for wire in typ.inside]
+
+
 def cast(typ: beta.Ty) -> beta.Ty:
     """
     The beta type with the wires of a type.
@@ -248,6 +257,12 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
     >>> x = Ty("x")
     >>> print(translate(Box("R", x, x), beta.Ty("W")))
     R
+
+    A rotation is the converse, its wires reversed, as wires are self-dual.
+
+    >>> y = Ty("y")
+    >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
+    W @ R[::-1] >> Spider(2, 0, W) @ x
     """
     D, dom, cod = beta.Diagram, cast(box.dom), cast(box.cod)
     if isinstance(box, alpha.Cut):
@@ -256,9 +271,13 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
-    if box.is_dagger:
-        return world @ translate(box.dagger(), world)[::-1]\
-            >> D.spiders(2, 0, world) @ cod
+    if box.is_dagger or box.z:
+        base = box.rotate(left=box.z > 0) if box.z else box.dagger()
+        step, typ = -1 if box.z else 1, cast(base.dom)
+        return world @ D.permutation(list(range(len(dom)))[::step], dom)\
+            >> world @ translate(base, world)[::-1]\
+            >> D.spiders(2, 0, world) @ typ\
+            >> D.permutation(list(range(len(typ)))[::step], typ)
     if isinstance(box, Pos):
         return box.access(world) @ cast(box.arg.dom)\
             >> Diagram.to_beta(box.arg)
@@ -299,6 +318,11 @@ class Modality(Box):
     >>> assert Bel(R).dom == A @ x and Bel(R).cod == x
     >>> assert Bel(R, agent=x).agent == x and Nec(R).agent == Ty()
     >>> assert Bel(R) != Des(R) and Bel(R)[::-1][::-1] == Bel(R)
+    >>> Bel(R, cod=Ty("y"))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: A modality keeps the wires of its arg, \
+got x -> x inside A @ x -> y.
     >>> Bel(R.negative(), dom=A @ x, cod=x)
     Traceback (most recent call last):
     ...
@@ -334,6 +358,13 @@ got black inside white.
             raise AxiomError(
                 "A modality keeps the colour of its region, "
                 f"got {arg.colour.name} inside {dom.dom.name}.")
+        source, target = (cod, dom) if params.get("is_dagger") else (dom, cod)
+        if not params.get("z", 0) and (
+                names(source)[len(source) - len(arg.dom):] != names(arg.dom)
+                or names(target) != names(arg.cod)):
+            raise AxiomError(
+                "A modality keeps the wires of its arg, got "
+                f"{arg.dom} -> {arg.cod} inside {source} -> {target}.")
         params.setdefault("drawing_name", self.mode)
         super().__init__(self.mode, dom, cod, args=(arg, ), **params)
 
@@ -418,7 +449,7 @@ got black inside white.
         >>> assert Bel(R).keywords() == {} and Nec(R).keywords() == {}
         >>> assert Bel(R, agent=Ty("x")).keywords() == {"agent": Ty("x")}
         >>> assert Bel(R, dom=A @ A @ Ty("x")).keywords() == {"agent": A @ A}
-        >>> assert Bel(R, cod=Ty("y")).keywords() == {"cod": Ty("y")}
+        >>> assert Bel(R, data=42).keywords() == {"data": 42}
         """
         kwargs = {} if self.agent == self.default_agent(self.arg)\
             else {"agent": self.agent}
