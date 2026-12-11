@@ -15,3 +15,4 @@ import DisCoLean.Peirce.Beta.Negation
 import DisCoLean.Peirce.Beta.Renamings
 import DisCoLean.Peirce.Beta.Tabulation
 import DisCoLean.Peirce.Beta.Henkin
+import DisCoLean.Peirce.Beta.TermModel
