@@ -5,3 +5,4 @@
 - [x] frobenius.Fusing: the step, its dagger and Fusing.at, with doctests
 - [x] Fusing.frame: the two spiders slide together along their shared wires, rendered and checked frame by frame
 - [ ] tests, EXAMPLES entry, changelog fragment, the checks of CONTRIBUTING.md
+- [ ] EyePopping (speciality, the eye or a spider with a self-loop) and LegCrossing (commutativity), each with a smooth animation, rendered and checked frame by frame
