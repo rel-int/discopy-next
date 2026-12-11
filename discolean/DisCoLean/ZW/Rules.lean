@@ -27,8 +27,12 @@ inductive Axiom : ℕ → ℕ → Type
   | swapSwap : Axiom 2 2
   /-- The left snake equation `adj_L` of the self-duality. -/
   | adj : Axiom 1 1
-  /-- The right snake equation `adj_R` of the self-duality; with `adj` these
-  are the two triangle identities of the self-dual wire, `CSDual`. -/
+  /-- The right snake equation `adj_R` of the self-duality. With `adj` (`adj_L`)
+  these are the two axioms of the PRO `SDual` of self-dualities,
+  arXiv:1709.08086 Definition 4.29, which `CSDual` and so `ZW_wire`
+  (Definition 5.3) contain: both are axioms of the thesis's calculus. The rule
+  figure at the end of Section 5.2 lists only `adj_L`, the other being implied
+  by `contains CSDual`. -/
   | adjR : Axiom 1 1
   /-- The cup is symmetric, `com^co`. -/
   | comCo : Axiom 0 2
