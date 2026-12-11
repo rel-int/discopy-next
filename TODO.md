@@ -28,4 +28,5 @@
 - [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
 - [ ] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly
 - [x] The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
+- [WIP] @T-6b0a3467-2026-12-11 11:54 A typed eliminator `Rel.hom_induction` for `Cat.Arrow.Rel` and `Free.Rel`, and the laws of the extrinsic classes and `Normalising` restated on `Hom`s
 
