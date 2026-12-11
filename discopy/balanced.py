@@ -644,6 +644,63 @@ def grow(dom: Drawing, cod: Drawing, t: float) -> Drawing:
     return result.resized(dom, cod, t)
 
 
+def pull(dom: Drawing, cod: Drawing, t: float, spin: float) -> Drawing:
+    """
+    The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, the dual
+    rail drawings of one ribbon, ``cod`` a twist: ``dom`` is pulled flat
+    onto the top of the twist, each node of a rail moving in a straight line
+    to the rail of the band on the same side of its ribbon, and its folds
+    flattening with it, while the twist grows out of
+    the bottom of ``dom`` and turns ``spin * t``, see
+    :meth:`~discopy.drawing.backend.Backend.draw_ribbon_turn`. The loops of
+    ``dom`` are pulled into the turn of the twist, e.g. in
+    :class:`~discopy.traced.balanced.Yanking`.
+
+    Parameters:
+        dom : The dual rail drawing at ``t = 0``.
+        cod : The dual rail drawing of a twist at ``t = 1``.
+        t : The fraction of the way, from ``0`` to ``1``.
+        spin : The turn of the twist at ``t = 1``.
+
+    Example
+    -------
+    >>> from math import pi
+    >>> X = Ty("X")
+    >>> wire, twist = (d.to_braided().to_drawing() for d in (Id(X), Twist(X)))
+    >>> assert pull(wire, twist, 0, 2 * pi) == wire
+    >>> middle = pull(wire, twist, .5, 2 * pi)
+    >>> middle.boxes[0].spin == pi
+    True
+    """
+    if t in (0, 1):
+        return cod if t else dom
+    n = len(dom.boxes)
+    composite = scaled(dom, 1 - t).then(
+        restyled(cod, {0: {"turn": 0, "spin": spin * t}}))
+    ports = sorted(cod.positions[node] for node in cod.box_dom_nodes)
+    left, right, top = ports[0].x, ports[-1].x, ports[0].y
+    bottom = sorted(dom.positions[node] for node in dom.cod_nodes)
+
+    def ends(node):
+        if node.kind in ("dom", "cod"):
+            return dom.positions[node], cod.positions[node]
+        if node.j < n:  # each rail onto the rail of the band on its side
+            wire = getattr(node, "x", None)
+            x = (left + right) / 2 if wire is None\
+                else left if wire.inside[0].cod is not None else right
+            return dom.positions[node], Point(x, top)
+        end = cod.positions[node.shift_j(-n)]
+        start = bottom[node.i] if "i" in node.data else Point(
+            sum(p.x for p in bottom) / len(bottom), bottom[0].y)
+        return start, end
+    result = composite.relabel_nodes(positions={
+        node: between(a, b, t)
+        for node in composite.nodes for a, b in [ends(node)]})
+    result.width = dom.width + t * (cod.width - dom.width)
+    result.height = dom.height + t * (cod.height - dom.height)
+    return result
+
+
 class Twisting[category](rewrite.Step):
     """
     A twist and its inverse grown out of a wire: the instance of

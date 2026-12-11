@@ -35,8 +35,10 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, monoidal, rewrite, traced
+from math import pi
+
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
-    Equation, grow)
+    DualRailStep, Equation, grow, pull)
 from discopy.cat import category, kappa_calculus
 from discopy.drawing import Drawing
 from discopy.utils import export
@@ -178,6 +180,32 @@ class Yanking[category](rewrite.Step):
         if self.is_dagger:
             return self.dagger().frame(1 - t)
         return grow(self.dom.to_drawing(), self.cod.to_drawing(), t)
+
+    def dual_rail_frame(self, t: float) -> Drawing:
+        """
+        The loop of the ribbon is pulled flat onto its band as the band turns
+        over a full circle below it, see :func:`~discopy.balanced.pull`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = DualRailStep(Yanking(Ty("X")))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> _ = (step >> step.dagger()).to_gif(
+        ...     tween=12, timestep=60, loop=True,
+        ...     doctest="docs/_static/traced/yanking-ribbon.gif")
+
+        .. image:: /_static/traced/yanking-ribbon.gif
+            :align: center
+        """
+        if self.is_dagger:
+            return self.dagger().dual_rail_frame(1 - t)
+        dom, cod = (side.to_braided().to_drawing()
+                    for side in (self.dom, self.cod))
+        return pull(dom, cod, t, (-1 if self.inverse else 1) * 2 * pi)
 
 
 export(__name__)

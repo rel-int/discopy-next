@@ -754,19 +754,20 @@ class Backend(ABC):
                         for i in (0, 1))), end_point])
         return result
 
-    def ribbon_strand(self, rails, middle, gap=0):
+    def ribbon_strand(self, rails, middle, gap=0, scale=1):
         """
         The two rails of a ribbon crossing the horizontal line at height
         ``middle``, as the pair of :meth:`offset_strand` on either side of
         the :meth:`braid_strand` of its centre, one pair for each span left
         by a non-zero ``gap`` around the crossing, so that the ribbon keeps
-        its width all the way across.
+        its width all the way across, ``scale`` times the gap between its
+        rails, e.g. a crossing shrinking to nothing.
         """
         (source0, target0), (source1, target1) = rails
         centre = self.braid_strand(
             Point(*lerp(source0, source1, .5)),
             Point(*lerp(target0, target1, .5)), middle)
-        half = (source1[0] - source0[0]) / 2
+        half = scale * (source1[0] - source0[0]) / 2
         spans = [(0, 1)] if not gap else [(0, 0.5 - gap), (0.5 + gap, 1)]
         return [(self.offset_strand(centre, half, t0, t1),
                  self.offset_strand(centre, -half, t0, t1))
@@ -1299,7 +1300,8 @@ class Backend(ABC):
         xs = [positions[Node("box_dom", i=i, j=j, x=box.dom[i])]
               for i in range(4)]
         end, ribbon = xs[0][1], box.dom.inside[0].ribbon
-        outer_depth, inner_depth = self.fold_depths(xs)
+        outer_depth, inner_depth = (  # a fold flattens as it shrinks
+            depth * box.scale for depth in self.fold_depths(xs))
         if ribbon is not None:  # Fill between the outer and the inner arc.
             self.fill_fold(
                 self.half_circle_beziers(
@@ -1323,7 +1325,8 @@ class Backend(ABC):
         xs = [positions[Node("box_cod", i=i, j=j, x=box.cod[i])]
               for i in range(4)]
         end, ribbon = xs[0][1], box.cod.inside[0].ribbon
-        outer_depth, inner_depth = self.fold_depths(xs)
+        outer_depth, inner_depth = (  # a fold flattens as it shrinks
+            depth * box.scale for depth in self.fold_depths(xs))
         if ribbon is not None:  # Fill between the outer and the inner arc.
             self.fill_fold(
                 self.half_circle_beziers(
@@ -1744,7 +1747,8 @@ class Backend(ABC):
         # The rails are parallel to the centre of their ribbon, not to each
         # other's strand, so the band keeps its width across the crossing.
         for (ribbon, color), gap in [(under, 0.2), (over, 0)]:
-            for first, second in self.ribbon_strand(ribbon, y_middle, gap):
+            for first, second in self.ribbon_strand(
+                    ribbon, y_middle, gap, box.scale):
                 if color is not None:
                     self.fill_strand_band(first, second, color)
                 for piece in first + second:

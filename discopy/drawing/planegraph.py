@@ -614,8 +614,10 @@ which to_drawing recomputes.
         """
         Reframe a dual rail drawing so its boundary box contains the cup and
         cap arcs, which fold past the layout, with a uniform ``margin`` on each
-        side. The input and output (identity) wires still run all the way to
-        the top and bottom borders, only the folds are held a ``margin`` away.
+        side, the folds and the reframing ``scale`` times as large for folds
+        of that ``scale``. The input and output (identity) wires still run
+        all the way to the top and bottom borders, only the folds are held a
+        ``margin`` away.
         Drawings without dual rail cups or caps (found by the
         ``draw_as_dual_rail_cup`` and ``draw_as_dual_rail_cap`` attributes)
         are left unchanged.
@@ -626,6 +628,8 @@ which to_drawing recomputes.
                  or getattr(node.box, "draw_as_dual_rail_cap", False)]
         if not folds:
             return self
+        # The frame goes with the folds as they shrink, e.g. in a rewrite.
+        scale = max(node.box.scale for node in folds)
         xs = [p.x for p in self.positions.values()]
         # The folds may bulge below the bottom (cups) or above the top (caps).
         left, right = min(xs), max(xs)
@@ -637,16 +641,17 @@ which to_drawing recomputes.
             ends = [self.positions[Node(kind, i=i, j=node.j, x=wires[i])]
                     for i in (0, 3)]
             radius, wire_y = abs(ends[1].x - ends[0].x) / 2, ends[0].y
-            depth = min(radius, RIBBON_FOLD_DEPTH)  # The fold is capped.
+            # The fold is capped, and flattens as it shrinks.
+            depth = min(radius, RIBBON_FOLD_DEPTH) * box.scale
             if box.dom:  # A cup folds downwards.
                 bottom = min(bottom, wire_y - depth)
             else:  # A cap folds upwards.
                 top = max(top, wire_y + depth)
         self.relabel_nodes(copy=False, positions={
-            n: p.shift(x=margin - left, y=margin - bottom)
+            n: p.shift(x=scale * (margin - left), y=scale * (margin - bottom))
             for n, p in self.positions.items()})
-        self.width = right - left + 2 * margin
-        self.height = top - bottom + 2 * margin
+        self.width += scale * (right - left + 2 * margin - self.width)
+        self.height += scale * (top - bottom + 2 * margin - self.height)
         # The identity wires run to the borders rather than stopping a margin
         # short, so that the diagram still composes along its inputs/outputs.
         for node in self.dom_nodes:
