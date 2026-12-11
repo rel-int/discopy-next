@@ -8,7 +8,7 @@ import Mathlib.CategoryTheory.Monoidal.Cartesian.Basic
 Scott's construction: in a cartesian closed category `C`, an object `U` whose
 functions `U ⟶[C] U` are a retract of it is a reflexive object, a model of the
 untyped λ-calculus. The idempotents on `U` are the objects of a full
-subcategory `Retracts R` of the Karoubi envelope of `C`, the types as retracts
+subcategory `Retracts U` of the Karoubi envelope of `C`, the types as retracts
 of the untyped universe, and it is cartesian closed: its products are pairs
 encoded in `U` and its exponentials functions encoded in `U`, both coerced by
 the idempotents. The pairs come from the functions, by Church's encoding.
