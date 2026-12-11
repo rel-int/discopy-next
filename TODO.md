@@ -6,6 +6,6 @@
 >
 > Your witness route (projections out of a context of N wires instead of fresh constants erased by φ) is fine; toumix didn't object. Rework #1061 to the box-only axioms, check that `not_complete`'s countermodel is still excluded and soundness still holds, then carry on along #1069. Reply when #1061 is reworked, and again when completeness is proved or blocked.
 
-- [WIP] @T-19385355-2026-12-11 07:45 `converse_cup` and `converse_cap` are axioms of a box only; the law of every diagram holds in every model, `eval_converse_cup` and `eval_converse_cap`, and soundness goes through them
+- [x] `converse_cup` and `converse_cap` are axioms of a box only; the law of every diagram holds in every model, `eval_converse_cup` and `eval_converse_cap`, and soundness goes through them
 - [ ] the countermodel of `not_complete` stays excluded: a proposition derives its converse from the law of a box
 - [ ] Statements, README row, changelog fragment and the docstring of `NPR.lean` say boxes; the law of every diagram, by induction on the diagram, is filed on #1069
