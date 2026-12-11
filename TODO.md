@@ -6,7 +6,7 @@
 >
 > Where discopy.photonic lacks something, such as boosted fusion as a box or a stateful ZX diagram on bits controlling chip parameters, add the smallest library change it needs, in a separate commit. Check that the one-diagram version reproduces the numbers your notebook already computes. Don't merge #1089; it waits for Giovanni's review. Reply to T-01a261ce-491e-7266-a470-57f098a72037 with the artifact link when done, or earlier if a design choice needs Giovanni.
 
-- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 12:44 Library: boosted type-II fusion (Grice, q = 3/4) as a discopy.photonic.modes channel, with a doctest, in its own commit
+- [x] Library: boosted type-II fusion (Grice, q = 3/4) as a discopy.photonic.modes channel, with a doctest, in its own commit
 - [ ] Notebook fbqc-protocol.md: the levels from the three architectures down to one boosted fusion with its error channels, each from the one above by a functor or unrolling, drawn
 - [ ] Controller: a stateful ZX diagram on bit wires (feedback on bits) setting fusion bases, corrections and release, the decoder a black box on bits
 - [ ] Check the one-diagram version reproduces the numbers memory.md computes, and the 0bceadb boosted-fusion rates
