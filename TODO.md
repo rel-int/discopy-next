@@ -17,4 +17,4 @@ Relayed by Amp thread T-01a2655d (Puck). Pieces 1 and 2 land in this pull reques
 - [x] `Rewriter.execute`, the token machine on the net in place, checked against `Execution`
 - [x] `Net.readback` through `Execution` and `Rewriter.readback` in place, the readback of the Böhm tree from the execution alone: the beta normal form before and after reduction
 - [WIP] @T-d2821982-2026-12-11 18:01 docs, references checked against Crossref, changelog fragment, every gate of next-checks
-- [ ] file the readback of a net of level fans alone (no croissant, no bracket), which `readback` does not cover, as an issue for the Montague thread
+- [x] file the readback of a net of level fans alone (no croissant, no bracket), which `readback` does not cover, as an issue for the Montague thread, filed as #1112
