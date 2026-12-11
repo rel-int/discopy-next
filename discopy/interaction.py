@@ -53,6 +53,7 @@ Summary
         :toctree:
 
         Int
+        boxing
         kind
         commute
         combinators
@@ -1783,6 +1784,104 @@ abstraction, got closed.copydiscard.Tuple instead.
                 (root, )), (wire, ) * next(spiders))
         return cast(Net, graph.to_diagram())
 
+    @classmethod
+    def abstract(cls, term: terms.Term, levels: dict | None = None) -> Net:
+        """
+        The net of a lambda term for the abstract algorithm, i.e. its
+        :meth:`sharing` graph with no croissant and no bracket: abstractions
+        and applications with no level, and each fan that contracts a
+        variable at the level ``levels`` gives it, ``0`` by default, e.g. the
+        box depth of its binder in a typing in elementary affine logic
+        :cite:p:`CoppolaMartini06`. Under :func:`lamping` it reduces as the
+        abstract algorithm, which is correct when the levels come from such
+        a typing, and :meth:`to_sharing` reads it back.
+
+        Parameters:
+            term : The lambda term.
+            levels : The level of the fans of each bound variable.
+
+        Example
+        -------
+        >>> X = terms.Ty("X")
+        >>> f, x = terms.Variable("f", X >> X), terms.Variable("x", X)
+        >>> two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+        >>> assert sorted((box.name, box.data) for box in Net.abstract(
+        ...     two, {f: 1}).boxes if isinstance(box, Agent)) == [
+        ...     ("@", None), ("@", None), ("δ", 1), ("λ", None), ("λ", None)]
+        """
+        levels = levels or {}
+        wire = compact.Ty(frobenius.Wire("x"))
+        boxes: list[Agent] = []
+        box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
+        spiders = count()
+
+        def agent(name: str, auxiliary: tuple, level: int | None = None,
+                  principal: int | None = None) -> int:
+            principal = next(spiders) if principal is None else principal
+            boxes.append(
+                Agent(name, wire ** len(auxiliary), wire, data=level))
+            box_wires.append((auxiliary, (principal, )))
+            return principal
+
+        def encode(term: terms.Term) -> tuple[int, dict]:
+            if isinstance(term, (terms.Variable, terms.Constant)):
+                root = next(spiders)
+                return root, {term: root}
+            if isinstance(term, terms.Lambda):
+                body, ports = encode(term.body)
+                var = ports.pop(term.var) if term.var in ports\
+                    else agent("ε", ())
+                return agent("λ", (body, var)), ports
+            if not isinstance(term, terms.Application):
+                raise TypeError(messages.NOT_A_LAMBDA_TERM.format(
+                    factory_name(type(term))))
+            (function, ports), (argument, inner) = map(
+                encode, (term.function, term.argument))
+            root = next(spiders)
+            agent("@", (root, argument), principal=function)
+            for var, port in inner.items():
+                ports[var] = agent("δ", (ports[var], port), levels.get(
+                    var, 0)) if var in ports else port
+            return root, ports
+        root, ports = encode(term)
+        variables = dict.fromkeys(term.freevars + term.constants)
+        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            wire ** len(variables), wire, tuple(boxes), (
+                tuple(ports[var] for var in variables), tuple(box_wires),
+                (root, )), (wire, ) * next(spiders))
+        return cast(Net, graph.to_diagram())
+
+    def to_sharing(self) -> Net:
+        """
+        The :meth:`sharing` graph of a net of abstractions, applications,
+        erasers and fans with a level each, e.g. a net from :meth:`abstract`
+        reduced by the abstract algorithm: croissants and brackets added, so
+        that its :meth:`readback` is the term the net computes, see
+        :func:`boxing`.
+
+        Example
+        -------
+        Each of two quantifiers applies the same predicate to the variable
+        it binds. The abstract algorithm shares the predicate's body between
+        them, with a fan on its result, i.e. on a truth value, and one that
+        unshares the variable: no term has that shape, and its sharing graph
+        reads back the beta normal form all the same.
+
+        >>> U = terms.Ty(terms.Unitype())
+        >>> every, some, both, sleeps = (terms.Variable(name, U)
+        ...     for name in ("every", "some", "both", "sleeps"))
+        >>> P, x, y = (terms.Variable(name, U) for name in "Pxy")
+        >>> term = terms.Lambda(P, both(every(terms.Lambda(x, P(x))))(
+        ...     some(terms.Lambda(y, P(y)))))(terms.Lambda(x, sleeps(x)))
+        >>> reduced = Net.abstract(term).reduce(lamping)
+        >>> assert ("δ", 0) in [(box.name, box.data) for box in reduced.boxes
+        ...     if isinstance(box, Agent)]
+        >>> shared = Rewriter(reduced.to_sharing().to_hypergraph())
+        >>> print(shared.readback(*term.freevars))
+        both(every(U(lambda x0: sleeps(x0))))(some(U(lambda x0: sleeps(x0))))
+        """
+        return cast(Net, boxing(self.to_hypergraph()).to_diagram())
+
     def readback(self, *variables: terms.Variable | terms.Constant,
                  cod: terms.Ty | None = None,
                  max_lambdas: int | None = None) -> terms.Term:
@@ -2066,6 +2165,263 @@ An interaction system :cite:p:`Lafont97`: a function from a pair of agents
 net ``X -> Y`` that rewrites their active pair ``alpha >> beta.dagger()``,
 or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
+
+
+def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
+    """
+    The sharing graph of a net of abstractions ``λ``, applications ``@``,
+    erasers ``ε`` and fans ``δ`` with a level each, e.g. one that
+    :meth:`Net.abstract` builds and the abstract algorithm reduces, from
+    the hypergraph of the net to that of its sharing graph, whose
+    :func:`readback` is the term the net computes, see
+    :meth:`Net.to_sharing`.
+
+    Levels are those of :meth:`Net.sharing`, by call by name: the argument
+    of an application one box up. A variable gets a croissant at each
+    occurrence and a bracket at each box border on its way to its binder.
+    A fan that shares a value is a let: the value goes one box up, at the
+    level where its uses part, with a croissant and brackets at each use.
+    A fan that unshares a variable inside such a value undoes the chain of
+    the use it leaves by, when its level is that of the let; a let of
+    another level gets a fan of its own there, as the commutation of fans
+    of different levels would have made it.
+
+    Parameters:
+        graph : The hypergraph of the net, from its free variables and
+            constants to its root.
+
+    Raises:
+        ValueError : When the net is not one of a term reduced by the
+            abstract algorithm, e.g. a fan unshares no let around it.
+
+    Example
+    -------
+    >>> U = terms.Ty(terms.Unitype())
+    >>> f, x = terms.Variable("f", U), terms.Variable("x", U)
+    >>> graph = boxing(Net.abstract(terms.Lambda(x, f(x)(x))).to_hypergraph())
+    >>> assert sorted(box.name for box in graph.boxes) == [
+    ...     "@", "@", "bracket", "croissant", "croissant", "croissant",
+    ...     "δ", "λ"]
+    """
+    # pylint: disable=too-many-locals,too-many-statements
+    wire = compact.Ty(frobenius.Wire("x"))
+    nodes, at = [], {}
+    for j, (box, (dom, cod)) in enumerate(zip(graph.boxes, graph.box_wires)):
+        p, aux = (dom[0], cod) if box.is_dagger else (cod[0], dom)
+        nodes.append((box.name, box.data, len(aux)))
+        at.setdefault(p, []).append((j, "p"))
+        for i, s in enumerate(aux):
+            at.setdefault(s, []).append((j, i))
+    for side, wires in (("dom", graph.dom_wires), ("cod", graph.cod_wires)):
+        for i, s in enumerate(wires):
+            at.setdefault(s, []).append((side, i))
+    peer = {}
+    for a, b in at.values():
+        peer[a], peer[b] = b, a
+    n_dom = len(graph.dom_wires)
+
+    def name(j):
+        return nodes[j][0]
+
+    def node(e):
+        return isinstance(e[0], int)
+
+    def common(routes):
+        prefix = routes[0]
+        for route in routes[1:]:
+            k = 0
+            while k < min(len(prefix), len(route)) and prefix[k] == route[k]:
+                k += 1
+            prefix = prefix[:k]
+        return prefix
+
+    binders = [("dom", i) for i in range(n_dom)] + [
+        (j, 1) for j in range(len(nodes)) if name(j) == "λ"]
+    varfans: set[int] = set()
+
+    def mark(producer):
+        j, port = peer[producer]
+        if node((j, port)) and name(j) == "δ" and port == "p":
+            varfans.add(j)
+            mark((j, 0))
+            mark((j, 1))
+    for b in binders:
+        mark(b)
+
+    def is_variable(P):
+        return P[0] == "dom" or (name(P[0]) == "λ" and P[1] == 1)\
+            or (P[0] in varfans and P[1] != "p")
+
+    level: dict = {}
+    lets_of: dict = {}
+    uses: dict = {}
+    occurrences: dict = {}
+    use_leaf: dict = {}
+    context: dict = {("cod", 0): (0, (), ())}
+    todo = [("cod", 0)]
+
+    def is_merge(P):
+        return node(P) and name(P[0]) == "δ" and P[1] == "p"\
+            and P[0] not in varfans and P[0] not in uses
+
+    def lower(j, ctx, lets):
+        if j in level and level[j] <= ctx:
+            return False
+        level[j], lets_of[j] = ctx, lets
+        return True
+
+    def visit(e, ctx, lets, route):
+        context[e] = (ctx, lets, route)
+        todo.append(e)
+    while todo:
+        e = todo.pop()
+        ctx, lets, route = context[e]
+        j, port = P = peer[e]
+        if is_variable(P) or is_merge(P):
+            occurrences[e] = (ctx, lets)
+        elif name(j) == "ε":
+            continue
+        elif name(j) == "δ":
+            use_leaf[e] = ctx
+            uses.setdefault(j, {})[e] = (route, lets)
+            prefix = common([r for r, _ in uses[j].values()])
+            outer = common([ls for _, ls in uses[j].values()])
+            if lower(j, sum(step[-1] for step in prefix), outer):
+                visit((j, "p"), level[j] + 1, outer + (j, ),
+                      prefix + (("let", j, 1), ))
+        elif name(j) == "λ" and port == "p":
+            if lower(j, ctx, lets):
+                visit((j, 0), ctx, lets, route)
+        elif name(j) == "@" and port == 0:
+            if lower(j, ctx, lets):
+                visit((j, "p"), ctx, lets, route + (("@", j, 0), ))
+                visit((j, 1), ctx + 1, lets, route + (("@", j, 1), ))
+        else:
+            raise ValueError(messages.NOT_ABSTRACT.format(name(j), port))
+
+    boxes: list[Agent] = []
+    links: list[tuple] = []
+
+    def agent(kind_: str, arity: int, data) -> int:
+        boxes.append(Agent(kind_, wire ** arity, wire, data=data))
+        return len(boxes) - 1
+    merges = {j for j in range(len(nodes)) if name(j) == "δ"
+              and j not in varfans and j not in uses}
+    index = {j: agent(name(j), nodes[j][2], level.get(j))
+             for j in range(len(nodes))
+             if j not in merges and j not in varfans}
+
+    def end(e):
+        return (index[e[0]], e[1]) if node(e) else e
+
+    def climb(here, high, low, croissant):
+        if high < low:
+            raise ValueError(messages.NOT_ABSTRACT.format("variable", high))
+        if croissant:
+            k = agent("croissant", 1, high)
+            links.append((here, (k, 0)))
+            here = (k, "p")
+        for i in range(high - 1, low - 1, -1):
+            k = agent("bracket", 1, i)
+            links.append((here, (k, 0)))
+            here = (k, "p")
+        return here
+
+    def binder_lets(P):
+        while P[0] in varfans:
+            P = peer[P[0], "p"]
+        return () if P[0] == "dom" else lets_of[P[0]]
+
+    def undo(here, let, i):
+        use = peer[let, i]
+        m, c = level[let], use_leaf[use]
+        for k in range(m, c):
+            b = agent("bracket", 1, k)
+            links.append((here, (b, "p")))
+            here = (b, 0)
+        b = agent("croissant", 1, c)
+        links.append((here, (b, "p")))
+        return (b, 0), c, context[use][1]
+
+    pending: dict = {}
+
+    def resolve(here, occ, lets, P):
+        if is_merge(P):
+            if not any(nodes[let][1] == nodes[P[0]][1] for let in lets):
+                raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
+            inner, partner = lets[-1], nodes[lets[-1]][1] == nodes[P[0]][1]
+        else:
+            inner = next((let for let in reversed(lets)
+                          if let not in binder_lets(P)), None)
+            if inner is None:
+                pending.setdefault(P, []).append(("leaf", here, occ))
+                return
+            partner = False
+        m = level[inner]
+        fan = agent("δ", 2, m)
+        links.append((here, (fan, "p")))
+        for i in (0, 1):
+            tail, use, outer = undo((fan, i), inner, i)
+            resolve(tail, use + occ - m - 1, outer,
+                    peer[P[0], i] if partner else P)
+    for e, (ctx, lets) in occurrences.items():
+        resolve(end(e), ctx, lets, peer[e])
+
+    def tree(P):
+        c = peer[P]
+        if node(c) and c[0] in varfans and c[1] == "p":
+            subs = [tree((c[0], 0)), tree((c[0], 1))]
+            return ("fan", subs, min(
+                (x[-1] for x in subs if x[-1] is not None), default=None))
+        leaves = pending.get(P)
+        if not leaves:
+            return ("plain", c, None)
+        while len(leaves) > 1:
+            a, b = leaves.pop(), leaves.pop()
+            leaves.append(("fan", [a, b], min(a[-1], b[-1])))
+        return leaves[0]
+
+    def emit(P, sub, low):
+        if sub[0] == "plain":
+            links.append((end(sub[1]), P))
+            return
+        if sub[0] == "leaf":
+            here = climb(sub[1], sub[2], low, True)
+        else:
+            high = low if sub[2] is None else sub[2]
+            fan = agent("δ", 2, high)
+            for i, s in enumerate(sub[1]):
+                emit((fan, i), s, high)
+            here = climb((fan, "p"), high, low, False)
+        links.append((here, P))
+    for P in binders:
+        low = 0 if P[0] == "dom" else level.get(P[0])
+        if low is None:
+            raise ValueError(messages.NOT_ABSTRACT.format("λ", "p"))
+        emit(end(P), tree(P), low)
+    for j, us in uses.items():
+        for use in us:
+            here = climb(end(use), use_leaf[use], level[j], True)
+            links.append((here, end(peer[use])))
+    done = set(occurrences) | set(use_leaf) | set(binders)
+    done |= {(j, port) for j in varfans | merges for port in ("p", 0, 1)}
+    done |= {peer[e] for e in list(done)}
+    seen = set()
+    for a, b in peer.items():
+        if a in done or (b, a) in seen:
+            continue
+        seen.add((a, b))
+        links.append((end(a), end(b)))
+    wires = {}
+    for spider, (a, b) in enumerate(links):
+        wires[a] = wires[b] = spider
+    return hypergraph.Hypergraph[Net](
+        wire ** n_dom, wire ** len(graph.cod_wires), tuple(boxes), (
+            tuple(wires["dom", i] for i in range(n_dom)),
+            tuple((tuple(wires[k, i] for i in range(len(box.dom))),
+                   (wires[k, "p"], )) for k, box in enumerate(boxes)),
+            tuple(wires["cod", i] for i in range(len(graph.cod_wires)))),
+        (wire, ) * len(links))
 
 
 def kind(agent: Agent) -> tuple:
