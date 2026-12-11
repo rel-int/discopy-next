@@ -19,6 +19,9 @@ move: every step goes through maps.
 * `merges_eqv_guard`: the merge of `n` wires is a projection guarded by the
   cup, and `le_cups`: a predicate under which the projections agree is in the
   cup, so that the cup is the greatest such predicate.
+* `guard_comp_le_iff`: two maps agree under a predicate exactly when it is in
+  their equality, `pair f g ⨾ cups n`, and they agree one way exactly when
+  they do the other, `guard_comp_le_comm`.
 -/
 
 namespace DisCoLean.Peirce.Beta
@@ -234,5 +237,155 @@ theorem leibniz : ∀ n : ℕ,
     have ih : guard (cups .white n) ⨾ fst n n ≲ (snd n n : Diagram S (n + n) n) := leibniz n
     exact (comp_le_pair _ (IsMap.fst (n + 1) (n + 1)) (leibniz_comp ih (IsMap.init n))
       (leibniz_comp leibniz_one (IsMap.last n))).trans (IsMap.snd (n + 1) (n + 1)).eqv_pair.2
+
+/-! ## The cup is symmetric -/
+
+/-- A pair, then its first part, is in the first relation. -/
+theorem pair_fst_le {k n m} (a : Diagram S k n) (b : Diagram S k m) : pair a b ⨾ fst n m ≲ a :=
+  calc pair a b ⨾ fst n m ≲ copies .white k ⨾ ((a ⊗ b) ⨾ fst n m) := .equation (.comp_assoc ..)
+    _ ≲ copies .white k ⨾ (fst k k ⨾ a) := .comp_right .white _ (tensor_fst_le a b)
+    _ ≲ (copies .white k ⨾ fst k k) ⨾ a := .equation_symm (.comp_assoc ..)
+    _ ≲ ids .white k ⨾ a := .comp_left .white (copies_discards k).1 _
+    _ ≲ a := .equation (.id_left a)
+
+/-- A pair, then its second part, is in the second relation. -/
+theorem pair_snd_le {k n m} (a : Diagram S k n) (b : Diagram S k m) : pair a b ⨾ snd n m ≲ b :=
+  calc pair a b ⨾ snd n m ≲ copies .white k ⨾ ((a ⊗ b) ⨾ snd n m) := .equation (.comp_assoc ..)
+    _ ≲ copies .white k ⨾ (snd k k ⨾ b) := .comp_right .white _ (tensor_snd_le a b)
+    _ ≲ (copies .white k ⨾ snd k k) ⨾ b := .equation_symm (.comp_assoc ..)
+    _ ≲ ids .white k ⨾ b := .comp_left .white (copies_snd k).1 _
+    _ ≲ b := .equation (.id_left b)
+
+/-- The twist of `n + n` wires: the last `n`, then the first `n`. -/
+def Diagram.twist (n : ℕ) : Diagram S (n + n) (n + n) := pair (snd n n) (fst n n)
+
+theorem IsMap.twist (n : ℕ) : IsMap (Diagram.twist n : Diagram S (n + n) (n + n)) :=
+  (IsMap.snd n n).pair (IsMap.fst n n)
+
+theorem twist_fst (n : ℕ) : (twist n ⨾ fst n n : Diagram S (n + n) n) ≋ snd n n :=
+  pair_fst _ (IsMap.fst n n)
+
+theorem twist_snd (n : ℕ) : (twist n ⨾ snd n n : Diagram S (n + n) n) ≋ fst n n :=
+  pair_snd (IsMap.snd n n) _
+
+/-- The twist is an involution. -/
+theorem twist_twist (n : ℕ) :
+    (twist n ⨾ twist n : Diagram S (n + n) (n + n)) ≋ ids .white (n + n) :=
+  ((IsMap.twist n).comp (IsMap.twist n)).ext_add (IsMap.ids _)
+    ((Eqv.of_equation (.comp_assoc ..)).trans <|
+      (Eqv.comp .white (.refl _) (twist_fst n)).trans <|
+      (twist_snd n).trans (Eqv.of_equation (.id_left _)).symm)
+    ((Eqv.of_equation (.comp_assoc ..)).trans <|
+      (Eqv.comp .white (.refl _) (twist_snd n)).trans <|
+      (twist_fst n).trans (Eqv.of_equation (.id_left _)).symm)
+
+/-- Copying is commutative: a copy, twisted, is the copy. -/
+theorem copies_twist (n : ℕ) :
+    (copies .white n ⨾ twist n : Diagram S n (n + n)) ≋ copies .white n :=
+  ((IsMap.copies n).comp (IsMap.twist n)).ext_add (IsMap.copies n)
+    ((Eqv.of_equation (.comp_assoc ..)).trans <|
+      (Eqv.comp .white (.refl _) (twist_fst n)).trans <|
+      (copies_snd n).trans (copies_discards n).symm)
+    ((Eqv.of_equation (.comp_assoc ..)).trans <|
+      (Eqv.comp .white (.refl _) (twist_snd n)).trans <|
+      (copies_discards n).trans (copies_snd n).symm)
+
+/-- The mirror image of the twist is the twist, its inverse. -/
+theorem twist_op (n : ℕ) : ((twist n).op : Diagram S (n + n) (n + n)) ≋ twist n := by
+  refine ⟨?_, ?_⟩
+  · have h := (IsMap.twist (S := S) n).le_comp_iff.1 (twist_twist n).2
+    exact (Derives.equation_symm (.id_right _)).trans h
+  · calc twist n ≲ twist n ⨾ ids .white (n + n) := .equation_symm (.id_right _)
+      _ ≲ twist n ⨾ (twist n ⨾ (twist n).op) := .comp_right .white _ (IsMap.twist n).total
+      _ ≲ (twist n ⨾ twist n) ⨾ (twist n).op := .equation_symm (.comp_assoc ..)
+      _ ≲ ids .white (n + n) ⨾ (twist n).op := .comp_left .white (twist_twist n).1 _
+      _ ≲ (twist n).op := .equation (.id_left _)
+
+/-- Merging is commutative. -/
+theorem twist_merges (n : ℕ) :
+    (twist n ⨾ merges .white n : Diagram S (n + n) n) ≋ merges .white n :=
+  have h : (twist n).op ⨾ merges .white n ≋ (merges .white n : Diagram S (n + n) n) :=
+    (copies_twist n).op
+  (Eqv.comp .white (twist_op n).symm (.refl _)).trans h
+
+/-- The cup is symmetric. -/
+theorem twist_cups (n : ℕ) : (twist n ⨾ cups .white n : Diagram S (n + n) 0) ≋ cups .white n :=
+  (Eqv.of_equation (.comp_assoc ..)).symm.trans (Eqv.comp .white (twist_merges n) (.refl _))
+
+/-- Leibniz, the other way: under the cup, the last `n` wires are the first. -/
+theorem leibniz' (n : ℕ) : guard (cups .white n) ⨾ snd n n ≲ (fst n n : Diagram S (n + n) n) :=
+  have h : guard (cups .white n) ⨾ twist n ≋ twist n ⨾ guard (cups .white n) :=
+    (Eqv.comp .white (Eqv.guard (twist_cups n)).symm (.refl _)).trans
+      ((IsMap.twist n).comp_guard _).symm
+  calc guard (cups .white n) ⨾ snd n n ≲ guard (cups .white n) ⨾ (twist n ⨾ fst n n) :=
+        .comp_right .white _ (twist_fst n).2
+    _ ≲ (guard (cups .white n) ⨾ twist n) ⨾ fst n n := .equation_symm (.comp_assoc ..)
+    _ ≲ (twist n ⨾ guard (cups .white n)) ⨾ fst n n := .comp_left .white h.1 _
+    _ ≲ twist n ⨾ (guard (cups .white n) ⨾ fst n n) := .equation (.comp_assoc ..)
+    _ ≲ twist n ⨾ snd n n := .comp_right .white _ (leibniz n)
+    _ ≲ fst n n := (twist_snd n).1
+
+/-- The equality of two relations is symmetric. -/
+theorem pair_cups_comm {k m} (a b : Diagram S k m) :
+    pair a b ⨾ cups .white m ≲ pair b a ⨾ cups .white m :=
+  calc pair a b ⨾ cups .white m ≲ pair a b ⨾ (twist m ⨾ cups .white m) :=
+        .comp_right .white _ (twist_cups m).2
+    _ ≲ (pair a b ⨾ twist m) ⨾ cups .white m := .equation_symm (.comp_assoc ..)
+    _ ≲ pair b a ⨾ cups .white m := .comp_left .white
+        ((comp_pair_le _ _ _).trans (Derives.pair (pair_snd_le a b) (pair_fst_le a b))) _
+
+/-! ## The merge and the cup, by their universal properties -/
+
+/-- The merge of `n` wires is a projection guarded by the cup: the Frobenius
+law of `n` wires, with no swap. -/
+theorem merges_eqv_guard (n : ℕ) :
+    (merges .white n : Diagram S (n + n) n) ≋ guard (cups .white n) ⨾ fst n n := by
+  refine ⟨(le_guard_comp _).trans (.comp_right .white _ (merges_le_fst n)), ?_⟩
+  have h : (guard (cups .white n) ⨾ fst n n) ⨾ copies .white n
+      ≲ (ids .white (n + n) : Diagram S (n + n) (n + n)) :=
+    calc (guard (cups .white n) ⨾ fst n n) ⨾ copies .white n
+        ≲ guard (cups .white n) ⨾ (fst n n ⨾ copies .white n) := .equation (.comp_assoc ..)
+      _ ≲ guard (cups .white n) ⨾ pair (fst n n) (fst n n) :=
+          .comp_right .white _ (IsMap.fst n n).comp_copies.1
+      _ ≲ pair (guard (cups .white n) ⨾ fst n n) (guard (cups .white n) ⨾ fst n n) :=
+          comp_pair_le _ _ _
+      _ ≲ pair (fst n n) (snd n n) := Derives.pair
+          ((Derives.comp_left .white (guard_le_ids _) _).trans (.equation (.id_left _)))
+          (leibniz n)
+      _ ≲ ids .white (n + n) := (copies_fst_snd n n).1
+  exact ((IsMap.copies n).comp_le_iff.1 h).trans (.equation (.id_left _))
+
+/-- The domain of a relation is in the equality of the relation with itself. -/
+theorem dom_le_pair_cups {k m} (s : Diagram S k m) : s.dom ≲ pair s s ⨾ cups .white m :=
+  calc s.dom ≲ (conj s s).dom := Derives.dom (le_conj (.refl s) (.refl s))
+    _ ≲ pair s s ⨾ cups .white m := .equation (.comp_assoc ..)
+
+/-- A predicate under which a map is in a relation is in their equality. -/
+theorem le_pair_cups {k m} {p : Diagram S k 0} {r l : Diagram S k m} (hl : IsMap l)
+    (h : guard p ⨾ l ≲ r) : p ≲ pair r l ⨾ cups .white m :=
+  calc p ≲ (guard p ⨾ l).dom := (hl.dom_guard_comp p).2
+    _ ≲ pair (guard p ⨾ l) (guard p ⨾ l) ⨾ cups .white m := dom_le_pair_cups _
+    _ ≲ pair r l ⨾ cups .white m := .comp_left .white (Derives.pair h
+        ((Derives.comp_left .white (guard_le_ids p) l).trans (.equation (.id_left l)))) _
+
+/-- Two maps agree under a predicate exactly when it is in their equality. -/
+theorem guard_comp_le_iff {k m} {p : Diagram S k 0} {f g : Diagram S k m} (hf : IsMap f)
+    (hg : IsMap g) : guard p ⨾ g ≲ f ↔ p ≲ pair f g ⨾ cups .white m :=
+  ⟨le_pair_cups hg, fun h =>
+    (Derives.comp_left .white (Derives.guard (h.trans (pair_cups_comm f g))) g).trans
+      (leibniz_of_map (leibniz m) hg hf)⟩
+
+/-- Two maps agree under a predicate one way exactly when they do the other. -/
+theorem guard_comp_le_comm {k m} {p : Diagram S k 0} {f g : Diagram S k m} (hf : IsMap f)
+    (hg : IsMap g) : guard p ⨾ g ≲ f ↔ guard p ⨾ f ≲ g :=
+  ⟨fun h => (guard_comp_le_iff hg hf).2
+      (((guard_comp_le_iff hf hg).1 h).trans (pair_cups_comm f g)),
+    fun h => (guard_comp_le_iff hf hg).2
+      (((guard_comp_le_iff hg hf).1 h).trans (pair_cups_comm g f))⟩
+
+/-- The cup is the greatest predicate under which the two projections agree. -/
+theorem le_cups {n} {p : Diagram S (n + n) 0} (h : guard p ⨾ fst n n ≲ snd n n) :
+    p ≲ cups .white n :=
+  (le_pair_cups (IsMap.fst n n) h).trans (twist_cups n).1
 
 end DisCoLean.Peirce.Beta
