@@ -10,5 +10,5 @@
 
 - [x] The module: objects as idempotents, arrows absorbed by them, tensor, swaps, duals and dagger lifted pointwise, idempotence checked where the codomain decides equality
 - [WIP] @T-56502f57-2026-12-11 13:50 The laws in testable and the property matrix, Python checked on sampled inputs
-- [ ] Docs: Python's object as the reflexive object, coercions split as types, Scott's theorem as motivation
+- [WIP] @T-56502f57-2026-12-11 13:52 Docs: Python's object as the reflexive object, coercions split as types, Scott's theorem as motivation
 - [ ] DisCoLean: the idempotents on a reflexive object of a cartesian closed category form a cartesian closed category, Python presented as an instance
