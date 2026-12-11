@@ -27,5 +27,5 @@
 - [ ] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited
 - [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
 - [ ] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly
-- [WIP] @T-6b0a3467-2026-12-11 09:43 The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
+- [x] The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
 
