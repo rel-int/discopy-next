@@ -270,10 +270,11 @@ and all of it, and an *axiomatisation* of a logic derives what it does.
 ``soundness`` proves that the derivations of NPR hold in every model,
 ``headline_iff_complete`` that, given it, ``Headline`` is completeness, and
 ``completeness`` that every inclusion that holds in every model is derived,
-with the model of a Henkin theory: ``headline`` is a theorem. The laws of the
-Lean are those of :data:`NPR` with two it does not have yet, ``converse_cup``
-and ``converse_cap``, a box sliding through a cup or a cap as its converse,
-without which completeness fails.
+with the model of a Henkin theory: ``headline`` is a theorem. The Lean states
+the laws of :data:`NPR` in its own terms, e.g. ``box_unit`` for a box only,
+that of every diagram being derived from it, and two laws :data:`NPR` does
+not have yet, ``converse_cup`` and ``converse_cap``, a box sliding through a
+cup or a cap as its converse, without which completeness fails.
 
 The reading is not the one a logician writes in three places. *And* needs
 ``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
