@@ -11,4 +11,5 @@ the inverse of a twist, as `braid_inverse` is that of a braid. A functor no long
 delayed box off its `ar_map`, nor a callable `ar_map` or `ob_map` a delayed box or wire: it
 delays the image of the box or wire, and a trace into a category with none raises a
 `TypeError` in place of an `AxiomError`. `hopf.Functor.__call__` is removed, and the branches
-of the feedback and closed functors for these boxes.
+of the feedback and closed functors for these boxes
+([next#1099](https://github.com/rel-int/discopy-next/pull/1099)).
