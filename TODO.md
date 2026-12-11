@@ -13,7 +13,7 @@
 >
 > Correction from toumix on subscripts: no dtype shorthand. The parameter is always the full category, e.g. `Channel[Tensor[float]]` and `Channel[Tensor[complex]]`, with `Channel` defaulting to `Channel[Tensor[complex]]`. `Channel[float]` and other dtype subscripts should no longer be accepted; update the existing doctests and tests that use them (such as the `Channel[float]` pickle doctest) to the full form.
 
-- [ ] quantum.channel: Channel[C] over a dagger compact C, CQ a pair of objects of C, its structure through C's own operations
+- [x] quantum.channel: Channel[C] over a dagger compact C, CQ a pair of objects of C, its structure through C's own operations
 - [ ] classical wires from C's spiders, a clear error over a category without them; the decision on the PR
 - [ ] subscripts are categories only: Channel[Tensor[float]], tests and doctests updated
 - [ ] doctests over frobenius.Diagram and compact.Diagram
