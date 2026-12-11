@@ -250,6 +250,27 @@ theorem converse_of_cut
     (d : Diagram S n m) : Converse d :=
   converse_of_neg hneg d
 
+/-- A map moves from before a cut to the other side as its own cut. -/
+theorem statement_le_comp_neg_iff {K n m} {k : Diagram S K n} (hk : IsMap k)
+    {a : Diagram S K m} {d : Diagram S n m} : a ≲ k ⨾ d.neg ↔ a ⨾ d.op ≲ k.neg :=
+  hk.le_comp_neg_iff
+
+/-- The two laws of equality the cut case of the converse law needs: a
+predicate under which a map is in its own cut is false, and a relation whose
+equality with a map is false is in the cut of the map. -/
+theorem statement_equality_laws :
+    (Irreflexive S ↔ ∀ {K m : ℕ} (q : Diagram S K 0) {k : Diagram S K m}, IsMap k →
+      guard q ⨾ k ≲ k.neg → q ≲ (discards .white K).neg)
+    ∧ (Decided S ↔ ∀ {K m : ℕ} (r : Diagram S K m) {l : Diagram S K m}, IsMap l →
+      pair r l ⨾ cups .white m ≲ (discards .white K).neg → r ≲ l.neg) :=
+  ⟨Iff.rfl, Iff.rfl⟩
+
+/-- A cut keeps the converse law, and so every diagram has it, once equality
+is irreflexive and decided. -/
+theorem statement_converse_of_equality (hi : Irreflexive S) (hd : Decided S) {n m : ℕ}
+    (d : Diagram S n m) : (Converse d → Converse d.neg) ∧ Converse d :=
+  ⟨fun h => h.neg hi hd, converse_of_equality hi hd d⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
