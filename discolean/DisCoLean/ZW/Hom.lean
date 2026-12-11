@@ -173,6 +173,23 @@ theorem exchange (a : Hom R i j) (b : Hom R k l) :
   conv_lhs => arg 2; rw [← unit_tensor a (Nat.zero_add k).symm (Nat.zero_add l).symm]
   rw [tensor_comp, Category.comp_id, Category.id_comp]
 
+/-- An effect on the left slides before a box. -/
+@[reassoc] theorem effect_slide_left (e : Hom R i 0) (b : Hom R k l) :
+    (idn i ⊠ b) ≫ tensor e (idn l) rfl (Nat.zero_add l).symm
+      = tensor e (idn k) rfl (Nat.zero_add k).symm ≫ b := by
+  rw [effect_left, tensor_comp, Category.id_comp, Category.comp_id]
+
+/-- An effect on the right slides before a box. -/
+@[reassoc] theorem effect_slide_right (e : Hom R i 0) (b : Hom R k l) :
+    (b ⊠ idn i) ≫ (idn l ⊠ e) = (idn k ⊠ e) ≫ b := by
+  rw [effect_right, left_right]
+
+/-- A state on the right slides before a box. -/
+@[reassoc] theorem state_right (s : Hom R 0 k) (a : Hom R i j) :
+    a ≫ (idn j ⊠ s) = (idn i ⊠ s) ≫ (a ⊠ idn k) := by
+  conv_lhs => arg 1; rw [← tensor_unit a]
+  rw [left_right, right_left]
+
 /-- Two wires are a wire beside a wire. -/
 theorem id2 : (idn 2 : Hom R 2 2) = idn 1 ⊠ idn 1 :=
   (tensor_id (i := 1) (i' := 1) rfl).symm
@@ -182,6 +199,11 @@ theorem id3 : (idn 3 : Hom R 3 3) = idn 1 ⊠ idn 2 :=
 /-- Three wires are two beside a wire. -/
 theorem id3' : (idn 3 : Hom R 3 3) = idn 2 ⊠ idn 1 :=
   (tensor_id (i := 2) (i' := 1) rfl).symm
+
+/-- Four wires are two beside two. -/
+theorem id4 : (idn 4 : Hom R 4 4) = idn 2 ⊠ idn 2 := (tensor_id (i := 2) (i' := 2) rfl).symm
+/-- Four wires are a wire beside three. -/
+theorem id4' : (idn 4 : Hom R 4 4) = idn 1 ⊠ idn 3 := (tensor_id (i := 1) (i' := 3) rfl).symm
 
 /-! ### The generators and the diagrams defined from them -/
 
@@ -217,6 +239,8 @@ def c : Hom R 1 2 := mk .c
 def discardZ : Hom R 1 0 := mk .discardZ
 /-- The curl of the crossing. -/
 def curl : Hom R 1 1 := mk .curl
+/-- The curl of the crossing to the right. -/
+def curlRight : Hom R 1 1 := mk .curlRight
 /-- Moving the last of `i + 1` wires to the front. -/
 def swaps (i : ℕ) : Hom R (i + 1) (1 + i) := mk (.swaps i)
 /-- The state `|1⟩`. -/
@@ -242,6 +266,7 @@ def plus (a b : Hom R 1 i) : Hom R 1 i := w ≫ (a ⊠ b) ≫ merge i
 @[zw_mk] theorem mk_c : (mk .c : Hom R 1 2) = c := rfl
 @[zw_mk] theorem mk_discardZ : (mk .discardZ : Hom R 1 0) = discardZ := rfl
 @[zw_mk] theorem mk_curl : (mk .curl : Hom R 1 1) = curl := rfl
+@[zw_mk] theorem mk_curlRight : (mk .curlRight : Hom R 1 1) = curlRight := rfl
 @[zw_mk] theorem mk_swaps (i : ℕ) : (mk (.swaps i) : Hom R (i + 1) (1 + i)) = swaps i := rfl
 @[zw_mk] theorem mk_one : (mk .one : Hom R 0 1) = one := rfl
 @[zw_mk] theorem mk_merge (i : ℕ) : (mk (.merge i) : Hom R (i + i) i) = merge i := rfl
@@ -291,6 +316,133 @@ theorem swap_natural (a : Hom R i j) :
     (a ⊠ idn 1) ≫ swaps j = swaps i ≫ tensor (idn 1) a rfl rfl := by
   obtain ⟨a, rfl⟩ := mk_surjective a
   exact sound (.rule (.swap_natural a))
+
+/-! ### The rules as equalities -/
+
+/-- The swap is an involution. -/
+@[reassoc] theorem swapSwap : (swap ≫ swap : Hom R 2 2) = idn 2 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .swapSwap
+/-- The left snake equation. -/
+@[reassoc] theorem adj : ((idn 1 ⊠ cup) ≫ (cap ⊠ idn 1) : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .adj
+/-- The right snake equation. -/
+@[reassoc] theorem adjR : ((cup ⊠ idn 1) ≫ (idn 1 ⊠ cap) : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .adjR
+/-- The cup is symmetric. -/
+@[reassoc] theorem comCo : (cup ≫ swap : Hom R 0 2) = cup := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .comCo
+/-- The cap is symmetric. -/
+@[reassoc] theorem com : (swap ≫ cap : Hom R 2 0) = cap := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .com
+/-- The second Reidemeister move of the crossing. -/
+@[reassoc] theorem rei2 : (cross ≫ cross : Hom R 2 2) = idn 2 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .rei2
+/-- The third Reidemeister move of the crossing. -/
+@[reassoc] theorem rei3 : ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) : Hom R 3 3) = (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) ≫ (idn 1 ⊠ cross) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .rei3
+/-- The two curls of the crossing are equal. -/
+@[reassoc] theorem rei1 : (curl : Hom R 1 1) = curlRight := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .rei1
+/-- A wire slides through a cup. -/
+@[reassoc] theorem natEtaX : ((cup ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) : Hom R 1 3) = idn 1 ⊠ cup := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natEtaX
+/-- A wire slides through a cap. -/
+@[reassoc] theorem natEpsX : ((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) ≫ (idn 1 ⊠ cap) : Hom R 3 1) = cap ⊠ idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natEpsX
+/-- `w₃` is symmetric in its first two legs. -/
+@[reassoc] theorem sym3L : (w3 ≫ (swap ⊠ idn 1) : Hom R 0 3) = w3 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .sym3L
+/-- `w₃` is symmetric in its last two legs. -/
+@[reassoc] theorem sym3R : (w3 ≫ (idn 1 ⊠ swap) : Hom R 0 3) = w3 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .sym3R
+/-- `w₂` is symmetric. -/
+@[reassoc] theorem sym2 : (w2 ≫ swap : Hom R 0 2) = w2 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .sym2
+/-- The left counit law of `w`. -/
+@[reassoc] theorem unCoWL : (w ≫ (discardW ⊠ idn 1) : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .unCoWL
+/-- The right counit law of `w`. -/
+@[reassoc] theorem unCoWR : (w ≫ (idn 1 ⊠ discardW) : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .unCoWR
+/-- `w` is coassociative and cocommutative. -/
+@[reassoc] theorem natWW : (w ≫ (w ⊠ w) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) : Hom R 1 4) = w ≫ (w ⊠ w) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natWW
+/-- `w` slides through a crossing. -/
+@[reassoc] theorem natWX : ((w ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) : Hom R 2 3) = cross ≫ (idn 1 ⊠ w) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natWX
+/-- `w` is cocommutative for the crossing. -/
+@[reassoc] theorem comCoW : (w ≫ cross : Hom R 1 2) = w := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .comCoW
+/-- `m` and `w` form a bialgebra for the crossing. -/
+@[reassoc] theorem natMW : ((w ⊠ w) ≫ ((idn 1 ⊠ cross) ⊠ idn 1) ≫ (m ⊠ m) : Hom R 2 2) = m ≫ w := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natMW
+/-- `w` copies the unit of `m`. -/
+@[reassoc] theorem natMEtaW : (unitW ⊠ unitW : Hom R 0 2) = unitW ≫ w := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natMEtaW
+/-- The counit of `w` deletes the unit of `m`. -/
+@[reassoc] theorem natMEtaEpsW : (idn 0 : Hom R 0 0) = unitW ≫ discardW := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natMEtaEpsW
+/-- The curl is the antipode. -/
+@[reassoc] theorem hopf : (w ≫ (idn 1 ⊠ curl) ≫ m : Hom R 1 1) = discardW ≫ unitW := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .hopf
+/-- The negation is an involution. -/
+@[reassoc] theorem inv : (not ≫ not : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .inv
+/-- The negation slides through a crossing up to a curl. -/
+@[reassoc] theorem antNX : ((not ⊠ idn 1) ≫ cross : Hom R 2 2) = cross ≫ (curl ⊠ not) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .antNX
+/-- `z₃` is symmetric in its first two legs. -/
+@[reassoc] theorem symZL : (z3 ≫ (swap ⊠ idn 1) : Hom R 0 3) = z3 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .symZL
+/-- `z₃` is symmetric in its last two legs. -/
+@[reassoc] theorem symZR : (z3 ≫ (idn 1 ⊠ swap) : Hom R 0 3) = z3 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .symZR
+/-- The right counit law of `c`. -/
+@[reassoc] theorem unCoZR : (c ≫ (idn 1 ⊠ discardZ) : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .unCoZR
+/-- `c` is coassociative and cocommutative. -/
+@[reassoc] theorem natZZ : (c ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) : Hom R 1 4) = c ≫ (c ⊠ c) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natZZ
+/-- The curl is a comodule homomorphism for `c`. -/
+@[reassoc] theorem ph : (c ≫ (curl ⊠ idn 1) : Hom R 1 2) = curl ≫ c := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .ph
+/-- The negation is a comonoid homomorphism for `c`. -/
+@[reassoc] theorem natNC : (c ≫ (not ⊠ not) : Hom R 1 2) = not ≫ c := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natNC
+/-- `m` and `c` form a bialgebra. -/
+@[reassoc] theorem natMC : ((c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (m ⊠ m) : Hom R 2 2) = m ≫ c := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .natMC
+/-- A copy then a multiplication is zero on `|1⟩`. -/
+@[reassoc] theorem loop : (c ≫ m : Hom R 1 1) = discardW ≫ unitW := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .loop
+/-- A crossing between two copies of the legs of a `w` is a swap. -/
+@[reassoc] theorem unx : (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ cross) ⊠ idn 1) : Hom R 1 4) = w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) := by
+  simpa only [zw_mk, Axiom.lhs, Axiom.rhs, Category.assoc] using ax (R := R) .unx
+/-- The wire labelled `1` is the identity. -/
+@[reassoc] theorem rng1 : (label 1 : Hom R 1 1) = idn 1 := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.rng1))
+/-- The wire labelled `-1` is the curl. -/
+@[reassoc] theorem rngNeg : (label (-1) : Hom R 1 1) = curl := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.rngNeg))
+/-- Composition multiplies the labels. -/
+@[reassoc] theorem rngMul (r s : R) : (label r ≫ label s : Hom R 1 1) = label (r * s) := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.rngMul r s))
+/-- Convolution by `w` and `m` adds the labels. -/
+@[reassoc] theorem rngAdd (r s : R) : (w ≫ (label r ⊠ label s) ≫ m : Hom R 1 1) = label (r + s) := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.rngAdd r s))
+/-- A label is a comonoid homomorphism for `w`. -/
+@[reassoc] theorem natRC (r : R) : (w ≫ (label r ⊠ label r) : Hom R 1 2) = label r ≫ w := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.natRC r))
+/-- The counit of `w` deletes a label. -/
+@[reassoc] theorem natREps (r : R) : (discardW : Hom R 1 0) = label r ≫ discardW := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.natREps r))
+/-- A label is a comodule homomorphism for `c`. -/
+@[reassoc] theorem phR (r : R) : (c ≫ (label r ⊠ idn 1) : Hom R 1 2) = label r ≫ c := by
+  simpa only [zw_mk, Category.assoc] using sound (R := R) (.rule (.phR r))
+
+/-- Moving one wire through one wire is the swap. -/
+theorem swaps_one : (swaps 1 : Hom R 2 2) = swap := by
+  simpa only [zw_mk] using sound (Diagram.swaps_one (R := R))
 
 end Hom
 
