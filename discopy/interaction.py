@@ -2273,7 +2273,6 @@ class Rewriter(hypergraph.Rewriter):
         >>> assert rewriter.to_hypergraph()\\
         ...     == combinators(gamma, delta).to_hypergraph()
         """
-        self.history.append((spider, pair, rule))
         left, right = rule
         spiders = [0] * left.n_spiders
         spiders[left.box_wires[0][1][0]] = spider
@@ -2283,6 +2282,7 @@ class Rewriter(hypergraph.Rewriter):
                     self.auxiliary(self.boxes[j], self.box_wires[j])):
                 spiders[pattern] = image
         new = self.substitute(left, right, (tuple(spiders), pair))
+        self.history.append((spider, pair, rule))
         return [self.find(image) for image in spiders] + [
             spider for j in new if (spider := self.principal(j)) is not None]
 
