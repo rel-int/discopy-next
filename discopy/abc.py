@@ -354,9 +354,9 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     :class:`MonoidalCategory`, the composite of two objects being their
     tensor, and the rewrites of one hom of a precategory.
 
-    >>> from discopy.monoidal import Box, Interchanging, Ty
+    >>> from discopy.monoidal import Box, Pulling, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> f = Interchanging(s0, s1, left=True)
+    >>> f = Pulling(s0, s1, left=True)
     >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
     >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
     """
@@ -742,7 +742,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return other.tensor(self)
 
     @axiom
-    def bifunctoriality[
+    def pulling[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
@@ -805,7 +805,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         The tensor of two morphisms is the first whiskered by the domain of
         the second, then the second whiskered by the codomain of the first:
         with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`bifunctoriality` hold of :mod:`~discopy.monoidal`.
+        unlike :meth:`pulling` hold of :mod:`~discopy.monoidal`.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
@@ -1006,7 +1006,7 @@ class FeedbackCategory[
             g >> f.feedback(dom=x, cod=y, mem=m) >> h)
 
     @axiom
-    def sliding[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
+    def looping[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
             cls, f: Hom[C1, Tensor[X, Delay[C1, M]], Tensor[Y, N]],
             k: Hom[C1, N, M], x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, X, Y]]:
@@ -1470,7 +1470,7 @@ class TracedCategory[
         return cls.Equation((x @ f).trace(), x @ f.trace())
 
     @axiom
-    def trace_naturality_left[
+    def tightening_left[
             M: Atom[C0], X: Obj[C0], Γ: Obj[C0], Δ: Obj[C0]](
             cls, mem: Var[C0, Tensor[M, X]],
             f: Hom[C1, Tensor[M, X, Δ], Tensor[M, X, Γ]], g: Hom[C1, Γ, Δ]
@@ -1482,7 +1482,7 @@ class TracedCategory[
             g >> f.trace(n, left=True) >> g)
 
     @axiom
-    def trace_naturality_right[
+    def tightening_right[
             M: Atom[C0], X: Obj[C0], Γ: Obj[C0], Δ: Obj[C0]](
             cls, mem: Var[C0, Tensor[M, X]],
             f: Hom[C1, Tensor[Δ, M, X], Tensor[Γ, M, X]], g: Hom[C1, Γ, Δ]
@@ -1493,7 +1493,7 @@ class TracedCategory[
             (g @ mem >> f >> g @ mem).trace(n), g >> f.trace(n) >> g)
 
     @axiom
-    def trace_dinaturality_left[
+    def looping_left[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[M, S, Γ], Tensor[N, T, Δ]],
@@ -1506,7 +1506,7 @@ class TracedCategory[
             (g @ base >> f).trace(len(g.dom), left=True))
 
     @axiom
-    def trace_dinaturality_right[
+    def looping_right[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, M, S], Tensor[Δ, N, T]],
@@ -2244,12 +2244,30 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
             >> self.dom.r @ self.cups(self.cod, self.cod.r)
 
     @axiom
-    def snake_equations[X: Obj[C0]](
+    def snaking[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
         """ The two snake equations. """
         snake_r = x @ cls.caps(x.r, x) >> cls.cups(x, x.r) @ x
         snake_l = cls.caps(x, x.l) @ x >> x @ cls.cups(x.l, x)
         return cls.Equation(snake_r, cls.id(x), snake_l)
+
+    @axiom
+    def sliding_cap[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[A], B]]]:
+        """ A box slides round a cap, into its transpose on the other leg. """
+        return cls.Equation(
+            cls.caps(f.dom.r, f.dom) >> f.dom.r @ f,
+            cls.caps(f.cod.r, f.cod) >> f.transpose() @ f.cod)
+
+    @axiom
+    def sliding_cup[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[A, R[B]], Unit[C0]]]:
+        """ A box slides round a cup, into its transpose on the other leg. """
+        return cls.Equation(
+            f @ f.cod.r >> cls.cups(f.cod, f.cod.r),
+            f.dom @ f.transpose() >> cls.cups(f.dom, f.dom.r))
 
     @axiom
     def caps_coherence[M: Atom[C0], N: Atom[C0], X: Obj[C0], Y: Obj[C0]](
@@ -2326,7 +2344,7 @@ class PivotalCategory[
         return Equation(x.r, x.l)
 
     @axiom
-    def pivotality[A: Obj[C0], B: Obj[C0]](
+    def pivoting[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, L[B], L[A]]]:
         """ The left and right transposes are equal. """
         return cls.Equation(f.transpose(left=True), f.transpose())
@@ -2356,10 +2374,9 @@ class BraidedCategory[
     a :class:`SpacialCategory`: a scalar slides along the braid of the unit.
 
     The inverse of a braid is :meth:`braid_inverse`, its :code:`dagger`
-    unless a subclass says otherwise, which :meth:`braid_then_inverse`,
-    :meth:`inverse_then_braid` and :meth:`inverse_braiding` state it by;
-    a :class:`SymmetricCategory` declares the first two inapplicable, its
-    swap being its own inverse.
+    unless a subclass says otherwise, which :meth:`braiding` and
+    :meth:`atomic_inverse_braid` state it by; a :class:`SymmetricCategory`
+    declares the first inapplicable, its swap being its own inverse.
     """
     @classmethod
     @abstractmethod
@@ -2391,20 +2408,17 @@ class BraidedCategory[
         return cls.braid(left, right).dagger()
 
     @axiom
-    def braid_then_inverse[X: Atom[C0], Y: Atom[C0]](
+    def braiding[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
-        """ The braid followed by its inverse is the identity. """
+        """
+        A braid and its inverse cancel in either order: the braid of ``x``
+        over ``y`` then its inverse, the identity, and the inverse of the
+        braid of ``y`` over ``x`` then that braid.
+        """
         return cls.Equation(
-            cls.braid(x, y) >> cls.braid_inverse(x, y), cls.id(x @ y))
-
-    @axiom
-    def inverse_then_braid[X: Atom[C0], Y: Atom[C0]](
-            cls, x: Var[C0, X], y: Var[C0, Y]
-    ) -> Equation[Hom[C1, Tensor[Y, X], Tensor[Y, X]]]:
-        """ The inverse of the braid followed by it is the identity. """
-        return cls.Equation(
-            cls.braid_inverse(x, y) >> cls.braid(x, y), cls.id(y @ x))
+            cls.braid(x, y) >> cls.braid_inverse(x, y), cls.id(x @ y),
+            cls.braid_inverse(y, x) >> cls.braid(y, x))
 
     @axiom
     def hexagon_left[X: Atom[C0], Y: Atom[C0], Z: Atom[C0]](
@@ -2423,7 +2437,7 @@ class BraidedCategory[
             cls.braid(x @ y, z), x @ cls.braid(y, z) >> cls.braid(x, z) @ y)
 
     @axiom
-    def braid_naturality[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+    def crossing[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
     ) -> Equation[Hom[C1, Tensor[A, C], Tensor[D, B]]]:
         """ Naturality of the braid. """
@@ -2432,14 +2446,14 @@ class BraidedCategory[
             cls.braid(f.dom, g.dom) >> g @ f)
 
     @rule
-    def braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[X, Y], Tensor[Y, X]]:
         """ The braid of two atoms. """
         return cls.braid(x, y)
 
     @rule
-    def inverse_braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
         """ The inverse of the braid of two atoms. """
@@ -2470,7 +2484,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         """
 
     @axiom
-    def balanced_twist[X: Atom[C0], Y: Atom[C0]](
+    def balancing[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
         """ Compatibility of the twist and braid. """
@@ -2480,7 +2494,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             >> cls.braid(y, x))
 
     @axiom
-    def twist_naturality[A: Obj[C0], B: Obj[C0]](
+    def box_twisting[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Naturality of the twist. """
         return cls.Equation(
@@ -2492,13 +2506,24 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         unit = cls.ob()
         return cls.Equation(cls.twist(unit), cls.id(unit))
 
+    @axiom
+    def twisting[X: Atom[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
+        """
+        A twist and its inverse cancel in either order: the twist then its
+        inverse, the identity, and the inverse then the twist.
+        """
+        inverse = cls.atomic_inverse_twist(x)
+        return cls.Equation(
+            cls.twist(x) >> inverse, cls.id(x), inverse >> cls.twist(x))
+
     @rule
-    def twisting[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+    def atomic_twist[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """ The twist of an atom. """
         return cls.twist(x)
 
     @rule
-    def inverse_twisting[X: Atom[C0]](
+    def atomic_inverse_twist[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """ The inverse of the twist of an atom. """
         return cls.twist(x).dagger()
@@ -2634,7 +2659,7 @@ class SymmetricCategory[
             SymmetricCategory.permutation.__func__(cls, xs, doms))
 
     @axiom
-    def swap_inverse[X: Obj[C0], Y: Obj[C0]](
+    def swapping[X: Obj[C0], Y: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
         """ Involutivity of the swap. """
@@ -2642,26 +2667,24 @@ class SymmetricCategory[
             cls.swap(x, y) >> cls.swap(y, x), cls.id(x @ y))
 
     @rule
-    def inverse_braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
         """ The inverse of the braid of two atoms, the swap the other way. """
         return cls.swap(y, x)
 
     @rule
-    def inverse_twisting[X: Atom[C0]](
+    def atomic_inverse_twist[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
         The inverse of the twist of an atom, the identity.
 
         >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.inverse_twisting(Ty("x")) == Diagram.id(Ty("x"))
+        >>> assert Diagram.atomic_inverse_twist(Ty("x")) == Diagram.id(Ty("x"))
         """
         return cls.id(x)
 
-    braid_then_inverse = BraidedCategory.braid_then_inverse.inapplicable(
-        messages.SWAP_INVOLUTION)
-    inverse_then_braid = BraidedCategory.inverse_then_braid.inapplicable(
+    braiding = BraidedCategory.braiding.inapplicable(
         messages.SWAP_INVOLUTION)
 
     def left_trace(self, n: int = 1) -> C1:
@@ -3025,14 +3048,14 @@ class CartesianCategory[
     >>> assert f >> M.copy(x) == M.copy(x) >> f @ f
     """
     @axiom
-    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+    def copying[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
         """ Copying the output is applying the box to two copies. """
         return cls.Equation(
             f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
 
     @axiom
-    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+    def discarding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
         """ Discarding the output is discarding the input. """
         return cls.Equation(
@@ -3613,7 +3636,7 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
         return cls.id(dom)
 
     @axiom
-    def reidemeister_1_cap[X: Obj[C0]](
+    def curling_cap[X: Obj[C0]](
             cls, x: Var[C0, X]
     ) -> Equation[Hom[C1, Unit[C0], Tensor[R[X], X]]]:
         """ Reidemeister move 1 for caps. """
@@ -3621,7 +3644,7 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
             cls.caps(x, x.r) >> cls.swap(x, x.r), cls.caps(x.r, x))
 
     @axiom
-    def reidemeister_1_cup[X: Obj[C0]](
+    def curling_cup[X: Obj[C0]](
             cls, x: Var[C0, X]
     ) -> Equation[Hom[C1, Tensor[X, R[X]], Unit[C0]]]:
         """ Reidemeister move 1 for cups. """
@@ -3679,7 +3702,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             self @ wire >> merge, merge >> self, wire @ self >> merge))
 
     @axiom
-    def spider_fusion[X: Atom[C0], M: Nat, N: Nat](
+    def fusing[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
     ) -> Equation[Hom[C1, Repeat[X, M], Repeat[X, N]]]:
         """ Two spiders connected by a leg fuse into one. """
@@ -3688,14 +3711,14 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             cls.spiders(m, n, x))
 
     @axiom
-    def spider_specialness[X: Atom[C0]](
+    def eye_popping[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
         """ Splitting a wire then merging it back is the identity. """
         return cls.Equation(
             cls.spiders(1, 2, x) >> cls.spiders(2, 1, x), cls.id(x))
 
     @axiom
-    def spider_commutativity[X: Atom[C0]](
+    def leg_crossing[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], X]]:
         """ Spiders do not see the order of their legs. """
         merge = cls.spiders(2, 1, x)

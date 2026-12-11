@@ -249,17 +249,16 @@ producer and one consumer.
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
     # A hypergraph is faithful from symmetric categories on.
-    bifunctoriality = SymmetricCategory.bifunctoriality
+    pulling = SymmetricCategory.pulling
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
-    braid_naturality = SymmetricCategory.braid_naturality
-    braid_then_inverse = SymmetricCategory.braid_then_inverse
-    inverse_then_braid = SymmetricCategory.inverse_then_braid
-    inverse_braiding = SymmetricCategory.inverse_braiding
-    twist_naturality = BalancedCategory.twist_naturality
+    crossing = SymmetricCategory.crossing
+    braiding = SymmetricCategory.braiding
+    atomic_inverse_braid = SymmetricCategory.atomic_inverse_braid
+    box_twisting = BalancedCategory.box_twisting
 
     Box: ClassVar[type["balanced.Box"]]
     Functor: ClassVar[type["Functor"]]

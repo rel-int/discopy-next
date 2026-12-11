@@ -614,7 +614,7 @@ class Diagram(monoidal.Diagram):
 
     # Peirce's rules of inference, each the law of an :class:`Inference`.
     @axiom
-    def double_cut(cls, d: Self) -> Equation[Self]:
+    def double_cutting(cls, d: Self) -> Equation[Self]:
         """
         Two cuts with nothing between them vanish, see
         :class:`DoubleCutting`.
@@ -622,7 +622,7 @@ class Diagram(monoidal.Diagram):
         return cls.Equation(~~d, d)
 
     @axiom
-    def iteration(cls, d: Self, e: Self) -> Equation[Self]:
+    def iterating(cls, d: Self, e: Self) -> Equation[Self]:
         """ A graph beside a cut may be copied into it, see :class:`Iterating`.
         """
         return cls.Equation(
@@ -662,7 +662,7 @@ class Diagram(monoidal.Diagram):
         return cls.Equation(f.negative().negative(), f)
 
 
-for law in ("double_cut", "iteration", "contraction"):
+for law in ("double_cutting", "iterating", "contraction"):
     setattr(Diagram, law, getattr(Diagram, law).failing(
         "a free diagram is no model: the law holds in every model, "
         "see beta.Model"))
@@ -682,14 +682,14 @@ class Assertion(Diagram):
     relations: a box ``R`` is ``R``, composition ∃ over the middle wire,
     the identity equality. A diagram there entails another when a model
     reads the first as a subset of the second, so that a graph may be
-    erased, see :meth:`erasure`. :meth:`Diagram.negative` sends it to
+    erased, see :meth:`erasing`. :meth:`Diagram.negative` sends it to
     :class:`Denial`, the order reversed: the negative of an instance ``d <=
     e`` here is ``e' <= d'`` there, see :meth:`Inference.negative`.
 
     >>> p = Box("p")
-    >>> step = Assertion.erasure.instance(p)
+    >>> step = Assertion.erasing.instance(p)
     >>> print(step.name, "|", step.dom, "|", step.cod.to_formula())
-    erasure | p | Top
+    erasing | p | Top
     >>> assert isinstance(step, Assertion.Inequation)
     """
     @category
@@ -705,7 +705,7 @@ class Assertion(Diagram):
     ob = Ty
 
     @axiom
-    def erasure(cls, d: Self) -> Inequation[Self]:
+    def erasing(cls, d: Self) -> Inequation[Self]:
         """
         A graph entails the blank graph, see :class:`Erasing`, compared in
         the :class:`Model` of seed 0, where every name is drawn, the free
@@ -715,7 +715,7 @@ class Assertion(Diagram):
         return cls.entailment(
             d, d.blank(d.dom, d.cod), up_to=Model(seed=0))
 
-    erasure = erasure.weaken(fuel=1)
+    erasing = erasing.weaken(fuel=1)
 
 
 @category
@@ -725,13 +725,13 @@ class Denial(Diagram):
     diagrams, on :class:`Denial.Ty`, read by a :class:`Model` as the De Morgan
     dual of relations: a box ``R`` is ¬R, composition the relative sum ⋆,
     ``R ⋆ S = ¬(¬R ; ¬S)``, the identity inequality. The blank graph entails
-    any graph there, see :meth:`insertion`, being the negative of an
+    any graph there, see :meth:`inserting`, being the negative of an
     :class:`Assertion`, where the blank graph is entailed by any.
 
     >>> p = Box("p").negative()
-    >>> step = Denial.insertion.instance(p)
+    >>> step = Denial.inserting.instance(p)
     >>> print(step.name, "|", step.dom.to_formula(), "|", step.cod)
-    insertion | ~Top | p
+    inserting | ~Top | p
     """
     @category
     class Ty(Ty):
@@ -745,14 +745,14 @@ class Denial(Diagram):
     ob = Ty
 
     @axiom
-    def insertion(cls, d: Self) -> Inequation[Self]:
+    def inserting(cls, d: Self) -> Inequation[Self]:
         """
         The blank graph entails any graph, see :class:`Inserting`, compared as
-        :meth:`Assertion.erasure` is.
+        :meth:`Assertion.erasing` is.
         """
         return cls.entailment(d, d.blank(d.dom, d.cod), up_to=Model(seed=0))
 
-    insertion = insertion.weaken(fuel=1)
+    inserting = inserting.weaken(fuel=1)
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
@@ -975,7 +975,7 @@ class DoubleCutting(Inference, rewrite.Equation):
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
-        self.instantiate(diagram.ar.double_cut, diagram,
+        self.instantiate(diagram.ar.double_cutting, diagram,
                          name=f"DoubleCutting({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
@@ -994,7 +994,7 @@ class Erasing(Inference):
     """
     The erasure of a diagram on the sheet of assertion, to the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
-    :meth:`Assertion.erasure`, and whiskered it erases one of two graphs side
+    :meth:`Assertion.erasing`, and whiskered it erases one of two graphs side
     by side. Its dagger, from the blank graph back to the diagram, is the
     reversed inequation, read with ``>=``.
 
@@ -1020,7 +1020,7 @@ class Erasing(Inference):
             raise AxiomError(
                 "Erase in the white region, insert in the black.")
         self.diagram = diagram
-        self.instantiate(diagram.region.erasure, diagram,
+        self.instantiate(diagram.region.erasing, diagram,
                          name=f"Erasing({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
@@ -1038,7 +1038,7 @@ class Inserting(Inference):
     """
     The insertion of a diagram in the black region, from the blank graph
     with its boundary, see :meth:`Diagram.blank`: the instance of
-    :meth:`Denial.insertion`, the negative of an :class:`Erasing`.
+    :meth:`Denial.inserting`, the negative of an :class:`Erasing`.
 
     Parameters:
         diagram : The diagram to insert, in the black region.
@@ -1060,7 +1060,7 @@ class Inserting(Inference):
             raise AxiomError(
                 "Insert in the black region, erase in the white.")
         self.diagram = diagram
-        self.instantiate(diagram.region.insertion, diagram,
+        self.instantiate(diagram.region.inserting, diagram,
                          name=f"Inserting({diagram.negative()})",
                          is_dagger=is_dagger)
 
@@ -1107,7 +1107,7 @@ class Iterating(Inference, rewrite.Equation):
                  is_dagger=False):
         self.diagram, self.into = diagram, into
         statement, args = (diagram.ar.contraction, (diagram, ))\
-            if into is None else (diagram.ar.iteration, (diagram, into))
+            if into is None else (diagram.ar.iterating, (diagram, into))
         self.instantiate(
             statement, *args, is_dagger=is_dagger,
             name="Iterating(" + ", ".join(map(str, args)) + ")")

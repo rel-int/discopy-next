@@ -125,9 +125,11 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     # A hypergraph is faithful from symmetric categories on.
-    snake_equations = CompactCategory.snake_equations
+    snaking = CompactCategory.snaking
+    sliding_cap = CompactCategory.sliding_cap
+    sliding_cup = CompactCategory.sliding_cup
     transpose_contravariance = CompactCategory.transpose_contravariance
-    pivotality = CompactCategory.pivotality
+    pivoting = CompactCategory.pivoting
     currying_symmetry = CompactCategory.currying_symmetry
     currying_left = CompactCategory.currying_left
     currying_right = CompactCategory.currying_right
@@ -135,10 +137,10 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     currying_eta_right = CompactCategory.currying_eta_right
     currying_naturality_left = CompactCategory.currying_naturality_left
     currying_naturality_right = CompactCategory.currying_naturality_right
-    trace_naturality_left = TracedCategory.trace_naturality_left
-    trace_naturality_right = TracedCategory.trace_naturality_right
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right
+    tightening_left = TracedCategory.tightening_left
+    tightening_right = TracedCategory.tightening_right
+    looping_left = TracedCategory.looping_left
+    looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
 

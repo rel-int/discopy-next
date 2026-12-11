@@ -201,7 +201,7 @@ def test_rules():
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
-    assert braided.Diagram.braiding.given(braided.Ty("x", "y")) == {}
+    assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
 
 
 def test_equation_symbols():

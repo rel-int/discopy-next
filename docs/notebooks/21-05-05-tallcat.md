@@ -316,7 +316,7 @@ _Proof:_
 <!---->
 We can also formulate an abstract version of the **no-deleting** and **no-cloning** theorem.
 
-**Definition:** Deleting is a natural transformation $e_A : A \to 1$ with $e_1 = 1$.
+**Definition:** Discarding is a natural transformation $e_A : A \to 1$ with $e_1 = 1$.
 
 **Lemma:** A monoidal category has deleting if and only if $1$ is terminal.
 

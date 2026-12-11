@@ -59,7 +59,7 @@ def test_axioms_hold():
 def test_axioms_reversed_fail():
     from discopy.testable import Inequation
     for region in (Assertion, Denial):
-        instance = region.copy_naturality.canonical()
+        instance = region.copying.canonical()
         assert not all(Inequation(*map(
             Model(seed=seed), (instance.cod, instance.dom)))
             for seed in range(9))
@@ -463,7 +463,7 @@ def test_lemmas():
     def unfold(step):
         proof = getattr(step, "proof", None)
         return step if proof is None else F(proof.cod)
-    F = rewrite.Functor(unfold)
+    F = rewrite.Functor(ar_map=unfold)
     y = Ty("y")
     d, e = Box("d", x, y), Box("e", x, y)
     derived = 0
@@ -478,7 +478,7 @@ def test_lemmas():
             assert step.proof.terms[0] == step
             proof = F(step)
             assert (proof.dom, proof.cod) == (step.dom, step.cod)
-            assert all(isinstance(layer.steps[0], (Copying, Deleting))
+            assert all(isinstance(layer.steps[0], (Copying, Discarding))
                        or layer.steps[0].name in Diagram.axioms for layer in proof.inside)
             for seed in range(6):
                 model = Model(seed=seed)

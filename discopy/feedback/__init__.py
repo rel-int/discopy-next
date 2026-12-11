@@ -600,13 +600,13 @@ class Diagram(monoidal.Diagram, TracedCategory):
 
     d = Wire.d
 
-    trace_naturality_left = TracedCategory.trace_naturality_left.failing(
+    tightening_left = TracedCategory.tightening_left.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    trace_naturality_right = TracedCategory.trace_naturality_right.failing(
+    tightening_right = TracedCategory.tightening_right.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+    looping_left = TracedCategory.looping_left.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+    looping_right = TracedCategory.looping_right.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     trace_superposing_left = TracedCategory.trace_superposing_left.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -618,7 +618,7 @@ class Diagram(monoidal.Diagram, TracedCategory):
         .weaken(within=MonoidalCategory)
     tightening = FeedbackCategory.tightening.failing(
         messages.FREE_FEEDBACK)
-    sliding = FeedbackCategory.sliding.failing(
+    looping = FeedbackCategory.looping.failing(
         messages.FREE_FEEDBACK)
     strength = FeedbackCategory.strength.failing(
         messages.FREE_FEEDBACK)
