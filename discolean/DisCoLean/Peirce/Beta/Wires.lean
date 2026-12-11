@@ -43,14 +43,6 @@ theorem Eqv.cast {n m n' m'} (h : n = n') (h' : m = m') {d e : Diagram S n m}
 
 theorem Eqv.of_eq {n m} {d e : Diagram S n m} (h : d = e) : d ≋ e := h ▸ .refl d
 
-/-- The identity of one wire is the wire. -/
-theorem ids_one : (ids .white 1 : Diagram S 1 1) ≋ wire .white :=
-  Eqv.of_equation (.tensor_unit_left (wire .white))
-
-/-- The identity of two wires is two wires. -/
-theorem ids_two : (ids .white 2 : Diagram S 2 2) ≋ wire .white ⊗ wire .white :=
-  Eqv.tensor .white ids_one (.refl _)
-
 namespace IsMap
 
 theorem cast {n m n' m'} (h : n = n') (h' : m = m') {f : Diagram S n m} (hf : IsMap f) :

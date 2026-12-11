@@ -78,6 +78,19 @@ theorem prop_converse (R : S.Box) (hd : S.dom R = 0) (hc : S.cod R = 0) :
 theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e :=
   _root_.DisCoLean.Peirce.Beta.soundness h
 
+/-- A box of either colour is left linear adjoint to the cut of its converse,
+and its converse to the cut of the box: axioms of a box only, the four of
+Fig. 6 of arXiv:2505.05306 with their cuts. -/
+theorem box_unit (c : Colour) (R : S.Box) :
+    ids .white (S.dom R) ≲ comp .black (box c R) (converse c.swap R)
+    ∧ ids .white (S.cod R) ≲ comp .black (converse c R) (box c.swap R) :=
+  ⟨.inequation (.box_unit c R), .inequation (.converse_unit c R)⟩
+
+/-- Every diagram is left linear adjoint to the cut of its mirror image, by
+induction on the diagram from the axioms of the generators. -/
+theorem linear_adjoint {n m} (d : Diagram S n m) : ids .white n ≲ comp .black d d.op.neg :=
+  _root_.DisCoLean.Peirce.Beta.box_unit d
+
 /-- Residuation, Lemma 5.7 of arXiv:2505.05306: an inclusion is a unit, the
 mirror image inside a cut being the linear adjoint. -/
 theorem residuation {n m} {d e : Diagram S n m} :
