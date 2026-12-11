@@ -65,6 +65,7 @@ DisCoPy documentation
     notebooks/photonic/feedback-power/convergence
     notebooks/photonic/feedback-power/memory
     notebooks/photonic/feedback-power/lattice-percolation
+    notebooks/photonic/feedback-power/fbqc-protocol
 
 .. toctree::
     :caption: Linguistics notebooks
