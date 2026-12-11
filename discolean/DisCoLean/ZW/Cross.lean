@@ -193,6 +193,101 @@ theorem natMX :
       tensor_assoc' (idn 1) cap2 (idn 1), whiskerRight_comp, ← m_eq]
   rw [g1, cup_w_cross, g3, cross_cap2, g5, Category.assoc]
 
+/-- `m` on the first wire slides through a crossing: `natMX` with its two
+crossings undone by `rei^x_2`. -/
+theorem natMX' :
+    ((m ⊠ idn 1) ≫ cross : Hom R 3 2) = (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) ≫ (idn 1 ⊠ m) := by
+  have h := congrArg (fun t => (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1) ≫ t ≫ cross) (natMX (R := R))
+  beta_reduce at h
+  simp only [Category.assoc] at h
+  rw [rei2, Category.comp_id, whiskerRight_comp_assoc, rei2, tensor_id, Category.id_comp,
+    whiskerLeft_comp_assoc, rei2, tensor_id, Category.id_comp] at h
+  exact h.symm
+
+/-- The curl is a comodule homomorphism for `c` on the second leg too. -/
+@[reassoc] theorem ph' : (c ≫ (idn 1 ⊠ curl) : Hom R 1 2) = curl ≫ c := by
+  rw [← rngNeg, phR']
+
+/-- The branching of a controlled state, its copy the last output. -/
+theorem fork_eq : (fork : Hom R 1 3) = w ≫ (idn 1 ⊠ c) ≫ swaps 2 := by
+  unfold fork
+  rw [swaps_two, whiskerLeft_comp_assoc, c_swap]
+
+/-- The legs of a `w` on a leg of a `w`, with copies: the copy of the inner
+second leg and that of the outer second leg are those of the legs of one `w`,
+by coassociativity. -/
+theorem w_w_c_mid (Q : Hom R 2 2) :
+    (w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ c) ≫ ((idn 2 ⊠ Q) ⊠ idn 1) : Hom R 1 5)
+      = w ≫ (idn 1 ⊠ (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 1))) := by
+  have e1 : ((w ≫ (idn 1 ⊠ c)) ⊠ c : Hom R 2 5) = (w ⊠ idn 1) ≫ (idn 1 ⊠ (c ⊠ c)) := by
+    rw [tensor_assoc' (idn 1) c c, tensor_comp, Category.id_comp]
+  have e2 : ((idn 2 ⊠ Q) ⊠ idn 1 : Hom R 5 5) = idn 1 ⊠ ((idn 1 ⊠ Q) ⊠ idn 1) := by
+    rw [tensor_assoc' (idn 1) (idn 1 ⊠ Q) (idn 1), tensor_assoc' (idn 1) (idn 1) Q, tensor_id]
+  rw [e1, e2]
+  simp only [Category.assoc]
+  rw [reassoc_of% (w_coassoc (R := R))]
+  simp only [whiskerLeft_comp]
+
+/-- A crossing between a copy of a leg of a `w` on the first leg of a `w` and a
+copy of the second leg is a swap: `unx` on the outer legs. -/
+theorem w_w_c_cross :
+    (w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ c) ≫ ((idn 2 ⊠ cross) ⊠ idn 1) : Hom R 1 5)
+      = w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ c) ≫ ((idn 2 ⊠ swap) ⊠ idn 1) := by
+  rw [w_w_c_mid cross, w_w_c_mid swap, unx]
+
+/-- A crossing between the first two of three copies of a wire is a curl on the
+third. -/
+theorem c3_cross :
+    (c ≫ (c ⊠ idn 1) ≫ (cross ⊠ idn 1) : Hom R 1 3) = c ≫ (c ⊠ idn 1) ≫ (idn 2 ⊠ curl) := by
+  rw [whiskerRight_comp, c_cross, ← whiskerRight_comp, ph_assoc, left_right c curl,
+    ← right_left c curl, ph'_assoc]
+
+/-- A copy of the first leg of a `w` beside three copies of its second leg: a
+crossing between the first two of the three is a curl on the third. -/
+theorem w_c_c3_cross :
+    (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ (idn 1 ⊠ cross)) ⊠ idn 1) : Hom R 1 5)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ (idn 4 ⊠ curl) := by
+  have e1 : ((idn 1 ⊠ (idn 1 ⊠ cross)) ⊠ idn 1 : Hom R 5 5) = idn 2 ⊠ (cross ⊠ idn 1) := by
+    rw [tensor_assoc' (idn 1) (idn 1) cross, tensor_id, tensor_assoc (idn 2) cross (idn 1)]
+  have e2 : (idn 4 ⊠ curl : Hom R 5 5) = idn 2 ⊠ (idn 2 ⊠ curl) := by
+    rw [tensor_assoc' (idn 2) (idn 2) curl, tensor_id]
+  rw [e1, e2, tensor_comp, tensor_comp, Category.assoc, Category.assoc, c3_cross]
+
+/-- The same copies, a morphism between the second copy of the first leg and
+the first copy of the second: the shape of `unx`, then a copy. -/
+theorem w_c_c3_mid (Q : Hom R 2 2) :
+    (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ (Q ⊠ idn 1)) ⊠ idn 1) : Hom R 1 5)
+      = (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 1)) ≫ (idn 3 ⊠ c) := by
+  have e1 : (c ⊠ (c ≫ (c ⊠ idn 1)) : Hom R 2 5) = (c ⊠ c) ≫ (idn 3 ⊠ c) := by
+    rw [c_coassoc, id3', tensor_assoc (idn 2) (idn 1) c, tensor_comp, Category.comp_id]
+  have e2 : ((idn 1 ⊠ (Q ⊠ idn 1)) ⊠ idn 1 : Hom R 5 5) = (idn 1 ⊠ Q) ⊠ idn 2 := by
+    rw [tensor_assoc' (idn 1) Q (idn 1), tensor_assoc (idn 1 ⊠ Q) (idn 1) (idn 1), tensor_id]
+  have e3 : ((idn 3 ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 2) : Hom R 4 5)
+      = ((idn 1 ⊠ Q) ⊠ idn 1) ≫ (idn 3 ⊠ c) := by
+    rw [right_left (idn 1 ⊠ Q) c, ← left_right (idn 1 ⊠ Q) c]
+  rw [e1, e2]
+  simp only [Category.assoc]
+  rw [e3]
+
+/-- The same copies: a crossing between a copy of the first leg and a copy of
+the second is a swap, by `unx`. -/
+theorem w_c_c3_unx :
+    (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ (cross ⊠ idn 1)) ⊠ idn 1) : Hom R 1 5)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ (swap ⊠ idn 1)) ⊠ idn 1) := by
+  rw [w_c_c3_mid cross, w_c_c3_mid swap, unx]
+
+/-- The copy of a wire crosses a copy of a leg of the `w` on its other copy:
+with the copy written as `m` of copies of the two legs (`copyW`), the crossing
+is a swap against the other leg and a curl against the same one. -/
+theorem w_c_c3_m_cross :
+    (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ ((m ⊠ idn 1) ≫ cross)) ⊠ idn 1) : Hom R 1 4)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m))) ⊠ idn 1)
+        ≫ (idn 3 ⊠ curl) := by
+  rw [natMX']
+  simp only [← whiskerLeft_comp, ← whiskerRight_comp, Category.assoc]
+  rw [reassoc_of% (w_c_c3_cross (R := R)), exchange_assoc (idn 1 ⊠ (cross ⊠ idn 1)) curl,
+    exchange (idn 1 ⊠ (idn 1 ⊠ m)) curl, reassoc_of% (w_c_c3_unx (R := R))]
+
 end Hom
 
 end DisCoLean.ZW
