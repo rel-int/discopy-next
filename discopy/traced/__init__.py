@@ -18,8 +18,8 @@ the hierarchy with a trace: :mod:`~discopy.traced.spacial`,
 :mod:`~discopy.traced.biproduct` and the package
 :mod:`~discopy.traced.closed`. Yanking is also a rewrite step,
 :class:`symmetric.Yanking <discopy.traced.symmetric.Yanking>` and
-:class:`balanced.Yanking <discopy.traced.balanced.Yanking>`, and so is the naturality of the
-trace, :class:`Tightening`.
+:class:`balanced.Yanking <discopy.traced.balanced.Yanking>`, and so is
+the naturality of the trace, :class:`Tightening`.
 
 .. autosummary::
     :template: module.rst
