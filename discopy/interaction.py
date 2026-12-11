@@ -3116,8 +3116,8 @@ class Interaction[category](rewrite.Step):
                 dom, perm)).whisker(left=d[:cap + 1], right=d[cup:])
             d, cup = result.cod, cap + 2
         if cup == cap + 2:
-            offset, box, dom = d.offsets[cap + 1], d.boxes[cap + 1],\
-                d.inside[cap + 1].dom
+            offset, box = d.offsets[cap + 1], d.boxes[cap + 1]
+            dom = d.inside[cap + 1].dom
             xs = list(range(offset)) + [offset + x for x in box.perm]\
                 + list(range(offset + len(box.perm), len(dom)))
             o, q = d.offsets[cap], d.offsets[cup]

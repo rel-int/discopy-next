@@ -3094,7 +3094,8 @@ let(e(x2), lambda: h(x1), offset=1)))
             (perm.index(w) for w in upper), default=0)])
         middle = rest[:k] + upper + rest[k:]
         first = self.ar.Permutation(dom, middle)
-        second = self.ar.Permutation(first.cod, [middle.index(w) for w in perm])
+        second = self.ar.Permutation(
+            first.cod, [middle.index(w) for w in perm])
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
         if len(first):
@@ -3200,7 +3201,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         rank[None] = None
         order, result = list(range(len(self))), self.Rewrite.id(self)
         while True:
-            ranked = [i for i, m in enumerate(order) if rank.get(m) is not None]
+            ranked = [
+                i for i, m in enumerate(order) if rank.get(m) is not None]
             pair = next(((i, j) for i, j in zip(ranked, ranked[1:])
                          if rank[order[i]] > rank[order[j]]), None)
             if pair is None:
