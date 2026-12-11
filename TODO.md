@@ -10,4 +10,4 @@
 
 - [x] Henkin S: a family of ultrafilters of predicates indexed by tuples of variables, compatible with renamings, with witnesses; Holds c x y
 - [x] what holds: a cut, a mirror image, a tensor, a composition, a renaming; equality of variables is an equivalence that Holds respects
-- [ ] restate in Statements/Peirce.lean, README row, changelog fragment
+- [WIP] @T-19385355-2026-12-11 17:29 restate in Statements/Peirce.lean, README row, changelog fragment
