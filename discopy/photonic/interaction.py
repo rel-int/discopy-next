@@ -229,6 +229,12 @@ class CMap(cmap.CMap[Diagram]):
         """
         The wires from an output of a box to an input of a box, as pairs of
         port indices, in the order of their targets.
+
+        >>> from discopy.photonic.qubits import Z
+        >>> readout = CMap.from_wires(
+        ...     [Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
+        >>> readout.delayed
+        [(2, 0)]
         """
         if not self.is_monogamous or self.loops:
             raise AxiomError("A wire of the map has no direction.")
