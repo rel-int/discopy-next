@@ -4,14 +4,15 @@ import DisCoLean.Peirce.Gamma.Diagram
 # Kripke models of Peirce's gamma graphs
 
 A Kripke model, `discopy.peirce.gamma.Model`: a set of worlds, a set of
-individuals, the same at every world, a relation on the worlds for each
-accessibility relation and a model of beta at each world, `Kripke.at`. Both
-sets may be empty.
+individuals, the same at every world, a relation from a world and agents,
+which are individuals, to a world for each accessibility relation, and a
+model of beta at each world, `Kripke.at`. Both sets may be empty.
 
 A diagram reads as a relation at each world, `Kripke.eval`: a generator and
 the two compositions and tensors as in beta at that world,
 `Beta.Model.eval`, a bubble of necessity as the diagram inside it at every
-world its relation reaches, and one of possibility at some. A cut reads as
+world its relation reaches from the world and the agents, its first inputs,
+and one of possibility at some. A cut reads as
 the complement, `eval_neg`, and a diagram of beta as it does in the model of
 its world, `eval_ofBeta`.
 
@@ -24,13 +25,13 @@ namespace DisCoLean.Peirce.Gamma
 
 open Beta (Colour)
 
-/-- A Kripke model with a constant domain: worlds, individuals, a relation on
-the worlds for each accessibility relation and a relation on the individuals
-for each box at each world. -/
+/-- A Kripke model with a constant domain: worlds, individuals, a relation
+from a world and a list of agents to a world for each accessibility relation
+and a relation on the individuals for each box at each world. -/
 structure Kripke (S : Signature) where
   W : Type
   D : Type
-  R : S.Rel → W → W → Prop
+  R : S.Rel → W → List D → W → Prop
   I : W → S.Box → List D → List D → Prop
 
 namespace Kripke
@@ -52,8 +53,10 @@ def eval : {n m : ℕ} → Diagram S n m → K.W → List K.D → List K.D → P
       eval d w (xs.take n) (ys.take m) ∧ eval e w (xs.drop n) (ys.drop m)
   | _, _, .tensor (n := n) (m := m) .black d e, w, xs, ys =>
       eval d w (xs.take n) (ys.take m) ∨ eval e w (xs.drop n) (ys.drop m)
-  | _, _, .necessity r d, w, xs, ys => ∀ v, K.R r w v → eval d v xs ys
-  | _, _, .possibility r d, w, xs, ys => ∃ v, K.R r w v ∧ eval d v xs ys
+  | _, _, .necessity r d, w, xs, ys =>
+      ∀ v, K.R r w (xs.take (S.agents r)) v → eval d v (xs.drop (S.agents r)) ys
+  | _, _, .possibility r d, w, xs, ys =>
+      ∃ v, K.R r w (xs.take (S.agents r)) v ∧ eval d v (xs.drop (S.agents r)) ys
 
 variable {K}
 

@@ -6,8 +6,9 @@ import DisCoLean.Peirce.Beta.Guards
 The bookkeeping of one more wire, the last, through a diagram of beta: the
 world a diagram of gamma holds at, see `Translation.lean`. It is copied to
 both sides of a composition, `thread`, and of a tensor, `spread`, replaced by
-a world it reaches, `eval_last`, discarded by a generator that holds at every
-world, `eval_tensor_discard`, and bent from an output to an input, `bend`.
+a world it reaches with the first wires, the agents, `hop`, discarded by a
+generator that holds at every world, `eval_tensor_discard`, and bent from an
+output to an input, `bend`.
 
 These diagrams are made of identities, copies, swaps and discards only, and
 each lemma here says what one of them reads as in a model, a function on
@@ -37,6 +38,13 @@ def spread (n n' : ℕ) : Diagram S (n + n' + 1) ((n + 1) + (n' + 1)) :=
       (tensor .white (n := n + (n' + 1)) (m := n + (1 + n')) (n' := 1)
         (tensor .white (ids .white n) (swaps .white n' 1)) (wire .white)) :
     Diagram S (n + n' + 1) (n + (1 + n') + 1)).cast rfl (by omega)
+
+/-- A relation from the first `k` wires and the last to one wire, before a
+diagram on the wires in between and that one. -/
+def hop (k : ℕ) {n m} (s : Diagram S (k + 1) 1) (t : Diagram S (n + 1) m) :
+    Diagram S (k + n + 1) m :=
+  (tensor .white (n' := 1) (swaps .white k n) (wire .white)).cast rfl (Nat.add_assoc n k 1)
+    ⨾ ((ids .white n ⊗ s) ⨾ t)
 
 /-- The last output wire of a diagram bent into an input. -/
 def bend {n k} (r : Diagram S n (k + 1)) : Diagram S (n + 1) k :=
@@ -153,22 +161,39 @@ theorem eval_spread {n m n' m'} (t : Diagram S (n + 1) m) (t' : Diagram S (n' + 
   simp only [eval, h1, h2]
   exact and_iff_right (by simp [Nat.add_assoc])
 
-/-- A relation on the last wire, before a diagram: the world is replaced by
-one the relation relates it to. -/
-theorem eval_last {n m} (s : Diagram S 1 1) (t : Diagram S (n + 1) m) (a : List M.X)
-    (v : M.X) (zs : List M.X) (ha : a.length = n) :
-    M.eval ((ids .white n ⊗ s) ⨾ t) (a ++ [v]) zs
-      ↔ ∃ u, M.eval s [v] [u] ∧ M.eval t (a ++ [u]) zs := by
+/-- A relation on the last wires, before a diagram: they are replaced by one
+the relation relates them to. -/
+theorem eval_last {n j m} (s : Diagram S j 1) (t : Diagram S (n + 1) m) (a b : List M.X)
+    (zs : List M.X) (ha : a.length = n) :
+    M.eval ((ids .white n ⊗ s) ⨾ t) (a ++ b) zs
+      ↔ ∃ u, M.eval s b [u] ∧ M.eval t (a ++ [u]) zs := by
   subst ha
   simp only [eval, eval_ids]
   constructor
   · rintro ⟨ys, hy, ⟨⟨-, h⟩, hs⟩, ht⟩
-    obtain ⟨b, c, rfl, hb, hc⟩ := exists_append ys hy
+    obtain ⟨b', c, rfl, hb, hc⟩ := exists_append ys hy
     obtain ⟨u, rfl⟩ := List.length_eq_one_iff.1 hc
-    obtain rfl : b = a := by simpa [hb] using h
+    obtain rfl : b' = a := by simpa [hb] using h
     exact ⟨u, by simpa using hs, ht⟩
   · rintro ⟨u, hs, ht⟩
     exact ⟨a ++ [u], by simp, ⟨⟨by simp, by simp⟩, by simpa using hs⟩, ht⟩
+
+/-- A relation on the first wires and the last, before a diagram: the world
+is replaced by one the relation relates it to, with the agents. -/
+theorem eval_hop {k n m} (s : Diagram S (k + 1) 1) (t : Diagram S (n + 1) m)
+    (c a : List M.X) (v : M.X) (zs : List M.X) (hc : c.length = k) (ha : a.length = n) :
+    M.eval (hop k s t) (c ++ a ++ [v]) zs
+      ↔ ∃ u, M.eval s (c ++ [v]) [u] ∧ M.eval t (a ++ [u]) zs := by
+  subst hc; subst ha
+  have hf := ((isFun_swaps (M := M) c.length a.length).tensor isFun_wire).cast rfl
+    (Nat.add_assoc a.length c.length 1)
+  have key : List.drop c.length (List.take (c.length + a.length) (c ++ a ++ [v]))
+      ++ List.take c.length (List.take (c.length + a.length) (c ++ a ++ [v]))
+      ++ id (List.drop (c.length + a.length) (c ++ a ++ [v])) = a ++ (c ++ [v]) := by
+    list_simp
+  refine (hf.eval_comp _ _ _).trans ?_
+  rw [key, eval_last _ _ _ _ _ rfl]
+  exact and_iff_right (by simp [Nat.add_assoc])
 
 /-- A bent wire: the diagram relates the inputs but the last to the outputs
 and the last input. -/

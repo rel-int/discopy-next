@@ -7,7 +7,7 @@ import DisCoLean.Peirce.Gamma.Translation
 A model of beta `M` of the signature `S.world` represents a Kripke model `K`,
 `Represents K M`, when the worlds of `K` are the elements of `M` the
 predicate of the worlds holds of, its individuals the others, and the
-accessibility relations and the boxes are those of `M`. Then a diagram of
+accessibility relations, on agents and worlds, and the boxes are those of `M`. Then a diagram of
 gamma reads in `K` as its translation does in `M`, `Represents.eval_translate`,
 which is what `gamma.Model.__call__` computes in the Python.
 
@@ -31,7 +31,7 @@ structure Represents (K : Kripke S) (M : Beta.Model S.world) where
   iD_inj : Function.Injective iD
   world : ∀ x, M.R .world [x] [] ↔ ∃ w, iW w = x
   ind : ∀ x, ¬ M.R .world [x] [] ↔ ∃ a, iD a = x
-  rel : ∀ r w v, M.R (.rel r) [iW w] [iW v] ↔ K.R r w v
+  rel : ∀ r w as v, M.R (.rel r) (as.map iD ++ [iW w]) [iW v] ↔ K.R r w as v
   box : ∀ w R xs ys, M.R (.box R) (xs.map iD ++ [iW w]) (ys.map iD) ↔ K.I w R xs ys
 
 /-! ## What the translation reads as in a model of beta -/
@@ -54,14 +54,15 @@ theorem eval_inds : ∀ (n : ℕ) (xs : List M.X), xs.length = n →
     have h : M.eval isInd [x] [] ↔ ¬ M.R .world [x] [] := Iff.rfl
     simp [h, or_imp, forall_and]
 
-/-- A diagram at some world a relation reaches from the last input. -/
-theorem eval_reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) (a : List M.X)
-    (v : M.X) (zs : List M.X) (ha : a.length = n) :
-    M.eval (reach r t) (a ++ [v]) zs
-      ↔ ∃ u, (M.R (.rel r) [v] [u] ∧ M.R .world [u] []) ∧ M.eval t (a ++ [u]) zs := by
-  rw [reach, Beta.Model.eval_last _ _ _ _ _ ha]
+/-- A diagram at some world a relation reaches from the last input and the
+first ones, the agents. -/
+theorem eval_reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) (c a : List M.X)
+    (v : M.X) (zs : List M.X) (hc : c.length = S.agents r) (ha : a.length = n) :
+    M.eval (reach r t) (c ++ a ++ [v]) zs
+      ↔ ∃ u, (M.R (.rel r) (c ++ [v]) [u] ∧ M.R .world [u] []) ∧ M.eval t (a ++ [u]) zs := by
+  rw [reach, Beta.Model.eval_hop _ _ _ _ _ _ hc ha]
   exact exists_congr fun u => and_congr
-    ((Beta.Model.eval_comp_guard (access r) isWorld [v] [u] rfl).trans Iff.rfl) Iff.rfl
+    ((Beta.Model.eval_comp_guard (access r) isWorld (c ++ [v]) [u] rfl).trans Iff.rfl) Iff.rfl
 
 end Model
 
@@ -170,19 +171,23 @@ theorem eval_par {n m n' m'} (t : Beta.Diagram S.world (n + 1) m)
   rw [← List.map_append, List.take_append_drop] at h
   rw [par, h, ← List.map_take, ← List.map_drop, ht, ht']
 
-/-- A diagram that reads as `P` at a world, at some world a relation
-reaches. -/
+/-- A diagram that reads as `P` at a world, at some world a relation reaches
+from the world and the agents, the first inputs. -/
 theorem eval_reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) (P : K.W → Prop)
-    (w : K.W) (xs : List K.D) (zs : List M.X) (hx : xs.length = n)
-    (ht : ∀ v, M.eval t (xs.map rep.iD ++ [rep.iW v]) zs ↔ P v) :
-    M.eval (reach r t) (xs.map rep.iD ++ [rep.iW w]) zs ↔ ∃ v, K.R r w v ∧ P v := by
-  rw [Gamma.eval_reach _ _ _ _ _ (by simpa using hx)]
+    (w : K.W) (xs : List K.D) (zs : List M.X) (hx : xs.length = S.agents r + n)
+    (ht : ∀ v, M.eval t ((xs.drop (S.agents r)).map rep.iD ++ [rep.iW v]) zs ↔ P v) :
+    M.eval (reach r t) (xs.map rep.iD ++ [rep.iW w]) zs
+      ↔ ∃ v, K.R r w (xs.take (S.agents r)) v ∧ P v := by
+  have h := Gamma.eval_reach r t ((xs.take (S.agents r)).map rep.iD)
+    ((xs.drop (S.agents r)).map rep.iD) (rep.iW w) zs (by simp; omega) (by simp; omega)
+  rw [← List.map_append, List.take_append_drop] at h
+  rw [h]
   constructor
   · rintro ⟨u, ⟨hr, hw⟩, ht'⟩
     obtain ⟨v, rfl⟩ := (rep.world u).1 hw
-    exact ⟨v, (rep.rel r w v).1 hr, (ht v).1 ht'⟩
+    exact ⟨v, (rep.rel r w _ v).1 hr, (ht v).1 ht'⟩
   · rintro ⟨v, hr, hp⟩
-    exact ⟨rep.iW v, ⟨(rep.rel r w v).2 hr, (rep.world _).2 ⟨v, rfl⟩⟩, (ht v).2 hp⟩
+    exact ⟨rep.iW v, ⟨(rep.rel r w _ v).2 hr, (rep.world _).2 ⟨v, rfl⟩⟩, (ht v).2 hp⟩
 
 /-- **The agreement**: the translation of a diagram reads in a model of beta,
 on individuals and a world, as the diagram does at that world in the Kripke
@@ -216,12 +221,14 @@ theorem eval_translate {n m} (d : Diagram S n m) (w : K.W) (xs ys : List K.D)
         ((Beta.Model.eval_neg _ _ _).trans (not_congr h2)))).trans ?_)
       simp only [Kripke.eval]
       tauto
-  | possibility r d ih =>
-    exact rep.eval_reach r _ _ w xs _ hx fun v => ih v xs ys hx hy
-  | necessity r d ih =>
+  | @possibility n m r d ih =>
+    have hd : (xs.drop (S.agents r)).length = n := by simp; omega
+    exact rep.eval_reach r _ _ w xs _ hx fun v => ih v _ ys hd hy
+  | @necessity n m r d ih =>
+    have hd : (xs.drop (S.agents r)).length = n := by simp; omega
     refine (Beta.Model.eval_neg _ _ _).trans ((not_congr (rep.eval_reach r _
-      (fun v => ¬ K.eval d v xs ys) w xs _ hx
-      fun v => (Beta.Model.eval_neg _ _ _).trans (not_congr (ih v xs ys hx hy)))).trans ?_)
+      (fun v => ¬ K.eval d v (xs.drop (S.agents r)) ys) w xs _ hx
+      fun v => (Beta.Model.eval_neg _ _ _).trans (not_congr (ih v _ ys hd hy)))).trans ?_)
     simp [Kripke.eval]
 
 end Represents
@@ -237,7 +244,8 @@ def model (K : Kripke S) : Beta.Model S.world where
   R
     | .box R, xs, ys => ∃ as w bs,
         xs = as.map .inr ++ [.inl w] ∧ ys = bs.map .inr ∧ K.I w R as bs
-    | .rel r, xs, ys => ∃ w v, xs = [.inl w] ∧ ys = [.inl v] ∧ K.R r w v
+    | .rel r, xs, ys => ∃ as w v,
+        xs = as.map .inr ++ [.inl w] ∧ ys = [.inl v] ∧ K.R r w as v
     | .world, xs, _ => ∃ w, xs = [.inl w]
 
 /-- Every Kripke model is represented by its model of beta. -/
@@ -250,10 +258,12 @@ def represents (K : Kripke S) : Represents K K.model where
     cases x with
     | inl w => exact ⟨fun h => (h ⟨w, rfl⟩).elim, fun ⟨a, h⟩ => by cases h⟩
     | inr a => exact ⟨fun _ => ⟨a, rfl⟩, fun _ ⟨w, h⟩ => by cases (List.cons.inj h).1⟩
-  rel r w v := ⟨fun ⟨w', v', h, h', hr⟩ => by
-    obtain rfl : w = w' := Sum.inl.inj (List.cons.inj h).1
+  rel r w as v := ⟨fun ⟨as', w', v', h, h', hr⟩ => by
+    obtain ⟨h1, h2⟩ := List.append_inj' h rfl
+    obtain rfl := List.map_injective_iff.2 Sum.inr_injective h1
+    obtain rfl : w = w' := Sum.inl.inj (List.cons.inj h2).1
     obtain rfl : v = v' := Sum.inl.inj (List.cons.inj h').1
-    exact hr, fun h => ⟨w, v, rfl, rfl, h⟩⟩
+    exact hr, fun h => ⟨as, w, v, rfl, rfl, h⟩⟩
   box w R xs ys := ⟨fun ⟨as, w', bs, h, h', hr⟩ => by
     obtain ⟨h1, h2⟩ := List.append_inj' h rfl
     obtain rfl := List.map_injective_iff.2 Sum.inr_injective h1
@@ -266,7 +276,7 @@ predicate of the worlds holds of, its individuals the others. -/
 def ofModel (M : Beta.Model S.world) : Kripke S where
   W := {x // M.R .world [x] []}
   D := {x // ¬ M.R .world [x] []}
-  R r w v := M.R (.rel r) [w.1] [v.1]
+  R r w as v := M.R (.rel r) (as.map Subtype.val ++ [w.1]) [v.1]
   I w R xs ys := M.R (.box R) (xs.map Subtype.val ++ [w.1]) (ys.map Subtype.val)
 
 /-- Every model of beta represents its Kripke model. -/
@@ -276,7 +286,7 @@ def represents_ofModel (M : Beta.Model S.world) : Represents (ofModel M) M where
   iD_inj := Subtype.val_injective
   world x := ⟨fun h => ⟨⟨x, h⟩, rfl⟩, fun ⟨w, h⟩ => h ▸ w.2⟩
   ind x := ⟨fun h => ⟨⟨x, h⟩, rfl⟩, fun ⟨a, h⟩ => h ▸ a.2⟩
-  rel _ _ _ := Iff.rfl
+  rel _ _ _ _ := Iff.rfl
   box _ _ _ _ := Iff.rfl
 
 end Kripke

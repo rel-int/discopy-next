@@ -5,11 +5,14 @@ import DisCoLean.Peirce.Beta.Model
 
 The diagrams of `discopy.peirce.gamma`: those of beta, `Beta.Diagram`, with
 a bubble for each modality. A signature has the boxes of beta and a type of
-accessibility relations, e.g. `Bel_a` and `Des_a` for each agent `a` and
-`Nec` in the Python. `necessity r d` is the bubble that holds at a world when
-`d` holds at every world `r` reaches from it, `Bel(a, d)`, `Des(a, d)` and
-`Nec(d)` in the Python, and `possibility r d` the one that holds when `d`
-holds at some, `Pos(d)`.
+accessibility relations, each with a number of agents, e.g. `Bel` and `Des`
+of one agent and `Nec` of none in the Python. An agent is a wire like any
+other, which can be named, shared, quantified and cut: a bubble around a
+diagram from `n` wires to `m` goes from the agents and those `n` wires to
+`m`. `necessity r d` is the bubble that holds of agents at a world when `d`
+holds at every world `r` reaches from the world and the agents, `Bel(d)`,
+`Des(d)` and `Nec(d)` in the Python, and `possibility r d` the one that holds
+when `d` holds at some, `Pos(d)`.
 
 The generators of beta are a type of their own, `Gen`, so that a definition
 by cases on a diagram has one case for them all. As in `Beta.Diagram`, the
@@ -22,9 +25,11 @@ namespace DisCoLean.Peirce.Gamma
 
 open Beta (Colour)
 
-/-- A modal signature: the boxes of beta and the accessibility relations. -/
+/-- A modal signature: the boxes of beta and the accessibility relations, each
+with a number of agents. -/
 structure Signature extends Beta.Signature where
   Rel : Type
+  agents : Rel → ℕ
 
 /-- The generators of beta, in white: the identities of no wire and one wire,
 the swap, copy, discard, merge and start, the boxes and their converses. -/
@@ -53,14 +58,15 @@ def Gen.toBeta {S : Signature} : {n m : ℕ} → Gen S n m → Beta.Diagram S.to
 
 /-- The diagrams of gamma from `n` wires to `m`: the generators of beta, each
 white or black, composed and tensored in white or in black, and the bubbles of
-necessity and possibility of each accessibility relation. -/
+necessity and possibility of each accessibility relation, from its agents and
+the inputs of the diagram inside. -/
 inductive Diagram (S : Signature) : ℕ → ℕ → Type
   | gen {n m} (c : Colour) : Gen S n m → Diagram S n m
   | comp {n m k} (c : Colour) : Diagram S n m → Diagram S m k → Diagram S n k
   | tensor {n m n' m'} (c : Colour) :
       Diagram S n m → Diagram S n' m' → Diagram S (n + n') (m + m')
-  | necessity {n m} (r : S.Rel) : Diagram S n m → Diagram S n m
-  | possibility {n m} (r : S.Rel) : Diagram S n m → Diagram S n m
+  | necessity {n m} (r : S.Rel) : Diagram S n m → Diagram S (S.agents r + n) m
+  | possibility {n m} (r : S.Rel) : Diagram S n m → Diagram S (S.agents r + n) m
 
 namespace Diagram
 

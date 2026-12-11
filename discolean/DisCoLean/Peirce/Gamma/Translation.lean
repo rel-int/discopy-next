@@ -9,13 +9,14 @@ gamma from `n` wires to `m` is a diagram of beta from `n + 1` wires to `m`,
 the last input wire the world it holds at. A box takes the world as its last
 input, a generator of no box discards it, a composition and a tensor copy it
 to both sides, `seq` and `par`, and a bubble of possibility replaces it by a
-world its relation reaches, `reach`. A black constructor is the cut of the
+world its relation reaches from it and the agents, `reach`. A black constructor is the cut of the
 white one of the cuts, so that the translation of a cut is the cut of the
 translation, `translate_neg`.
 
 The diagrams of beta have one sort, where the Python has a wire `W` of its
 own for the worlds. So the signature `S.world` has, with the boxes of `S` on
-one more wire and the accessibility relations, a predicate of the worlds,
+one more wire and the accessibility relations, from their agents and a world
+to a world, a predicate of the worlds,
 `isWorld`: an individual is what is not a world, `isInd`. The translation is
 relative to it: the wires inside a composition are individuals, `seq`, and a
 relation reaches worlds only, `reach`.
@@ -33,13 +34,13 @@ inductive WorldBox (S : Signature)
   | world
 
 /-- The signature of the translation: a box takes the world as one more
-input, an accessibility relation goes from a world to a world, and the worlds
-are a predicate. -/
+input, an accessibility relation goes from its agents and a world to a world,
+and the worlds are a predicate. -/
 def Signature.world (S : Signature) : Beta.Signature where
   Box := WorldBox S
   dom
     | .box R => S.dom R + 1
-    | .rel _ => 1
+    | .rel r => S.agents r + 1
     | .world => 1
   cod
     | .box R => S.cod R
@@ -59,8 +60,9 @@ def inds : (n : ℕ) → Beta.Diagram S.world n 0
   | 0 => .unit .white
   | n + 1 => inds n ⊗ isInd
 
-/-- An accessibility relation, from a world to a world. -/
-def access (r : S.Rel) : Beta.Diagram S.world 1 1 := .box (S := S.world) .white (WorldBox.rel r)
+/-- An accessibility relation, from its agents and a world to a world. -/
+def access (r : S.Rel) : Beta.Diagram S.world (S.agents r + 1) 1 :=
+  .box (S := S.world) .white (WorldBox.rel r)
 
 /-- A composition at a world: the world is copied to both sides, and the
 wires in the middle are individuals. -/
@@ -73,9 +75,11 @@ def par {n m n' m'} (t : Beta.Diagram S.world (n + 1) m) (t' : Beta.Diagram S.wo
     Beta.Diagram S.world (n + n' + 1) (m + m') :=
   .spread n n' ⨾ (t ⊗ t')
 
-/-- A diagram at some world a relation reaches from the world. -/
-def reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) : Beta.Diagram S.world (n + 1) m :=
-  (.ids .white n ⊗ (access r ⨾ .guard isWorld)) ⨾ t
+/-- A diagram at some world a relation reaches from the world and the agents,
+the first inputs. -/
+def reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) :
+    Beta.Diagram S.world (S.agents r + n + 1) m :=
+  .hop (S.agents r) (access r ⨾ .guard isWorld) t
 
 /-- The translation of a white generator: a box takes the world as its last
 input, its converse too, bent from the outputs of the box, and a generator of

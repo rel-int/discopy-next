@@ -4,8 +4,9 @@ import DisCoLean.Peirce
 # What is proved of Peirce's gamma graphs
 
 The diagrams of `discopy.peirce.gamma`, those of beta with a bubble of
-necessity and one of possibility for each accessibility relation, read at
-each world of a Kripke model with a constant domain. The standard translation
+necessity and one of possibility for each accessibility relation, its agents
+input wires of the bubble, read at each world of a Kripke model with a
+constant domain. The standard translation
 sends them to diagrams of beta on one more wire, the world, and they derive
 what NPR derives of their translations: this calculus is sound and complete
 for the Kripke models, with no condition on their frames, the modal logic K,
@@ -38,12 +39,16 @@ theorem eval_comp_def (K : Kripke S) {n m k} (d : Diagram S n m) (e : Diagram S 
     ∧ K.eval (.comp .black d e) w xs zs
         = ∀ ys, ys.length = m → K.eval d w xs ys ∨ K.eval e w ys zs := ⟨rfl, rfl⟩
 
-/-- A bubble of necessity reads as the diagram inside it at every world its
-relation reaches, one of possibility at some. -/
+/-- A bubble goes from the agents of its relation and the inputs of the
+diagram inside it. One of necessity reads as that diagram at every world its
+relation reaches from the world and the agents, one of possibility at some. -/
 theorem eval_bubble_def (K : Kripke S) {n m} (r : S.Rel) (d : Diagram S n m) (w : K.W)
     (xs ys : List K.D) :
-    K.eval (.necessity r d) w xs ys = (∀ v, K.R r w v → K.eval d v xs ys)
-    ∧ K.eval (.possibility r d) w xs ys = (∃ v, K.R r w v ∧ K.eval d v xs ys) := ⟨rfl, rfl⟩
+    K.eval (.necessity r d : Diagram S (S.agents r + n) m) w xs ys
+        = (∀ v, K.R r w (xs.take (S.agents r)) v → K.eval d v (xs.drop (S.agents r)) ys)
+    ∧ K.eval (.possibility r d : Diagram S (S.agents r + n) m) w xs ys
+        = (∃ v, K.R r w (xs.take (S.agents r)) v ∧ K.eval d v (xs.drop (S.agents r)) ys) :=
+  ⟨rfl, rfl⟩
 
 /-- Semantic inclusion: at every world of every Kripke model, the worlds and
 the individuals possibly empty. -/
@@ -52,27 +57,32 @@ theorem entails_def {n m} (d e : Diagram S n m) :
       ys.length = m → K.eval d w xs ys → K.eval e w xs ys := rfl
 
 /-- The signature of the translation: a box takes the world as one more
-input, an accessibility relation goes from a world to a world and the worlds
-are a predicate. -/
+input, an accessibility relation goes from its agents and a world to a world
+and the worlds are a predicate. -/
 theorem world_def (R : S.Box) (r : S.Rel) :
     S.world.Box = WorldBox S
     ∧ (S.world.dom (.box R) = S.dom R + 1 ∧ S.world.cod (.box R) = S.cod R)
-    ∧ (S.world.dom (.rel r) = 1 ∧ S.world.cod (.rel r) = 1)
+    ∧ (S.world.dom (.rel r) = S.agents r + 1 ∧ S.world.cod (.rel r) = 1)
     ∧ (S.world.dom .world = 1 ∧ S.world.cod .world = 0) :=
   ⟨rfl, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, rfl, rfl⟩
 
 /-- The translation of a composition copies the world to both sides, its
 middle wires individuals, that of a bubble of possibility replaces the world
-by a world its relation reaches, and that of a bubble of necessity is the cut
-of the possibility of the cut. -/
+by a world its relation reaches from the agents and the world, and that of a
+bubble of necessity is the cut of the possibility of the cut. -/
 theorem translate_def {n m k} (r : S.Rel) (d : Diagram S n m) (e : Diagram S m k) :
     (Diagram.comp .white d e).translate
         = Beta.Diagram.thread (d.translate ⨾ Beta.Diagram.guard (inds m)) e.translate
     ∧ (Diagram.possibility r d).translate
-        = (Beta.Diagram.ids .white n ⊗ (access r ⨾ Beta.Diagram.guard isWorld)) ⨾ d.translate
+        = Beta.Diagram.hop (S.agents r) (access r ⨾ Beta.Diagram.guard isWorld) d.translate
     ∧ (Diagram.necessity r d).translate
-        = ((Beta.Diagram.ids .white n ⊗ (access r ⨾ Beta.Diagram.guard isWorld))
-          ⨾ d.translate.neg).neg := ⟨rfl, rfl, rfl⟩
+        = (Beta.Diagram.hop (S.agents r) (access r ⨾ Beta.Diagram.guard isWorld)
+          d.translate.neg).neg
+    ∧ ∀ (s : Beta.Diagram S.world (S.agents r + 1) 1) (t : Beta.Diagram S.world (n + 1) m),
+      Beta.Diagram.hop (S.agents r) s t
+        = (Beta.Diagram.tensor .white (n' := 1) (Beta.Diagram.swaps .white (S.agents r) n)
+            (Beta.Diagram.wire .white)).cast rfl (Nat.add_assoc n (S.agents r) 1)
+          ⨾ ((Beta.Diagram.ids .white n ⊗ s) ⨾ t) := ⟨rfl, rfl, rfl, fun _ _ => rfl⟩
 
 /-- A diagram of gamma derives another when NPR derives the translation of
 the second from that of the first, on individuals and a world. -/
@@ -122,8 +132,8 @@ theorem soundness {n m} {d e : Diagram S n m} (h : Derives d e) : d ⊨ e :=
   _root_.DisCoLean.Peirce.Gamma.soundness h
 
 /-- **Completeness** of the modal logic K with a constant domain, for any
-number of accessibility relations: every semantic inclusion of diagrams of
-gamma is derivable. -/
+number of accessibility relations of any number of agents: every semantic
+inclusion of diagrams of gamma is derivable. -/
 theorem completeness {n m} (d e : Diagram S n m) (h : d ⊨ e) : Derives d e :=
   complete d e h
 

@@ -18,7 +18,8 @@ with a constant domain, by those of NPR, `Beta.soundness` and
 `S.world`, `Kripke.represents` and `Kripke.represents_ofModel`, and each
 reads a diagram as the other reads its translation,
 `Represents.eval_translate`. No frame condition is assumed: every relation on
-the worlds is an accessibility relation.
+the worlds is an accessibility relation. An agent is an individual, a wire
+into a bubble, so the laws hold of every agent.
 -/
 
 namespace DisCoLean.Peirce.Gamma
@@ -113,21 +114,24 @@ theorem distribution {n m} (r : S.Rel) (a b : Diagram S n m) :
     Derives ((Diagram.necessity r (a.conj b.neg).neg).conj (.necessity r a))
       (.necessity r b) :=
   complete _ _ fun K w xs ys hx hy h v hv => by
+    have hd : (xs.drop (S.agents r)).length = n := by simp; omega
     obtain ⟨h1, h2⟩ := (K.eval_conj _ _ w xs ys hx hy).1 h
     by_contra hb
-    exact (Kripke.eval_neg _ v xs ys).1 (h1 v hv) ((K.eval_conj a b.neg v xs ys hx hy).2
-      ⟨h2 v hv, (Kripke.eval_neg b v xs ys).2 hb⟩)
+    exact (Kripke.eval_neg _ v _ ys).1 (h1 v hv) ((K.eval_conj a b.neg v _ ys hd hy).2
+      ⟨h2 v hv, (Kripke.eval_neg b v _ ys).2 hb⟩)
 
 /-- A bubble of necessity is monotone, the rule of K: with `distribution`,
 every relation gives a normal modal logic. -/
 theorem necessity_mono {n m} (r : S.Rel) {d e : Diagram S n m} (h : Derives d e) :
     Derives (.necessity r d) (.necessity r e) :=
-  complete _ _ fun K _ xs ys hx hy hd v hv => soundness h K v xs ys hx hy (hd v hv)
+  complete _ _ fun K _ xs ys hx hy hd v hv =>
+    soundness h K v _ ys (by simp; omega) hy (hd v hv)
 
 /-- A bubble of possibility is monotone. -/
 theorem possibility_mono {n m} (r : S.Rel) {d e : Diagram S n m} (h : Derives d e) :
     Derives (.possibility r d) (.possibility r e) :=
-  complete _ _ fun K _ xs ys hx hy ⟨v, hv, hd⟩ => ⟨v, hv, soundness h K v xs ys hx hy hd⟩
+  complete _ _ fun K _ xs ys hx hy ⟨v, hv, hd⟩ =>
+    ⟨v, hv, soundness h K v _ ys (by simp; omega) hy hd⟩
 
 /-- The Barcan formula and its converse are derived: a bubble of necessity
 goes through a universal quantifier both ways. -/
