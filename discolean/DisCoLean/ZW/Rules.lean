@@ -193,7 +193,7 @@ inductive Rule : {n m : ℕ} → Diagram R n m → Diagram R n m → Prop
   | swap_natural {n m : ℕ} (a : Diagram R n m) :
       Rule ((a ⊗ id 1) ⨾ swaps m) (swaps n ⨾ tensor (id 1) a rfl rfl)
   /-- An axiom with no label. -/
-  | axiom {n m : ℕ} (v : Axiom n m) : Rule (v.lhs R) (v.rhs R)
+  | ax {n m : ℕ} (v : Axiom n m) : Rule (v.lhs R) (v.rhs R)
   /-- The wire labelled `1` is the identity, `rng_1`. -/
   | rng1 : Rule (label 1) (id 1)
   /-- The wire labelled `-1` is the curl, `rng_{-1}`. -/

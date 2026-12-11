@@ -107,4 +107,8 @@ theorem ctrl_eval (v : Bits n → R) (o : Bits n) (i : Bits 1) :
     (ctrl v).eval o i = if i 0 then v o else if o = (fun _ => false) then 1 else 0 :=
   ctrl_isCtrl v o i
 
+/-- A first derived rule, by the rules alone: `w` is cocommutative for the
+swap, from `nat^w_w` and the two counit laws. -/
+theorem w_swap : (w : Diagram R 1 2) ⨾ swap ≈ w := Diagram.w_swap
+
 end DisCoLean.Statements.ZW

@@ -209,7 +209,7 @@ theorem Rule.sound {n m : ℕ} {a b : Diagram R n m} (h : Rule a b) : a.eval = b
     rw [Bits.sum_append]
     simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
     simp [Bits.rot, Bits.eq_append_iff, Matrix.one_apply, ite_and]
-  | «axiom» v => exact v.sound
+  | ax v => exact v.sound
   | rng1 =>
     ext o i
     simp [Diagram.eval_label, Diagram.eval, Matrix.one_apply, Bits.eq_one_iff]
