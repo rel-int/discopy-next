@@ -17,5 +17,5 @@
 - [x] classical wires from C's spiders, a clear error over a category without them; the decision on the PR
 - [x] subscripts are categories only: Channel[Tensor[float]], tests and doctests updated
 - [x] doctests over frobenius.Diagram and compact.Diagram
-- [ ] photonic: Channel.double through quantum.channel.Channel over photonic diagrams
+- [x] photonic: Channel.double through quantum.channel.Channel over photonic diagrams
 - [ ] checks of CONTRIBUTING.md, property matrix against the baseline, changelog
