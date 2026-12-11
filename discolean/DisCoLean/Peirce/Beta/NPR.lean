@@ -32,6 +32,16 @@ derivation of the laws of `n` wires from those of one is known
 (rel-int/discopy-next#1100): it would distribute a white wire over a black
 tensor.
 
+`box_unit` and `converse_unit` are axioms of a box only, the four of Fig. 6
+of the long version, Remark 5.9: a box and its converse of each colour are
+left linear adjoint to the cut of the mirror image: `box_unit .white R` is
+`(τR◦)`, `converse_unit .black R` is `(τR•)`, and `(γR◦)` and `(γR•)` are the
+`negate` of `converse_unit .white R` and of `box_unit .black R`.
+`discopy.peirce.beta.NPR` states
+`box_unit` for every diagram: here that is a lemma, `box_unit` in
+`Derived.lean`, by induction on the diagram, and it holds in every model,
+`eval_unit`.
+
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
 is how `discopy.peirce.beta` states a law once on `Diagram` and applies it in
@@ -131,7 +141,10 @@ inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
       Inequation (wire .white ⊗ wire .white : Diagram S 2 2) (swap .white ⨟ swap .black)
   | swap_black_unit :
       Inequation (wire .white ⊗ wire .white : Diagram S 2 2) (swap .black ⨟ swap .white)
-  | box_unit {n m} (d : Diagram S n m) : Inequation (ids .white n) (d ⨟ d.op.neg)
+  | box_unit (c : Colour) (R : S.Box) :
+      Inequation (ids .white (S.dom R)) (box c R ⨟ converse c.swap R)
+  | converse_unit (c : Colour) (R : S.Box) :
+      Inequation (ids .white (S.cod R)) (converse c R ⨟ box c.swap R)
   | par_identity : Inequation (wire .white ⊗ wire .white : Diagram S 2 2) (wire .white ⅋ wire .white)
   | linear_strength_left {a b c d' e' f'} (d : Diagram S a b) (e : Diagram S b c)
       (f : Diagram S d' e') (g : Diagram S e' f') :
@@ -231,6 +244,18 @@ theorem split {α} {n k} {xs : List α} (h : xs.length = n + k) :
 theorem take_append_drop_length {α} {n k} {ws : List α} (h : ws.length = n + k) :
     (ws.take n).length = n ∧ (ws.drop n).length = k := by
   simp; omega
+
+open Model in
+/-- Every diagram is left linear adjoint to the cut of its mirror image, in
+every model: `Inequation.box_unit` and `Inequation.converse_unit` are the law
+of a box and of its converse. -/
+theorem eval_unit {n m} (M : Model S) (d : Diagram S n m) (xs zs : List M.X)
+    (h : M.eval (ids .white n) xs zs) : M.eval (d ⨟ d.op.neg) xs zs := by
+  simp only [eval, (isFun_ids _).2, id] at h ⊢
+  obtain ⟨-, rfl⟩ := h
+  intro ys _
+  rw [eval_neg, eval_op]
+  exact em _
 
 open Model in
 /-- Every diagram slides through a cup as its mirror image, in every model:
@@ -531,13 +556,8 @@ theorem inequation_sound {n m} {d e : Diagram S n m} (h : Inequation d e) : d �
     rcases h1 ys hy with h1 | h1
     · exact Or.inl h1
     · exact Or.inr ⟨ws, hw, h1, h2⟩
-  | box_unit d =>
-    intro M xs zs _ _ h
-    simp only [eval, (isFun_ids _).2, id] at h ⊢
-    obtain ⟨-, rfl⟩ := h
-    intro ys _
-    rw [eval_neg, eval_op]
-    exact em _
+  | box_unit c R => intro M xs zs _ _ h; exact eval_unit M (box c R) xs zs h
+  | converse_unit c R => intro M xs zs _ _ h; exact eval_unit M (converse c R) xs zs h
   | linear_strength_left d e f g =>
     intro M xs zs hx hz h
     obtain ⟨a, b, rfl, rfl, rfl⟩ := split hx

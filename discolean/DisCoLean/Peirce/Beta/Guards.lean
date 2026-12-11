@@ -10,8 +10,7 @@ theory as predicates of a context and reads them as guards.
 * `left_residual`, `right_residual`: the white composition has both residuals,
   the black composition with the linear adjoint, as in Lemma 6.9 of Bonchi,
   Di Giorgio, Haydon and Sobociński, *The Calculus of Neo-Peircean Relations*
-  (arXiv:2505.05306). They hold for every diagram, `Inequation.box_unit` being
-  stated for every one.
+  (arXiv:2505.05306). They hold for every diagram, as `box_unit` does.
 * `guard p`: the coreflexive of a predicate `p`, a copy with the predicate on
   one side, and `dom r`, the domain of a relation, a predicate. A guard is in
   the identity, `guard_le_ids`, its domain is its predicate, `dom_guard`, and

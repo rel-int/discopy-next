@@ -12,7 +12,8 @@ arXiv:2401.07055), which the numbers below refer to.
   the other, and a cut turns a white law into the black one, e.g.
   `black_comp_assoc`.
 * `d.op.neg`, the mirror image inside a cut, is the linear adjoint of `d`
-  on both sides (`box_unit`, `box_counit` and their mirror images), so that
+  on both sides (`box_unit`, `box_counit` and their mirror images), for every
+  diagram `d` by induction on it from the axioms of the generators, so that
   inclusion is `residuation`, Lemma 5.7, and `Derives.op`: the mirror image
   is monotone, Table 2.(a).
 * `IsMap f`: a total and single-valued relation, a left adjoint for the white
@@ -107,11 +108,74 @@ theorem ids_tensor (n n' : ℕ) :
     exact (Eqv.tensor .white ih (.refl (wire .white))).trans
       (Eqv.of_equation (.tensor_assoc (ids .white n) (ids .white n') (wire .white)))
 
+/-- The identity of one wire is the wire. -/
+theorem ids_one : (ids .white 1 : Diagram S 1 1) ≋ wire .white :=
+  Eqv.of_equation (.tensor_unit_left (wire .white))
+
+/-- The identity of two wires is two wires. -/
+theorem ids_two : (ids .white 2 : Diagram S 2 2) ≋ wire .white ⊗ wire .white :=
+  Eqv.tensor .white ids_one (.refl _)
+
 /-! ## Linear adjoints -/
 
-/-- `d.op.neg` is right linear adjoint to `d`, the unit: `Inequation.box_unit`. -/
-theorem box_unit {n m} (d : Diagram S n m) : ids .white n ≲ d ⨟ d.op.neg :=
-  .inequation (.box_unit d)
+/-- `d.op.neg` is right linear adjoint to `d`, the unit, for every diagram
+`d`, by induction on it: the unit of each generator is an axiom, that of a
+box `Inequation.box_unit` and `Inequation.converse_unit`, the units of two
+diagrams compose by linear distributivity and tensor by linear strength, as
+section 6.1 has it. -/
+theorem box_unit {n m} (d : Diagram S n m) : ids .white n ≲ d ⨟ d.op.neg := by
+  induction d with
+  | unit c =>
+    cases c
+    · exact (black_id_right (unit .white)).2
+    · exact (black_id_left (unit .white)).2
+  | wire c =>
+    have h : (ids .black 1 : Diagram S 1 1) ≲ wire .black := ids_one.neg.1
+    cases c
+    · exact ids_one.1.trans ((black_id_right _).2.trans (.comp_right .black _ h))
+    · exact ids_one.1.trans ((black_id_left _).2.trans (.comp_left .black h _))
+  | swap c =>
+    cases c
+    · exact ids_two.1.trans (.inequation .swap_white_unit)
+    · exact ids_two.1.trans (.inequation .swap_black_unit)
+  | copy c =>
+    cases c
+    · exact ids_one.1.trans (.inequation .copy_black_merge_unit)
+    · exact ids_one.1.trans (.inequation .black_copy_merge_unit)
+  | discard c =>
+    cases c
+    · exact ids_one.1.trans (.inequation .discard_black_start_unit)
+    · exact ids_one.1.trans (.inequation .black_discard_start_unit)
+  | merge c =>
+    cases c
+    · exact ids_two.1.trans (.inequation .merge_black_copy_unit)
+    · exact ids_two.1.trans (.inequation .black_merge_copy_unit)
+  | start c =>
+    cases c
+    · exact .inequation .start_black_discard_unit
+    · exact .inequation .black_start_discard_unit
+  | box c R => exact .inequation (.box_unit c R)
+  | converse c R => exact .inequation (.converse_unit c R)
+  | @comp n j m c d e hd he =>
+    cases c
+    · calc ids .white n ≲ d ⨟ d.op.neg := hd
+        _ ≲ (d ⨾ ids .white j) ⨟ d.op.neg := .comp_left .black (.equation_symm (.id_right d)) _
+        _ ≲ (d ⨾ (e ⨟ e.op.neg)) ⨟ d.op.neg := .comp_left .black (.comp_right .white d he) _
+        _ ≲ ((d ⨾ e) ⨟ e.op.neg) ⨟ d.op.neg :=
+          .comp_left .black (.inequation (.linear_distributivity_left ..)) _
+        _ ≲ (d ⨾ e) ⨟ (e.op.neg ⨟ d.op.neg) := (black_comp_assoc ..).1
+    · calc ids .white n ≲ d ⨟ d.op.neg := hd
+        _ ≲ d ⨟ (ids .white j ⨾ d.op.neg) := .comp_right .black d (.equation_symm (.id_left _))
+        _ ≲ d ⨟ ((e ⨟ e.op.neg) ⨾ d.op.neg) := .comp_right .black d (.comp_left .white he _)
+        _ ≲ d ⨟ (e ⨟ (e.op.neg ⨾ d.op.neg)) :=
+          .comp_right .black d (.inequation (.linear_distributivity_right ..))
+        _ ≲ (d ⨟ e) ⨟ (e.op.neg ⨾ d.op.neg) := (black_comp_assoc ..).2
+  | tensor c d e hd he =>
+    cases c
+    · exact (ids_tensor _ _).1.trans <| (Derives.tensor .white hd he).trans
+        (.inequation (.linear_strength_left ..))
+    · exact (ids_tensor _ _).1.trans <| (Derives.tensor .white hd he).trans
+        (.inequation (.linear_strength_right ..))
 
 /-- `d.op.neg` is right linear adjoint to `d`, the counit. -/
 theorem box_counit {n m} (d : Diagram S n m) : d.op.neg ⨾ d ≲ ids .black m := by
