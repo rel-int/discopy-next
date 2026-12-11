@@ -13,7 +13,7 @@ closed under it on their first wires (`Ctrl.layer`), by induction on the
 position.
 
 The swap is the first generator: `closedUnder_swap`, from the swap of the first
-two wires (`plus_cons_cons_swap`). It depends on the equation `CopyW`.
+two wires (`plus_cons_cons_swap`).
 
 The merge is not natural in the other generators, so they go to the front
 instead: a layer is its morphism on the first wires between two block swaps
@@ -71,7 +71,7 @@ theorem layer_succ (a : ℕ) (x : Hom R i j) (b : ℕ) (hI : I = a + 1 + i) (hJ 
     tensor_assoc (idn 1) (tensor (idn a) x rfl rfl) (idn b)]
 
 /-- The controlled states are closed under a swap of their first two wires. -/
-theorem Ctrl.swap_head (hK : CopyW R) {n : ℕ} {x : Hom R 1 (n + 1 + 1)} (hx : Ctrl x)
+theorem Ctrl.swap_head {n : ℕ} {x : Hom R 1 (n + 1 + 1)} (hx : Ctrl x)
     (h : n + 1 + 1 = 2 + n) : Ctrl (x ≫ tensor swap (idn n) h h) := by
   cases hx with
   | succ ha hb =>
@@ -79,7 +79,7 @@ theorem Ctrl.swap_head (hK : CopyW R) {n : ℕ} {x : Hom R 1 (n + 1 + 1)} (hx : 
     | succ h00 h01 =>
       cases hb with
       | succ h10 h11 =>
-        rw [plus_cons_cons_swap hK]
+        rw [plus_cons_cons_swap]
         exact Ctrl.succ (Ctrl.succ h00 h10) (Ctrl.succ h01 h11)
 
 /-- The controlled states are closed under a layer of a morphism the merge is
@@ -103,20 +103,20 @@ theorem Ctrl.layer {g : Hom R i j} (hg : MergeHom g)
       (fun hy => Ctrl.layer hg H a b rfl rfl rfl rfl hy) hx
 
 /-- The controlled states are closed under a swap at any position. -/
-theorem Ctrl.swap (hK : CopyW R) (a b : ℕ) {N K I J : ℕ} (hI : I = a + 2) (hJ : J = a + 2)
+theorem Ctrl.swap (a b : ℕ) {N K I J : ℕ} (hI : I = a + 2) (hJ : J = a + 2)
     (h1 : N = I + b) (h2 : K = J + b) {x : Hom R 1 N} (hx : Ctrl x) :
     Ctrl (x ≫ Hom.layer a swap b hI hJ h1 h2) := by
   refine Ctrl.layer mergeHom_swap ?_ a b hI hJ h1 h2 hx
   intro b N K h1 h2 x hx
   obtain rfl : N = b + 1 + 1 := by omega
   obtain rfl : K = b + 1 + 1 := by omega
-  exact hx.swap_head hK h1
+  exact hx.swap_head h1
 
 /-- The states in normal form are closed under a swap at any position. -/
-theorem closedUnder_swap (hK : CopyW R) : ClosedUnder (Gen.swap : Gen R 2 2) := by
+theorem closedUnder_swap : ClosedUnder (Gen.swap : Gen R 2 2) := by
   intro N K I J a b hI hJ h1 h2 s hs
   obtain ⟨x, hx, rfl⟩ := hs
-  exact ⟨_, hx.swap hK a b hI hJ h1 h2, Category.assoc _ _ _⟩
+  exact ⟨_, hx.swap a b hI hJ h1 h2, Category.assoc _ _ _⟩
 
 /-- The morphisms that are a composite of swaps of two adjacent wires. -/
 inductive Perm : {p q : ℕ} → Hom R p q → Prop
@@ -177,11 +177,11 @@ theorem perm_braid (j : ℕ) : (i : ℕ) → Perm (braid j i : Hom R (j + i) (i 
     exact ((perm_swaps j).whiskerRight i _ rfl).comp ((perm_braid j i).whiskerLeft 1 _ _)
 
 /-- The controlled states are closed under the permutations of their wires. -/
-theorem Ctrl.perm (hK : CopyW R) {L : Hom R p q} (hL : Perm L) {x : Hom R 1 p} (hx : Ctrl x) :
+theorem Ctrl.perm {L : Hom R p q} (hL : Perm L) {x : Hom R 1 p} (hx : Ctrl x) :
     Ctrl (x ≫ L) := by
   induction hL with
   | id => rw [Category.comp_id]; exact hx
-  | step _ a b hI hJ h1 h2 ih => rw [← Category.assoc]; exact ih.swap hK a b hI hJ h1 h2
+  | step _ a b hI hJ h1 h2 ih => rw [← Category.assoc]; exact ih.swap a b hI hJ h1 h2
 
 /-- A layer is its morphism on the first wires, between two block swaps. -/
 theorem layer_eq_conj (a : ℕ) (g : Hom R i j) (b : ℕ) :
@@ -197,15 +197,15 @@ theorem layer_eq_conj (a : ℕ) (g : Hom R i j) (b : ℕ) :
 
 /-- The controlled states are closed under a layer of a morphism once they are
 closed under it on their first wires. -/
-theorem Ctrl.layer_of_head (hK : CopyW R) {g : Hom R i j}
+theorem Ctrl.layer_of_head {g : Hom R i j}
     (H : ∀ (b : ℕ) {N K : ℕ} (h1 : N = i + b) (h2 : K = j + b) {x : Hom R 1 N},
       Ctrl x → Ctrl (x ≫ tensor g (idn b) h1 h2))
     (a b : ℕ) {N K I J : ℕ} (hI : I = a + i) (hJ : J = a + j) (h1 : N = I + b) (h2 : K = J + b)
     {x : Hom R 1 N} (hx : Ctrl x) : Ctrl (x ≫ Hom.layer a g b hI hJ h1 h2) := by
   subst hI hJ h1 h2
   rw [layer_eq_conj, ← Category.assoc, ← Category.assoc]
-  exact Ctrl.perm hK ((perm_braid j a).whiskerRight b _ rfl)
-    (H (a + b) _ rfl (Ctrl.perm hK ((perm_braid a i).whiskerRight b rfl rfl) hx))
+  exact Ctrl.perm ((perm_braid j a).whiskerRight b _ rfl)
+    (H (a + b) _ rfl (Ctrl.perm ((perm_braid a i).whiskerRight b rfl rfl) hx))
 
 /-- A label on the first output of a `fork` is a label on its last: both are
 copies of the same leg. -/
@@ -246,10 +246,10 @@ theorem Ctrl.label_head (r : R) {n : ℕ} {x : Hom R 1 (n + 1)} (hx : Ctrl x) (h
     exact Ctrl.succ ha (hb.label r)
 
 /-- The states in normal form are closed under a label at any position. -/
-theorem closedUnder_label (hK : CopyW R) (r : R) : ClosedUnder (Gen.label r : Gen R 1 1) := by
+theorem closedUnder_label (r : R) : ClosedUnder (Gen.label r : Gen R 1 1) := by
   intro N K I J a b hI hJ h1 h2 s hs
   obtain ⟨x, hx, rfl⟩ := hs
-  refine ⟨_, Ctrl.layer_of_head hK ?_ a b hI hJ h1 h2 hx, Category.assoc _ _ _⟩
+  refine ⟨_, Ctrl.layer_of_head ?_ a b hI hJ h1 h2 hx, Category.assoc _ _ _⟩
   intro b N K h1 h2 x hx
   obtain rfl : N = b + 1 := by omega
   obtain rfl : K = b + 1 := by omega

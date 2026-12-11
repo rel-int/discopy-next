@@ -1,5 +1,6 @@
 import DisCoLean.ZW.Completeness
 import DisCoLean.ZW.Merge
+import DisCoLean.ZW.CopyW
 
 /-!
 # The controlled states are closed under sums
@@ -10,10 +11,9 @@ controlled state is a `fork` then the merge of its two branches (`plus_cons`),
 the sum of two `|0⟩` branches is a `|0⟩` branch (`plus_zeroCons`) and, with the
 medial law, the sum of two controlled states is one, `Ctrl.plus`.
 
-The sum of two copy branches needs one equation between fixed diagrams,
-`CopyW`: a copy then `w` is `w` then a copy of each leg with the first copies
-multiplied. It is `nat^m_c` with two legs bent and is a hypothesis here, not
-an axiom.
+The sum of two copy branches is a copy branch by `copyW`: a copy then `w` is
+`w` then a copy of each leg with the first copies multiplied
+(`DisCoLean/ZW/CopyW.lean`).
 -/
 
 namespace DisCoLean.ZW
@@ -106,20 +106,15 @@ theorem plus_cons {n : ℕ} (a b : Hom R 1 n) :
   unfold fork
   simp only [Category.assoc]
 
-/-- `w` then a copy of each leg, the first copies multiplied, is a copy then
-`w` on the second: a fixed equation between diagrams from one wire to three,
-`nat^m_c` with two legs bent. -/
-def CopyW (R : Type u) [CommRing R] : Prop :=
-  (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (m ⊠ idn 2) : Hom R 1 3) = c ≫ (idn 1 ⊠ w)
-
 /-- The sum of two controlled states that start with a copy of the control
 starts with a copy of the control. -/
-theorem plus_copyCons (hK : CopyW R) {n : ℕ} (x y : Hom R 1 n) :
+theorem plus_copyCons {n : ℕ} (x y : Hom R 1 n) :
     plus (copyCons x) (copyCons y) = copyCons (plus x y) := by
   have e : tensor m (pair x y) rfl (Nat.add_comm n 1)
       = (m ⊠ idn 2) ≫ tensor (idn 1) (pair x y) rfl (Nat.add_comm n 1) := by
     rw [tensor_comp, Category.id_comp, Category.comp_id]
-  have hK' := congrArg (· ≫ tensor (idn 1) (pair x y) rfl (Nat.add_comm n 1)) hK
+  have hK' := congrArg (· ≫ tensor (idn 1) (pair x y) rfl (Nat.add_comm n 1))
+    (copyW (R := R))
   beta_reduce at hK'
   simp only [Category.assoc] at hK'
   rw [plus_eq_pair, pair_copyCons, e, hK', plus_eq_pair]
@@ -128,9 +123,9 @@ theorem plus_copyCons (hK : CopyW R) {n : ℕ} (x y : Hom R 1 n) :
 
 /-- Under `w`, the counit of `c` after `m` on copies of the two legs is the
 counit on each. -/
-theorem w_m_discardZ (hK : CopyW R) :
+theorem w_m_discardZ :
     (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ ((m ≫ discardZ) ⊠ idn 2) : Hom R 1 2) = w := by
-  have h := congrArg (· ≫ (discardZ ⊠ idn 2)) hK
+  have h := congrArg (· ≫ (discardZ ⊠ idn 2)) (copyW (R := R))
   beta_reduce at h
   simp only [Category.assoc] at h
   rw [whiskerRight_comp] at h
@@ -159,7 +154,7 @@ effects on the second and the fourth. -/
     tensor_assoc (idn 1) (idn 1) e₁, whiskerLeft_comp, swap_effect']
 
 /-- The sum of two controlled states on no wire adds their scalars. -/
-theorem plus_zero (hK : CopyW R) (r s : R) :
+theorem plus_zero (r s : R) :
     plus (label r ≫ discardZ) (label s ≫ discardZ) = (label (r + s) ≫ discardZ : Hom R 1 0) := by
   have hc : ∀ t : R, (c ≫ (idn 1 ⊠ (label t ≫ discardZ)) : Hom R 1 1) = label t := by
     intro t
@@ -167,7 +162,7 @@ theorem plus_zero (hK : CopyW R) (r s : R) :
   have h : (w ≫ ((label r ≫ discardZ) ⊠ (label s ≫ discardZ)) : Hom R 1 0)
       = w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ ((m ≫ discardZ) ⊠ idn 2)
         ≫ ((label r ≫ discardZ) ⊠ (label s ≫ discardZ)) := by
-    conv_lhs => rw [← w_m_discardZ hK]
+    conv_lhs => rw [← w_m_discardZ]
     simp only [Category.assoc]
   have e3 : (((m ≫ discardZ) ⊠ idn 2) ≫ ((label r ≫ discardZ) ⊠ (label s ≫ discardZ)) : Hom R 4 0)
       = (idn 2 ⊠ ((label r ≫ discardZ) ⊠ (label s ≫ discardZ))) ≫ m ≫ discardZ := by
@@ -177,17 +172,17 @@ theorem plus_zero (hK : CopyW R) (r s : R) :
   rw [merge_zero, Category.comp_id, h, e3, swap_mid_effects_assoc, tensor_comp_assoc, hc, hc,
     rngAdd_assoc]
 
-/-- The controlled states are closed under sums, given `CopyW`. -/
-theorem Ctrl.plus (hK : CopyW R) {n : ℕ} {a b : Hom R 1 n} (ha : Ctrl a) (hb : Ctrl b) :
+/-- The controlled states are closed under sums. -/
+theorem Ctrl.plus {n : ℕ} {a b : Hom R 1 n} (ha : Ctrl a) (hb : Ctrl b) :
     Ctrl (Hom.plus a b) := by
   induction ha with
   | zero r =>
     cases hb with
-    | zero s => rw [plus_zero hK]; exact Ctrl.zero _
+    | zero s => rw [plus_zero]; exact Ctrl.zero _
   | succ _ _ ih0 ih1 =>
     cases hb with
     | succ hb0 hb1 =>
-      rw [plus_medial, plus_zeroCons, plus_copyCons hK]
+      rw [plus_medial, plus_zeroCons, plus_copyCons]
       exact Ctrl.succ (ih0 hb0) (ih1 hb1)
 
 end Hom

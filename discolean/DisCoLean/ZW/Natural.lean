@@ -201,7 +201,7 @@ theorem copyCons_zeroCons_swap {n : ℕ} (x : Hom R 1 n) (h : n + 1 + 1 = 2 + n)
 
 /-- A swap of the first two wires of a controlled state exchanges its two
 middle branches. -/
-theorem plus_cons_cons_swap (hK : CopyW R) {n : ℕ} (x00 x01 x10 x11 : Hom R 1 n)
+theorem plus_cons_cons_swap {n : ℕ} (x00 x01 x10 x11 : Hom R 1 n)
     (h : n + 1 + 1 = 2 + n) :
     plus (zeroCons (plus (zeroCons x00) (copyCons x01)))
         (copyCons (plus (zeroCons x10) (copyCons x11))) ≫ tensor swap (idn n) h h
@@ -209,9 +209,9 @@ theorem plus_cons_cons_swap (hK : CopyW R) {n : ℕ} (x00 x01 x10 x11 : Hom R 1 
           (copyCons (plus (zeroCons x01) (copyCons x11))) := by
   have hS : MergeHom (tensor (swap : Hom R 2 2) (idn n) h h) :=
     mergeHom_swap.tensor (mergeHom_idn n) h h
-  rw [← plus_zeroCons, ← plus_copyCons hK, hS.plus, hS.plus, hS.plus, zeroCons_zeroCons_swap,
+  rw [← plus_zeroCons, ← plus_copyCons, hS.plus, hS.plus, hS.plus, zeroCons_zeroCons_swap,
     zeroCons_copyCons_swap, copyCons_zeroCons_swap, copyCons_copyCons_swap, plus_medial,
-    plus_zeroCons, plus_copyCons hK]
+    plus_zeroCons, plus_copyCons]
 
 
 end Hom

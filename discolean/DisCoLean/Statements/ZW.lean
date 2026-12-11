@@ -121,20 +121,19 @@ theorem complete_of_closure (H : Hom.Closure R) {a b : Diagram R n k} (h : a.eva
     a ≈ b :=
   DisCoLean.ZW.complete_of_closure H h
 
-/-- The sum of two controlled states is a controlled state, given the equation
-`CopyW` between two fixed diagrams. Rules out: a sum that merges the copies of
-the control of the two branches without multiplying them. -/
-theorem ctrl_plus (hK : Hom.CopyW R) {a b : Hom R 1 n} (ha : Hom.Ctrl a) (hb : Hom.Ctrl b) :
+/-- The sum of two controlled states is a controlled state. Rules out: a sum
+that merges the copies of the control of the two branches without multiplying
+them. -/
+theorem ctrl_plus {a b : Hom R 1 n} (ha : Hom.Ctrl a) (hb : Hom.Ctrl b) :
     Hom.Ctrl (Hom.plus a b) :=
-  ha.plus hK hb
+  ha.plus hb
 
-/-- The states in normal form are closed under a swap at any position, given
-`CopyW`. Rules out: a closure that holds on the first two wires only. -/
-theorem closed_swap (hK : Hom.CopyW R) : Hom.ClosedUnder (R := R) .swap := Hom.closedUnder_swap hK
+/-- The states in normal form are closed under a swap at any position. Rules
+out: a closure that holds on the first two wires only. -/
+theorem closed_swap : Hom.ClosedUnder (R := R) .swap := Hom.closedUnder_swap
 
-/-- The states in normal form are closed under a label at any position, given
-`CopyW`. Rules out: a label that scales the `|0⟩` branch of a node too. -/
-theorem closed_label (hK : Hom.CopyW R) (r : R) : Hom.ClosedUnder (.label r) :=
-  Hom.closedUnder_label hK r
+/-- The states in normal form are closed under a label at any position. Rules
+out: a label that scales the `|0⟩` branch of a node too. -/
+theorem closed_label (r : R) : Hom.ClosedUnder (.label r) := Hom.closedUnder_label r
 
 end DisCoLean.Statements.ZW

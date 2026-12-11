@@ -28,9 +28,6 @@ Section 5.2 of the thesis, from Lemma 5.22 to Theorem 5.27. Each statement is
 sound: a generator applied to a state is a state, and every state is the matrix
 of a normal form by `eval_nf`. -/
 
-/-- A copy then `w` is `w` then a copy of each leg, the first copies multiplied:
-`nat^m_c` with two legs bent, an equation between two fixed diagrams. -/
-axiom copyW : Hom.CopyW R
 /-- A cup beside the wires of a state in normal form. -/
 axiom closedUnder_cup : Hom.ClosedUnder (R := R) .cup
 /-- A cap on two wires of a state in normal form: the trace, Lemma 5.24. -/
@@ -49,14 +46,14 @@ axiom closedUnder_z3 : Hom.ClosedUnder (R := R) .z3
 /-- The states in normal form are closed under every generator. -/
 theorem closure : Hom.Closure R := fun g => by
   cases g with
-  | swap => exact Hom.closedUnder_swap copyW
+  | swap => exact Hom.closedUnder_swap
   | cup => exact closedUnder_cup
   | cap => exact closedUnder_cap
   | cross => exact closedUnder_cross
   | w2 => exact closedUnder_w2
   | w3 => exact closedUnder_w3
   | z3 => exact closedUnder_z3
-  | label r => exact Hom.closedUnder_label copyW r
+  | label r => exact Hom.closedUnder_label r
 
 open Diagram
 
