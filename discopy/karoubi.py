@@ -232,8 +232,13 @@ cod=Dim(2)) is not idempotent.
 
         Parameters:
             others : The other objects to tensor.
+
+        >>> from discopy import cat
+        >>> X = Ty[cat.Arrow](cat.Ob("x"))
+        >>> assert X.tensor(X) is NotImplemented
         """
-        if any(not isinstance(other, type(self)) for other in others):
+        if not issubclass(self.category, MonoidalCategory) or any(
+                not isinstance(other, type(self)) for other in others):
             return NotImplemented
         return type(self)(self.idempotent.tensor(
             *(other.idempotent for other in others)))

@@ -30,7 +30,10 @@ def test_relations_split():
         K.ob(order)
     with raises(AxiomError):
         K(Rel([1, 0, 0], x, Dim(1)), X, point)
-    assert Karoubi(Rel).ob(order) @ Karoubi(Rel).ob(per)
+    assert Karoubi(Rel).ob(order) @ Karoubi(Rel).ob(per) == Karoubi(Rel).ob(
+        order @ per)
+    assert Karoubi(Rel).ob(order) @ Karoubi(Rel).ob(per) != Karoubi(Rel).ob(
+        per @ order)
 
 
 def test_trace():
