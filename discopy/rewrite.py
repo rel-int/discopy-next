@@ -1108,6 +1108,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
     def to_manim(self, run_time: float = 1., tween: int = 8,
                  path: str | None = None, easing: str = "rewrite",
+                 background_color: str | None = "white",
                  **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
@@ -1151,6 +1152,13 @@ dimension: whisker the higher cell instead, e.g. with @.
         call; without one, ``scene.render()`` renders it in manim's
         ``media_dir``.
 
+        The scene is white by default, as are the drawings of :meth:`to_gif`,
+        whatever manim's ``config.background_color``: on a dark background
+        :meth:`~discopy.utils.RichDisplay.to_manim` turns only the wires that
+        lie on the neutral canvas white, so a stroke of a fixed colour, e.g.
+        the black rails of a ribbon, would disappear. With
+        ``background_color=None`` the scene takes manim's.
+
         Parameters:
             run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
@@ -1158,6 +1166,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             easing : ``"rewrite"`` to ease each run of moves between
                 substitutions at once, ``"steady"`` to ease the whole rewrite
                 at once, ``"move"`` to ease each move.
+            background_color : The colour of the scene, manim's if ``None``.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1177,6 +1186,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> whole, each = scene.animation.rate_func, move.rate_func
         >>> print(whole(.25), round(each(.25), 3))
         0.25 0.104
+        >>> print(scene.camera.background_color.to_hex())  # doctest: +EXTRA
+        #FFFFFF
         >>> loop.to_manim(tween=0)
         Traceback (most recent call last):
         ...
@@ -1194,7 +1205,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         import os
         from tempfile import TemporaryDirectory
         from manim import (
-            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc, Wait)
+            config, tempconfig, ManimColor, Scene, Succession,
+            UpdateFromAlphaFunc, Wait)
         from manim.utils.rate_functions import linear, smootherstep
         if easing not in ("rewrite", "steady", "move"):
             raise ValueError(messages.NOT_EASING.format(easing))
@@ -1202,8 +1214,19 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
 
+        background = ManimColor(background_color or config.background_color)
+
+        def coloured(function, *args):
+            default, config.background_color = (
+                config.background_color, background)
+            try:
+                return function(*args)
+            finally:
+                config.background_color = default
+
         def draw(drawing):
-            return drawing.stretch(height - drawing.height).to_manim(**params)
+            return coloured(lambda: drawing.stretch(
+                height - drawing.height).to_manim(**params))
 
         from manim import Mobject  # what a move of substitutions draws
         substitutions = [
@@ -1250,8 +1273,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         class RewriteScene(Scene):
             animation = succession
 
+            def __init__(self, **kwargs):
+                coloured(lambda: Scene.__init__(self, **kwargs))
+
             def construct(self):
-                self.play(Succession(self.animation, Wait()))
+                coloured(self.play, Succession(self.animation, Wait()))
 
         if path is None:
             return RewriteScene()
