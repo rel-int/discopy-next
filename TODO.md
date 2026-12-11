@@ -14,4 +14,4 @@
 - [x] reject a nonzero time_step in traced boxes
 - [x] drop the dual levels from traced.closed's docstring
 - [x] say which feedback levels traced has
-- [ ] check the Exp itself in the Exp examples
+- [x] check the Exp itself in the Exp examples
