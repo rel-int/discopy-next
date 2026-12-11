@@ -8,4 +8,4 @@
 
 - [x] ruling 3: `box_unit` and `converse_unit` are axioms of a box only in NPR.lean, the four of Fig. 6 of arXiv:2505.05306, and still sound
 - [x] `box_unit` of every diagram is a lemma of Derived.lean, by induction on the diagram, and every use points at it
-- [ ] docs, Statements/Peirce.lean, README, changelog fragment
+- [WIP] @T-19385355-2026-12-11 18:01 docs, Statements/Peirce.lean, README, changelog fragment
