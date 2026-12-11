@@ -338,8 +338,9 @@ class Diagram(beta.Diagram):
 
         def bubbles(inner):
             return st.builds(
-                wrap, inner, st.sampled_from(
-                    (Believe, Desire, Necessary, Possible, Tell)))
+                wrap, inner, st.sampled_from((
+                    Believe, Desire, Necessary, Possible, Tell, Should, May,
+                    Request)))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
