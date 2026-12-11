@@ -274,6 +274,18 @@ theorem cap_reroute :
     _ ≈ id 3 ⨾ ((swap ⊗ id 1) ⨾ (id 1 ⊗ cap)) := compRight hbraid _
     _ ≈ (swap ⊗ id 1) ⨾ (id 1 ⊗ cap) := idComp _
 
+/-- A swap on the right two wires commutes past the middle layer of the
+multiplication `m` onto the wires after the white node. -/
+theorem commL2 :
+    ((id 2 ⊗ swap) ⨾ ((id 1 ⊗ w) ⊗ id 2) : Diagram R 4 5)
+    ≈ ((id 1 ⊗ w) ⊗ id 2) ⨾ (id 3 ⊗ swap) :=
+  calc ((id 2 ⊗ swap) ⨾ ((id 1 ⊗ w) ⊗ id 2) : Diagram R 4 5)
+      ≈ (id 2 ⨾ (id 1 ⊗ w)) ⊗ (swap ⨾ id 2) := interchange _ _ _ _
+    _ ≈ (id 1 ⊗ w) ⊗ swap := by zw_cong <;> [exact idComp _; exact compId _]
+    _ ≈ ((id 1 ⊗ w) ⨾ id 3) ⊗ (id 2 ⨾ swap) := by
+        zw_cong <;> [exact (compId _).symm; exact (idComp _).symm]
+    _ ≈ ((id 1 ⊗ w) ⊗ id 2) ⨾ (id 3 ⊗ swap) := (interchange _ _ _ _).symm
+
 end Diagram
 
 end DisCoLean.ZW
