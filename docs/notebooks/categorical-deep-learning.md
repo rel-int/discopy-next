@@ -217,11 +217,12 @@ unrolled
 ```
 
 The time steps are boxes `mealy0`, `mealy1`, `mealy2`, so tying their weights is the same move as for folds: a functor sends every step to one parametric cell, the first one starting from an initial state, and one `copy` ties them all.
+The unrolled diagram has no feedback left: it lives in the category under the streams, so the functor is that category's.
 
 ```python {.marimo}
 step = Para(I @ S, O @ S, Box("step", I @ S @ P, O @ S), param=P)
 start = Para(Ty(), S, Box("start", P, S), param=P)
-in_time = symmetric.Functor(
+in_time = stream.Stream.category.Functor(
     ob_map=lambda x: Ty(str(x)[:-1]),
     ar_map=lambda box: I @ start >> step if box.name == "mealy0" else step,
     cod=Para)

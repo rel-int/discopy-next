@@ -1,12 +1,13 @@
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
-from pytest import mark, raises
+from pytest import approx, mark, raises
 
 from discopy import compact, frobenius, hypergraph
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
     Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
-    Pair, Rewriter, Ribbon, Semicompact, System, Term, Ty, combinators)
+    Pair, Rewriter, Ribbon, Semicompact, Substitution, System, Term, Ty,
+    combinators)
 from discopy.monoidal import Interchange
 from discopy.symmetric import Slide
 from discopy.monoidal import List
@@ -448,6 +449,41 @@ def test_reduce_is_double_pushout(typ, labels, data):
                         .to_hypergraph()) == expected
 
 
+@settings(max_examples=30, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_to_rewrite_moves_each_agent_kept(data):
+    """
+    The rewrite of a reduction in place goes from the net it started from to
+    the net it reduced to, one substitution a step, each keeping the agents
+    it does not touch: each starts where the last ended, and an agent kept
+    is half way between its places at half way.
+    """
+    graph = data.draw(nets(compact.Ty(frobenius.Wire("x")), (None, )))
+    rewriter = Rewriter(graph)
+    try:
+        rewriter.interact(combinators, max_steps=10)
+    except RuntimeError:
+        assume(False)
+    reduction = rewriter.to_rewrite()
+    assert reduction.dom == graph.to_diagram()
+    assert reduction.cod.to_hypergraph() == rewriter.to_hypergraph()
+    assert len(reduction.moves()) == len(rewriter.history)
+    for layer in reduction.inside:
+        step, = layer.steps
+        assert isinstance(step, Substitution)
+        assert sum(isinstance(box, Agent) for box in step.dom.boxes)\
+            == len(step.kept) + 2
+        before, middle, after = (step.frame(t) for t in (0, .5, 1))
+        for j, k in step.kept:
+            assert step.dom.boxes[j] == step.cod.boxes[k]
+            node = next(n for n in before.box_nodes if n.j == j)
+            other = next(n for n in after.box_nodes if n.j == k)
+            here, there = before.positions[node], after.positions[other]
+            assert middle.positions[other] == approx(
+                ((here.x + there.x) / 2, (here.y + there.y) / 2))
+
+
 def test_reduce_follows_new_active_pairs():
     """
     A net, shrunk by Hypothesis, where a step makes an active pair of two
@@ -560,6 +596,45 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         assert not reduction.cod.reduction(combinators).inside
         for step in steps:
             assert step.dagger().rebuild() == step.dagger()
+
+
+def test_reduction_reaches_pairs_round_cups_and_caps():
+    """
+    Linear lambda terms with normal form ``c``, whose active pairs come to
+    meet round a cup and a cap as they reduce, see #898.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    c = Agent("c", compact.Ty(), x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+
+    def apply(f, a):
+        return (f >> app[::-1]) @ a >> x @ Net.cups(x, x)
+
+    def abstract(body):  # the variable is the last input of the body
+        return x ** (len(body.dom) - 1) @ Net.caps(x, x) >> body @ x >> lam
+    identity = abstract(Net.id(x))
+    swap_apply = abstract(abstract(  # λx. λy. y x
+        Net.swap(x, x) >> apply(Net.id(x), Net.id(x))))
+    for net, n_steps in [
+            (apply(abstract(apply(Net.id(x), c)), identity), 2),
+            (apply(apply(identity, identity), c), 2),
+            (apply(apply(swap_apply, c), identity), 3)]:
+        reduction = net.reduction(beta)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        assert sum(isinstance(step, Interaction) for step in steps)\
+            == n_steps
+        for step in steps:
+            if isinstance(step, Substitution):
+                assert len(step.kept) == len(
+                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+                assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
+        assert reduction.cod.to_hypergraph()\
+            == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
 
 
 @st.composite
