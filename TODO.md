@@ -11,4 +11,4 @@
 - [x] residuals: `left_residual`, `right_residual`, an inclusion in a black identity
 - [x] guards: `guard p`, the coreflexive of a predicate, with `dom`: idempotent, the greatest coreflexive of its domain, the conjunction is their composite
 - [x] a map pulls a guard back, `IsMap.comp_guard`, and a relation before a pair is in the pair, `comp_pair_le`
-- [WIP] @T-19385355-2026-12-11 09:49 changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
