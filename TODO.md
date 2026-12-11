@@ -9,7 +9,7 @@
 > If the calculus forks in a way only toumix can decide (e.g. which laws are primitive), stop and ask one question with your recommendation. Reply when the laws are stated and sound, and when completeness for K, then for the full theory, is proved or blocked.
 
 - [x] `Gamma/Frames.lean`: the canonical models obey the laws D, 4 and 5: a serial, a transitive and a Euclidean relation
-- [ ] `Gamma/Completeness.lean`: completeness of every frame with no bridge law, for any signature: KD45 for `Believe`, KD for `Desire`; every frame is consistent
+- [WIP] @T-7830d379-2026-12-11 23:56 `Gamma/Completeness.lean`: completeness of every frame with no bridge law, for any signature: KD45 for `Believe`, KD for `Desire`; every frame is consistent
 - [ ] The bridge law `desire_belief_possibility`: check it against Cresswell (1995), prove it or ask toumix one question
 - [ ] The laws of #1134 and #1137: `Tell`, obligation (KD), `trusted_request` and `trusted_telling`
 - [ ] The statements, the axiom audit, the README rows and a changelog fragment
