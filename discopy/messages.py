@@ -322,6 +322,13 @@ PHOTONIC_STRING = (
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
+CHANNEL_SUBSCRIPT = (
+    "A channel is over a dagger compact category, e.g. Channel[Tensor[float]]"
+    ", got {!r} instead.")
+CHANNEL_BOUNDARY = "Expected {!r} to go from the double of {} to that of {}."
+CHANNEL_NO_SPIDERS = (
+    "{} has no classical wires: copying, measuring, encoding and discarding "
+    "them are spiders, which {} does not have.")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")

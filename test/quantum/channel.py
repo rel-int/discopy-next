@@ -27,8 +27,8 @@ def test_Channel():
 def test_Functor():
     f = circuit.Box("f", circuit.Ty(), circuit.Ty(), data=[1])
     functor = Functor({}, {}, dtype=complex)
-    assert functor(f) == Channel[complex](dom=CQ(), cod=CQ(), array=[1])
-    assert functor(sqrt(4)) == Channel[complex](dom=CQ(), cod=CQ(), array=[4])
+    assert functor(f) == Channel[Tensor[complex]]([1], CQ(), CQ())
+    assert functor(sqrt(4)) == Channel[Tensor[complex]]([4], CQ(), CQ())
 
 
 def test_Channel_measure():
@@ -54,8 +54,8 @@ def test_CQ_str():
 
 def test_Channel_dtype_is_preserved():
     dim = C(Dim(2))
-    assert Channel[float].cups(dim, dim).dtype == float
-    assert Channel[float].discard(Q(Dim(2))).dtype == float
+    assert Channel[Tensor[float]].cups(dim, dim).dtype == float
+    assert Channel[Tensor[float]].discard(Q(Dim(2))).dtype == float
 
 
 def test_Channel_tensor():
@@ -92,7 +92,7 @@ def test_Channel_then_unbiased():
     with raises(TypeError):
         channel.then(None)
     assert channel.then(channel, channel) == channel >> channel >> channel
-    assert Channel[float].ar is Channel[float]
+    assert Channel[Tensor[float]].ar is Channel[Tensor[float]]
 
 
 def test_Channel_then_checks_classical_and_quantum():
@@ -142,3 +142,23 @@ def test_Channel_CQ_structure():
             positional(Channel.id(x @ x))
     with raises(AxiomError):
         Channel.id(x).trace(mem=Q(Dim(2)))
+
+
+def test_Channel_over_frobenius_evaluates_as_over_tensors():
+    from discopy import frobenius, tensor
+    x = frobenius.Ty("x")
+    f = frobenius.Box("f", x, x @ x)
+    F = tensor.Functor(
+        {x: 2}, {f: [1j, 2, 3, -1j, 0, 1, 2j, 5]}, dtype=complex)
+    D, T = Channel[frobenius.Diagram], Channel
+    double = lambda t: T(
+        t @ t.conjugate(diagrammatic=False), Q(t.dom), Q(t.cod))
+    for free, concrete in [
+            (D.double(f) @ D.encode(x), double(F(f)) @ T.encode(Dim(2))),
+            (D.copy(D.ob(x, x)) >> D.swap(D.ob(x, x), D.ob(x, x)),
+             T.copy(CQ(Dim(2), Dim(2))) >> T.swap(*2 * [CQ(Dim(2), Dim(2))])),
+            (D.double(f) >> D.discard(Q(x)) @ D.measure(x),
+             double(F(f)) >> T.discard(Q(Dim(2))) @ T.measure(Dim(2))),
+            (D.cups(D.ob(x, x @ x), D.ob(x, x @ x)),
+             T.cups(*2 * [CQ(Dim(2), Dim(2, 2))]))]:
+        assert F(free.to_tensor()) == concrete.to_tensor()
