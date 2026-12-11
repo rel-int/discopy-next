@@ -43,8 +43,6 @@ axiom closedUnder_w2 : Hom.ClosedUnder (R := R) .w2
 axiom closedUnder_w3 : Hom.ClosedUnder (R := R) .w3
 /-- The white node `z₃` beside the wires of a state in normal form. -/
 axiom closedUnder_z3 : Hom.ClosedUnder (R := R) .z3
-/-- A label on a wire of a state in normal form. -/
-axiom closedUnder_label (r : R) : Hom.ClosedUnder (.label r)
 
 /-! ## Mine -/
 
@@ -58,7 +56,7 @@ theorem closure : Hom.Closure R := fun g => by
   | w2 => exact closedUnder_w2
   | w3 => exact closedUnder_w3
   | z3 => exact closedUnder_z3
-  | label r => exact closedUnder_label r
+  | label r => exact Hom.closedUnder_label copyW r
 
 open Diagram
 
