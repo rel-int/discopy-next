@@ -203,6 +203,30 @@ def Theory.henkin {C : Calculus S} {V : Type} (T : Theory C V) : Henkin S where
     obtain ⟨z, hz⟩ := T.ex x p fun hn => (T.neg _ _).1 hn h
     exact ⟨z, by_contra fun hc => hz ((T.neg _ _).2 hc)⟩
 
+namespace Theory
+
+variable {C : Calculus S} {V : Type} (T : Theory C V)
+
+/-- A predicate holds of a tuple and no variable exactly when the theory says
+it of the tuple. -/
+theorem holds_pred {n} (p : Diagram S n 0) (x : Fin n → V) :
+    T.henkin.Holds p x Fin.elim0 ↔ T.mem x p := by
+  have hx : Fin.append x (Fin.elim0 : Fin 0 → V) = x := funext fun i => Fin.append_left x _ i
+  have hg : p.graph ≋ p :=
+    (Eqv.comp .white (Eqv.of_equation (.tensor_unit_right p)) cups_zero).trans
+      (Eqv.of_equation (.id_right p))
+  show T.mem (Fin.append x Fin.elim0) p.graph ↔ _
+  rw [hx]
+  exact ⟨fun h => T.mono h (C.of_derives hg.1), fun h => T.mono h (C.of_derives hg.2)⟩
+
+/-- A theory does not tell equal variables apart. -/
+theorem mem_of_eq {n} {x x' : Fin n → V} {p : Diagram S n 0}
+    (hx : ∀ i, T.henkin.Eq (x i) (x' i)) (h : T.mem x' p) : T.mem x p :=
+  (T.holds_pred p x).1
+    (T.henkin.holds_of_eq hx (fun i => i.elim0) ((T.holds_pred p x').2 h))
+
+end Theory
+
 namespace Family
 
 variable {C : Calculus S} {V : Type} (F : Family C V)

@@ -25,7 +25,13 @@ The wires are kept apart from the modal reasoning:
 family of filters with witnesses. So a world has a world for each possibility,
 on the same variables, `exists_accessible`: if a theory does not say that the
 cut of a predicate is necessary, a theory holds the predicate and all that is
-necessary.
+necessary. The two have the same equality, `Theory.eq_iff_of_accessible`,
+since a predicate of wires alone is necessary where it holds,
+`nec_of_wiring`.
+
+A bubble holds of two tuples exactly when the graph of the diagram inside is
+necessary, `Theory.holds_bubble`: the graph of a bubble is the bubble of the
+graph, `graph_nec`, by the laws `rigidity_right` and `rigidity_tensor`.
 -/
 
 namespace DisCoLean.Peirce
@@ -86,7 +92,30 @@ theorem isWiring_tuple {N : ℕ} : ∀ (n : ℕ) (t : Fin n → Diagram S N 1),
 theorem isWiring_ren {N n} (f : Fin n → Fin N) : (ren f : Diagram S N n).IsWiring :=
   isWiring_tuple _ _ fun _ => isWiring_proj _ _
 
+theorem isWiring_neg {n m} (d : Diagram S n m) : d.neg.IsWiring ↔ d.IsWiring := by
+  induction d <;> simp_all [neg, IsWiring]
+
+theorem isWiring_cups (c : Colour) (n : ℕ) : (cups c n : Diagram S (n + n) 0).IsWiring :=
+  ⟨(isWiring_op _).2 (isWiring_copies c n), isWiring_discards c n⟩
+
+theorem isWiring_graph {n m} {d : Diagram S n m} (h : d.IsWiring) : d.graph.IsWiring :=
+  ⟨⟨h, isWiring_ids _ _⟩, isWiring_cups _ _⟩
+
 end Beta.Diagram
+
+/-- A predicate of the last wires, beside the others and before any
+predicate of those, is in the predicate of the last wires. -/
+theorem Beta.ids_tensor_comp_le {S : Beta.Signature} {k n} (w : Beta.Diagram S n 0)
+    (q : Beta.Diagram S (k + 0) 0) :
+    (Beta.Diagram.ids .white k ⊗ w) ⨾ q ≲ Beta.Diagram.snd k n ⨾ w :=
+  Beta.complete _ _ fun M xs ys hx hy h => by
+    obtain ⟨zs, hz, ⟨-, hw⟩, -⟩ := h
+    have hs := ((Beta.Model.isFun_discards (M := M) k).tensor
+      (Beta.Model.isFun_ids n)).cast rfl (Nat.zero_add n)
+    have hd : zs.drop k = [] := List.drop_eq_nil_of_le (by omega)
+    rw [hd] at hw
+    obtain rfl := List.length_eq_zero_iff.1 hy
+    exact ⟨xs.drop k, by simp [hx], (hs.2 xs _).2 ⟨hx, by simp⟩, hw⟩
 
 namespace Gamma
 
@@ -203,6 +232,92 @@ theorem nec_ren {N n} (f : Fin n → Fin N) (p : Beta.Diagram S.flat n 0) :
   rw [← nec_eq]
   exact Beta.Eqv.comp .white (Beta.ids_tensor_ren _ f).symm (.refl _)
 
+/-- A predicate of wires alone is necessary where it holds: the necessity of
+identity and of distinctness. -/
+theorem nec_of_wiring {n} {e : Beta.Diagram S.flat n 0} (he : e.IsWiring) :
+    (calculus F).le (Beta.Diagram.snd (S.agents r) n ⨾ e) (nec r e) := by
+  have h1 := (pos_comp F r ((Beta.Diagram.isWiring_neg e).2 he) (discards .white 0)).1
+  have h2 : (calculus F).le (pos r e.neg) (pos r (e.neg ⨾ discards .white 0)) :=
+    pos_mono F r ((calculus F).of_derives (Beta.Derives.equation_symm (.id_right e.neg)))
+  have h3 := (calculus F).neg ((calculus F).trans ((calculus F).trans h2 h1)
+    ((calculus F).of_derives (Beta.ids_tensor_comp_le e.neg _)))
+  rw [← nec_eq] at h3
+  exact (calculus F).trans ((calculus F).of_derives
+    (by simpa using ((Beta.IsMap.snd _ _).comp_neg e.neg).2)) h3
+
+/-! ## The graph of a bubble -/
+
+theorem Diagram.comp_cast {n n' m k} (h : n = n') (x : Diagram S n m) (y : Diagram S m k) :
+    Diagram.comp .white (x.cast h rfl) y = (Diagram.comp .white x y).cast h rfl := by
+  subst h; rfl
+
+theorem Diagram.unflat_cast {n m n' m'} (h : n = n') (h' : m = m')
+    (q : Beta.Diagram S.flat n m) :
+    Diagram.unflat (q.cast h h') = (Diagram.unflat q).cast h h' := by
+  subst h; subst h'; rfl
+
+theorem Derives.cast {n m n' m'} (h : n = n') (h' : m = m') {d e : Diagram S n m}
+    (hd : d ≲[F] e) : d.cast h h' ≲[F] e.cast h h' := by
+  subst h; subst h'; exact hd
+
+theorem calculus_cast {n n'} (h : n = n') {p q : Beta.Diagram S.flat n 0}
+    (hpq : (calculus F).Eqv p q) : (calculus F).Eqv (p.cast h rfl) (q.cast h rfl) := by
+  subst h; exact hpq
+
+/-- The graph of a diagram of gamma: the diagram beside the identity, before
+the cup. -/
+theorem unflat_graph {n m} (e : Diagram S n m) :
+    Diagram.unflat e.flat.graph = Diagram.comp .white (.tensor .white e (Diagram.ids m))
+      (Diagram.unflat (Beta.Diagram.cups .white m)) := by
+  show Diagram.comp .white (.tensor .white (Diagram.unflat e.flat) (Diagram.ids m)) _ = _
+  rw [Diagram.unflat_flat]
+
+/-- The possibility of a graph is the graph of the possibility: the laws
+`rigidity_right` of the cup and `rigidity_tensor` of the identity. -/
+theorem pos_graph {n m} (e : Diagram S n m) :
+    (calculus F).Eqv (pos r e.flat.graph)
+      ((Diagram.possible r e).flat.graph.cast (Nat.add_assoc (S.agents r) n m) rfl) := by
+  have hc : Wiring (Diagram.unflat (Beta.Diagram.cups .white m) : Diagram S (m + m) 0) :=
+    wiring_unflat _ (Beta.Diagram.isWiring_cups _ _)
+  have hi : Wiring (Diagram.ids m : Diagram S m m) :=
+    wiring_unflat _ (Beta.Diagram.isWiring_ids _ _)
+  have h1 := Equation.rigidity_right r (Diagram.tensor .white e (Diagram.ids m)) hc
+  have h2 := Equation.rigidity_tensor r e hi
+  have key : ∀ (X : Diagram S (S.agents r + (n + m)) 0),
+      X = Diagram.possible r (Diagram.unflat e.flat.graph) → ∀ (Y : Diagram S (S.agents r + (n + m)) 0),
+      Y = (Diagram.unflat (Diagram.possible r e).flat.graph).cast
+        (Nat.add_assoc (S.agents r) n m) rfl → (X ≲[F] Y) ∧ (Y ≲[F] X) := by
+    intro X hX Y hY
+    rw [unflat_graph] at hX hY
+    rw [← Diagram.comp_cast] at hY
+    subst hX; subst hY
+    exact ⟨(Derives.equation h1).trans (.comp .white (.equation h2) (.refl _)),
+      (Derives.comp .white (.equation_symm h2) (.refl _)).trans (.equation_symm h1)⟩
+  exact key _ (unflat_pos r _) _ (Diagram.unflat_cast _ _ _)
+
+/-- **The graph of a bubble is the bubble of the graph.** -/
+theorem graph_nec {n m} (d : Diagram S n m) :
+    (calculus F).Eqv (Diagram.bubble .white r d).flat.graph
+      ((nec r d.flat.graph).cast (Nat.add_assoc (S.agents r) n m).symm rfl) := by
+  have e1 : (Diagram.bubble .white r d).flat = (Diagram.possible r d.neg).flat.neg := by
+    have h : Diagram.possible r d.neg = Diagram.bubble .black r d := by simp
+    rw [h]; rfl
+  have h1 : (calculus F).Eqv (Diagram.possible r d.neg).flat.graph
+      ((pos r d.neg.flat.graph).cast (Nat.add_assoc (S.agents r) n m).symm rfl) := by
+    have h := (calculus_cast F (Nat.add_assoc (S.agents r) n m).symm (pos_graph F r d.neg)).symm
+    rwa [Beta.Diagram.cast_cast_symm] at h
+  have h2 : (calculus F).Eqv (pos r d.neg.flat.graph).neg (nec r d.flat.graph) := by
+    have hg : d.neg.flat.graph ≋ d.flat.graph.neg := by
+      rw [Diagram.flat_neg]; exact Beta.graph_neg _
+    have h : (calculus F).Eqv (pos r d.neg.flat.graph) (pos r d.flat.graph.neg) :=
+      ⟨pos_mono F r ((calculus F).of_derives hg.1), pos_mono F r ((calculus F).of_derives hg.2)⟩
+    rw [nec_eq]
+    exact h.neg
+  rw [e1]
+  refine (Beta.Calculus.Eqv.of_eqv (Beta.graph_neg _)).trans (h1.neg.trans ?_)
+  rw [Beta.Diagram.neg_cast]
+  exact calculus_cast F _ h2
+
 /-! ## The family of what is necessary -/
 
 variable {F} {V : Type} (T : Beta.Theory (calculus F) V) {r} (a : Fin (S.agents r) → V)
@@ -268,6 +383,44 @@ theorem exists_accessible [Countable S.flat.Box] [Countable V] {n₀} (x₀ : Fi
     hT' x q (Beta.Family.Stage.holds_of_mem (F := N) s (show N.mem x q from hq)), hT' x₀ p₀ ?_⟩
   exact Beta.Family.Stage.holds_of_le (F := N) s id
     ((Beta.Derives.equation_symm (.id_left p₀)).trans (.comp_left .white (Beta.ren_id n₀).2 _))
+
+/-- A predicate of wires alone that a theory holds is necessary. -/
+theorem Theory.mem_nec_of_wiring {n} {e : Beta.Diagram S.flat n 0} (he : e.IsWiring)
+    (x : Fin n → V) (h : T.mem x e) : T.mem (Fin.append a x) (nec r e) :=
+  T.mono ((T.congr (Beta.Eqv.comp .white (Beta.snd_eqv_ren (S.agents r) n) (.refl e))).2
+    ((T.ren (Fin.natAdd (S.agents r)) (Fin.append a x) e).2
+      (by rwa [Beta.append_comp_natAdd]))) (nec_of_wiring F r he)
+
+/-- Two worlds, the second holding all that is necessary at the first, have
+the same equality: identity and distinctness are necessary. -/
+theorem Theory.eq_iff_of_accessible {T' : Beta.Theory (calculus F) V}
+    (hacc : ∀ {n} (x : Fin n → V) (q : Beta.Diagram S.flat n 0),
+      T.mem (Fin.append a x) (nec r q) → T'.mem x q) (i j : V) :
+    T'.henkin.Eq i j ↔ T.henkin.Eq i j := by
+  have hw : ((Beta.Diagram.wire .white : Beta.Diagram S.flat 1 1).graph).IsWiring :=
+    Beta.Diagram.isWiring_graph trivial
+  constructor
+  · intro h
+    by_contra hn
+    exact (T'.neg _ _).1 (hacc _ _ (Theory.mem_nec_of_wiring T a
+      ((Beta.Diagram.isWiring_neg _).2 hw) _ ((T.neg _ _).2 hn))) h
+  · exact fun h => hacc _ _ (Theory.mem_nec_of_wiring T a hw _ h)
+
+/-- A bubble holds of agents, variables and outputs exactly when the graph of
+the diagram inside is necessary. -/
+theorem Theory.holds_bubble {n m} (d : Diagram S n m) (x : Fin (S.agents r + n) → V)
+    (y : Fin m → V) :
+    T.henkin.Holds (Diagram.bubble .white r d).flat x y
+      ↔ T.mem (Fin.append (x ∘ Fin.castAdd n) (Fin.append (x ∘ Fin.natAdd (S.agents r)) y))
+        (nec r d.flat.graph) := by
+  have hx : Fin.append x y = Fin.append (x ∘ Fin.castAdd n)
+      (Fin.append (x ∘ Fin.natAdd (S.agents r)) y) ∘ Fin.cast (Nat.add_assoc ..) := by
+    rw [← Fin.append_assoc]
+    congr 1
+    exact Fin.append_castAdd_natAdd.symm
+  show T.mem (Fin.append x y) _ ↔ _
+  rw [hx]
+  exact (T.congr' (graph_nec F r d)).trans (T.mem_cast (Nat.add_assoc (S.agents r) n m) _ _)
 
 end Gamma
 
