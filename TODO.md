@@ -10,6 +10,6 @@
 
 - [WIP] @T-01a266b5-2026-12-11 20:10 `discopy/peirce/gamma.py`: `Bel` and `Des` bubbles indexed by an agent, maps Hom(x, y) → Hom(x, y)
 - [WIP] @T-01a266b5-2026-12-11 20:10 Kripke semantics: the standard translation into beta, a world wire and the box of an accessibility relation per agent, evaluated by a `Model`
-- [ ] KD45 for belief and KD for desire as laws of `Model` in the property matrix
+- [WIP] @T-01a266b5-2026-12-11 20:10 KD45 for belief and KD for desire as laws of `Model` in the property matrix
 - [ ] "John wants to find a unicorn", de dicto and de re as two bubble placements, as a doctest
 - [ ] tests in `test/peirce/gamma.py`, the API page, a changelog fragment, every check of CONTRIBUTING.md
