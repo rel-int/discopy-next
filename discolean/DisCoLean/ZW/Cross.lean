@@ -8,7 +8,9 @@ slides over a cap, a cup and `w` through crossings (`cross_cap`, `cup_cross`,
 `cross_w`). A crossing between a copy of a leg of a `w` and its other leg is a
 swap (`w_c_cross`): `unx` with a copy discarded. A crossing between the two
 copies of a wire is a curl (`c_cross`), Proposition 5.17 of arXiv:1709.08086,
-by `ant^n_x` and `unx`.
+by `ant^n_x` and `unx`. `m` slides through a crossing (`natMX`), the transpose of
+`nat^w_x`: the wire slides under the cup and `w` of `m` (`cup_w_cross`), then
+over its two caps (`cross_cap2`).
 -/
 
 namespace DisCoLean.ZW
@@ -106,6 +108,90 @@ arXiv:1709.08086. -/
     _ = c ≫ (idn 1 ⊠ curl) ≫ swap := by
         rw [natNC_assoc, ← Category.assoc, inv, Category.id_comp]
     _ = curl ≫ c := by rw [swap_nat, c_swap_assoc, ph]
+
+/-- A wire slides under the cup with `w` on a leg, the state of `m`, through
+crossings: `nat^η_x` then `nat^w_x`. -/
+theorem cup_w_cross :
+    ((idn 1 ⊠ (cup ≫ (idn 1 ⊠ w))) ≫ (cross ⊠ idn 2) : Hom R 1 4)
+      = ((cup ≫ (idn 1 ⊠ w)) ⊠ idn 1) ≫ (idn 1 ⊠ ((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1))) := by
+  have hL : ((idn 1 ⊠ (cup ≫ (idn 1 ⊠ w))) ≫ (cross ⊠ idn 2) : Hom R 1 4)
+      = (cup ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (idn 2 ⊠ w) := by
+    rw [← whiskerLeft_comp, tensor_assoc' (idn 1) (idn 1) w, tensor_id, Category.assoc,
+      right_left cross w, ← left_right cross w, ← Category.assoc, cup_cross, Category.assoc]
+  have hw : ((idn 1 ⊠ cross) ≫ (idn 2 ⊠ w) : Hom R 3 4)
+      = idn 1 ⊠ ((w ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)) := by
+    rw [natWX, ← whiskerLeft_comp, tensor_assoc' (idn 1) (idn 1) w, tensor_id]
+  rw [hL, hw, ← whiskerRight_comp, tensor_assoc (idn 1) w (idn 1), Category.assoc,
+    whiskerLeft_comp]
+
+/-- A wire slides over two nested caps through crossings. -/
+theorem cross_cap2 :
+    ((((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)) ⊠ idn 2) ≫ (idn 1 ⊠ cap2) : Hom R 5 1)
+      = (idn 2 ⊠ ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross))) ≫ (cap2 ⊠ idn 1) := by
+  have a1 : ((idn 1 ⊠ cross) ⊠ idn 2 : Hom R 5 5) = (idn 1 ⊠ (cross ⊠ idn 1)) ⊠ idn 1 := by
+    rw [tensor_assoc (idn 1) (cross ⊠ idn 1) (idn 1), tensor_assoc cross (idn 1) (idn 1),
+      tensor_id, tensor_assoc (idn 1) cross (idn 2)]
+  have a2 : (idn 2 ⊠ (cap ⊠ idn 1) : Hom R 5 3) = (idn 1 ⊠ (idn 1 ⊠ cap)) ⊠ idn 1 := by
+    rw [tensor_assoc' (idn 1) (idn 1) cap, tensor_id, tensor_assoc (idn 2) cap (idn 1)]
+  have a3 : (idn 2 ⊠ (cross ⊠ idn 1) : Hom R 5 5) = (idn 1 ⊠ (idn 1 ⊠ cross)) ⊠ idn 1 := by
+    rw [tensor_assoc' (idn 1) (idn 1) cross, tensor_id, tensor_assoc (idn 2) cross (idn 1)]
+  have a4 : ((idn 1 ⊠ cap) ⊠ idn 2 : Hom R 5 3) = (idn 1 ⊠ (cap ⊠ idn 1)) ⊠ idn 1 := by
+    rw [tensor_assoc (idn 1) (cap ⊠ idn 1) (idn 1), tensor_assoc cap (idn 1) (idn 1),
+      tensor_id, tensor_assoc (idn 1) cap (idn 2)]
+  have e3 : (((idn 1 ⊠ cross) ⊠ idn 2) ≫ (idn 2 ⊠ (cap ⊠ idn 1)) : Hom R 5 3)
+      = (idn 2 ⊠ (cross ⊠ idn 1)) ≫ ((idn 1 ⊠ cap) ⊠ idn 2) := by
+    rw [a1, a2, a3, a4, whiskerRight_comp, whiskerLeft_comp, whiskerRight_comp, whiskerLeft_comp,
+      cross_cap]
+  have e2 : (((cross ⊠ idn 1) ⊠ idn 2) ≫ (idn 1 ⊠ ((idn 1 ⊠ cap) ⊠ idn 1)) : Hom R 5 3)
+      = (idn 2 ⊠ (cap ⊠ idn 1)) ≫ (cross ⊠ idn 1) := by
+    rw [tensor_assoc cross (idn 1) (idn 2), tensor_id, tensor_assoc' (idn 1) (idn 1 ⊠ cap) (idn 1),
+      tensor_assoc' (idn 1) (idn 1) cap, tensor_id, tensor_assoc (idn 2) cap (idn 1),
+      left_right cross (cap ⊠ idn 1), ← right_left cross (cap ⊠ idn 1)]
+  have e1 : ((idn 2 ⊠ (idn 1 ⊠ cross)) ≫ (((idn 1 ⊠ cap) ⊠ idn 1) ⊠ idn 1) : Hom R 5 3)
+      = ((idn 1 ⊠ cap) ⊠ idn 2) ≫ (idn 1 ⊠ cross) := by
+    rw [tensor_assoc' (idn 2) (idn 1) cross, tensor_id, tensor_assoc (idn 1 ⊠ cap) (idn 1) (idn 1),
+      tensor_id, right_left (idn 1 ⊠ cap) cross, ← left_right (idn 1 ⊠ cap) cross]
+  have hL : ((((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)) ⊠ idn 2) ≫ (idn 1 ⊠ cap2) : Hom R 5 1)
+      = (idn 2 ⊠ (cross ⊠ idn 1)) ≫ ((idn 1 ⊠ cap) ⊠ idn 2) ≫ (idn 1 ⊠ cross) ≫ (cap ⊠ idn 1) := by
+    rw [cap2, ← whiskerRight_comp, ← whiskerLeft_comp]
+    simp only [Category.assoc]
+    rw [reassoc_of% e2, cross_cap, reassoc_of% e3]
+  have hR : ((idn 2 ⊠ ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross))) ≫ (cap2 ⊠ idn 1) : Hom R 5 1)
+      = (idn 2 ⊠ (cross ⊠ idn 1)) ≫ ((idn 1 ⊠ cap) ⊠ idn 2) ≫ (idn 1 ⊠ cross) ≫ (cap ⊠ idn 1) := by
+    rw [cap2, ← whiskerLeft_comp, ← whiskerRight_comp]
+    simp only [Category.assoc]
+    rw [reassoc_of% e1]
+  rw [hL, hR]
+
+/-- `m` slides through a crossing, `nat^m_x`: the transpose of `nat^w_x`. -/
+theorem natMX :
+    ((idn 1 ⊠ m) ≫ cross : Hom R 3 2) = (cross ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (m ⊠ idn 1) := by
+  have e4 : (cross ⊠ idn 4 : Hom R 6 6) = (cross ⊠ idn 2) ⊠ idn 2 := by
+    rw [tensor_assoc cross (idn 2) (idn 2), tensor_id]
+  have e5 : (idn 2 ⊠ cap2 : Hom R 6 2) = idn 1 ⊠ (idn 1 ⊠ cap2) := by
+    rw [tensor_assoc' (idn 1) (idn 1) cap2, tensor_id]
+  have e6 : (tensor (cup ≫ (idn 1 ⊠ w)) (idn 3) (Nat.zero_add 3).symm rfl : Hom R 3 6)
+      = ((cup ≫ (idn 1 ⊠ w)) ⊠ idn 2) ⊠ idn 1 := by
+    rw [tensor_assoc (cup ≫ (idn 1 ⊠ w)) (idn 2) (idn 1), tensor_id]
+  have g1 : ((idn 1 ⊠ m) ≫ cross : Hom R 3 2)
+      = (((idn 1 ⊠ (cup ≫ (idn 1 ⊠ w))) ≫ (cross ⊠ idn 2)) ⊠ idn 2) ≫ (idn 2 ⊠ cap2) := by
+    rw [m_eq, ← whiskerLeft_comp, Category.assoc, tensor_assoc' (idn 1) (idn 1) cap2, tensor_id,
+      effect_right cap2 cross, ← left_right cross cap2, ← Category.assoc,
+      tensor_assoc' (idn 1) (cup ≫ (idn 1 ⊠ w)) (idn 2), e4, whiskerRight_comp]
+  have g3 : (((((cup ≫ (idn 1 ⊠ w)) ⊠ idn 1)
+        ≫ (idn 1 ⊠ ((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)))) ⊠ idn 2) ≫ (idn 2 ⊠ cap2) : Hom R 3 2)
+      = (((cup ≫ (idn 1 ⊠ w)) ⊠ idn 1) ⊠ idn 2)
+        ≫ (idn 1 ⊠ ((((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)) ⊠ idn 2) ≫ (idn 1 ⊠ cap2))) := by
+    rw [← whiskerRight_comp, Category.assoc,
+      tensor_assoc (idn 1) ((idn 1 ⊠ cross) ≫ (cross ⊠ idn 1)) (idn 2), e5, whiskerLeft_comp]
+  have g5 : ((((cup ≫ (idn 1 ⊠ w)) ⊠ idn 1) ⊠ idn 2)
+        ≫ (idn 1 ⊠ ((idn 2 ⊠ ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross))) ≫ (cap2 ⊠ idn 1))) : Hom R 3 2)
+      = ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross)) ≫ (m ⊠ idn 1) := by
+    rw [tensor_assoc (cup ≫ (idn 1 ⊠ w)) (idn 1) (idn 2), tensor_id, ← whiskerLeft_comp,
+      tensor_assoc' (idn 1) (idn 2) ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross)), tensor_id,
+      ← state_left_assoc (cup ≫ (idn 1 ⊠ w)) ((cross ⊠ idn 1) ≫ (idn 1 ⊠ cross)), e6,
+      tensor_assoc' (idn 1) cap2 (idn 1), whiskerRight_comp, ← m_eq]
+  rw [g1, cup_w_cross, g3, cross_cap2, g5, Category.assoc]
 
 end Hom
 
