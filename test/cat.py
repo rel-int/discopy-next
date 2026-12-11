@@ -673,14 +673,14 @@ whose generators cannot be built from its objects.
 def box_classes():
     """
     Every class of box that the package defines, see #169, but for those of
-    :mod:`discopy.optyx`, vendored with constructors of its own.
+    :mod:`discopy.photonic`, vendored with constructors of its own.
     """
     import importlib
     import pkgutil
     import discopy
     classes = {}
     for info in pkgutil.walk_packages(discopy.__path__, "discopy."):
-        if info.name.startswith("discopy.optyx"):
+        if info.name.startswith("discopy.photonic"):
             continue
         try:
             module = importlib.import_module(info.name)
@@ -695,7 +695,7 @@ def box_classes():
 
 EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
-    "{cat,markov}.Sum": "c((box(c, x, y, v), ))",
+    "{cat,copydiscard}.Sum": "c((box(c, x, y, v), ))",
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
     "peirce.alpha.Box": 'c("f", data=v)',
     "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
@@ -720,22 +720,22 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
     "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
     "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
-    "dataflow.{symmetric,markov}.{Head,Tail}": "c(box(c, x, y, v), 1)",
-    "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
+    "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
+    "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
     "feedback.Wait feedback.cat.Wait": "c(x)",
-    "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
     "interaction.Feedforward":
     'c(c.ar.Box("f", y, y.delay(), data=v))',
     "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
-    "feedback.{markov,closed}.Box":
+    "feedback.{copydiscard,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "{copydiscard,markov}.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
     "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
-    "markov.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
+    "{copydiscard,markov}.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
+    "{copydiscard,markov}.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -751,15 +751,15 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
     "closed.monoidal.Eval": "c(x << y)",
-    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
+    "closed.symmetric.Eval closed.copydiscard.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,copydiscard}.Eval":
     "c(x << y, time_step=1)",
-    "closed.{monoidal,symmetric,markov}.Curry":
+    "closed.{monoidal,symmetric,copydiscard}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
+    "feedback.closed.{monoidal,balanced,symmetric,copydiscard}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "closed.markov.{Pack,Unpack}": "c(x * y)",
-    "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
+    "closed.copydiscard.{Pack,Unpack}": "c(x * y)",
+    "feedback.closed.copydiscard.{Pack,Unpack}": "c(x * y, 1)",
     "lambek.categorial.ForwardCrossedComposition": "c(x << y, x >> y)",
     "lambek.categorial.BackwardCrossedComposition": "c(y << x, y >> x)",
     "lambek.thue.Rule": 'c(x @ y, x, "r", data=v)',
@@ -782,7 +782,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "quantum.gates.Scalar": 'c(v, "s", True, 1)',
     "quantum.gates.MixedScalar": "c(v, 1)",
     "quantum.gates.Sqrt": "c(v, False, 1)",
-    "quantum.zx.Spider": "c(1, 2, v)",
+    "quantum.zx.{Spider,ZBox}": "c(1, 2, v)",
     "quantum.zx.Scalar": "c(v)",
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":
@@ -806,6 +806,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
+    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
+    '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
+    '[::-1], ())',
 }
 
 
@@ -884,7 +888,7 @@ def globs(patterns: str) -> list[str]:
 BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
-        "markov,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
+        "copydiscard,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
@@ -894,9 +898,9 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,peirce.beta,"
-        "feedback.closed.markov,"
-        "feedback.markov,linear.markov,dataflow.markov}"
+        "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
+        "feedback.closed.copydiscard,"
+        "feedback.copydiscard,linear.copydiscard,dataflow.copydiscard}"
         ".{Copy,Discard,Cofunction} "
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
@@ -914,7 +918,7 @@ BROKEN = {
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,dataflow.*,feedback.closed.*}.Wait "
         "{neural.network,peirce.beta}.Wait "
-        "{feedback.,}{balanced,symmetric,markov,comarkov}.Wait "
+        "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
         "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
         "it raises for a rotation, only a pivotal trace rotates",
@@ -929,10 +933,8 @@ BROKEN = {
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate}":
-        "a rewrite has no tree yet, see next#856",
+        "interaction.Interaction":
+        "its system of rules holds Python callables, which JSON cannot hold",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
@@ -970,7 +972,7 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["feedback.symmetric", "feedback", "feedback.markov",
+    "module", ["feedback.symmetric", "feedback", "feedback.copydiscard",
                "frobenius"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
@@ -1133,12 +1135,13 @@ def test_term_errors():
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
+    ("markov", lambda module, x, y: module.Id(x @ y)),
     ("feedback.balanced", lambda module, x, y: module.Twist(x) @ y),
     ("feedback.symmetric", lambda module, x, y: module.Id(x @ y)),
-    ("feedback.markov", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.copydiscard", lambda module, x, y: module.Id(x @ y)),
     ("feedback.comarkov", lambda module, x, y: module.Merge(x) @ y),
     ("dataflow.symmetric", lambda module, x, y: module.Id(x @ y)),
-    ("dataflow.markov", lambda module, x, y: module.Id(x @ y))])
+    ("dataflow.copydiscard", lambda module, x, y: module.Id(x @ y))])
 def test_terms_of_a_level(level, structure):
     import importlib
     import pickle
@@ -1162,10 +1165,10 @@ def test_terms_of_a_level(level, structure):
 
 @pytest.mark.parametrize("level", [
     "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
-    "comarkov", "symmetric", "markov", "feedback.balanced",
-    "feedback.symmetric", "feedback.markov", "feedback.comarkov",
+    "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
+    "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",
-    "dataflow.markov"])
+    "dataflow.copydiscard"])
 def test_term_without_a_box_reads_back(level):
     import importlib
     from typing import Self
@@ -1252,3 +1255,34 @@ def test_legacy_Bubble_tree():
     tree = h.bubble().to_tree() | {"factory": "monoidal.Bubble"}
     del tree["name"]
     assert from_tree(tree) == h.bubble()
+
+
+def test_Functor_non_free_domain():
+    from discopy import linear, copydiscard, matrix, python
+    M = matrix.Matrix[int]
+    F = Functor(lambda n: n @ matrix.Nat(1),
+                lambda m: m @ M.id(1), dom=M, cod=M)
+    assert F(matrix.Nat(2)) == matrix.Nat(3)
+    assert F(M.id(2)) == M.id(3)
+    assert Functor.id(M)(M.id(2)) == M.id(2)
+    assert Functor.id(python.Function)(python.Ty(int)) == python.Ty(int)
+    x, y = map(copydiscard.Ty, "xy")
+    d = copydiscard.Box("f", x, y) >> copydiscard.Box("g", y, x)
+    assert Functor.id(copydiscard.Diagram)(d) == d
+    a, b, c = map(linear.cat.Ob, "abc")
+    u, v = linear.cat.Box("u", a, b), linear.cat.Box("v", b, c)
+    seen = []
+    G = Functor(
+        lambda o: o, lambda box: (seen.append(box), box)[1],
+        dom=linear.cat.Arrow, cod=linear.cat.Arrow)
+    assert G(u >> v) == u >> v and seen == [u, v]
+    assert Functor(lambda o: o, lambda box: box, dom=Box)(Id(Ob("x")))\
+        == Id(Ob("x"))
+    with raises(TypeError):
+        F("not a matrix")
+    with raises(TypeError):
+        F(Id(Ob("x")))
+    from discopy import monoidal
+    with raises(TypeError):
+        Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
+            Id(Ob("x")))

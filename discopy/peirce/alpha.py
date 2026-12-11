@@ -96,7 +96,7 @@ it. Modus ponens, ``p & (p <= q)`` entails ``q``, deiterates ``p`` out of the
 scroll, eliminates the double cut around ``q`` and erases ``p``:
 
 >>> proof = Iterate(p, ~q, is_dagger=True)\\
-...     >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+...     >> p @ DoubleCut(q) >> Erase(p) @ q
 >>> print(proof.dom.to_formula(), "|", proof.cod.to_formula())
 p & ~(p & ~q) | q
 >>> for layer in proof.inside: print(layer.dom.to_formula())
@@ -117,7 +117,7 @@ A step happens inside a cut as it does outside, see
 :meth:`~discopy.rewrite.Rewrite.bubble`, and the complement of a step is the
 cut of its negative, the other way round:
 
->>> inside = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
+>>> inside = (p.negative() @ DoubleCut(q.negative())).bubble()
 >>> print(inside.dom.to_formula(), "|", inside.cod.to_formula())
 ~(p & ~~q) | ~(p & q)
 >>> print((~Iterate(p, q)).dom.to_formula())
@@ -704,7 +704,7 @@ class Erase(Inference):
         diagram : The diagram to erase, in the white region.
 
     >>> p, q = Box("p"), Box("q")
-    >>> step = Erase(q).whisker(left=p)
+    >>> step = p @ Erase(q)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
     p >> Erase(q) | p & q | p
     >>> Erase(p.negative())

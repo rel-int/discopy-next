@@ -115,12 +115,12 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    monoidal, markov, comarkov, compact, pivotal, cmap,
+    monoidal, copydiscard, comarkov, compact, pivotal, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
 from discopy.cat import category, parameters
-from discopy.feedback.closed import markov as traced
+from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
 from discopy.python import finset
 from discopy.testable import (
@@ -180,13 +180,13 @@ class Wire(compact.Wire):
 class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
-    closed Markov feedback type, as a frobenius diagram is a compact diagram
-    and a traced closed Markov one.
+    closed copy-discard feedback type, as a frobenius diagram is a compact
+    diagram and a traced closed copy-discard one.
 
     >>> from discopy import closed
     >>> X = Ty("X")
-    >>> assert isinstance(X, closed.markov.Ty)
-    >>> assert isinstance(Diagram.id(X), closed.markov.Diagram)
+    >>> assert isinstance(X, closed.copydiscard.Ty)
+    >>> assert isinstance(Diagram.id(X), closed.copydiscard.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -388,7 +388,7 @@ class Diagram(
         The term of the relational machine calculus of the diagram, in
         normal form and of any number of outputs, see
         :meth:`TermBase.from_diagram`, rather than the lambda term of
-        :meth:`~discopy.closed.markov.Diagram.to_term`.
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
 
         >>> X = Ty("X")
         >>> print(Spider(1, 2, X).to_term())
@@ -578,13 +578,13 @@ class Cospan(monoidal.Plumbing, Box):
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
     It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
-    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
-    merges then its copies. A :class:`Layer` stores it as plumbing. A
+    then the :class:`~discopy.copydiscard.Cofunction` ``right`` out of it, i.e.
+    its merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
     It is the plumbing of Frobenius diagrams alone, not a factory, and their
-    functions, copies and discards are those of Markov diagrams, their
+    functions, copies and discards are those of copy-discard diagrams, their
     cofunctions, merges and noise those of comarkov ones: a level below,
     e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
     own spiders and permutations instead.
@@ -1211,13 +1211,14 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
-Diagram.TermBase = Ty.TermBase = markov.Diagram.TermBase
+Diagram.map_agreement = vars(copydiscard.Diagram)["map_agreement"]
+Diagram.TermBase = Ty.TermBase = copydiscard.Diagram.TermBase
 # Frobenius diagrams make no generators of their own for the plumbing their
 # spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
-Diagram.Cofunction, Diagram.Function = markov.Cofunction, comarkov.Function
-Diagram.Copy, Diagram.Discard = markov.Copy, markov.Discard
+Diagram.Cofunction = copydiscard.Cofunction
+Diagram.Function = comarkov.Function
+Diagram.Copy, Diagram.Discard = copydiscard.Copy, copydiscard.Discard
 Diagram.Merge, Diagram.Noise = comarkov.Merge, comarkov.Noise
 Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
@@ -1301,13 +1302,13 @@ class TermBase(Sortable, Serialisable):
     :class:`Machine`, in the category of its boxes. The sum-free, star-free
     terms with no box are the free hypergraph category, Theorem 6.5, but
     for a variable bound and never used, which is a spider with no leg, as
-    in :class:`~discopy.markov.TermBase` a discard is kept.
+    in :class:`~discopy.copydiscard.TermBase` a discard is kept.
 
     Nothing is assumed of a box, which need not commute with copies and
     discards. So beta, :math:`\\exists x. N ; [t] ; \\langle x \\rangle ; M
     = \\{t / x\\} (N ; M)`, holds of a value with boxes only when the
     variable occurs once in the rest of the term, as at
-    :class:`~discopy.markov.TermBase`, and the laws of unification hold of
+    :class:`~discopy.copydiscard.TermBase`, and the laws of unification hold of
     values but not of the boxes they evaluate to.
 
     A diagram reads back as a term in normal form, see
@@ -1949,7 +1950,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     garbage = garbage.failing(
         "A variable bound and never used is a spider with no leg, which is "
-        "not the empty diagram, as a discard is kept in markov.")
+        "not the empty diagram, as a discard is kept in copydiscard.")
 
     @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
@@ -2539,9 +2540,9 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
 
     Example
     -------
-    >>> from discopy import markov
-    >>> X = markov.Ty("X")
-    >>> f, g = markov.Box("f", X, X @ X), markov.Box("g", X @ X, X)
+    >>> from discopy import copydiscard
+    >>> X = copydiscard.Ty("X")
+    >>> f, g = copydiscard.Box("f", X, X @ X), copydiscard.Box("g", X @ X, X)
     >>> string = str((f >> g).to_term())
     >>> print(string)
     X(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))

@@ -801,7 +801,7 @@ class Normalising(Testable):
     """
     The laws of beta reduction, for terms with a ``normal_form`` reached by
     each of their :attr:`reduction_strategies`, e.g.
-    :class:`~discopy.closed.markov.TermBase`.
+    :class:`~discopy.closed.copydiscard.TermBase`.
     """
     reduction_strategies: ClassVar[tuple] = ()
 

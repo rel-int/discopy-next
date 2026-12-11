@@ -202,10 +202,10 @@ def test_Hypergraph_rotate():
 
 
 def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
-    # next#989: optyx keeps its spiders as boxes, so its functor is symmetric
-    for module in ("cotengra", "pyzx", "sympy"):  # what discopy.optyx imports
+    # next#989: photonic keeps its spiders as boxes, so its functor is symmetric
+    for module in ("cotengra", "pyzx", "sympy"):  # what discopy.photonic imports
         importorskip(module)
-    from discopy.optyx.core import diagram
+    from discopy.photonic.core import diagram
 
     x = diagram.Ty("bit")
     f, g = diagram.Box("f", x, x @ x), diagram.Box("g", x @ x, x)
@@ -415,7 +415,7 @@ def test_Hypergraph_simplify_tries_each_pair_of_boxes_once(monkeypatch):
 
 
 def test_simplify():
-    from discopy.feedback.markov import Box, Ty, Copy, Swap, Trace, Equation
+    from discopy.feedback.copydiscard import Box, Ty, Copy, Swap, Trace, Equation
     C, T, P = map(Ty, "CTP")
     linear, param_linear, add, placeholder = (
         Box("linear", T @ P, T),
@@ -723,9 +723,9 @@ def test_a_spider_needs_a_category_with_spiders():
     for module in (symmetric, compact):
         with raises(AxiomError, match="is no morphism of"):
             module.Hypergraph.spiders(1, 2, module.Ty("X"))
-    from discopy import markov
+    from discopy import copydiscard
     with raises(AxiomError, match="each spider needs one producer"):
-        markov.Hypergraph.merge(markov.Ty("X"))
+        copydiscard.Hypergraph.merge(copydiscard.Ty("X"))
 
 
 def test_a_scalar_below_symmetric_is_planar():
@@ -790,13 +790,13 @@ def test_sum_has_no_hypergraph():
 
 def test_Hypergraph_to_tree():
     from discopy.utils import dumps, loads
-    from discopy import markov, symmetric
+    from discopy import copydiscard, symmetric
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y @ X), Box("g", Ty(), Y)
     graphs = [
         H.spiders(1, 2, X) >> H.cups(X, X), H.spiders(0, 0, X) @ H.id(X),
         (f @ g >> Y @ Diagram.swap(X, Y)).to_hypergraph(),
-        markov.Box("f", markov.Ty("X"), markov.Ty("Y")).to_hypergraph(),
+        copydiscard.Box("f", copydiscard.Ty("X"), copydiscard.Ty("Y")).to_hypergraph(),
         symmetric.Diagram.id(symmetric.Ty("X")).to_hypergraph()]
     for graph in graphs:
         loaded = loads(dumps(graph))
@@ -933,12 +933,12 @@ def test_rewrite_symmetric_is_convex():
 
 
 def test_rewrite_is_not_rewritable():
-    from discopy import monoidal, markov
+    from discopy import monoidal, copydiscard
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X).to_hypergraph()
     with raises(AxiomError):
         list(f.rewrite((f, f)))
-    copy = markov.Hypergraph.copy(markov.Ty("X"))
+    copy = copydiscard.Hypergraph.copy(copydiscard.Ty("X"))
     with raises(AxiomError):
         list(copy.match(copy))
 
@@ -1104,12 +1104,12 @@ def test_Rewriter_errors():
 
 
 def test_Rewriter_rules_are_rewritable():
-    from discopy import markov
-    X = markov.Ty("X")
-    f = markov.Box("f", X, X)
+    from discopy import copydiscard
+    X = copydiscard.Ty("X")
+    f = copydiscard.Box("f", X, X)
     host = (f >> f).to_hypergraph()
-    for cod, wires in [(X @ X, (1, 1)), (markov.Ty(), ())]:
-        rule = markov.Hypergraph(
+    for cod, wires in [(X @ X, (1, 1)), (copydiscard.Ty(), ())]:
+        rule = copydiscard.Hypergraph(
             X, cod, (f, ), ((0, ), (((0, ), (1, )), ), wires))
         with raises(AxiomError, match="not rewritable"):
             Rewriter(host).normalize((rule, rule))
@@ -1212,28 +1212,28 @@ def test_decoder():
     it is whiskered box by box, a box of a subcategory or a sum stays one box
     of the category and a map over a concrete category, with no layers,
     decodes too. """
-    from discopy import markov, symmetric
+    from discopy import copydiscard, symmetric
     from discopy.cmap import CMap
     from discopy.hypergraph import Decoder
     from discopy.tensor import Dim, Tensor
-    X = markov.Ty("X")
-    f, g = markov.Box("f", X, X), markov.Box("g", X, X)
-    side_by_side = markov.Diagram((markov.Layer(f, g), ), X @ X, X @ X)
+    X = copydiscard.Ty("X")
+    f, g = copydiscard.Box("f", X, X), copydiscard.Box("g", X, X)
+    side_by_side = copydiscard.Diagram((copydiscard.Layer(f, g), ), X @ X, X @ X)
     for foliate, expected in ((False, f @ g), (True, side_by_side)):
-        decoder = Decoder(markov.Diagram, X @ X, (0, 1), foliate=foliate)
+        decoder = Decoder(copydiscard.Diagram, X @ X, (0, 1), foliate=foliate)
         decoder.place(f, (0, ), (2, ))
         decoder.place(g, (1, ), (3, ))
         assert decoder.close((2, 3)) == expected
     for fuse in (False, True):
-        decoder = Decoder(markov.Diagram, X, (0, ), fuse=fuse)
-        decoder.place(markov.Copy(X), (0, ), (1, 2))
+        decoder = Decoder(copydiscard.Diagram, X, (0, ), fuse=fuse)
+        decoder.place(copydiscard.Copy(X), (0, ), (1, 2))
         assert len(decoder.close((2, 1)).inside) == (1 if fuse else 2)
-    state, drop = markov.Box("s", markov.Ty(), X), markov.Cofunction(X @ X, [0])
-    decoder = Decoder(markov.Diagram, X, (0, ))
+    state, drop = copydiscard.Box("s", copydiscard.Ty(), X), copydiscard.Cofunction(X @ X, [0])
+    decoder = Decoder(copydiscard.Diagram, X, (0, ))
     decoder.place(state, (), (1, ))
     assert decoder.close((0, 1)) == X @ state
     assert drop.to_map().to_hypergraph().to_diagram() == drop
-    decoder = Decoder(markov.Diagram, X, (0, ))
+    decoder = Decoder(copydiscard.Diagram, X, (0, ))
     assert decoder.beside((1, 2), (0, 1), ()) == 1
     assert decoder.beside((1, 2), (), (2, 0)) == 0
     assert decoder.beside((1, 2), (1, 0), (2, )) is None
@@ -1339,8 +1339,8 @@ def test_Hypergraph_explicit_trace_of_n_wires_is_the_n_nested_ones():
     them in one pass is the same term, not just the same morphism.
     """
     from discopy import compact, frobenius
-    from discopy.feedback import comarkov, markov, symmetric
-    for module in (symmetric, markov, comarkov, compact, frobenius):
+    from discopy.feedback import comarkov, copydiscard, symmetric
+    for module in (symmetric, copydiscard, comarkov, compact, frobenius):
         X, A = module.Ty("X"), module.Ty("A")
         for n in (1, 2, 3):
             for left in (False, True):
@@ -1455,9 +1455,9 @@ def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
 
 
 def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
-    from discopy.closed.markov import (
+    from discopy.closed.copydiscard import (
         Ty, Box, Cofunction, Copy, Curry, Diagram)
-    from discopy.markov import Layer
+    from discopy.copydiscard import Layer
     A = Ty("A")
     b = A >> A
     layer = Layer(Cofunction(A @ A, []), Box("f", Ty(), b))
@@ -1529,7 +1529,7 @@ def test_Hypergraph_homomorphisms_and_rewriter_use_box_setoid():
     ``homomorphisms`` (via ``extend_box``) and ``Rewriter.matches`` compare
     boxes with ``box_setoid`` so hypergraph-equal curries match and rewrite.
     """
-    from discopy.closed.markov import Box, Curry, Ty
+    from discopy.closed.copydiscard import Box, Curry, Ty
     from discopy.hypergraph import Rewriter
 
     a, b = Ty("a"), Ty("b")

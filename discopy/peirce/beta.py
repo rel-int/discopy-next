@@ -167,8 +167,8 @@ elements, and the last diagram is ``S`` in each:
 >>> R, S = Box("R", x, x), Box("S", x, x)
 >>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
 >>> proof = Iterate(R, ~S, is_dagger=True)\\
-...     >> DoubleCut(S).whisker(above=copy, left=R, below=merge)\\
-...     >> Erase(R).whisker(above=copy, right=S, below=merge)
+...     >> (R @ DoubleCut(S)).whisker(left=copy, right=merge)\\
+...     >> (Erase(R) @ S).whisker(left=copy, right=merge)
 >>> assert proof.dom == R & ~(R & ~S)
 >>> for layer in proof.inside: print(layer)
 Iterate(R, ~S)[::-1]
@@ -474,7 +474,7 @@ class Model(alpha.Model, Testable):
                 return self.dim(base) ** self.dim(exponent)
         raise KeyError(name)
 
-    def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
+    def tabulate(self, typ: closed.copydiscard.Ty, function: Callable) -> int:
         """
         The value of a function of a sort ``typ = T >> U``, given as a
         Python ``function`` on the values of ``T``: the number written
@@ -488,7 +488,8 @@ class Model(alpha.Model, Testable):
         size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
         return sum(function(a) * base ** (size - 1 - a) for a in range(size))
 
-    def apply(self, value: int, argument: int, typ: closed.markov.Ty) -> int:
+    def apply(self, value: int, argument: int,
+              typ: closed.copydiscard.Ty) -> int:
         """
         The value of a function of a sort ``typ = T >> U`` on an argument,
         the digit of its value at that argument, see :meth:`tabulate`.
@@ -889,7 +890,7 @@ SYMBOLS = alpha.SYMBOLS | {"Forall": r"\forall", "Exists": r"\exists"}
 
 
 @category
-class Sort(closed.markov.Ty):
+class Sort(closed.copydiscard.Ty):
     """
     A sort is the type of a formula, a closed Markov type: the truth values
     :data:`Prop` and the sorts of individuals, e.g. ``X = Sort("X")``, with
@@ -919,7 +920,7 @@ class Sort(closed.markov.Ty):
         return Exists(self)(function)
 
 
-class Exp(closed.markov.Exp):
+class Exp(closed.copydiscard.Exp):
     """
     The exponential of two sorts, ``X >> Y``.
 
@@ -933,10 +934,11 @@ Sort.Under = Sort.Over = staticmethod(Exp)
 
 
 @category
-class Syntax(closed.markov.Diagram):
+class Syntax(closed.copydiscard.Diagram):
     """
-    The closed Markov diagrams of sorts, which a :class:`Formula` evaluates
-    to with no model, its constants as boxes, see :meth:`Formula.eval`.
+    The closed copy-discard diagrams of sorts, which a :class:`Formula`
+    evaluates to with no model, its constants as boxes, see
+    :meth:`Formula.eval`.
 
     >>> p, q = Prop("p"), Prop("q")
     >>> assert isinstance((p & q).eval(), Syntax)
@@ -944,7 +946,7 @@ class Syntax(closed.markov.Diagram):
     ob = Sort
 
 
-class Formula(alpha.Formula, closed.markov.TermBase):
+class Formula(alpha.Formula, closed.copydiscard.TermBase):
     """
     A formula of first-order or higher-order logic, a lambda term of the free
     closed Markov category on sorts, with logical constants: the connectives
@@ -987,7 +989,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
     X(lambda x0: X(lambda x1: R(x0, x1) & R(x1, x0)))
     """
     functor, ob = Syntax.Functor.id(Syntax), Sort
-    strategy = classmethod(closed.markov.TermBase.strategy.__func__)
+    strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
     diagram = Diagram
     """ The category of the diagrams of formulas, see :meth:`to_diagram`. """
 
@@ -1202,7 +1204,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             functor : A model, or the functor to evaluate the term.
             context : The variables to evaluate in, its :attr:`context` by
                 default, those of its outermost abstractions appended, see
-                :meth:`~discopy.closed.markov.TermBase.weaken`.
+                :meth:`~discopy.closed.copydiscard.TermBase.weaken`.
 
         >>> p, q = Prop("p"), Prop("q")
         >>> M = Model(ar={"p": True, "q": False})
@@ -1447,7 +1449,8 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             else predicate(var)
         if var in free:
             fresh = self.ob.Variable.fresh(var.name, typ, self, body)
-            body, var = closed.markov.Substitution({var: fresh})(body), fresh
+            body = closed.copydiscard.Substitution({var: fresh})(body)
+            var = fresh
         inside = body.relation(free + [var])
         spider = D.id(D.ob().tensor(*(self.wire(v.cod) for v in free)))\
             @ D.Spider(0, 1, self.wire(typ))
@@ -1690,7 +1693,7 @@ class Graph:
 
 
 @Sort.extend
-class Constant(Formula, closed.markov.Constant):
+class Constant(Formula, closed.copydiscard.Constant):
     """
     A constant of a formula, e.g. a proposition or a connective.
 
@@ -1699,7 +1702,7 @@ class Constant(Formula, closed.markov.Constant):
 
 
 @Sort.extend
-class Variable(Formula, closed.markov.Variable):
+class Variable(Formula, closed.copydiscard.Variable):
     """
     A variable of a formula.
 
@@ -1708,7 +1711,7 @@ class Variable(Formula, closed.markov.Variable):
 
 
 @Sort.extend
-class Application(Formula, closed.markov.Application):
+class Application(Formula, closed.copydiscard.Application):
     """
     The application of a formula to another, e.g. ``Not(p)``.
 
@@ -1717,7 +1720,7 @@ class Application(Formula, closed.markov.Application):
 
 
 @Sort.extend
-class Lambda(Formula, closed.markov.Lambda):
+class Lambda(Formula, closed.copydiscard.Lambda):
     """
     The abstraction of a variable in a formula.
 

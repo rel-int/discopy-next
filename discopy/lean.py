@@ -57,7 +57,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Self, TypeVar, get_args, get_origin
 
-from discopy import abc, monoidal
+from discopy import abc, monoidal, rig
 from discopy.testable import (
     Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
     position, substitute)
@@ -140,7 +140,8 @@ class Term:
     def __matmul__(self, other):
         """
         The tensor, whiskering an object beside a morphism into its identity
-        as :meth:`~discopy.abc.MonoidalCategory.whisker` does.
+        as ``@`` does on a
+        :class:`~discopy.abc.MonoidalCategory`.
         """
         left, right = (
             apply("id", (term, ), {}, "Hom") if term.sort == "Ob"
@@ -245,7 +246,7 @@ class Symbolic:
             raise Unsupported(f"{name} is not declared")
         returns = inspect.signature(
             getattr(self.cls, name)).return_annotation
-        sort = {"C0": "Ob", "C1": "Hom"}.get(
+        sort = {"C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
             getattr(returns, "__name__", returns))
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
@@ -417,11 +418,27 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
     return result
 
 
+RIGS = (rig.CMonCategory, rig.Rig, rig.Ring)
+""" The classes of :mod:`~discopy.rig` that state the laws of a rig, compiled
+after those of :mod:`~discopy.abc`: the others are rigs. """
+
+
+def compiles(cls) -> bool:
+    """
+    Whether :func:`generate` compiles a class: an abstract category of
+    :mod:`~discopy.abc` or one of the :data:`RIGS`.
+
+    >>> assert compiles(abc.Category) and compiles(rig.Rig)
+    >>> assert not compiles(rig.Natural) and not compiles(abc.Nat)
+    """
+    return cls in RIGS or isinstance(cls, type)\
+        and issubclass(cls, abc.Category) and cls.__module__ == abc.__name__\
+        and inspect.isabstract(cls)
+
+
 def bases(cls: type) -> list[type]:
-    """ The abstract classes of :mod:`~discopy.abc` a class extends. """
-    return [base for base in cls.__bases__
-            if base.__module__ == abc.__name__
-            and issubclass(base, abc.Category)]
+    """ The classes a class extends that :func:`generate` compiles. """
+    return [base for base in cls.__bases__ if compiles(base)]
 
 
 OBJECTS = {abc.Nat: "Nat", type(None): "Unit"}
@@ -568,7 +585,7 @@ def structure(cls: type) -> str:
     extends = ", ".join(f"{base.__name__} "
                         + (type_arguments(base) if ob_type(base) != "Ob"
                            else "Ob Hom") for base in parents)
-    lines = [f"/-- `{abc.__name__}.{name}`: {summary(cls)} -/",
+    lines = [f"/-- `{cls.__module__}.{name}`: {summary(cls)} -/",
              f"structure {name} "
              + ("(Ob : Type u) " if ob_type(cls) == "Ob" else "")
              + "(Hom : Type v)"
@@ -698,13 +715,17 @@ def theory(category: type, cls: type) -> str:
     >>> from discopy.monoidal import Diagram
     >>> print(theory(Diagram, abc.MonoidalCategory).splitlines()[-1])
     ... # doctest: +NORMALIZE_WHITESPACE
-      cat.unitality ∧ cat.associativity ∧ cat.tensor_unitality ∧
-      cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.left_whiskering ∧
-      cat.right_whiskering ∧ cat.tensor_whiskering
+      cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧
+      cat.right_whiskering ∧ cat.whisker_associativity ∧
+      cat.whisker_composition ∧ cat.right_whisker_composition ∧
+      cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧
+      cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧
+      cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧
+      cat.tensor_whiskering
     """
     laws = [
         name for klass in reversed(cls.__mro__)
-        if klass.__module__ == abc.__name__ and issubclass(klass, abc.Category)
+        if compiles(klass)
         for name, (decl, _) in declarations(klass).items()
         if isinstance(decl, Axiom) and not getattr(category, name).broken
         and getattr(category, name).applicable]
@@ -723,16 +744,15 @@ THEORIES = ((monoidal.Diagram, abc.MonoidalCategory), )
 def generate() -> str:
     """
     The Lean file of every class of :mod:`~discopy.abc` the compiler
-    translates, in order, and of the :data:`THEORIES`, listing the classes it
-    does not translate with the reason, a class whose base it does not
-    translate included. Run ``python -m discopy.lean`` to print it, as
+    translates, in order, then of the :data:`RIGS` and the
+    :data:`THEORIES`, listing the classes it does not translate with the
+    reason, a class whose base it does not translate included. Run
+    ``python -m discopy.lean`` to print it, as
     ``discolean/DisCoLean/ABC.lean`` is.
     """
     compiled, skipped, parts = set(), [], []
-    for cls in vars(abc).values():
-        if not (isinstance(cls, type) and issubclass(cls, abc.Category))\
-                or cls.__module__ != abc.__name__\
-                or not inspect.isabstract(cls):
+    for cls in [*vars(abc).values(), *RIGS]:
+        if not compiles(cls):
             continue
         missing = [base.__name__ for base in bases(cls)
                    if base not in compiled]
@@ -750,8 +770,9 @@ def generate() -> str:
         f"# The categories of `{abc.__name__}`",
         "",
         "Generated by `python -m discopy.lean` from the classes of",
-        f"`{abc.__name__}`: do not edit. Each structure has the operations"
-        " of its",
+        f"`{abc.__name__}` and the rigs of `{rig.__name__}`: do not edit."
+        " Each structure",
+        "has the operations of its",
         "rules, axioms and abstract methods, untyped as in the Python, each"
         " rule its",
         "typing law and each axiom a `def`, all of them in its `Laws`. The"

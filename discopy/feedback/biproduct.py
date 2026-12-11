@@ -49,8 +49,8 @@ An :class:`~discopy.biproduct.Equation` compares the paths of a feedback
 diagram as it does those of a biproduct diagram, a feedback, a trace and a
 wait each being a box: the laws of feedback are declared failing, as in
 :mod:`~discopy.feedback`, and so are those of the trace, which
-:mod:`~discopy.feedback.markov` checks up to hypergraph, where a copy then a
-merge is the identity rather than two paths. The hypergraph section, which
+:mod:`~discopy.feedback.copydiscard` checks up to hypergraph, where a copy then
+a merge is the identity rather than two paths. The hypergraph section, which
 :mod:`~discopy.biproduct` declares failing on a spider with no legs, holds:
 a feedback diagram goes round its hypergraph as a trace, the same on both
 sides.
@@ -63,13 +63,13 @@ from discopy.abc import TracedCategory
 from discopy.biproduct import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import category, kappa_calculus
-from discopy.feedback import comarkov, markov
+from discopy.feedback import comarkov, copydiscard
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.utils import export
 
 
-class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
+class Layer(biproduct.Layer, copydiscard.Layer, comarkov.Layer):
     """
     A biproduct feedback layer is a biproduct layer that delays.
 
@@ -79,10 +79,10 @@ class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
 
 
 @category
-class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
+class Diagram(biproduct.Diagram, copydiscard.Diagram, comarkov.Diagram):
     """
-    A biproduct feedback diagram is a biproduct diagram and a Markov and a
-    comarkov feedback diagram.
+    A biproduct feedback diagram is a biproduct diagram and a copy-discard
+    and a comarkov feedback diagram.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.
@@ -130,7 +130,7 @@ class Box:
     >>> f = Box("f", X, X)
     >>> assert Equation(f.delay() >> Copy(X.d), Copy(X.d) >> f.d @ f.d)
     """
-    serialised_attrs = markov.Box.serialised_attrs
+    serialised_attrs = copydiscard.Box.serialised_attrs
 
 
 @Diagram.extend

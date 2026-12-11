@@ -7,6 +7,11 @@ discopy error messages.
 TYPE_ERROR = "Expected {}, got {} instead."
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
 NOT_PARALLEL = "Expected parallel arrows, got {} and {} instead."
+NOT_AN_IMAGE = (
+    "The image of {} goes from {} to {}, expected from {} to {}.")
+WHISKER_BY_HIGHER = (
+    "Cannot whisker {} by {}, a cell of higher dimension: whisker the "
+    "higher cell instead, e.g. with @.")
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
@@ -101,7 +106,6 @@ NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
-NO_TREE = "{} has no tree yet."
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
@@ -178,6 +182,9 @@ PRISM_BRAID_NATURALITY = (
 NO_SWAP = "{} is not symmetric, it has no swaps."
 NOT_BALANCED_TRACED = "{} is not a balanced traced category."
 NOT_SYMMETRIC_CATEGORY = "{} is not a symmetric category."
+NOT_INDEXING = "Expected a functor into cat.Functor, got {} instead."
+NO_INDEXING = (
+    "A Grothendieck category needs an indexing functor, use Grothendieck(F).")
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (
@@ -231,11 +238,14 @@ FEEDBACK_HAS_NO_ROTATION = (
 MARKOV_HAS_NO_DAGGER = (
     "A copy or a discard has no dagger: a Markov category is not a dagger "
     "category.")
+MARKOV_IS_AFFINE = (
+    "Every box of {} is affine, discarding being natural: {} is not.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
-    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+    "A symmetric closed type has no terms yet, "
+    "see discopy.closed.copydiscard.")
 
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
@@ -300,18 +310,17 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-OPTYX_FEEDBACK = (
-    "An optyx feedback takes its memory undelayed and no number, so the wait "
-    "raises (next#803).")
-CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
+PHOTONIC_FEEDBACK = (
+    "A photonic feedback takes its memory undelayed and no number, so the "
+    "wait raises (next#803).")
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-OPTYX_STRING = (
+PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
-OPTYX_HYPERGRAPH_STRING = (
-    "The string of an optyx hypergraph is that of its diagram, which reads "
+PHOTONIC_HYPERGRAPH_STRING = (
+    "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "

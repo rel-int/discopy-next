@@ -61,7 +61,7 @@ inequality whose normalised violation by :math:`e` is exactly
 Quantum empirical models arise from local measurements on a state: the
 :class:`~discopy.quantum.channel.Functor` sends the circuit
 ``state >> m_1 @ ... @ m_n`` of each context to the distribution
-``F(state) >> F(m_1) @ ... @ F(m_n)``. They also arise from an optyx diagram
+``F(state) >> F(m_1) @ ... @ F(m_n)``. They also arise from a photonic diagram
 with a classical input choosing the measurement of each party and a classical
 output giving its outcome, see :meth:`Model.from_diagram`.
 
@@ -720,14 +720,14 @@ class Model(Table):
                      outcomes: int | None = None, backend=None,
                      outputs: int | Sequence[int] = 1) -> Model:
         """
-        The empirical model on a Bell scenario of an optyx diagram with one
+        The empirical model on a Bell scenario of a photonic diagram with one
         classical input and some classical outputs for each party, the input
         choosing the measurement of the party and the outputs its outcome,
-        evaluated by :func:`~discopy.optyx.contextuality.distributions`.
+        evaluated by :func:`~discopy.photonic.contextuality.distributions`.
 
         Parameters:
-            diagram : A :class:`~discopy.optyx.channel.Diagram` with classical
-                domain and codomain.
+            diagram : A :class:`~discopy.photonic.channel.Diagram` with
+                classical domain and codomain.
             settings : The number of measurements of each party, or one
                 number for every party.
             outcomes : The number of outcomes of each output wire, by default
@@ -743,8 +743,8 @@ class Model(Table):
         is conditioned on its success with :meth:`normalise`.
         """
         # pylint: disable=import-outside-toplevel
-        # discopy.optyx is an optional dependency, in the optyx extra.
-        from discopy.optyx.contextuality import distributions
+        # discopy.photonic is an optional dependency, in the photonic extra.
+        from discopy.photonic.contextuality import distributions
         parties = len(diagram.dom.inside)
         settings = parties * (settings, ) if isinstance(settings, int)\
             else tuple(settings)

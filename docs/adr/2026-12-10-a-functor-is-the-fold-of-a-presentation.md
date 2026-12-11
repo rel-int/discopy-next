@@ -59,7 +59,7 @@ of the generators: the fold of the terms.
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
   a box that concludes two rules, see `Functor.relations`, goes to an object on which the two
-  agree in the codomain, see `Functor.respects`. ZX and optyx have the second kind: their cup is
+  agree in the codomain, see `Functor.respects`. ZX and photonic have the second kind: their cup is
   a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
   of ZX diagrams sends a wire to two. The strategy draws only such data; a constructor cannot
   check an equation and does not try.
@@ -101,7 +101,7 @@ of the generators: the fold of the terms.
   next laws to draw, the first being the test that a codomain is a model.
 - The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
   box of plumbing says how the functors of its level map it, which empties the `__call__` of
-  `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `markov`, `comarkov` and `biproduct`.
+  `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and

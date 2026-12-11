@@ -979,8 +979,8 @@ class Slide[category](rewrite.Step):
         if start < 0 or diagram[start:start + len(step.dom)]\
                 != outside[0] @ step.dom @ outside[1]:
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
-        return step.whisker(
-            diagram[:start], diagram[start + len(step.dom):], *outside)
+        return step.whisker(left=outside[0], right=outside[1]).whisker(
+            left=diagram[:start], right=diagram[start + len(step.dom):])
 
 
 class Unbraid[category](rewrite.Step):
@@ -1130,7 +1130,8 @@ inverse.
             step = factory_(x, y, inverse=first.is_dagger)
             offset, wires = diagram.offsets[i], diagram.inside[i].dom
             outside = wires[:offset], wires[offset + 2:]
-            return step.whisker(diagram[:i], diagram[i + 2:], *outside)
+            return step.whisker(left=outside[0], right=outside[1]).whisker(
+                left=diagram[:i], right=diagram[i + 2:])
         raise AxiomError(messages.NOT_A_BRAID_PAIR.format(i, i + 1))
 
 

@@ -104,7 +104,7 @@ Every module of the hierarchy below
 :mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
 variant of the kappa calculus: planar and linear in :mod:`~discopy.monoidal`,
 linear in :mod:`~discopy.symmetric`, with copy and discard in
-:mod:`~discopy.markov`. A module that adds no way to bind a variable, e.g.
+:mod:`~discopy.copydiscard`. A module that adds no way to bind a variable, e.g.
 :mod:`~discopy.braided`, gets its terms from :func:`kappa_calculus`, with its
 structural boxes as constants. From
 :mod:`closed.monoidal <discopy.closed.monoidal>` up, terms are those of the
@@ -133,7 +133,8 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, Nat, TracedCategory)
+    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    TracedCategory)
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Preservation,
     Rule, Serialisable, Sortable, TestableGeneric, axiom)
@@ -754,6 +755,7 @@ class Arrow(
         >>> assert (f >> f).fold(F) == F(f) >> F(f)
         >>> assert Arrow.id(X).fold(F) == Arrow.id(Y)
         """
+        assert_isinstance(self, functor.dom.ar)
         return reduce(
             lambda result, image: result >> image, map(functor, self.inside),
             functor.cod.id(functor(self.dom)))
@@ -888,11 +890,11 @@ def star_attr(cls: type) -> str | None:
 def code_signature(function: Callable) -> Signature:
     """
     The signature of a function as its code reads it, rather than the one
-    it shows, e.g. that of :class:`markov.Box <discopy.markov.Box>` which
-    lists the parameters it forwards.
+    it shows, e.g. that of :class:`copydiscard.Box <discopy.copydiscard.Box>`
+    which lists the parameters it forwards.
 
-    >>> from discopy import markov
-    >>> print(code_signature(markov.Box.__init__))
+    >>> from discopy import copydiscard
+    >>> print(code_signature(copydiscard.Box.__init__))
     (self, *args, is_deterministic=True, is_affine=True, **params)
     """
     if "__signature__" not in getattr(function, "__dict__", {}):
@@ -914,7 +916,7 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
     boxes. A ``*args`` is forwarded, any other ``*name`` is taken as it is,
     e.g. the values of the attribute a box spreads, see :func:`star_attr`.
 
-    >>> from discopy.feedback.closed.markov import Eval
+    >>> from discopy.feedback.closed.copydiscard import Eval
     >>> [param.name for param in parameters(Eval)]
     ['x', 'left', 'time_step']
     """
@@ -1428,13 +1430,18 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         The tree of a box: its :meth:`fields`, each a tree in turn when it
         has one, but those equal to their default in the constructor of the
-        box or of a base, the nearest first.
+        box or of a base, the nearest first. Its ``data`` is written as it
+        is, but for an arrow, e.g. the step in the hole of a rewrite, see
+        :class:`~discopy.rewrite.Layer`, which is written as its tree.
 
         >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
          'dom': {'factory': 'cat.Ob', 'name': 'X'},
          'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
+        >>> g = Box("g", Ob("X"), Ob("Y"), data=f)
+        >>> assert g.to_tree()["data"] == f.to_tree()
+        >>> assert Box.from_tree(g.to_tree()) == g
         """
         defaults = {
             name: param.default for klass in reversed(type(self).__mro__)
@@ -1442,7 +1449,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 klass.__init__).parameters.items()
             if param.default is not param.empty}
         return {"factory": factory_name(type(self))} | {
-            name: value if name == "data" else utils.field_tree(value)
+            name: utils.field_tree(value)
+            if name != "data" or isinstance(value, Arrow) else value
             for name, value in self.fields().items()
             if name not in defaults
             or type(value) is not type(defaults[name])
@@ -1453,10 +1461,13 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Decode a box from its tree, see :meth:`to_tree`. A tree from before
         #560 holds its one arg as :code:`arg`, and a bubble of a tree from
-        before its name was kept has the empty name.
+        before its name was kept has the empty name. A ``data`` whose
+        factory names an arrow of DisCoPy is the tree of that arrow, any
+        other ``data`` is read as it is, see :func:`is_arrow_tree`.
         """
         fields = {
-            key: value if key == "data" else utils.field_value(value)
+            key: utils.field_value(value)
+            if key != "data" or is_arrow_tree(value) else value
             for key, value in tree.items() if key != "factory"}
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
@@ -1466,6 +1477,38 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 for param in parameters(cls)):
             fields = {"name": ""} | fields
         return cls.construct(fields)
+
+
+def is_arrow_tree(data) -> bool:
+    """
+    Whether the ``data`` of a box tree is the tree of an arrow, e.g. the step
+    in the hole of a rewrite, see :class:`~discopy.rewrite.Layer`: a dict
+    whose factory names a subclass of :class:`Arrow`. Any other dict, e.g.
+    one naming an object or a node no class of DisCoPy reads, is data.
+
+    >>> f = Box("f", Ob("x"), Ob("y"))
+    >>> assert is_arrow_tree(f.to_tree())
+    >>> assert not is_arrow_tree(Ob("x").to_tree())
+    >>> assert not is_arrow_tree({"factory": "sympy.sin", "args": []})
+
+    A user ``data`` dict whose factory names an arrow is read back as the
+    tree of that arrow, so one that is not the tree of an arrow does not
+    read back:
+
+    >>> from discopy.utils import from_tree
+    >>> g = Box("g", Ob("x"), Ob("x"), data={"factory": "cat.Arrow"})
+    >>> from_tree(g.to_tree())
+    Traceback (most recent call last):
+    ...
+    KeyError: 'dom'
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("factory"), str):
+        return False
+    try:
+        cls = resolve_factory(data["factory"])
+    except (AttributeError, ImportError, TypeError, ValueError):
+        return False
+    return isinstance(cls, type) and issubclass(cls, Arrow)
 
 
 class Structural:
@@ -1710,6 +1753,17 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
     >>> assert list(F.ar_map.mapping) == [f]
     >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
+
+    A functor whose domain is :class:`Functor`, i.e. the category of
+    categories, sends a category, i.e. a class, by :code:`ob_map` and
+    anything else, e.g. a functor, by :code:`ar_map`, which is then a
+    callable since functors are not hashable. A functor into it, i.e.
+    an indexed category sending each object to a category and each box to a
+    functor, then composes with one.
+
+    >>> I = Functor({X: Arrow, Y: Arrow}, {f: Functor.id()}, cod=Functor)
+    >>> Same = Functor(lambda C: C, lambda F: F, dom=Functor, cod=Functor)
+    >>> assert Same(Arrow) is Arrow and (I >> Same)(f) == Functor.id()
     """
     ob = type[Category]
     dom: type[Any] = Arrow
@@ -2080,7 +2134,10 @@ which JSON cannot hold.
         """
         The image of a term of the domain, which folds itself: see
         :meth:`Ob.fold`, :meth:`Arrow.fold`, :meth:`Box.fold` and
-        :meth:`Sum.fold`, and :meth:`TermBase.eval` for a term.
+        :meth:`Sum.fold`, and :meth:`TermBase.eval` for a term. A functor
+        from a category that is not free has no term to fold: it sends an
+        object by :code:`ob_map` and a morphism by :code:`ar_map`, a class
+        and anything else when its domain is :class:`Functor`.
 
         >>> X, Y = map(Ob, "XY")
         >>> f, F = Box("f", X, X), Functor({X: Y}, {})
@@ -2090,8 +2147,21 @@ which JSON cannot hold.
         ...
         TypeError: Expected cat.Arrow, got int instead.
         """
+        if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
+                and not isinstance(self.ar_map.mapping, Mapping)\
+                and isinstance(other, self.dom):
+            return self.ar_map[other]
+        if not issubclass(self.dom, Arrow)\
+                and not isinstance(other, (Ob, AlphaEquivalence)):
+            if issubclass(self.dom, Functor):
+                return self.ob_map[other] if isinstance(other, type)\
+                    else self.ar_map[other]
+            if isinstance(other, self.dom):
+                return self.ar_map[other]
+            if isinstance(other, get_origin(self.dom.ob)):
+                return self.ob_map[other]
         if not hasattr(other, "fold"):
-            assert_isinstance(other, Arrow)
+            assert_isinstance(other, self.dom.ar)
         return other.fold(self)
 
     def image(self, box: Box) -> Arrow:
@@ -2905,7 +2975,7 @@ only from feedback up.
         """
         The number of free occurrences of a variable: at most one in a
         linear term, any number where variables are copied and discarded,
-        see :class:`~discopy.markov.TermBase`.
+        see :class:`~discopy.copydiscard.TermBase`.
 
         Example
         -------

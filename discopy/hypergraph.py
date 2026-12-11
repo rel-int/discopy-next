@@ -365,11 +365,11 @@ class Hypergraph[category](
         """
         # pylint: disable=import-outside-toplevel  # they import this
         from discopy import (
-            closed, compact, feedback, frobenius, markov, symmetric)
+            closed, compact, feedback, frobenius, copydiscard, symmetric)
         from discopy.lambek import abstract
         return tuple(category.Diagram for category in (
-            symmetric, markov, compact, frobenius, closed.symmetric,
-            closed.markov, feedback, abstract))
+            symmetric, copydiscard, compact, frobenius, closed.symmetric,
+            closed.copydiscard, feedback, abstract))
 
     MAX_ARITY = 3
     """ The largest number of ports :meth:`strategy` samples for a box. """
@@ -390,7 +390,7 @@ class Hypergraph[category](
         not comarkov either. A biproduct category keeps both as spiders,
         which :mod:`~discopy.biproduct` reads as matrices of paths.
 
-        >>> from discopy import abc, frobenius, markov, symmetric
+        >>> from discopy import abc, frobenius, copydiscard, symmetric
         >>> assert issubclass(
         ...     Hypergraph[frobenius.Diagram], abc.HypergraphCategory)
         >>> assert issubclass(
@@ -400,7 +400,7 @@ class Hypergraph[category](
         >>> assert issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
         >>> assert not issubclass(
-        ...     Hypergraph[markov.Diagram], abc.DaggerCategory)
+        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -431,8 +431,8 @@ class Hypergraph[category](
         biproduct category: a spider for both its copies and its merges
         would satisfy the Frobenius law, so its spiders copy and discard.
 
-        >>> from discopy import frobenius, markov
-        >>> assert Hypergraph.keeps_merges_as_boxes(markov.Diagram)
+        >>> from discopy import frobenius, copydiscard
+        >>> assert Hypergraph.keeps_merges_as_boxes(copydiscard.Diagram)
         >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
         """
         return isclass(category) and issubclass(category, MarkovCategory)\
@@ -1114,9 +1114,9 @@ class Hypergraph[category](
         method gets the nest its own factory builds.
 
         >>> from discopy import frobenius
-        >>> from discopy.feedback import markov
-        >>> X = markov.Ty("X")
-        >>> f = markov.Box("f", X @ X @ X, X @ X @ X).to_hypergraph()
+        >>> from discopy.feedback import copydiscard
+        >>> X = copydiscard.Ty("X")
+        >>> f = copydiscard.Box("f", X @ X @ X, X @ X @ X).to_hypergraph()
         >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
         >>> Y = frobenius.Ty("Y")
         >>> g = frobenius.Box("g", Y @ Y @ Y, Y @ Y @ Y).to_hypergraph()
@@ -1612,7 +1612,7 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.markov import Ty, Hypergraph as H
+        >>> from discopy.copydiscard import Ty, Hypergraph as H
         >>> H.copy(Ty("X")).assert_isrewritable()
         Traceback (most recent call last):
         ...
@@ -1961,7 +1961,7 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> from discopy.closed.copydiscard import Ty, Box, Curry
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
@@ -2229,9 +2229,10 @@ class Hypergraph[category](
         The representation of a hypergraph names the category it is
         parameterised by, so that it evaluates back to it.
 
-        >>> from discopy.markov import Ty, Box, Diagram
+        >>> from discopy.copydiscard import Ty, Box, Diagram
         >>> graph = Box("f", Ty("X"), Ty("Y")).to_hypergraph()
-        >>> from discopy import hypergraph, markov, monoidal, feedback, cat
+        >>> from discopy import (
+        ...     hypergraph, copydiscard, monoidal, feedback, cat)
         >>> assert eval(repr(graph)) == graph
         >>> assert type(eval(repr(graph))) is Hypergraph[Diagram]
         """
@@ -2901,7 +2902,7 @@ class Hypergraph[category](
         >>> unit = H.spiders(0, 1, Ty("X", "Y")).make_bijective()
         >>> assert unit.boxes == (Spider(0, 1, Ty("Y")), Spider(0, 1, Ty("X")))
 
-        >>> from discopy.markov import Ty, Box, Copy
+        >>> from discopy.copydiscard import Ty, Box, Copy
         >>> X = Ty("X")
         >>> f, g, h = Box("f", Ty(), X), Box("g", Ty(), X), Box("h", X, X)
         >>> graph = (f @ g >> Copy(X) @ X >> h @ X @ X).to_hypergraph()
@@ -3285,7 +3286,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from hypothesis import find
-        >>> from discopy.markov import Ty, Diagram
+        >>> from discopy.copydiscard import Ty, Diagram
         >>> X = Ty("X")
         >>> H = Hypergraph[Diagram]
         >>> graph = find(H.strategy(dom=X @ X, cod=X), lambda g: g.boxes)
@@ -4365,7 +4366,7 @@ class Rewriter:
 
         Example
         -------
-        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> from discopy.closed.copydiscard import Ty, Box, Curry
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)

@@ -73,7 +73,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from discopy import (
-    comarkov, frobenius, interaction, markov, messages, op, symmetric)
+    comarkov, frobenius, interaction, copydiscard, messages, op, symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
@@ -550,7 +550,7 @@ class Markov(Symmetric):
 
     Example
     -------
-    >>> from discopy.markov import Ty as T, Box, Diagram
+    >>> from discopy.copydiscard import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Markov(Ty(x, x_), Ty(y, y_),
     ...            Box("get", x, y), Box("put", x @ y_, x_))
@@ -583,7 +583,7 @@ class Markov(Symmetric):
             then
             tensor
     """
-    category = markov.Diagram
+    category = copydiscard.Diagram
 
     def __init__(self, dom: Ty, cod: Ty, get: category, put: category):
         self.assert_ismarkov()

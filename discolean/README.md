@@ -29,6 +29,11 @@ classes it does not compile yet are listed at its top, each with the reason.
 Regenerate it after a change to `discopy.abc`: `test/lean.py` fails until it
 is.
 
+`Precategory` is compiled with a single 0-cell: its objects have no
+boundaries of their own, so `whiskerLeft`, `whiskerRight` and `compOb` take
+any objects, with no composability hypotheses. That is exact for
+`MonoidalCategory`, whose objects compose by their tensor.
+
 The theory of a module is the laws of an abstract class its diagrams do not
 declare broken, `DisCoLean.ABC.monoidal` for `monoidal.Diagram`, and its
 coherence theorem says the diagrams are the arrows of the free model of it.
@@ -176,7 +181,7 @@ the model to the Python but its definitions: there is no differential test.
   to it, box for box. The reading gives a `let` to every box, the last one
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
-  `symmetric` or `markov`.
+  `symmetric` or `copydiscard`.
 
 ## The geometry of delayed interaction
 

@@ -29,13 +29,11 @@ Summary
 
     Category
     DaggerCategory
+    Precategory
     ColouredMonoid
     Monoid
     Groupoid
     Group
-    CMonCategory
-    Rig
-    Ring
     Nat
     MonoidalCategory
     DaggerMonoidalCategory
@@ -100,7 +98,7 @@ from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Times, Under, Unit, Var, axiom, rule)
+    Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -295,6 +293,119 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
             f.then(g).dagger(), g.dagger().then(f.dagger()))
 
 
+class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
+    """
+    A precategory is a :class:`Category` whose objects are the arrows of a
+    category ``C0``, the cells one dimension down, with a method
+    :code:`whisker` that composes a cell on the ``left`` and on the
+    ``right`` of each of its arrows, with no interchange law: an
+    :math:`n`-precategory :cite:p:`ForestMimram22`, of which a
+    sesquicategory :cite:p:`Street96` is the case :math:`n = 2`. Its arrows
+    are the :math:`n`-cells. A :class:`MonoidalCategory` is one with a
+    single 0-cell, its types the 1-cells and its morphisms the 2-cells, and
+    its rewrites are again one, e.g. ``Rewrite[Rewrite[Diagram]]``, whose
+    :meth:`~Category.Equation` gives an :math:`(n + 1)`-cell between them,
+    a :class:`~discopy.rewrite.Equation`.
+
+    Whiskering is a functor on each side, see :meth:`left_whiskering` and
+    :meth:`right_whiskering`, it preserves identities, see
+    :meth:`whisker_unitality`, the identity cell whiskers as the identity,
+    see :meth:`whisker_unit`, it is associative, see
+    :meth:`whisker_associativity`, and whiskering twice on one side is
+    whiskering once by the composite, see :meth:`whisker_composition` and
+    :meth:`right_whisker_composition`. Two
+    arrows whiskered by each other, one on the left and one on the right,
+    are not composed in either order: that is the interchange law, which
+    does not hold.
+
+    The laws are stated on objects with no boundaries of their own: a
+    cell whiskered by ``x`` is assumed to compose with it, so the property
+    matrix draws the objects of a law in one hom, see
+    :class:`~discopy.rewrite.Parallel`, and :mod:`~discopy.lean` compiles
+    the precategories with a single 0-cell, whose objects compose with any
+    other, with no composability hypotheses: that is exact for a
+    :class:`MonoidalCategory`, the composite of two objects being their
+    tensor, and the rewrites of one hom of a precategory.
+
+    >>> from discopy.monoidal import Box, Interchange, Ty
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> f = Interchange(s0, s1, left=True)
+    >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
+    >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
+    """
+    @abstractmethod
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
+        """
+        The arrow in the context ``left >> - >> right``, to be instantiated.
+
+        Parameters:
+            left : The cell one dimension down composed on the left, if any.
+            right : The cell one dimension down composed on the right, if any.
+        """
+
+    @axiom
+    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, Then[X, A], Then[X, C]]]:
+        """ Whiskering on the left is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(left=x),
+            f.whisker(left=x).then(g.whisker(left=x)))
+
+    @axiom
+    def right_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Then[A, X], Then[C, X]]]:
+        """ Whiskering on the right is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(right=x),
+            f.whisker(right=x).then(g.whisker(right=x)))
+
+    @axiom
+    def whisker_associativity[X: Obj[C0], A: Obj[C0], B: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, B, Y]]]:
+        """ Whiskering left then right is whiskering right then left. """
+        return cls.Equation(
+            f.whisker(left=x).whisker(right=y),
+            f.whisker(right=y).whisker(left=x))
+
+    @axiom
+    def whisker_composition[X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Then[X, Y, A], Then[X, Y, B]]]:
+        """ Whiskering on the left twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(left=y).whisker(left=x), f.whisker(left=x.then(y)))
+
+    @axiom
+    def right_whisker_composition[
+            A: Obj[C0], B: Obj[C0], X: Obj[C0], Y: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[A, X, Y], Then[B, X, Y]]]:
+        """ Whiskering on the right twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(right=x).whisker(right=y), f.whisker(right=x.then(y)))
+
+    @axiom
+    def whisker_unitality[X: Obj[C0], A: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], a: Var[C0, A], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, A, Y]]]:
+        """ Whiskering preserves identities, on each side. """
+        return cls.Equation(
+            cls.id(a).whisker(left=x).whisker(right=y),
+            cls.id(x.then(a).then(y)))
+
+    @axiom
+    def whisker_unit[A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ Whiskering by the identity cell one dimension down is the
+        identity, on each side. """
+        return cls.Equation(f.whisker(left=unit), f, f.whisker(right=unit))
+
+
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     """
     A coloured monoid is a category whose sequential composition ``then`` is
@@ -370,21 +481,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
             return cls(*atoms)
         return cls(atoms)  # ty: ignore[too-many-positional-arguments]
 
-    @classmethod
-    def whisker(cls: type[C1], other: C0 | C1) -> C1:
-        """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
-
-        Parameters:
-            other : The object or morphism to be tensored on the left or right.
-        """
-        return other if isinstance(other, cls) else cls.id(other)
-
     def __matmul__(self, other):
         return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, type(self)):
+            other = type(self).id(other)
+        return other.tensor(self)
 
 
 class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
@@ -392,10 +495,9 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
     ob = NoneType
     dom = cod = None
 
-    @classmethod
-    def whisker(cls: type[C1], other) -> C1:
+    def __rmatmul__(self, other):
         """
-        Do nothing if ``other`` is an element, else raise ``TypeError``: the
+        The product of an element on the left, else raise ``TypeError``: the
         product ``@`` of a monoid takes elements on either side, so its one
         colour does not whisker as the colours of a coloured monoid do.
 
@@ -407,10 +509,10 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
             ...
         TypeError: Expected abc.Nat, got NoneType instead.
         """
-        if not isinstance(other, cls):
+        if not isinstance(other, type(self)):
             raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(cls), factory_name(type(other))))
-        return other
+                factory_name(type(self)), factory_name(type(other))))
+        return other.tensor(self)
 
 
 class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
@@ -439,140 +541,6 @@ class Group[C1: Group](
     A group is a monoid whose elements are invertible, i.e. a groupoid with
     a single object :obj:`None`, which every element goes from and to.
     """
-
-
-class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
-    """
-    A `CMon-enriched category
-    <https://ncatlab.org/nlab/show/CMon-enriched+category>`_ is a category
-    whose homs are commutative monoids, with the sum ``+`` of parallel
-    arrows and the :meth:`zero` between any two objects as unit, such that
-    composition is bilinear: it distributes over sums on either side and
-    the zero absorbs it.
-
-    Example
-    -------
-    >>> from discopy.scalar import Natural
-    >>> f, g = Natural(2), Natural(3)
-    >>> assert f + g == g + f == Natural(5)
-    >>> assert sum([f, g]) == f + g and f + Natural.zero() == f
-    """
-    @abstractmethod
-    def __add__(self, other: C1) -> C1:
-        """ The sum of two parallel arrows. """
-
-    def __radd__(self, other):
-        """ The sum starting from ``0``, as the builtin :func:`sum` does. """
-        return self if other == 0 else NotImplemented
-
-    @classmethod
-    @abstractmethod
-    def zero(cls, dom: C0, cod: C0) -> C1:
-        """ The zero arrow, the unit of the sum, from ``dom`` to ``cod``. """
-
-    @axiom
-    def sum_associativity[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, A, B], h: Hom[C1, A, B]
-    ) -> Equation[Hom[C1, A, B]]:
-        """ The sum of arrows is associative. """
-        return cls.Equation((f + g) + h, f + (g + h))
-
-    @axiom
-    def sum_commutativity[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]
-    ) -> Equation[Hom[C1, A, B]]:
-        """ The sum of arrows is commutative. """
-        return cls.Equation(f + g, g + f)
-
-    @axiom
-    def sum_unitality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ The zero is a unit for the sum, on either side. """
-        zero = cls.zero(f.dom, f.cod)
-        return cls.Equation(zero + f, f, f + zero)
-
-    @axiom
-    def bilinearity[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, B, C], g: Hom[C1, B, C], h: Hom[C1, A, B],
-            k: Hom[C1, C, D]
-    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, B, D]]]:
-        """ Composition distributes over the sum, on either side. """
-        return cls.Equation(
-            (h.then(f + g), (f + g).then(k)),
-            (h.then(f) + h.then(g), f.then(k) + g.then(k)))
-
-    @axiom
-    def zero_absorption[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, A, C]]]:
-        """ Composing with a zero gives the zero, on either side. """
-        return cls.Equation(
-            (cls.zero(f.dom, f.cod).then(g), f.then(cls.zero(g.dom, g.cod))),
-            (cls.zero(f.dom, g.cod), cls.zero(f.dom, g.cod)))
-
-    @rule
-    def plus[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]) -> Hom[C1, A, B]:
-        """ The sum of two parallel arrows is parallel to them. """
-        return f + g
-
-    @rule
-    def nil[A: Obj[C0], B: Obj[C0]](
-            cls, a: Var[C0, A], b: Var[C0, B]) -> Hom[C1, A, B]:
-        """ The zero goes between the objects it is given. """
-        return cls.zero(a, b)
-
-
-class Rig[C1: Rig](
-        CMonCategory[type(None), C1],  # ty: ignore[invalid-type-form]
-        Monoid[C1]):
-    """
-    A `rig <https://ncatlab.org/nlab/show/rig>`_, a ring without negatives,
-    is a monoid whose elements also have a commutative sum over which the
-    product distributes: a :class:`CMonCategory` with a single object, as a
-    :class:`Group` is a :class:`Groupoid` with one. Its product is its
-    composition, and :meth:`~CMonCategory.zero` ignores its two objects.
-
-    Its zero and one are the ``zero()`` and ``id()`` of the class, and its
-    laws are those of a CMon-category: :meth:`~CMonCategory.bilinearity` is
-    distributivity, :meth:`~CMonCategory.zero_absorption` the zero absorbing
-    the product. Rigs of scalars are in :mod:`~discopy.scalar`.
-
-    Example
-    -------
-    >>> assert issubclass(Rig, CMonCategory) and issubclass(Rig, Monoid)
-    >>> assert Rig.sum_commutativity.name == "sum_commutativity"
-    """
-
-
-class Ring[C1: Ring](Rig[C1]):
-    """
-    A `ring <https://ncatlab.org/nlab/show/ring>`_ is a :class:`Rig` whose
-    elements have negatives, their inverses for the sum.
-
-    Example
-    -------
-    >>> assert issubclass(Ring, Rig) and "negation" in Ring.axioms
-    """
-    @abstractmethod
-    def __neg__(self) -> C1:
-        """ The negative of an element, its inverse for the sum. """
-
-    def __sub__(self, other):
-        return self + -other
-
-    @axiom
-    def negation[A: Obj[NoneType], B: Obj[NoneType]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ An element plus its negative is the zero, on either side. """
-        return cls.Equation(
-            f + -f, cls.zero(f.dom, f.cod), -f + f)
-
-    @rule
-    def minus[A: Obj[NoneType], B: Obj[NoneType]](
-            cls, f: Hom[C1, A, B]) -> Hom[C1, A, B]:
-        """ The negative of an element is parallel to it. """
-        return -f
 
 
 @dataclass
@@ -669,12 +637,16 @@ instance, the least that is neither the unit nor a single wire. """
 
 
 class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
-        Category[C0, C1]):
+        Precategory[C0, C1]):
     """
     A monoidal category is a :class:`Category` with a method :code:`tensor` for
     both its objects and its morphisms.
 
-    This base class also implements syntactic sugar :code:`@` for whiskering.
+    It is a :class:`Precategory` over its objects, the composition of two
+    objects being their tensor: whiskering by an object is the tensor with
+    its identity, see :meth:`left_whisker_is_tensor` and
+    :meth:`right_whisker_is_tensor`, for which this base class also
+    implements syntactic sugar :code:`@`.
 
     A ``trace`` defined in a subclass, in the positional form
     ``trace(n, left)``, takes the keyword form ``trace(dom=, cod=, mem=)``
@@ -705,23 +677,42 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
-    @classmethod
-    def whisker(cls, other: C0 | C1) -> C1:
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
         """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
+        The morphism with the identity on ``left`` tensored on its left and
+        the identity on ``right`` on its right.
 
         Parameters:
-            other : The object or morphism to be tensored on the left or right.
+            left : The object on the left, if any.
+            right : The object on the right, if any.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> x, y, f = Ty("x"), Ty("y"), Box("f", Ty("a"), Ty("b"))
+        >>> assert f.whisker(left=x, right=y) == x @ f @ y
         """
-        return (
-            other  # ty: ignore[invalid-return-type]
-            if isinstance(other, MonoidalCategory) else cls.id(other))
+        for other in (left, right):
+            if isinstance(other, Precategory)\
+                    and not isinstance(other, MonoidalCategory):
+                raise TypeError(
+                    messages.WHISKER_BY_HIGHER.format(self, other))
+        result = self if left is None else self.id(left).tensor(self)
+        return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):
-        return self.tensor(self.whisker(other))
+        if isinstance(other, Precategory)\
+                and not isinstance(other, MonoidalCategory):
+            return NotImplemented  # A cell one dimension up tensors itself.
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return other.tensor(self)
 
     @axiom
     def bifunctoriality[
@@ -758,18 +749,26 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return cls.Equation(unit @ f, f, f @ unit)
 
     @axiom
-    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, C]]]:
-        """ Whiskering on the left is a functor. """
-        return cls.Equation(x @ (f >> g), x @ f >> x @ g)
+    def object_composition[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
+        """ The composite of two objects, as cells of a precategory, is their
+        tensor. """
+        return cls.Equation(cls.id(x.then(y)), cls.id(x @ y))
 
     @axiom
-    def right_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[C, X]]]:
-        """ Whiskering on the right is a functor. """
-        return cls.Equation((f >> g) @ x, f @ x >> g @ x)
+    def left_whisker_is_tensor[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, B]]]:
+        """ Whiskering on the left is the tensor with an identity. """
+        return cls.Equation(f.whisker(left=x), x @ f)
+
+    @axiom
+    def right_whisker_is_tensor[A: Obj[C0], B: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[B, X]]]:
+        """ Whiskering on the right is the tensor with an identity. """
+        return cls.Equation(f.whisker(right=x), f @ x)
 
     @axiom
     def tensor_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
@@ -2946,7 +2945,7 @@ class MarkovCategory[
         """
         The cofunction on the atomic objects of ``dom`` by
         :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.markov.Diagram.from_cofunction`.
+        see :meth:`~discopy.copydiscard.Diagram.from_cofunction`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\

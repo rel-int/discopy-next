@@ -65,6 +65,7 @@ Summary
     Over
     Under
     Repeat
+    Then
     Testable
     Sortable
     Serialisable
@@ -701,6 +702,23 @@ class Repeat[Object, N](Constructor):
     def form(*args):
         obj, n = args
         return obj ** n
+
+
+class Then[*Objects](Constructor):
+    """
+    The composite of objects in a signature, when the objects are themselves
+    arrows, as the objects of a :class:`~discopy.abc.Precategory` are the
+    cells one dimension down: ``Then[A, B]`` is the object ``A.then(B)``,
+    which is ``A >> B`` but for the types of a closed category, where
+    ``>>`` is the exponential.
+
+    >>> from discopy.monoidal import Box, Ty
+    >>> f, g = Box("f", Ty("x"), Ty("x")), Box("g", Ty("x"), Ty("x"))
+    >>> assert Then[f, g] == f >> g
+    """
+    @staticmethod
+    def form(*objects):
+        return reduce(lambda left, right: left.then(right), objects)
 
 
 def position(variable: TypeVar, category: type) -> int | None:
@@ -1576,9 +1594,9 @@ class Factory[**P, T](Declaration[P, T]):
     level below, the factory is the subclass of the factory of each base of the
     level, of the factories of the level that the root subclasses, and of the
     level itself when the root subclasses its category, so that
-    ``closed.markov.Swap`` subclasses ``markov.Swap``,
-    ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
-    ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
+    ``closed.copydiscard.Swap`` subclasses ``copydiscard.Swap``,
+    ``closed.symmetric.Swap``, ``closed.copydiscard.Permutation``,
+    ``closed.copydiscard.Box`` and ``closed.copydiscard.Diagram``. A class
     attribute assigned by hand wins, :meth:`Testable.extend` adds a class
     of its own to the bases of a level and a subscript of a generic level, e.g.
     ``tensor.Diagram[complex]``, subscripts the factory of its origin.
@@ -1589,12 +1607,13 @@ class Factory[**P, T](Declaration[P, T]):
 
     Example
     -------
-    >>> from discopy import symmetric, markov, closed
+    >>> from discopy import symmetric, copydiscard, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
     >>> from discopy.utils import BinaryBoxConstructor
-    >>> assert closed.markov.Swap.__bases__ == (
-    ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
-    ...     BinaryBoxConstructor, closed.markov.Box, closed.markov.Diagram)
+    >>> assert closed.copydiscard.Swap.__bases__ == (
+    ...     copydiscard.Swap, closed.symmetric.Swap,
+    ...     closed.copydiscard.Permutation, BinaryBoxConstructor,
+    ...     closed.copydiscard.Box, closed.copydiscard.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
 
@@ -1654,7 +1673,7 @@ class Factory[**P, T](Declaration[P, T]):
         The names of the factories of the category that the root subclasses
         directly or through bases that are not factories, e.g. the box of
         :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
-        e.g. the wire of a :class:`~discopy.closed.markov.Product`.
+        e.g. the wire of a :class:`~discopy.closed.copydiscard.Product`.
         """
         roots = {
             getattr(self.category, name): name for name in (
