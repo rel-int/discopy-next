@@ -179,6 +179,34 @@ theorem guard_conj_eqv {n} (p q : Diagram S n 0) :
     guard (conj p q) ≲ guard p ⨾ guard q ∧ guard p ⨾ guard q ≲ guard (conj p q) :=
   guard_conj p q
 
+/-- The cup of `n` wires is the equality of two tuples: the greatest predicate
+of `n + n` wires under which the first `n` are the last `n`. The Frobenius law
+is an axiom of one wire only, `Equation.frobenius_law`. -/
+theorem cups_equality {n} (p : Diagram S (n + n) 0) :
+    p ≲ cups .white n ↔ guard p ⨾ fst n n ≲ snd n n :=
+  ⟨fun h => (Derives.comp_left .white (Derives.guard h) _).trans (leibniz n), le_cups⟩
+
+/-- The cup is symmetric: the twist, the last `n` wires then the first `n`,
+leaves it as it is. -/
+theorem cups_symmetric (n : ℕ) :
+    (twist n : Diagram S (n + n) (n + n)) = pair (snd n n) (fst n n)
+      ∧ (twist n ⨾ cups .white n : Diagram S (n + n) 0) ≲ cups .white n
+      ∧ (cups .white n : Diagram S (n + n) 0) ≲ twist n ⨾ cups .white n :=
+  ⟨rfl, twist_cups n⟩
+
+/-- The merge of `n` wires is a projection guarded by the cup, the Frobenius
+law of `n` wires. -/
+theorem merges_guard (n : ℕ) :
+    (merges .white n : Diagram S (n + n) n) ≲ guard (cups .white n) ⨾ fst n n
+      ∧ guard (cups .white n) ⨾ fst n n ≲ (merges .white n : Diagram S (n + n) n) :=
+  merges_eqv_guard n
+
+/-- Two maps agree under a predicate exactly when the predicate is in their
+equality, the pair of the two in a cup. -/
+theorem maps_agree_iff {k m} (p : Diagram S k 0) {f g : Diagram S k m} (hf : IsMap f)
+    (hg : IsMap g) : guard p ⨾ g ≲ f ↔ p ≲ pair f g ⨾ cups .white m :=
+  guard_comp_le_iff hf hg
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
