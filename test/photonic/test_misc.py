@@ -6,8 +6,8 @@ from discopy.photonic.core import diagram, zw, zx
 from discopy.photonic.core.path import Matrix
 from discopy.photonic.utils.misc import (
     basis_vector_from_kets, explode_channel, filter_occupation_numbers,
-    get_max_dim_for_box, matrix_to_zw, occupation_numbers,
-    tensor_2_amplitudes)
+    matrix_to_zw, occupation_numbers, tensor_2_amplitudes)
+from discopy.photonic.core.truncation import get_max_dim_for_box
 
 
 def test_no_photons_fit_in_no_modes():

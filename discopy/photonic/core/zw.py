@@ -158,23 +158,30 @@ from discopy.photonic.utils.misc import (
     listed,
     occupation_numbers,
     multinomial,
-    BasisTransition,
     compare_arrays_of_different_sizes
 )
 from discopy.photonic.core.path import Matrix
+from discopy.photonic.core.truncation import MAX_DIM, BasisTransition
 
 
 class ZWBox(diagram.Box, diagram.Diagram):
-    """Box in a :class:`Diagram`"""
+    """
+    Box in a :class:`Diagram`, linear optical unless it says otherwise: it
+    preserves the number of photons, so the light cone of a truncation sees
+    it as it is.
+
+    >>> assert W(2).photon_number_transform([2], [2, 2]) == [W(2)]
+    """
 
     def __init__(self, name, dom, cod, **params):
         if isinstance(dom, int):
-            dom = diagram.Mode(dom)
+            dom = diagram.mode ** dom
         if isinstance(cod, int):
-            cod = diagram.Mode(cod)
+            cod = diagram.mode ** cod
         super().__init__(name=name, dom=dom, cod=cod, **params)
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.LO
+
+    def photon_number_transform(self, dims_in, dims_out):
+        return [self]
 
 
 class IndexableAmplitudes:
@@ -254,8 +261,8 @@ class W(ZWBox):
     color = "white"
 
     def __init__(self, n_legs: int, is_dagger: bool = False):
-        dom = diagram.Mode(n_legs) if is_dagger else diagram.Mode(1)
-        cod = diagram.Mode(1) if is_dagger else diagram.Mode(n_legs)
+        dom = diagram.mode ** n_legs if is_dagger else diagram.mode
+        cod = diagram.mode if is_dagger else diagram.mode ** n_legs
         super().__init__("W", dom, cod)
         self.n_legs = n_legs
         self.is_dagger = is_dagger
@@ -306,7 +313,7 @@ class W(ZWBox):
         symmetric in its legs.
 
         >>> assert W(2).r == W(2, is_dagger=True) == W(2).l
-        >>> assert W(2, is_dagger=True).r.dom == diagram.Mode(1)
+        >>> assert W(2, is_dagger=True).r.dom == diagram.mode
         """
         del left
         return self.dagger()
@@ -342,7 +349,7 @@ class ZBox(diagram.Spider, ZWBox):
     >>> from discopy.utils import dumps, loads
     >>> box = ZBox(1, 2, [1, 2])
     >>> assert loads(dumps(box)) == box
-    >>> assert box.delay() == ZBox(1, 2, [1, 2], diagram.Mode(1).delay())
+    >>> assert box.delay() == ZBox(1, 2, [1, 2], diagram.mode.delay())
     """
 
     def __init__(
@@ -359,12 +366,12 @@ class ZBox(diagram.Spider, ZWBox):
             self.amplitudes = IndexableAmplitudes(amplitudes)
         else:
             self.amplitudes = amplitudes
-        typ = diagram.Mode(1) if typ is None else typ
+        typ = diagram.mode if typ is None else typ
         super().__init__(legs_in, legs_out, typ)
         self.legs_in = legs_in
         self.legs_out = legs_out
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.NON_LO
+
+    photon_number_transform = diagram.Box.photon_number_transform
 
     @property
     def phase(self):
@@ -501,7 +508,7 @@ class ZBox(diagram.Spider, ZWBox):
         if isinstance(self.amplitudes, IndexableAmplitudes):
             return str(self)
         amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
-        typ = "" if self.typ == diagram.Mode(1) else f", {self.typ!r}"
+        typ = "" if self.typ == diagram.mode else f", {self.typ!r}"
         return f"{factory_name(type(self))}"\
             f"({self.legs_in}, {self.legs_out}, {amplitudes}{typ})"
 
@@ -613,13 +620,8 @@ class Create(ZWBox):
                 "All internal states must be of the same length"
 
         self.internal_states = internal_states
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.CUSTOM
         name = "Create(1)" if self.photons == (1,) else f"Create({photons})"
         super().__init__(name, 0, len(self.photons))
-
-    def photon_number_transform(self, dims_in, dims_out):
-        return super().photon_number_transform(dims_in, dims_out)
 
     def setoid(self):
         """
@@ -688,18 +690,18 @@ class Create(ZWBox):
             assert all(len(state) == d for state in self.internal_states), \
                 "All internal states must be of length d"
 
-        dgrm = Id(diagram.Mode(0))
+        dgrm = Id(0)
 
         photon_index = 0
         for i, n_photons in enumerate(self.photons):
 
-            endo_layer = Id(diagram.Mode(0))
+            endo_layer = Id(0)
             if n_photons == 1:
                 for j in self.internal_states[photon_index]:
                     endo_layer @= Endo(j)
                 photon_index += 1
             else:
-                endo_layer @= Id(diagram.Mode(d))
+                endo_layer @= Id(d)
 
             dgrm @= (
                 Create(self.photons[i]) >>
@@ -747,13 +749,8 @@ class Select(ZWBox):
 
         self.internal_states = internal_states
         self.photons = photons or (1,)
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.CUSTOM
         name = "Select(1)" if self.photons == (1,) else f"Select({photons})"
         super().__init__(name, len(self.photons), 0)
-
-    def photon_number_transform(self, dims_in, dims_out):
-        return super().photon_number_transform(dims_in, dims_out)
 
     __repr__, __str__ = Create.__repr__, Create.__str__
 
@@ -899,8 +896,8 @@ class Add(ZWBox):
     """
 
     def __init__(self, n: int, is_dagger: bool = False):
-        dom = diagram.Mode(1) if is_dagger else diagram.Mode(n)
-        cod = diagram.Mode(n) if is_dagger else diagram.Mode(1)
+        dom = diagram.mode if is_dagger else diagram.mode ** n
+        cod = diagram.mode ** n if is_dagger else diagram.mode
 
         super().__init__("Add", dom, cod)
         self.n = n
@@ -949,12 +946,12 @@ class Multiply(ZWBox):
     """
 
     def __init__(self, is_dagger: bool = False):
-        dom = diagram.Mode(1) if is_dagger else diagram.Mode(2)
-        cod = diagram.Mode(2) if is_dagger else diagram.Mode(1)
+        dom = diagram.mode if is_dagger else diagram.mode ** 2
+        cod = diagram.mode ** 2 if is_dagger else diagram.mode
         super().__init__("Multiply", dom, cod)
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.NON_LO
+
+    photon_number_transform = diagram.Box.photon_number_transform
 
     def truncation_specification(
         self,
@@ -998,12 +995,12 @@ class Divide(ZWBox):
     """
 
     def __init__(self, is_dagger: bool = False):
-        dom = diagram.Mode(1) if is_dagger else diagram.Mode(2)
-        cod = diagram.Mode(2) if is_dagger else diagram.Mode(1)
+        dom = diagram.mode if is_dagger else diagram.mode ** 2
+        cod = diagram.mode ** 2 if is_dagger else diagram.mode
         super().__init__("Divide", dom, cod)
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.NON_LO
+
+    photon_number_transform = diagram.Box.photon_number_transform
 
     def truncation_specification(
         self,
@@ -1018,7 +1015,7 @@ class Divide(ZWBox):
 
     def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
         if self.is_dagger:
-            return [diagram.MAX_DIM, diagram.MAX_DIM]
+            return [MAX_DIM, MAX_DIM]
         return [int(input_dims[0])]
 
     def conjugate(self):
@@ -1048,12 +1045,10 @@ class Mod2(ZWBox):
     """
 
     def __init__(self, is_dagger: bool = False):
-        dom = diagram.Bit(1) if is_dagger else diagram.Mode(1)
-        cod = diagram.Mode(1) if is_dagger else diagram.Bit(1)
+        dom = diagram.bit if is_dagger else diagram.mode
+        cod = diagram.mode if is_dagger else diagram.bit
         super().__init__("Mod2", dom, cod)
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = \
-            diagram.PhotonNumberPreservation.CUSTOM
 
     def photon_number_transform(self, dims_in, dims_out):
         from discopy.photonic.core.zx import Z
@@ -1077,7 +1072,7 @@ class Mod2(ZWBox):
 
     def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
         if self.is_dagger:
-            return [diagram.MAX_DIM]
+            return [MAX_DIM]
         return [2]
 
     def conjugate(self):
@@ -1093,7 +1088,7 @@ class Mod2(ZWBox):
     __str__ = diagram.unqualified_repr
 
 
-SWAP = diagram.Swap(diagram.Mode(1), diagram.Mode(1))
+SWAP = diagram.Swap(diagram.mode, diagram.mode)
 
 
 def Split(n):
@@ -1106,7 +1101,7 @@ def Merge(n):
 
 def Id(n):
     return diagram.Diagram.id(n) if \
-          isinstance(n, diagram.Ty) else diagram.Diagram.id(diagram.Mode(n))
+          isinstance(n, diagram.Ty) else diagram.Diagram.id(diagram.mode ** n)
 
 
 LO_ELEMENTS = (

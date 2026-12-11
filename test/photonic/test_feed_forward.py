@@ -193,9 +193,9 @@ class TestBinaryControlledBox:
 
     def test_evaluation_leaves_the_box_unchanged(self):
         box = BitControlledBox(ZBox(1, 1, lambda i: .5 ** i))
-        behaviour = box.photon_preservation_behaviour
+        before = box.photon_number_transform([2, 2], [2])
         ((Create(1) >> PhotonThresholdDetector()) @ Mode(1) >> box).to_tensor()
-        assert box.photon_preservation_behaviour == behaviour
+        assert box.photon_number_transform([2, 2], [2]) == before
 
 
 class TestClassicalFunctionBox:

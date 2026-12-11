@@ -158,8 +158,8 @@ The :code:`to_path` method supports evaluation by
 calculating a permanent of an underlying matrix:
 
 >>> from discopy.photonic.core.zw import Create, W
->>> counit_l = W(2) >> Select(0) @ Id(Mode(1))
->>> counit_r = W(2) >> Id(Mode(1)) @ Select(0)
+>>> counit_l = W(2) >> Select(0) @ Id(mode)
+>>> counit_r = W(2) >> Id(mode) @ Select(0)
 >>> assert counit_l.to_path().eval(2) == counit_r.to_path().eval(2)
 
 References
@@ -202,8 +202,7 @@ preprint arXiv:2409.13541.
 from __future__ import annotations
 
 from copy import deepcopy
-from enum import Enum
-from typing import List, Tuple, Iterable
+from typing import Tuple, Iterable
 
 import numpy as np
 from sympy import lambdify
@@ -221,52 +220,38 @@ from discopy.photonic.utils.misc import hashable
 from discopy.utils import (
     export, AxiomError, assert_istraceable, factory_name, from_tree)
 from discopy.quantum.gates import format_number
-from discopy.photonic.core import path
-from discopy.photonic.utils.misc import (
-    BasisTransition,
-    calculate_right_offset,
-    get_max_dim_for_box,
-    is_identity
-)
-
-MAX_DIM = 10
-
-
-class PhotonNumberPreservation(Enum):
-    """This is used as a flag to indicate how a box acts
-    on the incoming photons. Used by the tensor network building
-    algorithm to determine the bond dimensions / truncations
-    based on number of photons in the past light
-    cone of the Box to minimise the truncation dimensions.
-
-    LO: Linear Optical - preserves photon number between input and output
-    NON_LO: Does not preserve photon number between input and output
-    CUSTOM: Custom behaviour defined by the user
-                (a box need to implement a method)
-    QUBIT: Qubit - does not act on photons
-    """
-
-    LO = "lo"
-    NON_LO = "non_lo"
-    CUSTOM = "custom"
-    QUBIT = "qubit"
+from discopy.photonic.core import path, truncation
+from discopy.photonic.core.truncation import (  # noqa: F401
+    MAX_DIM, BasisTransition, EmbeddingTensor, embedding_tensor,
+    truncation_tensor)
 
 
 class Ob(frobenius.Wire):
     """
     Basic object in a photonic Diagram: bit or mode, delayed as a stream is,
     with a time step.
+
+    Its kind decides its dimension in a :meth:`Diagram.to_tensor`: a bit has
+    dimension 2, a mode the one the truncation gives it.
+
+    >>> assert mode.inside[0].is_mode and not mode.inside[0].is_bit
+    >>> assert bit.delay().inside[0].is_bit
     """
+
+    @property
+    def is_mode(self) -> bool:
+        """ Whether the wire is an optical mode. """
+        return self.name == "mode"
+
+    @property
+    def is_bit(self) -> bool:
+        """ Whether the wire is a bit. """
+        return self.name == "bit"
 
 
 @category
 class Ty(frobenius.Ty):
-    """Optical and (qu)bit types.
-
-    Equality is structural rather than nominal: a :class:`Mode` or
-    :class:`Bit` equals the plain :class:`Ty` with the same objects,
-    mirroring :class:`~discopy.monoidal.PRO`.
-    """
+    """Optical and (qu)bit types, e.g. :code:`mode ** 2 @ bit`."""
 
     Atom = Ob
 
@@ -277,81 +262,29 @@ class Ty(frobenius.Ty):
 
         >>> from hypothesis import find
         >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
-        >>> assert find(Mode.generator_strategy(), lambda x: True) == mode
         """
         # pylint: disable=unused-argument  # a photonic type has one colour
         from hypothesis import strategies as st
 
-        if cls is not Ty:
-            return st.just(cls(1))
         return st.sampled_from(("bit", "mode")).map(cls)
 
-    @classmethod
-    def cast(cls, atoms):
-        """
-        Cast into a photonic type: a :class:`Mode` or a :class:`Bit` takes the
-        plain :class:`Ty` of its wires too, since equality is structural, and
-        refuses those of the other.
 
-        >>> assert Mode.cast(Ty("mode")) == mode
-        >>> Mode.cast(bit)  # doctest: +ELLIPSIS
-        Traceback (most recent call last):
-        ...
-        TypeError: Expected photonic.core.diagram.Mode, got ...Bit instead.
-        """
-        if cls not in (Mode, Bit):
-            return super().cast(atoms)
-        result = frobenius.Ty.cast.__func__(Ty, atoms)
-        name = cls(1).inside[0].name
-        if any(x.name != name for x in result.inside):
-            raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(cls), factory_name(type(atoms))))
-        return result
+def Mode(n: int = 0) -> Ty:  # pylint: disable=invalid-name
+    """
+    The type of `n` optical modes, i.e. :code:`mode ** n`.
 
-    def __eq__(self, other):
-        return isinstance(other, Ty) and self.inside == other.inside\
-            and (self.dom, self.cod) == (other.dom, other.cod)
-
-    def __hash__(self):
-        return hash((Ty, self.inside, self.dom, self.cod))
+    >>> assert Mode(2) == mode @ mode and Mode() == Ty()
+    """
+    return mode ** n
 
 
-class Mode(Ty):
-    """Optical mode interpreted as the infinite space with countable basis"""
-    serialised_attrs = ("n", )
+def Bit(n: int = 0) -> Ty:  # pylint: disable=invalid-name
+    """
+    The type of `n` bits, i.e. :code:`bit ** n`.
 
-    def __init__(self, n=0):
-        self.n = n
-        super().__init__(*["mode" for _ in range(n)])
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.n})"
-
-    def to_tree(self) -> dict:
-        return {"factory": factory_name(type(self)), "n": self.n}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        if "n" in tree:
-            return cls(tree["n"])
-        # a monoidal tree, or an outdated one listing its objects
-        return cls(len(tree["inside"] if "inside" in tree
-                       else tree["objects"]))
-
-
-class Bit(Ty):
-    """Qubit type interpreted as the two dimensional complext vector space"""
-    serialised_attrs = ("n", )
-
-    def __init__(self, n=0):
-        self.n = n
-        super().__init__(*["bit" for _ in range(n)])
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.n})"
-
-    to_tree = Mode.to_tree
-    from_tree = classmethod(Mode.from_tree.__func__)
+    >>> assert Bit(2) == bit @ bit
+    """
+    return bit ** n
 
 
 @category
@@ -661,80 +594,12 @@ class Diagram(frobenius.Diagram):
             pass
         return min(candidates, key=n_swaps)
 
-    # pylint: disable=too-many-locals
-    def to_tensor(
-        self, input_dims: list = None
-    ) -> tensor.Diagram:
-        """Returns a :class:`tensor.Diagram` for evaluation"""
-        from discopy.photonic.core import zw
-
-        if input_dims is None:
-            input_dims = [2 for _ in range(len(self.dom))]
-        else:
-            assert len(self.dom) == len(input_dims), (
-                "Input dims length does not match number of input wires"
-            )
-        layer_dims = input_dims
-
-        if is_identity(self):
-            return tensor.Diagram.id(Dim(*[int(i) for i in layer_dims]))
-
-        number_of_input_layer_wires = len(self.dom)
-        prev_layers: List[Tuple[int, Box]] = []
-        for i, (box, left_offset) in enumerate(zip(self.boxes, self.offsets)):
-            right_offset = calculate_right_offset(
-                number_of_input_layer_wires, left_offset, len(box.dom)
-            )
-
-            max_dim = get_max_dim_for_box(
-                left_offset,
-                box,
-                right_offset,
-                input_dims,
-                prev_layers
-            )
-            dims_in = layer_dims[left_offset:left_offset + len(box.dom)]
-            dims_out = [max_dim if i > max_dim else i
-                        for i in box.determine_output_dimensions(dims_in)]
-
-            prev_layers += [
-                (left_offset, replacement_box) for replacement_box in
-                box.photon_number_transform(dims_in, dims_out)
-            ]
-
-            left = Dim()
-            if left_offset > 0:
-                left = Dim(*[int(i) for i in layer_dims[0:left_offset]])
-            right = Dim()
-            if left_offset + len(box.dom) < number_of_input_layer_wires:
-                right = Dim(
-                    *[int(i) for i in layer_dims[left_offset + len(box.dom):
-                                                 number_of_input_layer_wires]]
-                )
-
-            number_of_input_layer_wires += -len(box.dom) + len(box.cod)
-            cod_layer_dims = (
-                layer_dims[0:left_offset]
-                + dims_out
-                + layer_dims[left_offset + len(box.dom):]
-            )
-            diagram_ = left @ box.truncation(dims_in, dims_out) @ right
-
-            if i == 0:
-                diagram = diagram_
-            else:
-                diagram = diagram >> diagram_
-
-            layer_dims = cod_layer_dims
-
-        zboxes = tensor.Id(Dim(1))
-
-        for c in diagram.cod:
-            zboxes @= zw.ZBox(1, 1, lambda i: 1).truncation(
-                input_dims=[int(c.inside[0])], output_dims=[int(c.inside[0])]
-            )
-        diagram >>= zboxes
-        return diagram
+    def to_tensor(self, input_dims: list = None) -> tensor.Diagram:
+        """
+        The tensor network of a diagram, its input wires of `input_dims`, 2
+        by default, see :func:`~discopy.photonic.core.truncation.to_tensor`.
+        """
+        return truncation.to_tensor(self, input_dims)
 
     @classmethod
     def from_bosonic_operator(
@@ -746,7 +611,7 @@ class Diagram(frobenius.Diagram):
         """Create a :class:`zw` diagram from a bosonic operator."""
         from discopy.photonic.core import zw
 
-        d = cls.id(Mode(n_modes))
+        d = cls.id(mode ** n_modes)
         annil = zw.Split(2) >> zw.Select(1) @ zw.Id(1)
         create = annil.dagger()
         for idx, dagger in operators:
@@ -785,7 +650,7 @@ class Diagram(frobenius.Diagram):
 
         def ob(x):
             return Ty.tensor(
-                *(o**d if o.inside[0].name == "mode" else o for o in x)
+                *(o**d if o.inside[0].is_mode else o for o in x)
             )
 
         return symmetric.Functor(
@@ -835,7 +700,6 @@ class Box(frobenius.Box, Diagram):
         self.array = np.asarray(array) if isinstance(array, (list, tuple))\
             else array
         super().__init__(name, dom, cod, **params)
-        self.photon_preservation_behaviour = PhotonNumberPreservation.NON_LO
 
     @classmethod
     # pylint: disable-next=arguments-differ  # a terminal strategy
@@ -891,33 +755,20 @@ class Box(frobenius.Box, Diagram):
 
     def photon_number_transform(
         self, dims_in: list[int], dims_out: list[int]
-    ) -> Box:
-        if (
-            self.photon_preservation_behaviour ==
-            PhotonNumberPreservation.LO or
-            self.photon_preservation_behaviour ==
-            PhotonNumberPreservation.QUBIT
-        ):
-            return [self]
-        if self.photon_preservation_behaviour != \
-                PhotonNumberPreservation.NON_LO:
-            raise NotImplementedError(
-                f"{self.__class__.__name__} does not implement "
-                "photon_number_transform method"
-            )
+    ) -> list[Box]:
+        """
+        What the light cone of a later box sees of this one in a
+        :meth:`Diagram.to_tensor`: by default the
+        :func:`~discopy.photonic.core.truncation.photon_budget` of a box that
+        does not preserve the number of photons. A box that preserves it
+        overrides this with itself.
 
-        from discopy.photonic.core.zw import Create, Select
-
-        return_list = []
-        if len(dims_in) > 0:
-            return_list.append(
-                Select(*[int(i) for i in np.array(dims_in)-1])
-            )
-        if len(dims_out) > 0:
-            return_list.append(
-                Create(*[int(i) for i in np.array(dims_out)-1])
-            )
-        return return_list
+        >>> from discopy.photonic.core.zw import Create, Select
+        >>> f = Box("f", mode, mode)
+        >>> assert f.photon_number_transform([2], [3]) \\
+        ...     == [Select(1), Create(2)]
+        """
+        return truncation.photon_budget(dims_in, dims_out)
 
     @classmethod
     def get_perm(cls, n, d):
@@ -1024,125 +875,31 @@ class Box(frobenius.Box, Diagram):
             box.array = np.asarray(tree["array"])
         return box
 
-    @staticmethod
-    def array_wire_dims(ty: Ty, dims: list[int] = None) -> list[int]:
-        """Per-wire dimensions of `ty` for an array-backed box: `bit`
-        wires are always 2, `mode` wires take the requested dimension
-        in `dims` (defaulting to 2, the only dimension a `mode` wire
-        can have without one)."""
-        if dims is None:
-            dims = [2] * len(ty)
-        return [
-            2 if ob.name == "bit" else int(d)
-            for ob, d in zip(ty.inside, dims)
-        ]
-
-    def array_truncation(
-        self, input_dims: list[int], output_dims: list[int]
-    ) -> tensor.Box:
-        """`truncation` for a box defined by its `array`: that of a dagger
-        is the dagger of the truncation of the box it daggers."""
-        if output_dims is None:
-            output_dims = self.determine_output_dimensions(input_dims or [])
-        if self.is_dagger:
-            return self.dagger().array_truncation(
-                self.array_wire_dims(self.cod, output_dims),
-                None if input_dims is None
-                else self.array_wire_dims(self.dom, input_dims)).dagger()
-        dom_dims = self.array_wire_dims(self.dom, input_dims)
-        cod_dims = self.array_wire_dims(self.cod, output_dims)
-        expected_size = (
-            int(np.prod(dom_dims, dtype=int))
-            * int(np.prod(cod_dims, dtype=int))
-        )
-        size = int(np.prod(np.shape(self.array), dtype=int))
-        if size != expected_size:
-            raise ValueError(
-                f"{self.name}: array of size {size}"
-                f" does not match dom={Dim(*dom_dims)}, cod={Dim(*cod_dims)}."
-            )
-        return tensor.Box(
-            self.name,
-            dom=Dim(*dom_dims),
-            cod=Dim(*cod_dims),
-            data=self.array,
-        )
-
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
     ) -> tensor.Box:
-        """Create a tensor in the semantics of a ZW diagram.
-        Inheriting boxes should implement this method.
-        Otherwise it is defined by the array."""
+        """
+        The tensor of the box between dimensions, by its array if it has one
+        and by tabulating :meth:`truncation_specification` otherwise, see
+        :mod:`~discopy.photonic.core.truncation`. A box with neither
+        overrides it.
+        """
         if self.array is not None:
-            return self.array_truncation(input_dims, output_dims)
-
+            return truncation.array_truncation(self, input_dims, output_dims)
         if input_dims is None:
             raise ValueError("Input dimensions must be provided.")
-
         if output_dims is None:
             output_dims = self.determine_output_dimensions(input_dims)
-
-        if self.is_dagger:
-            input_dims, output_dims = output_dims, input_dims
-
-        shape = (
-            *[int(i) for i in output_dims],
-            *[int(i) for i in input_dims]
-        )
-        result_matrix = np.zeros(shape, dtype=complex)
-
-        input_ranges = [range(int(d)) for d in input_dims]
-        input_combinations = np.array(
-            np.meshgrid(*input_ranges)).T.reshape(-1, len(input_dims)) \
-            if input_ranges else np.array([[]])
-
-        non_zero_indices = []
-        for inp in map(tuple, input_combinations):
-            for trans in self.truncation_specification(
-                inp, tuple(output_dims)
-            ):
-                idx = tuple(trans.out + inp)
-                non_zero_indices.append((idx, trans.amp))
-
-        if non_zero_indices:
-            configs, coeffs = map(np.array, zip(*non_zero_indices))
-            idx = tuple(configs.T)
-            result_matrix[idx] = coeffs
-
-        out_dims = Dim(*[int(i) for i in output_dims])
-        in_dims = Dim(*[int(i) for i in input_dims])
-
-        if self.is_dagger:
-            return tensor.Box(self.name, out_dims, in_dims, result_matrix)
-        return tensor.Box(
-            self.name, out_dims, in_dims, result_matrix
-        ).dagger()
+        return truncation.tabulate(self, input_dims, output_dims)
 
     def determine_output_dimensions(self, input_dims: list[int]) -> list[int]:
-        """Determine the output dimensions based on the input dimensions.
-        The generators of ZW affect the dimensions
-        of the output tensor diagrams.
-        Inheriting boxes should implement this method.
-        Otherwise it is defined by the array."""
+        """
+        The dimensions of the outputs of the box in a truncation, given those
+        of its inputs, read off its array if it has one: a box without
+        overrides it.
+        """
         if self.array is not None:
-            if all(ob.name == "bit" for ob in self.cod.inside):
-                return [2] * len(self.cod)
-            if len(self.dom) == len(self.cod):
-                return input_dims
-            if len(self.dom) == 0:
-                array = np.asarray(self.array)
-                if array.ndim == len(self.cod):
-                    return [
-                        2 if ob.name == "bit" else int(d)
-                        for ob, d in zip(self.cod.inside, array.shape)
-                    ]
-            raise NotImplementedError(
-                f"{self.__class__.__name__} cannot infer output "
-                "dimensions for this array-backed box from its input "
-                "dimensions alone; call truncation(output_dims=...) "
-                "explicitly."
-            )
+            return truncation.array_output_dimensions(self, input_dims)
         raise NotImplementedError(
             f"{self.__class__.__name__} does not support "
             "determine_output_dimensions"
@@ -1187,18 +944,14 @@ class Spider(frobenius.Spider, Box):
 
     draw_as_spider = True
     color = "green"
-    photon_preservation_behaviour = PhotonNumberPreservation.NON_LO
 
     def conjugate(self):
         return self
 
     def determine_output_dimensions(self, input_dims: list[int]) -> list[int]:
-        if isinstance(self.cod, Bit):
+        if all(ob.is_bit for ob in self.typ.inside) or len(self.dom) == 0:
             return [2] * len(self.cod)
-        else:
-            if len(self.dom) == 0:
-                return [2 for _ in range(len(self.cod))]
-            return [min(input_dims) for _ in range(len(self.cod))]
+        return [min(input_dims)] * len(self.cod)
 
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
@@ -1211,7 +964,7 @@ class Spider(frobenius.Spider, Box):
         EmbeddingTensor layers to fix the dimensions of the spider to
         the lowest dimension of the input wires.
         """
-        if isinstance(self.cod, Bit) and isinstance(self.dom, Bit):
+        if all(ob.is_bit for ob in self.typ.inside):
             return tensor.Spider(len(self.dom), len(self.cod), Dim(2))
 
         if input_dims is None:
@@ -1257,45 +1010,11 @@ class Sum(  # ty: ignore[inconsistent-mro]
         return self.to_path(dtype).eval(n_photons, permanent)
 
     def to_tensor(self, input_dims=None):
-        if not self.terms:
-            input_dims = [2] * len(self.dom) if input_dims is None \
-                else input_dims
-            assert len(self.dom) == len(input_dims), (
-                "Input dims length does not match number of input wires"
-            )
-            dom = Dim(*input_dims)
-            cod = Dim(*[2] * len(self.cod))
-            return tensor.Box(
-                "0", dom, cod,
-                np.zeros((*dom.inside, *cod.inside), dtype=complex))
-
-        terms = [t.to_tensor(input_dims) for t in self.terms]
-        cods = [list(t.cod.inside) for t in terms]
-
-        # figure out the max dims for each idx and set it for all the terms
-        max_dims = [
-            max(c[i] if len(c) > 0 else 0 for c in cods)
-            for i in range(len(cods[0]))
-        ]
-
-        # modify the diagrams for all the terms
-        # add an embedding layer for each wire to fix the cods
-        for i, term in enumerate(terms):
-            embedding_layer = tensor.Id(1)
-            for wire, d in enumerate(term.cod):
-                embedding_layer = embedding_layer @ EmbeddingTensor(
-                    d.inside[0], max_dims[wire]
-                )
-            terms[i] = terms[i] >> embedding_layer
-            terms[i].cod = Dim(*max_dims)
-
-        # assemble the diagram
-        for i, term in enumerate(terms):
-            if i == 0:
-                diagram = term
-            else:
-                diagram += term
-        return diagram
+        """
+        The tensor network of a sum, see
+        :func:`~discopy.photonic.core.truncation.sum_to_tensor`.
+        """
+        return truncation.sum_to_tensor(self, input_dims)
 
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
@@ -1316,10 +1035,6 @@ class Permutation(frobenius.Permutation, Box):
     >>> assert isinstance(perm, Permutation) and list(perm.perm) == [0, 2, 1]
     >>> assert perm.determine_output_dimensions([2, 3, 4]) == [2, 4, 3]
     """
-
-    def __init__(self, dom, perm):
-        super().__init__(dom, perm)
-        self.photon_preservation_behaviour = PhotonNumberPreservation.LO
 
     @property
     def crossings(self) -> int:
@@ -1347,6 +1062,16 @@ class Permutation(frobenius.Permutation, Box):
         """Determine the output dimensions based on the input dimensions."""
         return [input_dims[i] for i in self.perm]
 
+    def photon_number_transform(self, dims_in, dims_out):
+        """
+        A permutation preserves the number of photons: the light cone sees
+        it as it is.
+
+        >>> swap = Swap(mode, mode)
+        >>> assert swap.photon_number_transform([2, 2], [2, 2]) == [swap]
+        """
+        return [self]
+
     def truncation(
         # pylint: disable-next=unused-argument  # overrides Box.truncation
         self, input_dims: list[int] = None, output_dims: list[int] = None
@@ -1358,8 +1083,6 @@ class Permutation(frobenius.Permutation, Box):
 @Diagram.extend
 class Swap(Permutation, frobenius.Swap, Box):
     """Swap in photonic diagram"""
-
-    photon_preservation_behaviour = PhotonNumberPreservation.LO
 
     def __init__(self, left, right):
         frobenius.Swap.__init__(self, left, right)
@@ -1407,9 +1130,16 @@ class Scalar(Box):
         else:
             self.scalar = complex(scalar)
         super().__init__(
-            name="scalar", dom=Mode(0), cod=Mode(0), data=self.scalar
+            name="scalar", dom=Ty(), cod=Ty(), data=self.scalar
         )
-        self.photon_preservation_behaviour = PhotonNumberPreservation.LO
+
+    def photon_number_transform(self, dims_in, dims_out):
+        """
+        A scalar has no photons: the light cone sees it as it is.
+
+        >>> assert Scalar(2).photon_number_transform([], []) == [Scalar(2)]
+        """
+        return [self]
 
     def conjugate(self):
         return Scalar(self.scalar.conjugate()).delay(self.time_step or 0)
@@ -1466,14 +1196,12 @@ class DualRail(Box):
     def __init__(self,
                  is_dagger=False,
                  internal_state=None):
-        dom = Mode(2) if is_dagger else Bit(1)
-        cod = Bit(1) if is_dagger else Mode(2)
+        dom = mode ** 2 if is_dagger else bit
+        cod = bit if is_dagger else mode ** 2
         super().__init__("2R", dom, cod)
         self.internal_state = None if internal_state is None\
             else np.asarray(internal_state).tolist()
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = \
-            PhotonNumberPreservation.CUSTOM
 
     def setoid(self):
         """
@@ -1494,7 +1222,7 @@ class DualRail(Box):
         prev_layers.append(Create(1) if not self.is_dagger else Z(1, 0))
         box = deepcopy(self)
         if not self.is_dagger:
-            box.dom = Mode(1)
+            box.dom = mode
         prev_layers.append(box)
         return prev_layers if not self.is_dagger else prev_layers[::-1]
 
@@ -1555,12 +1283,10 @@ class PhotonThresholdDetector(Box):
 
     def __init__(self, is_dagger=False):
         if is_dagger:
-            super().__init__("PTD dagger", Bit(1), Mode(1))
+            super().__init__("PTD dagger", bit, mode)
         else:
-            super().__init__("PTD", Mode(1), Bit(1))
+            super().__init__("PTD", mode, bit)
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = \
-            PhotonNumberPreservation.CUSTOM
 
     def photon_number_transform(self, dims_in, dims_out):
         from discopy.photonic.core.zw import Create, Select
@@ -1605,46 +1331,6 @@ class PhotonThresholdDetector(Box):
         return dgrm
 
 
-class EmbeddingTensor(tensor.Box):
-    """
-    Embedding tensor for fixing the dimensions of the output tensor.
-    """
-
-    serialised_attrs = (
-        "input_dim", "output_dim", "dom", "cod", "is_dagger", "time_step")
-
-    def __init__(self, input_dim: int, output_dim: int):
-
-        embedding_array = np.zeros((output_dim, input_dim), dtype=complex)
-
-        if input_dim < output_dim:
-            embedding_array[:input_dim, :input_dim] = np.eye(input_dim)
-        else:
-            embedding_array[:output_dim, :output_dim] = np.eye(output_dim)
-
-        super().__init__(
-            "Embedding",
-            Dim(int(input_dim)),
-            Dim(int(output_dim)),
-            embedding_array.T,
-        )
-        self.input_dim, self.output_dim = int(input_dim), int(output_dim)
-
-    def conjugate(self):
-        return self
-
-    def dagger(self) -> EmbeddingTensor:
-        """
-        The dagger of the embedding of ``i`` into ``o`` dimensions, i.e. the
-        embedding of ``o`` into ``i``, its array the conjugate transpose.
-
-        >>> f = EmbeddingTensor(2, 3)
-        >>> assert f.dagger() == EmbeddingTensor(3, 2)
-        >>> assert (f.dagger().array == f.array.conj().T).all()
-        """
-        return type(self)(self.output_dim, self.input_dim)
-
-
 def dual_rail(n, internal_states=None):
     """
     Encode n qubits into 2n modes via the dual-rail encoding.
@@ -1659,32 +1345,6 @@ def dual_rail(n, internal_states=None):
         for state in internal_states[1:]:
             d @= DualRail(internal_state=state)
     return d
-
-
-def embedding_tensor(n, dim):
-    """
-    Obtain 2->dim embedding tensors on n wires.
-    """
-    d = EmbeddingTensor(2, dim)
-    for _ in range(n - 1):
-        d @= EmbeddingTensor(2, dim)
-    return d
-
-
-def truncation_tensor(
-    input_dims: List[int], output_dims: List[int]
-) -> tensor.Box:
-
-    assert len(input_dims) == len(
-        output_dims
-    ), "input_dims and output_dims must have the same length"
-
-    tensor = EmbeddingTensor(input_dims[0], output_dims[0])
-
-    for i in zip(input_dims[1:], output_dims[1:]):
-
-        tensor = tensor @ EmbeddingTensor(i[0], i[1])
-    return tensor
 
 
 @Diagram.extend
@@ -1833,7 +1493,7 @@ class Feedback(Box):
 
     def inflate(self, d):
         mem = Ty.tensor(
-            *(o ** d if o.inside[0].name == "mode" else o for o in self.mem))
+            *(o ** d if o.inside[0].is_mode else o for o in self.mem))
         return self.arg.inflate(d).feedback(
             mem=mem, state=self.state.inflate(d),
             effect=self.effect.inflate(d))
@@ -1859,7 +1519,7 @@ class Feedback(Box):
         The feedback of the delayed diagram, its memory, state and effect
         delayed with it (next#747).
 
-        >>> X = Bit(1)
+        >>> X = bit
         >>> loop = (Spider(1, 1, X) @ X >> Diagram.swap(X, X)).feedback()
         >>> assert loop.delay().dom == X.delay()
         >>> assert loop.delay().arg == loop.arg.delay()
@@ -2007,8 +1667,7 @@ class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
         return (Diagram, )
 
 
-bit = Bit(1)
-mode = Mode(1)
+bit, mode = Ty("bit"), Ty("mode")
 
 Diagram.ob = Ty
 Id = Diagram.id
