@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from functools import partial
 from io import StringIO, TextIOBase
 from itertools import combinations
-from math import sqrt
+from math import cos, sqrt
 import os
 import pathlib
 import re
@@ -1459,6 +1459,8 @@ class Backend(ABC):
         i = (0 if box.is_conjugate else
              1 if box.is_transpose else
              2 if box.is_dagger else 3)
+        if cos(box.turn) < 0:  # its back, mirrored
+            i = 3 - i
         # The cut stops short of the wires, three quarters of the way.
         wires = [positions[Node(kind, i=k, j=j, x=x)][0]
                  for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)]
@@ -1473,14 +1475,18 @@ class Backend(ABC):
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
-        if params.get("draw_box_labels", True):
+        fontsize = params.get("fontsize")
+        if box.scale != 1 or box.turn:
+            fontsize = box.scale * max(cos(box.turn), 0)\
+                * (fontsize or DEFAULT["fontsize"])
+        if params.get("draw_box_labels", True) and (
+                fontsize is None or fontsize >= 1):
             adaptive = self.is_transparent(box.color)
             self.draw_text(box.drawing_name, *label,
                            ha="center", va="center",
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get("fontsize"),
-                           adaptive=adaptive)
+                           fontsize=fontsize, adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
         """

@@ -30,6 +30,7 @@ Summary
     Kappa
     Let
     Equation
+    Twisting
 
 .. admonition:: Functions
 
@@ -39,6 +40,8 @@ Summary
         :toctree:
 
         double_rail
+        scaled
+        grow
 
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
 balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
@@ -59,14 +62,18 @@ The axiom for the twist holds on the nose.
 from __future__ import annotations
 
 from copy import copy
+from math import cos, pi
 from dataclasses import dataclass
 
-from discopy import config, monoidal, braided, cmap, hypergraph, messages
+from discopy import (
+    config, monoidal, braided, cmap, hypergraph, messages, rewrite)
 from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
-from discopy.utils import export, factory_name, assert_isatomic
+from discopy.drawing import Drawing
+from discopy.drawing.planegraph import between
+from discopy.utils import Node, Point, export, factory_name, assert_isatomic
 
 
 @dataclass(frozen=True)
@@ -397,6 +404,299 @@ Id = Diagram.id
 
 class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
+
+
+def scaled(drawing: Drawing, scale: float) -> Drawing:
+    """
+    The drawing with each of its boxes and their labels drawn ``scale``
+    times their size about their centre, see the ``scale`` of
+    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
+
+    Parameters:
+        drawing : The drawing whose boxes to scale.
+        scale : The size of each box, from ``0`` for nothing to ``1``.
+
+    Example
+    -------
+    >>> drawing = scaled(Twist(Ty("X")).to_drawing(), .5)
+    >>> drawing.boxes[0].scale
+    0.5
+    >>> drawing.add_box_corners()
+    >>> drawing.rectangle(0)
+    (Point(x=0.375, y=0.375), Point(x=0.625, y=0.625))
+    """
+    def scale_box(box):
+        result = copy(box)
+        result.scale = scale
+        return result
+    boxes = tuple(map(scale_box, drawing.boxes))
+    result = drawing.relabel_nodes({
+        node: Node(node.kind, **dict(node.data, box=boxes[node.j]))
+        for node in drawing.nodes if node.kind == "box"})
+    result.boxes = boxes
+    return result
+
+
+def grow(dom: Drawing, cod: Drawing, t: float) -> Drawing:
+    """
+    The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, two
+    drawings of one wire: ``dom`` shrinks to a point as ``cod`` grows from
+    one, i.e. the drawing of ``dom`` then ``cod`` with each node of ``cod``
+    moving in a straight line from the end of the last wire of ``dom`` to
+    its place in ``cod``, and each node of ``dom`` from its place to the
+    centre of the first box of ``cod``, under the box, or its bottom when it
+    has none. The
+    boxes of ``cod`` and their labels grow with it, see :func:`scaled`, and
+    those of ``dom`` shrink, so that its ports stay on the edge of each box,
+    and the drawing is that of ``dom`` at ``t = 0`` and of ``cod`` at
+    ``t = 1``. A loop pulled straight is a ``cod`` with no box.
+
+    Parameters:
+        dom : The drawing at ``t = 0``.
+        cod : The drawing at ``t = 1``.
+        t : The fraction of the way, from ``0`` to ``1``.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> wire, twist = Id(X).to_drawing(), Twist(X).to_drawing()
+    >>> assert grow(wire, twist, 0) == wire and grow(wire, twist, 1) == twist
+    >>> middle = grow(wire, twist, .5)
+    >>> middle.boxes[0].scale, middle.height
+    (0.5, 1.0)
+    """
+    if t == 0:
+        return dom
+    if t == 1:
+        return cod
+    composite = scaled(dom, 1 - t).then(scaled(cod, t))
+    above, = dom.graph.predecessors(dom.cod_nodes[0])
+    n, bottom = len(dom.boxes), dom.positions[above]
+    sink = cod.centre(0) if cod.boxes else cod.positions[cod.cod_nodes[0]]
+
+    def ends(node):
+        if node.kind in ("dom", "cod"):
+            return dom.positions[node], cod.positions[node]
+        if node.j < n:
+            return dom.positions[node], sink
+        return bottom, cod.positions[node.shift_j(-n)]
+    result = composite.relabel_nodes(positions={
+        node: between(a, b, t)
+        for node in composite.nodes for a, b in [ends(node)]})
+    return result.resized(dom, cod, t)
+
+
+class Twisting[category](rewrite.Step):
+    """
+    A twist and its inverse grown out of a wire: the instance of
+    ``twist_inverse``, or ``inverse_twist``, of
+    :class:`~discopy.abc.BalancedCategory`, a step of the rewrites of the
+    ``category``, :class:`Diagram` when not given. Its dagger takes the pair
+    back out.
+
+    Parameters:
+        x : The type of the wire.
+        inverse : Whether the inverse comes first.
+        is_dagger : Whether the step goes the other way, from the twists to
+            the wire.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = Twisting(X)
+    >>> print(step.dom, "|", step.cod)
+    Id(X) | Twist(X) >> Twist(X)[::-1]
+    >>> print(Twisting(X, inverse=True).cod)
+    Twist(X)[::-1] >> Twist(X)
+    >>> print(step.dagger(), "|", step.dagger().cod)
+    Twisting(X)[::-1] | Id(X)
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    ...     doctest="docs/_static/balanced/twisting.gif")
+
+    .. image:: /_static/balanced/twisting.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "*", "inverse", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a twisting is one.
+
+        >>> assert Twisting.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Balanced diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: monoidal.Ty, *, inverse=False, is_dagger=False):
+        self.x, self.inverse = x, inverse
+        twist = self.category.twist(x)
+        twists = twist[::-1] >> twist if inverse else twist >> twist[::-1]
+        wire = self.category.id(x)
+        rewrite.Step.__init__(
+            self, f"Twisting({x}" + (", inverse=True)" if inverse else ")"),
+            *((twists, wire) if is_dagger else (wire, twists)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"balanced.Twisting({self.x!r}"\
+            + (", inverse=True)" if self.inverse else ")")
+
+    def dagger(self) -> Twisting:
+        return type(self)(self.x, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The twists grow out of the wire, see :func:`grow`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = Twisting(Ty("X"))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        return grow(self.dom.to_drawing(), self.cod.to_drawing(), t)
+
+
+class BoxTwisting[category](rewrite.Step):
+    """
+    The twist pulled through a box: the instance of ``twist_naturality`` of
+    :class:`~discopy.abc.BalancedCategory`, from ``f >> twist(f.cod)`` to
+    ``twist(f.dom) >> f``, a step of the rewrites of the ``category``,
+    :class:`Diagram` when not given. The box turns a full circle about its
+    vertical axis as the twist goes through it, its width and its ports
+    squeezed by the cosine of its turn, see the ``turn`` of
+    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`. Its dagger pulls the
+    twist back out.
+
+    Parameters:
+        f : The box, or any diagram drawn as one.
+        is_dagger : Whether the step goes the other way.
+
+    Example
+    -------
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
+    >>> step = BoxTwisting(f)
+    >>> print(step.dom, "|", step.cod)
+    f >> Twist(y) | Twist(x) >> f
+    >>> print(step.dagger(), "|", step.dagger().cod)
+    BoxTwisting(f)[::-1] | f >> Twist(y)
+    >>> _ = step.to_gif(tween=16, timestep=60, loop=True,
+    ...     doctest="docs/_static/balanced/box-twisting.gif")
+
+    .. image:: /_static/balanced/box-twisting.gif
+        :align: center
+    """
+    serialised_attrs = ("f", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a box twisting is one.
+
+        >>> assert BoxTwisting.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Balanced diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f, twist = f, self.category.twist
+        dom, cod = f >> twist(f.cod), twist(f.dom) >> f
+        rewrite.Step.__init__(
+            self, f"BoxTwisting({f})",
+            *((cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"balanced.BoxTwisting({self.f!r})"
+
+    def dagger(self) -> BoxTwisting:
+        return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The drawing of ``twist(f.dom) >> f >> twist(f.cod)`` with the first
+        twist growing out of the top of the box as the second shrinks into
+        its bottom, and the box turned ``2 * pi * t``.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = BoxTwisting(Box("f", Ty("x"), Ty("y")))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        >>> step.frame(.5).boxes[1].turn == pi
+        True
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        if t == 0:
+            return self.dom.to_drawing()
+        if t == 1:
+            return self.cod.to_drawing()
+        twist, f = self.category.twist, self.f
+        above, below = twist(f.dom).to_drawing(), twist(f.cod).to_drawing()
+        box = copy(f.to_drawing().boxes[0])
+        box.turn = 2 * pi * t
+        composite = scaled(above, t).then(
+            f.to_drawing().relabel_nodes()).then(scaled(below, 1 - t))
+        composite.boxes = composite.boxes[:len(above.boxes)] + (box, )\
+            + composite.boxes[len(above.boxes) + 1:]
+        composite = composite.relabel_nodes({
+            node: Node(node.kind, **dict(node.data, box=box))
+            for node in composite.nodes
+            if node.data.get("j") == len(above.boxes) and "box" in node.data})
+        start, end = self.dom.to_drawing(), self.cod.to_drawing()
+        n = len(above.boxes)
+
+        def port(drawing, kind, j):
+            xs = [p for node, p in drawing.positions.items()
+                  if node.kind == kind and node.j == j]
+            return Point(sum(p.x for p in xs) / len(xs), xs[0].y) if xs\
+                else drawing.centre(j)
+
+        def ends(node):
+            if node.kind in ("dom", "cod"):
+                return start.positions[node], end.positions[node]
+            if node.j < n:
+                return port(start, "box_dom", 0), end.positions[node]
+            if node.j == n:
+                return (start.positions[node.shift_j(-n)],
+                        end.positions[node])
+            return (start.positions[node.shift_j(-n)],
+                    port(end, "box_cod", n))
+        positions = {
+            node: between(a, b, t)
+            for node in composite.nodes for a, b in [ends(node)]}
+        centre = positions[Node("box", j=n, box=box)].x
+        for node, p in positions.items():
+            if node.kind in ("box_dom", "box_cod") and node.j == n:
+                positions[node] = Point(
+                    centre + (p.x - centre) * cos(box.turn), p.y)
+        result = composite.relabel_nodes(positions=positions)
+        return result.resized(start, end, t)
 
 
 TermBase = kappa_calculus(Diagram)

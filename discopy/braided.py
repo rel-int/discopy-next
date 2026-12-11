@@ -21,6 +21,7 @@ Summary
     Braid
     Slide
     Unbraid
+    Braiding
     Sum
     Functor
     TermBase
@@ -1121,6 +1122,89 @@ inverse.
             return step.whisker(left=outside[0], right=outside[1]).whisker(
                 left=diagram[:i], right=diagram[i + 2:])
         raise AxiomError(messages.NOT_A_BRAID_PAIR.format(i, i + 1))
+
+
+class Braiding[category](rewrite.Step):
+    """
+    A braid and its inverse pulled out of two parallel wires: the dagger of
+    :class:`Unbraid`, the second Reidemeister move, a step of the rewrites
+    of the ``category``, :class:`Diagram` when not given. Its dagger takes
+    the pair back out.
+
+    Parameters:
+        x : The type that starts on the left.
+        y : The type that starts on the right.
+        inverse : Whether the inverse comes first, on ``y @ x``.
+        is_dagger : Whether the step goes the other way, from the braids to
+            the wires.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> step = Braiding(X, Y)
+    >>> print(step.dom, "|", step.cod)
+    Id(X @ Y) | Braid(X, Y) >> Braid(X, Y)[::-1]
+    >>> assert step.dagger().cod == Unbraid(X, Y).cod
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    ...     doctest="docs/_static/braided/braiding.gif")
+
+    .. image:: /_static/braided/braiding.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "y", "*", "inverse", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a braiding is one.
+
+        >>> assert Braiding.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Braided diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: monoidal.Ty, y: monoidal.Ty, *, inverse=False,
+                 is_dagger=False):
+        self.x, self.y, self.inverse = x, y, inverse
+        unbraid = Unbraid[self.category](x, y, inverse=inverse)
+        rewrite.Step.__init__(
+            self, f"{type(self).__name__}({x}, {y}"
+            + (", inverse=True)" if inverse else ")"),
+            *((unbraid.dom, unbraid.cod) if is_dagger
+              else (unbraid.cod, unbraid.dom)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"{self.__module__.removeprefix('discopy.')}."\
+            f"{type(self).__name__}({self.x!r}, {self.y!r}"\
+            + (", inverse=True)" if self.inverse else ")")
+
+    def dagger(self) -> Braiding:
+        return type(self)(self.x, self.y, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The frames of :class:`Unbraid` played backwards.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> step = Braiding(X, Y)
+        >>> assert step.frame(.25) == Unbraid(X, Y).frame(.75)
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        """
+        unbraid = Unbraid[self.category](self.x, self.y, inverse=self.inverse)
+        return unbraid.frame(t if self.is_dagger else 1 - t)
 
 
 Id = Diagram.id

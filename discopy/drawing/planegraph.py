@@ -214,7 +214,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
-from math import isfinite
+from math import cos, isfinite
 from typing import NamedTuple, TYPE_CHECKING, Sequence
 from dataclasses import dataclass
 
@@ -685,6 +685,11 @@ which to_drawing recomputes.
                 center = (left + right) / 2
                 left = center - box.min_width / 2
                 right = center + box.min_width / 2
+            if box.scale != 1 or box.turn:
+                half, center = half * box.scale, (left + right) / 2
+                squeeze = box.scale * abs(cos(box.turn))
+                left, right = (center + (x - center) * squeeze
+                               for x in (left, right))
             self.add_nodes({
                 Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
                 for a, x in enumerate([left, right])

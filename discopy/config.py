@@ -96,6 +96,10 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_loop]),
     "min_width": lambda box:
         0 if box.no_label else text_width(box.drawing_name),
+    # The size of a box and its label, e.g. a box growing in a rewrite, and
+    # its turn about the vertical axis in radians, e.g. through a twist.
+    "scale": lambda _: 1,
+    "turn": lambda _: 0,
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }

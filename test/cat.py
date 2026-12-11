@@ -801,6 +801,22 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.Slide":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "braided.Braiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "balanced.Twisting":
+    'c(sys.modules["discopy.balanced"].Ty("x"), inverse=True)',
+    "balanced.BoxTwisting": 'c((Ba := sys.modules["discopy.balanced"])'
+    '.Box("f", Ba.Ty("x"), Ba.Ty("y"), data=v))',
+    "traced.Tightening": 'c((T := sys.modules["discopy.traced"]).Box('
+    '"f", T.Ty("m", "x"), T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), '
+    'T.Ty("x")), T.Box("h", T.Ty("x"), T.Ty("x")), left=True)',
+    "ribbon.Curling":
+    'c(sys.modules["discopy.ribbon"].Ty("x"), cap=True, inverse=True)',
+    "symmetric.Swapping": 'c((S := sys.modules["discopy.symmetric"])'
+    '.Ty("x"), S.Ty("y"))',
+    "traced.balanced.Yanking": 'c(sys.modules["discopy.traced.balanced"]'
+    '.Ty("x"), left=True, inverse=True)',
+    "traced.symmetric.Yanking":
+    'c(sys.modules["discopy.traced.symmetric"].Ty("x"), left=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'

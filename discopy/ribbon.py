@@ -33,6 +33,7 @@ Summary
     DualRailCup
     DualRailCap
     Equation
+    Curling
 
 Axioms
 ------
@@ -96,10 +97,13 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, braided, messages, monoidal
+from discopy import (
+    pivotal, balanced, braided, messages, monoidal, rewrite)
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
+from discopy.drawing import Drawing
+from discopy.drawing.planegraph import between
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
 
@@ -643,5 +647,175 @@ class Equation(pivotal.Equation):
 
 
 Bubble = Diagram.Box.from_args
+
+
+def ease(u: float) -> float:
+    """
+    The smooth step from ``0`` to ``1``, whose speed is zero at either end,
+    clamped outside ``[0, 1]``.
+
+    >>> ease(0), ease(.5), ease(1), ease(2)
+    (0, 0.5, 1, 1)
+    """
+    u = min(max(u, 0), 1)
+    return u * u * (3 - 2 * u)
+
+
+class Curling[category](rewrite.Step):
+    """
+    A braid closed by a cup, or opening a cap, pulled into a cup, or a cap,
+    with a twist: Reidemeister move 1 in a ribbon category, a step of the
+    rewrites of the ``category``, :class:`Diagram` when not given. Its dagger
+    curls the twist back into the braid.
+
+    The braid of ``x`` and ``x.r`` closed by the cup of ``x.r`` is the
+    cup of ``x`` after the inverse twist of ``x``, and the inverse braid
+    gives the twist:
+
+    >>> X = Ty("X")
+    >>> step = Curling(X)
+    >>> print(step.dom, "|", step.cod)
+    Braid(X, X.r) >> Cup(X.r, X) | Twist(X)[::-1] @ X.r >> Cup(X, X.r)
+    >>> print(Curling(X, inverse=True).cod)
+    Twist(X) @ X.r >> Cup(X, X.r)
+
+    A cap opening into the braid of ``x`` and ``x.r`` is the cap of
+    ``x.r`` followed by the inverse twist of ``x``:
+
+    >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
+    Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
+
+    .. image:: /_static/ribbon/curling.gif
+        :align: center
+
+    Parameters:
+        x : The type of the wire, atomic.
+        cap : Whether the braid opens a cap rather than closing a cup.
+        inverse : Whether the braid is the inverse, which curls into the
+            twist rather than its inverse.
+        is_dagger : Whether the step goes the other way, from the twist to
+            the braid.
+    """
+    serialised_attrs = ("x", "*", "cap", "inverse", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a curling is one.
+
+        >>> assert Curling.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Ribbon diagrams, unless the class is given a category. """
+        return Diagram
+
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, x: monoidal.Ty, *, cap=False, inverse=False,
+                 is_dagger=False):
+        self.x, self.cap, self.inverse = x, cap, inverse
+        name = f"Curling({x}" + (", cap=True" if cap else "")\
+            + (", inverse=True" if inverse else "") + ")"
+        curl, flat = self.parts(self.category.twist(x)[::-1])
+        rewrite.Step.__init__(
+            self, name, *((flat, curl) if is_dagger else (curl, flat)),
+            is_dagger=is_dagger)
+
+    def parts(self, twist: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        The curl, i.e. the braid and the cup or the cap, and the cup or the
+        cap with ``twist`` on its wire of type ``x``, the inverse twist when
+        the curl is not the inverse.
+
+        Parameters:
+            twist : The diagram on the wire, e.g. a twist scaled down.
+        """
+        C, x = self.category, self.x
+        braid = C.braid(x.r, x)[::-1] if self.inverse else C.braid(x, x.r)
+        if self.inverse:
+            twist = twist[::-1]
+        if self.cap:
+            return (C.caps(x, x.r) >> braid,
+                    C.caps(x.r, x) >> x.r @ twist)
+        return braid >> C.cups(x.r, x), twist @ x.r >> C.cups(x, x.r)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"ribbon.Curling({self.x!r}"\
+            + (", cap=True" if self.cap else "")\
+            + (", inverse=True" if self.inverse else "") + ")"
+
+    def dagger(self) -> Curling:
+        return type(self)(self.x, cap=self.cap, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The curl tightens and opens: in the first half its braid and its cup
+        or cap close in on a point, the middle of the loop, where the wires
+        meet as a V, and in the second half the cup or the cap opens from
+        it to its place, each half eased, see :func:`ease`, so that nothing
+        stops short. Over the whole step the twist grows on its wire from
+        the end of the braid, see :func:`~discopy.balanced.grow`, and the
+        drawing goes from the size of the curl to that of the twist.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = Curling(Ty("X"))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        >>> [str(box) for box in step.frame(.4).boxes]
+        ['Twist(X)[::-1]', 'Braid(X, X.r)', 'Cup(X.r, X)']
+        >>> [str(box) for box in step.frame(.6).boxes]
+        ['Twist(X)[::-1]', 'Cup(X, X.r)']
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        curl, flat = self.dom.to_drawing(), self.cod.to_drawing()
+        if t in (0, 1):
+            return flat if t else curl
+        twist = self.category.twist(self.x)[::-1]
+        if self.inverse:
+            twist = twist[::-1]
+        wire = (self.x.r @ twist) if self.cap else (twist @ self.x.r)
+        grown = balanced.scaled(wire.to_drawing(), t)
+        middle = t < .5
+        part = (self.dom if middle else self.cod.boxes[
+            0 if self.cap else -1]).to_drawing()
+        composite = part.then(grown) if self.cap else grown.then(part)
+        curl_at, flat_at = ({
+            (node.kind, node.data.get("i"), node.data.get("j")): point
+            for node, point in drawing.positions.items()}
+            for drawing in (curl, flat))
+        # The middle of the loop, where the curl closes and the flat opens.
+        mid = between(curl_at["box", None, 0], curl_at["box", None, 1], .5)
+        # The end of the braid on the wire of the twist, where it grows.
+        seed = curl_at["box_cod", 1, 1] if self.cap\
+            else curl_at["box_dom", 0, 0]
+        twisted = len(part.boxes) if self.cap else 0
+
+        def ends(node):
+            i, j = node.data.get("i"), node.data.get("j")
+            if node.kind in ("dom", "cod"):
+                return curl_at[node.kind, i, j], flat_at[node.kind, i, j], t
+            if j == twisted:
+                return seed, flat_at[node.kind, i, int(self.cap)], t
+            if middle:
+                return curl_at[node.kind, i, j - (not self.cap)], mid, \
+                    ease(2 * t)
+            return mid, flat_at[node.kind, i, j], ease(2 * t - 1)
+        result = composite.relabel_nodes(positions={
+            node: between(*ends(node)) for node in composite.nodes})
+        return result.resized(curl, flat, t)
+
 
 export(__name__)
