@@ -123,7 +123,17 @@ class CQ[base](Monoid, NamedGeneric):
 
         >>> from hypothesis import find
         >>> assert find(CQ.strategy(), lambda x: x.quantum) == Q(Dim(2))
+
+        The types over any other base than dimensions draw none:
+
+        >>> CQ[frobenius.Ty].strategy()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: No strategy implemented for \
+quantum.channel.CQ[frobenius.Ty].
         """
+        if cls.base is not Dim:
+            return no_strategy.__get__(None, cls)()
         from hypothesis import strategies as st
 
         return st.sampled_from((cls(), C(Dim(2)), Q(Dim(2))))
@@ -136,9 +146,7 @@ class CQ[base](Monoid, NamedGeneric):
         >>> from hypothesis import find
         >>> assert find(CQ.generator_strategy(), lambda _: True) == C(Dim(2))
         """
-        from hypothesis import strategies as st
-
-        return st.sampled_from((C(Dim(2)), Q(Dim(2))))
+        return cls.strategy().filter(lambda x: x.is_atomic)
 
     @property
     def is_atomic(self) -> bool:

@@ -146,10 +146,12 @@ def test_Channel_CQ_structure():
 
 def test_Channel_over_frobenius_evaluates_as_over_tensors():
     from discopy import frobenius, tensor
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", x, x @ x)
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x, x @ x), frobenius.Box("g", y, x @ y)
     F = tensor.Functor(
-        {x: 2}, {f: [1j, 2, 3, -1j, 0, 1, 2j, 5]}, dtype=complex)
+        {x: 2, y: 3}, {f: [1j, 2, 3, -1j, 0, 1, 2j, 5],
+                       g: [1j * i - i % 4 for i in range(18)]},
+        dtype=complex)
     D, T = Channel[frobenius.Diagram], Channel
     double = lambda t: T(
         t @ t.conjugate(diagrammatic=False), Q(t.dom), Q(t.cod))
@@ -160,5 +162,7 @@ def test_Channel_over_frobenius_evaluates_as_over_tensors():
             (D.double(f) >> D.discard(Q(x)) @ D.measure(x),
              double(F(f)) >> T.discard(Q(Dim(2))) @ T.measure(Dim(2))),
             (D.cups(D.ob(x, x @ x), D.ob(x, x @ x)),
-             T.cups(*2 * [CQ(Dim(2), Dim(2, 2))]))]:
+             T.cups(*2 * [CQ(Dim(2), Dim(2, 2))])),
+            (D.measure(y) @ D.double(g) @ D.encode(x),
+             T.measure(Dim(3)) @ double(F(g)) @ T.encode(Dim(2)))]:
         assert F(free.to_tensor()) == concrete.to_tensor()
