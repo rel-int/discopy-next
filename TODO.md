@@ -10,4 +10,4 @@
 
 - [x] the converse law with maps, `Converse d`, and with cups, `Slides d`: the two are equivalent
 - [x] a map, its mirror image, a box, a white composition and a white tensor have it; `converse_of_neg`: every diagram has it once a cut keeps it
-- [WIP] @T-19385355-2026-12-11 11:47 changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
