@@ -77,8 +77,8 @@ class Exp(Wire, feedback.closed.symmetric.Exp):
 
     Example
     -------
-    >>> x = Ty("x") >> Ty("y")
-    >>> assert x.delay() == x
+    >>> x = (Ty("x") >> Ty("y")).inside[0]
+    >>> assert isinstance(x, Exp) and x.delay() == x
     """
 
 

@@ -61,7 +61,7 @@ Trace(f)
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph
+from discopy import cmap, feedback, hypergraph, messages
 from discopy.abc import DelayCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
@@ -165,7 +165,16 @@ class Box:
     -------
     >>> f = Box("f", Ty("X"), Ty("Y"))
     >>> assert f.delay() == f and f.time_step == 0
+    >>> Box("f", Ty("X"), Ty("Y"), time_step=1)
+    Traceback (most recent call last):
+    ...
+    ValueError: A traced box has no time step, its delay is the identity.
     """
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.time_step:
+            raise ValueError(messages.TRACED_TIME_STEP)
+
     def delay(self, n_steps=1) -> Box:
         """ A traced box, its own delay. """
         return self

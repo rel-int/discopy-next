@@ -25,8 +25,9 @@ module with duals from ``pivotal`` down extends the level of
 categories go the other way. The table leaves out ``comarkov`` and
 ``feedback.comarkov``, which add merges where ``copydiscard`` adds copies,
 ``linear``, which adds a bang, ``dataflow``, which adds the head, tail and
-followed-by of streams, and ``traced``, each level of ``feedback`` with its
-delay the identity, whose feedback is the trace. Each module is pictured by its characteristic
+followed-by of streams, and ``traced``, whose levels are those of
+``feedback`` but its deprecated ``markov`` aliases, with the identity as delay,
+so that feedback is the trace. Each module is pictured by its characteristic
 generator or equation, drawn by the module itself: ``docs/architecture.py``
 draws the pictures and writes the table.
 
