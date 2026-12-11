@@ -196,7 +196,8 @@ class Diagram(beta.Diagram):
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
 
-    def to_beta(self: alpha.Diagram) -> beta.Diagram:
+    def to_beta(self: alpha.Diagram, world: str = WORLD,
+                **params) -> beta.Diagram:
         """
         The standard translation of a diagram into beta, from the wire ``W``
         of the worlds and its domain to its codomain: each box ``R`` from
@@ -210,6 +211,12 @@ class Diagram(beta.Diagram):
         The translation reads any alpha or beta diagram too, with no
         modality.
 
+        Parameters:
+            world : The name of the wire threaded through every box, e.g. a
+                time rather than a world.
+            params : Passed to :meth:`Modality.translate` of every modality,
+                inside cuts and bubbles too.
+
         >>> x = Ty("x")
         >>> R = Box("R", x, x)
         >>> print(R[::-1].to_beta())
@@ -220,9 +227,11 @@ class Diagram(beta.Diagram):
         p
         >>> print(Diagram.to_beta(~alpha.Box("p")))
         ~p
+        >>> T = Necessary(R).to_beta(world="T")
+        >>> assert T.dom == beta.Ty("T", "x") and "W" not in str(T)
         """
         D, colour = beta.Diagram, self.colour
-        world = beta.Ty(beta.Wire(WORLD, dom=colour))
+        world = beta.Ty(beta.Wire(world, dom=colour))
         typ, steps = cast(self.dom), list(zip(self.boxes, self.offsets))
         result = D.id(world @ typ)
         for i, (box, offset) in enumerate(steps):
@@ -232,7 +241,7 @@ class Diagram(beta.Diagram):
                 result = result >> D.spiders(1, 2, world) @ typ
             result = result\
                 >> keep @ D.swap(world, left) @ cast(box.dom) @ right\
-                >> keep @ left @ translate(box, world) @ right
+                >> keep @ left @ translate(box, world, **params) @ right
             typ = left @ cast(box.cod) @ right
         return result if steps else result >> D.spiders(1, 0, world) @ typ
 
@@ -255,7 +264,7 @@ def cast(typ: beta.Ty) -> beta.Ty:
     return beta.Ty(*typ.inside) if typ.inside else beta.Ty(dom=typ.dom)
 
 
-def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
+def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     """
     The beta diagram of a box from the wire of the worlds ``world`` and its
     domain to its codomain, see :meth:`Diagram.to_beta`.
@@ -272,7 +281,9 @@ def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
     """
     D, dom, cod = beta.Diagram, cast(box.dom), cast(box.cod)
     if isinstance(box, alpha.Cut):
-        return beta.Cut(Diagram.to_beta(box.arg), name=box.name)
+        return beta.Cut(
+            Diagram.to_beta(box.arg, world.inside[0].name, **params),
+            name=box.name)
     if isinstance(box, D.structural_boxes):
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
@@ -282,15 +293,11 @@ def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
         base = box.rotate(left=z > 0) if z else box.dagger()
         step, typ = -1 if z else 1, cast(base.dom)
         return world @ D.permutation(list(range(len(dom)))[::step], dom)\
-            >> world @ translate(base, world)[::-1]\
+            >> world @ translate(base, world, **params)[::-1]\
             >> D.spiders(2, 0, world) @ typ\
             >> D.permutation(list(range(len(typ)))[::step], typ)
-    if isinstance(box, Possible):
-        return box.access(world) @ cast(box.arg.dom)\
-            >> Diagram.to_beta(box.arg)
     if isinstance(box, Modality):
-        return ~(box.access(world) @ cast(box.arg.dom)
-                 >> ~Diagram.to_beta(box.arg))
+        return box.translate(world, **params)
     return beta.Box(box.name, world @ dom, cod)
 
 
@@ -446,6 +453,21 @@ got black inside white.
         return beta.Box(
             self.relation or self.name, world @ cast(self.agent), world)
 
+    def translate(self, world: beta.Ty, **params) -> beta.Diagram:
+        """
+        The beta diagram of the modality from the wire of the worlds
+        ``world``, its agent and the domain of its arg, see
+        :meth:`Diagram.to_beta`: its arg at every world its relation
+        reaches, ``~(access @ x >> ~d)``, which a modality of another
+        semantics overrides, e.g. :class:`Possible`.
+
+        >>> p = Box("p", Ty(), Ty())
+        >>> print(Necessary(p).translate(beta.Ty("W")))
+        ~(Necessary >> ~p)
+        """
+        inside = Diagram.to_beta(self.arg, world.inside[0].name, **params)
+        return ~(self.access(world) @ cast(self.arg.dom) >> ~inside)
+
     def keywords(self) -> dict:
         """
         The fields of the modality that differ from those of the modality
@@ -533,6 +555,18 @@ class Possible(Necessary):
     Possible(p) | Necessary >> p
     """
     mode, relation = "Possible", "Necessary"
+
+    def translate(self, world: beta.Ty, **params) -> beta.Diagram:
+        """
+        Its arg at some world the relation of necessity reaches,
+        ``access @ x >> d``.
+
+        >>> p = Box("p", Ty(), Ty())
+        >>> print(Possible(p).translate(beta.Ty("W")))
+        Necessary >> p
+        """
+        inside = Diagram.to_beta(self.arg, world.inside[0].name, **params)
+        return self.access(world) @ cast(self.arg.dom) >> inside
 
 
 @Diagram.extend
@@ -764,6 +798,37 @@ class Model(beta.Model):
         ~Necessary(~a)``, in every Kripke model.
         """
         return Equation(model(Possible(a)), model(~Necessary(~a)))
+
+    @axiom
+    def rigidity_left(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires go into a bubble of possibility, since individuals are the
+        same at every world: ``Possible(g >> a) == g >> Possible(a)`` for a
+        diagram ``g`` with no box, here distinctness and a merge.
+        """
+        g = ~Id(x) @ x >> Spider(2, 1, x)
+        return Equation(model(Possible(g >> a)), model(g >> Possible(a)))
+
+    @axiom
+    def rigidity_right(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires come out of a bubble of possibility: ``Possible(a >> g) ==
+        Possible(a) >> g`` for a diagram ``g`` with no box, here a copy, a
+        discard and a start, whose cut with the discard alone is the Barcan
+        formula and its converse.
+        """
+        g = Spider(1, 2, x) >> x @ (Spider(1, 0, x) >> Spider(0, 1, x))
+        return Equation(model(Possible(a >> g)), model(Possible(a) >> g))
+
+    @axiom
+    def rigidity_tensor(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires beside a bubble of possibility go through it: ``Possible(a @
+        g) == Possible(a) @ g`` for a diagram ``g`` with no box, here a swap
+        and distinctness.
+        """
+        g = Diagram.swap(x, x) >> ~Id(x) @ x
+        return Equation(model(Possible(a @ g)), model(Possible(a) @ g))
 
     @axiom
     def desire_belief_possibility(cls, model: Self) -> Inequation[Tensor]:
