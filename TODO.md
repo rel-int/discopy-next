@@ -1,5 +1,0 @@
-> toumix's ruling on #1123, relayed from Amp thread T-01a2655d-f446-7145-9818-b042716f7193: necessity and possibility stay one shared modality (your default; post it as his word). Change belief and desire, though. They are indexed by agents through the diagram itself, not by a name parameter: a bubble that takes an extra input wire of an agent type for that agent. Then the agent is a line of identity like any other, so it can be quantified, shared and cut, e.g. "everyone believes" or "someone wants". In the semantics, each relation is indexed by the agent's value, R_B, R_D ⊆ A × W × W, and the frame condition and KD45/KD laws hold for each agent. Update the laws, `Model`, the unicorn doctest (john now a wire into the bubble), and the docs, then reply when the head is green.
-
-- [x] `Bel` and `Des` take an input wire of an agent type, their relations `W @ A → W`
-- [x] laws, `Model`, its strategy and the frame condition per agent
-- [x] the unicorn doctest with John a wire into the bubble, "everyone believes" and "someone wants", the docs and tests
