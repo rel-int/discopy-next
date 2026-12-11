@@ -3,13 +3,13 @@
 These notebooks build the letter *Quantifying the power of feedback in photonic
 quantum computing* (A. Le Douarec and G. de Felice,
 [rel-int/PhotonicFeedback](https://github.com/rel-int/PhotonicFeedback) at
-`91ea323`) in `discopy.photonic`. The letter compares three architectures by
+`0bceadb`) in `discopy.photonic`. The letter compares three architectures by
 how long the entanglement of the light they release survives a gap in time:
 
 - [convergence.md](convergence.md): every architecture forgets its initial
   state, and what it costs to sample it (Propositions 1 to 3);
 - [memory.md](memory.md): entanglement persistence (Proposition 4) and the
-  letter's Fig. 3, with an interleaved fusion-based memory;
+  letter's Fig. 3, with a constant-wait fusion-based memory;
 - [lattice-percolation.md](lattice-percolation.md): the two-loop lattice
   percolation model of the letter's repository and the rules it samples;
 - [fbqc-protocol.md](fbqc-protocol.md): the fusion-based memory of (iii) as one
@@ -120,6 +120,6 @@ assert bell_fidelity(feedforward, 1) > .4  # the loop alone gives .25
 
 A controller that only holds and releases does not beat the passive bound of
 Proposition 4(ii): the stored photon still decays. It does once it corrects
-errors from what it measures, as the interleaved six-ring fusion-based memory
+errors from what it measures, as the constant-wait six-ring fusion-based memory
 of [memory.md](memory.md) Sec. 4 does, keeping a logical Bell pair for a time
 exponential in its code distance.

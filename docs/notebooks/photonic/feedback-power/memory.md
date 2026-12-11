@@ -13,7 +13,7 @@ This notebook reproduces the entanglement-persistence section of the letter
 *Quantifying the power of feedback in photonic quantum computing* (de Felice and
 Le Douarec,
 [rel-int/PhotonicFeedback](https://github.com/rel-int/PhotonicFeedback) at
-`91ea323`): its Proposition 4, proved in Sec. S5 of the Supplemental Material,
+`0bceadb`): its Proposition 4, proved in Sec. S5 of the Supplemental Material,
 the protocols it compares and its Fig. 3. The protocols are ranked by how long
 the entanglement of the light they release survives a gap in time:
 
@@ -21,7 +21,7 @@ the entanglement of the light they release survives a gap in time:
    survives a tick;
 2. **a photonic loop** (ii): whatever the chip, entanglement decays as
    $\gamma^{\Delta/2}$, so it survives $O(\delta^{-1} \log L)$ ticks;
-3. **both loops** (iii): an interleaved six-ring fusion-based quantum memory
+3. **both loops** (iii): a constant-wait six-ring fusion-based quantum memory
    keeps a logical Bell pair for a time exponential in its code distance.
 
 Every protocol is a `discopy.photonic` diagram. The decoder simulation of Fig. 3
@@ -29,20 +29,22 @@ replaces `figures/persistence.py` of the letter and reproduces its
 `persistence.json` exactly.
 
 ```python {.marimo}
+import itertools
 import math
-from collections import deque
+from collections import defaultdict, deque
 
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from scipy.stats import unitary_group
+from scipy.stats import beta, unitary_group
 
 from discopy.photonic import modes
 from discopy.photonic.channel import Diagram, bit, mode, qmode
 from discopy.photonic.classical import (
     Bit, BitControlledGate, ClassicalBox, ClassicalFunction)
 from discopy.photonic.qubits import Ket, Z
+from discopy.photonic.core.path import npperm, occupation_numbers
 from discopy.photonic.sampling import Interferometer
 
 count = modes.NumberResolvingMeasurement
@@ -158,11 +160,11 @@ A passive loop forgets: the amplitude that reaches $F_\Delta$ from the memory at
 the cut crosses all $\Delta$ ticks of the gap, so it is bounded by the singular
 values of $A^\Delta$. The bound depends on the memory size $L$ only, so the
 passive cap on the persistence time grows as $\delta^{-1} \log L$. At
-$\delta = 0.005$, single photons ($\lambda = 1$) and $\epsilon = 0.05$, for the
+$\delta = 0.02$, single photons ($\lambda = 1$) and $\epsilon = 0.05$, for the
 memory sizes of Sec. 4:
 
 ```python {.marimo}
-EPS, DELTA = .05, .005
+EPS, DELTA = .05, .02
 
 
 def passive_cap(gap, L, delta, lam=1.):
@@ -176,13 +178,13 @@ def passive_persistence(L, delta, eps=EPS, lam=1.):
         math.pi * math.sqrt(lam * (lam + 1)) * L / eps)
 
 
-assert round(passive_persistence(140, DELTA), 1) == 3762.0
-assert round(passive_persistence(216, DELTA), 1) == 3935.1
-assert round(passive_cap(10 ** 4, 216, DELTA), 8) == 1e-8
-mo.md("\n".join(["| $L$ | passive cap on $\\Delta_\\star(0.05)$ | cap on $D_{\\mathrm{sep}}(10^4)$ |",
+assert round(passive_persistence(686, DELTA), 1) == 1090.7
+assert round(passive_persistence(1134, DELTA), 1) == 1140.5
+assert f"{passive_cap(3000, 1134, DELTA):.4e}" == "3.4785e-10"
+mo.md("\n".join(["| $L$ | passive cap on $\\Delta_\\star(0.05)$ | cap on $D_{\\mathrm{sep}}(3000)$ |",
                  "|---|---|---|"]
                 + [f"| {_L} | {passive_persistence(_L, DELTA):.1f} | "
-                   f"{passive_cap(10 ** 4, _L, DELTA):.1e} |" for _L in (140, 216)]))
+                   f"{passive_cap(3000, _L, DELTA):.1e} |" for _L in (686, 1134)]))
 ```
 
 The simplest passive protocol that carries entanglement across a gap is a delay
@@ -234,16 +236,16 @@ mo.md("\n".join(["| $\\Delta$ | $F_{\\Phi^+}$ | lower bound | $\\sigma_1(A^\\Del
                  "|---|---|---|---|---|"] + _rows) + "\n\nat $\\gamma = 0.8$.")
 ```
 
-Against the gap, at $\delta = 0.005$: the delay line's certificate vanishes once
-$\gamma^{(\Delta + 1)/2} < \sqrt 2 - 1$, after about 350 ticks, and the upper bound
-of Proposition 4(ii) falls below $\epsilon = 0.05$ after about 1600. A
+Against the gap, at $\delta = 0.02$: the delay line's certificate vanishes once
+$\gamma^{(\Delta + 1)/2} < \sqrt 2 - 1$, after about 85 ticks, and the upper bound
+of Proposition 4(ii) falls below $\epsilon = 0.05$ after about 400. A
 Haar-random chip with $L = 4$ memory modes and $M = 4$ sources forgets within tens
 of ticks: its block $U_{LL}$ contracts on its own, so the uniform bound
 $\pi c_\lambda L \gamma^{\Delta/2}$, which holds for every chip, is far from tight
 for it.
 
 ```python {.marimo}
-_gaps = np.arange(0, 3001, 25)
+_gaps = np.arange(0, 801, 5)
 _gamma = 1 - DELTA
 _witness = np.maximum(0, (1 + _gamma ** ((_gaps + 1) / 2)) ** 2 / 4 - .5)
 _delay_bound = np.minimum(1, 2 * math.sqrt(2) * np.arcsin(_gamma ** (_gaps / 2)))
@@ -253,7 +255,7 @@ _haar_bound = [min(1, 2 * math.sqrt(2) * np.arcsin(np.minimum(1, np.linalg.svd(
     np.linalg.matrix_power(_haar, int(_g)), compute_uv=False))).sum()) for _g in _gaps]
 _uniform = [passive_cap(_g, 4, DELTA) for _g in _gaps]
 assert all(_w <= _b for _w, _b in zip(_witness, _delay_bound))
-assert 340 < _gaps[_witness > 0].max() < 360
+assert 80 < _gaps[_witness > 0].max() < 90
 
 fig_passive, _ax = plt.subplots(figsize=(6, 3))
 _ax.plot(_gaps, _witness, color="#dc2626", label="delay line, certified lower bound")
@@ -269,146 +271,248 @@ fig_passive.tight_layout()
 fig_passive
 ```
 
-## 4. Both loops: interleaved six-ring fusion-based memory
+## 4. Both loops: constant-wait six-ring fusion-based memory
 
 With both loops, the device of Sec. S5.1 keeps a logical Bell pair in a distance-$d$
-surface code. At every tick $d$ resource-state modules emit a row of $d$ dual-rail
-six-ring states; each fuses with its neighbour in the same row (wait $0$), in the
-previous row (wait $1$) and in the previous layer (wait $d$), each photon also
-waiting $\tau$ ticks for its herald. Storing the future-facing qubits of a row takes
+surface code. At every tick $d^2$ resource-state modules emit a full $d \times d$ layer
+of dual-rail six-ring states, one layer per tick. Every photon of a ring waits $\tau$
+ticks in the loop for its herald and switching, and the photon of the $z$ fusion one
+more tick to meet the next layer, so the loop holds
 
-$$L(d, \tau) = 2d\,[(1 + \tau) + (d + \tau)] = 2d(d + 1 + 2\tau)$$
+$$L(d, \tau) = 2d^2(1 + 6\tau)$$
 
-memory modes, 140 for $d = 7$ and 216 for $d = 9$ at $\tau = 1$. A renewal cycle of
+modes, 686 for $d = 7$ and 1134 for $d = 9$ at $\tau = 1$. A renewal cycle of
 $T_{\mathrm{run}} = 2\Delta$ ticks releases the reference half of a logical Bell pair
-at a start marker, carries the logical half through $R = 2\Delta/d$ layers of
-fusions while the controller records erasures and parities, decodes them by
-Union-Find, applies the Pauli frame and releases the second half with an end
-marker.
+at a start marker and carries the logical half through $R = 2\Delta - \tau$ layers of
+fusions while the controller records erasures and parities. It then unencodes the
+logical half onto one photon, held $\tau$ more ticks while the last outcomes reach the
+decoder, applies the Pauli frame that Union-Find decodes and releases it with an end
+marker. [fbqc-protocol.md](fbqc-protocol.html) draws this protocol as one diagram.
 
 ```python {.marimo}
 def memory_modes(d, tau=1):
-    """Optical memory modes of interleaved six-ring FBQC with d modules per tick."""
-    return 2 * d * (d + 1 + 2 * tau)
+    """Optical memory modes of the constant-wait six-ring FBQC memory."""
+    return 2 * d * d * (1 + 6 * tau)
 
 
-assert (memory_modes(7), memory_modes(9)) == (140, 216)
+assert (memory_modes(7), memory_modes(9)) == (686, 1134)
 ```
 
 ### One fusion edge
 
-An edge of the fusion network is two dual-rail photons held in the loop, one for
-$w_a$ ticks and the other for $w_b$, then a type-II fusion: along $x$, $y$ and $z$
-the waits are $(\tau, \tau)$, $(1 + \tau, \tau)$ and $(d + \tau, \tau)$, so
-$w = w_a + w_b \in \{2\tau, 1 + 2\tau, d + 2\tau\}$.
+An edge of the fusion network is two dual-rail photons held in the loop for $w$
+ticks in total, $w = 2\tau$ along $x$ and $y$ and $w = 1 + 2\tau$ along $z$,
+independently of $d$, then fused by Grice's boosted type-II fusion,
+`modes.BoostedFusionTypeII`, of success $q = 3/4$. Loss in a dual-rail memory is an
+erasure: it removes a photon, and the detectors see three photons instead of four.
 
 ```python {.marimo}
+BF = modes.BoostedFusionTypeII
+
+
 def fusion_edge(waits, gamma):
     """Two dual-rail qubits held waits[0] and waits[1] ticks, then fused."""
     held = Diagram.id().tensor(*[modes.PhotonLoss(gamma ** w)
                                  for w in (waits[0], waits[0], waits[1], waits[1])])
-    return held >> modes.FusionTypeII()
+    return held >> BF()
 
 
-fusion_edge((2, 1), .995).draw(figsize=(7, 5))
+fusion_edge((1, 1), .98).draw(figsize=(9, 7))
 ```
 
-Loss in a dual-rail memory is an erasure: it never flips the qubit, it removes the
-photon, and the detectors of the fusion see one photon instead of two. The edge is
-erased when a photon is lost, with probability $1 - (1 - \delta)^w$, or when the
-fusion fails. `FusionTypeII` of `discopy.photonic` is the unboosted fusion, $q = 1/2$;
-the letter's boosted fusion, $q = 3/4$, needs ancilla photons not built here, and
-enters as $p_{\mathrm{fail}} = (1 - q)/2 = 1/8$ per primal or dual outcome:
-
-$$p_{\mathrm{er}}(w) = 1 - (1 - p_{\mathrm{fail}})(1 - \delta)^w.$$
-
-Partly distinguishable photons do not erase: they flip the parity of a fusion that
-succeeds, unheralded. With internal states of overlap $p$ on the two qubits of a
-Bell pair, the fusion of `discopy.photonic` reports the wrong parity with
-probability $(1 - p^2)/2$, the rate the decoder simulation uses.
+The photons that survive the waits of an edge, from the diagram:
 
 ```python {.marimo}
 _rows = []
-for _waits, _gamma in (((1, 1), .9), ((2, 1), .9), ((8, 1), .99)):
+for _waits in ((1, 1), (2, 1), (3, 2)):
     _pair = (Ket("+") @ Ket("+") >> modes.DualRail(2)
-             >> Diagram.id().tensor(*[modes.PhotonLoss(_gamma ** w) for w in
+             >> Diagram.id().tensor(*[modes.PhotonLoss((1 - DELTA) ** w) for w in
                                       (_waits[0], _waits[0], _waits[1], _waits[1])])
              >> count(4))
     _kept = sum(v for k, v in _pair.eval().prob_dist().items() if sum(k) == 2)
-    assert np.isclose(_kept, _gamma ** sum(_waits))
-    _rows.append(f"| {_waits} | {_gamma} | {_kept:.6f} | {_gamma ** sum(_waits):.6f} |")
-for _p in (1., .9, .7):
-    _a, _b = [1, 0], [_p, math.sqrt(1 - _p ** 2)]
-    _bell = (Z(0, 2) @ modes.Scalar(.5 ** .5)
-             >> modes.DualRail(1, internal_states=[_a]) @ modes.DualRail(1, internal_states=[_b]))
-    _law = {tuple(int(x) for x in k): v for k, v in
-            (_bell >> modes.FusionTypeII()).inflate(2).eval().prob_dist().items()}
-    assert np.isclose(_law.get((1, 1), 0), (1 - _p ** 2) / 2)
-    _rows.append(f"| flip at $p = {_p}$ | | {_law.get((1, 1), 0):.6f} | {(1 - _p ** 2) / 2:.6f} |")
-mo.md("\n".join(["| waits | $\\gamma$ | from the diagram | formula |", "|---|---|---|---|"]
-                + _rows))
+    assert np.isclose(_kept, (1 - DELTA) ** sum(_waits))
+    _rows.append(f"| {_waits} | {_kept:.6f} | {(1 - DELTA) ** sum(_waits):.6f} |")
+mo.md("\n".join(["| waits | both photons kept, diagram | $(1 - \\delta)^w$ |",
+                 "|---|---|---|"] + _rows))
 ```
+
+The fusions are oriented in a checkerboard: in the primal syndrome graph, a fusion
+at $(x, y, z)$ measures $XX$ when $x + y + z$ is even (type A) and $ZZ$ otherwise
+(type B), and the shift by one lattice step that exchanges them makes the primal and
+dual graphs isomorphic. The boosted fusion always reads $ZZ$ and reads $XX$ three
+times out of four, so at $p = 1$ a type-A edge is erased with probability
+$1 - \tfrac34 (1 - \delta)^w$, a type-B edge with $1 - (1 - \delta)^w$, and neither
+flips; [fbqc-protocol.md](fbqc-protocol.html) computes these rates from the optics.
+The letter at `91ea323` spread the failure evenly instead, $1/8$ on every edge.
+
+### Distinguishability: two sets of rates
+
+Partly distinguishable photons erase more fusions and flip some parities, unheralded.
+In Renema's model each of the four photons of a fusion is in the shared internal mode
+with probability $p$ and in a private one otherwise. The letter states closed forms
+for the four-photon Grice channel:
+
+$$p_{\mathrm{nonid}} = \frac{3 - p^2 - 2p^4}{8},\quad
+p_{XX\text{-er}} = \frac{1 + 3p^4}{16},\quad
+\varepsilon_{XX} = \frac{9 + 2p^2 - 11p^4}{18 + 4p^2 + 2p^4},\quad
+\varepsilon_{ZZ} = 0.$$
+
+The same channel, computed from `BoostedFusionTypeII` by permanents over the $2^4$
+assignments of private photons, gives other rates. Fig. 3(c) below is drawn with both
+until the letter says which fusion network it enumerates.
+
+```python {.marimo}
+def letter_rates(p):
+    """The letter's per-edge survival of a fusion and its flip rate, by type."""
+    p2, p4 = p * p, p ** 4
+    nonid, xx_erased = (3 - p2 - 2 * p4) / 8, (1 + 3 * p4) / 16
+    ok, flip = (9 + 2 * p2 + 13 * p4) / 32, (9 + 2 * p2 - 11 * p4) / 32
+    return dict(keep_a=1 - nonid - xx_erased, flip_a=flip / (ok + flip),
+                keep_b=1 - nonid, flip_b=0.)
+
+
+def fusion_laws():
+    """For each set of private photons, the probabilities that the boosted
+    fusion erases or flips a type-A (XX) and a type-B (ZZ) edge."""
+    network = np.asarray(BF.network().get_kraus().to_path().eval(1).array).T
+
+    def amplitude(inputs, outputs):
+        rows = [k for k, n in enumerate(outputs) for _ in range(n)]
+        cols = [k for k, n in enumerate(inputs) for _ in range(n)]
+        return npperm(network[np.ix_(rows, cols)]) / np.sqrt(
+            math.prod(map(math.factorial, outputs + inputs)))
+
+    laws = {}
+    for private in itertools.product((0, 1), repeat=4):
+        labels = [i + 1 if flag else 0 for i, flag in enumerate(private)]
+        groups = sorted(set(labels))
+        law = defaultdict(float)
+        for z, x in itertools.product((0, 1), repeat=2):
+            terms = [((-1) ** (x * a) / 2, ((0, 1)[a], (2, 3)[a ^ z], c0, c1))
+                     for a in (0, 1) for c0, c1 in ((4, 5), (6, 7))]
+            for combo in itertools.product(*[
+                    occupation_numbers(labels.count(g), 8) for g in groups]):
+                total = 0
+                for coefficient, ports in terms:
+                    for g, outputs in zip(groups, combo):
+                        inputs = [0] * 8
+                        for port, label in zip(ports, labels):
+                            inputs[port] += label == g
+                        coefficient *= amplitude(tuple(inputs), outputs)
+                    total += coefficient
+                if abs(total) < 1e-14:
+                    continue
+                z_known, zz, x_known, xx = BF.outcome(np.sum(combo, axis=0))
+                weight = abs(total) ** 2 / 4
+                law["erased_a"] += weight * (not (z_known and x_known))
+                law["flip_a"] += weight * (z_known and x_known and xx != x)
+                law["erased_b"] += weight * (not z_known)
+                law["flip_b"] += weight * (z_known and zz != z)
+        laws[private] = law
+    return laws
+
+
+LAWS = fusion_laws()
+
+
+def diagram_rates(p):
+    """The per-edge survival and flip rate of `BoostedFusionTypeII`."""
+    total = defaultdict(float)
+    for private, law in LAWS.items():
+        weight = math.prod((1 - p) if flag else p for flag in private)
+        for key, value in law.items():
+            total[key] += weight * value
+    return dict(keep_a=1 - total["erased_a"],
+                flip_a=total["flip_a"] / (1 - total["erased_a"]),
+                keep_b=1 - total["erased_b"],
+                flip_b=total["flip_b"] / (1 - total["erased_b"]))
+
+
+assert all(np.isclose(diagram_rates(1.)[k], v) for k, v in letter_rates(1.).items())
+_rows = []
+for _p in (1 - 1e-3, 1 - 1e-2):
+    _l, _d = letter_rates(_p), diagram_rates(_p)
+    _rows += [f"| {1 - _p:.0e} | {_k} | {_l[_k]:.3e} | {_d[_k]:.3e} |" for _k in _l]
+mo.md("\n".join(["| $1 - p$ | rate | letter | diagram |", "|---|---|---|---|"] + _rows))
+```
+
+To first order in $1 - p$ the diagram flips $XX$ at $\varepsilon_{XX} \approx 1 - p$,
+not $\tfrac53 (1 - p)$, but it also flips $ZZ$, at $\tfrac58 (1 - p)$, when an
+ancilla photon is distinguishable, which the letter's closed forms rule out.
 
 ### The renewal witness
 
 A cut falls between the start and end markers of one cycle, with both inside the
 windows, with probability $q_{\mathrm{str}}(\Delta) = \Delta/(2\Delta + 1)$: the start
 must lie in the last $\Delta$ ticks before the cut, out of a cycle of mean length
-$2\Delta + 1$ (a geometric idle wait of mean one tick). Matching the two markers
-at lag $T_{\mathrm{run}}$ gives a POVM element of separable ceiling $1/2$, and the
-union bound over the primal and dual logical errors gives a released Bell fidelity
-$F \geq 1 - 2 p_{\log}(R)$, so Proposition 4(iii) certifies
+$2\Delta + 1$ (a geometric idle wait of mean one tick). Matching the two markers at
+lag $T_{\mathrm{run}}$ gives a POVM element of separable ceiling $1/2$. The union
+bound over the primal and dual logical errors, and the survival of the unencoded half
+through the $\tau$ ticks of the decoding hold, give a released Bell fidelity
+$F \geq (1 - \delta)^\tau [1 - 2 p_{\log}(R)]$, so Proposition 4(iii) certifies
 
 $$D_{\mathrm{sep}}(\Delta) \geq \frac{\Delta}{2\Delta + 1}
-\max\left(0, \tfrac12 - 2 p_{\log}(R)\right).$$
+\max\left(0, (1 - \delta)^\tau\,[1 - 2 p_{\log}(2\Delta - \tau)] - \tfrac12\right).$$
+
+The persistence $\Delta_\star(0.05)$ is the largest gap at which this bound, with its
+renewal factor, is at least $\epsilon$; at `91ea323` the letter dropped the factor and
+the $\tau$ hold.
 
 ### The decoder
 
 $p_{\log}(R)$ is sampled on the primal cubic syndrome graph, $(d - 1) \times d
-\times R$ bulk checks with rough boundaries along $x$. Without distinguishability
-every error is erased, and the logical fails with probability one half exactly when
-the erased edges join the two rough boundaries. With it, the half-edge Union-Find
-decoder grows clusters around odd syndromes, peels a correction from their
-spanning forests, and fails when correction and error differ across the
-boundaries. Both use the random draws of `figures/persistence.py` in the same
-order, so they reproduce its numbers exactly.
+\times R$ bulk checks with rough boundaries along $x$, each edge erased and flipped
+at the rate of its type. Without flips the logical fails with probability one half
+exactly when the erased edges join the two rough boundaries. With them, the half-edge
+Union-Find decoder grows clusters around odd syndromes, peels a correction from their
+spanning forests, and fails when correction and error differ across the boundaries.
+Both use the random draws of `figures/persistence.py` in the same order, so they
+reproduce its numbers exactly.
 
 ```python {.marimo}
-SEED, Q, HORIZON, R_BLOCK = 20261210, .75, 10000, 50
+SEED, HORIZON, R_BLOCK = 20261211, 3000, 60
 
 
 def syndrome_graph(d, R):
     """The primal syndrome graph: per (z, y) the edge from the left boundary,
-    the x edges and the edge to the right boundary, then the y and z edges."""
+    the x edges and the edge to the right boundary, then the y and z edges,
+    each with its kind (0 within a layer, 1 across) and checkerboard type."""
     nx, ny, nz = d - 1, d, R
     bulk = nx * ny * nz
     ids = np.arange(bulk).reshape(nz, ny, nx)
     rows_u = np.concatenate([np.full((nz, ny, 1), bulk), ids], axis=2)
     rows_v = np.concatenate([ids, np.full((nz, ny, 1), bulk + 1)], axis=2)
+    z, y, x = np.indices((nz, ny, nx + 1))
+    zz, yy, xx = np.indices((nz, ny, nx))
     u = np.concatenate([rows_u.ravel(), ids[:, :-1].ravel(), ids[:-1].ravel()])
     v = np.concatenate([rows_v.ravel(), ids[:, 1:].ravel(), ids[1:].ravel()])
-    kind = np.concatenate([np.zeros(rows_u.size), np.ones(ids[:, :-1].size),
-                           np.full(ids[:-1].size, 2)]).astype(np.int8)
+    kind = np.concatenate([np.zeros(rows_u.size + ids[:, :-1].size),
+                           np.ones(ids[:-1].size)]).astype(np.int8)
+    parity = np.concatenate([(x + y + z).ravel(), (xx + yy + zz + 1)[:, :-1].ravel(),
+                             (xx + yy + zz)[:-1].ravel()]) % 2
     boundary = np.zeros(len(u), bool)
     boundary[:rows_u.size] = (rows_u == bulk).ravel()
-    return dict(d=d, bulk=bulk, u=u, v=v, kind=kind, boundary=boundary)
+    return dict(d=d, bulk=bulk, u=u, v=v, kind=kind, type_b=parity == 1,
+                boundary=boundary)
 
 
-def logical_error(graph, delta, p, tau, samples, rng, q=Q):
-    """The primal logical error rate over the layers of `graph`."""
-    d, bulk, u, v = graph["d"], graph["bulk"], graph["u"], graph["v"]
-    waits = np.array([2 * tau, 1 + 2 * tau, d + 2 * tau])
-    p_erasure = (1 - (1 - (1 - q) / 2) * (1 - delta) ** waits)[graph["kind"]]
-    flip = (1 - p * p) / 2
-    fails = 0.
-    if flip == 0:
+def failures(graph, delta, rates, tau, samples, rng):
+    """Failed runs out of `samples`, and whether every error was erased: then
+    a run fails when the erasures span the rough boundaries, and is a
+    logical error with probability one half."""
+    bulk, u, v, type_b = graph["bulk"], graph["u"], graph["v"], graph["type_b"]
+    survival = (1 - delta) ** np.array([2 * tau, 1 + 2 * tau])[graph["kind"]]
+    p_erasure = 1 - survival * np.where(type_b, rates["keep_b"], rates["keep_a"])
+    flip = np.where(type_b, rates["flip_b"], rates["flip_a"])
+    fails = 0
+    if not flip.any():
         for _ in range(samples):
             erased = rng.random(len(u)) < p_erasure
-            cluster = coo_matrix((np.ones(erased.sum()), (u[erased], v[erased])),
-                                 shape=(bulk + 2, bulk + 2))
-            label = connected_components(cluster, directed=False)[1]
-            fails += .5 * (label[bulk] == label[bulk + 1])
-        return fails / samples
+            label = connected_components(coo_matrix(
+                (np.ones(erased.sum()), (u[erased], v[erased])),
+                shape=(bulk + 2, bulk + 2)), directed=False)[1]
+            fails += int(label[bulk] == label[bulk + 1])
+        return fails, True
     incident = [[] for _ in range(bulk + 2)]
     for e, (a, b) in enumerate(zip(u.tolist(), v.tolist())):
         incident[a].append(e)
@@ -416,9 +520,10 @@ def logical_error(graph, delta, p, tau, samples, rng, q=Q):
     for _ in range(samples):
         erased = rng.random(len(u)) < p_erasure
         draw = rng.random(len(u))
-        error = np.where(erased, draw < .5, draw < flip)
-        fails += union_find(graph, incident, erased, error)
-    return fails / samples
+        fails += union_find(graph, incident, erased,
+                            np.where(erased, draw < .5, draw < flip))
+    return fails, False
+
 
 def union_find(graph, incident, erased, error):
     """Half-edge Union-Find then peeling: 1 if the correction leaves a
@@ -516,147 +621,179 @@ def peel(u, v, boundary, bulk, syndrome, error, support):
     return (int(np.sum(error & boundary)) & 1) ^ crossing
 
 
-def d_sep(gap, p_log):
+def p_log(fails, samples, erasure, upper=False):
+    """The logical error rate, or its one-sided 95% Clopper-Pearson upper
+    bound: half the spanning rate when every error is erased."""
+    scale = .5 if erasure else 1.
+    if not upper:
+        return scale * fails / samples
+    return scale * (1. if fails >= samples else
+                    float(beta.ppf(.95, fails + 1, samples - fails)))
+
+
+def d_sep(gap, p, delta, tau=1):
     """The certified lower bound on D_sep(gap) of the renewal witness."""
-    return gap / (2 * gap + 1) * max(0., .5 - 2 * p_log)
+    fidelity = (1 - delta) ** tau * max(0., 1 - 2 * p)
+    return gap / (2 * gap + 1) * max(0., fidelity - .5)
 
 
-def persistence(d, p_block, eps=EPS, horizon=HORIZON, R=R_BLOCK):
-    """Delta_star(eps) as the letter computes it, from the logical error rate
-    over R layers, extrapolated to R_star layers as
-    1 - 2 p_log = (1 - 2 p_block)^(R_star / R). It solves
-    1 - 2 p_log = 1/2 + 2 eps, the threshold of the witness when the renewal
-    factor gap / (2 gap + 1) is replaced by its limit 1/2."""
-    if p_block >= .499:
+def persistence(p_block, delta, tau=1, eps=EPS, horizon=HORIZON, R=R_BLOCK):
+    """Delta_star(eps): the largest gap at which the witness certifies eps,
+    with p_log over R = 2 gap - tau layers extrapolated from R_BLOCK layers
+    as 1 - 2 p_log(R) = (1 - 2 p_block)^(R / R_BLOCK)."""
+    base = 1 - 2 * p_block
+    if base <= 0 or (1 - delta) ** tau <= .5:
         return 0
-    if p_block <= 0:
-        return horizon
-    R_star = R * math.log(.5 + 2 * eps) / math.log(1 - 2 * p_block)
-    return min(horizon, max(0, int(round(.5 * R_star * d))))
-
-
-def exact_persistence(d, p_block, eps=EPS, horizon=HORIZON, R=R_BLOCK):
-    """The largest gap at which the witness itself, with its renewal factor,
-    certifies D_sep >= eps under the same extrapolation of p_log."""
-    if p_block >= .499:
-        return 0
-    gaps = np.arange(1, horizon + 1)
-    fidelity_margin = (1 - 2 * p_block) ** (2 * gaps / d / R) - .5
-    certified = gaps[gaps / (2 * gaps + 1) * fidelity_margin >= eps]
+    gaps = np.arange(tau, horizon + 1)
+    layers = np.maximum(1, 2 * gaps - tau)
+    witness = gaps / (2 * gaps + 1) * ((1 - delta) ** tau * base ** (layers / R) - .5)
+    certified = gaps[witness >= eps]
     return int(certified.max()) if certified.size else 0
 ```
 
-The letter's `persistence` drops the renewal factor: at the gap it returns, the
-witness certifies $2\epsilon\Delta/(2\Delta + 1)$, just below $\epsilon$.
-`exact_persistence` solves the threshold with the factor. The figure below keeps
-the letter's values; the cell after it compares the two.
-
 ### Fig. 3: gap, loss and distinguishability
 
-Panel (a) samples $p_{\log}$ over $R = 2\Delta/d$ layers at each gap, 120 samples a
-point; panels (b) and (c) sample it over blocks of 50 layers and extrapolate to the
-gap at which the certificate falls to $\epsilon = 0.05$, against a horizon of $10^4$
-ticks, with common random numbers along each curve. Every point equals the one in
-the letter's `persistence.json` (seed 20261210).
+Panel (a) samples $p_{\log}$ over the $R = 2\Delta - 1$ layers of each gap, 120
+samples a point; panels (b) and (c) sample it over blocks of 60 layers and
+extrapolate to the gap at which the certificate falls to $\epsilon = 0.05$, against
+a horizon of 3000 ticks, with common random numbers along each curve. Every failure
+count, and so every point, equals the one in the letter's `persistence.json`
+(seed 20261211). Panel (c) also runs the same draws with the rates of the diagram.
 
 ```python {.marimo}
-LETTER_A = {
-    "d9_p1": [0.24548, 0.24149, 0.24575, 0.24577, 0.23329, 0.24163, 0.24164, 0.24998, 0.24582, 0.22082, 0.23332],
-    "d7_p1": [0.24548, 0.23317, 0.21659, 0.20828, 0.17913, 0.17914, 0.14582, 0.13749, 0.06666, 0.0625, 0.03333],
-    "d9_1mp_1e-3": [0.23031, 0.21187, 0.17709, 0.14467, 0.11489, 0.08718, 0.06174, 0.01632, 0, 0, 0],
-    "above": [0.15811, 0.1374, 0.02499, 0, 0, 0, 0, 0, 0, 0, 0]}
-LETTER_B = {
-    "d9_p1": [10000] * 10 + [5689, 3226, 793, 255],
-    "d7_p1": [10000] * 5 + [7107, 5915, 4425, 2509, 2058, 1445, 806, 369, 185],
-    "d9_1mp_1e-3": [10000] * 3 + [5689, 5689, 5689, 2816, 5689, 3773, 1584, 1091, 659, 258, 129]}
-LETTER_C = {
-    "d9": [10000] * 8 + [3773, 1378, 515, 192, 67, 29, 0],
-    "d7": [10000] * 5 + [8895, 4425, 2935, 1232, 480, 311, 109, 42, 25, 0]}
+LETTER = {  # failure counts of the letter's persistence.json at 0bceadb
+    "a_d9": [0, 4, 3, 11, 9, 15, 18, 19, 23, 30],
+    "a_d7": [7, 24, 48, 54, 71, 79, 95, 97, 100, 106],
+    "a_above": [120] * 10, "a_block_3e-3": 14,
+    "b_d9": [0, 0, 0, 0, 0, 1, 2, 4, 20, 66, 162, 306, 393, 400],
+    "b_d7": [2, 4, 4, 6, 12, 19, 27, 39, 78, 159, 258, 369, 394, 399],
+    "b_d9_3e-3": [2, 4, 2, 4, 6, 16, 28, 36, 49, 72, 103, 117, 116, 135],
+    "c_d9": [0, 0, 0, 0, 0, 2, 3, 9, 15, 28, 59, 95, 116, 126, 112],
+    "c_d7": [7, 8, 8, 10, 10, 8, 11, 18, 33, 44, 85, 108, 121, 135, 118],
+    "latency_d9": [0, 23, 179, 295, 300]}
+LETTER_STAR = {  # and the persistence times it derives from them
+    "b_d9": [3000] * 6 + [2899, 1432, 277, 78, 26, 9, 3, 0],
+    "b_d9_lo": [2006, 1999, 1991, 1981, 1969, 1234, 921, 626, 191, 63, 23, 8, 3, 0],
+    "b_d7": [2997, 1489, 1483, 981, 484, 301, 208, 140, 65, 28, 13, 5, 3, 2],
+    "b_d9_3e-3": [894, 441, 887, 437, 287, 102, 55, 40, 27, 15, 7, 3, 4, 0],
+    "c_d9": [3000] * 5 + [876, 581, 189, 110, 55, 22, 9, 4, 0, 5],
+    "c_d9_lo": [586] * 5 + [275, 222, 106, 70, 39, 16, 6, 0, 0, 0],
+    "c_d7": [245, 213, 213, 169, 169, 213, 153, 90, 46, 32, 12, 6, 0, 0, 3],
+    "latency_d9": [3000, 177, 16, 5, 0]}
 
-GAPS = [350, 700, 1400, 2100, 2800, 3500, 4200, 5600, 7000, 8400, 10000]
-LOSSES = np.geomspace(2.5e-3, 2.5e-2, 14)
-DISTINGUISHABILITY = np.geomspace(1e-4, 2e-2, 15)
-
-_rng = np.random.default_rng(SEED)
+GAPS = [150, 300, 600, 900, 1200, 1500, 1800, 2200, 2600, 3000]
+LOSSES = np.geomspace(1e-2, 8e-2, 14)
+DISTINGUISHABILITY = np.geomspace(2e-4, 3e-2, 15)
+IDEAL = letter_rates(1.)
 block7, block9 = syndrome_graph(7, R_BLOCK), syndrome_graph(9, R_BLOCK)
-_p9_block = logical_error(block9, DELTA, 1 - 1e-3, 1, 240, _rng)
-panel_a = {key: [] for key in LETTER_A}
-for _gap in GAPS:
-    _R9, _R7 = max(10, round(2 * _gap / 9)), max(10, round(2 * _gap / 7))
-    _g9, _g7 = syndrome_graph(9, _R9), syndrome_graph(7, _R7)
-    panel_a["d9_p1"].append(d_sep(_gap, logical_error(_g9, DELTA, 1, 1, 120, _rng)))
-    panel_a["d7_p1"].append(d_sep(_gap, logical_error(_g7, DELTA, 1, 1, 120, _rng)))
-    panel_a["above"].append(d_sep(_gap, logical_error(_g7, .015, 1, 1, 120, _rng)))
-    panel_a["d9_1mp_1e-3"].append(d_sep(_gap, .5 * (1 - max(0, 1 - 2 * _p9_block) ** (_R9 / R_BLOCK))))
 
-panel_b = {key: [] for key in LETTER_B}
-for _delta in LOSSES:
-    panel_b["d9_p1"].append(persistence(9, logical_error(
-        block9, _delta, 1, 1, 400, np.random.default_rng(SEED + 101))))
-    panel_b["d7_p1"].append(persistence(7, logical_error(
-        block7, _delta, 1, 1, 400, np.random.default_rng(SEED + 102))))
-    panel_b["d9_1mp_1e-3"].append(persistence(9, logical_error(
-        block9, _delta, 1 - 1e-3, 1, 200, np.random.default_rng(SEED + 103))))
+_k, _ = failures(block9, DELTA, letter_rates(1 - 3e-3), 1, 240,
+                 np.random.default_rng(SEED + 10))
+assert _k == LETTER["a_block_3e-3"]
+_p_block = p_log(_k, 240, False)
+panel_a = defaultdict(list)
+for _i, _gap in enumerate(GAPS):
+    _R = 2 * _gap - 1
+    _g9, _g7 = syndrome_graph(9, _R), syndrome_graph(7, _R)
+    _k9, _ = failures(_g9, DELTA, IDEAL, 1, 120, np.random.default_rng(SEED + 20 + _i))
+    _k7, _ = failures(_g7, DELTA, IDEAL, 1, 120, np.random.default_rng(SEED + 40 + _i))
+    _kh, _ = failures(_g7, .06, IDEAL, 1, 120, np.random.default_rng(SEED + 60 + _i))
+    assert (_k9, _k7, _kh) == (LETTER["a_d9"][_i], LETTER["a_d7"][_i], LETTER["a_above"][_i])
+    panel_a["d9"].append(d_sep(_gap, p_log(_k9, 120, True), DELTA))
+    panel_a["d9_lo"].append(d_sep(_gap, p_log(_k9, 120, True, upper=True), DELTA))
+    panel_a["d7"].append(d_sep(_gap, p_log(_k7, 120, True), DELTA))
+    panel_a["above"].append(d_sep(_gap, p_log(_kh, 120, True), .06))
+    panel_a["d9_3e-3"].append(d_sep(_gap, .5 * (1 - max(0, 1 - 2 * _p_block) ** (_R / R_BLOCK)), DELTA))
 
-panel_c = {key: [] for key in LETTER_C}
-for _x in DISTINGUISHABILITY:
-    panel_c["d9"].append(persistence(9, logical_error(
-        block9, DELTA, 1 - _x, 1, 200, np.random.default_rng(SEED + 201))))
-    panel_c["d7"].append(persistence(7, logical_error(
-        block7, DELTA, 1 - _x, 1, 200, np.random.default_rng(SEED + 202))))
+panel_b = defaultdict(list)
+for _i, _delta in enumerate(LOSSES):
+    _k9, _ = failures(block9, _delta, IDEAL, 1, 400, np.random.default_rng(SEED + 101))
+    _k7, _ = failures(block7, _delta, IDEAL, 1, 400, np.random.default_rng(SEED + 102))
+    _k3, _ = failures(block9, _delta, letter_rates(1 - 3e-3), 1, 240,
+                      np.random.default_rng(SEED + 103))
+    assert (_k9, _k7, _k3) == tuple(LETTER[k][_i] for k in ("b_d9", "b_d7", "b_d9_3e-3"))
+    panel_b["d9"].append(persistence(p_log(_k9, 400, True), _delta))
+    panel_b["d9_lo"].append(persistence(p_log(_k9, 400, True, upper=True), _delta))
+    panel_b["d7"].append(persistence(p_log(_k7, 400, True), _delta))
+    panel_b["d9_3e-3"].append(persistence(p_log(_k3, 240, False), _delta))
 
-for _key, _values in panel_a.items():
-    assert np.allclose(_values, LETTER_A[_key], atol=6e-6), _key
-assert panel_b == LETTER_B and panel_c == LETTER_C
+panel_c = defaultdict(list)
+for _i, _x in enumerate(DISTINGUISHABILITY):
+    for _name, _rates in (("", letter_rates(1 - _x)), ("_diagram", diagram_rates(1 - _x))):
+        _k9, _ = failures(block9, DELTA, _rates, 1, 240, np.random.default_rng(SEED + 201))
+        _k7, _ = failures(block7, DELTA, _rates, 1, 240, np.random.default_rng(SEED + 202))
+        if not _name:
+            assert (_k9, _k7) == (LETTER["c_d9"][_i], LETTER["c_d7"][_i])
+        panel_c["d9" + _name].append(persistence(p_log(_k9, 240, False), DELTA))
+        panel_c["d9_lo" + _name].append(persistence(p_log(_k9, 240, False, upper=True), DELTA))
+        panel_c["d7" + _name].append(persistence(p_log(_k7, 240, False), DELTA))
+
+for _key in ("b_d9", "b_d9_lo", "b_d7", "b_d9_3e-3", "c_d9", "c_d9_lo", "c_d7"):
+    _panel = panel_b if _key[0] == "b" else panel_c
+    assert _panel[_key[2:]] == LETTER_STAR[_key], _key
 ```
 
 ```python {.marimo}
-_blue, _red, _amber, _gray, _green = "#2563eb", "#dc2626", "#d97706", "#6b7280", "#16a34a"
+_passive, _active, _red, _amber, _gray, _cap = (
+    "#16a34a", "#2563eb", "#dc2626", "#d97706", "#6b7280", "#15803d")
 _L9, _L7 = memory_modes(9), memory_modes(7)
 fig3, (_a, _b, _c) = plt.subplots(1, 3, figsize=(12, 3.6))
 
 _x = np.linspace(0, HORIZON, 300)
 _cap9 = np.array([passive_cap(_g, _L9, DELTA) for _g in _x])
-_a.fill_between(_x / 1e3, 0, np.minimum(_cap9, .56), color=_blue, alpha=.11)
-_a.fill_between(_x / 1e3, np.minimum(_cap9, .56), .56, color=_green, alpha=.08)
-_a.plot(_x / 1e3, _cap9, color=_blue)
-_a.plot(_x / 1e3, [passive_cap(_g, _L7, DELTA) for _g in _x], color=_blue, ls=":")
+_a.fill_between(_x / 1e3, 0, np.minimum(_cap9, .3), color=_passive, alpha=.12)
+_a.fill_between(_x / 1e3, np.minimum(_cap9, .3), .3, color=_active, alpha=.07)
+_a.plot(_x / 1e3, _cap9, color=_cap)
+_a.plot(_x / 1e3, [passive_cap(_g, _L7, DELTA) for _g in _x], color=_cap, ls=":")
 _gaps = np.array(GAPS) / 1e3
-_a.plot(_gaps, panel_a["d9_p1"], "o-", color=_red, ms=3, label="$d = 9$, $p = 1$")
-_a.plot(_gaps, panel_a["d7_p1"], "s-", color=_amber, ms=3, label="$d = 7$, $p = 1$")
-_a.plot(_gaps, panel_a["d9_1mp_1e-3"], "^--", color=_red, ms=3, label="$d = 9$, $1 - p = 10^{-3}$")
-_a.plot(_gaps, panel_a["above"], "-.", color=_gray, label="$d = 7$, $\\delta = 0.015$")
-_a.set(xlim=(0, 10), ylim=(-.02, .56), xlabel="gap $\\Delta$ ($10^3$ ticks)",
+_a.fill_between(_gaps, panel_a["d9_lo"], panel_a["d9"], color=_red, alpha=.15)
+_a.plot(_gaps, panel_a["d9"], "o-", color=_red, ms=3, label="$d = 9$, $p = 1$")
+_a.plot(_gaps, panel_a["d7"], "s-", color=_amber, ms=3, label="$d = 7$, $p = 1$")
+_a.plot(_gaps, panel_a["d9_3e-3"], "^--", color=_red, ms=3, label="$d = 9$, $1 - p = 3 \\times 10^{-3}$")
+_a.plot(_gaps, panel_a["above"], "-.", color=_gray, label="$d = 7$, $\\delta = 0.06$")
+_a.axhline(EPS, color="gray", lw=.6)
+_a.set(xlim=(0, 3), ylim=(-.01, .3), xlabel="gap $\\Delta$ ($10^3$ ticks)",
        ylabel="$D_{\\mathrm{sep}}(\\Delta)$ bound")
-_a.set_title("(a) gap ($\\delta = 0.005$, $\\tau = 1$)", loc="left", fontsize=9)
+_a.set_title("(a) gap ($\\delta = 0.02$, $\\tau = 1$)", loc="left", fontsize=9)
 
+_top = 3.3
 _capb9 = np.array([passive_persistence(_L9, _d) for _d in LOSSES]) / 1e3
-_b.fill_between(LOSSES, 0, np.minimum(_capb9, 11.4), color=_blue, alpha=.11)
-_b.fill_between(LOSSES, np.minimum(_capb9, 11.4), 11.4, color=_green, alpha=.08)
-_b.plot(LOSSES, _capb9, color=_blue, label="(ii) passive bound, $L(9)$")
-_b.plot(LOSSES, [passive_persistence(_L7, _d) / 1e3 for _d in LOSSES], color=_blue, ls=":",
+_b.fill_between(LOSSES, 0, np.minimum(_capb9, _top), color=_passive, alpha=.12)
+_b.fill_between(LOSSES, np.minimum(_capb9, _top), _top, color=_active, alpha=.07)
+_b.plot(LOSSES, _capb9, color=_cap, label="(ii) passive bound, $L(9)$")
+_b.plot(LOSSES, [passive_persistence(_L7, _d) / 1e3 for _d in LOSSES], color=_cap, ls=":",
         label="(ii) passive bound, $L(7)$")
-_b.plot(LOSSES, np.array(panel_b["d9_p1"]) / 1e3, "o-", color=_red, ms=3)
-_b.plot(LOSSES, np.array(panel_b["d7_p1"]) / 1e3, "s-", color=_amber, ms=3)
-_b.plot(LOSSES, np.array(panel_b["d9_1mp_1e-3"]) / 1e3, "^--", color=_red, ms=3)
-_b.set(xscale="log", ylim=(-.3, 11.4), xlabel="loss per tick $\\delta$",
+_b.fill_between(LOSSES, np.array(panel_b["d9_lo"]) / 1e3, np.array(panel_b["d9"]) / 1e3,
+                color=_red, alpha=.15)
+_b.plot(LOSSES, np.array(panel_b["d9"]) / 1e3, "o-", color=_red, ms=3)
+_b.plot(LOSSES, np.array(panel_b["d7"]) / 1e3, "s-", color=_amber, ms=3)
+_b.plot(LOSSES, np.array(panel_b["d9_3e-3"]) / 1e3, "^--", color=_red, ms=3)
+_b.set(xscale="log", ylim=(-.1, _top), xlabel="loss per tick $\\delta$",
        ylabel="$\\Delta_\\star(0.05)$ ($10^3$ ticks)")
 _b.set_title("(b) loss ($\\tau = 1$)", loc="left", fontsize=9)
+_b.minorticks_off()
+_b.set_xticks([.01, .02, .04, .08], ["0.01", "0.02", "0.04", "0.08"])
 
 _capc9 = passive_persistence(_L9, DELTA) / 1e3
-_c.axhspan(0, _capc9, color=_blue, alpha=.11)
-_c.axhspan(_capc9, 11.4, color=_green, alpha=.08, label="(iii) advantage")
-_c.axhline(_capc9, color=_blue)
-_c.axhline(passive_persistence(_L7, DELTA) / 1e3, color=_blue, ls=":")
-_c.plot(DISTINGUISHABILITY, np.array(panel_c["d9"]) / 1e3, "o-", color=_red, ms=3)
-_c.plot(DISTINGUISHABILITY, np.array(panel_c["d7"]) / 1e3, "s-", color=_amber, ms=3)
-_c.set(xscale="log", ylim=(-.3, 11.4), xlabel="distinguishability $1 - p$",
+_c.axhspan(0, _capc9, color=_passive, alpha=.12)
+_c.axhspan(_capc9, _top, color=_active, alpha=.07, label="(iii) active")
+_c.axhline(_capc9, color=_cap)
+_c.axhline(passive_persistence(_L7, DELTA) / 1e3, color=_cap, ls=":")
+_c.plot(DISTINGUISHABILITY, np.array(panel_c["d9"]) / 1e3, "o-", color=_red, ms=3,
+        label="$d = 9$, letter's rates")
+_c.plot(DISTINGUISHABILITY, np.array(panel_c["d7"]) / 1e3, "s-", color=_amber, ms=3,
+        label="$d = 7$, letter's rates")
+_c.plot(DISTINGUISHABILITY, np.array(panel_c["d9_diagram"]) / 1e3, "o--", color=_red,
+        ms=3, mfc="white", label="$d = 9$, diagram's rates")
+_c.plot(DISTINGUISHABILITY, np.array(panel_c["d7_diagram"]) / 1e3, "s--", color=_amber,
+        ms=3, mfc="white", label="$d = 7$, diagram's rates")
+_c.set(xscale="log", ylim=(-.1, _top), xlabel="distinguishability $1 - p$",
        ylabel="$\\Delta_\\star(0.05)$ ($10^3$ ticks)")
-_c.set_title("(c) distinguishability ($\\delta = 0.005$, $\\tau = 1$)", loc="left", fontsize=9)
+_c.set_title("(c) distinguishability ($\\delta = 0.02$, $\\tau = 1$)", loc="left", fontsize=9)
 for _ax in (_b, _c):
     _ax.axhline(HORIZON / 1e3, color="#9ca3af", lw=.75, ls=":")
 for _ax in (_a, _b, _c):
-    _ax.legend(fontsize=7, frameon=False)
+    _ax.legend(fontsize=6.5, frameon=False)
 fig3.tight_layout()
 fig3
 ```
@@ -664,275 +801,87 @@ fig3
 The numbers the letter quotes from the figure, read from the runs above:
 
 ```python {.marimo}
-_L9, _L7 = memory_modes(9), memory_modes(7)
-
-
 def last_above(curve, caps, grid):
     """The largest grid value at which the curve is still above its cap."""
     return max(x for x, v, c in zip(grid, curve, caps) if v > c)
 
 
-_cap9 = [passive_persistence(_L9, _d) for _d in LOSSES]
-_cap7 = [passive_persistence(_L7, _d) for _d in LOSSES]
+_L9 = memory_modes(9)
+_cap_loss = [passive_persistence(_L9, _d) for _d in LOSSES]
+_cap_p = [passive_persistence(_L9, DELTA)] * len(DISTINGUISHABILITY)
 _quotes = {
-    "D_sep(10^4), d = 9": (panel_a["d9_p1"][-1], .233),
-    "D_sep(10^4), d = 7": (panel_a["d7_p1"][-1], .033),
-    "loss up to which d = 9 beats its cap": (last_above(panel_b["d9_p1"], _cap9, LOSSES), 1.8e-2),
-    "loss up to which d = 7 beats its cap": (last_above(panel_b["d7_p1"], _cap7, LOSSES), 1.5e-2),
-    "loss up to which d = 9, 1 - p = 1e-3, beats its cap":
-        (last_above(panel_b["d9_1mp_1e-3"], _cap9, LOSSES), 1.0e-2),
-    "1 - p up to which d = 9 beats its cap": (last_above(
-        panel_c["d9"], [passive_persistence(_L9, DELTA)] * 15, DISTINGUISHABILITY), 1.4e-3),
-    "1 - p up to which d = 7 beats its cap": (last_above(
-        panel_c["d7"], [passive_persistence(_L7, DELTA)] * 15, DISTINGUISHABILITY), 1.0e-3),
+    "passive cap on Delta_star, d = 9": (passive_persistence(_L9, DELTA), 1141),
+    "passive cap on D_sep(3000), d = 9": (passive_cap(HORIZON, _L9, DELTA), 3.5e-10),
+    "D_sep(3000), d = 9": (panel_a["d9"][-1], .118),
+    "its 95% lower bound": (panel_a["d9_lo"][-1], .082),
+    "loss up to which d = 9 is active": (last_above(panel_b["d9"], _cap_loss, LOSSES), .031),
+    "... its lower bound": (last_above(panel_b["d9_lo"], _cap_loss, LOSSES), .026),
+    "1 - p up to which d = 9 is active": (last_above(panel_c["d9"], _cap_p, DISTINGUISHABILITY), 8.4e-4),
 }
 for _name, (_value, _letter) in _quotes.items():
     assert abs(_value - _letter) / _letter < .05, _name
+_diagram = last_above(panel_c["d9_diagram"], _cap_p, DISTINGUISHABILITY)
 mo.md("\n".join(["| quantity | here | letter |", "|---|---|---|"]
-                + [f"| {_n} | {_v:.3g} | {_l:.3g} |" for _n, (_v, _l) in _quotes.items()]))
+                + [f"| {_n} | {_v:.3g} | {_l:.3g} |" for _n, (_v, _l) in _quotes.items()]
+                + [f"| 1 - p up to which d = 9 is active, diagram's rates | {_diagram:.3g} | |"]))
 ```
 
-The exact threshold of the witness against the letter's limit, on every point of
-panels (b) and (c) that neither puts at zero or at the horizon:
-
-```python {.marimo}
-_pairs = []
-for _delta in LOSSES:
-    for _d, _graph, _seed in ((9, block9, 101), (7, block7, 102)):
-        _p = logical_error(_graph, _delta, 1, 1, 400, np.random.default_rng(SEED + _seed))
-        _pairs.append((persistence(_d, _p), exact_persistence(_d, _p)))
-for _x in DISTINGUISHABILITY:
-    for _d, _graph, _seed in ((9, block9, 201), (7, block7, 202)):
-        _p = logical_error(_graph, DELTA, 1 - _x, 1, 200, np.random.default_rng(SEED + _seed))
-        _pairs.append((persistence(_d, _p), exact_persistence(_d, _p)))
-_inside = [(a, b) for a, b in _pairs if 0 < a < HORIZON]
-assert all(b <= a for a, b in _pairs)
-_shift = max(a - b for a, b in _inside)
-mo.md(f"On {len(_inside)} points the exact threshold is shorter by at most "
-      f"{_shift} ticks, at most {max((a - b) / a for a, b in _inside):.1%}.")
-```
+The letter's text rounds $D_{\mathrm{sep}}(3000) = 0.1175$ up to $0.118$. With the
+diagram's rates, $d = 9$ leaves the active region at a smaller distinguishability:
+the extra $ZZ$ flips cost more than the slower $XX$ flips save.
 
 ### Latency
 
-Latency is more loss: every fusion photon waits $\tau$ more ticks, so the waits of the
-edges grow by $2\tau$, while the passive cap grows only through
-$\log L(d, \tau)$. At $\delta = 0.005$ and $p = 1$, $d = 9$ stays above its cap for
-$\tau \leq 5$ and drops below at $\tau = 6$; at $1 - p = 10^{-3}$ only up to
-$\tau = 2$.
+Latency is more loss: every fusion photon waits $\tau$ more ticks, so the waits of
+the edges grow by $2\tau$ and the decoding hold by $\tau$, while the passive cap grows
+only through $\log L(d, \tau)$. At $\delta = 0.02$ and $p = 1$, $d = 9$ is in the
+active region at $\tau = 1$ and drops below it at $\tau = 2$.
 
 ```python {.marimo}
-TAUS = [1, 2, 3, 4, 5, 6, 8, 10]
-latency = {"d9_p1": [], "d9_1mp_1e-3": []}
+TAUS = [1, 2, 3, 4, 5]
+latency = []
 for _tau in TAUS:
-    latency["d9_p1"].append(persistence(9, logical_error(
-        block9, DELTA, 1, _tau, 400, np.random.default_rng(SEED + 301))))
-    latency["d9_1mp_1e-3"].append(persistence(9, logical_error(
-        block9, DELTA, 1 - 1e-3, _tau, 200, np.random.default_rng(SEED + 303))))
+    _k, _ = failures(block9, DELTA, IDEAL, _tau, 300, np.random.default_rng(SEED + 300 + _tau))
+    assert _k == LETTER["latency_d9"][_tau - 1]
+    latency.append(persistence(p_log(_k, 300, True), DELTA, _tau))
+assert latency == LETTER_STAR["latency_d9"]
 _caps = [passive_persistence(memory_modes(9, _tau), DELTA) for _tau in TAUS]
-assert latency["d9_p1"] == [10000] * 5 + [3479, 597, 204]
-assert latency["d9_1mp_1e-3"] == [5689, 10000, 3773, 2816, 1219, 986, 267, 122]
-assert max(_t for _t, _v, _c in zip(TAUS, latency["d9_p1"], _caps) if _v > _c) == 5
-assert max(_t for _t, _v, _c in zip(TAUS, latency["d9_1mp_1e-3"], _caps) if _v > _c) == 2
-mo.md("\n".join(["| $\\tau$ | $L(9, \\tau)$ | passive cap | $p = 1$ | $1 - p = 10^{-3}$ |",
-                 "|---|---|---|---|---|"]
-                + [f"| {_t} | {memory_modes(9, _t)} | {_c:.0f} | {_a} | {_b} |"
-                   for _t, _c, _a, _b in zip(TAUS, _caps, latency["d9_p1"], latency["d9_1mp_1e-3"])]))
+assert [_v > _c for _v, _c in zip(latency, _caps)] == [True] + [False] * 4
+mo.md("\n".join(["| $\\tau$ | $L(9, \\tau)$ | passive cap | $\\Delta_\\star(0.05)$ |",
+                 "|---|---|---|---|"]
+                + [f"| {_t} | {memory_modes(9, _t)} | {_c:.0f} | {_v} |"
+                   for _t, _c, _v in zip(TAUS, _caps, latency)]))
 ```
 
-## Findings beyond the letter
+## What changed since `91ea323`
 
-Two points of the letter's model do not survive a closer look at its own schedule
-and fusions. The letter's numbers above are kept as it states them.
+The letter's first version of this memory, at `91ea323`, emitted a row of $d$ rings
+per tick, so its $z$ photons waited $d$ ticks and the waits grew with the distance.
+The version above keeps every wait bounded, and with it the exponential persistence
+at fixed loss. Two points this notebook raised against `91ea323` are now in the
+letter: $L$ counts the herald wait of all six photons of a ring, and the persistence
+keeps the renewal factor of the witness.
 
-### Every photon of a ring waits in the memory
-
-The erasure rates use waits $w \in \{2\tau, 1 + 2\tau, d + 2\tau\}$: every photon of
-a six-ring waits $\tau$ for its herald, and the future-facing photons also wait for
-their partner, $0$ ticks along $x$, $1$ along $y$ and $d$ along $z$. By Little's law,
-with $d$ rings emitted per tick and two modes per dual-rail photon, the memory then
-holds $2d$ times the sum of the waits of one ring's six photons,
-
-$$L(d, \tau) = 2d\,[6\tau + 1 + d] = 2d(d + 1 + 6\tau),$$
-
-not $2d(d + 1 + 2\tau)$, which counts the herald wait of the $y$ and $z$ photons only.
-This is 288 modes instead of 216 at $d = 9$, $\tau = 1$, and it raises the passive cap
-from 3935 to 4050 ticks. Every crossing quoted from Fig. 3 stays where it is on the
-figure's grid.
-
-```python {.marimo}
-def memory_modes_all(d, tau=1):
-    """Memory modes when every photon of a ring waits tau for its herald."""
-    waits = [tau, tau, 1 + tau, tau, d + tau, tau]  # -x, +x, +y, -y, +z, -z
-    return 2 * d * sum(waits)
-
-
-assert all(memory_modes_all(d, t) == 2 * d * (d + 1 + 6 * t)
-           for d in (5, 7, 9) for t in (1, 2, 5))
-assert (memory_modes_all(9), memory_modes_all(7)) == (288, 196)
-assert round(passive_persistence(288, DELTA)) == 4050
-
-
-def last_above_cap(curve, grid, modes_of):
-    return max(x for x, v, c in zip(grid, curve, map(modes_of, grid)) if v > c)
-
-
-_crossings = {
-    "loss, d = 9": (panel_b["d9_p1"], LOSSES, 9),
-    "loss, d = 7": (panel_b["d7_p1"], LOSSES, 7),
-    "loss, d = 9, 1 - p = 1e-3": (panel_b["d9_1mp_1e-3"], LOSSES, 9),
-}
-_rows = []
-for _name, (_curve, _grid, _d) in _crossings.items():
-    _letter = last_above_cap(_curve, _grid, lambda x: passive_persistence(memory_modes(_d), x))
-    _all = last_above_cap(_curve, _grid, lambda x: passive_persistence(memory_modes_all(_d), x))
-    assert _letter == _all
-    _rows.append(f"| {_name} | {_letter:.3g} | {_all:.3g} |")
-for _name, _curve, _d in (("1 - p, d = 9", panel_c["d9"], 9), ("1 - p, d = 7", panel_c["d7"], 7)):
-    _letter = last_above_cap(_curve, DISTINGUISHABILITY, lambda x: passive_persistence(memory_modes(_d), DELTA))
-    _all = last_above_cap(_curve, DISTINGUISHABILITY, lambda x: passive_persistence(memory_modes_all(_d), DELTA))
-    assert _letter == _all
-    _rows.append(f"| {_name} | {_letter:.3g} | {_all:.3g} |")
-_tau9 = max(t for t, v in zip(TAUS, latency["d9_p1"]) if v > passive_persistence(memory_modes_all(9, t), DELTA))
-assert _tau9 == 5
-mo.md("\n".join([f"| crossing | with $L = 2d(d+1+2\\tau)$ | with $L = 2d(d+1+6\\tau)$ |",
-                 "|---|---|---|"] + _rows + [f"| latency, d = 9 | 5 | {_tau9} |"]))
-```
-
-### Boosted fusion does not flip at $(1 - p^2)/2$
-
-The decoder treats distinguishability as a parity flip of rate $(1 - p^2)/2$ per
-fusion, the rate of the plain fusion of Sec. 4. The boosted fusion of the letter,
-$q = 3/4$, is the plain Bell measurement followed by two four-port Hadamards, each
-mixing two of its outputs with two modes of a dual-rail Bell-pair ancilla (Grice's
-scheme). Below it is a `discopy.photonic` diagram, and its success probability is
-checked by permanents.
-
-```python {.marimo}
-_H2 = np.array([[1, 1], [1, -1]]) / np.sqrt(2)
-_first, _second = np.eye(8, dtype=complex), np.eye(8, dtype=complex)
-for _i, _j in ((0, 2), (1, 3)):
-    _first[np.ix_([_i, _j], [_i, _j])] = _H2
-for _group in ([2, 3, 6, 7], [0, 1, 4, 5]):
-    _second[np.ix_(_group, _group)] = np.kron(_H2, _H2)
-BOOSTED = _second @ _first  # rows: outputs, columns: inputs a0 a1 b0 b1 c0 c1 c2 c3
-boosted_fusion = (qmode ** 4 @ modes.Create(1, 1, 0, 0)  # one ancilla branch
-                  >> modes.Gate(BOOSTED.T, 8, 8, "boosted") >> count(8))
-boosted_fusion.draw(figsize=(7, 4))
-```
-
-```python {.marimo}
-from collections import defaultdict as _defaultdict
-from discopy.photonic.core.path import occupation_numbers
-
-PARITY = {"phi+": (1, 1), "phi-": (-1, 1), "psi+": (1, -1), "psi-": (-1, -1)}  # (XX, ZZ)
-_RAIL = {0: (1, 0), 1: (0, 1)}
-_BELL = {"phi+": [(1, 0, 0), (1, 1, 1)], "phi-": [(1, 0, 0), (-1, 1, 1)],
-         "psi+": [(1, 0, 1), (1, 1, 0)], "psi-": [(1, 0, 1), (-1, 1, 0)]}
-_ANCILLA = [(1, (1, 1, 0, 0)), (1, (0, 0, 1, 1))]
-
-
-def fusion_inputs(name):
-    return [(a * b / 2, _RAIL[x] + _RAIL[y] + o) for a, x, y in _BELL[name] for b, o in _ANCILLA]
-
-
-def propagate(terms, internal):
-    """Law of the pattern of photons per spatial mode after the boosted network,
-    for a superposition of input occupations, each input mode carrying the
-    internal state of its photon."""
-    amplitudes = _defaultdict(complex)
-    for amplitude, occupation in terms:
-        poly = {(): amplitude}
-        for m, n in enumerate(occupation):
-            for _ in range(n):
-                new = _defaultdict(complex)
-                for key, a in poly.items():
-                    for o in range(8):
-                        for i, e in enumerate(internal[m]):
-                            if BOOSTED[o, m] * e != 0:
-                                new[tuple(sorted(key + ((o, i), )))] += a * BOOSTED[o, m] * e
-                poly = new
-        for key, a in poly.items():
-            amplitudes[key] += a
-    law = _defaultdict(float)
-    for key, a in amplitudes.items():
-        weight = abs(a) ** 2 * np.prod([math.factorial(key.count(k)) for k in set(key)])
-        law[tuple(sum(o == m for o, _ in key) for m in range(8))] += weight
-    return law
-
-
-def pattern_law(name, internal):
-    return propagate(fusion_inputs(name), internal)
-
-
-_ideal = {k: pattern_law(k, [[1]] * 8) for k in PARITY}
-DECODE = {}
-for _o in set().union(*_ideal.values()):
-    _has = [k for k in PARITY if _ideal[k].get(_o, 0) > 1e-12]
-    DECODE[_o] = _has[0] if len(_has) == 1 else None
-BOOST_SUCCESS = sum(_ideal[k][o] for k in PARITY for o in _ideal[k] if DECODE[o]) / 4
-assert np.isclose(BOOST_SUCCESS, .75)
-
-_branch = (modes.Create(1, 0, 0, 1, 1, 1, 0, 0)
-           >> modes.Gate(BOOSTED.T, 8, 8, "boosted")).to_path().eval(0).array[0]
-_by_permanents = {o: abs(a) ** 2 for o, a in zip(occupation_numbers(4, 8), _branch)
-                  if abs(a) ** 2 > 1e-12}
-_by_propagation = propagate([(1, (1, 0, 0, 1, 1, 1, 0, 0))], [[1]] * 8)
-assert all(np.isclose(_by_permanents.get(o, 0), w) for o, w in _by_propagation.items())
-
-
-def boosted_flips(internal):
-    """Rates of a wrong XX, a wrong ZZ and a pattern ideal fusion never gives."""
-    xx = zz = new = 0.
-    for name, (sx, sz) in PARITY.items():
-        for o, w in pattern_law(name, internal).items():
-            if o not in DECODE:
-                new += w / 4
-            elif DECODE[o]:
-                xx += w / 4 * (PARITY[DECODE[o]][0] != sx)
-                zz += w / 4 * (PARITY[DECODE[o]][1] != sz)
-    return xx, zz, new
-
-
-def partly(x, i, n=5):
-    """An internal state of overlap x with the shared one, its own otherwise."""
-    v = np.zeros(n)
-    v[0], v[i] = np.sqrt(x), np.sqrt(1 - x)
-    return list(v)
-
-
-_p = 1 - 1e-3
-_e0, _ep = [1, 0], [_p, math.sqrt(1 - _p ** 2)]
-_qubits_only = boosted_flips([_e0, _e0, _ep, _ep] + [_e0] * 4)
-_a, _b, _c, _d = (partly(_p, i) for i in range(1, 5))
-_every = boosted_flips([_a, _a, _b, _b, _c, _d, _c, _d])
-assert np.isclose(_qubits_only[0], 0, atol=1e-15)
-assert np.isclose(_qubits_only[1], 5 / 8 * (1 - _p ** 2) / 2)
-mo.md("\n".join([
-    "| model at $1 - p = 10^{-3}$ | wrong XX | wrong ZZ | new patterns |", "|---|---|---|---|",
-    f"| plain fusion, $(1 - p^2)/2$ | {(1 - _p ** 2) / 2:.3e} | {(1 - _p ** 2) / 2:.3e} | 0 |",
-    "| boosted, qubit photons of overlap $p$, ancilla like the first | "
-    + " | ".join(f"{v:.3e}" for v in _qubits_only) + " |",
-    "| boosted, every photon of overlap $p$ with a shared state | "
-    + " | ".join(f"{v:.3e}" for v in _every) + " |"]))
-```
-
-So the boosted fusion does not flip at the decoder's rate $(1 - p^2)/2$: when only
-the two fused photons differ it flips one parity at $5/8$ of that rate and never
-the other, and when the ancilla photons differ too the two parities flip at
-different rates. In this circuit and these two models no pattern appears that the
-ideal fusion never gives. The rates depend on the boosting circuit and on how its
-ancilla photons differ, which the letter does not fix, so panel (c) above keeps its
-rate.
+| | `91ea323` | `0bceadb` |
+|---|---|---|
+| layers per tick | a row, $1/d$ of a layer | a full layer |
+| waits $w$ | $2\tau$, $1 + 2\tau$, $d + 2\tau$ | $2\tau$, $1 + 2\tau$ |
+| memory modes $L$, $d = 9$, $\tau = 1$ | $2d(d + 1 + 2\tau) = 216$ | $2d^2(1 + 6\tau) = 1134$ |
+| loss per tick $\delta$ | $0.005$ | $0.02$ |
+| boosted fusion failure | $1/8$ on every edge | $1/4$ on type A, $0$ on type B |
+| distinguishability | flip $(1 - p^2)/2$ on every edge | closed forms above, $XX$ only |
+| witness | no $\tau$ hold, no renewal factor in $\Delta_\star$ | both |
+| passive cap, $d = 9$ | 3935 ticks | 1141 ticks |
 
 ## Summary
 
-| protocol | architecture | what crosses the gap | $\Delta_\star(0.05)$ at $\delta = 0.005$ |
+| protocol | architecture | what crosses the gap | $\Delta_\star(0.05)$ at $\delta = 0.02$ |
 |---|---|---|---|
 | circuit | (i) | nothing | $0$ |
 | electronic loop alone | (iii), $L = 0$ | outcomes only: correlated, separable | $0$ |
-| delay line | (ii) | one photon, decaying as $\gamma^{\Delta/2}$ | certified $\approx 350$, capped $\approx 1600$ |
-| any passive loop, $L = 216$ | (ii) | decaying light | $\leq 3935$ |
-| six-ring FBQC, $d = 9$, $L = 216$ | (iii) | a corrected logical Bell pair | $\geq 10^4$ (horizon) |
+| delay line | (ii) | one photon, decaying as $\gamma^{\Delta/2}$ | certified $\approx 85$, capped $\approx 400$ |
+| any passive loop, $L = 1134$ | (ii) | decaying light | $\leq 1141$ |
+| six-ring FBQC, $d = 9$, $L = 1134$ | (iii) | a corrected logical Bell pair | $\geq 3000$ (horizon) |
 
 Only both loops together leave the passive region: the photonic loop holds the
 code and the electronic loop corrects it from heralds that passive optics cannot

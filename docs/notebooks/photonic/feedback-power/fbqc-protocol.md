@@ -312,9 +312,9 @@ source and all four photons a detector. The letter folds
 $\eta = \eta_s \eta_d$ into Proposition 3 and leaves it out of Fig. 3, so its
 decoder sees $\eta_s = \eta_d = 1$.
 
-The memory notebook's Fig. 3 at `91ea323` used a uniform failure of $1/8$ on
+The letter's earlier version, `91ea323`, used a uniform failure of $1/8$ on
 every edge, the average of the checkerboard's $1/4$ and $0$. The diagram, like
-the letter at `0bceadb`, puts all the failures on the type-A edges.
+the letter, puts all the failures on the type-A edges.
 
 ### Distinguishability
 

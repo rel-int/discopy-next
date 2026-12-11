@@ -18,8 +18,9 @@ its neighbours by type-II fusions. This notebook builds that protocol in
 `discopy.photonic`, as a tick closed by `feedback`, checks the rules the model
 samples by exact evaluation of the optics, and samples the heralded graph.
 
-**No claim of this version rests on the model.** Neither `main.tex`, `SM.tex`
-nor any script at `91ea323` uses it: `figures/persistence.py` imported it
+**No claim of the letter rests on the model.** Neither `main.tex`, `SM.tex`
+nor any script at `91ea323` or at `0bceadb`, the version the sibling notebooks
+follow, uses it: `figures/persistence.py` imported it
 until `d767f5e`, and `f99a4d0` replaced it with interleaved six-ring fusion,
 which the sibling [memory notebook](memory.html) builds. What is left to check
 is the model itself: its fusion and loss rules, which its docstring says are
