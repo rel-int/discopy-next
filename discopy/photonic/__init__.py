@@ -25,6 +25,8 @@ Perceval.
     :toctree: ../_api
 
     channel
+    stateful
+    fixpoint
     qubits
     modes
     classical

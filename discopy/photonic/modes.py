@@ -76,6 +76,7 @@ Other
     NumOp
     Scalar
     PhotonLoss
+    from_bosonic_operator
 
 
 Examples of usage
@@ -1443,6 +1444,29 @@ class FusionTypeII(Diagram):
 
 
 BS = BBS(0)
+
+
+def from_bosonic_operator(n_modes, operators, scalar=1):
+    """
+    The diagram on ``n_modes`` optical modes of a product of creation and
+    annihilation operators, applied in the order of ``operators``, a list of
+    ``(mode, dagger)`` pairs, the creation when ``dagger``, times a
+    ``scalar``.
+
+    >>> number = from_bosonic_operator(1, [(0, False), (0, True)])
+    >>> assert number.dom == number.cod == qmode
+    """
+    d = Diagram.id(qmode ** n_modes)
+    annil = Channel("annil", zw.Split(2) >> zw.Select(1) @ zw.Id(1))
+    create = annil.dagger()
+    for idx, dagger in operators:
+        if not 0 <= idx < n_modes:
+            raise ValueError(f"Index {idx} out of bounds.")
+        box = create if dagger else annil
+        d = d >> qmode ** idx @ box @ qmode ** (n_modes - idx - 1)
+    if scalar != 1:
+        d = Scalar(scalar) @ d
+    return d
 
 
 def Id(n):
