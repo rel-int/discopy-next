@@ -519,15 +519,34 @@ def d_sep(gap, p_log):
 
 
 def persistence(d, p_block, eps=EPS, horizon=HORIZON, R=R_BLOCK):
-    """Delta_star(eps) from the logical error rate over R layers, extrapolated
-    to R_star layers as 1 - 2 p_log = (1 - 2 p_block)^(R_star / R)."""
+    """Delta_star(eps) as the letter computes it, from the logical error rate
+    over R layers, extrapolated to R_star layers as
+    1 - 2 p_log = (1 - 2 p_block)^(R_star / R). It solves
+    1 - 2 p_log = 1/2 + 2 eps, the threshold of the witness when the renewal
+    factor gap / (2 gap + 1) is replaced by its limit 1/2."""
     if p_block >= .499:
         return 0
     if p_block <= 0:
         return horizon
     R_star = R * math.log(.5 + 2 * eps) / math.log(1 - 2 * p_block)
     return min(horizon, max(0, int(round(.5 * R_star * d))))
+
+
+def exact_persistence(d, p_block, eps=EPS, horizon=HORIZON, R=R_BLOCK):
+    """The largest gap at which the witness itself, with its renewal factor,
+    certifies D_sep >= eps under the same extrapolation of p_log."""
+    if p_block >= .499:
+        return 0
+    gaps = np.arange(1, horizon + 1)
+    fidelity_margin = (1 - 2 * p_block) ** (2 * gaps / d / R) - .5
+    certified = gaps[gaps / (2 * gaps + 1) * fidelity_margin >= eps]
+    return int(certified.max()) if certified.size else 0
 ```
+
+The letter's `persistence` drops the renewal factor: at the gap it returns, the
+witness certifies $2\epsilon\Delta/(2\Delta + 1)$, just below $\epsilon$.
+`exact_persistence` solves the threshold with the factor. The figure below keeps
+the letter's values; the cell after it compares the two.
 
 ### Fig. 3: gap, loss and distinguishability
 
@@ -668,6 +687,26 @@ for _name, (_value, _letter) in _quotes.items():
     assert abs(_value - _letter) / _letter < .05, _name
 mo.md("\n".join(["| quantity | here | letter |", "|---|---|---|"]
                 + [f"| {_n} | {_v:.3g} | {_l:.3g} |" for _n, (_v, _l) in _quotes.items()]))
+```
+
+The exact threshold of the witness against the letter's limit, on every point of
+panels (b) and (c) that neither puts at zero or at the horizon:
+
+```python {.marimo}
+_pairs = []
+for _delta in LOSSES:
+    for _d, _graph, _seed in ((9, block9, 101), (7, block7, 102)):
+        _p = logical_error(_graph, _delta, 1, 1, 400, np.random.default_rng(SEED + _seed))
+        _pairs.append((persistence(_d, _p), exact_persistence(_d, _p)))
+for _x in DISTINGUISHABILITY:
+    for _d, _graph, _seed in ((9, block9, 201), (7, block7, 202)):
+        _p = logical_error(_graph, DELTA, 1 - _x, 1, 200, np.random.default_rng(SEED + _seed))
+        _pairs.append((persistence(_d, _p), exact_persistence(_d, _p)))
+_inside = [(a, b) for a, b in _pairs if 0 < a < HORIZON]
+assert all(b <= a for a, b in _pairs)
+_shift = max(a - b for a, b in _inside)
+mo.md(f"On {len(_inside)} points the exact threshold is shorter by at most "
+      f"{_shift} ticks, at most {max((a - b) / a for a, b in _inside):.1%}.")
 ```
 
 ### Latency
