@@ -19,6 +19,69 @@ variable {R : Type u} [CommRing R] {n m : ℕ}
 
 instance : Trans (Eqv : Diagram R n m → Diagram R n m → Prop) Eqv Eqv := ⟨Eqv.trans⟩
 
+instance : Trans (Eqv : Diagram R n m → Diagram R n m → Prop) Eqv Eqv := ⟨Eqv.trans⟩
+
+namespace Eqv
+
+/-- Whisker a diagram on the right of an equation. -/
+theorem whiskerRight {k l : ℕ} {a a' : Diagram R n m} (h : a ≈ a') (b : Diagram R k l) :
+    a ⊗ b ≈ a' ⊗ b := .tensor rfl rfl h (.refl b)
+/-- Whisker a diagram on the left of an equation. -/
+theorem whiskerLeft {k l : ℕ} (b : Diagram R k l) {a a' : Diagram R n m} (h : a ≈ a') :
+    b ⊗ a ≈ b ⊗ a' := .tensor rfl rfl (.refl b) h
+/-- Pre-compose both sides of an equation. -/
+theorem compLeft {k : ℕ} (a : Diagram R n m) {b b' : Diagram R m k} (h : b ≈ b') :
+    a ⨾ b ≈ a ⨾ b' := .comp (.refl a) h
+/-- Post-compose both sides of an equation. -/
+theorem compRight {k : ℕ} {a a' : Diagram R n m} (h : a ≈ a') (b : Diagram R m k) :
+    a ⨾ b ≈ a' ⨾ b := .comp h (.refl b)
+/-- The identity is a left unit of composition. -/
+theorem idComp (a : Diagram R n m) : id n ⨾ a ≈ a := .rule (.id_comp a)
+/-- The identity is a right unit of composition. -/
+theorem compId (a : Diagram R n m) : a ⨾ id m ≈ a := .rule (.comp_id a)
+/-- Composition is associative. -/
+theorem compAssoc {k l : ℕ} (a : Diagram R n m) (b : Diagram R m k) (c : Diagram R k l) :
+    a ⨾ b ⨾ c ≈ a ⨾ (b ⨾ c) := .rule (.comp_assoc a b c)
+/-- The interchange law of a premonoidal category. -/
+theorem interchange {k n' m' k' : ℕ} (a : Diagram R n m) (b : Diagram R n' m')
+    (c : Diagram R m k) (d : Diagram R m' k') : (a ⊗ b) ⨾ (c ⊗ d) ≈ (a ⨾ c) ⊗ (b ⨾ d) :=
+  .rule (.tensor_comp a b c d rfl rfl rfl)
+
+end Eqv
+
+/-- Split an `Eqv` goal through composition and tensor, closing reflexive
+leaves, so only the genuinely different sub-diagrams of the two sides remain
+as goals. -/
+syntax "zw_cong" : tactic
+macro_rules
+  | `(tactic| zw_cong) =>
+    `(tactic| repeat' first
+        | exact Eqv.refl _
+        | apply Eqv.comp
+        | apply Eqv.tensor rfl rfl)
+
+/-- Re-bracket a tensor at concrete arity, `(a ⊗ b) ⊗ c ≈ a ⊗ (b ⊗ c)`: the
+wire counts are literals, so the `tensor_assoc` wire-count equalities are
+`rfl`. `zw_assoc'` is the same the other way. -/
+syntax "zw_assoc" : tactic
+macro_rules
+  | `(tactic| zw_assoc) =>
+    `(tactic| exact Eqv.rule (Rule.tensor_assoc _ _ _ rfl rfl rfl rfl rfl rfl rfl rfl))
+syntax "zw_assoc'" : tactic
+macro_rules
+  | `(tactic| zw_assoc') =>
+    `(tactic| exact Eqv.symm (Eqv.rule (Rule.tensor_assoc _ _ _ rfl rfl rfl rfl rfl rfl rfl rfl)))
+/-- The tensor of identities is the identity at concrete arity; `zw_tid'` the
+other way. -/
+syntax "zw_tid" : tactic
+macro_rules
+  | `(tactic| zw_tid) => `(tactic| exact Eqv.rule (Rule.tensor_id rfl))
+syntax "zw_tid'" : tactic
+macro_rules
+  | `(tactic| zw_tid') => `(tactic| exact Eqv.symm (Eqv.rule (Rule.tensor_id rfl)))
+
+open Eqv
+
 namespace Diagram
 
 /-- The counits of `w` on the outer two of four wires, bracketed for a swap
@@ -26,22 +89,17 @@ of the inner two or for two copies of `w`. -/
 theorem counits_assoc : ((discardW ⊗ id 2) ⊗ discardW : Diagram R 4 2) ≈
     (discardW ⊗ id 1) ⊗ (id 1 ⊗ discardW) :=
   calc ((discardW ⊗ id 2) ⊗ discardW : Diagram R 4 2)
-      ≈ (discardW ⊗ (id 1 ⊗ id 1)) ⊗ discardW :=
-        .tensor rfl rfl (.tensor rfl rfl (.refl _) (.symm (.rule (.tensor_id rfl)))) (.refl _)
-    _ ≈ ((discardW ⊗ id 1) ⊗ id 1) ⊗ discardW :=
-        .tensor rfl rfl (.symm (.rule (.tensor_assoc _ _ _ rfl rfl rfl rfl rfl rfl rfl rfl)))
-          (.refl _)
-    _ ≈ (discardW ⊗ id 1) ⊗ (id 1 ⊗ discardW) :=
-        .rule (.tensor_assoc _ _ _ rfl rfl rfl rfl rfl rfl rfl rfl)
+      ≈ (discardW ⊗ (id 1 ⊗ id 1)) ⊗ discardW := by zw_cong; zw_tid'
+    _ ≈ ((discardW ⊗ id 1) ⊗ id 1) ⊗ discardW := by apply whiskerRight _ _; zw_assoc'
+    _ ≈ (discardW ⊗ id 1) ⊗ (id 1 ⊗ discardW) := by zw_assoc
 
 /-- Two copies of `w` with their outer legs deleted are two wires. -/
 theorem w_w_counits :
     ((w ⊗ w) ⨾ ((discardW ⊗ id 1) ⊗ (id 1 ⊗ discardW)) : Diagram R 2 2) ≈ id 2 :=
   calc ((w ⊗ w) ⨾ ((discardW ⊗ id 1) ⊗ (id 1 ⊗ discardW)) : Diagram R 2 2)
-      ≈ (w ⨾ (discardW ⊗ id 1)) ⊗ (w ⨾ (id 1 ⊗ discardW)) :=
-        .rule (.tensor_comp _ _ _ _ rfl rfl rfl)
-    _ ≈ id 1 ⊗ id 1 := .tensor rfl rfl (.rule (.ax .unCoWL)) (.rule (.ax .unCoWR))
-    _ ≈ id 2 := .rule (.tensor_id rfl)
+      ≈ (w ⨾ (discardW ⊗ id 1)) ⊗ (w ⨾ (id 1 ⊗ discardW)) := interchange _ _ _ _
+    _ ≈ id 1 ⊗ id 1 := by zw_cong <;> [exact .rule (.ax .unCoWL); exact .rule (.ax .unCoWR)]
+    _ ≈ id 2 := by zw_tid
 
 /-- A swap of the inner two of four wires slides through the counits of the
 outer two. -/
@@ -82,6 +140,25 @@ theorem w_swap : (w : Diagram R 1 2) ⨾ swap ≈ w := by
         .symm (.rule (.comp_assoc _ _ _))
     _ ≈ (w ⨾ (w ⊗ w)) ⨾ ((discardW ⊗ id 2) ⊗ discardW) := .comp (.rule (.ax .natWW)) (.refl _)
     _ ≈ w := hR
+
+/-- The symmetry of one wire and one is the swap. -/
+theorem swaps_one : (swaps 1 : Diagram R 2 2) ≈ swap := by
+  show (tensor (id 0) swap rfl rfl ⨾ tensor (swaps 0) (id 1) rfl rfl : Diagram R 2 2) ≈ swap
+  calc (tensor (id 0) swap rfl rfl ⨾ tensor (swaps 0) (id 1) rfl rfl : Diagram R 2 2)
+      ≈ swap ⨾ tensor (id 1) (id 1) rfl rfl := by
+        apply Eqv.comp
+        · exact .rule (.unit_tensor _ rfl rfl)
+        · exact .refl _
+    _ ≈ swap ⨾ id 2 := by apply compLeft; zw_tid
+    _ ≈ swap := compId _
+
+/-- Naturality of the swap over a single box: a box on the left slides to the
+right through a swap. -/
+theorem nat_swap (a : Diagram R 1 1) : (a ⊗ id 1) ⨾ swap ≈ swap ⨾ (id 1 ⊗ a) :=
+  calc (a ⊗ id 1) ⨾ swap
+      ≈ (a ⊗ id 1) ⨾ swaps 1 := compLeft _ swaps_one.symm
+    _ ≈ swaps 1 ⨾ (id 1 ⊗ a) := .rule (.swap_natural a)
+    _ ≈ swap ⨾ (id 1 ⊗ a) := compRight swaps_one _
 
 end Diagram
 
