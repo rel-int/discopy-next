@@ -177,6 +177,9 @@ def basis_vector_from_kets(
     """Each index from indices specifies the index
     of a "1" in a state basis vector (the occupation number)
     - max_index_sizes specifies the maximum index size (not the maximum index)
+
+    >>> basis_vector_from_kets([1, 2], [2, 3])
+    np.int64(5)
     """
 
     if any(not 0 <= i < j for i, j in zip(indices, max_index_sizes)):
@@ -192,6 +195,14 @@ def basis_vector_from_kets(
 
 
 def amplitudes_2_tensor(perceval_result, input_occ, output_occ):
+    """
+    The tensor of a matrix of amplitudes between occupations, each wire of
+    the dimension its largest occupation needs.
+
+    >>> swap = amplitudes_2_tensor(
+    ...     np.array([[0, 1], [1, 0]]), [(1, 0), (0, 1)], [(1, 0), (0, 1)])
+    >>> assert swap.dom == swap.cod == Dim(2, 2)
+    """
     dom_dims = [
         int(max(np.array(input_occ)[:, i]) + 1)
         for i in range(len(input_occ[0]))

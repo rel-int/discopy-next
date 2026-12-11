@@ -530,6 +530,9 @@ class BinaryMatrixBox(ClassicalBox):
 class DualRail(diagram.Box):
     """
     A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
+
+    >>> assert DualRail().cod == diagram.mode @ diagram.mode
+    >>> assert DualRail().dagger().dagger() == DualRail()
     """
 
     serialised_attrs = (
@@ -614,6 +617,10 @@ class PhotonThresholdDetector(diagram.Box):
     """
     Photon-number non-resolving detector from mode to bit.
     Detects whether one or more photons are present.
+
+    >>> from discopy.photonic.core.zw import Create
+    >>> array = (Create(2) >> PhotonThresholdDetector()).to_tensor().eval()
+    >>> assert np.allclose(array.array, [0, 1])
     """
 
     serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
@@ -668,6 +675,8 @@ class PhotonThresholdDetector(diagram.Box):
 def dual_rail(n, internal_states=None):
     """
     Encode n qubits into 2n modes via the dual-rail encoding.
+
+    >>> assert dual_rail(2) == DualRail() @ DualRail()
     """
 
     if internal_states is None:

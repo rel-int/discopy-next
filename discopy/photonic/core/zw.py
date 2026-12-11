@@ -174,7 +174,12 @@ def listed(internal_states: tuple) -> tuple[list, ...]:
 
 
 def multinomial(lst: list) -> int:
-    """Returns the multinomial coefficient for a given list of numbers"""
+    """
+    Returns the multinomial coefficient for a given list of numbers.
+
+    >>> multinomial([2, 1])
+    3
+    """
     # https://stackoverflow.com/questions/46374185/does-python-have-a-function-which-computes-multinomial-coefficients
     res, i = 1, int(sum(lst))
     i0 = lst.index(max(lst))
@@ -205,6 +210,9 @@ def matrix_to_zw(U, dense=False):
     permutation and a dual W layer. A zero entry is left out unless
     :code:`dense`, which keeps every entry, e.g. one whose value is zero at
     a point but whose derivative is not.
+
+    >>> U = np.array([[0, 1j], [1, 0]])
+    >>> assert np.allclose(matrix_to_zw(U).to_path().array, U)
     """
     nonzero = np.ones(U.shape, dtype=bool) if dense\
         else np.asarray(U != 0, dtype=bool)

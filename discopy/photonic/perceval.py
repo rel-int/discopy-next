@@ -61,6 +61,12 @@ from discopy.photonic.backends import (
 
 
 def invert_perm(p):
+    """
+    The inverse of a permutation given as a list of images.
+
+    >>> invert_perm([2, 0, 1])
+    [1, 2, 0]
+    """
     q = [0] * len(p)
     for out, inn in enumerate(p):
         q[inn] = out
