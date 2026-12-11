@@ -115,6 +115,25 @@ theorem copies_discards (n : ℕ) :
       ∧ (ids .white n : Diagram S n n) ≲ copies .white n ⨾ (ids .white n ⊗ discards .white n) :=
   _root_.DisCoLean.Peirce.Beta.copies_discards n
 
+/-- The `i`-th of `n` wires: the last one, or one of the others. -/
+theorem proj_def (n : ℕ) (j : Fin n) :
+    (proj (n + 1) (Fin.last n) : Diagram S (n + 1) 1) = discards .white n ⊗ wire .white
+      ∧ (proj (n + 1) j.castSucc : Diagram S (n + 1) 1)
+        = (ids .white n ⊗ discard .white) ⨾ proj n j :=
+  ⟨proj_last n, proj_castSucc n j⟩
+
+/-- A map into `n` wires is the tuple of its projections: a map whose
+projections are in those of another is in it, the maps forming a cartesian
+category, Proposition 4.4 of arXiv:2505.05306. -/
+theorem map_ext {n k} {h h' : Diagram S k n} (total : ids .white k ≲ h ⨾ h.op)
+    (single_valued : h.op ⨾ h ≲ ids .white n) (total' : ids .white k ≲ h' ⨾ h'.op)
+    (single_valued' : h'.op ⨾ h' ≲ ids .white n)
+    (hp : ∀ i, h ⨾ proj n i ≲ h' ⨾ proj n i) : h ≲ h' :=
+  have hh : IsMap h := ⟨total, single_valued⟩
+  have hh' : IsMap h' := ⟨total', single_valued'⟩
+  (hh.ext hh' fun i =>
+    (hh.comp (IsMap.proj n i)).eqv_of_le (hh'.comp (IsMap.proj n i)) (hp i)).1
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
