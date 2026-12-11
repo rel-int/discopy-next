@@ -24,6 +24,9 @@ holds of a tuple `x` at a stage, `Stage.Holds`, when the family says that
 and a predicate `p` of it and of `j` more: it adds `x` to the variables, with
 witnesses of `p` when the family has some that the stage does not refute, and
 the statement that there is none otherwise.
+
+What holds at a stage is a family again, `Stage.family`: a family with one
+more predicate, of some variables, that it does not refute.
 -/
 
 namespace DisCoLean.Peirce.Beta
@@ -63,6 +66,38 @@ theorem top_le_impl {n} {a b : Diagram S n 0} (h : a ≲ b) : discards .white n 
   have h' : conj a b.neg ≲ (discards .white n).neg := conj_le_false_iff.2 (by simpa using h)
   simpa [Diagram.impl] using h'.negate
 
+theorem Diagram.cast_cast_symm {n n' m} (h : n = n') (q : Diagram S n m) :
+    (q.cast h rfl).cast h.symm rfl = q := by
+  subst h; rfl
+
+/-- The identity beside a renaming is a renaming. -/
+theorem ids_tensor_ren (k : ℕ) {N n} (f : Fin n → Fin N) :
+    (Diagram.ren (Fin.append (Fin.castAdd N) (Fin.natAdd k ∘ f)) : Diagram S (k + N) (k + n))
+      ≋ ids .white k ⊗ Diagram.ren f :=
+  ((tensor_eqv_pair (ids .white k) (Diagram.ren f)).trans <|
+    (Eqv.pair ((Eqv.of_equation (.id_right _)).trans (fst_eqv_ren k N))
+      ((Eqv.comp .white (snd_eqv_ren k N) (.refl _)).trans
+        (ren_comp (Fin.natAdd k) f))).trans (pair_ren _ _)).symm
+
+/-- Hiding the last wires beside `k` wires is hiding the last wires. -/
+theorem ids_tensor_fst_op (k n j : ℕ) (q : Diagram S (k + (n + j)) 0) :
+    (ids .white k ⊗ (fst n j).op) ⨾ q
+      ≋ (fst (k + n) j).op ⨾ q.cast (Nat.add_assoc k n j).symm rfl := by
+  have h : (fst (k + n) j).op
+      ≋ (ids .white k ⊗ (fst n j).op : Diagram S (k + n) (k + (n + j))).cast rfl
+        (Nat.add_assoc k n j).symm := by
+    have h1 : (fst (k + n) j).op ≋ ((ids .white k ⊗ ids .white n) ⊗ (discards .white j).op :
+        Diagram S (k + n + 0) (k + n + j)) := by
+      simpa [fst, Diagram.op] using
+        Eqv.tensor .white (ids_tensor k n) (.refl (discards .white j : Diagram S j 0).op)
+    have h2 := Eqv.of_equation (S := S)
+      (.tensor_assoc (ids .white k) (ids .white n) (discards .white j).op)
+    simpa [fst, Diagram.op] using h1.trans h2
+  have e := Diagram.cast_comp (Nat.add_assoc k n j).symm (ids .white k ⊗ (fst n j).op)
+    (q.cast (Nat.add_assoc k n j).symm rfl)
+  rw [Diagram.cast_cast_symm] at e
+  exact (Eqv.of_eq e.symm).trans (Eqv.comp .white h.symm (.refl _))
+
 /-! Tautologies, by the completeness of NPR. -/
 
 theorem le_impl {n} (a b : Diagram S n 0) : b ≲ impl a b :=
@@ -84,6 +119,16 @@ theorem conj_neg_conj_le {n} (a b : Diagram S n 0) :
   complete _ _ fun M xs ys hx hy => by
     simp only [Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
 
+theorem le_impl_conj {n} (a b : Diagram S n 0) : a ≲ impl b (conj a b) :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [impl, Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+theorem conj_comm {n} (a b : Diagram S n 0) : conj a b ≋ conj b a :=
+  ⟨complete _ _ fun M xs ys hx hy => by
+      simp only [Model.eval_conj _ _ xs ys hx hy]; tauto,
+    complete _ _ fun M xs ys hx hy => by
+      simp only [Model.eval_conj _ _ xs ys hx hy]; tauto⟩
+
 /-! ## Calculi, families and theories -/
 
 /-- A calculus that extends NPR: a preorder on predicates that contains its
@@ -104,6 +149,28 @@ def Calculus.npr (S : Signature) : Calculus S where
   comp g _ _ h := .comp_right .white g h
   conj a _ _ h := Derives.conj (.refl a) h
   neg := Derives.negate
+
+theorem Calculus.conj_left (C : Calculus S) {n} (a : Diagram S n 0) {p q : Diagram S n 0}
+    (h : C.le p q) : C.le (Diagram.conj p a) (Diagram.conj q a) :=
+  C.trans (C.of_derives (conj_comm p a).1) (C.trans (C.conj a h) (C.of_derives (conj_comm a q).1))
+
+/-- Two predicates are equal in a calculus. -/
+def Calculus.Eqv (C : Calculus S) {n} (p q : Diagram S n 0) : Prop := C.le p q ∧ C.le q p
+
+namespace Calculus.Eqv
+
+variable {C : Calculus S} {n : ℕ} {p q r : Diagram S n 0}
+
+theorem of_eqv (h : p ≋ q) : C.Eqv p q := ⟨C.of_derives h.1, C.of_derives h.2⟩
+
+theorem symm (h : C.Eqv p q) : C.Eqv q p := ⟨h.2, h.1⟩
+
+theorem trans (h : C.Eqv p q) (h' : C.Eqv q r) : C.Eqv p r :=
+  ⟨C.trans h.1 h'.1, C.trans h'.2 h.2⟩
+
+theorem neg (h : C.Eqv p q) : C.Eqv p.neg q.neg := ⟨C.neg h.2, C.neg h.1⟩
+
+end Calculus.Eqv
 
 /-- A family of filters on the variables `V`: what is known of each tuple of
 variables, closed under a calculus and compatible with renamings, proper, and
@@ -142,6 +209,15 @@ variable {C : Calculus S} {V : Type} (F : Family C V)
 
 theorem congr {n} {x : Fin n → V} {p q : Diagram S n 0} (h : p ≋ q) : F.mem x p ↔ F.mem x q :=
   ⟨fun hp => F.mono hp (C.of_derives h.1), fun hq => F.mono hq (C.of_derives h.2)⟩
+
+theorem congr' {n} {x : Fin n → V} {p q : Diagram S n 0} (h : C.Eqv p q) :
+    F.mem x p ↔ F.mem x q :=
+  ⟨fun hp => F.mono hp h.1, fun hq => F.mono hq h.2⟩
+
+/-- A predicate of as many variables, counted another way. -/
+theorem mem_cast {n n'} (h : n = n') (y : Fin n' → V) (q : Diagram S n' 0) :
+    F.mem (y ∘ Fin.cast h) (q.cast h.symm rfl) ↔ F.mem y q := by
+  subst h; rfl
 
 /-- An implication of two renamed predicates, of renamed variables. -/
 theorem mem_ren_impl {M m k k'} (g : Fin m → Fin M) (y : Fin M → V) (fa : Fin k → Fin m)
@@ -351,6 +427,50 @@ theorem step_spec (s : Stage S V) {n j} (x : Fin n → V) (p : Diagram S (n + j)
       (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst n j).op ⨾ p)).neg⟩ (Fin.natAdd s.N)
       (q := ((fst n j).op ⨾ p).neg) ((conj_le_right _ _).trans ((IsMap.ren _).comp_neg _).1)
     rwa [append_comp_natAdd] at this
+
+/-- A predicate does not hold of some variables at a stage exactly when the
+family refutes them as witnesses, with the stage. -/
+theorem holds_append_neg {s : Stage S V} {n j} (x : Fin n → V) (z : Fin j → V)
+    (p : Diagram S (n + j) 0) :
+    s.Holds F (Fin.append x z) p.neg ↔ F.mem (Fin.append (Fin.append s.u x) z)
+      (extend (s.weak n) (Fin.natAdd s.N) p).neg := by
+  let g : Fin (s.N + (n + j)) → Fin (s.N + n + j) :=
+    Fin.append (Fin.castAdd j ∘ Fin.castAdd n)
+      (Fin.append (Fin.castAdd j ∘ Fin.natAdd s.N) (Fin.natAdd (s.N + n)))
+  have hu : Fin.append (Fin.append s.u x) z ∘ g = Fin.append s.u (Fin.append x z) := by
+    simp only [g, comp_append, ← Function.comp_assoc, append_comp_castAdd, append_comp_natAdd]
+  have e1 : g ∘ Fin.castAdd (n + j) = Fin.castAdd j ∘ Fin.castAdd n := by funext i; simp [g]
+  have e2 : g ∘ Fin.natAdd s.N
+      = Fin.append (Fin.castAdd j ∘ Fin.natAdd s.N) (Fin.natAdd (s.N + n)) := by
+    funext i; simp [g]
+  unfold Holds
+  rw [← hu, F.mem_ren_impl, e1, e2]
+  have hb : (Diagram.ren (Fin.append (Fin.castAdd j ∘ Fin.natAdd s.N) (Fin.natAdd (s.N + n)))
+      ⨾ p.neg).neg ≋ Diagram.ren (Fin.append (Fin.castAdd j ∘ Fin.natAdd s.N)
+        (Fin.natAdd (s.N + n))) ⨾ p := by
+    simpa using ((IsMap.ren _).comp_neg p).symm.neg
+  have ha : Diagram.ren (Fin.castAdd j ∘ Fin.castAdd n) ⨾ s.P ≋ fst (s.N + n) j ⨾ s.weak n :=
+    (ren_ren _ _ _).symm.trans (Eqv.comp .white (fst_eqv_ren _ _).symm (.refl _))
+  exact F.congr ((conj_comm _ _).trans (Eqv.conj hb ha)).neg
+
+variable (F) in
+/-- A stage that a family does not refute, adjoined to it: the family of
+what holds at the stage. -/
+def family (s : Stage S V) (hs : s.Ok F) : Family C V where
+  mem x q := s.Holds F x q
+  mono := Holds.le
+  conj := Holds.conj
+  top x := holds_of_mem s (F.top x)
+  ren f x p := Holds.ren f x p
+  proper := fun h => Holds.not_neg hs (q := discards .white 0) (holds_of_mem s (F.top _)) h
+  ex {n j} x p h := by
+    by_contra hc
+    have h1 := mem_of_no_witness (s := s) (x := x) (p := p) fun ⟨z, hz⟩ =>
+      hc ⟨z, fun hh => hz ((holds_append_neg x z p).1 hh)⟩
+    have hE : (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst n j).op ⨾ p).neg).neg
+        ≋ Diagram.ren (Fin.natAdd s.N) ⨾ ((fst n j).op ⨾ p) := by
+      simpa using ((IsMap.ren _).comp_neg ((fst n j).op ⨾ p)).symm.neg
+    exact h ((F.congr ((conj_comm _ _).trans (Eqv.conj (.refl _) hE.symm)).neg).1 h1)
 
 end Stage
 
