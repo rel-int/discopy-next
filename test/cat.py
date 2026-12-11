@@ -647,7 +647,7 @@ def test_Bubble_no_common_boundary():
 
 
 ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized",
-            "Inference")
+            "Inference", "SpiderStep")
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
@@ -803,6 +803,12 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
+    '1, 2, F.Ty("x")), F.Spider(2, 1, F.Ty("x")), 1, is_dagger=True)',
+    "frobenius.EyePopping":
+    'c(sys.modules["discopy.frobenius"].Ty("x"), True, is_dagger=True)',
+    "frobenius.LegCrossing": 'c((F := sys.modules["discopy.frobenius"])'
+    '.Spider(2, 2, F.Ty("x")), 0, True, is_dagger=True)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',

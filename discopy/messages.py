@@ -95,6 +95,10 @@ SYMMETRIC_INTERCHANGE = (
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NO_PERMUTATION_TO_SLIDE = (
     "Box {} has no permutation {} to slide through at wire {}.")
+NOT_FUSING = (
+    "Spiders {} and {} do not fuse at wire {}: they need one type, no "
+    "phase and a wire between them.")
+NOT_CROSSING = "{} has no legs {} and {} to cross."
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
