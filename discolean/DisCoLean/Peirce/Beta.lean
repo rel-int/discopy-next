@@ -7,3 +7,4 @@ import DisCoLean.Peirce.Beta.Tuples
 import DisCoLean.Peirce.Beta.Products
 import DisCoLean.Peirce.Beta.Guards
 import DisCoLean.Peirce.Beta.Equality
+import DisCoLean.Peirce.Beta.Graphs
