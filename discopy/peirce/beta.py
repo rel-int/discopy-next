@@ -346,8 +346,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
 
         def image(box):
             if isinstance(box, Cut):
-                return opaque(type(box)(
-                    box.arg.simplify(), dom=box.dom, cod=box.cod))
+                return opaque(box.rebuild(arg=box.arg.simplify()))
             return uncolour(box)
         uncolour = frobenius.Functor(
             ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,

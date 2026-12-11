@@ -361,6 +361,8 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     assert str(simplified) == "Cap(E, E) >> P >> ~(Cap(E, E) >> P"\
         " >> ~(Cap(E, E) >> P))"
     assert simplified.up_to() == diagram.up_to()
+    named, = Cut(line.negative(), name="c", data=1).simplify().boxes
+    assert (named.name, named.data) == ("c", 1)
 
 
 def test_spiders_cups_and_caps_read_back():
