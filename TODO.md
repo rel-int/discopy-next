@@ -9,5 +9,5 @@
 - [x] contextuality.py:293 reject a codomain wire no box writes with a ValueError
 - [x] interaction.py:210 validate the box index in from_wires
 - [x] interaction.py:202 materialise inputs and outputs in from_wires
-- [WIP] @T-01a262af-2026-12-11 06:45 interaction.py:159 keep Ty in __all__
+- [x] interaction.py:159 keep Ty in __all__
 - [WIP] @T-01a262af-2026-12-11 06:46 interaction.py:203 validate inputs and outputs of from_wires like its wires
