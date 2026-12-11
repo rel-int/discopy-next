@@ -520,9 +520,9 @@ structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') ex
 structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory Ob Hom where
   braid : Ob → Ob → Hom
   braid_inverse : Ob → Ob → Hom
-  /-- `atomic_braid`: The braid of two atoms. -/
+  /-- `atomic_braid`: The braid of two atoms. >>> from discopy.braided import Ty, Diagram >>> x, y = Ty("x"), Ty("y") >>> assert Diagram.atomic_braid(x, y) == Diagram.braid(x, y). -/
   atomic_braid : ∀ (X Y : Ob), dom (braid X Y) = tensorOb X Y ∧ cod (braid X Y) = tensorOb Y X
-  /-- `atomic_inverse_braid`: The inverse of the braid of two atoms. -/
+  /-- `atomic_inverse_braid`: The inverse of the braid of two atoms. >>> from discopy.braided import Ty, Diagram >>> x, y = Ty("x"), Ty("y") >>> assert Diagram.atomic_inverse_braid(x, y)\ ... == Diagram.braid(x, y).dagger(). -/
   atomic_inverse_braid : ∀ (X Y : Ob), dom (braid_inverse X Y) = tensorOb Y X ∧ cod (braid_inverse X Y) = tensorOb X Y
 
 /-- A braid and its inverse cancel in either order: the braid of `x` over `y` then its inverse, the identity, and the inverse of the braid of `y` over `x` then that braid. -/
