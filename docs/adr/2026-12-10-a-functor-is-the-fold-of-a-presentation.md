@@ -107,9 +107,19 @@ of the generators: the fold of the terms.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and
   its last, that a functor class of two levels requires the abc of its first base, is replaced:
   it requires the rules of both.
-- A box that concludes no rule today needs one: `Curry`, `Trace`, `Feedback`, `Wait`, the
-  delay of a box, the bang boxes of `linear`, the crossed compositions of `lambek.categorial`.
-  `DaggerCategory` gains the rule `dagger`.
+- A box that a functor maps by its structure concludes a rule. `Curry`, `Trace`, `Feedback`,
+  `Wait`, a braid under, an inverse twist and the delay of a box do, the feedback on the left
+  by the rule `feedback_left` that `FeedbackCategory` gains. Still to come: the bang boxes of
+  `linear` and the crossed compositions of `lambek.categorial`, whose operations no abstract
+  class states as rules, the rotations of a rigid box, the head and tail of `dataflow`, and
+  the rule `dagger` of `DaggerCategory`, which every strategy of a dagger category would then
+  draw: it waits for a run of the whole property matrix.
+- A box of plumbing is a `monoidal.Plumbing`: a functor that preserves the rules of its level
+  maps its generators, by the one `Plumbing.fold`.
+- A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
+  it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
+  delay the identity, yet keep a delayed box, a wait and a feedback as they are. This replaces
+  the functor testing whether its codomain overrides `delay`.
 - A cup of a self-dual type concludes `counit` as any other, and a box may no longer set
   `rule = None` to escape its rule.
 - Functors as written are replaced over a few large branches and pull requests are opened once
