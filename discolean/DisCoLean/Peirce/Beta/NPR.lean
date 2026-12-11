@@ -10,6 +10,19 @@ and Sobociński (arXiv:2401.07055), under the same names but for
 calls structural congruence (Table 1). `double_cut` and `de_morgan` are
 identities of diagrams here, `Diagram.neg_neg` and `Diagram.de_morgan`.
 
+The paper defines the mirror image of a box by bending its wires (Table 1).
+Here `converse c R` is a generator, as `R[::-1]` is in the Python, and
+`box_unit` alone says only that each of a box and its converse is linear
+adjoint to the cut of the other: reading the converse as a second, unrelated
+box validates every other law, so that `box R ≲ converse R` has no derivation
+for a proposition `R` (commit f7e3292a1 checks this countermodel).
+`converse_cup` and `converse_cap` say what the paper defines: a box slides
+through a cup or a cap as its converse, so that a proposition derives its
+converse, `prop_converse`. They are axioms of a box only, as the definition
+is: every diagram slides through as its mirror image in every model,
+`eval_converse_cup` and `eval_converse_cap`. `discopy.peirce.beta.NPR` has
+neither yet.
+
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
 is how `discopy.peirce.beta` states a law once on `Diagram` and applies it in
@@ -79,6 +92,12 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
   | linear_frobenius_white_black :
       Equation ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .black : Diagram S 3 2))
         ((wire .white ⊗ copy .black : Diagram S 2 3) ⨾ (merge .white ⊗ wire .white : Diagram S 3 2))
+  | converse_cup (R : S.Box) :
+      Equation ((box .white R ⊗ ids .white (S.cod R)) ⨾ cups .white (S.cod R))
+        ((ids .white (S.dom R) ⊗ converse .white R) ⨾ cups .white (S.dom R))
+  | converse_cap (R : S.Box) :
+      Equation (caps .white (S.cod R) ⨾ (converse .white R ⊗ ids .white (S.cod R)))
+        (caps .white (S.dom R) ⨾ (ids .white (S.dom R) ⊗ box .white R))
 
 /-- The inequations of NPR, each in white: the first entails the second. -/
 inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
@@ -201,6 +220,66 @@ theorem take_append_drop_length {α} {n k} {ws : List α} (h : ws.length = n + k
   simp; omega
 
 open Model in
+/-- Every diagram slides through a cup as its mirror image, in every model:
+`Equation.converse_cup` is the law of a box. -/
+theorem eval_converse_cup {n m} (M : Model S) (d : Diagram S n m) (xs ys : List M.X)
+    (hx : xs.length = n + m) (hy : ys.length = 0) :
+    M.eval ((d ⊗ ids .white m) ⨾ cups .white m) xs ys
+      ↔ M.eval ((ids .white n ⊗ d.op) ⨾ cups .white n) xs ys := by
+  obtain ⟨a, b, rfl, ha, hb⟩ := split hx
+  obtain rfl := List.length_eq_zero_iff.1 hy
+  have l : M.eval ((d ⊗ ids .white _) ⨾ cups .white _) (a ++ b) [] ↔ M.eval d a b := by
+    simp only [eval, eval_cups, (isFun_ids _).2, id, List.take_left' ha, List.drop_left' ha]
+    constructor
+    · rintro ⟨_, -, ⟨h1, -, h2⟩, -, zs, hz, rfl⟩
+      rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+      exact h2 ▸ h1
+    · intro h
+      exact ⟨b ++ b, by simp [hb], ⟨by rwa [List.take_left' hb], hb,
+        by rw [List.drop_left' hb]⟩, trivial, b, hb, rfl⟩
+  have r : M.eval ((ids .white _ ⊗ d.op) ⨾ cups .white _) (a ++ b) [] ↔ M.eval d a b := by
+    simp only [eval, eval_cups, (isFun_ids _).2, id, eval_op, List.take_left' ha,
+      List.drop_left' ha]
+    constructor
+    · rintro ⟨_, -, ⟨⟨-, h1⟩, h2⟩, -, zs, hz, rfl⟩
+      rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+      exact h1 ▸ h2
+    · intro h
+      exact ⟨a ++ a, by simp [ha], ⟨⟨ha, by rw [List.take_left' ha]⟩,
+        by rwa [List.drop_left' ha]⟩, trivial, a, ha, rfl⟩
+  rw [l, r]
+
+open Model in
+/-- Every diagram slides through a cap as its mirror image, in every model:
+`Equation.converse_cap` is the law of a box. -/
+theorem eval_converse_cap {n m} (M : Model S) (d : Diagram S n m) (xs ys : List M.X)
+    (hx : xs.length = 0) (hy : ys.length = n + m) :
+    M.eval (caps .white m ⨾ (d.op ⊗ ids .white m)) xs ys
+      ↔ M.eval (caps .white n ⨾ (ids .white n ⊗ d)) xs ys := by
+  obtain ⟨a, b, rfl, ha, hb⟩ := split hy
+  obtain rfl := List.length_eq_zero_iff.1 hx
+  have l : M.eval (caps .white _ ⨾ (d.op ⊗ ids .white _)) [] (a ++ b) ↔ M.eval d a b := by
+    simp only [eval, eval_caps, (isFun_ids _).2, id, eval_op, List.take_left' ha,
+      List.drop_left' ha]
+    constructor
+    · rintro ⟨_, -, ⟨-, zs, hz, rfl⟩, h1, -, h2⟩
+      rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+      exact h2 ▸ h1
+    · intro h
+      exact ⟨b ++ b, by simp [hb], ⟨trivial, b, hb, rfl⟩, by rwa [List.take_left' hb],
+        by rw [List.drop_left' hb]; exact hb, by rw [List.drop_left' hb]⟩
+  have r : M.eval (caps .white _ ⨾ (ids .white _ ⊗ d)) [] (a ++ b) ↔ M.eval d a b := by
+    simp only [eval, eval_caps, (isFun_ids _).2, id, List.take_left' ha, List.drop_left' ha]
+    constructor
+    · rintro ⟨_, -, ⟨-, zs, hz, rfl⟩, ⟨-, h1⟩, h2⟩
+      rw [List.take_left' hz] at h1; rw [List.drop_left' hz] at h2
+      exact h1 ▸ h2
+    · intro h
+      exact ⟨a ++ a, by simp [ha], ⟨trivial, a, ha, rfl⟩, ⟨by rw [List.take_left' ha]; exact ha,
+        by rw [List.take_left' ha]⟩, by rwa [List.drop_left' ha]⟩
+  rw [l, r]
+
+open Model in
 theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
     ∀ (M : Model S) (xs ys : List M.X), xs.length = n → ys.length = m →
       (M.eval d xs ys ↔ M.eval e xs ys) := by
@@ -264,6 +343,10 @@ theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
       refine ⟨c' ++ c, by simp; omega, ⟨by simpa [List.take_left' hc'] using h1, by simp,
         by simp [List.drop_left' hc']⟩, by simp; omega, by simp [List.drop_left' hc',
         List.take_left' hc']⟩
+  | converse_cup R =>
+    intro M xs ys hx hy; exact eval_converse_cup M (box .white R) xs ys hx hy
+  | converse_cap R =>
+    intro M xs ys hx hy; exact eval_converse_cap M (box .white R) xs ys hx hy
   | swap_involution => npr_auto
   | copy_coassociativity => npr_auto
   | copy_counitality_left => npr_auto
@@ -390,5 +473,46 @@ theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e := by
     rw [eval_neg] at h ⊢
     exact fun h' => h (ih M xs ys hx hy h')
 
+/-! ## A proposition is its converse
+
+With `box_unit` alone, `box R ≲ converse R` had no derivation for a box `R` of
+no wire, though it holds in every model (commit f7e3292a1, `not_complete`).
+The cup of no wire is no diagram, so `converse_cup` on `R` says it. -/
+
+/-- A relation of no wire before the cup of no wire is the relation. -/
+theorem cups_zero_left (b : Diagram S 0 0) :
+    (b ⊗ ids .white 0) ⨾ cups .white 0 ≲ b ∧ b ≲ (b ⊗ ids .white 0) ⨾ cups .white 0 :=
+  ⟨((Derives.comp .white (.refl (b ⊗ unit .white)) (.equation (.id_left (unit .white)))).trans
+      (.equation (.id_right (b ⊗ unit .white)))).trans (.equation (.tensor_unit_right b)),
+    ((Derives.equation_symm (.tensor_unit_right b)).trans
+      (.equation_symm (.id_right (b ⊗ unit .white)))).trans
+      (.comp .white (.refl (b ⊗ unit .white)) (.equation_symm (.id_left (unit .white))))⟩
+
+/-- The same on the other side of the cup. -/
+theorem cups_zero_right (c : Diagram S 0 0) :
+    (ids .white 0 ⊗ c) ⨾ cups .white 0 ≲ c ∧ c ≲ (ids .white 0 ⊗ c) ⨾ cups .white 0 :=
+  ⟨((Derives.comp .white (.refl (unit .white ⊗ c)) (.equation (.id_left (unit .white)))).trans
+      (.equation (.id_right (unit .white ⊗ c)))).trans (.equation (.tensor_unit_left c)),
+    ((Derives.equation_symm (.tensor_unit_left c)).trans
+      (.equation_symm (.id_right (unit .white ⊗ c)))).trans
+      (.comp .white (.refl (unit .white ⊗ c)) (.equation_symm (.id_left (unit .white))))⟩
+
+/-- Two relations of no wire, one sliding through the cup as the other,
+derive each other. -/
+theorem of_cups_zero {n m} {b : Diagram S n m} {c : Diagram S m n} (hn : n = 0) (hm : m = 0)
+    (h : (b ⊗ ids .white m) ⨾ cups .white m ≲ (ids .white n ⊗ c) ⨾ cups .white n)
+    (h' : (ids .white n ⊗ c) ⨾ cups .white n ≲ (b ⊗ ids .white m) ⨾ cups .white m) :
+    b.cast hn hm ≲ c.cast hm hn ∧ c.cast hm hn ≲ b.cast hn hm := by
+  subst hn; subst hm
+  exact ⟨(cups_zero_left b).2.trans (h.trans (cups_zero_right c).1),
+    (cups_zero_right c).2.trans (h'.trans (cups_zero_left b).1)⟩
+
+/-- **A proposition is its converse**: a box of no wire and its converse
+derive each other, by `converse_cup`. The laws with `box_unit` alone do not
+derive it. -/
+theorem prop_converse (R : S.Box) (hd : S.dom R = 0) (hc : S.cod R = 0) :
+    (box .white R).cast hd hc ≲ (converse .white R).cast hc hd
+      ∧ (converse .white R).cast hc hd ≲ (box .white R).cast hd hc :=
+  of_cups_zero hd hc (.equation (.converse_cup R)) (.equation_symm (.converse_cup R))
 
 end DisCoLean.Peirce.Beta

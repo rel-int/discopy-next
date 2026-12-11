@@ -96,7 +96,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | the diagrams of NPR, white and black, the cut `neg` and the mirror image `op`, and the identities, swaps, copies and discards of `n` wires |
 | [`DisCoLean/Peirce/Beta/Model.lean`](DisCoLean/Peirce/Beta/Model.lean) | models, possibly empty, and the relation a diagram reads as: a cut is the complement, the mirror image the converse |
-| [`DisCoLean/Peirce/Beta/NPR.lean`](DisCoLean/Peirce/Beta/NPR.lean) | the laws of `discopy.peirce.beta.NPR` under their Python names, derivations, and `soundness` |
+| [`DisCoLean/Peirce/Beta/NPR.lean`](DisCoLean/Peirce/Beta/NPR.lean) | the laws of `discopy.peirce.beta.NPR` under their Python names, and two the Python does not have yet, `converse_cup` and `converse_cap`, the converse of a box defined by bending its wires, so that a proposition derives its converse, `prop_converse`, derivations, and `soundness` |
 | [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of Peirce's beta graphs, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
