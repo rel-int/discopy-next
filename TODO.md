@@ -85,4 +85,4 @@
 - [ ] changelog: the count of beta.Model's laws
 - [x] rewrite.py:1082 chain[-1] is the last step
 - [x] Bring back Diagram.entailment: Denial states a law as Inequation(right, left), drop DenialInequation
-- [WIP] @T-32d3007d-2026-12-11 13:08 Rename the steps braided.Sliding and symmetric.Sliding to Crossing (Alexis, on #1084)
+- [x] Rename the steps braided.Sliding and symmetric.Sliding to Crossing (Alexis, on #1084)
