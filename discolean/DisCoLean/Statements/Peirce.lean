@@ -155,6 +155,30 @@ theorem conj_meet {n m} (a b c : Diagram S n m) : c ≲ conj a b ↔ c ≲ a ∧
   ⟨fun h => ⟨h.trans (conj_le_left a b), h.trans (conj_le_right a b)⟩,
     fun h => le_conj h.1 h.2⟩
 
+/-- The white composition has both residuals, the black composition with the
+linear adjoint `d.op.neg`: Lemma 6.9 of arXiv:2505.05306. -/
+theorem residuals {n m k} (a : Diagram S n m) (b : Diagram S m k) (c : Diagram S n k) :
+    (a ⨾ b ≲ c ↔ b ≲ a.op.neg ⨟ c) ∧ (a ⨾ b ≲ c ↔ a ≲ c ⨟ b.op.neg) :=
+  ⟨left_residual, right_residual⟩
+
+/-- The guard of a predicate, the coreflexive of the wires it holds of, and
+the domain of a relation. -/
+theorem guard_dom_def {n m} (p : Diagram S n 0) (r : Diagram S n m) :
+    guard p = copies .white n ⨾ (ids .white n ⊗ p) ∧ r.dom = r ⨾ discards .white m :=
+  ⟨rfl, rfl⟩
+
+/-- A guard is the greatest coreflexive of its domain. -/
+theorem guard_greatest {n} (p : Diagram S n 0) (c : Diagram S n n) :
+    guard p ≲ ids .white n ∧ (guard p).dom ≲ p
+      ∧ (c ≲ ids .white n → c.dom ≲ p → c ≲ guard p) :=
+  ⟨guard_le_ids p, (dom_guard p).1, le_guard⟩
+
+/-- The guard of a conjunction is the composite of the guards: the guards of
+the predicates of `n` wires are a semilattice under composition. -/
+theorem guard_conj_iff {n} (p q : Diagram S n 0) :
+    guard (conj p q) ≲ guard p ⨾ guard q ∧ guard p ⨾ guard q ≲ guard (conj p q) :=
+  guard_conj p q
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
