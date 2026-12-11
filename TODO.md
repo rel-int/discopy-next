@@ -7,7 +7,7 @@
 >
 > Leave `compiler/` alone. Keep public behaviour unchanged except for the renames, and list every rename in the changelog. Do the work yourself and don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 after each PR merges, or when blocked.
 
-- [ ] Item 9(b), step 2 of 3: list every clash, private API name, optyx leftover and class whose __new__ returns a plain Diagram, with the rename for each, in the PR
+- [WIP] @T-68efc6ee-2026-12-11 13:49 Item 9(b), step 2 of 3: list every clash, private API name, optyx leftover and class whose __new__ returns a plain Diagram, with the rename for each, in the PR
 - [ ] clashes: classical.Bit (a state) against core Bit (a type); core bit (the space of a qubit's Kraus map) against channel.bit (a classical bit)
 - [ ] the six classes whose __new__ returns a plain Diagram become functions (modes.ZMeasurementDR, XMeasurementDR, FusionTypeI, FusionTypeII, qubits.Circuit, classical.BitControlledGate)
 - [ ] private names that are part of the API become public; optyx leftovers (Ty.from_optyx, _to_optyx_*) go
