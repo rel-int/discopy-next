@@ -2452,6 +2452,8 @@ class BraidedCategory[
         """
         The braid of two atoms.
 
+        Example
+        -------
         >>> from discopy.braided import Ty, Diagram
         >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.atomic_braid(x, y) == Diagram.braid(x, y)
@@ -2465,6 +2467,8 @@ class BraidedCategory[
         """
         The inverse of the braid of two atoms.
 
+        Example
+        -------
         >>> from discopy.braided import Ty, Diagram
         >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.atomic_inverse_braid(x, y)\\
@@ -2535,6 +2539,8 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         """
         The twist of an atom.
 
+        Example
+        -------
         >>> from discopy.balanced import Ty, Diagram
         >>> assert Diagram.atomic_twist(Ty("x")) == Diagram.twist(Ty("x"))
         """
@@ -2546,6 +2552,8 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         """
         The inverse of the twist of an atom.
 
+        Example
+        -------
         >>> from discopy.balanced import Ty, Diagram
         >>> assert Diagram.atomic_inverse_twist(Ty("x"))\\
         ...     == Diagram.twist(Ty("x")).dagger()
@@ -2697,6 +2705,8 @@ class SymmetricCategory[
         """
         The inverse of the braid of two atoms, the swap the other way.
 
+        Example
+        -------
         >>> from discopy.symmetric import Ty, Diagram
         >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.atomic_inverse_braid(x, y) == Diagram.swap(y, x)
