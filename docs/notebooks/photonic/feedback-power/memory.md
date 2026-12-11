@@ -40,7 +40,8 @@ from scipy.stats import unitary_group
 
 from discopy.photonic import modes
 from discopy.photonic.channel import Diagram, bit, mode, qmode
-from discopy.photonic.classical import Bit, BitControlledGate, ClassicalFunction
+from discopy.photonic.classical import (
+    Bit, BitControlledGate, ClassicalBox, ClassicalFunction)
 from discopy.photonic.qubits import Ket, Z
 from discopy.photonic.sampling import Interferometer
 
@@ -108,17 +109,19 @@ controller's memory is one bit, fed back as a feedback loop on `bit`.
 
 ```python {.marimo}
 SWAP = modes.Gate(np.array([[0, 1], [1, 0]]), 2, 2, "swap")
+KEEP = modes.Gate(np.eye(2), 2, 2, "keep")
+ZERO = ClassicalBox("0", Bit(0).density_matrix, Bit(0).dom, bit)
 
 
 @Diagram.from_callable(dom=bit, cod=qmode ** 3 @ bit)
 def routed_tick(last):
     released, counted = modes.HadamardBS()(*modes.Create(1, 0)())
-    routed = BitControlledGate(SWAP)(last, *modes.Create(1, 0)())
+    routed = BitControlledGate(SWAP, KEEP)(last, *modes.Create(1, 0)())
     clicked = ClassicalFunction(lambda x: [min(x[0], 1)], mode, bit)(count(1)(counted))
     return (released, *routed, clicked)
 
 
-electronic_loop = routed_tick.feedback(mem=bit, state=Bit(0))
+electronic_loop = routed_tick.feedback(mem=bit, state=ZERO)
 electronic_loop.draw(figsize=(6, 5))
 ```
 
