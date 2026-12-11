@@ -283,6 +283,25 @@ theorem statement_equality {n : ℕ} (W : Diagram S n n) :
 theorem statement_converse_law {n m : ℕ} (d : Diagram S n m) : Converse d ∧ Slides d :=
   ⟨converse_law d, slides_law d⟩
 
+/-- The cut is the complement: a relation is in the cut of another exactly
+when their equality is false, two predicates are disjoint exactly when one is
+in the cut of the other, and a map is in the cut of a relation exactly when
+it is not in the relation. -/
+theorem statement_complement {n m : ℕ} (a b : Diagram S n m) (p q : Diagram S n 0)
+    {l : Diagram S n m} (hl : IsMap l) :
+    (a ≲ b.neg ↔ pair a b ⨾ cups .white m ≲ (discards .white n).neg)
+    ∧ (conj p q ≲ (discards .white n).neg ↔ p ≲ q.neg)
+    ∧ pair a.neg l ⨾ cups .white m ≋ (pair a l ⨾ cups .white m).neg :=
+  ⟨le_neg_iff, conj_le_false_iff, pair_neg_cups a hl⟩
+
+/-- A map before predicates is a substitution: it keeps the conjunction and
+the false predicate. -/
+theorem statement_substitution {k n : ℕ} {f : Diagram S k n} (hf : IsMap f)
+    (p q : Diagram S n 0) :
+    f ⨾ conj p q ≋ conj (f ⨾ p) (f ⨾ q)
+    ∧ f ⨾ (discards .white n).neg ≋ (discards .white k).neg :=
+  ⟨hf.comp_conj p q, hf.comp_false⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
