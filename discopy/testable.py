@@ -125,6 +125,7 @@ from discopy.utils import (
     from_tree,
     is_level,
     loads,
+    tuplify,
 )
 
 if TYPE_CHECKING:
@@ -362,6 +363,7 @@ VALUES: dict[type, tuple] = {
     int: (0, 1, -1, 2),
     float: (0., 1.5, -1.),
     str: ("", "a", "ab"),
+    object: (None, False, 1, 1.5, "ab", (True, "a")),
 }
 """ The sample :func:`values` gives each base type. """
 
@@ -381,9 +383,34 @@ class Extensional[T](Equation[T]):
     """
     @staticmethod
     def up_to(term):
-        """ The graph of a term on the arguments of its domain. """
+        """
+        The graph of a term on the arguments of its domain, where an output
+        of type ``object`` that is callable is a function of the untyped
+        universe, compared by its own graph on the values of ``object``, and
+        one that is a tuple by its entries, as the retracts of
+        :mod:`~discopy.karoubi` need.
+
+        >>> from discopy.python import Function
+        >>> curry = Function(lambda x: (x, lambda y: x), object, object)
+        >>> assert Extensional(curry, Function(
+        ...     lambda x: (x, lambda y: x), object, object))
+        """
+        def observe(value, typ):
+            if typ is not object:
+                return value
+            if isinstance(value, tuple):
+                return tuple(observe(entry, object) for entry in value)
+            return tuple(observe(value(x), object) for x in values(object))\
+                if callable(value) else value
+
+        def outputs(args):
+            result = term(*args)
+            if object not in term.cod.inside:
+                return result
+            return tuple(map(observe, tuplify(result, len(term.cod)),
+                             term.cod.inside))
         return tuple(
-            (args, term(*args)) for args in type(term).arguments(term.dom))
+            (args, outputs(args)) for args in type(term).arguments(term.dom))
 
 
 def draw_morphisms(category, dom, cod, max_size: int) -> list:
