@@ -4,3 +4,4 @@
 - [ ] Decoder port reproduces 0bceadb persistence.json exactly
 - [ ] Fig. 3(c) twice: the letter's distinguishability formulas and the diagram's Grice rates
 - [ ] README, convergence/lattice references and summary on 0bceadb; 91ea323 only for comparison
+- [ ] cubic: BoostedFusionTypeII docstring says the table assumes identical photons, distinguishable ones read as possibly wrong parities
