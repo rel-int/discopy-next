@@ -962,3 +962,44 @@ def test_execution_of_level_fans_is_invariant(token):
     agents = sum(level_fans(), [])
     for alpha, beta in combinations_with_replacement(agents, 2):
         assert executions(alpha, beta, lamping, token)
+
+
+@settings(max_examples=40, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow,
+                                 HealthCheck.filter_too_much])
+@given(data=st.data())
+def test_to_sharing_of_abstract_is_the_normal_form(data):
+    """
+    The net of a term for the abstract algorithm, given croissants and
+    brackets by :meth:`Net.to_sharing`, reads back its beta normal form.
+    """
+    variables = data.draw(FREE)
+    term = data.draw(untyped(5, variables))
+    try:
+        expected = term.normal_form(budget=30)
+    except ValueError:
+        assume(False)
+    shared = Net.abstract(term).to_sharing()
+    readback = Rewriter(shared.to_hypergraph()).readback(None, *term.freevars)
+    assert readback.alpha_eq(expected)
+
+
+def test_to_sharing_needs_two_levels():
+    """
+    *John and Mary love themselves*: the predicate that the coordination
+    copies itself copies its variable. The abstract algorithm reads back
+    right with the fans of the two at different levels, as elementary
+    affine logic types them, and wrong at one level.
+    """
+    both, loves, j, m = (
+        terms.Variable(name, U) for name in ("both", "loves", "j", "m"))
+    A, B, P, Q, x = (terms.Variable(name, U) for name in "ABPQx")
+    term = terms.Lambda(A, terms.Lambda(B, terms.Lambda(
+        P, both(A(P))(B(P)))))(terms.Lambda(Q, Q(j)))(
+        terms.Lambda(Q, Q(m)))(terms.Lambda(x, loves(x)(x)))
+
+    def read(levels):
+        net = Net.abstract(term, levels).reduce(lamping).to_sharing()
+        return Rewriter(net.to_hypergraph()).readback(None, *term.freevars)
+    assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
+    assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))

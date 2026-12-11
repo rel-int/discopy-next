@@ -106,6 +106,9 @@ NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
 NOT_A_LAMBDA_TERM = (
     "Expected a variable, a constant, an application or an abstraction, "
     "got {} instead.")
+NOT_ABSTRACT = (
+    "Expected the net of a term under the abstract algorithm, "
+    "got {} at {}.")
 NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
