@@ -2,4 +2,4 @@
 
 - [x] traced.py becomes traced/__init__.py, the monoidal level, with the existing imports kept
 - [x] one submodule per level of feedback, with the delay the identity
-- [ ] the rewrite steps of the traced levels go in a stacked pull request
+- [x] the rewrite steps of the traced levels go in a stacked pull request
