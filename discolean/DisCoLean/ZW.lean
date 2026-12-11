@@ -12,3 +12,4 @@ import DisCoLean.ZW.Symmetry
 import DisCoLean.ZW.Merge
 import DisCoLean.ZW.Controlled
 import DisCoLean.ZW.Completeness
+import DisCoLean.ZW.Sum
