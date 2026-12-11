@@ -8,6 +8,6 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [ ] le_neg_iff: two relations are disjoint exactly when their equality is false, from pair_ids_cups_le_iff and the converse law
+- [WIP] @T-19385355-2026-12-11 17:05 le_neg_iff: two relations are disjoint exactly when their equality is false, from pair_ids_cups_le_iff and the converse law
 - [ ] pair_neg_cups: a map is in the cut of a relation exactly when it is not in the relation; non-contradiction and substitution of predicates along a map
 - [ ] restate in Statements/Peirce.lean, README row, changelog fragment
