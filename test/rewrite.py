@@ -152,7 +152,7 @@ def test_to_manim_moves_one_drawing_in_place():
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
     rewrite = Interchange(f, g)
-    animation, = rewrite.to_manim().animations
+    animation, = rewrite.to_manim().animation.animations
     mobject = animation.mobject
     mobject.scale(.5).to_corner(manim.UL)
     height, centre = mobject.height, mobject.get_center()
@@ -177,3 +177,19 @@ def test_to_manim_moves_one_drawing_in_place():
     assert all(len(part.points) == 0 for part in parts)
     assert np.isclose(mobject.height, height)
     assert np.allclose(mobject.get_center(), centre)
+
+
+def test_to_manim_renders_its_scene_to_path(tmp_path):
+    """ With a path, the scene is rendered there in the format of its
+    extension, playing each move then waiting a second, at the frame rate
+    of manim's config. """
+    manim = pytest.importorskip("manim")
+    image = pytest.importorskip("PIL.Image")
+    from discopy.monoidal import Box, Interchange, Ty
+    X = Ty("X")
+    rewrite = Interchange(Box("f", X, X), Box("g", X, X))
+    path = tmp_path / "rewrite" / "interchange.gif"
+    with manim.tempconfig({"quality": "low_quality", "frame_rate": 10}):
+        scene = rewrite.to_manim(run_time=.5, path=str(path))
+    assert scene.renderer.time == .5 + 1
+    assert image.open(path).n_frames == 15
