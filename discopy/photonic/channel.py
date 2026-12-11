@@ -1094,9 +1094,10 @@ class Diagram(frobenius.Diagram):
             max_steps : The maximum number of time steps, including the final
                 readout. The public `DEFAULT_MAX_STEPS` is sixty-four.
             contractor : The contractor of the certified contraction, as
-                in :meth:`eval`. Quimb by default, with a
-                ``HyperCompressedOptimizer`` compressing to `max_chi` unless
-                `max_chi` is `None`.
+                in :meth:`eval`. Given neither `contractor` nor `optimize`,
+                Quimb with a ``HyperCompressedOptimizer`` compressing to
+                `max_chi` unless `max_chi` is `None`; a `contractor` alone
+                contracts exactly and ignores `max_chi`.
             optimize : The contraction path of the certified contraction,
                 compressed to `max_chi` when it is a compressed ``cotengra``
                 optimiser. The fallback iteration takes neither — see

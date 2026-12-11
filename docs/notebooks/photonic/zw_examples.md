@@ -48,7 +48,7 @@ hom.eval(PermanentBackend()).tensor.array
 hom.eval(PercevalBackend()).tensor.array
 ```
 
-Evaluating the tensor network with `opt_einsum`, where `eval()` contracts it with Quimb:
+Evaluating the tensor network with `opt_einsum` in place of Quimb, the default of `eval()`:
 
 ```python {.marimo}
 hom.eval(contractor=OptEinsum()).tensor.array

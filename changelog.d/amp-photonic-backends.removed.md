@@ -1,6 +1,7 @@
 `discopy.photonic`: `QuimbBackend` and `DiscopyBackend` are gone,
-`channel.Diagram.eval(contractor=..., optimize=..., **params)` contracts the
-tensor network with the contractor of `discopy.tensor`, Quimb by default, and
+`channel.Diagram.eval(backend=None, contractor=None, **params)` contracts the
+tensor network with the contractor of `discopy.tensor`, Quimb by default,
+passing on `params` such as `optimize`, when no backend is given, and
 `Diagram.fix` takes `contractor` and `optimize` in place of `backend`; the
 Perceval code is one module, `discopy.photonic.perceval`, holding
 `PercevalBackend`, the conversions of `utils.perceval_conversion` and

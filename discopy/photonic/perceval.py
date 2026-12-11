@@ -420,12 +420,9 @@ class PercevalEvalConfig:
     - task: The Perceval task to perform. Allowed values are
         "probs" (default), "amps", "single_amp", "single_prob".
     - state: A `perceval.BasicState` or a sequence of
-        non-negative integers (occupation numbers). Defaults
-        to a bosonic product state |11...1> if the
-        diagram does not include any photon creations.
-        Either the creations for all input ports are specified
-        by the diagram (`Create(...)`) or the user must provide
-        the `state` argument covering all input ports.
+        non-negative integers (occupation numbers) on the input
+        modes of the diagram, required when it has any: its
+        creations (`Create(...)`) fill the modes it opens itself.
     - effect: Required if task is "single_amp" or "single_prob"
         and the diagram has output modes, a closed diagram being
         conditioned on its selections. A sequence of non-negative

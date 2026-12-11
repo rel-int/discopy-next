@@ -945,7 +945,7 @@ def test_permanent_backend_sums_terms_of_different_photon_numbers(diagram):
 def test_density_matrix_of_a_pure_state(evaluate):
     """A pure state's density matrix is that of its doubled diagram, each
     wire's ket axis followed by its bra axis, from any backend: it used to
-    raise for the backends that return a box. Two photons on separate modes
+    raise for the backends that return a box. A single photon across two modes
     is not symmetric under exchanging ket and bra, nor the two modes."""
     state = modes.Create(1, 0) >> modes.BS >> modes.Phase(.1) @ qmode
     doubled = state.double().to_tensor().eval().array
