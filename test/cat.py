@@ -705,7 +705,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
-    "peirce.gamma.{Bel,Des,Nec,Pos}":
+    "peirce.gamma.{Bel,Des,Nec,Pos,Told}":
         'c(c.ar.Box("f", x, y, data=v), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
