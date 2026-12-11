@@ -5,4 +5,4 @@ are gone, a pyzx graph keeps its scalar, and `Rx`, `Ry` and `Rz` keep their
 global phase. `quantum.zx` gains `ZBox`, pyzx's `Z_BOX`, and `gate2zx` takes
 `Ry`, `U1`, `CY`, the controlled `Ry` and the daggers of gates, raising
 `NotImplementedError` on any other
-([#270](https://github.com/rel-int/discopy-next/issues/270)).
+([next#1088](https://github.com/rel-int/discopy-next/pull/1088)).
