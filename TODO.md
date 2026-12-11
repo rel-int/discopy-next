@@ -9,4 +9,4 @@
 - [x] `Gamma/Worlds.lean` and `Gamma/Translation.lean`: the standard translation into beta on a world wire, the worlds a predicate of the one sort, the wire bookkeeping in lemmas of its own
 - [x] `Gamma/Agreement.lean`: a Kripke model and a beta model read a diagram and its translation alike
 - [x] `Gamma/Completeness.lean`: K is sound and complete, lifted from `complete` of beta
-- [ ] `Statements/Gamma.lean`, the axiom audit, the README table and a changelog fragment
+- [WIP] @T-7830d379-2026-12-11 21:11 `Statements/Gamma.lean`, the axiom audit, the README table and a changelog fragment
