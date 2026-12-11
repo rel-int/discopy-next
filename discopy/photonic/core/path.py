@@ -10,7 +10,8 @@ of photonic diagrams as matrices. It enables the
 computation of the amplitudes and probabilities
 of the diagrams by evaluting
 permanents of underlying matrices (either directly
-or via Perceval [FGL+23]_). The :code:`to_path` method
+or via Perceval [FGL+23]_, see :mod:`~discopy.photonic.perceval`).
+The :code:`to_path` method
 of photonic diagrams which belong to the W fragment of the
 :class:`zw` calculus (including :class:`lo` circuits,
 n-photon states and effects)
@@ -77,7 +78,8 @@ using the rules of the :class:`path` calculus:
 .. image:: /_static/photonic/left_hs.png
     :align: center
 
->>> left_hs.to_path().prob_with_perceval().array[0, 0]
+>>> from discopy.photonic import perceval
+>>> perceval.prob(left_hs.to_path()).array[0, 0]
 np.complex128(0j)
 
 According to the rewrite rules of the :class:`path` calculus,
@@ -128,7 +130,7 @@ We can define the number operator and compute its expectation.
 from __future__ import annotations
 
 from math import factorial
-from typing import TYPE_CHECKING, Callable, ClassVar
+from typing import Callable, ClassVar
 from operator import index
 
 import numpy as np
@@ -142,10 +144,84 @@ from discopy.utils import (
     resolve_factory, unbiased)
 import discopy.matrix as underlying
 from discopy.tensor import Tensor
-from discopy.photonic.utils.misc import occupation_numbers, amplitudes_2_tensor
+from discopy.frobenius import Dim
 
-if TYPE_CHECKING:
-    import perceval as pcvl
+
+def occupation_numbers(n_photons, m_modes):
+    """
+    Returns vectors of occupation numbers for n_photons in m_modes.
+
+    Example
+    -------
+    >>> occupation_numbers(3, 2)
+    [(3, 0), (2, 1), (1, 2), (0, 3)]
+    >>> occupation_numbers(2, 3)
+    [(2, 0, 0), (1, 1, 0), (1, 0, 1), (0, 2, 0), (0, 1, 1), (0, 0, 2)]
+    """
+    if not n_photons:
+        return [m_modes * (0,)]
+    if not m_modes:
+        raise ValueError(f"Can't put {n_photons} photons in zero modes!")
+    if m_modes == 1:
+        return [(n_photons,)]
+    return [
+        (head,) + tail
+        for head in range(n_photons, -1, -1)
+        for tail in occupation_numbers(n_photons - head, m_modes - 1)
+    ]
+
+
+def basis_vector_from_kets(
+    indices: list | np.ndarray, max_index_sizes: list | np.ndarray
+):
+    """Each index from indices specifies the index
+    of a "1" in a state basis vector (the occupation number)
+    - max_index_sizes specifies the maximum index size (not the maximum index)
+
+    >>> basis_vector_from_kets([1, 2], [2, 3])
+    np.int64(5)
+    """
+
+    if any(not 0 <= i < j for i, j in zip(indices, max_index_sizes)):
+        raise ValueError(
+            "Each index must be non-negative and smaller than "
+            "the corresponding max index size"
+        )
+
+    j = 0
+    for k, i_k in enumerate(indices):
+        j += i_k * (np.prod(np.array(max_index_sizes[k + 1:]), dtype=int))
+    return j
+
+
+def amplitudes_2_tensor(perceval_result, input_occ, output_occ):
+    """
+    The tensor of a matrix of amplitudes between occupations, each wire of
+    the dimension its largest occupation needs.
+
+    >>> swap = amplitudes_2_tensor(
+    ...     np.array([[0, 1], [1, 0]]), [(1, 0), (0, 1)], [(1, 0), (0, 1)])
+    >>> assert swap.dom == swap.cod == Dim(2, 2)
+    """
+    dom_dims = [
+        int(max(np.array(input_occ)[:, i]) + 1)
+        for i in range(len(input_occ[0]))
+    ]
+    cod_dims = [
+        int(max(np.array(output_occ)[:, i]) + 1)
+        for i in range(len(output_occ[0]))
+    ]
+
+    tensor_result_array = np.zeros(
+        (int(np.prod(dom_dims)), int(np.prod(cod_dims))), dtype=complex
+    )
+
+    for i, o in enumerate(input_occ):
+        for j, o_out in enumerate(output_occ):
+            i_basis = basis_vector_from_kets(o, dom_dims)
+            j_basis = basis_vector_from_kets(o_out, cod_dims)
+            tensor_result_array[i_basis, j_basis] = perceval_result[i, j]
+    return Tensor(tensor_result_array, Dim(*dom_dims), Dim(*cod_dims))
 
 
 def npperm(matrix):
@@ -472,12 +548,10 @@ class Matrix(underlying.Matrix):
         self,
         n_photons=0,
         permanent=npperm,
-        with_perceval=False,
         as_tensor=False,
     ) -> Probabilities:
-        """Computes the Born rule of the amplitudes of the :class:`Matrix`"""
-        if with_perceval:
-            return self.prob_with_perceval(n_photons, as_tensor=as_tensor)
+        """Computes the Born rule of the amplitudes of the :class:`Matrix`,
+        which :func:`~discopy.photonic.perceval.prob` simulates instead."""
         amplitudes = self.eval(n_photons, permanent, as_tensor)
         probabilities = np.abs(amplitudes.array) ** 2
         if as_tensor:
@@ -485,102 +559,6 @@ class Matrix(underlying.Matrix):
         return Probabilities[self.dtype](
             probabilities, amplitudes.dom, amplitudes.cod
         )
-
-    def prob_with_perceval(
-        self, n_photons=0, simulator: str = "SLOS", as_tensor=False
-    ) -> Probabilities:
-        """
-        Computes the Born rule of the amplitudes of the :class:`Matrix` using
-        the perceval library
-
-        Note
-        ----
-        If the :class:`Matrix` is non-unitary, first :meth:`dilate` is called
-        to create a unitary, whose normalisation is then put back on the
-        probabilities. The selections pick out the outcomes that satisfy them
-        rather than being given to perceval as a post-selection, which
-        renormalises over the outcomes that survive it and so answers a
-        conditional probability.
-
-        Example
-        -------
-        >>> import numpy as np
-        >>> from discopy.photonic.core.zw import (
-        ...   Split, Select, Create,
-        ...   Merge, Id, Endo, SWAP
-        ... )
-        >>> theta, phi = np.pi / 4, 0
-        >>> r = np.exp(1j * phi) * np.sin(theta)
-        >>> t = np.cos(theta)
-        >>> photonic_bs = Split(2) @ Split(2) >> Id(1) @ SWAP @ Id(1) \\
-        ...            >> Endo(r) @ Endo(t) @ Endo(np.conj(t)) \\
-        ...            @ Endo(-np.conj(r)) >> Merge(2) @ Merge(2)
-        >>> assert photonic_bs.to_path().prob_with_perceval\\
-        ...              (n_photons=1).round(1) == Probabilities[complex](
-        ...         [0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=2, cod=2)
-        >>> z_spider = photonic_bs >> Endo(2) @ Id(1) >> photonic_bs
-        >>> assert z_spider.to_path().prob_with_perceval\\
-        ...               (n_photons=1).round(2)== Probabilities[complex](
-        ...         [2.25+0.j, 0.25+0.j, 0.25+0.j, 2.25+0.j], dom=2, cod=2)
-
-        A selection gets the probability of what it selects, not the
-        probability of it given that it happened: two photons bunching into
-        one arm of a balanced beam splitter is one of two equally likely
-        outcomes, so it reads a half, as the Born rule on the amplitudes does.
-
-        >>> bunching = Create(1, 1) >> photonic_bs >> Select(2, 0)
-        >>> assert bunching.to_path().prob_with_perceval().round(2) \\
-        ...     == bunching.to_path().prob().round(2) \\
-        ...     == Probabilities[complex]([0.5+0.j], dom=1, cod=1)
-        """
-        # pylint: disable=import-outside-toplevel
-        import perceval as pcvl
-
-        if not self._umatrix_is_unitary():
-            self = self.dilate()
-
-        circ = self._umatrix_to_perceval_circuit()
-
-        proc = pcvl.Processor(simulator)
-        proc.set_circuit(circ)
-
-        input_occ = occupation_numbers(n_photons, index(self.dom))
-        n_photons_out = (
-            n_photons + sum(self.creations) - sum(self.selections))
-        if n_photons_out < 0:
-            raise ValueError("Expected a positive number of photons out.")
-        output_occ = occupation_numbers(n_photons_out, index(self.cod))
-
-        states = [pcvl.BasicState(o + self.creations) for o in input_occ]
-        selected = [
-            pcvl.BasicState(o + self.selections) for o in output_occ]
-
-        born = abs(
-            self.scalar
-            * self.normalisation ** (n_photons + sum(self.creations))
-        ) ** 2
-
-        result = np.zeros((len(states), len(selected)))
-        for i, state in enumerate(states):
-            proc.with_input(state)
-            distribution = proc.probs()["results"]
-            result[i] = [born * distribution[o] for o in selected]
-        if as_tensor:
-            return amplitudes_2_tensor(result, input_occ, output_occ)
-        return Probabilities[self.dtype](
-            result,
-            dom=len(states),
-            cod=len(selected),
-        )
-
-    def _umatrix_to_perceval_circuit(self) -> pcvl.components.Unitary:
-        """The unitary as a single perceval component, simulated as it is
-        rather than synthesised into beam splitters and phase shifters."""
-        # pylint: disable=import-outside-toplevel
-        import perceval as pcvl
-
-        # pylint: disable-next=abstract-class-instantiated  # perceval's
-        return pcvl.components.Unitary(pcvl.Matrix(self.array.T.conj()))
 
     def _umatrix_is_unitary(self) -> bool:
         m = self.umatrix.array
@@ -722,17 +700,12 @@ class Sum(cat.Sum):
         self,
         n_photons=0,
         permanent=npperm,
-        with_perceval=False,
         as_tensor=False,
     ) -> Probabilities:
         """
         The Born rule of the amplitudes a sum evaluates to, with the
-        signature of :meth:`Matrix.prob`. Perceval simulates one unitary,
-        which a formal sum of matrices is not, so ``with_perceval`` raises.
+        signature of :meth:`Matrix.prob`.
         """
-        if with_perceval:
-            raise NotImplementedError(
-                "Perceval simulates one unitary, not a formal sum.")
         amplitudes = self.eval(n_photons, permanent, as_tensor)
         probabilities = np.abs(amplitudes.array) ** 2
         if as_tensor:

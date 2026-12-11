@@ -160,19 +160,16 @@ np.allclose(
 )
 ```
 
-Optyx evaluates diagrams via pluggable backends. By default it compiles a diagram to a tensor network, optimizes a contraction path with **cotengra**, and contracts it with **quimb** (CPU/GPU; dense/sparse). For linear-optical circuits, Optyx also exposes a **Perceval** backend using permanent-based algorithms, and a tensor-network-based **DisCoPy** backend; you can choose among these depending on the task.
+Optyx evaluates diagrams via pluggable backends. By default it compiles a diagram to a tensor network, optimizes a contraction path with **cotengra**, and contracts it with **quimb** (CPU/GPU; dense/sparse). The `contractor` of `eval` chooses another engine, e.g. `OptEinsum()`. For linear-optical circuits, a **Perceval** backend and a permanent-based backend evaluate the diagram without a tensor network; you can choose among these depending on the task.
 
 ```python {.marimo}
-# backends (Perceval, Discopy, Quimb)
+# contractors (opt_einsum, Quimb)
 
-from discopy.photonic.core.backends import (
-    DiscopyBackend,
-    QuimbBackend
-)
+from discopy.matrix import OptEinsum, Quimb
 
 np.allclose(
-    teleportation.eval(DiscopyBackend()).tensor.array,
-    teleportation.eval(QuimbBackend()).tensor.array
+    teleportation.eval(contractor=OptEinsum()).tensor.array,
+    teleportation.eval(contractor=Quimb()).tensor.array
 )
 ```
 
@@ -298,7 +295,7 @@ for chi in range(2, 6):
     for _ in range(3):
          error_for_chi.append(
              cosine_similarity(
-                 fusion_teleportation.eval(QuimbBackend(optimiser)).tensor.array,
+                 fusion_teleportation.eval(optimize=optimiser).tensor.array,
                  array_teleportation
              )
          )
@@ -534,14 +531,16 @@ result_perceval = p_1.probs()
 #### Convert to Optyx and simulate
 
 ```python {.marimo}
-photonic_diagram = Channel.from_perceval(p_1)
+from discopy.photonic.perceval import from_perceval
+
+photonic_diagram = from_perceval(p_1)
 ```
 
 ```python {.marimo}
 bell_state_2 = Z(0, 2) @ Scalar(0.5 ** 0.5)
 transmit = Ket('+') >> Z(1, 1, 0.3)
 _input_state = transmit @ bell_state_2
-protocol_1 = _input_state >> DualRail(3) >> Channel.from_perceval(p_1)
+protocol_1 = _input_state >> DualRail(3) >> from_perceval(p_1)
 ```
 
 ```python {.marimo}

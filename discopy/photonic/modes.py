@@ -76,6 +76,7 @@ Other
     NumOp
     Scalar
     PhotonLoss
+    from_bosonic_operator
 
 
 Examples of usage
@@ -144,7 +145,8 @@ It is an impossible event for an ideal beam splitter.
 
 We can also evaluate the same experiment using :code:`Perceval`:
 
->>> diagram_qpath.to_path().prob_with_perceval().array[0, 0]
+>>> from discopy.photonic import perceval
+>>> perceval.prob(diagram_qpath.to_path()).array[0, 0]
 np.complex128(0j)
 
 **Photon loss**
@@ -261,13 +263,14 @@ from discopy.matrix import asarray, backend, is_field
 
 from discopy.photonic import channel
 from discopy.photonic.core import (
+    control,
     diagram,
     zw,
     path
 )
 
 from discopy.photonic.classical import ClassicalFunction, DiscardMode
-from discopy.photonic.utils.misc import listed, matrix_to_zw
+from discopy.photonic.core.zw import listed, matrix_to_zw
 from discopy.photonic.core.diagram import array_backend
 
 from discopy.photonic.channel import (
@@ -376,7 +379,7 @@ class PhotonThresholdMeasurement(Channel):
         self.n = n
         super().__init__(
             "PhotonThresholdMeasurement",
-            diagram.PhotonThresholdDetector()**n,
+            control.PhotonThresholdDetector()**n,
             cod=bit**n
         )
 
@@ -1106,7 +1109,7 @@ class DualRail(Channel):
             if internal_states is None else listed(internal_states)
         super().__init__(
             f"DualRail({n_qubits})",
-            diagram.dual_rail(n_qubits, internal_states=internal_states)
+            control.dual_rail(n_qubits, internal_states=internal_states)
         )
 
     semantic_attrs = ("internal_states", )
@@ -1443,6 +1446,29 @@ class FusionTypeII(Diagram):
 
 
 BS = BBS(0)
+
+
+def from_bosonic_operator(n_modes, operators, scalar=1):
+    """
+    The diagram on ``n_modes`` optical modes of a product of creation and
+    annihilation operators, applied in the order of ``operators``, a list of
+    ``(mode, dagger)`` pairs, the creation when ``dagger``, times a
+    ``scalar``.
+
+    >>> number = from_bosonic_operator(1, [(0, False), (0, True)])
+    >>> assert number.dom == number.cod == qmode
+    """
+    d = Diagram.id(qmode ** n_modes)
+    annil = Channel("annil", zw.Split(2) >> zw.Select(1) @ zw.Id(1))
+    create = annil.dagger()
+    for idx, dagger in operators:
+        if not 0 <= idx < n_modes:
+            raise ValueError(f"Index {idx} out of bounds.")
+        box = create if dagger else annil
+        d = d >> qmode ** idx @ box @ qmode ** (n_modes - idx - 1)
+    if scalar != 1:
+        d = Scalar(scalar) @ d
+    return d
 
 
 def Id(n):

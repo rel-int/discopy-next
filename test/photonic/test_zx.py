@@ -7,10 +7,14 @@ from pytest import mark, raises, fixture
 from discopy.quantum.gates import CRz, CRx, CU1, Ket, Rx
 from discopy import abc, quantum
 from discopy.photonic.core.zx import (
-    SWAP, And, H, Or, Spider, X, Z, ZBox, ZXBox, ZXDiagram, scalar)
+    SWAP, And, H, Or, Spider, X, Z, ZBox, ZXBox, scalar)
 from discopy.photonic.core import diagram
 from discopy.photonic import qubits
 from discopy.photonic.core.diagram import Diagram, Bit
+
+def from_pyzx(graph):
+    return qubits.Circuit(graph).get_kraus()
+
 
 @fixture
 def random_had_cnot_diagram():
@@ -110,24 +114,26 @@ def test_H_is_its_own_dagger():
     `quantum.gates.SWAP` does."""
     assert H.is_dagger is None
     assert H[::-1] is H and H[::-1] == H and hash(H[::-1]) == hash(H)
-    assert ZXDiagram.from_pyzx((Z(1, 1, .25) >> H[::-1]).to_pyzx()) \
+    assert from_pyzx((Z(1, 1, .25) >> H[::-1]).to_pyzx()) \
         == Z(1, 1, .25) >> H
 
 
 def test_to_pyzx_errors():
     with raises(NotImplementedError):
         Diagram.to_pyzx(quantum.H)
+    with raises(NotImplementedError):
+        diagram.Spider(1, 2, diagram.Mode(1)).to_pyzx()
 
 
 def test_to_pyzx():
-    assert ZXDiagram.from_pyzx(Z(0, 2).to_pyzx()) == Z(0, 2)
-    assert hash(ZXDiagram.from_pyzx(Z(0, 2).to_pyzx())) == hash(Z(0, 2))
+    assert from_pyzx(Z(0, 2).to_pyzx()) == Z(0, 2)
+    assert hash(from_pyzx(Z(0, 2).to_pyzx())) == hash(Z(0, 2))
 
 
 @mark.parametrize("dgrm", [
     ZBox(0, 2, -1j), ZBox(2, 0), Z(1, 1, .25) >> ZBox(1, 1, 3) >> H])
 def test_from_pyzx_reads_a_z_box_with_its_label(dgrm):
-    assert ZXDiagram.from_pyzx(dgrm.to_pyzx()) == dgrm
+    assert from_pyzx(dgrm.to_pyzx()) == dgrm
 
 
 def test_to_pyzx_scalar():
@@ -144,18 +150,18 @@ def test_from_pyzx_errors():
     graph.set_inputs(())
     graph.set_outputs(())
     with raises(ValueError):  # missing_boundary
-        ZXDiagram.from_pyzx(graph)
+        from_pyzx(graph)
     graph.auto_detect_io()
     graph.set_inputs(graph.inputs() + graph.outputs())
     with raises(ValueError):  # duplicate_boundary
-        ZXDiagram.from_pyzx(graph)
+        from_pyzx(graph)
 
 
 def test_from_pyzx_boundaries_in_odd_orders():
     from pyzx import compare_tensors
     from fixtures.zx_graphs import boundaries_in_odd_orders
     graph = boundaries_in_odd_orders()
-    assert compare_tensors(ZXDiagram.from_pyzx(graph).to_pyzx(), graph)
+    assert compare_tensors(from_pyzx(graph).to_pyzx(), graph)
 
 
 def _std_basis_v(*c):
@@ -167,11 +173,12 @@ def _std_basis_v(*c):
 def test_circuit2zx():
     circuit = Ket(0, 0) >> quantum.H @ Rx(0) >> CRz(0) >> CRx(0) >> CU1(0)
     gadget = [Z(1, 2), Z(1, 2), X(2, 1), Z(1, 0), scalar(2 ** 0.5)]
+    # Rx(0) keeps its global phase exp(-i pi 0), a scalar 1
     assert qubits.Circuit(circuit).get_kraus() == Diagram.decode(
         dom=Bit(0), boxes_and_offsets=zip(
-            [X(0, 1), X(0, 1), scalar(0.5), H, X(1, 1)]
+            [X(0, 1), X(0, 1), scalar(0.5), H, X(1, 1), scalar(1)]
             + gadget + [H] + gadget + [H] + gadget,
-            [0, 1, 2, 0, 1]
+            [0, 1, 2, 0, 1, 2]
             + [0, 2, 1, 1, 2] + [1] + [0, 2, 1, 1, 2] + [1] + [0, 2, 1, 1, 2]))
 
     # Verify XYZ=iI
@@ -196,12 +203,10 @@ def test_circuit2zx():
     assert np.isclose(np.linalg.norm(t), 0)
 
     circuit = quantum.Id(3).CX(0, 2)
-    assert (qubits.Circuit(circuit).get_kraus()
-            == Diagram.decode(
-                dom=Bit(3),
-                boxes_and_offsets=zip(
-                    [SWAP, Z(1, 2), X(2, 1), scalar(2 ** 0.5), SWAP],
-                    [1, 0, 1, 2, 1])))
+    swap = Diagram.permutation([0, 2, 1], Bit(3))
+    assert qubits.Circuit(circuit).get_kraus() == swap\
+        >> Z(1, 2) @ Bit(2) >> Bit(1) @ X(2, 1) @ scalar(2 ** 0.5) @ Bit(1)\
+        >> swap
 
 
 def test_to_pyzx_reads_any_spider_as_a_z_vertex():

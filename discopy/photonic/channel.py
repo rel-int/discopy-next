@@ -162,7 +162,8 @@ We can calculate the probability of an input-output pair:
 We can check that the probabilities of a normalised state sum to 1:
 
 >>> bell_state = Channel("Bell", diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
->>> dual_rail = Channel("2R", diagram.dual_rail(2))
+>>> from discopy.photonic.core.control import dual_rail
+>>> dual_rail = Channel("2R", dual_rail(2))
 >>> measure = Discard(qmode ** 3) @ Measure(qmode)
 >>> setup = bell_state >> dual_rail >> channel >> measure
 >>> assert np.isclose(sum(setup.double().to_tensor().eval().array), 1)
@@ -180,13 +181,13 @@ We can construct a lossy optical channel and compute its probabilities:
 
 **Diagrams from Bosonic Operators**
 
-The :code:`from_bosonic_operator` method
-supports creating :class:`path` diagrams:
+:func:`~discopy.photonic.modes.from_bosonic_operator` creates
+:class:`path` diagrams:
 
 >>> from discopy.photonic.core.zw import Split, Select, Id
 >>> from discopy.photonic.core.diagram import Mode
->>> from discopy.photonic.modes import Scalar
->>> d1 = Diagram.from_bosonic_operator(
+>>> from discopy.photonic.modes import Scalar, from_bosonic_operator
+>>> d1 = from_bosonic_operator(
 ...     n_modes=2,
 ...     operators=((0, False), (1, False), (0, True)),
 ...     scalar=2.1
@@ -222,26 +223,22 @@ dual-rail encoding. For example, we can create a GHZ state:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from importlib import import_module
 from inspect import signature
-from itertools import count, repeat
-import warnings
-from numbers import Integral, Real
+from numbers import Integral
 
-from cotengra import (
-    HyperCompressedOptimizer,
-    ReusableHyperCompressedOptimizer,
-)
 import numpy as np
-from discopy import tensor
-from discopy import monoidal, symmetric, frobenius, hypergraph, messages
+from discopy import symmetric, frobenius, hypergraph, messages
+from discopy.matrix import Quimb
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
 from discopy.python import finset
-from discopy.utils import export, AxiomError, factory_name
+from discopy.utils import export, factory_name
+from discopy.photonic import backends, fixpoint, stateful
+from discopy.photonic.fixpoint import (
+    DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
 from discopy.photonic.core import diagram, control, path, zw
-from discopy.photonic.utils.misc import hashable
+from discopy.photonic.core.diagram import hashable
 from discopy.photonic.sampling import Interferometer, Unravelling
 
 
@@ -290,81 +287,6 @@ class Ob(frobenius.Wire):
             return diagram.Ty(self.name).delay(self.time_step)
         name = self.classical[self.name]
         return diagram.Ty(name, name).delay(self.time_step)
-
-
-DEFAULT_MAX_STEPS = 64
-MAX_TRUNCATION = 32
-MAX_BOND_DIMENSION = 8
-
-
-def occupation_tail(correlation, correction: float, cutoff: int) -> float:
-    """
-    A bound on the probability of more than `cutoff` photons in a loop
-    whose one-particle correlation matrix is `correlation`: Markov's
-    inequality on the mean photon number, sharpened for a positive cutoff
-    by the second factorial moment, from which `correction` subtracts the
-    bunching of photons injected through the same mode.
-
-    .. math::
-        p_N \\leq \\min\\left\\{1, \\frac{\\langle n \\rangle}{N + 1},
-            \\frac{\\langle n (n - 1) \\rangle}{N (N + 1)}\\right\\}
-
-    >>> assert occupation_tail(.5 * np.eye(1), 0, 0) == .5
-    >>> assert occupation_tail(np.eye(1), 2, 1) == 0
-    """
-    mean = max(0., float(np.real(np.trace(correlation))))
-    tail = min(1., mean / (cutoff + 1))
-    if not cutoff:
-        return tail
-    moment = max(0., float(np.real(
-        mean ** 2 + np.vdot(correlation, correlation) - correction)))
-    return min(tail, moment / (cutoff * (cutoff + 1)))
-
-
-def truncation_errors(block, injection, creations, max_truncation: int):
-    """
-    The error a cutoff of `max_truncation` photons in a loop adds to
-    :meth:`Diagram.unroll_certificate`, at each burn-in `k = 1, 2, ...`:
-    yields the photon support at `k`, i.e. the most photons the loop can
-    hold then, and the error `2 Delta_N(k)`.
-
-    `block` is the loop-to-loop block `V_ll` of the one-step optical
-    matrix, `injection` its block from the fresh modes into the loop,
-    and `creations` the occupations of the fresh modes. While the support
-    fits below the cutoff the truncation is exact; past it, every step
-    adds the :func:`occupation_tail` of the transient loop state, computed
-    from one-particle matrices only.
-
-    A delay line fed one photon per step holds at most that photon, so a
-    cutoff of one is exact at every step, while a cutoff of zero loses the
-    photon for sure:
-
-    >>> def delay(cutoff):
-    ...     return truncation_errors(
-    ...         np.zeros((1, 1)), np.ones((1, 1)), [1], cutoff)
-    >>> errors = delay(1)
-    >>> assert [next(errors) for _ in range(3)] == [(1, 0.)] * 3
-    >>> assert next(delay(0)) == (1, 2.)
-    """
-    occupations = np.asarray(creations, dtype=float)
-    transfer = block.T
-    pumped = (injection * occupations) @ injection.conjugate().T
-    correlation = np.zeros_like(pumped)
-    surviving, reachable = injection, injection != 0
-    support, correction, tail = 0, 0., 0.
-    while True:
-        correlation = transfer @ correlation @ transfer.conjugate().T \
-            + pumped
-        correction += float(np.sum(
-            occupations * (occupations + 1)
-            * np.sum(abs(surviving) ** 2, axis=0) ** 2))
-        support += int(occupations[np.any(reachable, axis=0)].sum())
-        if support > max_truncation:
-            tail = min(1., tail + occupation_tail(
-                correlation, correction, max_truncation))
-        yield support, 2 * tail
-        surviving = transfer @ surviving
-        reachable = (transfer != 0).astype(int) @ reachable.astype(int) > 0
 
 
 @category
@@ -426,101 +348,15 @@ qubit = Ty("qubit")
 qmode = Ty("qmode")
 
 
-def refuse_chi_one(needed: int, max_chi: int) -> None:
-    """
-    Refuse a compressed contraction at ``max_chi=1`` once a wire of the
-    codomain needs dimension ``needed > max_chi``: quimb's compressed QR
-    divides by zero there.
-    """
-    if max_chi == 1:
-        raise ValueError(
-            f"Compressed contraction needs max_chi >= 2 when "
-            f"a wire of the network needs dimension {needed} > 1 "
-            "(pass max_chi=None for exact contraction).")
-
-
 @category
-class Diagram(frobenius.Diagram):
+class Diagram(stateful.Diagram, frobenius.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 
     ob = Ty
-    grad = tensor.Diagram.grad
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
-
-    boundary = diagram.Diagram.boundary
-    unroll = diagram.Diagram.unroll
-    one_step = diagram.Diagram.one_step
-    __pow__ = monoidal.Ty.__pow__
-
-    @classmethod
-    def Cup(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cup of a channel type is its spider with two legs in and the
-        cap its dagger, see :meth:`diagram.Diagram.Cup`.
-
-        >>> assert Diagram.cups(qubit, qubit) == Spider(2, 0, qubit)
-        >>> assert Diagram.caps(qmode, qmode) == Spider(0, 2, qmode)
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(2, 0, left)
-
-    @classmethod
-    def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cap of a channel type, the dagger of its cup.
-
-        Example
-        -------
-        >>> cup = Diagram.Cup(qmode, qmode)
-        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(0, 2, left)
-
-    trace = diagram.Diagram.trace
-
-    def feedback(self, dom=None, cod=None, mem=None,
-                 state=None, effect=None) -> Diagram:
-        """
-        Feed the last `mem` outputs of a channel diagram from `dom @ mem`
-        to `cod @ mem` back into its last `mem` inputs,
-        one time step later.
-
-        Parameters:
-            dom : The domain of the result, `arg.dom[:-len(mem)]` by default.
-            cod : The codomain of the result, `arg.cod[:-len(mem)]`
-                by default.
-            mem : The memory type fed back, `arg.cod[-1:]` by default.
-            state : The boundary plugged in the input memory before the
-                first time step of :meth:`unroll`, a diagram with
-                `cod == mem`. `None` leaves the wire open; there is no
-                natural state to default to, though on `qmode` the
-                zero-photon state `modes.Create(0)` is the usual choice.
-            effect : The boundary plugged in the output memory after the
-                last time step, a diagram with `dom == mem`. `None` gives
-                `Discard(mem)`, which traces the memory out.
-
-        A channel diagram is the one place where a boundary has a natural
-        default: discarding is the unique causal effect, so
-        :meth:`Feedback.default_effect` is `Discard(mem)` here while
-        :meth:`Feedback.default_state` stays the open wire.
-
-        >>> from discopy.photonic.modes import Create
-        >>> wait = Diagram.swap(qmode, qmode).feedback(state=Create(0))
-        >>> assert wait.dom == wait.cod == qmode
-        >>> assert wait.mem == qmode
-        >>> assert wait.state == Create(0)
-        >>> assert wait.effect == Discard(qmode)
-
-        The result composes with any other channel diagram and is
-        unrolled by :meth:`unroll`.
-        """
-        return self.Feedback(
-            self, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
 
     # pylint: disable=too-many-arguments
     def sample(self, ticks: int = 1, tol: float = 1e-3,
@@ -717,34 +553,8 @@ class Diagram(frobenius.Diagram):
         return iterated
 
     def check_fixpoint(self, tol: float = 1e-6, max_chi: int = None):
-        """
-        The guards :meth:`fix` and :meth:`eigen_fix` share: that this
-        diagram poses a fixpoint problem at all, and that the numbers asked
-        of it are in range. Raises rather than returning, since every
-        failure is a mistake in the call.
-
-        >>> from discopy.photonic.qubits import Ket
-        >>> try:
-        ...     Ket(0).check_fixpoint()
-        ... except ValueError as error:
-        ...     assert "no feedback loop" in str(error)
-        """
-        if self.dom:
-            raise ValueError(
-                "The stationary state of a diagram with a domain is not "
-                f"defined, got dom={self.dom}.")
-        if not any(isinstance(box, Feedback) for box in self.boxes):
-            raise ValueError(
-                "The diagram has no feedback loop, so it is already its own "
-                "stationary state.")
-        if max_chi is not None and (not isinstance(max_chi, Integral)
-                                    or isinstance(max_chi, bool)
-                                    or max_chi <= 0):
-            raise ValueError(
-                "The truncation bound must be a positive integer.")
-        if not isinstance(tol, Real) or isinstance(tol, bool) \
-                or not np.isfinite(tol) or tol <= 0:
-            raise ValueError("tol must be a positive finite real number.")
+        """ See :func:`~discopy.photonic.fixpoint.check_fixpoint`. """
+        return fixpoint.check_fixpoint(self, tol=tol, max_chi=max_chi)
 
     def normalisation(self):
         """
@@ -823,208 +633,15 @@ class Diagram(frobenius.Diagram):
         return kraus
 
     def certificate_obstruction(self) -> str | None:
-        """
-        The reason the stationary boson-sampling bound of
-        :meth:`unroll_certificate` does not apply to this diagram, or
-        `None` when it does. Each condition is checked in turn, so the
-        message names the first thing that fails rather than an exception
-        caught along the way: :meth:`unroll_certificate` raises with it
-        and :meth:`fix` warns with it before falling back on
-        :meth:`power_fix`.
-
-        >>> from discopy.photonic import modes, qubits
-        >>> loop = (modes.Create(1) @ qmode >> modes.BS).feedback(
-        ...     mem=qmode, state=modes.Create(0))
-        >>> assert loop.certificate_obstruction() is None
-        >>> wait = Diagram.swap(qubit, qubit).feedback(
-        ...     state=qubits.Ket(0))
-        >>> print((qubits.Ket(0) >> wait).certificate_obstruction())
-        the diagram is not a single feedback loop over optical modes
-        """
-        loops = [box for box in self.boxes if isinstance(box, Feedback)]
-        if len(loops) != 1 or loops[0].dom or any(
-                ob.inside[0].name != "qmode" for ob in loops[0].mem):
-            return ("the diagram is not a single feedback loop over "
-                    "optical modes")
-        loop = loops[0]
-        if any(isinstance(box, Feedback) for box in loop.arg.boxes):
-            return "the loop contains a nested feedback loop"
-        for box in loop.arg.boxes:
-            if not isinstance(box, Channel):
-                return f"{box} has no Kraus map"
-        dilation = loop.arg.dilate()
-        for box in dilation.boxes:
-            if type(box).to_path is diagram.Box.to_path:
-                return f"{box} has no path matrix"
-        matrix = dilation.to_path()
-        isometry = np.asarray(matrix.array, dtype=complex)
-        memory = len(loop.mem.single())
-        visible = len(loop.cod.single())
-        if len(matrix.dom) != memory \
-                or len(matrix.cod) < visible + memory or matrix.selections:
-            return ("the loop's optical matrix does not split into "
-                    "visible, memory and environment modes")
-        if isometry.shape != (
-                memory + len(matrix.creations), len(matrix.cod)) \
-                or not np.allclose(
-                    isometry @ isometry.conjugate().T,
-                    np.eye(len(isometry))):
-            return "the loop's optical matrix is not an isometry"
-        block = isometry[:memory, visible:visible + memory]
-        if max(abs(np.linalg.eigvals(block)), default=0) >= 1:
-            return ("the loop block does not satisfy rho(V_ll) < 1: "
-                    "nothing ever leaves the loop, so no depth is "
-                    "certified")
-        return None
+        """ See :func:`~discopy.photonic.fixpoint.certificate_obstruction`. """
+        return fixpoint.certificate_obstruction(self)
 
     def unroll_certificate(
             self, tol: float = 1e-6, max_steps: int = None,
             max_truncation: int = None) -> int:
-        """
-        The smallest number of time steps whose last output is certified
-        within `tol`, by the stationary boson-sampling bound of Armand Le
-        Douarec.
-
-        With `tol` alone, the bound is on the depth only: the first `k`
-        steps are a burn-in certified by
-
-        .. math::
-            \\Gamma(k) = 4 K(\\bar q) \\sum_r \\arcsin^2\\!\\left(
-                \\sigma_r(V_{ll}^k)\\right) \\leq tol,
-
-        and one final step reads the output after the certified memory, so
-        the method returns `k + 1`. Here `V_ll` is the loop-to-loop block of
-        the one-step optical matrix and `qbar` the largest fresh Fock
-        occupation. No photon number is truncated, so nothing else enters
-        the error. The calculation is on `len(mem)` square matrices only; it
-        builds no Fock-space state.
-
-        Loss is read off the diagram, not passed in: the one-step matrix is
-        the path matrix of the loop's :meth:`dilate`, so a
-        :class:`~discopy.photonic.modes.PhotonLoss` or any other discarded
-        environment in the loop enters `V_ll` as the isometry block it is,
-        and shrinks its singular values by the amplitude it leaks.
-
-        `max_steps` caps the depth. When it is reached before `Gamma(k)`
-        falls below `tol`, the method warns with the tolerance it does
-        certify and returns the best depth it evaluated.
-
-        `max_truncation` caps the number `N` of photons the loop may hold,
-        the `N_max` of a simulation that truncates the loop's Fock space.
-        While every photon that can have reached the loop fits below `N`,
-        the truncation is exact. Past it, the error becomes
-
-        .. math::
-            \\Gamma(k) + 2\\Delta_N(k), \\qquad
-            \\Delta_N(k) = \\min\\left\\{1,
-                \\sum_{j=1}^k p_N(j)\\right\\},
-
-        with `p_N(j)` the probability of more than `N` photons in the loop
-        at step `j`, bounded by :func:`truncation_errors`. When that
-        combined error cannot reach `tol`, the method warns with the depth
-        and truncation errors separately and returns the best depth it
-        evaluated. `max_truncation` is not a bond dimension: compression
-        error is outside this certificate.
-
-        Raises `ValueError` with the :meth:`certificate_obstruction` when
-        the bound does not apply — a memory that is not all optical modes,
-        more than one loop, a box with no Kraus map or no path matrix, or
-        a lossless loop block with spectral radius one. :meth:`fix` warns
-        with the same obstruction and falls back on :meth:`power_fix`.
-
-        >>> from discopy.photonic import modes
-        >>> loop = (modes.Create(1) @ qmode
-        ...     >> Diagram.swap(qmode, qmode)).feedback(
-        ...         mem=qmode, state=modes.Create(0))
-        >>> assert loop.unroll_certificate(1e-6) == 2
-
-        A loss channel in the loop enters the same matrix — no loss
-        parameter anywhere — and certifies a shorter depth:
-
-        >>> step = modes.Create(1) @ qmode >> modes.BS
-        >>> lossless = step.feedback(mem=qmode, state=modes.Create(0))
-        >>> lossy = (step >> qmode @ modes.PhotonLoss(.5)).feedback(
-        ...     mem=qmode, state=modes.Create(0))
-        >>> assert lossless.unroll_certificate(1e-2) == 13
-        >>> assert lossy.unroll_certificate(1e-2) == 7
-
-        A depth cap that stops short of `tol` warns with the tolerance it
-        does certify, and returns the best depth it reached:
-
-        >>> import warnings
-        >>> with warnings.catch_warnings(record=True) as caught:
-        ...     warnings.simplefilter("always")
-        ...     assert lossy.unroll_certificate(1e-2, max_steps=5) == 5
-        >>> assert "certified tolerance is 0.139685" in str(
-        ...     caught[0].message)
-
-        A photon cutoff costs nothing while the loop cannot hold more
-        photons than it allows: eight certify the same depth as no cutoff.
-        Four do not, and the warning says how much of the error is the
-        truncation's:
-
-        >>> assert lossy.unroll_certificate(1e-2, max_truncation=8) == 7
-        >>> with warnings.catch_warnings(record=True) as caught:
-        ...     warnings.simplefilter("always")
-        ...     assert lossy.unroll_certificate(
-        ...         1e-2, max_truncation=4) == 7
-        >>> assert "truncation error 0.0177236 for a photon support of 6" \\
-        ...     in str(caught[0].message)
-        """
-        self.check_fixpoint(tol)
-        if max_steps is not None and (
-                not isinstance(max_steps, Integral)
-                or isinstance(max_steps, bool) or max_steps < 2):
-            raise ValueError(
-                "max_steps must be at least 2: one burn-in step and one "
-                "readout step.")
-        if max_truncation is not None and (
-                not isinstance(max_truncation, Integral)
-                or isinstance(max_truncation, bool) or max_truncation < 0):
-            raise ValueError(
-                "max_truncation must be a non-negative integer.")
-        obstruction = self.certificate_obstruction()
-        if obstruction is not None:
-            raise ValueError(f"The bound does not apply: {obstruction}.")
-        loop = next(
-            box for box in self.boxes if isinstance(box, Feedback))
-        matrix = loop.arg.dilate().to_path()
-        isometry = np.asarray(matrix.array, dtype=complex)
-        memory = len(loop.mem.single())
-        visible = len(loop.cod.single())
-        loop_modes = slice(visible, visible + memory)
-        block = isometry[:memory, loop_modes]
-        qbar = max(matrix.creations, default=0)
-        constant = (qbar + 1) * (
-            np.sqrt(6 * qbar * (qbar + 1)) + qbar)
-        tails = repeat((0, 0.)) if max_truncation is None \
-            else truncation_errors(
-                block, isometry[memory:, loop_modes].T, matrix.creations,
-                max_truncation)
-        burn_ins = count(1) if max_steps is None else range(1, max_steps)
-        power, best = np.eye(memory), None
-        for burn_in, (support, truncation) in zip(burn_ins, tails):
-            power = block @ power
-            singular = np.clip(
-                np.linalg.svd(power, compute_uv=False), 0, 1)
-            depth = float(4 * constant * np.sum(np.arcsin(singular) ** 2))
-            if best is None or depth + truncation < sum(best[1:3]):
-                best = (burn_in, depth, truncation, support)
-            if depth + truncation <= tol or truncation >= tol:
-                break
-        burn_in, depth, truncation, support = best
-        if depth + truncation > tol:
-            cutoff = "" if max_truncation is None else (
-                f" and the truncation error {truncation:.6g} for a photon"
-                f" support of {support}")
-            warnings.warn(
-                f"tol={tol} is not certified within max_steps={max_steps}"
-                f" and max_truncation={max_truncation}. At the best burn-in"
-                f" k={burn_in}, the depth error is {depth:.6g}{cutoff}, so"
-                " the certified tolerance is"
-                f" {min(2., depth + truncation):.6g}.",
-                UserWarning, stacklevel=2)
-        return burn_in + 1
+        """ See :func:`~discopy.photonic.fixpoint.unroll_certificate`. """
+        return fixpoint.unroll_certificate(
+            self, tol=tol, max_steps=max_steps, max_truncation=max_truncation)
 
     def truncation_dimensions(self) -> list[int]:
         """
@@ -1059,347 +676,25 @@ class Diagram(frobenius.Diagram):
                 [2] * len(self.dom.double())).cod]
 
     def fix(self, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
-            max_steps: int = DEFAULT_MAX_STEPS, *, backend=None):
-        """
-        Approximate the stationary state of a stateful diagram as a density
-        matrix over its codomain.
-
-        A diagram with a feedback loop has stream semantics through
-        :meth:`unroll`, and approximate fixed-point semantics here. Both use
-        the same open one-step process; the fixed-point semantics evolves an
-        approximate stationary memory once, then discards the next memory and
-        returns only the visible output.
-
-        The depth comes from :meth:`unroll_certificate` — one contraction,
-        certified within `tol` — whenever the bound applies to this diagram.
-        Loss is part of the diagram, so a lossy loop is certified through
-        the same call with no extra input. Where the certificate does not
-        apply, :meth:`power_fix` iterates instead, watching the distance
-        between successive states, with a warning naming the
-        :meth:`certificate_obstruction`. Where the transfer matrix fits in
-        memory, :meth:`eigen_fix` is exact with no depth at all.
-
-        Parameters:
-            tol : The error the certified depth approximates the fixed point
-                within, and the stopping distance of the fallback iteration.
-            max_chi : The largest bond dimension a compressed contraction
-                keeps: a bond past it is truncated down to `max_chi >= 2`,
-                with a warning (`max_chi=1` raises when a wire of the codomain
-                needs more than one dimension).
-                The public `MAX_BOND_DIMENSION` of eight by default — what a
-                laptop contracts in seconds. `None` contracts exactly,
-                whatever that costs.
-            max_steps : The maximum number of time steps, including the final
-                readout. The public `DEFAULT_MAX_STEPS` is sixty-four.
-            backend : An optional
-                :class:`~discopy.photonic.core.backends.AbstractBackend` for
-                the
-                certified contraction. DisCoPy evaluates with
-                ``tensor.Functor``; Quimb contracts the same doubled network
-                with an optimised path, compressed to `max_chi`. The
-                fallback iteration takes no backend — see :meth:`power_fix`.
-
-        A delay whose loop block vanishes forgets its initial state after one
-        step; the following step reads its stationary output. With loss on
-        the loop, the stationary photon is lost half the time:
-
-        >>> from discopy.photonic import modes
-        >>> delay = (modes.Create(1) @ qmode
-        ...     >> Diagram.swap(qmode, qmode)
-        ...     >> qmode @ modes.PhotonLoss(.5)).feedback(
-        ...         mem=qmode, state=modes.Create(0))
-        >>> fixed = delay.fix(tol=1e-6, max_chi=None)
-        >>> assert np.allclose(fixed.density_matrix, [[.5, 0], [0, .5]])
-
-        See :doc:`/notebooks/photonic/fixpoints` for the semantic diagram,
-        agreement map and contraction planning.
-        """
-        self.check_fixpoint(tol, max_chi)
-        if not isinstance(max_steps, Integral) \
-                or isinstance(max_steps, bool) or max_steps < 2:
-            raise ValueError(
-                "max_steps must be at least 2: one burn-in step and one "
-                "readout step.")
-        backends = import_module("discopy.photonic.core.backends")
-        if backend is None:
-            backend = backends.QuimbBackend(
-                hyperoptimiser=None if max_chi is None
-                else HyperCompressedOptimizer())
-        elif not isinstance(backend, backends.AbstractBackend):
-            raise ValueError(
-                "backend must implement the AbstractBackend interface.")
-
-        obstruction = self.certificate_obstruction()
-        if obstruction is not None:
-            warnings.warn(
-                f"falling back on power_fix because {obstruction}: the "
-                "stopping distance is observed rather than certified.",
-                UserWarning, stacklevel=2)
-            return self.power_fix(
-                tol, max_steps=max_steps, max_chi=max_chi)
-        depth = self.unroll_certificate(tol, max_steps)
-        network = self.at_time(depth - 1)
-
-        compressible = max_chi is not None and isinstance(
-            getattr(backend, "hyperoptimiser", None),
-            (ReusableHyperCompressedOptimizer, HyperCompressedOptimizer))
-        needed = max(network.truncation_dimensions(), default=1)
-        if compressible and needed > max_chi:
-            refuse_chi_one(needed, max_chi)
-            warnings.warn(
-                f"the contraction needs dimension {needed} but "
-                f"max_chi={max_chi}: the result is an approximation with "
-                "those bonds truncated down to max_chi.",
-                UserWarning, stacklevel=2)
-        result = network.eval(
-            backend, **({"max_bond": max_chi} if compressible else {}))
-
-        state = np.asarray(result.density_matrix)
-        discarded = Discard(self.cod).double().to_tensor(list(state.shape))
-        trace = (tensor.Box(
-            "State", tensor.Dim(1), discarded.dom, state)
-            >> discarded).eval().array
-        if not np.isfinite(trace) \
-                or abs(trace) <= 100 * state.size * np.finfo(float).eps:
-            raise ValueError(
-                "Contraction returned zero or non-finite trace.")
-        return backends.EvalResult(
-            tensor.Box(
-                "Result", tensor.Dim(1), result.tensor.cod,
-                np.real_if_close(state / trace)),
-            output_types=self.cod, state_type=backends.StateType.DM)
+            max_steps: int = DEFAULT_MAX_STEPS, *, contractor=None,
+            optimize=None):
+        """ See :func:`~discopy.photonic.fixpoint.fix`. """
+        return fixpoint.fix(
+            self, tol=tol, max_chi=max_chi, max_steps=max_steps,
+            contractor=contractor, optimize=optimize)
 
     def power_fix(self, tol: float = 1e-3, n_steps: int = 1,
                   max_steps: int = DEFAULT_MAX_STEPS,
                   max_chi: int = MAX_BOND_DIMENSION):
-        """
-        The stationary state by plain power iteration: contract
-        :meth:`at_time` at successive depths from `n_steps`, and stop when
-        the distance between two successive density matrices falls below
-        `tol` or `max_steps` is reached.
-
-        This is the fallback of :meth:`fix` for the diagrams
-        :meth:`unroll_certificate` does not cover — qubit or classical
-        memories, boxes with no optical matrix. The criterion is observed
-        rather than certified: a slowly mixing loop can move less than
-        `tol` in one step while still far from its fixed point, and a
-        periodic loop never converges at all, which is what the warning at
-        `max_steps` reports.
-
-        Parameters:
-            tol : The distance between successive density matrices below
-                which the iteration stops.
-            n_steps : The depth the iteration starts from.
-            max_steps : The depth at which it gives up and warns.
-            max_chi : The largest bond dimension each contraction keeps,
-                as in :meth:`fix`; a bond past it is truncated down to
-                `max_chi >= 2` with a warning, once, at the first depth that
-                truncates (`max_chi=1` raises when a wire of the codomain needs
-                more than one dimension). Each
-                depth is contracted with a fresh optimiser. `None` contracts
-                exactly.
-                Note a truncated contraction biases the very distances
-                being watched, which is one more reason the criterion is
-                not a certificate.
-
-        There is no backend to choose: every state is contracted with the
-        default one.
-
-        >>> from discopy.photonic.qubits import Ket, X, Z
-        >>> loop = (X(1, 1, .25) >> Z(1, 2)).feedback(
-        ...     mem=qubit, state=Ket(0))
-        >>> result = loop.power_fix(1e-3)
-        >>> assert np.allclose(
-        ...     result.density_matrix,
-        ...     loop.eigen_fix().density_matrix, atol=1e-2)
-        """
-        self.check_fixpoint(tol, max_chi)
-        for name, value in {
-                "n_steps": n_steps, "max_steps": max_steps}.items():
-            if not isinstance(value, Integral) or isinstance(value, bool) \
-                    or value <= 0:
-                raise ValueError(f"{name} must be a positive integer.")
-        if n_steps > max_steps:
-            raise ValueError(
-                f"n_steps={n_steps} must not exceed max_steps={max_steps}.")
-        backends = import_module("discopy.photonic.core.backends")
-        warned = False
-
-        def state_at(depth):
-            nonlocal warned
-            network = self.at_time(depth)
-            needed = max(network.truncation_dimensions(), default=1)
-            if max_chi is not None and needed > max_chi:
-                refuse_chi_one(needed, max_chi)
-                if not warned:
-                    warned = True
-                    warnings.warn(
-                        f"the contraction needs dimension {needed} but "
-                        f"max_chi={max_chi}: the result is an approximation "
-                        "with those bonds truncated down to max_chi.",
-                        UserWarning, stacklevel=3)
-            backend = backends.QuimbBackend(
-                hyperoptimiser=None if max_chi is None
-                else HyperCompressedOptimizer())
-            result = network.eval(backend, **(
-                {"max_bond": max_chi} if max_chi is not None else {}))
-            state = np.asarray(result.density_matrix)
-            discarded = Discard(self.cod).double().to_tensor(
-                list(state.shape))
-            trace = (tensor.Box(
-                "State", tensor.Dim(1), discarded.dom, state)
-                >> discarded).eval().array
-            if not np.isfinite(trace) \
-                    or abs(trace) <= 100 * max(state.size, 1) \
-                    * np.finfo(float).eps:
-                raise ValueError(
-                    "Contraction returned zero or non-finite trace.")
-            return result, state / trace
-
-        def distance(left, right):
-            if left.shape == right.shape:
-                return np.linalg.norm(left - right)
-            shape = tuple(max(*pair) for pair in zip(
-                left.shape, right.shape))
-            grow = [np.pad(array, [
-                (0, target - dimension) for target, dimension
-                in zip(shape, array.shape)]) for array in (left, right)]
-            return np.linalg.norm(grow[0] - grow[1])
-
-        _, previous = state_at(n_steps - 1)
-        depth = n_steps
-        result, current = state_at(depth)
-        while distance(current, previous) >= tol and depth < max_steps:
-            depth += 1
-            previous = current
-            result, current = state_at(depth)
-        if distance(current, previous) >= tol:
-            warnings.warn(
-                f"power iteration did not converge to tol={tol} within "
-                f"max_steps={max_steps}: the distance between the last two "
-                f"states is {distance(current, previous):.2e}.",
-                UserWarning, stacklevel=2)
-        return backends.EvalResult(
-            tensor.Box(
-                "Result", tensor.Dim(1), result.tensor.cod,
-                np.real_if_close(current)),
-            output_types=self.cod, state_type=backends.StateType.DM)
+        """ See :func:`~discopy.photonic.fixpoint.power_fix`. """
+        return fixpoint.power_fix(
+            self, tol=tol, n_steps=n_steps, max_steps=max_steps,
+            max_chi=max_chi)
 
     def eigen_fix(self, tol: float = 1e-6,
                   max_truncation: int = MAX_TRUNCATION):
-        """
-        The stationary state obtained by diagonalising the transfer matrix
-        which one time step induces on the memory.
-
-        This implements the method of Yu. A. Biriukov and I. V. Dyakonov,
-        `Simulation of boson sampling with optical feedback
-        <https://doi.org/10.48550/arXiv.2602.05566>`_, arXiv:2602.05566
-        (2026): rather than iterating the loop, take the eigenvector of its
-        one-step transfer channel at eigenvalue one.
-
-        :meth:`one_step` opens the loop into a map from `memory` to
-        `cod @ memory`; discarding one side or the other splits it into the
-        **transfer** map on the memory and the **readout** onto `cod`. The
-        eigenvector of the transfer map at eigenvalue one is the stationary
-        memory, and feeding it through the readout gives the density matrix.
-
-        Parameters:
-            tol : The trace a truncation may lose before it is rejected.
-            max_truncation : The cap of the cutoff search. The search starts
-                at :meth:`truncation_dimensions`, the photon budget of a
-                single step — a *lower* bound for a loop, since every step
-                can add another photon, but a much better start than two —
-                and doubles the cutoff of every optical memory wire until
-                the truncation stops losing trace or the cap is reached,
-                qubit and bit wires staying at two. The public
-                `MAX_TRUNCATION` of thirty-two by default.
-
-        Fresh photons enlarge the output memory, so it is projected back to
-        the cutoff before diagonalising. Measuring the causality of that
-        *projected* operator is the whole point: the unprojected transfer map
-        only constrains its inputs, so it is causal at every cutoff and a
-        search against it would always stop at the first guess.
-
-        A truncation that still loses trace raises rather than returning a
-        state it cannot justify, and so does a non-unique stationary memory
-        rather than an arbitrary eigenvector.
-
-        >>> from discopy.photonic import modes
-        >>> from discopy.photonic.channel import qmode
-        >>> delay = (modes.Create(1) @ qmode
-        ...     >> Diagram.swap(qmode, qmode)).feedback(
-        ...         mem=qmode, state=modes.Create(0))
-        >>> assert np.allclose(
-        ...     delay.eigen_fix().density_matrix, [[0, 0], [0, 1]],
-        ...     atol=1e-6)
-        """
-        self.check_fixpoint(tol, max_truncation)
-        step = self.one_step()
-        memory = step.cod[len(self.cod):]
-        transfer = step >> Discard(self.cod) @ self.id(memory)
-        readout = step >> self.id(self.cod) @ Discard(memory)
-
-        def projected(cutoff):
-            """The transfer tensor at `cutoff`, projected back down to it,
-            and how much trace that projection loses."""
-            dimensions = [
-                cutoff if ob.inside[0].name == "mode" else 2
-                for ob in memory.double()]
-            truncated = transfer.double().to_tensor(dimensions)
-            operator = truncated >> tensor.Diagram.tensor(*(
-                diagram.EmbeddingTensor(source.inside[0], target)
-                for source, target in zip(truncated.cod, dimensions)))
-            discard = Discard(transfer.dom).double().to_tensor(dimensions)
-            return dimensions, operator, np.linalg.norm(
-                (operator >> discard).eval().array - discard.eval().array)
-
-        cutoff = min(
-            max(transfer.truncation_dimensions()), max_truncation)
-        dimensions, operator, residual = projected(cutoff)
-        while residual > tol and cutoff < max_truncation:
-            cutoff = min(2 * cutoff, max_truncation)
-            dimensions, operator, residual = projected(cutoff)
-        if residual > tol:
-            raise ValueError(
-                f"No cutoff below {max_truncation} truncates the transfer "
-                f"map without losing trace (residual {residual} at "
-                f"{cutoff}); the tail is too long for this method.")
-        matrix = operator.eval().array.reshape(
-            int(np.prod(dimensions, dtype=int)), -1)
-
-        eigenvalues, eigenvectors = np.linalg.eig(matrix.T)
-        precision = 100 * len(matrix) * np.finfo(float).eps \
-            * max(1, np.linalg.norm(matrix))
-        fixed = np.flatnonzero(abs(eigenvalues - 1) <= precision)
-        if not fixed.size:
-            raise ValueError(
-                "The truncated transfer map has no stationary state; "
-                "increase max_truncation or check that the channel is "
-                "trace "
-                "preserving.")
-        if len(fixed) != 1:
-            raise ValueError(
-                "The stationary state is not unique "
-                f"(fixed-space dimension {len(fixed)}).")
-        state = eigenvectors[:, fixed[0]].reshape(dimensions)
-        discarded = Discard(transfer.cod).double().to_tensor(list(state.shape))
-        trace = (tensor.Box(
-            "State", tensor.Dim(1), discarded.dom, state)
-            >> discarded).eval().array
-        if not np.isfinite(trace) or abs(trace) <= tol:
-            raise ValueError(
-                "The stationary state has zero or non-finite trace.")
-
-        tensor_readout = readout.double().to_tensor(dimensions)
-        memory_state = tensor.Box(
-            "Stationary memory", tensor.Dim(1), tensor_readout.dom,
-            state / trace)
-        backends = import_module("discopy.photonic.core.backends")
-        return backends.EvalResult(
-            tensor.Box(
-                "Result", tensor.Dim(1), tensor_readout.cod, np.real_if_close(
-                    (memory_state >> tensor_readout).eval().array)),
-            output_types=self.cod, state_type=backends.StateType.DM)
+        """ See :func:`~discopy.photonic.fixpoint.eigen_fix`. """
+        return fixpoint.eigen_fix(self, tol=tol, max_truncation=max_truncation)
 
     def needs_inflation(self) -> bool:
         """
@@ -1550,131 +845,40 @@ class Diagram(frobenius.Diagram):
 
         return self.get_kraus().to_pyzx()
 
-    @classmethod
-    def from_tket(cls, tket_circuit):
-        """Convert from tket circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(tket_circuit)
-
-    @classmethod
-    def from_pyzx(cls, pyzx_circuit):
-        """Convert from PyZX circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(pyzx_circuit)
-
-    @classmethod
-    def from_discopy(cls, discopy_circuit):
-        """Convert from discopy circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(discopy_circuit)
-
-    @classmethod
-    def from_bosonic_operator(cls, n_modes, operators, scalar=1):
-        """Create a :class:`zw` diagram from a bosonic operator."""
-        from discopy.photonic.modes import Scalar
-
-        d = Diagram.id(qmode**n_modes)
-        annil = Channel("annil", zw.Split(2) >> zw.Select(1) @ zw.Id(1))
-        create = annil.dagger()
-        for idx, dagger in operators:
-            if not 0 <= idx < n_modes:
-                raise ValueError(f"Index {idx} out of bounds.")
-            box = create if dagger else annil
-            d = d >> qmode**idx @ box @ qmode**(n_modes - idx - 1)
-
-        if scalar != 1:
-            d = Scalar(scalar) @ d
-        return d
-
-    @classmethod
-    def from_graphix(cls, measurement_pattern):
-        """Convert from Graphix measurement pattern."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(measurement_pattern)
-
-    @classmethod
-    def from_perceval(cls, p):
+    def eval(self, backend=None, contractor=None, **params):
         """
-        Convert pcvl.Circuit or pcvl.Processor
-        into photonic diagrams.
+        Evaluate the diagram as an
+        :class:`~discopy.photonic.backends.EvalResult`.
 
-        Cannot convert objects involving components
-        acting on polarisation modes, time delays,
-        and with symbols.
+        Without a backend, contract the tensor network of the Kraus map of a
+        pure diagram, or of the doubled diagram otherwise, with
+        :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`.
+
+        Parameters:
+            backend : An optional
+                :class:`~discopy.photonic.backends.AbstractBackend`,
+                e.g. :class:`~discopy.photonic.perceval.PercevalBackend`,
+                which evaluates the diagram instead, given `params`.
+            contractor : The contractor of the tensor network,
+                :class:`~discopy.matrix.Quimb` by default.
+            params : The other parameters of
+                :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`,
+                e.g. ``optimize`` and, for a compressed contraction with
+                Quimb, ``max_bond``.
+
+        >>> from discopy.matrix import NumPy
+        >>> from discopy.photonic.modes import Create, BS
+        >>> result = (Create(1, 1) >> BS).eval(contractor=NumPy())
+        >>> assert np.isclose(result.single_prob((2, 0)), .5)
         """
-        from discopy.photonic import modes
-        from discopy.photonic.utils import perceval_conversion
-        import perceval as pcvl
-
-        if isinstance(p, pcvl.Circuit):
-            p_ = pcvl.Processor("SLOS", p.m)
-            p_.add(0, p)
-
-            p_new = pcvl.Processor("SLOS", p.m)
-            for c in p_.flatten():
-                p_new.add(c[0][0], c[1])
-            p = p_new
-
-        n_modes = p.circuit_size
-        circuit = modes.Id(n_modes)
-
-        circuit = perceval_conversion.heralds_diagram(
-            p.in_heralds, n_modes, circuit, "in"
-        ) >> circuit
-
-        for wires, component in p.components:
-            left = circuit.cod[:min(wires)]
-            right = circuit.cod[max(wires) + 1:]
-
-            if isinstance(component, pcvl.Detector):
-                box = perceval_conversion.detector(component, wires)
-            elif isinstance(
-                component,
-                pcvl.components.feed_forward_configurator.FFCircuitProvider
-            ):
-                box, left, right = perceval_conversion.ff_circuit_provider(
-                    component, wires, circuit
-                )
-            elif isinstance(
-                component,
-                pcvl.components.feed_forward_configurator.FFConfigurator
-            ):
-                box, left, right = perceval_conversion.ff_configurator(
-                    component, wires, circuit
-                )
-            elif isinstance(component, pcvl.components.Barrier):
-                continue
-            elif hasattr(component, "U"):
-                box = perceval_conversion.unitary(component, wires)
-            else:
-                raise ValueError(
-                    f"Unsupported perceval component type: {type(component)}"
-                )
-
-            circuit >>= (left @ box @ right)
-
-        for m, component in enumerate(p.detectors):
-            if component is not None and circuit.cod[m] == qmode:
-                box = perceval_conversion.detector(component, (m, ))
-                circuit >>= circuit.cod[:m] @ box @ circuit.cod[m + 1:]
-
-        circuit >>= perceval_conversion.heralds_diagram(
-            p.heralds, n_modes, circuit, "out"
-        )
-        if p.post_select_fn.has_condition:
-            circuit >>= perceval_conversion.postselection(circuit, p)
-        return circuit
-
-    def eval(self, backend=None, **kwargs):
-        """
-        Evaluate the diagram using the specified backend.
-        If no backend is specified, it uses the QuimbBackend.
-        """
-        from discopy.photonic.core.backends import QuimbBackend
-        if backend is None:
-            backend = QuimbBackend()
-
-        return backend.eval(self, **kwargs)
+        if backend is not None:
+            return backend.eval(self, **params)
+        network = self.get_kraus().to_tensor() if self.is_pure\
+            else self.double().to_tensor()
+        return backends.EvalResult(
+            network.eval(contractor=contractor or Quimb(), **params),
+            output_types=self.cod, state_type=backends.StateType.AMP
+            if self.is_pure else backends.StateType.DM)
 
 
 class Channel(Diagram, frobenius.Box):
@@ -2189,7 +1393,7 @@ class Swap(Permutation, frobenius.Swap, Channel):
 
 
 @Diagram.extend
-class Feedback(Diagram, frobenius.Box):
+class Feedback(stateful.Feedback, Diagram):
     """
     A feedback loop connecting the last `mem` outputs of a channel diagram
     back to its last `mem` inputs, one time step later.
@@ -2217,64 +1421,20 @@ class Feedback(Diagram, frobenius.Box):
     >>> assert ladder.unroll(1).double().merge_layers()\\
     ...     == ladder.double().unroll(1).merge_layers()
     """
-    serialised_attrs = (
-        "*args", "dom", "cod", "mem", "state", "effect", "left")
-
-    @classmethod
-    def default_state(cls, mem) -> Diagram:
-        """The identity on `mem`: a channel has no natural initial state."""
-        return Diagram.id(mem)
-
     @classmethod
     def default_effect(cls, mem) -> Diagram:
-        """:class:`Discard` on `mem`, the unique causal effect."""
+        """
+        :class:`Discard` on `mem`, the unique causal effect.
+
+        >>> from discopy.photonic.modes import Create
+        >>> wait = Diagram.swap(qmode, qmode).feedback(state=Create(0))
+        >>> assert wait.dom == wait.cod == wait.mem == qmode
+        >>> assert wait.state == Create(0)
+        >>> assert wait.effect == Discard(qmode)
+        """
         return Discard(mem)
 
-    def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None, left=False):
-        if left:
-            raise AxiomError(messages.WRONG_SIDE.format(
-                False, factory_name(type(self)), left))
-        mem = arg.cod[-1:] if mem is None else mem
-        dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
-        cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
-        if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
-            raise AxiomError(
-                f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem, self.left = mem, left
-        self.state = self.default_state(mem) if state is None else state
-        self.effect = self.default_effect(mem) if effect is None else effect
-        if self.state.cod != mem:
-            raise AxiomError(
-                f"{self.state} is not a state on the memory {mem}")
-        if self.effect.dom != mem:
-            raise AxiomError(
-                f"{self.effect} is not an effect on the memory {mem}")
-        self.args = (arg, )
-        frobenius.Box.__init__(self, str(self), dom, cod, args=(arg, ),
-                               method="feedback_operator")
-
-    __str__ = diagram.Feedback.__str__
-    __repr__ = diagram.Feedback.__repr__
-    delay = diagram.Feedback.delay
-    to_drawing = diagram.Feedback.to_drawing
-    to_tree = diagram.Feedback.to_tree
-    from_tree = classmethod(diagram.Feedback.from_tree.__func__)
     grad = Channel.grad
-
-    def dagger(self):
-        """
-        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
-        the default state and effect, since a feedforward has neither.
-
-        >>> f = Box("f", qubit @ bit, qubit @ bit)
-        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
-        >>> assert f.feedback().dagger().dagger() == f.feedback()
-        """
-        if (self.state, self.effect) != (
-                self.default_state(self.mem), self.default_effect(self.mem)):
-            return diagram.Feedback.dagger(self)
-        return Feedforward(self.arg.dagger(), mem=self.mem)
 
     def double(self):
         """The feedback loop of the doubled diagram."""
@@ -2501,7 +1661,7 @@ class Observable(CQMap):
 
 
 @Diagram.extend
-class Feedforward(Diagram, frobenius.Feedforward):
+class Feedforward(stateful.Feedforward, frobenius.Feedforward, Diagram):
     """
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
@@ -2518,13 +1678,10 @@ class Feedforward(Diagram, frobenius.Feedforward):
     >>> f = Box("f", qubit @ bit, qubit @ bit)
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
-    fed_back = staticmethod(diagram.Feedforward.fed_back)
-    __init__ = diagram.Feedforward.__init__
-    strategy = classmethod(diagram.Feedforward.strategy.__func__)
 
 
 @Diagram.extend
-class Functor(frobenius.Functor):
+class Functor(stateful.Functor, frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -2535,13 +1692,6 @@ class Functor(frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Feedback) and issubclass(self.cod, Diagram):
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
-                state=self(other.state), effect=self(other.effect))
-        return super().__call__(other)
 
 
 @Diagram.factory
