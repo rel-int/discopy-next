@@ -51,6 +51,7 @@ Dual rail encoded operators
     HadamardBS
     FusionTypeI
     FusionTypeII
+    BoostedFusionTypeII
 
 States
 ------------------------
@@ -248,7 +249,9 @@ The probability of detecting one photon in each output mode is
 """
 
 
-from functools import cached_property
+from functools import cache, cached_property
+from itertools import product
+from math import factorial, prod
 from abc import abstractmethod, ABC
 from collections.abc import Iterable
 import numpy as np
@@ -267,7 +270,8 @@ from discopy.photonic.core import (
 )
 
 from discopy.photonic.classical import ClassicalFunction, DiscardMode
-from discopy.photonic.utils.misc import listed, matrix_to_zw
+from discopy.photonic.utils.misc import (
+    listed, matrix_to_zw, occupation_numbers)
 from discopy.photonic.core.diagram import array_backend
 
 from discopy.photonic.channel import (
@@ -1440,6 +1444,128 @@ class FusionTypeII(Diagram):
             NumberResolvingMeasurement(4) >>
             classical_function_II
         )
+
+
+class BoostedFusionTypeII(Diagram):
+    r"""
+    Grice's boosted type-II fusion (Phys. Rev. A 84, 042331, 2011): a Bell
+    measurement of two dual-rail qubits that consumes a dual-rail Bell pair
+    as an ancilla and succeeds with probability 3/4 instead of 1/2.
+
+    The qubits ``a0 a1 b0 b1`` and the ancilla ``c0 c1 c2 c3``, in the state
+    :math:`(|1100\rangle + |0011\rangle)/\sqrt 2`, go through the twelve
+    balanced beam splitters of :meth:`network`, eight number-resolving
+    detectors count the four photons, and :meth:`outcome` reads the counts.
+
+    **Domain** ``qmode ** 4``, two dual-rail qubits.
+
+    **Codomain** ``bit ** 4``: whether the :math:`ZZ` parity is known, the
+    parity, whether the :math:`XX` parity is known, the parity. On a Bell
+    state :math:`|a, a \oplus z\rangle + (-1)^x |\bar a, \bar a \oplus z
+    \rangle`, :math:`ZZ = z` is always known and :math:`XX = x` half the time
+    for :math:`z = 0` and always for :math:`z = 1`. Counts that no Bell state
+    gives, e.g. after a loss or from distinguishable photons, read as
+    ``[0, 0, 0, 0]``, an erasure.
+
+    Parameters:
+        internal_states : The internal states of the two ancilla photons,
+            identical when ``None``.
+
+    Example
+    -------
+    >>> table = [BoostedFusionTypeII.outcome(counts)
+    ...          for counts in occupation_numbers(4, 8)]
+    >>> from collections import Counter
+    >>> sorted(Counter(map(tuple, table)).items())[:3]
+    [((0, 0, 0, 0), 114), ((1, 0, 0, 0), 20), ((1, 0, 1, 0), 18)]
+    >>> assert BoostedFusionTypeII().dom == qmode ** 4
+    >>> assert BoostedFusionTypeII().cod == bit ** 4
+    """
+    def __new__(cls, internal_states=None):
+        return (
+            qmode ** 4 @ cls.ancilla(internal_states) >> cls.network()
+            >> NumberResolvingMeasurement(8)
+            >> ClassicalFunction(cls.outcome, mode ** 8, bit ** 4))
+
+    @staticmethod
+    def ancilla(internal_states=None):
+        """
+        The ancilla on ``c0 c1 c2 c3``, a dual-rail Bell pair with its
+        rails interleaved, its two photons in ``internal_states``.
+
+        >>> assert BoostedFusionTypeII.ancilla().cod == qmode ** 4
+        """
+        return Channel("Bell", (
+            zw.Create(1, 1, 0, 0, internal_states=internal_states)
+            + zw.Create(0, 0, 1, 1, internal_states=internal_states)
+        ) @ diagram.Scalar(2 ** -.5))
+
+    @staticmethod
+    def network():
+        """
+        The linear optics of the fusion on ``a0 a1 b0 b1 c0 c1 c2 c3``: a
+        :class:`HadamardBS` on the rails of each qubit then on
+        ``(a0, b0)`` and ``(a1, b1)``, then a four-port Hadamard on
+        ``a0 a1 c0 c1`` and on ``b0 b1 c2 c3``.
+
+        >>> assert BoostedFusionTypeII.network().dom == qmode ** 8
+        """
+        def network(a0, a1, b0, b1, c0, c1, c2, c3):
+            bs = HadamardBS()
+            (a0, a1), (b0, b1) = bs(a0, a1), bs(b0, b1)
+            (a0, b0), (a1, b1) = bs(a0, b0), bs(a1, b1)
+            (a0, c0), (a1, c1) = bs(a0, c0), bs(a1, c1)
+            (a0, a1), (c0, c1) = bs(a0, a1), bs(c0, c1)
+            (b0, c2), (b1, c3) = bs(b0, c2), bs(b1, c3)
+            (b0, b1), (c2, c3) = bs(b0, b1), bs(c2, c3)
+            return a0, a1, b0, b1, c0, c1, c2, c3
+        return Diagram.from_callable(qmode ** 8, qmode ** 8)(network)
+
+    @staticmethod
+    @cache
+    def table() -> dict:
+        """
+        The bits of each count of the four photons that some Bell state
+        gives, computed from the permanents of :meth:`network`.
+
+        >>> assert len(BoostedFusionTypeII.table()) == 216
+        """
+        matrix = np.asarray(BoostedFusionTypeII.network().get_kraus()
+                            .to_path().eval(1).array)
+
+        def amplitude(inputs, outputs):
+            rows = [i for i, n in enumerate(inputs) for _ in range(n)]
+            cols = [j for j, n in enumerate(outputs) for _ in range(n)]
+            return path.npperm(matrix[np.ix_(rows, cols)]) / np.sqrt(
+                prod(map(factorial, inputs + outputs)))
+
+        def rails(x):
+            return (1, 0) if x == 0 else (0, 1)
+
+        result = {}
+        for counts in occupation_numbers(4, 8):
+            bells = [(z, x) for z, x in product((0, 1), repeat=2) if abs(sum(
+                (-1) ** (x * a) * amplitude(
+                    rails(a) + rails(a ^ z) + ancilla, counts)
+                for a in (0, 1)
+                for ancilla in ((1, 1, 0, 0), (0, 0, 1, 1)))) > 1e-9]
+            if bells:
+                (z, x), xs = bells[0], {x for _, x in bells}
+                result[counts] = [1, z, int(len(xs) == 1), x * (len(xs) == 1)]
+        return result
+
+    @staticmethod
+    def outcome(counts) -> list[int]:
+        """
+        The four bits of the photon counts of the eight detectors.
+
+        >>> BoostedFusionTypeII.outcome([1, 1, 0, 0, 1, 1, 0, 0])
+        [1, 0, 1, 1]
+        >>> BoostedFusionTypeII.outcome([1, 1, 0, 0, 1, 0, 0, 0])  # a loss
+        [0, 0, 0, 0]
+        """
+        return list(BoostedFusionTypeII.table().get(
+            tuple(int(n) for n in counts), [0, 0, 0, 0]))
 
 
 BS = BBS(0)
