@@ -5,7 +5,7 @@
 > 2. Then decision 7(a): split `channel.Diagram` (1,277 lines, 47 public names) by moving bodies into modules by concern (a `fixpoint` module, each converter next to its target), leaving methods as one-line delegates so the API stays; factor the trace-normalisation block repeated in `fix`, `power_fix`, `eigen_fix` into one function.
 > Keep tests passing. Do the work yourself, don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 after each step or when blocked.
 
-- [ ] 4(a): one shared stateful base (photonic/stateful.py) for core.diagram and channel: Diagram methods, Feedback, Feedforward, Functor, Hypergraph; no attribute copying
+- [WIP] @T-01a262af-5916-76f7-aa49-7fe31cc2c911-2026-12-11 01:32 4(a): one shared stateful base (photonic/stateful.py) for core.diagram and channel: Diagram methods, Feedback, Feedforward, Functor, Hypergraph; no attribute copying
 - [ ] 4(i): type the feedback memory M.delay() (arg: dom @ mem.d -> cod @ mem), retype call sites, docs and notebooks
 - [ ] 4(i): remove the failing declarations of waiting, feedback_right, joining, vanishing, delay_feedback on both diagrams; check their cells pass
 - [ ] 7(a): fixpoint module for fix, power_fix, eigen_fix, check_fixpoint, certificate_obstruction, unroll_certificate; one trace-normalisation function
