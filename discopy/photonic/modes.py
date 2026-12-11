@@ -1466,13 +1466,16 @@ class BoostedFusionTypeII(Diagram):
     parity, whether the :math:`XX` parity is known, the parity. On a Bell
     state :math:`|a, a \oplus z\rangle + (-1)^x |\bar a, \bar a \oplus z
     \rangle`, :math:`ZZ = z` is always known and :math:`XX = x` half the time
-    for :math:`z = 0` and always for :math:`z = 1`. Counts that no Bell state
-    gives, e.g. after a loss or from distinguishable photons, read as
-    ``[0, 0, 0, 0]``, an erasure.
+    for :math:`z = 0` and always for :math:`z = 1`. The detectors see photon
+    counts only, and :meth:`outcome` reads them as identical photons would:
+    counts that no Bell state gives, e.g. after a loss, read as
+    ``[0, 0, 0, 0]``, an erasure. Distinguishable photons also give counts
+    that some Bell state gives, which then read as a parity that may be
+    wrong, an unheralded error.
 
     Parameters:
         internal_states : The internal states of the two ancilla photons,
-            identical when ``None``.
+            identical when ``None``; the reading assumes identical photons.
 
     Example
     -------
