@@ -8,6 +8,6 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [ ] state `linear_frobenius_black_white`, `linear_frobenius_white_black` and `par_identity` on `n` wires, as Fig. 9 of the paper and `beta.NPR` do, and reprove their soundness
+- [WIP] @T-19385355-2026-12-11 13:33 state `linear_frobenius_black_white`, `linear_frobenius_white_black` and `par_identity` on `n` wires, as Fig. 9 of the paper and `beta.NPR` do, and reprove their soundness
 - [ ] toumix rules on it: the laws on `n` wires as axioms, or on one wire with the `n`-wire laws derived
 - [ ] changelog fragment, the header of `NPR.lean`
