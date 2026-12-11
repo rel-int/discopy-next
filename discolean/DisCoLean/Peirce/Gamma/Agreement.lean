@@ -189,6 +189,20 @@ theorem eval_reach {n m} (r : S.Rel) (t : Beta.Diagram S.world (n + 1) m) (P : K
   · rintro ⟨v, hr, hp⟩
     exact ⟨rep.iW v, ⟨(rep.rel r w _ v).2 hr, (rep.world _).2 ⟨v, rfl⟩⟩, (ht v).2 hp⟩
 
+/-- A bubble reads as it does at the world, when the diagram inside does at
+every world. -/
+theorem eval_bubble {n m} (c : Colour) (r : S.Rel) (d : Diagram S n m) (w : K.W)
+    (xs ys : List K.D) (hx : xs.length = S.agents r + n)
+    (ih : ∀ v, M.eval d.translate ((xs.drop (S.agents r)).map rep.iD ++ [rep.iW v])
+      (ys.map rep.iD) ↔ K.eval d v (xs.drop (S.agents r)) ys) :
+    M.eval (Diagram.bubble c r d).translate (xs.map rep.iD ++ [rep.iW w]) (ys.map rep.iD)
+      ↔ K.eval (.bubble c r d) w xs ys := by
+  have h := rep.eval_reach r d.translate.neg (fun v => ¬ K.eval d v (xs.drop (S.agents r)) ys)
+    w xs (ys.map rep.iD) hx fun v => (Beta.Model.eval_neg _ _ _).trans (not_congr (ih v))
+  cases c
+  · exact (Beta.Model.eval_neg _ _ _).trans ((not_congr h).trans (by simp [Kripke.eval, Colour.paint]))
+  · exact h.trans (by simp [Kripke.eval, Colour.paint])
+
 /-- **The agreement**: the translation of a diagram reads in a model of beta,
 on individuals and a world, as the diagram does at that world in the Kripke
 model it represents. -/
@@ -221,15 +235,17 @@ theorem eval_translate {n m} (d : Diagram S n m) (w : K.W) (xs ys : List K.D)
         ((Beta.Model.eval_neg _ _ _).trans (not_congr h2)))).trans ?_)
       simp only [Kripke.eval]
       tauto
-  | @possibility n m r d ih =>
-    have hd : (xs.drop (S.agents r)).length = n := by simp; omega
-    exact rep.eval_reach r _ _ w xs _ hx fun v => ih v _ ys hd hy
-  | @necessity n m r d ih =>
-    have hd : (xs.drop (S.agents r)).length = n := by simp; omega
-    refine (Beta.Model.eval_neg _ _ _).trans ((not_congr (rep.eval_reach r _
-      (fun v => ¬ K.eval d v (xs.drop (S.agents r)) ys) w xs _ hx
-      fun v => (Beta.Model.eval_neg _ _ _).trans (not_congr (ih v _ ys hd hy)))).trans ?_)
-    simp [Kripke.eval]
+  | @bubble n m c r d ih =>
+    exact rep.eval_bubble c r d w xs ys hx fun v => ih v _ ys (by simp; omega) hy
+  | @bubbleOp n m c r d ih =>
+    have key := rep.eval_bubble .white r d w ys xs hy fun v => ih v _ xs (by simp; omega) hx
+    have hb := Beta.Model.eval_bend (M := M) (n := m) (k := S.agents r + n)
+      (reach r d.translate.neg).neg.op (xs.map rep.iD) (rep.iW w) (ys.map rep.iD)
+      (by simpa using hx) (by simpa using hy)
+    rw [Beta.Model.eval_op] at hb
+    cases c
+    · exact hb.trans key
+    · exact (Beta.Model.eval_neg _ _ _).trans (not_congr (hb.trans key))
 
 end Represents
 

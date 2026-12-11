@@ -5,20 +5,28 @@ import DisCoLean.Peirce.Beta.Model
 
 The diagrams of `discopy.peirce.gamma`: those of beta, `Beta.Diagram`, with
 a bubble for each modality. A signature has the boxes of beta and a type of
-accessibility relations, each with a number of agents, e.g. `Bel` and `Des`
-of one agent and `Nec` of none in the Python. An agent is a wire like any
-other, which can be named, shared, quantified and cut: a bubble around a
-diagram from `n` wires to `m` goes from the agents and those `n` wires to
-`m`. `necessity r d` is the bubble that holds of agents at a world when `d`
-holds at every world `r` reaches from the world and the agents, `Bel(d)`,
-`Des(d)` and `Nec(d)` in the Python, and `possibility r d` the one that holds
-when `d` holds at some, `Pos(d)`.
+accessibility relations, each with a number of agents, e.g. `Believe` and
+`Desire` of one agent and `Necessary` of none in the Python. An agent is a
+wire like any other, which can be named, shared, quantified and cut: a bubble
+around a diagram from `n` wires to `m` goes from the agents and those `n`
+wires to `m`.
+
+A bubble is a box of NPR, as `gamma.Modality` is a `Box` in the Python: it is
+white or black, and it has a mirror image. `bubble .white r d` holds of
+agents at a world when `d` holds at every world `r` reaches from the world
+and the agents, `Believe(d)`, `Desire(d)` and `Necessary(d)` in the Python,
+and `bubble .black r d` is its cut. So `necessary r d` is the white bubble,
+and `possible r d`, which holds when `d` holds at some world, is the black
+bubble of the cut of `d`, `Possible(d)`. `bubbleOp c r d` is the mirror image
+of `bubble c r d`, from the outputs to the agents and the inputs, the dagger
+of a modality in the Python.
 
 The generators of beta are a type of their own, `Gen`, so that a definition
 by cases on a diagram has one case for them all. As in `Beta.Diagram`, the
-cuts are left out: `neg`, the photographic negative, is the cut. It exchanges
-the two bubbles, so that possibility is the cut of the necessity of the cut,
-`possibility_duality` in the Python, by definition: `neg_necessity_neg`.
+cuts are left out: `neg`, the photographic negative, is the cut. It swaps the
+colour of a bubble and leaves the diagram inside as it is, so that possibility
+is the cut of the necessity of the cut, `possibility_duality` in the Python,
+by definition.
 
 The Python is that of rel-int/discopy-next#1123, which is not on `main` yet:
 the files of `Gamma/` follow it and name what they model in it.
@@ -61,38 +69,51 @@ def Gen.toBeta {S : Signature} : {n m : ℕ} → Gen S n m → Beta.Diagram S.to
 
 /-- The diagrams of gamma from `n` wires to `m`: the generators of beta, each
 white or black, composed and tensored in white or in black, and the bubbles of
-necessity and possibility of each accessibility relation, from its agents and
-the inputs of the diagram inside. -/
+each accessibility relation, white or black, from its agents and the inputs of
+the diagram inside, with their mirror images. -/
 inductive Diagram (S : Signature) : ℕ → ℕ → Type
   | gen {n m} (c : Colour) : Gen S n m → Diagram S n m
   | comp {n m k} (c : Colour) : Diagram S n m → Diagram S m k → Diagram S n k
   | tensor {n m n' m'} (c : Colour) :
       Diagram S n m → Diagram S n' m' → Diagram S (n + n') (m + m')
-  | necessity {n m} (r : S.Rel) : Diagram S n m → Diagram S (S.agents r + n) m
-  | possibility {n m} (r : S.Rel) : Diagram S n m → Diagram S (S.agents r + n) m
+  | bubble {n m} (c : Colour) (r : S.Rel) : Diagram S n m → Diagram S (S.agents r + n) m
+  | bubbleOp {n m} (c : Colour) (r : S.Rel) : Diagram S n m → Diagram S m (S.agents r + n)
 
 namespace Diagram
 
 variable {S : Signature}
 
-/-- The photographic negative, the cut `~d`: every colour swapped, and
-necessity and possibility exchanged. -/
+/-- The photographic negative, the cut `~d`: every colour swapped, that of a
+bubble too, with the diagram inside left as it is. -/
 def neg : {n m : ℕ} → Diagram S n m → Diagram S n m
   | _, _, gen c g => gen c.swap g
   | _, _, comp c d e => comp c.swap d.neg e.neg
   | _, _, tensor c d e => tensor c.swap d.neg e.neg
-  | _, _, necessity r d => possibility r d.neg
-  | _, _, possibility r d => necessity r d.neg
+  | _, _, bubble c r d => bubble c.swap r d
+  | _, _, bubbleOp c r d => bubbleOp c.swap r d
 
 /-- The double cut is no cut. -/
 @[simp] theorem neg_neg {n m} (d : Diagram S n m) : d.neg.neg = d := by
   induction d <;> simp_all [neg]
 
+/-- Necessity, the white bubble: `d` at every world the relation reaches. -/
+abbrev necessary {n m} (r : S.Rel) (d : Diagram S n m) : Diagram S (S.agents r + n) m :=
+  bubble .white r d
+
+/-- Possibility, the black bubble of the cut: `d` at some world the relation
+reaches. -/
+abbrev possible {n m} (r : S.Rel) (d : Diagram S n m) : Diagram S (S.agents r + n) m :=
+  bubble .black r d.neg
+
 /-- Possibility is the cut of the necessity of the cut,
 `gamma.Model.possibility_duality`, here an identity of diagrams. -/
-theorem neg_necessity_neg {n m} (r : S.Rel) (d : Diagram S n m) :
-    (necessity r d.neg).neg = possibility r d := by
-  simp [neg]
+theorem neg_necessary_neg {n m} (r : S.Rel) (d : Diagram S n m) :
+    (necessary r d.neg).neg = possible r d := rfl
+
+/-- Necessity is the cut of the possibility of the cut. -/
+theorem neg_possible_neg {n m} (r : S.Rel) (d : Diagram S n m) :
+    (possible r d.neg).neg = necessary r d := by
+  simp [neg, Colour.swap]
 
 /-- A diagram of beta is a diagram of gamma, with no bubble. -/
 def ofBeta : {n m : ℕ} → Beta.Diagram S.toSignature n m → Diagram S n m
@@ -112,6 +133,27 @@ def ofBeta : {n m : ℕ} → Beta.Diagram S.toSignature n m → Diagram S n m
 theorem ofBeta_neg {n m} (d : Beta.Diagram S.toSignature n m) :
     ofBeta d.neg = (ofBeta d).neg := by
   induction d <;> simp_all [ofBeta, neg, Beta.Diagram.neg]
+
+/-- A diagram on wires of equal numbers. -/
+def cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) : Diagram S n' m' :=
+  h ▸ h' ▸ d
+
+@[simp] theorem cast_rfl {n m} (d : Diagram S n m) : d.cast rfl rfl = d := rfl
+
+theorem neg_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) :
+    (d.cast h h').neg = d.neg.cast h h' := by
+  subst h; subst h'; rfl
+
+/-- The identity of `n` wires. -/
+abbrev ids (n : ℕ) : Diagram S n n := ofBeta (.ids .white n)
+
+/-- The true predicate of `n` wires, their discards. -/
+abbrev top (n : ℕ) : Diagram S n 0 := ofBeta (.discards .white n)
+
+/-- The conjunction of two relations, `d & e`: copy, both, merge. -/
+def conj {n m} (d e : Diagram S n m) : Diagram S n m :=
+  .comp .white (.comp .white (.ofBeta (.copies .white n)) (.tensor .white d e))
+    (.ofBeta (.merges .white m))
 
 end Diagram
 

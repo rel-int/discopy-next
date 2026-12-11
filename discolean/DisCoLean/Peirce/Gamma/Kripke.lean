@@ -10,11 +10,13 @@ model of beta at each world, `Kripke.at`. Both sets may be empty.
 
 A diagram reads as a relation at each world, `Kripke.eval`: a generator and
 the two compositions and tensors as in beta at that world,
-`Beta.Model.eval`, a bubble of necessity as the diagram inside it at every
-world its relation reaches from the world and the agents, its first inputs,
-and one of possibility at some. A cut reads as
-the complement, `eval_neg`, and a diagram of beta as it does in the model of
-its world, `eval_ofBeta`.
+`Beta.Model.eval`, a white bubble as the diagram inside it at every world its
+relation reaches from the world and the agents, its first inputs, a black one
+as the complement, and the mirror image of a bubble as its converse. So
+necessity reads as the diagram inside at every such world, `eval_necessary`,
+and possibility at some, `eval_possible`. A cut reads as the complement,
+`eval_neg`, and a diagram of beta as it does in the model of its world,
+`eval_ofBeta`.
 
 The domain is constant, so the Barcan formula and its converse hold: a bubble
 of necessity goes through a universal quantifier, the black discard, both
@@ -53,10 +55,10 @@ def eval : {n m : ℕ} → Diagram S n m → K.W → List K.D → List K.D → P
       eval d w (xs.take n) (ys.take m) ∧ eval e w (xs.drop n) (ys.drop m)
   | _, _, .tensor (n := n) (m := m) .black d e, w, xs, ys =>
       eval d w (xs.take n) (ys.take m) ∨ eval e w (xs.drop n) (ys.drop m)
-  | _, _, .necessity r d, w, xs, ys =>
-      ∀ v, K.R r w (xs.take (S.agents r)) v → eval d v (xs.drop (S.agents r)) ys
-  | _, _, .possibility r d, w, xs, ys =>
-      ∃ v, K.R r w (xs.take (S.agents r)) v ∧ eval d v (xs.drop (S.agents r)) ys
+  | _, _, .bubble c r d, w, xs, ys =>
+      c.paint (∀ v, K.R r w (xs.take (S.agents r)) v → eval d v (xs.drop (S.agents r)) ys)
+  | _, _, .bubbleOp c r d, w, ys, xs =>
+      c.paint (∀ v, K.R r w (xs.take (S.agents r)) v → eval d v (xs.drop (S.agents r)) ys)
 
 variable {K}
 
@@ -72,8 +74,22 @@ theorem eval_neg {n m} (d : Diagram S n m) (w : K.W) (xs ys : List K.D) :
   | tensor c d e ihd ihe =>
     cases c <;> simp only [Diagram.neg, eval, Colour.swap, ihd, ihe, not_or,
       not_and_or]
-  | necessity r d ih => simp [Diagram.neg, eval, ih]
-  | possibility r d ih => simp [Diagram.neg, eval, ih]
+  | bubble c r d | bubbleOp c r d =>
+    cases c <;> simp [Diagram.neg, eval, Colour.swap, Colour.paint]
+
+/-- Necessity reads as the diagram inside at every world the relation reaches
+from the world and the agents, the first inputs. -/
+theorem eval_necessary {n m} (r : S.Rel) (d : Diagram S n m) (w : K.W) (xs ys : List K.D) :
+    K.eval (.necessary r d) w xs ys
+      ↔ ∀ v, K.R r w (xs.take (S.agents r)) v → K.eval d v (xs.drop (S.agents r)) ys :=
+  Iff.rfl
+
+/-- Possibility reads as the diagram inside at some world the relation
+reaches from the world and the agents. -/
+theorem eval_possible {n m} (r : S.Rel) (d : Diagram S n m) (w : K.W) (xs ys : List K.D) :
+    K.eval (.possible r d) w xs ys
+      ↔ ∃ v, K.R r w (xs.take (S.agents r)) v ∧ K.eval d v (xs.drop (S.agents r)) ys := by
+  simp [eval, Colour.paint, eval_neg]
 
 /-- A diagram of beta reads at a world as it does in the model of beta
 there. -/
@@ -85,6 +101,26 @@ theorem eval_ofBeta {n m} (d : Beta.Diagram S.toSignature n m) (w : K.W)
   | tensor c d e ihd ihe =>
     cases c <;> simp only [Diagram.ofBeta, eval, Beta.Model.eval, ihd, ihe]
   | _ => rfl
+
+theorem eval_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) (w : K.W)
+    (xs ys : List K.D) : K.eval (d.cast h h') w xs ys = K.eval d w xs ys := by
+  subst h; subst h'; rfl
+
+/-- A conjunction reads as both relations. -/
+theorem eval_conj {n m} (d e : Diagram S n m) (w : K.W)
+    (xs ys : List K.D) (hx : xs.length = n) (hy : ys.length = m) :
+    K.eval (d.conj e) w xs ys ↔ K.eval d w xs ys ∧ K.eval e w xs ys := by
+  simp only [Diagram.conj, Kripke.eval, Kripke.eval_ofBeta, (Beta.Model.isFun_copies n).2,
+    Beta.Model.eval_merges]
+  constructor
+  · rintro ⟨_, -, ⟨_, -, ⟨-, rfl⟩, hd, he⟩, -, rfl⟩
+    rw [List.take_left' hx, List.take_left' hy] at hd
+    rw [List.drop_left' hx, List.drop_left' hy] at he
+    exact ⟨hd, he⟩
+  · rintro ⟨hd, he⟩
+    exact ⟨ys ++ ys, by simp [hy], ⟨xs ++ xs, by simp [hx], ⟨hx, rfl⟩,
+      by rwa [List.take_left' hx, List.take_left' hy],
+      by rwa [List.drop_left' hx, List.drop_left' hy]⟩, hy, rfl⟩
 
 end Kripke
 
@@ -100,10 +136,10 @@ def Entails {S : Signature} {n m} (d e : Diagram S n m) : Prop :=
 the same at every world, so a bubble of necessity goes through the universal
 quantifier, the black composition with the black discard. -/
 theorem barcan {S : Signature} {n} (r : S.Rel) (d : Diagram S n 1) :
-    Diagram.comp .black (.necessity r d) (.gen .black .discard)
-        ⊨ .necessity r (.comp .black d (.gen .black .discard))
-      ∧ Diagram.necessity r (.comp .black d (.gen .black .discard))
-        ⊨ .comp .black (.necessity r d) (.gen .black .discard) :=
+    Diagram.comp .black (.necessary r d) (.gen .black .discard)
+        ⊨ .necessary r (.comp .black d (.gen .black .discard))
+      ∧ Diagram.necessary r (.comp .black d (.gen .black .discard))
+        ⊨ .comp .black (.necessary r d) (.gen .black .discard) :=
   ⟨fun _ _ _ _ _ _ h v hv ys hy => (h ys hy).imp_left fun h => h v hv,
     fun K w xs zs _ _ h ys hy => by
       by_cases hz : K.eval (.gen .black .discard) w ys zs
