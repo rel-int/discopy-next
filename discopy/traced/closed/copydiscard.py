@@ -51,22 +51,50 @@ from discopy.utils import export
 
 
 class Wire(feedback.closed.copydiscard.Wire, symmetric.Wire):
-    """ A traced closed copy-discard object, its own delay. """
+    """
+    A traced closed copy-discard object, its own delay.
+
+    Example
+    -------
+    >>> x = Wire("x")
+    >>> assert x.delay() == x
+    """
 
 
 @category
 class Ty(feedback.closed.copydiscard.Ty, copydiscard.Ty, symmetric.Ty):
-    """ A traced closed copy-discard type, its own delay. """
+    """
+    A traced closed copy-discard type, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x")
+    >>> assert x.delay() == x
+    """
     Atom = Wire
 
 
 class Exp(Wire, feedback.closed.copydiscard.Exp, symmetric.Exp):
-    """ An exponential object, its own delay. """
+    """
+    An exponential object, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x") >> Ty("y")
+    >>> assert x.delay() == x
+    """
 
 
 @Ty.extend
 class Product(feedback.closed.copydiscard.Product, Wire):
-    """ The product of a tuple of types, its own delay. """
+    """
+    The product of a tuple of types, its own delay.
+
+    Example
+    -------
+    >>> x = Product(Ty("x"), Ty("y"))
+    >>> assert x.delay() == x
+    """
 
 
 class Unitype(feedback.closed.copydiscard.Unitype, Exp):
@@ -94,6 +122,12 @@ class Diagram(feedback.closed.copydiscard.Diagram, copydiscard.Diagram,
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
 
@@ -101,7 +135,14 @@ class Diagram(feedback.closed.copydiscard.Diagram, copydiscard.Diagram,
 @Diagram.extend
 class Box(feedback.closed.copydiscard.Box, copydiscard.Box, symmetric.Box,
           Diagram):
-    """ A traced closed copy-discard box, its own delay. """
+    """
+    A traced closed copy-discard box, its own delay.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> assert f.delay() == f
+    """
 
 
 class Untimed:
@@ -119,22 +160,50 @@ class Untimed:
 
 @Diagram.extend
 class Eval(Untimed, feedback.closed.copydiscard.Eval, Box):
-    """ The evaluation of an exponential type, its own delay. """
+    """
+    The evaluation of an exponential type, its own delay.
+
+    Example
+    -------
+    >>> f = Eval(Ty("x") >> Ty("y"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Curry(Untimed, feedback.closed.copydiscard.Curry, Box):
-    """ The currying of a diagram, its own delay. """
+    """
+    The currying of a diagram, its own delay.
+
+    Example
+    -------
+    >>> f = Curry(Box("f", Ty("x") @ Ty("y"), Ty("x")))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Pack(Untimed, feedback.closed.copydiscard.Pack, Box):
-    """ The packing of a product type, its own delay. """
+    """
+    The packing of a product type, its own delay.
+
+    Example
+    -------
+    >>> f = Pack(Ty("x") * Ty("y"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Unpack(Untimed, feedback.closed.copydiscard.Unpack, Box):
-    """ The unpacking of a product type, its own delay. """
+    """
+    The unpacking of a product type, its own delay.
+
+    Example
+    -------
+    >>> f = Unpack(Ty("x") * Ty("y"))
+    >>> assert f.delay() == f
+    """
 
 
 CMap = cmap.CMap[Diagram]

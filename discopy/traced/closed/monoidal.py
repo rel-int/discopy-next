@@ -46,27 +46,64 @@ from discopy.utils import export
 
 
 class Wire(feedback.closed.monoidal.Wire, traced.Wire):
-    """ A traced closed object, its own delay. """
+    """
+    A traced closed object, its own delay.
+
+    Example
+    -------
+    >>> x = Wire("x")
+    >>> assert x.delay() == x
+    """
 
 
 @category
 class Ty(feedback.closed.monoidal.Ty, traced.Ty):
-    """ A traced closed type, its own delay. """
+    """
+    A traced closed type, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x")
+    >>> assert x.delay() == x
+    """
     Atom = Wire
 
 
 class Exp(Wire, feedback.closed.monoidal.Exp):
-    """ An exponential object, its own delay. """
+    """
+    An exponential object, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x") >> Ty("y")
+    >>> assert x.delay() == x
+    """
 
 
 @Ty.extend
 class Over(Exp, feedback.closed.monoidal.Over):
-    """ An exponent over a base, called with ``<<``. """
+    """
+    An exponent over a base, called with ``<<``.
+
+    Example
+    -------
+    >>> x = Ty("x") << Ty("y")
+    >>> assert isinstance(x.inside[0], Over)
+    >>> assert x.delay() == x
+    """
 
 
 @Ty.extend
 class Under(Exp, feedback.closed.monoidal.Under):
-    """ A base under an exponent, called with ``>>``. """
+    """
+    A base under an exponent, called with ``>>``.
+
+    Example
+    -------
+    >>> x = Ty("x") >> Ty("y")
+    >>> assert isinstance(x.inside[0], Under)
+    >>> assert x.delay() == x
+    """
 
 
 @category
@@ -79,6 +116,12 @@ class Diagram(feedback.closed.monoidal.Diagram, traced.Diagram):
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
     Layer = traced.Layer
@@ -86,12 +129,26 @@ class Diagram(feedback.closed.monoidal.Diagram, traced.Diagram):
 
 @Diagram.extend
 class Box(feedback.closed.monoidal.Box, traced.Box, Diagram):
-    """ A traced closed box, its own delay. """
+    """
+    A traced closed box, its own delay.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Eval:
-    """ The evaluation of an exponential type, its own delay. """
+    """
+    The evaluation of an exponential type, its own delay.
+
+    Example
+    -------
+    >>> f = Eval(Ty("x") >> Ty("y"))
+    >>> assert f.delay() == f
+    """
     def delay(self, n_steps=1):
         """ An evaluation, its own delay. """
         return self
@@ -99,7 +156,14 @@ class Eval:
 
 @Diagram.extend
 class Curry:
-    """ The currying of a traced closed diagram, its own delay. """
+    """
+    The currying of a traced closed diagram, its own delay.
+
+    Example
+    -------
+    >>> f = Curry(Box("f", Ty("x") @ Ty("y"), Ty("x")))
+    >>> assert f.delay() == f
+    """
     delay = Eval.delay
 
 

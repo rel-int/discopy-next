@@ -44,8 +44,15 @@ from discopy.utils import export
 
 
 class Layer(feedback.symmetric.Layer, balanced.Layer):
-    """ A symmetric traced layer is a symmetric feedback layer, its own
-    delay. """
+    """
+    A symmetric traced layer is a symmetric feedback layer, its own
+    delay.
+
+    Example
+    -------
+    >>> layer = Layer(Ty(), Box("f", Ty("x"), Ty("x")), Ty())
+    >>> assert layer.delay() == layer
+    """
 
 
 @category
@@ -59,6 +66,12 @@ class Diagram(feedback.symmetric.Diagram, balanced.Diagram):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     Layer = Layer
     wait_swap = SymmetricFeedbackCategory.wait_swap.modulo(

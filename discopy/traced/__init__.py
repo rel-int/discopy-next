@@ -86,7 +86,14 @@ class Wire(feedback.Wire):
 
 @category
 class Ty(feedback.Ty):
-    """ A traced type is a feedback type, its own delay. """
+    """
+    A traced type is a feedback type, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x")
+    >>> assert x.delay() == x
+    """
     Atom = Wire
 
     def delay(self, n_steps=1) -> Ty:
@@ -95,7 +102,14 @@ class Ty(feedback.Ty):
 
 
 class Layer(feedback.Layer):
-    """ A traced layer is a feedback layer, its own delay. """
+    """
+    A traced layer is a feedback layer, its own delay.
+
+    Example
+    -------
+    >>> layer = Layer(Ty(), Box("f", Ty("x"), Ty("x")), Ty())
+    >>> assert layer.delay() == layer
+    """
     def delay(self, n_steps=1) -> Layer:
         """ A traced layer, its own delay. """
         return self
@@ -111,6 +125,12 @@ class Diagram(feedback.Diagram):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
     Layer = Layer
