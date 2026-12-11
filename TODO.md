@@ -8,7 +8,7 @@
 
 - [x] Library: boosted type-II fusion (Grice, q = 3/4) as a discopy.photonic.modes channel, with a doctest, in its own commit
 - [x] Notebook fbqc-protocol.md: the levels from the three architectures down to one boosted fusion with its error channels, each from the one above by a functor or unrolling, drawn
-- [ ] Controller: a stateful ZX diagram on bit wires (feedback on bits) setting fusion bases, corrections and release, the decoder a black box on bits
+- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 14:01 Controller: a stateful ZX diagram on bit wires (feedback on bits) setting fusion bases, corrections and release, the decoder a black box on bits
 - [ ] Check the one-diagram version reproduces the numbers memory.md computes, and the 0bceadb boosted-fusion rates
 - [ ] Wire the notebook into the docs and the changelog fragment
 - [ ] Publish the artifact FBQC protocol diagrams with the drawings embedded
