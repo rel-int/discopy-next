@@ -19,3 +19,4 @@ import DisCoLean.ZW.Closure
 import DisCoLean.ZW.Additive
 import DisCoLean.ZW.Tensor
 import DisCoLean.ZW.States
+import DisCoLean.ZW.Cap

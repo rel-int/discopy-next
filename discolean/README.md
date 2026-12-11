@@ -120,7 +120,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | every controlled state is `Additive` on the legs of `w` (`Ctrl.additive`): `w` itself is (`pairW`), from `unx`, `nat^m_w` and `copyW` |
 | [`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean) | the tensor of two controlled states is one (`Ctrl.tensor`), so the states in normal form are closed under a generator that is one of them (`closedUnder_of_St`) |
 | [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) | the cup, `w₂`, `w₃` and `z₃` are states in normal form, so the states in normal form are closed under each at any position |
-| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, `axiom`s there: the closures under the cap and the crossing |
+| [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) | the cap is a negation, `m`, a negation and the counit of `w` (`cap_eq`), each going through the first node of a state in normal form, so the states in normal form are closed under a cap at any position |
+| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, an `axiom` there: the closure under the crossing |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
@@ -397,9 +398,11 @@ two diagrams have the same matrix exactly when they have the same normal form
   under the swap and under a label, and
   [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) under the cup, `w₂`,
   `w₃` and `z₃`, from the tensor of two states in normal form
-  ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)). The two other
-  closures, under the cap and the crossing, are not proved:
-  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes them as `axiom`s
+  ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)), and
+  [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) under the cap, which is a
+  negation, `m`, a negation and the counit of `w`. The last closure, under the
+  crossing, is not proved:
+  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes it as an `axiom`
   and derives the theorem. Check the draft with
   `lake env lean ZWCompletenessDraft.lean`; `lake build` does not read it.
 - The rules are the finite ones of Definitions 5.3 to 5.9, not the spider

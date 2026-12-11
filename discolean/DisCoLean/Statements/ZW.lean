@@ -156,4 +156,8 @@ theorem closed_w3 : Hom.ClosedUnder (R := R) .w3 := Hom.closedUnder_w3
 /-- The states in normal form are closed under a `z₃` at any position. -/
 theorem closed_z3 : Hom.ClosedUnder (R := R) .z3 := Hom.closedUnder_z3
 
+/-- The states in normal form are closed under a cap at any position: the
+trace, Lemma 5.24 of the thesis. -/
+theorem closed_cap : Hom.ClosedUnder (R := R) .cap := Hom.closedUnder_cap
+
 end DisCoLean.Statements.ZW
