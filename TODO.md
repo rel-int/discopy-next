@@ -9,6 +9,6 @@
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
 - [x] the left counit of `n` wires, `copies_snd`, and `snd`, the last `m` of `n + m` wires
-- [ ] the conjunction is a meet: `conj_le_left`, `conj_le_right`
+- [WIP] @T-19385355-2026-12-11 09:02 the conjunction is a meet: `conj_le_left`, `conj_le_right`
 - [ ] `n + m` wires are the product of `n` wires and `m`, `copies_fst_snd`
 - [ ] changelog fragment, `discolean/README.md` row, Statements restatement
