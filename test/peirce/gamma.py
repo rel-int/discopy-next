@@ -178,3 +178,4 @@ def test_told_is_its_definition_and_no_box():
                 == expected).all()
         top = M(Told(Diagram.blank(x, x))).array.reshape(agents, -1)
         assert (top.all(axis=1) == t).all()
+        assert (M(~Told(R)).array == ~M(Told(R)).array).all()

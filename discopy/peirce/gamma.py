@@ -365,7 +365,8 @@ def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
             @ D.blank(cast(box.arg.dom), cast(box.arg.cod))
         said = world @ D.spiders(1, 0, cast(box.agent)) @ cast(box.arg.dom)\
             >> Diagram.to_beta(box.arg)
-        return (truthful & said) | (~truthful & ~said)
+        lie = (~truthful).conjunction(~said)
+        return ~(~truthful.conjunction(said)).conjunction(~lie)
     if isinstance(box, Modality):
         access = box.access(world) @ cast(box.arg.dom)
         inside = Diagram.to_beta(box.arg)
