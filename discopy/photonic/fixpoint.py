@@ -144,6 +144,13 @@ def refuse_chi_one(needed: int, max_chi: int) -> None:
     Refuse a compressed contraction at ``max_chi=1`` once a wire of the
     codomain needs dimension ``needed > max_chi``: quimb's compressed QR
     divides by zero there.
+
+    >>> refuse_chi_one(2, max_chi=2)
+    >>> refuse_chi_one(2, max_chi=1)
+    Traceback (most recent call last):
+    ...
+    ValueError: Compressed contraction needs max_chi >= 2 when a wire of \
+the network needs dimension 2 > 1 (pass max_chi=None for exact contraction).
     """
     if max_chi == 1:
         raise ValueError(
