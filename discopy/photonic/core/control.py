@@ -83,6 +83,7 @@ class BitControlledBox(ControlBox):
     -------
     >>> from discopy.photonic.modes import Phase
     >>> from discopy.photonic.core.diagram import mode
+    >>> from discopy.photonic.core.control import PhotonThresholdDetector
     >>> from discopy.photonic.core.zw import Create, ZBox
     >>> action = Phase(0.1).get_kraus()
     >>> default = ZBox(1, 1, lambda x: 1)
