@@ -2744,7 +2744,7 @@ class Rewriter(hypergraph.Rewriter):
         the net has one port, or ``None`` if it stops inside.
 
         Raises:
-            RuntimeError : If the token crosses ``max_steps`` agents.
+            RuntimeError : If the token meets more than ``max_steps`` agents.
 
         Example
         -------
@@ -2763,11 +2763,13 @@ class Rewriter(hypergraph.Rewriter):
         side, i = (0, entry) if entry < n else (1, n + m - 1 - entry)
         end = (None, side, i)
         spider = (self.dom_wires, self.cod_wires)[side][i]
-        for _ in count() if max_steps is None else range(max_steps):
+        for step in count():
             j, side, i = end = self.across(spider, end)
             if j is None:
                 return token if n + m == 1\
                     else Tagged(token, i if side else n + m - 1 - i)
+            if step == max_steps:
+                raise RuntimeError(f"Exceeded {max_steps} execution steps.")
             auxiliary = int(bool(self.boxes[j].is_dagger))
             if side == auxiliary:
                 token = token.push(kind(self.boxes[j]), i)
@@ -2779,7 +2781,6 @@ class Rewriter(hypergraph.Rewriter):
                     return None
                 token, end = popped[1], (j, auxiliary, popped[0])
             spider = self.box_wires[j][end[1]][end[2]]
-        raise RuntimeError(f"Exceeded {max_steps} execution steps.")
 
     def across(self, spider: int, end: tuple) -> tuple:
         """

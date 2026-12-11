@@ -931,6 +931,25 @@ def test_execute_is_Execution(data):
         assert execution.inside(token, entry) == expected
 
 
+def test_execute_counts_the_agents_it_crosses():
+    """
+    A token that crosses ``max_steps`` agents exits, and one that would
+    cross one more is stopped.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    token = Context(levels=[[("δ", 1)]])
+    wire = Rewriter(Net.id(x).to_hypergraph())
+    assert wire.execute(token, max_steps=0) == wire.execute(token)
+    lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
+    for steps, net in enumerate((lam, lam >> app[::-1]), start=1):
+        rewriter = Rewriter(net.to_hypergraph())
+        expected = rewriter.execute(token)
+        assert expected is not None
+        assert rewriter.execute(token, max_steps=steps) == expected
+        with raises(RuntimeError):
+            rewriter.execute(token, max_steps=steps - 1)
+
+
 def level_fans():
     """ The agents of a net typed in elementary affine logic: abstraction
     and application with no level, a fan for each level and the eraser. """
