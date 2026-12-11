@@ -2866,7 +2866,7 @@ class Interaction[category](rewrite.Step):
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchanging` and
-        :class:`~discopy.symmetric.Sliding`, then makes them interact.
+        :class:`~discopy.symmetric.Crossing`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -2890,7 +2890,7 @@ class Interaction[category](rewrite.Step):
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
         Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Sliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -2907,7 +2907,7 @@ class Interaction[category](rewrite.Step):
                 result >>= monoidal.Interchanging.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Sliding.at(diagram, i)
+                result >>= symmetric.Crossing.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:

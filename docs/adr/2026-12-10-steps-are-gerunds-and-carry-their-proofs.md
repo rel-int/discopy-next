@@ -14,7 +14,7 @@ structure in thread
 
 ## Decision
 
-A law is a noun and a step a gerund: the law `braid_naturality` has the step `Sliding`,
+A law is a noun and a step a gerund: the law `braid_naturality` has the step `Crossing`,
 `bifunctoriality` has `Interchanging`, `copy_naturality` has `Copying`, `double_cut` has
 `DoubleCutting`, and a step read backwards is captioned by its opposite, e.g. `Deiterating`.
 

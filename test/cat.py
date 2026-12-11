@@ -809,10 +809,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.{Iterating,Projecting}":
     'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
-    "braided.Sliding":
+    "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "symmetric.Sliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "symmetric.Crossing": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
@@ -939,8 +939,8 @@ BROKEN = {
     "subs": {},
     "tree": {
         "rewrite.{Layer,Step,Inequation,Equation} monoidal.Interchanging "
-        "braided.{Sliding,Unbraid} "
-        "rigid.Unsnake symmetric.Sliding interaction.Interaction "
+        "braided.{Crossing,Unbraid} "
+        "rigid.Unsnake symmetric.Crossing interaction.Interaction "
         "peirce.alpha.{DoubleCutting,Erasing,Inserting,Iterating} "
         "peirce.beta.{Extending,Iterating,Copying,Deleting,Projecting}":
         "a rewrite has no tree yet, see next#856",

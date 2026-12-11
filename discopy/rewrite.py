@@ -12,7 +12,7 @@ The objects of the category :class:`Rewrite` are diagrams and its arrows are
 sequences of :class:`Layer`, each a diagram with holes, its ``context``,
 where every hole is filled by a :class:`Step`, a generating 2-cell, e.g. an
 :class:`~discopy.monoidal.Interchanging` or a
-:class:`~discopy.braided.Sliding` of a box through a braid. Each step
+:class:`~discopy.braided.Crossing` of a box through a braid. Each step
 of a layer happens at once, so that a rewrite can rewrite in parallel.
 
 Rewrites form a sesquicategory :cite:p:`Street96`: they compose vertically
@@ -421,7 +421,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     of the hierarchy has its own, its :attr:`Diagram.Rewrite
     <discopy.monoidal.Diagram.Rewrite>`, with the steps of its
     axioms, e.g. :class:`~discopy.monoidal.Interchanging` from
-    :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Sliding` from
+    :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Crossing` from
     :mod:`~discopy.braided` up.
 
     Parameters:
@@ -751,7 +751,7 @@ class Step[category](cat.Box, Rewrite):
     A step is drawn by :meth:`frame`. Its subclasses are the steps the axioms
     give, each in the module of its axiom with its own frames, e.g.
     :class:`~discopy.monoidal.Interchanging` and
-    :class:`~discopy.braided.Sliding`, and a user's own 2-cells. Such a
+    :class:`~discopy.braided.Crossing`, and a user's own 2-cells. Such a
     subclass takes the category from its arguments, see :meth:`category_of`.
 
     Parameters:

@@ -76,7 +76,7 @@ def test_slide_needs_a_wire():
     f = Box("f", Ty("X"), Ty("X"))
     for left in (True, False):
         with raises(AxiomError):
-            Sliding.at(f, 0, left=left)
+            Crossing.at(f, 0, left=left)
 
 
 def test_BraidWord_against_the_Artin_action():

@@ -1440,7 +1440,7 @@ def test_slide_a_state_or_an_effect_through_a_braid():
                 braided.Box("e", x, braided.Ty())):
         for left in (True, False):
             for down in (True, False):
-                step = braided.Sliding(box, z, left=left, down=down)
+                step = braided.Crossing(box, z, left=left, down=down)
                 a, b = step.dom.to_drawing(), step.cod.to_drawing()
                 assert a.slide(b, 0) == a and a.slide(b, 1) == b
                 middle = a.slide(b, .5)
@@ -1451,7 +1451,7 @@ def test_slide_a_state_or_an_effect_through_a_braid():
                            for node, p in middle.positions.items()
                            if node.data.get("j") not in (None, j))
     u, v = braided.Ty("u"), braided.Ty("v")
-    step = braided.Sliding(braided.Box("s", braided.Ty(), x), z)
+    step = braided.Crossing(braided.Box("s", braided.Ty(), x), z)
     loop = braided.Braid(u, v) >> braided.Braid(u, v)[::-1]
     a, b = (step.dom @ loop).to_drawing(), (step.cod @ u @ v).to_drawing()
     with raises(ValueError):

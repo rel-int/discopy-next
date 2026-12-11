@@ -843,7 +843,7 @@ class Copying(Inference):
     """
     The copying of a relation: from ``d`` then copy to copy then ``d`` on
     each copy, the instance of :meth:`Diagram.copy_naturality`, as
-    :class:`~discopy.braided.Sliding` is that of ``braid_naturality``.
+    :class:`~discopy.braided.Crossing` is that of ``braid_naturality``.
 
     Parameters:
         diagram : The relation ``d`` to copy.
