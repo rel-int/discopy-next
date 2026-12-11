@@ -10,4 +10,4 @@
 
 - [x] tuple and ren: the tuple of maps to one wire and the renaming of the variables of a context, maps with the projections one expects
 - [x] renamings compose; fst, snd, a pair of renamings, the identity and the copy are renamings
-- [ ] restate in Statements/Peirce.lean, README row, changelog fragment
+- [WIP] @T-19385355-2026-12-11 17:14 restate in Statements/Peirce.lean, README row, changelog fragment
