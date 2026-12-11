@@ -1166,7 +1166,7 @@ class Hypergraph[category](
             for offset in self.offsets) + n * (None, )
         return type(self)(
             dom, cod, boxes, (dom_wires, box_wires, cod_wires),
-            spider_types, offsets)
+            spider_types, offsets, self.phases)
 
     def trace(self, n=1, left=False):
         """
