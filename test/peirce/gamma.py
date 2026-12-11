@@ -179,3 +179,19 @@ def test_told_is_its_definition_and_no_box():
         top = M(Told(Diagram.blank(x, x))).array.reshape(agents, -1)
         assert (top.all(axis=1) == t).all()
         assert (M(~Told(R)).array == ~M(Told(R)).array).all()
+
+
+def test_told_twice_cancels_out():
+    """
+    A speaker telling what it tells cancels out, as a double cut does: a
+    consequence of the veracity laws, checked here rather than in the
+    property matrix, whose largest models make it take minutes.
+    """
+    twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
+        >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
+    rng = np.random.default_rng(0)
+    for worlds, agents in product((1, 2), (1, 2)):
+        r = rng.random((worlds, 2, 2)) < .5
+        t = rng.random((worlds, agents)) < .5
+        M = Model(ob={"W": worlds, "A": agents, "x": 2}, ar={"a": r, "T": t})
+        assert M(twice >> Told(Told(a))) == M(content)

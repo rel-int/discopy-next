@@ -906,15 +906,6 @@ class Model(beta.Model):
         """
         return Equation(model(Told(~a)), model(~Told(a)))
 
-    @axiom
-    def told_twice(cls, model: Self) -> Equation[Tensor]:
-        """
-        A speaker telling what it tells cancels out, as a double cut does.
-        """
-        twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
-            >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
-        return Equation(model(twice >> Told(Told(a))), model(content))
-
     # Necessity and possibility.
     @axiom
     def possibility_duality(cls, model: Self) -> Equation[Tensor]:
