@@ -943,15 +943,22 @@ class Tree:
             depth[id(tree)], end = level, start
             for child in tree.children:
                 end = place(child, end, level + 1)
-            xs[id(tree)] = sum(xs[id(child)] for child in tree.children) / len(
+            xs[id(tree)] = sum(xs[id(child)] + shifts[id(child)]
+                               for child in tree.children) / len(
                 tree.children) if tree.children else start
             half = (max(text_width(line, fontsize)
                         for line in tree.label.split("\n")) + .3) / 2
-            shift = max(0., start + half - xs[id(tree)])
-            for node in walk(tree):
-                xs[id(node)] += shift
-            return max(end + shift, xs[id(tree)] + half)
+            shifts[id(tree)] = max(0., start + half - xs[id(tree)])
+            return max(end, xs[id(tree)] + half) + shifts[id(tree)]
+
+        def settle(tree, shift=0.):
+            shift += shifts[id(tree)]
+            xs[id(tree)] += shift
+            for child in tree.children:
+                settle(child, shift)
+        shifts: dict[int, float] = {}
         total = place(self)
+        settle(self)
         levels = max(depth.values()) + 1
         with matplotlib_context():
             figure, axis = plt.subplots(figsize=(total, levels * height))
