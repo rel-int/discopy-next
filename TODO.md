@@ -2,6 +2,6 @@
 >
 > Your task, decision 10(a): make `photonic.interaction.CMap` become `discopy.cmap.CMap[channel.Diagram]`, with `protocol`, `unroll`, `fix`, instead of its own class and `Box`. File: `interaction.py`. Keep tests passing. Do the work yourself, don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 when done or blocked.
 
-- [ ] photonic.interaction.CMap subclasses cmap.CMap[channel.Diagram] with protocol, unroll and fix; interaction.Box removed
+- [WIP] @T-01a262af-2026-12-11 01:52 photonic.interaction.CMap subclasses cmap.CMap[channel.Diagram] with protocol, unroll and fix; interaction.Box removed
 - [ ] port contextuality.MessagePassingScenario, its tests and notebook to the new CMap
 - [ ] changelog fragment
