@@ -984,7 +984,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         frame keeps its height and its centre. A frame replaces the parts of
         the one before, which it empties, since manim's renderer draws the
         parts a mobject had when the animation began. The animation can
-        also be played in a scene of one's own, with ``self.play``.
+        also be played in a scene of one's own, with ``self.play``, whose
+        background should then be ``background_color``, which the frames
+        are drawn for, or pass ``background_color=None`` to draw them for
+        manim's.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
