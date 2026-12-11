@@ -5,9 +5,10 @@ it without contracting a tensor network.
 :meth:`~discopy.photonic.channel.Diagram.eval` contracts the tensor network of
 a :class:`~discopy.photonic.channel.Diagram`, its Kraus map when it is pure and
 its doubled diagram otherwise, with the ``contractor`` of
-:meth:`discopy.tensor.Diagram.eval`, Quimb by default. A backend evaluates a
-linear optical diagram from its :class:`~discopy.photonic.core.path.Matrix`
-instead: :class:`PermanentBackend` by permanents, and
+:meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`, Quimb by default.
+A backend evaluates a linear optical diagram from its
+:class:`~discopy.photonic.core.path.Matrix` instead:
+:class:`PermanentBackend` by permanents, and
 :class:`~discopy.photonic.perceval.PercevalBackend` by simulation. Either way
 the result is an :class:`EvalResult`, which reads amplitudes, density matrices
 or classical probability distributions off it.

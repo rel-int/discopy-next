@@ -10,7 +10,7 @@ of photonic diagrams as matrices. It enables the
 computation of the amplitudes and probabilities
 of the diagrams by evaluting
 permanents of underlying matrices (either directly
-or via Perceval [FGL+23]_, see :mod:`discopy.photonic.perceval`).
+or via Perceval [FGL+23]_, see :mod:`~discopy.photonic.perceval`).
 The :code:`to_path` method
 of photonic diagrams which belong to the W fragment of the
 :class:`zw` calculus (including :class:`lo` circuits,
@@ -474,7 +474,7 @@ class Matrix(underlying.Matrix):
         as_tensor=False,
     ) -> Probabilities:
         """Computes the Born rule of the amplitudes of the :class:`Matrix`,
-        simulated by :func:`discopy.photonic.perceval.prob` when
+        simulated by :func:`~discopy.photonic.perceval.prob` when
         ``with_perceval``."""
         if with_perceval:
             # pylint: disable-next=import-outside-toplevel  # an extra

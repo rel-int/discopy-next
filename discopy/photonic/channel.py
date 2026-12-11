@@ -1672,7 +1672,7 @@ class Diagram(frobenius.Diagram):
 
         Without a backend, contract the tensor network of the Kraus map of a
         pure diagram, or of the doubled diagram otherwise, with
-        :meth:`discopy.tensor.Diagram.eval`.
+        :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`.
 
         Parameters:
             backend : An optional
@@ -1682,8 +1682,9 @@ class Diagram(frobenius.Diagram):
             contractor : The contractor of the tensor network,
                 :class:`~discopy.matrix.Quimb` by default.
             params : The other parameters of
-                :meth:`discopy.tensor.Diagram.eval`, e.g. ``optimize`` and,
-                for a compressed contraction with Quimb, ``max_bond``.
+                :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`,
+                e.g. ``optimize`` and, for a compressed contraction with
+                Quimb, ``max_bond``.
 
         >>> from discopy.matrix import NumPy
         >>> from discopy.photonic.modes import Create, BS
