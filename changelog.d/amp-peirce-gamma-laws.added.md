@@ -7,4 +7,4 @@ introspection and `desire_belief_possibility`. They are sound for the Kripke
 models that obey the frame, `soundness`, and the exactness of the standard
 translation is kept as a lemma, `entails_iff_translate` in
 `Gamma/Relative.lean`, which replaces `Gamma/Completeness.lean`
-([next#1127](https://github.com/rel-int/discopy-next/pull/1127)).
+([next#1138](https://github.com/rel-int/discopy-next/pull/1138)).
