@@ -386,22 +386,28 @@ class Extensional[T](Equation[T]):
         """
         The graph of a term on the arguments of its domain, where an output
         of type ``object`` that is callable is a function of the untyped
-        universe, compared by its own graph on the values of ``object``, and
-        one that is a tuple by its entries, as the retracts of
-        :mod:`~discopy.karoubi` need.
+        universe, compared by its own graph on the values of ``object``, or
+        by itself when it rejects one of them, e.g. ``len``, and one that is
+        a tuple by its entries, as the retracts of :mod:`~discopy.karoubi`
+        need.
 
         >>> from discopy.python import Function
         >>> curry = Function(lambda x: (x, lambda y: x), object, object)
         >>> assert Extensional(curry, Function(
         ...     lambda x: (x, lambda y: x), object, object))
+        >>> assert Extensional(*2 * [Function(lambda x: len, object, object)])
         """
         def observe(value, typ):
             if typ is not object:
                 return value
             if isinstance(value, tuple):
                 return tuple(observe(entry, object) for entry in value)
-            return tuple(observe(value(x), object) for x in values(object))\
-                if callable(value) else value
+            if not callable(value):
+                return value
+            try:
+                return tuple(observe(value(x), object) for x in values(object))
+            except (TypeError, ValueError):
+                return value
 
         def outputs(args):
             result = term(*args)
