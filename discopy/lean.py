@@ -528,15 +528,15 @@ def operations(cls: type) -> dict[str, str]:
 
 def summary(obj) -> str:
     """
-    The first sentence of a docstring, on one line, its reStructuredText
-    read as Markdown.
+    The first sentence of the first paragraph of a docstring, on one line,
+    its reStructuredText read as Markdown.
 
     >>> print(summary(abc.SpacialCategory))
     A spacial category is a `MonoidalCategory` where scalars slide: a \
 scalar `s : I -> I` on the left of any morphism is the same scalar on its \
 right, see `Selinger10`.
     """
-    doc = " ".join((inspect.getdoc(obj) or "").split())
+    doc = " ".join((inspect.getdoc(obj) or "").split("\n\n")[0].split())
     doc = re.sub(r"`([^`<]*) <([^>]*)>`_", r"[\1](\2)", doc)
     doc = re.sub(r"(:[a-z:]+:)?``?([^`]*)``?", r"`\2`", doc)
     doc = doc.replace("`~", "`").replace("`t:`", "`")
