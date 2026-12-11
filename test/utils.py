@@ -179,12 +179,12 @@ def test_MappingOrCallable():
 
 def test_value_errors_have_messages():
     from discopy import closed, lens, symmetric
-    x, y = closed.markov.Ty("x"), closed.markov.Ty("y")
+    x, y = closed.copydiscard.Ty("x"), closed.copydiscard.Ty("y")
     for function, message in [
             (lambda: rigid.Box("f", "x", "y").curry(2), "split 2"),
-            (lambda: closed.markov.Box("f", x, y).uncurry(), "exponential"),
-            (lambda: closed.markov.Box("f", x, y << x @ x).uncurry(1), "uncurry 1"),
-            (lambda: closed.markov.Box("f", x, y << x).uncurry(-1), "split -1"),
+            (lambda: closed.copydiscard.Box("f", x, y).uncurry(), "exponential"),
+            (lambda: closed.copydiscard.Box("f", x, y << x @ x).uncurry(1), "uncurry 1"),
+            (lambda: closed.copydiscard.Box("f", x, y << x).uncurry(-1), "split -1"),
             (lambda: lens.Symmetric[symmetric.Diagram].permutation(
                 [0, 0], [x, x]), "permutation"),
             (lambda: pushout(2, 3, [1], [0, 1]), "equal length"),
@@ -542,7 +542,8 @@ def test_unbiased_keyword_operand():
 
 
 DETERMINISTIC_HASHES = """
-from discopy import (cat, monoidal, symmetric, markov, comarkov, frobenius,
+from discopy import (cat, monoidal, symmetric, copydiscard, comarkov,
+frobenius,
                      closed, rigid, tensor, matrix, python, testable)
 x, y = monoidal.Ty('x'), monoidal.Ty('y')
 f = monoidal.Box('f', x, y)
@@ -551,11 +552,11 @@ print([hash(value) for value in (
     cat.Ob('x'), g, g + g, g.bubble(data=1), g >> g.dagger(),
     x, monoidal.Wire('x'), f, monoidal.Layer(f), f >> f.dagger(), f.bubble(),
     symmetric.Diagram.permutation((1, 0), symmetric.Ty('x', 'y')),
-    markov.Copy(markov.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
+    copydiscard.Copy(copydiscard.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
     frobenius.Spider(1, 2, frobenius.Ty('x')),
     rigid.Cup(rigid.Ty('x'), rigid.Ty('x').r),
     closed.monoidal.Ty('x') >> closed.monoidal.Ty('y'),
-    closed.markov.Ty('x') >> closed.markov.Ty('y'), matrix.NumPy(),
+    closed.copydiscard.Ty('x') >> closed.copydiscard.Ty('y'), matrix.NumPy(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]).bubble(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2)).bubble(func=abs).bubble(),

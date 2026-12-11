@@ -178,7 +178,7 @@ def test_diagram_to_map_structure_and_errors():
         compact,
         feedback,
         frobenius,
-        markov,
+        copydiscard,
         monoidal,
         pivotal,
         symmetric,
@@ -225,21 +225,21 @@ def test_diagram_to_map_structure_and_errors():
     bbox = balanced.Box("f", bx, by)
     assert bbox.to_map() == balanced.CMap.from_box(bbox)
 
-    cx, cy = map(closed.markov.Ty, "xy")
-    ev = closed.markov.Eval(cy << cx)
-    assert ev.to_map() == closed.markov.CMap.ev(cy, cx)
+    cx, cy = map(closed.copydiscard.Ty, "xy")
+    ev = closed.copydiscard.Eval(cy << cx)
+    assert ev.to_map() == closed.copydiscard.CMap.ev(cy, cx)
     assert ev.to_map().boxes == (ev, )
-    loop = closed.markov.Box("f", cx, cx)
-    assert loop.to_map().trace() == closed.markov.CMap(
-        closed.markov.Ty(), closed.markov.Ty(), (loop, ), (1, 0))
+    loop = closed.copydiscard.Box("f", cx, cx)
+    assert loop.to_map().trace() == closed.copydiscard.CMap(
+        closed.copydiscard.Ty(), closed.copydiscard.Ty(), (loop, ), (1, 0))
 
-    mx = markov.Ty("X")
-    copy = markov.Copy(mx, 2)
-    assert copy.to_map() == markov.CMap.copy(mx, 2)
+    mx = copydiscard.Ty("X")
+    copy = copydiscard.Copy(mx, 2)
+    assert copy.to_map() == copydiscard.CMap.copy(mx, 2)
 
     fx = frobenius.Ty("X")
     spider = frobenius.Spider(1, 2, fx)
-    assert markov.CMap.from_diagram(spider).boxes == (spider, )
+    assert copydiscard.CMap.from_diagram(spider).boxes == (spider, )
     assert spider.to_map() == frobenius.CMap.spiders(1, 2, fx)
 
     x, y = map(compact.Ty, "xy")
@@ -285,7 +285,7 @@ def test_diagram_to_map_structure_and_errors():
     t = monoidal.Box("t", monoidal.Ty(), monoidal.Ty())
     assert monoidal.CMap(
         monoidal.Ty(), monoidal.Ty(), (s, t), ()).to_diagram() == s >> t
-    for module in [closed.markov, feedback, symmetric]:
+    for module in [closed.copydiscard, feedback, symmetric]:
         X = module.Ty("X")
         f = module.Box("f", X, X)
         g = module.Box("g", X, X)
@@ -298,14 +298,14 @@ def test_diagram_to_map_structure_and_errors():
         feedback.CMap.cups(X, X)
     with raises(TypeError, match="Pregroup"):
         feedback.CMap.caps(X, X)
-    x, y = map(closed.markov.Ty, "xy")
-    assert closed.markov.CMap.ev(y, x).boxes == (
-        closed.markov.CMap.category.ev(y, x), )
+    x, y = map(closed.copydiscard.Ty, "xy")
+    assert closed.copydiscard.CMap.ev(y, x).boxes == (
+        closed.copydiscard.CMap.category.ev(y, x), )
 
-    X = markov.Ty("X")
-    assert markov.CMap.copy(X, 2).boxes == (
-        markov.CMap.category.copy(X, 2), )
-    assert markov.CMap.discard(X).boxes == (markov.CMap.category.copy(X, 0), )
+    X = copydiscard.Ty("X")
+    assert copydiscard.CMap.copy(X, 2).boxes == (
+        copydiscard.CMap.category.copy(X, 2), )
+    assert copydiscard.CMap.discard(X).boxes == (copydiscard.CMap.category.copy(X, 0), )
     X = comarkov.Ty("X")
     assert comarkov.CMap.merge(X, 2).boxes == (
         comarkov.CMap.category.merge(X, 2), )
@@ -318,13 +318,13 @@ def test_diagram_to_map_structure_and_errors():
 
 
 def test_copy_is_the_map_of_the_copy_of_its_category():
-    from discopy import markov, tensor
-    M, D = markov.CMap, markov.Diagram
-    x, y = map(markov.Ty, "xy")
+    from discopy import copydiscard, tensor
+    M, D = copydiscard.CMap, copydiscard.Diagram
+    x, y = map(copydiscard.Ty, "xy")
     assert M.copy(x, 1) == M.id(x)
     assert M.copy(x @ y) == D.copy(x @ y).to_map()
     assert M.discard(x @ y).boxes == (D.discard(x), D.discard(y))
-    diagram = markov.Box("f", x, x) @ y >> D.copy(x @ y)
+    diagram = copydiscard.Box("f", x, x) @ y >> D.copy(x @ y)
     assert len(diagram.to_map().to_diagram().to_map().boxes) == 3
     x, y = map(comarkov.Ty, "xy")
     assert comarkov.CMap.merge(x @ y)\
@@ -463,7 +463,7 @@ def test_unordered_boxes_are_reordered_on_downgrade():
     "module",
     [
         compact,
-        closed.markov,
+        closed.copydiscard,
         closed.symmetric,
         closed.monoidal,
     ]
@@ -706,7 +706,7 @@ def test_tensor():
     [
         symmetric,
         compact,
-        closed.markov,
+        closed.copydiscard,
     ]
 )
 def test_interchange(module):
@@ -792,10 +792,10 @@ def test_then_tensor():
 def test_euler_characteristic():
     from discopy import closed, compact
 
-    x, y = map(closed.markov.Ty, "xy")
-    assert closed.markov.CMap.id().is_planar
-    wire = closed.markov.CMap.id(x)
-    box = closed.markov.CMap.from_box(closed.markov.Box("f", x, y))
+    x, y = map(closed.copydiscard.Ty, "xy")
+    assert closed.copydiscard.CMap.id().is_planar
+    wire = closed.copydiscard.CMap.id(x)
+    box = closed.copydiscard.CMap.from_box(closed.copydiscard.Box("f", x, y))
     assert wire.faces == Permutation.from_cycles([(0,), (1,)], 2)
     assert wire.n_vertices == 1
     assert wire.n_edges == 1
@@ -915,7 +915,7 @@ def test_boxes_with_no_domain_decode_in_their_face():
 def test_curry_is_wiring_only_when_the_category_is_compact():
     from discopy import pivotal, rigid
 
-    for module in (closed.monoidal, closed.symmetric, closed.markov):
+    for module in (closed.monoidal, closed.symmetric, closed.copydiscard):
         x, y, z = map(module.Ty, "xyz")
         f = module.Box("f", x @ y, z)
         curried = f.to_map().curry(left=False)
@@ -1147,7 +1147,7 @@ def test_CMap_to_tree():
         compact.CMap.caps(X, X.r) >> f.to_map() @ X.r,
         compact.CMap.id(X).trace(), f.to_map().trace(),
         symmetric.Swap(*map(symmetric.Ty, "xy")).to_map(),
-        closed.markov.Box("f", closed.markov.Ty("X"), closed.markov.Ty("Y")).to_map().curry()]
+        closed.copydiscard.Box("f", closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")).to_map().curry()]
     for cmap in cmaps:
         loaded = loads(dumps(cmap))
         assert loaded == cmap and type(loaded) is type(cmap)

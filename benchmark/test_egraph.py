@@ -35,7 +35,7 @@ from typing import NamedTuple
 
 from discopy.egraph import Builder, EGraph, Markov
 from discopy.hypergraph import Hypergraph
-from discopy.markov import Box, Diagram, Swap, Ty
+from discopy.copydiscard import Box, Diagram, Swap, Ty
 from benchmark.config import case, sizes
 
 case = partial(case, suite="egraph")

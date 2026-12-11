@@ -77,7 +77,8 @@ instance colouredMonoid : DisCoLean.ABC.ColouredMonoid Unit C.Ob where
 instance onTheNose : DisCoLean.ABC.OnTheNose C.Ob := ⟨id⟩
 
 /-- A strict premonoidal category as an `abc.PremonoidalCategory` with `=` as
-its relation, the tensor of morphisms `f ⋉ dom g` then `cod f ⋊ g`. -/
+its relation: its whiskering is that of the `abc.Precategory` on its objects,
+and the tensor of morphisms is `f ⋉ dom g` then `cod f ⋊ g`. -/
 @[reducible] def toABC : DisCoLean.ABC.PremonoidalCategory Unit C.Ob C.Hom where
   Typing f A B := C.dom f = A ∧ C.cod f = B
   r := Eq
@@ -103,16 +104,29 @@ its relation, the tensor of morphisms `f ⋉ dom g` then `cod f ⋊ g`. -/
   tensor_associativity f g h := C.tensorHom_assoc f.val g.val h.val
   tensor_unit f := ⟨(C.id_tensorHom _ f.val).trans (C.unit_whiskerLeft f.val),
     ((C.tensorHom_id f.val _).trans (C.whiskerRight_unit f.val)).symm⟩
-  left_whiskering X _ _ _ f g := by
-    show C.tensorHom (C.id X.val) (C.comp f.val g.val)
-      = C.comp (C.tensorHom (C.id X.val) f.val) (C.tensorHom (C.id X.val) g.val)
-    rw [C.id_tensorHom, C.id_tensorHom, C.id_tensorHom,
-      C.whiskerLeft_comp _ _ _ (f.property.2.trans g.property.1.symm)]
-  right_whiskering X _ _ _ f g := by
-    show C.tensorHom (C.comp f.val g.val) (C.id X.val)
-      = C.comp (C.tensorHom f.val (C.id X.val)) (C.tensorHom g.val (C.id X.val))
-    rw [C.tensorHom_id, C.tensorHom_id, C.tensorHom_id,
-      C.comp_whiskerRight _ _ _ (f.property.2.trans g.property.1.symm)]
+  whiskerLeft f X := ⟨C.whiskerLeft X.val f.val,
+    (C.dom_whiskerLeft _ _).trans (congrArg (C.tensor X.val) f.property.1),
+    (C.cod_whiskerLeft _ _).trans (congrArg (C.tensor X.val) f.property.2)⟩
+  whiskerRight f X := ⟨C.whiskerRight f.val X.val,
+    (C.dom_whiskerRight _ _).trans (congrArg (C.tensor · X.val) f.property.1),
+    (C.cod_whiskerRight _ _).trans (congrArg (C.tensor · X.val) f.property.2)⟩
+  left_whiskering X _ _ _ f g :=
+    C.whiskerLeft_comp X.val f.val g.val (f.property.2.trans g.property.1.symm)
+  right_whiskering X f g :=
+    C.comp_whiskerRight f.val g.val X.val (f.property.2.trans g.property.1.symm)
+  whisker_associativity X _ _ Y f := C.whisker_assoc X.val f.val Y.val
+  whisker_composition X Y _ _ f := (C.tensor_whiskerLeft X.val Y.val f.val).symm
+  right_whisker_composition X Y f := (C.whiskerRight_tensor f.val X.val Y.val).symm
+  whisker_unitality X A Y := by
+    show C.whiskerRight (C.whiskerLeft X.val (C.id A.val)) Y.val
+      = C.id (C.tensor (C.tensor X.val A.val) Y.val)
+    rw [C.whiskerLeft_id, C.id_whiskerRight]
+  whisker_unit f := ⟨C.unit_whiskerLeft f.val, (C.whiskerRight_unit f.val).symm⟩
+  whiskerLeft_congruence := @fun _ _ _ X _ _ _ _ hf => congrArg (C.whiskerLeft X.val) hf
+  whiskerRight_congruence := @fun _ _ _ _ _ X _ _ hf => congrArg (C.whiskerRight · X.val) hf
+  object_composition _ _ := rfl
+  left_whisker_is_tensor X _ _ f := (C.id_tensorHom X.val f.val).symm
+  right_whisker_is_tensor X f := (C.tensorHom_id f.val X.val).symm
   tensor_whiskering := @fun _ _ _ A B D E f g => by
     show C.tensorHom f.val g.val = C.comp (C.tensorHom f.val (C.id D.val))
       (C.tensorHom (C.id B.val) g.val)

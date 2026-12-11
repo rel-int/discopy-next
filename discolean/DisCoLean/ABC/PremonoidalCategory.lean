@@ -1,5 +1,4 @@
-import DisCoLean.ABC.Category
-import DisCoLean.ABC.Objects
+import DisCoLean.ABC.Precategory
 
 /-!
 # `discopy.abc.PremonoidalCategory`
@@ -15,7 +14,7 @@ open CategoryTheory.Extrinsic (Hom)
 universe w u v w' u' v'
 
 /-- `discopy.abc.PremonoidalCategory`: A strict [premonoidal category](https://ncatlab.org/nlab/show/premonoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms, where whiskering an object on either side is a functor and the tensor of two morphisms is the first whiskered then the second: two morphisms side by side need not commute, which `MonoidalCategory.bifunctoriality` adds. -/
-class PremonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Type v) [ColouredMonoid K C0] [OnTheNose C0] extends Category C0 C1 where
+class PremonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Type v) [ColouredMonoid K C0] [OnTheNose C0] extends Precategory K C0 C1 where
   /-- The mix rule: the tensor of two morphisms. -/
   tensor {a b c : K} {A B : Hom C0 a b} {C D : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) : Hom C1 (ColouredMonoid.tensor A C).val (ColouredMonoid.tensor B D).val
   /-- Preservation of identities by tensor. -/
@@ -27,12 +26,15 @@ class PremonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 :
   /-- The unit object is a unit for the tensor of morphisms. -/
   tensor_unit {a b : K} {A B : Hom C0 a b} (f : Hom C1 A.val B.val) :
       (tensor (id (ColouredMonoid.unit a).val) f).val ≈ f.val ∧ f.val ≈ (tensor f (id (ColouredMonoid.unit b).val)).val
-  /-- Whiskering on the left is a functor. -/
-  left_whiskering {a b c : K} (X : Hom C0 a b) {A B C : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 B.val C.val) :
-      (tensor (id X.val) (comp f g)).val ≈ (comp (tensor (id X.val) f) (tensor (id X.val) g)).val
-  /-- Whiskering on the right is a functor. -/
-  right_whiskering {a b c : K} (X : Hom C0 a b) {A B C : Hom C0 c a} (f : Hom C1 A.val B.val) (g : Hom C1 B.val C.val) :
-      (tensor (comp f g) (id X.val)).val ≈ (comp (tensor f (id X.val)) (tensor g (id X.val))).val
+  /-- The composite of two objects, as cells of a precategory, is their tensor. -/
+  object_composition {a b c : K} (X : Hom C0 a b) (Y : Hom C0 b c) :
+      (id (Category.comp X Y).val).val ≈ (id (ColouredMonoid.tensor X Y).val).val
+  /-- Whiskering on the left is the tensor with an identity. -/
+  left_whisker_is_tensor {a b c : K} (X : Hom C0 a b) {A B : Hom C0 b c} (f : Hom C1 A.val B.val) :
+      (whiskerLeft f X).val ≈ (tensor (id X.val) f).val
+  /-- Whiskering on the right is the tensor with an identity. -/
+  right_whisker_is_tensor {a b c : K} {A B : Hom C0 a b} (X : Hom C0 b c) (f : Hom C1 A.val B.val) :
+      (whiskerRight f X).val ≈ (tensor f (id X.val)).val
   /-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first. -/
   tensor_whiskering {a b c : K} {A B : Hom C0 a b} {C D : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
       (tensor f g).val ≈ (comp (tensor f (id C.val)) (tensor (id B.val) g)).val
@@ -41,15 +43,7 @@ class PremonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 :
       f.val ≈ f'.val → g.val ≈ g'.val → (tensor f g).val ≈ (tensor f' g').val
 
 /-- A functor of `discopy.abc.PremonoidalCategory`. -/
-structure PremonoidalCategory.Functor (K : Type w) (C0 : Type u) (C1 : Type v) (K' : Type w') (C0' : Type u') (C1' : Type v') [ColouredMonoid K C0] [OnTheNose C0] [PremonoidalCategory K C0 C1] [ColouredMonoid K' C0'] [OnTheNose C0'] [PremonoidalCategory K' C0' C1'] where
-  ob : ColouredMonoid.Functor K C0 K' C0'
-  map {a b : K} {A B : Hom C0 a b} (f : Hom C1 A.val B.val) : Hom C1' (ob.map A).val (ob.map B).val
-  map_congruence {a b : K} {A B : Hom C0 a b} {f f' : Hom C1 A.val B.val} :
-      f.val ≈ f'.val → (map f).val ≈ (map f').val
-  map_id {a b : K} (X : Hom C0 a b) :
-      (map (Category.id (C1 := C1) X.val)).val ≈ (Category.id (C1 := C1') (ob.map X).val).val
-  map_comp {a b : K} {A B C : Hom C0 a b} (f : Hom C1 A.val B.val) (g : Hom C1 B.val C.val) :
-      (map (Category.comp f g)).val ≈ (Category.comp (map f) (map g)).val
+structure PremonoidalCategory.Functor (K : Type w) (C0 : Type u) (C1 : Type v) (K' : Type w') (C0' : Type u') (C1' : Type v') [ColouredMonoid K C0] [OnTheNose C0] [PremonoidalCategory K C0 C1] [ColouredMonoid K' C0'] [OnTheNose C0'] [PremonoidalCategory K' C0' C1'] extends toPrecategory : Precategory.Functor K C0 C1 K' C0' C1' where
   map_tensor {a b c : K} {A B : Hom C0 a b} {C D : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
       (map (PremonoidalCategory.tensor f g)).val ≈ (PremonoidalCategory.tensor (map f) (map g)).val
 

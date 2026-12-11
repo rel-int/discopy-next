@@ -28,7 +28,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
 
 Note
 ----
@@ -88,30 +87,6 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
 
 
 Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
-
-
-class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
-    """ A dual rail braid in a balanced feedback diagram. """
-
-
-class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
-    """ A dual rail twist in a balanced feedback diagram. """
-
-
-@Diagram.extend
-class DualRail(balanced.DualRail, Diagram.Functor):
-    """
-    The dual rail encoding of a balanced feedback diagram, which lands in
-    balanced feedback diagrams, so that a trace has somewhere to go.
-
-    >>> Z = Ty("Z")
-    >>> g = Box("g", Z @ Z, Z @ Z)
-    >>> rails = balanced.double_rail(Z @ Z)
-    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
-    """
-    cod = Diagram
-    DualRailTwist = DualRailTwist
-    DualRailBraid = DualRailBraid
 
 
 CMap = cmap.CMap[Diagram]

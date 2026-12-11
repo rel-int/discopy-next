@@ -1,25 +1,33 @@
 syntax
 ======
 
-DisCoPy's mathematical core: a zoo of diagrams, categories and functors,
-and the property tests that check their axioms.
+DisCoPy's mathematical core: a zoo of diagrams, categories and functors.
 
 .. raw:: html
     :file: architecture.html
 
-The diagram shows the syntax, the free categories of each level. Going down a
-column adds structure to the tensor: scalars that slide, braids, twists,
-symmetry, then copies; going right along a row adds structure to the
-category: ``feedback`` a delay and a trace, ``closed`` exponentials, and the
-last column duals, i.e. cups and caps: from ``pivotal`` down, the trace at
-delay zero is a cap and a cup. A module
-imports the ones above it in its column, but ``feedback`` and ``closed``
-import nothing from one another; forgetful functors between the categories go
-the other way. The table leaves out ``linear``, which adds a bang,
-``dataflow``, which adds the head, tail and followed-by of streams, and
-``feedback.closed``, which has both a delay and exponentials. Each module is pictured by its characteristic generator or equation,
-drawn by the module itself: ``docs/architecture.py`` draws the pictures and writes the
-table.
+The diagram shows the syntax, the free categories of each level. Going down
+the first two columns adds structure to the tensor: scalars that slide,
+braids, twists, symmetry, copies, discards that are natural, then copies and
+merges; going right along a row adds structure to the category: ``feedback`` a
+delay and a trace, ``closed`` exponentials, and the last column duals, i.e.
+cups and caps. In the last two columns, the first row has no trace and the
+second adds one: ``feedback.closed`` adds a delay and a trace to
+``closed.monoidal``, and from ``pivotal`` down, the trace at delay zero is a
+cap and a cup. A module extends the one above it in its column, except where
+it skips one: ``braided`` and ``feedback.balanced`` skip ``spacial`` and
+``feedback.spacial``, ``feedback`` skips ``feedback.cat``,
+``closed.symmetric`` and ``closed.copydiscard`` skip ``feedback.closed``, and
+``biproduct`` skips ``markov``; ``biproduct`` also extends ``comarkov``,
+``feedback.closed`` extends ``feedback`` and ``closed.monoidal``, and each
+module with duals from ``pivotal`` down extends the level of
+``feedback.closed`` with its structure. Forgetful functors between the
+categories go the other way. The table leaves out ``comarkov`` and
+``feedback.comarkov``, which add merges where ``copydiscard`` adds copies,
+``linear``, which adds a bang, and ``dataflow``, which adds the head, tail and
+followed-by of streams. Each module is pictured by its characteristic
+generator or equation, drawn by the module itself: ``docs/architecture.py``
+draws the pictures and writes the table.
 
 .. currentmodule:: discopy
 
@@ -27,9 +35,7 @@ table.
     :template: module.rst
     :toctree: ../_api
 
-    testable
     abc
-    lean
     cat
     monoidal
     spacial
@@ -38,6 +44,7 @@ table.
     dataflow
     balanced
     symmetric
+    copydiscard
     markov
     comarkov
     biproduct
@@ -48,15 +55,6 @@ table.
     ribbon
     compact
     frobenius
-    hypergraph
     cmap
+    hypergraph
     rewrite
-
-Utilities shared by every module: serialisation, factories and configuration.
-
-.. autosummary::
-    :template: module.rst
-    :toctree: ../_api
-
-    utils
-    config

@@ -103,16 +103,17 @@ Traceback (most recent call last):
 ValueError: Expected exactly one output, got Y @ Z: a term has one.
 
 This loses no diagram where the category has products: a
-:class:`~discopy.closed.markov.Pack` box turns any closed diagram into one
-with exactly one output, of :class:`~discopy.closed.markov.Product` type. A
-closed diagram reads as a lambda term by default, see
-:meth:`~discopy.closed.markov.Diagram.to_term`, and as a kappa term with
+:class:`~discopy.closed.copydiscard.Pack` box turns any closed diagram into one
+with exactly one output, of :class:`~discopy.closed.copydiscard.Product` type.
+A closed diagram reads as a lambda term by default, see
+:meth:`~discopy.closed.copydiscard.Diagram.to_term`, and as a kappa term with
 :meth:`TermBase.from_diagram`.
 
 >>> from discopy import closed
->>> X1, Y1, Z1 = map(closed.markov.Ty, "XYZ")
->>> f1, g1 = closed.markov.Box("f", X1, Y1), closed.markov.Box("g", X1, Z1)
->>> packed = f1 @ g1 >> closed.markov.Pack(Y1 * Z1)
+>>> X1, Y1, Z1 = map(closed.copydiscard.Ty, "XYZ")
+>>> f1 = closed.copydiscard.Box("f", X1, Y1)
+>>> g1 = closed.copydiscard.Box("g", X1, Z1)
+>>> packed = f1 @ g1 >> closed.copydiscard.Pack(Y1 * Z1)
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
@@ -158,8 +159,9 @@ A term is drawn as its diagram:
 The modules above have terms of their own, down to
 :mod:`~discopy.closed.monoidal` where they are lambda terms: a
 :class:`symmetric.Kappa <discopy.symmetric.Kappa>` binds its variables in any
-order, a :class:`markov.Kappa <discopy.markov.Kappa>` need not use them and a
-:class:`~discopy.markov.Application` may use one twice.
+order, a :class:`copydiscard.Kappa <discopy.copydiscard.Kappa>` need not use
+them and a
+:class:`~discopy.copydiscard.Application` may use one twice.
 """
 
 from __future__ import annotations
@@ -1183,7 +1185,7 @@ class Layer(cat.Box, ColouredMonoid):
         the empty sequence of layers rather than a one-element one.
 
         Whiskering merges a type into the boundary instead, see
-        :meth:`whisker` and :meth:`tensor`.
+        :meth:`tensor`.
         """
         raise ValueError(messages.LAYERS_MUST_HAVE_A_BOX)
 
@@ -1234,18 +1236,6 @@ class Layer(cat.Box, ColouredMonoid):
             else NotImplemented
 
     __lshift__ = __rrshift__
-
-    @classmethod
-    def whisker(cls, other: "Ty | Box | Layer") -> "Ty | Layer":
-        """
-        A type stays a type, which :meth:`tensor` merges into the boundary;
-        anything else is embedded as a layer.
-
-        Parameters:
-            other : The type, box or layer to be tensored on either side.
-        """
-        return other if isinstance(other, (cls, cls.ob)) else cls(
-            other, normalise=False)  # ty: ignore[invalid-argument-type]
 
     @classmethod
     def unit(cls, colour: Colour | None = None) -> Ty:
@@ -1441,7 +1431,8 @@ disjoint locations, got shared locations: io.
         inside = list(self.boxes_or_types)
         seen = set(self.locations)
         for other in others:
-            other = factory.whisker(other)
+            if not isinstance(other, (factory, self.ob)):
+                other = factory(other, normalise=False)
             if isinstance(other, factory):
                 shared = seen & other.locations
                 if shared:
@@ -1456,7 +1447,8 @@ disjoint locations, got shared locations: io.
         return factory(*inside, normalise=False)
 
     def __rmatmul__(self, other):
-        other = type(self).whisker(other)
+        if not isinstance(other, (type(self), self.ob)):
+            other = type(self)(other, normalise=False)
         if isinstance(other, self.ob):
             type(self).check((other, self[0]))
             return type(self)(
@@ -1784,7 +1776,7 @@ instead.
         A box that a factory builds, of the same class, reads back from its
         representation, its pickle, its deep copy, its tree and the JSON of
         its tree, whatever the laws of the diagrams of its category, e.g.
-        the string of a Markov diagram splitting its layers, say of them.
+        the string of a copy-discard diagram splitting its layers, say of them.
         """
         environment = type(box).environment()
         return AbstractEquation(*((type(term), term) for term in (
@@ -2262,8 +2254,8 @@ instead.
         A term has one output: a diagram with any other number of them is
         refused. Every box is a constant, structural ones included, e.g. a
         swap, and no wire is ever copied, discarded or crossed. Closed
-        Markov diagrams read as lambda terms instead, see
-        :meth:`~discopy.closed.markov.Diagram.to_term`.
+        copy-discard diagrams read as lambda terms instead, see
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
 
         Example
         -------
@@ -3956,7 +3948,9 @@ class Functor(cat.Functor):
         if isinstance(other, Layer):
             images = list(map(self, other))
             head = images[0] if len(images) == 1 else images[0] @ images[1]
-            return head.tensor(*map(self.cod.ar.whisker, images[2:]))
+            return head.tensor(*(
+                image if isinstance(image, abc.MonoidalCategory)
+                else self.cod.ar.id(image) for image in images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
             return other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\
@@ -4243,8 +4237,8 @@ do not have one box each.
             step = cls(top, bottom @ wires[off1 + len(bottom.dom):off0])
         else:
             raise AxiomError(messages.INTERCHANGER_ERROR.format(top, bottom))
-        return step.whisker(
-            diagram[:i], diagram[i + 2:], wires[:start], wires[end:])
+        return step.whisker(left=wires[:start], right=wires[end:]).whisker(
+            left=diagram[:i], right=diagram[i + 2:])
 
 
 Drawing.ob = Ty

@@ -96,11 +96,11 @@ def test_Functor_sends_the_bang_through_the_codomain():
     assert G(Dereliction(X)) == tensor.Box("e", tensor.Dim(4), tensor.Dim(2))
 
 
-def test_symmetric_and_markov_structure_of_the_bang():
-    from discopy.linear import markov, symmetric
+def test_symmetric_and_copydiscard_structure_of_the_bang():
+    from discopy.linear import copydiscard, symmetric
     X, Y = Ty("X"), Ty("Y")
     f = Box("f", X, Y)
-    for module in (symmetric, markov):
+    for module in (symmetric, copydiscard):
         X1, Y1 = module.Ty("X"), module.Ty("Y")
         g = module.Box("f", X1, Y1)
         assert type(X1) is module.Ty is module.Diagram.ob and X1 != X
@@ -114,13 +114,13 @@ def test_symmetric_and_markov_structure_of_the_bang():
         assert F(Exchange(X, Y, True)) == module.Swap(Y1, X1.bang())
         assert F(f.bang()) == g.bang()
         assert type(X1(lambda a: a)) is symmetric.Kappa
-    X1, Y1 = markov.Ty("X"), markov.Ty("Y")
-    F = Functor({X: X1, Y: Y1}, {f: markov.Box("f", X1, Y1)}, cod=markov.Diagram)
-    assert F(Contraction(X)) == markov.Copy(X1.bang())
-    assert F(Weakening(X)) == markov.Discard(X1.bang())
-    assert F(Dereliction(X)) == markov.Dereliction(X1)
-    assert isinstance(markov.Swap(X1, Y1), markov.Cofunction)
-    g = markov.Box("f", X1, X1)
+    X1, Y1 = copydiscard.Ty("X"), copydiscard.Ty("Y")
+    F = Functor({X: X1, Y: Y1}, {f: copydiscard.Box("f", X1, Y1)}, cod=copydiscard.Diagram)
+    assert F(Contraction(X)) == copydiscard.Copy(X1.bang())
+    assert F(Weakening(X)) == copydiscard.Discard(X1.bang())
+    assert F(Dereliction(X)) == copydiscard.Dereliction(X1)
+    assert isinstance(copydiscard.Swap(X1, Y1), copydiscard.Cofunction)
+    g = copydiscard.Box("f", X1, X1)
     assert X1(lambda a: g(a)).eval() == g
 
 
@@ -191,9 +191,9 @@ def test_a_term_with_no_box_is_a_bang_term():
         (X @ Y)(lambda a, b: b)
 
 
-def test_symmetric_and_markov_terms_swap_and_share_only_banged():
-    from discopy.linear import markov, symmetric
-    for level in (symmetric, markov):
+def test_symmetric_and_copydiscard_terms_swap_and_share_only_banged():
+    from discopy.linear import copydiscard, symmetric
+    for level in (symmetric, copydiscard):
         x, y, z = map(level.Ty, "xyz")
         f = level.Box("f", y @ x, z)
         assert (x @ y)(lambda a, b: f(b, a)).eval() == level.Swap(x, y) >> f
@@ -201,10 +201,10 @@ def test_symmetric_and_markov_terms_swap_and_share_only_banged():
             (x @ y)(lambda a, b: level.Box("g", x @ x, z)(a, a))
         with raises(ValueError):
             (x @ y)(lambda a, b: level.Box("h", y, z)(b))
-    g, h = markov.Box("g", x.bang() @ x.bang(), z), markov.Box("h", y, z)
-    assert x.bang()(lambda a: g(a, a)).eval() == markov.Copy(x.bang()) >> g
+    g, h = copydiscard.Box("g", x.bang() @ x.bang(), z), copydiscard.Box("h", y, z)
+    assert x.bang()(lambda a: g(a, a)).eval() == copydiscard.Copy(x.bang()) >> g
     assert (x.bang() @ y)(lambda a, b: h(b)).eval()\
-        == markov.Discard(x.bang()) @ y >> h
+        == copydiscard.Discard(x.bang()) @ y >> h
 
 
 def test_functor_bangs_wires_through_banged():

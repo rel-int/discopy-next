@@ -1,8 +1,9 @@
 name: Setup
 description: >-
-  Install uv, Python and the project, and Graphviz for the jobs that draw
-  diagrams. The repository must already be checked out: a local action is
-  read from the workspace.
+  Install uv, Python and the project, Graphviz for the jobs that draw
+  diagrams and the headers manim builds against for those that sync it. The
+  repository must already be checked out: a local action is read from the
+  workspace.
 inputs:
   python-version:
     description: The Python version to install.
@@ -12,6 +13,11 @@ inputs:
     default: dev
   graphviz:
     description: Install Graphviz, which the drawing tests and the docs need.
+    default: 'false'
+  manim:
+    description: >-
+      Install the cairo and pango headers, which the pycairo and manimpango of
+      the manim group build against, having no wheel for Linux.
     default: 'false'
 runs:
   using: composite
@@ -25,20 +31,28 @@ runs:
     uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
     with:
       python-version: ${{ inputs.python-version }}
-  - name: Install Graphviz
-    if: inputs.graphviz == 'true'
+  - name: Install system packages
+    if: inputs.graphviz == 'true' || inputs.manim == 'true'
     shell: bash
+    env:
+      GRAPHVIZ: ${{ inputs.graphviz }}
+      MANIM: ${{ inputs.manim }}
     run: |
       # The clock is on the download, which a mirror can hang, and not on
       # dpkg: killed while it configures, it leaves a state that no retry
       # gets out of (#836).
+      packages=()
+      if [[ "$GRAPHVIZ" == true ]]; then packages+=(graphviz); fi
+      if [[ "$MANIM" == true ]]; then
+        packages+=(libcairo2-dev libpango1.0-dev)
+      fi
       APT="apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=10"
       FETCH="sudo timeout 120 $APT"
-      if ! $FETCH install -y --download-only graphviz; then
+      if ! $FETCH install -y --download-only "${packages[@]}"; then
         $FETCH update
-        $FETCH install -y --download-only graphviz
+        $FETCH install -y --download-only "${packages[@]}"
       fi
-      sudo $APT install -y graphviz
+      sudo $APT install -y "${packages[@]}"
   - name: Install
     shell: bash
     env:

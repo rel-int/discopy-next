@@ -5,7 +5,7 @@ import random
 from pytest import raises
 
 from discopy import (
-    cat, comarkov, feedback, lens, markov, monoidal, para, python, symmetric)
+    cat, comarkov, feedback, lens, copydiscard, monoidal, para, python, symmetric)
 from discopy.abc import Nat
 from discopy.interaction import Compact, Ty as IntTy
 from discopy.lens import Comarkov, Markov, Prism, Symmetric, Traced, Ty
@@ -21,7 +21,7 @@ X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
 f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
 g = Symmetric(Y, Z, Box("g", y, z @ n), Box("g'", n @ z_, y_), n)
 h = Symmetric(Z, W, Box("h", z, w @ k), Box("h'", k @ w_, z_), k)
-MARKOV = tuple(map(markov.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"]))
+MARKOV = tuple(map(copydiscard.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"]))
 MARKOV += tuple(Markov.ob(*MARKOV[i:i + 2]) for i in range(0, 8, 2))
 
 
@@ -43,7 +43,7 @@ def test_ty():
         Nat(4), Nat(6))
     assert -(X @ Y) == -X @ -Y == Ty(x_ @ y_, x @ y)
     scope = {"cat": cat, "monoidal": monoidal, "lens": lens,
-             "symmetric": symmetric, "markov": markov, "feedback": feedback}
+             "symmetric": symmetric, "copydiscard": copydiscard, "feedback": feedback}
     assert eval(repr(X), scope) == X and str(X) == "x @ -x'"
     assert eval(repr(f), scope) == f
     assert eval(repr(markov_lens()), scope) == markov_lens()
@@ -72,7 +72,7 @@ def test_errors():
     with raises(TypeError):
         markov_lens() >> Symmetric.id(Y)
     with raises(TypeError):
-        Markov(X, Y, markov.Box("get", x, y), markov.Box("put", x @ y_, x_))
+        Markov(X, Y, copydiscard.Box("get", x, y), copydiscard.Box("put", x @ y_, x_))
     with raises(AxiomError):
         Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), n)
     with raises(AxiomError):
@@ -81,8 +81,8 @@ def test_errors():
         g >> f
     mx, mx_, my, my_ = MARKOV[:4]
     with raises(AxiomError):
-        Markov(*MARKOV[8:10], markov.Box("get", mx, my),
-               markov.Box("put", mx @ my_, mx))
+        Markov(*MARKOV[8:10], copydiscard.Box("get", mx, my),
+               copydiscard.Box("put", mx @ my_, mx))
 
 
 def test_category_axioms():
@@ -106,8 +106,8 @@ def test_lift():
     assert Symmetric.lift(forward) == Symmetric(
         Ty(x, T()), Ty(y, T()), forward, Diagram.id(T()))
     mx, mx_, my, my_ = MARKOV[:4]
-    get, put = markov.Box("p", mx, my), markov.Box("q", my_, mx_)
-    assert Markov.lift(get, put).put == markov.Diagram.discard(mx) @ put
+    get, put = copydiscard.Box("p", mx, my), copydiscard.Box("q", my_, mx_)
+    assert Markov.lift(get, put).put == copydiscard.Diagram.discard(mx) @ put
 
 
 def test_symmetric_axioms():
@@ -225,8 +225,8 @@ def test_trace_axioms():
 
 def markov_lens():
     x, x_, y, y_, _, _, _, _, X, Y, _, _ = MARKOV
-    get = markov.Box("get", x, y)
-    put = markov.Box("put", x @ y_, x_)
+    get = copydiscard.Box("get", x, y)
+    put = copydiscard.Box("put", x @ y_, x_)
     return Markov(X, Y, get, put)
 
 
@@ -237,16 +237,16 @@ def test_markov_axioms():
     """
     x, x_, y, y_, z, z_, _, _, X, Y, Z, _ = MARKOV
     l = markov_lens()
-    l_ = Markov(Y, Z, markov.Box("get_", y, z), markov.Box("put_", y @ z_, y_))
+    l_ = Markov(Y, Z, copydiscard.Box("get_", y, z), copydiscard.Box("put_", y @ z_, y_))
     assert (Markov.id(X) >> l).get == l.get
     assert (Markov.id(X) >> l).put.to_hypergraph() == l.put.to_hypergraph()
     assert (l >> Markov.id(Y)).get == l.get
     assert (l >> l_).get == l.get >> l_.get
-    assert (l >> l_).put == markov.Diagram.copy(x) @ z_ >> x @ l.get @ z_\
+    assert (l >> l_).put == copydiscard.Diagram.copy(x) @ z_ >> x @ l.get @ z_\
         >> x @ l_.put >> l.put
-    assert Markov.swap(X, Y).get == markov.Diagram.swap(x, y)
-    assert Markov.swap(X, Y).put == markov.Diagram.discard(x @ y)\
-        @ markov.Diagram.swap(y_, x_)
+    assert Markov.swap(X, Y).get == copydiscard.Diagram.swap(x, y)
+    assert Markov.swap(X, Y).put == copydiscard.Diagram.discard(x @ y)\
+        @ copydiscard.Diagram.swap(y_, x_)
     assert Markov.braid(X, Y) == Markov.swap(X, Y)
     assert (l @ l_).dom == X @ Y and (l @ l_).cod == Y @ Z
 
@@ -260,10 +260,10 @@ def test_markov_associativity():
     so the right bracketing is compared with its copy pushed through `get`.
     """
     x, _, y, y_, z, z_, w, w_, _, Y, Z, W = MARKOV
-    l, copy = markov_lens(), markov.Diagram.copy
-    l_ = Markov(Y, Z, markov.Box("get_", y, z), markov.Box("put_", y @ z_, y_))
+    l, copy = markov_lens(), copydiscard.Diagram.copy
+    l_ = Markov(Y, Z, copydiscard.Box("get_", y, z), copydiscard.Box("put_", y @ z_, y_))
     l__ = Markov(
-        Z, W, markov.Box("get__", z, w), markov.Box("put__", z @ w_, z_))
+        Z, W, copydiscard.Box("get__", z, w), copydiscard.Box("put__", z @ w_, z_))
     left, right = (l >> l_) >> l__, l >> (l_ >> l__)
     assert left.get == right.get
     assert left.put.to_hypergraph() != right.put.to_hypergraph()
@@ -287,9 +287,9 @@ def test_markov_is_symmetric():
     l = markov_lens()
     assert isinstance(l, Symmetric)
     assert l.residual == x and l.backward == l.put
-    assert l.forward == markov.Diagram.copy(x) >> l.get @ x
+    assert l.forward == copydiscard.Diagram.copy(x) >> l.get @ x
     assert l.comb().to_hypergraph() == (
-        markov.Diagram.copy(x) @ y_ >> l.get @ x @ y_ >> y @ l.put
+        copydiscard.Diagram.copy(x) @ y_ >> l.get @ x @ y_ >> y @ l.put
     ).to_hypergraph()
     assert l.to_markov().get.to_hypergraph() == l.get.to_hypergraph()
     assert (l >> Markov.id(Y)).residual == x
@@ -324,12 +324,12 @@ def test_comarkov_copy_merges_backward():
 
 
 def test_comarkov_without_merge():
-    for category in (markov.Diagram, Function):
+    for category in (copydiscard.Diagram, Function):
         with raises(AxiomError, match="no merge or noise"):
             Comarkov[category].copy(Ty[category.ob]())
     with raises(AxiomError, match="no copy or discard"):
         Comarkov[Diagram].copy(X)
-    assert not hasattr(Markov[markov.Diagram], "copy")
+    assert not hasattr(Markov[copydiscard.Diagram], "copy")
 
 
 R = Ty[python.Ty]((float, ), (float, ))
@@ -424,7 +424,7 @@ def test_prism_axioms():
 
 
 def test_prism_without_merge():
-    for category in (markov.Diagram, Function):
+    for category in (copydiscard.Diagram, Function):
         with raises(AxiomError, match="no merge or noise"):
             Prism[category].id(Ty[category.ob]())
 

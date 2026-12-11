@@ -27,6 +27,7 @@ Summary
     Box
     Agent
     Interaction
+    Substitution
     Token
     Execution
     Rewriter
@@ -82,7 +83,7 @@ from types import FunctionType
 from typing import Callable, Self, Sequence, cast, overload
 from dataclasses import dataclass
 from functools import wraps
-from itertools import combinations
+from itertools import combinations, product
 from operator import index
 
 from discopy import (
@@ -102,6 +103,8 @@ from discopy.abc import (
     BalancedCategory, CompactCategory, DaggerCategory,
     DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
+from discopy.drawing import Drawing, Node
+from discopy.drawing.planegraph import Point, between
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
@@ -1743,8 +1746,13 @@ class Net(compact.Diagram):
         """
         The rewrite of the net to its normal form under ``system``, one
         :class:`Interaction` at a time, each of the first agent in an active
-        pair, see :meth:`Interaction.at`. It runs for ever when the net
-        has no normal form.
+        pair, see :meth:`Interaction.at`, or, when no pair meets through
+        permutations alone, of the first whose principal wire winds through
+        cups and caps, see :meth:`Interaction.around`. It runs for ever when
+        the net has no normal form.
+
+        Two upright agents that meet on a cup, or two upside down on a cap,
+        are left: their interaction needs the rotation of an agent.
 
         Parameters:
             system : The interaction system.
@@ -1775,9 +1783,11 @@ class Net(compact.Diagram):
         while True:
             if any(len(layer.boxes) != 1 for layer in result.cod.inside):
                 raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
-            for i in range(len(result.cod)):
+            for at, i in product(
+                    (Interaction.at, Interaction.around),
+                    range(len(result.cod))):
                 try:
-                    result >>= Interaction.at(result.cod, i, system)
+                    result >>= at(result.cod, i, system)
                     break
                 except AxiomError:
                     continue
@@ -2175,6 +2185,10 @@ class Rewriter(hypergraph.Rewriter):
     first. Two upright agents of dual types, e.g. ``A`` and ``A.r``, are
     the second one rotated, ``alpha >> beta.r``.
 
+    The rewriter keeps the hypergraph it started from, its ``graph``, and
+    the ``history`` of its steps, each the arguments of :meth:`step`, so that
+    :meth:`to_rewrite` replays them as a :class:`~discopy.rewrite.Rewrite`.
+
     Parameters:
         graph : The hypergraph of a net, see :meth:`Net.to_hypergraph`.
 
@@ -2186,7 +2200,13 @@ class Rewriter(hypergraph.Rewriter):
     >>> assert rewriter.interact(combinators) == 1
     >>> assert rewriter.to_hypergraph()\\
     ...     == combinators(gamma, delta).to_hypergraph()
+    >>> assert len(rewriter.history) == 1
     """
+    def __init__(self, graph: hypergraph.Hypergraph):
+        super().__init__(graph)
+        self.graph = graph
+        self.history: list[tuple[int, tuple[int, int], hypergraph.Rule]] = []
+
     def principal(self, j: int) -> int | None:
         """ The spider of the principal port of box ``j``, if an agent. """
         box = self.boxes[j]
@@ -2269,6 +2289,7 @@ class Rewriter(hypergraph.Rewriter):
                     self.auxiliary(self.boxes[j], self.box_wires[j])):
                 spiders[pattern] = image
         new = self.substitute(left, right, (tuple(spiders), pair))
+        self.history.append((spider, pair, rule))
         return [self.find(image) for image in spiders] + [
             spider for j in new if (spider := self.principal(j)) is not None]
 
@@ -2294,6 +2315,64 @@ class Rewriter(hypergraph.Rewriter):
             todo += self.step(spider, *redex)
             steps += 1
         return steps
+
+    def to_rewrite(self) -> rewrite.Rewrite:
+        """
+        The rewrite of the net so far: its :attr:`history` replayed from its
+        first :attr:`graph`, each step a :class:`Substitution` from the
+        diagram of the hypergraph before to that of the hypergraph after,
+        see :meth:`~discopy.hypergraph.Hypergraph.to_diagram`, which keeps
+        the agents that the step does not touch.
+
+        Example
+        -------
+        The identity applied to the identity applied to a constant ``c``,
+        reduced by the rule of the linear lambda calculus, where an
+        abstraction ``λ`` meets an application ``@``, its body becomes the
+        result and its variable the argument: each of its two interactions
+        is a step that :meth:`~discopy.rewrite.Rewrite.to_gif` plays.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> def beta(alpha, beta):
+        ...     if {alpha.name, beta.name} == {"λ", "@"}:
+        ...         return Net.id(alpha.dom)
+        >>> identity = Net.caps(x, x) >> lam
+        >>> def apply(f, a): return (f >> app[::-1]) @ a >> x @ Net.cups(x, x)
+        >>> rewriter = Rewriter(apply(identity, apply(identity, c))
+        ...     .to_hypergraph())
+        >>> assert rewriter.interact(beta) == 2
+        >>> reduction = rewriter.to_rewrite()
+        >>> for layer in reduction.inside: print(layer)
+        Substitution(λ, @[::-1])
+        Substitution(λ, @[::-1])
+        >>> assert reduction.cod == c
+        >>> assert reduction.cod.to_hypergraph() == rewriter.to_hypergraph()
+        >>> _ = reduction.to_gif(tween=8, timestep=60, loop=True,
+        ...     doctest="docs/_static/int/rewriter-reduction.gif")
+
+        .. image:: /_static/int/rewriter-reduction.gif
+            :align: center
+        """
+        replay = type(self)(self.graph)
+        net = cast(Net, self.graph.to_diagram())
+        result = net.Rewrite.id(net)
+        for spider, pair, rule in self.history:
+            before = [j for j, box in enumerate(replay.boxes)
+                      if box is not None]
+            replay.step(spider, pair, rule)
+            after = [j for j, box in enumerate(replay.boxes)
+                     if box is not None]
+            cod = cast(Net, replay.to_hypergraph().to_diagram())
+            agents = [[j for j, box in enumerate(diagram.boxes)
+                       if isinstance(box, Agent)]
+                      for diagram in (result.cod, cod)]
+            result >>= Substitution(result.cod, cod, tuple(
+                (agents[0][before.index(j)], agents[1][after.index(j)])
+                for j in before if j in after))
+        return result
 
 
 class Name:
@@ -2925,8 +3004,204 @@ class Interaction[category](rewrite.Step):
                 step = cls(alpha, below.dagger(), system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
-                    diagram[:i], diagram[i + 2:], wires[:port],
-                    wires[port + len(alpha.dom):])
+                    left=wires[:port], right=wires[port + len(alpha.dom):]
+                ).whisker(left=diagram[:i], right=diagram[i + 2:])
             else:
                 break
         raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))
+
+    @classmethod
+    def around(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
+        """
+        The rewrite of a net that lays it out again with agent ``i`` right
+        above the upside-down agent at its principal port, however the wire
+        between them winds through cups, caps and permutations, then makes
+        them interact, see :meth:`at`.
+
+        The first step is a :class:`Substitution` that keeps every agent,
+        i.e. an isotopy: the two nets have the same
+        :meth:`~discopy.compact.Diagram.to_hypergraph`.
+
+        Parameters:
+            net : The net to rewrite.
+            i : The index of an agent with its principal port as output.
+            system : The system that rewrites the pair.
+
+        Raises:
+            AxiomError : When the principal port of agent ``i`` meets no
+                principal port of an upside-down agent, or ``system`` does
+                not rewrite the pair.
+
+        Example
+        -------
+        The application of ``λf. f c`` to ``λy. y``, after its first
+        interaction: the abstraction left meets its application round a
+        cup and a cap.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> def beta(alpha, beta):
+        ...     if {alpha.name, beta.name} == {"λ", "@"}:
+        ...         return Net.id(alpha.dom)
+        >>> net = (Net.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
+        ...     >> x @ Net.cups(x, x) @ x >> x @ x @ Net.caps(x, x)
+        ...     >> x @ x @ lam >> x @ Net.cups(x, x))
+        >>> Interaction.at(net, 5, beta)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Agent λ at layer 5 is in no active pair.
+        >>> for layer in Interaction.around(net, 5, beta).inside:
+        ...     print(*layer.steps)
+        Substitution()
+        Interaction(λ, @)
+        >>> assert Interaction.around(net, 5, beta).cod.to_hypergraph()\\
+        ...     == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+        """
+        alpha = net.boxes[i]
+        agents = [j for j, box in enumerate(net.boxes)
+                  if isinstance(box, Agent)]
+        rewriter = Rewriter(net.to_hypergraph())
+        spider = rewriter.principal(agents.index(i)) if isinstance(
+            alpha, Agent) and not alpha.is_upside_down else None
+        pair = None if spider is None else rewriter.active(spider)
+        if spider is None or pair is None\
+                or not rewriter.boxes[pair[1]].is_dagger:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(alpha, i))
+        below = rewriter.boxes[pair[1]]
+        joined = Box(f"{cls.__name__}({alpha}, {below.dagger()})",
+                     alpha.dom, below.cod)
+        before = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        rewriter.step(spider, pair, (
+            (alpha >> below).to_hypergraph(), joined.to_hypergraph()))
+        after = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        laid = rewriter.to_hypergraph().to_diagram().to_staircases()
+        k = laid.boxes.index(joined)
+        wires, offset = laid.inside[k].dom, laid.offsets[k]
+        cod = laid[:k] >> wires[:offset] @ (alpha >> below)\
+            @ wires[offset + len(alpha.dom):] >> laid[k + 1:]
+        kept = [j for j, box in enumerate(cod.boxes) if isinstance(box, Agent)]
+        t = next(n for n, j in enumerate(after) if j not in before)
+        image = {pair[0]: kept[t], pair[1]: kept[t + 1]} | {
+            j: kept[n + (n > t)] for n, j in enumerate(after) if n != t}
+        return Substitution(net, cod, tuple(
+            (agents[n], image[j]) for n, j in enumerate(before)))\
+            >> cls.at(cod, kept[t], system)
+
+
+class Substitution[category](rewrite.Step):
+    """
+    The step of a net ``dom`` to a net ``cod`` that substitutes some of its
+    agents, e.g. an interaction of a :class:`Rewriter`, see
+    :meth:`Rewriter.to_rewrite`, or none, an isotopy, see
+    :meth:`Interaction.around`, a step of the rewrites of the ``category``,
+    that of ``dom`` when not given. The agents it keeps are the pairs
+    ``kept`` of the index of a box of ``dom`` and of the same box in
+    ``cod``, its ``data``: the others of ``dom`` are substituted by the
+    others of ``cod``, which it is named after.
+
+    Parameters:
+        dom : The net before.
+        cod : The net after, with the same boundary.
+        kept : The indices of each agent kept, in ``dom`` and in ``cod``.
+
+    Example
+    -------
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    >>> step = Substitution(gamma >> epsilon[::-1], epsilon[::-1] @ A
+    ...     >> epsilon[::-1], ())
+    >>> print(step, "|", step.dagger())
+    Substitution(γ, ε[::-1]) | Substitution(ε[::-1], ε[::-1])
+    >>> assert step.dagger().dagger() == step
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    """
+    serialised_attrs = ("dom", "cod", "kept")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a substitution is one.
+
+        >>> assert Substitution.levels(Net) == (rewrite.Step[Net], )
+        """
+        return (rewrite.Step[C], )
+
+    def __init__(self, dom: Net, cod: Net, kept: tuple[tuple[int, int], ...]):
+        self.kept = tuple(map(tuple, kept))
+        removed = sorted(set(range(len(dom.boxes))) - {j for j, _ in kept})
+        agents = ", ".join(str(dom.boxes[j]) for j in removed
+                           if isinstance(dom.boxes[j], Agent))
+        rewrite.Step.__init__(
+            self, f"Substitution({agents})", dom, cod, data=self.kept)
+
+    def dagger(self) -> Substitution:
+        return type(self)(self.cod, self.dom, tuple(
+            (k, j) for j, k in self.kept))
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The drawing of the net ``dom`` until half way, then of ``cod``, each
+        node moving a fraction ``t`` of the way along a straight line: an
+        agent kept, its ports and the boundary from where they are in
+        ``dom`` to where they are in ``cod``, the agents substituted towards
+        the middle of their boxes, the new agents out of it and the cups,
+        caps and swaps, which are not kept from one net to the other, with
+        the kept nodes near them.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        nets = (self.dom, self.cod)
+        ends = tuple(net.to_drawing() for net in nets)
+        pairs = (dict(self.kept), {k: j for j, k in self.kept})
+
+        def kept(node, side):
+            j = node.data.get("j")
+            if j is None:
+                return node
+            return None if j not in pairs[side] else Node(
+                node.kind, **dict(node.data, j=pairs[side][j]))
+        anchors = [{node: ends[1 - side].positions[other]
+                    for node in ends[side].nodes
+                    if (other := kept(node, side)) is not None}
+                   for side in range(2)]
+
+        def moved(point, side):
+            weights = {node: 1 / (1 + (ends[side].positions[node].x - point.x)
+                                  ** 2 + (ends[side].positions[node].y
+                                          - point.y) ** 2)
+                       for node in anchors[side]}
+            total = sum(weights.values()) or 1
+            return Point(*(getattr(point, axis) + sum(
+                weight * (getattr(anchors[side][node], axis)
+                          - getattr(ends[side].positions[node], axis))
+                for node, weight in weights.items()) / total
+                for axis in "xy"))
+
+        def substituted(node, side):
+            j = node.data.get("j")
+            return j is not None and j not in pairs[side]\
+                and isinstance(nets[side].boxes[j], Agent)
+
+        def centre(side):
+            points = [ends[side].positions[node] for node in ends[side].nodes
+                      if node.kind == "box" and substituted(node, side)]
+            return Point(sum(p.x for p in points) / len(points),
+                         sum(p.y for p in points) / len(points))\
+                if points else None
+        middle = centre(0) or moved(centre(1) or Point(0, 0), 1)
+        side, s = (0, t) if t < .5 else (1, 1 - t)
+        middle = middle if side else moved(middle, 0)
+
+        def target(node):
+            if node in anchors[side]:
+                return anchors[side][node]
+            if substituted(node, side):
+                return middle
+            return moved(ends[side].positions[node], side)
+        return ends[side].relabel_nodes(positions={
+            node: between(p, target(node), s)
+            for node, p in ends[side].positions.items()}).resized(*ends, t)

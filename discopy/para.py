@@ -95,8 +95,8 @@ while the operations on morphisms swap the parameters out of the way,
 the same as :meth:`Traced.trace`:
 
 >>> from discopy import closed
->>> a, b, c, P = map(closed.markov.Ty, "abcP")
->>> k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
+>>> a, b, c, P = map(closed.copydiscard.Ty, "abcP")
+>>> k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
 >>> assert k.curry(left=True).cod == c << b
 >>> assert k.curry(left=False).cod == a >> c
 
@@ -176,8 +176,9 @@ from dataclasses import dataclass
 from typing import Self, overload
 
 from discopy import (
-    cat, symmetric, markov, comarkov, closed, compact, frobenius, messages)
-from discopy.feedback import markov as feedback_markov
+    cat, symmetric, copydiscard, comarkov, closed, compact, frobenius,
+    messages)
+from discopy.feedback import copydiscard as feedback_markov
 from discopy.feedback import symmetric as traced
 from discopy.testable import (
     Equation, Equation as AbstractEquation, TestableGeneric, quotient)
@@ -503,7 +504,7 @@ class Markov(Symmetric, MarkovCategory):
     Parametric maps over a Markov underlying `category` form a Markov
     category, with the copy of the underlying category as :meth:`copy`.
     """
-    category = markov.Diagram
+    category = copydiscard.Diagram
 
     @classmethod
     def copy(cls, x: Symmetric.ob, n: int = 2) -> Markov:
@@ -559,7 +560,7 @@ class Closed(Markov, ClosedMarkovCategory):
         .currying_naturality_right.failing(messages.FREE_CURRY)
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)
-    category = closed.markov.Diagram
+    category = closed.copydiscard.Diagram
 
     @classmethod
     def ev(cls, base: Symmetric.ob, exponent: Symmetric.ob, left: bool = True
@@ -587,8 +588,8 @@ class Closed(Markov, ClosedMarkovCategory):
         Currying no object is the identity, as for every other curry.
 
         >>> from discopy import closed
-        >>> a, P = closed.markov.Ty("a"), closed.markov.Ty("P")
-        >>> k = Closed(a, a, closed.markov.Box("k", a @ P, a), P)
+        >>> a, P = closed.copydiscard.Ty("a"), closed.copydiscard.Ty("P")
+        >>> k = Closed(a, a, closed.copydiscard.Box("k", a @ P, a), P)
         >>> assert k.curry(0) == k == k.curry(0, left=False)
         """
         if n < 0 or n > len(self.dom):
@@ -739,8 +740,8 @@ def levels(category: type) -> tuple[type[Symmetric], ...]:
 
     Example
     -------
-    >>> from discopy import compact, markov
-    >>> assert levels(markov.Diagram) == (Markov, )
+    >>> from discopy import compact, copydiscard
+    >>> assert levels(copydiscard.Diagram) == (Markov, )
     >>> assert levels(compact.Diagram) == (Compact, Feedback)
     """
     found = [construction for construction in CONSTRUCTIONS if all(
@@ -785,7 +786,7 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> from discopy.markov import Ty, Box, Diagram, Functor as F
+    >>> from discopy.copydiscard import Ty, Box, Diagram, Functor as F
     >>> x, p = Ty("x"), Ty("p")
     >>> G = F({x: p, p: x}, {Box("f", x @ p, x): Box("g", p @ x, p)},
     ...       cod=Diagram)
@@ -850,7 +851,7 @@ class Functor(cat.Functor):
         """
         Serialise the action of a functor as the tree of the functor.
 
-        >>> from discopy.markov import Ty, Diagram, Functor as F
+        >>> from discopy.copydiscard import Ty, Diagram, Functor as F
         >>> from discopy.utils import dumps, loads
         >>> x = Ty("x")
         >>> G = Para(F({x: x}, {}, cod=Diagram))
@@ -890,9 +891,9 @@ def Para(category: type | cat.Functor) -> type[Symmetric] | Functor:
 
     Example
     -------
-    >>> from discopy import markov, monoidal
+    >>> from discopy import copydiscard, monoidal
     >>> from discopy.neural.network import Network
-    >>> assert Para(markov.Diagram) is Markov
+    >>> assert Para(copydiscard.Diagram) is Markov
     >>> assert all(issubclass(Para(Network), construction)
     ...            for construction in (Feedback, Markov, Comarkov, Traced))
     >>> Para(monoidal.Diagram)

@@ -67,7 +67,9 @@ namespace Diagram
 
   /-- `monoidal.Diagram` is a `MonoidalCategory` of `discopy.abc` up to the
   steps of its level: the laws of a premonoidal category hold on the nose and
-  `bifunctoriality` is the interchange law. -/
+  `bifunctoriality` is the interchange law. Its whiskering, that of the
+  `Precategory` on its types, is `MonoidalCategory.whisker`: the tensor with
+  an identity on either side. -/
   instance monoidalCategory : ABC.MonoidalCategory Unit (Ty S) (Diagram S P) where
     Typing := CategoryTheory.ExtrinsicQuiver.Typing
     r := Setoid.r
@@ -82,14 +84,43 @@ namespace Diagram
     tensor_associativity := ExtrinsicMonoidalCategory.tensor_assoc
     tensor_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
       Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
+    whiskerLeft f X := ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.id X.val) f
+    whiskerRight f X := ExtrinsicMonoidalCategory.tensor f (ExtrinsicCategory.id X.val)
     left_whiskering X _ _ _ f g :=
       Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
           (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))) (Setoid.refl _))
         (ExtrinsicMonoidalCategory.tensor_comp _ _ f g)
-    right_whiskering X _ _ _ f g :=
+    right_whiskering X f g :=
       Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _)
           (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))))
         (ExtrinsicMonoidalCategory.tensor_comp f g _ _)
+    whisker_associativity X _ _ Y f :=
+      ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val) f
+        (ExtrinsicCategory.id Y.val)
+    whisker_composition X Y _ _ f :=
+      Setoid.trans
+        (Setoid.symm (ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val)
+          (ExtrinsicCategory.id Y.val) f))
+        (ExtrinsicMonoidalCategory.tensor_congr
+          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val) (Setoid.refl f))
+    right_whisker_composition X Y f :=
+      Setoid.trans
+        (ExtrinsicMonoidalCategory.tensor_assoc f (ExtrinsicCategory.id X.val)
+          (ExtrinsicCategory.id Y.val))
+        (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl f)
+          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val))
+    whisker_unitality X A Y :=
+      Setoid.trans
+        (ExtrinsicMonoidalCategory.tensor_congr
+          (ExtrinsicMonoidalCategory.tensor_id X.val A.val) (Setoid.refl _))
+        (ExtrinsicMonoidalCategory.tensor_id (X.val * A.val) Y.val)
+    whisker_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
+      Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
+    whiskerLeft_congruence hf := ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _) hf
+    whiskerRight_congruence hf := ExtrinsicMonoidalCategory.tensor_congr hf (Setoid.refl _)
+    object_composition _ _ := Setoid.refl _
+    left_whisker_is_tensor _ _ _ _ := Setoid.refl _
+    right_whisker_is_tensor _ _ := Setoid.refl _
     tensor_whiskering f g :=
       Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
           (Setoid.symm (ExtrinsicCategory.comp_id f)) (Setoid.symm (ExtrinsicCategory.id_comp g)))

@@ -21,7 +21,6 @@ Summary
     Slide
     Sum
     Functor
-    DualRail
     Equation
     TermBase
     Variable
@@ -666,6 +665,24 @@ class Permutation(Structural, Diagram.Box):
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
 
+    def to_rails(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The dual rail braids of its swaps, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> rails = Diagram.DualRail()
+        >>> diagram = rails(Permutation(X @ Y @ Z, [1, 2, 0]))
+        >>> assert diagram == rails(Swap(X, Y) @ Z >> Y @ Swap(X, Z))
+        """
+        swaps, dom = self.to_swaps(), self.dom
+        if len(swaps) != 1:
+            return rails(swaps)
+        i = next(i for i, j in enumerate(self.perm) if i != j)
+        braid = rails.cod.DualRailBraid(
+            rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
+        return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
+
     @property
     def premises(self) -> dict:
         """
@@ -870,28 +887,6 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a symmetric diagram to its dual rail encoding, i.e.
-    :class:`~discopy.balanced.DualRail` sending a :class:`Permutation` to the
-    dual rail braids of its swaps.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> diagram = (Swap(X, Y) @ Z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [balanced.DualRailBraid]
-    """
-    def __call__(self, other):
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
-
-
 CMap = cmap.CMap[Diagram]
 
 for level in (
@@ -1022,8 +1017,8 @@ class Slide[category](rewrite.Step):
                 box, perm, diagram.offsets[k] - offset))
         step = cls(box, perm, diagram.offsets[k] - offset)
         return step.whisker(
-            diagram[:k], diagram[k + 2:],
-            wires[:offset], wires[offset + len(perm.dom):])
+            left=wires[:offset], right=wires[offset + len(perm.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
 
 class Equation(monoidal.Equation):

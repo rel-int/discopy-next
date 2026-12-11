@@ -68,7 +68,7 @@ from functools import cache, reduce
 from pathlib import Path
 from typing import Any, Self, TypeVar, get_args, get_origin
 
-from discopy import abc
+from discopy import abc, rig
 from discopy.testable import (
     Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
     position, substitute)
@@ -151,7 +151,8 @@ class Term:
     def __matmul__(self, other):
         """
         The tensor, whiskering an object beside a morphism into its identity
-        as :meth:`~discopy.abc.MonoidalCategory.whisker` does.
+        as ``@`` does on a
+        :class:`~discopy.abc.MonoidalCategory`.
         """
         left, right = (
             apply("id", (term, ), {}, "Hom") if term.sort == "Ob"
@@ -254,7 +255,7 @@ class Symbolic:
             raise Unsupported(f"{name} is not declared")
         returns = inspect.signature(
             getattr(self.cls, name)).return_annotation
-        sort = {"C0": "Ob", "C1": "Hom"}.get(
+        sort = {"C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
             getattr(returns, "__name__", returns))
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
@@ -442,11 +443,27 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
     return result
 
 
+RIGS = (rig.CMonCategory, rig.Rig, rig.Ring)
+""" The classes of :mod:`~discopy.rig` that state the laws of a rig, compiled
+after those of :mod:`~discopy.abc`: the others are rigs. """
+
+
+def compiles(cls) -> bool:
+    """
+    Whether :func:`generate` compiles a class: an abstract category of
+    :mod:`~discopy.abc` or one of the :data:`RIGS`.
+
+    >>> assert compiles(abc.Category) and compiles(rig.Rig)
+    >>> assert not compiles(rig.Natural) and not compiles(abc.Nat)
+    """
+    return cls in RIGS or isinstance(cls, type)\
+        and issubclass(cls, abc.Category) and cls.__module__ == abc.__name__\
+        and inspect.isabstract(cls)
+
+
 def bases(cls: type) -> list[type]:
-    """ The abstract classes of :mod:`~discopy.abc` a class extends. """
-    return [base for base in cls.__bases__
-            if base.__module__ == abc.__name__
-            and issubclass(base, abc.Category)]
+    """ The classes a class extends that :func:`generate` compiles. """
+    return [base for base in cls.__bases__ if compiles(base)]
 
 
 def levels(cls: type) -> list[type]:
@@ -455,11 +472,9 @@ def levels(cls: type) -> list[type]:
     extends nothing first.
 
     >>> print(*(level.__name__ for level in levels(abc.MonoidalCategory)))
-    Category PremonoidalCategory MonoidalCategory
+    Category Precategory PremonoidalCategory MonoidalCategory
     """
-    return [klass for klass in reversed(cls.__mro__)
-            if klass.__module__ == abc.__name__
-            and issubclass(klass, abc.Category)]
+    return [klass for klass in reversed(cls.__mro__) if compiles(klass)]
 
 
 OBJECTS = {abc.Nat: "Nat", type(None): "Unit"}
@@ -530,13 +545,16 @@ def type_arguments(cls: type, prime: str = "") -> str:
 def instances(cls: type, prime: str = "") -> str:
     """
     The Lean binders of an instance of a class: a class whose objects are
-    arrows asks for them as a coloured monoid, equal on the nose.
+    arrows asks for them as an instance of their :func:`bound`, equal on
+    the nose.
 
     >>> print(instances(abc.SpacialCategory))
     [ColouredMonoid K C0] [OnTheNose C0] [SpacialCategory K C0 C1]
+    >>> print(instances(abc.Precategory))
+    [Category K C0] [OnTheNose C0] [Precategory K C0 C1]
     """
-    objects = f"[ColouredMonoid K{prime} C0{prime}] [OnTheNose C0{prime}] "\
-        if bound(cls) else ""
+    objects = (f"[{bound(cls).__name__} K{prime} C0{prime}] "
+               f"[OnTheNose C0{prime}] ") if bound(cls) else ""
     return f"{objects}[{cls.__name__} {type_arguments(cls, prime)}]"
 
 
@@ -647,7 +665,7 @@ def abstract(cls: type) -> list[str]:
     morphism, leaving out those that take keywords, each call of which is an
     operation of its own, see :func:`apply`.
 
-    >>> abstract(abc.Category), abstract(abc.CMonCategory)
+    >>> abstract(abc.Category), abstract(rig.CMonCategory)
     (['id', 'comp'], ['add', 'zero'])
     """
     result = []
@@ -679,6 +697,8 @@ def operations(cls: type) -> dict[str, type]:
     ...     print(name, owner.__name__)
     id Category
     comp Category
+    whiskerLeft Precategory
+    whiskerRight Precategory
     tensor PremonoidalCategory
     braid BraidedCategory
     braid_inverse BraidedCategory
@@ -700,10 +720,11 @@ class Checker:
     """
     The types of the terms of one declaration of a class, and their Lean.
 
-    In a class whose objects are a coloured monoid, see :func:`bound`, an
+    In a class whose objects are themselves arrows, see :func:`bound`, an
     object is typed by the colours on either side of it: checking a term
     unifies the colours its operations ask to be equal, e.g. those between
-    the two objects of a tensor, and then names each class of colours. A
+    the two objects of a tensor or of a composite, and then names each
+    class of colours. A
     unit is tagged by its colour, so that two units of a law need not be on
     the same one. Where an operation asks two types to be equal that are so
     by the laws of the monoid and not by syntax, the morphism is cast.
@@ -742,8 +763,25 @@ class Checker:
 
     @property
     def coloured(self) -> bool:
-        """ Whether the objects of the class are a coloured monoid. """
+        """ Whether the objects of the class are themselves arrows. """
         return bound(self.cls) is not None
+
+    @property
+    def products(self) -> dict[str, str]:
+        """
+        The Lean of each product of two objects: the objects of a
+        :class:`~discopy.abc.Precategory` are the arrows of a category and
+        compose with ``then``, those of a monoidal category are a coloured
+        monoid, with a ``tensor`` too.
+
+        >>> print(*Checker(abc.Precategory).products)
+        then
+        >>> print(*Checker(abc.BraidedCategory).products)
+        then tensor
+        """
+        monoid = issubclass(bound(self.cls) or object, abc.ColouredMonoid)
+        return {"then": "Category.comp"} | (
+            {"tensor": "ColouredMonoid.tensor"} if monoid else {})
 
     def find(self, colour):
         """ The representative of the class of a colour. """
@@ -765,16 +803,18 @@ class Checker:
     def tag(self, term: Term) -> Term:
         """
         An object with each of its units tagged by a fresh colour, the
-        boundary of a morphism read off its type and a tensor made binary.
+        boundary of a morphism read off its type and a tensor made binary:
+        the objects of a :class:`~discopy.abc.Precategory` compose with
+        ``then``, those of a monoidal category with ``tensor`` too.
         """
         if not term.applied:
             return term
         if term.symbol in ("dom", "cod") and isinstance(term.args[0], Term):
             sides = self.check(term.args[0])[1:]
             return sides[term.symbol == "cod"]
-        if not self.coloured or term.symbol not in ("tensor", "unit"):
+        if not self.coloured or term.symbol not in (*self.products, "unit"):
             raise Unsupported(f"its objects have no {term.symbol}")
-        if term.symbol == "tensor":
+        if term.symbol in self.products:
             return reduce(
                 lambda left, right: replace(term, args=(left, right)),
                 map(self.tag, term.args))
@@ -905,9 +945,12 @@ class Checker:
             text = self.variable(term.symbol, "object", mode)
         elif term.symbol == "unit":
             colour = self.variable(self.name(term.args[0]), "colour", mode)
-            text = f"(ColouredMonoid.unit {colour})"
+            objects = "C0'" if mode == "image" else "C0"
+            text = f"(ColouredMonoid.unit {colour})"\
+                if "tensor" in self.products\
+                else f"(Category.id (C1 := {objects}) {colour})"
         else:
-            text = "(ColouredMonoid.tensor {} {})".format(*(
+            text = "({} {} {})".format(self.products[term.symbol], *(
                 self.render_object(arg, False, mode) for arg in term.args))
         return f"{text}.val" if raw else text
 
@@ -1168,7 +1211,7 @@ extends Category C0 C1 where
     for doc, text in fields:
         lines += [f"  /-- {doc} -/", "  " + text.replace("\n", "\n  ")]
     return "\n".join([
-        f"/-- `{abc.__name__}.{name}`: {summary(cls)} -/",
+        f"/-- `{cls.__module__}.{name}`: {summary(cls)} -/",
         *(specialise(cls, line) for line in lines)])
 
 
@@ -1176,8 +1219,9 @@ def functor(cls: type) -> str:
     """
     The Lean structure of the functors between two structures of a class:
     a map of objects and one of typed arrows that respects their equivalence
-    and preserves each operation up to it. Where the objects are a coloured
-    monoid, the map of objects is a functor of those.
+    and preserves each operation up to it. Where the objects are themselves
+    arrows, the map of objects is a functor of the category they form, which
+    preserves the tensor of a coloured monoid since that is its composition.
 
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
@@ -1202,7 +1246,7 @@ Category.Functor C0 C1 C0' C1' where
         objects = "{a b : K} {A B : Hom C0 a b}"
         source, target = "Hom C1 A.val B.val", (
             "Hom C1' (ob.map A).val (ob.map B).val")
-        fields.append("ob : ColouredMonoid.Functor K C0 K' C0'")
+        fields.append(f"ob : {bound(cls).__name__}.Functor K C0 K' C0'")
     elif not parents:
         objects, source, target = (
             "{A B : C0}", "Hom C1 A B", "Hom C1' (ob A) (ob B)")
@@ -1236,7 +1280,7 @@ Category.Functor C0 C1 C0' C1' where
         + (" where" if fields else ""),
         *("  " + text.replace("\n", "\n  ") for text in fields)]
     return "\n".join([
-        f"/-- A functor of `{abc.__name__}.{name}`. -/",
+        f"/-- A functor of `{cls.__module__}.{name}`. -/",
         *(specialise(cls, line) for line in lines)])
 
 
@@ -1262,7 +1306,7 @@ def module(cls: type) -> str:
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
-    >>> print(*module(abc.PremonoidalCategory).splitlines()[:2], sep=", ")
+    >>> print(*module(abc.Precategory).splitlines()[:2], sep=", ")
     import DisCoLean.ABC.Category, import DisCoLean.ABC.Objects
     """
     imports = [f"DisCoLean.ABC.{base.__name__}" for base in bases(cls)]
@@ -1270,7 +1314,7 @@ def module(cls: type) -> str:
         imports.append(OBJECTS_MODULE)
     return "\n".join([
         *(f"import {name}" for name in imports or [EXTRINSIC]),
-        "", "/-!", f"# `{abc.__name__}.{cls.__name__}`",
+        "", "/-!", f"# `{cls.__module__}.{cls.__name__}`",
         "", GENERATED, "-/", "",
         "namespace DisCoLean.ABC", "",
         "open CategoryTheory (ExtrinsicQuiver)",
@@ -1281,22 +1325,21 @@ def module(cls: type) -> str:
 
 def generate() -> dict[str, str]:
     """
-    The Lean files of the classes of :mod:`~discopy.abc`, by their path in
-    ``discolean/DisCoLean``: ``ABC/<Class>.lean`` for each class the
-    compiler translates, see :func:`module`, and ``ABC.lean``, which imports
+    The Lean files of the classes of :mod:`~discopy.abc`, then of the
+    :data:`RIGS`, by their path in ``discolean/DisCoLean``:
+    ``ABC/<Class>.lean`` for each class the compiler translates, see
+    :func:`module`, and ``ABC.lean``, which imports
     them and lists the classes it does not translate with the reason, a
     class whose base it does not translate included. Run ``python -m
     discopy.lean discolean/DisCoLean`` to write them, see :func:`write`.
 
     >>> list(generate())[:3]
     ['ABC/Category.lean', 'ABC/DaggerCategory.lean', \
-'ABC/ColouredMonoid.lean']
+'ABC/Precategory.lean']
     """
     files, compiled, skipped = {}, set(), []
-    for cls in vars(abc).values():
-        if not (isinstance(cls, type) and issubclass(cls, abc.Category))\
-                or cls.__module__ != abc.__name__\
-                or not inspect.isabstract(cls):
+    for cls in [*vars(abc).values(), *RIGS]:
+        if not compiles(cls):
             continue
         missing = [base.__name__ for base in bases(cls)
                    if base not in compiled]
@@ -1312,12 +1355,14 @@ def generate() -> dict[str, str]:
           for path in files), "", "/-!",
         f"# The categories of `{abc.__name__}`",
         "", GENERATED, "",
-        "Each class of `discopy.abc` is a class on raw arrows `C1`, typed",
-        "extrinsically by objects `C0` and compared up to a `Setoid`: its",
-        "operations take and return typed arrows `Hom C1 A B`, and its laws",
-        "compare the raw arrows. The objects of a monoidal category are",
-        "themselves the arrows of a `ColouredMonoid K C0`, equal on the",
-        "nose. The classes not compiled yet:", "", *skipped, "-/", ""])
+        "Each class of `discopy.abc`, and each of the rigs of `discopy.rig`,",
+        "is a class on raw arrows `C1`, typed extrinsically by objects `C0`",
+        "and compared up to a `Setoid`: its operations take and return typed",
+        "arrows `Hom C1 A B`, and its laws compare the raw arrows. The",
+        "objects of a `Precategory` are themselves the arrows of a",
+        "`Category K C0`, equal on the nose, and those of a monoidal category",
+        "the arrows of a `ColouredMonoid K C0`. The classes not compiled yet:",
+        "", *skipped, "-/", ""])
     return files
 
 

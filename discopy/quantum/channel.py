@@ -47,7 +47,7 @@ from discopy import frobenius, messages, tensor
 from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory)
+    ComarkovCategory, CompactCategory, DaggerMonoidalCategory, Monoid)
 from discopy.matrix import Array, backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
@@ -59,7 +59,7 @@ from discopy.utils import (
     product, unbiased)
 
 
-class CQ:
+class CQ(Monoid):
     """
     A classical-quantum dimension is a pair of dimensions
     ``classical`` and ``quantum``.
@@ -77,7 +77,8 @@ class CQ:
         self.classical, self.quantum = classical, quantum
 
     @classmethod
-    def strategy(cls):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate the unit, a classical bit or a qubit, so that the arrays of
         three of them stay small.

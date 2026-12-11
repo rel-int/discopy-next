@@ -373,11 +373,11 @@ def module_tests(root, path):
         candidates = [SPECIAL_TESTS[path]]
     elif len(parts) == 2:
         candidates = [f"test/{stem}.py"]
-    elif parts[1] == "optyx":
+    elif parts[1] == "photonic":
         sub = "/".join(parts[2:-1])
         names = {f"test_{stem}.py", f"test_{stem.rstrip('s')}.py",
                  f"{stem}.py"}
-        candidates = [f"test/optyx/{d}{n}" for n in sorted(names)
+        candidates = [f"test/photonic/{d}{n}" for n in sorted(names)
                       for d in ({"", f"{sub}/"} if sub else {""})]
     else:
         candidates = [f"test/{parts[1]}/{stem}.py", f"test/{parts[1]}.py"]

@@ -24,10 +24,11 @@ Names are DisCoPy's, whatever Lean's conventions, e.g. `to_staircases`,
 and the body of a namespace named after a class or a data structure is
 indented. A name ending in `?` returns `none` where Python raises. The
 exceptions are what Lean cannot write: `comp` for `then`, a keyword;
-`whisker X f Y` for `X @ f @ Y`; `X * Y` and `1` for the tensor and the unit
-of types, the product of the free monoid; and the names of
-`DisCoLean/Mathlib/`, written for Mathlib. Proof helpers with no Python
-counterpart keep Lean's names.
+`X * Y` and `1` for the tensor and the unit of types, the product of the
+free monoid; and the names of `DisCoLean/Mathlib/`, written for Mathlib.
+`whisker X f Y` is `f.whisker(left=X, right=Y)`, the whiskering of
+`abc.Precategory`, with `whisker_left` and `whisker_right` its rules on one
+side. Proof helpers with no Python counterpart keep Lean's names.
 
 ## The architecture of a level
 
@@ -270,7 +271,8 @@ of `abc.MonoidalCategory` but bifunctoriality on the nose.
 ### The classes generated from `discopy.abc`
 
 `python -m discopy.lean discolean/DisCoLean` writes
-[`DisCoLean/ABC/`](DisCoLean/ABC/), one file per class of `discopy.abc`, and
+[`DisCoLean/ABC/`](DisCoLean/ABC/), one file per class of `discopy.abc` and
+per class of rigs of `discopy.rig`, and
 [`DisCoLean/ABC.lean`](DisCoLean/ABC.lean), which imports them and lists the
 classes it does not compile yet, each with the reason. Regenerate them after
 a change to `discopy.abc`: `test/lean.py` fails until they are. Only
@@ -287,14 +289,23 @@ compares them with `==`:
 - an axiom is a field that compares the raw arrows of its sides,
   `(comp (comp f g) h).val ≈ (comp f (comp g h)).val`, each side typed by the
   rules of its operations, and each operation has a congruence field;
-- the objects of a `PremonoidalCategory K C0 C1` are the arrows of a
-  `ColouredMonoid K C0`, a type `A : Hom C0 a b` lying between two colours,
-  and are equal on the nose (`OnTheNose C0`). Where the two sides of a
-  composition meet only up to the laws of that monoid, the generator casts
-  one with `by simp`, e.g. in the hexagons;
-- each class has a `Functor` structure: a map of objects, a functor of
-  coloured monoids where the objects are one, and a map of typed arrows that
-  respects the relation and preserves each operation up to it.
+- the objects of a `Precategory K C0 C1` are the arrows of a
+  `Category K C0`, an object `A : Hom C0 a b` lying between two cells one
+  dimension down, and are equal on the nose (`OnTheNose C0`). Whiskering
+  asks for the composability the Python assumes:
+  `whiskerLeft (f : Hom C1 A.val B.val) (X : Hom C0 a b)` takes `A B : Hom
+  C0 b c` and goes from `comp X A` to `comp X B`, so the class covers the
+  precategories of several 0-cells, e.g. the rewrites of diagrams, and not
+  only those of one;
+- a `PremonoidalCategory K C0 C1` is a `Precategory` whose objects are a
+  `ColouredMonoid K C0`, a type lying between two colours, where the
+  composite of two objects is their tensor and whiskering is the tensor
+  with an identity. Where the two sides of a composition meet only up to
+  the laws of that monoid, the generator casts one with `by simp`, e.g. in
+  the hexagons;
+- each class has a `Functor` structure: a map of objects, a functor of the
+  category they form where the objects are arrows, and a map of typed
+  arrows that respects the relation and preserves each operation up to it.
 
 [`DisCoLean/ABC/Objects.lean`](DisCoLean/ABC/Objects.lean) is written by
 hand: `OnTheNose`, the unit of a coloured monoid, the laws of its tensor as
@@ -492,7 +503,7 @@ the model to the Python but its definitions: there is no differential test.
   to it, box for box. The reading gives a `let` to every box, the last one
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
-  `symmetric` or `markov`.
+  `symmetric` or `copydiscard`.
 
 ## The geometry of delayed interaction
 
