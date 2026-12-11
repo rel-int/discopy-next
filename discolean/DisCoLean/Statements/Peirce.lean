@@ -321,6 +321,25 @@ theorem statement_renamings_of {N n m : ℕ} (f : Fin n → Fin N) (g : Fin m �
     ∧ (copies .white n : Diagram S n (n + n)) ≋ ren (Fin.append id id) :=
   ⟨fst_eqv_ren n m, snd_eqv_ren n m, pair_ren f g, ren_id n, copies_eqv_ren n⟩
 
+/-- Tabulation: a relation is recovered from its graph, the predicate of the
+pairs it relates, and its domain is the graph with the last wires hidden. -/
+theorem statement_tabulation {N j : ℕ} (s : Diagram S N j) :
+    s.graph = (s ⊗ ids .white j) ⨾ cups .white j
+    ∧ s ≲ ((fst N j).op ⨾ guard s.graph) ⨾ snd N j
+    ∧ (fst N j).op ⨾ s.graph ≋ s.dom :=
+  ⟨rfl, le_tabulation s, exists_graph_eqv_dom s⟩
+
+/-- The graph of a cut is the cut of the graph, the graph of a mirror image
+the graph with its sides exchanged, and a composition relates two relations
+exactly when some tuple is related to the first by its first part and to the
+second by the mirror image of its second part. -/
+theorem statement_graphs {N n j m : ℕ} (d : Diagram S n m) (k : Diagram S N n)
+    (l : Diagram S N m) (c : Diagram S n j) (c' : Diagram S j m) :
+    d.neg.graph ≋ d.graph.neg
+    ∧ pair (snd n m) (fst n m) ⨾ d.op.graph ≋ d.graph
+    ∧ pair (k ⨾ (c ⨾ c')) l ⨾ cups .white m ≋ (conj (k ⨾ c) (l ⨾ c'.op)).dom :=
+  ⟨graph_neg d, graph_op d, pair_comp_cups_eqv_dom k l c c'⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
