@@ -8,6 +8,6 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [ ] Decided: a relation whose equality with a map is false is in the cut of the map, from linear_frobenius_white_black on n wires
+- [WIP] @T-19385355-2026-12-11 16:31 Decided: a relation whose equality with a map is false is in the cut of the map, from linear_frobenius_white_black on n wires
 - [ ] Irreflexive: a predicate under which a map is in its own cut is false, by residuation from the same law
 - [ ] converse: every diagram has the converse law; restate in Statements/Peirce.lean, README row, changelog fragment
