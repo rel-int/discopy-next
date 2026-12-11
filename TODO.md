@@ -12,4 +12,4 @@
 - [x] `Gamma/Atoms.lean`: the signature of beta whose boxes are the boxes and the bubbles, a gamma diagram as a diagram of it, `flat`, and the model of beta at a world of a Kripke model
 - [x] `Gamma/Wiring.lean` and `Gamma/Laws.lean`: the laws of gamma, `Modal`, on top of those of NPR, its derivations, `Derives`, and their soundness
 - [x] The `Derives` of #1127 becomes lemmas of the translation; `Statements/Gamma.lean`, the axiom audit, the README rows and a changelog fragment
-- [WIP] @T-7830d379-2026-12-11 22:55 Send the laws to the thread of #1123 and ask it to state them on `gamma.Diagram`
+- [x] Send the laws to the thread of #1123 and ask it to state them on `gamma.Diagram`
