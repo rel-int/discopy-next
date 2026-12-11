@@ -7,4 +7,4 @@
 - [x] every animation rendered and stepped through frame by frame, with no jump
 - [ ] `traced.Looping`, dinaturality, as two rigid `Sliding` steps round the cap then the cup, once `Sliding` lands from #1129's thread
 - [ ] the steps follow #1015's shape once it lands: `rewrite.Equation` subclasses built on the law instances, under gerund names
-- [ ] Twisting and BoxTwisting drawn with ribbons, see balanced.DualRailStep
+- [x] Twisting and BoxTwisting drawn with ribbons, see balanced.DualRailStep
