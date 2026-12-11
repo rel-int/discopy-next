@@ -475,6 +475,11 @@ class Monoidal(Category, MonoidalCategory):
     The Karoubi envelope of a monoidal ``category``: the tensor of objects
     and morphisms is that of the category, the tensor of two idempotents
     being one.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> e = Tensor[int]([1, 1, 0, 0], Dim(2), Dim(2))
+    >>> K = Monoidal[Tensor[int]]
+    >>> assert K.id(K.ob(e)) @ K.id(K.ob(e)) == K.id(K.ob(e @ e))
     """
     category = monoidal.Diagram
 
@@ -498,6 +503,12 @@ class Symmetric(Monoidal, SymmetricCategory):
     The Karoubi envelope of a symmetric ``category``: the swap of two
     objects is that of their bases after their idempotents, natural in
     the category.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> e = Tensor[int]([1, 1, 0, 0], Dim(2), Dim(2))
+    >>> K = Symmetric[Tensor[int]]
+    >>> X, Y = K.ob(e), K.ob(Dim(3))
+    >>> assert K.swap(X, Y) >> K.swap(Y, X) == K.id(X @ Y)
     """
     category = symmetric.Diagram
 
@@ -521,9 +532,14 @@ class Compact(Symmetric, CompactCategory):
     """
     The Karoubi envelope of a compact ``category``: the dual of an object is
     the transpose of its idempotent, and its cups and caps are those of the
-    category, after and before the idempotents. Its trace is that of the
-    category, in the keyword form ``trace(dom=, cod=, mem=)`` alone: an
-    object is no sequence of atoms for a number to count.
+    category, after and before the idempotents, and so is its trace, over
+    an object given by keyword or a number of atoms of an identity.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> e = Tensor[int]([1, 1, 0, 0], Dim(2), Dim(2))
+    >>> K = Compact[Tensor[int]]
+    >>> X = K.ob(e)
+    >>> assert X @ K.caps(X.r, X) >> K.cups(X, X.r) @ X == K.id(X)
     """
     category = compact.Diagram
 
@@ -603,6 +619,12 @@ class Dagger(Category, DaggerCategory):
     The Karoubi envelope of a dagger ``category`` restricted to its
     :class:`Projection`, on which the dagger of a morphism is that of the
     category :cite:p:`Selinger08`.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> p = Tensor[int]([1, 0, 0, 0], Dim(2), Dim(2))
+    >>> K = Dagger[Tensor[int]]
+    >>> f = K(Tensor[int]([2, 0, 0, 0], Dim(2), Dim(2)), K.ob(p), K.ob(p))
+    >>> assert f.dagger() == f and K.id(K.ob(p)).dagger() == K.id(K.ob(p))
     """
     ob = classproperty(lambda cls: Projection[cls.category])
 
@@ -617,17 +639,41 @@ class Dagger(Category, DaggerCategory):
 
 
 class DaggerMonoidal(Dagger, Monoidal, DaggerMonoidalCategory):
-    """ The Karoubi envelope of a dagger monoidal ``category``. """
+    """
+    The Karoubi envelope of a dagger monoidal ``category``.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> p = Tensor[int]([1, 0, 0, 0], Dim(2), Dim(2))
+    >>> K = DaggerMonoidal[Tensor[int]]
+    >>> X = K.ob(p) @ K.ob(Dim(3))
+    >>> assert K.id(X).dagger() == K.id(X)
+    """
     category = monoidal.Diagram
 
 
 class DaggerSymmetric(DaggerMonoidal, Symmetric):
-    """ The Karoubi envelope of a dagger symmetric ``category``. """
+    """
+    The Karoubi envelope of a dagger symmetric ``category``.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> p = Tensor[int]([1, 0, 0, 0], Dim(2), Dim(2))
+    >>> K = DaggerSymmetric[Tensor[int]]
+    >>> X, Y = K.ob(p), K.ob(Dim(3))
+    >>> assert K.swap(X, Y).dagger() == K.swap(Y, X)
+    """
     category = symmetric.Diagram
 
 
 class DaggerCompact(DaggerSymmetric, Compact):
-    """ The Karoubi envelope of a dagger compact ``category``. """
+    """
+    The Karoubi envelope of a dagger compact ``category``.
+
+    >>> from discopy.tensor import Tensor, Dim
+    >>> p = Tensor[int]([1, 0, 0, 0], Dim(2), Dim(2))
+    >>> K = DaggerCompact[Tensor[int]]
+    >>> X = K.ob(p)
+    >>> assert K.cups(X, X.r).dagger() == K.caps(X, X.r)
+    """
     category = compact.Diagram
 
     @classmethod
@@ -680,6 +726,12 @@ class Retract(Ty):
     Parameters:
         idempotent : An idempotent :class:`~discopy.python.Function`, or the
             types of a tuple, e.g. ``object``.
+
+    Example
+    -------
+    >>> boolean = Retract.coercion(bool)
+    >>> assert boolean.idempotent([]) is False and boolean.carrier == Retract(
+    ...     object).carrier
     """
     category = Function
 
@@ -755,6 +807,11 @@ class Typed(Symmetric):
     Python functions between retracts of ``object``, i.e. untyped functions
     that the coercions of their domain and codomain absorb: typed Python,
     checked on sampled inputs, see :func:`~discopy.testable.values`.
+
+    >>> boolean = Retract.coercion(bool)
+    >>> negation = Function(lambda x: not x, object, object)
+    >>> f = Typed(boolean.idempotent >> negation, boolean, boolean)
+    >>> assert Typed.Equation(f >> f, Typed.id(boolean))
     """
     category = Function
     ob = Retract
