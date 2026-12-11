@@ -6,5 +6,5 @@
 > >
 > > P3 changelog fragment: This says the lattice model is part of the letter, but its notebook explicitly says no script at `91ea323` uses it.
 
-- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 11:16 memory.md: label the letter's persistence as the limit q_str -> 1/2, add the exact threshold and compare
+- [x] memory.md: label the letter's persistence as the limit q_str -> 1/2, add the exact threshold and compare
 - [x] conf.py: one recursive exclude pattern; changelog: the lattice model is the repository's, not the letter's
