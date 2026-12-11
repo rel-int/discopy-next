@@ -388,8 +388,10 @@ class Layer[category](cat.Box, TestableGeneric):
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.drawing.backend import Backend
         ends = [self.frame(side, blank=True) for side in (0, 1)]
-        colour = WHITE if Backend.readable_foreground(
-            config.background_color.to_hex()) == "white" else BLACK
+
+        def colour():  # read as each frame is drawn, under its config
+            return WHITE if Backend.readable_foreground(
+                config.background_color.to_hex()) == "white" else BLACK
 
         def hole(drawing):
             size = (drawing.height, drawing.width)\
@@ -455,7 +457,7 @@ class Layer[category](cat.Box, TestableGeneric):
                 result.add(morph)
                 if opacity:
                     result.add(DashedVMobject(box, num_dashes=round(
-                        dashes)).set_stroke(colour, 2, opacity))
+                        dashes)).set_stroke(colour(), 2, opacity))
             return result
         return frame
 
