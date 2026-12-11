@@ -11,7 +11,7 @@
 > 3. Discharge as many of those axioms as you can, uniqueness of normal forms first if it is the cheaper half.
 > Report an honest size estimate (lines, lemmas, what remains) whatever you reach.
 
-- [ ] Generators, the rules of Definitions 5.3 to 5.9 of arXiv:1709.08086 as equations, the semantics in Mathlib matrices over a commutative ring
+- [WIP] @T-718b50de-2026-12-11 15:07 Generators, the rules of Definitions 5.3 to 5.9 of arXiv:1709.08086 as equations, the semantics in Mathlib matrices over a commutative ring
 - [ ] Soundness of every rule, restated in Statements/ZW.lean and audited
 - [ ] ZWCompletenessDraft.lean, outside the library: the normal form and completeness from axioms
 - [ ] Discharge the axioms of the draft, the semantics of the normal form first
