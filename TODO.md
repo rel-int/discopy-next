@@ -12,4 +12,4 @@
 - [x] `DisCoLean/Interaction/Lamping.lean`: the execution of an active pair is invariant under each rule of `lamping`, annihilation and commutation at any two levels, and a pair with no rule stops every token
 - [x] `Statements/Interaction.lean` restating the definitions and the theorems, under `Audit.lean`: no `sorry`, no axiom beyond the three standard ones
 - [x] README rows and a section saying what is proved and what is open, changelog fragment
-- [WIP] @T-d2821982-2026-12-11 18:21 file what is open as an issue: the execution of a net from that of its pairs, and the readback of the sharing graph of a term as its beta normal form
+- [x] file what is open as an issue: the execution of a net from that of its pairs, and the readback of the sharing graph of a term as its beta normal form, filed as #1117
