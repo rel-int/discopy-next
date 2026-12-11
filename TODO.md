@@ -29,4 +29,5 @@
 - [ ] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly
 - [x] The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
 - [x] A typed eliminator `Rel.hom_induction` for `Cat.Arrow.Rel` and `Free.Rel`, and the laws of the extrinsic classes and `Normalising` restated on `Hom`s
+- [WIP] @T-6b0a3467-2026-12-11 12:41 Retire the raw `Functor.apply_*` lemmas: `Formal.lift` and the reading back of `Coherence` on `Free.Hom`, through `Functor.map`
 
