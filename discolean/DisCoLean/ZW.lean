@@ -17,3 +17,4 @@ import DisCoLean.ZW.Sum
 import DisCoLean.ZW.Natural
 import DisCoLean.ZW.Closure
 import DisCoLean.ZW.Additive
+import DisCoLean.ZW.Tensor
