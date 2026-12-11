@@ -2,7 +2,7 @@
 >
 > Your task, decision 5(a): make the photonic ZX converters go through `quantum.zx` only. Photonic keeps its spiders as boxes with a truncation, plus one functor from `quantum.zx.Diagram`; remove the forked from_pyzx/to_pyzx/make_wires_adjacent and the gate-by-gate rebuild in `QubitChannel.from_discopy` (#270, #1032). Files: `core/zx.py`, `qubits.py`. Keep semantics, keep tests passing. Do the work yourself, don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 when done or blocked.
 
-- [ ] quantum.zx gains ZBox and the gates photonic rebuilt by hand (Ry, U1, CY, controlled Ry, gate daggers)
+- [x] quantum.zx gains ZBox and the gates photonic rebuilt by hand (Ry, U1, CY, controlled Ry, gate daggers)
 - [ ] photonic core/zx.py: ZXDiagram and its forked pyzx converters go, diagram2zx into quantum.zx
 - [ ] photonic qubits.py: from_discopy and the pyzx path go through quantum.zx and the functor zx2qubits
 - [ ] Merge main (#1075, #1077) and run the suite
