@@ -5,4 +5,4 @@
 - [x] quantum.zx gains ZBox and the gates photonic rebuilt by hand (Ry, U1, CY, controlled Ry, gate daggers)
 - [x] photonic core/zx.py: ZXDiagram and its forked pyzx converters go, diagram2zx into quantum.zx
 - [x] photonic qubits.py: from_discopy and the pyzx path go through quantum.zx and the functor zx2qubits
-- [ ] Merge main (#1075, #1077) and run the suite
+- [x] Merge main (#1075, #1077) and run the suite
