@@ -1175,6 +1175,10 @@ class Model(beta.Model):
             model(Desire(a)), model(Believe(Possible(a))))
 
 
+EVENT = "A telling is an event, true or false whoever tells it."
+""" Why the veracity laws of the guards do not apply to an event. """
+
+
 class EventModel(Model):
     """
     A model where a telling is an event: ``Tell(d)``, from a speaker and a
@@ -1193,10 +1197,9 @@ class EventModel(Model):
     ...     a @ a >> Tell(p)).array == 1
     """
     events = True
-    tell_truth, tell_lie, tell_negation = (
-        getattr(Model, law).inapplicable(
-            "A telling is an event, true or false whoever tells it.")
-        for law in ("tell_truth", "tell_lie", "tell_negation"))
+    tell_truth = Model.tell_truth.inapplicable(EVENT)
+    tell_lie = Model.tell_lie.inapplicable(EVENT)
+    tell_negation = Model.tell_negation.inapplicable(EVENT)
 
     @axiom
     def trusted_telling(cls, model: Self) -> Inequation[Tensor]:
