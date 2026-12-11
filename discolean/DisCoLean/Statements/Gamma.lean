@@ -301,15 +301,15 @@ theorem statement_truth [Countable S.flat.Box] (F : Frame S) (V : Type) [Countab
     (canonical F V s).eval d w (classes s x) (classes s y) ↔ w.1.henkin.Holds d.flat x y :=
   truth d s w x y
 
-/-- If a diagram does not derive another from the laws of a consistent frame,
+/-- If a diagram does not derive another from the laws of a frame,
 a world of a canonical model has two tuples that the first relates and the
 second does not. -/
-theorem statement_root [Countable S.flat.Box] {F : Frame S} (hF : F.Consistent) {n m}
+theorem statement_root [Countable S.flat.Box] {F : Frame S} {n m}
     {d e : Diagram S n m} (h : ¬ d ≲[F] e) :
     ∃ (V : Type) (_ : Countable V) (s : Setoid V) (w : (canonical F V s).W)
       (xs ys : List (Quotient s)), xs.length = n ∧ ys.length = m
         ∧ (canonical F V s).eval d w xs ys ∧ ¬ (canonical F V s).eval e w xs ys :=
-  exists_world hF h
+  exists_world h
 
 /-- **Completeness** of gamma: what holds at every world of every Kripke
 model with a constant domain, possibly empty, is derivable from the laws of

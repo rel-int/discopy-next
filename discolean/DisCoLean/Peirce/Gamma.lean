@@ -8,6 +8,7 @@ import DisCoLean.Peirce.Gamma.Atoms
 import DisCoLean.Peirce.Gamma.Laws
 import DisCoLean.Peirce.Gamma.Modal
 import DisCoLean.Peirce.Gamma.Canonical
+import DisCoLean.Peirce.Gamma.Frames
 import DisCoLean.Peirce.Gamma.Countable
 import DisCoLean.Peirce.Gamma.Restriction
 import DisCoLean.Peirce.Gamma.Completeness
