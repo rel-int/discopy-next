@@ -2,9 +2,8 @@ from math import inf, nan
 
 from pytest import mark, raises
 
-from discopy.abc import Rig, Ring
-from discopy.scalar import (
-    Boolean, Complex, Integer, Natural, Real, Tropical, Viterbi)
+from discopy.rig import (
+    Boolean, Complex, Integer, Natural, Real, Rig, Ring, Tropical, Viterbi)
 
 
 @mark.parametrize("scalar, is_ring", [
