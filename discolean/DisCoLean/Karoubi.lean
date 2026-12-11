@@ -1,6 +1,7 @@
 import Mathlib.CategoryTheory.Idempotents.Karoubi
 import Mathlib.CategoryTheory.Monoidal.Closed.Basic
 import Mathlib.CategoryTheory.Monoidal.Cartesian.Basic
+import DisCoLean.Karoubi.Adjunction
 
 /-!
 # The retracts of a reflexive object are cartesian closed

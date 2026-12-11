@@ -17,6 +17,13 @@ the role of `U` in the category of Python functions, with coercions such as
 `bool` and `str` as its idempotents. Lean checks no Python: that instance is
 an analogy the property matrix tests on sampled inputs, and no theorem here
 is about it.
+
+The envelope of a semicategory is the right adjoint of the functor `U`
+forgetting the identities of a category, `U ⊣ K`: a functor `C ⥤ K S` is a
+semifunctor `U C ⟶ S`, naturally in `C` and `S`, the idempotent on the image
+of `A` being the image of `𝟙 A`. The left adjoint of `U` adjoins identities
+instead, and the envelope is a left adjoint only on categories, to the
+inclusion of the Cauchy complete ones up to equivalence, which is not stated.
 -/
 
 namespace DisCoLean.Statements.Karoubi
@@ -63,5 +70,46 @@ closed category are cartesian closed. -/
 theorem retracts_cartesianClosed' :
     ∃ (_ : CartesianMonoidalCategory (Retracts U)), Nonempty (MonoidalClosed (Retracts U)) :=
   retracts_cartesianClosed R
+
+/-! ## The Karoubi envelope is right adjoint to forgetting identities -/
+
+section Adjunction
+
+open _root_.DisCoLean.Karoubi.Adjunction
+
+universe v₁ u₁ v₂ u₂ v₃ u₃
+
+variable {D : Type u₁} [Category.{v₁} D] {S : Semicategory.{v₂, u₂}}
+
+/-- A semifunctor `F : U D ⟶ S` is a functor `D ⥤ K S`, the image of `A`
+the idempotent `F (𝟙 A)` on `F A`, and a morphism `F f`. -/
+theorem lift_def (F : Semifunctor (forget D) S) (A : D) :
+    ((homEquiv D S F).obj A).X = F.obj A ∧ ((homEquiv D S F).obj A).e = F.map (𝟙 A) :=
+  ⟨rfl, rfl⟩
+
+/-- `U ⊣ K`: semifunctors `U D ⟶ S` and functors `D ⥤ K S` are in bijection. -/
+theorem adjunction_bijective : Function.Bijective (homEquiv D S) :=
+  (homEquiv D S).bijective
+
+/-- The bijection is natural in the category. -/
+theorem adjunction_natural_left {E : Type u₃} [Category.{v₃} E] (H : E ⥤ D)
+    (F : Semifunctor (forget D) S) :
+    homEquiv E S ((forgetMap H).comp F) = H ⋙ homEquiv D S F :=
+  homEquiv_naturality_left H F
+
+/-- The bijection is natural in the semicategory. -/
+theorem adjunction_natural_right {T : Semicategory.{v₃, u₃}} (F : Semifunctor (forget D) S)
+    (Φ : Semifunctor S T) :
+    homEquiv D T (F.comp Φ) = homEquiv D S F ⋙ map Φ :=
+  homEquiv_naturality_right F Φ
+
+/-- The triangle identities of the unit `D ⥤ K (U D)` and the counit
+`U (K S) ⟶ S`. -/
+theorem triangles :
+    (forgetMap (unit D)).comp (counit (forget D)) = Semifunctor.id (forget D)
+    ∧ unit (Split S) ⋙ map (counit S) = 𝟭 (Split S) :=
+  ⟨left_triangle D, right_triangle S⟩
+
+end Adjunction
 
 end DisCoLean.Statements.Karoubi
