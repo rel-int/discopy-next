@@ -99,6 +99,13 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/Peirce/Alpha.lean`](DisCoLean/Peirce/Alpha.lean) | alpha graphs and propositional formulae, the translations both ways and the round trip |
+| [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | beta diagrams on one sort and the relations they denote |
+| [`DisCoLean/Peirce/Beta/Formula.lean`](DisCoLean/Peirce/Beta/Formula.lean) | first-order formulae with de Bruijn levels and their truth |
+| [`DisCoLean/Peirce/Beta/Translation.lean`](DisCoLean/Peirce/Beta/Translation.lean) | diagrams to formulae and back, both preserving the semantics |
+| [`DisCoLean/Peirce/Beta/Mathlib.lean`](DisCoLean/Peirce/Beta/Mathlib.lean) | formulae to and from Mathlib's `FirstOrder.Language.BoundedFormula` |
+| [`DisCoLean/Peirce/Beta/Calculus.lean`](DisCoLean/Peirce/Beta/Calculus.lean) | the axioms of NPR, the precongruence they generate and its soundness |
+| [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of `discopy.peirce`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -305,3 +312,35 @@ rule gives a diagram whose map is the host's with the image replaced
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
+
+## Peirce's graphs, formulae and first-order logic
+
+[`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean)
+models [`discopy.peirce`](../discopy/peirce/) as of `fd66a5b27`, after
+Bonchi, Di Giorgio, Haydon and Sobociński
+([arXiv:2401.07055](https://arxiv.org/abs/2401.07055)). An alpha graph is the
+list of its boxes, each a proposition or a cut around a graph; a beta diagram
+is built from boxes, identities, swaps, spiders, composition, tensor and cuts,
+and denotes a relation in a model, a cut its complement. Proved:
+
+- reading a white alpha graph and compiling its formula gives the same graph
+  (`graph_round_trip`), and both translations keep the truth value
+- a beta diagram and its formula, a formula and its diagram, agree in every
+  model (`toFormula_sound`, `toDiagram_sound`), so each round trip is the
+  identity up to the semantics (`diagram_round_trip`, `formula_round_trip`)
+- a formula is a `BoundedFormula Empty n` of Mathlib's relational language of
+  the signature, a model a structure of it: Mathlib to DisCoPy to Mathlib is
+  the identity (`mathlib_round_trip`), and truth agrees both ways
+- the axioms of Fig. 9, as the laws of `beta.Model` state them, generate a
+  syntactic inclusion that is sound (`npr_sound`, Proposition 6.7)
+
+What it leaves out:
+
+- Completeness, Theorem 3.2 of the paper, is not proved: it needs Henkin's
+  construction carried out with derivations from the axioms of Fig. 9.
+- One sort, first order: the sorts of higher order of `beta.Formula`, its
+  comprehension and the boxes `In` and `Ev` are not modelled, nor colours of
+  wires, which the number of cuts around a region fixes.
+- `toFormula` gives every inner wire its own variable, where the Python
+  merges the wires a spider joins with `beta.Graph`: the two formulae are
+  equivalent, not equal. There is no differential test against the Python.
