@@ -11,7 +11,7 @@ variable of a larger context, and no constant is added to the signature.
 
 `tuple n t` is the tuple of `n` maps to one wire, a pair for each, and its
 `i`-th projection is `t i`, `tuple_proj`. So two renamings compose as their
-functions do, `ren_comp`, by `IsMap.ext`: an equation between maps is checked
+functions do, the other way round, `ren_comp`, by `IsMap.ext`: an equation between maps is checked
 one projection at a time. The projections of a product are renamings,
 `fst_eqv_ren` and `snd_eqv_ren`, and so are a pair of renamings, `pair_ren`,
 the identity, `ren_id`, and the copy, `copies_eqv_ren`, each along the
