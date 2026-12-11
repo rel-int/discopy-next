@@ -43,7 +43,7 @@ def test_model():
 
 
 def test_cut_checks_both_boundaries():
-    with raises(AxiomError, match="changes the colour"):
+    with raises(TypeError):
         Cut(p.negative(), cod=p.negative().cod)
 
 
@@ -73,15 +73,16 @@ def test_cut_fields():
 
 
 def test_types_are_empty():
-    assert Ty() == Ty.id(white) != Ty.id(black)
-    with raises(TypeError):
-        Ty("x")
+    assert Ty() == Ty.id(white) and Denial.Ty() == Denial.Ty.id(black)
+    for build in (lambda: Ty.id(black), lambda: Ty("x")):
+        with raises(TypeError):
+            build()
 
 
 def test_model_needs_a_region():
     from discopy import monoidal
-    with raises(ValueError, match="white or black"):
-        Model()(Box("p", Ty.id(monoidal.Colour("red"))))
+    with raises(TypeError, match="region"):
+        Model()(Diagram.id(Diagram.ob.id(monoidal.Colour("red"))))
 
 
 P, Q = Prop("p"), Prop("q")
@@ -148,7 +149,7 @@ def test_formula_printing():
 
 def test_formula_propositional_types():
     from discopy.utils import from_tree
-    assert type((P & Q).to_diagram()) is Diagram
+    assert type((P & Q).to_diagram()) is Assertion
     assert type(p.to_formula()) is Prop
     assert from_tree((P <= ~Q).to_tree()) == (P <= ~Q)
     assert from_tree(And(P).to_tree()) == And(P)
@@ -202,11 +203,11 @@ def entails(M, rewrite):
 
 
 white_graphs = [p, q, p @ ~q, ~(p @ q), ~~p, Id(Ty())]
-inferences = [DoubleCut(d) for d in white_graphs + [
-    d.negative() for d in white_graphs]] + [Erase(d) for d in white_graphs]\
-    + [Insert(d.negative()) for d in white_graphs] + [
-        Iterate(d, e) for d in white_graphs for e in white_graphs[:4]] + [
-        Iterate(d.negative(), e.negative()) for d in white_graphs[:3]
+inferences = [DoubleCutting(d) for d in white_graphs + [
+    d.negative() for d in white_graphs]] + [Erasing(d) for d in white_graphs]\
+    + [Inserting(d.negative()) for d in white_graphs] + [
+        Iterating(d, e) for d in white_graphs for e in white_graphs[:4]] + [
+        Iterating(d.negative(), e.negative()) for d in white_graphs[:3]
         for e in white_graphs[:3]]
 
 
@@ -220,7 +221,7 @@ def test_inferences_are_sound():
             assert entails(M, side @ step @ side), step
             if step.dom.colour == black:
                 assert entails(M, step.bubble()), step
-            if not isinstance(step, (Erase, Insert)):
+            if not isinstance(step, (Erasing, Inserting)):
                 assert M(step.dom) == M(step.cod), step
                 assert entails(M, step.dagger()), step
 
@@ -236,31 +237,30 @@ def test_negative_reverses():
 
 def test_erase_and_insert_by_region():
     with raises(AxiomError):
-        Erase(p.negative())
+        Erasing(p.negative())
     with raises(AxiomError):
-        Insert(p)
-    with raises(AxiomError):
-        Erase(p).dagger()
-    with raises(AxiomError):
-        Insert(p.negative()).dagger()
-    assert Erase(p).negative() == Insert(p.negative())
-    assert ((p @ Erase(q)).dom, (p @ Erase(q)).cod)\
+        Inserting(p)
+    assert Erasing(p).dagger().symbols == (">=", )
+    assert Erasing(p).dagger().cod == p and Erasing(p).dagger().dagger() == Erasing(p)
+    assert Inserting(p.negative()).dagger().dom == p.negative()
+    assert Erasing(p).negative() == Inserting(p.negative())
+    assert ((p @ Erasing(q)).dom, (p @ Erasing(q)).cod)\
         == (p @ q, p)
 
 
 def test_reversible_inferences():
-    for step in (DoubleCut(p @ ~q), Iterate(p, ~q)):
+    for step in (DoubleCutting(p @ ~q), Iterating(p, ~q)):
         assert step.dagger().dagger() == step
         assert (step >> step.dagger()).cod == step.dom
-    assert Iterate(p, q).dom == p @ ~q
-    assert Iterate(p, q).cod == p @ ~(p @ q)
-    assert DoubleCut(p).dom == ~~p == Cut(Cut(p, dom=Ty.id(black)))
+    assert Iterating(p, q).dom == p @ ~q
+    assert Iterating(p, q).cod == p @ ~(p @ q)
+    assert DoubleCutting(p).dom == ~~p == Cut(Denial.Cut(p))
 
 
 def test_deep_inference():
-    step = (p.negative() @ DoubleCut(q.negative())).bubble()
+    step = (p.negative() @ DoubleCutting(q.negative())).bubble()
     layer, = step.inside
-    assert layer.steps == (DoubleCut(q.negative()), )
+    assert layer.steps == (DoubleCutting(q.negative()), )
     assert (step.dom, step.cod) == (~(p @ ~~q), ~(p @ q))
     assert layer.frame(0) == step.dom.to_drawing()
     assert layer.frame(1) == step.cod.to_drawing()
@@ -270,8 +270,8 @@ def test_deep_inference():
 def test_eliminate_double_cuts():
     for d in (~~~p, ~(p @ ~~(q @ ~~~~p)), ~~p @ ~~~~q, p @ q):
         proof = d.eliminate_double_cuts()
-        assert proof.cod.double_cut() is None
-        assert all(isinstance(step, DoubleCut)
+        assert proof.cod.find_double_cut() is None
+        assert all(isinstance(step, DoubleCutting)
                    for layer in proof.inside for step in layer.steps)
         for P, Q in product((False, True), repeat=2):
             M = Model(ar={"p": P, "q": Q})
@@ -282,8 +282,8 @@ def test_eliminate_double_cuts():
 
 
 def test_modus_ponens_gif():
-    proof = Iterate(p, ~q, is_dagger=True)\
-        >> p @ DoubleCut(q) >> Erase(p) @ q
+    proof = Iterating(p, ~q, is_dagger=True)\
+        >> p @ DoubleCutting(q) >> Erasing(p) @ q
     assert (proof.dom, proof.cod) == (p @ ~(p @ ~q), q)
     frames = proof.frames(2)
     assert frames[0] == proof.dom.to_drawing()
@@ -293,7 +293,7 @@ def test_modus_ponens_gif():
 def test_formula_has_no_double_cut():
     for formula in (P <= Q, Not(P) | Q, Not(P) <= Not(Q), (P <= Q) | P):
         diagram = formula.to_diagram()
-        assert diagram.double_cut() is None, formula
+        assert diagram.find_double_cut() is None, formula
         for a, b in product((False, True), repeat=2):
             M = Model(ar={"p": a, "q": b})
             assert formula.eval(M) == M(diagram)

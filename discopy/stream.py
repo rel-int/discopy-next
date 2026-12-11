@@ -31,7 +31,8 @@ Monoidal streams form a feedback category as follows:
 >>> F = feedback.Functor(ob_map={X: FX, Y: FY, M: FM}, ar_map={f: Ff},
 ...                      cod=Stream)
 
->>> Equation(fb, F(fb).unroll(2).now, symbol="$\\\\mapsto$").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(fb, F(fb).unroll(2).now, symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/stream/feedback-to-stream.svg")
 
 .. image:: /_static/stream/feedback-to-stream.svg
@@ -93,7 +94,7 @@ steps: `==` on a stream is intensional, see :class:`Ty`.
 >>> g_ = Stream.sequence("g'", y_, z_, n_)
 
 >>> LHS, RHS = f @ f_ >> g @ g_, (f >> g) @ (f_ >> g_)
->>> Equation(LHS.now, RHS.now, symbol="$\\\\sim$").draw(figsize=(8, 6),
+>>> side_by_side(LHS.now, RHS.now, symbol="$\\\\sim$").draw(figsize=(8, 6),
 ...     doctest="docs/_static/stream/feedback-interchanger.svg")
 
 .. image:: /_static/stream/feedback-interchanger.svg
@@ -849,7 +850,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         >>> from discopy.monoidal import Equation
         >>> f = Stream.sequence("f", *map(Ty.sequence, "XYM"))
-        >>> Equation(f.now, f.unroll().now, f.unroll(2).now, symbol=",").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(
+        ...     f.now, f.unroll().now, f.unroll(2).now, symbol=",").draw(
         ...     figsize=(8, 4), doctest="docs/_static/stream/unroll.svg")
 
         .. image:: /_static/stream/unroll.svg
@@ -1014,7 +1017,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         >>> assert fb.unroll(2).now == f.feedback().unroll(2).now
 
         >>> from discopy.monoidal import Equation
-        >>> Equation(f.unroll(2).now, fb.unroll(2).now, symbol="$\\\\mapsto$"
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(
+        ...     f.unroll(2).now, fb.unroll(2).now, symbol="$\\\\mapsto$"
         ...     ).draw(doctest="docs/_static/stream/feedback-unrolling.svg")
 
         .. image:: /_static/stream/feedback-unrolling.svg

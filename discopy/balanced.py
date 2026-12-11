@@ -253,7 +253,8 @@ class Diagram(braided.Diagram, BalancedCategory):
         >>> X = Ty("X")
         >>> braided_twist = Diagram.twist(X).to_braided()
 
-        >>> Equation(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -395,6 +396,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 

@@ -88,8 +88,8 @@ Example
 >>> image = F(noun_phrase).inside.to_hypergraph().interchange(1, 3)\\
 ...     .to_diagram().interchange(1, 2).naturality(2, left=False)
 
->>> from discopy.monoidal import Equation
->>> Equation(noun_phrase, image, symbol="$\\\\mapsto$").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(noun_phrase, image, symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/int/alice-loves-interaction.svg")
 
 .. image:: /_static/int/alice-loves-interaction.svg
@@ -699,12 +699,13 @@ class Ribbon[natural](
 
         This is what the snake equations look like:
 
-        >>> from discopy.monoidal import Equation
+        >>> from discopy.drawing import side_by_side
         >>> X = Ty("X")
-        >>> Equation(
+        >>> side_by_side(
         ...     Ribbon.caps(X, -X) @ X >> X @ Ribbon.cups(-X, X),
         ...     Ribbon.id(X),
-        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X).draw(
+        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X,
+        ...     symbol="=").draw(
         ...         doctest="docs/_static/int/int-snake-equations.svg")
 
         .. image:: /_static/int/int-snake-equations.svg
@@ -734,8 +735,8 @@ class Ribbon[natural](
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
         >>> f = Int(D)(B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
-        >>> from discopy.monoidal import Equation
-        >>> Equation(f, f[::-1], symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f[::-1], symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/int/dagger.svg")
 
         .. image:: /_static/int/dagger.svg
@@ -765,10 +766,9 @@ class Ribbon[natural](
         >>> right_snake = D.id(-x).transpose(left=False)
         >>> assert left_snake.simplify() == D.id(x) == right_snake.simplify()
 
-        >>> from discopy.monoidal import Equation
-        >>> Equation(left_snake, Equation(
-        ...     D.id(x), right_snake, symbol="$\\\\leftarrow$"),
-        ...         symbol="$\\\\rightarrow$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(left_snake, D.id(x), right_snake, symbols=[
+        ...     "$\\\\rightarrow$", "$\\\\leftarrow$"]).draw(
         ...             doctest="docs/_static/int/simplify.svg")
 
         .. image:: /_static/int/simplify.svg
@@ -2008,10 +2008,10 @@ abstraction, got closed.copydiscard.Tuple instead.
 >> Permutation(A @ A @ A @ A, [0, 2, 1, 3]) >> γ @ A @ A >> A @ γ
         >>> for step in reduction.inside: print(*step.steps)
         Interaction(γ, δ)
-        Interchange(ε, ε, left=True)
+        Interchanging(ε, ε, left=True)
         Interaction(ε, δ)
-        Interchange(ε, ε)
-        Interchange(ε, ε)
+        Interchanging(ε, ε)
+        Interchanging(ε, ε)
         Interaction(ε, δ)
         """
         result = self.Rewrite.id(self)
@@ -3928,8 +3928,8 @@ class Interaction[category](rewrite.Step):
         The rewrite of a net with one box in each layer that brings agent
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
-        :class:`~discopy.monoidal.Interchange` and
-        :class:`~discopy.symmetric.Slide`, then makes them interact.
+        :class:`~discopy.monoidal.Interchanging` and
+        :class:`~discopy.symmetric.Crossing`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -3952,8 +3952,8 @@ class Interaction[category](rewrite.Step):
         >>> net = epsilon @ gamma >> Net.swap(A, A) >> A @ delta[::-1]
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
-        Interchange(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Slide(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
+        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -3967,10 +3967,10 @@ class Interaction[category](rewrite.Step):
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                result >>= monoidal.Interchange.at(diagram, i)
+                result >>= monoidal.Interchanging.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Slide.at(diagram, i)
+                result >>= symmetric.Crossing.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:

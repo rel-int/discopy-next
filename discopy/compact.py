@@ -62,7 +62,8 @@ a.k.a. Reidemeister move 1
 >>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
 >>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
 >>> assert cap_yanking and cup_yanking
->>> Equation(cap_yanking, cup_yanking, symbol="", space=1).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(cap_yanking, cup_yanking, symbol="", space=1).draw(
 ...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
 
 .. image:: /_static/compact/yanking_cup_and_cap.svg
@@ -428,6 +429,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of compact diagrams. """
     up_to = staticmethod(Diagram.to_hypergraph)

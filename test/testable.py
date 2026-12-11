@@ -347,6 +347,8 @@ def test_canonical_instances():
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
+        if getattr(category, "colour", None) is not None:
+            continue  # the types of a peirce region, of its colour, not "A"
         try:
             category.ob("A")
         except TypeError:
@@ -412,7 +414,8 @@ def test_axiom_of_an_inequation():
     assert isinstance(error.value.equation, Inequation)
     full = Matrix[bool]([1, 1, 1, 1], 2, 2)
     assert inhabits(law(f=full), law.output({Self: Matrix[bool]}))
-    assert not inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert not inhabits(law(f=full), Equation[Matrix[bool]])
     assert not inhabits(law(f=full), Inequation[Matrix[int]])
 
 

@@ -33,12 +33,12 @@ def test_eckmann_hilton_as_a_4_cell():
     boundary, and a 4-cell between them is a rewrite of rewrites, which
     composes, whiskers by cells of every lower dimension and tensors with
     the boundaries the 3-cells and the diagrams give. """
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     from discopy.rewrite import Rewrite, Step
     X = Ty("X")
     s0, s1, f = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty()), Box("f", X, X)
-    left, right = Interchange(s0, s1, left=True), Interchange(s0, s1)
-    back = Interchange(s1, s0, left=True)
+    left, right = Interchanging(s0, s1, left=True), Interchanging(s0, s1)
+    back = Interchanging(s1, s0, left=True)
     eh = Step("eh", left, right)
     assert type(eh).ar is Rewrite[type(left).ar] and eh.dom.dom == s0 >> s1
     assert Rewrite[type(left).ar].id(left) >> eh == eh
@@ -67,11 +67,11 @@ def test_eckmann_hilton_as_a_4_cell():
 
 
 def test_a_5_cell_from_the_same_code():
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     from discopy.rewrite import Rewrite, Step
     X = Ty("X")
     s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    eh = Step("eh", Interchange(s0, s1, left=True), Interchange(s0, s1))
+    eh = Step("eh", Interchanging(s0, s1, left=True), Interchanging(s0, s1))
     loop = eh >> eh.dagger() >> eh
     up = Step("up", eh, loop)
     assert isinstance(up, Rewrite[type(eh).ar])
@@ -91,16 +91,27 @@ def test_dict_functor_into_drawing_draws_bubbles():
     assert F(f.bubble()) == f.bubble().to_drawing()
 
 
+def test_functor_keeps_a_layer_with_no_hole():
+    """ A functor of rewrites sends a layer with no step to itself. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Functor, Layer
+    f = Box("f", Ty("X"), Ty("X"))
+    rewrite = Diagram.Rewrite((Layer[Diagram](f), ), f, f)
+    F = Functor(ar_map=lambda step: step,
+                dom=Diagram.Rewrite, cod=Diagram.Rewrite)
+    assert F(rewrite) == rewrite
+
+
 def test_trees_of_rewrites_of_every_dimension():
     """ A rewrite reads back from its tree and from JSON in every dimension:
     the step in each hole is written as its tree, see next#856. """
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     from discopy.rewrite import Step
     from discopy.utils import dumps, from_tree, loads
     X = Ty("X")
     s0, s1, f = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty()), Box("f", X, X)
-    left = Interchange(s0, s1, left=True)
-    eh = Step("eh", left, Interchange(s0, s1))
+    left = Interchanging(s0, s1, left=True)
+    eh = Step("eh", left, Interchanging(s0, s1))
     up = Step("up", eh, eh >> eh.dagger() >> eh)
     for cell in (f @ left @ X, left >> left.dagger(),
                  f @ eh @ eh, eh.bubble(), X @ up):
@@ -113,17 +124,17 @@ def test_functor_of_rewrites_with_a_functor_below():
     context around each step by it, at dimension 3 and 4, and refuses a step
     image that does not go between the images of its boundary. """
     from discopy import monoidal
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     from discopy.rewrite import Functor, Step
     from discopy.utils import AxiomError
     X = Ty("X")
     s0, s1, f = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty()), Box("f", X, X)
-    left, right = Interchange(s0, s1, left=True), Interchange(s0, s1)
-    back = Interchange(s1, s0, left=True)
+    left, right = Interchanging(s0, s1, left=True), Interchanging(s0, s1)
+    back = Interchanging(s1, s0, left=True)
     G = monoidal.Functor(ar_map={s0: s0 >> s0, f: f >> f})
-    H = Functor(G, {left: Interchange(s0 >> s0, s1, left=True),
-                    right: Interchange(s0 >> s0, s1),
-                    back: Interchange(s1, s0 >> s0, left=True)})
+    H = Functor(G, {left: Interchanging(s0 >> s0, s1, left=True),
+                    right: Interchanging(s0 >> s0, s1),
+                    back: Interchanging(s1, s0 >> s0, left=True)})
     whiskered = (f @ left).whisker(right=f @ back.cod)
     image = H(whiskered)
     assert (image.dom, image.cod) == (G(whiskered.dom), G(whiskered.cod))
@@ -148,10 +159,10 @@ def test_to_manim_moves_one_drawing_in_place():
     time, on the canvas of its frames, not two overlaid: the parts of the
     frame before are emptied, and the mobject keeps where it was put. """
     manim = pytest.importorskip("manim")
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
-    rewrite = Interchange(f, g)
+    rewrite = Interchanging(f, g)
     animation, = rewrite.to_manim().animation.animations
     mobject = animation.mobject
     mobject.scale(.5).to_corner(manim.UL)
@@ -185,9 +196,9 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
     of manim's config. """
     manim = pytest.importorskip("manim")
     image = pytest.importorskip("PIL.Image")
-    from discopy.monoidal import Box, Interchange, Ty
+    from discopy.monoidal import Box, Interchanging, Ty
     X = Ty("X")
-    rewrite = Interchange(Box("f", X, X), Box("g", X, X))
+    rewrite = Interchanging(Box("f", X, X), Box("g", X, X))
     path = tmp_path / "rewrite" / "interchange.gif"
     with manim.tempconfig({"quality": "low_quality", "frame_rate": 10}):
         scene = rewrite.to_manim(run_time=.5, path=str(path))

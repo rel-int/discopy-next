@@ -1692,6 +1692,7 @@ class LegCrossing(SpiderStep):
             source.positions[node], leg, .5).x, crossing.y), leg)
 
 
+@Diagram.extend
 class Equation(compact.Equation):
     """
     The :class:`compact.Equation` of Frobenius diagrams, which compares a
@@ -2418,8 +2419,14 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
-        """ A term and its normal form evaluate to equal diagrams. """
-        return Equation(term.normal_form().eval(), term.eval())
+        """
+        A term and its normal form evaluate to equal diagrams, failure,
+        which has every type, read at the type of the term.
+        """
+        normal, evaluated = term.normal_form().eval(), term.eval()
+        if isinstance(normal, Sum) and not normal.terms:
+            normal = Sum((), evaluated.dom, evaluated.cod)
+        return Equation(normal, evaluated)
 
     @axiom
     def normal_form_typing(cls, term: Self) -> AbstractEquation:
@@ -2449,7 +2456,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         a term that evaluates back to it.
         """
         diagram = term.eval()
-        return Equation(cls.from_diagram(diagram).eval(), diagram)
+        read = cls.from_diagram(diagram).eval()
+        if isinstance(read, Sum) and not read.terms:
+            read = Sum((), diagram.dom, diagram.cod)
+        return Equation(read, diagram)
 
     @axiom
     def dagger_involution(cls, term: Self) -> AbstractEquation:

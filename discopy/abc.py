@@ -169,6 +169,33 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         return Equation(*terms)
 
     @classmethod
+    def tuple_equation(cls, *terms: tuple) -> AbstractEquation:
+        """
+        Construct an equation of tuples of objects and morphisms, e.g. the
+        two sides of the laws of a functor at once, compared component by
+        component: a morphism up to the quotient of :meth:`Equation`, an
+        object up to that of :meth:`ob_equation`. The ``Equation`` of a
+        category of diagrams is a step between two parallel diagrams, which a
+        tuple is not.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> swaps = Diagram.swap(X, Y) >> Diagram.swap(Y, X)
+        >>> assert Diagram.tuple_equation((X, swaps), (X, Diagram.id(X @ Y)))
+        >>> assert not Diagram.tuple_equation((X, swaps), (Y, swaps))
+        """
+        def component(term):
+            equation = cls.Equation if isinstance(term, cls.ar)\
+                else cls.ob_equation
+            up_to = getattr(equation, "up_to", None) if isinstance(
+                equation, type) else equation(term).up_to
+            return term if up_to is None else up_to(term)
+        return Equation(*terms, up_to=lambda terms: tuple(map(
+            component, terms)))
+
+    @classmethod
     def ob_equation(cls, *objects) -> AbstractEquation:
         """
         Construct an equation of objects, using strict equality by default,
@@ -327,9 +354,9 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     :class:`MonoidalCategory`, the composite of two objects being their
     tensor, and the rewrites of one hom of a precategory.
 
-    >>> from discopy.monoidal import Box, Interchange, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> f = Interchange(s0, s1, left=True)
+    >>> f = Interchanging(s0, s1, left=True)
     >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
     >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
     """
@@ -529,7 +556,7 @@ class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
             cls, f: Hom[C1, A, B]
     ) -> Equation[tuple[Hom[C1, A, A], Hom[C1, B, B]]]:
         """ An arrow followed or preceded by its dagger is an identity. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (f.then(f.dagger()), f.dagger().then(f)),
             (cls.id(f.dom), cls.id(f.cod)))
 
@@ -1190,7 +1217,7 @@ class DataflowCategory[
             f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
     ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
         """ The head is a monoidal endofunctor. """
-        return cls.Equation(*monoidality(
+        return cls.tuple_equation(*monoidality(
             lambda term: term.head, cls, x, y, unit, f, g, h))
 
     @axiom
@@ -1201,7 +1228,7 @@ class DataflowCategory[
             f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
     ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
         """ The tail is a monoidal endofunctor. """
-        return cls.Equation(*monoidality(
+        return cls.tuple_equation(*monoidality(
             lambda term: term.tail, cls, x, y, unit, f, g, h))
 
     @axiom
@@ -1209,7 +1236,7 @@ class DataflowCategory[
             cls, x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``H∘H = H``: the head of a head is itself. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (x.head.head, f.head.head), (x.head, f.head))
 
     @axiom
@@ -1217,7 +1244,7 @@ class DataflowCategory[
             cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``T∘H = 1``: a head is over after its first step. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (x.head.tail, f.head.tail), (unit, cls.id(unit)))
 
     @axiom
@@ -1225,7 +1252,7 @@ class DataflowCategory[
             cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``H∘D = 1``: a delay does nothing at its first step. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (cls.id(x).delay().dom.head, f.delay().head),
             (unit, cls.id(unit)))
 
@@ -1234,7 +1261,7 @@ class DataflowCategory[
             cls, x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``T∘D = Id``: after its first step, a delay is what it delays. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (cls.id(x).delay().dom.tail, f.delay().tail), (x, f))
 
     @axiom
@@ -1283,7 +1310,7 @@ class DaggerDataflowCategory[
             cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
         """ The dagger of the followed-by is its inverse, in both orders. """
         fby = cls.followed_by(x)
-        return cls.Equation(
+        return cls.tuple_equation(
             (fby >> fby.dagger(), fby.dagger() >> fby),
             (cls.id(fby.dom), cls.id(x)))
 
@@ -2201,7 +2228,8 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
         >>> from discopy.rigid import Ty, Box
         >>> x, y = map(Ty, "xy")
         >>> f = Box("f", x, y)
-        >>> Equation(f.transpose(left=True), f, f.transpose(),
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f.transpose(left=True), f, f.transpose(),
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/transpose.svg")
 

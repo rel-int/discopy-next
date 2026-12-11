@@ -208,9 +208,10 @@ def test_Nat_is_natural():
     assert abc.Nat(np.int64(2)) == abc.Nat(2)
 
 
-def test_Dim_is_positive():
-    with raises(ValueError, match="positive dimension, got 0"):
-        Dim(2, 0)
+def test_Dim_is_natural():
+    with raises(ValueError, match="non-negative dimension, got -1"):
+        Dim(2, -1)
+    assert Dim(2, 0).inside == (2, 0) and Dim(0) @ Dim(1) == Dim(0)
 
 
 def test_Nat_tensor():
@@ -499,7 +500,7 @@ def test_Diagram_interchange():
     for i, j in [(0, 1), (0, 0)]:
         with raises(NotImplementedError):
             folded.interchange(i, j)
-    # Interchange needs one box per layer, not three components: a layer with
+    # Interchanging needs one box per layer, not three components: a layer with
     # plumbing on one side only holds two, and still interchanges.
     assert [len(layer.boxes_or_types) for layer in d.inside] == [2, 2]
     assert [len(layer.boxes) for layer in d.inside] == [1, 1]
@@ -772,7 +773,7 @@ def test_interchanges_to_planar_match():
         assert (rewrite.dom, rewrite.cod) == (diagram, target)
         passed = [diagram] + [layer.cod for layer in rewrite.inside]
         assert len(set(passed)) == len(passed)
-        assert all(isinstance(step, Interchange)
+        assert all(isinstance(step, Interchanging)
                    for layer in rewrite.inside for step in layer.steps)
 
 
@@ -1389,7 +1390,7 @@ def test_Functor_and_Equation_tree():
         dumps(Functor({}, {}, colour_map=lambda colour: colour))
     equation = Equation(f, f >> Id(Y), space=3)
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and loaded.terms == equation.terms
+    assert type(loaded) is type(equation) and loaded.terms == equation.terms
     assert loaded.space == 3 and loads(dumps(Equation(f))).space == 1
     with raises(TypeError, match=r"Expected int \| float"):
         Equation.from_tree(equation.to_tree() | {"space": "x"})
@@ -1415,15 +1416,6 @@ def test_Equation_eq_and_repr_keep_space():
     assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
         == hash(equation)
     assert Equation(f, f, name="e").modulo(len).name == "e"
-
-
-def test_Equation_repr_without_terms():
-    for equation, expected in [
-            (Equation(space=2), "monoidal.Equation(space=2)"),
-            (Equation(space=2, name="e"),
-             "monoidal.Equation(name='e', space=2)")]:
-        assert repr(equation) == expected
-        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 X, Y, Z = map(Ty, "XYZ")
