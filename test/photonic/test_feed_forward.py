@@ -191,11 +191,16 @@ class TestBinaryControlledBox:
         res_2 = BitControlledBox(action, default).dagger().to_tensor().eval().array
         assert_allclose_with_shape_mismatch(res_1, res_2)
 
-    def test_evaluation_leaves_the_box_unchanged(self):
-        box = BitControlledBox(ZBox(1, 1, lambda i: .5 ** i))
-        behaviour = box.photon_preservation_behaviour
+    @pytest.mark.parametrize("action", [
+        W(2) >> W(2).dagger(), ZBox(1, 1, lambda i: .5 ** i)])
+    def test_evaluation_leaves_the_box_unchanged(self, action):
+        box = BitControlledBox(action)
+        state = lambda: (
+            box.dom, box.cod, box.is_dagger, box.action_box, box.default_box,
+            box.photon_number_transform([2, 2], [2]))
+        before = state()
         ((Create(1) >> PhotonThresholdDetector()) @ Mode(1) >> box).to_tensor()
-        assert box.photon_preservation_behaviour == behaviour
+        assert state() == before
 
 
 class TestClassicalFunctionBox:

@@ -42,9 +42,10 @@ from typing import Callable, List, Tuple, Iterable
 from discopy import tensor
 from discopy.frobenius import Dim
 import numpy as np
-from discopy.photonic.utils.misc import BasisTransition, is_diagram_LO
 
 from discopy.photonic.core import diagram, zw
+from discopy.photonic.core.truncation import (
+    MAX_DIM, BasisTransition, is_diagram_LO, truncation_tensor)
 
 
 class ControlBox(diagram.Box):
@@ -66,17 +67,17 @@ class BitControlledBox(ControlBox):
     Example
     -------
     >>> from discopy.photonic.modes import Phase
-    >>> from discopy.photonic.core.diagram import PhotonThresholdDetector, Mode
+    >>> from discopy.photonic.core.diagram import PhotonThresholdDetector, mode
     >>> from discopy.photonic.core.zw import Create, ZBox
     >>> action = Phase(0.1).get_kraus()
     >>> default = ZBox(1, 1, lambda x: 1)
     >>> action_result = action.to_tensor().eval().array
     >>> default_result = default.to_tensor().eval().array
     >>> action_test = ((Create(1) >> PhotonThresholdDetector()) @
-    ...         Mode(len(action.cod)) >>
+    ...         mode ** len(action.cod) >>
     ...         BitControlledBox(action)).to_tensor().eval().array
     >>> default_test = ((Create(0) >> PhotonThresholdDetector()) @
-    ...         Mode(len(default.cod)) >>
+    ...         mode ** len(default.cod) >>
     ...         BitControlledBox(default)).to_tensor().eval().array
     >>> assert np.allclose(action_result, action_test)
     >>> assert np.allclose(default_result, default_test)
@@ -100,8 +101,8 @@ class BitControlledBox(ControlBox):
             action_box.cod
         ), "action_box must have the same number of inputs and outputs"
 
-        dom = action_box.cod if is_dagger else diagram.Bit(1) @ action_box.dom
-        cod = diagram.Bit(1) @ action_box.cod if is_dagger else action_box.cod
+        dom = action_box.cod if is_dagger else diagram.bit @ action_box.dom
+        cod = diagram.bit @ action_box.cod if is_dagger else action_box.cod
 
         if hasattr(action_box, "name"):
             box_name = action_box.name + "_controlled"
@@ -113,14 +114,15 @@ class BitControlledBox(ControlBox):
         self.action_box = action_box
         self.default_box = default_box
         self.is_dagger = is_dagger
-        self.photon_preservation_behaviour = (
-            diagram.PhotonNumberPreservation.CUSTOM
-            if is_diagram_LO(action_box) and is_diagram_LO(default_box)
-            else diagram.PhotonNumberPreservation.NON_LO)
 
     def photon_number_transform(self, dims_in, dims_out):
-        if self.photon_preservation_behaviour \
-                == diagram.PhotonNumberPreservation.NON_LO:
+        """
+        The control bit and the default box, when both the action and the
+        default are linear optical, and the photon budget of the box
+        otherwise.
+        """
+        if not (is_diagram_LO(self.action_box)
+                and is_diagram_LO(self.default_box)):
             return super().photon_number_transform(dims_in, dims_out)
         from discopy.photonic.core.zx import Z
         return Z(1, 0) @ self.default_box if not self.is_dagger else \
@@ -166,7 +168,7 @@ class BitControlledBox(ControlBox):
             (
                 (
                     default_box_tensor
-                    >> diagram.truncation_tensor(
+                    >> truncation_tensor(
                         default_box_tensor.cod.inside, output_dims
                     )
                 ).to_quimb() ^ ...
@@ -177,7 +179,7 @@ class BitControlledBox(ControlBox):
             (
                 (
                     action_box_tensor
-                    >> diagram.truncation_tensor(
+                    >> truncation_tensor(
                         action_box_tensor.cod.inside, output_dims
                     )
                 ).to_quimb() ^ ...
@@ -232,13 +234,13 @@ class ControlledPhaseShift(ControlBox):
 
     Example
     -------
-    >>> from discopy.photonic.core.diagram import Id, Mode
+    >>> from discopy.photonic.core.diagram import Id, Ty, mode
     >>> from discopy.photonic.core.zw import Create, ZBox
     >>> f = lambda x: [x[0]*0.1, x[0]*0.2, x[0]*0.3]
     >>> n = len(f([0]))
-    >>> controlled_phase = (Create(2) @ Mode(n) >>
+    >>> controlled_phase = (Create(2) @ mode ** n >>
     ...                     ControlledPhaseShift(f, n_modes=n))
-    >>> zbox = Id(Mode(0))
+    >>> zbox = Id(Ty())
     >>> for y in f([2]):
     ...     zbox @= ZBox(1, 1,
     ...         lambda i, y=y: np.exp(2 * np.pi * 1j * y) ** i)
@@ -265,12 +267,10 @@ class ControlledPhaseShift(ControlBox):
         is_dagger: bool = False,
     ):
 
-        dom = diagram.Mode(n_modes) if is_dagger else diagram.Mode(
-            n_modes + n_control_modes
-            )
-        cod = diagram.Mode(
-            n_modes + n_control_modes
-            ) if is_dagger else diagram.Mode(n_modes)
+        dom = diagram.mode ** n_modes if is_dagger \
+            else diagram.mode ** (n_modes + n_control_modes)
+        cod = diagram.mode ** (n_modes + n_control_modes) if is_dagger \
+            else diagram.mode ** n_modes
 
         super().__init__("ControlledPhase", dom, cod)
         self.n_modes = n_modes
@@ -295,7 +295,7 @@ class ControlledPhaseShift(ControlBox):
         for i in input_combinations:
             cell = tuple(i)
             fx = self.function(i)
-            zbox = diagram.Id(diagram.Mode(0))
+            zbox = diagram.Id(diagram.Ty())
             for y in fx:
                 zbox @= zw.ZBox(
                     1, 1, lambda x, y=y: np.exp(2 * np.pi * 1j * y) ** x
@@ -303,8 +303,7 @@ class ControlledPhaseShift(ControlBox):
 
             zbox = zbox.to_tensor(input_dims[self.n_control_modes:])
             array[cell] = (
-                (zbox >> diagram.truncation_tensor(zbox.cod.inside,
-                                                   output_dims))
+                (zbox >> truncation_tensor(zbox.cod.inside, output_dims))
                 .eval()
                 .array.reshape(array[cell].shape)
             )
@@ -319,7 +318,7 @@ class ControlledPhaseShift(ControlBox):
 
     def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
         if self.is_dagger:
-            return [diagram.MAX_DIM]*self.n_control_modes + input_dims
+            return [MAX_DIM]*self.n_control_modes + input_dims
         return input_dims[self.n_control_modes:]
 
     def dagger(self):
@@ -340,17 +339,17 @@ class ClassicalFunctionBox(ClassicalBox):
     def __init__(
         self,
         function: Callable[[List[int]], List[int]],
-        dom: diagram.Mode | diagram.Bit,
-        cod: diagram.Mode | diagram.Bit,
+        dom: diagram.Ty,
+        cod: diagram.Ty,
         is_dagger: bool = False,
     ):
 
         assert all(
             d == cod[0] for d in cod
-        ), "cod must be either all Mode(n) or all Bit(n)"
+        ), "cod must be either all modes or all bits"
         assert all(
             d == dom[0] for d in dom
-        ), "dom must be either all Mode(n) or all Bit(n)"
+        ), "dom must be either all modes or all bits"
 
         super().__init__("F", dom, cod)
 
@@ -381,14 +380,11 @@ class ClassicalFunctionBox(ClassicalBox):
         yield BasisTransition(out=out, amp=1.0)
 
     def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
-        if self.cod == diagram.Mode(self.output_size):
-            return [diagram.MAX_DIM] * self.output_size
-
-        elif self.cod == diagram.Bit(self.output_size):
+        if all(ob.is_mode for ob in self.cod.inside):
+            return [MAX_DIM] * self.output_size
+        if all(ob.is_bit for ob in self.cod.inside):
             return [2] * self.output_size
-
-        else:
-            return [int(max(input_dims))] * self.output_size
+        return [int(max(input_dims))] * self.output_size
 
     def dagger(self):
         return ClassicalFunctionBox(
@@ -403,7 +399,7 @@ class Weight(ClassicalBox):
     functional :math:`|n\\rangle \\mapsto f(n)`.
 
     >>> from discopy.photonic.core.zw import Create
-    >>> parity = Weight(lambda n: (-1) ** n[0], diagram.Mode(1))
+    >>> parity = Weight(lambda n: (-1) ** n[0], diagram.mode)
     >>> [complex((Create(n) >> parity).to_tensor().eval().array)
     ...  for n in (1, 2)]
     [(-1+0j), (1+0j)]
@@ -420,7 +416,7 @@ class Weight(ClassicalBox):
         """
         A weight has no dagger, see above.
 
-        >>> Weight(lambda n: 1, diagram.Mode(1)).dagger()
+        >>> Weight(lambda n: 1, diagram.mode).dagger()
         Traceback (most recent call last):
         ...
         NotImplementedError: Weight does not support dagger
@@ -462,12 +458,8 @@ class BinaryMatrixBox(ClassicalBox):
         if len(matrix.shape) == 1:
             matrix = matrix.reshape(1, -1)
 
-        cod = diagram.Bit(
-            len(matrix[0])
-            ) if is_dagger else diagram.Bit(len(matrix))
-        dom = diagram.Bit(
-            len(matrix)
-            ) if is_dagger else diagram.Bit(len(matrix[0]))
+        cod = diagram.bit ** (len(matrix[0]) if is_dagger else len(matrix))
+        dom = diagram.bit ** (len(matrix) if is_dagger else len(matrix[0]))
 
         super().__init__("LogicalMatrix", dom, cod)
 
