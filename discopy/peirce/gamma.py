@@ -12,7 +12,7 @@ current world through every box, and sends ``Bel(a, d)`` to the beta diagram
 ``~(Bel_a >> ~d)`` that holds at a world when ``d`` holds at every world the
 box ``Bel_a``, the accessibility relation of the beliefs of ``a``, reaches
 from it. Cuts and lines of identity are then those of beta, see
-:class:`~discopy.peirce.beta.Model`. Belief obeys the laws of KD45 and desire
+:class:`beta.Model <discopy.peirce.beta.Model>`. Belief obeys the laws of KD45 and desire
 those of KD, each a law of :class:`Model`.
 
 Summary
@@ -122,7 +122,7 @@ necessitation and consistency (D) for both, positive (4) and negative (5)
 introspection for belief. They hold in a Kripke model exactly when the
 accessibility relation of belief is serial, transitive and euclidean and that
 of desire serial, which is how :meth:`Model.strategy` draws them. The axioms
-of NPR are inherited from :class:`~discopy.peirce.beta.Model`, and hold at
+of NPR are inherited from :class:`beta.Model <discopy.peirce.beta.Model>`, and hold at
 each world.
 """
 
