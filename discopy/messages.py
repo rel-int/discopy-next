@@ -113,6 +113,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+NOT_EASING = 'easing must be "rewrite" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
