@@ -14,3 +14,4 @@ import DisCoLean.ZW.Controlled
 import DisCoLean.ZW.Completeness
 import DisCoLean.ZW.Sum
 import DisCoLean.ZW.Natural
+import DisCoLean.ZW.Closure
