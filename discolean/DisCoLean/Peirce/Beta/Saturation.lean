@@ -1,0 +1,455 @@
+import DisCoLean.Peirce.Beta.Completeness
+
+/-!
+# Saturation: a Henkin theory on given variables
+
+`exists_henkin` builds a Henkin theory on variables of its own. Here the
+variables are given, a countable type `V`, with what is already known of
+them: a `Family`, for each tuple of variables a filter of predicates,
+compatible with renamings, proper, and with witnesses among the variables,
+`Family.ex`: when a statement of existence is not refuted, neither is it of
+some variables. Such a family is in a `Theory`, a family that decides every
+predicate, `Family.exists_theory`, and a theory is a Henkin theory on the
+variables `V`, `Theory.henkin`.
+
+The filters are closed under a `Calculus`: any preorder on predicates that
+contains the derivations of NPR and is a congruence for what an implication
+is made of. So the theory holds the laws of a calculus that extends NPR, when
+the family does.
+
+The chain is that of `Chain.lean`, with a stage a predicate `P` of a tuple
+`u` of variables that the family does not refute, `Stage.Ok`. A predicate
+holds of a tuple `x` at a stage, `Stage.Holds`, when the family says that
+`P` of `u` implies it of `x`. A step, `Stage.step`, does a task, a tuple `x`
+and a predicate `p` of it and of `j` more: it adds `x` to the variables, with
+witnesses of `p` when the family has some that the stage does not refute, and
+the statement that there is none otherwise.
+-/
+
+namespace DisCoLean.Peirce.Beta
+
+open Diagram
+
+variable {S : Signature}
+
+/-! ## Implication -/
+
+/-- The implication of two predicates, `p ⊸ q`. -/
+def Diagram.impl {n} (p q : Diagram S n 0) : Diagram S n 0 := (conj p q.neg).neg
+
+/-- A conjunction reads as both relations. -/
+theorem Model.eval_conj {M : Model S} {n m} (d e : Diagram S n m) (xs ys : List M.X)
+    (hx : xs.length = n) (hy : ys.length = m) :
+    M.eval (conj d e) xs ys ↔ M.eval d xs ys ∧ M.eval e xs ys := by
+  simp only [Diagram.conj, eval, (isFun_copies n).2, eval_merges]
+  constructor
+  · rintro ⟨_, -, ⟨_, -, ⟨-, rfl⟩, hd, he⟩, -, rfl⟩
+    rw [List.take_left' hx, List.take_left' hy] at hd
+    rw [List.drop_left' hx, List.drop_left' hy] at he
+    exact ⟨hd, he⟩
+  · rintro ⟨hd, he⟩
+    exact ⟨ys ++ ys, by simp [hy], ⟨xs ++ xs, by simp [hx], ⟨hx, rfl⟩,
+      by rwa [List.take_left' hx, List.take_left' hy],
+      by rwa [List.drop_left' hx, List.drop_left' hy]⟩, hy, rfl⟩
+
+theorem Eqv.conj {n m} {a a' b b' : Diagram S n m} (ha : a ≋ a') (hb : b ≋ b') :
+    Diagram.conj a b ≋ Diagram.conj a' b' :=
+  ⟨Derives.conj ha.1 hb.1, Derives.conj ha.2 hb.2⟩
+
+theorem Eqv.impl {n} {a a' b b' : Diagram S n 0} (ha : a ≋ a') (hb : b ≋ b') :
+    impl a b ≋ impl a' b' :=
+  (Eqv.conj ha hb.neg).neg
+
+/-- An implication is antitone in its premise and monotone in its
+conclusion. -/
+theorem Derives.impl {n} {a a' b b' : Diagram S n 0} (ha : a' ≲ a) (hb : b ≲ b') :
+    impl a b ≲ impl a' b' :=
+  (Derives.conj ha hb.negate).negate
+
+/-- A map before an implication is the implication of the two after the
+map. -/
+theorem IsMap.comp_impl {k n} {f : Diagram S k n} (hf : IsMap f) (a b : Diagram S n 0) :
+    f ⨾ impl a b ≋ impl (f ⨾ a) (f ⨾ b) :=
+  (hf.comp_neg _).symm.trans
+    ((hf.comp_conj a b.neg).trans (Eqv.conj (.refl _) (hf.comp_neg b).symm)).neg
+
+/-- What a predicate entails it implies, of everything. -/
+theorem top_le_impl {n} {a b : Diagram S n 0} (h : a ≲ b) : discards .white n ≲ impl a b := by
+  have h' : conj a b.neg ≲ (discards .white n).neg := conj_le_false_iff.2 (by simpa using h)
+  simpa [Diagram.impl] using h'.negate
+
+/-! Tautologies, by the completeness of NPR. -/
+
+theorem le_impl {n} (a b : Diagram S n 0) : b ≲ impl a b :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [impl, Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+theorem conj_impl_le {n} (a b b' : Diagram S n 0) :
+    conj (impl a b) (impl a b') ≲ impl a (conj b b') :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [impl, Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+theorem conj_impl_neg_le {n} (a b : Diagram S n 0) :
+    conj (impl a b) (impl a b.neg) ≲ a.neg :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [impl, Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+theorem conj_neg_conj_le {n} (a b : Diagram S n 0) :
+    conj (conj b a).neg (conj a b.neg).neg ≲ a.neg :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+/-! ## Calculi, families and theories -/
+
+/-- A calculus that extends NPR: a preorder on predicates that contains its
+derivations and is a congruence for a map before, a conjunction and a cut. -/
+structure Calculus (S : Signature) where
+  le : {n : ℕ} → Diagram S n 0 → Diagram S n 0 → Prop
+  of_derives : ∀ {n} {p q : Diagram S n 0}, p ≲ q → le p q
+  trans : ∀ {n} {p q r : Diagram S n 0}, le p q → le q r → le p r
+  comp : ∀ {N n} (g : Diagram S N n) {p q : Diagram S n 0}, le p q → le (g ⨾ p) (g ⨾ q)
+  conj : ∀ {n} (a : Diagram S n 0) {p q : Diagram S n 0}, le p q → le (conj a p) (conj a q)
+  neg : ∀ {n} {p q : Diagram S n 0}, le p q → le q.neg p.neg
+
+/-- The calculus of NPR itself. -/
+def Calculus.npr (S : Signature) : Calculus S where
+  le p q := p ≲ q
+  of_derives h := h
+  trans := Derives.trans
+  comp g _ _ h := .comp_right .white g h
+  conj a _ _ h := Derives.conj (.refl a) h
+  neg := Derives.negate
+
+/-- A family of filters on the variables `V`: what is known of each tuple of
+variables, closed under a calculus and compatible with renamings, proper, and
+with witnesses among the variables. -/
+structure Family (C : Calculus S) (V : Type) where
+  mem : {n : ℕ} → (Fin n → V) → Diagram S n 0 → Prop
+  mono : ∀ {n} {x : Fin n → V} {p q : Diagram S n 0}, mem x p → C.le p q → mem x q
+  conj : ∀ {n} {x : Fin n → V} {p q : Diagram S n 0}, mem x p → mem x q →
+    mem x (Diagram.conj p q)
+  top : ∀ {n} (x : Fin n → V), mem x (discards .white n)
+  ren : ∀ {N n} (f : Fin n → Fin N) (x : Fin N → V) (p : Diagram S n 0),
+    mem x (Diagram.ren f ⨾ p) ↔ mem (x ∘ f) p
+  proper : ¬ mem Fin.elim0 (discards .white 0).neg
+  ex : ∀ {n j} (x : Fin n → V) (p : Diagram S (n + j) 0),
+    ¬ mem x ((fst n j).op ⨾ p).neg → ∃ z : Fin j → V, ¬ mem (Fin.append x z) p.neg
+
+/-- A theory on the variables `V`: a family that decides every predicate. -/
+structure Theory (C : Calculus S) (V : Type) extends Family C V where
+  neg : ∀ {n} (x : Fin n → V) (p : Diagram S n 0), mem x p.neg ↔ ¬ mem x p
+
+/-- A theory is a Henkin theory, on its variables. -/
+def Theory.henkin {C : Calculus S} {V : Type} (T : Theory C V) : Henkin S where
+  V := V
+  mem := T.mem
+  mem_mono h hpq := T.mono h (C.of_derives hpq)
+  mem_conj := T.conj
+  mem_ren := T.ren
+  mem_neg := T.neg
+  mem_ex x p h := by
+    obtain ⟨z, hz⟩ := T.ex x p fun hn => (T.neg _ _).1 hn h
+    exact ⟨z, by_contra fun hc => hz ((T.neg _ _).2 hc)⟩
+
+namespace Family
+
+variable {C : Calculus S} {V : Type} (F : Family C V)
+
+theorem congr {n} {x : Fin n → V} {p q : Diagram S n 0} (h : p ≋ q) : F.mem x p ↔ F.mem x q :=
+  ⟨fun hp => F.mono hp (C.of_derives h.1), fun hq => F.mono hq (C.of_derives h.2)⟩
+
+/-- An implication of two renamed predicates, of renamed variables. -/
+theorem mem_ren_impl {M m k k'} (g : Fin m → Fin M) (y : Fin M → V) (fa : Fin k → Fin m)
+    (fb : Fin k' → Fin m) (a : Diagram S k 0) (b : Diagram S k' 0) :
+    F.mem (y ∘ g) (impl (Diagram.ren fa ⨾ a) (Diagram.ren fb ⨾ b))
+      ↔ F.mem y (impl (Diagram.ren (g ∘ fa) ⨾ a) (Diagram.ren (g ∘ fb) ⨾ b)) :=
+  (F.ren g y _).symm.trans <| F.congr <|
+    ((IsMap.ren g).comp_impl _ _).trans (Eqv.impl (ren_ren g fa a) (ren_ren g fb b))
+
+/-! ## Stages -/
+
+/-- A stage of the chain: a predicate `P` of a tuple `u` of variables. -/
+structure Stage (S : Signature) (V : Type) where
+  N : ℕ
+  u : Fin N → V
+  P : Diagram S N 0
+
+/-- A task: a tuple of variables, and a predicate of them and of `j` more,
+to give witnesses to if there are some. -/
+abbrev Task (S : Signature) (V : Type) : Type :=
+  Σ n j : ℕ, (Fin n → V) × Diagram S (n + j) 0
+
+namespace Stage
+
+/-- The family does not refute a stage. -/
+def Ok (s : Stage S V) : Prop := ¬ F.mem s.u s.P.neg
+
+/-- A predicate holds of a tuple at a stage: the family says that the stage
+implies it. -/
+def Holds (s : Stage S V) {n} (x : Fin n → V) (q : Diagram S n 0) : Prop :=
+  F.mem (Fin.append s.u x)
+    (impl (Diagram.ren (Fin.castAdd n) ⨾ s.P) (Diagram.ren (Fin.natAdd s.N) ⨾ q))
+
+/-- A stage extends another: its variables contain those of the other, and
+its predicate is stronger. -/
+def le (s t : Stage S V) : Prop :=
+  ∃ f : Fin s.N → Fin t.N, t.u ∘ f = s.u ∧ t.P ≲ Diagram.ren f ⨾ s.P
+
+theorem le_refl (s : Stage S V) : s.le s :=
+  ⟨id, rfl, (Derives.equation_symm (.id_left s.P)).trans (.comp_left .white (ren_id s.N).2 _)⟩
+
+theorem le_trans {s t u : Stage S V} : s.le t → t.le u → s.le u
+  | ⟨f, hf, hP⟩, ⟨g, hg, hQ⟩ => ⟨g ∘ f, by rw [← Function.comp_assoc, hg, hf],
+    hQ.trans ((Derives.comp_right .white _ hP).trans (ren_ren _ _ _).1)⟩
+
+variable {F}
+
+/-- The family does not refute a stage of more variables. -/
+theorem Ok.not_mem {s : Stage S V} (hs : s.Ok F) {n} (x : Fin n → V) :
+    ¬ F.mem (Fin.append s.u x) (Diagram.ren (Fin.castAdd n) ⨾ s.P).neg := fun h =>
+  hs (by
+    have h' := (F.ren (Fin.castAdd n) (Fin.append s.u x) s.P.neg).1
+      ((F.congr ((IsMap.ren _).comp_neg s.P)).1 h)
+    rwa [append_comp_castAdd] at h')
+
+/-- What holds at a stage holds at the stages that extend it. -/
+theorem Holds.mono {s t : Stage S V} (h : s.le t) {n} {x : Fin n → V} {q : Diagram S n 0}
+    (hq : s.Holds F x q) : t.Holds F x q := by
+  obtain ⟨f, hf, hP⟩ := h
+  let g : Fin (s.N + n) → Fin (t.N + n) := Fin.append (Fin.castAdd n ∘ f) (Fin.natAdd t.N)
+  have hu : Fin.append t.u x ∘ g = Fin.append s.u x := by
+    rw [comp_append, ← Function.comp_assoc, append_comp_castAdd, append_comp_natAdd, hf]
+  have e1 : g ∘ Fin.castAdd n = Fin.castAdd n ∘ f := by funext i; simp [g]
+  have e2 : g ∘ Fin.natAdd s.N = Fin.natAdd t.N := by funext i; simp [g]
+  unfold Holds at hq
+  rw [← hu, F.mem_ren_impl, e1, e2] at hq
+  exact F.mono hq (C.of_derives (Derives.impl
+    ((Derives.comp_right .white _ hP).trans (ren_ren _ _ _).1) (.refl _)))
+
+/-- What a stage says of some of its variables holds at it. -/
+theorem holds_of_le (s : Stage S V) {m} (g : Fin m → Fin s.N) {q : Diagram S m 0}
+    (h : s.P ≲ Diagram.ren g ⨾ q) : s.Holds F (s.u ∘ g) q := by
+  let δ : Fin (s.N + m) → Fin s.N := Fin.append id g
+  have hu : s.u ∘ δ = Fin.append s.u (s.u ∘ g) := by rw [comp_append]; rfl
+  have e1 : δ ∘ Fin.castAdd m = id := by funext i; simp [δ]
+  have e2 : δ ∘ Fin.natAdd s.N = g := by funext i; simp [δ]
+  unfold Holds
+  rw [← hu, F.mem_ren_impl, e1, e2]
+  exact F.mono (F.top s.u) (C.of_derives (top_le_impl
+    (((Derives.comp_left .white (ren_id s.N).1 _).trans (.equation (.id_left s.P))).trans h)))
+
+/-- What the family says holds at every stage. -/
+theorem holds_of_mem (s : Stage S V) {n} {x : Fin n → V} {q : Diagram S n 0}
+    (h : F.mem x q) : s.Holds F x q := by
+  have h' := (F.ren (Fin.natAdd s.N) (Fin.append s.u x) q).2 (by rwa [append_comp_natAdd])
+  exact F.mono h' (C.of_derives (le_impl _ _))
+
+/-- What holds at a stage is closed under the calculus. -/
+theorem Holds.le {s : Stage S V} {n} {x : Fin n → V} {p q : Diagram S n 0}
+    (hp : s.Holds F x p) (h : C.le p q) : s.Holds F x q :=
+  F.mono hp (C.neg (C.conj _ (C.neg (C.comp _ h))))
+
+theorem Holds.conj {s : Stage S V} {n} {x : Fin n → V} {p q : Diagram S n 0}
+    (hp : s.Holds F x p) (hq : s.Holds F x q) : s.Holds F x (Diagram.conj p q) :=
+  F.mono (F.conj hp hq) (C.of_derives ((conj_impl_le _ _ _).trans
+    (Derives.impl (.refl _) ((IsMap.ren _).comp_conj p q).2)))
+
+/-- A stage that the family does not refute is consistent. -/
+theorem Holds.not_neg {s : Stage S V} (hs : s.Ok F) {n} {x : Fin n → V} {q : Diagram S n 0}
+    (hq : s.Holds F x q) : ¬ s.Holds F x q.neg := fun hn =>
+  hs.not_mem x (F.mono (F.conj hq
+    ((F.congr (Eqv.impl (.refl _) ((IsMap.ren _).comp_neg q).symm)).1 hn))
+    (C.of_derives (conj_impl_neg_le _ _)))
+
+theorem Holds.ren {s : Stage S V} {M n} (f : Fin n → Fin M) (y : Fin M → V)
+    (q : Diagram S n 0) : s.Holds F y (Diagram.ren f ⨾ q) ↔ s.Holds F (y ∘ f) q := by
+  let g : Fin (s.N + n) → Fin (s.N + M) := Fin.append (Fin.castAdd M) (Fin.natAdd s.N ∘ f)
+  have hu : Fin.append s.u y ∘ g = Fin.append s.u (y ∘ f) := by
+    rw [comp_append, append_comp_castAdd, ← Function.comp_assoc, append_comp_natAdd]
+  have e1 : g ∘ Fin.castAdd n = Fin.castAdd M := by funext i; simp [g]
+  have e2 : g ∘ Fin.natAdd s.N = Fin.natAdd s.N ∘ f := by funext i; simp [g]
+  unfold Holds
+  rw [← hu, F.mem_ren_impl, e1, e2]
+  exact F.congr (Eqv.impl (.refl _) (ren_ren _ f q))
+
+/-! ## A step -/
+
+variable (F)
+
+/-- The predicate of a stage, of more variables. -/
+def weak (s : Stage S V) (n : ℕ) : Diagram S (s.N + n) 0 := Diagram.ren (Fin.castAdd n) ⨾ s.P
+
+open Classical in
+/-- A step of the chain: the variables of the task are added to the stage,
+with witnesses of its predicate when the family has some that the stage does
+not refute, and the statement that there is none otherwise. -/
+noncomputable def step (s : Stage S V) (t : Task S V) : Stage S V :=
+  if h : ∃ z : Fin t.2.1 → V, ¬ F.mem (Fin.append (Fin.append s.u t.2.2.1) z)
+      (extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2).neg then
+    ⟨s.N + t.1 + t.2.1, Fin.append (Fin.append s.u t.2.2.1) h.choose,
+      extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2⟩
+  else
+    ⟨s.N + t.1, Fin.append s.u t.2.2.1,
+      Diagram.conj (s.weak t.1)
+        (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst t.1 t.2.1).op ⨾ t.2.2.2)).neg⟩
+
+variable {F}
+
+theorem step_pos {s : Stage S V} {t : Task S V}
+    (h : ∃ z : Fin t.2.1 → V, ¬ F.mem (Fin.append (Fin.append s.u t.2.2.1) z)
+      (extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2).neg) :
+    s.step F t = ⟨s.N + t.1 + t.2.1, Fin.append (Fin.append s.u t.2.2.1) h.choose,
+      extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2⟩ :=
+  dite_eq_left_of_eq_true (eq_true h)
+
+theorem step_neg {s : Stage S V} {t : Task S V}
+    (h : ¬ ∃ z : Fin t.2.1 → V, ¬ F.mem (Fin.append (Fin.append s.u t.2.2.1) z)
+      (extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2).neg) :
+    s.step F t = ⟨s.N + t.1, Fin.append s.u t.2.2.1,
+      Diagram.conj (s.weak t.1)
+        (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst t.1 t.2.1).op ⨾ t.2.2.2)).neg⟩ :=
+  dite_eq_right_of_eq_false (eq_false h)
+
+/-- With no witness that the stage does not refute, the family says that the
+stage and the statement of existence do not both hold. -/
+theorem mem_of_no_witness {s : Stage S V} {n j} {x : Fin n → V} {p : Diagram S (n + j) 0}
+    (h : ¬ ∃ z : Fin j → V, ¬ F.mem (Fin.append (Fin.append s.u x) z)
+      (extend (s.weak n) (Fin.natAdd s.N) p).neg) :
+    F.mem (Fin.append s.u x)
+      (Diagram.conj (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst n j).op ⨾ p)) (s.weak n)).neg := by
+  have h1 : F.mem (Fin.append s.u x)
+      ((fst (s.N + n) j).op ⨾ extend (s.weak n) (Fin.natAdd s.N) p).neg :=
+    by_contra fun hc => h (F.ex _ _ hc)
+  exact (F.congr ((conj_fst_op_comp _ (s.weak n)).symm.trans
+    (Eqv.conj (fst_op_comp_ren (Fin.natAdd s.N) p) (.refl _))).neg).1 h1
+
+theorem le_step (s : Stage S V) (t : Task S V) : s.le (s.step F t) := by
+  by_cases h : ∃ z : Fin t.2.1 → V, ¬ F.mem (Fin.append (Fin.append s.u t.2.2.1) z)
+      (extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2).neg
+  · rw [step_pos h]
+    refine ⟨Fin.castAdd t.2.1 ∘ Fin.castAdd t.1, ?_, ?_⟩
+    · show Fin.append (Fin.append s.u t.2.2.1) _ ∘ (Fin.castAdd t.2.1 ∘ Fin.castAdd t.1) = s.u
+      rw [← Function.comp_assoc, append_comp_castAdd, append_comp_castAdd]
+    · exact (conj_le_right _ _).trans ((Derives.comp_left .white
+        (fst_eqv_ren (s.N + t.1) t.2.1).1 _).trans (ren_ren _ _ _).1)
+  · rw [step_neg h]
+    exact ⟨Fin.castAdd t.1, append_comp_castAdd _ _, conj_le_left _ _⟩
+
+theorem step_ok {s : Stage S V} (hs : s.Ok F) (t : Task S V) : (s.step F t).Ok F := by
+  by_cases h : ∃ z : Fin t.2.1 → V, ¬ F.mem (Fin.append (Fin.append s.u t.2.2.1) z)
+      (extend (s.weak t.1) (Fin.natAdd s.N) t.2.2.2).neg
+  · rw [step_pos h]; exact h.choose_spec
+  · rw [step_neg h]
+    exact fun hn => hs.not_mem t.2.2.1
+      (F.mono (F.conj (mem_of_no_witness h) hn) (C.of_derives (conj_neg_conj_le _ _)))
+
+/-- A step does its task: the next stage has witnesses, or it says that
+there is none. -/
+theorem step_spec (s : Stage S V) {n j} (x : Fin n → V) (p : Diagram S (n + j) 0) :
+    (∃ z : Fin j → V, (s.step F ⟨n, j, x, p⟩).Holds F (Fin.append x z) p)
+      ∨ (s.step F ⟨n, j, x, p⟩).Holds F x ((fst n j).op ⨾ p).neg := by
+  by_cases h : ∃ z : Fin j → V, ¬ F.mem (Fin.append (Fin.append s.u x) z)
+      (extend (s.weak n) (Fin.natAdd s.N) p).neg
+  · refine Or.inl ⟨h.choose, ?_⟩
+    rw [step_pos (t := ⟨n, j, x, p⟩) h]
+    let g : Fin (n + j) → Fin (s.N + n + j) :=
+      Fin.append (Fin.castAdd j ∘ Fin.natAdd s.N) (Fin.natAdd (s.N + n))
+    have hu : Fin.append (Fin.append s.u x) h.choose ∘ g = Fin.append x h.choose := by
+      rw [comp_append, ← Function.comp_assoc, append_comp_castAdd, append_comp_natAdd,
+        append_comp_natAdd]
+    have := holds_of_le (F := F) ⟨s.N + n + j, Fin.append (Fin.append s.u x) h.choose,
+      extend (s.weak n) (Fin.natAdd s.N) p⟩ g (q := p) (conj_le_left _ _)
+    rwa [hu] at this
+  · refine Or.inr ?_
+    rw [step_neg (t := ⟨n, j, x, p⟩) h]
+    have := holds_of_le (F := F) ⟨s.N + n, Fin.append s.u x, Diagram.conj (s.weak n)
+      (Diagram.ren (Fin.natAdd s.N) ⨾ ((fst n j).op ⨾ p)).neg⟩ (Fin.natAdd s.N)
+      (q := ((fst n j).op ⨾ p).neg) ((conj_le_right _ _).trans ((IsMap.ren _).comp_neg _).1)
+    rwa [append_comp_natAdd] at this
+
+end Stage
+
+/-! ## The chain -/
+
+/-- The chain of stages, from the stage of no variable, a task at each
+step. -/
+noncomputable def chain (e : ℕ → Task S V) : ℕ → Stage S V
+  | 0 => ⟨0, Fin.elim0, discards .white 0⟩
+  | k + 1 => (chain e k).step F (e k)
+
+theorem chain_le (e : ℕ → Task S V) {k k' : ℕ} (h : k ≤ k') :
+    (F.chain e k).le (F.chain e k') := by
+  induction h with
+  | refl => exact Stage.le_refl _
+  | step _ ih => exact Stage.le_trans ih (Stage.le_step _ _)
+
+theorem chain_ok (e : ℕ → Task S V) : ∀ k, (F.chain e k).Ok F
+  | 0 => F.proper
+  | k + 1 => Stage.step_ok (chain_ok e k) (e k)
+
+/-- A predicate holds of a tuple along the chain: at some stage. -/
+def Chain (e : ℕ → Task S V) {n} (x : Fin n → V) (q : Diagram S n 0) : Prop :=
+  ∃ k, (F.chain e k).Holds F x q
+
+namespace Chain
+
+variable {F} {e : ℕ → Task S V} {n : ℕ} {x : Fin n → V}
+
+theorem conj {p q : Diagram S n 0} : F.Chain e x p → F.Chain e x q →
+    F.Chain e x (Diagram.conj p q)
+  | ⟨k, hp⟩, ⟨k', hq⟩ => ⟨max k k', (hp.mono (F.chain_le e (le_max_left k k'))).conj
+    (hq.mono (F.chain_le e (le_max_right k k')))⟩
+
+theorem not_neg {p : Diagram S n 0} : F.Chain e x p.neg → ¬ F.Chain e x p
+  | ⟨k, hn⟩, ⟨k', hp⟩ => (hp.mono (F.chain_le e (le_max_right k k'))).not_neg
+    (F.chain_ok e _) (hn.mono (F.chain_le e (le_max_left k k')))
+
+/-- Every task is done: a predicate has witnesses along the chain, or the
+chain says that there is none. -/
+theorem witness (he : ∀ t, ∃ k, e k = t) {j} (p : Diagram S (n + j) 0) :
+    (∃ z : Fin j → V, F.Chain e (Fin.append x z) p)
+      ∨ F.Chain e x ((fst n j).op ⨾ p).neg := by
+  obtain ⟨k, hk⟩ := he ⟨n, j, x, p⟩
+  have h := (F.chain e k).step_spec (F := F) x p
+  rw [← hk] at h
+  exact h.imp (fun ⟨z, hz⟩ => ⟨z, k + 1, hz⟩) fun hn => ⟨k + 1, hn⟩
+
+theorem neg_of_not (he : ∀ t, ∃ k, e k = t) {p : Diagram S n 0} (h : ¬ F.Chain e x p) :
+    F.Chain e x p.neg := by
+  rcases witness (x := x) he (j := 0) p with ⟨z, k, h'⟩ | ⟨k, h'⟩
+  · have ex : Fin.append x z = x := funext fun i => Fin.append_left x z i
+    rw [ex] at h'
+    exact absurd ⟨k, h'⟩ h
+  · have e' : (fst n 0).op ⨾ p ≋ p :=
+      (Eqv.comp .white (fst_zero n).op (.refl p)).trans
+        (by simpa using Eqv.of_equation (.id_left p))
+    exact ⟨k, h'.le (C.of_derives e'.neg.1)⟩
+
+end Chain
+
+/-- The theory of a chain that does every task: what holds along it. -/
+noncomputable def theoryOfChain (e : ℕ → Task S V) (he : ∀ t, ∃ k, e k = t) : Theory C V where
+  mem x q := F.Chain e x q
+  mono := fun ⟨k, hp⟩ h => ⟨k, hp.le h⟩
+  conj := Chain.conj
+  top x := ⟨0, Stage.holds_of_mem _ (F.top x)⟩
+  ren f x p := exists_congr fun _ => Stage.Holds.ren f x p
+  proper := fun h => Chain.not_neg (p := (discards .white 0).neg) (by
+    rw [Diagram.neg_neg]; exact ⟨0, Stage.holds_of_mem _ (F.top Fin.elim0)⟩) h
+  ex x p h := by
+    rcases Chain.witness (x := x) he p with ⟨z, hz⟩ | hn
+    · exact ⟨z, fun hc => Chain.not_neg hc hz⟩
+    · exact absurd hn h
+  neg x p := ⟨Chain.not_neg, Chain.neg_of_not he⟩
+
+/-- **Saturation**: a family of filters with witnesses, on countably many
+variables, is in a theory on the same variables. -/
+theorem exists_theory [Countable S.Box] [Countable V] (F : Family C V) :
+    ∃ T : Theory C V, ∀ {n} (x : Fin n → V) (p : Diagram S n 0), F.mem x p → T.mem x p := by
+  have : Nonempty (Task S V) := ⟨⟨0, 0, Fin.elim0, unit .white⟩⟩
+  obtain ⟨e, he⟩ := exists_surjective_nat (Task S V)
+  exact ⟨F.theoryOfChain e he, fun x p h => ⟨0, Stage.holds_of_mem _ h⟩⟩
+
+end Family
+
+end DisCoLean.Peirce.Beta
