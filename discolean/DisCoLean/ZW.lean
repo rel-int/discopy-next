@@ -9,5 +9,6 @@ import DisCoLean.ZW.Attr
 import DisCoLean.ZW.Hom
 import DisCoLean.ZW.Rewriting
 import DisCoLean.ZW.Symmetry
+import DisCoLean.ZW.Merge
 import DisCoLean.ZW.Controlled
 import DisCoLean.ZW.Completeness
