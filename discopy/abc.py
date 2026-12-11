@@ -3643,11 +3643,11 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         >>> from discopy.frobenius import Box, Ty
         >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
         """
-        x = self.dom
+        x, category = self.dom, self.ar
         if self.cod != x or len(x) != 1:
             return False
-        merge, wire = self.spiders(2, 1, x), self.id(x)
-        return bool(self.Equation(
+        merge, wire = category.spiders(2, 1, x), category.id(x)
+        return bool(category.Equation(
             self @ wire >> merge, merge >> self, wire @ self >> merge))
 
     @axiom
