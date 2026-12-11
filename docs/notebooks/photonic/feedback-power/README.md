@@ -72,9 +72,10 @@ assert np.isclose(bell_fidelity(circuit, 0), .25)  # product of two ticks
 ## (ii) The photonic loop
 
 A memory mode holds the `late` half for one tick, with transmission
-$\gamma = 0.9$. The two halves of a photon straddle one cut, and nothing
-crosses a gap of one tick or more: by Proposition 4(ii), every passive loop
-decays as $\gamma^{\Delta/2}$, see [memory.md](memory.md) Sec. 3.
+$\gamma = 0.9$. The two halves of a photon straddle one cut, and by
+construction this loop carries nothing across a gap of one tick or more. For
+every passive loop, Proposition 4(ii) bounds $D_{\mathrm{sep}}(\Delta)$ from
+above by $\pi c_\lambda L \gamma^{\Delta/2}$, see [memory.md](memory.md) Sec. 3.
 
 ```python
 @Diagram.from_callable(dom=qmode, cod=qmode ** 3)

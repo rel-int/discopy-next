@@ -358,7 +358,7 @@ slopes["xx_er"] -= 4 * .25
 slopes["xx_ok"] -= 4 * .75
 letter = {"nonid": 10 / 8, "xx_flip": 40 / 32, "zz_flip": 0}
 assert np.allclose([slopes[k] for k in letter], [9 / 8, 3 / 4, 5 / 8])
-mo.md("\n".join(["| outcome | $d/d(1-p)$ at $p = 1$, diagram | letter |",
+mo.md("\n".join(["| outcome probability | $d/d(1-p)$ at $p = 1$, diagram | letter |",
                  "|---|---|---|"] + [
     f"| {k} | {slopes[k]:.4f} | {v:.4f} |" for k, v in letter.items()]))
 ```
@@ -367,9 +367,10 @@ Here the diagram and the letter disagree. To first order in $1 - p$:
 
 - the diagram flags heralded non-ideal patterns at rate $9/8$, the letter at
   $10/8$;
-- the diagram flips $XX$ at rate $3/4$, so
-  $\varepsilon_{XX} \approx (1 - p)$, while the letter has
-  $\varepsilon_{XX} \approx \tfrac53 (1 - p^2)/2$, about $\tfrac53(1 - p)$;
+- the diagram flips $XX$ at rate $3/4$, the letter at $40/32$; these are
+  probabilities over all outcomes, and dividing by the $XX$ success $3/4$ gives
+  the flip rate the decoder uses, $\varepsilon_{XX} \approx 1 - p$ for the
+  diagram and $\varepsilon_{XX} \approx \tfrac53 (1 - p)$ for the letter;
 - the diagram also flips $ZZ$, at rate $5/8$, from a distinguishable ancilla
   photon, and the letter has $\varepsilon_{ZZ} = 0$.
 
