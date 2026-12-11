@@ -199,6 +199,34 @@ theorem swap_nat (a b : Diagram R 1 1) : (a ⊗ b) ⨾ swap ≈ swap ⨾ (b ⊗ 
     _ ≈ swap ⨾ ((id 1 ⊗ a) ⨾ (b ⊗ id 1)) := compAssoc _ _ _
     _ ≈ swap ⨾ (b ⊗ a) := compLeft _ (whiskerSeqR b a)
 
+/-- Moving a swap on the two passed wires of a cap to after it. -/
+theorem cap_swap_out : ((cap ⊗ id 2) ⨾ swap : Diagram R 4 2) ≈ cap ⊗ swap :=
+  calc ((cap ⊗ id 2) ⨾ swap : Diagram R 4 2)
+      ≈ (cap ⊗ id 2) ⨾ (id 0 ⊗ swap) := compLeft _ (Eqv.rule (.unit_tensor swap rfl rfl)).symm
+    _ ≈ (cap ⨾ id 0) ⊗ (id 2 ⨾ swap) := interchange _ _ _ _
+    _ ≈ cap ⊗ swap := by zw_cong <;> [exact compId _; exact idComp _]
+
+/-- Pushing a swap on the last two outputs of the white node onto its legs. -/
+theorem z3_swap_push :
+    ((id 1 ⊗ z3) ⨾ (id 2 ⊗ swap) : Diagram R 1 4) ≈ id 1 ⊗ (z3 ⨾ (id 1 ⊗ swap)) :=
+  calc ((id 1 ⊗ z3) ⨾ (id 2 ⊗ swap) : Diagram R 1 4)
+      ≈ (id 1 ⊗ z3) ⨾ (id 1 ⊗ (id 1 ⊗ swap)) := by
+        apply compLeft
+        calc (id 2 ⊗ swap : Diagram R 4 4) ≈ (id 1 ⊗ id 1) ⊗ swap := whiskerRight (by zw_tid') _
+          _ ≈ id 1 ⊗ (id 1 ⊗ swap) := by zw_assoc
+    _ ≈ (id 1 ⨾ id 1) ⊗ (z3 ⨾ (id 1 ⊗ swap)) := interchange _ _ _ _
+    _ ≈ id 1 ⊗ (z3 ⨾ (id 1 ⊗ swap)) := whiskerRight (idComp _) _
+
+/-- The copy `c` is cocommutative for the swap. -/
+theorem c_swap : (c : Diagram R 1 2) ⨾ swap ≈ c :=
+  calc (c : Diagram R 1 2) ⨾ swap
+      ≈ (id 1 ⊗ z3) ⨾ ((cap ⊗ id 2) ⨾ swap) := compAssoc _ _ _
+    _ ≈ (id 1 ⊗ z3) ⨾ (cap ⊗ swap) := compLeft _ cap_swap_out
+    _ ≈ (id 1 ⊗ z3) ⨾ ((id 2 ⊗ swap) ⨾ (cap ⊗ id 2)) := compLeft _ (whiskerSeqR cap swap).symm
+    _ ≈ ((id 1 ⊗ z3) ⨾ (id 2 ⊗ swap)) ⨾ (cap ⊗ id 2) := (compAssoc _ _ _).symm
+    _ ≈ (id 1 ⊗ (z3 ⨾ (id 1 ⊗ swap))) ⨾ (cap ⊗ id 2) := compRight z3_swap_push _
+    _ ≈ (id 1 ⊗ z3) ⨾ (cap ⊗ id 2) := compRight (whiskerLeft _ (Eqv.rule (.ax .symZR))) _
+
 end Diagram
 
 end DisCoLean.ZW
