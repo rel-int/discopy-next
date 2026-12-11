@@ -6,3 +6,4 @@ import DisCoLean.Peirce.Gamma.Agreement
 import DisCoLean.Peirce.Gamma.Relative
 import DisCoLean.Peirce.Gamma.Atoms
 import DisCoLean.Peirce.Gamma.Laws
+import DisCoLean.Peirce.Gamma.Modal

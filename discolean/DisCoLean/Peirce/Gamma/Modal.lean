@@ -81,7 +81,7 @@ theorem isWiring_proj : ∀ (n : ℕ) (i : Fin n), (proj n i : Diagram S n 1).Is
 theorem isWiring_tuple {N : ℕ} : ∀ (n : ℕ) (t : Fin n → Diagram S N 1),
     (∀ i, (t i).IsWiring) → (tuple n t).IsWiring
   | 0, _, _ => isWiring_discards _ _
-  | n + 1, t, h => ⟨isWiring_copies _ _, isWiring_tuple n _ fun i => h _, h _⟩
+  | n + 1, _, h => ⟨isWiring_copies _ _, isWiring_tuple n _ fun _ => h _, h _⟩
 
 theorem isWiring_ren {N n} (f : Fin n → Fin N) : (ren f : Diagram S N n).IsWiring :=
   isWiring_tuple _ _ fun _ => isWiring_proj _ _
@@ -141,7 +141,8 @@ theorem nec_eq (r : S.Rel) {n} (q : Beta.Diagram S.flat n 0) : nec r q = (pos r 
   simp [pos]
 
 theorem Diagram.conj_unflat {n m} (a b : Beta.Diagram S.flat n m) :
-    Diagram.conj (Diagram.unflat a) (Diagram.unflat b) = Diagram.unflat (conj a b) := by
+    Diagram.conj (Diagram.unflat a) (Diagram.unflat b)
+      = Diagram.unflat (Beta.Diagram.conj a b) := by
   simp [Diagram.conj]
 
 variable (F : Frame S) (r : S.Rel)
@@ -226,10 +227,11 @@ theorem Theory.mem_pos_ex {n j} (x : Fin n → V) (p : Beta.Diagram S.flat (n + 
     (Beta.Diagram.isWiring_op _).2 (Beta.Diagram.isWiring_fst n j)
   have h1 := (T.congr (Beta.ids_tensor_fst_op (S.agents r) n j (pos r p))).1
     ((T.congr' (pos_comp F r hw p)).1 h)
-  obtain ⟨z, hz⟩ := T.henkin.mem_ex _ _ h1
+  obtain ⟨z, hz⟩ := T.ex _ _ fun hn => (T.neg _ _).1 hn h1
+  have hz' := by_contra fun hc => hz ((T.neg _ _).2 hc)
   refine ⟨z, (T.mem_cast (Nat.add_assoc (S.agents r) n j) _ _).1 ?_⟩
   rw [← Fin.append_assoc]
-  exact hz
+  exact hz'
 
 /-- What a theory says is necessary, for a relation and agents: a family of
 filters with witnesses, proper when the theory does not say that the false
@@ -262,7 +264,8 @@ theorem exists_accessible [Countable S.flat.Box] [Countable V] {n₀} (x₀ : Fi
   let N := necFamily T a hp
   let s : Beta.Family.Stage S.flat V := ⟨n₀, x₀, p₀⟩
   obtain ⟨T', hT'⟩ := (Beta.Family.Stage.family N s h).exists_theory
-  refine ⟨T', fun x q hq => hT' x q (Beta.Family.Stage.holds_of_mem s hq), hT' x₀ p₀ ?_⟩
+  refine ⟨T', fun x q hq =>
+    hT' x q (Beta.Family.Stage.holds_of_mem (F := N) s (show N.mem x q from hq)), hT' x₀ p₀ ?_⟩
   exact Beta.Family.Stage.holds_of_le (F := N) s id
     ((Beta.Derives.equation_symm (.id_left p₀)).trans (.comp_left .white (Beta.ren_id n₀).2 _))
 
