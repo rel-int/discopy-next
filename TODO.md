@@ -1,5 +1,9 @@
-> In rel-int/discopy-next, duplicate the `discopy/feedback/` subpackage into a `discopy/traced/` subpackage with the same structure (cat, balanced, symmetric, copydiscard, markov, closed/…, and so on), adapted from feedback categories to traced categories. There is already a single module `discopy/traced.py`; decide how it fits, for example by becoming the subpackage's `__init__`, and keep existing imports working. The earlier thread "traced closed hierarchy, diagram first" (T-f1b236df-0311-4ba6-b767-baecae6803f2) worked in this area, so read what it did first.
+> Alexis (toumix) also wants the traced subpackage to have its own rewrite steps, starting with `Yanking`: the trace of the swap is the identity. Add each step as a rewrite step like those in `discopy/rewrite.py` and the existing slide and interchange steps, and give it a manim animation through `Rewrite.to_manim`: the looped wire gets pulled straight. Use the physical simulation in `drawing.optimiser.simulate` from #1129 (thread T-3928fdbf-2c47-411d-92a8-d1495e8bd1cc) if it fits, and keep the motion perfectly smooth. Render it, step through the frames yourself, and fix any jump. Other threads are also changing `to_manim` (#1124, #1129, and thread T-02c89daf-8a18-45e5-8714-4dd3c464d438), so keep your changes easy to merge with theirs.
 
-- [ ] traced.py becomes traced/__init__.py, the monoidal level, with the existing imports kept
-- [ ] one submodule per level of feedback, with the delay the identity
-- [ ] the rewrite steps of the traced levels go in a stacked pull request
+- [x] `traced.symmetric.Yanking` and `traced.balanced.Yanking`, the trace of the swap pulled straight and of the braid into its twist
+- [x] `balanced.Twisting`, `braided.Braiding`, `symmetric.Swapping` and `ribbon.Curling`
+- [x] `balanced.BoxTwisting`, the box turning a full circle with its width squeezed by the cosine of its turn
+- [x] `traced.Tightening`, naturality of the trace
+- [x] every animation rendered and stepped through frame by frame, with no jump
+- [ ] `traced.Looping`, dinaturality, as two rigid `Sliding` steps round the cap then the cup, once `Sliding` lands from #1129's thread
+- [ ] the steps follow #1015's shape once it lands: `rewrite.Equation` subclasses built on the law instances, under gerund names
