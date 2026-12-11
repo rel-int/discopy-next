@@ -11,4 +11,4 @@
 - [x] derived laws, free of induction on wires: derivable equality, the black laws by a cut, residuation (Lemma 5.7 of arXiv:2505.05306), maps as left adjoints and their closure under composition and tensor, negation through a map
 - [x] the mirror image is monotone, `Derives.op`, from isomorphisms and mates
 - [x] changelog fragment, `discolean/README.md` row, Statements restatement
-- [ ] later pull requests: the laws of a context of `n` wires by induction (counits, Frobenius, excluded middle of equality), formulas in context and the tuples of projections, the chain of conditions with witnesses, the truth lemma, completeness and `Headline S`
+- [x] later pull requests: the laws of a context of `n` wires by induction (counits, Frobenius, excluded middle of equality), formulas in context and the tuples of projections, the chain of conditions with witnesses, the truth lemma, completeness and `Headline S`, filed as #1069
