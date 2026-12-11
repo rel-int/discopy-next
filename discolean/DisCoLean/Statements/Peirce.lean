@@ -45,18 +45,34 @@ theorem entails_def {n m} (d e : Diagram S n m) :
 theorem eval_neg {n m} (d : Diagram S n m) (xs ys : List M.X) :
     M.eval d.neg xs ys ↔ ¬ M.eval d xs ys := Model.eval_neg d xs ys
 
-/-- A relation slides through a cup as its mirror image: the converse of a
-box is a generator, and this law, with `Equation.converse_cap`, is what ties
-it to the box. -/
-theorem converse_cup {n m} (d : Diagram S n m) :
-    (d ⊗ ids .white m) ⨾ cups .white m ≲ (ids .white n ⊗ d.op) ⨾ cups .white n :=
-  .equation (.converse_cup d)
+/-- A box slides through a cup as its converse: the converse of a box is a
+generator, and this law, with `Equation.converse_cap`, is what ties it to the
+box. -/
+theorem converse_cup (R : S.Box) :
+    (box .white R ⊗ ids .white (S.cod R)) ⨾ cups .white (S.cod R)
+      ≲ (ids .white (S.dom R) ⊗ converse .white R) ⨾ cups .white (S.dom R) :=
+  .equation (.converse_cup R)
 
-/-- A relation slides through a cap as its mirror image, the mirror image
-of `converse_cup`. -/
-theorem converse_cap {n m} (d : Diagram S n m) :
-    caps .white m ⨾ (d.op ⊗ ids .white m) ≲ caps .white n ⨾ (ids .white n ⊗ d) :=
-  .equation (.converse_cap d)
+/-- A box slides through a cap as its converse, the mirror image of
+`converse_cup`. -/
+theorem converse_cap (R : S.Box) :
+    caps .white (S.cod R) ⨾ (converse .white R ⊗ ids .white (S.cod R))
+      ≲ caps .white (S.dom R) ⨾ (ids .white (S.dom R) ⊗ box .white R) :=
+  .equation (.converse_cap R)
+
+/-- Every diagram slides through a cup as its mirror image, in every model. -/
+theorem eval_converse_cup {n m} (d : Diagram S n m) (xs ys : List M.X)
+    (hx : xs.length = n + m) (hy : ys.length = 0) :
+    M.eval ((d ⊗ ids .white m) ⨾ cups .white m) xs ys
+      ↔ M.eval ((ids .white n ⊗ d.op) ⨾ cups .white n) xs ys :=
+  Soundness.eval_converse_cup M d xs ys hx hy
+
+/-- A proposition is its converse: a box of no wire and its converse derive
+each other, which the laws with `box_unit` alone do not derive. -/
+theorem prop_converse (R : S.Box) (hd : S.dom R = 0) (hc : S.cod R = 0) :
+    (box .white R).cast hd hc ≲ (converse .white R).cast hc hd
+      ∧ (converse .white R).cast hc hd ≲ (box .white R).cast hd hc :=
+  _root_.DisCoLean.Peirce.Beta.prop_converse R hd hc
 
 /-- What NPR derives holds in every model. -/
 theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e :=
