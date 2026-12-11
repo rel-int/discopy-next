@@ -10,4 +10,4 @@
 
 - [x] state `linear_frobenius_black_white` and `linear_frobenius_white_black` on `n` wires, as Definition 6.1 of the paper and `beta.NPR` do, reprove their soundness and derive the laws of one wire; `par_identity` stays on one wire
 - [ ] toumix rules on it: the laws on `n` wires as axioms, or on one wire with the `n`-wire laws derived
-- [WIP] @T-19385355-2026-12-11 13:57 changelog fragment, the header of `NPR.lean`, `discolean/README.md`
+- [x] changelog fragment, the header of `NPR.lean`, `discolean/README.md`
