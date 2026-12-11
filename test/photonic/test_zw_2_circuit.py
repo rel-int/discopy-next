@@ -1,10 +1,68 @@
 import discopy.photonic.core.zw as zw
 from discopy.photonic import modes, classical
-from discopy.photonic.utils.misc import tensor_2_amplitudes, calculate_num_creations_selections
+from discopy.photonic.core import diagram
+from discopy.photonic.utils.misc import basis_vector_from_kets, occupation_numbers
 import itertools
 import pytest
 import perceval as pcvl
 import numpy as np
+import warnings
+
+
+def tensor_2_amplitudes(
+    tn_diagram,
+    n_photons_out,
+) -> np.ndarray:
+    """Convert the prob output of the tensor
+    network to the perceval prob output"""
+    output = tn_diagram.eval().array.flatten()
+    idxs = list(occupation_numbers(n_photons_out, len(tn_diagram.cod)))
+    cod = list(tn_diagram.cod.inside)
+
+    if sum(cod) < n_photons_out:
+        warnings.warn(
+            "It is likely that the Tensor diagram has been "
+            "truncated with dimensions which are "
+            "too low for the n_photons_out. "
+            "The results might be incorrect."
+        )
+
+    res = []
+    for i in idxs:
+        try:
+            basis = basis_vector_from_kets(i, cod)
+            res.append(output[basis])
+        except ValueError:
+            res.append(0.0)
+            warnings.warn(
+                f"The basis vector {i} is out of bounds of "
+                f"the codomain {cod}. Setting to 0."
+            )
+
+    return np.array(res)
+
+
+def calculate_num_creations_selections(dgrm) -> tuple:
+    """Calculate the number of creations and selections in the diagram"""
+    n_selections = 0
+    n_creations = 0
+
+    if not isinstance(dgrm, diagram.Sum):
+        for box, _ in zip(dgrm.boxes, dgrm.offsets):
+            if isinstance(box, zw.Create):
+                n_creations += sum(box.photons)
+            elif isinstance(box, zw.Select):
+                n_selections += sum(box.photons)
+    else:
+        arr_selections_creations = []
+        for term in dgrm.terms:
+            arr_selections_creations.append(
+                calculate_num_creations_selections(term)
+            )
+        n_selections = max(i[0] for i in arr_selections_creations)
+        n_creations = max(i[1] for i in arr_selections_creations)
+    return n_selections, n_creations
+
 
 pairs = [(1, 2), (2, 1)]
 

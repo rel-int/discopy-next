@@ -2,8 +2,10 @@
 The API docs show short names, and a longer one only where two short names
 would read the same: an autosummary entry is the name of its object in the
 current module, a page is titled with ``name``, the last part of its name,
-and a reference to a module or an object keeps its last part, or names as
-much of its path as tells it apart from another reference of its paragraph,
+except a module's, titled with its path after ``discopy``, e.g.
+``feedback.closed``, which the sidebar shows by its last part, and a
+reference to a module or an object keeps its last part, or names as much of
+its path as tells it apart from another reference of its paragraph,
 as the bases of a class do, e.g. those of ``ribbon.Diagram`` read
 ``pivotal.Diagram, balanced.Diagram``. ``objname`` is the full name of a
 module its package does not import, and Sphinx's default template titles a
@@ -24,6 +26,9 @@ SOURCES = sorted([
     *(ROOT / "docs" / "_templates").glob("*.rst"),
     ROOT / "docs" / "index.rst",
     *(ROOT / "discopy").rglob("*.py")])
+
+TITLES = {"module.rst":
+          '{{ fullname | replace("discopy.", "", 1) | escape | underline}}'}
 
 AUTOSUMMARY = re.compile(r"^( *)\.\. autosummary::\n((?:\1 +.*\n|\n)*)", re.M)
 REFERENCE = re.compile(
@@ -67,7 +72,8 @@ def test_short_names(path):
                 "discopy.") and match.group(4) != "~"] == []
     assert list(collisions(text)) == []
     if path.parent.name == "_templates":
-        assert text.startswith("{{ name | escape | underline}}")
+        assert text.startswith(TITLES.get(
+            path.name, "{{ name | escape | underline}}"))
 
 
 def bases(cls):

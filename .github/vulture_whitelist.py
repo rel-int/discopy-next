@@ -33,10 +33,8 @@ fake_pairs  # unused function (discopy/neural/kernels.py:112)
 fake_backward  # unused function (discopy/neural/kernels.py:127)
 lattice_of  # unused function (discopy/neural/lattice.py:108)
 dagger_monoidality_symmetric  # unused variable (discopy/neural/network.py:257, discopy/symmetric.py:295)
-_.to_tket  # unused method (discopy/photonic/channel.py:1513)
-CtrlX  # unused variable (discopy/photonic/classical.py:969)
-_.input_size  # unused attribute (discopy/photonic/core/control.py:366)
-_.strict_phase_types  # unused attribute (discopy/photonic/core/zx.py:50)
+CtrlX  # read by discopy/photonic/README.md, run by test/photonic/readme.py
+_.strict_phase_types  # read by pyzx.utils, set by discopy/photonic/core/zx.py
 dagger_involution_rigid  # unused variable (discopy/pivotal.py:288)
 dagger_contravariance_rigid  # unused variable (discopy/pivotal.py:291)
 rotate_contravariance_rigid  # unused variable (discopy/pivotal.py:297)
