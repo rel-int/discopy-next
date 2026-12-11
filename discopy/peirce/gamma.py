@@ -1201,6 +1201,17 @@ class EventModel(Model):
     tell_lie = Model.tell_lie.inapplicable(EVENT)
     tell_negation = Model.tell_negation.inapplicable(EVENT)
 
+    @classmethod
+    def strategy(cls, **params):
+        """
+        Generate the frames :meth:`Model.strategy` does, read as events.
+
+        >>> from hypothesis import find
+        >>> M = find(EventModel.strategy(), lambda _: True)
+        >>> assert isinstance(M, EventModel) and "Tell" in M.ar
+        """
+        return super().strategy(**params)
+
     @axiom
     def trusted_telling(cls, model: Self) -> Inequation[Tensor]:
         """
