@@ -6,4 +6,4 @@
 
 - [WIP] @T-01a266b5-2026-12-11 21:11 `Told`, a bubble with a speaker and a hearer wire, read as `(T(a) & P) | (~T(a) & ~P)` in beta
 - [WIP] @T-01a266b5-2026-12-11 21:11 the veracity laws of `Told` in the property matrix
-- [ ] the two doors and two guards as a doctest: the model check, the proof by cases with one cut left, the naive question, drawings
+- [WIP] @T-01a266b5-2026-12-11 21:11 the two doors and two guards as a doctest: the model check, the proof by cases with one cut left, the naive question, drawings
