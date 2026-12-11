@@ -175,7 +175,7 @@ theorem guard_greatest {n} (p : Diagram S n 0) (c : Diagram S n n) :
 
 /-- The guard of a conjunction is the composite of the guards: the guards of
 the predicates of `n` wires are a semilattice under composition. -/
-theorem guard_conj_iff {n} (p q : Diagram S n 0) :
+theorem guard_conj_eqv {n} (p q : Diagram S n 0) :
     guard (conj p q) ≲ guard p ⨾ guard q ∧ guard p ⨾ guard q ≲ guard (conj p q) :=
   guard_conj p q
 
