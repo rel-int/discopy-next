@@ -437,6 +437,138 @@ theorem fork_fork_eq :
   rw [whiskerRight_comp, hf, ← whiskerRight_comp ((w ≫ (idn 1 ⊠ c)) ⊠ idn 1) _,
     ← whiskerRight_comp (idn 2 ⊠ swap) (braid 2 2), reassoc_of% e2]
 
+/-- The branching of a controlled state on two more wires: the two new
+outputs, then the controls of its four branches. -/
+def fork2 : Hom R 1 6 :=
+  fork ≫ (idn 1 ⊠ ((fork ⊠ fork) ≫ ((idn 1 ⊠ braid 2 1) ⊠ idn 2) ≫ (m ⊠ idn 4)))
+
+/-- A fork after a copy, on the last wire. -/
+theorem tensor_c_fork (a : Hom R 1 3) :
+    ((a ⊠ c) ≫ (idn 4 ⊠ fork) : Hom R 2 7) = a ⊠ (c ≫ (idn 1 ⊠ fork)) := by
+  have e : (idn 4 ⊠ fork : Hom R 5 7) = idn 3 ⊠ (idn 1 ⊠ fork) := by
+    rw [tensor_assoc' (idn 3) (idn 1) fork, tensor_id]
+  rw [e, tensor_comp, Category.comp_id]
+
+/-- The branching on two more wires, through a `w`: a `w` and a copy on its
+first leg, a copy and a fork on its second, the copy of the second moved before
+that of the first, `m` on the next two, and the two outputs moved in front. -/
+theorem fork2_eq :
+    (fork2 : Hom R 1 6)
+      = w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork)))
+        ≫ ((idn 2 ⊠ ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m))) ⊠ idn 2) ≫ (braid 2 2 ⊠ idn 2) := by
+  have i1 : (idn 1 ⊠ ((fork ⊠ fork) ≫ ((idn 1 ⊠ braid 2 1) ⊠ idn 2) ≫ (m ⊠ idn 4)) : Hom R 3 6)
+      = (idn 1 ⊠ (fork ⊠ idn 1)) ≫ (idn 4 ⊠ fork) ≫ ((idn 2 ⊠ braid 2 1) ⊠ idn 2)
+        ≫ (((idn 1 ⊠ m) ⊠ idn 2) ⊠ idn 2) := by
+    have a : (fork ⊠ fork : Hom R 2 6) = (fork ⊠ idn 1) ≫ (idn 3 ⊠ fork) :=
+      (left_right fork fork).symm
+    have b : (idn 1 ⊠ (idn 3 ⊠ fork) : Hom R 5 7) = idn 4 ⊠ fork := by
+      rw [tensor_assoc' (idn 1) (idn 3) fork, tensor_id]
+    have c' : (idn 1 ⊠ ((idn 1 ⊠ braid 2 1) ⊠ idn 2) : Hom R 7 7)
+        = (idn 2 ⊠ braid 2 1) ⊠ idn 2 := by
+      rw [tensor_assoc' (idn 1) (idn 1 ⊠ braid 2 1) (idn 2),
+        tensor_assoc' (idn 1) (idn 1) (braid 2 1), tensor_id]
+    have d : (idn 1 ⊠ (m ⊠ idn 4) : Hom R 7 6) = ((idn 1 ⊠ m) ⊠ idn 2) ⊠ idn 2 := by
+      rw [tensor_assoc' (idn 1) m (idn 4), tensor_assoc (idn 1 ⊠ m) (idn 2) (idn 2), tensor_id]
+    rw [a, Category.assoc, ← whiskerLeft_comp, ← whiskerLeft_comp, ← whiskerLeft_comp, b, c', d]
+  have x1 : ((braid 2 2 ⊠ idn 1) ≫ (idn 4 ⊠ fork) : Hom R 5 7)
+      = (idn 4 ⊠ fork) ≫ (braid 2 2 ⊠ idn 3) := (exchange (braid 2 2) fork).symm
+  have x2 : (((idn 2 ⊠ swap) ⊠ idn 1) ≫ (idn 4 ⊠ fork) : Hom R 5 7)
+      = (idn 4 ⊠ fork) ≫ ((idn 2 ⊠ swap) ⊠ idn 3) := (exchange (idn 2 ⊠ swap) fork).symm
+  have y1 : (braid 2 2 ⊠ idn 3 : Hom R 7 7) = (braid 2 2 ⊠ idn 1) ⊠ idn 2 := by
+    rw [tensor_assoc (braid 2 2) (idn 1) (idn 2), tensor_id]
+  have y2 : ((idn 2 ⊠ swap) ⊠ idn 3 : Hom R 7 7) = (idn 2 ⊠ (swap ⊠ idn 1)) ⊠ idn 2 := by
+    rw [tensor_assoc' (idn 2) swap (idn 1), tensor_assoc (idn 2 ⊠ swap) (idn 1) (idn 2),
+      tensor_id]
+  have h5 : ((braid 2 2 ⊠ idn 1) ≫ (idn 2 ⊠ braid 2 1) ≫ ((idn 1 ⊠ m) ⊠ idn 2) : Hom R 5 4)
+      = (idn 2 ⊠ (idn 1 ⊠ m)) ≫ braid 2 2 := by
+    rw [← Category.assoc, ← braid_two_three]
+    exact (braid_natural_right 2 (idn 1 ⊠ m)).symm
+  unfold fork2
+  rw [i1, reassoc_of% (fork_fork_eq (R := R)), reassoc_of% x1, reassoc_of% x2,
+    reassoc_of% (tensor_c_fork (R := R) (w ≫ (idn 1 ⊠ c))), y1, y2,
+    whiskerRight_comp (idn 2 ⊠ braid 2 1) _, whiskerRight_comp (braid 2 2 ⊠ idn 1) _, h5,
+    ← whiskerRight_comp (idn 2 ⊠ (idn 1 ⊠ m)) (braid 2 2), whiskerRight_comp_assoc,
+    whiskerLeft_comp]
+
+/-- A crossing of the two outputs of the branching on two more wires is a
+swap, with a curl on the control of the last branch. -/
+theorem fork2_cross :
+    (fork2 ≫ (cross ⊠ idn 4) : Hom R 1 6) = fork2 ≫ (swap ⊠ idn 4) ≫ (idn 5 ⊠ curl) := by
+  have hQ : ∀ Q : Hom R 2 2, (fork2 ≫ (Q ⊠ idn 4) : Hom R 1 6)
+      = w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork)))
+        ≫ ((idn 2 ⊠ ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m) ≫ Q)) ⊠ idn 2) ≫ (braid 2 2 ⊠ idn 2) := by
+    intro Q
+    have t : ((braid 2 2 ⊠ idn 2) ≫ (Q ⊠ idn 4) : Hom R 6 6)
+        = ((idn 2 ⊠ Q) ⊠ idn 2) ≫ (braid 2 2 ⊠ idn 2) := by
+      have q4 : (Q ⊠ idn 4 : Hom R 6 6) = (Q ⊠ idn 2) ⊠ idn 2 := by
+        rw [tensor_assoc Q (idn 2) (idn 2), tensor_id]
+      rw [q4, whiskerRight_comp, whiskerRight_comp, braid_natural_right 2 Q]
+    rw [fork2_eq]
+    simp only [Category.assoc]
+    rw [t, whiskerRight_comp_assoc, whiskerLeft_comp, Category.assoc]
+  have hc : ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m) ≫ cross : Hom R 3 2)
+      = ((swap ≫ cross) ⊠ idn 1) ≫ (idn 1 ⊠ cross) ≫ (m ⊠ idn 1) := by
+    rw [natMX, whiskerRight_comp_assoc]
+  have hs : ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m) ≫ swap : Hom R 3 2)
+      = (idn 1 ⊠ swap) ≫ (m ⊠ idn 1) := by
+    have h := swap_natural (m : Hom R 2 1)
+    rw [swaps_one, swaps_two, Category.assoc] at h
+    have h' := congrArg (fun t => (idn 1 ⊠ swap) ≫ t ≫ swap) h
+    beta_reduce at h'
+    simp only [Category.assoc] at h'
+    rw [swapSwap, Category.comp_id, whiskerLeft_comp_assoc, swapSwap, tensor_id,
+      Category.id_comp] at h'
+    exact h'.symm
+  have fA : (w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork)))
+        ≫ ((idn 2 ⊠ ((swap ≫ cross) ⊠ idn 1)) ⊠ idn 2) : Hom R 1 7)
+      = w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork))) := by
+    have p : ((idn 2 ⊠ ((swap ≫ cross) ⊠ idn 1)) ⊠ idn 2 : Hom R 7 7)
+        = (idn 2 ⊠ (swap ≫ cross)) ⊠ idn 3 := by
+      rw [tensor_assoc' (idn 2) (swap ≫ cross) (idn 1),
+        tensor_assoc (idn 2 ⊠ (swap ≫ cross)) (idn 1) (idn 2), tensor_id]
+    have r : ((idn 4 ⊠ fork) ≫ ((idn 2 ⊠ (swap ≫ cross)) ⊠ idn 3) : Hom R 5 7)
+        = ((idn 2 ⊠ (swap ≫ cross)) ⊠ idn 1) ≫ (idn 4 ⊠ fork) :=
+      exchange (idn 2 ⊠ (swap ≫ cross)) fork
+    rw [p, ← tensor_c_fork]
+    simp only [Category.assoc]
+    rw [r, reassoc_of% (w_w_c_swap_cross (R := R))]
+  have fB : (w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork)))
+        ≫ ((idn 2 ⊠ (idn 1 ⊠ cross)) ⊠ idn 2) : Hom R 1 7)
+      = w ≫ ((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork)))
+        ≫ ((idn 2 ⊠ (idn 1 ⊠ swap)) ⊠ idn 2) ≫ (idn 6 ⊠ curl) := by
+    have p : ∀ Q : Hom R 2 2, ((idn 2 ⊠ (idn 1 ⊠ Q)) ⊠ idn 2 : Hom R 7 7)
+        = idn 3 ⊠ (Q ⊠ idn 2) := by
+      intro Q
+      rw [tensor_assoc' (idn 2) (idn 1) Q, tensor_id, tensor_assoc (idn 3) Q (idn 2)]
+    have q : (((w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork))) ≫ (idn 3 ⊠ (cross ⊠ idn 2)) : Hom R 2 7)
+        = (w ≫ (idn 1 ⊠ c)) ⊠ (c ≫ (idn 1 ⊠ fork) ≫ (cross ⊠ idn 2)) := by
+      rw [tensor_comp, Category.comp_id, Category.assoc]
+    have s6 : (idn 6 ⊠ curl : Hom R 7 7) = idn 3 ⊠ (idn 3 ⊠ curl) := by
+      rw [tensor_assoc' (idn 3) (idn 3) curl, tensor_id]
+    rw [p cross, p swap, q, c_fork_cross, s6]
+    conv_rhs => rw [whiskerLeft_comp, tensor_comp, Category.comp_id, Category.assoc]
+  have sp : ∀ {p q : ℕ} (a : Hom R 3 p) (b : Hom R p q),
+      (idn 2 ⊠ (a ≫ b)) ⊠ idn 2 = ((idn 2 ⊠ a) ⊠ idn 2) ≫ ((idn 2 ⊠ b) ⊠ idn 2) := by
+    intro p q a b
+    rw [whiskerRight_comp, whiskerLeft_comp]
+  have c1 : ((idn 6 ⊠ curl) ≫ ((idn 2 ⊠ (m ⊠ idn 1)) ⊠ idn 2) : Hom R 7 6)
+      = ((idn 2 ⊠ (m ⊠ idn 1)) ⊠ idn 2) ≫ (idn 5 ⊠ curl) := by
+    have e : ((idn 2 ⊠ (m ⊠ idn 1)) ⊠ idn 2 : Hom R 7 6)
+        = ((idn 2 ⊠ (m ⊠ idn 1)) ⊠ idn 1) ⊠ idn 1 := by
+      rw [tensor_assoc (idn 2 ⊠ (m ⊠ idn 1)) (idn 1) (idn 1), tensor_id]
+    rw [e]
+    exact exchange _ curl
+  have c2 : ((idn 5 ⊠ curl) ≫ (braid 2 2 ⊠ idn 2) : Hom R 6 6)
+      = (braid 2 2 ⊠ idn 2) ≫ (idn 5 ⊠ curl) := by
+    have e : (braid 2 2 ⊠ idn 2 : Hom R 6 6) = (braid 2 2 ⊠ idn 1) ⊠ idn 1 := by
+      rw [tensor_assoc (braid 2 2) (idn 1) (idn 1), tensor_id]
+    rw [e]
+    exact exchange _ curl
+  rw [hQ cross, reassoc_of% (hQ swap), hc, hs, sp ((swap ≫ cross) ⊠ idn 1) _,
+    sp (idn 1 ⊠ cross) (m ⊠ idn 1), sp (idn 1 ⊠ swap) (m ⊠ idn 1)]
+  simp only [Category.assoc]
+  rw [reassoc_of% fA, reassoc_of% fB, reassoc_of% c1, c2]
+
 end Hom
 
 end DisCoLean.ZW
