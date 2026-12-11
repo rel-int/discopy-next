@@ -41,11 +41,26 @@ def delay(typ=qubit):
 def test_wire_axioms():
     with pytest.raises(ValueError, match="no output"):
         CMap.from_wires([cnot()], [((0, 5), (0, 0))])
+    for box in (-1, 1):
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [((box, 0), (0, 0))])
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [], inputs=[(box, 0)])
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [], outputs=[(box, 0)])
+    with pytest.raises(ValueError, match="no input -1"):
+        CMap.from_wires([cnot()], [], inputs=[(0, -1)])
     with pytest.raises(ValueError):
         CMap.from_wires([cnot()], [((0, 0), (0, 0)), ((0, 0), (0, 1))])
     with pytest.raises(AxiomError):
         CMap.from_wires([Z(1, 1), Diagram.id(qmode)],
                         [((0, 0), (1, 0)), ((1, 0), (0, 0))])
+
+
+def test_boundary_wires_can_be_generators():
+    cmap = CMap.from_wires(
+        [Z(1, 2)], [((0, 0), (0, 0))], outputs=(wire for wire in [(0, 1)]))
+    assert cmap == readout()
 
 
 def test_repr_is_transparent():

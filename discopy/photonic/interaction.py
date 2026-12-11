@@ -148,6 +148,7 @@ Types and diagrams
 from __future__ import annotations
 
 from itertools import accumulate
+from numbers import Integral
 
 from discopy import cmap
 from discopy.cmap import PortKind
@@ -156,7 +157,7 @@ from discopy.utils import AxiomError
 
 from discopy.photonic.channel import Diagram, Ty
 
-__all__ = ["CMap"]
+__all__ = ["CMap", "Ty"]
 
 
 class CMap(cmap.CMap[Diagram]):
@@ -198,18 +199,31 @@ class CMap(cmap.CMap[Diagram]):
         Traceback (most recent call last):
         ...
         ValueError: Box 0 has no output 1.
+        >>> CMap.from_wires([Z(1, 1)], [], inputs=[(1, 0)])
+        Traceback (most recent call last):
+        ...
+        ValueError: There is no box 1.
         """
-        boxes = tuple(boxes)
-        dom = Ty().tensor(*(boxes[i].dom[j] for i, j in inputs))
-        cod = Ty().tensor(*(boxes[i].cod[j] for i, j in outputs))
+        boxes, inputs, outputs = tuple(boxes), tuple(inputs), tuple(outputs)
+
+        def obj(wire, side):
+            box, i = wire
+            if not isinstance(box, Integral) or not 0 <= box < len(boxes):
+                raise ValueError(f"There is no box {box}.")
+            if not isinstance(i, Integral)\
+                    or not 0 <= i < len(getattr(boxes[box], side)):
+                kind = "input" if side == "dom" else "output"
+                raise ValueError(f"Box {box} has no {kind} {i}.")
+            return getattr(boxes[box], side)[i]
+
+        dom = Ty().tensor(*(obj(wire, "dom") for wire in inputs))
+        cod = Ty().tensor(*(obj(wire, "cod") for wire in outputs))
         starts = list(accumulate(
             [len(dom)] + [len(box.dom) + len(box.cod) for box in boxes]))
 
         def port(wire, side):
+            obj(wire, side)
             box, i = wire
-            if not 0 <= i < len(getattr(boxes[box], side)):
-                kind = "input" if side == "dom" else "output"
-                raise ValueError(f"Box {box} has no {kind} {i}.")
             return starts[box] + i if side == "dom"\
                 else starts[box + 1] - 1 - i
 

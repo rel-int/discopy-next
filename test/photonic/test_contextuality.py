@@ -110,6 +110,9 @@ def test_MessagePassingScenario():
         MessagePassingScenario(
             CMap.from_wires([Diagram.id(qubit)], [], inputs=[(0, 0)]),
             Diagram.id())
+    with raises(ValueError, match="must come from a box"):
+        MessagePassingScenario(
+            bell_pair_map() @ CMap.id(qubit), Ket(0) ** 3 @ Ket(0))
     with raises(ValueError):
         MessagePassingScenario.default_measurement(mode)
     custom = MessagePassingScenario(

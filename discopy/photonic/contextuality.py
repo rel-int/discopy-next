@@ -290,8 +290,11 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
                  normalise: bool = False) -> None:
         self.cmap, self.n_steps, self.normalise = cmap, n_steps, normalise
         owners = cmap.owners
-        writers = [owners[cmap.edges[cmap.n_ports - len(cmap.cod) + k]][0]
-                   for k in range(len(cmap.cod))]
+        ends = [cmap.edges[cmap.n_ports - len(cmap.cod) + k]
+                for k in range(len(cmap.cod))]
+        if any(end not in owners for end in ends):
+            raise ValueError("Every codomain wire must come from a box.")
+        writers = [owners[end][0] for end in ends]
         self.nodes = sorted(set(writers))
         self.wires = [[k for k, box in enumerate(writers) if box == node]
                       for node in self.nodes]
