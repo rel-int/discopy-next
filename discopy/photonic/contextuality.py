@@ -81,14 +81,13 @@ finds measurements approaching the Tsirelson bound from the most contextual
 of a few random starts:
 
 >>> from discopy.photonic import Discard
->>> from discopy.photonic.channel import Ty
 >>> from discopy.photonic.qubits import Ket
->>> from discopy.photonic.interaction import Box, CMap
->>> source = Box("source", Ty(), qubit,
-...     Discard(qubit) @ qubit >> Scalar(.5 ** .5) @ Z(0, 2) @ qubit,
-...     memory=qubit, prediction=qubit)
->>> sink = Box("sink", qubit, Ty(), Ket(0) @ qubit, prediction=qubit)
->>> cmap = CMap([source, sink], [((0, 0), (1, 0))])
+>>> from discopy.photonic.interaction import CMap
+>>> source = Discard(qubit) @ qubit >> Scalar(.5 ** .5) @ Z(0, 2) @ qubit
+>>> sink = Ket(0) @ qubit
+>>> cmap = CMap.from_wires([source, sink], [
+...     ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (0, 1))],
+...     outputs=[(0, 2), (1, 1)])
 >>> scenario = MessagePassingScenario(cmap, Ket(0) ** 3, n_steps=1)
 >>> tsirelson = scenario.model([0, 0, .25, .25, .25, .125, 0, .25])
 >>> round(tsirelson.contextual_fraction(), 6)
@@ -106,11 +105,13 @@ both settings on a balanced beam splitter a quarter turn of phase apart:
 >>> from discopy.photonic.modes import Create
 >>> pair = qmode ** 2
 >>> bell = (Scalar(.5 ** .5) @ Z(0, 2)).to_dual_rail()
->>> source = Box("source", Ty(), pair,
-...     Discard(pair) @ pair >> bell @ pair, memory=pair, prediction=pair)
->>> sink = Box("sink", pair, Ty(), Create(0, 0) @ pair, prediction=pair)
->>> photonic = MessagePassingScenario(
-...     CMap([source, sink], [((0, 0), (1, 0)), ((0, 1), (1, 1))]),
+>>> source = Discard(pair) @ pair >> bell @ pair
+>>> sink = Create(0, 0) @ pair
+>>> photonic = MessagePassingScenario(CMap.from_wires([source, sink], [
+...     ((0, i), (1, i)) for i in range(2)] + [
+...     ((1, i), (0, i)) for i in range(2)] + [
+...     ((0, i), (0, i)) for i in range(2, 4)],
+...     outputs=[(0, 4), (0, 5), (1, 2), (1, 3)]),
 ...     Create(0, 0, 0, 0, 0, 0), n_steps=1)
 >>> counts = photonic.model([0, 0, .25, 0, .125, 0, .25, 0])
 >>> counts.scenario.outcomes
@@ -238,16 +239,16 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
     :class:`~discopy.photonic.interaction.CMap`, whatever the physical systems
     on its wires.
 
-    The parties are the nodes with a prediction, the system a node writes
-    to the environment at every tick. Each node has a family of local
+    The parties are the nodes with a prediction, the system a box writes
+    to the codomain of the map at every tick. Each node has a family of local
     measurements of its prediction, chosen by one classical wire, and a
     context is a choice of one measurement for every node: the predictions
     of a tick are written at once, so any choice can be measured together.
     The empirical model of a choice of measurements is the distribution of
-    their outcomes at the last of :code:`n_steps + 1` ticks, every other
-    output being discarded. The nodes only interact through the messages
-    passed along the edges at the earlier ticks, so the model is contextual
-    only through them.
+    their outcomes at the last of :code:`n_steps + 1` ticks, the
+    predictions of the earlier ticks being discarded. The nodes only
+    interact through the messages passed along the wires between boxes at
+    the earlier ticks, so the model is contextual only through them.
 
     Parameters:
         cmap : The map.
@@ -271,9 +272,10 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
             :meth:`~discopy.quantum.contextuality.Model.normalise`.
 
     >>> from discopy.photonic.qubits import Ket
-    >>> from discopy.photonic.interaction import Box, CMap
-    >>> cell = Box("cell", qubit, qubit, Z(2, 3), prediction=qubit)
-    >>> ring = CMap([cell, cell], [((0, 1), (1, 0)), ((1, 1), (0, 0))])
+    >>> from discopy.photonic.interaction import CMap
+    >>> ring = CMap.from_wires([Z(2, 3)] * 2, [
+    ...     ((0, 1), (1, 0)), ((1, 0), (0, 1)),
+    ...     ((1, 1), (0, 0)), ((0, 0), (1, 1))], outputs=[(0, 2), (1, 2)])
     >>> scenario = MessagePassingScenario(ring, Ket(0) ** 4)
     >>> assert scenario.diagram(np.zeros(8)).dom == bit ** 2
     >>> scenario.model(np.zeros(8)).scenario.contexts[0]
@@ -287,10 +289,17 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
                  sizes: Sequence[int] = None, settings: Sequence[int] = None,
                  normalise: bool = False) -> None:
         self.cmap, self.n_steps, self.normalise = cmap, n_steps, normalise
-        self.nodes = [box for box in cmap.boxes if box.prediction]
+        owners = cmap.owners
+        writers = [owners[cmap.edges[cmap.n_ports - len(cmap.cod) + k]][0]
+                   for k in range(len(cmap.cod))]
+        self.nodes = sorted(set(writers))
+        self.wires = [[k for k, box in enumerate(writers) if box == node]
+                      for node in self.nodes]
+        self.predictions = [Ty().tensor(*(cmap.cod[k] for k in wires))
+                            for wires in self.wires]
         if measurements is None:
-            measurements = [self.default_measurement(box.prediction)
-                            for box in self.nodes]
+            measurements = list(map(self.default_measurement,
+                                    self.predictions))
             sizes = [4] * len(self.nodes) if sizes is None else sizes
         if sizes is None or len(sizes) != len(self.nodes)\
                 or len(measurements) != len(self.nodes):
@@ -304,11 +313,9 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
         self.measurements, self.sizes = list(measurements), list(sizes)
         self.settings = [2] * len(self.nodes)\
             if settings is None else list(settings)
-        tick = cmap.cod @ cmap.prediction
         self.state = Diagram.id().tensor(*[input_state] * (n_steps + 1))\
             @ initial_state >> cmap.unroll(n_steps)\
-            >> Discard(tick ** n_steps @ cmap.cod)\
-            @ Diagram.id(cmap.prediction)
+            >> Discard(cmap.cod ** n_steps) @ cmap.cod
 
     @staticmethod
     def default_measurement(system: Ty) -> Callable:
@@ -333,12 +340,10 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
         """
         measured = self.measured(angles)
         settings = Ty().tensor(*[m.dom[:1] for m in measured])
-        offsets = np.cumsum([len(settings)] + [
-            len(box.prediction) for box in self.nodes])
-        permutation = [wire for i in range(len(self.nodes)) for wire
-                       in [i] + list(range(offsets[i], offsets[i + 1]))]
+        permutation = [wire for i, wires in enumerate(self.wires)
+                       for wire in [i] + [len(settings) + k for k in wires]]
         return settings @ self.state >> Diagram.permutation(
-            permutation, settings @ self.cmap.prediction)\
+            permutation, settings @ self.cmap.cod)\
             >> Diagram.id().tensor(*measured)
 
     def model(self, angles: Sequence[float], backend=None) -> Model:

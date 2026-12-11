@@ -5,11 +5,10 @@ from pytest import approx, mark, raises
 import numpy as np
 
 from discopy.photonic import Diagram, Discard, Encode, bit, mode, qmode, qubit
-from discopy.photonic.channel import Ty
 from discopy.photonic.classical import BitControlledGate
 from discopy.photonic.contextuality import (
     MessagePassingScenario, distributions, local_measurement)
-from discopy.photonic.interaction import Box, CMap
+from discopy.photonic.interaction import CMap
 from discopy.photonic.modes import Create, NumberResolvingMeasurement
 from discopy.photonic.qubits import H, Ket, Measure, Scalar, Z
 from discopy.quantum.contextuality import Model, Scenario
@@ -88,11 +87,11 @@ def test_local_measurement():
 
 
 def bell_pair_map():
-    source = Box("source", Ty(), qubit,
-                 Discard(qubit) @ qubit >> Scalar(.5 ** .5) @ Z(0, 2) @ qubit,
-                 memory=qubit, prediction=qubit)
-    sink = Box("sink", qubit, Ty(), Ket(0) @ qubit, prediction=qubit)
-    return CMap([source, sink], [((0, 0), (1, 0))])
+    source = Discard(qubit) @ qubit >> Scalar(.5 ** .5) @ Z(0, 2) @ qubit
+    sink = Ket(0) @ qubit
+    return CMap.from_wires([source, sink], [
+        ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (0, 1))],
+        outputs=[(0, 2), (1, 1)])
 
 
 def test_MessagePassingScenario():
@@ -105,11 +104,11 @@ def test_MessagePassingScenario():
     assert first_tick.model(angles).contextual_fraction() == approx(
         0, abs=1e-9)
     with raises(ValueError):
-        MessagePassingScenario(CMap([Box(
-            "f", qubit, Ty(), Z(1, 3), prediction=qubit ** 2)], []), Ket(0))
+        MessagePassingScenario(CMap.from_wires(
+            [Z(1, 3)], [((0, 0), (0, 0))], outputs=[(0, 1), (0, 2)]), Ket(0))
     with raises(ValueError):
         MessagePassingScenario(
-            CMap([Box("f", qubit, Ty(), Diagram.id(qubit))], []),
+            CMap.from_wires([Diagram.id(qubit)], [], inputs=[(0, 0)]),
             Diagram.id())
     with raises(ValueError):
         MessagePassingScenario.default_measurement(mode)
@@ -136,10 +135,13 @@ def test_learn():
 def test_dual_rail_scenario():
     pair = qmode ** 2
     bell = (Scalar(.5 ** .5) @ Z(0, 2)).to_dual_rail()
-    source = Box("source", Ty(), pair, Discard(pair) @ pair >> bell @ pair,
-                 memory=pair, prediction=pair)
-    sink = Box("sink", pair, Ty(), Create(0, 0) @ pair, prediction=pair)
-    cmap = CMap([source, sink], [((0, 0), (1, 0)), ((0, 1), (1, 1))])
+    source = Discard(pair) @ pair >> bell @ pair
+    sink = Create(0, 0) @ pair
+    cmap = CMap.from_wires([source, sink], [
+        ((0, i), (1, i)) for i in range(2)] + [
+        ((1, i), (0, i)) for i in range(2)] + [
+        ((0, i), (0, i)) for i in range(2, 4)],
+        outputs=[(0, 4), (0, 5), (1, 2), (1, 3)])
     photonic = MessagePassingScenario(
         cmap, Create(0, 0, 0, 0, 0, 0), n_steps=1)
     counts = photonic.model([0, 0, .25, 0, .125, 0, .25, 0])
