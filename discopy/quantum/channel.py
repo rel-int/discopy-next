@@ -62,7 +62,7 @@ from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
     export,
-    AxiomError, NamedGeneric, assert_isinstance, assert_iscomposable,
+    AxiomError, assert_isinstance, assert_iscomposable,
     assert_isparallel, classproperty, factory_name, from_tree, product,
     unbiased)
 
@@ -88,7 +88,7 @@ def reverse(x):
     return type(x)().tensor(*wires(x)[::-1])
 
 
-class CQ[base](Monoid, NamedGeneric):
+class CQ[base](Monoid, TestableGeneric):
     """
     A classical-quantum type is a pair of objects ``classical`` and
     ``quantum`` of some class ``base``, dimensions by default.
@@ -109,6 +109,16 @@ class CQ[base](Monoid, NamedGeneric):
     >>> assert C(x) @ Q(y) == CQ[frobenius.Ty](x, y)
     """
     base = Dim
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The dimensions, so that the property matrix checks the monoid of
+        classical-quantum dimensions, which :meth:`strategy` draws.
+
+        >>> assert CQ[CQ.checked_params()] is CQ
+        """
+        return (cls.base, )
 
     def __init__(self, classical=None, quantum=None):
         self.classical = self.base() if classical is None else classical

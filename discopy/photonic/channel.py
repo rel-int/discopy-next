@@ -887,7 +887,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 @category
 class Doubled(quantum_channel.Channel[diagram.Diagram]):
     """
-    The classical-quantum channels of :mod:`discopy.quantum.channel` over
+    The classical-quantum channels of :mod:`~discopy.quantum.channel` over
     photonic diagrams, a dagger hypergraph category: what a :class:`Channel`
     doubles to, see :meth:`Channel.double`. A photonic diagram conjugates
     entrywise, its wires in the same order, so that is its
@@ -978,7 +978,7 @@ class Channel(Diagram, frobenius.Box):
     def double(self):
         """
         The action of the channel as a CP map on the doubled space, an arrow
-        of :class:`Doubled`, i.e. a channel of :mod:`discopy.quantum.channel`
+        of :class:`Doubled`, i.e. a channel of :mod:`~discopy.quantum.channel`
         over photonic diagrams: the double of its Kraus map with the
         environment discarded, between the wires of its domain, each
         classical one encoded, and those of its codomain, each classical one
