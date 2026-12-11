@@ -2,7 +2,7 @@
 
 """
 The free comarkov category, i.e. a symmetric category with a supply of
-commutative monoids, the dual of :mod:`markov`.
+commutative monoids, the dual of :mod:`copydiscard`.
 
 Summary
 -------
@@ -62,7 +62,7 @@ Note
 ----
 Equality of comarkov diagrams is computed by translation to hypergraph.
 Merge boxes are translated to spiders, thus when they appear in the same
-diagram as the copy boxes of :mod:`markov` they automatically satisfy the
+diagram as the copy boxes of :mod:`copydiscard` they automatically satisfy the
 :mod:`frobenius` axioms.
 """
 
@@ -89,7 +89,8 @@ class Layer(symmetric.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
     a type when it is the identity and a :class:`Function` otherwise, i.e.
-    merges, noise and permutations, the dual of :class:`~discopy.markov.Layer`.
+    merges, noise and permutations, the dual of
+    :class:`~discopy.copydiscard.Layer`.
 
     Parameters:
         inside : Generators and plumbing, with at least one generator or one
@@ -232,8 +233,8 @@ class Function(Diagram.Box):
     comarkov category on one object, i.e. the category of finite sets and
     functions.
 
-    It is the formal reverse of :class:`~discopy.markov.Cofunction` with the
-    same arguments, which is its dagger in a category that is both. A
+    It is the formal reverse of :class:`~discopy.copydiscard.Cofunction` with
+    the same arguments, which is its dagger in a category that is both. A
     :class:`Layer` stores it as plumbing rather than as a generator. A
     bijection constructs a :class:`Permutation`, a function onto one wire
     a :class:`Merge` or a :class:`Noise`, see
@@ -359,7 +360,7 @@ is not a dagger category.
     def tensor(self, *others):
         """
         Tensoring plumbing with plumbing gives one wider function, the
-        dual of :meth:`~discopy.markov.Cofunction.tensor`.
+        dual of :meth:`~discopy.copydiscard.Cofunction.tensor`.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Merge(X).tensor(Y, Noise(X))\\
@@ -506,7 +507,7 @@ class Noise(Merge):
     """
     The noise on an atomic type :code:`x`, i.e. the merge of no copy: the
     state every object of a comarkov category carries, dual to the effect
-    :class:`~discopy.markov.Discard` every object of a Markov category
+    :class:`~discopy.copydiscard.Discard` every object of a Markov category
     carries. "The time reversal of a causal theory is eternal noise"
     (toumix, 2026-10-17).
 

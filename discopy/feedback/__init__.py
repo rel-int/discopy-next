@@ -15,7 +15,7 @@ category with a delay and no tensor, and its other submodules the levels of
 the hierarchy with feedback, each subclassing the ordinary module of the same
 name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
 :mod:`~discopy.feedback.symmetric` for the usual notion of trace,
-:mod:`~discopy.feedback.markov` for the syntax of streams,
+:mod:`~discopy.feedback.copydiscard` for the syntax of streams,
 :mod:`~discopy.feedback.comarkov`, :mod:`~discopy.feedback.biproduct` for
 the traced biproduct categories and the package
 :mod:`~discopy.feedback.closed`. The ordinary modules are not feedback
@@ -32,7 +32,7 @@ the interpretation of streams, the main example of a feedback category.
     spacial
     balanced
     symmetric
-    markov
+    copydiscard
     comarkov
     biproduct
     closed
@@ -660,9 +660,9 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> X = markov.Ty("X")
-        >>> assert markov.Box("f", X, X).delay(42).time_step == 42
-        >>> copy = markov.Copy(X).delay(42)
+        >>> X = copydiscard.Ty("X")
+        >>> assert copydiscard.Box("f", X, X).delay(42).time_step == 42
+        >>> copy = copydiscard.Copy(X).delay(42)
         >>> assert copy.time_step is None and copy.dom == X.delay(42)
         """
         return None if hasattr(self, "__getnewargs__") else self._time_step
@@ -691,9 +691,9 @@ class Box(monoidal.Box, Diagram):
         constructor takes no time step, as :meth:`cat.Box.__repr__` writes a
         dagger.
 
-        >>> from discopy.optyx.classical import Not  # doctest: +EXTRA
+        >>> from discopy.photonic.classical import Not  # doctest: +EXTRA
         >>> print(repr(Not().delay(2)))
-        optyx.classical.Not().delay(2)
+        photonic.classical.Not().delay(2)
         """
         if self.time_step and "time_step" in type(self).arguments(
                 self.fields())[2]:
@@ -744,7 +744,7 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> from discopy.feedback.markov import Box, Copy, Ty
+        >>> from discopy.feedback.copydiscard import Box, Copy, Ty
         >>> X = Ty("X")
         >>> assert Box("f", X, X).delay(3).reset() == Box("f", X, X)
         >>> assert Copy(X).delay(3).reset() == Copy(X.delay(3))
@@ -1276,10 +1276,10 @@ Id = Diagram.id
 
 __getattr__ = deprecated_alias(__name__, {
     "Ob": "Wire",
-    "Swap": "discopy.feedback.markov.Swap",
-    "Permutation": "discopy.feedback.markov.Permutation",
-    "Copy": "discopy.feedback.markov.Copy",
-    "Discard": "discopy.feedback.markov.Discard",
+    "Swap": "discopy.feedback.copydiscard.Swap",
+    "Permutation": "discopy.feedback.copydiscard.Permutation",
+    "Copy": "discopy.feedback.copydiscard.Copy",
+    "Discard": "discopy.feedback.copydiscard.Discard",
 })
 
 TermBase = kappa_calculus(Diagram)
@@ -1315,7 +1315,7 @@ class Constant:
         The atoms of a constant: itself, undelayed when it is delayed, for
         its string to name, and none for one printed as a ``term_name``.
 
-        >>> from discopy.feedback.markov import Copy
+        >>> from discopy.feedback.copydiscard import Copy
         >>> X = Ty("X")
         >>> assert Constant(Box("f", X, X)).delay().atoms() == [
         ...     Constant(Box("f", X, X))]
@@ -1565,13 +1565,13 @@ def copied(body: monoidal.TermBase) -> monoidal.TermBase | None:
     """
     The expression ``e`` of a body ``let y = e in (y, y)``, which outputs
     ``e`` twice, once to be fed back: the body of a fixpoint, see
-    :meth:`~discopy.feedback.markov.Ty.fix`, else ``None``.
+    :meth:`~discopy.feedback.copydiscard.Ty.fix`, else ``None``.
 
-    >>> from discopy.feedback import markov
-    >>> x = markov.Ty("x")
-    >>> f = markov.Constant(markov.Box("f", x, x))
-    >>> body = let(f(markov.Variable("a", x)), lambda y: Tuple.of(y, y))
-    >>> assert copied(body) == f(markov.Variable("a", x))
+    >>> from discopy.feedback import copydiscard
+    >>> x = copydiscard.Ty("x")
+    >>> f = copydiscard.Constant(copydiscard.Box("f", x, x))
+    >>> body = let(f(copydiscard.Variable("a", x)), lambda y: Tuple.of(y, y))
+    >>> assert copied(body) == f(copydiscard.Variable("a", x))
     >>> assert copied(f) is None
     """
     if not isinstance(body, Let)\
@@ -1588,9 +1588,10 @@ def copy_twice(expression: monoidal.TermBase) -> monoidal.TermBase:
     The body ``let y = e in (y, y)`` of a fixpoint of an expression ``e``,
     see :func:`copied`.
 
-    >>> from discopy.feedback import markov
-    >>> x = markov.Ty("x")
-    >>> e = markov.Constant(markov.Box("f", x, x))(markov.Variable("a", x))
+    >>> from discopy.feedback import copydiscard
+    >>> x = copydiscard.Ty("x")
+    >>> e = copydiscard.Constant(copydiscard.Box("f", x, x))(
+    ...     copydiscard.Variable("a", x))
     >>> assert copied(copy_twice(e)) == e
     """
     outputs: list = []
@@ -1827,16 +1828,18 @@ state t delayed, and its body to output the state last.
     def fixed(self) -> monoidal.TermBase | None:
         """
         The expression of a guarded recursive definition ``x = e``, see
-        :meth:`~discopy.feedback.markov.Ty.gfix`, when the term is one: a
+        :meth:`~discopy.feedback.copydiscard.Ty.gfix`, when the term is one: a
         binder of no input and some state whose body copies ``e``, once as
         the next state.
 
-        >>> from discopy.feedback import markov
-        >>> X = markov.Ty("X")
-        >>> f = markov.Constant(markov.Box("f", X.d, X))
-        >>> assert X.gfix(lambda a: f(a)).fixed == f(markov.Variable("a", X.d))
-        >>> e = markov.Constant(markov.Box("e", markov.Ty(), X))()
-        >>> stateless = markov.FeedbackTerm(
+        >>> from discopy.feedback import copydiscard
+        >>> X = copydiscard.Ty("X")
+        >>> f = copydiscard.Constant(copydiscard.Box("f", X.d, X))
+        >>> assert X.gfix(lambda a: f(a)).fixed == f(
+        ...     copydiscard.Variable("a", X.d))
+        >>> e = copydiscard.Constant(
+        ...     copydiscard.Box("e", copydiscard.Ty(), X))()
+        >>> stateless = copydiscard.FeedbackTerm(
         ...     (), (), monoidal.let(e, lambda y: Tuple.of(y, y)))
         >>> assert stateless.fixed is None
         """
@@ -2083,11 +2086,11 @@ lambda y, y_, y__: (y, y__, y_)), dom=x)
         Two states of one type that the outputs do not reach and whose next
         values are the same are told apart by the diagram, not by their order:
 
-        >>> from discopy.feedback import markov
-        >>> s = markov.Ty("s")
-        >>> h = markov.Constant(markov.Box("h", s.d @ s.d, s))
+        >>> from discopy.feedback import copydiscard
+        >>> s = copydiscard.Ty("s")
+        >>> h = copydiscard.Constant(copydiscard.Box("h", s.d @ s.d, s))
         >>> term = (s @ s).feedback(
-        ...     lambda b, c: markov.Tuple.of(h(b, c), h(b, c)))
+        ...     lambda b, c: copydiscard.Tuple.of(h(b, c), h(b, c)))
         >>> assert term.slide([1, 0]).ordered() == term.ordered()
         """
         if len(self.slides()) == 1:
@@ -2211,6 +2214,7 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, spacial, balanced, symmetric, markov, comarkov, biproduct, closed)
+    cat, spacial, balanced, symmetric, copydiscard, markov, comarkov,
+    biproduct, closed)
 
 export(__name__)

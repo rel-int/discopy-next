@@ -115,7 +115,7 @@ from functools import cache
 from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DataflowCategory, DelayCategory, FeedbackCategory,
-    MarkovCategory, NamedGeneric, SymmetricCategory)
+    MarkovCategory, Monoid, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -125,7 +125,7 @@ from discopy.utils import (
 
 
 @dataclass
-class Ty[base](NamedGeneric):
+class Ty[base](Monoid, TestableGeneric):
     """
     A stream of types from some underlying class `base`.
 
@@ -170,7 +170,28 @@ class Ty[base](NamedGeneric):
     now: base
     _later: Callable[[], Ty[base]] | None = None
 
-    ob = classproperty(lambda cls: cls)
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The underlying class of types, so that the property matrix checks
+        the monoid of streams of them.
+
+        >>> from discopy import symmetric
+        >>> assert Ty.checked_params() == (symmetric.Ty, )
+        """
+        return (cls.base, )
+
+    @classmethod
+    def Equation(cls, *terms: Ty) -> testable.Equation:
+        """
+        The equation of a law of the monoid of stream types, compared up to
+        :data:`STEPS` steps, see :func:`up_to_steps`, as
+        :meth:`Stream.Equation` is.
+
+        >>> X = Ty.sequence("X")
+        >>> assert Ty.Equation(X @ Ty(), X) and not Ty.Equation(X, X @ X)
+        """
+        return testable.Equation(*terms, up_to=up_to_steps)
 
     def __init__(
             self, now: base | None = None,
@@ -333,7 +354,8 @@ class Ty[base](NamedGeneric):
             lambda name: cls.sequence(cls.base(name)))
 
     @classmethod
-    def strategy(cls):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate a stream of types of at most three wires per step, built
         one of the four ways that differ in their tail: constant, a
@@ -568,8 +590,8 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
         implement, swapping and copying step by step: not its trace, since
         the feedback of a stream delays.
 
-        >>> from discopy import abc, markov, python
-        >>> assert issubclass(Stream[markov.Diagram], abc.MarkovCategory)
+        >>> from discopy import abc, copydiscard, python
+        >>> assert issubclass(Stream[copydiscard.Diagram], abc.MarkovCategory)
         >>> assert not issubclass(
         ...     Stream[python.Function], abc.ComarkovCategory)
         """
@@ -606,9 +628,9 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
 
         Example
         -------
-        >>> from discopy import markov
-        >>> S = Stream[markov.Diagram]
-        >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
+        >>> from discopy import copydiscard
+        >>> S = Stream[copydiscard.Diagram]
+        >>> x, m = [S.ob.sequence(copydiscard.Ty(n)) for n in "xm"]
         >>> f = S.sequence("f", x, x, m.delay())
         >>> print(f.head.now)
         f0 >> Cofunction(x0 @ m0, [0])
@@ -943,7 +965,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         """
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
-        >>> from discopy.markov import Diagram
+        >>> from discopy.copydiscard import Diagram
         >>> x = Stream[Diagram].ob.sequence("x")
         >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """

@@ -1318,13 +1318,13 @@ class Sqrt(Scalar):
     def is_self_adjoint(self):
         """ Whether the root is real, i.e. the dagger is the identity. """
         return not self.free_symbols and not complex(
-            self.data ** .5).imag  # ty: ignore[unsupported-operator]
+            self.data ** .5).imag
 
     @property
     def array(self):
         with backend() as np:
             root = np.array(
-                self.data ** .5)  # ty: ignore[unsupported-operator]
+                self.data ** .5)
             return root.conjugate() if self.is_dagger else root
 
     def dagger(self):
@@ -1338,7 +1338,7 @@ class Sqrt(Scalar):
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> assert sqrt(phi).grad(phi, mixed=False) == scalar(.5 * phi ** -.5)
         """
-        root = Scalar(self.data ** .5,  # ty: ignore[unsupported-operator]
+        root = Scalar(self.data ** .5,
                       time_step=self.time_step)
         gradient = root.grad(var, **params)
         return gradient.dagger() if self.is_dagger else gradient

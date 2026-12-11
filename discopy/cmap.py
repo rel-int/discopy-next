@@ -1325,9 +1325,10 @@ class CMap[category](
         it is one, whose spiders, copies and merges the map keeps as boxes,
         see :meth:`spiders`, :meth:`copy` and :meth:`merge`.
 
-        >>> from discopy import abc, comarkov, frobenius, markov, symmetric
+        >>> from discopy import (
+        ...     abc, comarkov, frobenius, copydiscard, symmetric)
         >>> assert issubclass(CMap[frobenius.Diagram], abc.HypergraphCategory)
-        >>> assert issubclass(CMap[markov.Diagram], abc.MarkovCategory)
+        >>> assert issubclass(CMap[copydiscard.Diagram], abc.MarkovCategory)
         >>> assert issubclass(CMap[comarkov.Diagram], abc.ComarkovCategory)
         >>> assert not issubclass(CMap[symmetric.Diagram], abc.MarkovCategory)
         """

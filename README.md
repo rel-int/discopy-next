@@ -29,10 +29,10 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 * an implementation of [categorical quantum mechanics](https://en.wikipedia.org/wiki/Categorical_quantum_mechanics) interfacing with:
   - [tket](https://github.com/CQCL/tket) for circuit compilation and [PennyLane](https://pennylane.ai) for differentiable simulation
   - [PyZX](https://github.com/Quantomatic/pyzx) and a native graph-like simplifier by double-pushout rewriting (`quantum.zx.Hypergraph`) for optimisation with the [ZX calculus](https://zxcalculus.com/)
-* [`discopy.optyx`](https://docs.discopy.org/en/main/api/optyx.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
+* [`discopy.photonic`](https://docs.discopy.org/en/main/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
 * a `Drawing` data structure for labeled graphs embedded in the plane
 * a `Term` data structure for lambda terms in the internal language of (bi)closed monoidal categories and their translation back and forth to diagrams
-* the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `markov` it copies and discards them
+* the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
 * a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting, and monoidal e-graphs (`discopy.egraph`), also called e-hypergraphs, i.e. e-graphs of diagrams with sharing
 * constraint satisfaction problems (`discopy.csp`): an instance is a `Hypergraph` with a variable as a spider and a constraint as a box on its scope, a language is a functor to `Tensor[bool]` that sends it to the projection of its solutions on its outputs, and over `int` counts them
 * a `CMap` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
@@ -68,7 +68,7 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 - a `Diagram(inside, dom, cod)` is a sequence of composable layers `inside` with a designated input `dom` and output `cod`: the identity diagram is the empty sequence with `dom == cod`, composition `f >> g` is sequence concatenation
 - the tensor of diagrams is decomposed in terms of composition and whiskering i.e. `f @ g = f @ g.dom >> f.cod @ g`, this is biased in the sense that `f` happens before `g` so that diagrams really live in a [premonoidal category](https://en.wikipedia.org/wiki/Premonoidal_category)
 - *the first gotcha of DisCoPy:* `Box` is a subclass of `Diagram` with a cyclic reference `list(box.inside) == [Layer(box)]`
-- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `markov.Diagram.Swap`, so that a module writes only the classes it changes
+- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `copydiscard.Diagram.Swap`, so that a module writes only the classes it changes
 - *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://docs.discopy.org/en/main/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
 
 ## Example: Cooking
@@ -159,7 +159,7 @@ However in most applications outside of diagram layout, computing a `for` loop o
 DisCoPy has a number of alternative data structures that can encode different layers of the hierarchy in a faithful way:
 
 - `Term` is a simply-typed lambda term in the internal language of (bi)closed monoidal categories, it can represent any diagram with a single output wire
-- each module below `closed.monoidal` has a `Term` of its own, a variant of the kappa calculus, the first-order half of the lambda calculus: a term needs no exponential, it is a sequence of boxes in `cat`, planar and linear in `monoidal`, linear in `symmetric` and with copy and discard in `markov`, and it represents any diagram with a single output wire, which `Pack` gives to any closed diagram
+- each module below `closed.monoidal` has a `Term` of its own, a variant of the kappa calculus, the first-order half of the lambda calculus: a term needs no exponential, it is a sequence of boxes in `cat`, planar and linear in `monoidal`, linear in `symmetric` and with copy and discard in `copydiscard`, and it represents any diagram with a single output wire, which `Pack` gives to any closed diagram
 - `CMap` is a combinatorial map, it encodes diagrams in any compact closed category as a permutation on the ports of each of its boxes
 - `Hypergraph` encodes any diagram in a hypergraph category, i.e. with spiders (a.k.a. special commutative Frobenius algebras)
 

@@ -375,6 +375,18 @@ def test_diagram_agrees_with_its_formula():
     check()
 
 
+def test_simplify_fuses_the_lines_of_identity_of_every_region():
+    E, P = Ty("E"), Box("P", Ty("E", "E"), unit)
+    line = Spider(0, 1, E) >> Spider(1, 2, E) >> P
+    diagram = line @ ~(line @ ~line)
+    simplified = diagram.simplify()
+    assert str(simplified) == "Cap(E, E) >> P >> ~(Cap(E, E) >> P"\
+        " >> ~(Cap(E, E) >> P))"
+    assert simplified.up_to() == diagram.up_to()
+    named, = Cut(line.negative(), name="c", data=1).simplify().boxes
+    assert (named.name, named.data) == ("c", 1)
+
+
 def test_spiders_cups_and_caps_read_back():
     u = Ty("X")
     for diagram in (Spider(2, 3, u), Assertion.cups(u, u), Assertion.caps(u, u),
@@ -494,34 +506,30 @@ def test_drinker():
     E, A, G = start >> ~d, ~(start >> ~d), l @ ~T
 
     refute_G = (  # l, ~T |- false, inside the cut of ~(G & ~G)
-        Iterating(~T).whisker(left=l)
-        >> Erasing(E).whisker(above=d).bubble()
-        .whisker(above=start.negative()).bubble().whisker(left=l @ ~T)
-        >> Extending(discard, ~(d @ E)).whisker(right=A)
-        >> DoubleCutting(d @ E).whisker(
-            above=start >> copy >> discard @ x, right=A)
+        l @ Iterating(~T)
+        >> l @ ~T @ Erasing(E).whisker(left=d).bubble()
+        .whisker(left=start.negative()).bubble()
+        >> Extending(discard, ~(d @ E)) @ A
+        >> (DoubleCutting(d @ E) @ A).whisker(
+            left=start >> copy >> discard @ x)
         >> Assertion.copy_counitality.instance(x)[0]
-        .whisker(above=start, below=d @ E).whisker(right=A)
-        >> Erasing(start >> d).whisker(right=E @ A)
+        .whisker(left=start, right=d @ E) @ A
+        >> Erasing(start >> d) @ E @ A
         >> Iterating(E, into=I, is_dagger=True)
-        >> Erasing(E).whisker(right=~I))
+        >> Erasing(E) @ ~I)
     l_entails_T = (  # excluded middle ~(G & ~G), refute G, unwrap T
-        DoubleCutting(I, is_dagger=True).whisker(left=l)
-        >> Inserting(G.negative()).whisker(right=~I.negative()).bubble()
-        .whisker(left=l)
-        >> Iterating(G.negative(), into=I.negative()).bubble()
-        .whisker(left=l)
-        >> refute_G.bubble().whisker(left=G.negative()).bubble()
-        .whisker(left=l)
-        >> DoubleCutting(I.negative()).whisker(left=G.negative()).bubble()
-        .whisker(left=l)
+        l @ DoubleCutting(I, is_dagger=True)
+        >> l @ (Inserting(G.negative()) @ ~I.negative()).bubble()
+        >> l @ Iterating(G.negative(), into=I.negative()).bubble()
+        >> l @ (G.negative() @ refute_G.bubble()).bubble()
+        >> l @ (G.negative() @ DoubleCutting(I.negative())).bubble()
         >> Iterating(l, into=~T, is_dagger=True)
-        >> DoubleCutting(T).whisker(left=l) >> Erasing(l).whisker(right=T))
+        >> l @ DoubleCutting(T) >> Erasing(l) @ T)
     proof = (  # from the blank sheet to ~(l & ~T)
         DoubleCutting(I, is_dagger=True)
-        >> Inserting(l.negative()).whisker(right=(~I).negative()).bubble()
+        >> (Inserting(l.negative()) @ (~I).negative()).bubble()
         >> Iterating(l.negative(), into=I.negative()).bubble()
-        >> l_entails_T.bubble().whisker(left=l.negative()).bubble())
+        >> (l.negative() @ l_entails_T.bubble()).bubble())
     assert proof.dom == I and proof.cod == theorem.to_diagram()
     for n in (0, 1, 2, 3):
         for bits in product((0, 1), repeat=n):

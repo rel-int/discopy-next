@@ -399,11 +399,12 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
 
         Example
         -------
-        >>> from discopy import markov
-        >>> n = markov.Ty("n")
+        >>> from discopy import copydiscard
+        >>> n = copydiscard.Ty("n")
         >>> F = Functor(
-        ...     ob_map={n: Dim(2)}, ar_map={}, dom=markov.Diagram, dtype=int)
-        >>> assert F(markov.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
+        ...     ob_map={n: Dim(2)}, ar_map={}, dom=copydiscard.Diagram,
+        ...     dtype=int)
+        >>> assert F(copydiscard.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
         ...     == Tensor[int]([1, 0, 0, 0, 0, 0, 0, 1], Dim(2), Dim(2, 2))
         """
         return cls.spiders(1, n, x)
@@ -1376,7 +1377,7 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
                 f"{self} has a phase, which Tensor does not interpret.")
         return Tensor.spiders(
             len(self.dom), len(self.cod),
-            self.typ).array  # ty: ignore[invalid-argument-type]
+            self.typ).array
 
 
 def func_repr(func: Callable) -> str:

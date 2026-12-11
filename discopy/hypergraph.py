@@ -260,8 +260,8 @@ class Hypergraph[category](
         - ``box_wires: tuple[Boundary, ...]`` is the boundary of each box
     - an optional mapping :class:`SpiderTypes` from spiders to types
     - an optional mapping :class:`Phases` from spiders to phases, over a
-      hypergraph category whose spiders have phases, e.g.
-      :class:`~discopy.quantum.zx.Hypergraph`
+      hypergraph whose phases form a group, i.e.
+      :class:`~discopy.quantum.zx.Hypergraph`, see :meth:`reduce_phase`
 
     A :class:`Boundary` is just a pair of input and output :class:`Wires`.
 
@@ -357,11 +357,11 @@ class Hypergraph[category](
         """
         # pylint: disable=import-outside-toplevel  # they import this
         from discopy import (
-            closed, compact, feedback, frobenius, markov, symmetric)
+            closed, compact, feedback, frobenius, copydiscard, symmetric)
         from discopy.lambek import abstract
         return tuple(category.Diagram for category in (
-            symmetric, markov, compact, frobenius, closed.symmetric,
-            closed.markov, feedback, abstract))
+            symmetric, copydiscard, compact, frobenius, closed.symmetric,
+            closed.copydiscard, feedback, abstract))
 
     MAX_ARITY = 3
     """ The largest number of ports :meth:`strategy` samples for a box. """
@@ -382,7 +382,7 @@ class Hypergraph[category](
         not comarkov either. A biproduct category keeps both as spiders,
         which :mod:`~discopy.biproduct` reads as matrices of paths.
 
-        >>> from discopy import abc, frobenius, markov, symmetric
+        >>> from discopy import abc, frobenius, copydiscard, symmetric
         >>> assert issubclass(
         ...     Hypergraph[frobenius.Diagram], abc.HypergraphCategory)
         >>> assert issubclass(
@@ -392,7 +392,7 @@ class Hypergraph[category](
         >>> assert issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
         >>> assert not issubclass(
-        ...     Hypergraph[markov.Diagram], abc.DaggerCategory)
+        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -423,8 +423,8 @@ class Hypergraph[category](
         biproduct category: a spider for both its copies and its merges
         would satisfy the Frobenius law, so its spiders copy and discard.
 
-        >>> from discopy import frobenius, markov
-        >>> assert Hypergraph.keeps_merges_as_boxes(markov.Diagram)
+        >>> from discopy import frobenius, copydiscard
+        >>> assert Hypergraph.keeps_merges_as_boxes(copydiscard.Diagram)
         >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
         """
         return isclass(category) and issubclass(category, MarkovCategory)\
@@ -488,10 +488,6 @@ class Hypergraph[category](
         self.phases = tuple(
             self.reduce_phase(phases[s]) if s in phases else 0
             for s in new_index)
-        if any(self.phases) and not issubclass(
-                self.category, HypergraphCategory):
-            raise AxiomError(messages.NO_PHASES.format(
-                factory_name(self.category)))
         index = new_index.__getitem__
         self.flat_wires = tuple(map(index, flat_wires))
         self.wires = (tuple(map(index, dom_wires)), tuple(
@@ -503,12 +499,26 @@ class Hypergraph[category](
             self.scan_types(map(new_index.__getitem__, unchecked))
             self.scan_level()
 
-    @staticmethod
-    def reduce_phase(phase):
+    @classmethod
+    def reduce_phase(cls, phase):
         """
-        The phase a spider keeps for a given one, the phase itself here and
-        modulo a turn in :class:`~discopy.quantum.zx.Hypergraph`.
+        The phase a spider keeps for a given one, none here and modulo a
+        turn in :class:`~discopy.quantum.zx.Hypergraph`, whose phases form
+        a group. Phases need not be primitive, since they can be derived
+        from the spider: they are just the endomorphisms that commute
+        through the legs, see
+        :meth:`~discopy.abc.HypergraphCategory.is_phase`. A phased
+        :class:`~discopy.frobenius.Spider` is a box.
+
+        >>> from discopy.frobenius import Ty, Hypergraph as H
+        >>> H.spiders(1, 1, Ty("X"), [.25])
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: frobenius.Diagram has no phases on ...
         """
+        if phase:
+            raise AxiomError(messages.NO_PHASES.format(
+                factory_name(cls.category)))
         return phase
 
     def scan_level(self) -> None:
@@ -760,10 +770,9 @@ class Hypergraph[category](
         Composition of two hypergraph diagrams, i.e. their :func:`pushout`,
         which adds the phases of the spiders it fuses.
 
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> X = Ty("X")
-        >>> quarter = H.spiders(1, 1, X, [.25])
-        >>> assert quarter >> quarter == H.spiders(1, 1, X, [.5])
+        >>> from discopy.quantum.zx import Z
+        >>> quarter = Z(1, 1, .25).to_hypergraph()
+        >>> assert quarter >> quarter == Z(1, 1, .5).to_hypergraph()
         """
         if not self.cod == other.dom:
             raise AxiomError(messages.TYPE_ERROR.format(other.dom, self.cod))
@@ -839,8 +848,9 @@ class Hypergraph[category](
         >>> g = Box("g", Y, Z).to_hypergraph()
         >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
         >>> assert H.spiders(1, 2, X @ Y)[::-1] == H.spiders(2, 1, X @ Y)
-        >>> assert H.spiders(1, 1, X, [.25])[::-1]\\
-        ...     == H.spiders(1, 1, X, [-.25])
+        >>> from discopy.quantum.zx import Z
+        >>> assert Z(1, 1, .25).to_hypergraph()[::-1]\\
+        ...     == Z(1, 1, -.25).to_hypergraph()
         """
         dom, cod = self.cod, self.dom
         boxes = tuple(box.dagger() for box in self.boxes[::-1])
@@ -1106,9 +1116,9 @@ class Hypergraph[category](
         method gets the nest its own factory builds.
 
         >>> from discopy import frobenius
-        >>> from discopy.feedback import markov
-        >>> X = markov.Ty("X")
-        >>> f = markov.Box("f", X @ X @ X, X @ X @ X).to_hypergraph()
+        >>> from discopy.feedback import copydiscard
+        >>> X = copydiscard.Ty("X")
+        >>> f = copydiscard.Box("f", X @ X @ X, X @ X @ X).to_hypergraph()
         >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
         >>> Y = frobenius.Ty("Y")
         >>> g = frobenius.Box("g", Y @ Y @ Y, Y @ Y @ Y).to_hypergraph()
@@ -1166,7 +1176,7 @@ class Hypergraph[category](
             for offset in self.offsets) + n * (None, )
         return type(self)(
             dom, cod, boxes, (dom_wires, box_wires, cod_wires),
-            spider_types, offsets)
+            spider_types, offsets, self.phases)
 
     def trace(self, n=1, left=False):
         """
@@ -1604,7 +1614,7 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.markov import Ty, Hypergraph as H
+        >>> from discopy.copydiscard import Ty, Hypergraph as H
         >>> H.copy(Ty("X")).assert_isrewritable()
         Traceback (most recent call last):
         ...
@@ -1953,7 +1963,7 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> from discopy.closed.copydiscard import Ty, Box, Curry
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
@@ -2221,9 +2231,10 @@ class Hypergraph[category](
         The representation of a hypergraph names the category it is
         parameterised by, so that it evaluates back to it.
 
-        >>> from discopy.markov import Ty, Box, Diagram
+        >>> from discopy.copydiscard import Ty, Box, Diagram
         >>> graph = Box("f", Ty("X"), Ty("Y")).to_hypergraph()
-        >>> from discopy import hypergraph, markov, monoidal, feedback, cat
+        >>> from discopy import (
+        ...     hypergraph, copydiscard, monoidal, feedback, cat)
         >>> assert eval(repr(graph)) == graph
         >>> assert type(eval(repr(graph))) is Hypergraph[Diagram]
         """
@@ -2406,7 +2417,8 @@ class Hypergraph[category](
         >>> assert H.cups(X, X).is_bijective and H.caps(X, X).is_bijective
         >>> assert H.spiders(0, 0, X).is_bijective
         >>> assert not H.spiders(1, 2, X).is_bijective
-        >>> assert not H.spiders(1, 1, X, [.5]).is_bijective
+        >>> from discopy.quantum.zx import Z
+        >>> assert not Z(1, 1, .5).to_hypergraph().is_bijective
         """
         return not any(self.phases) and all(
             len(x | y) in [0, 2] for x, y in self.spider_wires)
@@ -2887,13 +2899,15 @@ class Hypergraph[category](
 
         A phased spider gets a box of its own, whatever its number of legs:
 
-        >>> phased = H.spiders(1, 1, Ty("X"), [.5]).make_bijective()
-        >>> assert phased.boxes == (Spider(1, 1, Ty("X"), .5), )
+        >>> from discopy.quantum.zx import Z
+        >>> phased = Z(1, 1, .5).to_hypergraph().make_bijective()
+        >>> print(*phased.boxes)
+        Z(1, 1, 1/2)
 
         >>> unit = H.spiders(0, 1, Ty("X", "Y")).make_bijective()
         >>> assert unit.boxes == (Spider(0, 1, Ty("Y")), Spider(0, 1, Ty("X")))
 
-        >>> from discopy.markov import Ty, Box, Copy
+        >>> from discopy.copydiscard import Ty, Box, Copy
         >>> X = Ty("X")
         >>> f, g, h = Box("f", Ty(), X), Box("g", Ty(), X), Box("h", X, X)
         >>> graph = (f @ g >> Copy(X) @ X >> h @ X @ X).to_hypergraph()
@@ -3277,7 +3291,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from hypothesis import find
-        >>> from discopy.markov import Ty, Diagram
+        >>> from discopy.copydiscard import Ty, Diagram
         >>> X = Ty("X")
         >>> H = Hypergraph[Diagram]
         >>> graph = find(H.strategy(dom=X @ X, cod=X), lambda g: g.boxes)
@@ -4357,7 +4371,7 @@ class Rewriter:
 
         Example
         -------
-        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> from discopy.closed.copydiscard import Ty, Box, Curry
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)

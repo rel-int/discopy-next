@@ -587,10 +587,11 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
-    def draw_halo(self, points):
+    def draw_halo(self, points, adaptive=True):
         """
         Hides what lies under the cubic Bezier with control ``points``, a
-        little wider than its stroke, so that a wire drawn under it is broken
+        little wider than its stroke, on the neutral canvas if ``adaptive``,
+        see :meth:`draw_wire`, so that a wire drawn under it is broken
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
         :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
@@ -1282,8 +1283,8 @@ class Backend(ABC):
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
                     + [target_position], self.on_neutral_canvas(typ), color))
-        for points, _, _ in overs or ():
-            self.draw_halo(points)
+        for points, adaptive, _ in overs or ():
+            self.draw_halo(points, adaptive=adaptive)
         for points, adaptive, color in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
@@ -2116,7 +2117,7 @@ class Transposed(Backend):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive,
                                 **self.stroke_params(color))
 
-    def draw_halo(self, points):
+    def draw_halo(self, points, adaptive=True):
         """ The halo of the parent, through the transposition.
 
         >>> from discopy.monoidal import Box, Ty
@@ -2127,7 +2128,7 @@ class Transposed(Backend):
         >>> assert len(parent.axis.patches) == 1
         >>> plt.close(parent.axis.figure)
         """
-        self.parent.draw_halo(list(map(self.map, points)))
+        self.parent.draw_halo(list(map(self.map, points)), adaptive)
 
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
@@ -3059,19 +3060,28 @@ class Matplotlib(Backend):
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
-    def draw_halo(self, points):
-        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`.
+    def draw_halo(self, points, adaptive=True):
+        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`,
+        its id prefixed ``dark-halo`` if ``adaptive`` so that a dark page can
+        paint it its own colour, e.g.
+        :meth:`~discopy.utils.RichDisplay.to_manim`, but not a halo over a
+        coloured region.
 
         >>> backend = Matplotlib()
         >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
-        >>> assert len(backend.axis.patches) == 1
+        >>> halo, = backend.axis.patches
+        >>> print(halo.get_gid())
+        dark-halo-1
+        >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)], adaptive=False)
+        >>> assert backend.axis.patches[1].get_gid() is None
         >>> plt.close(backend.axis.figure)
         """
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
             facecolor="none", edgecolor="white", capstyle="butt",
-            linewidth=7 * self.linewidth))
+            linewidth=7 * self.linewidth,
+            gid=self.dark_gid("halo") if adaptive else None))
 
     def draw_bezier(self, points, adaptive=True, color="black"):
         path = Path(

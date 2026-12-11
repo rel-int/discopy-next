@@ -79,6 +79,7 @@ from networkx import Graph, connected_components
 import discopy.messages as messages
 
 if TYPE_CHECKING:
+    import manim
     import numpy
     import sympy
     from discopy.monoidal import Ty
@@ -441,8 +442,10 @@ class NamedGeneric:
                for value in values):
             return super().__class_getitem__(
                 values[0] if len(values) == 1 else values)
-        if hasattr(cls, "__is_named_generic__"):
+        if "__is_named_generic__" in vars(cls):
             cls = cls.__bases__[0]
+        elif hasattr(cls, "__is_named_generic__"):
+            raise TypeError(messages.SUBSCRIPTED_SUBCLASS.format(cls))
         attributes = next((
             [param.__name__ for param in c.__type_params__]
             for c in cls.__mro__ if c.__type_params__), None)
@@ -570,8 +573,8 @@ def built(module_name: str) -> Iterator[type]:
 
     Example
     -------
-    >>> from discopy import markov
-    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    >>> from discopy import copydiscard
+    >>> assert copydiscard.Diagram.Swap in list(built("discopy.copydiscard"))
     """
     from discopy.testable import factories
     module = sys.modules[module_name]
@@ -601,11 +604,11 @@ def built(module_name: str) -> Iterator[type]:
 def export(module_name: str) -> None:
     """
     Bind in a module, under its own name, each class the module builds, see
-    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
-    the module binds that name already. A module defining levels calls it
-    once, last, so that its doctests, a star import and the code it runs find
-    each class by name, as :mod:`pickle` and :func:`from_tree` do through
-    :func:`exports`.
+    :func:`built`, e.g. ``copydiscard.Swap`` for
+    ``copydiscard.Diagram.Swap``, unless the module binds that name already.
+    A module defining levels calls it once, last, so that its doctests, a
+    star import and the code it runs find each class by name, as
+    :mod:`pickle` and :func:`from_tree` do through :func:`exports`.
 
     Parameters:
         module_name : The ``__name__`` of the module.
@@ -626,9 +629,9 @@ def exports(module_name: str) -> Callable[[str], type]:
     The module-level ``__getattr__`` of a module defining levels of the
     hierarchy, i.e. classes decorated with :func:`category`, that finds a
     class the module builds by its name, see :func:`built`, e.g.
-    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
-    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
-    pivotal diagram, made of cups and caps. A module writes none of them
+    ``copydiscard.Swap`` for ``copydiscard.Diagram.Swap``, even when the level
+    shadows the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace
+    of a pivotal diagram, made of cups and caps. A module writes none of them
     out, and :mod:`pickle` and :func:`from_tree` find each one where its
     :func:`factory_name` says. :func:`category` installs it, and
     :func:`deprecated_alias` falls back to it.
@@ -638,8 +641,8 @@ def exports(module_name: str) -> Callable[[str], type]:
 
     Example
     -------
-    >>> from discopy import markov, pivotal
-    >>> assert markov.Swap is markov.Diagram.Swap
+    >>> from discopy import copydiscard, pivotal
+    >>> assert copydiscard.Swap is copydiscard.Diagram.Swap
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
@@ -801,7 +804,7 @@ def resolve_factory(name: str) -> type:
     may be a type of ``builtins`` or of ``numpy``, the two places a data type
     parameterising a category comes from.
 
-    >>> from discopy.markov import Diagram
+    >>> from discopy.copydiscard import Diagram
     >>> assert resolve_factory(factory_name(Diagram)) is Diagram
     >>> from numpy import float64
     >>> from discopy.tensor import Diagram
@@ -1828,6 +1831,55 @@ class RichDisplay:
         self.to_drawing().draw(
             path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
+
+    def to_manim(self, **params) -> "manim.SVGMobject":
+        """
+        Draw as a `manim <https://www.manim.community>`_ mobject, the SVG of
+        :meth:`to_svg` on a transparent canvas the size of its figure, which
+        needs manim. On the dark background of a scene, e.g. manim's default,
+        the wires and labels on no coloured region are white, as the SVG
+        draws them in dark mode, and the halo that breaks a wire under
+        another is the colour of the background.
+
+        Parameters:
+            params : Passed to :meth:`to_svg`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> mobject = f.to_manim(figsize=(2, 1))  # doctest: +EXTRA
+        >>> print(round(mobject.width / mobject.height, 2))
+        2.0
+        >>> wire = mobject.id_to_vgroup_dict["dark-stroke-2"]
+        >>> print(wire.get_stroke_color().to_hex(), wire.get_stroke_width())
+        #FFFFFF 4
+        """
+        import os
+        from tempfile import TemporaryDirectory
+        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from discopy.drawing.backend import Backend
+        with TemporaryDirectory() as directory:
+            path = os.path.join(directory, "drawing.svg")
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(self.to_svg(**params))
+            mobject = SVGMobject(path, use_svg_cache=False, svg_default={
+                key: 1 if key == "stroke_width" else None for key in (
+                    "color", "opacity", "fill_color", "fill_opacity",
+                    "stroke_width", "stroke_color", "stroke_opacity")})
+        for part in mobject.family_members_with_points():
+            part.set_stroke(
+                width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+        background = config.background_color
+        if Backend.readable_foreground(background.to_hex()) == "white":
+            for name, group in mobject.id_to_vgroup_dict.items():
+                if name.startswith("dark-stroke"):
+                    group.set_stroke(WHITE)
+                if name.startswith("dark-fill"):
+                    group.set_fill(WHITE).set_stroke(WHITE)
+                if name.startswith("dark-halo"):
+                    group.set_stroke(background)
+        return mobject
 
     def _repr_svg_(self) -> str:
         return self.to_svg()

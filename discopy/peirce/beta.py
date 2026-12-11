@@ -172,8 +172,8 @@ elements, and the last diagram is ``S`` in each:
 >>> R, S = Box("R", x, x), Box("S", x, x)
 >>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
 >>> proof = Iterating(R, ~S, is_dagger=True)\\
-...     >> DoubleCutting(S).whisker(above=copy, left=R, below=merge)\\
-...     >> Erasing(R).whisker(above=copy, right=S, below=merge)
+...     >> (R @ DoubleCutting(S)).whisker(left=copy, right=merge)\\
+...     >> (Erasing(R) @ S).whisker(left=copy, right=merge)
 >>> assert proof.dom == R & ~(R & ~S)
 >>> for layer in proof.inside: print(layer)
 Iterating(R, ~S)[::-1]
@@ -403,6 +403,51 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             ob_map, ar_map, dom=Diagram, cod=frobenius.Diagram,
             colour_map=lambda _: None)
         return functor(self)
+
+    def simplify(self) -> Diagram:
+        """
+        The diagram with the spiders of every region fused, its lines of
+        identity each one spider, the inside of each cut simplified first:
+        each region goes back and forth to its frobenius hypergraph, its
+        boxes and cuts carried as they are, then takes its colour back. A
+        line of identity with two ends is a cap or a cup.
+
+        >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
+        >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
+        >>> print((~~line).simplify())
+        ~(~(Cap(E, E) >> R))
+        >>> assert (~~line).simplify().up_to() == (~~line).up_to()
+        """
+        colour = self.colour
+
+        def ob_map(typ):
+            return frobenius.Ty(*(
+                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+
+        def opaque(box):
+            return frobenius.Box(
+                box.name, uncolour(box.dom), uncolour(box.cod), data=box)
+
+        def image(box):
+            if isinstance(box, Diagram.Cut):
+                return opaque(box.rebuild(arg=box.arg.simplify()))
+            return uncolour(box)
+        uncolour = frobenius.Functor(
+            ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
+            colour_map=lambda _: None)
+        recolour = frobenius.Functor(
+            lambda typ: self.ob(*(
+                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                dom=colour),
+            lambda box: box.data, dom=frobenius.Diagram, cod=self.ar,
+            colour_map=lambda _: colour)
+        region = frobenius.Diagram.id(uncolour(self.dom))
+        for layer in self.inside:
+            for box, offset in layer.boxes_and_offsets:
+                cod = region.cod
+                region >>= cod[:offset] @ image(box)\
+                    @ cod[offset + len(box.dom):]
+        return recolour(region.simplify())
 
     @classmethod
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
@@ -967,16 +1012,16 @@ merge unitality
         copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
         start = C.spiders(0, 1, B)
         inequations = [
-            C.discard_unit.instance(B).whisker(above=d).whisker(
-                right=A, above=copy, below=B @ e >> merge),
-            Deleting(d).whisker(
-                right=A, above=copy, below=start @ A >> B @ e >> merge)]
+            (C.discard_unit.instance(B).whisker(left=d) @ A).whisker(
+                left=copy, right=B @ e >> merge),
+            (Deleting(d) @ A).whisker(
+                left=copy, right=start @ A >> B @ e >> merge)]
         equations = [
             C.copy_counitality.instance(A)[0].whisker(
-                below=start @ A >> B @ e >> merge),
+                right=start @ A >> B @ e >> merge),
             C.bifunctoriality.instance(C.id(), e, start, C.id(B)).dagger()
-            .whisker(below=merge),
-            C.merge_unitality.instance(B)[0].whisker(above=e)]
+            .whisker(right=merge),
+            C.merge_unitality.instance(B)[0].whisker(left=e)]
         proof = reduce(operator.rshift, inequations + equations)\
             if issubclass(C, Assertion) else reduce(operator.rshift, [
                 step.dagger() for step in inequations] + equations).dagger()
@@ -1022,13 +1067,13 @@ class Iterating(alpha.Iterating):
         if e is None and self.is_dagger == on_sheet:
             proof = Projecting(d, d)
         elif e is None:
-            steps = [C.copy_unit.instance(B).whisker(above=d),
-                     Copying(d).whisker(below=C.spiders(2, 1, B))]
+            steps = [C.copy_unit.instance(B).whisker(left=d),
+                     Copying(d).whisker(right=C.spiders(2, 1, B))]
             proof = reduce(operator.rshift, steps if on_sheet else steps[::-1])
         elif self.is_dagger != on_sheet:
-            proof = (~Projecting(d, e)).whisker(
-                left=B, above=C.spiders(1, 2, A) >> d @ A,
-                below=C.spiders(2, 1, B))
+            proof = (B @ ~Projecting(d, e)).whisker(
+                left=C.spiders(1, 2, A) >> d @ A,
+                right=C.spiders(2, 1, B))
         else:
             return None
         return self.ar.Equation(self, proof, name=self.caption)
@@ -1146,7 +1191,7 @@ class Model(alpha.Model, Testable):
                 return self.dim(base) ** self.dim(exponent)
         return super().dim(name)
 
-    def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
+    def tabulate(self, typ: closed.copydiscard.Ty, function: Callable) -> int:
         """
         The value of a function of a sort ``typ = T >> U``, given as a
         Python ``function`` on the values of ``T``: the number written
@@ -1160,7 +1205,8 @@ class Model(alpha.Model, Testable):
         size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
         return sum(function(a) * base ** (size - 1 - a) for a in range(size))
 
-    def apply(self, value: int, argument: int, typ: closed.markov.Ty) -> int:
+    def apply(self, value: int, argument: int,
+              typ: closed.copydiscard.Ty) -> int:
         """
         The value of a function of a sort ``typ = T >> U`` on an argument,
         the digit of its value at that argument, see :meth:`tabulate`.
@@ -1296,7 +1342,7 @@ SYMBOLS = alpha.SYMBOLS | {"Forall": r"\forall", "Exists": r"\exists"}
 
 
 @category
-class Sort(closed.markov.Ty):
+class Sort(closed.copydiscard.Ty):
     """
     A sort is the type of a formula, a closed Markov type: the truth values
     :data:`Prop` and the sorts of individuals, e.g. ``X = Sort("X")``, with
@@ -1326,7 +1372,7 @@ class Sort(closed.markov.Ty):
         return Exists(self)(function)
 
 
-class Exp(closed.markov.Exp):
+class Exp(closed.copydiscard.Exp):
     """
     The exponential of two sorts, ``X >> Y``.
 
@@ -1340,10 +1386,11 @@ Sort.Under = Sort.Over = staticmethod(Exp)
 
 
 @category
-class Syntax(closed.markov.Diagram):
+class Syntax(closed.copydiscard.Diagram):
     """
-    The closed Markov diagrams of sorts, which a :class:`Formula` evaluates
-    to with no model, its constants as boxes, see :meth:`Formula.eval`.
+    The closed copy-discard diagrams of sorts, which a :class:`Formula`
+    evaluates to with no model, its constants as boxes, see
+    :meth:`Formula.eval`.
 
     >>> p, q = Prop("p"), Prop("q")
     >>> assert isinstance((p & q).eval(), Syntax)
@@ -1351,7 +1398,7 @@ class Syntax(closed.markov.Diagram):
     ob = Sort
 
 
-class Formula(alpha.Formula, closed.markov.TermBase):
+class Formula(alpha.Formula, closed.copydiscard.TermBase):
     """
     A formula of first-order or higher-order logic, a lambda term of the free
     closed Markov category on sorts, with logical constants: the connectives
@@ -1394,7 +1441,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
     X(lambda x0: X(lambda x1: R(x0, x1) & R(x1, x0)))
     """
     functor, ob = Syntax.Functor.id(Syntax), Sort
-    strategy = classmethod(closed.markov.TermBase.strategy.__func__)
+    strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
     diagram = Assertion
     """ The category of the diagrams of formulas, see :meth:`to_diagram`. """
 
@@ -1609,7 +1656,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             functor : A model, or the functor to evaluate the term.
             context : The variables to evaluate in, its :attr:`context` by
                 default, those of its outermost abstractions appended, see
-                :meth:`~discopy.closed.markov.TermBase.weaken`.
+                :meth:`~discopy.closed.copydiscard.TermBase.weaken`.
 
         >>> p, q = Prop("p"), Prop("q")
         >>> M = Model(ar={"p": True, "q": False})
@@ -1854,7 +1901,8 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             else predicate(var)
         if var in free:
             fresh = self.ob.Variable.fresh(var.name, typ, self, body)
-            body, var = closed.markov.Substitution({var: fresh})(body), fresh
+            body = closed.copydiscard.Substitution({var: fresh})(body)
+            var = fresh
         inside = body.relation(free + [var])
         spider = D.id(D.ob().tensor(*(self.wire(v.cod) for v in free)))\
             @ D.Spider(0, 1, self.wire(typ))
@@ -2098,7 +2146,7 @@ class Graph:
 
 
 @Sort.extend
-class Constant(Formula, closed.markov.Constant):
+class Constant(Formula, closed.copydiscard.Constant):
     """
     A constant of a formula, e.g. a proposition or a connective.
 
@@ -2107,7 +2155,7 @@ class Constant(Formula, closed.markov.Constant):
 
 
 @Sort.extend
-class Variable(Formula, closed.markov.Variable):
+class Variable(Formula, closed.copydiscard.Variable):
     """
     A variable of a formula.
 
@@ -2116,7 +2164,7 @@ class Variable(Formula, closed.markov.Variable):
 
 
 @Sort.extend
-class Application(Formula, closed.markov.Application):
+class Application(Formula, closed.copydiscard.Application):
     """
     The application of a formula to another, e.g. ``Not(p)``.
 
@@ -2125,7 +2173,7 @@ class Application(Formula, closed.markov.Application):
 
 
 @Sort.extend
-class Lambda(Formula, closed.markov.Lambda):
+class Lambda(Formula, closed.copydiscard.Lambda):
     """
     The abstraction of a variable in a formula.
 

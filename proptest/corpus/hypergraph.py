@@ -1,8 +1,9 @@
 """
 The corpus of :class:`discopy.hypergraph.Hypergraph` over a closed category,
 aimed at what its strategy does not draw: the hypergraph of a curry, which
-has no dagger, see ``closed.markov.Diagram.dagger_involution``. A hypergraph
-of a closed Markov category has no dagger at all, its merges being boxes.
+has no dagger, see ``closed.copydiscard.Diagram.dagger_involution``. A
+hypergraph of a closed copy-discard category has no dagger at all, its merges
+being boxes.
 """
 
 from discopy import closed

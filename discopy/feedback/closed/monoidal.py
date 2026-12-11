@@ -115,7 +115,7 @@ class Diagram(closed.monoidal.Diagram, feedback.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
+    Trace: ClassVar[type["feedback.Trace"]]
     ob = Ty
     Layer = feedback.Layer
 

@@ -558,12 +558,12 @@ def test_Bubble_dagger():
 
 def test_Bubble_every_level():
     from discopy import (
-        spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        closed, rigid, pivotal, ribbon, compact, frobenius)
+        spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
+        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
-            spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            spacial, feedback, braided, balanced, symmetric, copydiscard,
+            markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -1086,6 +1086,22 @@ def test_Sum():
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(X).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
+    assert len(f + f) == (f + f).depth() == 1
+    assert (f + f).normal_form() == f + f
+
+
+def test_bubble_layout_reads_back():
+    from discopy.utils import from_tree
+    x = Ty("x")
+    f = Box("f", x, x)
+    for layout in ({"draw_as_frame": True}, {"draw_as_square": True},
+                   {"draw_as_frame": True, "draw_vertically": True}):
+        bubble = Box.from_args(f, name="b", **layout)
+        for back in (eval(repr(bubble), Box.environment()),
+                     from_tree(bubble.to_tree())):
+            assert back == bubble
+            for attr in ("draw_as_frame", "draw_as_square", "draw_vertically"):
+                assert getattr(back, attr) == getattr(bubble, attr)
 
 
 def test_Layer_merge_cup_cap():
@@ -1301,8 +1317,9 @@ def test_box_factory():
     reads: the diagrams of the hierarchy, the tensors, the grammars, the
     circuits and the networks. """
     from discopy import (
-        cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
+        cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
+        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1310,10 +1327,10 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.markov, compact, frobenius, feedback, tensor, categorial,
-            abstract, pregroup, zx):
+            monoidal, braided, balanced, symmetric, traced, copydiscard,
+            markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.copydiscard, compact, frobenius, feedback, tensor,
+            categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
 
@@ -1419,14 +1436,14 @@ def test_one_output():
 
 
 def test_pack():
-    X, Y, Z = map(closed.markov.Ty, "XYZ")
-    left, right = closed.markov.Box("f", X, Y), closed.markov.Box("g", X, Z)
+    X, Y, Z = map(closed.copydiscard.Ty, "XYZ")
+    left, right = closed.copydiscard.Box("f", X, Y), closed.copydiscard.Box("g", X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
-    diagram = left @ right >> closed.markov.Pack(Y * Z)
+    diagram = left @ right >> closed.copydiscard.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
     assert InterchangeEquation(term.eval(), diagram)
-    assert term.category is closed.markov.Diagram
+    assert term.category is closed.copydiscard.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1634,22 +1651,22 @@ def test_laws():
 def test_types_of_two_levels():
     """ Types of two levels never mix: each meeting raises with both levels,
     and a functor moves a type from one level to the other. """
-    from discopy import braided, comarkov, feedback, frobenius, markov
+    from discopy import braided, comarkov, feedback, frobenius, copydiscard
     X, Y, U = Ty("X"), braided.Ty("Y"), symmetric.Ty("U")
     assert braided.Ty.cast("X") == braided.Ty("X") and braided.Ty.cast(Y) is Y
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
-    assert isinstance(frobenius.Nat(2), markov.Nat)
+    assert isinstance(frobenius.Nat(2), copydiscard.Nat)
     delayed = feedback.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
-            lambda: braided.Box("f", U, U), lambda: markov.Copy(U),
+            lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
-            lambda: markov.Nat(1) @ comarkov.Nat(1),
-            lambda: markov.Nat.cast(frobenius.Nat(2)),
-            lambda: markov.Ty("X") @ comarkov.Ty("Y"),
-            lambda: markov.Diagram.id(comarkov.Ty("X")),
-            lambda: comarkov.Merge(markov.Ty("X")),
+            lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
+            lambda: copydiscard.Nat.cast(frobenius.Nat(2)),
+            lambda: copydiscard.Ty("X") @ comarkov.Ty("Y"),
+            lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
+            lambda: comarkov.Merge(copydiscard.Ty("X")),
             lambda: feedback.balanced.Ty("X") @ delayed,
             lambda: feedback.Box("f", X, X)):
         with raises(TypeError, match="Expected a type of .*, got one of"):

@@ -21,7 +21,6 @@ Summary
     Crossing
     Sum
     Functor
-    DualRail
     Equation
     TermBase
     Variable
@@ -336,6 +335,30 @@ producer and one consumer.
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
     @classmethod
+    def nat(cls, n: int) -> monoidal.Ty:
+        """
+        The default boundary of a permutation of ``n`` wires: the natural
+        number ``n`` of the level, when it is a type of the category. A
+        category whose objects say more than a number of wires, e.g. the
+        dimensions of :class:`tensor.Diagram`, needs the boundary given.
+
+        Example
+        -------
+        >>> assert Diagram.nat(2) == Ty.Nat(2)
+        >>> from discopy.tensor import Diagram as TensorDiagram
+        >>> TensorDiagram.nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: tensor.Diagram has no default boundary for a \
+permutation of 2 wires: give its types, the doms of permutation or the dom \
+of from_permutation.
+        """
+        if not issubclass(cls.ob.Nat, cls.ob):
+            raise TypeError(messages.PERMUTATION_NEEDS_DOM.format(
+                factory_name(cls), n))
+        return cls.ob.Nat(n)
+
+    @classmethod
     def permutation(
             cls, xs: Sequence[int],
             doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
@@ -350,7 +373,8 @@ producer and one consumer.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -360,7 +384,7 @@ producer and one consumer.
         >>> assert Diagram.permutation([0, 1], [X @ Y, Z]) == Id(X @ Y @ Z)
         """
 
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -392,7 +416,8 @@ producer and one consumer.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -400,7 +425,7 @@ producer and one consumer.
         >>> assert Equation(Diagram.swaps([1, 2, 0], [X, Y, Z]),
         ...                 Permutation(X @ Y @ Z, [1, 2, 0]))
         """
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -435,7 +460,8 @@ producer and one consumer.
             perm : A permutation, as a sequence of integers or a
                    :class:`finset.Permutation`.
             dom : A type of the same length as :code:`perm`,
-                  default is :code:`Nat(len(perm))`.
+                  default is :code:`nat(len(perm))`,
+                  see :meth:`nat`.
 
         Examples
         --------
@@ -443,7 +469,7 @@ producer and one consumer.
         >>> assert Diagram.from_permutation([1, 2, 0], X @ Y @ Z)\\
         ...     == Permutation(X @ Y @ Z, [1, 2, 0])
         """
-        dom = cls.ob.Nat(len(perm)) if dom is None else dom
+        dom = cls.nat(len(perm)) if dom is None else dom
         perm = finset.Permutation(perm, len(dom))
         if perm.is_identity:
             return cls.id(dom)
@@ -625,6 +651,24 @@ class Permutation(Structural, Diagram.Box):
         doms = self.dom if isinstance(self.dom, monoidal.Nat)\
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
+
+    def to_rails(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The dual rail braids of its swaps, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> rails = Diagram.DualRail()
+        >>> diagram = rails(Permutation(X @ Y @ Z, [1, 2, 0]))
+        >>> assert diagram == rails(Swap(X, Y) @ Z >> Y @ Swap(X, Z))
+        """
+        swaps, dom = self.to_swaps(), self.dom
+        if len(swaps) != 1:
+            return rails(swaps)
+        i = next(i for i, j in enumerate(self.perm) if i != j)
+        braid = rails.cod.DualRailBraid(
+            rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
+        return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
 
     @property
     def premises(self) -> dict:
@@ -830,28 +874,6 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a symmetric diagram to its dual rail encoding, i.e.
-    :class:`~discopy.balanced.DualRail` sending a :class:`Permutation` to the
-    dual rail braids of its swaps.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> diagram = (Swap(X, Y) @ Z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [balanced.DualRailBraid]
-    """
-    def __call__(self, other):
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
-
-
 CMap = cmap.CMap[Diagram]
 
 for level in (
@@ -983,8 +1005,8 @@ class Crossing[category](rewrite.Step):
                 box, perm, diagram.offsets[k] - offset))
         step = cls(box, perm, diagram.offsets[k] - offset)
         return step.whisker(
-            diagram[:k], diagram[k + 2:],
-            wires[:offset], wires[offset + len(perm.dom):])
+            left=wires[:offset], right=wires[offset + len(perm.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
 
 @Diagram.extend

@@ -1,6 +1,7 @@
 from pytest import raises
 
 from discopy.frobenius import *
+from discopy.utils import AxiomError
 
 
 def test_Functor_call():
@@ -365,18 +366,18 @@ def test_term_head_of_the_stack_is_the_first_wire():
 
 
 def test_term_of_a_level_below_reads_here():
-    from discopy import frobenius, markov
-    mx, my = markov.Ty("X"), markov.Ty("Y")
-    mf, mg = markov.Box("f", mx, my), markov.Box("g", my @ my, mx)
+    from discopy import frobenius, copydiscard
+    mx, my = copydiscard.Ty("X"), copydiscard.Ty("Y")
+    mf, mg = copydiscard.Box("f", mx, my), copydiscard.Box("g", my @ my, mx)
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y), Box("g", Y @ Y, X)
     names = {"X": X, "Y": Y, "f": f, "g": g, "let": frobenius.let}
     for lower, diagram in [
             (mf @ mf >> mg, f @ f >> g),
-            (markov.Diagram.copy(mx) >> mf @ mf >> mg,
+            (copydiscard.Diagram.copy(mx) >> mf @ mf >> mg,
              Spider(1, 2, X) >> f @ f >> g),
-            (mf >> markov.Diagram.copy(my) >> mg, f >> Spider(1, 2, Y) >> g),
-            (mf @ mx >> markov.Diagram.discard(my) @ mx,
+            (mf >> copydiscard.Diagram.copy(my) >> mg, f >> Spider(1, 2, Y) >> g),
+            (mf @ mx >> copydiscard.Diagram.discard(my) @ mx,
              f @ X >> Spider(1, 0, Y) @ X)]:
         for term in (lower.to_term(), lower.to_term().normal_form()):
             assert Equation(eval(str(term), dict(names)).eval(), diagram)
@@ -431,7 +432,10 @@ def test_term_phase():
     X = Ty("X")
     fused = X.exists(lambda a: X.exists(
         lambda b: b << b.dagger() << a << a.dagger(), phase=.5), phase=.25)
-    assert Equation(fused.eval(), Spider(1, 1, X, .75))
+    with raises(AxiomError, match="no phases"):
+        fused.eval()
+    diagram = zx.Z(1, 1, .25) >> zx.Z(1, 1, .5) >> zx.H
+    assert Equation(diagram.to_term().eval(), zx.Z(1, 1, .75) >> zx.H)
     for diagram in (zx.Z(1, 1, .25) >> zx.H, zx.X(2, 1, .5)):
         term = diagram.to_term()
         assert isinstance(term.eval(), zx.Diagram)
@@ -481,8 +485,8 @@ def test_term_long_sequence_is_typed_once():
 
 def test_Ty_is_a_closed_markov_type():
     from discopy import closed
-    assert isinstance(Ty("X"), closed.markov.Ty)
-    assert isinstance(Diagram.id(Ty("X")), closed.markov.Diagram)
+    assert isinstance(Ty("X"), closed.copydiscard.Ty)
+    assert isinstance(Diagram.id(Ty("X")), closed.copydiscard.Diagram)
 
 
 def test_loops_of_a_cospan_in_any_order():

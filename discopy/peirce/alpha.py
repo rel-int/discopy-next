@@ -113,7 +113,7 @@ it. Modus ponens, ``p & (p <= q)`` entails ``q``, deiterates ``p`` out of the
 scroll, eliminates the double cut around ``q`` and erases ``p``:
 
 >>> proof = Iterating(p, ~q, is_dagger=True)\\
-...     >> DoubleCutting(q).whisker(left=p) >> Erasing(p).whisker(right=q)
+...     >> p @ DoubleCutting(q) >> Erasing(p) @ q
 >>> print(proof.dom.to_formula(), "|", proof.cod.to_formula())
 p & ~(p & ~q) | q
 >>> for layer in proof.inside: print(layer.dom.to_formula())
@@ -134,7 +134,7 @@ A step happens inside a cut as it does outside, see
 :meth:`~discopy.rewrite.Rewrite.bubble`, and the complement of a step is the
 cut of its negative, the other way round:
 
->>> inside = DoubleCutting(q.negative()).whisker(left=p.negative()).bubble()
+>>> inside = (p.negative() @ DoubleCutting(q.negative())).bubble()
 >>> print(inside.dom.to_formula(), "|", inside.cod.to_formula())
 ~(p & ~~q) | ~(p & q)
 >>> print((~Iterating(p, q)).dom.to_formula())
@@ -934,6 +934,7 @@ class Inference[category](rewrite.Inequation):
             else (C.Inequation, )
 
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1002,7 +1003,7 @@ class Erasing(Inference):
         is_dagger : Whether to read it backwards.
 
     >>> p, q = Box("p"), Box("q")
-    >>> step = Erasing(q).whisker(left=p)
+    >>> step = p @ Erasing(q)
     >>> print(step, "|", step.dom.to_formula(), "|", step.cod.to_formula())
     p >> Erasing(q) | p & q | p
     >>> print(Erasing(p).dagger().symbols, Erasing(p).dagger().cod)

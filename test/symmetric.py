@@ -202,9 +202,9 @@ def test_Layer_coalesces_plumbing():
 
 
 def test_Layer_factory_ownership():
-    from discopy import compact, markov, symmetric
+    from discopy import compact, copydiscard, symmetric
 
-    for module in (compact, markov):
+    for module in (compact, copydiscard):
         assert module.Diagram.Permutation is module.Permutation
         X, Y = module.Ty("X"), module.Ty("Y")
         permutation = module.Permutation(X @ Y, [1, 0])
@@ -212,7 +212,7 @@ def test_Layer_factory_ownership():
         assert type(layer.boxes[0]) is module.Swap
         assert issubclass(module.Swap, module.Permutation)
         assert type(X @ permutation) is module.Permutation
-    assert issubclass(markov.Layer, symmetric.Layer)
+    assert issubclass(copydiscard.Layer, symmetric.Layer)
     assert not hasattr(symmetric.Layer, "Permutation")
 
 
@@ -301,11 +301,10 @@ def test_permutation_factory():
 
 
 def test_Functor_on_whiskered_Swap():
-    from discopy import balanced
     from discopy.matrix import Matrix
     X, Y, Z = map(Ty, "XYZ")
     assert [type(box) for box in (Swap(X, Y) @ Z).to_braided().boxes]\
-        == [balanced.DualRailBraid]
+        == [Diagram.DualRailBraid]
     widen = Functor({Nat(1): X @ Y}, {})
     assert Equation(
         widen(Diagram.swap(Nat(1), Nat(1)) @ Nat(1)),
@@ -317,8 +316,8 @@ def test_Functor_on_whiskered_Swap():
 
 
 def test_Functor_commutes_with_whiskering():
-    from discopy import symmetric, markov, compact, frobenius
-    for module in (symmetric, markov, compact, frobenius):
+    from discopy import symmetric, copydiscard, compact, frobenius
+    for module in (symmetric, copydiscard, compact, frobenius):
         x, y, z = map(module.Ty, "xyz")
         F = module.Functor(lambda ob: ob @ ob, lambda box: box,
                            dom=module.Diagram, cod=module.Diagram)
@@ -330,9 +329,9 @@ def test_Functor_commutes_with_whiskering():
 
 
 def test_Functor_id_on_Permutation():
-    from discopy import symmetric, markov, compact, frobenius
+    from discopy import symmetric, copydiscard, compact, frobenius
     from discopy.matrix import Matrix
-    for module in (symmetric, markov, compact, frobenius):
+    for module in (symmetric, copydiscard, compact, frobenius):
         x, y, z, w = map(module.Ty, "xyzw")
         perm = module.Permutation(x @ y @ z, [1, 2, 0])
         assert module.Functor.id(module.Diagram)(perm) == perm
@@ -347,11 +346,11 @@ def test_Functor_id_on_Permutation():
 
 
 def test_inherited_permutation_factory():
-    from discopy import closed, markov, frobenius, tensor
+    from discopy import closed, copydiscard, frobenius, tensor
 
     cases = [
-        (closed.markov, closed.markov.Ty("X"), closed.markov.Ty("Y")),
-        (markov, markov.Ty("X"), markov.Ty("Y")),
+        (closed.copydiscard, closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")),
+        (copydiscard, copydiscard.Ty("X"), copydiscard.Ty("Y")),
         (frobenius, frobenius.Ty("X"), frobenius.Ty("Y")),
         (tensor, tensor.Dim(2), tensor.Dim(3))]
     for module, x, y in cases:
@@ -619,7 +618,7 @@ def test_term_errors_and_levels():
 
 
 def test_term_refuses_a_box_of_a_lower_level_when_built():
-    from discopy import compact, markov
+    from discopy import compact, copydiscard
     X, Y = map(Ty, "XY")
     a, b = Variable("a", X), Variable("b", Y)
     mx, my = monoidal.Ty("X"), monoidal.Ty("Y")
@@ -631,10 +630,10 @@ def test_term_refuses_a_box_of_a_lower_level_when_built():
             lambda: Constant(box), lambda: low(a), lambda: low(a, b),
             lambda: Application(low, a), lambda: Kappa((), planar, 0),
             lambda: (Y @ X)(lambda b, a: low(a, b)),
-            lambda: markov.Constant(Box("f", X, X)),
-            lambda: Constant(Box("f", X, X))(markov.Variable("a", X))):
-        with raises(TypeError, match="Expected (symmetric|markov).Diagram"
-                    "|Expected a type of markov.Ty"):
+            lambda: copydiscard.Constant(Box("f", X, X)),
+            lambda: Constant(Box("f", X, X))(copydiscard.Variable("a", X))):
+        with raises(TypeError, match="Expected (symmetric|copydiscard).Diagram"
+                    "|Expected a type of copydiscard.Ty"):
             build()
     high = Constant(compact.Box("f", compact.Ty("X"), compact.Ty("X")))
     a = Variable("a", compact.Ty("X"))
@@ -671,8 +670,8 @@ def test_term_laws():
 
 
 def test_permutation_of_natural_numbers_at_each_level():
-    from discopy import comarkov, compact, frobenius, markov
-    for module in (symmetric, markov, comarkov, compact, frobenius):
+    from discopy import comarkov, compact, frobenius, copydiscard
+    for module in (symmetric, copydiscard, comarkov, compact, frobenius):
         nat = module.Diagram.ob.Nat
         assert isinstance(nat(2), module.Diagram.ob)
         diagram = module.Diagram.permutation([1, 0])

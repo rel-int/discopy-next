@@ -1335,7 +1335,8 @@ class Unsnake[category](rewrite.Step):
                 outside = wires[:start], wires[start + 1:]
                 if diagram[i:i + 2] == outside[0] @ step.dom @ outside[1]:
                     return step.whisker(
-                        diagram[:i], diagram[i + 2:], *outside)
+                        left=outside[0], right=outside[1]).whisker(
+                            left=diagram[:i], right=diagram[i + 2:])
         raise AxiomError(messages.NOT_A_SNAKE.format(i, i + 1))
 
 

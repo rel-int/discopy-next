@@ -41,7 +41,7 @@ jobs:
       run:
         uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # ubuntu-latest has served an image with no cairo or pango headers in its sources, as with graphviz (#595)
     timeout-minutes: 30   # backstop: green runs took ~6 min until 11-27, 9 to 15 since (#785); a job wedged on its first network step reports nothing for hours (#591)
     strategy:
       matrix:
@@ -54,6 +54,7 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
         groups: dev all
+        manim: 'true'
     - name: Check for errors
       run:
         # stop the build if there are Python syntax errors or undefined names
@@ -103,6 +104,7 @@ jobs:
         python-version: ${{ matrix.python-version }}
         groups: dev all
         graphviz: 'true'
+        manim: 'true'
     - name: Cache Hugging Face
       # The slow test of Parser.from_pretrained() downloads its 1.75 GB
       # model, on main only (#626).

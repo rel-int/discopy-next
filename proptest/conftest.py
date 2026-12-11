@@ -24,9 +24,9 @@ from hypothesis.database import (
     MultiplexedDatabase, ReadOnlyDatabase)
 
 # The matrix checks the categories of every module imported, and `import
-# discopy` leaves out optyx, which needs the extra of that name, and the
+# discopy` leaves out photonic, which needs the extra of that name, and the
 # pictures of diagrams.
-import discopy.optyx  # noqa: F401  # pylint: disable=unused-import
+import discopy.photonic  # noqa: F401  # pylint: disable=unused-import
 import discopy.drawing.picture  # noqa: F401  # pylint: disable=unused-import
 from discopy.testable import Axiom, Rule, Testable
 

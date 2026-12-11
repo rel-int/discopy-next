@@ -29,6 +29,11 @@ classes it does not compile yet are listed at its top, each with the reason.
 Regenerate it after a change to `discopy.abc`: `test/lean.py` fails until it
 is.
 
+`Precategory` is compiled with a single 0-cell: its objects have no
+boundaries of their own, so `whiskerLeft`, `whiskerRight` and `compOb` take
+any objects, with no composability hypotheses. That is exact for
+`MonoidalCategory`, whose objects compose by their tensor.
+
 The theory of a module is the laws of an abstract class its diagrams do not
 declare broken, `DisCoLean.ABC.monoidal` for `monoidal.Diagram`, and its
 coherence theorem says the diagrams are the arrows of the free model of it.
@@ -94,6 +99,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
+| [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
+| [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -176,7 +184,7 @@ the model to the Python but its definitions: there is no differential test.
   to it, box for box. The reading gives a `let` to every box, the last one
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
-  `symmetric` or `markov`.
+  `symmetric` or `copydiscard`.
 
 ## The geometry of delayed interaction
 
@@ -272,6 +280,53 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   feedback category: the forward leg and the backward leg a term runs to,
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
+
+## Lamping's rules keep the execution of an active pair
+
+[`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean)
+restates what is proved of `lamping`, the interaction system of Gonthier,
+Abadi and Lévy in [`discopy/interaction.py`](../discopy/interaction.py). A
+token carries a context, a stack of marks for each level. An agent pushes the
+context of a token that enters one of its auxiliary ports and pops that of one
+entering its principal port, where the token stops if the context cannot be
+popped. The execution of an active pair, `redex`, takes a token from an
+auxiliary port of one agent to an auxiliary port of the other. The files of
+`DisCoLean/Interaction/` import no Mathlib.
+
+- Two agents of the same shape and level let every token through by the port
+  it entered, with the context it had (`annihilation`). The beta rule is the
+  case of an abstraction and an application, which are of one shape.
+- Two agents of different levels send every token the way the net of their
+  copies does, each copy lifted by the other agent (`commutation`): one above
+  a croissant goes a level down, one above a bracket a level up, as
+  `discopy.interaction.LEVELS` says. This holds for any two shapes, erasers
+  included.
+- With no croissant and no bracket no level changes (`commutation_nodes`),
+  which is the abstract algorithm on fans indexed by their level, as in
+  elementary affine logic.
+- Two agents of the same level and of different shapes stop every token
+  (`stuck`): `lamping` has no rule for them, and none is needed.
+- An agent pushes back what it popped (`partial_bijection`).
+
+No `sorry` stands in for what follows: it is not stated in Lean
+([next#1117](https://github.com/rel-int/discopy-next/issues/1117)).
+
+- A context is a function from the levels to stacks, where the Python has a
+  tuple with every level beyond its last empty, and an agent is a shape and a
+  level: there is no net. That a rule which keeps the execution of a pair
+  keeps that of any net the pair is in is the functoriality of `Execution`
+  into the `Int` of partial functions, which the Python has by construction
+  and the Lean does not model.
+- `commuted`, the execution of the net two agents commute to, is written from
+  the wiring of `discopy.interaction.commute`: pop the copy of the second
+  agent, then push the copy of the first. It is a definition, not a theorem
+  about a net.
+- The readback of the sharing graph of a term is its beta normal form:
+  neither `Net.sharing` nor `readback` is modelled, and
+  `test_readback_is_the_normal_form` in `test/interaction.py` checks it on
+  random terms, before and after reduction.
+- No differential test links these definitions to
+  `discopy.interaction.Context`: the Python is tested, not proved.
 
 ## Planar double-pushout rewriting is sound
 

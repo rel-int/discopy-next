@@ -612,12 +612,12 @@ def test_Functor_backend():
 
 
 def test_Functor_markov_copy():
-    from discopy import markov
-    n = markov.Ty("n")
-    f = markov.Box("f", n, n)
-    F = Functor({n: Dim(2)}, {f: [1., 2., 3., 4.]}, dom=markov.Diagram)
+    from discopy import copydiscard
+    n = copydiscard.Ty("n")
+    f = copydiscard.Box("f", n, n)
+    F = Functor({n: Dim(2)}, {f: [1., 2., 3., 4.]}, dom=copydiscard.Diagram)
     reference = F(f) >> Tensor.copy(Dim(2), 2)
-    assert F(f >> markov.Copy(n, 2)).is_close(reference)
+    assert F(f >> copydiscard.Copy(n, 2)).is_close(reference)
 
 
 def test_Functor_pytorch():

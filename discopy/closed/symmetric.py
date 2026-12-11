@@ -4,7 +4,7 @@
 The free symmetric closed category, i.e. a symmetric monoidal category with
 exponentials, where left and right exponentials coincide:
 ``x << y == x ** y == y >> x``. It has no copy and no discard, see
-:mod:`~discopy.closed.markov` for those.
+:mod:`~discopy.closed.copydiscard` for those.
 
 Summary
 -------
@@ -64,13 +64,14 @@ class Ty(closed.monoidal.Ty, symmetric.Ty):
 
     Its terms, those of the linear lambda calculus, are not implemented: a
     type applied to a name or a function raises, see
-    :mod:`~discopy.closed.markov` for the terms of a closed Markov category.
+    :mod:`~discopy.closed.copydiscard` for the terms of a closed copy-discard
+    category.
 
     >>> X("a")
     Traceback (most recent call last):
     ...
     NotImplementedError: A symmetric closed type has no terms yet, see \
-discopy.closed.markov.
+discopy.closed.copydiscard.
     """
     Atom = Wire
 

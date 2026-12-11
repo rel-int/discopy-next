@@ -36,8 +36,8 @@ def test_python_stream():
 
 def test_sequence_box_of_its_category():
     """ A stream builds the boxes of the category it is over. """
-    from discopy import markov, tensor
-    for category in (symmetric.Diagram, markov.Diagram):
+    from discopy import copydiscard, tensor
+    for category in (symmetric.Diagram, copydiscard.Diagram):
         x = Stream[category].ob.sequence("x")
         box = Stream[category].sequence("f", x, x).now
         assert type(box) is category.Box

@@ -5,8 +5,8 @@ The free symmetric dataflow category, i.e. symmetric feedback diagrams whose
 wires carry streams with a head and a tail, see :mod:`~discopy.dataflow`.
 
 Its classes are those of the base level: the next level, e.g.
-:mod:`dataflow.markov <discopy.dataflow.markov>`, mixes each of them into the
-class of the feedback level it extends.
+:mod:`dataflow.copydiscard <discopy.dataflow.copydiscard>`, mixes each of them
+into the class of the feedback level it extends.
 
 Summary
 -------
@@ -419,7 +419,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 box_factory=lambda *args: cod.category.Box(
                     *args, **flags))
 
-        functor = self.Functor(ob, ar, dom=type(self), cod=cod)
+        functor = self.Functor(ob, ar, dom=self.ar, cod=cod)
         return functor(self)
 
     @property
@@ -523,7 +523,7 @@ class FollowedBy(Diagram.Box):
     def delay(self, n_steps=1):
         return type(self)(
             self.arg, self.is_dagger,
-            self.time_step + n_steps)  # ty: ignore[unsupported-operator]
+            self.time_step + n_steps)
 
     def reset(self):
         return type(self)(self.arg, self.is_dagger)
@@ -611,8 +611,8 @@ class Hypergraph(
     def checked_params(cls) -> tuple:
         """ The dataflow diagrams, of both levels. """
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.dataflow import markov
-        return Diagram, markov.Diagram
+        from discopy.dataflow import copydiscard
+        return Diagram, copydiscard.Diagram
 
     @property
     def head(self):

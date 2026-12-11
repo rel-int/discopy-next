@@ -91,7 +91,7 @@ def test_TermBase_reads_a_copy_as_wiring():
 
 
 def test_to_map_and_requires_biproduct_codomain():
-    from discopy import comarkov, feedback, frobenius, markov, symmetric
+    from discopy import comarkov, feedback, frobenius, copydiscard, symmetric
     plumbing = Matrix(X @ Y, Y @ X, [[0, 2], [3, 0]])
     for diagram in (
             Copy(X), Merge(X), Discard(X), Noise(X),
@@ -102,7 +102,7 @@ def test_to_map_and_requires_biproduct_codomain():
     assert Matrix(X, X, [[2]]).to_hypergraph().dom == X
     assert (f >> Matrix(X, X, [[2]])).to_drawing().dom == f.dom.to_drawing()
 
-    for mod in (frobenius, markov, comarkov, symmetric):
+    for mod in (frobenius, copydiscard, comarkov, symmetric):
         with raises(TypeError, match="BiproductCategory"):
             Functor({X: mod.Ty("X")}, {}, cod=mod.Diagram)
 

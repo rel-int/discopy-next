@@ -9,6 +9,15 @@ the natural numbers". This so-called Int-construction first appeared in Joyal,
 Street & Verity :cite:p:`JoyalEtAl96`. It is sometimes called the "geometry of
 interaction" construction, see :cite:t:`Abramsky96`.
 
+An interaction :class:`Net` is a compact diagram of agents, rewritten by an
+interaction :data:`System`, e.g. Lafont's :func:`combinators` or Lamping's
+algorithm for the optimal reduction of lambda terms, :func:`lamping`. Its
+:class:`Execution` is a functor into the ``Int`` of partial functions, i.e.
+the token machine of the geometry of interaction, invariant under reduction:
+the :func:`readback` of the sharing graph of a lambda term, see
+:meth:`Net.sharing`, is its beta normal form whether the net is reduced or
+not.
+
 Summary
 -------
 
@@ -27,7 +36,9 @@ Summary
     Box
     Agent
     Interaction
+    Substitution
     Token
+    Context
     Execution
     Rewriter
     Name
@@ -42,8 +53,16 @@ Summary
         :toctree:
 
         Int
+        boxing
+        kind
+        commute
         combinators
+        lift
+        lamping
+        executions
         invariance
+        level_invariance
+        readback
 
 Example
 -------
@@ -81,8 +100,9 @@ from __future__ import annotations
 from types import FunctionType
 from typing import Callable, Self, Sequence, cast, overload
 from dataclasses import dataclass
-from functools import wraps
-from itertools import combinations
+from functools import partial, wraps
+from itertools import (
+    combinations, combinations_with_replacement, count, product)
 from operator import index
 
 from discopy import (
@@ -102,12 +122,15 @@ from discopy.abc import (
     BalancedCategory, CompactCategory, DaggerCategory,
     DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
+from discopy.drawing import Drawing, Node
+from discopy.drawing.planegraph import Point, between
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
     Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
-    axiom, quotient)
+    Var, axiom, quotient)
 from discopy.cat import assert_iscomposable
+from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as traced
 from discopy.python import finset
 from discopy.utils import (
@@ -245,7 +268,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         try:
             negatives = self.negatives(self.negative)
             return " @ ".join(list(map(str, self.positive)) + [
-                f"-{x}" for x in negatives])  # ty: ignore[not-iterable]
+                f"-{x}" for x in negatives])
         except TypeError:  # e.g. when Ty.natural == int
             return repr(self)
 
@@ -1675,6 +1698,221 @@ class Net(compact.Diagram):
             erasers(net.dom, False) >> net >> erasers(net.cod, True))
             @ erasers(cod, False))
 
+    @classmethod
+    def sharing(cls, term: terms.Term) -> Net:
+        """
+        The sharing graph of a lambda term, i.e. the call-by-name coding of
+        :cite:t:`GonthierEtAl92` in the agents of :func:`lamping`, from a
+        port for each of its free variables, then each of its constants, to
+        its root, on a self-dual wire.
+
+        A term of level ``i`` has its agents at the level ``i``, the
+        argument of an application being one level up, i.e. in a box. An
+        abstraction ``λ`` has the root as principal port, then the body and
+        the variable, with an eraser ``ε`` if the variable does not occur.
+        An application ``@`` has the function as principal port, then the
+        result and the argument. A variable is a croissant, which opens the
+        box that is substituted for it. Each variable free in an argument
+        leaves its box through a bracket, and a fan ``δ`` shares it with
+        its occurrences in the function.
+
+        Parameters:
+            term : The lambda term, made of variables, constants,
+                applications and abstractions.
+
+        Raises:
+            TypeError : When the term has a tuple, a projection or a let.
+
+        Example
+        -------
+        >>> X = terms.Ty("X")
+        >>> f, x = terms.Variable("f", X >> X), terms.Variable("x", X)
+        >>> two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+        >>> net = Net.sharing(two)
+        >>> assert not net.dom and len(net.cod) == 1
+        >>> assert sorted((box.name, box.data) for box in net.boxes
+        ...               if isinstance(box, Agent)) == [
+        ...     ("@", 0), ("@", 1), ("bracket", 0), ("bracket", 0),
+        ...     ("bracket", 1), ("croissant", 0), ("croissant", 1),
+        ...     ("croissant", 2), ("δ", 0), ("λ", 0), ("λ", 0)]
+        >>> assert len(Net.sharing(f(x)).dom) == 2
+        >>> Net.sharing(terms.Tuple(x, x))
+        Traceback (most recent call last):
+         ...
+        TypeError: Expected a variable, a constant, an application or an \
+abstraction, got closed.copydiscard.Tuple instead.
+        """
+        wire = compact.Ty(frobenius.Wire("x"))
+        boxes: list[Agent] = []
+        box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
+        spiders = count()
+
+        def agent(name: str, auxiliary: tuple, level: int | None = None,
+                  principal: int | None = None) -> int:
+            principal = next(spiders) if principal is None else principal
+            boxes.append(
+                Agent(name, wire ** len(auxiliary), wire, data=level))
+            box_wires.append((auxiliary, (principal, )))
+            return principal
+
+        def encode(term: terms.Term, level: int) -> tuple[int, dict]:
+            if isinstance(term, (terms.Variable, terms.Constant)):
+                root = next(spiders)
+                return root, {term: agent("croissant", (root, ), level)}
+            if isinstance(term, terms.Lambda):
+                body, ports = encode(term.body, level)
+                var = ports.pop(term.var) if term.var in ports\
+                    else agent("ε", ())
+                return agent("λ", (body, var), level), ports
+            if not isinstance(term, terms.Application):
+                raise TypeError(messages.NOT_A_LAMBDA_TERM.format(
+                    factory_name(type(term))))
+            function, ports = encode(term.function, level)
+            argument, inner = encode(term.argument, level + 1)
+            root = next(spiders)
+            agent("@", (root, argument), level, function)
+            for var, port in inner.items():
+                port = agent("bracket", (port, ), level)
+                ports[var] = agent("δ", (ports[var], port), level)\
+                    if var in ports else port
+            return root, ports
+        root, ports = encode(term, 0)
+        variables = dict.fromkeys(term.freevars + term.constants)
+        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            wire ** len(variables), wire, tuple(boxes), (
+                tuple(ports[var] for var in variables), tuple(box_wires),
+                (root, )), (wire, ) * next(spiders))
+        return cast(Net, graph.to_diagram())
+
+    @classmethod
+    def abstract(cls, term: terms.Term, levels: dict | None = None) -> Net:
+        """
+        The net of a lambda term for the abstract algorithm, i.e. its
+        :meth:`sharing` graph with no croissant and no bracket: abstractions
+        and applications with no level, and each fan that contracts a
+        variable at the level ``levels`` gives it, ``0`` by default, e.g. the
+        box depth of its binder in a typing in elementary affine logic
+        :cite:p:`CoppolaMartini06`. Under :func:`lamping` it reduces as the
+        abstract algorithm, which is correct when the levels come from such
+        a typing, and :meth:`to_sharing` reads it back.
+
+        Parameters:
+            term : The lambda term.
+            levels : The level of the fans of each bound variable.
+
+        Example
+        -------
+        >>> X = terms.Ty("X")
+        >>> f, x = terms.Variable("f", X >> X), terms.Variable("x", X)
+        >>> two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+        >>> assert sorted((box.name, box.data) for box in Net.abstract(
+        ...     two, {f: 1}).boxes if isinstance(box, Agent)) == [
+        ...     ("@", None), ("@", None), ("δ", 1), ("λ", None), ("λ", None)]
+        """
+        levels = levels or {}
+        wire = compact.Ty(frobenius.Wire("x"))
+        boxes: list[Agent] = []
+        box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
+        spiders = count()
+
+        def agent(name: str, auxiliary: tuple, level: int | None = None,
+                  principal: int | None = None) -> int:
+            principal = next(spiders) if principal is None else principal
+            boxes.append(
+                Agent(name, wire ** len(auxiliary), wire, data=level))
+            box_wires.append((auxiliary, (principal, )))
+            return principal
+
+        def encode(term: terms.Term) -> tuple[int, dict]:
+            if isinstance(term, (terms.Variable, terms.Constant)):
+                root = next(spiders)
+                return root, {term: root}
+            if isinstance(term, terms.Lambda):
+                body, ports = encode(term.body)
+                var = ports.pop(term.var) if term.var in ports\
+                    else agent("ε", ())
+                return agent("λ", (body, var)), ports
+            if not isinstance(term, terms.Application):
+                raise TypeError(messages.NOT_A_LAMBDA_TERM.format(
+                    factory_name(type(term))))
+            (function, ports), (argument, inner) = map(
+                encode, (term.function, term.argument))
+            root = next(spiders)
+            agent("@", (root, argument), principal=function)
+            for var, port in inner.items():
+                ports[var] = agent("δ", (ports[var], port), levels.get(
+                    var, 0)) if var in ports else port
+            return root, ports
+        root, ports = encode(term)
+        variables = dict.fromkeys(term.freevars + term.constants)
+        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            wire ** len(variables), wire, tuple(boxes), (
+                tuple(ports[var] for var in variables), tuple(box_wires),
+                (root, )), (wire, ) * next(spiders))
+        return cast(Net, graph.to_diagram())
+
+    def to_sharing(self) -> Net:
+        """
+        The :meth:`sharing` graph of a net of abstractions, applications,
+        erasers and fans with a level each, e.g. a net from :meth:`abstract`
+        reduced by the abstract algorithm: croissants and brackets added, so
+        that its :meth:`readback` is the term the net computes, see
+        :func:`boxing`.
+
+        Example
+        -------
+        Each of two quantifiers applies the same predicate to the variable
+        it binds. The abstract algorithm shares the predicate's body between
+        them, with a fan on its result, i.e. on a truth value, and one that
+        unshares the variable: no term has that shape, and its sharing graph
+        reads back the beta normal form all the same.
+
+        >>> U = terms.Ty(terms.Unitype())
+        >>> every, some, both, sleeps = (terms.Variable(name, U)
+        ...     for name in ("every", "some", "both", "sleeps"))
+        >>> P, x, y = (terms.Variable(name, U) for name in "Pxy")
+        >>> term = terms.Lambda(P, both(every(terms.Lambda(x, P(x))))(
+        ...     some(terms.Lambda(y, P(y)))))(terms.Lambda(x, sleeps(x)))
+        >>> reduced = Net.abstract(term).reduce(lamping)
+        >>> assert ("δ", 0) in [(box.name, box.data) for box in reduced.boxes
+        ...     if isinstance(box, Agent)]
+        >>> shared = Rewriter(reduced.to_sharing().to_hypergraph())
+        >>> print(shared.readback(*term.freevars))
+        both(every(U(lambda x0: sleeps(x0))))(some(U(lambda x0: sleeps(x0))))
+        """
+        return cast(Net, boxing(self.to_hypergraph()).to_diagram())
+
+    def readback(self, *variables: terms.Variable | terms.Constant,
+                 cod: terms.Ty | None = None,
+                 max_lambdas: int | None = None) -> terms.Term:
+        """
+        The lambda term the net computes, read back through the
+        :func:`Int` construction on partial functions, i.e. the
+        :func:`readback` of its :class:`Execution`: the beta normal form of
+        a term from its :meth:`sharing` graph, with no reduction, and the
+        same once the net is reduced.
+
+        Parameters:
+            variables : Its free variables and constants, one for each port
+                of the domain.
+            cod : The type of the term, untyped if None.
+            max_lambdas : How many abstractions to try at each node at most.
+
+        Example
+        -------
+        >>> X = terms.Ty("X")
+        >>> f, x = terms.Variable("f", X >> X), terms.Variable("x", X)
+        >>> identity = terms.Lambda(x, x)
+        >>> net = Net.sharing(terms.Lambda(f, f)(identity)(x))
+        >>> reduced = net.reduce(lamping)
+        >>> assert net.readback(x, cod=X) == x == reduced.readback(x, cod=X)
+        >>> assert [box.name for box in reduced.boxes if isinstance(
+        ...     box, Agent)] == ["croissant", "bracket", "croissant"]
+        """
+        return readback(
+            Execution()(self).inside, *variables, cod=cod,
+            max_lambdas=max_lambdas)
+
     @axiom
     def strong_confluence(cls, net: Self) -> Equation:
         """
@@ -1743,8 +1981,13 @@ class Net(compact.Diagram):
         """
         The rewrite of the net to its normal form under ``system``, one
         :class:`Interaction` at a time, each of the first agent in an active
-        pair, see :meth:`Interaction.at`. It runs for ever when the net
-        has no normal form.
+        pair, see :meth:`Interaction.at`, or, when no pair meets through
+        permutations alone, of the first whose principal wire winds through
+        cups and caps, see :meth:`Interaction.around`. It runs for ever when
+        the net has no normal form.
+
+        Two upright agents that meet on a cup, or two upside down on a cap,
+        are left: their interaction needs the rotation of an agent.
 
         Parameters:
             system : The interaction system.
@@ -1775,9 +2018,11 @@ class Net(compact.Diagram):
         while True:
             if any(len(layer.boxes) != 1 for layer in result.cod.inside):
                 raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
-            for i in range(len(result.cod)):
+            for at, i in product(
+                    (Interaction.at, Interaction.around),
+                    range(len(result.cod))):
                 try:
-                    result >>= Interaction.at(result.cod, i, system)
+                    result >>= at(result.cod, i, system)
                     break
                 except AxiomError:
                     continue
@@ -1922,6 +2167,295 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
+def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
+    """
+    The sharing graph of a net of abstractions ``λ``, applications ``@``,
+    erasers ``ε`` and fans ``δ`` with a level each, e.g. one that
+    :meth:`Net.abstract` builds and the abstract algorithm reduces, from
+    the hypergraph of the net to that of its sharing graph, whose
+    :func:`readback` is the term the net computes, see
+    :meth:`Net.to_sharing`.
+
+    Levels are those of :meth:`Net.sharing`, by call by name: the argument
+    of an application one box up. A variable gets a croissant at each
+    occurrence and a bracket at each box border on its way to its binder.
+    A fan that shares a value is a let: the value goes one box up, at the
+    level where its uses part, with a croissant and brackets at each use.
+    A fan that unshares a variable inside such a value undoes the chain of
+    the use it leaves by, when its level is that of the let; a let of
+    another level gets a fan of its own there, as the commutation of fans
+    of different levels would have made it.
+
+    Parameters:
+        graph : The hypergraph of the net, from its free variables and
+            constants to its root.
+
+    Raises:
+        ValueError : When the net is not one of a term reduced by the
+            abstract algorithm, e.g. a fan unshares no let around it.
+
+    Example
+    -------
+    >>> U = terms.Ty(terms.Unitype())
+    >>> f, x = terms.Variable("f", U), terms.Variable("x", U)
+    >>> graph = boxing(Net.abstract(terms.Lambda(x, f(x)(x))).to_hypergraph())
+    >>> assert sorted(box.name for box in graph.boxes) == [
+    ...     "@", "@", "bracket", "croissant", "croissant", "croissant",
+    ...     "δ", "λ"]
+    """
+    # pylint: disable=too-many-locals,too-many-statements
+    wire = compact.Ty(frobenius.Wire("x"))
+    nodes, at = [], {}
+    for j, (box, (dom, cod)) in enumerate(zip(graph.boxes, graph.box_wires)):
+        p, aux = (dom[0], cod) if box.is_dagger else (cod[0], dom)
+        nodes.append((box.name, box.data, len(aux)))
+        at.setdefault(p, []).append((j, "p"))
+        for i, s in enumerate(aux):
+            at.setdefault(s, []).append((j, i))
+    for side, wires in (("dom", graph.dom_wires), ("cod", graph.cod_wires)):
+        for i, s in enumerate(wires):
+            at.setdefault(s, []).append((side, i))
+    peer = {}
+    for a, b in at.values():
+        peer[a], peer[b] = b, a
+    n_dom = len(graph.dom_wires)
+
+    def name(j):
+        return nodes[j][0]
+
+    def node(e):
+        return isinstance(e[0], int)
+
+    def common(routes):
+        prefix = routes[0]
+        for route in routes[1:]:
+            k = 0
+            while k < min(len(prefix), len(route)) and prefix[k] == route[k]:
+                k += 1
+            prefix = prefix[:k]
+        return prefix
+
+    binders = [("dom", i) for i in range(n_dom)] + [
+        (j, 1) for j in range(len(nodes)) if name(j) == "λ"]
+    varfans: set[int] = set()
+
+    def mark(producer):
+        j, port = peer[producer]
+        if node((j, port)) and name(j) == "δ" and port == "p":
+            varfans.add(j)
+            mark((j, 0))
+            mark((j, 1))
+    for b in binders:
+        mark(b)
+
+    def is_variable(P):
+        return P[0] == "dom" or (name(P[0]) == "λ" and P[1] == 1)\
+            or (P[0] in varfans and P[1] != "p")
+
+    level: dict = {}
+    lets_of: dict = {}
+    uses: dict = {}
+    occurrences: dict = {}
+    use_leaf: dict = {}
+    context: dict = {("cod", 0): (0, (), ())}
+    todo = [("cod", 0)]
+
+    def is_merge(P):
+        return node(P) and name(P[0]) == "δ" and P[1] == "p"\
+            and P[0] not in varfans and P[0] not in uses
+
+    def lower(j, ctx, lets):
+        if j in level and level[j] <= ctx:
+            return False
+        level[j], lets_of[j] = ctx, lets
+        return True
+
+    def visit(e, ctx, lets, route):
+        context[e] = (ctx, lets, route)
+        todo.append(e)
+    while todo:
+        e = todo.pop()
+        ctx, lets, route = context[e]
+        j, port = P = peer[e]
+        if is_variable(P) or is_merge(P):
+            occurrences[e] = (ctx, lets)
+        elif name(j) == "ε":
+            continue
+        elif name(j) == "δ":
+            use_leaf[e] = ctx
+            uses.setdefault(j, {})[e] = (route, lets)
+            prefix = common([r for r, _ in uses[j].values()])
+            outer = common([ls for _, ls in uses[j].values()])
+            if lower(j, sum(step[-1] for step in prefix), outer):
+                visit((j, "p"), level[j] + 1, outer + (j, ),
+                      prefix + (("let", j, 1), ))
+        elif name(j) == "λ" and port == "p":
+            if lower(j, ctx, lets):
+                visit((j, 0), ctx, lets, route)
+        elif name(j) == "@" and port == 0:
+            if lower(j, ctx, lets):
+                visit((j, "p"), ctx, lets, route + (("@", j, 0), ))
+                visit((j, 1), ctx + 1, lets, route + (("@", j, 1), ))
+        else:
+            raise ValueError(messages.NOT_ABSTRACT.format(name(j), port))
+
+    boxes: list[Agent] = []
+    links: list[tuple] = []
+
+    def agent(kind_: str, arity: int, data) -> int:
+        boxes.append(Agent(kind_, wire ** arity, wire, data=data))
+        return len(boxes) - 1
+    merges = {j for j in range(len(nodes)) if name(j) == "δ"
+              and j not in varfans and j not in uses}
+    index = {j: agent(name(j), nodes[j][2], level.get(j))
+             for j in range(len(nodes))
+             if j not in merges and j not in varfans}
+
+    def end(e):
+        return (index[e[0]], e[1]) if node(e) else e
+
+    def climb(here, high, low, croissant):
+        if high < low:
+            raise ValueError(messages.NOT_ABSTRACT.format("variable", high))
+        if croissant:
+            k = agent("croissant", 1, high)
+            links.append((here, (k, 0)))
+            here = (k, "p")
+        for i in range(high - 1, low - 1, -1):
+            k = agent("bracket", 1, i)
+            links.append((here, (k, 0)))
+            here = (k, "p")
+        return here
+
+    def binder_lets(P):
+        while P[0] in varfans:
+            P = peer[P[0], "p"]
+        return () if P[0] == "dom" else lets_of[P[0]]
+
+    def undo(here, let, i):
+        use = peer[let, i]
+        m, c = level[let], use_leaf[use]
+        for k in range(m, c):
+            b = agent("bracket", 1, k)
+            links.append((here, (b, "p")))
+            here = (b, 0)
+        b = agent("croissant", 1, c)
+        links.append((here, (b, "p")))
+        return (b, 0), c, context[use][1]
+
+    pending: dict = {}
+
+    def resolve(here, occ, lets, P):
+        if is_merge(P):
+            if not any(nodes[let][1] == nodes[P[0]][1] for let in lets):
+                raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
+            inner, partner = lets[-1], nodes[lets[-1]][1] == nodes[P[0]][1]
+        else:
+            inner = next((let for let in reversed(lets)
+                          if let not in binder_lets(P)), None)
+            if inner is None:
+                pending.setdefault(P, []).append(("leaf", here, occ))
+                return
+            partner = False
+        m = level[inner]
+        fan = agent("δ", 2, m)
+        links.append((here, (fan, "p")))
+        for i in (0, 1):
+            tail, use, outer = undo((fan, i), inner, i)
+            resolve(tail, use + occ - m - 1, outer,
+                    peer[P[0], i] if partner else P)
+    for e, (ctx, lets) in occurrences.items():
+        resolve(end(e), ctx, lets, peer[e])
+
+    def tree(P):
+        c = peer[P]
+        if node(c) and c[0] in varfans and c[1] == "p":
+            subs = [tree((c[0], 0)), tree((c[0], 1))]
+            return ("fan", subs, min(
+                (x[-1] for x in subs if x[-1] is not None), default=None))
+        leaves = pending.get(P)
+        if not leaves:
+            return ("plain", c, None)
+        while len(leaves) > 1:
+            a, b = leaves.pop(), leaves.pop()
+            leaves.append(("fan", [a, b], min(a[-1], b[-1])))
+        return leaves[0]
+
+    def emit(P, sub, low):
+        if sub[0] == "plain":
+            links.append((end(sub[1]), P))
+            return
+        if sub[0] == "leaf":
+            here = climb(sub[1], sub[2], low, True)
+        else:
+            high = low if sub[2] is None else sub[2]
+            fan = agent("δ", 2, high)
+            for i, s in enumerate(sub[1]):
+                emit((fan, i), s, high)
+            here = climb((fan, "p"), high, low, False)
+        links.append((here, P))
+    for P in binders:
+        low = 0 if P[0] == "dom" else level.get(P[0])
+        if low is None:
+            raise ValueError(messages.NOT_ABSTRACT.format("λ", "p"))
+        emit(end(P), tree(P), low)
+    for j, us in uses.items():
+        for use in us:
+            here = climb(end(use), use_leaf[use], level[j], True)
+            links.append((here, end(peer[use])))
+    done = set(occurrences) | set(use_leaf) | set(binders)
+    done |= {(j, port) for j in varfans | merges for port in ("p", 0, 1)}
+    done |= {peer[e] for e in list(done)}
+    seen = set()
+    for a, b in peer.items():
+        if a in done or (b, a) in seen:
+            continue
+        seen.add((a, b))
+        links.append((end(a), end(b)))
+    wires = {}
+    for spider, (a, b) in enumerate(links):
+        wires[a] = wires[b] = spider
+    return hypergraph.Hypergraph[Net](
+        wire ** n_dom, wire ** len(graph.cod_wires), tuple(boxes), (
+            tuple(wires["dom", i] for i in range(n_dom)),
+            tuple((tuple(wires[k, i] for i in range(len(box.dom))),
+                   (wires[k, "p"], )) for k, box in enumerate(boxes)),
+            tuple(wires["cod", i] for i in range(len(graph.cod_wires)))),
+        (wire, ) * len(links))
+
+
+def kind(agent: Agent) -> tuple:
+    """
+    The kind of an agent, i.e. what it annihilates with and the stack its
+    :class:`Token` goes on: its name and its data, an application ``@``
+    being of the kind of an abstraction ``λ``.
+
+    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> assert kind(Agent("@", x @ x, x, data=1)) == ("λ", 1)\\
+    ...     == kind(Agent("λ", x @ x, x, data=1))
+    >>> assert kind(Agent("δ", x @ x, x)) == ("δ", None)
+    """
+    return "λ" if agent.name == "@" else agent.name, agent.data
+
+
+def commute(alpha: Agent, beta: Agent) -> Net:
+    """
+    The net where two agents with the same principal port have crossed: a
+    copy of each on every auxiliary port of the other, from the auxiliary
+    ports of ``alpha`` to those of ``beta``.
+
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    >>> assert commute(gamma, epsilon) == epsilon[::-1] @ epsilon[::-1]
+    >>> assert commute(epsilon, gamma) == epsilon @ epsilon
+    """
+    m, n = len(alpha.dom), len(beta.dom)
+    return Net.id().tensor(*m * [beta.dagger()])\
+        >> Net.permutation(
+            [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
+        >> Net.id().tensor(*n * [alpha])
+
+
 def combinators(alpha: Agent, beta: Agent) -> Net | None:
     """
     The symmetric interaction combinators :cite:p:`Lafont97`, an
@@ -1962,11 +2496,108 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
         return None
     if (alpha.name, alpha.data) == (beta.name, beta.data):
         return Net.id(alpha.dom)
-    m, n = len(alpha.dom), len(beta.dom)
-    return Net.id().tensor(*m * [beta.dagger()])\
-        >> Net.permutation(
-            [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
-        >> Net.id().tensor(*n * [alpha])
+    return commute(alpha, beta)
+
+
+LEVELS = {"λ": 0, "@": 0, "δ": 0, "croissant": -1, "bracket": 1}
+"""
+The agents of :func:`lamping` that carry a level as ``data``, each with what
+it adds to the level of an agent above its own that crosses it, see
+:func:`lift`: a croissant opens a box and a bracket closes one over it.
+"""
+
+
+def lift(agent: Agent, other: Agent) -> Agent:
+    """
+    The ``agent`` once it has crossed ``other``: one level down if it was
+    above a croissant, one level up if it was above a bracket, see
+    :data:`LEVELS`, and itself otherwise.
+
+    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> fan = Agent("δ", x @ x, x, data=2)
+    >>> croissant, bracket = (
+    ...     Agent(name, x, x, data=1) for name in ("croissant", "bracket"))
+    >>> assert lift(fan, croissant).data == 1 and lift(fan, bracket).data == 3
+    >>> assert lift(croissant, fan) == croissant == lift(croissant, bracket)
+    """
+    shift = LEVELS.get(other.name, 0)
+    if not shift or None in (agent.data, other.data)\
+            or agent.data <= other.data:
+        return agent
+    return agent.rebuild(data=agent.data + shift)
+
+
+def lamping(alpha: Agent, beta: Agent) -> Net | None:
+    """
+    Lamping's algorithm for optimal reduction :cite:p:`Lamping90` as
+    :cite:t:`GonthierEtAl92` present it, an interaction :data:`System`: the
+    abstraction ``λ`` and the application ``@`` of the lambda calculus, the
+    fan ``δ`` that shares a variable, the croissant that opens a box and the
+    bracket that closes one, each with its level as ``data``, i.e. the
+    number of boxes it is in, and the eraser ``ε``.
+
+    Two agents of the same :func:`kind` annihilate, e.g. an abstraction and
+    an application of the same level, which is the beta rule, or two fans.
+    Two of different levels :func:`commute`, the lower one changing the
+    level of the other as :func:`lift` says. Two of the same level and of
+    different kinds do not interact: they never meet in the net of a term,
+    see :meth:`Net.sharing`.
+
+    An agent with no level, i.e. ``None``, commutes with every agent of
+    another kind and changes no level. Without croissants and brackets the
+    levels never change, and this is the abstract algorithm with a fan for
+    each level, as for the terms typed in elementary affine logic
+    :cite:p:`Asperti98,CoppolaMartini06`, whose levels are fixed by their
+    types.
+
+    Example
+    -------
+    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
+    >>> fan = Agent("δ", x @ x, x, data=1)
+    >>> croissant, bracket = (
+    ...     Agent(name, x, x, data=0) for name in ("croissant", "bracket"))
+    >>> assert lamping(lam, app) == Net.id(x @ x) == lamping(fan, fan)
+    >>> assert lamping(lam, croissant) is None
+    >>> assert lamping(croissant, fan) == commute(
+    ...     croissant, Agent("δ", x @ x, x, data=0))
+    >>> assert lamping(fan, bracket) == commute(
+    ...     Agent("δ", x @ x, x, data=2), bracket)
+
+    On fans and erasers it is the :func:`combinators` with labelled
+    duplicators:
+
+    >>> other, epsilon = Agent("δ", x @ x, x, data=0), Agent("ε", x ** 0, x)
+    >>> assert all(lamping(a, b) == combinators(a, b)
+    ...            for a in (fan, other, epsilon)
+    ...            for b in (fan, other, epsilon))
+    """
+    if {alpha.name, beta.name} - {"ε", *LEVELS}:
+        return None
+    if kind(alpha) == kind(beta):
+        return Net.id(alpha.dom)
+    if alpha.data is not None and alpha.data == beta.data:
+        return None
+    return commute(lift(alpha, beta), lift(beta, alpha))
+
+
+def executions(alpha: Agent, beta: Agent, system: System, token: Token
+               ) -> Equation[tuple]:
+    """
+    The :class:`Execution` of the active pair of ``alpha`` and ``beta`` and
+    that of the net a ``system`` rewrites it to, on a ``token`` entering
+    each of their ports: the two are equal when the rule keeps the
+    execution invariant.
+
+    >>> A = compact.Ty("A")
+    >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+    >>> assert executions(gamma, delta, combinators, Token())
+    """
+    F = Execution()
+    sides = F(alpha >> beta.dagger()), F(system(alpha, beta))
+    return Equation(*(tuple(
+        side.inside(token, entry) for entry in range(len(side.inside.dom)))
+        for side in sides))
 
 
 def invariance(left: str, right: str, data=None) -> Axiom:
@@ -1989,11 +2620,37 @@ def invariance(left: str, right: str, data=None) -> Axiom:
             ) -> Equation[tuple]:
         """ The execution is invariant under a rule of the combinators. """
         # pylint: disable=unused-argument  # the same law on every class
-        F = Execution()
-        sides = F(alpha >> beta.dagger()), F(combinators(alpha, beta))
-        return Equation(*(tuple(
-            side.inside(token, entry) for entry in range(len(side.inside.dom)))
-            for side in sides))
+        return executions(alpha, beta, combinators, token)
+    return law
+
+
+def level_invariance(left: str, right: str) -> Axiom:
+    """
+    The context semantics of :cite:t:`GonthierEtAl92` on the rule of an
+    active pair of :func:`lamping`, named ``left`` and ``right``, of any two
+    levels: the :class:`Execution` of the pair and of the net it reduces to
+    send every :class:`Context` the same way. Two agents that do not
+    interact have no rule to check.
+
+    >>> law = level_invariance("croissant", "δ").bind(Context)
+    >>> assert law(Context(levels=[[("δ", 1)]]), Nat(0), Nat(1))
+    """
+    A = compact.Ty("A")
+    arity = {"ε": 0, "croissant": 1, "bracket": 1}
+
+    @axiom
+    def law[I: Nat, J: Nat](
+            cls, token: Self,  # ty: ignore[invalid-type-form]
+            i: Var[Nat, I], j: Var[Nat, J]) -> Equation[tuple]:
+        """ The execution is invariant under a rule of Lamping's. """
+        # pylint: disable=unused-argument  # the same law on every class
+        alpha, beta = (
+            Agent(name, A ** arity.get(name, 2), A,
+                  data=None if name == "ε" else index(level))
+            for name, level in ((left, i), (right, j)))
+        if lamping(alpha, beta) is None:
+            return Equation((), ())
+        return executions(alpha, beta, lamping, token)
     return law
 
 
@@ -2064,6 +2721,123 @@ class Token(Testable):
     invariance_delta_labels = invariance("δ", "δ", data=1)
 
 
+@dataclass(eq=True)
+class Context(Token):
+    """
+    The context of :cite:t:`GonthierEtAl92`, i.e. the :class:`Token` of the
+    execution of a sharing graph, see :func:`lamping`: a bus of wires, one
+    for each level, on top of the stacks of a token, which the agents with
+    no level keep using.
+
+    A level is a stack of marks, its top last, and every level beyond the
+    last is empty. An agent of level ``i`` acts on the level ``i``. An
+    abstraction, an application or a fan pushes and pops the mark of its
+    :func:`kind` and of a port, e.g. ``("δ", 1)``. A croissant adds an empty
+    level below the level ``i``, raising those above, and removes it if it
+    is empty. A bracket packs the levels ``i`` and ``i + 1`` into one mark
+    on the level ``i``, the pair of them, lowering those above, and unpacks
+    it if it is alone on its level.
+
+    Parameters:
+        stacks : The stacks of the agents with no level, by :func:`kind`.
+        levels : The stack of each level.
+
+    Example
+    -------
+    >>> context = Context(levels=[[("λ", 0)], [("δ", 1)]])
+    >>> assert context == eval(repr(context))
+    >>> assert context.pop(("δ", 1)) == (1, Context(levels=[[("λ", 0)]]))
+    >>> assert context.pop(("δ", 0)) is None is context.pop(("croissant", 0))
+    >>> opened = context.push(("croissant", 0), 0)
+    >>> assert opened == Context(levels=[[], [("λ", 0)], [("δ", 1)]])
+    >>> assert opened.pop(("croissant", 0)) == (0, context)
+    >>> closed = context.push(("bracket", 0), 0)
+    >>> assert closed == Context(levels=[[((("λ", 0), ), (("δ", 1), ))]])
+    >>> assert closed.pop(("bracket", 0)) == (0, context)
+    >>> assert context.push(("γ", None), 1).stacks == {("γ", None): (1, )}
+
+    Its laws are the invariance of the :class:`Execution` under each rule
+    of :func:`lamping`, see :func:`level_invariance`, e.g. an abstraction
+    under a bracket of a lower level:
+
+    >>> assert Context.invariance_lambda_bracket(closed, Nat(1), Nat(0))
+    """
+    levels: tuple
+
+    def __init__(self, stacks: dict | None = None, levels: Sequence = ()):
+        super().__init__(stacks)
+        levels = tuple(map(tuple, levels))
+        while levels and not levels[-1]:
+            levels = levels[:-1]
+        self.levels = levels
+
+    def level(self, i: int) -> tuple:
+        """ The stack of the level ``i``, empty beyond the last. """
+        return self.levels[i] if i < len(self.levels) else ()
+
+    def splice(self, i: int, width: int, *levels: tuple) -> Context:
+        """ The context with ``width`` levels from ``i`` on replaced. """
+        padded = self.levels + (i + width - len(self.levels)) * ((), )
+        return type(self)(
+            self.stacks, padded[:i] + levels + padded[i + width:])
+
+    def push(self, key: tuple, port: int) -> Context:
+        """ The context once it entered an auxiliary ``port`` of an agent
+        of the :func:`kind` ``key``. """
+        name, i = key
+        if not isinstance(i, int):
+            return type(self)(super().push(key, port).stacks, self.levels)
+        if name == "croissant":
+            return self.splice(i, 0, ())
+        if name == "bracket":
+            return self.splice(i, 2, ((self.level(i), self.level(i + 1)), ))
+        return self.splice(i, 1, self.level(i) + ((name, port), ))
+
+    def pop(self, key: tuple) -> tuple[int, Context] | None:
+        """ The auxiliary port a context exits through when it entered the
+        principal port of an agent of the :func:`kind` ``key``, and the
+        context it exits with, or ``None`` when it stops there. """
+        name, i = key
+        if not isinstance(i, int):
+            popped = super().pop(key)
+            return popped and (
+                popped[0], type(self)(popped[1].stacks, self.levels))
+        stack = self.level(i)
+        if name == "croissant":
+            return None if stack else (0, self.splice(i, 1))
+        if name == "bracket":
+            packed = len(stack) == 1 and not isinstance(stack[0][0], str)
+            return (0, self.splice(i, 1, *stack[0])) if packed else None
+        if not stack or stack[-1][0] != name:
+            return None
+        return stack[-1][1], self.splice(i, 1, stack[:-1])
+
+    @classmethod
+    def strategy(cls, keys: tuple = (
+            ("γ", None), ("δ", None)), width: int = 2, depth: int = 5):
+        """
+        Generate the contexts of Lamping's algorithm: a token of the
+        ``keys``, and at most ``depth`` levels, each a short stack of marks
+        of abstractions and of fans, or a pair of them on its own.
+        """
+        from hypothesis import strategies as st
+        mark = st.tuples(st.sampled_from("λδ"), st.integers(0, width - 1))
+        stack = st.lists(mark, max_size=2).map(tuple)
+        level = st.one_of(stack, st.tuples(st.tuples(stack, stack)))
+        return st.builds(
+            lambda token, levels: cls(token.stacks, levels),
+            super().strategy(keys, width), st.lists(level, max_size=depth))
+
+
+for kinds, labels in (
+        zip(*active) for active in combinations_with_replacement({
+            "λ": "lambda", "@": "application", "δ": "fan",
+            "croissant": "croissant", "bracket": "bracket",
+            "ε": "eraser"}.items(), 2)):
+    setattr(Context, "invariance_{}_{}".format(*labels),
+            level_invariance(*kinds))
+
+
 class Execution(compact.Functor):
     """
     Lafont's execution :cite:p:`Lafont97`, i.e. the token machine of
@@ -2132,7 +2906,7 @@ class Execution(compact.Functor):
         >>> assert F(gamma.r).inside(Token(), 1).value == Token({
         ...     ("γ", None): (0, )})
         """
-        n, m, key = len(box.dom), len(box.cod), (box.name, box.data)
+        n, m, key = len(box.dom), len(box.cod), kind(box)
         ports = [("dom", i) for i in range(n)]\
             + [("cod", m - 1 - j) for j in range(m)]
         principal = ("dom", 0) if box.is_dagger else ("cod", 0)
@@ -2175,6 +2949,10 @@ class Rewriter(hypergraph.Rewriter):
     first. Two upright agents of dual types, e.g. ``A`` and ``A.r``, are
     the second one rotated, ``alpha >> beta.r``.
 
+    The rewriter keeps the hypergraph it started from, its ``graph``, and
+    the ``history`` of its steps, each the arguments of :meth:`step`, so that
+    :meth:`to_rewrite` replays them as a :class:`~discopy.rewrite.Rewrite`.
+
     Parameters:
         graph : The hypergraph of a net, see :meth:`Net.to_hypergraph`.
 
@@ -2186,7 +2964,13 @@ class Rewriter(hypergraph.Rewriter):
     >>> assert rewriter.interact(combinators) == 1
     >>> assert rewriter.to_hypergraph()\\
     ...     == combinators(gamma, delta).to_hypergraph()
+    >>> assert len(rewriter.history) == 1
     """
+    def __init__(self, graph: hypergraph.Hypergraph):
+        super().__init__(graph)
+        self.graph = graph
+        self.history: list[tuple[int, tuple[int, int], hypergraph.Rule]] = []
+
     def principal(self, j: int) -> int | None:
         """ The spider of the principal port of box ``j``, if an agent. """
         box = self.boxes[j]
@@ -2269,6 +3053,7 @@ class Rewriter(hypergraph.Rewriter):
                     self.auxiliary(self.boxes[j], self.box_wires[j])):
                 spiders[pattern] = image
         new = self.substitute(left, right, (tuple(spiders), pair))
+        self.history.append((spider, pair, rule))
         return [self.find(image) for image in spiders] + [
             spider for j in new if (spider := self.principal(j)) is not None]
 
@@ -2294,6 +3079,284 @@ class Rewriter(hypergraph.Rewriter):
             todo += self.step(spider, *redex)
             steps += 1
         return steps
+
+    def execute(self, token: Token, entry: int = 0,
+                max_steps: int | None = None) -> Tagged | Token | None:
+        """
+        The :class:`Execution` of the net as it stands, computed by walking
+        the ``token`` along its wires from the port it enters to the one it
+        exits, with no functor and no trace: it pushes the port it enters
+        an agent through and pops the one it exits through.
+
+        Parameters:
+            token : The token, e.g. a :class:`Context`.
+            entry : The port it enters: those of the domain, then those of
+                the codomain from the last, as for the :func:`Int` of the
+                partial functions.
+            max_steps : How many agents to cross at most, unbounded if None.
+
+        Returns the token tagged by the port it exits, those of the
+        codomain then those of the domain from the last, the token alone if
+        the net has one port, or ``None`` if it stops inside.
+
+        Raises:
+            RuntimeError : If the token meets more than ``max_steps`` agents.
+
+        Example
+        -------
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
+        >>> rewriter = Rewriter((lam >> app[::-1]).to_hypergraph())
+        >>> F, token = Execution(), Context(levels=[[("δ", 1)]])
+        >>> before = [rewriter.execute(token, i) for i in range(4)]
+        >>> assert before == [Tagged(token, i) for i in range(4)] == [
+        ...     F(lam >> app[::-1]).inside(token, i) for i in range(4)]
+        >>> assert rewriter.interact(lamping) == 1
+        >>> assert before == [rewriter.execute(token, i) for i in range(4)]
+        >>> assert Rewriter(lam.to_hypergraph()).execute(token, 2) is None
+        """
+        n, m = len(self.dom_wires), len(self.cod_wires)
+        side, i = (0, entry) if entry < n else (1, n + m - 1 - entry)
+        end = (None, side, i)
+        spider = (self.dom_wires, self.cod_wires)[side][i]
+        for step in count():
+            j, side, i = end = self.across(spider, end)
+            if j is None:
+                return token if n + m == 1\
+                    else Tagged(token, i if side else n + m - 1 - i)
+            if step == max_steps:
+                raise RuntimeError(f"Exceeded {max_steps} execution steps.")
+            auxiliary = int(bool(self.boxes[j].is_dagger))
+            if side == auxiliary:
+                token = token.push(kind(self.boxes[j]), i)
+                end = (j, 1 - auxiliary, 0)
+            else:
+                popped = token.pop(kind(self.boxes[j]))
+                if popped is None or not 0 <= popped[0] < len(
+                        self.box_wires[j][auxiliary]):
+                    return None
+                token, end = popped[1], (j, auxiliary, popped[0])
+            spider = self.box_wires[j][end[1]][end[2]]
+
+    def across(self, spider: int, end: tuple) -> tuple:
+        """
+        The other end of the wire of a ``spider`` from one ``end``, each a
+        box, a side and a position, the box ``None`` on the boundary.
+
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> rewriter = Rewriter(Agent("λ", x @ x, x).to_hypergraph())
+        >>> assert rewriter.across(0, (None, 0, 0)) == (0, 0, 0)
+        """
+        ends = [(None, side, i)
+                for side, wires in enumerate((self.dom_wires, self.cod_wires))
+                for i, other in enumerate(wires) if other == spider]
+        ends += self.incidence[spider]
+        ends.remove(end)
+        other, = ends
+        return other
+
+    def readback(self, *variables: terms.Variable | terms.Constant,
+                 cod: terms.Ty | None = None,
+                 max_steps: int | None = None,
+                 max_lambdas: int | None = None) -> terms.Term:
+        """
+        The lambda term the net computes as it stands, i.e. the
+        :func:`readback` of :meth:`execute`.
+
+        Parameters:
+            variables : Its free variables and constants, one for each port
+                of the domain.
+            cod : The type of the term, untyped if None.
+            max_steps : How many agents a token crosses at most.
+            max_lambdas : How many abstractions to try at each node at most.
+
+        Example
+        -------
+        >>> U = terms.Ty(terms.Unitype())
+        >>> f, x = terms.Variable("f", U), terms.Variable("x", U)
+        >>> two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+        >>> rewriter = Rewriter(Net.sharing(two(two)).to_hypergraph())
+        >>> before = rewriter.readback()
+        >>> assert rewriter.interact(lamping) == 77
+        >>> assert before == rewriter.readback()
+        >>> assert before.alpha_eq(terms.Lambda(
+        ...     f, terms.Lambda(x, f(f(f(f(x)))))))
+        """
+        return readback(
+            partial(self.execute, max_steps=max_steps), *variables, cod=cod,
+            max_lambdas=max_lambdas)
+
+    def to_rewrite(self) -> rewrite.Rewrite:
+        """
+        The rewrite of the net so far: its :attr:`history` replayed from its
+        first :attr:`graph`, each step a :class:`Substitution` from the
+        diagram of the hypergraph before to that of the hypergraph after,
+        see :meth:`~discopy.hypergraph.Hypergraph.to_diagram`, which keeps
+        the agents that the step does not touch.
+
+        Example
+        -------
+        The identity applied to the identity applied to a constant ``c``,
+        reduced by the rule of the linear lambda calculus, where an
+        abstraction ``λ`` meets an application ``@``, its body becomes the
+        result and its variable the argument: each of its two interactions
+        is a step that :meth:`~discopy.rewrite.Rewrite.to_gif` plays.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> def beta(alpha, beta):
+        ...     if {alpha.name, beta.name} == {"λ", "@"}:
+        ...         return Net.id(alpha.dom)
+        >>> identity = Net.caps(x, x) >> lam
+        >>> def apply(f, a): return (f >> app[::-1]) @ a >> x @ Net.cups(x, x)
+        >>> rewriter = Rewriter(apply(identity, apply(identity, c))
+        ...     .to_hypergraph())
+        >>> assert rewriter.interact(beta) == 2
+        >>> reduction = rewriter.to_rewrite()
+        >>> for layer in reduction.inside: print(layer)
+        Substitution(λ, @[::-1])
+        Substitution(λ, @[::-1])
+        >>> assert reduction.cod == c
+        >>> assert reduction.cod.to_hypergraph() == rewriter.to_hypergraph()
+        >>> _ = reduction.to_gif(tween=8, timestep=60, loop=True,
+        ...     doctest="docs/_static/int/rewriter-reduction.gif")
+
+        .. image:: /_static/int/rewriter-reduction.gif
+            :align: center
+        """
+        replay = type(self)(self.graph)
+        net = cast(Net, self.graph.to_diagram())
+        result = net.Rewrite.id(net)
+        for spider, pair, rule in self.history:
+            before = [j for j, box in enumerate(replay.boxes)
+                      if box is not None]
+            replay.step(spider, pair, rule)
+            after = [j for j, box in enumerate(replay.boxes)
+                     if box is not None]
+            cod = cast(Net, replay.to_hypergraph().to_diagram())
+            agents = [[j for j, box in enumerate(diagram.boxes)
+                       if isinstance(box, Agent)]
+                      for diagram in (result.cod, cod)]
+            result >>= Substitution(result.cod, cod, tuple(
+                (agents[0][before.index(j)], agents[1][after.index(j)])
+                for j in before if j in after))
+        return result
+
+
+def readback(
+        inside: Callable, *variables: terms.Variable | terms.Constant,
+        cod: terms.Ty | None = None,
+        max_lambdas: int | None = None) -> terms.Term:
+    """
+    The lambda term that a sharing graph computes, i.e. its Böhm tree, read
+    back from its execution alone, see :cite:t:`Mairson02`: the partial
+    function ``inside`` of its :class:`Execution`, the token machine of the
+    geometry of interaction, or :meth:`Rewriter.execute`. The execution is
+    invariant under :func:`lamping`, hence so is the term: it is the beta
+    normal form of the term the net is the :meth:`Net.sharing` of, however
+    far the net is reduced.
+
+    A :class:`Context` enters the root with ``n`` marks ``("λ", 0)`` on its
+    last level, one for each abstraction it goes under, for the least ``n``
+    that lets it through. It exits where the head variable is bound. Its
+    last level counts the arguments of the head variable, and the one
+    before spells out its binder: a mark ``("λ", 1)`` under one ``("λ", 0)``
+    for each abstraction above it in the node the levels below are the
+    address of, or no ``("λ", 1)`` at the port of a free variable. The
+    argument ``j`` is read by entering where the context exited, with
+    ``("λ", 1)`` under ``j`` marks ``("λ", 0)`` in place of the count.
+
+    Parameters:
+        inside : The execution, from a context and the port it enters to
+            the context tagged by the port it exits.
+        variables : The free variables and the constants of the term, one
+            for each port of the domain.
+        cod : The type of the term, untyped if None, i.e. on the
+            :class:`~discopy.closed.copydiscard.Unitype`.
+        max_lambdas : How many abstractions to try at each node at most,
+            unbounded if None.
+
+    Raises:
+        ValueError : If no context gets through ``max_lambdas`` abstractions.
+
+    Example
+    -------
+    The successor of the Church numeral one is two, read back from the
+    typed net with no reduction:
+
+    >>> X = terms.Ty("X")
+    >>> N = (X >> X) >> (X >> X)
+    >>> n = terms.Variable("n", N)
+    >>> f, x = terms.Variable("f", X >> X), terms.Variable("x", X)
+    >>> one = terms.Lambda(f, terms.Lambda(x, f(x)))
+    >>> successor = terms.Lambda(n, terms.Lambda(f, terms.Lambda(
+    ...     x, f(n(f)(x)))))
+    >>> net = Net.sharing(successor(one))
+    >>> two = readback(Execution()(net).inside, cod=N)
+    >>> print(two)
+    Ty()(lambda: (X >> X)(lambda x0: X(lambda x1: x0(x0(x1)))))
+    >>> assert two.alpha_eq(successor(one).normal_form())
+
+    A free variable or a constant is a port of the domain:
+
+    >>> g = (X >> X)("g")
+    >>> print(readback(Execution()(Net.sharing(one(g))).inside, g, cod=X >> X))
+    Ty()(lambda: X(lambda x0: g(x0)))
+    >>> readback(Execution()(Agent("ε", compact.Ty(), net.cod)).inside,
+    ...          max_lambdas=3)
+    Traceback (most recent call last):
+     ...
+    ValueError: No head variable under 3 abstractions.
+
+    Note
+    ----
+    It runs for ever on the net of a term with no normal form.
+    """
+    cod = terms.Ty(terms.Unitype()) if cod is None else cod
+    zero, one, n_ports = ("λ", 0), ("λ", 1), len(variables)
+
+    def execute(port: int, levels: tuple) -> tuple[int, tuple] | None:
+        out = inside(Context(levels=levels), port - 1 if port else n_ports)
+        if out is None:
+            return None
+        token, tag = (out.value, out.tag) if isinstance(out, Tagged)\
+            else (out, 0)
+        return 1 + n_ports - tag if tag else 0, token.levels
+
+    def read(port: int, address: tuple, cod: terms.Ty, scope: dict
+             ) -> terms.Term:
+        widths = count() if max_lambdas is None else range(max_lambdas + 1)
+        found = next((
+            (n, out) for n in widths if (out := execute(
+                port, address + (n * (zero, ), ))) is not None), None)
+        if found is None:
+            raise ValueError(messages.NO_HEAD_VARIABLE.format(max_lambdas))
+        n, (port_out, levels) = found
+        bound: list[terms.Variable] = []
+        for _ in range(n):
+            bound.append(terms.Variable.fresh(
+                f"x{len(scope) + len(bound)}", cod.exponent, *variables))
+            cod = cod.base
+        scope = scope | {
+            (port, address, i): var for i, var in enumerate(bound)}
+        p = max((i for i, level in enumerate(levels)
+                 if set(level) - {zero}), default=0)
+        binder, arguments = (levels + ((), (), ))[p:p + 2]
+        i = next((i for i, mark in enumerate(reversed(binder))
+                  if mark != zero), len(binder))
+        term = scope[port_out, levels[:p], i] if binder[-i - 1:][:1] == (
+            one, ) else variables[port_out - 1]
+        typ = term.cod
+        for j, _ in enumerate(arguments):
+            term = term(read(port_out, levels[:p] + (
+                binder, (one, ) + j * (zero, )), typ.exponent, scope))
+            typ = typ.base
+        for var in reversed(bound):
+            term = terms.Lambda(var, term)
+        return term
+    return read(0, (), cod, {})
 
 
 class Name:
@@ -2925,8 +3988,204 @@ class Interaction[category](rewrite.Step):
                 step = cls(alpha, below.dagger(), system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
-                    diagram[:i], diagram[i + 2:], wires[:port],
-                    wires[port + len(alpha.dom):])
+                    left=wires[:port], right=wires[port + len(alpha.dom):]
+                ).whisker(left=diagram[:i], right=diagram[i + 2:])
             else:
                 break
         raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))
+
+    @classmethod
+    def around(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
+        """
+        The rewrite of a net that lays it out again with agent ``i`` right
+        above the upside-down agent at its principal port, however the wire
+        between them winds through cups, caps and permutations, then makes
+        them interact, see :meth:`at`.
+
+        The first step is a :class:`Substitution` that keeps every agent,
+        i.e. an isotopy: the two nets have the same
+        :meth:`~discopy.compact.Diagram.to_hypergraph`.
+
+        Parameters:
+            net : The net to rewrite.
+            i : The index of an agent with its principal port as output.
+            system : The system that rewrites the pair.
+
+        Raises:
+            AxiomError : When the principal port of agent ``i`` meets no
+                principal port of an upside-down agent, or ``system`` does
+                not rewrite the pair.
+
+        Example
+        -------
+        The application of ``λf. f c`` to ``λy. y``, after its first
+        interaction: the abstraction left meets its application round a
+        cup and a cap.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> def beta(alpha, beta):
+        ...     if {alpha.name, beta.name} == {"λ", "@"}:
+        ...         return Net.id(alpha.dom)
+        >>> net = (Net.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
+        ...     >> x @ Net.cups(x, x) @ x >> x @ x @ Net.caps(x, x)
+        ...     >> x @ x @ lam >> x @ Net.cups(x, x))
+        >>> Interaction.at(net, 5, beta)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Agent λ at layer 5 is in no active pair.
+        >>> for layer in Interaction.around(net, 5, beta).inside:
+        ...     print(*layer.steps)
+        Substitution()
+        Interaction(λ, @)
+        >>> assert Interaction.around(net, 5, beta).cod.to_hypergraph()\\
+        ...     == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+        """
+        alpha = net.boxes[i]
+        agents = [j for j, box in enumerate(net.boxes)
+                  if isinstance(box, Agent)]
+        rewriter = Rewriter(net.to_hypergraph())
+        spider = rewriter.principal(agents.index(i)) if isinstance(
+            alpha, Agent) and not alpha.is_upside_down else None
+        pair = None if spider is None else rewriter.active(spider)
+        if spider is None or pair is None\
+                or not rewriter.boxes[pair[1]].is_dagger:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(alpha, i))
+        below = rewriter.boxes[pair[1]]
+        joined = Box(f"{cls.__name__}({alpha}, {below.dagger()})",
+                     alpha.dom, below.cod)
+        before = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        rewriter.step(spider, pair, (
+            (alpha >> below).to_hypergraph(), joined.to_hypergraph()))
+        after = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        laid = rewriter.to_hypergraph().to_diagram().to_staircases()
+        k = laid.boxes.index(joined)
+        wires, offset = laid.inside[k].dom, laid.offsets[k]
+        cod = laid[:k] >> wires[:offset] @ (alpha >> below)\
+            @ wires[offset + len(alpha.dom):] >> laid[k + 1:]
+        kept = [j for j, box in enumerate(cod.boxes) if isinstance(box, Agent)]
+        t = next(n for n, j in enumerate(after) if j not in before)
+        image = {pair[0]: kept[t], pair[1]: kept[t + 1]} | {
+            j: kept[n + (n > t)] for n, j in enumerate(after) if n != t}
+        return Substitution(net, cod, tuple(
+            (agents[n], image[j]) for n, j in enumerate(before)))\
+            >> cls.at(cod, kept[t], system)
+
+
+class Substitution[category](rewrite.Step):
+    """
+    The step of a net ``dom`` to a net ``cod`` that substitutes some of its
+    agents, e.g. an interaction of a :class:`Rewriter`, see
+    :meth:`Rewriter.to_rewrite`, or none, an isotopy, see
+    :meth:`Interaction.around`, a step of the rewrites of the ``category``,
+    that of ``dom`` when not given. The agents it keeps are the pairs
+    ``kept`` of the index of a box of ``dom`` and of the same box in
+    ``cod``, its ``data``: the others of ``dom`` are substituted by the
+    others of ``cod``, which it is named after.
+
+    Parameters:
+        dom : The net before.
+        cod : The net after, with the same boundary.
+        kept : The indices of each agent kept, in ``dom`` and in ``cod``.
+
+    Example
+    -------
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    >>> step = Substitution(gamma >> epsilon[::-1], epsilon[::-1] @ A
+    ...     >> epsilon[::-1], ())
+    >>> print(step, "|", step.dagger())
+    Substitution(γ, ε[::-1]) | Substitution(ε[::-1], ε[::-1])
+    >>> assert step.dagger().dagger() == step
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    """
+    serialised_attrs = ("dom", "cod", "kept")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a substitution is one.
+
+        >>> assert Substitution.levels(Net) == (rewrite.Step[Net], )
+        """
+        return (rewrite.Step[C], )
+
+    def __init__(self, dom: Net, cod: Net, kept: tuple[tuple[int, int], ...]):
+        self.kept = tuple(map(tuple, kept))
+        removed = sorted(set(range(len(dom.boxes))) - {j for j, _ in kept})
+        agents = ", ".join(str(dom.boxes[j]) for j in removed
+                           if isinstance(dom.boxes[j], Agent))
+        rewrite.Step.__init__(
+            self, f"Substitution({agents})", dom, cod, data=self.kept)
+
+    def dagger(self) -> Substitution:
+        return type(self)(self.cod, self.dom, tuple(
+            (k, j) for j, k in self.kept))
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The drawing of the net ``dom`` until half way, then of ``cod``, each
+        node moving a fraction ``t`` of the way along a straight line: an
+        agent kept, its ports and the boundary from where they are in
+        ``dom`` to where they are in ``cod``, the agents substituted towards
+        the middle of their boxes, the new agents out of it and the cups,
+        caps and swaps, which are not kept from one net to the other, with
+        the kept nodes near them.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        nets = (self.dom, self.cod)
+        ends = tuple(net.to_drawing() for net in nets)
+        pairs = (dict(self.kept), {k: j for j, k in self.kept})
+
+        def kept(node, side):
+            j = node.data.get("j")
+            if j is None:
+                return node
+            return None if j not in pairs[side] else Node(
+                node.kind, **dict(node.data, j=pairs[side][j]))
+        anchors = [{node: ends[1 - side].positions[other]
+                    for node in ends[side].nodes
+                    if (other := kept(node, side)) is not None}
+                   for side in range(2)]
+
+        def moved(point, side):
+            weights = {node: 1 / (1 + (ends[side].positions[node].x - point.x)
+                                  ** 2 + (ends[side].positions[node].y
+                                          - point.y) ** 2)
+                       for node in anchors[side]}
+            total = sum(weights.values()) or 1
+            return Point(*(getattr(point, axis) + sum(
+                weight * (getattr(anchors[side][node], axis)
+                          - getattr(ends[side].positions[node], axis))
+                for node, weight in weights.items()) / total
+                for axis in "xy"))
+
+        def substituted(node, side):
+            j = node.data.get("j")
+            return j is not None and j not in pairs[side]\
+                and isinstance(nets[side].boxes[j], Agent)
+
+        def centre(side):
+            points = [ends[side].positions[node] for node in ends[side].nodes
+                      if node.kind == "box" and substituted(node, side)]
+            return Point(sum(p.x for p in points) / len(points),
+                         sum(p.y for p in points) / len(points))\
+                if points else None
+        middle = centre(0) or moved(centre(1) or Point(0, 0), 1)
+        side, s = (0, t) if t < .5 else (1, 1 - t)
+        middle = middle if side else moved(middle, 0)
+
+        def target(node):
+            if node in anchors[side]:
+                return anchors[side][node]
+            if substituted(node, side):
+                return middle
+            return moved(ends[side].positions[node], side)
+        return ends[side].relabel_nodes(positions={
+            node: between(p, target(node), s)
+            for node, p in ends[side].positions.items()}).resized(*ends, t)

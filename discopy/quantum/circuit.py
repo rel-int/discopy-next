@@ -1159,7 +1159,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
         if len(self.terms) == 1:
             return self.terms[0].get_counts(backend=backend, **params)
         counts = Circuit.get_counts(
-            *self.terms,  # ty: ignore[invalid-argument-type]
+            *self.terms,
             backend=backend, **params)
         result = {}
         for circuit_counts in counts:
@@ -1175,7 +1175,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
             return self.terms[0].eval(backend=backend, mixed=mixed, **params)
         return sum(
             Circuit.eval(
-                *self.terms,  # ty: ignore[invalid-argument-type]
+                *self.terms,
                 backend=backend, mixed=mixed, **params))
 
     def grad(self, var, **params):
