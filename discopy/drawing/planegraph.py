@@ -681,6 +681,9 @@ which to_drawing recomputes.
             xs = [self.positions[n].x for n in box_dom_nodes + box_cod_nodes]
             left, right = min(xs + [box_x]) - 0.25, max(xs + [box_x]) + 0.25
             half = max(box.height / 2 - 0.25, 0.25)
+            if box.draw_as_dual_rail_twist:  # its fill ends at its ports
+                half = min([half] + [abs(self.positions[n].y - box_y)
+                                     for n in box_dom_nodes + box_cod_nodes])
             if box.min_width and right - left < box.min_width:
                 center = (left + right) / 2
                 left = center - box.min_width / 2

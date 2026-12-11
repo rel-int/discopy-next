@@ -100,6 +100,9 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # its turn about the vertical axis in radians, e.g. through a twist.
     "scale": lambda _: 1,
     "turn": lambda _: 0,
+    # How far a dual rail twist turns from its top to its bottom, in radians,
+    # a full turn by default, see Backend.draw_ribbon_turn.
+    "spin": lambda _: None,
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }

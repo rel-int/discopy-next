@@ -425,15 +425,173 @@ def scaled(drawing: Drawing, scale: float) -> Drawing:
     >>> drawing.rectangle(0)
     (Point(x=0.375, y=0.375), Point(x=0.625, y=0.625))
     """
-    def scale_box(box):
-        result = copy(box)
-        result.scale = scale
-        return result
-    boxes = tuple(map(scale_box, drawing.boxes))
+    return restyled(drawing, {
+        j: {"scale": scale} for j in range(len(drawing.boxes))})
+
+
+def restyled(drawing: Drawing, styles: dict[int, dict]) -> Drawing:
+    """
+    The drawing with box ``j`` drawn with the attributes ``styles[j]``, see
+    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
+
+    Parameters:
+        drawing : The drawing to restyle.
+        styles : The attributes of each box, by its index.
+
+    Example
+    -------
+    >>> drawing = restyled(Twist(Ty("X")).to_drawing(), {0: {"turn": 1}})
+    >>> drawing.boxes[0].turn
+    1
+    """
+    boxes = list(drawing.boxes)
+    for j, attributes in styles.items():
+        boxes[j] = copy(boxes[j])
+        for key, value in attributes.items():
+            setattr(boxes[j], key, value)
     result = drawing.relabel_nodes({
         node: Node(node.kind, **dict(node.data, box=boxes[node.j]))
         for node in drawing.nodes if node.kind == "box"})
-    result.boxes = boxes
+    result.boxes = tuple(boxes)
+    return result
+
+
+def turned_ports(
+        drawing: Drawing, angles: dict[int, tuple[float, float]]) -> Drawing:
+    """
+    The drawing with the ports of box ``j`` where they are seen once its top
+    and its bottom have turned ``angles[j]`` about its vertical axis: each
+    is the cosine of its angle as far from the middle of its side, e.g. the
+    rails of a ribbon turning, see :class:`DualRailStep`.
+
+    Parameters:
+        drawing : The drawing whose ports to turn.
+        angles : The angles of the top and the bottom of each box, by its
+            index.
+
+    Example
+    -------
+    >>> from math import pi
+    >>> drawing = Box("f", Ty("x", "y"), Ty("x")).to_drawing()
+    >>> turned = turned_ports(drawing, {0: (pi, 0)})
+    >>> [turned.positions[node].x for node in turned.box_dom_nodes]
+    [1.5, 0.5]
+    """
+    positions = {}
+    for j, (top, bottom) in angles.items():
+        for kind, angle in [("box_dom", top), ("box_cod", bottom)]:
+            ports = [node for node in drawing.nodes
+                     if node.kind == kind and node.j == j]
+            centre = sum(drawing.positions[node].x for node in ports)\
+                / max(len(ports), 1)
+            positions.update({node: Point(
+                centre + (drawing.positions[node].x - centre) * cos(angle),
+                drawing.positions[node].y) for node in ports})
+    return drawing.relabel_nodes(positions=positions)
+
+
+def joined(drawing: Drawing, angles: dict[int, float]) -> Drawing:
+    """
+    The drawing with the wires from box ``j`` to box ``j + 1`` the cosine of
+    their angle ``angles[j]`` as long, none when it is negative: the rails of
+    a ribbon seen from the back are the other way round, which only a box
+    draws, see :class:`DualRailStep`.
+
+    Parameters:
+        drawing : The drawing whose wires to shorten.
+        angles : The angle of the ribbon between box ``j`` and the next.
+
+    Example
+    -------
+    >>> from math import pi
+    >>> X = Ty("X")
+    >>> twists = (Twist(X) >> Twist(X)).to_braided().to_drawing()
+    >>> drawing = joined(twists, {0: pi})
+    >>> sorted({p.y for node, p in drawing.positions.items()
+    ...         if node.kind in ("box_dom", "box_cod")})
+    [0.25, 1.0, 1.75]
+    """
+    def twists(node):
+        return drawing.boxes[node.j].draw_as_dual_rail_twist
+    positions = {}
+    for j, angle in angles.items():
+        ends = [node for node in drawing.nodes
+                if (node.kind, node.data.get("j")) in (
+                    ("box_cod", j), ("box_dom", j + 1))]
+        # The ports of a box stay on its edge, those of a twist move to it.
+        fixed = [node for node in ends if not twists(node)] or ends
+        middle = sum(drawing.positions[node].y for node in fixed) / len(fixed)
+        positions.update({node: Point(
+            drawing.positions[node].x,
+            middle + (drawing.positions[node].y - middle) * max(cos(angle), 0))
+            for node in ends if twists(node)})
+    return drawing.relabel_nodes(positions=positions)
+
+
+def restack(drawing: Drawing, factors: list[float]) -> Drawing:
+    """
+    The drawing with the slice of each of its boxes ``factors[j]`` times as
+    high, a slice going from half way to the box above to half way to the
+    box below, the first from the top of the drawing and the last to its
+    bottom, e.g. a box growing out of the next while the other shrinks.
+
+    Parameters:
+        drawing : The drawing to restack, one box per layer.
+        factors : How high each slice is drawn, from ``0`` for nothing.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> drawing = restack((Twist(X) >> Twist(X)).to_drawing(), [0, 1])
+    >>> drawing.height, drawing.positions[drawing.box_nodes[1]].y
+    (1.0, 0.5)
+    """
+    def ys(j):
+        return [p.y for node, p in drawing.positions.items()
+                if node.kind != "box" and node.data.get("j") == j]
+    cuts = [drawing.height] + [
+        (min(ys(j)) + max(ys(j + 1))) / 2
+        for j in range(len(drawing.boxes) - 1)] + [0]
+    tops = [sum((cuts[k] - cuts[k + 1]) * factors[k]
+                for k in range(j, len(factors))) for j in range(len(factors))]
+
+    def move(y):
+        j = next(j for j in range(len(factors)) if y >= cuts[j + 1])\
+            if y > 0 else len(factors) - 1
+        return tops[j] - (cuts[j] - y) * factors[j]
+    result = drawing.relabel_nodes(positions={
+        node: Point(p.x, move(p.y)) for node, p in drawing.positions.items()})
+    result.height = tops[0]
+    return result
+
+
+def shifted(drawing: Drawing, dom: Drawing, cod: Drawing, t: float
+            ) -> Drawing:
+    """
+    The drawing moved sideways so that its wires come in a fraction ``t`` of
+    the way from where those of ``dom`` do to where those of ``cod`` do, its
+    width that fraction of the way between theirs.
+
+    Parameters:
+        drawing : The drawing to move.
+        dom : The drawing at ``t = 0``.
+        cod : The drawing at ``t = 1``.
+        t : The fraction of the way, from ``0`` to ``1``.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> wire, twist = Id(X).to_drawing(), Twist(X).to_drawing()
+    >>> shifted(twist, wire, twist, 0).positions[twist.dom_nodes[0]].x
+    0.25
+    """
+    def middle(d):
+        nodes = d.dom_nodes or d.cod_nodes
+        return sum(d.positions[node].x for node in nodes) / len(nodes)
+    offset = (1 - t) * middle(dom) + t * middle(cod) - middle(drawing)
+    result = drawing.relabel_nodes(positions={
+        node: p.shift(x=offset) for node, p in drawing.positions.items()})
+    result.width = dom.width + t * (cod.width - dom.width)
     return result
 
 
@@ -510,7 +668,12 @@ class Twisting[category](rewrite.Step):
     Twist(X)[::-1] >> Twist(X)
     >>> print(step.dagger(), "|", step.dagger().cod)
     Twisting(X)[::-1] | Id(X)
-    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+
+    Drawn with ribbons, see :class:`DualRailStep`, the ribbon turns over
+    and back:
+
+    >>> _ = (DualRailStep(step) >> DualRailStep(step.dagger())).to_gif(
+    ...     tween=12, timestep=60, loop=True,
     ...     doctest="docs/_static/balanced/twisting.gif")
 
     .. image:: /_static/balanced/twisting.gif
@@ -570,16 +733,44 @@ class Twisting[category](rewrite.Step):
             return self.dagger().frame(1 - t)
         return grow(self.dom.to_drawing(), self.cod.to_drawing(), t)
 
+    def dual_rail_frame(self, t: float) -> Drawing:
+        """
+        The ribbon turns a full circle in the middle and back, see
+        :class:`DualRailStep`: the top of the twist and the bottom of its
+        inverse stay put as their middle turns ``2 * pi * t``.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = DualRailStep(Twisting(Ty("X")))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> step.frame(.5).boxes[1].turn == pi
+        True
+        """
+        if self.is_dagger:
+            return self.dagger().dual_rail_frame(1 - t)
+        start, end = (side.to_braided().to_drawing()
+                      for side in (self.dom, self.cod))
+        if t in (0, 1):
+            return end if t else start
+        angle = (-1 if self.inverse else 1) * 2 * pi * t
+        result = restyled(end, {0: {"turn": 0, "spin": angle},
+                                1: {"turn": angle, "spin": -angle}})
+        result = turned_ports(result, {0: (0, angle), 1: (angle, 0)})
+        return shifted(joined(result, {0: angle}), start, end, t)
+
 
 class BoxTwisting[category](rewrite.Step):
     """
     The twist pulled through a box: the instance of ``twist_naturality`` of
     :class:`~discopy.abc.BalancedCategory`, from ``f >> twist(f.cod)`` to
     ``twist(f.dom) >> f``, a step of the rewrites of the ``category``,
-    :class:`Diagram` when not given. The box turns a full circle about its
-    vertical axis as the twist goes through it, its width and its ports
-    squeezed by the cosine of its turn, see the ``turn`` of
-    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`. Its dagger pulls the
+    :class:`Diagram` when not given. Drawn with ribbons, see
+    :class:`DualRailStep`, the ribbon carries the box a full circle round
+    its vertical axis as the twist goes through it. Its dagger pulls the
     twist back out.
 
     Parameters:
@@ -595,7 +786,8 @@ class BoxTwisting[category](rewrite.Step):
     f >> Twist(y) | Twist(x) >> f
     >>> print(step.dagger(), "|", step.dagger().cod)
     BoxTwisting(f)[::-1] | f >> Twist(y)
-    >>> _ = step.to_gif(tween=16, timestep=60, loop=True,
+    >>> _ = (DualRailStep(step) >> DualRailStep(step.dagger())).to_gif(
+    ...     tween=16, timestep=60, loop=True,
     ...     doctest="docs/_static/balanced/box-twisting.gif")
 
     .. image:: /_static/balanced/box-twisting.gif
@@ -647,8 +839,6 @@ class BoxTwisting[category](rewrite.Step):
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> assert step.dagger().frame(.25) == step.frame(.75)
-        >>> step.frame(.5).boxes[1].turn == pi
-        True
         """
         if self.is_dagger:
             return self.dagger().frame(1 - t)
@@ -658,16 +848,8 @@ class BoxTwisting[category](rewrite.Step):
             return self.cod.to_drawing()
         twist, f = self.category.twist, self.f
         above, below = twist(f.dom).to_drawing(), twist(f.cod).to_drawing()
-        box = copy(f.to_drawing().boxes[0])
-        box.turn = 2 * pi * t
         composite = scaled(above, t).then(
             f.to_drawing().relabel_nodes()).then(scaled(below, 1 - t))
-        composite.boxes = composite.boxes[:len(above.boxes)] + (box, )\
-            + composite.boxes[len(above.boxes) + 1:]
-        composite = composite.relabel_nodes({
-            node: Node(node.kind, **dict(node.data, box=box))
-            for node in composite.nodes
-            if node.data.get("j") == len(above.boxes) and "box" in node.data})
         start, end = self.dom.to_drawing(), self.cod.to_drawing()
         n = len(above.boxes)
 
@@ -687,16 +869,103 @@ class BoxTwisting[category](rewrite.Step):
                         end.positions[node])
             return (start.positions[node.shift_j(-n)],
                     port(end, "box_cod", n))
-        positions = {
+        result = composite.relabel_nodes(positions={
             node: between(a, b, t)
-            for node in composite.nodes for a, b in [ends(node)]}
-        centre = positions[Node("box", j=n, box=box)].x
-        for node, p in positions.items():
-            if node.kind in ("box_dom", "box_cod") and node.j == n:
-                positions[node] = Point(
-                    centre + (p.x - centre) * cos(box.turn), p.y)
-        result = composite.relabel_nodes(positions=positions)
+            for node in composite.nodes for a, b in [ends(node)]})
         return result.resized(start, end, t)
+
+    def dual_rail_frame(self, t: float) -> Drawing:
+        """
+        The box turns a full circle with its ribbons, see
+        :class:`DualRailStep`: the twist above it grows ``2 * pi * t`` out
+        of its top as the one below unwinds into its bottom, so that the
+        ribbon carries the box round. The box is seen turned, its width and
+        its ports the cosine of its turn, its back showing no label.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = DualRailStep(BoxTwisting(Box("f", Ty("x"), Ty("y"))))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> step.frame(.5).boxes[1].turn == pi
+        True
+        """
+        if self.is_dagger:
+            return self.dagger().dual_rail_frame(1 - t)
+        start, end = (side.to_braided().to_drawing()
+                      for side in (self.dom, self.cod))
+        if t in (0, 1):
+            return end if t else start
+        twist, f, angle = self.category.twist, self.f, 2 * pi * t
+        whole = (twist(f.dom) >> f >> twist(f.cod)).to_braided().to_drawing()
+        result = restyled(whole, {
+            0: {"turn": 0, "spin": angle}, 1: {"turn": angle},
+            2: {"turn": angle, "spin": 2 * pi - angle}})
+        result = turned_ports(result, {
+            0: (0, angle), 1: (angle, angle), 2: (angle, 2 * pi)})
+        result = joined(restack(result, [t, 1, 1 - t]), {0: angle, 1: angle})
+        return shifted(result, start, end, t)
+
+
+class DualRailStep[category](rewrite.Step):
+    """
+    The dual rail of a step, from the dual rail of its domain to that of its
+    codomain, see :meth:`Diagram.to_braided`, its frames drawn with its
+    wires as ribbons by its ``dual_rail_frame``: a twist turns the ribbon
+    over, showing its back, e.g. in :class:`Twisting` and
+    :class:`BoxTwisting`. Its dagger is the dual rail of the dagger.
+
+    Parameters:
+        step : The step, of balanced or ribbon diagrams.
+
+    Example
+    -------
+    >>> step = DualRailStep(Twisting(Ty("X")))
+    >>> print(step.dom, "|", step.cod)
+    Id(X @ X) | DualRailTwist(X @ X) >> DualRailTwist(X @ X)[::-1]
+    >>> print(step.dagger())
+    DualRailStep(Twisting(X)[::-1])
+    """
+    serialised_attrs = ("step", )
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a dual rail step is one.
+
+        >>> assert DualRailStep.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(step, *args, **kwargs) -> type:
+        """ The category of the step, in which its dual rail lands. """
+        return step.category
+
+    def __init__(self, step: rewrite.Step):
+        self.step = step
+        rewrite.Step.__init__(
+            self, f"DualRailStep({step})",
+            step.dom.to_braided(), step.cod.to_braided())
+
+    def __repr__(self):
+        return f"balanced.DualRailStep({self.step!r})"
+
+    def dagger(self) -> DualRailStep:
+        return type(self)(
+            self.step.dagger())  # ty: ignore[invalid-argument-type]
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The frame of the step drawn with ribbons.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.step.dual_rail_frame(t)
 
 
 TermBase = kappa_calculus(Diagram)

@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from functools import partial
 from io import StringIO, TextIOBase
 from itertools import combinations
-from math import cos, sqrt
+from math import asin, ceil, cos, floor, pi, sin, sqrt
 import os
 import pathlib
 import re
@@ -1470,7 +1470,9 @@ class Backend(ABC):
         corners, points = points, self.chop_corner(points, i, size)
         if box.shape == "triangle":
             points = self.triangle_corners(positions, node)
-        self.draw_polygon(*points, facecolor=box.color)
+        # The back of a box turned over is shaded as that of a ribbon.
+        self.draw_polygon(*points, facecolor=box.color if cos(box.turn) >= 0
+                          else self.back_color(box.color))
         label = positions[node]
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
@@ -1760,6 +1762,8 @@ class Backend(ABC):
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
         box, j, n = node.box, node.j, len(node.box.dom)
+        if n == 2 and (box.turn or box.spin is not None or box.scale != 1):
+            return self.draw_ribbon_turn(positions, node)
         dom = [positions[Node("box_dom", i=i, j=j, x=box.dom[i])]
                for i in range(n)]
         cod = [positions[Node("box_cod", i=i, j=j, x=box.cod[i])]
@@ -1819,6 +1823,118 @@ class Backend(ABC):
                         *rail, gap=0 if whole else 0.15,
                         adaptive=colors[m] is None)
 
+    def draw_ribbon_turn(self, positions, node):
+        """
+        Draws a :class:`~discopy.balanced.DualRailTwist` of one ribbon as a
+        band turning about its axis from the angle ``turn`` at its top by
+        ``spin`` at its bottom, ``2 * pi`` by default, or ``-2 * pi`` for
+        its dagger, see :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`. Its
+        two rails are ``scale`` times the width of the ribbon apart when it
+        faces the reader, ``d * cos(angle)`` either side of its axis, which
+        goes from the middle of its top ports to that of its bottom ports.
+        The band is cut where it faces the reader or its back, each piece
+        drawn as the half of a twist, see :meth:`draw_dual_rail_twist`: its
+        front is filled where the cosine of its angle is positive, its back
+        where it is negative, and where the rails cross the one in front,
+        whose sine is positive, is whole. A full turn is drawn as the twist.
+
+        >>> from math import pi
+        >>> from discopy.balanced import DualRailTwist, Ty, double_rail
+        >>> drawing = DualRailTwist(double_rail(Ty("X"))).to_drawing()
+        >>> box = drawing.boxes[0]
+        >>> box.turn, box.spin = pi / 2, pi
+        >>> drawing.draw(wire_labels=False, figsize=(1, 2),
+        ...     doctest="docs/_static/balanced/ribbon-turn.svg")
+
+        .. image:: /_static/balanced/ribbon-turn.svg
+            :align: center
+        """
+        box, j = node.box, node.j
+        dom, cod = ([positions[Node(kind, i=i, j=j, x=typ[i])] for i in (0, 1)]
+                    for kind, typ in [("box_dom", box.dom),
+                                      ("box_cod", box.cod)])
+        color = getattr(box.dom.inside[0].ribbon, "name", None)
+        width = getattr(box.dom.inside[0].ribbon, "width", None)\
+            or config.DRAWING_DEFAULT["ribbon_width"]
+        half = box.scale * width / 2
+        spin = box.spin if box.spin is not None\
+            else -2 * pi if box.is_dagger else 2 * pi
+        start, end = box.turn, box.turn + spin
+        cuts = [start] + [
+            k * pi for k in range(ceil(min(start, end) / pi),
+                                  floor(max(start, end) / pi) + 1)
+            if min(start, end) < k * pi < max(start, end)][
+                ::1 if spin >= 0 else -1] + [end]
+        top, bottom = (sum(x for x, _ in ends) / 2 for ends in (dom, cod))
+
+        def at(angle):  # The axis and the height of the band at an angle.
+            t = (angle - start) / spin if spin else 0
+            return top + t * (bottom - top), dom[0][1] + t * (
+                cod[0][1] - dom[0][1])
+        pieces = []
+        for a, b in zip(cuts, cuts[1:]):
+            (xa, ya), (xb, yb) = at(a), at(b)
+            rails = [self.braid_strand(
+                Point(xa + side * half * cos(a), ya),
+                Point(xb + side * half * cos(b), yb), (ya + yb) / 2)
+                for side in (-1, 1)]
+            # The rails cross where cos crosses zero, at s with
+            # 3 s^2 - 2 s^3 = cos(a) / (cos(a) - cos(b)).
+            cross = cos(a) / (cos(a) - cos(b))\
+                if cos(a) * cos(b) < 0 else None
+            s = None if cross is None\
+                else .5 - sin(asin(1 - 2 * cross) / 3)
+            pieces.append((rails, a, b, s))
+        # Each face is filled in one shape, so that no seam shows between
+        # the pieces it spans.
+        faces = []
+        for rails, a, b, s in pieces:
+            for t0, t1, facing in [(0, 1, cos((a + b) / 2))] if s is None\
+                    else [(0, s, cos(a)), (s, 1, cos(b))]:
+                spans = [bezier_subcurve(rail, t0, t1) for rail in rails]
+                if faces and (faces[-1][0] > 0) == (facing > 0):
+                    faces[-1][1].append(spans)
+                else:
+                    faces.append((facing, [spans]))
+        for facing, spans in faces if color is not None else ():
+            self.draw_filled_shape(spans[0][0][0], [
+                ("curve", *rail0[1:]) for rail0, _ in spans] + [
+                ("line", spans[-1][1][3])] + [
+                ("curve", rail1[2], rail1[1], rail1[0])
+                for _, rail1 in reversed(spans)],
+                color if facing > 0 else self.back_color(color))
+        for rails, a, b, s in pieces:
+            # The rail on the side whose sine is positive is in front.
+            front = None if s is None else int(sin(
+                pi / 2 + pi * ceil((min(a, b) - pi / 2) / pi)) > 0)
+            for i, rail in enumerate(rails):
+                pieces_of_rail = [rail]
+                if s is not None and i != front:  # it goes under the other
+                    gap = .15 * min(1, s / .15, (1 - s) / .15)
+                    pieces_of_rail = [bezier_subcurve(rail, 0, s - gap),
+                                      bezier_subcurve(rail, s + gap, 1)]
+                for piece in pieces_of_rail:
+                    self.draw_bezier(piece, adaptive=color is None)
+
+    def back_color(self, color):
+        """
+        The colour of the back of a ribbon whose front is ``color``, a darker
+        shade of it, see :meth:`fill_twist`.
+
+        >>> from discopy.drawing.backend import Matplotlib
+        >>> Matplotlib().back_color("#cccccc")
+        '#7a7a7aff'
+        """
+        # A colour matplotlib reads is darkened from matplotlib's RGB, in TikZ
+        # too, where the front of a name like purple is xcolor's RGB. Any
+        # other is an xcolor expression, mixed 60% with black, a trailing
+        # `!<pct>` being a mix with white.
+        value = self.resolve(color)
+        mix = f"{color}!white" if str(color).count("!") % 2 else color
+        return color if self.is_transparent(color)\
+            else f"{mix}!60!black" if not is_color_like(value)\
+            else config.darken(to_hex(value, keep_alpha=True))
+
     def fill_twist(self, *halves, color=None):
         """
         Fills a ribbon turning over, given as the Bezier controls of its two
@@ -1838,16 +1954,8 @@ class Backend(ABC):
         """
         # The lens pinched off between the two crossings, where the ribbon
         # has turned over, is filled with a darker shade of the front
-        # colour, for a nicer visual of the twist. A colour matplotlib reads
-        # is darkened from matplotlib's RGB, in TikZ too, where the front of
-        # a name like purple is xcolor's RGB. Any other is an xcolor
-        # expression, mixed 60% with black, a trailing `!<pct>` being a mix
-        # with white.
-        value = self.resolve(color)
-        mix = f"{color}!white" if str(color).count("!") % 2 else color
-        back = color if self.is_transparent(color)\
-            else f"{mix}!60!black" if not is_color_like(value)\
-            else config.darken(to_hex(value, keep_alpha=True))
+        # colour, for a nicer visual of the twist.
+        back = self.back_color(color)
         halves = (None, ) * (2 - len(halves)) + halves
         for piece, shade in zip([
                 [(0, 0, .5)], [(0, .5, 1), (1, 0, .5)], [(1, .5, 1)]],
