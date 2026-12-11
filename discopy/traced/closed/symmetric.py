@@ -36,10 +36,10 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy import cmap, feedback, hypergraph, messages, symmetric, traced
 from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import category
-from discopy.traced import symmetric as traced
+import discopy.traced.symmetric  # noqa: F401  pylint: disable=unused-import
 from discopy.traced.closed import balanced
 from discopy.traced.closed import monoidal as planar
 # pylint: disable-next=unused-import
@@ -59,7 +59,7 @@ class Wire(feedback.closed.symmetric.Wire, planar.Wire):
 
 
 @category
-class Ty(feedback.closed.symmetric.Ty, balanced.Ty, traced.Ty):
+class Ty(feedback.closed.symmetric.Ty, balanced.Ty, traced.symmetric.Ty):
     """
     A symmetric traced closed type, its own delay.
 
@@ -77,15 +77,16 @@ class Exp(Wire, feedback.closed.symmetric.Exp):
 
     Example
     -------
-    >>> x = Ty("x") >> Ty("y")
-    >>> assert x.delay() == x
+    >>> x = (Ty("x") >> Ty("y")).inside[0]
+    >>> assert isinstance(x, Exp) and x.delay() == x
     """
 
 
 @category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(
-        feedback.closed.symmetric.Diagram, balanced.Diagram, traced.Diagram):
+        feedback.closed.symmetric.Diagram, balanced.Diagram,
+        traced.symmetric.Diagram):
     """
     A symmetric traced closed diagram is a symmetric closed feedback diagram
     and a balanced traced closed diagram.
@@ -102,7 +103,7 @@ class Diagram(
     >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
-    Layer = traced.Layer
+    Layer = traced.symmetric.Layer
     Twist = vars(symmetric.Diagram)["Twist"]
     Braid = vars(symmetric.Diagram)["Braid"]
 

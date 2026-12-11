@@ -30,7 +30,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import feedback
+from discopy import feedback, messages
 from discopy.abc import DelayCategory
 from discopy.cat import category
 from discopy.utils import export
@@ -88,7 +88,16 @@ class Box(feedback.cat.Box, Arrow):
     -------
     >>> f = Box("f", Ob("X"), Ob("Y"))
     >>> assert f.delay() == f and f.time_step == 0
+    >>> Box("f", Ob("X"), Ob("Y"), time_step=1)
+    Traceback (most recent call last):
+    ...
+    ValueError: A traced box has no time step, its delay is the identity.
     """
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.time_step:
+            raise ValueError(messages.TRACED_TIME_STEP)
+
     def delay(self, n_steps: int = 1) -> Box:
         """ A box, its own delay. """
         return self
