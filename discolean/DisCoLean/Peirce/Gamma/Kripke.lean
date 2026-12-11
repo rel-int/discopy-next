@@ -10,11 +10,13 @@ model of beta at each world, `Kripke.at`. Both sets may be empty.
 
 A diagram reads as a relation at each world, `Kripke.eval`: a generator and
 the two compositions and tensors as in beta at that world,
-`Beta.Model.eval`, a bubble of necessity as the diagram inside it at every
-world its relation reaches from the world and the agents, its first inputs,
-and one of possibility at some. A cut reads as
-the complement, `eval_neg`, and a diagram of beta as it does in the model of
-its world, `eval_ofBeta`.
+`Beta.Model.eval`, a white bubble as the diagram inside it at every world its
+relation reaches from the world and the agents, its first inputs, a black one
+as the complement, and the mirror image of a bubble as its converse. So
+necessity reads as the diagram inside at every such world, `eval_necessary`,
+and possibility at some, `eval_possible`. A cut reads as the complement,
+`eval_neg`, and a diagram of beta as it does in the model of its world,
+`eval_ofBeta`.
 
 The domain is constant, so the Barcan formula and its converse hold: a bubble
 of necessity goes through a universal quantifier, the black discard, both

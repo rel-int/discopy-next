@@ -21,9 +21,9 @@ tensors and the bubbles, closed under the cut, that holds:
   goes through a bubble of possibility, on its inputs, `rigidity_left`, on its
   outputs, `rigidity_right`, and beside it, `rigidity_tensor`. An individual
   is the same at every world and so is the domain: the Barcan formula and its
-  converse are the case of the start, `barcan`, the necessity of identity and
-  that of distinctness the cases of the copy and the merge, and an agent is a
-  wire like any other;
+  converse are the case of the discard, `barcan_derives`, the necessity of
+  identity and that of distinctness the cases of the copy and the merge, and
+  an agent is a wire like any other;
 * the laws of a frame `F`, each for the relations the frame says it holds of:
   `consistency`, the law D of a serial relation, `positive_introspection`,
   the law 4 of a transitive one, `negative_introspection`, the law 5 of a
@@ -170,6 +170,31 @@ def Valid (F : Frame S) {n m} (d e : Diagram S n m) : Prop :=
 /-- The models of the frame of K are all the Kripke models. -/
 theorem valid_K {n m} (d e : Diagram S n m) : (d ⊨[Frame.K] e) ↔ d ⊨ e :=
   ⟨fun h K => h K K.obeys_K, fun h K _ => h K⟩
+
+/-! ## What the laws derive -/
+
+namespace Derives
+
+variable {F : Frame S}
+
+/-- A bubble of possibility is monotone, the cut of the rule of necessity. -/
+theorem possible {n m} (r : S.Rel) {d e : Diagram S n m} (h : d ≲[F] e) :
+    Diagram.possible r d ≲[F] Diagram.possible r e := by
+  simpa [Diagram.neg, Colour.swap] using (Derives.bubble r h.negate).negate
+
+end Derives
+
+/-- The Barcan formula and its converse, `∀ y □ d ↔ □ ∀ y d`, are derived: the
+cut of the rigidity of the discard, on the outputs of a bubble of
+possibility. -/
+theorem barcan_derives (F : Frame S) {n} (r : S.Rel) (d : Diagram S n 1) :
+    (Diagram.comp .black (.necessary r d) (.gen .black .discard)
+        ≲[F] .necessary r (.comp .black d (.gen .black .discard)))
+      ∧ (Diagram.necessary r (.comp .black d (.gen .black .discard))
+        ≲[F] .comp .black (.necessary r d) (.gen .black .discard)) := by
+  have h := Equation.rigidity_right r d.neg (g := .gen .white .discard) (.gen .white trivial)
+  exact ⟨by simpa [Diagram.neg, Colour.swap] using (Derives.equation (F := F) h).negate,
+    by simpa [Diagram.neg, Colour.swap] using (Derives.equation_symm (F := F) h).negate⟩
 
 /-! ## Soundness -/
 
