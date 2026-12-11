@@ -8,7 +8,7 @@
 
 - [x] Rewriter keeps its first hypergraph and the history of its substitutions
 - [x] Substitution: a step of a net from the agents removed to the agents added, with its own motion
-- [WIP] @T-004a5410-2026-12-11 07:44 Rewriter.reduction replays the history as a rewrite that to_gif and to_manim play
+- [x] Rewriter.reduction replays the history as a rewrite that to_gif and to_manim play
 - [ ] Doctest with a GIF baseline, tests, changelog fragment
 - [ ] Check on the Barbara premises (4 and 6 interactions) and render an example
 - [ ] Report the bug: Net.reduction stops before the normal form of the Barbara nets
