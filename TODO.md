@@ -10,4 +10,4 @@
 
 - [x] Decided: a relation whose equality with a map is false is in the cut of the map, from linear_frobenius_white_black on n wires
 - [x] Irreflexive: a predicate under which a map is in its own cut is false, by residuation from the same law
-- [ ] converse: every diagram has the converse law; restate in Statements/Peirce.lean, README row, changelog fragment
+- [WIP] @T-19385355-2026-12-11 16:54 converse: every diagram has the converse law; restate in Statements/Peirce.lean, README row, changelog fragment
