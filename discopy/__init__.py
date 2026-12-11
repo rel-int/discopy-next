@@ -46,7 +46,7 @@ from discopy import (
     csp,
     hopf,
     group,
-    scalar,
+    rig,
     quantum,
     lambek,
     peirce,

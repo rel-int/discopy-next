@@ -47,10 +47,12 @@ set in `[tool.uv]`; `uv sync --no-dev` installs the bare package. Add more group
 - `lambek`: natural language processing libraries, PyTorch included for the neural parser
 - `photonic`: the dependencies of `discopy.photonic` (photonics, ZX, tensor contraction)
 - `notebooks`: marimo, IPython and a Jupyter kernel to run the notebooks, with anywidget to show diagrams as widgets
+- `manim`: [manim](https://www.manim.community), to animate a rewrite with `Rewrite.to_manim`,
+  which builds against the cairo and pango headers (`apt install libcairo2-dev libpango1.0-dev`)
 - `docs`: for generating the documentation
 - `all`: every group above, which CI's test job installs
 
-Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `photonic`, `notebooks` and `docs`
+Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `photonic`, `notebooks`, `manim` and `docs`
 are also optional dependencies (`pip install -e '.[quantum]'`). There is no `dev` or `all`
 extra: the `test` extra bundles `quantum`, `lambek`, `photonic` and `notebooks` with the test
 tools, without egglog, ruff, ty or pytest-benchmark.

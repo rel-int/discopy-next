@@ -419,7 +419,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 box_factory=lambda *args: cod.category.Box(
                     *args, **flags))
 
-        functor = self.Functor(ob, ar, dom=type(self), cod=cod)
+        functor = self.Functor(ob, ar, dom=self.ar, cod=cod)
         return functor(self)
 
     @property
