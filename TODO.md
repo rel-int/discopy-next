@@ -37,4 +37,5 @@
 - [ ] Give Diagram-on-the-nose and Rewrite ABC instances, preserving the monoidal instance up to Rel with bifunctoriality witnessed by an interchanger
 - [ ] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite
 - [ ] Serialise Diagram and Rewrite to the JSON shape consumed by discolean/draw.py, including a closed #eval example
+- [ ] Restate proof-relevant rewriting in Statements, audit it, document it in discolean/README.md, and run the Lean differential checks
 
