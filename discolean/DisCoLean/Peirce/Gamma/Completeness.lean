@@ -19,9 +19,9 @@ the domain of a Kripke model may be empty. The theory is a world of the
 canonical model, where, by the truth lemma, `d` relates two tuples that `e`
 does not.
 
-For any signature, two diagrams are diagrams of their own boxes and
-relations, of which there are finitely many, `Restriction.lean`, and the
-diagrams of these are countable, `Countable.lean`.
+For an arbitrary signature, the two diagrams are restricted to the boxes and
+the relations they use, `Restriction.lean`. There are finitely many of these,
+so the diagrams of the restricted signature are countable, `Countable.lean`.
 -/
 
 namespace DisCoLean.Peirce.Gamma
