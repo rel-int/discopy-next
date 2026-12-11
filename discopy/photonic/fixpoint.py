@@ -8,6 +8,7 @@ Each function takes a :class:`~discopy.photonic.channel.Diagram` and is a
 method of it under the same name, e.g. ``diagram.fix()``.
 
 .. autosummary::
+    :template: function.rst
     :nosignatures:
     :toctree:
 

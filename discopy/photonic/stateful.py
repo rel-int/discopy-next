@@ -21,6 +21,7 @@ daggered, unrolled and mapped by a functor the same way.
 from __future__ import annotations
 
 from discopy import frobenius, messages, monoidal, tensor
+from discopy.abc import FeedbackCategory
 from discopy import stream as monoidal_stream
 from discopy.utils import (
     AxiomError, assert_istraceable, factory_name, from_tree)
@@ -54,12 +55,20 @@ class Diagram:
         Parameters:
             n : The number of wires to trace.
             left : Whether to trace on the left rather than the right.
+
+        It takes the keyword form of a feedback too, as any trace does:
+
+        >>> from discopy.photonic.core.diagram import Diagram, mode
+        >>> swap = Diagram.swap(mode, mode)
+        >>> assert swap.trace(mem=mode) == swap.trace()
         """
         assert_istraceable(self, n, left)
         result = self
         for _ in range(n):
             result = self.Trace(result, left)
         return result
+
+    trace = FeedbackCategory.keyword_form(trace)
 
     @classmethod
     def Cup(cls, left, right):
