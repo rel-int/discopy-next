@@ -169,4 +169,152 @@ theorem conj_le_right {n m} (a b : Diagram S n m) : conj a b ≲ b :=
     _ ≲ ids .white n ⨾ b := .comp_left .white (copies_snd n).1 b
     _ ≲ b := .equation (.id_left b)
 
+/-! ## The product of `n` wires and `m` wires -/
+
+/-- All but the last wire, then a relation: the relation beside a discard. -/
+theorem init_comp {a b} (x : Diagram S a b) : init a ⨾ x ≋ x ⊗ Diagram.discard .white :=
+  ((Eqv.comp .white (.refl (init a)) (Eqv.of_equation (.tensor_unit_right x)).symm).trans
+    (Eqv.of_equation (.interchange (ids .white a) (Diagram.discard .white) x
+      (Diagram.unit .white)))).trans
+    (.tensor .white (Eqv.of_equation (.id_left x)) (Eqv.of_equation (.id_right _)))
+
+/-- All but the last of `n + (m + 1)` wires. -/
+theorem init_add (n m : ℕ) :
+    (init (n + m) : Diagram S (n + (m + 1)) (n + m))
+      ≋ Diagram.tensor .white (n := n) (n' := m + 1) (ids .white n) (init m) :=
+  (Eqv.tensor .white (ids_tensor n m) (.refl (Diagram.discard .white))).trans
+    (Eqv.of_equation (.tensor_assoc (ids .white n) (ids .white m) (Diagram.discard .white)))
+
+/-- The last of `n + (m + 1)` wires. -/
+theorem last_add (n m : ℕ) :
+    (last (n + m) : Diagram S (n + (m + 1)) 1)
+      ≋ Diagram.tensor .white (n := n) (n' := m + 1) (discards .white n) (last m) :=
+  (Eqv.tensor .white ((IsMap.discards n).tensor (IsMap.discards m)).eqv_discards.symm
+    (.refl (Diagram.wire .white))).trans
+    (Eqv.of_equation (.tensor_assoc (discards .white n) (discards .white m)
+      (Diagram.wire .white)))
+
+/-- The first `n` of `n + (m + 1)` wires are among all but the last. -/
+theorem fst_succ (n m : ℕ) :
+    (fst n (m + 1) : Diagram S (n + (m + 1)) n) ≋ init (n + m) ⨾ fst n m :=
+  ((init_comp (fst n m)).trans
+    (Eqv.of_equation (.tensor_assoc (ids .white n) (discards .white m)
+      (Diagram.discard .white)))).symm
+
+/-- All but the last of the last `m + 1` wires. -/
+theorem snd_init (n m : ℕ) :
+    (snd n (m + 1) ⨾ init m : Diagram S (n + (m + 1)) m) ≋ init (n + m) ⨾ snd n m := by
+  have h1 : (init (n + m) ⨾ snd n m : Diagram S (n + (m + 1)) m)
+      = (init (n + m) ⨾ (discards .white n ⊗ ids .white m)).cast rfl (Nat.zero_add m) := by
+    rw [snd, Diagram.comp_cast]
+  rw [h1]
+  exact (snd_comp (init m)).trans (Eqv.cast rfl _
+    ((Eqv.of_equation (.tensor_assoc (discards .white n) (ids .white m)
+      (Diagram.discard .white))).symm.trans
+      (init_comp (discards .white n ⊗ ids .white m)).symm))
+
+/-- The last of the last `m + 1` wires. -/
+theorem snd_last (n m : ℕ) :
+    (snd n (m + 1) ⨾ last m : Diagram S (n + (m + 1)) 1) ≋ last (n + m) :=
+  (snd_comp (last m)).trans (last_add n m).symm
+
+/-- Copying `n + m` wires, then the first `n` of the first copy and the last
+`m` of the second, is the identity: `n + m` wires are the product of `n`
+wires and `m`. -/
+theorem copies_fst_snd (n : ℕ) : ∀ m : ℕ,
+    copies .white (n + m) ⨾ (fst n m ⊗ snd n m) ≋ (ids .white (n + m) : Diagram S (n + m) (n + m))
+  | 0 => by
+    have h1 : (snd n 0 : Diagram S n 0) ≋ discards .white n := (IsMap.snd n 0).eqv_discards
+    exact (Eqv.comp .white (.refl _) (Eqv.tensor .white
+      (Eqv.of_equation (.tensor_unit_right (ids .white n))) h1)).trans (copies_discards n)
+  | m + 1 => by
+    have ih : copies .white (n + m) ⨾ (fst n m ⊗ snd n m)
+        ≋ (ids .white (n + m) : Diagram S (n + m) (n + m)) := copies_fst_snd n m
+    refine ((IsMap.copies (n + (m + 1))).comp
+      ((IsMap.fst n (m + 1)).tensor (IsMap.snd n (m + 1)))).ext_succ (IsMap.ids (n + m + 1)) ?_ ?_
+    · -- all but the last wire
+      have h1 : ((fst n (m + 1) ⊗ snd n (m + 1)) ⨾ init (n + m) :
+            Diagram S (n + (m + 1) + (n + (m + 1))) (n + m))
+          ≋ (init (n + m) ⊗ init (n + m)) ⨾ (fst n m ⊗ snd n m) :=
+        ((Eqv.comp .white (.refl _) (init_add n m)).trans
+          (Eqv.of_equation (.interchange (fst n (m + 1)) (snd n (m + 1)) (ids .white n)
+            (init m)))).trans
+          ((Eqv.tensor .white ((Eqv.of_equation (.id_right _)).trans (fst_succ n m))
+            (snd_init n m)).trans
+            (Eqv.of_equation (.interchange (init (n + m)) (init (n + m)) (fst n m)
+              (snd n m))).symm)
+      exact ((Eqv.of_equation (.comp_assoc ..)).trans (Eqv.comp .white (.refl _) h1)).trans <|
+        (Eqv.of_equation (.comp_assoc ..)).symm.trans <|
+        (Eqv.comp .white (IsMap.init (n + m)).comp_copies.symm (.refl _)).trans <|
+        (Eqv.of_equation (.comp_assoc ..)).trans <|
+        (Eqv.comp .white (.refl _) ih).trans <|
+        (Eqv.of_equation (.id_right _)).trans (Eqv.of_equation (.id_left _)).symm
+    · -- the last wire
+      have h1 : ((fst n (m + 1) ⊗ snd n (m + 1)) ⨾ last (n + m) :
+            Diagram S (n + (m + 1) + (n + (m + 1))) 1)
+          ≋ discards .white (n + (m + 1)) ⊗ last (n + m) :=
+        ((Eqv.comp .white (.refl _) (last_add n m)).trans
+          (Eqv.of_equation (.interchange (fst n (m + 1)) (snd n (m + 1)) (discards .white n)
+            (last m)))).trans
+          (Eqv.tensor .white ((IsMap.fst n (m + 1)).comp (IsMap.discards n)).eqv_discards
+            (snd_last n m))
+      exact (((Eqv.of_equation (.comp_assoc ..)).trans (Eqv.comp .white (.refl _) h1)).trans
+        (IsMap.last (n + m)).copies_discards_left).trans (Eqv.of_equation (.id_left _)).symm
+
+/-! ## Pairs and tensors -/
+
+/-- A tensor is a pair: each relation after its own wires. -/
+theorem tensor_eqv_pair {n m n' m'} (d : Diagram S n m) (e : Diagram S n' m') :
+    d ⊗ e ≋ pair (fst n n' ⨾ d) (snd n n' ⨾ e) :=
+  ((Eqv.of_equation (.id_left (d ⊗ e))).symm.trans
+    (Eqv.comp .white (copies_fst_snd n n').symm (.refl (d ⊗ e)))).trans <|
+  (Eqv.of_equation (.comp_assoc ..)).trans
+    (Eqv.comp .white (.refl _) (Eqv.of_equation (.interchange (fst n n') (snd n n') d e)))
+
+/-- The first wires of a pair are its first part, when the second is a map. -/
+theorem pair_fst {k n m} (f : Diagram S k n) {g : Diagram S k m} (hg : IsMap g) :
+    pair f g ⨾ fst n m ≋ f :=
+  (Eqv.of_equation (.comp_assoc (copies .white k) (f ⊗ g) (fst n m))).trans <|
+  (Eqv.comp .white (.refl (copies .white k)) <|
+    (Eqv.of_equation (.interchange f g (ids .white n) (discards .white m))).trans <|
+    (Eqv.tensor .white
+      ((Eqv.of_equation (.id_right f)).trans (Eqv.of_equation (.id_left f)).symm)
+      (hg.comp_discards.trans (Eqv.of_equation (.id_right (discards .white k))).symm)).trans
+    (Eqv.of_equation (.interchange (ids .white k) (discards .white k) f
+      (Diagram.unit .white))).symm).trans <|
+  (Eqv.of_equation (.comp_assoc (copies .white k) (ids .white k ⊗ discards .white k)
+    (f ⊗ Diagram.unit .white))).symm.trans <|
+  (Eqv.comp .white (copies_discards k) (.refl (f ⊗ Diagram.unit .white))).trans <|
+  (Eqv.of_equation (.id_left (f ⊗ Diagram.unit .white))).trans
+    (Eqv.of_equation (.tensor_unit_right f))
+
+/-- The last wires of a pair are its second part, when the first is a map. -/
+theorem pair_snd {k n m} {f : Diagram S k n} (hf : IsMap f) (g : Diagram S k m) :
+    pair f g ⨾ snd n m ≋ g := by
+  have h1 : ((f ⊗ g) ⨾ snd n m : Diagram S (k + k) m) ≋ snd k k ⨾ g := by
+    have h2 : ((f ⊗ g) ⨾ snd n m : Diagram S (k + k) m)
+        = ((f ⊗ g) ⨾ (discards .white n ⊗ ids .white m)).cast rfl (Nat.zero_add m) := by
+      rw [snd, Diagram.comp_cast]
+    rw [h2]
+    exact (Eqv.cast rfl _
+      ((Eqv.of_equation (.interchange f g (discards .white n) (ids .white m))).trans
+        (.tensor .white hf.comp_discards (Eqv.of_equation (.id_right g))))).trans
+      (snd_comp g).symm
+  exact ((Eqv.of_equation (.comp_assoc ..)).trans (Eqv.comp .white (.refl _) h1)).trans <|
+    (Eqv.of_equation (.comp_assoc ..)).symm.trans <|
+    (Eqv.comp .white (copies_snd k) (.refl g)).trans (Eqv.of_equation (.id_left g))
+
+/-- A map into `n + m` wires is the pair of its first and last wires. -/
+theorem IsMap.eqv_pair_fst_snd {k n m} {h : Diagram S k (n + m)} (hh : IsMap h) :
+    h ≋ Diagram.pair (h ⨾ Diagram.fst n m) (h ⨾ Diagram.snd n m) :=
+  (Eqv.of_equation (.id_right h)).symm.trans <|
+  (Eqv.comp .white (.refl h) (copies_fst_snd n m).symm).trans <|
+  (Eqv.of_equation (.comp_assoc h (Diagram.copies .white (n + m))
+    (Diagram.fst n m ⊗ Diagram.snd n m))).symm.trans <|
+  (Eqv.comp .white hh.comp_copies (.refl (Diagram.fst n m ⊗ Diagram.snd n m))).trans <|
+  (Eqv.of_equation (.comp_assoc (Diagram.copies .white k) (h ⊗ h)
+    (Diagram.fst n m ⊗ Diagram.snd n m))).trans <|
+  Eqv.comp .white (.refl (Diagram.copies .white k))
+    (Eqv.of_equation (.interchange h h (Diagram.fst n m) (Diagram.snd n m)))
+
 end DisCoLean.Peirce.Beta
