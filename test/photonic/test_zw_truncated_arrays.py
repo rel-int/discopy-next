@@ -3,7 +3,7 @@ from discopy.photonic.core.diagram import mode, Swap
 import numpy as np
 import pytest
 from discopy.photonic.modes import ansatz, MZI, TBS
-from discopy.photonic.utils.misc import matrix_to_zw
+from discopy.photonic.core.zw import matrix_to_zw
 
 @pytest.mark.skip(reason="Helper function for testing")
 def kron_truncation_swap(input_dims: list[int]) -> np.ndarray[complex]:

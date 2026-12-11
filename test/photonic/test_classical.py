@@ -8,7 +8,7 @@ from discopy.photonic.channel import bit, mode, qubit
 from discopy.photonic.classical import *
 from discopy.photonic.classical import (
     Bit, BitControlledGate, Id, PostselectBit, PostselectDigit)
-from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+from discopy.photonic.core.truncation import compare_arrays_of_different_sizes
 
 def test_addn():
     d_1 = Digit(2, 3) >> Add(2)

@@ -1,7 +1,7 @@
 import discopy.photonic.core.zw as zw
-from discopy.photonic import modes, classical
+from discopy.photonic import modes, classical, perceval
 from discopy.photonic.core import diagram
-from discopy.photonic.utils.misc import basis_vector_from_kets, occupation_numbers
+from discopy.photonic.core.path import basis_vector_from_kets, occupation_numbers
 import itertools
 import pytest
 import perceval as pcvl
@@ -103,7 +103,7 @@ def test_BBS(photons_1, photons_2, bias):
     n_photons_out = n_photons_out[1] - n_photons_out[0]
 
     prob_zw = np.abs(tensor_2_amplitudes(tensor, n_photons_out)) ** 2
-    prob_perceval = diagram_qpath.to_path().prob(with_perceval=True).array
+    prob_perceval = perceval.prob(diagram_qpath.to_path()).array
 
     assert np.allclose(prob_zw, prob_perceval)
 
@@ -150,7 +150,7 @@ def test_MZI(photons_1, photons_2, theta, phi):
     n_photons_out = n_photons_out[1] - n_photons_out[0]
 
     prob_zw = np.abs(tensor_2_amplitudes(tensor, n_photons_out)) ** 2
-    prob_perceval = diagram_qpath.to_path().prob(with_perceval=True).array
+    prob_perceval = perceval.prob(diagram_qpath.to_path()).array
 
     assert np.allclose(prob_zw, prob_perceval)
 

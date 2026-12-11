@@ -145,7 +145,8 @@ It is an impossible event for an ideal beam splitter.
 
 We can also evaluate the same experiment using :code:`Perceval`:
 
->>> diagram_qpath.to_path().prob(with_perceval=True).array[0, 0]
+>>> from discopy.photonic import perceval
+>>> perceval.prob(diagram_qpath.to_path()).array[0, 0]
 np.complex128(0j)
 
 **Photon loss**
@@ -262,13 +263,14 @@ from discopy.matrix import asarray, backend, is_field
 
 from discopy.photonic import channel
 from discopy.photonic.core import (
+    control,
     diagram,
     zw,
     path
 )
 
 from discopy.photonic.classical import ClassicalFunction, DiscardMode
-from discopy.photonic.utils.misc import listed, matrix_to_zw
+from discopy.photonic.core.zw import listed, matrix_to_zw
 from discopy.photonic.core.diagram import array_backend
 
 from discopy.photonic.channel import (
@@ -377,7 +379,7 @@ class PhotonThresholdMeasurement(Channel):
         self.n = n
         super().__init__(
             "PhotonThresholdMeasurement",
-            diagram.PhotonThresholdDetector()**n,
+            control.PhotonThresholdDetector()**n,
             cod=bit**n
         )
 
@@ -1107,7 +1109,7 @@ class DualRail(Channel):
             if internal_states is None else listed(internal_states)
         super().__init__(
             f"DualRail({n_qubits})",
-            diagram.dual_rail(n_qubits, internal_states=internal_states)
+            control.dual_rail(n_qubits, internal_states=internal_states)
         )
 
     semantic_attrs = ("internal_states", )

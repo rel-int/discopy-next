@@ -339,7 +339,7 @@ def test_both_solvers_return_the_same_kind_of_result():
     """`fix` and `eigen_fix` produce interchangeable `EvalResult`s: a
     density matrix over the codomain, real when the state is, read the
     same way whichever solver produced it."""
-    from discopy.photonic.core.backends import StateType
+    from discopy.photonic.backends import StateType
     eigen = source().eigen_fix()
     power = source().fix(tol=1e-2)
     for result in (eigen, power):
