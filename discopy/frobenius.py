@@ -1269,7 +1269,7 @@ class SpiderStep[category](rewrite.Equation):
         >>> X = Ty("X")
         >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
         >>> print(cell.cod.captions)
-        ['spider fusion']
+        ['fusing']
         >>> assert cell.cod.dom == Spider(2, 3, X)
         >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).proof is None
         """
@@ -1433,13 +1433,13 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
 
     def law(self) -> rewrite.Equation | None:
         """
-        The instance of ``spider_fusion``, when ``top`` has one output and
+        The instance of ``fusing``, when ``top`` has one output and
         ``bottom`` one input.
         """
         top, bottom = self.top, self.bottom
         if (len(top.cod), len(bottom.dom), self.i) != (1, 1, 0):
             return None
-        law = self.category.spider_fusion.instance(
+        law = self.category.fusing.instance(
             top.typ, len(top.dom), len(bottom.cod))
         return law.dagger() if self.is_dagger else law
 
@@ -1603,10 +1603,10 @@ class EyePopping(SpiderStep):
             + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
-        """ The instance of ``spider_specialness``, without a loop. """
+        """ The instance of ``eye_popping``, without a loop. """
         if self.loop:
             return None
-        law = self.category.spider_specialness.instance(self.x)
+        law = self.category.eye_popping.instance(self.x)
         return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
@@ -1667,7 +1667,8 @@ class LegCrossing(SpiderStep):
     >>> LegCrossing(Spider(2, 1, X), 1)
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: Spider(2, 1, X) has no legs 1 and 2 to cross.
+    discopy.utils.AxiomError: Spider(2, 1, X) has no legs 1 and 2 to cross, \
+or it has a phase.
 
     The crossing slides into the spider, and its two wires become legs:
 
@@ -1685,9 +1686,9 @@ class LegCrossing(SpiderStep):
     def __init__(self, spider: Spider, i: int = 0, out=False,
                  is_dagger=False):
         self.spider, self.i, self.out = spider, i, out
-        legs = len(spider.cod if out else spider.dom)
-        if not isinstance(spider, Spider) or spider.phase is not None\
-                or not 0 <= i < legs - 1:
+        legs = len(spider.cod if out else spider.dom)\
+            if isinstance(spider, Spider) else 0
+        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
             raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
         x = spider.typ
         swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
@@ -1705,13 +1706,13 @@ class LegCrossing(SpiderStep):
 
     def law(self) -> rewrite.Equation | None:
         """
-        The instance of ``spider_commutativity``, for the swap of the two
+        The instance of ``leg_crossing``, for the swap of the two
         inputs of a spider with one output.
         """
         spider = self.spider
         if self.out or (len(spider.dom), len(spider.cod)) != (2, 1):
             return None
-        law = self.category.spider_commutativity.instance(spider.typ)
+        law = self.category.leg_crossing.instance(spider.typ)
         return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing
