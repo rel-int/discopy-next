@@ -14,5 +14,5 @@
 
 - [x] Gather memory.md, convergence.md and lattice-percolation.md (renamed from nonpassivity.md) under docs/notebooks/photonic/feedback-power/
 - [x] Make export_notebooks.py and docs/index.rst pick up the folder
-- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 10:59 Add a README with doctested examples: sampling and entanglement persistence for (i), (ii), (iii)
+- [x] Add a README with doctested examples: sampling and entanglement persistence for (i), (ii), (iii)
 - [ ] Add a changelog fragment and run the checks
