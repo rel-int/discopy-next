@@ -7,8 +7,9 @@ import DisCoLean.Peirce.Beta.Renamings
 of `Slides d`. A predicate is in it exactly when, under the predicate, the
 second projection is in the first after `d`, `le_graph_iff`.
 
-A relation is recovered from its graph, `le_tabulation`: it relates a tuple
-to another when the pair of them is in the graph. So the domain of a relation
+A relation is recovered from its graph, `tabulation`: it relates a tuple to
+another exactly when the pair of them is in the graph, the half that takes a
+proof being `le_tabulation`. So the domain of a relation
 is its graph with the last wires hidden, `exists_graph_eqv_dom`: a tuple in
 the domain is related to some tuple. This is the existential statement a
 Henkin theory gives witnesses for, and the witnesses are the hidden wires.
@@ -117,8 +118,8 @@ theorem comp_fst_op {N j} (s : Diagram S N j) :
           (Eqv.of_equation (.id_right _)).symm)).trans
         (Eqv.of_equation (.interchange (ids .white N) (starts .white j) s (ids .white j))).symm
 
-/-- Tabulation: a relation relates a tuple to another when the pair of them
-is in its graph. -/
+/-- One half of tabulation: a relation relates a tuple to another only when
+the pair of them is in its graph. -/
 theorem le_tabulation {N j} (s : Diagram S N j) :
     s ≲ ((fst N j).op ⨾ guard (graph s)) ⨾ snd N j :=
   calc s ≲ s ⨾ ids .white j := .equation_symm (.id_right s)
@@ -141,6 +142,18 @@ theorem le_tabulation {N j} (s : Diagram S N j) :
         .comp_right .white _ (tensor_snd_le _ _)
     _ ≲ ((fst N j).op ⨾ guard (graph s)) ⨾ snd N j :=
         .comp_right .white _ (.equation (.id_right _))
+
+/-- Tabulation: a relation relates a tuple to another exactly when the pair
+of them is in its graph. -/
+theorem tabulation {N j} (s : Diagram S N j) :
+    ((fst N j).op ⨾ guard (graph s)) ⨾ snd N j ≋ s := by
+  refine ⟨?_, le_tabulation s⟩
+  calc ((fst N j).op ⨾ guard (graph s)) ⨾ snd N j
+      ≲ (fst N j).op ⨾ (guard (graph s) ⨾ snd N j) := .equation (.comp_assoc ..)
+    _ ≲ (fst N j).op ⨾ (fst N j ⨾ s) := .comp_right .white _ (le_graph_iff.1 (.refl _))
+    _ ≲ ((fst N j).op ⨾ fst N j) ⨾ s := .equation_symm (.comp_assoc ..)
+    _ ≲ ids .white N ⨾ s := .comp_left .white (IsMap.fst N j).single_valued s
+    _ ≲ s := .equation (.id_left s)
 
 /-- The domain of a relation is its graph with the last wires hidden: a tuple
 in the domain is related to some tuple. -/

@@ -325,12 +325,12 @@ theorem statement_renamings_of {N n m : ℕ} (f : Fin n → Fin N) (g : Fin m �
 pairs it relates, and its domain is the graph with the last wires hidden. -/
 theorem statement_tabulation {N j : ℕ} (s : Diagram S N j) :
     s.graph = (s ⊗ ids .white j) ⨾ cups .white j
-    ∧ s ≲ ((fst N j).op ⨾ guard s.graph) ⨾ snd N j
+    ∧ ((fst N j).op ⨾ guard s.graph) ⨾ snd N j ≋ s
     ∧ (fst N j).op ⨾ s.graph ≋ s.dom :=
-  ⟨rfl, le_tabulation s, exists_graph_eqv_dom s⟩
+  ⟨rfl, tabulation s, exists_graph_eqv_dom s⟩
 
 /-- The graph of a cut is the cut of the graph, the graph of a mirror image
-the graph with its sides exchanged, and a composition relates two relations
+is the graph with its sides exchanged, and a composition relates two relations
 exactly when some tuple is related to the first by its first part and to the
 second by the mirror image of its second part. -/
 theorem statement_graphs {N n j m : ℕ} (d : Diagram S n m) (k : Diagram S N n)
@@ -339,6 +339,16 @@ theorem statement_graphs {N n j m : ℕ} (d : Diagram S n m) (k : Diagram S N n)
     ∧ pair (snd n m) (fst n m) ⨾ d.op.graph ≋ d.graph
     ∧ pair (k ⨾ (c ⨾ c')) l ⨾ cups .white m ≋ (conj (k ⨾ c) (l ⨾ c'.op)).dom :=
   ⟨graph_neg d, graph_op d, pair_comp_cups_eqv_dom k l c c'⟩
+
+/-- The graph of a tensor is the conjunction of the graphs of its two parts,
+each on its own wires. -/
+theorem statement_graph_tensor {n m n' m' : ℕ} (d : Diagram S n m) (e : Diagram S n' m') :
+    (d ⊗ e).graph
+      ≋ conj (pair ((fst (n + n') (m + m') ⨾ fst n n') ⨾ d) (snd (n + n') (m + m') ⨾ fst m m')
+            ⨾ cups .white m)
+          (pair ((fst (n + n') (m + m') ⨾ snd n n') ⨾ e) (snd (n + n') (m + m') ⨾ snd m m')
+            ⨾ cups .white m') :=
+  graph_tensor d e
 
 /-! ## The headline
 
