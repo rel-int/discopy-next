@@ -12,8 +12,8 @@ current world through every box, and sends ``Bel(a, d)`` to the beta diagram
 ``~(Bel_a >> ~d)`` that holds at a world when ``d`` holds at every world the
 box ``Bel_a``, the accessibility relation of the beliefs of ``a``, reaches
 from it. Cuts and lines of identity are then those of beta, see
-:class:`beta.Model <discopy.peirce.beta.Model>`. Belief obeys the laws of KD45 and desire
-those of KD, each a law of :class:`Model`.
+:class:`beta.Model <discopy.peirce.beta.Model>`. Belief obeys the laws of
+KD45 and desire those of KD, each a law of :class:`Model`.
 
 Summary
 -------
@@ -117,13 +117,13 @@ Axioms
 ------
 The laws of KD45 for belief and of KD for desire are stated on
 :class:`Model`, each one a cell of the property matrix, on the boxes ``a``
-and ``b`` of type ``x → x`` and the agent :data:`agent`: distribution (K),
+and ``b`` of type ``x → x`` and the agent :data:`AGENT`: distribution (K),
 necessitation and consistency (D) for both, positive (4) and negative (5)
 introspection for belief. They hold in a Kripke model exactly when the
 accessibility relation of belief is serial, transitive and euclidean and that
 of desire serial, which is how :meth:`Model.strategy` draws them. The axioms
-of NPR are inherited from :class:`beta.Model <discopy.peirce.beta.Model>`, and hold at
-each world.
+of NPR are inherited from :class:`beta.Model <discopy.peirce.beta.Model>`,
+and hold at each world.
 """
 
 from __future__ import annotations
@@ -131,6 +131,8 @@ from __future__ import annotations
 from typing import Self
 
 from discopy.peirce import alpha, beta
+# pylint: disable-next=unused-import  # the region a string names
+from discopy.peirce.alpha import white  # noqa: F401
 from discopy.tensor import Tensor
 from discopy.testable import Equation, Inequation, axiom
 from discopy.utils import (
@@ -167,7 +169,7 @@ class Diagram(beta.Diagram):
         def bubbles(inner):
             return st.one_of(
                 st.tuples(st.sampled_from((Bel, Des)), inner).map(
-                    lambda pair: pair[0](agent, pair[1])),
+                    lambda pair: pair[0](AGENT, pair[1])),
                 inner.map(Nec), inner.map(Pos))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
@@ -237,7 +239,7 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
     if isinstance(box, alpha.Cut):
         return beta.Cut(Diagram.to_beta(box.arg), name=box.name)
     if isinstance(box, D.structural_boxes):
-        functor = beta.Functor(
+        functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
     if box.is_dagger:
@@ -432,6 +434,7 @@ class Pos(Nec):
 
 
 @Diagram.extend
+# pylint: disable-next=no-member,too-few-public-methods  # built by extend
 class Functor(beta.Functor):
     """
     A gamma functor is a beta functor that sends a modality to the modality
@@ -453,7 +456,7 @@ class Functor(beta.Functor):
 Ty, Spider = Diagram.ob, Diagram.Spider
 Id = Diagram.id
 
-agent = "i"
+AGENT = "i"
 """ The agent the laws of :class:`Model` are stated on. """
 
 x = Ty("x")
@@ -494,7 +497,7 @@ class Model(beta.Model):
         Generate a Kripke model of a number of worlds in ``worlds`` and of
         the sort ``x`` of a size in ``sizes``, the boxes of the laws of beta
         and gamma relations of ``x`` at each world, the beliefs of
-        :data:`agent` serial, transitive and euclidean, its desires serial,
+        :data:`AGENT` serial, transitive and euclidean, its desires serial,
         and necessity any relation that :meth:`believes_possible` holds of,
         each pair of worlds it misses added, see :func:`frame`.
 
@@ -504,7 +507,7 @@ class Model(beta.Model):
         >>> assert M.ob == {"W": 3, "x": 2}
         >>> assert sorted(M.ar) == [
         ...     "Bel_i", "Des_i", "Nec", "a", "b", "c", "d"]
-        >>> assert M.believes_possible(agent)
+        >>> assert M.believes_possible(AGENT)
         """
         from hypothesis import strategies as st
 
@@ -520,7 +523,7 @@ class Model(beta.Model):
                 min_size=w, max_size=w)
             boxes = dict.fromkeys("abcd", relation)
             return st.fixed_dictionaries({
-                **boxes, "Bel_i": kd45(w), "Des_i": serial,
+                **boxes, f"Bel_{AGENT}": kd45(w), f"Des_{AGENT}": serial,
                 "Nec": square}).map(
                     lambda ar: cls(ob={WORLD: w, "x": n}, ar=frame(ar)))
         return st.tuples(
@@ -559,42 +562,70 @@ class Model(beta.Model):
     # Belief, KD45.
     @axiom
     def belief_distribution(cls, model: Self) -> Inequation[Tensor]:
+        """
+        K: belief is closed under implication, ``Bel(i, a <= b) & Bel(i, a)
+        ⊸ Bel(i, b)``, the implication written ``~(a & ~b)``.
+        """
         return Inequation(
-            model(Bel(agent, ~(a & ~b)) & Bel(agent, a)),
-            model(Bel(agent, b)))
+            model(Bel(AGENT, ~(a & ~b)) & Bel(AGENT, a)),
+            model(Bel(AGENT, b)))
 
     @axiom
     def belief_necessitation(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(Bel(agent, top)), model(top))
+        """
+        N: what holds everywhere is believed, ``Bel(i, top) == top``.
+        """
+        return Equation(model(Bel(AGENT, top)), model(top))
 
     @axiom
     def belief_consistency(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Bel(agent, a)), model(~Bel(agent, ~a)))
+        """
+        D: what is believed, its negation is not, ``Bel(i, a) ⊸
+        ~Bel(i, ~a)``, on a serial relation.
+        """
+        return Inequation(model(Bel(AGENT, a)), model(~Bel(AGENT, ~a)))
 
     @axiom
     def belief_positive_introspection(cls, model: Self) -> Inequation[Tensor]:
+        """
+        4: ``Bel(i, a) ⊸ Bel(i, Bel(i, a))``, on a transitive relation.
+        """
         return Inequation(
-            model(Bel(agent, a)), model(Bel(agent, Bel(agent, a))))
+            model(Bel(AGENT, a)), model(Bel(AGENT, Bel(AGENT, a))))
 
     @axiom
     def belief_negative_introspection(cls, model: Self) -> Inequation[Tensor]:
+        """
+        5: ``~Bel(i, a) ⊸ Bel(i, ~Bel(i, a))``, on a euclidean relation.
+        """
         return Inequation(
-            model(~Bel(agent, a)), model(Bel(agent, ~Bel(agent, a))))
+            model(~Bel(AGENT, a)), model(Bel(AGENT, ~Bel(AGENT, a))))
 
     # Desire, KD.
     @axiom
     def desire_distribution(cls, model: Self) -> Inequation[Tensor]:
+        """
+        K: desire is closed under implication, ``Des(i, a <= b) & Des(i, a)
+        ⊸ Des(i, b)``.
+        """
         return Inequation(
-            model(Des(agent, ~(a & ~b)) & Des(agent, a)),
-            model(Des(agent, b)))
+            model(Des(AGENT, ~(a & ~b)) & Des(AGENT, a)),
+            model(Des(AGENT, b)))
 
     @axiom
     def desire_necessitation(cls, model: Self) -> Equation[Tensor]:
-        return Equation(model(Des(agent, top)), model(top))
+        """
+        N: what holds everywhere is desired, ``Des(i, top) == top``.
+        """
+        return Equation(model(Des(AGENT, top)), model(top))
 
     @axiom
     def desire_consistency(cls, model: Self) -> Inequation[Tensor]:
-        return Inequation(model(Des(agent, a)), model(~Des(agent, ~a)))
+        """
+        D: what is desired, its negation is not, ``Des(i, a) ⊸
+        ~Des(i, ~a)``, on a serial relation.
+        """
+        return Inequation(model(Des(AGENT, a)), model(~Des(AGENT, ~a)))
 
     # Necessity and possibility.
     @axiom
@@ -616,13 +647,13 @@ class Model(beta.Model):
         :meth:`desire_consistency`.
         """
         return Inequation(
-            model(Des(agent, a)), model(Bel(agent, Pos(a))))
+            model(Des(AGENT, a)), model(Bel(AGENT, Pos(a))))
 
 
 def frame(ar: dict) -> dict:
     """
     The relations of a model with ``(v, u)`` added to necessity ``Nec``
-    whenever the beliefs of :data:`agent` see ``v`` from a world ``w``
+    whenever the beliefs of :data:`AGENT` see ``v`` from a world ``w``
     whose first desired world is ``u`` and ``Nec`` has no ``(v, u')`` for
     any desired ``u'``, so that :meth:`Model.believes_possible` holds.
 
@@ -631,7 +662,7 @@ def frame(ar: dict) -> dict:
     >>> ar["Nec"]
     [[False, False], [True, True]]
     """
-    B, D = ar[f"Bel_{agent}"], ar[f"Des_{agent}"]
+    B, D = ar[f"Bel_{AGENT}"], ar[f"Des_{AGENT}"]
     R = [[bool(r) for r in row] for row in ar["Nec"]]
     for w, row in enumerate(B):
         desired = [u for u, d in enumerate(D[w]) if d]

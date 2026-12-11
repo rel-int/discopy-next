@@ -118,4 +118,4 @@ def test_desire_belief_possibility_frame():
 def test_strategy_draws_frames(M):
     assert is_kd45(np.array(M.ar["Bel_i"]))
     assert np.array(M.ar["Des_i"]).any(axis=1).all()
-    assert M.believes_possible(agent)
+    assert M.believes_possible(AGENT)
