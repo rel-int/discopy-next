@@ -111,7 +111,12 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Controlled.lean`](DisCoLean/ZW/Controlled.lean) | the controlled states as a predicate on morphisms, closed under a label; the normal form of the scalar one is the empty diagram |
 | [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
 | [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) | every diagram is a composite of layers; the calculus is complete when the states in normal form are closed under each generator at any position |
-| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from the closures that are `axiom`s there, one per generator |
+| [`DisCoLean/ZW/Symmetry.lean`](DisCoLean/ZW/Symmetry.lean) | wire counts restated (`cast`), the swap of two blocks of wires, natural in both, and the merge commutative at any arity |
+| [`DisCoLean/ZW/Merge.lean`](DisCoLean/ZW/Merge.lean) | the merge is associative at any arity and splits over two blocks of wires (`merge_add`); the medial law of sums of controlled states |
+| [`DisCoLean/ZW/Sum.lean`](DisCoLean/ZW/Sum.lean) | the sum of two controlled states is a controlled state (`Ctrl.plus`), given the equation `CopyW` between two fixed diagrams |
+| [`DisCoLean/ZW/Natural.lean`](DisCoLean/ZW/Natural.lean) | the morphisms the merge is natural in (`MergeHom`), the swap among them; a swap of the first two wires of a controlled state |
+| [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) | the states in normal form are closed under a swap and under a label at any position, given `CopyW`; a generator needs its closure on the first wires only |
+| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, `axiom`s there: six closures and the equation `CopyW` |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -333,9 +338,13 @@ two diagrams have the same matrix exactly when they have the same normal form
   [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) shows that
   two diagrams with the same matrix are equal in the calculus when the states
   in normal form are closed under each generator applied at any position
-  (`complete_of_closure`). These closures are not proved:
-  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes one `axiom` per
-  generator and derives the theorem. Check the draft with
+  (`complete_of_closure`).
+  [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) proves the closure
+  under the swap and under a label, given `CopyW`, an equation between two
+  fixed diagrams that is `nat^m_c` with two legs bent and is not derived yet.
+  The six other closures (cup, cap, crossing, `w₂`, `w₃`, `z₃`) are not proved:
+  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes them and `CopyW`
+  as `axiom`s and derives the theorem. Check the draft with
   `lake env lean ZWCompletenessDraft.lean`; `lake build` does not read it.
 - The rules are the finite ones of Definitions 5.3 to 5.9, not the spider
   schemes at the end of Section 5.2, and the normal form is built by recursion
