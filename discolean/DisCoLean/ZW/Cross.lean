@@ -569,6 +569,92 @@ theorem fork2_cross :
   simp only [Category.assoc]
   rw [reassoc_of% fA, reassoc_of% fB, reassoc_of% c1, c2]
 
+/-- A tail after two wires slides before a morphism on the two. -/
+theorem tail_slide {n k : ℕ} (g : Hom R 2 2) (x : Hom R k n) (h : N = 2 + n) :
+    tensor (idn 2) x rfl h ≫ tensor g (idn n) h h
+      = tensor g (idn k) rfl rfl ≫ tensor (idn 2) x rfl h := by
+  rw [tensor_comp, tensor_comp, Category.id_comp, Category.comp_id, Category.id_comp,
+    Category.comp_id]
+
+/-- A controlled state on two more wires is the branching on two more wires,
+then the merge of its four branches. -/
+theorem plus_cons_cons_eq {n : ℕ} (x00 x01 x10 x11 : Hom R 1 n) (h : n + 1 + 1 = 2 + n) :
+    plus (zeroCons (plus (zeroCons x00) (copyCons x01)))
+        (copyCons (plus (zeroCons x10) (copyCons x11)))
+      = fork2 ≫ tensor (idn 2) (pair (pair x00 x01) (pair x10 x11)) rfl h := by
+  have e : ∀ {N : ℕ} (T : Hom R (1 + 1 + (1 + 1)) n) (hN : N = 2 + (1 + 1 + (1 + 1))),
+      tensor m T hN (Nat.add_comm n 1)
+        = tensor m (idn (1 + 1 + (1 + 1))) hN rfl ≫ tensor (idn 1) T rfl (Nat.add_comm n 1) := by
+    intro N T hN
+    rw [tensor_comp, Category.id_comp, Category.comp_id]
+  rw [plus_cons, plus_cons, plus_cons, pair_precomp,
+    pair_cons (idn 1) (pair x00 x01) (idn 1) (pair x10 x11), tensor_id, Category.id_comp, e,
+    tensor_idn_comp, tensor_idn_comp, tensor_idn_comp,
+    tensor_assoc' (idn 1) (idn 1) (pair (pair x00 x01) (pair x10 x11)), tensor_id]
+  unfold fork2
+  rw [← whiskerLeft_comp, ← whiskerLeft_comp]
+  simp only [Category.assoc]
+
+/-- A crossing of the first two wires of a controlled state exchanges its two
+middle branches and negates its last one. -/
+theorem plus_cons_cons_cross {n : ℕ} (x00 x01 x10 x11 : Hom R 1 n)
+    (h : n + 1 + 1 = 2 + n) :
+    plus (zeroCons (plus (zeroCons x00) (copyCons x01)))
+        (copyCons (plus (zeroCons x10) (copyCons x11))) ≫ tensor cross (idn n) h h
+      = plus (zeroCons (plus (zeroCons x00) (copyCons x10)))
+          (copyCons (plus (zeroCons x01) (copyCons (label (-1) ≫ x11)))) := by
+  have hT : (idn 3 ⊠ curl : Hom R 4 4)
+        ≫ (pair (pair x00 x01) (pair x10 x11) : Hom R (1 + 1 + (1 + 1)) n)
+      = pair (pair x00 x01) (pair x10 (label (-1) ≫ x11)) := by
+    have h1 : pair x10 (label (-1) ≫ x11) = (idn 1 ⊠ curl) ≫ pair x10 x11 := by
+      rw [rngNeg, ← pair_precomp, Category.id_comp]
+    have h2 : pair (pair x00 x01) ((idn 1 ⊠ curl) ≫ pair x10 x11)
+        = (idn 2 ⊠ (idn 1 ⊠ curl) : Hom R 4 4)
+          ≫ (pair (pair x00 x01) (pair x10 x11) : Hom R (1 + 1 + (1 + 1)) n) := by
+      have h3 := pair_precomp (idn 2) (idn 1 ⊠ curl) (pair x00 x01) (pair x10 x11)
+      rwa [Category.id_comp] at h3
+    rw [h1, h2, tensor_assoc' (idn 2) (idn 1) curl, tensor_id]
+  have sl : tensor (idn 2) (pair (pair x00 x01) (pair x10 x11)) rfl h ≫ tensor cross (idn n) h h
+      = (cross ⊠ idn 4) ≫ tensor (idn 2) (pair (pair x00 x01) (pair x10 x11)) rfl h :=
+    tail_slide cross _ h
+  have sl' : tensor (idn 2) (pair (pair x00 x01) (pair x10 (label (-1) ≫ x11))) rfl h
+        ≫ tensor swap (idn n) h h
+      = (swap ⊠ idn 4)
+        ≫ tensor (idn 2) (pair (pair x00 x01) (pair x10 (label (-1) ≫ x11))) rfl h :=
+    tail_slide swap _ h
+  have hc : (idn 5 ⊠ curl : Hom R 6 6) ≫ tensor (idn 2) (pair (pair x00 x01) (pair x10 x11)) rfl h
+      = tensor (idn 2) (pair (pair x00 x01) (pair x10 (label (-1) ≫ x11))) rfl h := by
+    have e5 : (idn 5 ⊠ curl : Hom R 6 6) = idn 2 ⊠ (idn 3 ⊠ curl) := by
+      rw [tensor_assoc' (idn 2) (idn 3) curl, tensor_id]
+    rw [← hT, e5, tensor_comp, Category.id_comp]
+  rw [plus_cons_cons_eq x00 x01 x10 x11 h, Category.assoc, sl, ← Category.assoc, fork2_cross]
+  simp only [Category.assoc]
+  rw [hc, ← sl', ← Category.assoc, ← plus_cons_cons_eq x00 x01 x10 (label (-1) ≫ x11) h,
+    plus_cons_cons_swap]
+
+/-- The controlled states are closed under a crossing of their first two
+wires. -/
+theorem Ctrl.cross_head {n : ℕ} {x : Hom R 1 (n + 1 + 1)} (hx : Ctrl x)
+    (h : n + 1 + 1 = 2 + n) : Ctrl (x ≫ Hom.tensor Hom.cross (idn n) h h) := by
+  cases hx with
+  | succ ha hb =>
+    cases ha with
+    | succ h00 h01 =>
+      cases hb with
+      | succ h10 h11 =>
+        rw [plus_cons_cons_cross]
+        exact Ctrl.succ (Ctrl.succ h00 h10) (Ctrl.succ h01 (h11.label (-1)))
+
+/-- The states in normal form are closed under a crossing at any position. -/
+theorem closedUnder_cross : ClosedUnder (Gen.cross : Gen R 2 2) := by
+  intro N K I J a b hI hJ h1 h2 s hs
+  obtain ⟨x, hx, rfl⟩ := hs
+  refine ⟨_, Ctrl.layer_of_head ?_ a b hI hJ h1 h2 hx, Category.assoc _ _ _⟩
+  intro b N K h1 h2 x hx
+  obtain rfl : N = b + 1 + 1 := by omega
+  obtain rfl : K = b + 1 + 1 := by omega
+  exact hx.cross_head h1
+
 end Hom
 
 end DisCoLean.ZW
