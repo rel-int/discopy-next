@@ -35,4 +35,5 @@
 - [WIP] @T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e-2026-12-11 16:36 Make generating congruence steps proof-relevant and reversible: Cat.Congruence.Step, Monoidal.Layer.Interchange, Monoidal.Layer.Step and Free.Axioms.Ax live in Type
 - [ ] Replace Cat.Arrow.Rel's inductive proof tree by Rewrite, a typed Cat.Arrow of one-hole steps, with Rel as Nonempty and its existing theorem API preserved
 - [ ] Give Diagram-on-the-nose and Rewrite ABC instances, preserving the monoidal instance up to Rel with bifunctoriality witnessed by an interchanger
+- [ ] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite
 
