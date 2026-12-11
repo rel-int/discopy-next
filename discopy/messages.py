@@ -303,18 +303,18 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-OPTYX_FEEDBACK = (
-    "An optyx feedback takes its memory undelayed and no number, so the wait "
-    "raises (next#803).")
+PHOTONIC_FEEDBACK = (
+    "A photonic feedback takes its memory undelayed and no number, so the "
+    "wait raises (next#803).")
 CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-OPTYX_STRING = (
+PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
-OPTYX_HYPERGRAPH_STRING = (
-    "The string of an optyx hypergraph is that of its diagram, which reads "
+PHOTONIC_HYPERGRAPH_STRING = (
+    "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
