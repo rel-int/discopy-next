@@ -250,12 +250,12 @@ z
 " clip-path="url(#pafddef305a)" style="fill: #e8a5a5; stroke: #e8a5a5; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_31">
-    <path d="M 36 18 
+    <path d="M 108 18 
 Q 18 18 18 18 
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_32">
-    <path d="M 36 18 
+    <path d="M 108 18 
 Q 198 18 198 18 
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -316,12 +316,12 @@ Q 162 162 108 162
    </g>
    <g id="patch_44">
     <path d="M 18 198 
-Q 18 198 36 198 
+Q 18 198 108 198 
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_45">
     <path d="M 198 198 
-Q 198 198 36 198 
+Q 198 198 108 198 
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_46">

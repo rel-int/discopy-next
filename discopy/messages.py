@@ -113,6 +113,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+NOT_EASING = 'easing must be "rewrite" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
@@ -200,7 +201,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
@@ -396,6 +398,9 @@ OPTIMISED_DAGGER = (
     "An optimised drawing has no dagger: lay out the dagger of the diagram.")
 PLANAR_NOT_PIVOTAL = (
     "A pivotal layout draws boxes, cups and caps, not swaps or spiders.")
+SIMULATE_ONE_WIRE = (
+    "A box slides through one wire at a time, which crosses each of its "
+    "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")

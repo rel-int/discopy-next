@@ -931,7 +931,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain.
+        the drawing of the domain and the last ends at that of the codomain,
+        unless a layer is drawn as a picture, e.g. by
+        :class:`~discopy.braided.Pull`: there is no laxator between drawings
+        of two kinds, and the picture plays alone.
 
         Example
         -------
@@ -947,21 +950,22 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert Rewrite.id(m).moves() == []
         """
         result, last = [], self.dom.to_drawing()
+
+        def laxator(source, target):
+            if source != target and type(source) is type(target):
+                result.append(partial(source.interpolate, target))
         for layer in self.inside:
-            first = layer.frame(0)
-            if last != first:
-                result.append(partial(last.interpolate, first))
+            laxator(last, layer.frame(0))
             result.append(layer.frame)
             last = layer.frame(1)
-        if last != (cod := self.cod.to_drawing()):
-            result.append(partial(last.interpolate, cod))
+        laxator(last, self.cod.to_drawing())
         return result
 
     def frames(self, tween: int = 1) -> list[Drawing]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
-        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
-        domain.
+        ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
+        the drawing of the domain unless it is a picture.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -980,9 +984,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        return [self.dom.to_drawing()] + [
-            move(k / tween) for move in self.moves()
-            for k in range(1, tween + 1)]
+        moves = self.moves()
+        return [moves[0](0) if moves else self.dom.to_drawing()] + [
+            move(k / tween) for move in moves for k in range(1, tween + 1)]
 
     def to_gif(self, tween: int = 1, **params):
         """
@@ -1032,13 +1036,77 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
+    def lengths(self, tween: int = 8) -> list[float]:
+        """
+        How far the drawing travels in each of the :meth:`moves`: the sum,
+        over its frames at times ``k / tween``, of the Hausdorff distance
+        between the points of one frame and of the next, those of the
+        drawing it lies over included, see
+        :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
+        depend on how the nodes are named. The points are those drawn, once
+        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
+        so that a node moving where it is not drawn, e.g. that of a cap,
+        does not count.
+
+        Parameters:
+            tween : The number of steps each move is measured in.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Interchange(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> print([round(length, 2) for length in rewrite.lengths()])
+        [2.0]
+        >>> rewrite.lengths(0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
+
+        The boxes swap heights, by one each, then the one that is now on top
+        moves one to the left.
+        """
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
+        import numpy as np
+
+        def points(drawing):
+            framed, under = drawing.relabel_nodes(), getattr(
+                drawing, "under", None)
+            framed.add_box_corners()
+            return [tuple(p) for p in framed.positions.values()] + (
+                [] if under is None else points(under))
+
+        def hausdorff(first, second):
+            a, b = (np.array(points(d)).reshape(-1, 2)
+                    for d in (first, second))
+            if not len(a) or not len(b):
+                return 0.
+            distances = np.linalg.norm(a[:, None] - b[None], axis=2)
+            return max(distances.min(axis=0).max(),
+                       distances.min(axis=1).max())
+        result = []
+        for move in self.moves():
+            frames = [move(k / tween) for k in range(tween + 1)]
+            result.append(float(sum(
+                hausdorff(*pair) for pair in zip(frames, frames[1:]))))
+        return result
+
     def to_manim(self, run_time: float = 1., tween: int = 8,
-                 path: str | None = None, **params) -> "manim.Scene":
+                 path: str | None = None, easing: str = "rewrite",
+                 **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
-        waits a second on the codomain. Each of the :meth:`moves` plays for
-        ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
+        waits a second on the codomain, in one play so that the video has
+        no seam where the wait begins. The :meth:`moves` play for
+        ``run_time`` seconds each on average, eased by manim's
+        ``smootherstep``, which starts and stops with no speed and no
+        acceleration: once over the whole rewrite by default, each move then
+        taking a share of the time in proportion to how far it travels, see
+        :meth:`lengths`, so that the drawing keeps one speed from move to
+        move, or once for each move with ``easing="move"``, each then
+        playing for ``run_time`` seconds. Every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
@@ -1064,9 +1132,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         ``media_dir``.
 
         Parameters:
-            run_time : The seconds of each move.
+            run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
+            easing : ``"rewrite"`` to ease the whole rewrite at once,
+                ``"move"`` to ease each move.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1078,6 +1148,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> scene = loop.to_manim(run_time=2)  # doctest: +EXTRA
         >>> print(len(scene.animation.animations), scene.animation.run_time)
         2 4.0
+        >>> move, _ = scene.animation.animations
+        >>> print(scene.animation.rate_func(.5), move.rate_func(.25))
+        0.5 0.25
+        >>> scene = loop.to_manim(easing="move")  # doctest: +EXTRA
+        >>> move, _ = scene.animation.animations
+        >>> whole, each = scene.animation.rate_func, move.rate_func
+        >>> print(whole(.25), round(each(.25), 3))
+        0.25 0.104
         >>> loop.to_manim(tween=0)
         Traceback (most recent call last):
         ...
@@ -1095,7 +1173,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         import os
         from tempfile import TemporaryDirectory
         from manim import (
-            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
+            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc, Wait)
+        from manim.utils.rate_functions import linear, smootherstep
+        if easing not in ("rewrite", "move"):
+            raise ValueError(messages.NOT_EASING.format(easing))
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
@@ -1119,16 +1200,23 @@ dimension: whisker the higher cell instead, e.g. with @.
         mobject = draw(start)
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
+        each, whole = (linear, smootherstep) if easing == "rewrite"\
+            else (smootherstep, linear)
+        times = [run_time] * len(moves)
+        lengths = self.lengths(tween) if easing == "rewrite" else []
+        if len(lengths) > 1 and sum(lengths):
+            times = [run_time * len(moves) * length / sum(lengths)
+                     for length in lengths]
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
-            run_time=run_time) for move in moves))
+            run_time=time, rate_func=each)
+            for move, time in zip(moves, times)), rate_func=whole)
 
         class RewriteScene(Scene):
             animation = succession
 
             def construct(self):
-                self.play(self.animation)
-                self.wait()
+                self.play(Succession(self.animation, Wait()))
 
         if path is None:
             return RewriteScene()

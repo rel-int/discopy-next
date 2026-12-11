@@ -36,18 +36,18 @@ C 158.4 135 100.8 135 100.8 150
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-3">
-    <path d="M 230.4 15 
-Q 129.6 15 129.6 30 
+    <path d="M 259.2 15 
+Q 187.2 15 187.2 30 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 230.4 15 
+    <path d="M 259.2 15 
 Q 331.2 15 331.2 30 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-5">
-    <path d="M 129.6 30 
-Q 129.6 37.5 129.6 37.5 
+    <path d="M 187.2 30 
+Q 187.2 37.5 187.2 37.5 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
@@ -56,18 +56,18 @@ Q 331.2 330 331.2 330
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-7">
-    <path d="M 129.6 45 
+    <path d="M 187.2 45 
 Q 100.8 45 100.8 52.5 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-8">
-    <path d="M 129.6 45 
+    <path d="M 187.2 45 
 Q 273.6 45 273.6 52.5 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-9">
-    <path d="M 129.6 37.5 
-Q 129.6 45 129.6 45 
+    <path d="M 187.2 37.5 
+Q 187.2 45 187.2 45 
 " clip-path="url(#p90874ca47f)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-10">
@@ -225,7 +225,7 @@ z
 "/>
     </defs>
     <g clip-path="url(#p90874ca47f)">
-     <use xlink:href="#C0_0_1ad403ea60" x="129.6" y="45" style="stroke: #000000"/>
+     <use xlink:href="#C0_0_1ad403ea60" x="187.2" y="45" style="stroke: #000000"/>
     </g>
     <g clip-path="url(#p90874ca47f)">
      <use xlink:href="#C0_0_1ad403ea60" x="136.8" y="315" style="stroke: #000000"/>
