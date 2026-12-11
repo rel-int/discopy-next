@@ -1,9 +1,88 @@
-> In rel-int/discopy-next, add `frobenius.Fusing`, the spider fusion rewrite: two spiders of the same type connected by at least one wire fuse into one spider whose legs are all the remaining legs, and its dagger splits a spider in two. Add it as a rewrite step like the others (see `discopy/rewrite.py`, interchangers and slides), and give it a smooth `to_manim` animation, for example the two spiders sliding together along their shared wires until they merge. Use the physical simulation in `drawing.optimiser.simulate` from #1129 (thread T-3928fdbf-2c47-411d-92a8-d1495e8bd1cc) if it fits. That thread is also making `make_space` continuous and adding spider-related layout work, so keep your changes easy to merge with it. Other threads are changing `to_manim` too (T-02c89daf-8a18-45e5-8714-4dd3c464d438, T-17dbb264-d171-41b3-bc1c-8c8bdfe55492).
->
-> The standard Alexis (toumix) set for these animations: render it, step through the frames yourself, and don't stop until the motion is perfectly smooth, with no jumps, snaps or overlaps. Do the work yourself, without creating other threads, then reply to thread T-01a26643-8f2d-7224-b7e1-6558e06c121d with what you built, the GIF and the mp4.
+> 1. discopy/cat.py:2196 [cubic-dev-ai[bot]] thread-root-id=4876743451
+> [P1] `FunctorBox` equality omits the labelled functor, so distinct boxes such as `F[f]` and `G[f]` compare equal whenever their labels, boundaries, and arguments match. Because `Functor.image` uses these boxes as `ar_map` keys, mapping both silently overwrites one; include the functor in equality while keeping the hash structural because functors may be unhashable.
+> 
+> 2. discopy/abc.py:194 [cubic-dev-ai[bot]] thread-root-id=4876743481
+> [P1] `tuple_equation` passes each whole tuple to `ob_equation`, so morphism components never use `Equation.up_to`; map each tuple element recursively before applying the object/morphism quotient.
+> 
+> ```suggestion
+>         def component(term):
+>             if isinstance(term, tuple):
+>                 return tuple(map(component, term))
+>             equation = cls.Equation if isinstance(term, cls.ar)\
+>                 else cls.ob_equation
+>             up_to = getattr(equation, "up_to", None) if isinstance(
+>                 equation, type) else equation(term).up_to
+>             return term if up_to is None else up_to(term)
+>         return Equation(*terms, up_to=lambda terms: tuple(map(
+>             component, terms)))
+> ```
+> 
+> 3. discopy/rewrite.py:1196 [cubic-dev-ai[bot]] thread-root-id=4876743595
+> [P2] `Functor.__call__` crashes on a layer with no steps because this expression evaluates `steps[0]` in the `else` branch. Preserve zero-step layers just like multi-step layers before indexing the first step.
+> 
+> 4. discopy/drawing/__init__.py:252 [cubic-dev-ai[bot]] thread-root-id=4876743605
+> [P2] This overrides a direct `caption` drawing parameter with `None` whenever the new `captions` list is not used, so the caption never renders. Preserve the caller’s `caption` when no per-frame `captions` were supplied, or reject the conflicting parameters explicitly.
+> 
+> 5. discopy/monoidal.py:4073 [cubic-dev-ai[bot]] thread-root-id=4876743622
+> [P2] `Interchanging` is not a `Diagram.Equation`, despite the new documented `isinstance(step, Diagram.Equation)` contract. Make interchanger instances inherit the diagram equation type (or otherwise register them as that equation class) so callers and the doctest recognize them as diagram equations.
+> 
+> 6. discopy/drawing/backend.py:161 [cubic-dev-ai[bot]] thread-root-id=4876743632
+> [P2] A caption combined with `legend=True` can be obscured by the legend: expanding `ylim` moves Matplotlib's default upper-right legend into the caption band. Keep the legend anchored to the diagram area or otherwise reserve the caption band before drawing it.
+> 
+> 7. discopy/drawing/__init__.py:74 [cubic-dev-ai[bot]] thread-root-id=4876743655
+> [P2] A short `symbols` sequence silently drops trailing terms because `zip` truncates. Validate that `symbols` contains exactly `len(terms) - 1` entries before composing.
+> 
+> ```suggestion
+>     if len(symbols) != len(terms) - 1:
+>         raise ValueError(
+>             f"Expected {len(terms) - 1} symbols, got {len(symbols)}.")
+>     for symbol_, term in zip(symbols, terms[1:]):
+> ```
+> 
+> 8. test/testable.py:350 [cubic-dev-ai[bot]] thread-root-id=4876743685
+> [P2] This class-level lookup also matches the inherited `Diagram.colour` property, so `test_canonical_instances` skips alpha and beta diagram categories rather than only their coloured type categories. Check for a concrete class `colour` attribute instead, so the canonical-law coverage is retained for diagrams.
+> 
+> ```suggestion
+>         if "colour" in vars(category) and vars(category)["colour"] is not None:
+> ```
+> 
+> 9. discopy/drawing/backend.py:169 [cubic-dev-ai[bot]] thread-root-id=4876743704
+> [P2] Caption text is not marked adaptive, so SVG captions remain black on dark pages while the existing dark-mode styling turns other labels white. Pass `adaptive=True` to this call.
+> 
+> ```suggestion
+>         backend.draw_text(
+>             caption, (left + right) / 2, top - DEFAULT["caption_space"] / 2,
+>             horizontalalignment="center", verticalalignment="center",
+>             fontsize=params.get("fontsize_caption",
+>                                 DEFAULT["fontsize_caption"]),
+>             adaptive=True)
+> ```
+> 
+> 10. docs/adr/2026-12-10-steps-are-gerunds-and-carry-their-proofs.md:18 [cubic-dev-ai[bot]] thread-root-id=4876743728
+> [P3] This decision overstates the caption contract: only iteration currently changes its caption when reversed, while reversed `Copying`, `Interchanging`, and other steps keep the original caption. Qualify this rule to the steps that define an opposite caption, or implement the convention consistently.
+> 
+> 11. changelog.d/amp-law-rewrites.changed.md:1 [cubic-dev-ai[bot]] thread-root-id=4876743740
+> [P3] The changelog reports that `beta.Model` stated 70 laws, but the implementation currently defines 33 `NPR` laws and 37 model axioms including four inherited laws. Update this count or describe the tested instances instead, so users are not given an incorrect API summary.
+> 
+> 12. discopy/rewrite.py:1082 [cubic-dev-ai[bot]] thread-root-id=4876743752
+> [P3] `chain[-1]` raises `IndexError` because this expression indexes `self.terms[len(self.terms)]`; normalize negative pair indices before slicing so `-1` returns the final step.
+> 
+> ```suggestion
+>             key = key if key >= 0 else key + len(self.terms) - 1
+>             a, b = self.terms[key:key + 2]
+> ```
 
-- [x] frobenius.Fusing: the step, its dagger and Fusing.at, with doctests
-- [x] Fusing.frame: the two spiders slide together along their shared wires, rendered and checked frame by frame
-- [x] tests, EXAMPLES entry, changelog fragment, the checks of CONTRIBUTING.md
-- [x] EyePopping (speciality, the eye or a spider with a self-loop) and LegCrossing (commutativity), each with a smooth animation, rendered and checked frame by frame
-- [x] Follow #1015 (amp/law-rewrites): the three steps as instances of spider_fusion, spider_specialness and spider_commutativity, the general shapes derived steps with a proof, once its merge with main lands
+- [x] cat.py:2196 FunctorBox equality includes the functor
+- [ ] abc.py:194 tuple_equation compares each component up to its quotient
+- [x] rewrite.py:1196 rewrite.Functor keeps a layer with no steps
+- [x] drawing/__init__.py:252 a direct caption survives without captions
+- [x] monoidal.py:4073 Interchanging is a Diagram.Equation
+- [x] backend.py:161 the legend does not cover the caption
+- [x] drawing/__init__.py:74 side_by_side checks the number of symbols
+- [ ] test/testable.py:350 canonical instances keep alpha and beta diagrams
+- [ ] backend.py:169 captions adapt to dark mode
+- [ ] ADR: only steps with an opposite caption change it reversed
+- [ ] changelog: the count of beta.Model's laws
+- [x] rewrite.py:1082 chain[-1] is the last step
+- [x] Bring back Diagram.entailment: Denial states a law as Inequation(right, left), drop DenialInequation
+- [x] Rename the steps braided.Sliding and symmetric.Sliding to Crossing (Alexis, on #1084)
