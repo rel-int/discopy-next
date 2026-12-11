@@ -323,7 +323,8 @@ No `sorry` stands in for what follows: it is not stated in Lean
   about a net.
 - The readback of the sharing graph of a term is its beta normal form:
   neither `Net.sharing` nor `readback` is modelled, and
-  `test/interaction.py` checks it on terms, before and after reduction.
+  `test_readback_is_the_normal_form` in `test/interaction.py` checks it on
+  random terms, before and after reduction.
 - No differential test links these definitions to
   `discopy.interaction.Context`: the Python is tested, not proved.
 
