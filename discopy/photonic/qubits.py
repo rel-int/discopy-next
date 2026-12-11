@@ -572,28 +572,6 @@ class Circuit(Diagram):
 class QubitChannel(Channel):
     """Qubit channel."""
 
-    # def decomp(self):
-    #     """Decompose into elementary gates."""
-    #     from discopy.photonic.utils.misc import decomp_ar
-    #     from discopy import symmetric
-    #     return symmetric.Functor(
-    #         ob=lambda x: qubit**len(x),
-    #         ar=decomp_ar,
-    #         cod=symmetric.Category(channel.Ty, channel.Diagram),
-    #     )(self)
-
-    # def to_dual_rail(self):
-    #     """Convert to dual-rail encoding."""
-    #     from discopy.photonic.utils.misc import ar_zx2path
-    #     from discopy.photonic import qmode
-    #     from discopy import symmetric
-
-    #     return symmetric.Functor(
-    #         ob=lambda x: qmode**(2 * len(x)),
-    #         ar=lambda ar : ar_zx2path(ar.decomp()),
-    #         cod=symmetric.Category(channel.Ty, channel.Diagram),
-    #     )(self)
-
     # pylint: disable=too-many-locals
     # pylint: disable=too-many-return-statements
     # pylint: disable=too-many-branches

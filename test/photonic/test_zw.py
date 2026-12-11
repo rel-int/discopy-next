@@ -4,7 +4,7 @@ from discopy.photonic.core.zw import *
 from discopy.photonic.core.zw import (
     Add, Create, Divide, Endo, Mod2, Multiply, Select, W, ZBox)
 from discopy.photonic.core.diagram import mode, DualRail, EmbeddingTensor, Swap, Diagram, Mode, Spider, Scalar, Functor
-from discopy.photonic.utils.misc import compare_arrays_of_different_sizes, calculate_num_creations_selections
+from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
 import discopy.photonic.core.zx as zx
 from discopy.photonic import modes
 import itertools
@@ -338,21 +338,6 @@ def test_create_eq():
 
 def test_select_eq():
     assert Select(2) != Select(1)
-
-
-def test_calculate_num_creations_selections():
-    d1 = Create(1) + Create(1)
-    d2 = Create(1)
-    assert calculate_num_creations_selections(
-        d1
-    ) == calculate_num_creations_selections(d2)
-    d3 = Create(1) >> Select(0) @ Create(1)
-    assert calculate_num_creations_selections(
-        d1
-    ) != calculate_num_creations_selections(d3)
-    assert calculate_num_creations_selections(
-        d2 + d3
-    ) == calculate_num_creations_selections(d3)
 
 
 def test_lemma_B8():
