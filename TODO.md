@@ -21,3 +21,4 @@
 - [ ] Side branch: a codomain declares the rules it lacks inapplicable, read once at construction, in place of hasattr and has_dagger sniffing
 - [ ] Side branch: the data of a functor is cast once by the codomain, keys are atoms
 - [ ] Side branch: a default image is the box rebuilt on the image of its boundary, and the cup of ZX and optyx is a spider by an axiom of the level
+- [ ] Side branch: the rules still missing: dagger of DaggerCategory, which needs a run of the whole property matrix, the bang boxes of linear and the crossed compositions of lambek.categorial, which need an abstract class stating them, the rotations of a rigid box, the head and tail of dataflow and the cut of peirce.alpha
