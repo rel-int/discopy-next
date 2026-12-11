@@ -677,3 +677,22 @@ rule gives a diagram whose map is the host's with the image replaced
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
+
+## Drawing terms with DisCoPy
+
+[`DisCoLean/Monoidal/Draw.lean`](DisCoLean/Monoidal/Draw.lean) draws the terms
+of `Monoidal.Free S` in the infoview with DisCoPy itself, as a
+[ProofWidgets](https://github.com/leanprover-community/ProofWidgets4) widget:
+`Free.toJson` writes a closed term as JSON, one constructor per rule, and
+[`draw.py`](draw.py) interprets it in `discopy.monoidal.Diagram` by the
+functor that is the identity on boxes and returns `Diagram.to_svg`, an
+`Equation` for two terms. `#draw t` and `#draw t, u` draw at a command, the
+panel `DrawPanel` draws a goal `Free.Rel t u` or `t = u`, and the presenter
+"DisCoPy diagram" draws a selected subterm. The Python is `DISCOPY_PYTHON`, or
+the repository's `.venv`, or `python3`. [`Diagrams.lean`](Diagrams.lean)
+shows all three, and building it runs the Python:
+
+```shell
+lake build Diagrams
+uv run pytest discolean/test_draw.py discolean/draw.py  # from the root
+```

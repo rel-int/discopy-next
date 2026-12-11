@@ -12,3 +12,6 @@ name = "DisCoLean"
 [[lean_exe]]
 name = "oracle"
 root = "Oracle"
+
+[[lean_lib]]
+name = "Diagrams"
