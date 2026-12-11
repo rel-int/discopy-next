@@ -1243,6 +1243,35 @@ class CMap[category](
         return cls.from_diagram(cls.category.twist(dom))
 
     @classmethod
+    def braid_inverse(cls, left: "Ty", right: "Ty") -> "CMap":
+        """
+        The inverse of the braid of two types, its dagger: the swap the
+        other way of a symmetric category, and braids under otherwise.
+
+        >>> from discopy import braided
+        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
+        >>> inverse = CMap[braided.Diagram].braid_inverse(X, Y)
+        >>> assert inverse.boxes == (braided.Braid(X, Y).dagger(), )
+        """
+        return cls.braid(left, right).dagger()
+
+    @classmethod
+    def twist_inverse(cls, dom: "Ty") -> "CMap":
+        """
+        The inverse of the twist of a type, its dagger: the identity of a
+        symmetric category, and inverse twists otherwise.
+
+        >>> from discopy import balanced
+        >>> X = balanced.Ty("X")
+        >>> inverse = CMap[balanced.Diagram].twist_inverse(X)
+        >>> assert inverse.boxes == (balanced.Twist(X).dagger(), )
+        """
+        return cls.twist(dom).dagger()
+
+    inverse_braiding = BraidedCategory.inverse_braiding
+    inverse_twisting = BalancedCategory.inverse_twisting
+
+    @classmethod
     def permutation(cls, xs: Sequence[int], doms: "Sequence[Ty]") -> "CMap":
         """
         A permutation encoded as boundary wiring, i.e. with no boxes.

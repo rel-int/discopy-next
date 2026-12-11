@@ -1770,6 +1770,8 @@ class Functor(Category[type, "Functor"]):
     cod: type[Any] = Arrow
     requires: type[Category] = Category
 
+    ax = Category.ax.inapplicable(messages.ONE_LEVEL)
+    cut = Category.cut.inapplicable(messages.ONE_LEVEL)
     unitality = Category.unitality.inapplicable(messages.ONE_LEVEL)
     associativity = Category.associativity.inapplicable(messages.ONE_LEVEL)
 

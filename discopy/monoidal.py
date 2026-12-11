@@ -1773,14 +1773,13 @@ instead.
         premises, up to the laws of the category, see
         :class:`~discopy.testable.Generator`: it has the boundary the rule
         concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
-        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
-        inverse twist, and a box that concludes no rule is its own.
+        ``y @ x``, and a braid under concludes the inverse braiding. A box
+        that concludes no rule is its own, and so is one whose rule the
+        category declares inapplicable or broken.
         """
         rule = getattr(box, "rule", None)
-        if rule is None:
+        if rule is None or not rule.applicable or rule.broken:
             return cls.Equation(box, box)
-        if box.is_dagger:
-            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
         return cls.Equation(rule(**box.premises), box)
 
     @axiom

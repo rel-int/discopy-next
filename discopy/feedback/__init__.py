@@ -885,10 +885,12 @@ class Feedback(Box):
     rules = ("feedback_right", "feedback_left")
 
     @property
-    def rule(self) -> Rule:
+    def rule(self) -> Rule | None:
         """
         The feedback of the category on the side of the memory, see
-        :attr:`rules`, the trace for a :class:`Trace`.
+        :attr:`rules`, the trace for a :class:`Trace`, and none for a
+        feedback over a memory that is its own delay, e.g. a dimension,
+        which :meth:`Diagram.feedback` makes a trace.
 
         Example
         -------
@@ -899,7 +901,13 @@ class Feedback(Box):
         >>> trace = Box("f", X @ X, X @ X).trace()
         >>> assert trace.rule == Diagram.trace_right
         >>> assert trace.rule(**trace.premises) == trace
+
+        >>> from discopy import tensor
+        >>> f = tensor.Box("f", tensor.Dim(2, 2), tensor.Dim(2, 2))
+        >>> assert tensor.Diagram.Feedback(f).rule is None
         """
+        if not isinstance(self, Trace) and self.fed_back(self.mem) == self.mem:
+            return None
         return getattr(self.ar, self.rules[self.left])
 
     @property
@@ -1213,15 +1221,16 @@ class Wait(Structural, Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The waiting of the category, but for the dagger of a wait.
+        The waiting of the category, but for the dagger of a wait and for
+        the wait on the unit, which :meth:`Diagram.wait` makes the identity.
 
         Example
         -------
         >>> wait = Wait(Ty("X"))
         >>> assert wait.rule(**wait.premises) == wait
-        >>> assert wait.dagger().rule is None
+        >>> assert wait.dagger().rule is None and Wait(Ty()).rule is None
         """
-        return None if self.is_dagger else self.ar.waiting
+        return self.ar.waiting if self.arg and not self.is_dagger else None
 
     @property
     def premises(self) -> dict[str, Ty]:

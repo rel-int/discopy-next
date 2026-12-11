@@ -420,7 +420,7 @@ NO_FUNCTOR_STRATEGY = (
     "free category with named objects that generates its terms.")
 ONE_LEVEL = (
     "A functor is generated from its level to itself, not between the "
-    "categories a law of composition would sample.")
+    "categories a rule or a law of composition would sample.")
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (
