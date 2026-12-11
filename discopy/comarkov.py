@@ -220,7 +220,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
 
 @Diagram.factory
-class Function(Diagram.Box):
+class Function(monoidal.Plumbing, Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
     ``func[i]``, i.e. ``dom[i] == cod[func[i]]``. In a comarkov category
@@ -260,6 +260,8 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    level = ComarkovCategory
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads
@@ -280,22 +282,16 @@ class Function(Diagram.Box):
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
-    def fold(self, functor: symmetric.Functor):
+    def unfold(self, functor: symmetric.Functor):
         """
-        A comarkov ``functor`` sends a function of merges that is neither a
-        permutation nor the conclusion of a rule to the
-        :meth:`~discopy.abc.ComarkovCategory.function` of its codomain on
-        the image of its outputs' types, and any other reads it off its
-        :code:`ar_map`, as a generator.
+        The :meth:`~discopy.abc.ComarkovCategory.function` of the codomain
+        of a ``functor`` on the image of each output.
 
         >>> X, Y = map(Ty, "XY")
         >>> function = Function(X @ X, [0, 0, 1])
-        >>> assert function.fold(Functor({X: Y}, {})) == Function(
+        >>> assert Functor({X: Y}, {})(function) == Function(
         ...     Y @ Y, [0, 0, 1])
         """
-        if self.rule is not None or isinstance(self, symmetric.Permutation)\
-                or not isinstance(functor, Functor):
-            return super().fold(functor)
         return functor.cod.function(
             list(self.func), list(map(functor, self.cod)))
 

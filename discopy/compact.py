@@ -222,6 +222,7 @@ class Brauer(Diagram.TemperleyLieb):
     .. image:: /_static/compact/brauer.svg
         :align: center
     """
+    level = CompactCategory
     planar = False
 
     def normal_loops(self, loops) -> tuple:

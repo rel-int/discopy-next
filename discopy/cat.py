@@ -1320,7 +1320,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 and cod.has_dagger():
             return functor(self.dagger()).dagger()
         rule = None if self.is_dagger or self.rule is None\
-            else getattr(type(functor).dom, self.rule.name, None)
+            else getattr(functor.level, self.rule.name, None)
         if not isinstance(rule, Rule):
             return functor.image(self)
         if not issubclass(cod, rule.level):
@@ -1983,6 +1983,35 @@ which JSON cannot hold.
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
                     factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
+
+    level = classproperty(lambda cls: cls.dom)
+    """
+    The level of the functors of the class, i.e. the free category whose
+    rules they preserve, e.g. ``monoidal.Diagram`` for ``monoidal.Functor``.
+    It is data of a functor beside its domain and codomain, which may both
+    have more structure than it preserves, e.g. a
+    :meth:`~discopy.balanced.Diagram.DualRail` is a functor of feedback
+    diagrams from ribbon diagrams to ribbon diagrams.
+    """
+
+    def preserves(self, level: type) -> bool:
+        """
+        Whether the functor preserves the rules that a ``level`` states,
+        an abstract base class: when its own :attr:`level` and its codomain
+        both subclass it. A box that concludes a rule it does not preserve
+        is a generator to it, read off :code:`ar_map`.
+
+        Example
+        -------
+        >>> from discopy import braided, monoidal
+        >>> from discopy.abc import BraidedCategory, MonoidalCategory
+        >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert F.preserves(MonoidalCategory)
+        >>> assert not F.preserves(BraidedCategory)
+        >>> assert braided.Functor().preserves(BraidedCategory)
+        """
+        return issubclass(self.level, level) and isinstance(self.cod, type)\
+            and issubclass(self.cod, level)
 
     @classmethod
     def below(cls, cod: type) -> type[Functor]:

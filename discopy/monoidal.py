@@ -3415,23 +3415,6 @@ class Box(cat.Box, Diagram):
         return cod.bubble(*map(functor, self.args), dom=functor(self.dom),
                           cod=functor(self.cod), **kept)
 
-    def unfold(self, functor: Functor):
-        """
-        The image by a ``functor`` of a box of plumbing, e.g. a
-        :class:`~discopy.braided.BraidWord`: that of its generators, see
-        ``to_generators``, merged into the layers of a free codomain, where
-        they are one box of plumbing again.
-
-        >>> from discopy.braided import Ty, Braid, BraidWord, Functor
-        >>> X, Y = map(Ty, "XY")
-        >>> word, F = BraidWord(X @ X @ X, [1, 2]), Functor({X: Y}, {})
-        >>> assert word.unfold(F) == BraidWord(Y @ Y @ Y, [1, 2])
-        """
-        generators = self.to_generators()  # ty: ignore[unresolved-attribute]
-        result = functor(generators)
-        return result.merge_layers() if isinstance(result, Diagram)\
-            else result
-
     def bubble_drawing(
             self, draw_as_frame: bool | None, draw_as_square: bool | None,
             draw_vertically: bool):
@@ -3756,6 +3739,50 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         for edge in (result.boxes[0], result.boxes[-1]):
             edge.frame_corner, edge.frame_name = corner, self.drawing_name
         return result
+
+
+class Plumbing:
+    """
+    A box of plumbing: a normal form of the morphisms of the free category
+    of a ``level`` on no box, e.g. a :class:`~discopy.braided.BraidWord`,
+    equal to the diagram of its generators, see ``to_generators``, by the
+    laws of that level.
+
+    A functor that preserves the rules of the ``level``, see
+    :meth:`~discopy.cat.Functor.preserves`, sends the plumbing to the image
+    of its generators, merged into the layers of a free codomain, where
+    they are one box of plumbing again. To any other the generators are
+    boxes like any other and so is the plumbing, read off :code:`ar_map`,
+    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    :class:`~discopy.markov.Copy`, is mapped by its rule.
+
+    Example
+    -------
+    >>> from discopy import braided
+    >>> from discopy.braided import BraidWord
+    >>> X, Y = map(braided.Ty, "XY")
+    >>> word = BraidWord(X @ X @ X, [1, 2])
+    >>> F = braided.Functor({X: Y}, {})
+    >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
+    >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
+    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    """
+    level: ClassVar[type]
+    """ The abstract base class of the categories with the generators. """
+
+    def fold(self, functor: cat.Functor):
+        """ The image of the plumbing by a ``functor``, see above. """
+        rule = self.rule  # ty: ignore[unresolved-attribute]
+        if rule is None and functor.preserves(self.level):
+            return self.unfold(functor)
+        return super().fold(functor)  # ty: ignore[unresolved-attribute]
+
+    def unfold(self, functor: cat.Functor):
+        """ The image of the generators of the plumbing, merged. """
+        generators = self.to_generators()  # ty: ignore[unresolved-attribute]
+        result = functor(generators)
+        return result.merge_layers() if isinstance(result, Diagram)\
+            else result
 
 
 @Diagram.extend

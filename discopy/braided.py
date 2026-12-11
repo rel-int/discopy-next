@@ -250,7 +250,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
 
 
 @Diagram.factory
-class BraidWord(Diagram.Box):
+class BraidWord(monoidal.Plumbing, Diagram.Box):
     """
     A braid of typed wires, i.e. a morphism of the free braided category on
     no boxes, stored as its Garside left normal form: a power ``k`` of the
@@ -290,6 +290,7 @@ class BraidWord(Diagram.Box):
     .. image:: /_static/braided/braid-word.svg
         :align: center
     """
+    level = BraidedCategory
     serialised_attrs = ("dom", "word")
 
     def __new__(cls, dom=None, word=None, *_, **__):
@@ -527,21 +528,6 @@ class BraidWord(Diagram.Box):
 
     def __str__(self):
         return f"BraidWord({self.dom}, {list(self.word)})"
-
-    def fold(self, functor: monoidal.Functor):
-        """
-        A braided ``functor`` sends the word to the image of its braids, see
-        :meth:`~discopy.monoidal.Box.unfold`, and any other reads it off its
-        :code:`ar_map`, as a generator.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> word = BraidWord(X @ X, [1])
-        >>> assert word.fold(Functor({X: Y}, {})) == Braid(Y, Y)
-        >>> F = monoidal.Functor({X: Y}, {}, cod=Diagram)
-        >>> assert word.fold(F) == Box(word.name, Y @ Y, Y @ Y)
-        """
-        return self.unfold(functor) if isinstance(functor, Functor)\
-            else super().fold(functor)
 
     def to_generators(self) -> Diagram:
         """

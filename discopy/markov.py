@@ -474,7 +474,7 @@ markov.Ty(monoidal.Wire('X')), is_deterministic=False)
 
 
 @Diagram.factory
-class Cofunction(Structural, Box):
+class Cofunction(monoidal.Plumbing, Structural, Box):
     """
     A cofunction between finite sets as plumbing: output ``i`` is a copy of
     input ``cofunc[i]``, i.e. ``cod[i] == dom[cofunc[i]]``. In a Markov
@@ -522,6 +522,7 @@ class Cofunction(Structural, Box):
     .. image:: /_static/markov/cofunction.svg
         :align: center
     """
+    level = MarkovCategory
     serialised_attrs = ("dom", "cofunc")
 
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
@@ -543,22 +544,16 @@ class Cofunction(Structural, Box):
         Box.__init__(
             self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
 
-    def fold(self, functor: symmetric.Functor):
+    def unfold(self, functor: symmetric.Functor):
         """
-        A Markov ``functor`` sends a function of copies that is neither a
-        permutation nor the conclusion of a rule to the
-        :meth:`~discopy.abc.MarkovCategory.cofunction` of its codomain on
-        the image of its outputs' types, and any other reads it off its
-        :code:`ar_map`, as a generator.
+        The :meth:`~discopy.abc.MarkovCategory.cofunction` of the codomain
+        of a ``functor`` on the image of each input.
 
         >>> X, Y = map(Ty, "XY")
         >>> cofunction = Cofunction(X @ X, [0, 0, 1])
-        >>> assert cofunction.fold(Functor({X: Y}, {})) == Cofunction(
+        >>> assert Functor({X: Y}, {})(cofunction) == Cofunction(
         ...     Y @ Y, [0, 0, 1])
         """
-        if self.rule is not None or isinstance(self, symmetric.Permutation)\
-                or not isinstance(functor, Functor):
-            return super().fold(functor)
         return functor.cod.cofunction(
             list(self.cofunc.inside), list(map(functor, self.dom)))
 

@@ -67,7 +67,7 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, rigid, feedback
+from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
@@ -371,7 +371,7 @@ class Cap(rigid.Cap, Box):
 
 
 @Diagram.factory
-class TemperleyLieb(Diagram.Box):
+class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -422,6 +422,7 @@ class TemperleyLieb(Diagram.Box):
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
     """
+    level = PivotalCategory
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
 
@@ -803,20 +804,6 @@ class TemperleyLieb(Diagram.Box):
         """
         result = self.compose(other)
         return self.id(self.dom) if result.is_identity else result
-
-    def fold(self, functor: rigid.Functor):
-        """
-        A pivotal ``functor`` sends the matching to the image of its cups
-        and caps, see :meth:`~discopy.monoidal.Box.unfold`, and any other
-        reads it off its :code:`ar_map`, as a generator.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
-        >>> assert matching.fold(Functor({X: Y}, {})) == TemperleyLieb(
-        ...     Y @ Y.r, Y @ Y.r, [(0, 1), (2, 3)])
-        """
-        return self.unfold(functor) if isinstance(functor, Functor)\
-            else super().fold(functor)
 
     def to_generators(self) -> Diagram:
         """

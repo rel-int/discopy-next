@@ -349,7 +349,7 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
 
 
 @Diagram.factory
-class Tangle(Diagram.Box):
+class Tangle(monoidal.Plumbing, Diagram.Box):
     """
     A framed oriented tangle, i.e. a morphism of the free ribbon category on
     no boxes, stored as a ribbon diagram of crossings, cups, caps and twists,
@@ -405,6 +405,7 @@ class Tangle(Diagram.Box):
     .. image:: /_static/ribbon/tangle.svg
         :align: center
     """
+    level = RibbonCategory
     serialised_attrs = ("generators", )
 
     def __init__(self, generators: Diagram):
@@ -515,20 +516,6 @@ class Tangle(Diagram.Box):
             other : The tangle below.
         """
         return type(self)(self.generators >> other.generators)
-
-    def fold(self, functor: pivotal.Functor):
-        """
-        A ribbon ``functor`` sends the tangle to the image of its
-        generators, see :meth:`~discopy.monoidal.Box.unfold`, and any other
-        reads it off its :code:`ar_map`, as a generator.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> tangle = Tangle(Cap(X, X.r) >> Twist(X) @ X.r)
-        >>> assert tangle.fold(Functor({X: Y}, {})) == Tangle(
-        ...     Cap(Y, Y.r) >> Twist(Y) @ Y.r)
-        """
-        return self.unfold(functor) if isinstance(functor, Functor)\
-            else super().fold(functor)
 
     def to_generators(self) -> Diagram:
         """

@@ -468,7 +468,7 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
 
 
 @Diagram.factory
-class Matrix(Diagram.Box):
+class Matrix(monoidal.Plumbing, Diagram.Box):
     """
     A matrix of natural numbers as plumbing: ``array[i][j]`` is the number of
     paths from input ``i`` to output ``j``, which needs ``dom[i] == cod[j]``
@@ -501,6 +501,7 @@ class Matrix(Diagram.Box):
     .. image:: /_static/biproduct/matrix.svg
         :align: center
     """
+    level = BiproductCategory
     serialised_attrs = ("dom", "cod", "array")
 
     def __new__(cls, dom: monoidal.Ty | None = None,
@@ -554,20 +555,15 @@ class Matrix(Diagram.Box):
                         dom[i:i + 1], cod[j:j + 1]))
         return rows
 
-    def fold(self, functor: symmetric.Functor):
+    def unfold(self, functor: symmetric.Functor):
         """
-        A biproduct ``functor`` sends a matrix that is not a permutation to
-        the :meth:`~discopy.abc.BiproductCategory.matrix` of its codomain on
-        the image of its types, and any other reads it off its
-        :code:`ar_map`, as a generator.
+        The :meth:`~discopy.abc.BiproductCategory.matrix` of the codomain
+        of a ``functor`` on the image of each input and output.
 
         >>> X, Y = map(Ty, "XY")
         >>> F = Functor({X: Y}, {})
-        >>> assert Matrix(X, X, [[2]]).fold(F) == Matrix(Y, Y, [[2]])
+        >>> assert F(Matrix(X, X, [[2]])) == Matrix(Y, Y, [[2]])
         """
-        if isinstance(self, symmetric.Permutation)\
-                or not isinstance(functor, Functor):
-            return super().fold(functor)
         return functor.cod.matrix(
             self.rows, list(map(functor, self.dom)),
             list(map(functor, self.cod)))

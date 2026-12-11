@@ -568,7 +568,7 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
         return call(*args)
 
 
-class Cospan(Box):
+class Cospan(monoidal.Plumbing, Box):
     """
     A cospan of finite sets as plumbing: input ``i`` and output ``j`` are
     legs of the spiders ``left[i]`` and ``right[j]`` of the apex, i.e.
@@ -612,6 +612,8 @@ class Cospan(Box):
     .. image:: /_static/frobenius/cospan.svg
         :align: center
     """
+    level = HypergraphCategory
+
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
         if apex is None or cls is not cls.ar.Cospan:
             # the box a factory builds, which pylint misreads
@@ -684,22 +686,18 @@ class Cospan(Box):
             self.legs.left), tuple(
             self.legs.right)
 
-    def fold(self, functor: compact.Functor):
+    def to_generators(self) -> Diagram:
         """
-        A hypergraph ``functor`` sends the cospan to the image of its
-        spiders, see :meth:`to_spiders`, and any other reads it off its
-        :code:`ar_map`, as a generator, while a permutation concludes
-        :meth:`~discopy.abc.SymmetricCategory.permuting`.
+        The spiders and permutations of the cospan, see :meth:`to_spiders`,
+        which a hypergraph functor maps it by, see
+        :class:`~discopy.monoidal.Plumbing`.
 
         >>> X, Y = map(Ty, "XY")
         >>> cospan, F = Cospan(X @ Y, [0, 1, 0], [1, 1]), Functor({X: Y}, {})
-        >>> assert cospan.fold(F) == F(cospan.to_spiders())
-        >>> assert Equation(cospan.fold(F), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
+        >>> assert Equation(F(cospan), F(cospan.to_generators()))
+        >>> assert Equation(F(cospan), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
         """
-        if isinstance(self, symmetric.Permutation)\
-                or not isinstance(functor, Functor):
-            return super().fold(functor)
-        return functor(self.to_spiders())
+        return self.to_spiders()
 
     def to_spiders(self) -> Diagram:
         """
