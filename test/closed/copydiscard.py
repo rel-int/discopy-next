@@ -3,7 +3,7 @@ from __future__ import annotations
 from pytest import raises
 
 from discopy import closed
-from discopy.closed.markov import *
+from discopy.closed.copydiscard import *
 from discopy.closed.monoidal import Constraints, Sampler
 from discopy.utils import dumps, from_tree, loads
 
@@ -668,28 +668,29 @@ def test_abstraction_eval_left():
 
 def test_draw_copy_and_swap():
     """
-    `closed.markov.Diagram.to_drawing` routes through `closed.markov.Functor` to get
-    `Curry` and `Eval` right, which used to drag in the markov, symmetric
-    and balanced branches calling `copy`, `merge`, `swap`, `braid` and
-    `twist` on a `Drawing` that has none of them, see issues #491 and #548.
+    `closed.copydiscard.Diagram.to_drawing` routes through
+    `closed.copydiscard.Functor` to get `Curry` and `Eval` right, which used to
+    drag in the copydiscard, symmetric and balanced branches calling `copy`,
+    `merge`, `swap`, `braid` and `twist` on a `Drawing` that has none of them,
+    see issues #491 and #548.
 
-    Falling through draws them the way markov and symmetric diagrams are
+    Falling through draws them the way copydiscard and symmetric diagrams are
     drawn today, so the closed drawing is the *same* drawing, not merely
     one that does not raise.
     """
-    from discopy import markov, symmetric
-    X, mx, sx = Ty("X"), markov.Ty("X"), symmetric.Ty("X")
+    from discopy import copydiscard, symmetric
+    X, mx, sx = Ty("X"), copydiscard.Ty("X"), symmetric.Ty("X")
 
     assert (Copy(X) >> Box("f", X @ X, X)).to_drawing()\
-        == (markov.Copy(mx) >> markov.Box("f", mx @ mx, mx)).to_drawing()
+        == (copydiscard.Copy(mx) >> copydiscard.Box("f", mx @ mx, mx)).to_drawing()
     assert (Swap(X, X) >> Box("g", X @ X, X)).to_drawing()\
         == (symmetric.Swap(sx, sx)
             >> symmetric.Box("g", sx @ sx, sx)).to_drawing()
     assert (Copy(X) >> Swap(X, X) >> Box("h", X @ X, X)).to_drawing()\
-        == (markov.Copy(mx) >> markov.Swap(mx, mx)
-            >> markov.Box("h", mx @ mx, mx)).to_drawing()
+        == (copydiscard.Copy(mx) >> copydiscard.Swap(mx, mx)
+            >> copydiscard.Box("h", mx @ mx, mx)).to_drawing()
     assert Diagram.discard(X).to_drawing()\
-        == markov.Diagram.discard(mx).to_drawing()
+        == copydiscard.Diagram.discard(mx).to_drawing()
 
     # A non-linear term evaluates to such a diagram, so it draws too.
     X = Ty("X")

@@ -5,8 +5,8 @@ The free symmetric dataflow category, i.e. symmetric feedback diagrams whose
 wires carry streams with a head and a tail, see :mod:`~discopy.dataflow`.
 
 Its classes are those of the base level: the next level, e.g.
-:mod:`dataflow.markov <discopy.dataflow.markov>`, mixes each of them into the
-class of the feedback level it extends.
+:mod:`dataflow.copydiscard <discopy.dataflow.copydiscard>`, mixes each of them
+into the class of the feedback level it extends.
 
 Summary
 -------
@@ -611,8 +611,8 @@ class Hypergraph(
     def checked_params(cls) -> tuple:
         """ The dataflow diagrams, of both levels. """
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.dataflow import markov
-        return Diagram, markov.Diagram
+        from discopy.dataflow import copydiscard
+        return Diagram, copydiscard.Diagram
 
     @property
     def head(self):

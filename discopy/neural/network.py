@@ -12,8 +12,8 @@ of such layers: composition ``>>`` feeds the outputs of one into the inputs
 of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
-network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`~discopy.feedback.markov` and
+network does. Networks form the free traced copy-discard and comarkov
+category on their boxes, see :mod:`~discopy.feedback.copydiscard` and
 :mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
 :mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
@@ -92,7 +92,7 @@ from typing import Self
 
 from discopy import (
     lens, messages, monoidal, para, python, testable)
-from discopy.feedback import comarkov, markov
+from discopy.feedback import comarkov, copydiscard
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory,
     FeedbackCategory, MarkovCategory)
@@ -228,9 +228,9 @@ class Dims(monoidal.Ty):
 
 
 @category
-class Network(markov.Diagram, comarkov.Diagram):
+class Network(copydiscard.Diagram, comarkov.Diagram):
     """
-    A network is a Markov and comarkov diagram with lists of shapes as
+    A network is a copy-discard and comarkov diagram with lists of shapes as
     objects and :class:`Box` layers inside, together with the trace.
 
     Parameters:
@@ -411,7 +411,7 @@ class Network(markov.Diagram, comarkov.Diagram):
 
 
 @Network.extend
-class Box(markov.Box, Network):
+class Box(copydiscard.Box, Network):
     """
     A box is a layer taking one tensor per leg of ``dom`` and returning one
     per leg of ``cod``, computed by its ``module`` when it has one.
@@ -444,7 +444,7 @@ class Box(markov.Box, Network):
     neural.network.Box('f', Dims(Dim(2)), Dims(Dim(3), Dim(3)))
     """
     vjp = None
-    serialised_attrs = (*markov.Box.serialised_attrs, "vjp")
+    serialised_attrs = (*copydiscard.Box.serialised_attrs, "vjp")
     module = property(lambda self: self.data)
 
     def __init__(self, name: str, dom: Dims, cod: Dims,
@@ -977,6 +977,6 @@ def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
 
 
 Id = Network.id
-Equation = markov.Equation
+Equation = copydiscard.Equation
 
 export(__name__)

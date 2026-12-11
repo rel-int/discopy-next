@@ -59,8 +59,8 @@ with an implicative type ``x >> y`` built from the atoms, e.g. the words of a
 language with their grammatical types. It generates a free closed category,
 whose morphisms are the lambda terms of its internal language, here
 :class:`Term`. Nothing forces a term to be linear: the closed categories of
-DisCoPy are markov by design, so a variable may be copied and discarded, as
-the variables of ground type are in
+DisCoPy are copy-discard by design, so a variable may be copied and discarded,
+as the variables of ground type are in
 the semantics of the example below; the paper's linear terms are the special
 case where every variable occurs once, see ``is_linear``. A :class:`Lexicon`
 from one vocabulary to another sends atomic types to types and constants to
@@ -79,7 +79,7 @@ string is a map from positions to positions, a term of type
 ``String = Position >> Position``. A word is a constant of that type, the
 empty string is the identity ``Position(lambda x: x)`` and concatenation is
 composition, ``John.compose(seeks)`` for *John seeks*, see
-:meth:`~discopy.closed.markov.TermBase.compose`: the paper writes it
+:meth:`~discopy.closed.copydiscard.TermBase.compose`: the paper writes it
 ``lambda z. x (y z)`` with the first word applied last, here the first word
 is applied first, so a string reads its positions in order.
 
@@ -350,12 +350,12 @@ from discopy.utils import export
 
 
 @category
-class Ty(closed.markov.Ty):
+class Ty(closed.copydiscard.Ty):
     "An implicative type, the type of an abstract categorial grammar."
-    Variable: ClassVar[type["closed.markov.Variable"]]
-    Constant: ClassVar[type["closed.markov.Constant"]]
-    Application: ClassVar[type["closed.markov.Application"]]
-    Lambda: ClassVar[type["closed.markov.Lambda"]]
+    Variable: ClassVar[type["closed.copydiscard.Variable"]]
+    Constant: ClassVar[type["closed.copydiscard.Constant"]]
+    Application: ClassVar[type["closed.copydiscard.Application"]]
+    Lambda: ClassVar[type["closed.copydiscard.Lambda"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -369,14 +369,14 @@ class Ty(closed.markov.Ty):
         return cls.from_biclosed(old)
 
 
-class Exp(closed.markov.Exp):
+class Exp(closed.copydiscard.Exp):
     "An exponential object in an abstract categorial grammar."
 
     ob = Ty
 
 
 @category
-class Diagram(closed.markov.Diagram):
+class Diagram(closed.copydiscard.Diagram):
     """
     An abstract diagram is a closed diagram with words as boxes, i.e. a
     derivation in an abstract categorial grammar.
@@ -391,15 +391,15 @@ class Diagram(closed.markov.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    Box: ClassVar[type["closed.markov.Box"]]
-    Functor: ClassVar[type["closed.markov.Functor"]]
-    Copy: ClassVar[type["closed.markov.Copy"]]
-    Permutation: ClassVar[type["closed.markov.Permutation"]]
-    Swap: ClassVar[type["closed.markov.Swap"]]
-    Curry: ClassVar[type["closed.markov.Curry"]]
-    Eval: ClassVar[type["closed.markov.Eval"]]
-    Discard: ClassVar[type["closed.markov.Discard"]]
-    Sum: ClassVar[type["closed.markov.Sum"]]
+    Box: ClassVar[type["closed.copydiscard.Box"]]
+    Functor: ClassVar[type["closed.copydiscard.Functor"]]
+    Copy: ClassVar[type["closed.copydiscard.Copy"]]
+    Permutation: ClassVar[type["closed.copydiscard.Permutation"]]
+    Swap: ClassVar[type["closed.copydiscard.Swap"]]
+    Curry: ClassVar[type["closed.copydiscard.Curry"]]
+    Eval: ClassVar[type["closed.copydiscard.Eval"]]
+    Discard: ClassVar[type["closed.copydiscard.Discard"]]
+    Sum: ClassVar[type["closed.copydiscard.Sum"]]
     ob = Ty
 
     @classmethod
@@ -502,7 +502,7 @@ class Lexicon(Diagram.Functor):
     dom = cod = Diagram
 
     def parse(self, target, start: Ty, depth: int,
-              functor: closed.markov.Functor) -> list[Term]:
+              functor: closed.copydiscard.Functor) -> list[Term]:
         """
         The abstract terms of type ``start``, with constants nested at most
         ``depth`` deep, that the lexicon then ``functor`` send to ``target``:
@@ -556,7 +556,7 @@ class Lexicon(Diagram.Functor):
             if dom == cod:
                 yield term, value
             if len(dom) == 1 and isinstance(
-                    exp := dom.inside[0], closed.markov.Exp):
+                    exp := dom.inside[0], closed.copydiscard.Exp):
                 if exp.exponent not in wires:
                     wires[exp.exponent] = len(functor(self(exp.exponent)))
                 for arg, arg_value in terms(exp.exponent, n - 1):
@@ -567,8 +567,8 @@ class Lexicon(Diagram.Functor):
                 if value == target]
 
     @staticmethod
-    def productions(term: closed.markov.Term,
-                    parent: closed.markov.Term | None = None,
+    def productions(term: closed.copydiscard.Term,
+                    parent: closed.copydiscard.Term | None = None,
                     position: int = 0):
         """
         The productions of a derivation, i.e. of a term of constants applied
@@ -634,14 +634,14 @@ class Lexicon(Diagram.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(closed.markov.TermBase):
+class TermBase(closed.copydiscard.TermBase):
     "A term in the internal language of an abstract categorial grammar."
     functor, ob = Diagram.Functor.id(Diagram), Ty
-    strategy = classmethod(closed.markov.TermBase.strategy.__func__)
+    strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
 
 
 @Ty.extend
-class Constant(TermBase, closed.markov.Constant):
+class Constant(TermBase, closed.copydiscard.Constant):
     "A constant of the vocabulary of an abstract categorial grammar."
 
 
@@ -649,17 +649,17 @@ Word = Constant
 
 
 @Ty.extend
-class Variable(TermBase, closed.markov.Variable):
+class Variable(TermBase, closed.copydiscard.Variable):
     "A variable term in an abstract categorial grammar."
 
 
 @Ty.extend
-class Application(TermBase, closed.markov.Application):
+class Application(TermBase, closed.copydiscard.Application):
     "The application of an abstract term to another."
 
 
 @Ty.extend
-class Lambda(TermBase, closed.markov.Lambda):
+class Lambda(TermBase, closed.copydiscard.Lambda):
     """
     The abstraction of a variable in an abstract term.
 
@@ -713,7 +713,7 @@ String = Position >> Position
 The type of strings, maps from positions to positions: a word is a constant
 of type ``String``, ``Position(lambda x: x)`` is the empty string and
 ``John.compose(seeks)`` their concatenation, see
-:meth:`~discopy.closed.markov.TermBase.compose`.
+:meth:`~discopy.closed.copydiscard.TermBase.compose`.
 """
 
 # pylint: disable-next=wrong-import-position  # proofnet imports this module

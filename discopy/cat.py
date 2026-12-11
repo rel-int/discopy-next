@@ -104,7 +104,7 @@ Every module of the hierarchy below
 :mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
 variant of the kappa calculus: planar and linear in :mod:`~discopy.monoidal`,
 linear in :mod:`~discopy.symmetric`, with copy and discard in
-:mod:`~discopy.markov`. A module that adds no way to bind a variable, e.g.
+:mod:`~discopy.copydiscard`. A module that adds no way to bind a variable, e.g.
 :mod:`~discopy.braided`, gets its terms from :func:`kappa_calculus`, with its
 structural boxes as constants. From
 :mod:`closed.monoidal <discopy.closed.monoidal>` up, terms are those of the
@@ -848,11 +848,11 @@ def star_attr(cls: type) -> str | None:
 def code_signature(function: Callable) -> Signature:
     """
     The signature of a function as its code reads it, rather than the one
-    it shows, e.g. that of :class:`markov.Box <discopy.markov.Box>` which
-    lists the parameters it forwards.
+    it shows, e.g. that of :class:`copydiscard.Box <discopy.copydiscard.Box>`
+    which lists the parameters it forwards.
 
-    >>> from discopy import markov
-    >>> print(code_signature(markov.Box.__init__))
+    >>> from discopy import copydiscard
+    >>> print(code_signature(copydiscard.Box.__init__))
     (self, *args, is_deterministic=True, is_affine=True, **params)
     """
     if "__signature__" not in getattr(function, "__dict__", {}):
@@ -874,7 +874,7 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
     boxes. A ``*args`` is forwarded, any other ``*name`` is taken as it is,
     e.g. the values of the attribute a box spreads, see :func:`star_attr`.
 
-    >>> from discopy.feedback.closed.markov import Eval
+    >>> from discopy.feedback.closed.copydiscard import Eval
     >>> [param.name for param in parameters(Eval)]
     ['x', 'left', 'time_step']
     """
@@ -2667,7 +2667,7 @@ only from feedback up.
         """
         The number of free occurrences of a variable: at most one in a
         linear term, any number where variables are copied and discarded,
-        see :class:`~discopy.markov.TermBase`.
+        see :class:`~discopy.copydiscard.TermBase`.
 
         Example
         -------

@@ -330,21 +330,21 @@ def test_functor_casts_a_tuple_image():
 
 def test_subclass_as_functor_codomain():
     """ The reproducer of rel-int/discopy-next#463. """
-    from discopy import markov
+    from discopy import copydiscard
     from discopy.utils import category
 
     @category
     class Sub(Function):
         """ A subclass of ``Function``, e.g. one with its own ``__call__``. """
 
-    G = markov.Ty("G")
-    F = markov.Functor({G: tuple}, {}, cod=Sub)
+    G = copydiscard.Ty("G")
+    F = copydiscard.Functor({G: tuple}, {}, cod=Sub)
     structure = [F(box) for box in (
-        markov.Id(G), markov.Copy(G), markov.Discard(G),
-        markov.Swap(G, G), markov.Copy(G) @ markov.Copy(G))]
+        copydiscard.Id(G), copydiscard.Copy(G), copydiscard.Discard(G),
+        copydiscard.Swap(G, G), copydiscard.Copy(G) @ copydiscard.Copy(G))]
     assert all(isinstance(f, Sub) for f in structure)
 
-    sort = markov.Copy(G) >> markov.Swap(G, G) >> markov.Discard(G) @ G
+    sort = copydiscard.Copy(G) >> copydiscard.Swap(G, G) >> copydiscard.Discard(G) @ G
     assert isinstance(F(sort), Sub) and F(sort)((1, 2)) == (1, 2)
 
     x = Sub.ob(int)

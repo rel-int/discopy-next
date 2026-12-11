@@ -18,8 +18,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from discopy import (
-    balanced, braided, closed, compact, feedback, frobenius, markov,
-    monoidal, pivotal, ribbon, rigid, symmetric, traced)
+    balanced, braided, closed, compact, feedback, frobenius, copydiscard,
+    markov, monoidal, pivotal, ribbon, rigid, symmetric, traced)
 from discopy.cmap import CMap
 from discopy.hypergraph import Hypergraph
 from discopy.utils import factory_name
@@ -31,10 +31,10 @@ PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-MARKOV = (markov, closed.markov, frobenius)
+COPY_DISCARD = (copydiscard, markov, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
-MODULES = PLANAR + SYMMETRIC + MARKOV + (feedback, )
+MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback, )
 
 
 def parameters(modules):
@@ -46,9 +46,10 @@ def parameters(modules):
 SHAPES = {
     symmetric: lambda graph: graph.is_monogamous,
     compact: lambda graph: graph.is_bijective,
+    copydiscard: lambda graph: graph.is_left_monogamous,
     markov: lambda graph: graph.is_left_monogamous,
     closed.symmetric: lambda graph: graph.is_monogamous,
-    closed.markov: lambda graph: graph.is_left_monogamous,
+    closed.copydiscard: lambda graph: graph.is_left_monogamous,
     frobenius: lambda graph: True,
 }
 """ The shape of the hypergraphs each category generates. """
@@ -66,7 +67,7 @@ def test_boundaries(module, data):
     assert (diagram.dom, diagram.cod) == (dom, cod)
 
 
-@pytest.mark.parametrize("module", parameters(SYMMETRIC + MARKOV))
+@pytest.mark.parametrize("module", parameters(SYMMETRIC + COPY_DISCARD))
 @given(data=st.data())
 def test_hypergraph_shape(module, data):
     """
@@ -82,7 +83,7 @@ def test_hypergraph_shape(module, data):
     assert (graph.dom, graph.cod) == (dom, cod)
     assert SHAPES[module](graph)
     if acyclic and module in (
-            symmetric, closed.symmetric, markov, closed.markov):
+            symmetric, closed.symmetric, copydiscard, closed.copydiscard):
         assert graph.is_acyclic
 
 

@@ -5,7 +5,7 @@ from pytest import raises
 from discopy import feedback, python, stream
 from discopy.abc import DataflowCategory
 from discopy.dataflow import symmetric
-from discopy.dataflow.markov import *
+from discopy.dataflow.copydiscard import *
 from discopy.utils import AxiomError
 
 
@@ -14,13 +14,13 @@ def test_a_dataflow_diagram_is_a_markov_feedback_diagram():
     f = Box("f", X @ X.delay(), X @ X)
     for box in (f.feedback(), Box("g", X @ X, X @ X).trace(), Copy(X),
                 Swap(X, X), f.head, FollowedBy(X)):
-        assert isinstance(box, feedback.markov.Diagram)
+        assert isinstance(box, feedback.copydiscard.Diagram)
         assert isinstance(box, symmetric.Diagram)
         assert isinstance(box, Diagram)
-    assert type(f.feedback()).__module__ == "discopy.dataflow.markov"
+    assert type(f.feedback()).__module__ == "discopy.dataflow.copydiscard"
     assert Diagram.Feedback is Feedback
-    assert not hasattr(feedback.markov.Diagram, "followed_by")
-    assert not hasattr(feedback.markov.Ty("X"), "head")
+    assert not hasattr(feedback.copydiscard.Diagram, "followed_by")
+    assert not hasattr(feedback.copydiscard.Ty("X"), "head")
 
 
 def test_stream_Diagram_repr():
@@ -61,7 +61,7 @@ def test_walk():
 
 
 def test_fibonacci():
-    from discopy.markov import Equation
+    from discopy.copydiscard import Equation
     X = Ty("X")
     fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
     zero, one = Box("0", Ty(), X), Box("1", Ty(), X)
@@ -103,7 +103,7 @@ def test_to_stream_keeps_the_flags_of_a_box():
 
 def test_an_undelayed_trace_has_no_stream():
     X = Ty(Wire("X", is_constant=False))
-    with raises(AxiomError, match=r"stream\.Stream\[markov\.Diagram\] has no trace"):
+    with raises(AxiomError, match=r"stream\.Stream\[copydiscard\.Diagram\] has no trace"):
         Box("f", X @ X, X @ X).trace().to_stream()
     feedback = Box("g", X @ X.delay(), X @ X).feedback()
     assert str(feedback.to_stream().unroll(1).now)\

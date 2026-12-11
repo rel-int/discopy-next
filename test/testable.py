@@ -445,13 +445,13 @@ def test_str_transparency():
     X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
     assert closed.monoidal.TermBase.str_transparency(
         term=X(lambda v: (Y << X)("g")(v)))
-    E = closed.markov.Ty("E")
+    E = closed.copydiscard.Ty("E")
     query = (E >> E)("query")
-    assert closed.markov.TermBase.str_transparency(term=query(query(E("e"))))
-    F = closed.markov.Ty("F")
-    assert closed.markov.Ty.str_transparency(term=(E * F) >> E.product(F, E))
-    U = closed.markov.Ty(closed.markov.Unitype())
-    assert closed.markov.Ty.str_transparency(term=E.product(U) >> U)
+    assert closed.copydiscard.TermBase.str_transparency(term=query(query(E("e"))))
+    F = closed.copydiscard.Ty("F")
+    assert closed.copydiscard.Ty.str_transparency(term=(E * F) >> E.product(F, E))
+    U = closed.copydiscard.Ty(closed.copydiscard.Unitype())
+    assert closed.copydiscard.Ty.str_transparency(term=E.product(U) >> U)
     assert find(Box.strategy(), lambda _: True).name.isidentifier()
     for clash in [monoidal.Box("x", x, x), monoidal.Box("Id", x, x)]:
         with raises(NameError):
@@ -534,7 +534,7 @@ def test_order_is_total_across_levels():
     """
     from itertools import product
     from discopy import feedback, frobenius, symmetric, tensor
-    from discopy.closed import markov
+    from discopy.closed import copydiscard
     from discopy.feedback import cat as feedback_cat
     red, x = monoidal.Colour("red"), monoidal.Ty("x")
     terms = [
@@ -545,7 +545,7 @@ def test_order_is_total_across_levels():
         feedback.Wire("x", time_step=1),
         x, monoidal.Ty("y"), x @ x, monoidal.Ty.id(red), rigid.Ty("x").r,
         tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
-        markov.Ty("x") ** markov.Ty("y"), markov.Unitype(),
+        copydiscard.Ty("x") ** copydiscard.Ty("y"), copydiscard.Unitype(),
         Box("f", Ob("x"), Ob("y")), Box("f", Ob("x"), Ob("x")),
         Box("f", Ob("x"), Ob("y"), data=[1]),
         Box("f", Ob("x"), Ob("y")).dagger(), monoidal.Box("f", x, x),
@@ -640,7 +640,8 @@ def test_compare_computes_repr_only_on_order_key_tie():
 
 
 @mark.parametrize("module", (
-    "braided", "balanced", "symmetric", "markov", "comarkov", "biproduct",
+    "braided", "balanced", "symmetric", "copydiscard", "markov", "comarkov",
+    "biproduct",
     "feedback", "feedback.biproduct", "rigid", "pivotal", "compact",
     "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):

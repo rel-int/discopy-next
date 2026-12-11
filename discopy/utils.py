@@ -573,8 +573,8 @@ def built(module_name: str) -> Iterator[type]:
 
     Example
     -------
-    >>> from discopy import markov
-    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    >>> from discopy import copydiscard
+    >>> assert copydiscard.Diagram.Swap in list(built("discopy.copydiscard"))
     """
     from discopy.testable import factories
     module = sys.modules[module_name]
@@ -604,11 +604,11 @@ def built(module_name: str) -> Iterator[type]:
 def export(module_name: str) -> None:
     """
     Bind in a module, under its own name, each class the module builds, see
-    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
-    the module binds that name already. A module defining levels calls it
-    once, last, so that its doctests, a star import and the code it runs find
-    each class by name, as :mod:`pickle` and :func:`from_tree` do through
-    :func:`exports`.
+    :func:`built`, e.g. ``copydiscard.Swap`` for
+    ``copydiscard.Diagram.Swap``, unless the module binds that name already.
+    A module defining levels calls it once, last, so that its doctests, a
+    star import and the code it runs find each class by name, as
+    :mod:`pickle` and :func:`from_tree` do through :func:`exports`.
 
     Parameters:
         module_name : The ``__name__`` of the module.
@@ -629,9 +629,9 @@ def exports(module_name: str) -> Callable[[str], type]:
     The module-level ``__getattr__`` of a module defining levels of the
     hierarchy, i.e. classes decorated with :func:`category`, that finds a
     class the module builds by its name, see :func:`built`, e.g.
-    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
-    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
-    pivotal diagram, made of cups and caps. A module writes none of them
+    ``copydiscard.Swap`` for ``copydiscard.Diagram.Swap``, even when the level
+    shadows the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace
+    of a pivotal diagram, made of cups and caps. A module writes none of them
     out, and :mod:`pickle` and :func:`from_tree` find each one where its
     :func:`factory_name` says. :func:`category` installs it, and
     :func:`deprecated_alias` falls back to it.
@@ -641,8 +641,8 @@ def exports(module_name: str) -> Callable[[str], type]:
 
     Example
     -------
-    >>> from discopy import markov, pivotal
-    >>> assert markov.Swap is markov.Diagram.Swap
+    >>> from discopy import copydiscard, pivotal
+    >>> assert copydiscard.Swap is copydiscard.Diagram.Swap
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
@@ -804,7 +804,7 @@ def resolve_factory(name: str) -> type:
     may be a type of ``builtins`` or of ``numpy``, the two places a data type
     parameterising a category comes from.
 
-    >>> from discopy.markov import Diagram
+    >>> from discopy.copydiscard import Diagram
     >>> assert resolve_factory(factory_name(Diagram)) is Diagram
     >>> from numpy import float64
     >>> from discopy.tensor import Diagram
