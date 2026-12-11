@@ -5,9 +5,9 @@ from pytest import approx, mark, raises
 from discopy import compact, frobenius, hypergraph
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
-    Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
-    Pair, Rewriter, Ribbon, Semicompact, Substitution, System, Term, Ty,
-    combinators)
+    Agent, Compact, Configuration, Cup, Functor, Id, Int, Interaction, Name,
+    Net, Pair, Permutation, Rewriter, Ribbon, Semicompact, Substitution,
+    System, Term, Ty, combinators)
 from discopy.monoidal import Interchange
 from discopy.symmetric import Slide
 from discopy.monoidal import List
@@ -629,9 +629,9 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
         assert sum(isinstance(step, Interaction) for step in steps)\
             == n_steps
         for step in steps:
-            if isinstance(step, Substitution):
-                assert len(step.kept) == len(
-                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+            if isinstance(step, Substitution):  # permutations rewritten
+                assert all(isinstance(box, Permutation)
+                           for box in step.dom.boxes + step.cod.boxes)
                 assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
         assert reduction.cod.to_hypergraph()\
             == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
@@ -805,3 +805,25 @@ def test_Semicompact_checks_its_legs():
         Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
     with raises(TypeError):
         Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))
+
+
+def test_to_diagram_draws_no_curl():
+    """
+    A net, found by Hypothesis, whose diagram crossed the two wires of a cup
+    right before it, a curl that the cup of the other order draws without,
+    see #1084.
+    """
+    A = compact.Ty("x")
+    gamma = Agent("γ", A @ A, A)
+    net = Net.caps(A, A.r) >> Net.caps(A, A.r) @ A @ A.r\
+        >> A @ A.r @ gamma[::-1] @ A.r\
+        >> Permutation(A @ A.r @ A @ A @ A.r, [1, 2, 3, 0, 4])\
+        >> A.r @ A @ gamma @ A.r\
+        >> Permutation(A.r @ A @ A @ A.r, [1, 2, 0, 3])\
+        >> A @ Net.cups(A, A.r) @ A.r >> Net.cups(A, A.r)
+    diagram = net.to_hypergraph().to_diagram()
+    for k, (upper, lower) in enumerate(zip(diagram.boxes, diagram.boxes[1:])):
+        if isinstance(upper, Permutation) and isinstance(lower, Cup):
+            i = diagram.offsets[k + 1] - diagram.offsets[k]
+            assert upper.perm[i] < upper.perm[i + 1]
+    assert diagram.to_hypergraph() == net.to_hypergraph()

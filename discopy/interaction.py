@@ -95,6 +95,7 @@ from discopy import (
     pivotal,
     rewrite,
     ribbon,
+    rigid,
     symmetric,
     messages
 )
@@ -3007,17 +3008,269 @@ class Interaction[category](rewrite.Step):
                 break
         raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))
 
+    @staticmethod
+    def wire(net: Net, i: int) -> list[int]:
+        """
+        The layers that the principal wire of agent ``i`` passes, through
+        permutations, cups and caps, the last one the agent at its other end.
+
+        Parameters:
+            net : A net with one box in each layer.
+            i : The index of an agent.
+
+        Raises:
+            AxiomError : When the wire ends on the boundary.
+
+        Example
+        -------
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> net = gamma @ Net.caps(A.r, A) >> Net.cups(A, A.r) @ A\\
+        ...     >> delta[::-1]
+        >>> Interaction.wire(net, 0)
+        [2, 1, 3]
+        """
+        box = net.boxes[i]
+        down, port = not box.is_dagger, net.offsets[i]
+        result = []
+        while True:
+            k = i
+            for k in (range(i + 1, len(net)) if down
+                      else range(i - 1, -1, -1)):
+                box, offset = net.boxes[k], net.offsets[k]
+                ends = len(box.dom if down else box.cod)
+                if offset <= port < offset + ends:
+                    break
+                if port >= offset + ends:
+                    port += len(box.cod) - len(box.dom) if down\
+                        else len(box.dom) - len(box.cod)
+            else:
+                raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
+                    net.boxes[i], i))
+            result.append(i := k)
+            port -= offset
+            if isinstance(box, Agent):
+                return result
+            if isinstance(box, symmetric.Permutation):
+                port = offset + (list(box.perm).index(port) if down
+                                 else box.perm[port])
+            else:  # a cup or a cap, where the wire turns round
+                port, down = offset + 1 - port, not down
+
+    @classmethod
+    def unsnake(cls, net: Net, cap: int, cup: int) -> rewrite.Rewrite:
+        """
+        The rewrite that yanks the snake of the cap at layer ``cap`` and the
+        cup at layer ``cup``, joined by a wire through permutations alone,
+        into a wire, by exact moves: the boxes in the way move out of it
+        (:meth:`~discopy.monoidal.Diagram.gather`), the permutations between
+        are fused into one, that one is written as three, one the cap slides
+        down through, one the cup slides up through
+        (:class:`~discopy.symmetric.Slide`) and at most a swap of the two
+        wires of the cup, which it absorbs
+        (:class:`~discopy.compact.Untwist`), and the snake is yanked
+        (:class:`~discopy.rigid.Unsnake`). Fusing and splitting permutations
+        are :class:`~discopy.rewrite.Substitution` steps, both sides drawn
+        as crossings: inserting a double swap before sliding through it.
+
+        Parameters:
+            net : A net with one box in each layer.
+            cap : The layer of the cap.
+            cup : The layer of the cup.
+
+        Raises:
+            AxiomError : When a box is on a path from the cap to the cup,
+                so that they cannot be brought together, see
+                :cite:t:`BonchiEtAl22b`, Definition 25.
+
+        Example
+        -------
+        A snake whose wire crosses another one:
+
+        >>> x = compact.Ty("x")
+        >>> net = x @ Net.caps(x.r, x) >> Net.swap(x, x.r) @ x\\
+        ...     >> Net.cups(x.r, x) @ x
+        >>> for layer in Interaction.unsnake(net, 0, 2).inside:
+        ...     print(*layer.steps)
+        Substitution()
+        Untwist(x, x.r)
+        Unsnake(x)
+        >>> assert Interaction.unsnake(net, 0, 2).cod == Net.id(x)
+        """
+        result, start, stop = net.gather([cap, cup])
+        d = result.cod
+        if sum(not isinstance(box, symmetric.Permutation)
+               for box in d.boxes[start:stop]) > 2:
+            raise AxiomError(messages.NOT_CONVEX.format(
+                net.boxes[cap], net.boxes[cup]))
+        cap, cup = start, stop - 1
+        if cup > cap + 2:
+            dom, perm = d.inside[cap + 1].dom, list(range(len(
+                d.inside[cap + 1].dom)))
+            for k in range(cap + 1, cup):
+                offset, box = d.offsets[k], d.boxes[k]
+                perm = [perm[t] for t in list(range(offset)) + [
+                    offset + x for x in box.perm] + list(range(
+                        offset + len(box.perm), len(perm)))]
+            result >>= Substitution(d[cap + 1:cup], d.ar.Permutation(
+                dom, perm)).whisker(left=d[:cap + 1], right=d[cup:])
+            d, cup = result.cod, cap + 2
+        if cup == cap + 2:
+            offset, box, dom = d.offsets[cap + 1], d.boxes[cap + 1],\
+                d.inside[cap + 1].dom
+            xs = list(range(offset)) + [offset + x for x in box.perm]\
+                + list(range(offset + len(box.perm), len(dom)))
+            o, q = d.offsets[cap], d.offsets[cup]
+            legs = (xs[q], xs[q + 1])
+            inner = next((leg for leg in legs if leg in (o, o + 1)), None)
+            if inner is None or set(legs) == {o, o + 1}:
+                raise AxiomError(messages.NOT_A_SNAKE.format(cap, cup))
+            outer, other = 2 * o + 1 - inner, legs[legs[0] == inner]
+            first = (outer, inner, other) if inner == o + 1\
+                else (other, inner, outer)
+            second = first if legs in zip(first, first[1:]) else (
+                (outer, other, inner) if inner == o + 1
+                else (inner, other, outer))
+            rest = [w for w in xs if w not in first]
+            k = sum(w not in first for w in xs[:q])
+            middle = [rest[:k] + list(window) + rest[k:]
+                      for window in (first, second)]
+            upper = d.ar.Permutation(dom, middle[0])
+            swap = d.ar.Permutation(upper.cod, [
+                middle[0].index(w) for w in middle[1]])
+            lower = d.ar.Permutation(swap.cod, [
+                middle[1].index(w) for w in xs])
+            result >>= Substitution(d[cap + 1:cup], upper >> swap >> lower)\
+                .whisker(left=d[:cap + 1], right=d[cup:])
+            if len(upper):
+                step = symmetric.Slide.at(result.cod, cap)
+                cap += 1 + len(step.cod) - len(step.dom)
+                result >>= step
+            if len(lower):
+                result >>= symmetric.Slide.at(
+                    result.cod, cap + 1 + len(swap) + len(lower), down=False)
+            if len(swap):
+                result >>= compact.Untwist.at(result.cod, cap + 1)
+        return result >> rigid.Unsnake.at(result.cod, cap)
+
+    @staticmethod
+    def bend(net: Net, j: int, i: int) -> rewrite.Rewrite | None:
+        """
+        The rewrite that bends the first output of box ``j`` from which a
+        path reaches box ``i``, by a snake under ``j``, see
+        :class:`~discopy.rigid.Unsnake`, or None if there is none. Its cap is
+        where the wire then starts, so that the path is cut: the match of an
+        active pair whose second agent feeds the first is not convex
+        (:cite:t:`BonchiEtAl22b`, Definition 25), and the snakes make it so,
+        as a compact category may.
+
+        Parameters:
+            net : A net with one box in each layer.
+            j : The box whose output to bend.
+            i : The box that its output must not reach.
+
+        Example
+        -------
+        >>> x = compact.Ty("x")
+        >>> f, g = Box("f", x, x @ x), Box("g", x @ x, x)
+        >>> print(Interaction.bend(f >> g, 0, 1).cod)
+        f >> x @ Cap(x.r, x) @ x >> Cup(x, x.r) @ x @ x >> g
+        >>> assert Interaction.bend(f >> g, 1, 0) is None
+        """
+        successors = net.successors()
+
+        def reaches(k):
+            seen, todo = {k}, [k]
+            while todo:
+                todo += [n for n in successors[todo.pop()]
+                         if n is not None and n not in seen]
+                seen |= set(todo)
+            return i in seen
+        n = next((n for n, k in enumerate(successors[j])
+                  if k is not None and reaches(k)), None)
+        if n is None:
+            return None
+        wires, port = net.inside[j].cod, net.offsets[j] + n
+        step = rigid.Unsnake[net.ar](wires[port:port + 1]).dagger()
+        return step.whisker(left=wires[:port], right=wires[port + 1:])\
+            .whisker(left=net[:j + 1], right=net[j + 1:])
+
+    @classmethod
+    def gather(cls, net: Net, i: int) -> tuple[rewrite.Rewrite, int]:
+        """
+        The rewrite of a net with one box in each layer whose codomain is
+        the net with the principal wire of agent ``i`` pulled taut, i.e.
+        through permutations alone, by exact moves: each snake on it yanked
+        in turn, see :meth:`unsnake`. With the index of agent ``i`` in its
+        codomain, from where :meth:`at` brings it to its partner.
+
+        Parameters:
+            net : The net to rewrite.
+            i : The index of an upright agent.
+
+        Raises:
+            AxiomError : When agent ``i`` is upright and its principal wire
+                ends on an upright agent, i.e. turns round once more than it
+                turns back, on an auxiliary port, or on the boundary, or a
+                snake on it cannot be yanked, see :meth:`unsnake`.
+
+        Example
+        -------
+        The application of ``λf. f c`` to ``λy. y`` after its first
+        interaction, whose abstraction meets its application round a cup and
+        a cap:
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> net = (Net.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
+        ...     >> x @ Net.cups(x, x) @ x >> x @ x @ Net.caps(x, x)
+        ...     >> x @ x @ lam >> x @ Net.cups(x, x))
+        >>> rewrite, k = Interaction.gather(net, 5)
+        >>> print(rewrite.cod.boxes[k], Interaction.wire(rewrite.cod, k))
+        λ [...]
+        >>> assert rewrite.cod.to_hypergraph() == net.to_hypergraph()
+        """
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
+                net.boxes[i], i))
+        rank = sum(isinstance(box, Agent) for box in net.boxes[:i])
+        result = net.Rewrite.id(net)
+        while True:
+            d = result.cod
+            i = [k for k, box in enumerate(d.boxes)
+                 if isinstance(box, Agent)][rank]
+            wire = cls.wire(d, i)
+            turns = [k for k in wire if isinstance(d.boxes[k], (Cup, Cap))]
+            if not turns:
+                return result, i
+            if (bend := cls.bend(d, wire[-1], i)) is not None:
+                result >>= bend
+                continue
+            if len(turns) == 1:
+                raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
+                    d.boxes[i], i))
+            step = cls.unsnake(d, turns[1], turns[0])
+            for layer in step.inside:
+                swapped, = layer.steps
+                h = next(k for k, box in enumerate(layer.context.boxes)
+                         if box.data is swapped)
+                if isinstance(swapped, monoidal.Interchange) and all(
+                        isinstance(box, Agent)
+                        for box in layer.dom.boxes[h:h + 2]):
+                    r = sum(isinstance(box, Agent)
+                            for box in layer.dom.boxes[:h])
+                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+            result >>= step
+
     @classmethod
     def around(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
         """
-        The rewrite of a net that lays it out again with agent ``i`` right
-        above the upside-down agent at its principal port, however the wire
-        between them winds through cups, caps and permutations, then makes
-        them interact, see :meth:`at`.
-
-        The first step is a :class:`Substitution` that keeps every agent,
-        i.e. an isotopy: the two nets have the same
-        :meth:`~discopy.compact.Diagram.to_hypergraph`.
+        The rewrite of a net that pulls the principal wire of agent ``i``
+        taut, see :meth:`gather`, then makes it interact with its partner,
+        see :meth:`at`: every step is an exact move, so that its animation
+        has no jump.
 
         Parameters:
             net : The net to rewrite.
@@ -3025,16 +3278,11 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            AxiomError : When the principal port of agent ``i`` meets no
-                principal port of an upside-down agent, or ``system`` does
-                not rewrite the pair.
+            AxiomError : When :meth:`gather` raises, or ``system`` does not
+                rewrite the pair.
 
         Example
         -------
-        The application of ``λf. f c`` to ``λy. y``, after its first
-        interaction: the abstraction left meets its application round a
-        cup and a cap.
-
         >>> from discopy import frobenius
         >>> x = compact.Ty(frobenius.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
@@ -3049,42 +3297,14 @@ class Interaction[category](rewrite.Step):
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Agent λ at layer 5 is in no active pair.
-        >>> for layer in Interaction.around(net, 5, beta).inside:
-        ...     print(*layer.steps)
-        Substitution()
-        Interaction(λ, @)
-        >>> assert Interaction.around(net, 5, beta).cod.to_hypergraph()\\
-        ...     == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+        >>> rewrite = Interaction.around(net, 5, beta)
+        >>> assert not any(isinstance(step, Substitution)
+        ...     for layer in rewrite.inside for step in layer.steps
+        ...     if not isinstance(step.dom.boxes[0], symmetric.Permutation))
+        >>> assert rewrite.cod.to_hypergraph() == c.to_hypergraph()
         """
-        alpha = net.boxes[i]
-        agents = [j for j, box in enumerate(net.boxes)
-                  if isinstance(box, Agent)]
-        rewriter = Rewriter(net.to_hypergraph())
-        spider = rewriter.principal(agents.index(i)) if isinstance(
-            alpha, Agent) and not alpha.is_upside_down else None
-        pair = None if spider is None else rewriter.active(spider)
-        if spider is None or pair is None\
-                or not rewriter.boxes[pair[1]].is_dagger:
-            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(alpha, i))
-        below = rewriter.boxes[pair[1]]
-        joined = Box(f"{cls.__name__}({alpha}, {below.dagger()})",
-                     alpha.dom, below.cod)
-        before = [j for j, box in enumerate(rewriter.boxes) if box is not None]
-        rewriter.step(spider, pair, (
-            (alpha >> below).to_hypergraph(), joined.to_hypergraph()))
-        after = [j for j, box in enumerate(rewriter.boxes) if box is not None]
-        laid = rewriter.to_hypergraph().to_diagram().to_staircases()
-        k = laid.boxes.index(joined)
-        wires, offset = laid.inside[k].dom, laid.offsets[k]
-        cod = laid[:k] >> wires[:offset] @ (alpha >> below)\
-            @ wires[offset + len(alpha.dom):] >> laid[k + 1:]
-        kept = [j for j, box in enumerate(cod.boxes) if isinstance(box, Agent)]
-        t = next(n for n, j in enumerate(after) if j not in before)
-        image = {pair[0]: kept[t], pair[1]: kept[t + 1]} | {
-            j: kept[n + (n > t)] for n, j in enumerate(after) if n != t}
-        return Substitution(net, cod, tuple(
-            (agents[n], image[j]) for n, j in enumerate(before)))\
-            >> cls.at(cod, kept[t], system)
+        gathered, k = cls.gather(net, i)
+        return gathered >> cls.at(gathered.cod, k, system)
 
 
 Substitution = rewrite.Substitution

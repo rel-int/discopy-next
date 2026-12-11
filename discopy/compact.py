@@ -83,12 +83,13 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    monoidal, rigid)
+    messages, monoidal, rewrite, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import export, classproperty, deprecated_alias, from_tree
+from discopy.utils import (
+    AxiomError, export, classproperty, deprecated_alias, from_tree)
 
 
 @category
@@ -426,6 +427,127 @@ Id = Diagram.id
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
+
+
+class Untwist[category](rewrite.Step):
+    """
+    A swap absorbed by the cup under it, or by the cap above it: the cups and
+    caps of a compact category are symmetric, its twist being trivial, a step
+    of the rewrites of the ``category``, :class:`Diagram` when not given.
+
+    Parameters:
+        x : The type on the left of the swap.
+        y : The type on the right of the swap.
+        cap : Whether the swap is under a cap, else over a cup.
+        is_dagger : Whether the step goes the other way, from the cup or the
+            cap to the twisted one.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = Untwist(X, X.r)
+    >>> print(step.dom, "|", step.cod)
+    Swap(X, X.r) >> Cup(X.r, X) | Cup(X, X.r)
+    >>> print(Untwist(X, X.r, cap=True).dom)
+    Cap(X, X.r) >> Swap(X, X.r)
+    >>> assert Equation(step.dom, step.cod)
+    >>> assert step.dagger().dagger() == step
+    """
+    serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which an untwist is one.
+
+        >>> assert Untwist.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Compact diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: Ty, y: Ty, *, cap=False, is_dagger=False):
+        self.x, self.y, self.cap = x, y, cap
+        C = self.category
+        if cap:
+            twisted, plain = C.caps(x, y) >> C.swap(x, y), C.caps(y, x)
+        else:
+            twisted, plain = C.swap(x, y) >> C.cups(y, x), C.cups(x, y)
+        rewrite.Step.__init__(
+            self, f"Untwist({x}, {y}" + (", cap=True)" if cap else ")"),
+            *((plain, twisted) if is_dagger else (twisted, plain)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"compact.Untwist({self.x!r}, {self.y!r}"\
+            + (", cap=True" if self.cap else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Untwist:
+        return type(self)(self.x, self.y, cap=self.cap,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float):
+        """
+        The swap shrinks into the cup or the cap, see
+        :meth:`~discopy.rewrite.Substitution.frame`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return rewrite.Substitution(self.dom, self.cod).frame(t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The untwist of the swap at layer ``i`` and the cup at layer
+        ``i + 1``, or of the cap at layer ``i`` and the swap at ``i + 1``, of
+        a diagram with one box in each layer, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The upper of the two layers.
+
+        Raises:
+            AxiomError : When the two layers are not a swap of the two wires
+                of the cup or the cap.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> diagram = Y @ Diagram.swap(X, X.r) >> Y @ Diagram.cups(X.r, X)
+        >>> print(Untwist.at(diagram, 0))
+        Y @ Untwist(X, X.r)
+        >>> Untwist.at(diagram >> diagram[::-1], 1)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 1 and 2 are not a swap and its cup \
+or cap.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.ar]
+        upper, lower = diagram.boxes[i:i + 2] if 0 <= i < len(diagram) - 1\
+            else (None, None)
+        cap = isinstance(upper, rigid.Cap)
+        turn, k = (upper, i) if cap else (lower, i + 1)
+        if isinstance(turn, (rigid.Cup, rigid.Cap)) and isinstance(
+                lower if cap else upper, symmetric.Permutation):
+            offset, wires = diagram.offsets[k], diagram.inside[i].dom
+            ends = turn.cod if cap else turn.dom
+            x, y = (ends[:1], ends[1:]) if cap else (ends[1:], ends[:1])
+            outside = (wires[:offset], (diagram.inside[i + 1].dom if cap
+                                        else wires)[offset + 2:])
+            try:
+                step = factory_(x, y, cap=cap)
+            except AxiomError:
+                step = None
+            if step is not None and diagram[i:i + 2]\
+                    == outside[0] @ step.dom @ outside[1]:
+                return step.whisker(left=outside[0], right=outside[1])\
+                    .whisker(left=diagram[:i], right=diagram[i + 2:])
+        raise AxiomError(messages.NOT_A_TWIST.format(i, i + 1))
 
 
 class Equation(symmetric.Equation):
