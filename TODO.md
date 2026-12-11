@@ -7,7 +7,7 @@
 > #1079 (thread T-004a5410-2cde-4f48-bca1-1902f7051492, `Rewriter.to_rewrite()`, `interaction.Substitution`) is open and this builds on it, so base your branch on it or on `main` once it merges. Thread T-5b2af763-be50-4f9b-b181-76d17241718f is fixing #898 (`Net.reduction` missing pairs on cups and caps) in the same module, so merge `main` when it lands. Check the result on the two Barbara premises from rel-int/wiki#272 (λ ⋈ @, 4 and 6 interactions), add tests and doctests following AGENTS.md and STYLE.md.
 
 - [x] symmetric.Slide: boxes without outputs (cups) and Slide.at up as well as down
-- [ ] Diagram.gather: interchanges that bring a convex set of boxes into one block (BGKSZ convexity), refusing the others
+- [x] Diagram.gather: interchanges that bring a convex set of boxes into one block (BGKSZ convexity), refusing the others
 - [x] Net.gather: an active pair, its principal wire pulled taut by interchanges, slides and unsnakes, with no relayout
 - [ ] Substitution: one block rewritten in place, L shrinking to a point and R growing from it
 - [ ] Rewriter.to_rewrite and Net.reduction play every interaction continuously, replacing the relayout of Interaction.around (#1081)
