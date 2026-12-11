@@ -25,6 +25,7 @@ def test_next_is_the_value_at_the_successor():
         for d, expected in (
                 (Next(R), r[nxt]), (Next(Next(R)), r[nxt][nxt]),
                 (~Next(R), ~r[nxt]), (Next(~R), ~r[nxt]),
+                (R & Next(R), r & r[nxt]), (R | Next(R), r | r[nxt]),
                 (R >> Next(R), (r.astype(int) @ r[nxt].astype(int)) > 0)):
             assert (M(d).array.reshape(size, n, n) == expected).all(), d
 
