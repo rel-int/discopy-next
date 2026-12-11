@@ -68,8 +68,7 @@ templates_path = ["_templates"]
 # so neither must be parsed as a Sphinx source page.
 exclude_patterns = [
     "_build", "Thumbs.db", ".DS_Store", "notebooks/*.md",
-    "notebooks/photonic/*.md", "notebooks/photonic/feedback-power/*.md",
-    "_static/notebooks"]
+    "notebooks/**/*.md", "_static/notebooks"]
 
 
 # -- Options for HTML output -------------------------------------------------
