@@ -47,7 +47,14 @@ from discopy.utils import export
 
 
 class Layer(feedback.biproduct.Layer, copydiscard.Layer, comarkov.Layer):
-    """ A biproduct traced layer, its own delay. """
+    """
+    A biproduct traced layer, its own delay.
+
+    Example
+    -------
+    >>> layer = Layer(Ty(), Box("f", Ty("x"), Ty("x")), Ty())
+    >>> assert layer.delay() == layer
+    """
 
 
 @category
@@ -61,6 +68,12 @@ class Diagram(feedback.biproduct.Diagram, copydiscard.Diagram,
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     Layer = Layer
     Spider = vars(feedback.biproduct.Diagram)["Spider"]
@@ -83,22 +96,50 @@ Matrix.register(Diagram.Permutation)
 
 @Diagram.extend
 class Copy(feedback.biproduct.Copy, Matrix):
-    """ A copy in a biproduct traced diagram. """
+    """
+    A copy in a biproduct traced diagram.
+
+    Example
+    -------
+    >>> f = Copy(Ty("x"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Discard(feedback.biproduct.Discard, Copy):
-    """ A discard in a biproduct traced diagram. """
+    """
+    A discard in a biproduct traced diagram.
+
+    Example
+    -------
+    >>> f = Discard(Ty("x"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Merge(feedback.biproduct.Merge, Matrix):
-    """ A merge in a biproduct traced diagram. """
+    """
+    A merge in a biproduct traced diagram.
+
+    Example
+    -------
+    >>> f = Merge(Ty("x"))
+    >>> assert f.delay() == f
+    """
 
 
 @Diagram.extend
 class Noise(feedback.biproduct.Noise, Merge):
-    """ A noise in a biproduct traced diagram. """
+    """
+    A noise in a biproduct traced diagram.
+
+    Example
+    -------
+    >>> f = Noise(Ty("x"))
+    >>> assert f.delay() == f
+    """
 
 
 Id = Diagram.id

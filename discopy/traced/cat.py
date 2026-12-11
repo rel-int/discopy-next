@@ -60,6 +60,12 @@ class Arrow(feedback.cat.Arrow):
         inside (tuple[Box, ...]) : The boxes inside the arrow.
         dom (Ob) : The domain of the arrow, i.e. its input.
         cod (Ob) : The codomain of the arrow, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ob("x"), Ob("x"))
+    >>> assert Arrow.wait(Ob("x")) == Arrow.id(Ob("x"))
+    >>> assert f.delay() == f
     """
     ob = Ob
     wait_naturality = DelayCategory.wait_naturality

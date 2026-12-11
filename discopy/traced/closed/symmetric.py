@@ -48,17 +48,38 @@ from discopy.utils import export
 
 
 class Wire(feedback.closed.symmetric.Wire, planar.Wire):
-    """ A symmetric traced closed object, its own delay. """
+    """
+    A symmetric traced closed object, its own delay.
+
+    Example
+    -------
+    >>> x = Wire("x")
+    >>> assert x.delay() == x
+    """
 
 
 @category
 class Ty(feedback.closed.symmetric.Ty, balanced.Ty, traced.Ty):
-    """ A symmetric traced closed type, its own delay. """
+    """
+    A symmetric traced closed type, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x")
+    >>> assert x.delay() == x
+    """
     Atom = Wire
 
 
 class Exp(Wire, feedback.closed.symmetric.Exp):
-    """ An exponential object, its own delay. """
+    """
+    An exponential object, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x") >> Ty("y")
+    >>> assert x.delay() == x
+    """
 
 
 @category
@@ -73,6 +94,12 @@ class Diagram(
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
     Layer = traced.Layer

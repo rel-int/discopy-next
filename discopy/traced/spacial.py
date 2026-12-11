@@ -46,6 +46,12 @@ class Diagram(feedback.spacial.Diagram, traced.Diagram):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
 
 

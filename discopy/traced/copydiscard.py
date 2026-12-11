@@ -49,11 +49,25 @@ from discopy.utils import export
 
 @category
 class Ty(feedback.copydiscard.Ty, symmetric.Ty):
-    """ A copy-discard traced type, its own delay. """
+    """
+    A copy-discard traced type, its own delay.
+
+    Example
+    -------
+    >>> x = Ty("x")
+    >>> assert x.delay() == x
+    """
 
 
 class Layer(feedback.copydiscard.Layer, symmetric.Layer):
-    """ A copy-discard traced layer, its own delay. """
+    """
+    A copy-discard traced layer, its own delay.
+
+    Example
+    -------
+    >>> layer = Layer(Ty(), Box("f", Ty("x"), Ty("x")), Ty())
+    >>> assert layer.delay() == layer
+    """
 
 
 @category
@@ -66,6 +80,12 @@ class Diagram(feedback.copydiscard.Diagram, symmetric.Diagram):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
+    >>> assert f.feedback() == f.trace()
+    >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
     Layer = Layer
@@ -82,6 +102,11 @@ class Box(feedback.copydiscard.Box, symmetric.Box, Diagram):
         cod (Ty) : The codomain of the box, i.e. its output.
         is_deterministic : Whether copying commutes with the box.
         is_affine : Whether discarding commutes with the box.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> assert f.delay() == f
     """
 
 
