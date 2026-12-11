@@ -12,7 +12,7 @@
 > Report an honest size estimate (lines, lemmas, what remains) whatever you reach.
 
 - [x] Generators, the rules of Definitions 5.3 to 5.9 of arXiv:1709.08086 as equations, the semantics in Mathlib matrices over a commutative ring
-- [WIP] @T-718b50de-2026-12-11 15:46 Soundness of every rule, restated in Statements/ZW.lean and audited
+- [x] Soundness of every rule, restated in Statements/ZW.lean and audited
 - [ ] ZWCompletenessDraft.lean, outside the library: the normal form and completeness from axioms
 - [ ] Discharge the axioms of the draft, the semantics of the normal form first
 - [ ] Changelog fragment, README and CONTRIBUTING for the new files
