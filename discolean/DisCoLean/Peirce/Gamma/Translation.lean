@@ -8,10 +8,12 @@ import DisCoLean.Peirce.Gamma.Worlds
 gamma from `n` wires to `m` is a diagram of beta from `n + 1` wires to `m`,
 the last input wire the world it holds at. A box takes the world as its last
 input, a generator of no box discards it, a composition and a tensor copy it
-to both sides, `seq` and `par`, and a bubble of possibility replaces it by a
-world its relation reaches from it and the agents, `reach`. A black constructor is the cut of the
-white one of the cuts, so that the translation of a cut is the cut of the
-translation, `translate_neg`.
+to both sides, `seq` and `par`, and a black bubble replaces it by a world its
+relation reaches from it and the agents, `reach`, where the cut of the diagram
+inside holds; a white bubble is the cut of that, and the mirror image of a
+bubble bends its world back into an input, `Beta.Diagram.bend`. A black
+constructor is the cut of the white one of the cuts, so that the translation
+of a cut is the cut of the translation, `translate_neg`.
 
 The diagrams of beta have one sort, where the Python has a wire `W` of its
 own for the worlds. So the signature `S.world` has, with the boxes of `S` on
@@ -107,8 +109,12 @@ def translate : {n m : ℕ} → Diagram S n m → Beta.Diagram S.world (n + 1) m
   | _, _, .comp .black d e => (seq d.translate.neg e.translate.neg).neg
   | _, _, .tensor .white d e => par d.translate e.translate
   | _, _, .tensor .black d e => (par d.translate.neg e.translate.neg).neg
-  | _, _, .possibility r d => reach r d.translate
-  | _, _, .necessity r d => (reach r d.translate.neg).neg
+  | _, _, .bubble .white r d => (reach r d.translate.neg).neg
+  | _, _, .bubble .black r d => reach r d.translate.neg
+  | _, _, .bubbleOp (n := n) (m := m) .white r d =>
+      Beta.Diagram.bend (n := m) (k := S.agents r + n) (reach r d.translate.neg).neg.op
+  | _, _, .bubbleOp (n := n) (m := m) .black r d =>
+      (Beta.Diagram.bend (n := m) (k := S.agents r + n) (reach r d.translate.neg).neg.op).neg
 
 /-- The translation of a cut is the cut of the translation. -/
 theorem translate_neg {n m} (d : Diagram S n m) : d.neg.translate = d.translate.neg := by
@@ -116,8 +122,7 @@ theorem translate_neg {n m} (d : Diagram S n m) : d.neg.translate = d.translate.
   | gen c g => cases c <;> simp [neg, translate, Colour.swap]
   | comp c d e ihd ihe => cases c <;> simp [neg, translate, Colour.swap, ihd, ihe]
   | tensor c d e ihd ihe => cases c <;> simp [neg, translate, Colour.swap, ihd, ihe]
-  | necessity r d ih => simp [neg, translate, ih]
-  | possibility r d ih => simp [neg, translate, ih]
+  | bubble c r d | bubbleOp c r d => cases c <;> simp [neg, translate, Colour.swap]
 
 end Diagram
 
