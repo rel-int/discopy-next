@@ -10,4 +10,4 @@
 
 - [x] a diagram is a diagram of its own boxes: the sub-signature of some boxes, its inclusion, what it derives all the boxes derive, and its models extend
 - [x] completeness for any signature, by restricting to the boxes of the two diagrams
-- [WIP] @T-19385355-2026-12-11 18:24 `Headline S` in Statements/Peirce.lean, the axiom audit, README, changelog fragment
+- [x] `Headline S` in Statements/Peirce.lean, the axiom audit, README, changelog fragment
