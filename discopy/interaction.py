@@ -2943,7 +2943,7 @@ class Interaction[category](rewrite.Step):
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchange` and
-        :class:`~discopy.symmetric.Slide`, then makes them interact.
+        :class:`~discopy.symmetric.Crossing`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -2967,7 +2967,7 @@ class Interaction[category](rewrite.Step):
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
         Interchange(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Slide(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -2984,7 +2984,7 @@ class Interaction[category](rewrite.Step):
                 result >>= monoidal.Interchange.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Slide.at(diagram, i)
+                result >>= symmetric.Crossing.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:
@@ -3066,7 +3066,7 @@ class Interaction[category](rewrite.Step):
         (:meth:`~discopy.monoidal.Diagram.gather`), the permutations between
         are fused into one, that one is written as three, one the cap slides
         down through, one the cup slides up through
-        (:class:`~discopy.symmetric.Slide`) and at most a swap of the two
+        (:class:`~discopy.symmetric.Crossing`) and at most a swap of the two
         wires of the cup, which it absorbs
         (:class:`~discopy.compact.Untwist`), and the snake is yanked
         (:class:`~discopy.rigid.Unsnake`). Fusing and splitting permutations
@@ -3143,11 +3143,11 @@ class Interaction[category](rewrite.Step):
             result >>= Substitution(d[cap + 1:cup], upper >> swap >> lower)\
                 .whisker(left=d[:cap + 1], right=d[cup:])
             if len(upper):
-                step = symmetric.Slide.at(result.cod, cap)
+                step = symmetric.Crossing.at(result.cod, cap)
                 cap += 1 + len(step.cod) - len(step.dom)
                 result >>= step
             if len(lower):
-                result >>= symmetric.Slide.at(
+                result >>= symmetric.Crossing.at(
                     result.cod, cap + 1 + len(swap) + len(lower), down=False)
             if len(swap):
                 result >>= compact.Untwist.at(result.cod, cap + 1)

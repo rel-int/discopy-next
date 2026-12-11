@@ -798,12 +798,12 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
     "peirce.alpha.Insert":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
-    "braided.Slide":
+    "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "compact.Untwist": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
     'K.Ty("x").r, cap=True)',
-    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "symmetric.Crossing": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '

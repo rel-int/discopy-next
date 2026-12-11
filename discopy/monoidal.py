@@ -3053,7 +3053,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         fused and written again as two, one that keeps the outputs of box
         ``i`` together and one the inputs of box ``j``, i.e. a double swap
         inserted, see :class:`~discopy.rewrite.Substitution`, then the boxes
-        slide through them, see :class:`~discopy.symmetric.Slide`. None if
+        slide through them, see :class:`~discopy.symmetric.Crossing`. None if
         the boxes share a wire.
 
         Parameters:
@@ -3070,13 +3070,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> rewrite = diagram.split(0, 2)
         >>> for layer in rewrite.inside: print(*layer.steps)
         Substitution()
-        Slide(f, Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
-        Slide(g, Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
+        Crossing(f, Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
+        Crossing(g, Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
         >>> print(rewrite.cod[1:3])
         f @ X @ X @ X @ X >> X @ X @ X @ g @ X
         >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
         """
-        from discopy.symmetric import Slide  # only plumbing splits
+        from discopy.symmetric import Crossing  # only plumbing splits
         dom, perm = self.inside[i + 1].dom, list(range(len(
             self.inside[i + 1].dom)))
         for k in range(i + 1, j):
@@ -3099,10 +3099,10 @@ let(e(x2), lambda: h(x1), offset=1)))
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
         if len(first):
-            result >>= Slide.at(result.cod, i)
+            result >>= Crossing.at(result.cod, i)
         if len(second):
-            result >>= Slide.at(result.cod, i + 1 + len(first) + len(second),
-                                down=False)
+            result >>= Crossing.at(
+                result.cod, i + 1 + len(first) + len(second), down=False)
         return result
 
     def successors(self) -> list[list[int | None]]:
@@ -3158,7 +3158,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             and the one after its last.
 
         A permutation is plumbing, which the boxes slide through (see
-        :class:`~discopy.symmetric.Slide`) and which may stay in the block.
+        :class:`~discopy.symmetric.Crossing`) and which may stay in the block.
 
         Raises:
             AxiomError : When a layer has more than one box, or a box can
@@ -3198,8 +3198,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                 if not through[m] and m not in up | down}
         rank = {m: 1 if m in hull else 0 if m in up or m in free and m < max(
             hull) else 2 for m in range(len(self)) if not through[m]}
-        rank[None] = None
-        order, result = list(range(len(self))), self.Rewrite.id(self)
+        order: list[int | None] = list(range(len(self)))
+        result = self.Rewrite.id(self)
         while True:
             ranked = [
                 i for i, m in enumerate(order) if rank.get(m) is not None]
@@ -3208,9 +3208,10 @@ let(e(x2), lambda: h(x1), offset=1)))
             if pair is None:
                 break
             i, j = pair
-            from discopy.symmetric import Slide  # only plumbing slides
+            from discopy.symmetric import Crossing  # only plumbing slides
             moves = [(Interchange.at, i, {})] if j == i + 1 else [
-                (Slide.at, i, {"down": True}), (Slide.at, j, {"down": False})]
+                (Crossing.at, i, {"down": True}),
+                (Crossing.at, j, {"down": False})]
             for move, k, params in moves:
                 try:
                     result >>= move(result.cod, k, **params)

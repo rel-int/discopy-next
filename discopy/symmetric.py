@@ -18,7 +18,7 @@ Summary
     Diagram
     Box
     Swap
-    Slide
+    Crossing
     Sum
     Functor
     Equation
@@ -900,7 +900,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
-class Slide[category](rewrite.Step):
+class Crossing[category](rewrite.Step):
     """
     A box slides down through a permutation that keeps the wires of its
     codomain together, in order: the naturality of the symmetry, a step of
@@ -924,14 +924,14 @@ class Slide[category](rewrite.Step):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X @ X, Y)
-    >>> step = Slide(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
+    >>> step = Crossing(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
     >>> print(step.dom)
     Z @ f @ Z >> Permutation(Z @ Y @ Z, [1, 2, 0])
     >>> print(step.cod)
     Permutation(Z @ X @ X @ Z, [1, 2, 3, 0]) >> f @ Z @ Z
     >>> assert step.dagger().dom == step.cod
     >>> g = Box("g", X, Y @ Y)
-    >>> Slide(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
+    >>> Crossing(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
@@ -939,7 +939,7 @@ class Slide[category](rewrite.Step):
     A box with no output slides down to the wire ``j`` it is given:
 
     >>> e = Box("e", X @ X, Ty())
-    >>> print(Slide(e, Swap(Y, Z), 1, j=0).cod)
+    >>> print(Crossing(e, Swap(Y, Z), 1, j=0).cod)
     Permutation(Y @ X @ X @ Z, [1, 2, 3, 0]) >> e @ Z @ Y
     """
     serialised_attrs = ("box", "perm", "i", "*", "is_dagger", "j")
@@ -950,8 +950,8 @@ class Slide[category](rewrite.Step):
         The steps of the category, of which a slide is one.
 
         >>> from discopy import rewrite
-        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
-        >>> assert issubclass(Slide[Diagram], rewrite.Step[Diagram])
+        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert issubclass(Crossing[Diagram], rewrite.Step[Diagram])
         """
         return (rewrite.Step[C], )
 
@@ -979,15 +979,15 @@ class Slide[category](rewrite.Step):
             >> perm.cod[:j] @ box @ perm.cod[j + n:]
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(
-            self, f"Slide({box}, {perm}, {i}" + ("" if n else f", j={j}")
+            self, f"Crossing({box}, {perm}, {i}" + ("" if n else f", j={j}")
             + ")", dom, cod, is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"symmetric.Slide({self.box!r}, {self.perm!r}, {self.i}"\
+        return f"symmetric.Crossing({self.box!r}, {self.perm!r}, {self.i}"\
             + (", is_dagger=True" if self.is_dagger else "")\
             + ("" if self.box.cod else f", j={self.j}") + ")"
 
-    def dagger(self) -> Slide:
+    def dagger(self) -> Crossing:
         return type(self)(self.box, self.perm, self.i,
                           is_dagger=not self.is_dagger, j=self.j)
 
@@ -1023,9 +1023,9 @@ class Slide[category](rewrite.Step):
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X, Y)
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
-        >>> print(Slide.at(diagram, 0))
-        Slide(f, Swap(Y, Y), 0) >> Y @ f[::-1]
-        >>> slide = Slide.at(diagram, 2, down=False)
+        >>> print(Crossing.at(diagram, 0))
+        Crossing(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> slide = Crossing.at(diagram, 2, down=False)
         >>> print(slide.cod)
         f @ Y >> f[::-1] @ Y >> Swap(X, Y)
         >>> assert slide.dom == diagram

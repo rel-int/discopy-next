@@ -9,7 +9,7 @@ from discopy.interaction import (
     Net, Pair, Permutation, Rewriter, Ribbon, Semicompact, Substitution,
     System, Term, Ty, combinators)
 from discopy.monoidal import Interchange
-from discopy.symmetric import Slide
+from discopy.symmetric import Crossing
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -587,7 +587,7 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         reduction = net.reduction(combinators)
         steps = [step for layer in reduction.inside for step in layer.steps]
         assert reduction.dom == net
-        assert all(isinstance(step, (Interchange, Slide, Interaction))
+        assert all(isinstance(step, (Interchange, Crossing, Interaction))
                    for step in steps)
         assert any(isinstance(step, Interaction) for step in steps)
         assert reduction.cod.to_hypergraph()\

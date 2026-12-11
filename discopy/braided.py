@@ -19,7 +19,7 @@ Summary
     Box
     BraidWord
     Braid
-    Slide
+    Crossing
     Unbraid
     Sum
     Functor
@@ -233,11 +233,11 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> assert bot_left.naturality(1, left=False, down=False) == top_right
 
         This is the codomain of the rewrite
-        :meth:`Slide.at`, which a gif draws as the box
+        :meth:`Crossing.at`, which a gif draws as the box
         sliding through the braids:
 
         >>> g, W = Box("g", X, Y @ Z, draw_as_spider=True), Ty("W")
-        >>> slide = Slide.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
+        >>> slide = Crossing.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
         >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/naturality.gif")
 
@@ -246,7 +246,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().naturality(i, left, down, braid)
-        return Slide.at(self, i, left=left, down=down, braid=braid).cod
+        return Crossing.at(self, i, left=left, down=down, braid=braid).cod
 
 
 @Diagram.factory
@@ -775,7 +775,7 @@ Rewrite = rewrite.Rewrite[Diagram]
 TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Slide[category](rewrite.Step):
+class Crossing[category](rewrite.Step):
     """
     A box slides through the braid with a wire next to it: the instance of
     ``braid_naturality`` with an identity, see
@@ -794,11 +794,11 @@ class Slide[category](rewrite.Step):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X, Y)
-    >>> step = Slide(f, Z)
+    >>> step = Crossing(f, Z)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
+    >>> assert step.dagger() == Crossing(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
 
@@ -807,7 +807,7 @@ class Slide[category](rewrite.Step):
         """
         The steps of the category, of which a slide is one.
 
-        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -835,7 +835,7 @@ class Slide[category](rewrite.Step):
             dom = braid(wire, box.dom) >> box @ wire
             cod = wire @ box >> braid(wire, box.cod)
         rewrite.Step.__init__(
-            self, f"Slide({box}, {wire}{self.flags})", dom, cod)
+            self, f"Crossing({box}, {wire}{self.flags})", dom, cod)
 
     @property
     def flags(self) -> str:
@@ -845,9 +845,10 @@ class Slide[category](rewrite.Step):
 
     def __repr__(self):
         braid = "" if self.braid is None else f", braid={self.braid!r}"
-        return f"braided.Slide({self.box!r}, {self.wire!r}{self.flags}{braid})"
+        return f"braided.Crossing({self.box!r}, {self.wire!r}"\
+            f"{self.flags}{braid})"
 
-    def dagger(self) -> Slide:
+    def dagger(self) -> Crossing:
         return type(self)(self.box, self.wire, left=not self.left,
                           down=not self.down, braid=self.braid)
 
@@ -869,7 +870,7 @@ class Slide[category](rewrite.Step):
         Example
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> step = Slide(Braid(Y, Z), X)
+        >>> step = Crossing(Braid(Y, Z), X)
         >>> print(step.dom)
         X @ Braid(Y, Z) >> Braid(X, Z) @ Y >> Z @ Braid(X, Y)
         >>> print(step.cod)
