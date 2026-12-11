@@ -22,7 +22,9 @@ Rules out: a symmetric category whose swap is only a braid. -/
 theorem swap_inverse (x y : S.toMonoidal.Ob) :
     Monoidal.Free.Rel (S := S.toMonoidal)
       (.comp (.box (.inr (.Swap x y))) (.box (.inr (.Swap y x)))) (.id (of x * of y)) :=
-  .ax (Ax.balanced (.braided (.braid_then_inverse x y)))
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal)
+    (Ax.balanced (.braided (.braid_then_inverse x y)))
+  h
 
 /-- **Coherence of `discopy.symmetric`**: evaluating a term as a diagram is an
 equivalence of categories, from the free symmetric category to diagrams up to

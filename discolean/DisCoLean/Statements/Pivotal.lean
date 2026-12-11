@@ -22,9 +22,10 @@ theorem self_dual (X : Ty S.toMonoidal) : Rigid.l X = Rigid.r X := l_eq_r X
 
 /-- The axiom `pivotality`: the two transposes of a term coincide.
 Rules out: a pivotal category that is only rigid. -/
-theorem pivotality {f : Free S} {A B : Ty S.toMonoidal} (hf : f.Typing A B) :
-    Monoidal.Free.Rel (S := S.toMonoidal) (Rigid.transpose_left f A B) (Rigid.transpose f A B) :=
-  .ax (Ax.pivotality hf)
+theorem pivotality {A B : Ty S.toMonoidal} (f : Monoidal.Free.Hom S.toMonoidal A B) :
+    Monoidal.Free.Rel (Rigid.transpose_left f).val (Rigid.transpose f).val :=
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal) (Ax.pivotality f)
+  h
 
 /-- **Coherence of `discopy.pivotal`**: evaluating a term as a diagram is an
 equivalence of categories, from the free pivotal category to diagrams up to

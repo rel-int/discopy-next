@@ -20,16 +20,18 @@ variable (S : _root_.DisCoLean.Rigid.Signature)
 Rules out: a cup and a cap that do not cancel. -/
 theorem snake_right (x : S.toMonoidal.Ob) :
     Monoidal.Free.Rel (S := S.toMonoidal)
-      (.comp (.tensor (.id (of x)) (Structure.cap (Structure.r x)))
-        (.tensor (Structure.cup x) (.id (of x)))) (.id (of x)) :=
-  .ax (Ax.snake_right x)
+      (.comp (.tensor (.id (of x)) (Structure.cap (Structure.r x)).val)
+        (.tensor (Structure.cup x).val (.id (of x)))) (.id (of x)) :=
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal) (Ax.snake_right x)
+  h
 
 /-- The axiom `snake_equations`, on a wire and on the left. -/
 theorem snake_left (x : S.toMonoidal.Ob) :
     Monoidal.Free.Rel (S := S.toMonoidal)
-      (.comp (.tensor (Structure.cap x) (.id (of x)))
-        (.tensor (.id (of x)) (Structure.cup (Structure.r.symm x)))) (.id (of x)) :=
-  .ax (Ax.snake_left x)
+      (.comp (.tensor (Structure.cap x).val (.id (of x)))
+        (.tensor (.id (of x)) (Structure.cup (Structure.r.symm x)).val)) (.id (of x)) :=
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal) (Ax.snake_left x)
+  h
 
 /-- A wire is the left adjoint of its right adjoint, and a type too.
 Rules out: adjoints of a type that do not reverse its wires. -/

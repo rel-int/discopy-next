@@ -17,17 +17,16 @@ open Monoidal (Free)
 open FreeMonoid (of)
 
 /-- The adjoints of a monoidal signature: the right adjoint of a wire, whose
-inverse is the left one, a term for the cup of a wire and one for its cap,
-typed as the rules `counit` and `unit` of `abc.RigidCategory` type them. -/
+inverse is the left one, a typed term for the cup of a wire and one for its
+cap, with the boundaries the rules `counit` and `unit` of `abc.RigidCategory`
+give them. -/
 class Structure (S : Monoidal.Signature) where
   /-- `Wire.r`, with `Wire.l` its inverse. -/
   r : S.Ob ≃ S.Ob
   /-- `Diagram.cups(x, x.r)`. -/
-  cup : S.Ob → Free S
+  cup (x : S.Ob) : Free.Hom S (of x * of (r x)) 1
   /-- `Diagram.caps(x, x.l)`. -/
-  cap : S.Ob → Free S
-  typing_cup (x : S.Ob) : (cup x).Typing (of x * of (r x)) 1
-  typing_cap (x : S.Ob) : (cap x).Typing 1 (of x * of (r.symm x))
+  cap (x : S.Ob) : Free.Hom S 1 (of x * of (r.symm x))
 
 /-- `rigid.Wire(name, z)`: an object with a winding number. -/
 abbrev Wire (Ob : Type) := Ob × ℤ
@@ -77,9 +76,7 @@ instance (S : Signature) [DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob :=
 
 instance (S : Signature) : Structure S.toMonoidal where
   r := Wire.r
-  cup x := .box (.inr (.Cup x))
-  cap x := .box (.inr (.Cap x))
-  typing_cup x := .box (S := S.toMonoidal) (.inr (.Cup x))
-  typing_cap x := .box (S := S.toMonoidal) (.inr (.Cap x))
+  cup x := Free.Hom.box (S := S.toMonoidal) (.inr (.Cup x))
+  cap x := Free.Hom.box (S := S.toMonoidal) (.inr (.Cap x))
 
 end DisCoLean.Rigid

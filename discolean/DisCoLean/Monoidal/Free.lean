@@ -120,17 +120,58 @@ namespace Free
 
   instance checker [DecidableEq S.Ob] : Checker (Free S) := ⟨dom, cod, check, typing_iff⟩
 
-  /-- The axioms a level adds to those of `abc.MonoidalCategory`, each between
-  two terms of the same type: the free category of the level is the free
+  /-- A typed term: `testable.Hom`, on the terms of the free monoidal
+  category. -/
+  abbrev Hom (S : Signature) (A B : Ty S) : Type := Extrinsic.Hom (Free S) A B
+
+  namespace Hom
+
+    variable {A B C D A' B' : Ty S}
+
+    /-- The rule `ax`. -/
+    protected def id (A : Ty S) : Hom S A A := ⟨.id A, .id A⟩
+
+    /-- Retype a term along equalities of types: the term is unchanged. -/
+    protected def cast (f : Hom S A B) (hA : A = A') (hB : B = B') : Hom S A' B' :=
+      ⟨f.val, f.property.cast hA hB⟩
+
+    @[simp] theorem cast_val (f : Hom S A B) (hA : A = A') (hB : B = B') :
+        (f.cast hA hB).val = f.val := rfl
+
+    /-- A box, typed by the signature. -/
+    protected def box (b : S.Box) : Hom S (S.dom b) (S.cod b) := ⟨.box b, .box b⟩
+
+    /-- The rule `cut`. -/
+    protected def comp (f : Hom S A B) (g : Hom S B C) : Hom S A C :=
+      ⟨.comp f.val g.val, .comp f.property g.property⟩
+
+    /-- The rule `mix`. -/
+    protected def tensor (f : Hom S A B) (g : Hom S C D) : Hom S (A * C) (B * D) :=
+      ⟨.tensor f.val g.val, .tensor f.property g.property⟩
+
+    @[simp] theorem id_val (A : Ty S) : (Hom.id A).val = Free.id A := rfl
+
+    @[simp] theorem box_val (b : S.Box) : (Hom.box b).val = Free.box b := rfl
+
+    @[simp] theorem comp_val (f : Hom S A B) (g : Hom S B C) :
+        (f.comp g).val = Free.comp f.val g.val := rfl
+
+    @[simp] theorem tensor_val (f : Hom S A B) (g : Hom S C D) :
+        (f.tensor g).val = Free.tensor f.val g.val := rfl
+
+  end Hom
+
+  /-- The axioms a level adds to those of `abc.MonoidalCategory`: a relation
+  on the typed terms of each boundary, so that an axiom relates two terms of
+  the same type by construction. The free category of the level is the free
   monoidal category on its generators up to them. -/
   class Axioms (S : Signature) where
-    Ax : Free S → Free S → Prop
-    typing {t u : Free S} : Ax t u → ∃ A B, t.Typing A B ∧ u.Typing A B
+    Ax {A B : Ty S} : Hom S A B → Hom S A B → Prop
 
   /-- `monoidal` adds none. It is not a global instance, so that a level
   never falls back on it for want of an import: a file about `monoidal` alone
   opens it with `attribute [local instance]`. -/
-  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => False, fun h => h.elim⟩
+  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => False⟩
 
   variable [Axioms S]
 
@@ -162,7 +203,7 @@ namespace Free
     /-- The axiom `tensor_unit`, on the right. -/
     | tensor_one (f : Free S) : Rel (.tensor f (.id 1)) f
     /-- The axioms of the level. -/
-    | ax {t u : Free S} : Axioms.Ax t u → Rel t u
+    | ax {A B : Ty S} {t u : Hom S A B} : Axioms.Ax t u → Rel t.val u.val
 
   theorem Rel.of_eq {t u : Free S} (h : t = u) : Rel t u := h ▸ .refl t
 
@@ -192,10 +233,10 @@ namespace Free
     | tensor_assoc => simp [check, dom, cod, mul_assoc, Bool.and_assoc]
     | one_tensor => simp [check, dom, cod]
     | tensor_one => simp [check, dom, cod]
-    | ax h =>
-      obtain ⟨A, B, ht, hu⟩ := Axioms.typing h
-      exact ⟨(typing_iff.1 ht).1.trans (typing_iff.1 hu).1.symm, ht.dom_eq.trans hu.dom_eq.symm,
-        ht.cod_eq.trans hu.cod_eq.symm⟩
+    | @ax _ _ t u _ =>
+      exact ⟨(typing_iff.1 t.property).1.trans (typing_iff.1 u.property).1.symm,
+        t.property.dom_eq.trans u.property.dom_eq.symm,
+        t.property.cod_eq.trans u.property.cod_eq.symm⟩
 
   /-- Related terms have the same types. -/
   theorem Rel.typing_iff {t u : Free S} (h : Rel t u) {A B : Ty S} :
@@ -209,13 +250,13 @@ namespace Free
     toExtrinsicQuiver := quiver
     r := Rel
     iseqv := ⟨Rel.refl, Rel.symm, Rel.trans⟩
-    id X := ⟨.id X, .id X⟩
-    comp f g := ⟨.comp f.val g.val, .comp f.property g.property⟩
+    id := Hom.id
+    comp := Hom.comp
     comp_congr := Rel.comp_congr
     id_comp f := Rel.id_comp f.property
     comp_id f := Rel.comp_id f.property
     assoc f g h := Rel.assoc f.val g.val h.val
-    tensor f g := ⟨.tensor f.val g.val, .tensor f.property g.property⟩
+    tensor := Hom.tensor
     tensor_congr := Rel.tensor_congr
     tensor_id := Rel.tensor_id
     tensor_comp f g h k := Rel.tensor_comp f.property g.property h.property k.property

@@ -159,15 +159,22 @@ same shape at every level, in `DisCoLean/X/`:
   the boundaries of the generators the level adds, e.g. `Braid(left, right,
   is_dagger)`; and `Signature.toMonoidal`, the monoidal signature on both. A
   class `X.Structure` on a monoidal signature says where these generators
-  are, as typed terms, so that a level inherits from its parents as the
+  are, each a typed term `Free.Hom S A B`, i.e. a term with the proof that it
+  goes from `A` to `B`, so that a level inherits from its parents as the
   Python classes do: `symmetric` gives a `Balanced.Structure` whose braid is
   its swap and whose twist is the identity, and inherits the axioms of
   `balanced`.
-- `Free.lean`: `X.Ax`, an inductive with a constructor for each `@axiom` of
-  `abc.XCategory` and one for those of each parent, proved to relate terms of
-  the same type; it is the instance of `Monoidal.Free.Axioms` of the level,
-  so that `X.Free S` is the free monoidal category on its generators up to
-  its axioms.
+- `Free.lean`: `X.Ax`, an inductive relation on the typed terms of each
+  boundary, `Free.Hom S A B → Free.Hom S A B → Prop`, with a constructor for
+  each `@axiom` of `abc.XCategory` and one for those of each parent. An axiom
+  relates two terms of the same type by construction: there is no proof that
+  it does, and where the two sides have equal boundaries that are not the
+  same expression, e.g. `1 * A` and `A * 1` for `scalar_sliding`, the
+  constructor says which equality it retypes them along with `Hom.cast`. The
+  morphisms an axiom is about, e.g. `Braided.braid`, `Rigid.cups` or
+  `Rigid.transpose`, are typed terms too. `X.Ax` is the instance of
+  `Monoidal.Free.Axioms` of the level, so that `X.Free S` is the free
+  monoidal category on its generators up to its axioms.
 - `Coherence.lean`: `X.free`, evaluation is an equivalence of categories from
   `X.Free S` to monoidal diagrams on the generators of the level, up to
   interchange and the axioms.

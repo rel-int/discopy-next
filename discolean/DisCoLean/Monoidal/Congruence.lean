@@ -53,9 +53,9 @@ class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [Decidable
 interchange law, and each axiom evaluated and whiskered. -/
 inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Prop
   | interchange {ls ls' : List (Layer S P)} : Interchange ls ls' → Step ls ls'
-  | ax {t u : Free S} (X Y : Ty S) : Free.Axioms.Ax t u →
-      Step (t.toDiagram.inside.map (Layer.whisker X · Y))
-        (u.toDiagram.inside.map (Layer.whisker X · Y))
+  | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
+      Step (t.val.toDiagram.inside.map (Layer.whisker X · Y))
+        (u.val.toDiagram.inside.map (Layer.whisker X · Y))
 
 theorem Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
     (X Y : Ty S) : Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by

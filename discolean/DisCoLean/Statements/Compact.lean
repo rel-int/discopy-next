@@ -21,16 +21,18 @@ adjoint.
 Rules out: a compact category whose caps do not commute with its swaps. -/
 theorem reidemeister_1_cap (x : S.toMonoidal.Ob) :
     Monoidal.Free.Rel (S := S.toMonoidal)
-      (.comp (Rigid.Structure.cap x) (.box (.inr (.inr (.Swap x (Rigid.Structure.r x))))))
-      (Rigid.Structure.cap (Rigid.Structure.r x)) :=
-  .ax (Ax.reidemeister_1_cap x)
+      (.comp (Rigid.Structure.cap x).val (.box (.inr (.inr (.Swap x (Rigid.Structure.r x))))))
+      (Rigid.Structure.cap (Rigid.Structure.r x)).val :=
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal) (Ax.reidemeister_1_cap x)
+  h
 
 /-- The twist of a compact category is the identity, so that `yanking` says
 the trace of a swap is the identity.
 Rules out: a compact category with a twist of its own. -/
 theorem yanking (x : S.toMonoidal.Ob) :
-    Monoidal.Free.Rel (S := S.toMonoidal) (Ribbon.trace_braid x) (.id (of x)) :=
-  .ax (Ax.ribbon (.yanking_right x))
+    Monoidal.Free.Rel (S := S.toMonoidal) (Ribbon.trace_braid x).val (.id (of x)) :=
+  have h := Monoidal.Free.Rel.ax (S := S.toMonoidal) (Ax.ribbon (.yanking_right x))
+  h
 
 /-- **Coherence of `discopy.compact`**: evaluating a term as a diagram is an
 equivalence of categories, from the free compact category to diagrams up to

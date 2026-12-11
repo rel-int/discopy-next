@@ -48,13 +48,9 @@ instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob :=
 
 /-- `SymmetricCategory.braid`, `braid_inverse` and `twist`. -/
 instance (S : Signature) : Balanced.Structure S.toMonoidal where
-  braid x y := .box (.inr (.Swap x y))
-  braid_inverse x y := .box (.inr (.Swap y x))
-  typing_braid x y := .box (S := S.toMonoidal) (.inr (.Swap x y))
-  typing_braid_inverse x y := .box (S := S.toMonoidal) (.inr (.Swap y x))
-  twist x := .id (of x)
-  twist_inverse x := .id (of x)
-  typing_twist x := .id (of x)
-  typing_twist_inverse x := .id (of x)
+  braid x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Swap x y))
+  braid_inverse x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Swap y x))
+  twist x := Free.Hom.id (of x)
+  twist_inverse x := Free.Hom.id (of x)
 
 end DisCoLean.Symmetric

@@ -84,8 +84,8 @@ namespace Functor
 
   /-- `monoidal` has no axiom of its own for a functor to respect. -/
   theorem sound_none (F : Functor S Ar') :
-      ∀ {t u : Free S}, Free.Axioms.Ax (self := Free.Axioms.none) t u → ∀ {A B : Ty S}
-        (ht : t.Typing A B) (hu : u.Typing A B), (F.apply t ht).val ≈ (F.apply u hu).val :=
+      ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax (self := Free.Axioms.none) t u →
+        (F.apply t.val t.property).val ≈ (F.apply u.val u.property).val :=
     fun h => h.elim
 
   variable [Free.Axioms S]
@@ -93,8 +93,8 @@ namespace Functor
   variable (F) in
   /-- A functor respects the axioms of a level: the two sides of each have
   related images. -/
-  def Sound : Prop := ∀ {t u : Free S}, Free.Axioms.Ax t u → ∀ {A B : Ty S} (ht : t.Typing A B)
-    (hu : u.Typing A B), (F.apply t ht).val ≈ (F.apply u hu).val
+  def Sound : Prop := ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax t u →
+    (F.apply t.val t.property).val ≈ (F.apply u.val u.property).val
 
   /-- Related terms have related images: by induction on the relation, each
   axiom closed by the law of the same name in the codomain. -/
@@ -169,7 +169,10 @@ namespace Functor
       refine Setoid.trans ?_ (tensor_one _)
       rw [← tensor_id_val_congr _ (map_one F.ob)]
       exact tensor_congr (Setoid.refl _) (equiv_of_eq (apply_id _ _))
-    | ax h => intro _ _ ht hu; exact hF h ht hu
+    | @ax _ _ t u h =>
+      intro _ _ ht hu
+      rw [apply_val ht t.property, apply_val hu u.property]
+      exact hF h
 
   variable (F)
 

@@ -55,10 +55,8 @@ instance (S : Signature) [DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob :=
 
 instance (S : Signature) : Structure S.toMonoidal where
   r := Wire.r
-  cup x := .box (.inr (.Cup x))
-  cap x := .box (.inr (.Cap x))
-  typing_cup x := .box (S := S.toMonoidal) (.inr (.Cup x))
-  typing_cap x := .box (S := S.toMonoidal) (.inr (.Cap x))
+  cup x := Free.Hom.box (S := S.toMonoidal) (.inr (.Cup x))
+  cap x := Free.Hom.box (S := S.toMonoidal) (.inr (.Cap x))
   r_r := Wire.r_r
 
 end DisCoLean.Pivotal

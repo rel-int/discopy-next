@@ -14,14 +14,12 @@ namespace DisCoLean.Braided
 open Monoidal (Free)
 open FreeMonoid (of)
 
-/-- The braids of a monoidal signature: a term for the braid of two wires and
-one for its inverse, typed as the rules `braiding` and `inverse_braiding` of
-`abc.BraidedCategory` type them. -/
+/-- The braids of a monoidal signature: a typed term for the braid of two
+wires and one for its inverse, with the boundaries the rules `braiding` and
+`inverse_braiding` of `abc.BraidedCategory` give them. -/
 class Structure (S : Monoidal.Signature) where
-  braid : S.Ob → S.Ob → Free S
-  braid_inverse : S.Ob → S.Ob → Free S
-  typing_braid (x y : S.Ob) : (braid x y).Typing (of x * of y) (of y * of x)
-  typing_braid_inverse (x y : S.Ob) : (braid_inverse x y).Typing (of y * of x) (of x * of y)
+  braid (x y : S.Ob) : Free.Hom S (of x * of y) (of y * of x)
+  braid_inverse (x y : S.Ob) : Free.Hom S (of y * of x) (of x * of y)
 
 /-- The boundaries of the generators `braided` adds. -/
 inductive Structural (Ob : Type)
@@ -59,9 +57,7 @@ def Signature.toMonoidal (S : Signature) : Monoidal.Signature where
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob := h
 
 instance (S : Signature) : Structure S.toMonoidal where
-  braid x y := .box (.inr (.Braid x y false))
-  braid_inverse x y := .box (.inr (.Braid x y true))
-  typing_braid x y := .box (S := S.toMonoidal) (.inr (.Braid x y false))
-  typing_braid_inverse x y := .box (S := S.toMonoidal) (.inr (.Braid x y true))
+  braid x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Braid x y false))
+  braid_inverse x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Braid x y true))
 
 end DisCoLean.Braided

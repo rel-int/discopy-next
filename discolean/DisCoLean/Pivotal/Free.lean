@@ -13,6 +13,7 @@ by the axiom `trace_duals`.
 namespace DisCoLean.Pivotal
 
 open Monoidal (Free Ty)
+open FreeMonoid (of)
 
 variable {S : Monoidal.Signature} [Structure S]
 
@@ -23,27 +24,29 @@ theorem l_eq_r (X : Ty S) : Rigid.l X = Rigid.r X := by
   unfold Rigid.l Rigid.r
   rw [h]
 
-/-- A constructor for each axiom of `abc.PivotalCategory`, and one for those
-it inherits. -/
-inductive Ax : Free S → Free S → Prop
-  | rigid {t u : Free S} : Rigid.Ax t u → Ax t u
-  /-- The axiom `pivotality`. -/
-  | pivotality {f : Free S} {A B : Ty S} : f.Typing A B →
-      Ax (Rigid.transpose_left f A B) (Rigid.transpose f A B)
+/-- `caps(x, x.r)`: the cap of a wire, whose left adjoint is its right one. -/
+def cap (x : S.Ob) : Free.Hom S 1 (of x * of (Rigid.Structure.r x)) :=
+  (Rigid.Structure.cap x).cast rfl (by rw [symm_apply])
 
-/-- An axiom relates two terms of the same type. -/
-theorem Ax.typing {t u : Free S} (h : Ax t u) : ∃ A B, t.Typing A B ∧ u.Typing A B := by
-  cases h with
-  | rigid h => exact h.typing
-  | @pivotality f A B hf =>
-    exact ⟨Rigid.r B, Rigid.r A, (Rigid.typing_transpose_left hf).cast (l_eq_r B) (l_eq_r A),
-      Rigid.typing_transpose hf⟩
+/-- `cups(x.r, x)`: the cup of the adjoint of a wire, whose adjoint is the
+wire. -/
+def cup_r (x : S.Ob) : Free.Hom S (of (Rigid.Structure.r x) * of x) 1 :=
+  (Rigid.Structure.cup (Rigid.Structure.r x)).cast (by rw [Structure.r_r]) rfl
+
+/-- A constructor for each axiom of `abc.PivotalCategory`, between two typed
+terms of the same boundary, and one for those it inherits. -/
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+  | rigid {A B : Ty S} {t u : Free.Hom S A B} : Rigid.Ax t u → Ax t u
+  /-- The axiom `pivotality`: the two transposes have the same boundary by
+  the axiom `self_dual`. -/
+  | pivotality {A B : Ty S} (f : Free.Hom S A B) :
+      Ax ((Rigid.transpose_left f).cast (l_eq_r B) (l_eq_r A)) (Rigid.transpose f)
 
 /-- The free pivotal category: the terms of `abc.MonoidalCategory` on the
 boxes, the cups and the caps, up to its axioms and those of
 `abc.PivotalCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax, Ax.typing⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
 
 end DisCoLean.Pivotal

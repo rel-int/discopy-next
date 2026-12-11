@@ -12,14 +12,12 @@ namespace DisCoLean.Balanced
 open Monoidal (Free)
 open FreeMonoid (of)
 
-/-- The braids and the twists of a monoidal signature: a term for the twist
-of a wire and one for its inverse, typed as the rules `twisting` and
-`inverse_twisting` of `abc.BalancedCategory` type them. -/
+/-- The braids and the twists of a monoidal signature: a typed term for the
+twist of a wire and one for its inverse, with the boundaries the rules
+`twisting` and `inverse_twisting` of `abc.BalancedCategory` give them. -/
 class Structure (S : Monoidal.Signature) extends Braided.Structure S where
-  twist : S.Ob → Free S
-  twist_inverse : S.Ob → Free S
-  typing_twist (x : S.Ob) : (twist x).Typing (of x) (of x)
-  typing_twist_inverse (x : S.Ob) : (twist_inverse x).Typing (of x) (of x)
+  twist (x : S.Ob) : Free.Hom S (of x) (of x)
+  twist_inverse (x : S.Ob) : Free.Hom S (of x) (of x)
 
 /-- The boundaries of the generators `balanced` adds. -/
 inductive Structural (Ob : Type)
@@ -55,13 +53,9 @@ def Signature.toMonoidal (S : Signature) : Monoidal.Signature where
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob := h
 
 instance (S : Signature) : Structure S.toMonoidal where
-  braid x y := .box (.inr (.inl (.Braid x y false)))
-  braid_inverse x y := .box (.inr (.inl (.Braid x y true)))
-  typing_braid x y := .box (S := S.toMonoidal) (.inr (.inl (.Braid x y false)))
-  typing_braid_inverse x y := .box (S := S.toMonoidal) (.inr (.inl (.Braid x y true)))
-  twist x := .box (.inr (.inr (.Twist x false)))
-  twist_inverse x := .box (.inr (.inr (.Twist x true)))
-  typing_twist x := .box (S := S.toMonoidal) (.inr (.inr (.Twist x false)))
-  typing_twist_inverse x := .box (S := S.toMonoidal) (.inr (.inr (.Twist x true)))
+  braid x y := Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Braid x y false)))
+  braid_inverse x y := Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Braid x y true)))
+  twist x := Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Twist x false)))
+  twist_inverse x := Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Twist x true)))
 
 end DisCoLean.Balanced

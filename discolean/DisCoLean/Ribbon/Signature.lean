@@ -36,20 +36,16 @@ instance (S : Signature) [DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob :=
 
 instance (S : Signature) : Pivotal.Structure S.toMonoidal where
   r := Pivotal.Wire.r
-  cup x := .box (.inr (.inl (.Cup x)))
-  cap x := .box (.inr (.inl (.Cap x)))
-  typing_cup x := .box (S := S.toMonoidal) (.inr (.inl (.Cup x)))
-  typing_cap x := .box (S := S.toMonoidal) (.inr (.inl (.Cap x)))
+  cup x := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Cup x)))
+  cap x := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Cap x)))
   r_r := Pivotal.Wire.r_r
 
 instance (S : Signature) : Balanced.Structure S.toMonoidal where
-  braid x y := .box (.inr (.inr (.inl (.Braid x y false))))
-  braid_inverse x y := .box (.inr (.inr (.inl (.Braid x y true))))
-  typing_braid x y := .box (S := S.toMonoidal) (.inr (.inr (.inl (.Braid x y false))))
-  typing_braid_inverse x y := .box (S := S.toMonoidal) (.inr (.inr (.inl (.Braid x y true))))
-  twist x := .box (.inr (.inr (.inr (.Twist x false))))
-  twist_inverse x := .box (.inr (.inr (.inr (.Twist x true))))
-  typing_twist x := .box (S := S.toMonoidal) (.inr (.inr (.inr (.Twist x false))))
-  typing_twist_inverse x := .box (S := S.toMonoidal) (.inr (.inr (.inr (.Twist x true))))
+  braid x y := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inl (.Braid x y false))))
+  braid_inverse x y :=
+    Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inl (.Braid x y true))))
+  twist x := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inr (.Twist x false))))
+  twist_inverse x :=
+    Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inr (.Twist x true))))
 
 end DisCoLean.Ribbon

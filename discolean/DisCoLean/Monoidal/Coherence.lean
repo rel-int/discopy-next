@@ -306,13 +306,14 @@ section coherence
   namespace Diagram
 
     /-- An axiom holds of the diagrams of its two sides, whiskered. -/
-    theorem rel_ax_whisker {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S}
-        (ht : t.Typing A B) (hu : u.Typing A B) (X Y : Ty S) :
+    theorem rel_ax_whisker {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u)
+        (X Y : Ty S) :
         Cat.Arrow.Rel
-          (⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ : Diagram S (Ty S))
-          ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := by
-      have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing ht) X Y
-      have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing hu) X Y
+          (⟨t.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ :
+            Diagram S (Ty S))
+          ⟨u.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := by
+      have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing t.property) X Y
+      have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing u.property) X Y
       have e := Cat.Arrow.Rel.step (pre := []) (post := []) (X := X * A * Y) (Y := X * B * Y)
         (show Cat.Congruence.Step _ _ from Layer.Step.ax (P := Ty S) X Y h)
         (by rw [List.nil_append, List.append_nil]; exact hT)
@@ -320,25 +321,30 @@ section coherence
       simpa only [List.nil_append, List.append_nil] using e
 
     /-- An axiom holds of the diagrams of its two sides. -/
-    theorem rel_ax {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S} (ht : t.Typing A B)
-        (hu : u.Typing A B) : Cat.Arrow.Rel (t.toDiagram : Diagram S (Ty S)) u.toDiagram := by
-      have e := rel_ax_whisker h ht hu 1 1
-      rwa [← whisker_eq (Free.toDiagram_typing ht), ← whisker_eq (Free.toDiagram_typing hu),
-        whisker_one_one (Free.toDiagram_typing ht), whisker_one_one (Free.toDiagram_typing hu)] at e
+    theorem rel_ax {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) :
+        Cat.Arrow.Rel (t.val.toDiagram : Diagram S (Ty S)) u.val.toDiagram := by
+      have ht := Free.toDiagram_typing (P := Ty S) t.property
+      have hu := Free.toDiagram_typing (P := Ty S) u.property
+      have e := rel_ax_whisker h 1 1
+      rwa [← whisker_eq ht, ← whisker_eq hu, whisker_one_one ht, whisker_one_one hu] at e
 
     /-- An axiom whiskered, read back, is the axiom between two identities. -/
-    theorem quote_ax_whisker {t u : Free S} (h : Free.Axioms.Ax t u) {A B : Ty S}
-        (ht : t.Typing A B) (hu : u.Typing A B) (X Y : Ty S) :
-        Free.Rel (quote ⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
-          (quote ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
-      calc Free.Rel (quote ⟨t.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
-            (.tensor (.id X) (.tensor (quote t.toDiagram) (.id Y))) :=
-          quote_whisker (Free.toDiagram_typing ht) X Y
-        Free.Rel _ (.tensor (.id X) (.tensor (quote u.toDiagram) (.id Y))) :=
+    theorem quote_ax_whisker {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u)
+        (X Y : Ty S) :
+        Free.Rel
+          (quote ⟨t.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
+          (quote ⟨u.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
+      calc Free.Rel
+            (quote ⟨t.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩)
+            (.tensor (.id X) (.tensor (quote t.val.toDiagram) (.id Y))) :=
+          quote_whisker (Free.toDiagram_typing t.property) X Y
+        Free.Rel _ (.tensor (.id X) (.tensor (quote u.val.toDiagram) (.id Y))) :=
           .tensor_congr (.refl _) (.tensor_congr
-            (.trans (quote_eval ht) (.trans (.ax h) (.symm (quote_eval hu)))) (.refl _))
-        Free.Rel _ (quote ⟨u.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
-          .symm (quote_whisker (Free.toDiagram_typing hu) X Y)
+            (.trans (quote_eval t.property) (.trans (.ax h) (.symm (quote_eval u.property))))
+            (.refl _))
+        Free.Rel _
+            (quote ⟨u.val.toDiagram.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩) :=
+          .symm (quote_whisker (Free.toDiagram_typing u.property) X Y)
 
     /-- Layers then layers read back as the composite of their readings. -/
     theorem quote_foldr {ls post : List (Layer S (Ty S))} {X Y Z : Ty S}
@@ -366,20 +372,19 @@ section coherence
         refine quote_foldr_congr pre ?_
         cases s with
         | interchange s => exact Layer.Interchange.quote s _
-        | @ax t u X' Y' h =>
-          obtain ⟨A, B, ht, hu⟩ := Free.Axioms.typing h
-          have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing ht) X' Y'
-          have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing hu) X' Y'
-          by_cases hn : (t.toDiagram : Diagram S (Ty S)).inside = [] ∧
-              (u.toDiagram : Diagram S (Ty S)).inside = []
+        | @ax A B t u X' Y' h =>
+          have hT := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing t.property) X' Y'
+          have hU := typing_whisker_inside (P := Ty S) (Free.toDiagram_typing u.property) X' Y'
+          by_cases hn : (t.val.toDiagram : Diagram S (Ty S)).inside = [] ∧
+              (u.val.toDiagram : Diagram S (Ty S)).inside = []
           · rw [hn.1, hn.2]
             exact .refl _
           · have hpost : Cat.Arrow.Typing ⟨post, X' * B * Y', Y⟩ (X' * B * Y') Y := by
-              by_cases h1 : (t.toDiagram : Diagram S (Ty S)).inside = []
+              by_cases h1 : (t.val.toDiagram : Diagram S (Ty S)).inside = []
               · exact typing_post (by simpa using fun h2 => hn ⟨h1, h2⟩) hU hr
               · exact typing_post (by simpa using h1) hT hl
             exact (quote_foldr hT hpost).trans <| .trans
-              (.comp_congr (quote_ax_whisker h ht hu X' Y') (.refl _)) (quote_foldr hU hpost).symm
+              (.comp_congr (quote_ax_whisker h X' Y') (.refl _)) (quote_foldr hU hpost).symm
 
   end Diagram
 
@@ -514,9 +519,9 @@ section coherence
 
   /-- The identity on boxes respects the axioms of the level, which are steps
   of its diagrams. -/
-  theorem evalFunctor_sound : (evalFunctor S).Sound := fun h _ _ ht hu => by
-    rw [Free.apply_evalFunctor ht, Free.apply_evalFunctor hu]
-    exact Diagram.rel_ax h ht hu
+  theorem evalFunctor_sound : (evalFunctor S).Sound := fun {_ _ t u} h => by
+    rw [Free.apply_evalFunctor t.property, Free.apply_evalFunctor u.property]
+    exact Diagram.rel_ax h
 
   /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
   def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :

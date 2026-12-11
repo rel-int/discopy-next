@@ -16,19 +16,14 @@ open Monoidal (Free Ty)
 
 /-- The axioms of `abc.SymmetricCategory`: those of `abc.BalancedCategory` on
 the swaps. -/
-inductive Ax {S : Monoidal.Signature} [Balanced.Structure S] : Free S → Free S → Prop
-  | balanced {t u : Free S} : Balanced.Ax t u → Ax t u
-
-/-- An axiom relates two terms of the same type. -/
-theorem Ax.typing {S : Monoidal.Signature} [Balanced.Structure S] {t u : Free S} (h : Ax t u) :
-    ∃ A B, t.Typing A B ∧ u.Typing A B := by
-  cases h with
-  | balanced h => exact h.typing
+inductive Ax {S : Monoidal.Signature} [Balanced.Structure S] :
+    ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+  | balanced {A B : Ty S} {t u : Free.Hom S A B} : Balanced.Ax t u → Ax t u
 
 /-- The free symmetric category: the terms of `abc.MonoidalCategory` on the
 boxes and the swaps, up to its axioms and those of `abc.SymmetricCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax, Ax.typing⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
 
 end DisCoLean.Symmetric

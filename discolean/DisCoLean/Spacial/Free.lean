@@ -11,24 +11,18 @@ namespace DisCoLean.Spacial
 
 open Monoidal (Free Ty)
 
-/-- A constructor for each axiom of `abc.SpacialCategory`. -/
-inductive Ax {S : Monoidal.Signature} : Free S → Free S → Prop
+/-- A constructor for each axiom of `abc.SpacialCategory`, between two typed
+terms of the same boundary. -/
+inductive Ax {S : Monoidal.Signature} : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
   /-- The axiom `scalar_sliding`. -/
-  | scalar_sliding {scalar f : Free S} {A B : Ty S} : scalar.Typing 1 1 → f.Typing A B →
-      Ax (.tensor scalar f) (.tensor f scalar)
-
-/-- An axiom relates two terms of the same type. -/
-theorem Ax.typing {S : Monoidal.Signature} {t u : Free S} (h : Ax t u) :
-    ∃ A B, t.Typing A B ∧ u.Typing A B := by
-  cases h with
-  | @scalar_sliding scalar f A B hs hf =>
-    exact ⟨A, B, (hs.tensor hf).cast (one_mul A) (one_mul B),
-      (hf.tensor hs).cast (mul_one A) (mul_one B)⟩
+  | scalar_sliding {A B : Ty S} (scalar : Free.Hom S 1 1) (f : Free.Hom S A B) :
+      Ax ((scalar.tensor f).cast (one_mul A) (one_mul B))
+        ((f.tensor scalar).cast (mul_one A) (mul_one B))
 
 /-- The free spacial category: the terms of `abc.MonoidalCategory` up to its
 axioms and `scalar_sliding`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax, Ax.typing⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
 
 end DisCoLean.Spacial

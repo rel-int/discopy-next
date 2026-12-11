@@ -21,8 +21,10 @@ itself, on either side.
 Rules out: a twist unrelated to the braid, as in a balanced category with
 duals that is not tortile. -/
 theorem yanking (x : S.toMonoidal.Ob) :
-    Monoidal.Free.Rel (S := S.toMonoidal) (trace_braid_left x) (Balanced.Structure.twist x) ∧
-      Monoidal.Free.Rel (S := S.toMonoidal) (trace_braid x) (Balanced.Structure.twist x) :=
+    Monoidal.Free.Rel (S := S.toMonoidal) (trace_braid_left x).val
+        (Balanced.Structure.twist x).val ∧
+      Monoidal.Free.Rel (S := S.toMonoidal) (trace_braid x).val
+        (Balanced.Structure.twist x).val :=
   ⟨.ax (Ax.yanking_left x), .ax (Ax.yanking_right x)⟩
 
 /-- **Coherence of `discopy.ribbon`**: evaluating a term as a diagram is an

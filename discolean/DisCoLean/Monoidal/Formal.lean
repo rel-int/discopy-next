@@ -140,7 +140,8 @@ namespace Formal
 
     theorem lift_tensor (hf : f.Typing A B) (hg : g.Typing C D)
         (h : (f.tensor g).Typing (A * C) (B * D)) :
-        lift (.tensor f g) h = can (X := ⟨ty (A * C)⟩) (Y := (⟨ty A⟩ : On (V S)) ⊗ ⟨ty C⟩) (by simp) ≫
+        lift (.tensor f g) h =
+          can (X := ⟨ty (A * C)⟩) (Y := (⟨ty A⟩ : On (V S)) ⊗ ⟨ty C⟩) (by simp) ≫
           (lift f hf ⊗ₘ lift g hg) ≫
             can (X := (⟨ty B⟩ : On (V S)) ⊗ ⟨ty D⟩) (Y := ⟨ty (B * D)⟩) (by simp) :=
       (congrArg On.Strict.homOf (Subtype.ext (Functor.apply_tensor hf hg h))).trans
@@ -159,8 +160,8 @@ namespace Formal
   /-- The axioms of a level, on formal morphisms: the lifts of their two
   sides. -/
   inductive Ax (S : Signature) [Free.Axioms S] : HomRel (On (V S))
-    | mk {t u : Free S} {A B : Ty S} (h : Free.Axioms.Ax t u) (ht : t.Typing A B)
-        (hu : u.Typing A B) : Ax S (lift t ht) (lift u hu)
+    | mk {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) :
+        Ax S (lift t.val t.property) (lift u.val u.property)
 
   /-- The relation of a level on formal morphisms: its axioms, in any
   context. -/
@@ -195,10 +196,9 @@ namespace Formal
   its free category by definition. -/
   theorem liftFunctorQuotient_sound :
       @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) _ :=
-    fun {t u} h {A B} ht hu => by
+    fun {A B t u} h => by
       rw [liftFunctorQuotient_apply, liftFunctorQuotient_apply]
-      exact On.Strict.toQuotient_eq_iff.2
-        (CategoryTheory.Quotient.sound _ (.of (.mk h ht hu)))
+      exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
   /-- Related terms have the same lift in the free category of the level:
   `Functor.apply_congr`, into the strictification up to the axioms. -/
@@ -342,9 +342,10 @@ namespace Functor
       F.formal.map f = F.formal.map g := by
     induction h with
     | of h =>
-      obtain ⟨h, ht, hu⟩ := h
-      refine eq_of_heq ((formal_map_lift ht).trans (HEq.trans ?_ (formal_map_lift hu).symm))
-      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF h ht hu))
+      obtain @⟨_, _, t, u, h⟩ := h
+      refine eq_of_heq ((formal_map_lift t.property).trans
+        (HEq.trans ?_ (formal_map_lift u.property).symm))
+      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF h))
     | whiskerLeft X _ ih =>
       exact (On.project_map_whiskerLeft _ _ X _).trans
         ((congrArg _ ih).trans (On.project_map_whiskerLeft _ _ X _).symm)

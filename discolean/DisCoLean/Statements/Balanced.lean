@@ -18,17 +18,17 @@ variable (S : _root_.DisCoLean.Balanced.Signature)
 
 /-- The axiom `twist_naturality`.
 Rules out: a twist of types that is not natural. -/
-theorem twist_naturality {f : Free S} {A B : Ty S.toMonoidal} (hf : f.Typing A B) :
-    Monoidal.Free.Rel (S := S.toMonoidal) (.comp f (twist (FreeMonoid.toList B)))
-      (.comp (twist (FreeMonoid.toList A)) f) :=
-  .ax (Ax.twist_naturality hf)
+theorem twist_naturality {A B : Ty S.toMonoidal} (f : Monoidal.Free.Hom S.toMonoidal A B) :
+    Monoidal.Free.Rel (f.comp (twist (FreeMonoid.toList B))).val
+      ((twist (FreeMonoid.toList A)).comp f).val :=
+  .ax (Ax.twist_naturality f)
 
 /-- The axiom `balanced_twist` holds by construction: the twist of a wire and
 a type is their braid, their twists and their braid back.
 Rules out: a twist of types that forgets the braids. -/
 theorem balanced_twist (x : S.toMonoidal.Ob) (X : List S.toMonoidal.Ob) :
-    twist (S := S.toMonoidal) (x :: X) = .comp (Braided.braid_left x X)
-      (.comp (.tensor (twist X) (Balanced.Structure.twist x)) (Braided.braid X (of x))) :=
+    twist (S := S.toMonoidal) (x :: X) = (Braided.braid_left x X).comp
+      (((twist X).tensor (Balanced.Structure.twist x)).comp (Braided.braid X (of x))) :=
   rfl
 
 /-- **Coherence of `discopy.balanced`**: evaluating a term as a diagram is an

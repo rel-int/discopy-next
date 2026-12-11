@@ -35,21 +35,15 @@ instance (S : Signature) [DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob :=
 
 instance (S : Signature) : Pivotal.Structure S.toMonoidal where
   r := Pivotal.Wire.r
-  cup x := .box (.inr (.inl (.Cup x)))
-  cap x := .box (.inr (.inl (.Cap x)))
-  typing_cup x := .box (S := S.toMonoidal) (.inr (.inl (.Cup x)))
-  typing_cap x := .box (S := S.toMonoidal) (.inr (.inl (.Cap x)))
+  cup x := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Cup x)))
+  cap x := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inl (.Cap x)))
   r_r := Pivotal.Wire.r_r
 
 /-- `SymmetricCategory.braid`, `braid_inverse` and `twist`. -/
 instance (S : Signature) : Balanced.Structure S.toMonoidal where
-  braid x y := .box (.inr (.inr (.Swap x y)))
-  braid_inverse x y := .box (.inr (.inr (.Swap y x)))
-  typing_braid x y := .box (S := S.toMonoidal) (.inr (.inr (.Swap x y)))
-  typing_braid_inverse x y := .box (S := S.toMonoidal) (.inr (.inr (.Swap y x)))
-  twist x := .id (of x)
-  twist_inverse x := .id (of x)
-  typing_twist x := .id (of x)
-  typing_twist_inverse x := .id (of x)
+  braid x y := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Swap x y)))
+  braid_inverse x y := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Swap y x)))
+  twist x := Monoidal.Free.Hom.id (of x)
+  twist_inverse x := Monoidal.Free.Hom.id (of x)
 
 end DisCoLean.Compact
