@@ -34,6 +34,7 @@ Summary
     Des
     Nec
     Pos
+    Told
     Functor
     Model
 
@@ -126,6 +127,81 @@ x2)))))
 W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: Des(x0, \
 x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, x3)))))
 
+The two doors and the two guards
+--------------------------------
+Of two doors, one leads to freedom, and of two guards, one always lies and
+the other always tells the truth. :class:`Told` is what a guard answers: its
+bubble is no cut for a truthful speaker and a cut for a liar. You ask either
+guard ``g`` which door the other guard ``g'`` would say leads to freedom, the
+other guard being the relation ``≠`` on guards, a cut around their line of
+identity, and a door ``d`` is the answer when
+``Told(g, you, Told(g', you, Free(d)))`` holds:
+
+>>> G, Y, D = Ty("G"), Ty("Y"), Ty("D")
+>>> free, you = Box("Free", D, Ty()), Box("you", Ty(), Y)
+>>> other = Spider(1, 2, G) >> G @ ~Id(G)
+>>> wiring = other @ (you >> Spider(1, 2, Y)) @ D\\
+...     >> Diagram.permutation([0, 2, 1, 3, 4], G @ G @ Y @ Y @ D)
+>>> inner = Told(free, agent=G @ Y)
+>>> question = wiring >> Told(inner, agent=G @ Y)
+>>> question.draw(doctest="docs/_static/peirce/two-guards.svg")
+
+.. image:: /_static/peirce/two-guards.svg
+    :align: center
+
+Whichever guard is the liar, whichever guard you ask and whichever door is
+free, the answer is the other door: ``Told(g, you, Told(g', you, Free(d)))``
+holds exactly when ``Free(d)`` does not, at every guard ``g``:
+
+>>> from itertools import product
+>>> for liar, door in product(range(2), repeat=2):
+...     M = Model(ob={"W": 1, "G": 2, "Y": 1, "D": 2}, ar={
+...         "T": [[g != liar for g in range(2)]], "you": [[1]],
+...         "Free": [[d == door for d in range(2)]]})
+...     answers = M(question).array.reshape(2, 2)
+...     assert (answers == [[d != door for d in range(2)]] * 2).all()
+
+The proof is by cases, each a guard resolved, see :meth:`Told.resolve`. On
+the path of the question, the truthful guard's bubble is no cut and the
+liar's is a cut, so exactly one cut is left whichever order they come in,
+the cut of ``Free``. The lines of the inner guard and the hearer are left
+loose, outside the cut when you ask the truthful guard and inside when you
+ask the liar, which holds the same at every world: a loose line from the
+boundary is the same inside a cut as out.
+
+>>> asked_truthful = Told(inner.resolve(False), agent=G @ Y).resolve(True)
+>>> asked_liar = Told(inner.resolve(True), agent=G @ Y).resolve(False)
+>>> print(asked_truthful)
+Spider(1, 0, G) @ Y @ G @ Y @ D >> Spider(1, 0, Y) @ G @ Y @ D \
+>> Spider(1, 0, G) @ Y @ D >> Spider(1, 0, Y) @ D >> ~Free
+>>> print(asked_liar)
+Spider(1, 0, G) @ Y @ G @ Y @ D >> Spider(1, 0, Y) @ G @ Y @ D \
+>> ~(Spider(1, 0, G) @ Y @ D >> Spider(1, 0, Y) @ D >> Free)
+>>> for case in (asked_truthful, asked_liar):
+...     cuts = [box for box in case.boxes if isinstance(box, alpha.Cut)]
+...     assert len(cuts) == 1
+...     for door in range(2):
+...         M = Model(ob={"W": 1, "G": 2, "Y": 1, "D": 2},
+...                   ar={"Free": [[d == door for d in range(2)]]})
+...         assert M(case) == M(Diagram.spiders(1, 0, G @ Y @ G @ Y) @ ~free)
+
+The naive question \"is door ``d`` free?\" cannot be decoded without
+knowing which guard you asked: guard ``0`` gives the same answers when it is
+truthful and the first door is free as when it lies and the second is.
+
+>>> naive = G @ you @ D >> Told(free, agent=G @ Y)
+>>> answers = [Model(ob={"W": 1, "G": 2, "Y": 1, "D": 2}, ar={
+...     "T": [[g != liar for g in range(2)]], "you": [[1]],
+...     "Free": [[d != liar for d in range(2)]]})(naive).array.reshape(2, 2)
+...     for liar in (1, 0)]
+>>> assert (answers[0][0] == answers[1][0]).all()
+
+:class:`Told` models the guards' answers, not telling in general: it is no
+box modality, since a liar's statement is false whereas a box satisfies
+necessitation, and the two would make ``Told(a, b, Top)`` both true and
+false. Its laws, see :meth:`Model.told_truth`, say that it is ``P`` for a
+truthful speaker and ``~P`` for a liar.
+
 Axioms
 ------
 The laws of KD45 for belief and of KD for desire are stated on
@@ -188,7 +264,7 @@ class Diagram(beta.Diagram):
 
         def bubbles(inner):
             return st.builds(
-                wrap, inner, st.sampled_from((Bel, Des, Nec, Pos)))
+                wrap, inner, st.sampled_from((Bel, Des, Nec, Pos, Told)))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
@@ -259,12 +335,19 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
     if box.is_dagger:
         return world @ translate(box.dagger(), world)[::-1]\
             >> D.spiders(2, 0, world) @ cod
-    if isinstance(box, Pos):
-        return box.access(world) @ cast(box.arg.dom)\
+    if isinstance(box, Told):
+        speaker, hearer = cast(box.agent[:1]), cast(box.agent[1:])
+        arg_dom, arg_cod = cast(box.arg.dom), cast(box.arg.cod)
+        truthful = beta.Box("T", world @ speaker, beta.Ty(dom=world.dom))\
+            @ D.spiders(1, 0, hearer) @ D.blank(arg_dom, arg_cod)
+        said = world @ D.spiders(1, 0, speaker @ hearer) @ arg_dom\
             >> Diagram.to_beta(box.arg)
+        return (truthful & said) | (~truthful & ~said)
     if isinstance(box, Modality):
-        return ~(box.access(world) @ cast(box.arg.dom)
-                 >> ~Diagram.to_beta(box.arg))
+        access = box.access(world) @ cast(box.arg.dom)
+        inside = Diagram.to_beta(box.arg)
+        return access >> inside if isinstance(box, Pos)\
+            else ~(access >> ~inside)
     return beta.Box(box.name, world @ dom, cod)
 
 
@@ -312,8 +395,8 @@ got black inside white.
     """ The name of the accessibility relation, that of the modality if
     empty. """
 
-    has_agent: bool = True
-    """ Whether the modality takes an agent wire by default. """
+    agents: int = 1
+    """ The number of agent wires the modality takes by default. """
 
     serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
         attr for attr in cls.ar.Box.serialised_attrs
@@ -345,9 +428,8 @@ got black inside white.
         >>> p = Box("p", Ty(), Ty())
         >>> assert Des(p).default_agent(p) == A and not Pos(p).agent
         """
-        if not self.has_agent:
-            return self.ar.ob(dom=arg.colour)
-        return self.ar.ob(beta.Wire(A.inside[0].name, dom=arg.colour))
+        wires = self.agents * [beta.Wire(A.inside[0].name, dom=arg.colour)]
+        return self.ar.ob(*wires) if wires else self.ar.ob(dom=arg.colour)
 
     @property
     def arg(self) -> Diagram:
@@ -476,7 +558,7 @@ class Nec(Modality):
     >>> M(Nec(p)).array.astype(int).tolist()
     [0, 1]
     """
-    mode, has_agent = "Nec", False
+    mode, agents = "Nec", 0
 
 
 class Pos(Nec):
@@ -494,6 +576,44 @@ class Pos(Nec):
     Pos(p) | Nec >> p
     """
     mode, relation = "Pos", "Nec"
+
+
+class Told(Modality):
+    """
+    What a speaker told a hearer, as the guards of a puzzle answer: from a
+    speaker, a hearer and the domain of ``d`` to its codomain, ``Told(d)``
+    holds exactly when the speaker is truthful and ``d`` holds or the
+    speaker lies and ``d`` does not, ``(T(a) & d) | (~T(a) & ~d)`` in beta,
+    the relation ``T`` from the worlds and the speaker to the unit saying
+    who is truthful, everyone else a liar. The hearer is a line of identity
+    that the meaning does not read.
+
+    >>> from itertools import product
+    >>> p, a = Box("p", Ty(), Ty()), Box("a", Ty(), A)
+    >>> told = a @ a >> Told(p)
+    >>> for T, P in product((0, 1), repeat=2):
+    ...     M = Model(ob={"W": 1, "A": 1}, ar={
+    ...         "a": [[1]], "T": [[T]], "p": [P]})
+    ...     assert M(told).array.item() == (T == P)
+    """
+    mode, agents = "Told", 2
+
+    def resolve(self, truthful: bool) -> Diagram:
+        """
+        The diagram the telling is, its speaker and hearer discarded, when
+        the speaker is ``truthful``: its arg, or the complement of its arg
+        for a liar, see :func:`~discopy.peirce.alpha.complement`.
+
+        Parameters:
+            truthful : Whether the speaker is truthful.
+
+        >>> p = Box("p", Ty(), Ty())
+        >>> print(Told(p).resolve(True), "|", Told(p).resolve(False))
+        Spider(1, 0, A) @ A >> Spider(1, 0, A) >> p \
+| Spider(1, 0, A) @ A >> Spider(1, 0, A) >> ~p
+        """
+        arg = self.arg if truthful else alpha.complement(self.arg)
+        return self.ar.spiders(1, 0, self.agent) @ arg
 
 
 @Diagram.extend
@@ -530,6 +650,14 @@ a, b = (Box(name, x, x) for name in "ab")
 
 copy_agent = Spider(1, 2, A) @ x
 """ The agent copied, so that one agent holds two modalities. """
+
+veracity = Box("T", A, Ty()) @ Diagram.spiders(1, 0, A)\
+    @ Diagram.blank(x, x)
+""" Whether the speaker of a telling of ``a`` is truthful, its hearer
+discarded, from ``A @ A @ x`` to ``x``. """
+
+content = Diagram.spiders(1, 0, A @ A) @ a
+""" The relation ``a``, its speaker and hearer discarded. """
 
 
 class Model(beta.Model):
@@ -582,7 +710,8 @@ class Model(beta.Model):
         >>> M = find(Model.strategy(sizes=(2, ), worlds=(3, ), agents=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"W": 3, "A": 2, "x": 2}
-        >>> assert sorted(M.ar) == ["Bel", "Des", "Nec", "a", "b", "c", "d"]
+        >>> assert sorted(M.ar) == [
+        ...     "Bel", "Des", "Nec", "T", "a", "b", "c", "d"]
         >>> assert M.believes_possible()
         """
         from hypothesis import strategies as st
@@ -603,7 +732,9 @@ class Model(beta.Model):
                 min_size=w, max_size=w)
             boxes = dict.fromkeys("abcd", relation)
             return st.fixed_dictionaries({
-                **boxes, "Nec": square,
+                **boxes, "Nec": square, "T": st.lists(st.lists(
+                    st.booleans(), min_size=k, max_size=k),
+                    min_size=w, max_size=w),
                 **{name: st.lists(kind, min_size=k, max_size=k).map(
                     per_agent) for name, kind in (
                         ("Bel", kd45(w)), ("Des", serial))}}).map(
@@ -713,6 +844,40 @@ class Model(beta.Model):
         ~Des(~a)``, on a serial relation.
         """
         return Inequation(model(Des(a)), model(~Des(~a)))
+
+    # Telling, as the guards answer.
+    @axiom
+    def told_truth(cls, model: Self) -> Equation[Tensor]:
+        """
+        A veracity speaker's telling is what it tells, no cut.
+        """
+        return Equation(
+            model(veracity & Told(a)), model(veracity & content))
+
+    @axiom
+    def told_lie(cls, model: Self) -> Equation[Tensor]:
+        """
+        A liar's telling is the complement of what it tells, a cut.
+        """
+        return Equation(
+            model(~veracity & Told(a)), model(~veracity & ~content))
+
+    @axiom
+    def told_negation(cls, model: Self) -> Equation[Tensor]:
+        """
+        Telling commutes with the cut, ``Told(~a) == ~Told(a)``, which no
+        box modality does.
+        """
+        return Equation(model(Told(~a)), model(~Told(a)))
+
+    @axiom
+    def told_twice(cls, model: Self) -> Equation[Tensor]:
+        """
+        A speaker telling what it tells cancels out, as a double cut does.
+        """
+        twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
+            >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
+        return Equation(model(twice >> Told(Told(a))), model(content))
 
     # Necessity and possibility.
     @axiom

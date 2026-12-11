@@ -151,3 +151,24 @@ def test_strategy_draws_frames(M):
     assert all(is_kd45(B[:, k]) for k in range(M.ob["A"]))
     assert D.any(axis=2).all()
     assert M.believes_possible()
+
+
+def test_told_is_its_definition_and_no_box():
+    """
+    ``Told(R)`` from speaker, hearer and ``x`` to ``x`` holds exactly when
+    the speaker is truthful iff ``R`` holds, whatever the hearer: so a liar
+    tells the full relation false, which no box modality does.
+    """
+    rng = np.random.default_rng(0)
+    for n, agents in product((1, 2), (1, 2, 3)):
+        r = rng.random((n, n)) < .5
+        t = rng.random(agents) < .5
+        M = Model(ob={"W": 1, "A": agents, "x": n}, ar={
+            "R": [r], "T": [t]})
+        expected = np.array([[[t[s] == r[i, j] for i, j in product(
+            range(n), repeat=2)] for _ in range(agents)]
+            for s in range(agents)])
+        assert (M(Told(R)).array.reshape(agents, agents, -1)
+                == expected).all()
+        top = M(Told(Diagram.blank(x, x))).array.reshape(agents, -1)
+        assert (top.all(axis=1) == t).all()
