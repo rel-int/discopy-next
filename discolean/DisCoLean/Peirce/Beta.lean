@@ -10,3 +10,4 @@ import DisCoLean.Peirce.Beta.Equality
 import DisCoLean.Peirce.Beta.Graphs
 import DisCoLean.Peirce.Beta.Converse
 import DisCoLean.Peirce.Beta.Cut
+import DisCoLean.Peirce.Beta.Inequality
