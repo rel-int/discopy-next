@@ -94,6 +94,27 @@ theorem map_comp_neg {n m k} {f : Diagram S n m} (total : ids .white n ≲ f ⨾
     (f ⨾ d).neg ≲ f ⨾ d.neg ∧ f ⨾ d.neg ≲ (f ⨾ d).neg :=
   IsMap.comp_neg ⟨total, single_valued⟩ d
 
+/-- Copying `n` wires is a map: total and single-valued, its mirror image
+merging them. -/
+theorem copies_map (n : ℕ) :
+    (ids .white n : Diagram S n n) ≲ copies .white n ⨾ merges .white n
+      ∧ (merges .white n ⨾ copies .white n : Diagram S (n + n) (n + n)) ≲ ids .white (n + n) :=
+  ⟨(IsMap.copies n).total, (IsMap.copies n).single_valued⟩
+
+/-- A map commutes with copying, Proposition 4.4 of arXiv:2505.05306, where
+any relation only goes one way, `Inequation.copy_naturality`. -/
+theorem map_comp_copies {n m} {f : Diagram S n m} (total : ids .white n ≲ f ⨾ f.op)
+    (single_valued : f.op ⨾ f ≲ ids .white m) :
+    copies .white n ⨾ (f ⊗ f) ≲ f ⨾ copies .white m :=
+  (IsMap.comp_copies ⟨total, single_valued⟩).2
+
+/-- Copying `n` wires then discarding the second copy is the identity, by
+induction from the law on one wire. -/
+theorem copies_discards (n : ℕ) :
+    copies .white n ⨾ (ids .white n ⊗ discards .white n) ≲ (ids .white n : Diagram S n n)
+      ∧ (ids .white n : Diagram S n n) ≲ copies .white n ⨾ (ids .white n ⊗ discards .white n) :=
+  _root_.DisCoLean.Peirce.Beta.copies_discards n
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
