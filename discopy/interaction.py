@@ -1877,13 +1877,13 @@ abstraction, got closed.copydiscard.Tuple instead.
         >>> assert ("δ", 0) in [(box.name, box.data) for box in reduced.boxes
         ...     if isinstance(box, Agent)]
         >>> shared = Rewriter(reduced.to_sharing().to_hypergraph())
-        >>> print(shared.readback(None, *term.freevars))
+        >>> print(shared.readback(*term.freevars))
         both(every(U(lambda x0: sleeps(x0))))(some(U(lambda x0: sleeps(x0))))
         """
         return cast(Net, boxing(self.to_hypergraph()).to_diagram())
 
-    def readback(self, cod: terms.Ty | None = None,
-                 *variables: terms.Variable | terms.Constant,
+    def readback(self, *variables: terms.Variable | terms.Constant,
+                 cod: terms.Ty | None = None,
                  max_lambdas: int | None = None) -> terms.Term:
         """
         The lambda term the net computes, read back through the
@@ -1893,9 +1893,9 @@ abstraction, got closed.copydiscard.Tuple instead.
         same once the net is reduced.
 
         Parameters:
-            cod : The type of the term, untyped if None.
             variables : Its free variables and constants, one for each port
                 of the domain.
+            cod : The type of the term, untyped if None.
             max_lambdas : How many abstractions to try at each node at most.
 
         Example
@@ -1905,12 +1905,12 @@ abstraction, got closed.copydiscard.Tuple instead.
         >>> identity = terms.Lambda(x, x)
         >>> net = Net.sharing(terms.Lambda(f, f)(identity)(x))
         >>> reduced = net.reduce(lamping)
-        >>> assert net.readback(X, x) == x == reduced.readback(X, x)
+        >>> assert net.readback(x, cod=X) == x == reduced.readback(x, cod=X)
         >>> assert [box.name for box in reduced.boxes if isinstance(
         ...     box, Agent)] == ["croissant", "bracket", "croissant"]
         """
         return readback(
-            Execution()(self).inside, cod, *variables,
+            Execution()(self).inside, *variables, cod=cod,
             max_lambdas=max_lambdas)
 
     @axiom
@@ -2829,12 +2829,13 @@ class Context(Token):
             super().strategy(keys, width), st.lists(level, max_size=depth))
 
 
-for (left, name), (right, other) in combinations_with_replacement({
-        "λ": "lambda", "@": "application", "δ": "fan",
-        "croissant": "croissant", "bracket": "bracket",
-        "ε": "eraser"}.items(), 2):
-    setattr(Context, f"invariance_{name}_{other}",
-            level_invariance(left, right))
+for kinds, labels in (
+        zip(*active) for active in combinations_with_replacement({
+            "λ": "lambda", "@": "application", "δ": "fan",
+            "croissant": "croissant", "bracket": "bracket",
+            "ε": "eraser"}.items(), 2)):
+    setattr(Context, "invariance_{}_{}".format(*labels),
+            level_invariance(*kinds))
 
 
 class Execution(compact.Functor):
@@ -3099,7 +3100,7 @@ class Rewriter(hypergraph.Rewriter):
         the net has one port, or ``None`` if it stops inside.
 
         Raises:
-            RuntimeError : If the token crosses ``max_steps`` agents.
+            RuntimeError : If the token meets more than ``max_steps`` agents.
 
         Example
         -------
@@ -3118,11 +3119,13 @@ class Rewriter(hypergraph.Rewriter):
         side, i = (0, entry) if entry < n else (1, n + m - 1 - entry)
         end = (None, side, i)
         spider = (self.dom_wires, self.cod_wires)[side][i]
-        for _ in count() if max_steps is None else range(max_steps):
+        for step in count():
             j, side, i = end = self.across(spider, end)
             if j is None:
                 return token if n + m == 1\
                     else Tagged(token, i if side else n + m - 1 - i)
+            if step == max_steps:
+                raise RuntimeError(f"Exceeded {max_steps} execution steps.")
             auxiliary = int(bool(self.boxes[j].is_dagger))
             if side == auxiliary:
                 token = token.push(kind(self.boxes[j]), i)
@@ -3134,7 +3137,6 @@ class Rewriter(hypergraph.Rewriter):
                     return None
                 token, end = popped[1], (j, auxiliary, popped[0])
             spider = self.box_wires[j][end[1]][end[2]]
-        raise RuntimeError(f"Exceeded {max_steps} execution steps.")
 
     def across(self, spider: int, end: tuple) -> tuple:
         """
@@ -3153,8 +3155,8 @@ class Rewriter(hypergraph.Rewriter):
         other, = ends
         return other
 
-    def readback(self, cod: terms.Ty | None = None,
-                 *variables: terms.Variable | terms.Constant,
+    def readback(self, *variables: terms.Variable | terms.Constant,
+                 cod: terms.Ty | None = None,
                  max_steps: int | None = None,
                  max_lambdas: int | None = None) -> terms.Term:
         """
@@ -3162,9 +3164,9 @@ class Rewriter(hypergraph.Rewriter):
         :func:`readback` of :meth:`execute`.
 
         Parameters:
-            cod : The type of the term, untyped if None.
             variables : Its free variables and constants, one for each port
                 of the domain.
+            cod : The type of the term, untyped if None.
             max_steps : How many agents a token crosses at most.
             max_lambdas : How many abstractions to try at each node at most.
 
@@ -3181,7 +3183,7 @@ class Rewriter(hypergraph.Rewriter):
         ...     f, terms.Lambda(x, f(f(f(f(x)))))))
         """
         return readback(
-            partial(self.execute, max_steps=max_steps), cod, *variables,
+            partial(self.execute, max_steps=max_steps), *variables, cod=cod,
             max_lambdas=max_lambdas)
 
     def to_rewrite(self) -> rewrite.Rewrite:
@@ -3244,8 +3246,8 @@ class Rewriter(hypergraph.Rewriter):
 
 
 def readback(
-        inside: Callable, cod: terms.Ty | None = None,
-        *variables: terms.Variable | terms.Constant,
+        inside: Callable, *variables: terms.Variable | terms.Constant,
+        cod: terms.Ty | None = None,
         max_lambdas: int | None = None) -> terms.Term:
     """
     The lambda term that a sharing graph computes, i.e. its Böhm tree, read
@@ -3269,10 +3271,10 @@ def readback(
     Parameters:
         inside : The execution, from a context and the port it enters to
             the context tagged by the port it exits.
-        cod : The type of the term, untyped if None, i.e. on the
-            :class:`~discopy.closed.copydiscard.Unitype`.
         variables : The free variables and the constants of the term, one
             for each port of the domain.
+        cod : The type of the term, untyped if None, i.e. on the
+            :class:`~discopy.closed.copydiscard.Unitype`.
         max_lambdas : How many abstractions to try at each node at most,
             unbounded if None.
 
@@ -3292,7 +3294,7 @@ def readback(
     >>> successor = terms.Lambda(n, terms.Lambda(f, terms.Lambda(
     ...     x, f(n(f)(x)))))
     >>> net = Net.sharing(successor(one))
-    >>> two = readback(Execution()(net).inside, N)
+    >>> two = readback(Execution()(net).inside, cod=N)
     >>> print(two)
     Ty()(lambda: (X >> X)(lambda x0: X(lambda x1: x0(x0(x1)))))
     >>> assert two.alpha_eq(successor(one).normal_form())
@@ -3300,7 +3302,7 @@ def readback(
     A free variable or a constant is a port of the domain:
 
     >>> g = (X >> X)("g")
-    >>> print(readback(Execution()(Net.sharing(one(g))).inside, X >> X, g))
+    >>> print(readback(Execution()(Net.sharing(one(g))).inside, g, cod=X >> X))
     Ty()(lambda: X(lambda x0: g(x0)))
     >>> readback(Execution()(Agent("ε", compact.Ty(), net.cod)).inside,
     ...          max_lambdas=3)

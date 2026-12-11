@@ -1,3 +1,4 @@
+from functools import cache
 from itertools import combinations_with_replacement, product
 
 from hypothesis import HealthCheck, assume, given, settings
@@ -832,6 +833,7 @@ def untyped(draw, depth=5, scope=()):
 FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
 
 
+@cache
 def lamping_rules(levels):
     """ The rules of Lamping's algorithm below a level, on frobenius. """
     x = compact.Ty(frobenius.Wire("x"))
@@ -845,17 +847,14 @@ def lamping_rules(levels):
             if lamping(a, b) is not None]
 
 
-LAMPING_RULES = lamping_rules(3)
-
-
 @settings(max_examples=30, deadline=None,
-          suppress_health_check=[HealthCheck.too_slow,
-                                 HealthCheck.filter_too_much])
+          suppress_health_check=[HealthCheck.too_slow])
 @given(data=st.data())
 def test_lamping_is_double_pushout(data):
     """
     Reducing the sharing graph of a term in place gives the normal form of
-    double-pushout rewriting with the rules of the levels it reaches.
+    double-pushout rewriting with the rules of the levels it reaches,
+    however high a croissant or a bracket lifts an agent.
     """
     graph = Net.sharing(
         data.draw(untyped(3, data.draw(FREE)))).to_hypergraph()
@@ -864,10 +863,10 @@ def test_lamping_is_double_pushout(data):
         rewriter.interact(lamping, max_steps=20)
     except RuntimeError:
         assume(False)
-    assume(all((box.data or 0) < 3 for *_, rule in rewriter.history
-               for side in rule for box in side.boxes))
+    levels = 1 + max((box.data or 0 for *_, rule in rewriter.history
+                      for side in rule for box in side.boxes), default=0)
     assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*LAMPING_RULES)
+        == to_frobenius(graph).normal_form(*lamping_rules(levels))
 
 
 @mark.slow
@@ -901,13 +900,13 @@ def test_readback_is_the_normal_form(data):
     net = Net.sharing(term)
     variables = term.freevars
     rewriter = Rewriter(net.to_hypergraph())
-    before = rewriter.readback(None, *variables)
+    before = rewriter.readback(*variables)
     assert before.alpha_eq(expected)
     if len(net.boxes) < 30:
-        assert net.readback(None, *variables) == before
+        assert net.readback(*variables) == before
     rewriter.interact(lamping, max_steps=3000)
     assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
-    assert rewriter.readback(None, *variables) == before
+    assert rewriter.readback(*variables) == before
 
 
 @settings(max_examples=50, deadline=None,
@@ -929,6 +928,25 @@ def test_execute_is_Execution(data):
         except RuntimeError:
             assume(False)
         assert execution.inside(token, entry) == expected
+
+
+def test_execute_counts_the_agents_it_crosses():
+    """
+    A token that crosses ``max_steps`` agents exits, and one that would
+    cross one more is stopped.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    token = Context(levels=[[("δ", 1)]])
+    wire = Rewriter(Net.id(x).to_hypergraph())
+    assert wire.execute(token, max_steps=0) == wire.execute(token)
+    lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
+    for steps, net in enumerate((lam, lam >> app[::-1]), start=1):
+        rewriter = Rewriter(net.to_hypergraph())
+        expected = rewriter.execute(token)
+        assert expected is not None
+        assert rewriter.execute(token, max_steps=steps) == expected
+        with raises(RuntimeError):
+            rewriter.execute(token, max_steps=steps - 1)
 
 
 def level_fans():
@@ -980,7 +998,7 @@ def test_to_sharing_of_abstract_is_the_normal_form(data):
     except ValueError:
         assume(False)
     shared = Net.abstract(term).to_sharing()
-    readback = Rewriter(shared.to_hypergraph()).readback(None, *term.freevars)
+    readback = Rewriter(shared.to_hypergraph()).readback(*term.freevars)
     assert readback.alpha_eq(expected)
 
 
@@ -1000,6 +1018,6 @@ def test_to_sharing_needs_two_levels():
 
     def read(levels):
         net = Net.abstract(term, levels).reduce(lamping).to_sharing()
-        return Rewriter(net.to_hypergraph()).readback(None, *term.freevars)
+        return Rewriter(net.to_hypergraph()).readback(*term.freevars)
     assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
