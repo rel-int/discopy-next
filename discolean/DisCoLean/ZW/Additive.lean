@@ -16,8 +16,14 @@ then a copy of the control, or the converse, before `y` (`dbl_pair`). So `y` is
 additive when this node is `w` beside `y`, `wCons y`, and the node of a sum is
 the sum of the nodes by the medial law (`wNode_plus`). What is left is that `w`
 beside a sum is the sum of `w` beside each, `wCons_plus`, which is the merge of
-two tensors (`pair_tensor`) and the additivity of `w` itself, `PairW`: a
-hypothesis here. Under it every controlled state is additive, `Ctrl.additive`.
+two tensors (`pair_tensor`) and the additivity of `w` itself, `pairW`. So every
+controlled state is additive, `Ctrl.additive`.
+
+`pairW` is where `nat^m_w` and `unx` meet. The merge of `w` on a copy of each
+leg of a `w` is `m` then `w` by `nat^m_w`, once the swap in the merge is a
+crossing. It is one between the inner legs of the two `w`, which are the legs
+of one `w` by coassociativity and come with a copy each by `copyW`, so `unx`
+applies (`sublegs`).
 -/
 
 namespace DisCoLean.ZW
@@ -269,9 +275,166 @@ input. -/
 def PairW (R : Type u) [CommRing R] : Prop :=
   (dbl ≫ (pair w w ⊠ idn 2) : Hom R 1 4) = c ≫ (w ⊠ w)
 
-/-- `w` beside a sum is the sum of `w` beside each, given the equation on `w`
-alone. -/
-theorem wCons_plus (hX : PairW R) {n : ℕ} (u v : Hom R 1 n) :
+/-- The merge of two blocks of two wires. -/
+theorem merge_two :
+    (merge 2 : Hom R (2 + 2) 2) = ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (m ⊠ m) := by
+  rw [merge_add 1 1 rfl, merge_one, braid_one, swaps_one]
+
+/-- The four legs of `w` then `w` on each leg: the inner two are the legs of one
+`w`, by coassociativity. -/
+theorem w4_mid : (w ≫ (w ⊠ w) : Hom R 1 4) = w ≫ (idn 1 ⊠ (w ≫ (w ⊠ idn 1))) := by
+  rw [← left_right w w, ← Category.assoc, w_coassoc, Category.assoc, id2,
+    tensor_assoc (idn 1) (idn 1) w, whiskerLeft_comp, ← w_coassoc]
+
+/-- A copy of the first of two wires merged with the second. -/
+def lam : Hom R 2 2 := (c ⊠ idn 1) ≫ (idn 1 ⊠ swap) ≫ (m ⊠ idn 1)
+
+/-- A copy of the second of two wires merged with the first. -/
+def rho : Hom R 2 2 := (idn 1 ⊠ c) ≫ (swap ⊠ idn 1) ≫ (idn 1 ⊠ m)
+
+/-- A copy then `w` on its second output is `w` then a copy of its second leg
+merged into the first: `copyW` read backwards. -/
+theorem cw1 : (c ≫ (idn 1 ⊠ w) : Hom R 1 3) = w ≫ (idn 1 ⊠ c) ≫ (lam ⊠ idn 1) := by
+  have hL : ((idn 1 ⊠ c) ≫ (lam ⊠ idn 1) : Hom R 2 3)
+      = (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (m ⊠ idn 2) := by
+    unfold lam
+    rw [← whiskerRight_comp, ← whiskerRight_comp, tensor_assoc c (idn 1) (idn 1),
+      tensor_assoc m (idn 1) (idn 1), ← id2, ← Category.assoc, right_left]
+  rw [hL, copyW]
+
+/-- A copy then `w` on its first output is `w` then a copy of its first leg
+merged into the second: `copyW'` read backwards. -/
+theorem cw2 : (c ≫ (w ⊠ idn 1) : Hom R 1 3) = w ≫ (c ⊠ idn 1) ≫ (idn 1 ⊠ rho) := by
+  have hR : ((c ⊠ idn 1) ≫ (idn 1 ⊠ rho) : Hom R 2 3)
+      = (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (idn 2 ⊠ m) := by
+    unfold rho
+    rw [← whiskerLeft_comp, ← whiskerLeft_comp, tensor_assoc' (idn 1) (idn 1) c,
+      tensor_assoc' (idn 1) swap (idn 1), tensor_assoc' (idn 1) (idn 1) m, ← id2,
+      ← Category.assoc, left_right]
+  have h := copyW' (R := R)
+  unfold dbl at h
+  simp only [Category.assoc] at h
+  rw [hR, h]
+
+/-- A morphism on the middle two of six wires, bracketed in two ways. -/
+theorem mid_assoc (Q : Hom R 2 2) :
+    ((idn 1 ⊠ ((idn 1 ⊠ Q) ⊠ idn 1)) ⊠ idn 1 : Hom R 6 6) = (idn 2 ⊠ Q) ⊠ idn 2 := by
+  rw [tensor_assoc' (idn 1) (idn 1 ⊠ Q) (idn 1), tensor_assoc' (idn 1) (idn 1) Q, ← id2,
+    tensor_assoc (idn 2 ⊠ Q) (idn 1) (idn 1), ← id2]
+
+/-- Two morphisms on the middle two of four wires, bracketed in two ways. -/
+theorem outer_assoc (f g : Hom R 1 2) :
+    ((idn 1 ⊠ (f ⊠ g)) ⊠ idn 1 : Hom R 4 6) = (idn 1 ⊠ f) ⊠ (g ⊠ idn 1) := by
+  rw [tensor_assoc' (idn 1) f g, tensor_assoc (idn 1 ⊠ f) g (idn 1)]
+
+/-- A morphism on the middle two of six wires commutes with morphisms on the
+first two and on the last two. -/
+theorem comm_mid (L P Q : Hom R 2 2) :
+    ((L ⊠ idn 1) ⊠ (idn 1 ⊠ P)) ≫ ((idn 1 ⊠ ((idn 1 ⊠ Q) ⊠ idn 1)) ⊠ idn 1)
+      = ((idn 1 ⊠ ((idn 1 ⊠ Q) ⊠ idn 1)) ⊠ idn 1) ≫ ((L ⊠ idn 1) ⊠ (idn 1 ⊠ P)) := by
+  have e : ((L ⊠ idn 1) ⊠ (idn 1 ⊠ P) : Hom R 6 6) = (L ⊠ idn 2) ⊠ P := by
+    rw [tensor_assoc' (L ⊠ idn 1) (idn 1) P, tensor_assoc L (idn 1) (idn 1), ← id2]
+  rw [mid_assoc, e, tensor_comp (L ⊠ idn 2) P (idn 2 ⊠ Q) (idn 2),
+    tensor_comp (idn 2 ⊠ Q) (idn 2) (L ⊠ idn 2) P, left_right, right_left, Category.comp_id,
+    Category.id_comp]
+
+/-- The legs of `w` with a copy of each, `w` on the inner copies and `Q` between
+their inner legs. -/
+def legs (Q : Hom R 2 2) : Hom R 1 6 :=
+  w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ ((w ⊠ w) ≫ ((idn 1 ⊠ Q) ⊠ idn 1))) ⊠ idn 1)
+
+/-- The inner legs of the two `w` are the legs of one `w`, each with a copy:
+the shape of `unx`. -/
+theorem legs_eq (Q : Hom R 2 2) :
+    legs Q = w ≫ (idn 1 ⊠ (w ≫ ((w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 1)) ⊠ idn 1)))
+      ≫ ((lam ⊠ idn 1) ⊠ (idn 1 ⊠ rho)) := by
+  have e1 : ((c ⊠ c) ≫ ((idn 1 ⊠ (w ⊠ w)) ⊠ idn 1) : Hom R 2 6)
+      = (w ⊠ w) ≫ ((idn 1 ⊠ (c ⊠ c)) ⊠ idn 1) ≫ ((lam ⊠ idn 1) ⊠ (idn 1 ⊠ rho)) := by
+    rw [outer_assoc w w, outer_assoc c c, tensor_comp, cw1, cw2, tensor_comp, tensor_comp]
+  have e2 : ((idn 1 ⊠ (c ⊠ c)) ⊠ idn 1) ≫ ((idn 1 ⊠ ((idn 1 ⊠ Q) ⊠ idn 1)) ⊠ idn 1)
+      = ((idn 1 ⊠ ((c ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 1))) ⊠ idn 1 : Hom R 4 6) := by
+    rw [whiskerRight_comp, whiskerLeft_comp]
+  have e3 : ∀ X : Hom R 2 4, (w ≫ (w ⊠ w) ≫ ((idn 1 ⊠ X) ⊠ idn 1) : Hom R 1 6)
+      = w ≫ (idn 1 ⊠ (w ≫ ((w ≫ X) ⊠ idn 1))) := by
+    intro X
+    rw [← Category.assoc, w4_mid, Category.assoc, tensor_assoc (idn 1) X (idn 1),
+      whiskerLeft_comp, Category.assoc, whiskerRight_comp]
+  unfold legs
+  rw [← whiskerLeft_comp, ← whiskerRight_comp, reassoc_of% e1, comm_mid lam rho Q,
+    reassoc_of% e2, reassoc_of% (e3 ((c ⊠ c) ≫ ((idn 1 ⊠ Q) ⊠ idn 1)))]
+
+/-- A crossing between the inner legs of `w` on a copy of each leg of a `w` is a
+swap: `unx` between the legs of the legs. -/
+theorem sublegs : (legs cross : Hom R 1 6) = legs swap := by
+  rw [legs_eq, legs_eq, unx]
+
+/-- `copyW` with the merged copies in the middle. -/
+theorem copyW_mid :
+    (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ m) ⊠ idn 1) : Hom R 1 3) = c ≫ (idn 1 ⊠ w) ≫ (swap ⊠ idn 1) := by
+  have hm : ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m) : Hom R 3 2) = (idn 1 ⊠ swap) ≫ (m ⊠ idn 1) ≫ swap := by
+    have e := swap_natural (m : Hom R 2 1)
+    rw [swaps_one, swaps_two, Category.assoc] at e
+    rw [e, ← Category.assoc (idn 1 ⊠ swap : Hom R 3 3), whiskerLeft_comp, swapSwap, tensor_id,
+      Category.id_comp]
+  have e0 : (c ⊠ c : Hom R 2 4) = (c ⊠ c) ≫ (swap ⊠ idn 2) := by
+    rw [tensor_comp, c_swap, Category.comp_id]
+  have e1 : ((swap ⊠ idn 2) ≫ ((idn 1 ⊠ m) ⊠ idn 1) : Hom R 4 3)
+      = ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (m ⊠ idn 2) ≫ (swap ⊠ idn 1) := by
+    rw [id2, tensor_assoc' (swap : Hom R 2 2) (idn 1) (idn 1), tensor_assoc' m (idn 1) (idn 1),
+      whiskerRight_comp, hm, ← whiskerRight_comp, ← whiskerRight_comp]
+  have cW := copyW (R := R)
+  conv_lhs => rw [e0]
+  simp only [Category.assoc]
+  rw [e1, reassoc_of% cW]
+
+/-- The merge of `w` on the inner copies of the legs of a `w`, between the outer
+copies: `nat^m_w`, its crossing a swap by `sublegs`. -/
+theorem pairW_mid :
+    (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ pair w w) ⊠ idn 1) : Hom R 1 4)
+      = c ≫ (idn 1 ⊠ w) ≫ (swap ⊠ idn 1) ≫ ((idn 1 ⊠ w) ⊠ idn 1) := by
+  have hp : (pair w w : Hom R (1 + 1) 2) = ((w ⊠ w) ≫ ((idn 1 ⊠ swap) ⊠ idn 1)) ≫ (m ⊠ m) := by
+    unfold pair
+    rw [merge_two, Category.assoc]
+  have key : ∀ Q : Hom R 2 2,
+      (w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ (((w ⊠ w) ≫ ((idn 1 ⊠ Q) ⊠ idn 1)) ≫ (m ⊠ m))) ⊠ idn 1)
+        : Hom R 1 4) = legs Q ≫ ((idn 1 ⊠ (m ⊠ m)) ⊠ idn 1) := by
+    intro Q
+    unfold legs
+    conv_lhs => rw [← whiskerLeft_comp, ← whiskerRight_comp]
+    simp only [Category.assoc]
+  rw [hp, key swap, ← sublegs, ← key cross, Category.assoc, natMW, ← whiskerLeft_comp,
+    ← whiskerRight_comp, reassoc_of% (copyW_mid (R := R))]
+
+/-- A morphism on two wires moves in front of a wire. -/
+theorem two_past_one (P : Hom R 2 2) :
+    ((idn 1 ⊠ P) ≫ (swap ⊠ idn 1) ≫ (idn 1 ⊠ swap) : Hom R 3 3)
+      = (swap ⊠ idn 1) ≫ (idn 1 ⊠ swap) ≫ (P ⊠ idn 1) := by
+  have h := braid_natural_right 1 P
+  rw [braid_two, swaps_one, Category.assoc] at h
+  exact h
+
+/-- The merge of `w` on a copy of each leg of a `w` is `w` on a copy of the
+input: `w` is additive. -/
+theorem pairW : PairW R := by
+  have e0 : (c ⊠ c : Hom R 2 4) = (c ⊠ c) ≫ (swap ⊠ idn 2) := by
+    rw [tensor_comp, c_swap, Category.comp_id]
+  have e1 : ∀ P : Hom R 2 2, ((swap ⊠ idn 2) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (P ⊠ idn 2) : Hom R 4 4)
+      = ((idn 1 ⊠ P) ⊠ idn 1) ≫ (((swap ⊠ idn 1) ≫ (idn 1 ⊠ swap)) ⊠ idn 1) := by
+    intro P
+    conv_rhs => rw [whiskerRight_comp, two_past_one]
+    rw [id2, tensor_assoc' (swap : Hom R 2 2) (idn 1) (idn 1), tensor_assoc' P (idn 1) (idn 1),
+      whiskerRight_comp, whiskerRight_comp]
+  have e2 : ((swap ⊠ idn 1) ≫ ((idn 1 ⊠ w) ⊠ idn 1)
+        ≫ (((swap ⊠ idn 1) ≫ (idn 1 ⊠ swap)) ⊠ idn 1) : Hom R 3 4) = w ⊠ idn 2 := by
+    rw [whiskerRight_comp, whiskerRight_comp, swap_one_two w, ← Category.assoc, swapSwap,
+      Category.id_comp, tensor_assoc w (idn 1) (idn 1), ← id2]
+  unfold PairW dbl
+  conv_lhs => rw [e0]
+  simp only [Category.assoc]
+  rw [e1, reassoc_of% (pairW_mid (R := R)), e2, right_left]
+
+/-- `w` beside a sum is the sum of `w` beside each. -/
+theorem wCons_plus {n : ℕ} (u v : Hom R 1 n) :
     plus (wCons u) (wCons v) = wCons (plus u v) := by
   have h : n + 1 + 1 = 2 + n := by omega
   have e1 : tensor (pair w w) (pair u v) (by omega : 1 + (1 + 1) + 1 = 1 + 1 + (1 + 1)) h
@@ -283,21 +446,20 @@ theorem wCons_plus (hX : PairW R) {n : ℕ} (u v : Hom R 1 n) :
   unfold wCons
   have hX' : w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (pair w w ⊠ idn 2)
       = (c ≫ (w ⊠ w) : Hom R 1 4) := by
-    have := hX
+    have := pairW (R := R)
     unfold PairW dbl at this
     simpa only [Category.assoc] using this
   rw [plus_eq_pair, pair_precomp, pair_tensor w u w v rfl rfl h, braid_one, swaps_one, e1,
     reassoc_of% hX', e2]
 
-/-- A controlled state is additive on the legs of `w`, given the equation on
-`w` alone. -/
-theorem Ctrl.additive (hX : PairW R) {n : ℕ} {y : Hom R 1 n} (hy : Ctrl y) : Additive y := by
+/-- A controlled state is additive on the legs of `w`. -/
+theorem Ctrl.additive {n : ℕ} {y : Hom R 1 n} (hy : Ctrl y) : Additive y := by
   induction hy with
   | zero r => exact additive_zero r
   | @succ n a b _ _ iha ihb =>
     apply additive_of_wNode
     rw [wNode_plus, iha.zeroCons.wNode, ← wNode_copyCons b (by omega) (by omega), ihb.wNode,
-      wCons_copyCons, wCons_plus hX]
+      wCons_copyCons, wCons_plus]
 
 end Hom
 

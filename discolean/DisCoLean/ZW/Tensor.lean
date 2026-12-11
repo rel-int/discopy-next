@@ -10,9 +10,6 @@ additive `y` distributes over the sum of the two branches of a node
 `St.tensor`, and the states in normal form are closed under any generator that
 is itself a state in normal form, applied at any position
 (`closedUnder_of_St`).
-
-All of it under the hypothesis `PairW` of `DisCoLean/ZW/Additive.lean`, the
-additivity of `w` itself.
 -/
 
 namespace DisCoLean.ZW
@@ -81,7 +78,7 @@ theorem copyCons_tensor {k n : ℕ} (a : Hom R 1 k) (y : Hom R 1 n) (hK : k + n 
 
 /-- The tensor of two controlled states under one control is a controlled
 state. -/
-theorem Ctrl.tensor (hX : PairW R) {k n : ℕ} {a : Hom R 1 k} {y : Hom R 1 n} (ha : Ctrl a)
+theorem Ctrl.tensor {k n : ℕ} {a : Hom R 1 k} {y : Hom R 1 n} (ha : Ctrl a)
     (hy : Ctrl y) : ∀ {K : ℕ} (hK : K = k + n), Ctrl (c ≫ Hom.tensor a y rfl hK) := by
   induction ha with
   | zero r =>
@@ -92,15 +89,15 @@ theorem Ctrl.tensor (hX : PairW R) {k n : ℕ} {a : Hom R 1 k} {y : Hom R 1 n} (
   | @succ k a0 a1 _ _ ih0 ih1 =>
     intro K hK
     obtain rfl : K = k + n + 1 := by omega
-    rw [tensor_plus (hy.additive hX), zeroCons_tensor, copyCons_tensor]
+    rw [tensor_plus hy.additive, zeroCons_tensor, copyCons_tensor]
     exact Ctrl.succ (ih0 rfl) (ih1 rfl)
 
 /-- The tensor of two states in normal form is a state in normal form. -/
-theorem St.tensor (hX : PairW R) {s : Hom R 0 p} {t : Hom R 0 q} (hs : St s) (ht : St t)
+theorem St.tensor {s : Hom R 0 p} {t : Hom R 0 q} (hs : St s) (ht : St t)
     (hK : K = p + q) : St (Hom.tensor s t rfl hK) := by
   obtain ⟨a, ha, rfl⟩ := hs
   obtain ⟨b, hb, rfl⟩ := ht
-  refine ⟨_, ha.tensor hX hb hK, ?_⟩
+  refine ⟨_, ha.tensor hb hK, ?_⟩
   rw [← Category.assoc, one_c, tensor_comp]
 
 /-- The states in normal form are closed under the composites of swaps. -/
@@ -122,14 +119,14 @@ theorem St.layer_of_head {g : Hom R i j}
 
 /-- The states in normal form are closed under a generator that is a state in
 normal form. -/
-theorem closedUnder_of_St (hX : PairW R) {g : Gen R 0 j} (hg : St (mk (.gen g) : Hom R 0 j)) :
+theorem closedUnder_of_St {g : Gen R 0 j} (hg : St (mk (.gen g) : Hom R 0 j)) :
     ClosedUnder g := by
   intro N K I J a b hI hJ h1 h2 s hs
   refine St.layer_of_head ?_ a b hI hJ h1 h2 hs
   intro b N K h1 h2 s hs
   obtain rfl : N = b := by omega
   rw [state_cons (mk (.gen g)) s h1 h2 rfl]
-  exact St.tensor hX hg hs h2
+  exact St.tensor hg hs h2
 
 end Hom
 
