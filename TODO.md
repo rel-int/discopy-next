@@ -11,4 +11,4 @@
 - [x] Rewriter.reduction replays the history as a rewrite that to_gif and to_manim play
 - [x] Doctest with a GIF baseline, tests, changelog fragment
 - [x] Check on the Barbara premises (4 and 6 interactions) and render an example
-- [ ] Report the bug: Net.reduction stops before the normal form of the Barbara nets
+- [x] Report the bug: Net.reduction stops before the normal form of the Barbara nets, filed as #898
