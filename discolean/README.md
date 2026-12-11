@@ -117,8 +117,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Sum.lean`](DisCoLean/ZW/Sum.lean) | the sum of two controlled states is a controlled state (`Ctrl.plus`) |
 | [`DisCoLean/ZW/Natural.lean`](DisCoLean/ZW/Natural.lean) | the morphisms the merge is natural in (`MergeHom`), the swap among them; a swap of the first two wires of a controlled state |
 | [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) | the states in normal form are closed under a swap and under a label at any position; a generator needs its closure on the first wires only |
-| [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | towards the tensor of two controlled states: a morphism is `Additive` on the legs of `w`, the base case and the `\|0⟩` branch |
-| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, `axiom`s there: six closures |
+| [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | every controlled state is `Additive` on the legs of `w` (`Ctrl.additive`): `w` itself is (`pairW`), from `unx`, `nat^m_w` and `copyW` |
+| [`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean) | the tensor of two controlled states is one (`Ctrl.tensor`), so the states in normal form are closed under a generator that is one of them (`closedUnder_of_St`) |
+| [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) | the cup, `w₂`, `w₃` and `z₃` are states in normal form, so the states in normal form are closed under each at any position |
+| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, `axiom`s there: the closures under the cap and the crossing |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
@@ -392,8 +394,11 @@ two diagrams have the same matrix exactly when they have the same normal form
   in normal form are closed under each generator applied at any position
   (`complete_of_closure`).
   [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) proves the closure
-  under the swap and under a label. The six other closures (cup, cap,
-  crossing, `w₂`, `w₃`, `z₃`) are not proved:
+  under the swap and under a label, and
+  [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) under the cup, `w₂`,
+  `w₃` and `z₃`, from the tensor of two states in normal form
+  ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)). The two other
+  closures, under the cap and the crossing, are not proved:
   [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes them as `axiom`s
   and derives the theorem. Check the draft with
   `lake env lean ZWCompletenessDraft.lean`; `lake build` does not read it.

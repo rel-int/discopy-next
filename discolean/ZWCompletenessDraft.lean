@@ -22,24 +22,17 @@ universe u
 
 variable {R : Type u} [CommRing R] {n m k n' m' N M : ℕ}
 
-/-! ## PENDING: the states in normal form are closed under each generator
+/-! ## PENDING: the states in normal form are closed under a cap and a crossing
 
 Section 5.2 of the thesis, from Lemma 5.22 to Theorem 5.27. Each statement is
 sound: a generator applied to a state is a state, and every state is the matrix
-of a normal form by `eval_nf`. -/
+of a normal form by `eval_nf`. The six other closures are theorems of
+`DisCoLean/ZW/Closure.lean` and `DisCoLean/ZW/States.lean`. -/
 
-/-- A cup beside the wires of a state in normal form. -/
-axiom closedUnder_cup : Hom.ClosedUnder (R := R) .cup
 /-- A cap on two wires of a state in normal form: the trace, Lemma 5.24. -/
 axiom closedUnder_cap : Hom.ClosedUnder (R := R) .cap
 /-- A crossing of two wires of a state in normal form. -/
 axiom closedUnder_cross : Hom.ClosedUnder (R := R) .cross
-/-- The black node `w₂` beside the wires of a state in normal form. -/
-axiom closedUnder_w2 : Hom.ClosedUnder (R := R) .w2
-/-- The black node `w₃` beside the wires of a state in normal form. -/
-axiom closedUnder_w3 : Hom.ClosedUnder (R := R) .w3
-/-- The white node `z₃` beside the wires of a state in normal form. -/
-axiom closedUnder_z3 : Hom.ClosedUnder (R := R) .z3
 
 /-! ## Mine -/
 
@@ -47,12 +40,12 @@ axiom closedUnder_z3 : Hom.ClosedUnder (R := R) .z3
 theorem closure : Hom.Closure R := fun g => by
   cases g with
   | swap => exact Hom.closedUnder_swap
-  | cup => exact closedUnder_cup
+  | cup => exact Hom.closedUnder_cup
   | cap => exact closedUnder_cap
   | cross => exact closedUnder_cross
-  | w2 => exact closedUnder_w2
-  | w3 => exact closedUnder_w3
-  | z3 => exact closedUnder_z3
+  | w2 => exact Hom.closedUnder_w2
+  | w3 => exact Hom.closedUnder_w3
+  | z3 => exact Hom.closedUnder_z3
   | label r => exact Hom.closedUnder_label r
 
 open Diagram

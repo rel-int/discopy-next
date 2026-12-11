@@ -136,4 +136,24 @@ theorem closed_swap : Hom.ClosedUnder (R := R) .swap := Hom.closedUnder_swap
 out: a label that scales the `|0⟩` branch of a node too. -/
 theorem closed_label (r : R) : Hom.ClosedUnder (.label r) := Hom.closedUnder_label r
 
+/-- The tensor of two controlled states under one control is a controlled
+state. Rules out: a tensor that holds only when one of the two is a product of
+single wires, since `w` is not a comonoid homomorphism for the merge. -/
+theorem ctrl_tensor {a : Hom R 1 n} {y : Hom R 1 k} (ha : Hom.Ctrl a) (hy : Hom.Ctrl y) :
+    Hom.Ctrl (CategoryTheory.CategoryStruct.comp Hom.c (Hom.tensor a y rfl rfl)) :=
+  ha.tensor hy rfl
+
+/-- The states in normal form are closed under a cup at any position. Rules
+out: a cup that is in normal form only on its own, with no state beside it. -/
+theorem closed_cup : Hom.ClosedUnder (R := R) .cup := Hom.closedUnder_cup
+
+/-- The states in normal form are closed under a `w₂` at any position. -/
+theorem closed_w2 : Hom.ClosedUnder (R := R) .w2 := Hom.closedUnder_w2
+
+/-- The states in normal form are closed under a `w₃` at any position. -/
+theorem closed_w3 : Hom.ClosedUnder (R := R) .w3 := Hom.closedUnder_w3
+
+/-- The states in normal form are closed under a `z₃` at any position. -/
+theorem closed_z3 : Hom.ClosedUnder (R := R) .z3 := Hom.closedUnder_z3
+
 end DisCoLean.Statements.ZW
