@@ -121,6 +121,8 @@ def test_H_is_its_own_dagger():
 def test_to_pyzx_errors():
     with raises(NotImplementedError):
         Diagram.to_pyzx(quantum.H)
+    with raises(NotImplementedError):
+        diagram.Spider(1, 2, diagram.Mode(1)).to_pyzx()
 
 
 def test_to_pyzx():

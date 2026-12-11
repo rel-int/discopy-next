@@ -314,7 +314,7 @@ def box2zx(box: diagram.Box) -> quantum_zx.Diagram:
     >>> assert box2zx(X(1, 2, .25)) == quantum_zx.X(1, 2, .25)
     >>> assert box2zx(diagram.Spider(2, 1, diagram.bit)) == quantum_zx.Z(2, 1)
     """
-    n_legs_in, n_legs_out = len(box.dom), len(box.cod)
+    n_legs_in, n_legs_out = len(ob2zx(box.dom)), len(ob2zx(box.cod))
     if isinstance(box, ZBox):
         return quantum_zx.ZBox(n_legs_in, n_legs_out, box.phase)
     if isinstance(box, diagram.Spider):
