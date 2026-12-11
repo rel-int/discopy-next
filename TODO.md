@@ -8,3 +8,4 @@
 - [ ] `traced.Looping`, dinaturality, as two rigid `Sliding` steps round the cap then the cup, once `Sliding` lands from #1129's thread
 - [ ] the steps follow #1015's shape once it lands: `rewrite.Equation` subclasses built on the law instances, under gerund names
 - [x] Twisting and BoxTwisting drawn with ribbons, see balanced.DualRailStep
+- [ ] balanced Yanking into the twist drawn with ribbons
