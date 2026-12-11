@@ -207,6 +207,18 @@ theorem maps_agree_iff {k m} (p : Diagram S k 0) {f g : Diagram S k m} (hf : IsM
     (hg : IsMap g) : guard p ⨾ g ≲ f ↔ p ≲ pair f g ⨾ cups .white m :=
   guard_comp_le_iff hf hg
 
+/-- The graph of a relation: a map `l` is in a relation `r` under a predicate
+exactly when the predicate is in their equality, the pair of the two in a cup. -/
+theorem graph {N m} (p : Diagram S N 0) (r : Diagram S N m) {l : Diagram S N m}
+    (hl : IsMap l) : p ≲ pair r l ⨾ cups .white m ↔ guard p ⨾ l ≲ r :=
+  le_pair_cups_iff hl
+
+/-- A relation below a map is the map guarded by the domain of the relation,
+and a coreflexive is the guard of its domain. -/
+theorem below_map {N m} {s l : Diagram S N m} (hl : IsMap l) (h : s ≲ l) :
+    s ≲ guard s.dom ⨾ l ∧ guard s.dom ⨾ l ≲ s :=
+  eqv_guard_dom_comp hl h
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
