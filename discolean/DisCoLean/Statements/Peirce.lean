@@ -371,6 +371,23 @@ theorem statement_henkin_eq (T : Henkin S) {n m : ℕ} (g : Fin m → Fin n) (x 
     (T.Holds (ren g) x y ↔ ∀ i, T.Eq (x (g i)) (y i)) ∧ Equivalence T.Eq :=
   ⟨T.holds_ren g x y, ⟨T.eq_refl, T.eq_symm, T.eq_trans⟩⟩
 
+/-- The model of a Henkin theory: its variables up to its equality, a box
+relating two lists of classes when it holds of variables in them. -/
+theorem statement_term_model (T : Henkin S) (r : S.Box) (a b : T.V)
+    (xs ys : List (Quotient T.setoid)) {n : ℕ} (x : Fin n → T.V) :
+    T.model.X = Quotient T.setoid
+    ∧ (Quotient.mk T.setoid a = Quotient.mk T.setoid b ↔ T.Eq a b)
+    ∧ T.cls x = List.ofFn (fun i => Quotient.mk T.setoid (x i))
+    ∧ (T.model.R r xs ys ↔ ∃ (u : Fin (S.dom r) → T.V) (v : Fin (S.cod r) → T.V),
+      xs = T.cls u ∧ ys = T.cls v ∧ T.Holds (box .white r) u v) :=
+  ⟨rfl, T.mk_eq_iff, rfl, Iff.rfl⟩
+
+/-- The truth lemma, Proposition 8.4 of arXiv:2505.05306: a diagram reads in
+the model of a Henkin theory as what holds in the theory. -/
+theorem statement_truth (T : Henkin S) {n m : ℕ} (c : Diagram S n m) (x : Fin n → T.V)
+    (y : Fin m → T.V) : T.model.eval c (T.cls x) (T.cls y) ↔ T.Holds c x y :=
+  T.eval_iff c x y
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
