@@ -5,7 +5,7 @@ from discopy import photonic
 from discopy.utils import AxiomError
 
 from discopy.photonic.channel import Diagram, Ty, qubit, qmode
-from discopy.photonic.core.backends import DiscopyBackend
+from discopy.matrix import NumPy
 from discopy.photonic.interaction import Box, CMap
 from discopy.photonic.modes import BS, Create
 from discopy.photonic.qubits import Ket, Scalar, X, Z
@@ -149,17 +149,17 @@ def test_fix_requires_input_state():
     with pytest.raises(ValueError, match="input_state"):
         fixed_wire().fix(
             initial_state=Ket(0) @ Ket(0), max_steps=2,
-            backend=DiscopyBackend())
+            contractor=NumPy())
     with pytest.raises(AxiomError, match="state of type"):
         fixed_wire().fix(
             Ket(0) @ Ket(0), Ket(0) @ Ket(0), max_steps=2,
-            backend=DiscopyBackend())
+            contractor=NumPy())
 
 
 def test_fix_reuses_protocol_fixed_point():
     result = without_certificate(lambda: fixed_wire().fix(
         Ket(1), Ket(0) @ Ket(0), max_steps=2,
-        backend=DiscopyBackend()))
+        contractor=NumPy()))
     assert np.allclose(result.density_matrix, [[0, 0], [0, 1]])
 
 
@@ -172,7 +172,7 @@ def test_fix_certifies_an_optical_delay():
 
 def test_fix_with_internal_memory():
     result = without_certificate(lambda: CMap([readout()], []).fix(
-        initial_state=Ket(1), max_steps=2, backend=DiscopyBackend()))
+        initial_state=Ket(1), max_steps=2, contractor=NumPy()))
     assert np.allclose(result.density_matrix, [[0, 0], [0, 1]])
 
 
@@ -208,7 +208,7 @@ def delay():
 def test_closed_fix_needs_no_input_state():
     result = without_certificate(lambda: delay().fix(
         initial_state=Ket(0) @ Ket(0), max_steps=2,
-        backend=DiscopyBackend()))
+        contractor=NumPy()))
     assert np.allclose(result.density_matrix, 1)
 
 

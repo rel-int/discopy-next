@@ -1,0 +1,8 @@
+`discopy.photonic`: `QuimbBackend` and `DiscopyBackend` are gone,
+`channel.Diagram.eval(contractor=..., optimize=..., **params)` contracts the
+tensor network with the contractor of `discopy.tensor`, Quimb by default, and
+`Diagram.fix` takes `contractor` and `optimize` in place of `backend`; the
+Perceval code is one module, `discopy.photonic.perceval`, holding
+`PercevalBackend`, the conversions of `utils.perceval_conversion` and
+`prob`, which replaces `path.Matrix.prob_with_perceval`, still reached by
+`Matrix.prob(with_perceval=True)` (#272).
