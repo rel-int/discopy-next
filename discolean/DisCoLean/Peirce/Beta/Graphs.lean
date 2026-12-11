@@ -142,4 +142,77 @@ theorem copies_fst_ids_comp {N m} (b : ℕ) (a : Diagram S N m) :
   exact (Eqv.comp .white (copies_fst_ids b N) (.refl _)).trans <| hl.trans <| hr.symm.trans
     (Eqv.comp .white (.refl _) (copies_fst_ids b m).symm)
 
+/-! ## The graph of a relation -/
+
+/-- The guard of a predicate pulled back along a relation beside wires that
+are kept, then those wires: the relation, the guard of the predicate, then
+the wires. -/
+theorem guard_tensor_fst {N m b} (a : Diagram S N m) (E : Diagram S (b + m) 0) :
+    guard ((ids .white b ⊗ a) ⨾ E) ⨾ fst b N ≋ (ids .white b ⊗ a) ⨾ (guard E ⨾ fst b m) := by
+  have key : ∀ (k : ℕ) (P : Diagram S (b + k) 0), guard P ⨾ fst b k
+      ≋ (copies .white (b + k) ⨾ (fst b k ⊗ ids .white (b + k))) ⨾ (ids .white b ⊗ P) :=
+    fun k P => (guard_comp P (fst b k)).trans <|
+      (Eqv.comp .white (.refl _) ((Eqv.of_equation (.interchange ..)).trans
+        (Eqv.tensor .white (Eqv.of_equation (.id_right _))
+          (Eqv.of_equation (.id_left _)))).symm).trans
+      (Eqv.of_equation (.comp_assoc ..)).symm
+  have split : (ids .white b ⊗ ((ids .white b ⊗ a) ⨾ E) : Diagram S (b + (b + N)) b)
+      ≋ (ids .white b ⊗ (ids .white b ⊗ a)) ⨾ (ids .white b ⊗ E) :=
+    ((Eqv.of_equation (.interchange ..)).trans
+      (Eqv.tensor .white (Eqv.of_equation (.id_left _)) (.refl _))).symm
+  exact (key N _).trans <| (Eqv.comp .white (.refl _) split).trans <|
+    (Eqv.of_equation (.comp_assoc ..)).symm.trans <|
+    (Eqv.comp .white (copies_fst_ids_comp b a) (.refl _)).trans <|
+    (Eqv.of_equation (.comp_assoc ..)).trans (Eqv.comp .white (.refl _) (key m E).symm)
+
+/-- A map is in a relation under their equality. With `le_pair_cups`, the
+equality `pair r l ⨾ cups m` is the greatest predicate under which it is. -/
+theorem guard_pair_cups_comp_le {N m} (r : Diagram S N m) {l : Diagram S N m} (hl : IsMap l) :
+    guard (pair r l ⨾ cups .white m) ⨾ l ≲ r := by
+  have hu : IsMap (pair l (ids .white N)) := hl.pair (IsMap.ids N)
+  have h1 : pair l r ≋ pair l (ids .white N) ⨾ (ids .white m ⊗ r) :=
+    ((Eqv.of_equation (.comp_assoc ..)).trans (Eqv.comp .white (.refl _)
+      ((Eqv.of_equation (.interchange ..)).trans (Eqv.tensor .white
+        (Eqv.of_equation (.id_right _)) (Eqv.of_equation (.id_left _)))))).symm
+  have h2 : pair r l ⨾ cups .white m
+      ≲ pair l (ids .white N) ⨾ ((ids .white m ⊗ r) ⨾ cups .white m) :=
+    (pair_cups_comm r l).trans <| (Derives.comp_left .white h1.1 _).trans
+      (.equation (.comp_assoc ..))
+  have h3 : guard ((ids .white m ⊗ r) ⨾ cups .white m) ⨾ fst m N ≲ snd m N ⨾ r :=
+    (guard_tensor_fst r (cups .white m)).1.trans <|
+      (Derives.comp_right .white _ (leibniz m)).trans (tensor_snd_le _ r)
+  calc guard (pair r l ⨾ cups .white m) ⨾ l
+      ≲ guard (pair l (ids .white N) ⨾ ((ids .white m ⊗ r) ⨾ cups .white m))
+          ⨾ (pair l (ids .white N) ⨾ fst m N) :=
+        .comp .white (Derives.guard h2) (pair_fst l (IsMap.ids N)).2
+    _ ≲ (guard (pair l (ids .white N) ⨾ ((ids .white m ⊗ r) ⨾ cups .white m))
+          ⨾ pair l (ids .white N)) ⨾ fst m N := .equation_symm (.comp_assoc ..)
+    _ ≲ (pair l (ids .white N) ⨾ guard ((ids .white m ⊗ r) ⨾ cups .white m)) ⨾ fst m N :=
+        .comp_left .white (hu.comp_guard _).2 _
+    _ ≲ pair l (ids .white N) ⨾ (guard ((ids .white m ⊗ r) ⨾ cups .white m) ⨾ fst m N) :=
+        .equation (.comp_assoc ..)
+    _ ≲ pair l (ids .white N) ⨾ (snd m N ⨾ r) := .comp_right .white _ h3
+    _ ≲ (pair l (ids .white N) ⨾ snd m N) ⨾ r := .equation_symm (.comp_assoc ..)
+    _ ≲ ids .white N ⨾ r := .comp_left .white (pair_snd hl _).1 _
+    _ ≲ r := .equation (.id_left r)
+
+/-- A map is in a relation under a predicate exactly when the predicate is in
+their equality. -/
+theorem le_pair_cups_iff {N m} {p : Diagram S N 0} {r l : Diagram S N m} (hl : IsMap l) :
+    p ≲ pair r l ⨾ cups .white m ↔ guard p ⨾ l ≲ r :=
+  ⟨fun h => (Derives.comp_left .white (Derives.guard h) l).trans (guard_pair_cups_comp_le r hl),
+    le_pair_cups hl⟩
+
+/-- A relation below a map is the map, guarded by the domain of the relation. -/
+theorem eqv_guard_dom_comp {N m} {s l : Diagram S N m} (hl : IsMap l) (h : s ≲ l) :
+    s ≋ guard s.dom ⨾ l := by
+  refine ⟨(le_guard_comp s).trans (.comp_right .white _ h), ?_⟩
+  have h1 : s.dom ≲ pair s l ⨾ cups .white m :=
+    (dom_le_pair_cups s).trans (.comp_left .white (Derives.pair (.refl s) h) _)
+  exact (Derives.comp_left .white (Derives.guard h1) l).trans (guard_pair_cups_comp_le s hl)
+
+/-- A coreflexive is the guard of its domain. -/
+theorem eqv_guard_dom {n} {c : Diagram S n n} (h : c ≲ ids .white n) : c ≋ guard c.dom :=
+  (eqv_guard_dom_comp (IsMap.ids n) h).trans (Eqv.of_equation (.id_right _))
+
 end DisCoLean.Peirce.Beta
