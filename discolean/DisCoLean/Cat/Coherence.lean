@@ -9,9 +9,11 @@ itself, and `quote` reads an arrow back as the composite of its boxes. They
 are inverse up to the relations, so `eval` presents an equivalence of
 categories: full, faithful and essentially surjective.
 
-Every level states its coherence this way. Each of the three proofs is an
-induction on a judgement: on the relation of arrows for `quote_congr`, on the
-typing of terms for `quote_map` and on the typing of arrows for `map_quote`.
+Every level states its coherence this way, on typed terms and typed arrows.
+Each of the three proofs is an induction that stays in them: on the relation
+of arrows for `quote_congr`, on a typed term for `quote_map`
+(`Free.Hom.induction`) and on a typed arrow for `map_quote`
+(`Arrow.Hom.induction`).
 -/
 
 namespace DisCoLean.Cat
@@ -37,37 +39,46 @@ namespace Arrow
   /-- An arrow is the composite of its boxes. -/
   def quote (f : Arrow S.Box) : Free S := f.inside.foldr (fun b t => .comp (.box b) t) (.id f.cod)
 
-  /-- Reading back keeps the typing, by induction on the derivation. -/
-  theorem Typing.quote {f : Arrow S.Box} {A B : S.Ob} (h : f.Typing A B) : f.quote.Typing A B := by
-    induction h with
-    | id X => exact .id X
-    | cons hb _ ih =>
-      obtain ⟨rfl, rfl⟩ := hb
-      exact .comp (.box _) ih
+  namespace Hom
 
-  /-- Reading a composite back gives the composite, up to associativity. -/
-  theorem quote_append {bs cs : List S.Box} {X Y Z : S.Ob} (h : Typing ⟨bs, X, Y⟩ X Y)
-      (h' : Typing ⟨cs, Y, Z⟩ Y Z) :
-      Free.Rel (quote ⟨bs ++ cs, X, Z⟩) (.comp (quote ⟨bs, X, Y⟩) (quote ⟨cs, Y, Z⟩)) := by
-    induction bs generalizing X with
-    | nil =>
-      cases h
-      exact .symm (.id_comp h'.quote)
-    | cons b bs ih =>
-      cases h with
-      | cons hb hbs => exact .trans (.comp_congr (.refl _) (ih hbs)) (.symm (.assoc _ _ _))
+    variable {A B C : S.Ob}
 
-  /-- Reading a composite back gives the composite, up to associativity. -/
-  theorem quote_comp {f g : Arrow S.Box} {A B C : S.Ob} (hf : f.Typing A B) (hg : g.Typing B C)
-      (h : f.cod = g.dom) : Free.Rel (f.comp g h).quote (.comp f.quote g.quote) := by
-    obtain ⟨bs, X, Y⟩ := f
-    obtain ⟨cs, Y', Z⟩ := g
-    have hX : X = A := hf.dom_eq
-    have hY : Y = B := hf.cod_eq
-    have hY' : Y' = B := hg.dom_eq
-    have hZ : Z = C := hg.cod_eq
-    subst hX hY hY' hZ
-    exact quote_append hf hg
+    /-- A box then an arrow reads back as the box then the reading. -/
+    theorem quote_cons_val (b : Extrinsic.Hom S.Box A B) (f : Hom S.Box B C) :
+        (Hom.cons b f).val.quote = .comp (.box b.val) f.val.quote := by
+      have e : f.val.quote = f.val.inside.foldr (fun b t => .comp (.box b) t) (.id C) := by
+        rw [Arrow.quote, f.property.cod_eq]
+      rw [e]
+      rfl
+
+    /-- Reading a typed arrow back, by induction on it: reading back keeps the
+    typing. -/
+    protected def quote (f : Hom S.Box A B) : Free.Hom S A B :=
+      ⟨f.val.quote, by
+        induction f using Hom.induction with
+        | id X => exact .id X
+        | cons b f ih =>
+          rw [quote_cons_val]
+          obtain ⟨b, rfl, rfl⟩ := b
+          exact .comp (.box b) ih⟩
+
+    @[simp] theorem quote_val (f : Hom S.Box A B) : f.quote.val = f.val.quote := rfl
+
+    /-- Reading a composite back gives the composite, up to associativity: by
+    induction on the first arrow. -/
+    theorem quote_comp (f : Hom S.Box A B) (g : Hom S.Box B C) :
+        (f.comp g).quote ≈ f.quote.comp g.quote := by
+      induction f using Hom.induction with
+      | id X =>
+        rw [Hom.id_comp]
+        exact .symm (.id_comp g.quote.property)
+      | cons b f ih =>
+        rw [Hom.cons_comp]
+        show Free.Rel (Hom.cons b (f.comp g)).val.quote (.comp (Hom.cons b f).val.quote g.val.quote)
+        rw [quote_cons_val, quote_cons_val]
+        exact .trans (.comp_congr (.refl _) (ih g)) (.symm (.assoc _ _ _))
+
+  end Hom
 
 end Arrow
 
@@ -85,34 +96,29 @@ theorem quote_eval {A B : S.Ob} (t : Free.Hom S A B) :
   | comp f g ihf ihg =>
     rw [show (eval S).map (f.comp g) = ExtrinsicCategory.comp ((eval S).map f) ((eval S).map g)
       from Functor.map_comp f g]
-    have hf' := ((eval S).map f).property
-    have hg' := ((eval S).map g).property
-    exact .trans (Arrow.quote_comp hf' hg' (hf'.cod_eq.trans hg'.dom_eq.symm))
-      (.comp_congr ihf ihg)
+    exact .trans (Arrow.Hom.quote_comp _ _) (.comp_congr ihf ihg)
 
-/-- An arrow is the evaluation of its reading, by induction on its typing. -/
-theorem eval_quote {f : Arrow S.Box} {A B : S.Ob} (h : f.Typing A B) :
-    ((eval S).map ⟨f.quote, h.quote⟩).val = f := by
-  induction h with
-  | id X => exact congrArg Subtype.val (Functor.map_id (F := Functor.mk _root_.id box) X)
-  | @cons b bs X Y Z hb hbs ih =>
-    have hX : S.dom b = X := hb.1
-    have hY : S.cod b = Y := hb.2
-    subst hX hY
-    have e := Functor.map_comp (F := Functor.mk _root_.id box) (Free.Hom.box b) ⟨_, hbs.quote⟩
+/-- An arrow is the evaluation of its reading, by induction on the typed
+arrow. -/
+theorem eval_quote {A B : S.Ob} (f : Arrow.Hom S.Box A B) : (eval S).map f.quote = f := by
+  induction f using Arrow.Hom.induction with
+  | id X => exact Functor.map_id (F := Functor.mk _root_.id box) X
+  | cons b f ih =>
+    obtain ⟨b, rfl, rfl⟩ := b
+    have hq : (Arrow.Hom.cons (⟨b, rfl, rfl⟩ : Hom S.Box (S.dom b) (S.cod b)) f).quote =
+        (Free.Hom.box b).comp f.quote :=
+      Subtype.ext (Arrow.Hom.quote_cons_val _ f)
+    have e := Functor.map_comp (F := Functor.mk _root_.id box) (Free.Hom.box b) f.quote
     rw [Functor.map_box] at e
-    refine (congrArg Subtype.val e).trans ?_
-    show Arrow.mk ([b] ++ ((eval S).map ⟨Arrow.quote ⟨bs, S.cod b, Z⟩, hbs.quote⟩).val.inside)
-      (S.dom b) ((eval S).map ⟨Arrow.quote ⟨bs, S.cod b, Z⟩, hbs.quote⟩).val.cod = _
-    rw [ih]
-    rfl
+    exact (congrArg (Functor.map (Functor.mk _root_.id box)) hq).trans
+      (e.trans ((congrArg (Arrow.Hom.comp (box b)) ih).trans (Arrow.Hom.ext rfl)))
 
 /-- **Coherence for `cat`**: evaluation has an inverse up to the relations. -/
 def coherence (S : Signature) : (eval S).Inverse where
-  quote f := ⟨f.val.quote, f.property.quote⟩
+  quote := Arrow.Hom.quote
   quote_congr h := Free.Rel.of_eq (congrArg Arrow.quote (Arrow.Rel.eq h))
   quote_map f := quote_eval f
-  map_quote g := Arrow.Rel.of_eq (eval_quote g.property)
+  map_quote g := Arrow.Rel.of_eq (congrArg Subtype.val (eval_quote g))
   obj_surjective A := ⟨A, rfl⟩
 
 /-- Arrows are the free category: `eval` is full, faithful and essentially

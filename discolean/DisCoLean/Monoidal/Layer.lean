@@ -587,6 +587,54 @@ namespace Layer
     · have h : Typing (P := P) _ _ _ := Typing.cons (.box b) .nil
       rwa [mul_one, mul_one] at h
 
+  /-- A typed layer: `testable.Hom`, on layers. -/
+  abbrev Hom (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P]
+      (A B : Ty S) : Type := Extrinsic.Hom (Layer S P) A B
+
+  namespace Hom
+
+    variable {A B C D : Ty S}
+
+    /-- A box alone, typed by the signature. -/
+    protected def box (b : S.Box) : Hom S P (S.dom b) (S.cod b) := ⟨⟨[.box b]⟩, typing_box b⟩
+
+    /-- `X @ layer @ Y`, typed. -/
+    protected def whisker (X : Ty S) (l : Hom S P A B) (Y : Ty S) :
+        Hom S P (X * A * Y) (X * B * Y) :=
+      ⟨l.val.whisker X Y, typing_whisker l.property X Y⟩
+
+    /-- `layer @ Y`, typed. -/
+    protected def whisker_right (l : Hom S P A B) (Y : Ty S) : Hom S P (A * Y) (B * Y) :=
+      ⟨l.val.whisker 1 Y, typing_whisker_right l.property Y⟩
+
+    /-- `X @ layer`, typed. -/
+    protected def whisker_left (X : Ty S) (l : Hom S P A B) : Hom S P (X * A) (X * B) :=
+      ⟨l.val.whisker X 1, typing_whisker_left X l.property⟩
+
+    /-- `Layer.tensor`, typed. -/
+    protected def tensor (l : Hom S P A B) (m : Hom S P C D) : Hom S P (A * C) (B * D) :=
+      ⟨l.val.tensor m.val, typing_tensor l.property m.property⟩
+
+    @[simp] theorem box_val (b : S.Box) : (Hom.box b : Hom S P _ _).val = ⟨[.box b]⟩ := rfl
+
+    @[simp] theorem whisker_val (X : Ty S) (l : Hom S P A B) (Y : Ty S) :
+        (l.whisker X Y).val = l.val.whisker X Y := rfl
+
+    @[simp] theorem whisker_right_val (l : Hom S P A B) (Y : Ty S) :
+        (l.whisker_right Y).val = l.val.whisker 1 Y := rfl
+
+    @[simp] theorem whisker_left_val (X : Ty S) (l : Hom S P A B) :
+        (l.whisker_left X).val = l.val.whisker X 1 := rfl
+
+    @[simp] theorem tensor_val (l : Hom S P A B) (m : Hom S P C D) :
+        (l.tensor m).val = l.val.tensor m.val := rfl
+
+    theorem dom_eq (l : Hom S P A B) : l.val.dom = A := (typing_iff.1 l.property.2).1
+
+    theorem cod_eq (l : Hom S P A B) : l.val.cod = B := (typing_iff.1 l.property.2).2
+
+  end Hom
+
 end Layer
 
 end DisCoLean.Monoidal

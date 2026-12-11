@@ -43,39 +43,9 @@ namespace Diagram
   def tensor (f g : Diagram S P) : Diagram S P :=
     comp (whisker 1 f g.dom) (whisker f.cod g 1) (by simp [whisker])
 
-  theorem Typing.box (b : S.Box) :
-      Cat.Arrow.Typing (box b : Diagram S P) (S.dom b) (S.cod b) :=
-    .cons (Layer.typing_box b) (.id _)
-
-  /-- A typed diagram keeps its layers when it is whiskered, as a layer keeps
-  its boxes: the filter of `whisker` is there for the layers of types alone
-  that `Diagram.__init__` refuses. -/
-  theorem whisker_eq {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B) (X Y : Ty S) :
-      whisker X f Y = ⟨f.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := by
-    have hk : (f.inside.map (Layer.whisker X · Y)).filter (!·.boxes.isEmpty) =
-        f.inside.map (Layer.whisker X · Y) := by
-      refine List.filter_eq_self.2 fun l hl => ?_
-      obtain ⟨l', hl', rfl⟩ := List.mem_map.1 hl
-      obtain ⟨U, V, hl''⟩ := Cat.Arrow.Typing.forall_mem h.self l' hl'
-      simpa using Layer.boxes_whisker_ne_nil hl''.1.2 X Y
-    obtain rfl := h.dom_eq
-    obtain rfl := h.cod_eq
-    show Cat.Arrow.mk _ _ _ = _
-    rw [hk]
-
-  /-- The rule `whisker`: a map of typed layers. -/
-  theorem Typing.whisker {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B)
-      (X Y : Ty S) : Cat.Arrow.Typing (whisker X f Y) (X * A * Y) (X * B * Y) := by
-    rw [whisker_eq h]
-    exact Cat.Arrow.Typing.map (X * · * Y) (Layer.whisker X · Y)
-      (fun hl => Layer.typing_whisker hl X Y) h.self
-
-  theorem typing_whisker_inside {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B)
-      (X Y : Ty S) :
-      Cat.Arrow.Typing ⟨f.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ (X * A * Y)
-        (X * B * Y) :=
-    Cat.Arrow.Typing.map (X * · * Y) (Layer.whisker X · Y)
-      (fun hl => Layer.typing_whisker hl X Y) h.self
+  /-- A typed diagram: `testable.Hom`, on diagrams. -/
+  abbrev Hom (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P]
+      (A B : Ty S) : Type := Cat.Arrow.Hom (Layer S P) A B
 
   /-- What comes after layers of a known type, in a typed diagram. -/
   theorem typing_post {pre ms post : List (Layer S P)} {D C X Y : Ty S} (hne : ms ≠ [])
@@ -88,58 +58,143 @@ namespace Diagram
     obtain ⟨-, rfl⟩ := Cat.Arrow.Typing.unique (fun h h' => Layer.typing_unique h h') hne hm hm'
     exact hp
 
-  theorem typing_whisker_right {ls : List (Layer S P)} {A B : Ty S}
-      (h : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) (Y : Ty S) :
-      Cat.Arrow.Typing ⟨ls.map (Layer.whisker 1 · Y), A * Y, B * Y⟩ (A * Y) (B * Y) :=
-    Cat.Arrow.Typing.map (· * Y) (Layer.whisker 1 · Y)
-      (fun hl => Layer.typing_whisker_right hl Y) h
+  namespace Hom
 
-  theorem typing_whisker_left (X : Ty S) {ls : List (Layer S P)} {A B : Ty S}
-      (h : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) :
-      Cat.Arrow.Typing ⟨ls.map (Layer.whisker X · 1), X * A, X * B⟩ (X * A) (X * B) :=
-    Cat.Arrow.Typing.map (X * ·) (Layer.whisker X · 1)
-      (fun hl => Layer.typing_whisker_left X hl) h
+    variable {A B C D E F : Ty S}
 
-  /-- Whiskering by the empty type on both sides does nothing to a diagram, by
-  induction on its typing. -/
-  theorem whisker_one_one {f : Diagram S P} {A B : Ty S} (h : Cat.Arrow.Typing f A B) :
-      whisker 1 f 1 = f := by
-    induction h with
-    | id A =>
-      show (⟨[], 1 * A * 1, 1 * A * 1⟩ : Diagram S P) = ⟨[], A, A⟩
-      rw [one_mul, mul_one]
-    | @cons l ls A B C hl _ ih =>
-      have hi : (ls.map (Layer.whisker 1 · 1)).filter (!·.boxes.isEmpty) = ls :=
-        congrArg Cat.Arrow.inside ih
-      show (⟨((l :: ls).map (Layer.whisker 1 · 1)).filter (!·.boxes.isEmpty),
-        1 * A * 1, 1 * C * 1⟩ : Diagram S P) = ⟨l :: ls, A, C⟩
-      have hb : (!l.boxes.isEmpty) = true := by simpa using hl.1.2
-      rw [List.map_cons, List.filter_cons, Layer.whisker_one_one hl.1]
-      simp only [hb, ↓reduceIte]
-      rw [hi, one_mul, mul_one, one_mul, mul_one]
+    /-- A box, typed by the signature: the diagram of one layer. -/
+    protected def box (b : S.Box) : Hom S P (S.dom b) (S.cod b) :=
+      Cat.Arrow.Hom.box (Layer.Hom.box b)
 
-  /-- The rule `mix`: the tensor of typed diagrams is typed. -/
-  theorem Typing.tensor {f g : Diagram S P} {A B C D : Ty S} (hf : Cat.Arrow.Typing f A B)
-      (hg : Cat.Arrow.Typing g C D) : Cat.Arrow.Typing (tensor f g) (A * C) (B * D) := by
-    obtain rfl := hf.cod_eq
-    obtain rfl := hg.dom_eq
-    have h := Typing.whisker hf 1 g.dom
-    have h' := Typing.whisker hg f.cod 1
-    rw [one_mul, one_mul] at h
-    rw [mul_one, mul_one] at h'
-    exact Cat.Arrow.Typing.comp h h' (h.cod_eq.trans h'.dom_eq.symm)
+    /-- The rule `whisker`, `X @ diagram @ Y`: a map of typed layers. -/
+    protected def whisker (X : Ty S) (f : Hom S P A B) (Y : Ty S) :
+        Hom S P (X * A * Y) (X * B * Y) :=
+      Cat.Arrow.Hom.map (X * · * Y) (Layer.whisker X · Y) (fun hl => Layer.typing_whisker hl X Y) f
 
-  /-- The tensor of typed diagrams, layer by layer. -/
-  theorem tensor_eq {f g : Diagram S P} {A B C D : Ty S} (hf : Cat.Arrow.Typing f A B)
-      (hg : Cat.Arrow.Typing g C D) :
-      tensor f g = ⟨f.inside.map (Layer.whisker 1 · C) ++ g.inside.map (Layer.whisker B · 1),
-        A * C, B * D⟩ := by
-    obtain rfl := hf.cod_eq
-    obtain rfl := hg.dom_eq
-    show Cat.Arrow.mk ((whisker 1 f g.dom).inside ++ (whisker f.cod g 1).inside)
-      (whisker 1 f g.dom).dom (whisker f.cod g 1).cod = _
-    rw [whisker_eq hf, whisker_eq hg]
-    simp only [one_mul, mul_one]
+    /-- `diagram @ Y`. -/
+    protected def whisker_right (f : Hom S P A B) (Y : Ty S) : Hom S P (A * Y) (B * Y) :=
+      Cat.Arrow.Hom.map (· * Y) (Layer.whisker 1 · Y) (fun hl => Layer.typing_whisker_right hl Y) f
+
+    /-- `X @ diagram`. -/
+    protected def whisker_left (X : Ty S) (f : Hom S P A B) : Hom S P (X * A) (X * B) :=
+      Cat.Arrow.Hom.map (X * ·) (Layer.whisker X · 1) (fun hl => Layer.typing_whisker_left X hl) f
+
+    /-- The rule `mix`, biased to the left: `f @ g == f @ g.dom >> f.cod @ g`. -/
+    protected def tensor (f : Hom S P A B) (g : Hom S P C D) : Hom S P (A * C) (B * D) :=
+      (f.whisker_right C).comp (g.whisker_left B)
+
+    @[simp] theorem box_val (b : S.Box) : (Hom.box b : Hom S P _ _).val = Diagram.box b := rfl
+
+    @[simp] theorem whisker_val (X : Ty S) (f : Hom S P A B) (Y : Ty S) :
+        (f.whisker X Y).val = ⟨f.val.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := rfl
+
+    @[simp] theorem whisker_right_val (f : Hom S P A B) (Y : Ty S) :
+        (f.whisker_right Y).val = ⟨f.val.inside.map (Layer.whisker 1 · Y), A * Y, B * Y⟩ := rfl
+
+    @[simp] theorem whisker_left_val (X : Ty S) (f : Hom S P A B) :
+        (f.whisker_left X).val = ⟨f.val.inside.map (Layer.whisker X · 1), X * A, X * B⟩ := rfl
+
+    @[simp] theorem tensor_val (f : Hom S P A B) (g : Hom S P C D) :
+        (f.tensor g).val = ⟨f.val.inside.map (Layer.whisker 1 · C) ++
+          g.val.inside.map (Layer.whisker B · 1), A * C, B * D⟩ :=
+      Cat.Arrow.Hom.comp_val _ _
+
+    /-- `Diagram.whisker` on a typed diagram is the typed one: it keeps its
+    layers, as a layer keeps its boxes. The filter of `Diagram.whisker` is
+    there for the layers of types alone that `Diagram.__init__` refuses. -/
+    theorem whisker_eq (X : Ty S) (f : Hom S P A B) (Y : Ty S) :
+        Diagram.whisker X f.val Y = (f.whisker X Y).val := by
+      obtain ⟨f, hf⟩ := f
+      have hk : (f.inside.map (Layer.whisker X · Y)).filter (!·.boxes.isEmpty) =
+          f.inside.map (Layer.whisker X · Y) := by
+        refine List.filter_eq_self.2 fun l hl => ?_
+        obtain ⟨l', hl', rfl⟩ := List.mem_map.1 hl
+        obtain ⟨U, V, hl''⟩ := Cat.Arrow.Typing.forall_mem hf.self l' hl'
+        simpa using Layer.boxes_whisker_ne_nil hl''.1.2 X Y
+      obtain rfl := hf.dom_eq
+      obtain rfl := hf.cod_eq
+      show Cat.Arrow.mk _ _ _ = Cat.Arrow.mk _ _ _
+      rw [hk]
+
+    /-- `Diagram.tensor` on typed diagrams is the typed one. -/
+    theorem tensor_eq (f : Hom S P A B) (g : Hom S P C D) :
+        Diagram.tensor f.val g.val = (f.tensor g).val := by
+      obtain ⟨f, hf⟩ := f
+      obtain ⟨g, hg⟩ := g
+      obtain rfl := hf.cod_eq
+      obtain rfl := hg.dom_eq
+      have h := whisker_eq 1 ⟨f, hf⟩ g.dom
+      have h' := whisker_eq f.cod ⟨g, hg⟩ 1
+      show Cat.Arrow.mk ((Diagram.whisker 1 f g.dom).inside ++ (Diagram.whisker f.cod g 1).inside)
+        (Diagram.whisker 1 f g.dom).dom (Diagram.whisker f.cod g 1).cod = _
+      rw [h, h']
+      simp only [whisker_val, tensor_val, one_mul, mul_one]
+
+    /-- Whiskering by the empty type on both sides does nothing to a diagram, by
+    induction on the diagram. -/
+    theorem whisker_one_one (f : Hom S P A B) : (f.whisker 1 1).val = f.val := by
+      induction f using Cat.Arrow.Hom.induction with
+      | id X =>
+        show (⟨[], 1 * X * 1, 1 * X * 1⟩ : Diagram S P) = ⟨[], X, X⟩
+        rw [one_mul, mul_one]
+      | @cons A B C l f ih =>
+        have hi : f.val.inside.map (Layer.whisker 1 · 1) = f.val.inside :=
+          congrArg Cat.Arrow.inside ih
+        show (⟨(l.val :: f.val.inside).map (Layer.whisker 1 · 1), 1 * A * 1, 1 * C * 1⟩ :
+          Diagram S P) = ⟨l.val :: f.val.inside, A, C⟩
+        rw [List.map_cons, Layer.whisker_one_one l.property.1, hi, one_mul, mul_one, one_mul,
+          mul_one]
+
+    theorem whisker_right_id (X Y : Ty S) :
+        Hom.whisker_right (Cat.Arrow.Hom.id X : Hom S P X X) Y = Cat.Arrow.Hom.id (X * Y) := rfl
+
+    theorem whisker_left_id (X Y : Ty S) :
+        Hom.whisker_left X (Cat.Arrow.Hom.id Y : Hom S P Y Y) = Cat.Arrow.Hom.id (X * Y) := rfl
+
+    theorem whisker_right_cons (l : Layer.Hom S P A B) (f : Hom S P B C) (Y : Ty S) :
+        Hom.whisker_right (Cat.Arrow.Hom.cons l f) Y =
+          Cat.Arrow.Hom.cons (l.whisker_right Y) (f.whisker_right Y) := rfl
+
+    theorem whisker_left_cons (X : Ty S) (l : Layer.Hom S P A B) (f : Hom S P B C) :
+        Hom.whisker_left X (Cat.Arrow.Hom.cons l f) =
+          Cat.Arrow.Hom.cons (l.whisker_left X) (f.whisker_left X) := rfl
+
+    theorem whisker_right_comp (f : Hom S P A B) (g : Hom S P B C) (Y : Ty S) :
+        Hom.whisker_right (f.comp g) Y = (f.whisker_right Y).comp (g.whisker_right Y) :=
+      Cat.Arrow.Hom.ext (by simp)
+
+    theorem whisker_left_comp (X : Ty S) (f : Hom S P A B) (g : Hom S P B C) :
+        Hom.whisker_left X (f.comp g) = (f.whisker_left X).comp (g.whisker_left X) :=
+      Cat.Arrow.Hom.ext (by simp)
+
+    theorem tensor_id (X Y : Ty S) :
+        Hom.tensor (Cat.Arrow.Hom.id X : Hom S P X X) (Cat.Arrow.Hom.id Y) =
+          Cat.Arrow.Hom.id (X * Y) :=
+      Cat.Arrow.Hom.ext rfl
+
+    /-- The empty type is a unit of the tensor on the nose, on the left. A
+    strict law: the two sides are the same raw diagram. -/
+    theorem one_tensor (f : Hom S P A B) : (Hom.tensor (Cat.Arrow.Hom.id 1) f).val = f.val := by
+      have hi : f.val.inside.map (Layer.whisker 1 · 1) = f.val.inside :=
+        congrArg Cat.Arrow.inside (whisker_one_one f)
+      simp only [tensor_val, Cat.Arrow.Hom.id_val, List.map_nil, List.nil_append, hi, one_mul]
+      exact f.val_eq.symm
+
+    /-- The empty type is a unit of the tensor on the nose, on the right. -/
+    theorem tensor_one (f : Hom S P A B) : (Hom.tensor f (Cat.Arrow.Hom.id 1)).val = f.val := by
+      have hi : f.val.inside.map (Layer.whisker 1 · 1) = f.val.inside :=
+        congrArg Cat.Arrow.inside (whisker_one_one f)
+      simp only [tensor_val, Cat.Arrow.Hom.id_val, List.map_nil, List.append_nil, hi, mul_one]
+      exact f.val_eq.symm
+
+    /-- The tensor is associative on the nose, as whiskering twice is
+    whiskering by the tensors. A strict law: the two sides have equal types,
+    and are the same raw diagram. -/
+    theorem tensor_assoc (f : Hom S P A B) (g : Hom S P C D) (h : Hom S P E F) :
+        ((f.tensor g).tensor h).val = (f.tensor (g.tensor h)).val := by
+      simp [List.map_map, Function.comp_def, Layer.whisker_whisker, mul_assoc]
+
+  end Hom
 
 end Diagram
 
@@ -153,24 +208,44 @@ namespace Free
     | .comp f g => ⟨f.toDiagram.inside ++ g.toDiagram.inside, f.toDiagram.dom, g.toDiagram.cod⟩
     | .tensor f g => Diagram.tensor f.toDiagram g.toDiagram
 
-  /-- The diagram of a typed term is typed, by induction on its typing. -/
-  theorem toDiagram_typing {t : Free S} {A B : Ty S} (h : t.Typing A B) :
-      Cat.Arrow.Typing (t.toDiagram : Diagram S P) A B := by
-    induction h with
-    | id X => exact .id X
-    | box b => exact Diagram.Typing.box b
-    | @comp f g A B C _ _ ihf ihg =>
-      show Cat.Arrow.Typing (Cat.Arrow.mk (f.toDiagram.inside ++ g.toDiagram.inside)
-        f.toDiagram.dom g.toDiagram.cod) A C
-      rw [ihf.dom_eq, ihg.cod_eq]
-      exact ihf.self.append ihg.self
-    | tensor _ _ ihf ihg => exact Diagram.Typing.tensor ihf ihg
+  namespace Hom
 
-  theorem toDiagram_comp {f g : Free S} {A B C : Ty S} (hf : f.Typing A B) (hg : g.Typing B C) :
-      ((f.comp g).toDiagram : Diagram S P) =
-        ⟨f.toDiagram.inside ++ g.toDiagram.inside, A, C⟩ := by
-    show Cat.Arrow.mk _ (f.toDiagram : Diagram S P).dom (g.toDiagram : Diagram S P).cod = _
-    rw [(toDiagram_typing hf).dom_eq, (toDiagram_typing hg).cod_eq]
+    variable {A B C D : Ty S}
+
+    /-- The diagram of a typed term is typed, by induction on the term. -/
+    protected def toDiagram (t : Hom S A B) : Diagram.Hom S P A B :=
+      ⟨t.val.toDiagram, by
+        induction t using Hom.induction with
+        | id A => exact .id A
+        | box b => exact (Diagram.Hom.box b).property
+        | @comp A B C f g ihf ihg =>
+          show Cat.Arrow.Typing (Cat.Arrow.mk (f.val.toDiagram.inside ++ g.val.toDiagram.inside)
+            f.val.toDiagram.dom g.val.toDiagram.cod) A C
+          rw [ihf.dom_eq, ihg.cod_eq]
+          exact ihf.self.append ihg.self
+        | tensor f g ihf ihg =>
+          show Cat.Arrow.Typing (Diagram.tensor f.val.toDiagram g.val.toDiagram) _ _
+          rw [Diagram.Hom.tensor_eq ⟨_, ihf⟩ ⟨_, ihg⟩]
+          exact (Diagram.Hom.tensor ⟨_, ihf⟩ ⟨_, ihg⟩).property⟩
+
+    @[simp] theorem toDiagram_val (t : Hom S A B) :
+        (t.toDiagram : Diagram.Hom S P A B).val = t.val.toDiagram := rfl
+
+    theorem toDiagram_id (A : Ty S) :
+        (Hom.id A).toDiagram = (Cat.Arrow.Hom.id A : Diagram.Hom S P A A) := rfl
+
+    theorem toDiagram_box (b : S.Box) :
+        (Hom.box b).toDiagram = (Diagram.Hom.box b : Diagram.Hom S P _ _) := rfl
+
+    theorem toDiagram_comp (f : Hom S A B) (g : Hom S B C) :
+        ((f.comp g).toDiagram : Diagram.Hom S P A C) = f.toDiagram.comp g.toDiagram :=
+      Cat.Arrow.Hom.ext rfl
+
+    theorem toDiagram_tensor (f : Hom S A B) (g : Hom S C D) :
+        ((f.tensor g).toDiagram : Diagram.Hom S P _ _) = f.toDiagram.tensor g.toDiagram :=
+      Subtype.ext (Diagram.Hom.tensor_eq f.toDiagram g.toDiagram)
+
+  end Hom
 
 end Free
 

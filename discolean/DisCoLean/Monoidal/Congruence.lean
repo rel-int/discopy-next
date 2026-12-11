@@ -80,174 +80,144 @@ instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S
 
 namespace Diagram
 
-  variable [Congruence S P]
+  variable [Congruence S P] {A B C D A' B' C' : Ty S}
 
   /-! ### Bifunctoriality
 
   Two diagrams side by side go in either order: by the interchange law for
-  two layers, then by induction on the typing of each diagram. -/
+  two layers, then by induction on each diagram. -/
 
   /-- The tensor of two layers is the left one then the right one. -/
-  theorem rel_tensor_left {l m : Layer S P} {A B C D : Ty S} (hl : ExtrinsicQuiver.Typing l A B)
-      (hm : ExtrinsicQuiver.Typing m C D) :
-      Cat.Arrow.Rel (⟨[l.tensor m], A * C, B * D⟩ : Diagram S P)
-        ⟨[l.whisker 1 C, m.whisker B 1], A * C, B * D⟩ := by
-    have ht : Cat.Arrow.Typing (⟨[l.tensor m], A * C, B * D⟩ : Diagram S P) (A * C) (B * D) :=
-      .cons (Layer.typing_tensor hl hm) (.id _)
-    have h : Cat.Arrow.Typing (⟨[l.whisker 1 C, m.whisker B 1], A * C, B * D⟩ : Diagram S P)
-        (A * C) (B * D) :=
-      .cons (Layer.typing_whisker_right hl C) (.cons (Layer.typing_whisker_left B hm) (.id _))
+  theorem rel_tensor_left (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
+      Cat.Arrow.Hom.box (l.tensor m) ≈
+        (Cat.Arrow.Hom.box (l.whisker_right C)).comp (Cat.Arrow.Hom.box (m.whisker_left B)) := by
+    obtain ⟨l, hl⟩ := l
+    obtain ⟨m, hm⟩ := m
+    have ht := (Cat.Arrow.Hom.box (Layer.Hom.tensor ⟨l, hl⟩ ⟨m, hm⟩)).property
+    have h := ((Cat.Arrow.Hom.box (Layer.Hom.whisker_right ⟨l, hl⟩ C)).comp
+      (Cat.Arrow.Hom.box (Layer.Hom.whisker_left B ⟨m, hm⟩))).property
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
-    exact .step (pre := []) (post := []) (Congruence.interchange (.left l m)) ht h
+    exact Cat.Arrow.Rel.step (pre := []) (post := []) (Congruence.interchange (.left l m)) ht h
 
   /-- The tensor of two layers is the right one then the left one. -/
-  theorem rel_tensor_right {l m : Layer S P} {A B C D : Ty S} (hl : ExtrinsicQuiver.Typing l A B)
-      (hm : ExtrinsicQuiver.Typing m C D) :
-      Cat.Arrow.Rel (⟨[l.tensor m], A * C, B * D⟩ : Diagram S P)
-        ⟨[m.whisker A 1, l.whisker 1 D], A * C, B * D⟩ := by
-    have ht : Cat.Arrow.Typing (⟨[l.tensor m], A * C, B * D⟩ : Diagram S P) (A * C) (B * D) :=
-      .cons (Layer.typing_tensor hl hm) (.id _)
-    have h : Cat.Arrow.Typing (⟨[m.whisker A 1, l.whisker 1 D], A * C, B * D⟩ : Diagram S P)
-        (A * C) (B * D) :=
-      .cons (Layer.typing_whisker_left A hm) (.cons (Layer.typing_whisker_right hl D) (.id _))
+  theorem rel_tensor_right (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
+      Cat.Arrow.Hom.box (l.tensor m) ≈
+        (Cat.Arrow.Hom.box (m.whisker_left A)).comp (Cat.Arrow.Hom.box (l.whisker_right D)) := by
+    obtain ⟨l, hl⟩ := l
+    obtain ⟨m, hm⟩ := m
+    have ht := (Cat.Arrow.Hom.box (Layer.Hom.tensor ⟨l, hl⟩ ⟨m, hm⟩)).property
+    have h := ((Cat.Arrow.Hom.box (Layer.Hom.whisker_left A ⟨m, hm⟩)).comp
+      (Cat.Arrow.Hom.box (Layer.Hom.whisker_right ⟨l, hl⟩ D))).property
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
-    exact .step (pre := []) (post := []) (Congruence.interchange (.right l m)) ht h
+    exact Cat.Arrow.Rel.step (pre := []) (post := []) (Congruence.interchange (.right l m)) ht h
 
   /-- Two layers side by side go in either order: the interchange law, twice. -/
-  theorem rel_interchange {l m : Layer S P} {A B C D : Ty S} (hl : ExtrinsicQuiver.Typing l A B)
-      (hm : ExtrinsicQuiver.Typing m C D) :
-      Cat.Arrow.Rel (⟨[l.whisker 1 C, m.whisker B 1], A * C, B * D⟩ : Diagram S P)
-        ⟨[m.whisker A 1, l.whisker 1 D], A * C, B * D⟩ :=
-    (rel_tensor_left hl hm).symm.trans (rel_tensor_right hl hm)
+  theorem rel_interchange (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
+      (Cat.Arrow.Hom.box (l.whisker_right C)).comp (Cat.Arrow.Hom.box (m.whisker_left B)) ≈
+        (Cat.Arrow.Hom.box (m.whisker_left A)).comp (Cat.Arrow.Hom.box (l.whisker_right D)) :=
+    Setoid.trans (Setoid.symm (rel_tensor_left l m)) (rel_tensor_right l m)
 
-  /-- A layer goes past a diagram beside it, by induction on the typing of
-  the diagram. -/
-  theorem rel_exchange_layer {l : Layer S P} {ms : List (Layer S P)} {A B C D : Ty S}
-      (hl : ExtrinsicQuiver.Typing l A B) (hm : Cat.Arrow.Typing ⟨ms, C, D⟩ C D) :
-      Cat.Arrow.Rel (⟨l.whisker 1 C :: ms.map (Layer.whisker B · 1), A * C, B * D⟩ : Diagram S P)
-        ⟨ms.map (Layer.whisker A · 1) ++ [l.whisker 1 D], A * C, B * D⟩ := by
-    induction ms generalizing C with
-    | nil => cases hm; exact .refl _
-    | cons m ms ih =>
-      cases hm with
-      | @cons _ _ _ N _ hm hms =>
-        have h1 := Cat.Arrow.Rel.context (.id (A * C))
-          (.cons (Layer.typing_whisker_right hl C) (.cons (Layer.typing_whisker_left B hm) (.id _)))
-          (typing_whisker_left B hms) (rel_interchange hl hm)
-        have h2 := Cat.Arrow.Rel.context
-          (.cons (Layer.typing_whisker_left A hm) (.id (A * N)))
-          (.cons (Layer.typing_whisker_right hl N) (typing_whisker_left B hms))
-          (.id (B * D)) (ih hms)
-        simp only [List.nil_append, List.append_nil, List.cons_append, List.map_cons] at h1 h2 ⊢
-        exact h1.trans h2
+  /-- A layer goes past a diagram beside it, by induction on the diagram. -/
+  theorem rel_exchange_layer (l : Layer.Hom S P A B) (g : Hom S P C D) :
+      (Cat.Arrow.Hom.box (l.whisker_right C)).comp (g.whisker_left B) ≈
+        (g.whisker_left A).comp (Cat.Arrow.Hom.box (l.whisker_right D)) := by
+    induction g using Cat.Arrow.Hom.induction with
+    | id X =>
+      exact equiv_of_eq (by
+        rw [Hom.whisker_left_id, Hom.whisker_left_id, Cat.Arrow.Hom.comp_id,
+          Cat.Arrow.Hom.id_comp])
+    | @cons C N D m g ih =>
+      have e : (Cat.Arrow.Hom.box (l.whisker_right C)).comp
+            (Hom.whisker_left B (Cat.Arrow.Hom.cons m g)) =
+          ((Cat.Arrow.Hom.box (l.whisker_right C)).comp
+            (Cat.Arrow.Hom.box (Layer.Hom.whisker_left B m))).comp (Hom.whisker_left B g) :=
+        Cat.Arrow.Hom.ext rfl
+      have e' : (Hom.whisker_left A (Cat.Arrow.Hom.cons m g)).comp
+            (Cat.Arrow.Hom.box (l.whisker_right D)) =
+          (Cat.Arrow.Hom.box (Layer.Hom.whisker_left A m)).comp
+            ((Hom.whisker_left A g).comp (Cat.Arrow.Hom.box (l.whisker_right D))) :=
+        Cat.Arrow.Hom.ext rfl
+      rw [e, e']
+      refine Setoid.trans (Cat.Arrow.Hom.comp_congr_left (rel_interchange l m) _) ?_
+      rw [Cat.Arrow.Hom.comp_assoc]
+      exact Cat.Arrow.Hom.comp_congr_right _ ih
 
-  /-- A diagram goes past a diagram beside it, by induction on its typing. -/
-  theorem rel_exchange {ls ms : List (Layer S P)} {A B C D : Ty S}
-      (hl : Cat.Arrow.Typing ⟨ls, A, B⟩ A B) (hm : Cat.Arrow.Typing ⟨ms, C, D⟩ C D) :
-      Cat.Arrow.Rel
-        (⟨ls.map (Layer.whisker 1 · C) ++ ms.map (Layer.whisker B · 1), A * C, B * D⟩ : Diagram S P)
-        ⟨ms.map (Layer.whisker A · 1) ++ ls.map (Layer.whisker 1 · D), A * C, B * D⟩ := by
-    induction ls generalizing A with
-    | nil =>
-      cases hl
-      simp only [List.map_nil, List.nil_append, List.append_nil]
-      exact .refl _
-    | cons l ls ih =>
-      cases hl with
-      | @cons _ _ _ M _ hl hls =>
-        have h1 := Cat.Arrow.Rel.context
-          (.cons (Layer.typing_whisker_right hl C) (.id (M * C)))
-          ((typing_whisker_right hls C).append (typing_whisker_left B hm))
-          (.id (B * D)) (ih hls)
-        have h2 := Cat.Arrow.Rel.context (.id (A * C))
-          (.cons (Layer.typing_whisker_right hl C) (typing_whisker_left M hm))
-          (typing_whisker_right hls D) (rel_exchange_layer hl hm)
-        simp only [List.nil_append, List.append_nil, List.cons_append, List.map_cons,
-          List.append_assoc] at h1 h2 ⊢
-        exact h1.trans h2
+  /-- A diagram goes past a diagram beside it, by induction on the first. -/
+  theorem rel_exchange (f : Hom S P A B) (g : Hom S P C D) :
+      (f.whisker_right C).comp (g.whisker_left B) ≈
+        (g.whisker_left A).comp (f.whisker_right D) := by
+    induction f using Cat.Arrow.Hom.induction with
+    | id X =>
+      exact equiv_of_eq (by
+        rw [Hom.whisker_right_id, Hom.whisker_right_id, Cat.Arrow.Hom.id_comp,
+          Cat.Arrow.Hom.comp_id])
+    | @cons A M B l f ih =>
+      have e : (Hom.whisker_right (Cat.Arrow.Hom.cons l f) C).comp (g.whisker_left B) =
+          (Cat.Arrow.Hom.box (Layer.Hom.whisker_right l C)).comp
+            ((Hom.whisker_right f C).comp (g.whisker_left B)) :=
+        Cat.Arrow.Hom.ext rfl
+      have e' : (g.whisker_left A).comp (Hom.whisker_right (Cat.Arrow.Hom.cons l f) D) =
+          ((g.whisker_left A).comp (Cat.Arrow.Hom.box (Layer.Hom.whisker_right l D))).comp
+            (Hom.whisker_right f D) :=
+        Cat.Arrow.Hom.ext (by simp)
+      rw [e, e']
+      refine Setoid.trans (Cat.Arrow.Hom.comp_congr_right _ ih) ?_
+      rw [← Cat.Arrow.Hom.comp_assoc]
+      exact Cat.Arrow.Hom.comp_congr_left (rel_exchange_layer l g) _
 
-  /-- The interchange law, on the layers of four diagrams. -/
-  theorem rel_tensor_comp {fs gs hs ks : List (Layer S P)} {A B C A' B' C' : Ty S}
-      (hf : Cat.Arrow.Typing ⟨fs, A, B⟩ A B) (hg : Cat.Arrow.Typing ⟨gs, B, C⟩ B C)
-      (hh : Cat.Arrow.Typing ⟨hs, A', B'⟩ A' B') (hk : Cat.Arrow.Typing ⟨ks, B', C'⟩ B' C') :
-      Cat.Arrow.Rel
-        (⟨(fs ++ gs).map (Layer.whisker 1 · A') ++ (hs ++ ks).map (Layer.whisker C · 1),
-          A * A', C * C'⟩ : Diagram S P)
-        ⟨(fs.map (Layer.whisker 1 · A') ++ hs.map (Layer.whisker B · 1)) ++
-          (gs.map (Layer.whisker 1 · B') ++ ks.map (Layer.whisker C · 1)), A * A', C * C'⟩ := by
-    have h := Cat.Arrow.Rel.context (typing_whisker_right hf A')
-      ((typing_whisker_right hg A').append (typing_whisker_left C hh))
-      (typing_whisker_left C hk) (rel_exchange hg hh)
-    simpa only [List.map_append, List.append_assoc] using h
+  namespace Hom
 
-  /-- The tensor is a congruence: a step whiskered is a step, by induction on
-  the relation. -/
-  theorem rel_tensor {f f' g g' : Diagram S P} {A B C D : Ty S} (hf : Cat.Arrow.Typing f A B)
-      (hf' : Cat.Arrow.Typing f' A B) (hg : Cat.Arrow.Typing g C D)
-      (hg' : Cat.Arrow.Typing g' C D) (h : Cat.Arrow.Rel f f') (h' : Cat.Arrow.Rel g g') :
-      Cat.Arrow.Rel (tensor f g) (tensor f' g') := by
-    have e := Cat.Arrow.Rel.map (· * C) (Layer.whisker 1 · C)
-      (fun hl => Layer.typing_whisker_right hl C) (fun s => Congruence.whisker 1 C s) h
-    have e' := Cat.Arrow.Rel.map (B * ·) (Layer.whisker B · 1)
-      (fun hl => Layer.typing_whisker_left B hl) (fun s => Congruence.whisker B 1 s) h'
-    rw [hf.dom_eq, hf.cod_eq, hf'.dom_eq, hf'.cod_eq] at e
-    rw [hg.dom_eq, hg.cod_eq, hg'.dom_eq, hg'.cod_eq] at e'
-    rw [tensor_eq hf hg, tensor_eq hf' hg']
-    exact (Cat.Arrow.Rel.comp_right (f := ⟨_, typing_whisker_right hf.self C⟩)
-        (f' := ⟨_, typing_whisker_right hf'.self C⟩) e ⟨_, typing_whisker_left B hg.self⟩).trans
-      (Cat.Arrow.Rel.comp_left ⟨_, typing_whisker_right hf'.self C⟩
-        (g := ⟨_, typing_whisker_left B hg.self⟩) (g' := ⟨_, typing_whisker_left B hg'.self⟩) e')
+    /-- Whiskering on the right is a congruence: a step whiskered is a step. -/
+    theorem whisker_right_congr {f f' : Hom S P A B} (h : f ≈ f') (Y : Ty S) :
+        f.whisker_right Y ≈ f'.whisker_right Y :=
+      Cat.Arrow.Rel.map (· * Y) (Layer.whisker 1 · Y) (fun hl => Layer.typing_whisker_right hl Y)
+        (fun s => Congruence.whisker 1 Y s) h
 
-  omit [Congruence S P] in
-  /-- The tensor is associative on the nose, as whiskering twice is
-  whiskering by the tensors. -/
-  theorem tensor_assoc {f g h : Diagram S P} {A B C D E F : Ty S} (hf : Cat.Arrow.Typing f A B)
-      (hg : Cat.Arrow.Typing g C D) (hh : Cat.Arrow.Typing h E F) :
-      tensor (tensor f g) h = tensor f (tensor g h) := by
-    rw [tensor_eq (Typing.tensor hf hg) hh, tensor_eq hf (Typing.tensor hg hh), tensor_eq hf hg,
-      tensor_eq hg hh]
-    simp [List.map_map, Function.comp_def, Layer.whisker_whisker, mul_assoc]
+    /-- Whiskering on the left is a congruence. -/
+    theorem whisker_left_congr (X : Ty S) {f f' : Hom S P A B} (h : f ≈ f') :
+        f.whisker_left X ≈ f'.whisker_left X :=
+      Cat.Arrow.Rel.map (X * ·) (Layer.whisker X · 1) (fun hl => Layer.typing_whisker_left X hl)
+        (fun s => Congruence.whisker X 1 s) h
+
+    /-- The tensor is a congruence, as whiskering and composition are. -/
+    theorem tensor_congr {f f' : Hom S P A B} {g g' : Hom S P C D} (h : f ≈ f') (h' : g ≈ g') :
+        f.tensor g ≈ f'.tensor g' :=
+      Setoid.trans (Cat.Arrow.Hom.comp_congr_left (whisker_right_congr h C) _)
+        (Cat.Arrow.Hom.comp_congr_right _ (whisker_left_congr B h'))
+
+    /-- The axiom `bifunctoriality`, i.e. the interchange law: the two
+    diagrams in the middle go past each other. -/
+    theorem tensor_comp (f : Hom S P A B) (g : Hom S P B C) (h : Hom S P A' B')
+        (k : Hom S P B' C') :
+        Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) := by
+      have e : Hom.tensor (f.comp g) (h.comp k) = (f.whisker_right A').comp
+          (((g.whisker_right A').comp (h.whisker_left C)).comp (k.whisker_left C)) :=
+        Cat.Arrow.Hom.ext (by simp)
+      have e' : (f.tensor h).comp (g.tensor k) = (f.whisker_right A').comp
+          (((h.whisker_left B).comp (g.whisker_right B')).comp (k.whisker_left C)) :=
+        Cat.Arrow.Hom.ext (by simp)
+      rw [e, e']
+      exact Cat.Arrow.Hom.comp_congr_right _ (Cat.Arrow.Hom.comp_congr_left (rel_exchange g h) _)
+
+  end Hom
 
   /-- The laws of `abc.MonoidalCategory` up to the steps of the level. Those of
   `abc.Category` are `Cat.Arrow.category`; `tensor_comp` is the interchange
   law, and the others hold on the nose. -/
   instance category : ExtrinsicMonoidalCategory (Ty S) (Diagram S P) where
     toExtrinsicCategory := Cat.Arrow.category
-    tensor f g := ⟨tensor f.val g.val, Typing.tensor f.property g.property⟩
-    tensor_congr {_ _ _ _ f f' g g'} hf hg :=
-      rel_tensor f.property f'.property g.property g'.property hf hg
-    tensor_id A B := Cat.Arrow.Rel.of_eq <| by
-      show (⟨[] ++ [], 1 * A * B, A * B * 1⟩ : Diagram S P) = ⟨[], A * B, A * B⟩
-      rw [List.append_nil, one_mul, mul_one]
-    tensor_comp f g h k := by
-      obtain ⟨⟨fs, _, _⟩, hf⟩ := f
-      obtain rfl := hf.dom_eq
-      obtain rfl := hf.cod_eq
-      obtain ⟨⟨gs, _, _⟩, hg⟩ := g
-      obtain rfl := hg.dom_eq
-      obtain rfl := hg.cod_eq
-      obtain ⟨⟨hs, _, _⟩, hh⟩ := h
-      obtain rfl := hh.dom_eq
-      obtain rfl := hh.cod_eq
-      obtain ⟨⟨ks, _, _⟩, hk⟩ := k
-      obtain rfl := hk.dom_eq
-      obtain rfl := hk.cod_eq
-      show Cat.Arrow.Rel (tensor ⟨fs ++ gs, _, _⟩ ⟨hs ++ ks, _, _⟩)
-        ⟨(tensor ⟨fs, _, _⟩ ⟨hs, _, _⟩).inside ++ (tensor ⟨gs, _, _⟩ ⟨ks, _, _⟩).inside,
-          (tensor ⟨fs, _, _⟩ ⟨hs, _, _⟩).dom, (tensor ⟨gs, _, _⟩ ⟨ks, _, _⟩).cod⟩
-      rw [tensor_eq (hf.append hg) (hh.append hk), tensor_eq hf hh, tensor_eq hg hk]
-      exact rel_tensor_comp hf hg hh hk
-    tensor_assoc f g h := Cat.Arrow.Rel.of_eq (tensor_assoc f.property g.property h.property)
-    one_tensor f := Cat.Arrow.Rel.of_eq <| by
-      obtain ⟨f, hf⟩ := f
-      show Cat.Arrow.mk ([] ++ (whisker 1 f 1).inside) (1 * 1 * f.dom) (whisker 1 f 1).cod = f
-      rw [whisker_one_one hf, List.nil_append, one_mul, one_mul]
-    tensor_one f := Cat.Arrow.Rel.of_eq <| by
-      obtain ⟨f, hf⟩ := f
-      show Cat.Arrow.mk ((whisker 1 f 1).inside ++ []) (whisker 1 f 1).dom (f.cod * 1 * 1) = f
-      rw [whisker_one_one hf, List.append_nil, mul_one, mul_one]
+    tensor := Hom.tensor
+    tensor_congr := Hom.tensor_congr
+    tensor_id A B := equiv_of_eq (Hom.tensor_id A B)
+    tensor_comp := Hom.tensor_comp
+    tensor_assoc f g h := Cat.Arrow.Rel.of_eq (Hom.tensor_assoc f g h)
+    one_tensor f := Cat.Arrow.Rel.of_eq (Hom.one_tensor f)
+    tensor_one f := Cat.Arrow.Rel.of_eq (Hom.tensor_one f)
+
+  @[simp] theorem tensor_def (f : Hom S P A B) (g : Hom S P C D) :
+      ExtrinsicMonoidalCategory.tensor f g = f.tensor g := rfl
 
 end Diagram
 

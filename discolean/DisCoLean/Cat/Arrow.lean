@@ -10,7 +10,10 @@ identity, the composition, the judgement and its checker are written once,
 for every level of the hierarchy.
 
 The data is raw: `Arrow.Typing` is what `Arrow.__init__` checks, an inductive
-judgement, and `Arrow.typing_iff` says the checker decides it.
+judgement, and `Arrow.typing_iff` says the checker decides it. The lemmas of
+this file are about the judgement itself. Everything stated with it is stated
+on `Arrow.Hom Box A B`, the arrows it types, with `Arrow.Hom.induction` for
+the induction on a typed arrow.
 -/
 
 namespace DisCoLean.Cat
@@ -151,6 +154,87 @@ namespace Arrow
       exact .cons h (.id _)
 
   end Typing
+
+  /-- A typed arrow: `testable.Hom`, on arrows. -/
+  abbrev Hom (Box : Type) {Ob : Type} [ExtrinsicQuiver Ob Box] (A B : Ob) : Type :=
+    Extrinsic.Hom (Arrow Box) A B
+
+  namespace Hom
+
+    variable {A B C D : Ob}
+
+    /-- `Arrow.id`, typed. -/
+    protected def id (X : Ob) : Hom Box X X := ⟨.id X, .id X⟩
+
+    /-- `Arrow.then`, typed: the arrows compose, since their types meet. -/
+    protected def comp (f : Hom Box A B) (g : Hom Box B C) : Hom Box A C :=
+      ⟨f.val.comp g.val (f.property.cod_eq.trans g.property.dom_eq.symm),
+        f.property.comp g.property _⟩
+
+    /-- A typed box, then a typed arrow. -/
+    protected def cons (b : Extrinsic.Hom Box A B) (f : Hom Box B C) : Hom Box A C :=
+      ⟨⟨b.val :: f.val.inside, A, C⟩, .cons b.property f.property.self⟩
+
+    /-- A typed box, as an arrow. -/
+    protected def box (b : Extrinsic.Hom Box A B) : Hom Box A B := Hom.cons b (Hom.id B)
+
+    /-- A map of boxes that keeps their typing, along a map of objects. -/
+    protected def map {Ob' Box' : Type} [ExtrinsicQuiver Ob' Box'] (F : Ob → Ob') (w : Box → Box')
+        (hw : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (w b) (F U) (F V))
+        (f : Hom Box A B) : Hom Box' (F A) (F B) :=
+      ⟨⟨f.val.inside.map w, F A, F B⟩, Typing.map F w hw f.property.self⟩
+
+    @[simp] theorem id_val (X : Ob) : (Hom.id X : Hom Box X X).val = ⟨[], X, X⟩ := rfl
+
+    @[simp] theorem cons_val (b : Extrinsic.Hom Box A B) (f : Hom Box B C) :
+        (Hom.cons b f).val = ⟨b.val :: f.val.inside, A, C⟩ := rfl
+
+    @[simp] theorem box_val (b : Extrinsic.Hom Box A B) : (Hom.box b).val = ⟨[b.val], A, B⟩ := rfl
+
+    @[simp] theorem map_val {Ob' Box' : Type} [ExtrinsicQuiver Ob' Box'] (F : Ob → Ob')
+        (w : Box → Box')
+        (hw : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (w b) (F U) (F V))
+        (f : Hom Box A B) : (f.map F w hw).val = ⟨f.val.inside.map w, F A, F B⟩ := rfl
+
+    /-- A typed arrow is its boxes between its types. -/
+    theorem val_eq (f : Hom Box A B) : f.val = ⟨f.val.inside, A, B⟩ := f.property.eq_mk
+
+    @[simp] theorem comp_val (f : Hom Box A B) (g : Hom Box B C) :
+        (f.comp g).val = ⟨f.val.inside ++ g.val.inside, A, C⟩ := (f.comp g).val_eq
+
+    /-- Typed arrows of the same type with the same boxes are equal. -/
+    theorem ext {f g : Hom Box A B} (h : f.val.inside = g.val.inside) : f = g :=
+      Subtype.ext (by rw [f.val_eq, g.val_eq, h])
+
+    theorem id_comp (f : Hom Box A B) : (Hom.id A).comp f = f := ext rfl
+
+    theorem comp_id (f : Hom Box A B) : f.comp (Hom.id B) = f := ext (List.append_nil _)
+
+    theorem comp_assoc (f : Hom Box A B) (g : Hom Box B C) (h : Hom Box C D) :
+        (f.comp g).comp h = f.comp (g.comp h) := ext (List.append_assoc _ _ _)
+
+    theorem cons_comp (b : Extrinsic.Hom Box A B) (f : Hom Box B C) (g : Hom Box C D) :
+        (Hom.cons b f).comp g = Hom.cons b (f.comp g) := ext rfl
+
+    theorem cons_eq (b : Extrinsic.Hom Box A B) (f : Hom Box B C) :
+        Hom.cons b f = (Hom.box b).comp f := ext rfl
+
+    /-- **Induction on a typed arrow**: the identity, and a typed box then a
+    typed arrow. The induction on its typing, with the typing bundled. -/
+    @[elab_as_elim]
+    theorem induction {motive : ∀ {A B : Ob}, Hom Box A B → Prop}
+        (id : ∀ X : Ob, motive (Hom.id X))
+        (cons : ∀ {A B C : Ob} (b : Extrinsic.Hom Box A B) (f : Hom Box B C),
+          motive f → motive (Hom.cons b f))
+        {A B : Ob} (f : Hom Box A B) : motive f := by
+      obtain ⟨f, hf⟩ := f
+      induction hf with
+      | id X => exact id X
+      | cons hb hbs ih => exact cons ⟨_, hb⟩ ⟨_, hbs⟩ ih
+
+  end Hom
 
   section check
 

@@ -57,6 +57,13 @@ independent of DisCoPy, written for Mathlib and proved with no `sorry`:
   and `Functor.map` is `Functor.__call__` on a typed term, with `map_id`,
   `map_box`, `map_comp` and `map_tensor`: the recursion `Functor.apply` on raw
   terms is stated nowhere else;
+- `Cat.Arrow.Hom`, `Layer.Hom` and `Diagram.Hom` are the typed arrows, layers
+  and diagrams, with their operations (`comp`, `cons`, `whisker`, `tensor`)
+  and `Cat.Arrow.Hom.induction`, the identity and a typed box then a typed
+  arrow. A lemma takes no typing beside a raw arrow: what mentions `Typing` is
+  the judgement itself, i.e. its definition, its inversion lemmas, its
+  checker, the constructors of a relation on raw arrows and the proof that an
+  operation keeps it, which is the property of the `Hom` it returns;
 - `Extrinsic.Cat Ar` is the `Category` of Mathlib that the raw arrows present,
   a `MonoidalCategory` when they tensor: the one place a quotient appears;
 - an `ExtrinsicFunctor` presents a functor, and one with an `Inverse` up to
@@ -118,23 +125,25 @@ of them but `Normalisation.lean` have no `sorry`.
   concatenation of words (`normalise_append_congr`), and the laws of
   `Layer.whisker` and `Layer.tensor` are equations of words up to it, e.g.
   `whisker_whisker` and `whisker_tensor`.
-- `Diagram.lean`: a typed diagram keeps its layers when it is whiskered
-  (`whisker_eq`), so whiskering and the tensor are maps of typed layers.
+- `Diagram.lean`: `Diagram.Hom`, the typed diagrams, whose whiskering and
+  tensor are maps of typed layers. `Diagram.whisker` and `Diagram.tensor`, the
+  programs on raw diagrams, agree with them on typed ones (`Hom.whisker_eq`,
+  `Hom.tensor_eq`): a typed diagram keeps its layers when it is whiskered.
 - `Congruence.lean`: `Diagram.category`, the laws of `abc.MonoidalCategory` up
   to the steps of a level, for any plumbing. The tensor is associative and
   unital on the nose; it is a congruence since a step whiskered is a step, by
   induction on the relation; and bifunctoriality is `rel_exchange`, a diagram
-  going past a diagram beside it, by induction on the typing of each from the
+  going past a diagram beside it, by induction on each typed diagram from the
   interchange of two layers.
 - `Coherence.lean`: `Monoidal.free`, evaluation is an equivalence of
   categories from the free monoidal category to diagrams up to interchange.
-  Its three proofs are inductions on a judgement: on the relation of diagrams,
-  an interchange read back being an instance of bifunctoriality
-  (`Diagram.quote_congr`); on the typing of a term, reading back sending the
-  composition and the tensor of diagrams to those of terms
-  (`quote_eval`); and on the typing of a diagram, a layer read back as the
-  tensor of its components evaluating to itself, a type at a time on the nose
-  and a box at a time by interchange (`eval_quote`).
+  Its three proofs are inductions that stay in typed terms and diagrams: on
+  the relation of diagrams, an interchange read back being an instance of
+  bifunctoriality (`Diagram.Hom.quote_congr`); on a typed term, reading back
+  sending the composition and the tensor of diagrams to those of terms
+  (`quote_eval`); and on a typed diagram, a layer read back as the tensor of
+  its components evaluating to itself, a type at a time on the nose and a box
+  at a time by interchange (`eval_quote`).
 
 The plumbing of a level is a monoid over the monoid of types with one law
 beyond those of a strict monoidal category: plumbing that tensors into a type

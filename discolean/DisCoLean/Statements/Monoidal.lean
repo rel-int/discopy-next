@@ -329,24 +329,20 @@ theorem interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
 
 /-- The tensor of typed diagrams is associative on the nose.
 Rules out: a whiskering that does not normalise its layers. -/
-theorem tensor_assoc [DecidableEq S.Ob] {f g h : Diagram S (Ty S)} {A B C D E F : Ty S}
-    (hf : Cat.Arrow.Typing f A B) (hg : Cat.Arrow.Typing g C D) (hh : Cat.Arrow.Typing h E F) :
-    (f.tensor g).tensor h = f.tensor (g.tensor h) :=
-  Diagram.tensor_assoc hf hg hh
+theorem tensor_assoc [DecidableEq S.Ob] {A B C D E F : Ty S} (f : Diagram.Hom S (Ty S) A B)
+    (g : Diagram.Hom S (Ty S) C D) (h : Diagram.Hom S (Ty S) E F) :
+    ((f.tensor g).tensor h).val = (f.tensor (g.tensor h)).val :=
+  Diagram.Hom.tensor_assoc f g h
 
 /-- Bifunctoriality: up to interchange, the tensor of two composites is the
 composite of the tensors.
 Rules out: a relation on diagrams that misses the interchange of two boxes
 side by side. -/
 theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
-    (f : Hom (Diagram S (Ty S)) A B) (g : Hom (Diagram S (Ty S)) B C)
-    (h : Hom (Diagram S (Ty S)) A' B') (k : Hom (Diagram S (Ty S)) B' C') :
-    Cat.Arrow.Rel
-      (ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.comp f g)
-        (ExtrinsicCategory.comp h k)).val
-      (ExtrinsicCategory.comp (ExtrinsicMonoidalCategory.tensor f h)
-        (ExtrinsicMonoidalCategory.tensor g k)).val :=
-  ExtrinsicMonoidalCategory.tensor_comp f g h k
+    (f : Diagram.Hom S (Ty S) A B) (g : Diagram.Hom S (Ty S) B C)
+    (h : Diagram.Hom S (Ty S) A' B') (k : Diagram.Hom S (Ty S) B' C') :
+    Diagram.Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) :=
+  Diagram.Hom.tensor_comp f g h k
 
 /-- **Coherence of `discopy.monoidal`**: evaluating a term as a diagram is an
 equivalence of categories, from the free monoidal category to diagrams up to
