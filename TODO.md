@@ -8,7 +8,7 @@
 
 - [x] symmetric.Slide: boxes without outputs (cups) and Slide.at up as well as down
 - [ ] Diagram.gather: interchanges that bring a convex set of boxes into one block (BGKSZ convexity), refusing the others
-- [WIP] @T-32d3007d-2026-12-11 08:57 Net.gather: an active pair, its principal wire pulled taut by interchanges, slides and unsnakes, with no relayout
+- [x] Net.gather: an active pair, its principal wire pulled taut by interchanges, slides and unsnakes, with no relayout
 - [ ] Substitution: one block rewritten in place, L shrinking to a point and R growing from it
 - [ ] Rewriter.to_rewrite and Net.reduction play every interaction continuously, replacing the relayout of Interaction.around (#1081)
 - [ ] DPO: a match of Hypergraph.rewrite on a symmetric diagram rewritten in place
