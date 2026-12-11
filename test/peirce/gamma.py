@@ -34,7 +34,7 @@ def test_kripke_semantics():
         acc = rng.random((worlds, agents, worlds)) < .5
         nec = rng.random((worlds, worlds)) < .5
         M = Model(ob={"W": worlds, "A": agents, "x": n}, ar={
-            "R": r, "Bel": acc, "Nec": nec})
+            "R": r, "Believe": acc, "Necessary": nec})
         box = np.array([[[(~acc[w, k] | r[:, i, j]).all()
                           for i, j in product(range(n), repeat=2)]
                          for k in range(agents)] for w in range(worlds)])
@@ -43,19 +43,19 @@ def test_kripke_semantics():
         diamond = np.array([[(nec[w] & r[:, i, j]).any() for i, j in product(
             range(n), repeat=2)] for w in range(worlds)])
         converse = box.reshape(worlds, agents, n, n).transpose(0, 3, 1, 2)
-        for d, expected in ((Bel(R), box), (~Bel(R), ~box),
-                            (Bel(R).negative(), ~box), (Nec(R), nec_box),
-                            (Pos(R), diamond)):
+        for d, expected in ((Believe(R), box), (~Believe(R), ~box),
+                            (Believe(R).negative(), ~box), (Necessary(R), nec_box),
+                            (Possible(R), diamond)):
             assert (M(d).array.reshape(worlds, -1)
                     == expected.reshape(worlds, -1)).all(), d
-        assert (M(Bel(R)[::-1]).array.reshape(worlds, n, agents, n)
+        assert (M(Believe(R)[::-1]).array.reshape(worlds, n, agents, n)
                 == converse).all()
-        assert (M(Bel(R).r).array.reshape(worlds, n, n, agents)
+        assert (M(Believe(R).r).array.reshape(worlds, n, n, agents)
                 == box.reshape(worlds, agents, n, n).transpose(0, 3, 2, 1)
                 ).all()
         assert (M(R.r).array.reshape(worlds, n, n)
                 == r.transpose(0, 2, 1)).all()
-        assert (M(Bel(R).r.l).array == M(Bel(R)).array).all()
+        assert (M(Believe(R).r.l).array == M(Believe(R)).array).all()
 
 
 def test_agents_are_lines_of_identity():
@@ -65,11 +65,11 @@ def test_agents_are_lines_of_identity():
     first = Box("first", Ty(), A)
     M = Model(ob={"W": 2, "A": 2}, ar={
         "p": [0, 1], "first": [[1, 0], [1, 0]],
-        "Bel": [[[0, 1], [1, 1]], [[0, 1], [1, 1]]]})
-    for d, expected in ((first >> Bel(p), [1, 1]),
-                        (Spider(0, 1, A) >> Bel(p), [1, 1]),
-                        (~(Spider(0, 1, A) >> ~Bel(p)), [0, 0]),
-                        (Spider(0, 1, A) >> ~Bel(p), [1, 1])):
+        "Believe": [[[0, 1], [1, 1]], [[0, 1], [1, 1]]]})
+    for d, expected in ((first >> Believe(p), [1, 1]),
+                        (Spider(0, 1, A) >> Believe(p), [1, 1]),
+                        (~(Spider(0, 1, A) >> ~Believe(p)), [0, 0]),
+                        (Spider(0, 1, A) >> ~Believe(p), [1, 1])):
         assert M(d).array.astype(int).tolist() == expected, d
 
 
@@ -78,58 +78,58 @@ def test_line_of_identity_into_a_bubble():
     # some x, de dicto: the line of identity starts outside or inside.
     j = Box("j", Ty(), A)
     loop = Spider(1, 2, x) >> R @ x >> Spider(2, 0, x)
-    de_re = j @ Spider(0, 1, x) >> Bel(loop)
-    de_dicto = j >> Bel(Spider(0, 1, x) >> loop)
+    de_re = j @ Spider(0, 1, x) >> Believe(loop)
+    de_dicto = j >> Believe(Spider(0, 1, x) >> loop)
     M = Model(ob={"W": 2, "A": 1, "x": 2}, ar={
         "j": [[1], [1]], "R": [[[1, 0], [0, 0]], [[0, 0], [0, 1]]],
-        "Bel": [[[1, 1]], [[1, 1]]]})
+        "Believe": [[[1, 1]], [[1, 1]]]})
     assert M(de_re).array.astype(int).tolist() == [0, 0]
     assert M(de_dicto).array.astype(int).tolist() == [1, 1]
 
 
 def test_modality():
-    assert Bel(R) != Des(R) and Pos(R) != Nec(R) and Pos(R).name == "Pos"
-    assert Bel(R).dom == A @ x and Nec(R).dom == x
-    assert Bel(R, agent=x).agent == x != Bel(R).agent
-    assert Pos(R).access(beta.Ty("W")) == Nec(R).access(beta.Ty("W"))
-    for d in (Bel(R), Des(R, agent=x), Nec(R), Pos(R)):
+    assert Believe(R) != Desire(R) and Possible(R) != Necessary(R) and Possible(R).name == "Possible"
+    assert Believe(R).dom == A @ x and Necessary(R).dom == x
+    assert Believe(R, agent=x).agent == x != Believe(R).agent
+    assert Possible(R).access(beta.Ty("W")) == Necessary(R).access(beta.Ty("W"))
+    for d in (Believe(R), Desire(R, agent=x), Necessary(R), Possible(R)):
         assert d.negative().colour == black == d.negative().arg.colour
         assert d.negative().negative() == d
         assert d.dagger().dagger() == d and d.dagger().agent == d.agent
         assert d.up_to() != R.up_to()
     with raises(ValueError):
-        Bel(R, method="frame")
+        Believe(R, method="frame")
     with raises(AxiomError):
-        Nec(R, dom=Ty(beta.Wire("x", dom=black)))
+        Necessary(R, dom=Ty(beta.Wire("x", dom=black)))
 
 
 def test_laws_fail_off_their_frames():
     def model(**ar):
         return Model(ob={"W": 3, "A": 1, "x": 1}, ar={
-            "a": [0, 1, 0], "b": [1, 1, 1], "Nec": np.eye(3),
+            "a": [0, 1, 0], "b": [1, 1, 1], "Necessary": np.eye(3),
             **{key: np.array(value, dtype=bool).reshape(3, 1, 3)
                for key, value in ar.items()}})
     chain = [[0, 1, 0], [0, 0, 1], [0, 0, 1]]
     assert not Model.belief_positive_introspection(model(
-        Bel=chain, Des=chain))
+        Believe=chain, Desire=chain))
     fork = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
     assert not Model.belief_negative_introspection(model(
-        Bel=fork, Des=fork))
+        Believe=fork, Desire=fork))
     blind = [[0, 0, 0], [0, 1, 0], [0, 0, 1]]
-    assert not Model.desire_consistency(model(Bel=np.eye(3), Des=blind))
+    assert not Model.desire_consistency(model(Believe=np.eye(3), Desire=blind))
 
 
 def test_desire_belief_possibility_frame():
     """
-    On two worlds and two agents, a frame validates ``Des(P) ⊸ Bel(Pos(P))``
+    On two worlds and two agents, a frame validates ``Desire(P) ⊸ Believe(Possible(P))``
     for every proposition ``P`` at each agent exactly when ``R_B ⊆ R_D ;
     R^op`` at that agent. The four propositions are the elements of a wire
     ``x``, each a valuation; the second agent believes and wants every world,
-    valid on a serial ``Nec``, so that each agent is checked on its own.
+    valid on a serial ``Necessary``, so that each agent is checked on its own.
     """
     P = Box("P", x, Ty())
     valuations = np.array(list(product((0, 1), repeat=2)), dtype=bool).T
-    left, right = Des(P).to_beta(), Bel(Pos(P)).to_beta()
+    left, right = Desire(P).to_beta(), Believe(Possible(P)).to_beta()
     validated = refuted = 0
     for B, D, N in product(
             filter(is_kd45, relations(2)),
@@ -139,8 +139,8 @@ def test_desire_belief_possibility_frame():
             continue
         inclusion = (B <= (D.astype(int) @ N.T.astype(int) > 0)).all()
         full = np.ones((2, 2), dtype=bool)
-        ar = {"Bel": np.stack([B, full], 1), "Des": np.stack([D, full], 1),
-              "Nec": N, "P": valuations}
+        ar = {"Believe": np.stack([B, full], 1), "Desire": np.stack([D, full], 1),
+              "Necessary": N, "P": valuations}
         assert bool(Model(ob={"W": 2, "A": 2}, ar=ar).believes_possible())\
             == inclusion
         M = beta.Model(ob={"W": 2, "A": 2, "x": 4}, ar=ar)
@@ -153,15 +153,15 @@ def test_desire_belief_possibility_frame():
 
 @given(Model.strategy())
 def test_strategy_draws_frames(M):
-    B, D = np.array(M.ar["Bel"]), np.array(M.ar["Des"])
+    B, D = np.array(M.ar["Believe"]), np.array(M.ar["Desire"])
     assert all(is_kd45(B[:, k]) for k in range(M.ob["A"]))
     assert D.any(axis=2).all() and np.array(M.ar["Should"]).any(axis=2).all()
     assert M.believes_possible()
 
 
-def test_told_is_its_definition_and_no_box():
+def test_tell_is_its_definition_and_no_box():
     """
-    ``Told(R)`` from speaker, hearer and ``x`` to ``x`` holds exactly when
+    ``Tell(R)`` from speaker, hearer and ``x`` to ``x`` holds exactly when
     the speaker is truthful iff ``R`` holds, whatever the hearer: so a liar
     tells the full relation false, which no box modality does.
     """
@@ -174,10 +174,27 @@ def test_told_is_its_definition_and_no_box():
         expected = np.array([[[t[s] == r[i, j] for i, j in product(
             range(n), repeat=2)] for _ in range(agents)]
             for s in range(agents)])
-        assert (M(Told(R)).array.reshape(agents, agents, -1)
+        assert (M(Tell(R)).array.reshape(agents, agents, -1)
                 == expected).all()
-        top = M(Told(Diagram.blank(x, x))).array.reshape(agents, -1)
+        top = M(Tell(Diagram.blank(x, x))).array.reshape(agents, -1)
         assert (top.all(axis=1) == t).all()
+        assert (M(~Tell(R)).array == ~M(Tell(R)).array).all()
+
+
+def test_tell_twice_cancels_out():
+    """
+    A speaker telling what it tells cancels out, as a double cut does: a
+    consequence of the veracity laws, checked here rather than in the
+    property matrix, whose largest models make it take minutes.
+    """
+    twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
+        >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
+    rng = np.random.default_rng(0)
+    for worlds, agents in product((1, 2), (1, 2)):
+        r = rng.random((worlds, 2, 2)) < .5
+        t = rng.random((worlds, agents)) < .5
+        M = Model(ob={"W": worlds, "A": agents, "x": 2}, ar={"a": r, "T": t})
+        assert M(twice >> Tell(Tell(a))) == M(content)
 
 
 def test_trust_off_its_frame():
@@ -189,9 +206,9 @@ def test_trust_off_its_frame():
     """
     for trust in (1, 0):
         ar = {"a": [[[1]], [[0]]], "Trusted": np.full((2, 2, 2), trust),
-              **dict.fromkeys(("Bel", "Des", "Should"), np.ones((2, 2, 2))),
-              "Nec": np.ones((2, 2)),
-              **dict.fromkeys(("Told", "Request"), np.tile(
+              **dict.fromkeys(("Believe", "Desire", "Should"), np.ones((2, 2, 2))),
+              "Necessary": np.ones((2, 2)),
+              **dict.fromkeys(("Tell", "Request"), np.tile(
                   np.array([1, 0], bool), (2, 2, 2, 1)))}
         ob = {"W": 2, "A": 2, "x": 1}
         assert bool(EventModel.trusted_telling(EventModel(ob, ar)))\
@@ -200,20 +217,20 @@ def test_trust_off_its_frame():
         assert Model.trusted_request(Model(ob, frame(ar)))
 
 
-def test_asks_is_its_two_answers():
+def test_ask_is_its_two_answers():
     """
-    The two answers to ``Asks(p)`` go from the asker and the askee, as the
-    question does, and the guards' reading of :class:`Told` takes exactly
+    The two answers to ``Ask(p)`` go from the asker and the askee, as the
+    question does, and the guards' reading of :class:`Tell` takes exactly
     one of them, while two events can both be told.
     """
     p = Box("p", Ty(), Ty())
-    yes, no = Asks(p).alternatives()
-    assert yes.dom == no.dom == Asks(p).dom == A @ A
+    yes, no = Ask(p).alternatives()
+    assert yes.dom == no.dom == Ask(p).dom == A @ A
     for t, v in product((0, 1), repeat=2):
         M = Model(ob={"W": 1, "A": 2}, ar={"p": [v], "T": [[t, 1 - t]]})
         assert (M(yes).array ^ M(no).array).all()
     M = EventModel(ob={"W": 1, "A": 2}, ar={
-        "p": [1], "Told": np.zeros((1, 2, 2, 1), bool)})
+        "p": [1], "Tell": np.zeros((1, 2, 2, 1), bool)})
     assert M(yes).array.all() and M(no).array.all()
     with raises(AxiomError):
-        Asks(p).to_beta()
+        Ask(p).to_beta()

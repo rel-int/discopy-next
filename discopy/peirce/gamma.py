@@ -1,20 +1,20 @@
 """
 Peirce's gamma graphs: the beta graphs of :mod:`~discopy.peirce.beta` with
-bubbles for belief :class:`Bel`, desire :class:`Des`, necessity :class:`Nec`
-and possibility :class:`Pos`. As a :class:`~discopy.peirce.alpha.Cut` is the
+the bubbles :class:`Believe`, :class:`Desire`, :class:`Necessary` and
+:class:`Possible`. As a :class:`~discopy.peirce.alpha.Cut` is the
 complement, a map from each homset ``Hom(x, y)`` to itself, so is a
-modality, but for the agent of a belief or a desire: ``Bel(d)`` goes from
+modality, but for the agent of a belief or a desire: ``Believe(d)`` goes from
 ``A @ x`` to ``y``, an extra input wire of the type :data:`A` of agents, so
 that the agent is a line of identity like any other, which can be named,
-shared, quantified and cut. ``John >> Bel(d)`` is "John believes ``d``",
-``~(Spider(0, 1, A) >> ~Bel(d))`` is "everyone believes ``d``" and
-``Spider(0, 1, A) >> Des(d)`` is "someone wants ``d``".
+shared, quantified and cut. ``John >> Believe(d)`` is "John believes ``d``",
+``~(Spider(0, 1, A) >> ~Believe(d))`` is "everyone believes ``d``" and
+``Spider(0, 1, A) >> Desire(d)`` is "someone wants ``d``".
 
 A :class:`Model` reads a diagram in Rel over a set of worlds, by Kripke
 semantics: its :meth:`Diagram.to_beta` threads a line of identity for the
-current world through every box, and sends ``Bel(d)`` to the beta diagram
-``~(Bel @ x >> ~d)`` that holds at a world and an agent when ``d`` holds at
-every world the box ``Bel`` from ``W @ A`` to ``W``, the beliefs of each
+current world through every box, and sends ``Believe(d)`` to the beta diagram
+``~(Believe @ x >> ~d)`` that holds at a world and an agent when ``d`` holds at
+every world the box ``Believe`` from ``W @ A`` to ``W``, the beliefs of each
 agent, reaches from them. Cuts and lines of identity are then those of beta,
 see :class:`beta.Model <discopy.peirce.beta.Model>`. Belief obeys the laws of
 KD45 and desire those of KD for each agent, each a law of :class:`Model`.
@@ -30,15 +30,15 @@ Summary
     Diagram
     Box
     Modality
-    Bel
-    Des
-    Nec
-    Pos
-    Told
+    Believe
+    Desire
+    Necessary
+    Possible
+    Tell
     Should
     May
     Request
-    Asks
+    Ask
     Functor
     Model
     EventModel
@@ -53,15 +53,15 @@ does, whose beliefs see the first world, and someone wants it, John:
 
 >>> rain = Box("rain", Ty(), Ty())
 >>> John, Mary = Box("John", Ty(), A), Box("Mary", Ty(), A)
->>> john, mary = John >> Bel(rain), Mary >> Des(rain)
->>> everyone = ~(Spider(0, 1, A) >> ~Bel(rain))
->>> someone = Spider(0, 1, A) >> Des(rain)
->>> print(Bel(rain), "|", everyone)
-Bel(rain) | ~(Spider(0, 1, A) >> ~Bel(rain))
+>>> john, mary = John >> Believe(rain), Mary >> Desire(rain)
+>>> everyone = ~(Spider(0, 1, A) >> ~Believe(rain))
+>>> someone = Spider(0, 1, A) >> Desire(rain)
+>>> print(Believe(rain), "|", everyone)
+Believe(rain) | ~(Spider(0, 1, A) >> ~Believe(rain))
 >>> M = Model(ob={"W": 2, "A": 2}, ar={
 ...     "rain": [0, 1], "John": [[1, 0], [1, 0]], "Mary": [[0, 1], [0, 1]],
-...     "Bel": [[[0, 1], [1, 0]], [[0, 1], [1, 0]]],
-...     "Des": [[[0, 1], [1, 0]], [[0, 1], [1, 0]]]})
+...     "Believe": [[[0, 1], [1, 0]], [[0, 1], [1, 0]]],
+...     "Desire": [[[0, 1], [1, 0]], [[0, 1], [1, 0]]]})
 >>> for d in (rain, john, mary, everyone, someone):
 ...     print(M(d).array.astype(int).tolist())
 [0, 1]
@@ -77,8 +77,8 @@ Bel(rain) | ~(Spider(0, 1, A) >> ~Bel(rain))
 The bubble of each modality is the box of its accessibility relation in the
 beta diagram of a gamma diagram, on the wire ``W`` of the worlds:
 
->>> print(Bel(rain).to_beta())
-~(Bel >> ~rain)
+>>> print(Believe(rain).to_beta())
+~(Believe >> ~rain)
 
 John wants to find a unicorn
 ----------------------------
@@ -96,8 +96,8 @@ the line starts outside and crosses into it:
 >>> John = Box("John", Ty(), e) >> Spider(1, 2, e)
 >>> unicorn, find = Box("unicorn", e, Ty()), Box("find", e @ e, Ty())
 >>> some = Spider(0, 1, e) >> Spider(1, 2, e)
->>> de_dicto = John >> Des(e @ some >> find @ unicorn, agent=e)
->>> de_re = John @ some >> e @ e @ e @ unicorn >> Des(find, agent=e)
+>>> de_dicto = John >> Desire(e @ some >> find @ unicorn, agent=e)
+>>> de_re = John @ some >> e @ e @ e @ unicorn >> Desire(find, agent=e)
 
 In a model of one individual where John wants only the second world, a
 unicorn there that he finds and none in the first, John wants to find a
@@ -105,7 +105,7 @@ unicorn de dicto at the first world, and not de re:
 
 >>> M = Model(ob={"W": 2, "e": 1}, ar={
 ...     "John": [[1], [1]], "unicorn": [[0], [1]], "find": [[0], [1]],
-...     "Des": [[[0, 1]], [[0, 1]]]})
+...     "Desire": [[[0, 1]], [[0, 1]]]})
 >>> M(de_dicto).array.astype(int).tolist()
 [1, 1]
 >>> M(de_re).array.astype(int).tolist()
@@ -126,36 +126,37 @@ the unicorn outside the quantifier of the worlds and the de dicto one inside:
 
 >>> print(de_re.to_beta().to_formula())
 W(lambda x0: e.exists(lambda x1: e.exists(lambda x2: John(x0, x1) & \
-unicorn(x0, x2) & ~W.exists(lambda x3: Des(x0, x1, x3) & ~find(x3, x1, \
+unicorn(x0, x2) & ~W.exists(lambda x3: Desire(x0, x1, x3) & ~find(x3, x1, \
 x2)))))
 >>> print(de_dicto.to_beta().to_formula())
-W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: Des(x0, \
-x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, x3)))))
+W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: \
+Desire(x0, x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, \
+x3)))))
 
 The two doors and the two guards
 --------------------------------
 Of two doors, one leads to freedom, and of two guards, one always lies and
-the other always tells the truth. :class:`Told` is what a guard answers: its
+the other always tells the truth. :class:`Tell` is what a guard answers: its
 bubble is no cut for a truthful speaker and a cut for a liar. You ask either
 guard ``g`` which door the other guard ``g'`` would say leads to freedom, the
 other guard being the relation ``≠`` on guards, a cut around their line of
 identity, and a door ``d`` is the answer when
-``Told(g, you, Told(g', you, Free(d)))`` holds:
+``Tell(g, you, Tell(g', you, Free(d)))`` holds:
 
 >>> G, Y, D = Ty("G"), Ty("Y"), Ty("D")
 >>> free, you = Box("Free", D, Ty()), Box("you", Ty(), Y)
 >>> other = Spider(1, 2, G) >> G @ ~Id(G)
 >>> wiring = other @ (you >> Spider(1, 2, Y)) @ D\\
 ...     >> Diagram.permutation([0, 2, 1, 3, 4], G @ G @ Y @ Y @ D)
->>> inner = Told(free, agent=G @ Y)
->>> question = wiring >> Told(inner, agent=G @ Y)
+>>> inner = Tell(free, agent=G @ Y)
+>>> question = wiring >> Tell(inner, agent=G @ Y)
 >>> question.draw(doctest="docs/_static/peirce/two-guards.svg")
 
 .. image:: /_static/peirce/two-guards.svg
     :align: center
 
 Whichever guard is the liar, whichever guard you ask and whichever door is
-free, the answer is the other door: ``Told(g, you, Told(g', you, Free(d)))``
+free, the answer is the other door: ``Tell(g, you, Tell(g', you, Free(d)))``
 holds exactly when ``Free(d)`` does not, at every guard ``g``:
 
 >>> from itertools import product
@@ -166,7 +167,7 @@ holds exactly when ``Free(d)`` does not, at every guard ``g``:
 ...     answers = M(question).array.reshape(2, 2)
 ...     assert (answers == [[d != door for d in range(2)]] * 2).all()
 
-The proof is by cases, each a guard resolved, see :meth:`Told.resolve`. On
+The proof is by cases, each a guard resolved, see :meth:`Tell.resolve`. On
 the path of the question, the truthful guard's bubble is no cut and the
 liar's is a cut, so exactly one cut is left whichever order they come in,
 the cut of ``Free``. The lines of the inner guard and the hearer are left
@@ -174,8 +175,8 @@ loose, outside the cut when you ask the truthful guard and inside when you
 ask the liar, which holds the same at every world: a loose line from the
 boundary is the same inside a cut as out.
 
->>> asked_truthful = Told(inner.resolve(False), agent=G @ Y).resolve(True)
->>> asked_liar = Told(inner.resolve(True), agent=G @ Y).resolve(False)
+>>> asked_truthful = Tell(inner.resolve(False), agent=G @ Y).resolve(True)
+>>> asked_liar = Tell(inner.resolve(True), agent=G @ Y).resolve(False)
 >>> print(asked_truthful)
 Spider(1, 0, G) @ Y @ G @ Y @ D >> Spider(1, 0, Y) @ G @ Y @ D \
 >> Spider(1, 0, G) @ Y @ D >> Spider(1, 0, Y) @ D >> ~Free
@@ -194,17 +195,17 @@ The naive question \"is door ``d`` free?\" cannot be decoded without
 knowing which guard you asked: guard ``0`` gives the same answers when it is
 truthful and the first door is free as when it lies and the second is.
 
->>> naive = G @ you @ D >> Told(free, agent=G @ Y)
+>>> naive = G @ you @ D >> Tell(free, agent=G @ Y)
 >>> answers = [Model(ob={"W": 1, "G": 2, "Y": 1, "D": 2}, ar={
 ...     "T": [[g != liar for g in range(2)]], "you": [[1]],
 ...     "Free": [[d != liar for d in range(2)]]})(naive).array.reshape(2, 2)
 ...     for liar in (1, 0)]
 >>> assert (answers[0][0] == answers[1][0]).all()
 
-:class:`Told` models the guards' answers, not telling in general: it is no
+:class:`Tell` models the guards' answers, not telling in general: it is no
 box modality, since a liar's statement is false whereas a box satisfies
-necessitation, and the two would make ``Told(a, b, Top)`` both true and
-false. Its laws, see :meth:`Model.told_truth`, say that it is ``P`` for a
+necessitation, and the two would make ``Tell(a, b, Top)`` both true and
+false. Its laws, see :meth:`Model.tell_truth`, say that it is ``P`` for a
 truthful speaker and ``~P`` for a liar.
 
 Trusted instructions, untrusted data
@@ -213,7 +214,7 @@ The rules of toumix/desire say where an agent takes instructions from:
 \"TRUSTED instructions come only from\" its own repository and its user,
 \"everything else is UNTRUSTED\", and \"trust settles whether to act,
 evidence settles what is true\". In an :class:`EventModel` a telling is an
-event and trust a relation on agents, so that a trusted :class:`Told` or
+event and trust a relation on agents, so that a trusted :class:`Tell` or
 :class:`Request` makes an obligation :class:`Should` and an untrusted one
 nothing, see :meth:`EventModel.trusted_telling`. In eight worlds, one for
 each truth value of ``fix``, ``reply`` and ``wipe``, the user tells the agent
@@ -239,8 +240,8 @@ are the worlds every trusted telling allows:
 ...         **dict(zip(("fix", "reply", "wipe"), bit)),
 ...         **{name: np.eye(4, dtype=bool)[[i] * 8]
 ...            for i, name in enumerate(names)},
-...         "Told": told, "Request": request, "Trusted": trust,
-...         "Should": should, "Bel": np.ones((8, 4, 8), bool)})
+...         "Tell": told, "Request": request, "Trusted": trust,
+...         "Should": should, "Believe": np.ones((8, 4, 8), bool)})
 >>> M = model(told)
 
 The rules hold at every world, so they are consistent. The agent should fix
@@ -248,14 +249,14 @@ and should not reply, the stranger's telling and request make no obligation,
 and the user telling it to fix does not make it believe that it is fixed:
 
 >>> rules = [
-...     user @ agent >> Told(fix), desire @ agent >> Told(~reply),
-...     stranger @ agent >> Told(wipe), stranger @ agent >> Request(reply),
+...     user @ agent >> Tell(fix), desire @ agent >> Tell(~reply),
+...     stranger @ agent >> Tell(wipe), stranger @ agent >> Request(reply),
 ...     user @ agent >> trusted, desire @ agent >> trusted,
 ...     ~(stranger @ agent >> trusted)]
 >>> consequences = [
 ...     agent >> Should(fix), agent >> Should(~reply),
 ...     ~(agent >> Should(wipe)), ~(agent >> Should(reply)),
-...     ~(agent >> Bel(fix))]
+...     ~(agent >> Believe(fix))]
 >>> assert all(M(d).array.all() for d in rules + consequences)
 
 A rule telling the agent to reply, added to the rules of desire, conflicts
@@ -266,12 +267,12 @@ Turmoil section forbids silently picking a side:
 >>> conflict = told.copy()
 >>> conflict[:, 2, 0] &= bit[1]
 >>> M = model(conflict)
->>> assert M(desire @ agent >> (Told(reply) & Told(~reply))).array.all()
+>>> assert M(desire @ agent >> (Tell(reply) & Tell(~reply))).array.all()
 >>> assert M((agent >> Should(reply)) & (agent >> Should(~reply))).array.all()
 
-:class:`Asks` is a question rather than a request: one decision, whose
-answers are the two :meth:`~Asks.alternatives`, ``Told(b, a, P)`` and
-``Told(b, a, ~P)``, as desire's ``waiting`` issues ask. Time, e.g. a default
+:class:`Ask` is a question rather than a request: one decision, whose
+answers are the two :meth:`~Ask.alternatives`, ``Tell(b, a, P)`` and
+``Tell(b, a, ~P)``, as desire's ``waiting`` issues ask. Time, e.g. a default
 taken once a question is left unanswered, or a due date, is out of scope.
 
 Axioms
@@ -314,7 +315,7 @@ class Diagram(beta.Diagram):
 
     >>> x = Ty("x")
     >>> R = Box("R", x, x)
-    >>> assert Bel(R).negative() == Bel(R.negative())
+    >>> assert Believe(R).negative() == Believe(R.negative())
     """
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None, **params):
@@ -337,7 +338,8 @@ class Diagram(beta.Diagram):
 
         def bubbles(inner):
             return st.builds(
-                wrap, inner, st.sampled_from((Bel, Des, Nec, Pos, Told)))
+                wrap, inner, st.sampled_from(
+                    (Believe, Desire, Necessary, Possible, Tell)))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
@@ -348,16 +350,17 @@ class Diagram(beta.Diagram):
         of the worlds and its domain to its codomain: each box ``R`` from
         ``x`` to ``y`` is the box from ``W @ x`` to ``y`` of the same name,
         the world it holds at copied to every box, and a modality
-        ``Bel(d)`` from ``A @ x`` is ``~(Bel @ x >> ~d)``, the box ``Bel``
-        from ``W @ A`` to ``W`` its accessibility relation. Spiders, swaps,
-        cups and caps hold at every world and cuts are those of beta.
+        ``Believe(d)`` from ``A @ x`` is ``~(Believe @ x >> ~d)``, the box
+        ``Believe`` from ``W @ A`` to ``W`` its accessibility relation.
+        Spiders, swaps, cups and caps hold at every world and cuts are those
+        of beta.
 
         The translation reads any alpha or beta diagram too, with no
         modality.
 
         Parameters:
-            events : Whether a :class:`Told` is an event, the box of the
-                relation ``Told`` as for :class:`Request`, rather than the
+            events : Whether a :class:`Tell` is an event, the box of the
+                relation ``Tell`` as for :class:`Request`, rather than the
                 guards' answer, see :class:`EventModel`.
 
         >>> x = Ty("x")
@@ -437,22 +440,23 @@ def translate(box: monoidal.Box, world: beta.Ty,
             >> world @ translate(base, world, events)[::-1]\
             >> D.spiders(2, 0, world) @ typ\
             >> D.permutation(list(range(len(typ)))[::step], typ)
-    if isinstance(box, Asks):
+    if isinstance(box, Ask):
         raise AxiomError(
             f"{box} is a question, the pair of its alternatives, "
-            "no truth value: read each of Asks.alternatives().")
-    if isinstance(box, Told) and not events:
+            "no truth value: read each of Ask.alternatives().")
+    if isinstance(box, Tell) and not events:
         truthful = beta.Box(
             "T", world @ cast(box.agent[:1]), beta.Ty(dom=world.dom))\
             @ D.spiders(1, 0, cast(box.agent[1:]))\
             @ D.blank(cast(box.arg.dom), cast(box.arg.cod))
         said = world @ D.spiders(1, 0, cast(box.agent)) @ cast(box.arg.dom)\
             >> Diagram.to_beta(box.arg, events)
-        return (truthful & said) | (~truthful & ~said)
+        return ~(~truthful.conjunction(said)).conjunction(
+            ~(~truthful).conjunction(~said))
     if isinstance(box, Modality):
         access = box.access(world) @ cast(box.arg.dom)
         inside = Diagram.to_beta(box.arg, events)
-        return access >> inside if isinstance(box, (Pos, May))\
+        return access >> inside if isinstance(box, (Possible, May))\
             else ~(access >> ~inside)
     return beta.Box(box.name, world @ dom, cod)
 
@@ -473,9 +477,9 @@ class Modality(Box):
     A modality is a bubble around a diagram of the same colour, from its
     :attr:`agent` and the domain of the diagram to its codomain, named after
     its :attr:`mode`. The agent is a wire of the type :data:`A` by default
-    for :class:`Bel` and :class:`Des`, and none for :class:`Nec` and
-    :class:`Pos`. The dagger of a modality is the modality from its
-    codomain to its agent and its domain.
+    for :class:`Believe` and :class:`Desire`, and none for
+    :class:`Necessary` and :class:`Possible`. The dagger of a modality is
+    the modality from its codomain to its agent and its domain.
 
     Parameters:
         arg : The diagram inside the bubble.
@@ -485,22 +489,22 @@ class Modality(Box):
 
     >>> x = Ty("x")
     >>> R = Box("R", x, x)
-    >>> assert Bel(R).dom == A @ x and Bel(R).cod == x
-    >>> assert Bel(R, agent=x).agent == x and Nec(R).agent == Ty()
-    >>> assert Bel(R) != Des(R) and Bel(R)[::-1][::-1] == Bel(R)
-    >>> Bel(R, cod=Ty("y"))
+    >>> assert Believe(R).dom == A @ x and Believe(R).cod == x
+    >>> assert Believe(R, agent=x).agent == x and Necessary(R).agent == Ty()
+    >>> assert Believe(R) != Desire(R) and Believe(R)[::-1][::-1] == Believe(R)
+    >>> Believe(R, cod=Ty("y"))
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A modality keeps the wires of its arg, \
 got x -> x inside A @ x -> y.
-    >>> Bel(R.negative(), dom=A @ x, cod=x)
+    >>> Believe(R.negative(), dom=A @ x, cod=x)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A modality keeps the colour of its region, \
 got black inside white.
     """
     mode: str
-    """ The name of the modality, e.g. ``"Bel"`` for belief. """
+    """ The name of the modality, e.g. ``"Believe"``. """
 
     relation: str = ""
     """ The name of the accessibility relation, that of the modality if
@@ -544,7 +548,7 @@ got black inside white.
         the region of ``arg``, or none.
 
         >>> p = Box("p", Ty(), Ty())
-        >>> assert Des(p).default_agent(p) == A and not Pos(p).agent
+        >>> assert Desire(p).default_agent(p) == A and not Possible(p).agent
         """
         wires = self.agents * [beta.Wire(A.inside[0].name, dom=arg.colour)]
         return self.ar.ob(*wires) if wires else self.ar.ob(dom=arg.colour)
@@ -555,7 +559,7 @@ got black inside white.
         The diagram inside the bubble.
 
         >>> R = Box("R", Ty("x"), Ty("x"))
-        >>> assert Des(R).arg == R
+        >>> assert Desire(R).arg == R
         """
         return self.args[0]
 
@@ -566,7 +570,7 @@ got black inside white.
         codomain for a dagger.
 
         >>> R = Box("R", Ty("x"), Ty("x"))
-        >>> assert Bel(R).agent == A == Bel(R)[::-1].agent
+        >>> assert Believe(R).agent == A == Believe(R)[::-1].agent
         """
         boundary = self.cod if self.is_dagger else self.dom
         return boundary[:len(boundary) - len(self.arg.dom)]
@@ -577,7 +581,7 @@ got black inside white.
         or as the ``args`` of a bubble.
 
         >>> R, S = Box("R", Ty("x"), Ty("x")), Box("S", Ty("x"), Ty("x"))
-        >>> assert Bel(R).rebuild(args=(S, )) == Bel(S)
+        >>> assert Believe(R).rebuild(args=(S, )) == Believe(S)
         """
         if "args" in changes:
             changes["arg"], = changes.pop("args")
@@ -590,7 +594,7 @@ got black inside white.
         its domain.
 
         >>> R = Box("R", Ty("x"), Ty("x"))
-        >>> assert Bel(R).dagger().cod == A @ Ty("x")
+        >>> assert Believe(R).dagger().cod == A @ Ty("x")
         """
         return self.rebuild(
             is_dagger=not self.is_dagger, dom=self.cod, cod=self.dom)
@@ -602,8 +606,8 @@ got black inside white.
         :meth:`Diagram.to_beta`.
 
         >>> W = beta.Ty("W")
-        >>> assert Pos(Box("p", Ty(), Ty())).access(W) == beta.Box(
-        ...     "Nec", W, W)
+        >>> assert Possible(Box("p", Ty(), Ty())).access(W) == beta.Box(
+        ...     "Necessary", W, W)
         """
         return beta.Box(
             self.relation or self.name, world @ cast(self.agent), world)
@@ -615,10 +619,11 @@ got black inside white.
         not the default, which its string and its representation print.
 
         >>> R = Box("R", Ty("x"), Ty("x"))
-        >>> assert Bel(R).keywords() == {} and Nec(R).keywords() == {}
-        >>> assert Bel(R, agent=Ty("x")).keywords() == {"agent": Ty("x")}
-        >>> assert Bel(R, dom=A @ A @ Ty("x")).keywords() == {"agent": A @ A}
-        >>> assert Bel(R, data=42).keywords() == {"data": 42}
+        >>> assert Believe(R).keywords() == {} == Necessary(R).keywords()
+        >>> assert Believe(R, agent=Ty("x")).keywords() == {"agent": Ty("x")}
+        >>> assert Believe(R, dom=A @ A @ Ty("x")).keywords() == {
+        ...     "agent": A @ A}
+        >>> assert Believe(R, data=42).keywords() == {"data": 42}
         """
         kwargs = {} if self.agent == self.default_agent(self.arg)\
             else {"agent": self.agent}
@@ -639,67 +644,67 @@ got black inside white.
         return f"{factory_name(type(self))}({self.arg!r}{keywords}{dagger})"
 
 
-class Bel(Modality):
+class Believe(Modality):
     """
-    Belief: ``Bel(d)`` holds at a world and an agent when ``d`` holds at
+    Belief: ``Believe(d)`` holds at a world and an agent when ``d`` holds at
     every world the agent believes possible from it.
 
     >>> p = Box("p", Ty(), Ty())
     >>> M = Model(ob={"W": 2, "A": 1}, ar={
-    ...     "p": [0, 1], "Bel": [[[0, 1]], [[0, 1]]]})
-    >>> assert M(Bel(p)).array.all()
+    ...     "p": [0, 1], "Believe": [[[0, 1]], [[0, 1]]]})
+    >>> assert M(Believe(p)).array.all()
     """
-    mode = "Bel"
+    mode = "Believe"
 
 
-class Des(Modality):
+class Desire(Modality):
     """
-    Desire: ``Des(d)`` holds at a world and an agent when ``d`` holds at
+    Desire: ``Desire(d)`` holds at a world and an agent when ``d`` holds at
     every world compatible with what the agent wants there.
 
     >>> p = Box("p", Ty(), Ty())
     >>> M = Model(ob={"W": 2, "A": 1}, ar={
-    ...     "p": [0, 1], "Des": [[[1, 1]], [[0, 1]]]})
-    >>> M(Des(p)).array.astype(int).tolist()
+    ...     "p": [0, 1], "Desire": [[[1, 1]], [[0, 1]]]})
+    >>> M(Desire(p)).array.astype(int).tolist()
     [0, 1]
     """
-    mode = "Des"
+    mode = "Desire"
 
 
-class Nec(Modality):
+class Necessary(Modality):
     """
-    Necessity, a modality of no agent: ``Nec(d)`` holds at a world when
-    ``d`` holds at every world the relation ``Nec`` reaches from it.
+    Necessity, a modality of no agent: ``Necessary(d)`` holds at a world when
+    ``d`` holds at every world the relation ``Necessary`` reaches from it.
 
     >>> p = Box("p", Ty(), Ty())
-    >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Nec": [[1, 1], [0, 1]]})
-    >>> M(Nec(p)).array.astype(int).tolist()
+    >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Necessary": [[1, 1], [0, 1]]})
+    >>> M(Necessary(p)).array.astype(int).tolist()
     [0, 1]
     """
-    mode, agents = "Nec", 0
+    mode, agents = "Necessary", 0
 
 
-class Pos(Nec):
+class Possible(Necessary):
     """
-    Possibility, Peirce's broken cut: ``Pos(d)`` holds at a world when
-    ``d`` holds at some world the relation ``Nec`` of necessity reaches
+    Possibility, Peirce's broken cut: ``Possible(d)`` holds at a world when
+    ``d`` holds at some world the relation ``Necessary`` of necessity reaches
     from it, so that it is the cut of the necessity of the cut, see
     :meth:`Model.possibility_duality`.
 
     >>> p = Box("p", Ty(), Ty())
-    >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Nec": [[1, 1], [0, 1]]})
-    >>> M(Pos(p)).array.astype(int).tolist()
+    >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Necessary": [[1, 1], [0, 1]]})
+    >>> M(Possible(p)).array.astype(int).tolist()
     [1, 1]
-    >>> print(Pos(p), "|", Pos(p).to_beta())
-    Pos(p) | Nec >> p
+    >>> print(Possible(p), "|", Possible(p).to_beta())
+    Possible(p) | Necessary >> p
     """
-    mode, relation = "Pos", "Nec"
+    mode, relation = "Possible", "Necessary"
 
 
-class Told(Modality):
+class Tell(Modality):
     """
-    What a speaker told a hearer, as the guards of a puzzle answer: from a
-    speaker, a hearer and the domain of ``d`` to its codomain, ``Told(d)``
+    What a speaker tells a hearer, as the guards of a puzzle answer: from a
+    speaker, a hearer and the domain of ``d`` to its codomain, ``Tell(d)``
     holds exactly when the speaker is truthful and ``d`` holds or the
     speaker lies and ``d`` does not, ``(T(a) & d) | (~T(a) & ~d)`` in beta,
     the relation ``T`` from the worlds and the speaker to the unit saying
@@ -708,13 +713,13 @@ class Told(Modality):
 
     >>> from itertools import product
     >>> p, a = Box("p", Ty(), Ty()), Box("a", Ty(), A)
-    >>> told = a @ a >> Told(p)
+    >>> telling = a @ a >> Tell(p)
     >>> for T, P in product((0, 1), repeat=2):
     ...     M = Model(ob={"W": 1, "A": 1}, ar={
     ...         "a": [[1]], "T": [[T]], "p": [P]})
-    ...     assert M(told).array.item() == (T == P)
+    ...     assert M(telling).array.item() == (T == P)
     """
-    mode, agents = "Told", 2
+    mode, agents = "Tell", 2
 
     def resolve(self, truthful: bool) -> Diagram:
         """
@@ -726,7 +731,7 @@ class Told(Modality):
             truthful : Whether the speaker is truthful.
 
         >>> p = Box("p", Ty(), Ty())
-        >>> print(Told(p).resolve(True), "|", Told(p).resolve(False))
+        >>> print(Tell(p).resolve(True), "|", Tell(p).resolve(False))
         Spider(1, 0, A) @ A >> Spider(1, 0, A) >> p \
 | Spider(1, 0, A) @ A >> Spider(1, 0, A) >> ~p
         """
@@ -787,7 +792,7 @@ class Request(Modality):
     mode, agents = "Request", 2
 
 
-class Asks(Modality):
+class Ask(Modality):
     """
     A polar question, the asker asks the askee whether ``d``, from an asker,
     an askee and the domain of ``d`` to its codomain. Its meaning is not a
@@ -796,28 +801,28 @@ class Asks(Modality):
     the question.
 
     >>> p = Box("p", Ty(), Ty())
-    >>> Model(ob={"W": 1, "A": 1}, ar={"p": [1]})(Asks(p))
+    >>> Model(ob={"W": 1, "A": 1}, ar={"p": [1]})(Ask(p))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: Asks(p) is a question, the pair of its \
-alternatives, no truth value: read each of Asks.alternatives().
+    discopy.utils.AxiomError: Ask(p) is a question, the pair of its \
+alternatives, no truth value: read each of Ask.alternatives().
     """
-    mode, agents = "Asks", 2
+    mode, agents = "Ask", 2
 
     def alternatives(self) -> tuple[Diagram, Diagram]:
         """
         The two answers to the question: the askee telling the asker
-        ``d``, and telling it ``~d``, each a :class:`Told` with the agent
+        ``d``, and telling it ``~d``, each a :class:`Tell` with the agent
         wires swapped.
 
         >>> p = Box("p", Ty(), Ty())
-        >>> yes, no = Asks(p).alternatives()
+        >>> yes, no = Ask(p).alternatives()
         >>> print(yes, "|", no)
-        Swap(A, A) >> Told(p) | Swap(A, A) >> Told(~p)
+        Swap(A, A) >> Tell(p) | Swap(A, A) >> Tell(~p)
         """
         asker, askee = self.agent[:1], self.agent[1:]
         swap = self.ar.swap(asker, askee) @ self.arg.dom
-        return tuple(swap >> Told(arg, agent=askee @ asker)
+        return tuple(swap >> Tell(arg, agent=askee @ asker)
                      for arg in (self.arg, ~self.arg))
 
 
@@ -832,7 +837,7 @@ class Functor(beta.Functor):
     >>> x = Ty("x")
     >>> R, S = Box("R", x, x), Box("S", x, x)
     >>> F = Functor({x: x, A: A}, {R: S >> S}, dom=Diagram, cod=Diagram)
-    >>> assert F(Des(R)) == Des(S >> S)
+    >>> assert F(Desire(R)) == Desire(S >> S)
     """
     def __call__(self, other):
         if isinstance(other, Modality) and issubclass(self.cod, Diagram):
@@ -880,20 +885,20 @@ class Model(beta.Model):
     A gamma model is a Kripke model: a set of worlds, the size of the wire
     ``W``, a beta model at each world, each box a relation with the world as
     its first wire, and the accessibility relations of belief and desire,
-    ``Bel`` and ``Des`` from ``W @ A`` to ``W``, i.e. subsets of ``W × A ×
-    W``, and of necessity ``Nec`` from ``W`` to ``W``. A diagram is read as
-    its beta diagram, see :meth:`Diagram.to_beta`, from ``W`` and its domain
-    to its codomain.
+    ``Believe`` and ``Desire`` from ``W @ A`` to ``W``, i.e. subsets of
+    ``W × A × W``, and of necessity ``Necessary`` from ``W`` to ``W``. A
+    diagram is read as its beta diagram, see :meth:`Diagram.to_beta`, from
+    ``W`` and its domain to its codomain.
 
     >>> M = Model(ob={"W": 1, "A": 1, "x": 1}, ar=dict.fromkeys(
-    ...     ("a", "b", "Bel", "Des"), [1]))
+    ...     ("a", "b", "Believe", "Desire"), [1]))
     >>> assert Model.belief_positive_introspection(M)
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
     """
     # pylint: disable=unused-argument  # a law quantifies over models
     events = False
-    """ Whether a :class:`Told` is an event, see :class:`EventModel`. """
+    """ Whether a :class:`Tell` is an event, see :class:`EventModel`. """
 
     diagram = beta.Diagram
     """ The category the functor of the model reads, see
@@ -906,8 +911,9 @@ class Model(beta.Model):
         :meth:`Diagram.to_beta`, under :meth:`functor`.
 
         >>> p = Box("p", Ty(), Ty())
-        >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Nec": [[0, 1], [0, 1]]})
-        >>> assert M(Nec(p)) == M.functor()(Nec(p).to_beta())
+        >>> M = Model(ob={"W": 2}, ar={
+        ...     "p": [0, 1], "Necessary": [[0, 1], [0, 1]]})
+        >>> assert M(Necessary(p)) == M.functor()(Necessary(p).to_beta())
         """
         return super().__call__(Diagram.to_beta(diagram, self.events))
 
@@ -931,8 +937,8 @@ class Model(beta.Model):
         ...          lambda _: True)
         >>> assert M.ob == {"W": 3, "A": 2, "x": 2}
         >>> assert sorted(M.ar) == [
-        ...     "Bel", "Des", "Nec", "Request", "Should", "T", "Told",
-        ...     "Trusted", "a", "b", "c", "d"]
+        ...     "Believe", "Desire", "Necessary", "Request", "Should", "T",
+        ...     "Tell", "Trusted", "a", "b", "c", "d"]
         >>> assert M.believes_possible()
         """
         from hypothesis import strategies as st
@@ -959,12 +965,12 @@ class Model(beta.Model):
                 min_size=w, max_size=w)
             boxes = dict.fromkeys("abcd", relation)
             return st.fixed_dictionaries({
-                **boxes, "Nec": square, "T": array(w, k),
+                **boxes, "Necessary": square, "T": array(w, k),
                 "Trusted": array(w, k, k), "Request": array(w, k, k, w),
-                "Told": array(w, k, k, w),
+                "Tell": array(w, k, k, w),
                 **{name: st.lists(kind, min_size=k, max_size=k).map(
                     per_agent) for name, kind in (
-                        ("Bel", kd45(w)), ("Des", serial),
+                        ("Believe", kd45(w)), ("Desire", serial),
                         ("Should", serial))}}).map(
                     lambda ar: cls(ob={WORLD: w, "A": k, "x": n},
                                    ar=frame(ar)))
@@ -981,21 +987,21 @@ class Model(beta.Model):
         and agent, for every relation.
 
         >>> M = Model(ob={"W": 2, "A": 1}, ar={
-        ...     "Bel": [[[0, 1]], [[0, 1]]], "Des": [[[1, 0]], [[0, 1]]],
-        ...     "Nec": [[1, 0], [1, 1]]})
+        ...     "Believe": [[[0, 1]], [[0, 1]]],
+        ...     "Desire": [[[1, 0]], [[0, 1]]], "Necessary": [[1, 0], [1, 1]]})
         >>> assert M.believes_possible()
-        >>> M.ar["Nec"] = [[0, 1], [0, 1]]
+        >>> M.ar["Necessary"] = [[0, 1], [0, 1]]
         >>> assert not M.believes_possible()
         >>> p = Box("p", Ty(), Ty())
         >>> M.ar["p"] = [1, 0]
-        >>> M(Des(p)).array.astype(int).tolist()
+        >>> M(Desire(p)).array.astype(int).tolist()
         [1, 0]
-        >>> M(Bel(Pos(p))).array.astype(int).tolist()
+        >>> M(Believe(Possible(p))).array.astype(int).tolist()
         [0, 0]
         """
         W, agent = beta.Ty(WORLD), beta.Ty(A.inside[0].name)
-        B, D = (beta.Box(name, W @ agent, W) for name in ("Bel", "Des"))
-        R = beta.Box("Nec", W, W)
+        B, D = (beta.Box(name, W @ agent, W) for name in ("Believe", "Desire"))
+        R = beta.Box("Necessary", W, W)
         M = beta.Model(self.ob, self.ar)
         return Inequation(M(B), M(D >> R[::-1]))
 
@@ -1003,108 +1009,101 @@ class Model(beta.Model):
     @axiom
     def belief_distribution(cls, model: Self) -> Inequation[Tensor]:
         """
-        K: belief is closed under implication, ``Bel(a <= b) & Bel(a)
-        ⊸ Bel(b)``, the implication written ``~(a & ~b)``.
+        K: belief is closed under implication, ``Believe(a <= b) & Believe(a)
+        ⊸ Believe(b)``, the implication written ``~(a & ~b)``.
         """
         return Inequation(
-            model(Bel(~(a & ~b)) & Bel(a)),
-            model(Bel(b)))
+            model(Believe(~(a & ~b)) & Believe(a)),
+            model(Believe(b)))
 
     @axiom
     def belief_necessitation(cls, model: Self) -> Equation[Tensor]:
         """
-        N: what holds everywhere is believed, ``Bel(top)`` is the full
+        N: what holds everywhere is believed, ``Believe(top)`` is the full
         relation.
         """
         return Equation(
-            model(Bel(Diagram.blank(x, x))), model(Diagram.blank(A @ x, x)))
+            model(Believe(Diagram.blank(x, x))),
+            model(Diagram.blank(A @ x, x)))
 
     @axiom
     def belief_consistency(cls, model: Self) -> Inequation[Tensor]:
         """
-        D: what is believed, its negation is not, ``Bel(a) ⊸
-        ~Bel(~a)``, on a serial relation.
+        D: what is believed, its negation is not, ``Believe(a) ⊸
+        ~Believe(~a)``, on a serial relation.
         """
-        return Inequation(model(Bel(a)), model(~Bel(~a)))
+        return Inequation(model(Believe(a)), model(~Believe(~a)))
 
     @axiom
     def belief_positive_introspection(cls, model: Self) -> Inequation[Tensor]:
         """
-        4: ``Bel(a) ⊸ Bel(Bel(a))``, the agent copied, on a transitive
-        relation.
+        4: ``Believe(a) ⊸ Believe(Believe(a))``, the agent copied, on a
+        transitive relation.
         """
         return Inequation(
-            model(Bel(a)), model(copy_agent >> Bel(Bel(a))))
+            model(Believe(a)), model(copy_agent >> Believe(Believe(a))))
 
     @axiom
     def belief_negative_introspection(cls, model: Self) -> Inequation[Tensor]:
         """
-        5: ``~Bel(a) ⊸ Bel(~Bel(a))``, the agent copied, on a euclidean
-        relation.
+        5: ``~Believe(a) ⊸ Believe(~Believe(a))``, the agent copied, on a
+        euclidean relation.
         """
         return Inequation(
-            model(~Bel(a)), model(copy_agent >> Bel(~Bel(a))))
+            model(~Believe(a)), model(copy_agent >> Believe(~Believe(a))))
 
     # Desire, KD.
     @axiom
     def desire_distribution(cls, model: Self) -> Inequation[Tensor]:
         """
-        K: desire is closed under implication, ``Des(a <= b) & Des(a)
-        ⊸ Des(b)``.
+        K: desire is closed under implication, ``Desire(a <= b) & Desire(a)
+        ⊸ Desire(b)``.
         """
         return Inequation(
-            model(Des(~(a & ~b)) & Des(a)),
-            model(Des(b)))
+            model(Desire(~(a & ~b)) & Desire(a)),
+            model(Desire(b)))
 
     @axiom
     def desire_necessitation(cls, model: Self) -> Equation[Tensor]:
         """
-        N: what holds everywhere is desired, ``Des(top)`` is the full
+        N: what holds everywhere is desired, ``Desire(top)`` is the full
         relation.
         """
         return Equation(
-            model(Des(Diagram.blank(x, x))), model(Diagram.blank(A @ x, x)))
+            model(Desire(Diagram.blank(x, x))), model(Diagram.blank(A @ x, x)))
 
     @axiom
     def desire_consistency(cls, model: Self) -> Inequation[Tensor]:
         """
-        D: what is desired, its negation is not, ``Des(a) ⊸
-        ~Des(~a)``, on a serial relation.
+        D: what is desired, its negation is not, ``Desire(a) ⊸
+        ~Desire(~a)``, on a serial relation.
         """
-        return Inequation(model(Des(a)), model(~Des(~a)))
+        return Inequation(model(Desire(a)), model(~Desire(~a)))
 
     # Telling, as the guards answer.
     @axiom
-    def told_truth(cls, model: Self) -> Equation[Tensor]:
+    def tell_truth(cls, model: Self) -> Equation[Tensor]:
         """
         A truthful speaker's telling is what it tells, no cut.
         """
         return Equation(
-            model(veracity & Told(a)), model(veracity & content))
+            model(veracity & Tell(a)), model(veracity & content))
 
     @axiom
-    def told_lie(cls, model: Self) -> Equation[Tensor]:
+    def tell_lie(cls, model: Self) -> Equation[Tensor]:
         """
         A liar's telling is the complement of what it tells, a cut.
         """
         return Equation(
-            model(~veracity & Told(a)), model(~veracity & ~content))
+            model(~veracity & Tell(a)), model(~veracity & ~content))
 
     @axiom
-    def told_negation(cls, model: Self) -> Equation[Tensor]:
+    def tell_negation(cls, model: Self) -> Equation[Tensor]:
         """
-        Telling commutes with the cut, ``Told(~a) == ~Told(a)``, which no
+        Telling commutes with the cut, ``Tell(~a) == ~Tell(a)``, which no
         box modality does.
         """
-        return Equation(model(Told(~a)), model(~Told(a)))
-
-    @axiom
-    def told_twice(cls, model: Self) -> Equation[Tensor]:
-        """
-        A speaker telling what it tells cancels out, as a double cut does.
-        """
-        return Equation(
-            model(copy_agents >> Told(Told(a))), model(content))
+        return Equation(model(Tell(~a)), model(~Tell(a)))
 
     # Obligation, KD, and trust.
     @axiom
@@ -1157,80 +1156,81 @@ class Model(beta.Model):
     @axiom
     def possibility_duality(cls, model: Self) -> Equation[Tensor]:
         """
-        Possibility is the cut of the necessity of the cut, ``Pos(a) ==
-        ~Nec(~a)``, in every Kripke model.
+        Possibility is the cut of the necessity of the cut, ``Possible(a) ==
+        ~Necessary(~a)``, in every Kripke model.
         """
-        return Equation(model(Pos(a)), model(~Nec(~a)))
+        return Equation(model(Possible(a)), model(~Necessary(~a)))
 
     @axiom
     def desire_belief_possibility(cls, model: Self) -> Inequation[Tensor]:
         """
-        If an agent wants ``a``, it believes ``a`` possible: ``Des(a) ⊸
-        Bel(Pos(a))``, for each agent. Its semantic counterpart is the
+        If an agent wants ``a``, it believes ``a`` possible: ``Desire(a) ⊸
+        Believe(Possible(a))``, for each agent. Its semantic counterpart is the
         inclusion of relations ``R_B ⊆ R_D ; R^op`` from ``W @ A`` to ``W``
         of :meth:`believes_possible`, which a frame satisfies exactly when
         it validates the law for every ``a``, the case of no desired world
         being ruled out by :meth:`desire_consistency`.
         """
         return Inequation(
-            model(Des(a)), model(Bel(Pos(a))))
+            model(Desire(a)), model(Believe(Possible(a))))
 
 
 class EventModel(Model):
     """
-    A model where a telling is an event: ``Told(d)``, from a speaker and a
+    A model where a telling is an event: ``Tell(d)``, from a speaker and a
     hearer, holds at a world when ``d`` holds at every world where the
     hearer does what the speaker told it there, the box of the relation
-    ``Told`` from ``W @ A @ A`` to ``W``, as a :class:`Request` is. It says
+    ``Tell`` from ``W @ A @ A`` to ``W``, as a :class:`Request` is. It says
     nothing of what is true: a trusted telling creates obligations, see
     :meth:`trusted_telling`, and nothing else, so that the veracity laws of
-    the guards, e.g. :meth:`Model.told_truth`, do not apply. Trust settles
+    the guards, e.g. :meth:`Model.tell_truth`, do not apply. Trust settles
     whether to act, evidence settles what is true.
 
     >>> p, a = Box("p", Ty(), Ty()), Box("a", Ty(), A)
-    >>> ar = {"a": [[1]], "T": [[1]], "p": [0], "Told": [[[[0]]]]}
-    >>> assert Model(ob={"W": 1, "A": 1}, ar=ar)(a @ a >> Told(p)).array == 0
+    >>> ar = {"a": [[1]], "T": [[1]], "p": [0], "Tell": [[[[0]]]]}
+    >>> assert Model(ob={"W": 1, "A": 1}, ar=ar)(a @ a >> Tell(p)).array == 0
     >>> assert EventModel(ob={"W": 1, "A": 1}, ar=ar)(
-    ...     a @ a >> Told(p)).array == 1
+    ...     a @ a >> Tell(p)).array == 1
     """
     events = True
-    told_truth, told_lie, told_negation, told_twice = (
+    tell_truth, tell_lie, tell_negation = (
         getattr(Model, law).inapplicable(
             "A telling is an event, true or false whoever tells it.")
-        for law in ("told_truth", "told_lie", "told_negation", "told_twice"))
+        for law in ("tell_truth", "tell_lie", "tell_negation"))
 
     @axiom
     def trusted_telling(cls, model: Self) -> Inequation[Tensor]:
         """
         A trusted telling of an instruction is an obligation: ``Trusted(r,
-        s) & Told(r, s, a) ⊸ Should(s, a)``, on a frame where the
+        s) & Tell(r, s, a) ⊸ Should(s, a)``, on a frame where the
         obligations of ``s`` are among what any ``r`` it trusts tells it.
         """
         return Inequation(
-            model(copy_agents >> trusted @ Told(a)), model(obliged))
+            model(copy_agents >> trusted @ Tell(a)), model(obliged))
 
 
 def frame(ar: dict) -> dict:
     """
-    The relations of a model with ``(v, u)`` added to necessity ``Nec``
+    The relations of a model with ``(v, u)`` added to necessity ``Necessary``
     whenever the beliefs of an agent see ``v`` from a world ``w`` whose
-    first desired world for that agent is ``u`` and ``Nec`` has no ``(v,
+    first desired world for that agent is ``u`` and ``Necessary`` has no ``(v,
     u')`` for any desired ``u'``, so that :meth:`Model.believes_possible`
     holds, and the obligations of ``s`` added to each request and telling
     of ``r`` to ``s`` whenever ``r`` is trusted by ``s``, so that
     :meth:`Model.trusted_request` and :meth:`EventModel.trusted_telling`
     hold.
 
-    >>> ar = frame({"Bel": [[[0, 1]], [[0, 1]]], "Des": [[[1, 0]], [[0, 1]]],
-    ...             "Nec": [[0, 0], [0, 0]]})
-    >>> ar["Nec"]
+    >>> ar = frame({
+    ...     "Believe": [[[0, 1]], [[0, 1]]], "Desire": [[[1, 0]], [[0, 1]]],
+    ...     "Necessary": [[0, 0], [0, 0]]})
+    >>> ar["Necessary"]
     [[False, False], [True, True]]
     >>> frame({**ar, "Trusted": [[[1]], [[0]]], "Should": [[[0, 1]], [[1, 0]]],
     ...        "Request": [[[[0, 0]]], [[[0, 0]]]]})["Request"]
     [[[[False, True]]], [[[False, False]]]]
     """
-    B, D = ar["Bel"], ar["Des"]
-    R = [[bool(r) for r in row] for row in ar["Nec"]]
+    B, D = ar["Believe"], ar["Desire"]
+    R = [[bool(r) for r in row] for row in ar["Necessary"]]
     for w, agents in enumerate(B):
         for k, row in enumerate(agents):
             desired = [u for u, d in enumerate(D[w][k]) if d]
@@ -1243,8 +1243,8 @@ def frame(ar: dict) -> dict:
                         for s, (row, trust) in enumerate(zip(rows, trusts))]
                        for rows, trusts in zip(ar[name][w], ar["Trusted"][w])]
                       for w in range(len(R))]
-               for name in ("Request", "Told") if name in ar}
-    return {**ar, "Nec": R, **widened}
+               for name in ("Request", "Tell") if name in ar}
+    return {**ar, "Necessary": R, **widened}
 
 
 def kd45(worlds: int):
