@@ -172,18 +172,26 @@ def apply(name, args, kwargs, sort) -> Term:
     The term of a method applied. A call with keywords is an operation of its
     own, named after the method and its keywords in the order given, their
     values its last arguments: ``f.feedback(mem=m)`` is ``feedbackMem f m``.
+    A keyword that is true names the operation and is no argument of it,
+    one that is false is left out.
 
     >>> f, x, m = Term("f"), Term("x", sort="Ob"), Term("m", sort="Ob")
     >>> term = f.feedback(dom=x, mem=m)
     >>> print(term, ":", term.signature)
     feedbackDomMem f x m : Hom → Ob → Ob → Hom
+    >>> term = f.feedback(mem=m, left=True)
+    >>> print(term, ":", term.signature)
+    feedbackMemLeft f m : Hom → Ob → Hom
     """
     args = (*args, *defaults(name, args, kwargs))
+    flags = {key for key, value in kwargs.items() if isinstance(value, bool)}
     for key, value in kwargs.items():
-        if not isinstance(value, Term):
+        if key not in flags and not isinstance(value, Term):
             raise Unsupported(f"it calls {name} with {key}={value!r}")
-    name += "".join(key.title().replace("_", "") for key in kwargs)
-    return Term(name, (*args, *kwargs.values()), sort, True)
+    name += "".join(key.title().replace("_", "") for key, value
+                    in kwargs.items() if key not in flags or value)
+    values = [value for key, value in kwargs.items() if key not in flags]
+    return Term(name, (*args, *values), sort, True)
 
 
 def defaults(name, args, kwargs) -> tuple:

@@ -3395,7 +3395,8 @@ class Box(cat.Box, Diagram):
         >>> assert bubble.fold(F).drawing_name == "box"
         """
         cod = functor.cod
-        if not self.args or not isinstance(functor, Functor):
+        if not self.args or not isinstance(functor, Functor)\
+                or functor.rule(self) is not None:
             return super().fold(functor)
         if cod is Drawing:
             return self.to_drawing() if isinstance(

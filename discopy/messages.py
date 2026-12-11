@@ -222,9 +222,9 @@ RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
-NO_TRACE = (
-    "{} has no trace, only a delayed feedback: an undelayed trace has no "
-    "image there, e.g. no stream, see rel-int/discopy-next#843.")
+NO_DELAY = (
+    "A drawing, a hypergraph or a map has no delay of its own: a delayed "
+    "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")

@@ -367,6 +367,8 @@ class Diagram(frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.OPTYX_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
+        messages.OPTYX_FEEDBACK)
 
     @classmethod
     def environment(cls) -> dict:

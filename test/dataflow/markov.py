@@ -103,7 +103,7 @@ def test_to_stream_keeps_the_flags_of_a_box():
 
 def test_an_undelayed_trace_has_no_stream():
     X = Ty(Wire("X", is_constant=False))
-    with raises(AxiomError, match=r"stream\.Stream\[markov\.Diagram\] has no trace"):
+    with raises(TypeError, match=r"abc\.TracedCategory, got stream\.Stream\[markov\.Diagram\]"):
         Box("f", X @ X, X @ X).trace().to_stream()
     feedback = Box("g", X @ X.delay(), X @ X).feedback()
     assert str(feedback.to_stream().unroll(1).now)\

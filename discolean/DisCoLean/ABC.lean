@@ -332,11 +332,13 @@ structure DelayCategory.Functor (cat : DelayCategory Ob Hom) (cat' : DelayCatego
 
 /-- `discopy.abc.FeedbackCategory`: A feedback category is a `MonoidalCategory` and a `DelayCategory` whose delay is monoidal, with an operator `feedback` from morphisms `x @ m.delay() -> y @ m` to morphisms `x -> y`, see `KatisEtAl02` and `DiLavoreEtAl22`. -/
 structure FeedbackCategory (Ob : Type u) (Hom : Type v) extends DelayCategory Ob Hom, MonoidalCategory Ob Hom where
-  feedbackMem : Hom → Ob → Hom
-  feedback : Hom → Nat → Hom
   feedbackDomCodMem : Hom → Ob → Ob → Ob → Hom
+  feedbackDomCodMemLeft : Hom → Ob → Ob → Ob → Hom
+  feedback : Hom → Nat → Hom
   /-- `feedback_right`: The feedback of a memory on the right. -/
-  feedback_right : ∀ (Γ Δ M : Ob) (f : Hom), dom f = tensorOb Γ (dom (delay (id M) 1)) → cod f = tensorOb Δ M → dom (feedbackMem f M) = Γ ∧ cod (feedbackMem f M) = Δ
+  feedback_right : ∀ (Γ Δ M : Ob) (f : Hom), dom f = tensorOb Γ (dom (delay (id M) 1)) → cod f = tensorOb Δ M → dom (feedbackDomCodMem f Γ Δ M) = Γ ∧ cod (feedbackDomCodMem f Γ Δ M) = Δ
+  /-- `feedback_left`: The feedback of a memory on the left. -/
+  feedback_left : ∀ (Γ Δ M : Ob) (f : Hom), dom f = tensorOb (dom (delay (id M) 1)) Γ → cod f = tensorOb M Δ → dom (feedbackDomCodMemLeft f Γ Δ M) = Γ ∧ cod (feedbackDomCodMemLeft f Γ Δ M) = Δ
 
 /-- Feeding back the unit does nothing. -/
 def FeedbackCategory.vanishing (cat : FeedbackCategory Ob Hom) : Prop :=
@@ -373,9 +375,9 @@ structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends t
 
 /-- A functor of `FeedbackCategory`: it preserves each of its operations. -/
 structure FeedbackCategory.Functor (cat : FeedbackCategory Ob Hom) (cat' : FeedbackCategory Ob' Hom') extends toDelayCategory : DelayCategory.Functor cat.toDelayCategory cat'.toDelayCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
-  map_feedbackMem : ∀ (Γ Δ M : Ob) (f : Hom), cat.dom f = cat.tensorOb Γ (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Δ M → map (cat.feedbackMem f M) = cat'.feedbackMem (map f) (ob M)
+  map_feedbackDomCodMem : ∀ (Γ Δ M : Ob) (f : Hom), cat.dom f = cat.tensorOb Γ (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Δ M → map (cat.feedbackDomCodMem f Γ Δ M) = cat'.feedbackDomCodMem (map f) (ob Γ) (ob Δ) (ob M)
+  map_feedbackDomCodMemLeft : ∀ (Γ Δ M : Ob) (f : Hom), cat.dom f = cat.tensorOb (cat.dom (cat.delay (cat.id M) 1)) Γ → cat.cod f = cat.tensorOb M Δ → map (cat.feedbackDomCodMemLeft f Γ Δ M) = cat'.feedbackDomCodMemLeft (map f) (ob Γ) (ob Δ) (ob M)
   map_feedback : ∀ (f : Hom) (n : Nat), map (cat.feedback f n) = cat'.feedback (map f) n
-  map_feedbackDomCodMem : ∀ (f : Hom) (X Y Z : Ob), map (cat.feedbackDomCodMem f X Y Z) = cat'.feedbackDomCodMem (map f) (ob X) (ob Y) (ob Z)
 
 /-- `discopy.abc.DataflowCategory`: A dataflow category is a `FeedbackCategory` with two monoidal endofunctors `head` and `tail`, on its objects and its morphisms, and a natural isomorphism `followed_by` from `x.head @ x.tail.delay()` to `x`, see `DiLavoreEtAl22`: a morphism is a process on streams, its head the first step and its tail the steps after it, which the followed-by, the `fby` of Lucid, puts back together. -/
 structure DataflowCategory (Ob : Type u) (Hom : Type v) extends FeedbackCategory Ob Hom where

@@ -168,15 +168,24 @@ class Timed(Box):
     @property
     def rule(self):
         """
-        The rule the box concludes when it is not delayed: a functor sends a
-        delayed box as any other, the delay being no closed functor.
+        The rule of the box when it is not delayed, else the delay of the
+        category on the box one time step before, the delay being no closed
+        functor.
 
         Example
         -------
         >>> ev = Eval(Ty("X") << Ty("Y"))
-        >>> assert ev.rule is not None and ev.delay().rule is None
+        >>> assert ev.rule == Diagram.ev_left
+        >>> assert ev.delay().rule == Diagram.delaying
+        >>> assert ev.d.rule(**ev.d.premises) == ev.d
         """
-        return None if self.time_step else super().rule
+        return self.ar.delaying if self.time_step else super().rule
+
+    @property
+    def premises(self) -> dict:
+        """ The premises of the :attr:`rule`. """
+        return {"f": self.delay(-1)} if self.time_step\
+            else super().premises
 
     def __str__(self):
         if not self.time_step:
@@ -219,7 +228,7 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, (Wire, Box)) and other.time_step:
+        if isinstance(other, Wire) and other.time_step:
             return feedback.Functor.__call__(self, other)
         return super().__call__(other)
 

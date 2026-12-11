@@ -578,6 +578,29 @@ class Curry(Diagram.Box):
     """
     serialised_attrs = ("*args", "n", "left")
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The currying of the category on the left or on the right, as
+        :attr:`left`.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> for curry in (f.curry(), f.curry(left=False)):
+        ...     assert curry.rule(**curry.premises) == curry
+        >>> assert f.curry().rule == Diagram.curry_left
+        """
+        return self.ar.curry_left if self.left else self.ar.curry_right
+
+    @property
+    def premises(self) -> dict:
+        """ The diagram curried and the exponent, see :attr:`rule`. """
+        dom, n = self.arg.dom, self.n
+        return {"f": self.arg,
+                "exponent": dom[len(dom) - n:] if self.left else dom[:n]}
+
     def __init__(self, arg: Diagram, n=1, left=True):
         if not 0 <= n <= len(arg.dom):
             raise AxiomError(messages.NOT_SPLITTABLE.format(n, arg.dom))
@@ -685,9 +708,6 @@ class Functor(monoidal.Functor):
                     return getattr(base, attr)(exponent)
                 if hasattr(self.cod, attr):
                     return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry):
-            n = len(self(other.cod.exponent)) if other.n else 0
-            return self.cod.curry(self(other.arg), n, other.left)
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:

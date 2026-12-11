@@ -655,14 +655,16 @@ def test_draw_the_trace_of_ribbons():
             "ribbon_width"]
 
 
-def test_functor_into_a_traced_category_delays_only_unmapped_boxes():
+def test_functor_into_a_traced_category_maps_a_delayed_box_as_its_box():
     from discopy.python import Function
     X = Ty("X")
     f = Box("f", X, X)
     ob = {X: int, X.delay(): int}
     double = Function(lambda n: 2 * n, int, int)
     triple = Function(lambda n: 3 * n, int, int)
-    assert Functor(ob, {f.delay(): double}, cod=Function)(f.delay())(1) == 2
+    with raises(KeyError):
+        Functor(ob, {f.delay(): double}, cod=Function)(f.delay())
+    assert Functor(ob, {f: double}, cod=Function)(f.delay())(1) == 2
     assert Functor(ob, {f: triple}, cod=Function)(f.delay())(1) == 3
     assert Functor({X: int}, {f: triple}, cod=Function)(
         (f >> f).delay())(1) == 9

@@ -279,6 +279,7 @@ from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Equation, let)
 from discopy.cat import kappa_calculus, Structural
+from discopy.testable import Rule
 from discopy.utils import (
     export,
     deprecated_alias,
@@ -684,6 +685,52 @@ class Box(monoidal.Box, Diagram):
     def time_step(self, value: int):
         self._time_step = value
 
+    @property
+    def delayed(self) -> bool:
+        """
+        Whether the box is the delay of another: its time step, or that of
+        each of its wires when it has none of its own.
+
+        Example
+        -------
+        >>> X = markov.Ty("X")
+        >>> assert markov.Box("f", X, X).delay().delayed
+        >>> assert markov.Copy(X.d).delayed and not markov.Copy(X).delayed
+        """
+        if self.time_step is not None:
+            return self.time_step > 0
+        wires = (*self.dom.inside, *self.cod.inside)
+        return bool(wires) and all(
+            getattr(wire, "time_step", 0) > 0 for wire in wires)
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The rule the box concludes: its own, e.g. the copy of a wire, or
+        else the delay of the category when the box is :attr:`delayed`, so
+        that a functor sends it to the delay of the image of the box one
+        time step before, see :attr:`premises`.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> assert f.rule is None and f.d.rule == Diagram.delaying
+        >>> assert f.d.rule(**f.d.premises) == f.d
+        """
+        rule = super().rule
+        return self.ar.delaying if rule is None and self.delayed else rule
+
+    @property
+    def premises(self) -> dict:
+        """
+        The premises of the :attr:`rule`: those of its own, or else the box
+        one time step before, which the category delays.
+        """
+        if super().rule is not None:
+            return super().premises  # ty: ignore[unresolved-attribute]
+        return {"f": self.delay(-1)}
+
     def __repr__(self):
         """
         The call of the constructor, delayed when the box is and its
@@ -831,6 +878,31 @@ class Feedback(Box):
     >>> assert str(fb) == "Feedback(f)" and eval(repr(fb)) == fb
     """
     serialised_attrs = ("*args", "dom", "cod", "mem", "left")
+    rules = ("feedback_right", "feedback_left")
+
+    @property
+    def rule(self) -> Rule:
+        """
+        The feedback of the category on the side of the memory, see
+        :attr:`rules`, the trace for a :class:`Trace`.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> fb = Box("f", X.d @ X, X @ X).feedback(left=True)
+        >>> assert fb.rule == Diagram.feedback_left
+        >>> assert fb.rule(**fb.premises) == fb
+        >>> trace = Box("f", X @ X, X @ X).trace()
+        >>> assert trace.rule == Diagram.trace_right
+        >>> assert trace.rule(**trace.premises) == trace
+        """
+        return getattr(self.ar, self.rules[self.left])
+
+    @property
+    def premises(self) -> dict:
+        """ The diagram fed back, its boundary and the memory. """
+        return {"f": self.arg, "dom": self.dom, "cod": self.cod,
+                "mem": self.mem}
 
     def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False):
         assert_isinstance(arg, self.ar)
@@ -953,6 +1025,23 @@ class Feedforward(Box):
     mem: Ty
     left: bool
 
+    def fold(self, functor: monoidal.Functor):
+        """
+        A functor that preserves feedback into a category with daggers sends
+        a feedforward to the dagger of the image of the feedback it is the
+        dagger of, any other reads it off its :code:`ar_map`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> ff = Feedforward(Box("f", X @ X, X @ X.d))
+        >>> F = Functor({X: Y}, {})
+        >>> assert ff.fold(F) == F(ff.dagger()).dagger()
+        """
+        cod = functor.cod
+        if self.rule is None and functor.preserves(FeedbackCategory)\
+                and issubclass(cod, DaggerCategory) and cod.has_dagger():
+            return functor(self.dagger()).dagger()
+        return super().fold(functor)
+
     # pylint: disable-next=super-init-not-called  # Feedback's calls them
     def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False):
         assert_isinstance(arg, self.ar)
@@ -1013,9 +1102,35 @@ class Trace(Feedback, Feedforward):
     >>> assert eval(repr(trace)) == trace
     >>> assert trace.delay() == Box("f", X @ X, X @ X).delay().trace()
     """
+    rules = ("trace_right", "trace_left")
+
     def __init__(self, arg: Diagram, left=False, *, dom=None, cod=None,
                  mem=None):
         super().__init__(arg, dom=dom, cod=cod, mem=mem, left=left)
+
+    @property
+    def premises(self) -> dict:
+        """
+        The diagram traced and the memory: the trace of many wires is a
+        nest of traces of one, see :meth:`Diagram.feedback`, which concludes
+        the :attr:`rule` from the diagram inside them all and the whole
+        memory, so that a functor traces its image at once.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ X @ Y, X @ X @ Y)
+        >>> assert f.trace(2).premises == {"f": f, "mem": X @ Y}
+        >>> assert f.trace(2).arg == f.trace()
+        """
+        arg, mem = self.arg, self.mem
+        while len(arg.boxes) == 1 and isinstance(arg.boxes[0], Trace)\
+                and (arg.dom, arg.cod) == (arg.boxes[0].dom, arg.boxes[0].cod)\
+                and arg.boxes[0].left == self.left:
+            inner = arg.boxes[0]
+            arg = inner.arg
+            mem = inner.mem @ mem if self.left else mem @ inner.mem
+        return {"f": arg, "mem": mem}
 
     @staticmethod
     def fed_back(mem: Ty) -> Ty:
@@ -1083,6 +1198,24 @@ class Wait(Structural, Box):
     serialised_attrs = ("arg", "is_dagger")
     arg: Ty = None  # ty: ignore[invalid-assignment]  # shadows Box.arg
     term_name = "wait"
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The waiting of the category, but for the dagger of a wait.
+
+        Example
+        -------
+        >>> wait = Wait(Ty("X"))
+        >>> assert wait.rule(**wait.premises) == wait
+        >>> assert wait.dagger().rule is None
+        """
+        return None if self.is_dagger else self.ar.waiting
+
+    @property
+    def premises(self) -> dict[str, Ty]:
+        """ The type waited on, see :attr:`rule`. """
+        return {"x": self.arg}
 
     def __init__(self, arg: Ty, is_dagger: bool = False):
         self.arg = arg
@@ -1157,14 +1290,14 @@ class Sum(monoidal.Sum, Box):
 class Functor(monoidal.Functor):
     """
     A feedback functor is a monoidal functor that preserves delay, feedback
-    and traces: a delayed box that is not a key of a mapping
-    :code:`ar_map` goes to the delay of the image of the box, which is the
-    image itself in a codomain that overrides :code:`delay` with the
-    identity, e.g. :class:`~discopy.tensor.Tensor`; a callable
-    :code:`ar_map` gets the delayed box. Likewise, a delayed wire that is
-    not a key of a mapping :code:`ob_map` goes to the image of the wire
-    itself when the objects of the codomain have no delay, e.g. the
-    dimensions of a :class:`~discopy.matrix.Matrix`.
+    and traces, each box concluding its rule, see :attr:`Box.rule`,
+    :attr:`Feedback.rule` and :attr:`Wait.rule`: a delayed box goes to the
+    delay of the image of the box, which is the image itself in a codomain
+    whose :code:`delay` is the identity, e.g.
+    :class:`~discopy.tensor.Tensor`. Likewise, a delayed wire that is not a
+    key of a mapping :code:`ob_map` goes to the delay of the image of the
+    wire, the image itself when the objects of the codomain have no delay,
+    e.g. the dimensions of a :class:`~discopy.matrix.Matrix`.
 
     Parameters:
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
@@ -1209,61 +1342,16 @@ class Functor(monoidal.Functor):
     requires = FeedbackCategory
 
     def __call__(self, other):
-        if isinstance(other, Wait) and (
-                not other.is_dagger or issubclass(self.cod, DaggerCategory)
-                and self.cod.has_dagger()) and (
-                self(other.dom) == self(other.cod) or getattr(
-                    self.cod.wait, "__func__", None)
-                is not DelayCategory.wait.__func__):
-            result = self.cod.wait(self(other.arg))
-            return result.dagger() if other.is_dagger else result
-        if isinstance(other, Trace):
-            arg = other.arg
-            while len(arg.boxes) == 1 and isinstance(arg.boxes[0], Trace)\
-                    and (arg.dom, arg.cod) == (
-                        arg.boxes[0].dom, arg.boxes[0].cod)\
-                    and arg.boxes[0].left == other.left:
-                arg = arg.boxes[0].arg
-            n = len(arg.dom) - len(other.dom)
-            mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
-            if not issubclass(self.cod, TracedCategory):
-                raise AxiomError(
-                    messages.NO_TRACE.format(factory_name(self.cod)))
-            return self.cod.trace(
-                self(arg), left=other.left, mem=self(mem))
-        if isinstance(other, (Wire, Box)) and other.time_step:
-            cod, mapping, key = (
-                self.cod.ob, self.ob_map.mapping, self.dom.ob(other))\
-                if isinstance(other, Wire) else (
-                    self.cod.ar, self.ar_map.mapping, other)
-            if getattr(cod, "delay", FeedbackCategory.delay)\
-                    is not FeedbackCategory.delay\
-                    and not (isinstance(mapping, Mapping)
-                             and key in mapping):
-                result = self(other.reset())
-                for _ in range(other.time_step):
-                    result = result.delay()
-                return result
-            if isinstance(other, Wire) and not hasattr(cod, "delay")\
-                    and isinstance(mapping, Mapping)\
-                    and key not in mapping:
-                return self(other.reset())
-        if isinstance(other, Feedforward) and not isinstance(other, Feedback)\
-                and issubclass(self.cod, DaggerCategory)\
-                and self.cod.has_dagger():
-            return self(other.dagger()).dagger()
-        if isinstance(other, Feedback)\
-                and issubclass(self.cod, FeedbackCategory)\
-                and self.cod.delay is not FeedbackCategory.delay:
-            left = {"left": True} if other.left else {}
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod),
-                mem=self(other.mem), **left)
-        if isinstance(other, Box) and other.time_step\
-                and isinstance(self.ar_map.mapping, Mapping)\
-                and other not in self.ar_map.mapping:
-            return self(other.reset()).delay(other.time_step)
-        return super().__call__(other)
+        if not isinstance(other, Wire) or not other.time_step:
+            return super().__call__(other)
+        mapping, key = self.ob_map.mapping, self.dom.ob(other)
+        delaying = getattr(self.cod, "delaying", None)
+        if isinstance(mapping, Mapping) and key in mapping or not (
+                isinstance(delaying, Rule) and delaying.applicable):
+            return super().__call__(other)
+        result = self(other.reset())
+        return result.delay(other.time_step) if hasattr(result, "delay")\
+            else result
 
 
 CMap = cmap.CMap[Diagram]

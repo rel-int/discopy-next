@@ -1810,7 +1810,7 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid(x, y).rule.function is BraidedCategory.braiding.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
     """

@@ -945,26 +945,33 @@ class Spider(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The spider of the category, but for a spider with a phase.
+        The spider of the category, but for a spider with a phase, which
+        concludes the delay of the category when its type is delayed.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
         >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X").d, data=.5).rule == Diagram.delaying
         """
-        return None if self.phase is not None else self.ar.spider
+        return super().rule if self.phase is not None else self.ar.spider
 
     @property
     def premises(self) -> dict:
         """
-        The type of the spider and the number of its legs.
+        The type of the spider and the number of its legs, or for a spider
+        with a phase on a delayed type, the spider one time step before.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
+        >>> phased = Spider(2, 1, Ty("X"), data=.5)
+        >>> assert phased.d.rule(**phased.d.premises) == phased.d
         """
+        if getattr(self.rule, "name", None) != "spider":
+            return super().premises
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()
@@ -1126,9 +1133,6 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
 
     dom = cod = Diagram
     requires = HypergraphCategory
-    preserves_delaying = compact.Functor.preserves_delaying.failing(
-        "The delay of a spider with a phase is a spider of delayed type, "
-        "whose image is not the delay of its image, see next#1054.")
 
 
 def interleaving(cls: type, factory: Callable

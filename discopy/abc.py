@@ -1010,9 +1010,18 @@ class FeedbackCategory[
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, Delay[C1, M]], Tensor[Δ, M]],
-            mem: Var[C0, M]) -> Hom[C1, Γ, Δ]:
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
         """ The feedback of a memory on the right. """
-        return f.feedback(mem=mem)
+        return f.feedback(dom=dom, cod=cod, mem=mem)
+
+    @rule
+    def feedback_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Delay[C1, M], Γ], Tensor[M, Δ]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
+        """ The feedback of a memory on the left. """
+        return f.feedback(dom=dom, cod=cod, mem=mem, left=True)
 
     def split_memory(
             self, n: int | None = None, left: bool = False, *,
@@ -2442,6 +2451,22 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             dom : The object on which to take the twist.
         """
 
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist on an object, by default its dagger.
+
+        Parameters:
+            dom : The object on which to take the inverse twist.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
+        """
+        return cls.twist(dom).dagger()
+
     @axiom
     def balanced_twist[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
@@ -2474,7 +2499,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     def inverse_twisting[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """ The inverse of the twist of an atom. """
-        return cls.twist(x).dagger()
+        return cls.twist_inverse(x)
 
 
 class SymmetricCategory[

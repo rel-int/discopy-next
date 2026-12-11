@@ -1534,7 +1534,7 @@ for name in (
         "currying_eta_left", "currying_eta_right",
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "sliding",
-        "strength", "feedback_right", "trace_left",
+        "strength", "feedback_right", "feedback_left", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))

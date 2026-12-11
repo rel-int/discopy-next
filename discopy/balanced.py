@@ -66,6 +66,7 @@ from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
+from discopy.testable import Rule
 from discopy.utils import export, factory_name, assert_isatomic
 
 
@@ -339,14 +340,28 @@ class Twist(Structural, Diagram.Box):
     serialised_attrs = ("dom", "is_dagger")
 
     @property
+    def rule(self) -> Rule:
+        """
+        The twisting of the category, its inverse for an inverse twist.
+
+        Example
+        -------
+        >>> twist = Twist(Ty("X"))
+        >>> assert twist.rule == Diagram.twisting
+        >>> assert twist.dagger().rule == Diagram.inverse_twisting
+        """
+        return self.ar.inverse_twisting if self.is_dagger\
+            else self.ar.twisting
+
+    @property
     def premises(self) -> dict[str, monoidal.Ty]:
         """
         The atom the twist is the :attr:`rule` of.
 
         Example
         -------
-        >>> twist = Twist(Ty("X"))
-        >>> assert twist.rule(**twist.premises) == twist
+        >>> for twist in (Twist(Ty("X")), Twist(Ty("X")).dagger()):
+        ...     assert twist.rule(**twist.premises) == twist
         """
         return {"x": self.dom}
     drawing_name = "Twist"

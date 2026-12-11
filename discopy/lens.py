@@ -502,6 +502,8 @@ class Traced(Symmetric, TracedCategory):
         messages.PAIR_LENGTH)
     feedback_right = TracedCategory.feedback_right.inapplicable(
         messages.PAIR_LENGTH)
+    feedback_left = TracedCategory.feedback_left.inapplicable(
+        messages.PAIR_LENGTH)
     def trace(self, n: int | tuple[int, int] = 1, left: bool = False
               ) -> Traced:
         """

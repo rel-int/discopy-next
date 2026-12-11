@@ -1289,12 +1289,12 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         The image of the box by a ``functor``, the first of these that
         applies:
 
-        * a box of ``args`` is the :code:`method` of the codomain on their
-          images, e.g. a bubble,
-        * a dagger is the dagger of the image, when the codomain has one,
         * the conclusion of a rule of the level of the functor is that rule
           of the codomain on the image of its :code:`premises`, see
-          :meth:`~discopy.testable.Rule.fold`,
+          :meth:`Functor.rule` and :meth:`~discopy.testable.Rule.fold`,
+        * a dagger is the dagger of the image, when the codomain has one,
+        * a box of ``args`` is the :code:`method` of the codomain on their
+          images, e.g. a bubble,
         * a generator is its :meth:`~Functor.image`.
 
         Raises:
@@ -1308,7 +1308,15 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         >>> assert f.dagger().fold(F) == F(f).dagger()
         >>> assert f.bubble().fold(F) == F(f).bubble()
         """
-        cod = functor.cod
+        cod, rule = functor.cod, functor.rule(self)
+        if rule is not None:
+            if not isinstance(getattr(cod, rule.name, None), Rule):
+                raise TypeError(messages.NO_LEVEL.format(
+                    factory_name(rule.level), factory_name(cod), self))
+            return rule.fold(functor, self.premises)
+        if self.is_dagger and issubclass(cod, DaggerCategory)\
+                and cod.has_dagger():
+            return functor(self.dagger()).dagger()
         if self.args and hasattr(cod, self.method):
             params = {"name": self.name, "data": self.data,
                       "is_dagger": self.is_dagger}\
@@ -1316,17 +1324,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
             return getattr(cod, self.method)(
                 *map(functor, self.args), dom=functor(self.dom),
                 cod=functor(self.cod), **params)
-        if self.is_dagger and issubclass(cod, DaggerCategory)\
-                and cod.has_dagger():
-            return functor(self.dagger()).dagger()
-        rule = None if self.is_dagger or self.rule is None\
-            else getattr(functor.level, self.rule.name, None)
-        if not isinstance(rule, Rule):
-            return functor.image(self)
-        if not issubclass(cod, rule.level):
-            raise TypeError(messages.NO_LEVEL.format(
-                factory_name(rule.level), factory_name(cod), self))
-        return rule.fold(functor, self.premises)
+        return functor.image(self)
 
     def __getitem__(self, key):
         if key == slice(None, None, -1):
@@ -1993,6 +1991,31 @@ which JSON cannot hold.
     :meth:`~discopy.balanced.Diagram.DualRail` is a functor of feedback
     diagrams from ribbon diagrams to ribbon diagrams.
     """
+
+    def rule(self, box: Box) -> Rule | None:
+        """
+        The rule of the :attr:`level` of the functor that a ``box``
+        concludes, :obj:`None` when it concludes none of them, or one that
+        the codomain declares inapplicable, e.g. the delay of a drawing,
+        where a delayed box is drawn as it is: the box is then a generator
+        to the functor, read off :code:`ar_map`.
+
+        Example
+        -------
+        >>> from discopy import braided, monoidal
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
+        >>> braid = braided.Braid(x, y)
+        >>> assert braided.Functor().rule(braid) == braided.Diagram.braiding
+        >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert F.rule(braid) is None
+        """
+        rule = None if box.rule is None\
+            else getattr(self.level, box.rule.name, None)
+        if not isinstance(rule, Rule) or not rule.applicable:
+            return None
+        target = getattr(self.cod, rule.name, None)
+        return None if isinstance(target, Rule) and not target.applicable\
+            else rule
 
     def preserves(self, level: type) -> bool:
         """
