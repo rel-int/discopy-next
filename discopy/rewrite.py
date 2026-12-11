@@ -905,7 +905,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         How far the drawing travels in each of the :meth:`moves`: the sum,
         over its frames at times ``k / tween``, of the Hausdorff distance
-        between the points of one frame and of the next, which does not
+        between the points of one frame and of the next, those of the
+        drawing it lies over included, see
+        :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
         depend on how the nodes are named.
 
         Parameters:
@@ -918,15 +920,26 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> rewrite = Interchange(Box("f", Ty(), X), Box("g", X, Ty()))
         >>> print([round(length, 2) for length in rewrite.lengths()])
         [2.0]
+        >>> rewrite.lengths(0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
 
         The boxes swap heights, by one each, then the one that is now on top
         moves one to the left.
         """
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
         import numpy as np
 
+        def points(drawing):
+            under = getattr(drawing, "under", None)
+            return [tuple(p) for p in drawing.positions.values()] + (
+                [] if under is None else points(under))
+
         def hausdorff(first, second):
-            a, b = (np.array([tuple(p) for p in d.positions.values()]
-                             ).reshape(-1, 2) for d in (first, second))
+            a, b = (np.array(points(d)).reshape(-1, 2)
+                    for d in (first, second))
             if not len(a) or not len(b):
                 return 0.
             distances = np.linalg.norm(a[:, None] - b[None], axis=2)
@@ -946,13 +959,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
         waits a second on the codomain, in one play so that the video has
-        no seam where the wait begins. Each of the :meth:`moves` plays for
-        ``run_time`` seconds, eased by manim's ``smootherstep``, which starts
-        and stops with no speed and no acceleration: once over the whole
-        rewrite by default, each move then taking a share of the time in
-        proportion to how far it travels, see :meth:`lengths`, so that the
-        drawing keeps one speed from move to move, or once for each move
-        with ``easing="move"``. Every frame of the
+        no seam where the wait begins. The :meth:`moves` play for
+        ``run_time`` seconds each on average, eased by manim's
+        ``smootherstep``, which starts and stops with no speed and no
+        acceleration: once over the whole rewrite by default, each move then
+        taking a share of the time in proportion to how far it travels, see
+        :meth:`lengths`, so that the drawing keeps one speed from move to
+        move, or once for each move with ``easing="move"``, each then
+        playing for ``run_time`` seconds. Every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
@@ -973,7 +987,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         ``media_dir``.
 
         Parameters:
-            run_time : The seconds of each move.
+            run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
             easing : ``"rewrite"`` to ease the whole rewrite at once,
@@ -1044,7 +1058,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
             run_time=time, rate_func=each)
-            for move, time in zip(moves, times) if time), rate_func=whole)
+            for move, time in zip(moves, times)), rate_func=whole)
 
         class RewriteScene(Scene):
             animation = succession

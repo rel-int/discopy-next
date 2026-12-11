@@ -163,3 +163,4 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     assert abs(angles[1]) > .1
     assert bool(frames[1].boxes) == (left == down)
     assert len(step.moves()) == 1
+    assert step.lengths()[0] > 1
