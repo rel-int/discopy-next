@@ -234,12 +234,13 @@ from cotengra import (
 )
 import numpy as np
 from discopy import tensor
-from discopy import monoidal, symmetric, frobenius, hypergraph, messages
+from discopy import symmetric, frobenius, hypergraph, messages
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
 from discopy.python import finset
-from discopy.utils import export, AxiomError, factory_name
+from discopy.utils import export, factory_name
+from discopy.photonic import stateful
 from discopy.photonic.core import diagram, control, path, zw
 from discopy.photonic.utils.misc import hashable
 from discopy.photonic.sampling import Interferometer, Unravelling
@@ -440,87 +441,14 @@ def refuse_chi_one(needed: int, max_chi: int) -> None:
 
 
 @category
-class Diagram(frobenius.Diagram):
+class Diagram(stateful.Diagram, frobenius.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 
     ob = Ty
-    grad = tensor.Diagram.grad
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
-
-    boundary = diagram.Diagram.boundary
-    unroll = diagram.Diagram.unroll
-    one_step = diagram.Diagram.one_step
-    __pow__ = monoidal.Ty.__pow__
-
-    @classmethod
-    def Cup(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cup of a channel type is its spider with two legs in and the
-        cap its dagger, see :meth:`diagram.Diagram.Cup`.
-
-        >>> assert Diagram.cups(qubit, qubit) == Spider(2, 0, qubit)
-        >>> assert Diagram.caps(qmode, qmode) == Spider(0, 2, qmode)
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(2, 0, left)
-
-    @classmethod
-    def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cap of a channel type, the dagger of its cup.
-
-        Example
-        -------
-        >>> cup = Diagram.Cup(qmode, qmode)
-        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(0, 2, left)
-
-    trace = diagram.Diagram.trace
-
-    def feedback(self, dom=None, cod=None, mem=None,
-                 state=None, effect=None) -> Diagram:
-        """
-        Feed the last `mem` outputs of a channel diagram from `dom @ mem`
-        to `cod @ mem` back into its last `mem` inputs,
-        one time step later.
-
-        Parameters:
-            dom : The domain of the result, `arg.dom[:-len(mem)]` by default.
-            cod : The codomain of the result, `arg.cod[:-len(mem)]`
-                by default.
-            mem : The memory type fed back, `arg.cod[-1:]` by default.
-            state : The boundary plugged in the input memory before the
-                first time step of :meth:`unroll`, a diagram with
-                `cod == mem`. `None` leaves the wire open; there is no
-                natural state to default to, though on `qmode` the
-                zero-photon state `modes.Create(0)` is the usual choice.
-            effect : The boundary plugged in the output memory after the
-                last time step, a diagram with `dom == mem`. `None` gives
-                `Discard(mem)`, which traces the memory out.
-
-        A channel diagram is the one place where a boundary has a natural
-        default: discarding is the unique causal effect, so
-        :meth:`Feedback.default_effect` is `Discard(mem)` here while
-        :meth:`Feedback.default_state` stays the open wire.
-
-        >>> from discopy.photonic.modes import Create
-        >>> wait = Diagram.swap(qmode, qmode).feedback(state=Create(0))
-        >>> assert wait.dom == wait.cod == qmode
-        >>> assert wait.mem == qmode
-        >>> assert wait.state == Create(0)
-        >>> assert wait.effect == Discard(qmode)
-
-        The result composes with any other channel diagram and is
-        unrolled by :meth:`unroll`.
-        """
-        return self.Feedback(
-            self, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
 
     # pylint: disable=too-many-arguments
     def sample(self, ticks: int = 1, tol: float = 1e-3,
@@ -2230,7 +2158,7 @@ class Swap(Permutation, frobenius.Swap, Channel):
 
 
 @Diagram.extend
-class Feedback(Diagram, frobenius.Box):
+class Feedback(stateful.Feedback, Diagram):
     """
     A feedback loop connecting the last `mem` outputs of a channel diagram
     back to its last `mem` inputs, one time step later.
@@ -2258,64 +2186,20 @@ class Feedback(Diagram, frobenius.Box):
     >>> assert ladder.unroll(1).double().merge_layers()\\
     ...     == ladder.double().unroll(1).merge_layers()
     """
-    serialised_attrs = (
-        "*args", "dom", "cod", "mem", "state", "effect", "left")
-
-    @classmethod
-    def default_state(cls, mem) -> Diagram:
-        """The identity on `mem`: a channel has no natural initial state."""
-        return Diagram.id(mem)
-
     @classmethod
     def default_effect(cls, mem) -> Diagram:
-        """:class:`Discard` on `mem`, the unique causal effect."""
+        """
+        :class:`Discard` on `mem`, the unique causal effect.
+
+        >>> from discopy.photonic.modes import Create
+        >>> wait = Diagram.swap(qmode, qmode).feedback(state=Create(0))
+        >>> assert wait.dom == wait.cod == wait.mem == qmode
+        >>> assert wait.state == Create(0)
+        >>> assert wait.effect == Discard(qmode)
+        """
         return Discard(mem)
 
-    def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None, left=False):
-        if left:
-            raise AxiomError(messages.WRONG_SIDE.format(
-                False, factory_name(type(self)), left))
-        mem = arg.cod[-1:] if mem is None else mem
-        dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
-        cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
-        if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
-            raise AxiomError(
-                f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem, self.left = mem, left
-        self.state = self.default_state(mem) if state is None else state
-        self.effect = self.default_effect(mem) if effect is None else effect
-        if self.state.cod != mem:
-            raise AxiomError(
-                f"{self.state} is not a state on the memory {mem}")
-        if self.effect.dom != mem:
-            raise AxiomError(
-                f"{self.effect} is not an effect on the memory {mem}")
-        self.args = (arg, )
-        frobenius.Box.__init__(self, str(self), dom, cod, args=(arg, ),
-                               method="feedback_operator")
-
-    __str__ = diagram.Feedback.__str__
-    __repr__ = diagram.Feedback.__repr__
-    delay = diagram.Feedback.delay
-    to_drawing = diagram.Feedback.to_drawing
-    to_tree = diagram.Feedback.to_tree
-    from_tree = classmethod(diagram.Feedback.from_tree.__func__)
     grad = Channel.grad
-
-    def dagger(self):
-        """
-        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
-        the default state and effect, since a feedforward has neither.
-
-        >>> f = Box("f", qubit @ bit, qubit @ bit)
-        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
-        >>> assert f.feedback().dagger().dagger() == f.feedback()
-        """
-        if (self.state, self.effect) != (
-                self.default_state(self.mem), self.default_effect(self.mem)):
-            return diagram.Feedback.dagger(self)
-        return Feedforward(self.arg.dagger(), mem=self.mem)
 
     def double(self):
         """The feedback loop of the doubled diagram."""
@@ -2542,7 +2426,7 @@ class Observable(CQMap):
 
 
 @Diagram.extend
-class Feedforward(Diagram, frobenius.Feedforward):
+class Feedforward(stateful.Feedforward, frobenius.Feedforward, Diagram):
     """
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
@@ -2559,13 +2443,10 @@ class Feedforward(Diagram, frobenius.Feedforward):
     >>> f = Box("f", qubit @ bit, qubit @ bit)
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
-    fed_back = staticmethod(diagram.Feedforward.fed_back)
-    __init__ = diagram.Feedforward.__init__
-    strategy = classmethod(diagram.Feedforward.strategy.__func__)
 
 
 @Diagram.extend
-class Functor(frobenius.Functor):
+class Functor(stateful.Functor, frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -2576,13 +2457,6 @@ class Functor(frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Feedback) and issubclass(self.cod, Diagram):
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
-                state=self(other.state), effect=self(other.effect))
-        return super().__call__(other)
 
 
 @Diagram.factory

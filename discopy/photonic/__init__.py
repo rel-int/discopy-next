@@ -23,6 +23,7 @@ patterns to single-emitter photonic hardware.
     :toctree: ../_api
 
     channel
+    stateful
     qubits
     modes
     classical
