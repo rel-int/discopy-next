@@ -60,7 +60,7 @@ def test_boosted_fusion_ii():
     from itertools import product
     from discopy.photonic.core import diagram, zw
     from discopy.photonic.modes import BoostedFusionTypeII
-    from discopy.photonic.utils.misc import occupation_numbers
+    from discopy.photonic.core.path import occupation_numbers
     read = {"zz": 0, "xx": 0}
     for z, x in product((0, 1), repeat=2):
         rails = [(1, 0, 1 - z, z), (0, 1, z, 1 - z)]

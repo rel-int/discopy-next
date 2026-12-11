@@ -15,8 +15,9 @@ By representing the circuits in $\bf{ZW}_\infty$, we can treat them as tensor ne
 import numpy as np
 
 from discopy.photonic import modes
-from discopy.photonic.core.backends import (
-    DiscopyBackend, PercevalBackend, PermanentBackend, QuimbBackend)
+from discopy.matrix import OptEinsum
+from discopy.photonic.backends import PermanentBackend
+from discopy.photonic.perceval import PercevalBackend
 ```
 
 ## Hong-Ou-Mandel effect
@@ -47,10 +48,10 @@ hom.eval(PermanentBackend()).tensor.array
 hom.eval(PercevalBackend()).tensor.array
 ```
 
-Evaluating the tensor network:
+Evaluating the tensor network with `opt_einsum` in place of Quimb, the default of `eval()`:
 
 ```python {.marimo}
-hom.eval(DiscopyBackend()).tensor.array
+hom.eval(contractor=OptEinsum()).tensor.array
 ```
 
 # Number operator
@@ -68,9 +69,9 @@ def number(n):
 
 for _n in (2, 3, 12):
     assert np.isclose(number(_n).eval(PermanentBackend()).tensor.array, _n)
-    assert np.isclose(number(_n).eval(DiscopyBackend()).tensor.array, _n)
+    assert np.isclose(number(_n).eval(contractor=OptEinsum()).tensor.array, _n)
 
-number(12).eval(DiscopyBackend()).tensor.array
+number(12).eval(contractor=OptEinsum()).tensor.array
 ```
 
 ## More complicated circuit
@@ -95,9 +96,10 @@ The four methods give the same distribution over the output occupations:
 
 ```python {.marimo}
 distributions = [
-    circ.eval(backend).prob_dist()
-    for backend in (
-        PercevalBackend(), PermanentBackend(), DiscopyBackend(), QuimbBackend())]
+    circ.eval(**params).prob_dist()
+    for params in (
+        {"backend": PercevalBackend()}, {"backend": PermanentBackend()},
+        {"contractor": OptEinsum()}, {})]
 occupations = set().union(*distributions)
 
 assert all(

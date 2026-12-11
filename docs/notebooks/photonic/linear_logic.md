@@ -82,7 +82,7 @@ dereliction undoes the bang on one photon and is natural, contraction is
 natural and weakening is its counit, here on states of up to three photons.
 
 ```python {.marimo}
-from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+from discopy.photonic.core.truncation import compare_arrays_of_different_sizes
 
 
 def amplitudes(protocol):

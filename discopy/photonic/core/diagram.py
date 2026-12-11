@@ -12,20 +12,21 @@ with generators :class:`zw.Z`, :class:`zw.W`, creations and selections.
 - :class:`zx` calculus: for qubit systems (Bit type), with generators \
 :class:`zx.Z` and :class:`zx.X`.
 
-Mode and Bit types can moreover be combined using :class:`DualRail`
+Mode and Bit types can moreover be combined using
+:class:`~discopy.photonic.core.control.DualRail`
 or other instances of :class:`Box`.
 Note that the permanent method is only defined for a subclass
 of :class:`zw` diagrams, including :class:`modes` circuits.
 These are also known as QPath diagrams [FC23]_,
 or matrices with creations and annihilation.
 They are implemented in the :class:`path.Matrix` class,
-with an interface :class:`backends.PercevalBackend`
+with an interface :class:`~discopy.photonic.perceval.PercevalBackend`
 or the internal evaluation method :class:`eval`.
 The DisCoPy class :class:`tensor.Diagram` is used as an
 implementation of tensor networks,
 with dimensions as types and tensors as boxes,
-with an interface :class:`backends.QuimbBackend`
-or the internal evaluation method :class:`eval`.
+evaluated by the internal evaluation method :class:`eval`
+with any contractor, e.g. Quimb.
 Linear optical circuits, built from the generators of :class:`modes`,
 can be evaluated as tensor networks,
 since the Kraus map of each gate is a :class:`zw` diagram.
@@ -55,7 +56,6 @@ Generators and diagrams
     Box
     Swap
     Scalar
-    DualRail
     Feedback
 
 Other classes
@@ -74,7 +74,6 @@ Functions
     :nosignatures:
     :toctree:
 
-    dual_rail
     embedding_tensor
     unqualified_repr
 
@@ -124,7 +123,8 @@ We can check their equivalence as tensors.
 Let's check the branching law from [FC23]_.
 
 >>> from discopy.photonic.core.zw import Create, W
->>> from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+>>> from discopy.photonic.core.truncation import (
+...     compare_arrays_of_different_sizes)
 >>> branching_l = Create(1) >> W(2)
 >>> branching_r = Create(1) @ Create(0) + Create(0) @ Create(1)
 
@@ -201,30 +201,58 @@ preprint arXiv:2409.13541.
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Tuple, Iterable
 
 import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    monoidal, symmetric, frobenius, tensor, hypergraph, messages
+    symmetric, frobenius, tensor, hypergraph, messages
 )
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
-from discopy import stream as monoidal_stream
 from discopy.cat import category, rsubs
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
-from discopy.photonic.utils.misc import hashable
 from discopy.utils import (
-    export, AxiomError, assert_istraceable, factory_name, from_tree)
+    export, factory_name)
 from discopy.quantum.gates import format_number
+from discopy.photonic import stateful
 from discopy.photonic.core import path, truncation
 # pylint: disable-next=unused-import  # re-exported for qubits and the tests
 from discopy.photonic.core.truncation import (  # noqa: F401
     MAX_DIM, BasisTransition, EmbeddingTensor, embedding_tensor,
     truncation_tensor)
+
+
+def hashable(value):
+    """
+    A value as a hashable one, a list or an array as the tuple of its own
+    hashable entries, so that a semantic attribute can go in a
+    :meth:`setoid` without making the box unhashable, as an
+    unhashable :code:`data` makes a :class:`~discopy.cat.Box`.
+
+    Example
+    -------
+    >>> assert hashable([[1, 2], [3]]) == ((1, 2), (3, ))
+    >>> assert hashable(np.array([1, 2])) == (1, 2)
+    >>> assert hashable(np.array(1)) == 1
+    >>> assert hashable("xy") == "xy"
+
+    An array of another backend is read through its :code:`tolist`, unless
+    it has no concrete value, e.g. a JAX tracer.
+    """
+    if not isinstance(value, (list, tuple, np.ndarray))\
+            and hasattr(value, "tolist"):
+        try:
+            return hashable(value.tolist())
+        except TypeError:
+            return value
+    if isinstance(value, np.ndarray) and not value.ndim:
+        return value.item()
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return tuple(map(hashable, value))
+    return value
 
 
 class Ob(frobenius.Wire):
@@ -297,14 +325,10 @@ def Bit(n: int = 0) -> Ty:  # pylint: disable=invalid-name
 
 
 @category
-class Diagram(frobenius.Diagram):
+class Diagram(stateful.Diagram, frobenius.Diagram):
     """Photonic diagram combining :class:`zw`,
     :class:`zx` and
     :class:`modes` calculi."""
-
-    grad = tensor.Diagram.grad
-    __pow__ = monoidal.Ty.__pow__
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
@@ -314,69 +338,30 @@ class Diagram(frobenius.Diagram):
     def environment(cls) -> dict:
         """
         The namespace of :class:`~discopy.testable.Testable` with the public
-        names of :mod:`~discopy.photonic.core.zx` and
-        :mod:`~discopy.photonic.core.zw` under those of this module, so that
-        the
-        string of a diagram, which names its generators, reads back.
+        names of :mod:`~discopy.photonic.core.control`,
+        :mod:`~discopy.photonic.core.zx` and :mod:`~discopy.photonic.core.zw`
+        under those of this module, so that the string of a diagram, which
+        names its generators, reads back. The import is local because they
+        import this module, as in
+        :meth:`~discopy.quantum.circuit.Circuit.environment`.
 
         The two modules both name a class ``ZBox``, and ``ZBox`` here is
         :class:`zw.ZBox <discopy.photonic.core.zw.ZBox>`: the string of a
         diagram holding a :class:`zx.ZBox <discopy.photonic.core.zx.ZBox>`
         reads back in the namespace of :mod:`~discopy.photonic.core.zx` only.
 
+        >>> from discopy.photonic.core.control import DualRail
         >>> from discopy.photonic.core.zw import W, ZBox
         >>> d = DualRail() >> ZBox(2, 1, [1, 1j]) >> W(2)
         >>> assert eval(str(d), Diagram.environment()) == d
         """
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.photonic.core import zw, zx
+        from discopy.photonic.core import control, zw, zx
         public = lambda module: {
             name: value for name, value in vars(module).items()
             if not name.startswith("_")}
         environment = super().environment()
-        return public(zx) | public(zw) | environment
-
-    def trace(self, n=1, left=False) -> Diagram:
-        """
-        The trace of the last ``n`` wires, the first when ``left``, bent with
-        the cups and caps of the category, see
-        :meth:`~discopy.pivotal.Diagram.dual_trace`: its
-        :meth:`feedback` is a delayed loop of its own.
-
-        Parameters:
-            n : The number of wires to trace.
-            left : Whether to trace on the left rather than the right.
-        """
-        assert_istraceable(self, n, left)
-        result = self
-        for _ in range(n):
-            result = self.Trace(result, left)
-        return result
-
-    @classmethod
-    def Cup(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cup of a photonic type is its spider with two legs in, as in any
-        frobenius category, and its cap the spider with two legs out:
-        :meth:`trace` bends its wires with both.
-
-        >>> assert Diagram.cups(mode, mode) == Spider(2, 0, mode)
-        >>> assert Diagram.caps(bit, bit) == Spider(0, 2, bit)
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(2, 0, left)
-
-    @classmethod
-    def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """
-        The cap of a photonic type, the dagger of its cup.
-
-        Example
-        -------
-        >>> assert Diagram.Cap(mode, mode) == Diagram.Cup(mode, mode).dagger()
-        """
-        left.assert_isadjoint(right)
-        return cls.Spider(0, 2, left)
+        return public(control) | public(zx) | public(zw) | environment
 
     def conjugate(self) -> Diagram:
         """Conjugates every box in the diagram"""
@@ -402,179 +387,6 @@ class Diagram(frobenius.Diagram):
             ar_map=lambda f: f.to_path(dtype),
             cod=path.Matrix[dtype],
         )(self)
-
-    def feedback(self, dom=None, cod=None, mem=None,
-                 state=None, effect=None) -> Diagram:
-        """
-        Feed the last `mem` outputs of a diagram from `dom @ mem`
-        to `cod @ mem` back into its last `mem` inputs,
-        one time step later.
-
-        Parameters:
-            dom : The domain of the result, `arg.dom[:-len(mem)]` by default.
-            cod : The codomain of the result, `arg.cod[:-len(mem)]`
-                by default.
-            mem : The memory type fed back, `arg.cod[-1:]` by default.
-            state : The boundary plugged in the input memory before the first
-                time step of :meth:`unroll`, a diagram with `cod == mem`.
-                `None` gives :meth:`Feedback.default_state`, the identity on
-                `mem`, which leaves the wire open.
-            effect : The boundary plugged in the output memory after the last
-                time step, a diagram with `dom == mem`. `None` gives
-                :meth:`Feedback.default_effect`, the identity on `mem` here
-                and :class:`~discopy.photonic.channel.Discard` for a channel
-                diagram.
-
-        The boundaries are set here and read back by :meth:`boundary`:
-        :meth:`unroll` plugs them by default and can override them per
-        call, since they are extracted either way.
-
-        >>> wait = Diagram.swap(mode, mode).feedback()
-        >>> assert wait.dom == wait.cod == mode
-        >>> assert wait.mem == mode
-        >>> assert wait.state == wait.effect == Diagram.id(mode)
-
-        Left as the identity, the memory stays open, so unrolling puts it
-        at the end of the domain and of the codomain — two time steps of one
-        mode each, plus the memory:
-
-        >>> assert wait.unroll(1).dom == wait.unroll(1).cod == mode ** 3
-
-        Give it a state and an effect and unrolling plugs them, closing the
-        memory: the loop becomes a delay line emitting `Create(1)` first.
-
-        >>> from discopy.photonic.core.zw import Create, Select
-        >>> delay = Diagram.swap(mode, mode).feedback(
-        ...     state=Create(1), effect=Select(0))
-        >>> assert delay.unroll(1).dom == delay.unroll(1).cod == mode ** 2
-        >>> assert delay.state == Create(1) and delay.effect == Select(0)
-
-        To unroll the same loop against other boundaries, override them at
-        :meth:`unroll` — `False` opens the memory again:
-
-        >>> assert delay.unroll(1, state=False, effect=False) \\
-        ...     == wait.unroll(1)
-        """
-        return self.Feedback(
-            self, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
-
-    def boundary(self):
-        """
-        The initial state and final effect of a stateful diagram: the pair
-        of tensors of each feedback loop's :attr:`Feedback.state` and
-        :attr:`Feedback.effect`, in memory order — a loop's own memory
-        before its nested loops', layers left to right. A diagram with no
-        loop has the empty boundary.
-
-        >>> from discopy.photonic.core.zw import Create, Select
-        >>> delay = Diagram.swap(mode, mode).feedback(
-        ...     state=Create(1), effect=Select(0))
-        >>> assert delay.boundary() == (Create(1), Select(0))
-        >>> assert Diagram.id(mode).boundary() \\
-        ...     == (Diagram.id(Ty()), Diagram.id(Ty()))
-        """
-        def loops(inside):
-            for box in inside.boxes:
-                if isinstance(box, self.Feedback):
-                    yield box
-                    yield from loops(box.arg)
-
-        collected = tuple(loops(self))
-        empty = self.id(type(self.dom)())
-        return tuple(
-            empty.tensor(*(getattr(loop, attr) for loop in collected))
-            for attr in ("state", "effect"))
-
-    def unroll(self, n_steps: int = 1, state=None, effect=None) \
-            -> Diagram:
-        """
-        Unroll the feedback loops of a diagram `n_steps` times, by
-        interpreting it as a :class:`~discopy.stream.Stream`: every box maps
-        to the constant stream and every :class:`Feedback` loop moves its
-        memory from the wires to the memory of the stream.
-
-        As in :meth:`~discopy.stream.Stream.unroll`, `n_steps` counts
-        unrollings rather than time steps, so `unroll(0)` is one time step
-        and `unroll(n)` is `n + 1` of them.
-
-        Each loop's :attr:`Feedback.state` is plugged in its input memory
-        before the first time step and its :attr:`Feedback.effect` in its
-        output memory after the last one, read off by :meth:`boundary` —
-        and, since they are extracted anyway, overridable per call at no
-        cost. A memory whose boundary is the identity stays open, at the
-        end of the domain and of the codomain.
-
-        Parameters:
-            n_steps : The number of unrollings, one fewer than the number of
-                time steps.
-            state : The initial state plugged in the input memory. `None`
-                uses the loops' own from :meth:`boundary`, `False` the
-                identity, which leaves the memory open, and a diagram with
-                `cod == mem` replaces it, over the whole memory.
-            effect : The final effect plugged in the output memory the same
-                way, a diagram with `dom == mem`.
-
-        A feedback loop over a swap acts as a delay line: it outputs its
-        `state` at the first time step, then its previous input.
-
-        >>> import numpy as np
-        >>> from discopy.photonic.core.zw import Create, Select
-        >>> wait = Diagram.swap(mode, mode).feedback(
-        ...     state=Create(1), effect=Select(0))
-        >>> assert wait.unroll(1).dom == wait.unroll(1).cod == mode ** 2
-        >>> amplitude = (Create(0, 0) >> wait.unroll(1) >> Select(1, 0)\\
-        ...     ).to_tensor().eval().array
-        >>> assert np.isclose(amplitude, 1)
-
-        """
-        if n_steps < 0:
-            raise ValueError("n_steps must be at least 0.")
-        stream_factory = monoidal_stream.Stream[self.ar]
-        ty_factory = stream_factory.ob
-
-        def to_stream(inside):
-            def ar_map(box):
-                if not isinstance(box, self.Feedback):
-                    return box
-                inner = to_stream(box.arg)
-                return stream_factory(
-                    inner.now, dom=ty_factory(box.dom),
-                    cod=ty_factory(box.cod),
-                    mem=ty_factory(box.mem) @ inner.mem)
-            return monoidal.Functor(
-                ob_map=lambda x: x, ar_map=ar_map,
-                dom=self.ar, cod=stream_factory)(inside)
-
-        stream = to_stream(self)
-        unrolled = stream.unroll(n_steps).now
-        mem = stream.mem.now
-        dom = unrolled.dom[:len(unrolled.dom) - len(mem)]
-        cod = unrolled.cod[:len(unrolled.cod) - len(mem)]
-        initial, final = self.boundary()
-        if state is not None:
-            initial = self.id(mem) if state is False else state
-        if effect is not None:
-            final = self.id(mem) if effect is False else effect
-        return self.id(dom) @ initial >> unrolled >> self.id(cod) @ final
-
-    def one_step(self) -> Diagram:
-        """
-        The feedback normal form: one time step with every loop opened, from
-        `dom @ mem` to `cod @ mem`, with no :class:`Feedback` box left and
-        the memory at the boundary.
-
-        It is `unroll(0, state=False, effect=False)`: zero unrollings is
-        one time step, and `False` opens both boundaries, leaving the
-        memory on the wires rather than plugging it.
-
-        >>> step = Diagram.swap(mode, mode)
-        >>> wait = step.feedback()
-        >>> assert wait.one_step() == step
-        >>> from discopy.photonic.core.zw import Create
-        >>> assert wait.Feedback(step, state=Create(1)).one_step()\\
-        ...     == step
-        """
-        return self.unroll(0, state=False, effect=False)
 
     def simplify(self) -> Diagram:
         """
@@ -610,43 +422,11 @@ class Diagram(frobenius.Diagram):
         """
         return truncation.to_tensor(self, input_dims)
 
-    @classmethod
-    def from_bosonic_operator(
-        cls,
-        n_modes,
-        operators,
-        scalar=1
-    ):  # pragma: no cover
-        """Create a :class:`zw` diagram from a bosonic operator."""
-        from discopy.photonic.core import zw
-
-        d = cls.id(mode ** n_modes)
-        annil = zw.Split(2) >> zw.Select(1) @ zw.Id(1)
-        create = annil.dagger()
-        for idx, dagger in operators:
-            if not 0 <= idx < n_modes:
-                raise ValueError(f"Index {idx} out of bounds.")
-            box = create if dagger else annil
-            d = d >> zw.Id(idx) @ box @ zw.Id(n_modes - idx - 1)
-
-        if scalar != 1:
-            d = Scalar(scalar) @ d
-        return d
-
     def to_pyzx(self):
+        """ The pyzx graph of a diagram on bits, see :data:`zx.diagram2zx`. """
         from discopy.photonic.core import zx
 
-        try:
-            zx_diagram = zx.ZXDiagram(
-                dom=self.dom,
-                cod=self.cod,
-                inside=self.inside,
-            )
-        except TypeError as error:
-            raise NotImplementedError(
-                "Conversion to PyZX is not implemented for this diagram."
-            ) from error
-        return zx_diagram.to_pyzx()
+        return zx.diagram2zx(self).to_pyzx()
 
     def inflate(self, d):
         r"""
@@ -687,7 +467,8 @@ def unqualified_repr(box) -> str:
     binds it, which a box built from its arguments takes as its string, so
     that the string reads back after ``from <module> import *``.
 
-    >>> assert unqualified_repr(DualRail()) == str(DualRail()) == "DualRail()"
+    >>> from discopy.photonic.core.zw import Create
+    >>> assert unqualified_repr(Create(1)) == str(Create(1)) == "Create(1)"
     """
     return repr(box).replace(factory_name(type(box)), type(box).__name__, 1)
 
@@ -715,9 +496,9 @@ class Box(frobenius.Box, Diagram):
     def strategy(cls, *, types=None, dom=None, cod=None):
         """
         Generate the boxes of a photonic diagram: one of the generators of
-        :mod:`~discopy.photonic.core.zx` and :mod:`~discopy.photonic.core.zw`
-        that has the boundary asked for, or a free box named by an
-        identifier.
+        :mod:`~discopy.photonic.core.zx`, :mod:`~discopy.photonic.core.zw`
+        and :mod:`~discopy.photonic.core.control` that has the boundary asked
+        for, or a free box named by an identifier.
 
         Parameters:
             types : The strategy to draw a boundary from, that of
@@ -744,15 +525,15 @@ class Box(frobenius.Box, Diagram):
         from hypothesis import strategies as st
 
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.photonic.core import zw, zx
+        from discopy.photonic.core import control, zw, zx
 
         given, types = types, Ty.strategy() if types is None else types
         sample = (
             zx.Z(1, 2, .25), zx.X(2, 1), zx.Z(0, 1, .5), zx.And(), zx.Or(),
             zw.W(2), zw.W(2, is_dagger=True), zw.ZBox(1, 2), zw.Create(1),
             zw.Create(2, 0), zw.Select(1), zw.Endo(.5j), zw.Add(2),
-            zw.Multiply(), zw.Divide(), zw.Mod2(), Scalar(2), DualRail(),
-            PhotonThresholdDetector())
+            zw.Multiply(), zw.Divide(), control.Mod2(), Scalar(2),
+            control.DualRail(), control.PhotonThresholdDetector())
         gates = [] if given is not None else [
             box for box in sample
             if dom in (None, box.dom) and cod in (None, box.cod)]
@@ -1193,171 +974,8 @@ class Scalar(Box):
         return []
 
 
-class DualRail(Box):
-    """
-    A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
-    """
-
-    serialised_attrs = (
-        "is_dagger", "internal_state", "dom", "cod", "time_step")
-    __str__ = unqualified_repr
-
-    def __init__(self,
-                 is_dagger=False,
-                 internal_state=None):
-        dom = mode ** 2 if is_dagger else bit
-        cod = bit if is_dagger else mode ** 2
-        super().__init__("2R", dom, cod)
-        self.internal_state = None if internal_state is None\
-            else np.asarray(internal_state).tolist()
-        self.is_dagger = is_dagger
-
-    def setoid(self):
-        """
-        The internal state of the photon is in no other component, so two
-        encodings in different states were equal.
-
-        >>> assert DualRail() != DualRail(internal_state=[1, 0])
-        >>> assert DualRail() == DualRail()
-        """
-        return super().setoid() + (hashable(self.internal_state), )
-
-    def photon_number_transform(self, dims_in, dims_out):
-        from discopy.photonic.core.zw import Create
-        from discopy.photonic.core.zx import Z
-
-        prev_layers = []
-        prev_layers.append(Z(1, 0) if not self.is_dagger else Z(0, 1))
-        prev_layers.append(Create(1) if not self.is_dagger else Z(1, 0))
-        box = deepcopy(self)
-        if not self.is_dagger:
-            box.dom = mode
-        prev_layers.append(box)
-        return prev_layers if not self.is_dagger else prev_layers[::-1]
-
-    def conjugate(self):
-        return self
-
-    def truncation_specification(
-        self,
-        inp: Tuple[int, ...] = None,
-        max_output_dims: Tuple[int, ...] = None
-    ) -> Iterable[BasisTransition]:
-        out = (1, 0) if inp[0] == 0 else (0, 1)
-        yield BasisTransition(
-            out=out,
-            amp=1.0
-        )
-
-    def determine_output_dimensions(self,
-                                    input_dims: list[int]) -> list[int]:
-        """Determine the output dimensions"""
-        if self.is_dagger:
-            return [2]
-        return [2, 2]
-
-    def inflate(self, d):
-        from discopy.photonic.core.zw import W, Endo
-
-        assert self.internal_state is not None, \
-            "Internal state must be provided"
-        assert len(self.internal_state) == d, \
-            "Internal state must be of len d"
-
-        dgrm = DualRail() >> Diagram.tensor(
-            *[
-                (W(d) >>
-                 Diagram.tensor(*[Endo(d_i) for d_i in self.internal_state]))
-                for _ in range(2)
-            ]
-        )
-        if self.is_dagger:
-            return dgrm.dagger()
-        return dgrm
-
-    def dagger(self) -> Diagram:
-        return DualRail(not self.is_dagger,
-                        internal_state=self.internal_state).delay(
-                            self.time_step or 0)
-
-
-class PhotonThresholdDetector(Box):
-    """
-    Photon-number non-resolving detector from mode to bit.
-    Detects whether one or more photons are present.
-    """
-
-    serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
-    __str__ = unqualified_repr
-
-    def __init__(self, is_dagger=False):
-        if is_dagger:
-            super().__init__("PTD dagger", bit, mode)
-        else:
-            super().__init__("PTD", mode, bit)
-        self.is_dagger = is_dagger
-
-    def photon_number_transform(self, dims_in, dims_out):
-        from discopy.photonic.core.zw import Create, Select
-        from discopy.photonic.core.zx import Z
-
-        prev_layers = []
-        if self.is_dagger:
-            prev_layers.append(Z(1, 0))
-            prev_layers.append(Create(dims_out[0]-1))
-        else:
-            prev_layers.append(Select(0))
-            prev_layers.append(Z(0, 1))
-        return prev_layers
-
-    def truncation_specification(
-        self,
-        inp: Tuple[int, ...] = None,
-        max_output_dims: Tuple[int, ...] = None
-    ) -> Iterable[BasisTransition]:
-        yield BasisTransition(
-            out=(0,) if inp[0] == 0 else (1,),
-            amp=1.0
-        )
-
-    def determine_output_dimensions(self, input_dims):
-        if self.is_dagger:
-            return [MAX_DIM] * len(input_dims)
-        return [2] * len(input_dims)
-
-    def conjugate(self):
-        return self
-
-    def dagger(self):
-        return PhotonThresholdDetector(not self.is_dagger).delay(
-            self.time_step or 0)
-
-    def inflate(self, d):
-        from discopy.photonic.core.zw import Add
-        dgrm = Add(d) >> PhotonThresholdDetector()
-        if self.is_dagger:
-            return dgrm.dagger()
-        return dgrm
-
-
-def dual_rail(n, internal_states=None):
-    """
-    Encode n qubits into 2n modes via the dual-rail encoding.
-    """
-
-    if internal_states is None:
-        d = DualRail()
-        for _ in range(n - 1):
-            d @= DualRail()
-    else:
-        d = DualRail(internal_state=internal_states[0])
-        for state in internal_states[1:]:
-            d @= DualRail(internal_state=state)
-    return d
-
-
 @Diagram.extend
-class Feedback(Box):
+class Feedback(stateful.Feedback, Box):
     """
     A feedback loop connecting the last `mem` outputs of `arg`
     back to its last `mem` inputs, one time step later.
@@ -1404,73 +1022,6 @@ class Feedback(Box):
     .. image:: /_static/photonic/cnot_ladder.svg
         :align: center
     """
-    serialised_attrs = (
-        "*args", "dom", "cod", "mem", "state", "effect", "left")
-
-    @classmethod
-    def default_state(cls, mem) -> Diagram:
-        """The identity on `mem`, i.e. an open input memory wire."""
-        return Diagram.id(mem)
-
-    @classmethod
-    def default_effect(cls, mem) -> Diagram:
-        """The identity on `mem`, i.e. an open output memory wire."""
-        return Diagram.id(mem)
-
-    def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None, left=False):
-        if left:
-            raise AxiomError(messages.WRONG_SIDE.format(
-                False, factory_name(type(self)), left))
-        mem = arg.cod[-1:] if mem is None else mem
-        dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
-        cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
-        if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
-            raise AxiomError(
-                f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem, self.left = mem, left
-        self.state = self.default_state(mem) if state is None else state
-        self.effect = self.default_effect(mem) if effect is None else effect
-        if self.state.cod != mem:
-            raise AxiomError(
-                f"{self.state} is not a state on the memory {mem}")
-        if self.effect.dom != mem:
-            raise AxiomError(
-                f"{self.effect} is not an effect on the memory {mem}")
-        self.args = (arg, )
-        Box.__init__(self, str(self), dom, cod, args=(arg, ),
-                     method="feedback_operator")
-
-    def __str__(self):
-        args = "" if self.mem == self.arg.cod[-1:] else f"mem={self.mem}"
-        for attr in ("state", "effect"):
-            boundary = getattr(self, attr)
-            if boundary != getattr(self, f"default_{attr}")(self.mem):
-                prefix = ", " if args else ""
-                args += f"{prefix}{attr}={boundary}"
-        return f"({self.arg}).feedback({args})"
-
-    def __repr__(self):
-        args = f"{repr(self.arg)}, mem={repr(self.mem)}"
-        for attr in ("state", "effect"):
-            boundary = getattr(self, attr)
-            if boundary != getattr(self, f"default_{attr}")(self.mem):
-                args += f", {attr}={repr(boundary)}"
-        return f"{type(self).__name__}({args})"
-
-    def to_tree(self) -> dict:
-        """ The tree of a feedback: its arg, boundary, memory and ends. """
-        return {"factory": factory_name(type(self)), **{
-            attr: getattr(self, attr).to_tree() for attr in (
-                "arg", "dom", "cod", "mem", "state", "effect")}}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        arg, dom, cod, mem, state, effect = (
-            from_tree(tree[attr]) for attr in (
-                "arg", "dom", "cod", "mem", "state", "effect"))
-        return cls(arg, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
-
     def to_path(self, dtype: type = complex):
         """A feedback loop has no path matrix until unrolled."""
         raise ValueError(
@@ -1507,62 +1058,10 @@ class Feedback(Box):
             mem=mem, state=self.state.inflate(d),
             effect=self.effect.inflate(d))
 
-    def dagger(self):
-        """
-        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
-        the default state and effect, since a feedforward has neither.
-
-        >>> f = Box("f", bit @ mode, mode @ mode)
-        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
-        >>> assert f.feedback().dagger().dagger() == f.feedback()
-        """
-        if (self.state, self.effect) != (
-                self.default_state(self.mem), self.default_effect(self.mem)):
-            raise NotImplementedError(
-                "The dagger of a feedback loop with a state or an effect "
-                "is not defined.")
-        return Feedforward(self.arg.dagger(), mem=self.mem)
-
-    def delay(self, n_steps=1):
-        """
-        The feedback of the delayed diagram, its memory, state and effect
-        delayed with it (next#747).
-
-        >>> X = bit
-        >>> loop = (Spider(1, 1, X) @ X >> Diagram.swap(X, X)).feedback()
-        >>> assert loop.delay().dom == X.delay()
-        >>> assert loop.delay().arg == loop.arg.delay()
-        >>> assert loop.delay(2).delay(-2) == loop
-        """
-        return type(self)(*(x.delay(n_steps) for x in (
-            self.arg, self.dom, self.cod, self.mem, self.state, self.effect)))
-
-    def to_drawing(self):
-        """
-        The drawing of `arg` with its memory traced, with the `state` drawn
-        as a box at the start of the memory wire and the `effect` as a box at
-        its end, each where it is not the default, so that loops which unroll
-        differently draw differently.
-
-        >>> loop = lambda state: Diagram.swap(mode, mode).feedback(state=state)
-        >>> from discopy.photonic.core.zw import Create
-        >>> assert loop(Create(1)).to_drawing() != loop(None).to_drawing()
-        """
-        factory, mem = type(self.arg), self.mem
-        start, end = (
-            factory.id(mem)
-            if boundary == getattr(self, f"default_{attr}")(mem)
-            else factory.Box(str(boundary), mem, mem)
-            for attr, boundary in (("state", self.state),
-                                   ("effect", self.effect)))
-        body = factory.id(self.dom) @ start >> self.arg\
-            >> factory.id(self.cod) @ end
-        return body.to_drawing().trace(len(mem))
-
 
 @Diagram.extend
 class Feedforward(  # ty: ignore[inconsistent-mro]
-        frobenius.Feedforward, Box):
+        stateful.Feedforward, frobenius.Feedforward, Box):
     """
     A feedforward of photonic diagrams, the dagger of a :class:`Feedback`.
 
@@ -1576,44 +1075,10 @@ class Feedforward(  # ty: ignore[inconsistent-mro]
     >>> assert Diagram.Feedforward is Feedforward
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
-    fed_back = staticmethod(frobenius.Trace.fed_back)
-
-    def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
-        if left:
-            raise AxiomError(messages.WRONG_SIDE.format(
-                False, factory_name(type(self)), left))
-        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
-
-    @classmethod
-    # pylint: disable-next=arguments-differ  # drawn with no boundary
-    def strategy(cls, *, types=None):
-        """
-        Generate the feedforward of a free box over an atomic memory, on the
-        right, the one side a photonic loop has.
-
-        Example
-        -------
-        >>> from hypothesis import find
-        >>> ff = find(Feedforward.strategy(), lambda box: True)
-        >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
-        """
-        from hypothesis import strategies as st
-
-        types = cls.ob.strategy() if types is None else types
-
-        def feedforwards(args):
-            mem, dom, cod = args
-            arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, False)
-            return cls.ar.Box.strategy(
-                types=types, dom=arg_dom, cod=arg_cod).map(
-                    lambda arg: cls(arg, mem=mem))
-
-        return st.tuples(
-            cls.atomic_strategy(types), types, types).flatmap(feedforwards)
 
 
 @Diagram.extend
-class Functor(frobenius.Functor):
+class Functor(stateful.Functor, frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1624,13 +1089,6 @@ class Functor(frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Feedback):
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
-                state=self(other.state), effect=self(other.effect))
-        return super().__call__(other)
 
 
 @Diagram.factory

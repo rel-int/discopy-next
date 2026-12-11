@@ -17,6 +17,7 @@ from perceval import catalog
 from discopy.photonic.qubits import Z, Scalar, Ket
 from discopy.photonic.modes import DualRail
 from discopy.photonic import Channel
+from discopy.photonic.perceval import from_perceval, prob as perceval_prob
 import random
 from perceval.backends import SLOSBackend
 from perceval.simulators import Simulator
@@ -45,12 +46,12 @@ non_unitary_circuits = [
 @pytest.mark.parametrize("circuit", unitary_circuits + non_unitary_circuits)
 @pytest.mark.parametrize("n_photons", range(1,2))
 def test_perceval_probs_equivalence(circuit: Diagram, n_photons: int):
-	"""The two branches of :meth:`prob` compute the same quantity, so they
+	""":meth:`Matrix.prob` and :func:`perceval.prob` compute the same quantity, so they
 	agree as they are: normalising one of them hid both the renormalisation
 	perceval's post-selection applies and the dilation factor that used to be
 	dropped, each of which is a global factor on a row."""
 	qpath_probs = circuit.to_path().prob(n_photons)
-	perceval_probs = circuit.to_path().prob(n_photons, with_perceval=True)
+	perceval_probs = perceval_prob(circuit.to_path(), n_photons)
 	assert np.isclose(qpath_probs.array, perceval_probs.array).all()
 
 
@@ -70,10 +71,10 @@ def test_perceval_probs_are_not_conditional(circuit: Diagram, expected):
 	probability given that the selection happened. Perceval's own
 	post-selection renormalises over the outcomes that survive it, which reads
 	right exactly when they carry all of the mass or none of it -- as both
-	doctests of :meth:`prob_with_perceval` used to, and as the Hong-Ou-Mandel
+	doctests of `perceval.prob` used to, and as the Hong-Ou-Mandel
 	cell below still does."""
 	qpath_probs = circuit.to_path().prob()
-	perceval_probs = circuit.to_path().prob(with_perceval=True)
+	perceval_probs = perceval_prob(circuit.to_path())
 	assert np.isclose(qpath_probs.array, perceval_probs.array).all()
 	if expected is not None:
 		assert np.isclose(perceval_probs.array, expected).all()
@@ -89,8 +90,7 @@ def test_perceval_probs_as_a_tensor_of_the_open_modes(
 	every mode, one per column of a matrix that had one column per *selected*
 	outcome, so every selected diagram raised `IndexError` here."""
 	qpath = circuit.to_path().prob(n_photons, as_tensor=True)
-	perceval = circuit.to_path().prob(
-		n_photons, with_perceval=True, as_tensor=True)
+	perceval = perceval_prob(circuit.to_path(), n_photons, as_tensor=True)
 	assert (qpath.dom, qpath.cod) == (perceval.dom, perceval.cod)
 	assert np.isclose(qpath.array, perceval.array).all()
 
@@ -105,9 +105,9 @@ def test_both_branches_reject_an_impossible_photon_count(circuit: Diagram):
 	`occupation_numbers(-2, 1)` is `[(-2, )]`, a negative occupation; and with
 	none open it reached perceval's own "Can't put -2 photons in zero modes!"
 	rather than the library's error."""
-	for with_perceval in (False, True):
+	for prob in (circuit.to_path().prob, lambda n: perceval_prob(circuit.to_path(), n)):
 		with pytest.raises(ValueError, match="positive number of photons"):
-			circuit.to_path().prob(1, with_perceval=with_perceval)
+			prob(1)
 
 @pytest.mark.skip(reason="Helper function for testing")
 def dict_allclose(d1: dict, d2: dict, *, rel_tol=1e-05, abs_tol=1e-10) -> bool:
@@ -164,7 +164,7 @@ def test_perceval_ff_teleportation():
 	dist = (
 		transmit @ bell_state >>
 		DualRail(3) >>
-		Channel.from_perceval(p)
+		from_perceval(p)
 	).eval().prob_dist()
 
 	check_dict_agreement(
@@ -181,7 +181,7 @@ def test_timedelay():
 	HOM.add(0, pcvl.BS())
 
 	with pytest.raises(ValueError):
-		Channel.from_perceval(HOM)
+		from_perceval(HOM)
 
 
 def test_symbolic():
@@ -194,7 +194,7 @@ def test_symbolic():
 		phase_shifter_fun_gen=lambda idx: pcvl.PS(phi=np.pi*2*random.random()))
 
 	with pytest.raises(TypeError):
-		Channel.from_perceval(bs)
+		from_perceval(bs)
 
 
 def test_polarisation():
@@ -203,7 +203,7 @@ def test_polarisation():
 	p.add(0, pcvl.HWP(0.8))
 
 	with pytest.raises(ValueError):
-		Channel.from_perceval(p)
+		from_perceval(p)
 
 
 def test_walk():
@@ -246,7 +246,7 @@ def test_walk():
 	input_distribution = source.generate_distribution(expected_input=in_state)
 
 	prob_dist = simulator.probs_svd(input_distribution)
-	p_photonic = Channel.from_perceval(circuit)
+	p_photonic = from_perceval(circuit)
 
 	prob_dist_photonic = (
 		Create_(*in_list) >>
@@ -300,7 +300,7 @@ def test_cnot():
 	QPU.min_detected_photons_filter(2)
 	QPU.with_input(pcvl.BasicState([1, 0, 1, 0]))
 	output_distribution=QPU.probs()["results"]
-	QPU_photonic = Channel.from_perceval(QPU)
+	QPU_photonic = from_perceval(QPU)
 	dist_photonic = (Create_(1, 0, 1, 0) >> QPU_photonic).eval().prob_dist()
 
 	check_dict_agreement(
@@ -329,7 +329,7 @@ def test_unitaries():
 	p_res = p.probs()["results"]
 	p_res = {tuple(key): val for key, val in p_res.items()}
 
-	o_res = (Create(1, 1, 1, 1, 1, 1) >> Diagram.from_perceval(p)).eval().prob_dist()
+	o_res = (Create(1, 1, 1, 1, 1, 1) >> from_perceval(p)).eval().prob_dist()
 
 	rounded_result_photonic = {idx: np.round(val, 6) for idx, val in o_res.items()}
 	non_zero_dict_photonic = {idx: val for idx, val in rounded_result_photonic.items() if val != 0}
@@ -352,7 +352,7 @@ def test_threshold_detector_feeds_forward(state):
     p.add(0, swap)
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
-    circuit = Channel.from_perceval(p)
+    circuit = from_perceval(p)
     measured = circuit >> circuit.cod[:1] @ NumberResolvingMeasurement(2)
     check_dict_agreement(
         expected, (Create_(*state) >> measured).eval().prob_dist())
@@ -360,7 +360,7 @@ def test_threshold_detector_feeds_forward(state):
 
 def test_conversion_guards():
     from discopy.photonic.modes import Id as Id_
-    from discopy.photonic.utils.perceval_conversion import (
+    from discopy.photonic.perceval import (
         detector, heralds_diagram)
     with pytest.raises(ValueError, match="detector type"):
         detector(pcvl.Detector.ppnr(2), (0, ))
@@ -386,7 +386,7 @@ def test_feed_forward_offset(n, offset, state):
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(*state) >> Channel.from_perceval(p)).eval().prob_dist())
+        Create_(*state) >> from_perceval(p)).eval().prob_dist())
 
 
 def test_trailing_detector():
@@ -398,7 +398,7 @@ def test_trailing_detector():
     p.add(0, pcvl.Detector.threshold())
     p.with_input(pcvl.BasicState([1, 1]))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
-    circuit = Channel.from_perceval(p)
+    circuit = from_perceval(p)
     measured = circuit >> circuit.cod[:1] @ NumberResolvingMeasurement(1)
     check_dict_agreement(
         expected, (Create_(1, 1) >> measured).eval().prob_dist())
@@ -418,7 +418,7 @@ def test_postselection_reads_processor_modes(herald, condition):
     p.with_input(pcvl.BasicState([1, 0]))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(1, 0) >> Channel.from_perceval(p)).eval().prob_dist())
+        Create_(1, 0) >> from_perceval(p)).eval().prob_dist())
 
 
 @pytest.mark.parametrize("location, state", [
@@ -433,7 +433,7 @@ def test_heralds_act_at_their_location(location, state):
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(*state) >> Channel.from_perceval(p)).eval().prob_dist())
+        Create_(*state) >> from_perceval(p)).eval().prob_dist())
 
 
 CONFIGURATOR_VALUES = {"alpha": 0.3, "beta": 1.1}
@@ -475,7 +475,7 @@ def test_configurator_substitutes_by_name(order):
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(*state) >> Channel.from_perceval(
+        Create_(*state) >> from_perceval(
             configurator_processor(order))).eval().prob_dist())
 
 
@@ -488,7 +488,7 @@ def test_configurator_rejects_missing_symbol():
     configurator._configs = {
         pcvl.BasicState([1]): {"alpha": CONFIGURATOR_VALUES["alpha"]}}
     with pytest.raises(ValueError, match="no value for the symbols beta"):
-        Channel.from_perceval(p)
+        from_perceval(p)
 
 
 @pytest.mark.parametrize("configurations", [
@@ -514,7 +514,7 @@ def test_feed_forward_default_applies_once(configurations):
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(*state) >> Channel.from_perceval(p)).eval().prob_dist())
+        Create_(*state) >> from_perceval(p)).eval().prob_dist())
 
 
 def test_configurator_default_applies_once():
@@ -529,4 +529,4 @@ def test_configurator_default_applies_once():
     p.with_input(pcvl.BasicState(state))
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
-        Create_(*state) >> Channel.from_perceval(p)).eval().prob_dist())
+        Create_(*state) >> from_perceval(p)).eval().prob_dist())

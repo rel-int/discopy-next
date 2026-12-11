@@ -40,7 +40,7 @@ from discopy.photonic.channel import (
     Box, Channel, Diagram, Functor, Ty, bit, mode, qmode, qubit)
 from discopy.photonic.classical import BitControlledGate, ClassicalFunction
 from discopy.photonic.core import diagram, zw
-from discopy.photonic.utils.misc import occupation_numbers
+from discopy.photonic.core.path import occupation_numbers
 
 BF = modes.BoostedFusionTypeII
 ```

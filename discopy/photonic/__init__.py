@@ -15,14 +15,19 @@ the empirical models of their Bell tests,
 combinatorial maps of recurrent channels with stream and stationary
 semantics, :mod:`~discopy.photonic.term` compiles linear terms with bangs to
 them, :mod:`~discopy.photonic.sampling` samples their outputs tick after
-tick, and :mod:`~discopy.photonic.compiler` compiles measurement-based
-patterns to single-emitter photonic hardware.
+tick, :mod:`~discopy.photonic.compiler` compiles measurement-based
+patterns to single-emitter photonic hardware, and
+:mod:`~discopy.photonic.perceval` converts from and simulates with
+Perceval.
 
 .. autosummary::
     :template: module.rst
     :toctree: ../_api
 
     channel
+    backends
+    stateful
+    fixpoint
     qubits
     modes
     classical
@@ -31,6 +36,7 @@ patterns to single-emitter photonic hardware.
     term
     core
     sampling
+    perceval
     compiler
 
 Note
@@ -49,7 +55,7 @@ from discopy.photonic import channel
 from discopy.photonic.core import zw
 from discopy.photonic.core import zx
 from discopy.photonic.core import path
-from discopy.photonic.core import backends
+from discopy.photonic import backends
 from discopy.photonic.core import diagram
 from discopy.photonic.core import control
 from discopy.photonic import term

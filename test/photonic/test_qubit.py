@@ -24,7 +24,7 @@ def test_pyzx():
     assert c1.verify_equality(c2)
 
     c1 = _extract(g)
-    c2 = _extract(channel.Diagram.from_pyzx(g).to_pyzx())
+    c2 = _extract(qubits.Circuit(g).to_pyzx())
     assert c1.verify_equality(c2)
 
 
@@ -99,7 +99,7 @@ def _implicit_swap(circuit):
 def test_from_tket_unitary(build):
     tk_circ = build()
     n = tk_circ.n_qubits
-    diagram = channel.Diagram.from_tket(tk_circ)
+    diagram = qubits.Circuit(tk_circ)
     assert qubits.Circuit(tk_circ) == diagram
     assert (diagram.dom, diagram.cod) == (
         channel.qubit ** n, channel.qubit ** n)
@@ -118,7 +118,7 @@ def test_from_tket_measure():
     from discopy.photonic import classical
     ghz = Circuit(3).H(0).CX(0, 1).CX(1, 2)
     ghz.measure_all()
-    diagram = channel.Diagram.from_tket(ghz)
+    diagram = qubits.Circuit(ghz)
     dom = channel.qubit ** 3 @ channel.bit ** 3
     assert (diagram.dom, diagram.cod) == (dom, dom)
     evaluated = (
@@ -145,19 +145,19 @@ def test_from_tket_measure():
 def test_from_tket_unsupported():
     from discopy.quantum import circuit as qcirc, gates as qgates, tk as qtk
     with pytest.raises(NotImplementedError, match="Post-selection"):
-        channel.Diagram.from_tket(
+        qubits.Circuit(
             qtk.Circuit(1, 1).Measure(0, 0).post_select({0: 0}))
     with pytest.raises(NotImplementedError, match="post-processing"):
-        channel.Diagram.from_tket(
+        qubits.Circuit(
             qtk.Circuit(1, 1).Measure(0, 0).post_process(
                 qgates.Discard(qcirc.bit)))
     with pytest.raises(NotImplementedError, match="Reset"):
-        channel.Diagram.from_tket(Circuit(1).Reset(0))
+        qubits.Circuit(Circuit(1).Reset(0))
     with pytest.raises(NotImplementedError, match="CCX"):
-        channel.Diagram.from_tket(Circuit(3).CCX(0, 1, 2))
+        qubits.Circuit(Circuit(3).CCX(0, 1, 2))
 
     from sympy.abc import x
-    sym = channel.Diagram.from_tket(Circuit(1).Rz(x, 0))
+    sym = qubits.Circuit(Circuit(1).Rz(x, 0))
     assert np.allclose(
         sym.lambdify(x)(0.5).to_pyzx().to_matrix(),
         Circuit(1).Rz(0.5, 0).get_unitary(),
@@ -239,7 +239,7 @@ def test_graphix_phase_gadget():
     pattern = Pattern(input_nodes=[0], cmds=[
         N(1), E((0, 1)), M(1, Measurement.YZ(0.25)), Z(0, {1})],
         output_nodes=[0])
-    result = (qubits.Ket("+") >> channel.Diagram.from_graphix(pattern)
+    result = (qubits.Ket("+") >> qubits.Circuit(pattern)
               ).eval().amplitudes()
     amplitudes = np.array([result.get((i, ), 0) for i in range(2)])
     for seed in range(4):
@@ -262,7 +262,7 @@ def test_graphix_output_cliffords_are_not_supported():
 def test_discopy_circuits_with_bits():
     from discopy.quantum import circuit, gates
     assert qubits.Circuit(gates.H @ circuit.bit) == qubits.H() @ channel.bit
-    assert channel.Diagram.from_discopy(gates.H) == qubits.H()
+    assert qubits.Circuit(gates.H) == qubits.H()
     assert qubits.Circuit(gates.Discard(circuit.qubit)) == qubits.Discard(1)
     assert qubits.Circuit(gates.Discard(circuit.bit)) == channel.Discard(
         channel.bit)

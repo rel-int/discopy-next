@@ -1,22 +1,19 @@
 import pytest
 from discopy.photonic import modes, qubits, classical, mode, qubit, qmode, bit
 from cotengra import ReusableHyperCompressedOptimizer, ReusableHyperOptimizer
-from discopy.photonic.core.backends import (
-    QuimbBackend,
-    PercevalBackend,
-    DiscopyBackend,
+from discopy.photonic.backends import (
     EvalResult,
     StateType,
     PermanentBackend,
-    PercevalEvalConfig
 )
+from discopy.photonic.perceval import PercevalBackend, PercevalEvalConfig
 import numpy as np
 import cmath
 import math
 from itertools import chain
 import perceval as pcvl
 import discopy.tensor as discopy_tensor
-from discopy.matrix import Quimb
+from discopy.matrix import OptEinsum, Quimb
 
 unitary_circuit = modes.BS
 non_unitary_circuit = (
@@ -42,8 +39,8 @@ def chip_mzi(w, l, seed=0):
     s = [(i, rng.uniform(0, 1)) for i in symbs]
     return ansatz.subs(*s)
 
-# Compression error between the exact and compressed QuimbBackend, e.g. in
-# TestQuimbBackend below, can reach ~1e-3 relative / ~1e-6 absolute on some
+# Compression error between the exact and compressed Quimb contraction, e.g. in
+# TestQuimbContraction below, can reach ~1e-3 relative / ~1e-6 absolute on some
 # ansatz draws, see #17. Every other comparison in this module is exact vs
 # exact and keeps dict_allclose's tight default tolerance.
 COMPRESSION_TOL = dict(rel_tol=1e-3, abs_tol=1e-6)
@@ -99,7 +96,7 @@ def test_compressed_contraction_is_deterministic():
     # Regression test for #232 (optyx#19): the compressed contraction used
     # to perturb rank-deficient tensors with noise from the global unseeded
     # RNG, so two calls on the same rank-deficient tensor could return
-    # different, non-reproducible data. QuimbBackend contracts through
+    # different, non-reproducible data. A channel diagram contracts through
     # discopy's Quimb engine, so the term goes through the call it makes.
     rank_deficient = np.array([[1.0, 2.0], [2.0, 4.0]])
     term = discopy_tensor.Box(
@@ -110,7 +107,7 @@ def test_compressed_contraction_is_deterministic():
         term.eval(contractor=Quimb(), optimize=optimize).array,
         term.eval(contractor=Quimb(), optimize=optimize).array)
 
-class TestQuimbBackend:
+class TestQuimbContraction:
     # compare exact and approx backends
     @pytest.mark.parametrize("circuit", PURE_CIRCUITS_TO_TEST)
     def test_pure_circuit(self, circuit):
@@ -118,8 +115,7 @@ class TestQuimbBackend:
         diagram = state >> circuit
         result_exact = diagram.eval()
         opt = ReusableHyperCompressedOptimizer(max_repeats=32)
-        backend = QuimbBackend(hyperoptimiser=opt)
-        result_approx = diagram.eval(backend)
+        result_approx = diagram.eval(optimize=opt)
 
         assert dict_allclose(
             result_exact.prob_dist(),
@@ -150,8 +146,7 @@ class TestQuimbBackend:
         diagram = state >> circuit >> measure
         result_exact = diagram.eval()
         opt = ReusableHyperCompressedOptimizer(max_repeats=32)
-        backend = QuimbBackend(hyperoptimiser=opt)
-        result_approx = diagram.eval(backend)
+        result_approx = diagram.eval(optimize=opt)
 
         assert dict_allclose(
             result_exact.prob_dist(),
@@ -194,15 +189,14 @@ class TestPercevalBackend:
             result_perceval.amplitudes(),
         )
 
-class TestDiscopyBackend:
+class TestOptEinsumContraction:
     # compare with matrix.probs
     @pytest.mark.parametrize("circuit", PURE_CIRCUITS_TO_TEST)
     def test_pure_circuit(self, circuit):
         state = modes.Create(*get_state(circuit))
         diagram = state >> circuit
 
-        backend = DiscopyBackend()
-        result_discopy = diagram.eval(backend)
+        result_discopy = diagram.eval(contractor=OptEinsum())
 
         result_quimb = diagram.eval()
 
@@ -219,8 +213,7 @@ class TestDiscopyBackend:
         measure = modes.NumberResolvingMeasurement(cod_len) if circuit.cod[0] == modes.qmode else qubits.Measure(cod_len)
         diagram = state >> circuit >> measure
         result_exact = diagram.eval()
-        backend = DiscopyBackend()
-        result_discopy = diagram.eval(backend)
+        result_discopy = diagram.eval(contractor=OptEinsum())
 
         assert dict_allclose(
             result_exact.prob_dist(),
@@ -306,7 +299,7 @@ class TestEvalResult:
         ev = EvalResult(_tensor=box, output_types=(mode,), state_type=StateType.AMP)
         dm = ev.density_matrix
         assert dm.shape == (2, 2)
-        assert np.allclose(dm, np.outer(v.conj(), v), atol=1e-12)
+        assert np.allclose(dm, np.outer(v, v.conj()), atol=1e-12)
 
     def test_mixed_interleaved_partial_trace_numeric_hygiene(self):
         dm = np.zeros((2, 2, 2), dtype=complex)
@@ -347,7 +340,7 @@ class TestEvalResult:
         dm = ev.density_matrix
         assert dm.shape == (2, 2)
         assert np.allclose(dm, dm.conj().T, atol=1e-12)
-        assert np.allclose(dm, np.outer(v.conj(), v), atol=1e-12)
+        assert np.allclose(dm, np.outer(v, v.conj()), atol=1e-12)
         eig = np.linalg.eigvalsh(dm)
         assert np.all(eig >= -1e-12)
 
@@ -927,9 +920,8 @@ def test_quimb_hyperoptimiser_keeps_the_wire_order(optimiser):
     """The axes of a result follow its wires, even past the tenth one,
     whose index name sorts before the third's as a string."""
     diagram = modes.Create(0, 0, 1, *8 * [0])
-    backend = QuimbBackend(hyperoptimiser=optimiser(max_repeats=4))
     assert np.allclose(
-        diagram.eval(backend).tensor.array, diagram.eval().tensor.array)
+        diagram.eval(optimize=optimiser(max_repeats=4)).tensor.array, diagram.eval().tensor.array)
 
 
 @pytest.mark.parametrize("diagram", [
@@ -943,3 +935,18 @@ def test_permanent_backend_sums_terms_of_different_photon_numbers(diagram):
     result = diagram.eval(PermanentBackend())
     assert dict_allclose(result.amplitudes(normalise=False),
                          diagram.eval().amplitudes(normalise=False))
+
+
+@pytest.mark.parametrize("evaluate", [
+    lambda diagram: diagram.eval(),
+    lambda diagram: diagram.eval(PermanentBackend()),
+    lambda diagram: diagram.eval(
+        PercevalBackend(), config=PercevalEvalConfig(task="amps"))])
+def test_density_matrix_of_a_pure_state(evaluate):
+    """A pure state's density matrix is that of its doubled diagram, each
+    wire's ket axis followed by its bra axis, from any backend: it used to
+    raise for the backends that return a box. A single photon across two modes
+    is not symmetric under exchanging ket and bra, nor the two modes."""
+    state = modes.Create(1, 0) >> modes.BS >> modes.Phase(.1) @ qmode
+    doubled = state.double().to_tensor().eval().array
+    assert np.allclose(evaluate(state).density_matrix, doubled)
