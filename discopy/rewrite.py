@@ -1283,7 +1283,8 @@ class Substitution[category](Step):
                 node.kind, **dict(node.data, j=pairs[side][j]))
 
         def flat(point, side):
-            return Point(point.x, point.y / heights[side] * height)
+            return point if self.kept\
+                else Point(point.x, point.y / heights[side] * height)
         middles = [{
             node: between(flat(p, side), flat(
                 ends[1 - side].positions[other], 1 - side), .5)

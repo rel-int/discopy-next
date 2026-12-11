@@ -806,7 +806,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
-    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    "rewrite.Substitution": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
     '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
     '[::-1], ())',
