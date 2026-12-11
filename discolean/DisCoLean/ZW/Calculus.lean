@@ -227,6 +227,16 @@ theorem c_swap : (c : Diagram R 1 2) ⨾ swap ≈ c :=
     _ ≈ (id 1 ⊗ (z3 ⨾ (id 1 ⊗ swap))) ⨾ (cap ⊗ id 2) := compRight z3_swap_push _
     _ ≈ (id 1 ⊗ z3) ⨾ (cap ⊗ id 2) := compRight (whiskerLeft _ (Eqv.rule (.ax .symZR))) _
 
+/-- A state on two wires slides a swap from its inputs to its outputs. -/
+theorem state_swap2 (s : Diagram R 0 2) :
+    swap ⨾ (s ⊗ id 2) ≈ (s ⊗ id 2) ⨾ (id 2 ⊗ swap) :=
+  calc swap ⨾ (s ⊗ id 2)
+      ≈ (id 0 ⊗ swap) ⨾ (s ⊗ id 2) := compRight (Eqv.rule (.unit_tensor swap rfl rfl)).symm _
+    _ ≈ (id 0 ⨾ s) ⊗ (swap ⨾ id 2) := interchange _ _ _ _
+    _ ≈ s ⊗ swap := by zw_cong <;> [exact idComp _; exact compId _]
+    _ ≈ (s ⨾ id 2) ⊗ (id 2 ⨾ swap) := by zw_cong <;> [exact (compId _).symm; exact (idComp _).symm]
+    _ ≈ (s ⊗ id 2) ⨾ (id 2 ⊗ swap) := (interchange _ _ _ _).symm
+
 end Diagram
 
 end DisCoLean.ZW
