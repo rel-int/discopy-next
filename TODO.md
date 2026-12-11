@@ -8,7 +8,7 @@
 > Leave `compiler/` alone. Keep public behaviour unchanged except for the renames, and list every rename in the changelog. Do the work yourself and don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 after each PR merges, or when blocked.
 
 - [x] Item 3(a), step 1 of 3: re-measure the function-level imports of discopy.photonic (compiler aside) and list in the PR which go the wrong way
-- [WIP] @T-68efc6ee-2026-12-11 12:33 core: the boxes between modes and bits (DualRail, PhotonThresholdDetector, dual_rail, Mod2) move to core.control, so diagram imports neither zw nor zx and zw does not import zx
+- [x] core: the boxes between modes and bits (DualRail, PhotonThresholdDetector, dual_rail, Mod2) move to core.control, so diagram imports neither zw nor zx and zw does not import zx
 - [WIP] @T-68efc6ee-2026-12-11 12:33 backends leaves core: discopy.photonic.backends sits below channel, so channel.eval and fixpoint import it at the top
 - [WIP] @T-68efc6ee-2026-12-11 12:33 converters move to what they build: channel.Diagram.from_tket/from_pyzx/from_discopy/from_graphix to qubits.Circuit, from_bosonic_operator to modes, from_perceval and Matrix.prob(with_perceval) to perceval
 - [WIP] @T-68efc6ee-2026-12-11 12:33 dissolve utils.misc into its callers and remove explode_channel; qubits imports modes and classical at the top
