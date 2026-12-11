@@ -9,4 +9,4 @@
 - [x] `braided.Pull`: a slide whose frames are the simulation, the fixed wire drawn under or over by the braid
 - [x] Play it through `Rewrite.to_manim`, adapted to its Scene (#1124), with no seam where the wait begins
 - [x] Render, step through frames, fix every jump, stall and hook: none left
-- [ ] Changelog fragment
+- [x] Changelog fragment
