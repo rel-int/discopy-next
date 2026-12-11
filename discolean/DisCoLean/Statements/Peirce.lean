@@ -134,6 +134,27 @@ theorem map_ext {n k} {h h' : Diagram S k n} (total : ids .white k ≲ h ⨾ h.o
   (hh.ext hh' fun i =>
     (hh.comp (IsMap.proj n i)).eqv_of_le (hh'.comp (IsMap.proj n i)) (hp i)).1
 
+/-- The first `n` and the last `m` of `n + m` wires: an identity beside a
+discard. -/
+theorem fst_snd_def (n m : ℕ) :
+    (fst n m : Diagram S (n + m) n) = ids .white n ⊗ discards .white m
+      ∧ (snd n m : Diagram S (n + m) m)
+        = (discards .white n ⊗ ids .white m).cast rfl (Nat.zero_add m) := ⟨rfl, rfl⟩
+
+/-- `n + m` wires are the product of `n` wires and `m`: copying them, then
+the first `n` of one copy and the last `m` of the other, is the identity. -/
+theorem wires_product (n m : ℕ) :
+    copies .white (n + m) ⨾ (fst n m ⊗ snd n m)
+        ≲ (ids .white (n + m) : Diagram S (n + m) (n + m))
+      ∧ (ids .white (n + m) : Diagram S (n + m) (n + m))
+        ≲ copies .white (n + m) ⨾ (fst n m ⊗ snd n m) :=
+  copies_fst_snd n m
+
+/-- The conjunction of two relations is their meet. -/
+theorem conj_meet {n m} (a b c : Diagram S n m) : c ≲ conj a b ↔ c ≲ a ∧ c ≲ b :=
+  ⟨fun h => ⟨h.trans (conj_le_left a b), h.trans (conj_le_right a b)⟩,
+    fun h => le_conj h.1 h.2⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
