@@ -10,4 +10,4 @@
 
 - [x] The cut case of the converse law from two laws of equality on n wires: a predicate under which a map differs from itself is false, and a relation that never meets a map is in the cut of the map
 - [x] Prove the two laws of equality from the linear Frobenius laws (Lemmas D.2 to D.4, (6.2)), or file them, filed as #1102
-- [WIP] @T-19385355-2026-12-11 15:55 Restate in Statements/Peirce.lean, README row, changelog fragment
+- [x] Restate in Statements/Peirce.lean, README row, changelog fragment
