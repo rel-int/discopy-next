@@ -941,10 +941,16 @@ def Karoubi(category, dagger=False):
     Traceback (most recent call last):
     ...
     TypeError: python.multiplicative.Function has no dagger.
+    >>> from discopy.interaction import Compact as Int
+    >>> Karoubi(Int[Function], dagger=True)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    ...
+    TypeError: interaction.Compact[...Function] has no dagger.
     """
     if isinstance(category, cat.Functor):
         return Functor(category)
-    if dagger and not issubclass(category, DaggerCategory):
+    if dagger and (not issubclass(category, DaggerCategory)
+                   or not category.has_dagger()):
         raise TypeError(messages.NO_DAGGER_CATEGORY.format(
             factory_name(category)))
     level = next(
