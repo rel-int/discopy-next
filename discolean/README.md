@@ -99,6 +99,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
+| [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
+| [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -277,6 +280,38 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   feedback category: the forward leg and the backward leg a term runs to,
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
+
+## The retracts of a reflexive object are cartesian closed
+
+[`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
+restates Scott's theorem: in a cartesian closed category `C`, an object `U`
+with `U ⟶[C] U` a retract of it has its idempotents form a cartesian closed
+category (`retracts_cartesianClosed'`), the full subcategory `Retracts U` of
+Mathlib's `Karoubi C` on the idempotents on `U`. The choices made:
+
+- The products are Church's pairs `λz. z x y` in `U`, coerced by the
+  idempotents, and the terminal object the constant idempotent on a point of
+  `U`, the abstraction `λx.λy.x`: the reflexive object is all the theorem
+  assumes, not that `U ⊗ U` is a retract of `U` too.
+- The Python counterpart is `karoubi.Retract`, Python's `object` with its
+  coercions, e.g. `bool` and `str`, as idempotents, and `karoubi.Typed`. No
+  theorem is about it: Python functions are not a category Lean can state,
+  and the property matrix checks the laws on sampled inputs instead.
+
+The same file restates that the Karoubi envelope `K`, from semicategories to
+categories, is the **right** adjoint of the functor `U` forgetting identities,
+`U ⊣ K`: a functor `C ⥤ K S` is a semifunctor `U C ⟶ S`, the idempotent on
+the image of `A` being the image of `𝟙 A` (`adjunction_bijective`), naturally
+in `C` and `S`, with both triangle identities (`triangles`). The choices made:
+
+- The left adjoint of `U` adjoins identities. The envelope is a left adjoint
+  only on categories, to the inclusion of the Cauchy complete ones and up to
+  equivalence, which is not stated.
+- `Cat` and `SemiCat` are not built as categories: the adjunction is the
+  natural bijection of homs and the triangle identities, as equalities of
+  functors and semifunctors. `K` sends a semicategory with objects in
+  `Type u` and morphisms in `Type v` to a category with objects in
+  `Type (max u v)`.
 
 ## Planar double-pushout rewriting is sound
 
