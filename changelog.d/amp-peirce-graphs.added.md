@@ -1,5 +1,5 @@
 `discolean/DisCoLean/Peirce/Beta/Graphs.lean`, on the way to completeness:
-the graph of a relation, a map is in a relation under a predicate exactly when
+the graph of a relation: a map is in the relation under a predicate exactly when
 the predicate is in their equality, `le_pair_cups_iff`, so a relation below a
 map is the map guarded by its domain, `eqv_guard_dom_comp`, and a coreflexive
 is the guard of its domain, `eqv_guard_dom`
