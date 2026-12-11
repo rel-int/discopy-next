@@ -12,4 +12,4 @@
 - [x] `Ask`, a question as the pair of its answers, and `Request`, a primitive
 - [x] trust as a relation on agents: a trusted request or telling is an obligation, and nothing makes a telling a belief
 - [x] `EventModel`, a telling as an event beside the guards' reading, each test saying which it uses
-- [ ] the "Trusted instructions, untrusted data" doctest: consistent, a conflicting rule a D violation, compared with the lexicon pilot
+- [x] the "Trusted instructions, untrusted data" doctest: consistent, a conflicting rule a D violation, compared with the lexicon pilot
