@@ -67,7 +67,7 @@ namespace Diagram
 /-- The agents of a bubble copied, beside `n` wires: the wiring of a bubble
 in a bubble of the same agents. -/
 def copyAgents (k n : ℕ) : Diagram S (k + n) (k + (k + n)) :=
-  ofBeta ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
+  unflat ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
     (Beta.Diagram.ids .white n)).cast rfl (Nat.add_assoc k k n))
 
 end Diagram
@@ -222,18 +222,19 @@ theorem eval_wiring {n m} {g : Diagram S n m} (hg : Wiring g) (w v : K.W) (xs ys
 
 theorem eval_ids (n : ℕ) (w : K.W) (xs ys : List K.D) :
     K.eval (.ids n) w xs ys ↔ xs.length = n ∧ ys = xs :=
-  (eval_ofBeta _ w xs ys).trans (Beta.Model.eval_ids (M := K.at w) n xs ys)
+  (eval_unflat _ w xs ys).trans (Beta.Model.eval_ids (M := K.flat w) n xs ys)
 
 theorem eval_top (n : ℕ) (w : K.W) (xs ys : List K.D) :
     K.eval (.top n) w xs ys ↔ xs.length = n ∧ ys = [] :=
-  (eval_ofBeta _ w xs ys).trans ((Beta.Model.isFun_discards (M := K.at w) n).2 xs ys)
+  (eval_unflat _ w xs ys).trans ((Beta.Model.isFun_discards (M := K.flat w) n).2 xs ys)
 
 theorem eval_copyAgents (k n : ℕ) (w : K.W) (xs ys : List K.D) :
     K.eval (.copyAgents k n) w xs ys
-      ↔ xs.length = k + n ∧ ys = xs.take k ++ xs.take k ++ xs.drop k := by
-  rw [Diagram.copyAgents, eval_ofBeta, Beta.Model.eval_cast,
-    ((Beta.Model.isFun_copies (M := K.at w) k).tensor (Beta.Model.isFun_ids n)).2]
-  simp
+      ↔ xs.length = k + n ∧ ys = xs.take k ++ xs.take k ++ xs.drop k :=
+  (eval_unflat _ w xs ys).trans <|
+    (Beta.Model.eval_cast (M := K.flat w) rfl (Nat.add_assoc k k n) _ xs ys).to_iff.trans <|
+      (((Beta.Model.isFun_copies (M := K.flat w) k).tensor (Beta.Model.isFun_ids n)).2 xs
+        ys).trans Iff.rfl
 
 end Kripke
 

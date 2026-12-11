@@ -15,6 +15,10 @@ So the laws of NPR are laws of gamma, with a bubble for a box. They are
 sound: at a world of a Kripke model the boxes and the bubbles are relations
 on the individuals, a model of beta of `S.flat`, `Kripke.flat`, which reads a
 diagram of gamma as the Kripke model does at that world, `Kripke.eval_flat`.
+
+The wires of gamma are those of beta of this signature: the identities,
+`Diagram.ids`, the true predicate, `Diagram.top`, and the conjunction,
+`Diagram.conj`, are the diagrams of beta, read back.
 -/
 
 namespace DisCoLean.Peirce.Gamma
@@ -117,6 +121,16 @@ theorem flat_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) :
     (d.cast h h').flat = d.flat.cast h h' := by
   subst h; subst h'; rfl
 
+/-- The identity of `n` wires. -/
+abbrev ids (n : ℕ) : Diagram S n n := unflat (.ids .white n)
+
+/-- The true predicate of `n` wires, their discards. -/
+abbrev top (n : ℕ) : Diagram S n 0 := unflat (.discards .white n)
+
+/-- The conjunction of two relations, `d & e`: copy, both, merge. -/
+def conj {n m} (d e : Diagram S n m) : Diagram S n m :=
+  unflat (Beta.Diagram.conj d.flat e.flat)
+
 end Diagram
 
 namespace Kripke
@@ -149,6 +163,19 @@ theorem eval_flat {n m} (d : Diagram S n m) (w : K.W) (xs ys : List K.D) :
     · exact and_congr (ihd _ _) (ihe _ _)
     · exact or_congr (ihd _ _) (ihe _ _)
   | bubble c r d | bubbleOp c r d => exact Iff.rfl
+
+/-- A diagram of beta of the boxes and the bubbles reads in the model of beta
+at a world as the diagram of gamma does there. -/
+theorem eval_unflat {n m} (q : Beta.Diagram S.flat n m) (w : K.W) (xs ys : List K.D) :
+    K.eval (.unflat q) w xs ys ↔ (K.flat w).eval q xs ys := by
+  rw [← eval_flat, Diagram.flat_unflat]
+
+/-- A conjunction reads as both relations. -/
+theorem eval_conj {n m} (d e : Diagram S n m) (w : K.W) (xs ys : List K.D)
+    (hx : xs.length = n) (hy : ys.length = m) :
+    K.eval (d.conj e) w xs ys ↔ K.eval d w xs ys ∧ K.eval e w xs ys :=
+  (eval_unflat _ w xs ys).trans ((Beta.Model.eval_conj (M := K.flat w) _ _ xs ys hx hy).trans
+    (and_congr (eval_flat d w xs ys) (eval_flat e w xs ys)))
 
 end Kripke
 

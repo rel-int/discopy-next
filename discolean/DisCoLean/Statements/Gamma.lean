@@ -10,6 +10,9 @@ of its own, on top of those of NPR with a bubble for a box: distribution,
 necessitation, the rigidity of the wires through a bubble, and the laws of a
 frame. They are sound for the Kripke models that obey the frame, `soundness`,
 and the Barcan formula and its converse are derived, `statement_barcan`.
+The laws of K are complete, `statement_completeness`: they derive every
+inclusion that holds at every world of every Kripke model, by the canonical
+model, `canonical_def`, and its truth lemma, `statement_truth`.
 
 The standard translation sends a diagram to one of beta on one more wire, the
 world, and it is exact: a diagram entails another in every Kripke model
@@ -91,7 +94,7 @@ theorem flat_def {n m k} (c : Colour) (r : S.Rel) (d : Diagram S n m) (e : Diagr
 /-- The agents of a bubble copied, beside `n` wires. -/
 theorem copyAgents_def (k n : ℕ) :
     (Diagram.copyAgents k n : Diagram S (k + n) (k + (k + n)))
-      = .ofBeta ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
+      = .unflat ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
           (Beta.Diagram.ids .white n)).cast rfl (Nat.add_assoc k k n)) := rfl
 
 /-! ## The laws -/
@@ -272,5 +275,51 @@ translations, on individuals and a world. -/
 theorem statement_translation {n m} (d e : Diagram S n m) :
     d ⊨ e ↔ Beta.Diagram.guard (inds n ⊗ isWorld) ⨾ d.translate
       ⨾ Beta.Diagram.guard (inds m) ≲ e.translate := entails_iff_translate d e
+
+/-! ## Completeness -/
+
+/-- The canonical model of a frame, on variables with an equality: the
+individuals are the classes of the variables, the same at every world, the
+worlds the theories with that equality, closed under the laws, and a world
+reaches another, from the classes of agents, when the second holds all that
+is necessary at the first of those agents. -/
+theorem canonical_def (F : Frame S) (V : Type) (s : Setoid V) (r : S.Rel)
+    (T T' : (canonical F V s).W) (as : List (Quotient s)) :
+    (canonical F V s).D = Quotient s
+    ∧ (canonical F V s).W = {T : Beta.Theory (calculus F) V // T.henkin.setoid = s}
+    ∧ ((canonical F V s).R r T as T' ↔ ∀ a : Fin (S.agents r) → V, classes s a = as →
+        ∀ {n} (x : Fin n → V) (q : Beta.Diagram S.flat n 0),
+          T.1.mem (Fin.append a x) (nec r q) → T'.1.mem x q) :=
+  ⟨rfl, rfl, Iff.rfl⟩
+
+/-- The truth lemma: a diagram reads at a world of the canonical model, on
+the classes of two tuples of variables, as what the theory of the world
+holds of them. -/
+theorem statement_truth [Countable S.flat.Box] (F : Frame S) (V : Type) [Countable V]
+    {n m} (d : Diagram S n m) (s : Setoid V) (w : (canonical F V s).W) (x : Fin n → V)
+    (y : Fin m → V) :
+    (canonical F V s).eval d w (classes s x) (classes s y) ↔ w.1.henkin.Holds d.flat x y :=
+  truth d s w x y
+
+/-- If a diagram does not derive another from the laws of a consistent frame,
+a world of a canonical model has two tuples that the first relates and the
+second does not. -/
+theorem statement_root [Countable S.flat.Box] {F : Frame S} (hF : F.Consistent) {n m}
+    {d e : Diagram S n m} (h : ¬ d ≲[F] e) :
+    ∃ (V : Type) (_ : Countable V) (s : Setoid V) (w : (canonical F V s).W)
+      (xs ys : List (Quotient s)), xs.length = n ∧ ys.length = m
+        ∧ (canonical F V s).eval d w xs ys ∧ ¬ (canonical F V s).eval e w xs ys :=
+  exists_world hF h
+
+/-- **Completeness** of gamma: what holds at every world of every Kripke
+model with a constant domain, possibly empty, is derivable from the laws of
+K, for any signature. -/
+theorem statement_completeness {n m} (d e : Diagram S n m) (h : d ⊨ e) : d ≲[Frame.K] e :=
+  complete h
+
+/-- **Soundness and completeness**: the laws of K derive exactly what holds
+at every world of every Kripke model with a constant domain. -/
+theorem statement_soundness_completeness {n m} (d e : Diagram S n m) :
+    (d ≲[Frame.K] e) ↔ d ⊨ e := derives_iff_entails d e
 
 end DisCoLean.Statements.Gamma
