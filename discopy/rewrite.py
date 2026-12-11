@@ -897,13 +897,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
-    def to_manim(self, run_time: float = 1., tween: int = 8, **params
-                 ) -> "manim.Succession":
+    def to_manim(self, run_time: float = 1., tween: int = 8,
+                 path: str | None = None, **params) -> "manim.Scene":
         """
-        Animate the rewrite with `manim <https://www.manim.community>`_,
-        which needs manim: each of its :meth:`moves` plays for ``run_time``
-        seconds, eased by manim's ``smooth``, every frame of the video drawn
-        at its own time by DisCoPy, see
+        Animate the rewrite as a `manim <https://www.manim.community>`_
+        scene, which needs manim: the scene plays its ``animation``, then
+        waits a second on the codomain. Each of the :meth:`moves` plays for
+        ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
+        video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
         frame rate of the scene, rather than through a fixed number of
@@ -913,11 +914,19 @@ dimension: whisker the higher cell instead, e.g. with @.
         frame of the scene and may be moved or scaled before it plays: each
         frame keeps its height and its centre. A frame replaces the parts of
         the one before, which it empties, since manim's renderer draws the
-        parts a mobject had when the animation began.
+        parts a mobject had when the animation began. The animation can
+        also be played in a scene of one's own, with ``self.play``.
+
+        With a ``path``, the scene is rendered there before it is returned,
+        in the format its extension names, e.g. ``gif`` or ``mp4``, under
+        manim's ``config``, e.g. of a ``with tempconfig(...)`` around the
+        call; without one, ``scene.render()`` renders it in manim's
+        ``media_dir``.
 
         Parameters:
             run_time : The seconds of each move.
             tween : The number of frames of each move that size the canvas.
+            path : Where to render the scene, if anywhere.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -926,25 +935,27 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
         >>> loop = Interchange(s0, s1, left=True)\\
         ...     >> Interchange(s1, s0, left=True)
-        >>> animation = loop.to_manim(run_time=2)  # doctest: +EXTRA
-        >>> print(len(animation.animations), animation.run_time)
+        >>> scene = loop.to_manim(run_time=2)  # doctest: +EXTRA
+        >>> print(len(scene.animation.animations), scene.animation.run_time)
         2 4.0
         >>> loop.to_manim(tween=0)
         Traceback (most recent call last):
         ...
         ValueError: tween must be a positive integer, not 0.
 
-        Played in a scene, e.g. rendered by ``manim -qm eckmann_hilton.py``:
+        Rendered to a gif at manim's low quality:
 
         .. code-block:: python
 
-            from manim import Scene
+            from manim import tempconfig
 
-            class EckmannHilton(Scene):
-                def construct(self):
-                    self.play(loop.to_manim(run_time=2))
+            with tempconfig({"quality": "low_quality"}):
+                loop.to_manim(run_time=2, path="eckmann-hilton.gif")
         """
-        from manim import config, Succession, UpdateFromAlphaFunc
+        import os
+        from tempfile import TemporaryDirectory
+        from manim import (
+            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
@@ -961,9 +972,26 @@ dimension: whisker the higher cell instead, e.g. with @.
         mobject = draw(moves[0](0))
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
-        return Succession(*(UpdateFromAlphaFunc(
+        succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
             run_time=run_time) for move in moves))
+
+        class RewriteScene(Scene):
+            animation = succession
+
+            def construct(self):
+                self.play(self.animation)
+                self.wait()
+
+        if path is None:
+            return RewriteScene()
+        path = os.path.abspath(path)
+        with TemporaryDirectory() as directory, tempconfig({
+                "media_dir": directory, "output_file": path,
+                "format": os.path.splitext(path)[1][1:]}):
+            scene = RewriteScene()
+            scene.render()
+        return scene
 
 
 @Rewrite.extend
