@@ -114,7 +114,7 @@ from functools import cache
 from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DataflowCategory, DelayCategory, FeedbackCategory,
-    MarkovCategory, NamedGeneric, SymmetricCategory)
+    MarkovCategory, Monoid, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -124,7 +124,7 @@ from discopy.utils import (
 
 
 @dataclass
-class Ty[base](NamedGeneric):
+class Ty[base](Monoid, TestableGeneric):
     """
     A stream of types from some underlying class `base`.
 
@@ -169,7 +169,28 @@ class Ty[base](NamedGeneric):
     now: base
     _later: Callable[[], Ty[base]] | None = None
 
-    ob = classproperty(lambda cls: cls)
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The underlying class of types, so that the property matrix checks
+        the monoid of streams of them.
+
+        >>> from discopy import symmetric
+        >>> assert Ty.checked_params() == (symmetric.Ty, )
+        """
+        return (cls.base, )
+
+    @classmethod
+    def Equation(cls, *terms: Ty) -> testable.Equation:
+        """
+        The equation of a law of the monoid of stream types, compared up to
+        :data:`STEPS` steps, see :func:`up_to_steps`, as
+        :meth:`Stream.Equation` is.
+
+        >>> X = Ty.sequence("X")
+        >>> assert Ty.Equation(X @ Ty(), X) and not Ty.Equation(X, X @ X)
+        """
+        return testable.Equation(*terms, up_to=up_to_steps)
 
     def __init__(
             self, now: base | None = None,
@@ -332,7 +353,8 @@ class Ty[base](NamedGeneric):
             lambda name: cls.sequence(cls.base(name)))
 
     @classmethod
-    def strategy(cls):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate a stream of types of at most three wires per step, built
         one of the four ways that differ in their tail: constant, a

@@ -1185,7 +1185,7 @@ class Layer(cat.Box, ColouredMonoid):
         the empty sequence of layers rather than a one-element one.
 
         Whiskering merges a type into the boundary instead, see
-        :meth:`whisker` and :meth:`tensor`.
+        :meth:`tensor`.
         """
         raise ValueError(messages.LAYERS_MUST_HAVE_A_BOX)
 
@@ -1236,18 +1236,6 @@ class Layer(cat.Box, ColouredMonoid):
             else NotImplemented
 
     __lshift__ = __rrshift__
-
-    @classmethod
-    def whisker(cls, other: "Ty | Box | Layer") -> "Ty | Layer":
-        """
-        A type stays a type, which :meth:`tensor` merges into the boundary;
-        anything else is embedded as a layer.
-
-        Parameters:
-            other : The type, box or layer to be tensored on either side.
-        """
-        return other if isinstance(other, (cls, cls.ob)) else cls(
-            other, normalise=False)  # ty: ignore[invalid-argument-type]
 
     @classmethod
     def unit(cls, colour: Colour | None = None) -> Ty:
@@ -1443,7 +1431,8 @@ disjoint locations, got shared locations: io.
         inside = list(self.boxes_or_types)
         seen = set(self.locations)
         for other in others:
-            other = factory.whisker(other)
+            if not isinstance(other, (factory, self.ob)):
+                other = factory(other, normalise=False)
             if isinstance(other, factory):
                 shared = seen & other.locations
                 if shared:
@@ -1458,7 +1447,8 @@ disjoint locations, got shared locations: io.
         return factory(*inside, normalise=False)
 
     def __rmatmul__(self, other):
-        other = type(self).whisker(other)
+        if not isinstance(other, (type(self), self.ob)):
+            other = type(self)(other, normalise=False)
         if isinstance(other, self.ob):
             type(self).check((other, self[0]))
             return type(self)(
@@ -3958,7 +3948,9 @@ class Functor(cat.Functor):
         if isinstance(other, Layer):
             images = list(map(self, other))
             head = images[0] if len(images) == 1 else images[0] @ images[1]
-            return head.tensor(*map(self.cod.ar.whisker, images[2:]))
+            return head.tensor(*(
+                image if isinstance(image, abc.MonoidalCategory)
+                else self.cod.ar.id(image) for image in images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
             return other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\
@@ -4245,8 +4237,8 @@ do not have one box each.
             step = cls(top, bottom @ wires[off1 + len(bottom.dom):off0])
         else:
             raise AxiomError(messages.INTERCHANGER_ERROR.format(top, bottom))
-        return step.whisker(
-            diagram[:i], diagram[i + 2:], wires[:start], wires[end:])
+        return step.whisker(left=wires[:start], right=wires[end:]).whisker(
+            left=diagram[:i], right=diagram[i + 2:])
 
 
 Drawing.ob = Ty

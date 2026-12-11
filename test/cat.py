@@ -929,10 +929,8 @@ BROKEN = {
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate}":
-        "a rewrite has no tree yet, see next#856",
+        "interaction.Interaction":
+        "its system of rules holds Python callables, which JSON cannot hold",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
