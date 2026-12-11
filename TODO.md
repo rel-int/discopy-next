@@ -32,4 +32,5 @@
 - [x] Retire the raw `Functor.apply_*` lemmas: `Formal.lift` and the reading back of `Coherence` on `Free.Hom`, through `Functor.map`
 - [x] Move the remaining lemmas onto `Hom`s: the diagram tensor and whisker lemmas, the reading back of `Coherence`, `Arrow.Rel.context`
 - [x] Merge main's `abc.Precategory`: `PremonoidalCategory` extends it, the rules `whisker_left` and `whisker_right` type whiskering, `discopy.lean` compiles it over the category of its objects and the rigs of `discopy.rig`
+- [WIP] @T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e-2026-12-11 16:36 Make generating congruence steps proof-relevant and reversible: Cat.Congruence.Step, Monoidal.Layer.Interchange, Monoidal.Layer.Step and Free.Axioms.Ax live in Type
 
