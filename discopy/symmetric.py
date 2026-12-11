@@ -1017,8 +1017,8 @@ class Slide[category](rewrite.Step):
                 box, perm, diagram.offsets[k] - offset))
         step = cls(box, perm, diagram.offsets[k] - offset)
         return step.whisker(
-            diagram[:k], diagram[k + 2:],
-            wires[:offset], wires[offset + len(perm.dom):])
+            left=wires[:offset], right=wires[offset + len(perm.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
 
 class Equation(monoidal.Equation):
