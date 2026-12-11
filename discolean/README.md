@@ -99,6 +99,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
+| [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -277,6 +279,23 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   feedback category: the forward leg and the backward leg a term runs to,
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
+
+## The retracts of a reflexive object are cartesian closed
+
+[`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
+restates Scott's theorem: in a cartesian closed category `C`, an object `U`
+with `U ⟶[C] U` a retract of it has its idempotents form a cartesian closed
+category (`retracts_cartesianClosed'`), the full subcategory `Retracts U` of
+Mathlib's `Karoubi C` on the idempotents on `U`. The choices made:
+
+- The products are Church's pairs `λz. z x y` in `U`, coerced by the
+  idempotents, and the terminal object the constant idempotent on a point of
+  `U`, the abstraction `λx.λy.x`: the reflexive object is all the theorem
+  assumes, not that `U ⊗ U` is a retract of `U` too.
+- The Python counterpart is `karoubi.Retract`, Python's `object` with its
+  coercions, e.g. `bool` and `str`, as idempotents, and `karoubi.Typed`. No
+  theorem is about it: Python functions are not a category Lean can state,
+  and the property matrix checks the laws on sampled inputs instead.
 
 ## Planar double-pushout rewriting is sound
 
