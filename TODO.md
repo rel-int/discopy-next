@@ -1,0 +1,7 @@
+> In rel-int/discopy-next, add `frobenius.Fusing`, the spider fusion rewrite: two spiders of the same type connected by at least one wire fuse into one spider whose legs are all the remaining legs, and its dagger splits a spider in two. Add it as a rewrite step like the others (see `discopy/rewrite.py`, interchangers and slides), and give it a smooth `to_manim` animation, for example the two spiders sliding together along their shared wires until they merge. Use the physical simulation in `drawing.optimiser.simulate` from #1129 (thread T-3928fdbf-2c47-411d-92a8-d1495e8bd1cc) if it fits. That thread is also making `make_space` continuous and adding spider-related layout work, so keep your changes easy to merge with it. Other threads are changing `to_manim` too (T-02c89daf-8a18-45e5-8714-4dd3c464d438, T-17dbb264-d171-41b3-bc1c-8c8bdfe55492).
+>
+> The standard Alexis (toumix) set for these animations: render it, step through the frames yourself, and don't stop until the motion is perfectly smooth, with no jumps, snaps or overlaps. Do the work yourself, without creating other threads, then reply to thread T-01a26643-8f2d-7224-b7e1-6558e06c121d with what you built, the GIF and the mp4.
+
+- [ ] frobenius.Fusing: the step, its dagger and Fusing.at, with doctests
+- [ ] Fusing.frame: the two spiders slide together along their shared wires, rendered and checked frame by frame
+- [ ] tests, EXAMPLES entry, changelog fragment, the checks of CONTRIBUTING.md
