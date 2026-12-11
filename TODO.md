@@ -11,4 +11,4 @@
 - [x] Controller: a stateful ZX diagram on bit wires (feedback on bits) setting fusion bases, corrections and release, the decoder a black box on bits
 - [x] Check the one-diagram version reproduces the numbers memory.md computes, and the 0bceadb boosted-fusion rates
 - [x] Wire the notebook into the docs and the changelog fragment
-- [ ] Publish the artifact FBQC protocol diagrams with the drawings embedded
+- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 14:02 Publish the artifact FBQC protocol diagrams with the drawings embedded
