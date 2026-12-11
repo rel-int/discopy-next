@@ -884,7 +884,7 @@ class Model(beta.Model):
     @axiom
     def told_truth(cls, model: Self) -> Equation[Tensor]:
         """
-        A veracity speaker's telling is what it tells, no cut.
+        A truthful speaker's telling is what it tells, no cut.
         """
         return Equation(
             model(veracity & Told(a)), model(veracity & content))
