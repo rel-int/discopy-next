@@ -12,3 +12,4 @@ import DisCoLean.Peirce.Beta.Converse
 import DisCoLean.Peirce.Beta.Cut
 import DisCoLean.Peirce.Beta.Inequality
 import DisCoLean.Peirce.Beta.Negation
+import DisCoLean.Peirce.Beta.Renamings
