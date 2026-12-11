@@ -99,7 +99,8 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages
-from discopy.drawing import Drawing, to_gif
+from discopy.drawing import Drawing, Node, to_gif
+from discopy.drawing.planegraph import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -284,33 +285,167 @@ class Layer[category](cat.Box, TestableGeneric):
             dom=factory_, cod=factory_ if functor is None else functor.cod
         )(self.context)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float, blank: bool = False) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
-        its args drawn around their frames, e.g. a bubble.
+        its args drawn around their frames, e.g. a bubble. With ``blank``,
+        the hole of a substitution, see :attr:`Step.is_substitution`, is a
+        box with nothing drawn the size of its frame, see
+        :meth:`~discopy.drawing.Drawing.blank`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            blank : Whether to leave the holes of substitutions blank.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> layer = Layer(Interchange(f, g).hole.bubble())
         >>> assert layer.frame(0) == layer.dom.to_drawing()
+        >>> layer = Layer(f @ X >> Step("s", f, g >> g).hole @ X)
+        >>> blank = layer.frame(1, blank=True)
+        >>> assert blank.boxes[1].blanked == (g >> g).to_drawing()
+        >>> assert blank.width == layer.frame(1).width
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.monoidal import Functor
 
         def ar_map(box):
             if isinstance(box.data, Step):
-                return box.data.frame(t)
+                frame = box.data.frame(t)
+                return frame.blank()\
+                    if blank and box.data.is_substitution else frame
             if any(next(self.holes(arg), None) for arg in box.args):
                 return box.to_drawing([functor(arg) for arg in box.args])
             return box.to_drawing()
         functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                           dom=self.context.ar, cod=Drawing)
         return functor(self.context)
+
+    @property
+    def is_substitution(self) -> bool:
+        """
+        Whether every step of the layer is a substitution, see
+        :attr:`Step.is_substitution`, which :meth:`to_manim` animates.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Layer(Step("s", f, g >> f).hole @ X).is_substitution
+        >>> assert not Layer(f @ X).is_substitution
+        """
+        return bool(self.steps) and all(
+            step.is_substitution for step in self.steps)
+
+    def to_manim(  # pylint: disable=too-many-locals  # the three phases
+            self, draw: Callable[[Drawing], "manim.Mobject"],
+            height: float, **params) -> Callable[[float], "manim.VGroup"]:
+        """
+        The animation of a layer of substitutions, see
+        :attr:`is_substitution`, as a function from time, from ``0`` to
+        ``1``, to manim mobjects, which needs manim: a dotted outline
+        appears around the domain of each step, which turns into its
+        codomain by manim's interpolation, as a ``Transform`` does, while
+        each node of the context moves in a straight line from where it is
+        around one to where it is around the other, see :meth:`frame` with
+        ``blank``, and the outline fades. The outline takes the first and the
+        last tenth of the way, and each of the three starts and stops at
+        rest.
+
+        Parameters:
+            draw : The function that draws a frame of the context on the
+                canvas, e.g. that of :meth:`Rewrite.to_manim`.
+            height : The height of the canvas, which each frame is stretched
+                to, see :meth:`Rewrite.canvas`.
+            params : The params of the canvas, see :meth:`Rewrite.canvas`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g >> g)
+        >>> height, params = step.canvas(step.frames(2))
+        >>> layer, = step.inside
+        >>> move = layer.to_manim(  # doctest: +EXTRA
+        ...     lambda d: d.to_manim(**params), height, **params)
+        >>> print(*(type(move(t)[-1]).__name__ for t in (0, .5)))
+        SVGMobject DashedVMobject
+        """
+        # pylint: disable-next=import-outside-toplevel  # it needs manim
+        from manim import (
+            BLACK, DL, WHITE, DashedVMobject, Rectangle, config, smooth)
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.drawing.backend import Backend
+        ends = [self.frame(side, blank=True) for side in (0, 1)]
+        colour = WHITE if Backend.readable_foreground(
+            config.background_color.to_hex()) == "white" else BLACK
+
+        def hole(drawing):
+            size = (drawing.height, drawing.width)\
+                if params["left_to_right"] else (drawing.width, drawing.height)
+            unlabelled = drawing.relabel_nodes({
+                node: Node("dom", i=node.i, x=node.x.to_drawing())
+                for node in drawing.dom_nodes})
+            for node in unlabelled.dom_nodes:
+                node.x.inside[0].skip_label = True
+            return unlabelled.to_manim(**dict(
+                params, xlim=(0, size[0]), ylim=(0, size[1]), figsize=size))
+        holes = []
+        for j, box in enumerate(ends[0].boxes):
+            if hasattr(box, "blanked"):
+                source, target = box.blanked, ends[1].boxes[j].blanked
+                mobjects = hole(source), hole(target)
+                mobjects[0].align_data(mobjects[1])
+                holes.append((j, (source, target), mobjects, 8 * max(
+                    d.width + d.height for d in (source, target))))
+
+        def frame(t):  # pylint: disable=too-many-locals
+            s = smooth(min(1, max(0, (t - .1) / .8)))
+            opacity = smooth(min(1, 10 * t, 10 - 10 * t))
+            drawing = ends[0].relabel_nodes(positions={
+                node: between(p, ends[1].positions[node], s)
+                for node, p in ends[0].positions.items()}).resized(*ends, s)
+            drawing = drawing.stretch(height - drawing.height)
+            result = draw(drawing)
+            (cx, cy), corner = (
+                params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
+
+            def place(x, y):
+                if params["left_to_right"]:
+                    x, y = height - y, drawing.width - x
+                return corner + (x / cx * result.width, y / cy * result.height,
+                                 0)
+
+            def around(centre, w, h):
+                low, high = (place(centre.x - w / 2, centre.y - h / 2),
+                             place(centre.x + w / 2, centre.y + h / 2))
+                return Rectangle(width=abs(high[0] - low[0]),
+                                 height=abs(high[1] - low[1])).move_to(
+                                     (low + high) / 2)
+            for j, ends_of_hole, mobjects, dashes in holes:
+                centre = drawing.positions[drawing.box_nodes[j]]
+                fitted = [mobject.copy().stretch_to_fit_width(box.width)
+                          .stretch_to_fit_height(box.height).move_to(box)
+                          for mobject, box in zip(mobjects, (
+                              around(centre, end.width, end.height)
+                              for end in ends_of_hole))]
+                box = around(centre, *(
+                    getattr(ends_of_hole[0], a) + s * (
+                        getattr(ends_of_hole[1], a)
+                        - getattr(ends_of_hole[0], a))
+                    for a in ("width", "height")))
+                morph = fitted[0].copy()
+                for part, *parts in zip(*(
+                        m.get_family() for m in [morph] + fitted)):
+                    part.interpolate(*parts, s)
+                result.add(morph)
+                if opacity:
+                    result.add(DashedVMobject(box, num_dashes=round(
+                        dashes)).set_stroke(colour, 2, opacity))
+            return result
+        return frame
 
     def dagger(self) -> Layer:
         """ The layer in the same context, with each step reversed. """
@@ -917,6 +1052,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         parts a mobject had when the animation began. The animation can
         also be played in a scene of one's own, with ``self.play``.
 
+        A layer of steps with no move of their own, e.g. a box replaced by
+        two, plays as a substitution, see :meth:`Layer.to_manim`: a dotted
+        outline appears around each domain, which turns into its codomain
+        while the rest of the diagram moves, then fades.
+
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
         manim's ``config``, e.g. of a ``with tempconfig(...)`` around the
@@ -964,7 +1104,8 @@ dimension: whisker the higher cell instead, e.g. with @.
             return drawing.stretch(height - drawing.height).to_manim(**params)
 
         def update(mobject, drawing):
-            frame = draw(drawing).match_height(mobject).move_to(mobject)
+            frame = (drawing if isinstance(drawing, Mobject) else draw(
+                drawing)).match_height(mobject).move_to(mobject)
             for part in mobject.family_members_with_points():
                 part.clear_points()
             mobject.submobjects = frame.submobjects
@@ -972,6 +1113,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         mobject = draw(moves[0](0))
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
+        from manim import Mobject  # what a move of substitutions draws
+        moves = [move.__self__.to_manim(draw, height, **params)
+                 if isinstance(getattr(move, "__self__", None), Layer)
+                 and move.__self__.is_substitution else move
+                 for move in moves]
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
             run_time=run_time) for move in moves))
@@ -1203,15 +1349,50 @@ h: X -> X @ X instead.
         return lambda *xs: step(*xs).rebuild(
             **{name: field(*xs) for name, field in fields.items()})
 
+    @property
+    def is_substitution(self) -> bool:
+        """
+        Whether the step has no move of its own to draw: its class does not
+        define :meth:`frame` and its diagrams are not one interchanger or
+        one slide apart, see :meth:`~discopy.drawing.Drawing.interpolate`,
+        so it substitutes its domain by its codomain, see
+        :meth:`Layer.to_manim`.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Step("s", f, g >> f).is_substitution
+        >>> step = Interchange(f, g)
+        >>> assert not Step("s", step.dom, step.cod).is_substitution
+        """
+        if type(self).frame is not Step.frame:
+            return False
+        try:
+            self.dom.to_drawing().interpolate(self.cod.to_drawing(), 0)
+        except ValueError:
+            return True
+        return False
+
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate`, which raises unless
-        they are one interchanger or one slide apart.
+        :meth:`~discopy.drawing.Drawing.interpolate` when they are one
+        interchanger or one slide apart, else the drawing of ``dom`` for the
+        first half of the way and of ``cod`` for the second, see
+        :attr:`is_substitution`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g >> f)
+        >>> assert step.frame(.4) == f.to_drawing()
+        >>> assert step.frame(.5) == (g >> f).to_drawing()
         """
+        if self.is_substitution:
+            return (self.dom if t < .5 else self.cod).to_drawing()
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
 
 
