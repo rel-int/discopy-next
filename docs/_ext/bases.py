@@ -7,6 +7,16 @@ tell them apart, e.g. the bases of `discopy.ribbon.Diagram` read
 `pivotal.Diagram, balanced.Diagram, RibbonCategory` and those of
 `discopy.symmetric.Box` read `balanced.Box, Diagram`.
 """
+import sys
+
+
+def path(cls):
+    """ Where the docs show a class: under the name its module binds it by,
+    else its qualified name, e.g. ``discopy.peirce.alpha.Denial.Cut``. """
+    module = sys.modules.get(cls.__module__)
+    name = cls.__name__ if getattr(module, cls.__name__, None) is cls\
+        else cls.__qualname__
+    return f"{cls.__module__}.{name}"
 
 
 def qualify(names):
@@ -24,14 +34,12 @@ def qualify(names):
 def process_bases(app, name, obj, options, bases):
     if isinstance(obj, type):
         classes = [getattr(base, "__origin__", base) for base in bases]
-        names = [f"{cls.__module__}.{cls.__qualname__}" for cls in classes
-                 if isinstance(cls, type)]
-        shown = dict(zip(names, qualify(names + [
-            f"{obj.__module__}.{obj.__qualname__}"])))
+        names = [path(cls) for cls in classes if isinstance(cls, type)]
+        shown = dict(zip(names, qualify(names + [path(obj)])))
         for i, cls in enumerate(classes):
             if not isinstance(cls, type):
                 continue
-            full = f"{cls.__module__}.{cls.__qualname__}"
+            full = path(cls)
             if "." in shown[full]:
                 bases[i] = f":class:`{shown[full]} <{full}>`"
 

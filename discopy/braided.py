@@ -62,7 +62,8 @@ The hexagon equations hold on the nose.
 >>> right_hexagon = X @ Braid(Y, Z) >> Braid(X, Z) @ Y
 >>> assert right_hexagon == Diagram.braid(X @ Y, Z)
 
->>> Equation(left_hexagon, right_hexagon, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(left_hexagon, right_hexagon, symbol="").draw(
 ...     space=2, doctest="docs/_static/braided/hexagons.svg")
 
 .. image:: /_static/braided/hexagons.svg
@@ -121,11 +122,9 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    braid_naturality = BraidedCategory.braid_naturality.failing(
+    crossing = BraidedCategory.crossing.failing(
         messages.NO_BRAID_GROUP)
-    braid_then_inverse = BraidedCategory.braid_then_inverse.failing(
-        messages.NO_BRAID_GROUP)
-    inverse_then_braid = BraidedCategory.inverse_then_braid.failing(
+    braiding = BraidedCategory.braiding.failing(
         messages.NO_BRAID_GROUP)
 
     Box: ClassVar[type["monoidal.Box"]]
@@ -658,7 +657,7 @@ class BraidWord(Diagram.Box):
             other @ self.dom, [i + n if i > 0 else i - n for i in self.word])
 
 
-@Diagram.factory(BraidedCategory.braiding)
+@Diagram.factory(BraidedCategory.atomic_braid)
 class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
     """
     The braiding of atomic types :code:`left` and :code:`right`.
@@ -775,12 +774,13 @@ Rewrite = rewrite.Rewrite[Diagram]
 TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Crossing[category](rewrite.Step):
+class Crossing[category](rewrite.Equation):
     """
     A box slides through the braid with a wire next to it: the instance of
-    ``braid_naturality`` with an identity, see
-    :meth:`Diagram.naturality`, a step of the rewrites of the ``category``,
-    that of ``box`` when not given.
+    ``crossing`` with an identity, see
+    :class:`~discopy.rewrite.Equation` and :meth:`Diagram.naturality`,
+    a step of the rewrites of the ``category``, that of ``box`` when not
+    given, with the braid given if any instead of that of the category.
 
     Parameters:
         box : The box that slides.
@@ -798,18 +798,22 @@ class Crossing[category](rewrite.Step):
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
+    >>> assert step.terms == Diagram.crossing.instance(
+    ...     Diagram.id(Z), f).terms
     >>> assert step.dagger() == Crossing(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a slide is one.
+        The equations of the category, of which a slide is one.
 
-        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Crossing.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -821,21 +825,13 @@ class Crossing[category](rewrite.Step):
                  down=True, braid=None):
         self.box, self.wire, self.left, self.down = box, wire, left, down
         self.braid = braid
-        braid = braid or box.braid
-        if left and down:
-            dom = wire @ box >> braid(wire, box.cod)
-            cod = braid(wire, box.dom) >> box @ wire
-        elif left:
-            dom = braid(box.dom, wire) >> wire @ box
-            cod = box @ wire >> braid(box.cod, wire)
-        elif down:
-            dom = box @ wire >> braid(box.cod, wire)
-            cod = braid(box.dom, wire) >> wire @ box
-        else:
-            dom = braid(wire, box.dom) >> box @ wire
-            cod = wire @ box >> braid(wire, box.cod)
-        rewrite.Step.__init__(
-            self, f"Crossing({box}, {wire}{self.flags})", dom, cod)
+        identity = box.ar.id(wire)
+        f, g = (identity, box) if left == down else (box, identity)
+        terms = box.ar.crossing.instance(f, g).terms if braid is None\
+            else (f @ g >> braid(f.cod, g.cod), braid(f.dom, g.dom) >> g @ f)
+        rewrite.Equation.__init__(
+            self, *(terms if down else terms[::-1]),
+            name=f"Crossing({box}, {wire}{self.flags})")
 
     @property
     def flags(self) -> str:
@@ -846,7 +842,7 @@ class Crossing[category](rewrite.Step):
     def __repr__(self):
         braid = "" if self.braid is None else f", braid={self.braid!r}"
         return f"braided.Crossing({self.box!r}, {self.wire!r}"\
-            f"{self.flags}{braid})"
+            + f"{self.flags}{braid})"
 
     def dagger(self) -> Crossing:
         return type(self)(self.box, self.wire, left=not self.left,
@@ -975,7 +971,7 @@ class Crossing[category](rewrite.Step):
 class Unbraid[category](rewrite.Step):
     """
     A braid followed by its inverse pulled apart into parallel wires: the
-    instance of ``braid_then_inverse``, or ``inverse_then_braid``, of
+    instance of either side of ``braiding`` of
     :class:`~discopy.abc.BraidedCategory`, the second Reidemeister move, a
     step of the rewrites of the ``category``, :class:`Diagram` when not
     given.
@@ -1127,6 +1123,7 @@ inverse.
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of braided diagrams. """
 

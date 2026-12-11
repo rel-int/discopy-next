@@ -211,7 +211,8 @@ def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
     f, g = diagram.Box("f", x, x @ x), diagram.Box("g", x @ x, x)
     assert diagram.Diagram.Equation((f >> g).r, g.r >> f.r)
     assert diagram.Diagram.Equation((f >> g).l, g.l >> f.l)
-    assert not diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
+    with raises(AxiomError):
+        diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
 
 
 def test_Box():

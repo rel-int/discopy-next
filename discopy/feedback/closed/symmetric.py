@@ -116,10 +116,10 @@ class Diagram(
     Layer = feedback.symmetric.Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
-    trace_naturality_left = TracedCategory.trace_naturality_left
-    trace_naturality_right = TracedCategory.trace_naturality_right
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right
+    tightening_left = TracedCategory.tightening_left
+    tightening_right = TracedCategory.tightening_right
+    looping_left = TracedCategory.looping_left
+    looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
     spherical = BalancedTracedCategory.spherical

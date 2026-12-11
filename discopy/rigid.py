@@ -437,7 +437,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     >>> g = Box("g", X @ X, X)
     >>> assert g.curry().uncurry().normal_form() == g
     >>> assert g.curry(left=False).uncurry(left=False).normal_form() == g
-    >>> Equation(g.curry(left=False), g, g.curry(),
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(g.curry(left=False), g, g.curry(),
     ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
     ...         doctest="docs/_static/rigid/curry.svg")
 
@@ -508,7 +509,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> f = Box("f", Ty(), X)
         >>> g = Box("g", Ty(), X.r @ Y)
         >>> diagram = f @ g >> Cup(X, X.r) @ Y
-        >>> Equation(diagram.l, diagram, diagram.r,
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(diagram.l, diagram, diagram.r,
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/rotate.svg")
 
@@ -769,7 +771,9 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .failing(messages.NOT_BOUNDARY_CONNECTED)
     currying_naturality_right = RigidCategory.currying_naturality_right\
         .failing(messages.NOT_BOUNDARY_CONNECTED)
-    snake_equations = RigidCategory.snake_equations.modulo(normal_form)
+    snaking = RigidCategory.snaking.modulo(normal_form)
+    sliding_cap = RigidCategory.sliding_cap.modulo(normal_form)
+    sliding_cup = RigidCategory.sliding_cup.modulo(normal_form)
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(
         messages.NOT_BOUNDARY_CONNECTED)
 
@@ -1094,8 +1098,8 @@ class Functor(closed.monoidal.Functor):
     >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
     >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
 
-    >>> Equation(sentence, F(sentence), symbol="$\\\\mapsto$").draw(
-    ...     figsize=(5, 2), doctest="docs/_static/rigid/functor-example.svg")
+    >>> Equation(F[sentence], F(sentence)).draw(
+    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
 
     .. image:: /_static/rigid/functor-example.svg
         :align: center
@@ -1172,7 +1176,7 @@ Rewrite = rewrite.Rewrite[Diagram]
 
 class Unsnake[category](rewrite.Step):
     """
-    A snake yanked into a wire: the instance of ``snake_equations`` of
+    A snake yanked into a wire: the instance of ``snaking`` of
     :class:`~discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
     identity, a step of the rewrites of the ``category``, :class:`Diagram`
     when not given.
@@ -1203,7 +1207,7 @@ class Unsnake[category](rewrite.Step):
     >>> f, g = Box("f", n, n), Box("g", n, n)
     >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
-    g >> n @ Cap(n.r, n) >> Interchange(f, Cup(n, n.r))
+    g >> n @ Cap(n.r, n) >> Pulling(f, Cup(n, n.r))
     g >> Unsnake(n) >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,
@@ -1341,6 +1345,7 @@ class Unsnake[category](rewrite.Step):
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(closed.monoidal.Equation):
     """ The :class:`closed.monoidal.Equation` of rigid diagrams. """
 

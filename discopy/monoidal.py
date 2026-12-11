@@ -23,7 +23,7 @@ Summary
     Sum
     Functor
     Match
-    Interchange
+    Pulling
     Equation
     TermBase
     Variable
@@ -69,7 +69,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
 Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Interchange`:
+:class:`~discopy.monoidal.Pulling`:
 
 .. image:: /_static/rewrite/eckmann-hilton.gif
     :align: center
@@ -809,7 +809,8 @@ instead.
         return self
 
     def __str__(self):
-        name = type(self).__name__
+        name = type(self).__name__ if "<locals>" in type(self).__qualname__\
+            else type(self).__qualname__
         if not self.inside:
             if self.dom is None:
                 return f"{name}()"
@@ -1072,8 +1073,9 @@ instead.
 @category
 class Dim(Ty):
     """
-    A dimension is a tuple of positive integers
-    with product ``@`` and unit ``Dim(1)``.
+    A dimension is a tuple of natural numbers
+    with product ``@`` and unit ``Dim(1)``: ``Dim(0)`` is the empty set,
+    a tensor on it has no entry.
 
     Example
     -------
@@ -1101,9 +1103,10 @@ class Dim(Ty):
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         for dim in inside:
             assert_isinstance(dim, int)
-            if dim < 1:
-                raise ValueError(f"Expected a positive dimension, got {dim}.")
-        inside = tuple(dim for dim in inside if dim > 1)
+            if dim < 0:
+                raise ValueError(
+                    f"Expected a non-negative dimension, got {dim}.")
+        inside = tuple(dim for dim in inside if dim != 1)
         cat.FreeCategory.__init__(self, inside, dom, cod, _scan=False)
         cat.Ob.__init__(self, type(self).__name__)
 
@@ -1655,7 +1658,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             normalize
             normal_form
     """
-    bifunctoriality = MonoidalCategory.bifunctoriality.failing(
+    pulling = MonoidalCategory.pulling.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -2078,6 +2081,33 @@ instead.
         layer = cls.Layer(*inside, dom[position:])
         return cls((layer, ), layer.dom, layer.cod)
 
+    def unfold(self) -> Diagram:
+        """
+        The diagram with each :class:`~discopy.cat.FunctorBox` replaced by
+        the image of its arg, see :meth:`~discopy.cat.Arrow.unfold`, one box
+        a layer, the diagram itself when it has none.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor(lambda x: x @ x, {f: f @ f})
+        >>> assert (X @ F[f] >> f @ X @ X).unfold()\\
+        ...     == X @ f @ X >> X @ X @ f >> f @ X @ X
+        >>> assert f.unfold() is f
+        """
+        dom, layers = self.encode()
+        unfolded = [[(box.unfold(), offset) for box, offset in layer]
+                    for layer in layers]
+        if all(new is old for layer, new_layer in zip(layers, unfolded)
+               for (old, _), (new, _) in zip(layer, new_layer)):
+            return self
+        result = self.id(dom)
+        for layer in unfolded:
+            for box, offset in layer:
+                cod = result.cod
+                result = result >> cod[:offset] @ box\
+                    @ cod[offset + len(box.dom):]
+        return result
+
     def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
         """
         Called before :meth:`Diagram.draw`, with the class of the
@@ -2320,7 +2350,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     def hypergraph_identity[X: Obj[Ty]](
             cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
         """ The hypergraph of an identity is the identity hypergraph. """
-        return cat.Equation(
+        return testable.Equation(
             cls.id(x).to_hypergraph(), hypergraph.Hypergraph[cls].id(x))
 
     @axiom
@@ -2328,7 +2358,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ The hypergraph of a composite composes the hypergraphs. """
-        return cat.Equation(
+        return testable.Equation(
             (f >> g).to_hypergraph(), f.to_hypergraph() >> g.to_hypergraph())
 
     @axiom
@@ -2336,7 +2366,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ The hypergraph of a tensor tensors the hypergraphs. """
-        return cat.Equation(
+        return testable.Equation(
             (f @ g).to_hypergraph(), f.to_hypergraph() @ g.to_hypergraph())
 
     @axiom
@@ -2345,14 +2375,14 @@ let(e(x2), lambda: h(x1), offset=1)))
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ Decoding a hypergraph gives a diagram that encodes back to it. """
         graph = f.to_hypergraph()
-        return cat.Equation(graph.to_diagram().to_hypergraph(), graph)
+        return testable.Equation(graph.to_diagram().to_hypergraph(), graph)
 
     @axiom
     def map_agreement[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
-        return cat.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
+        return testable.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
     @axiom
     def disjoint_interchange[
@@ -2381,7 +2411,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             cls, f: Hom[Self, A, B]) -> testable.Equation[Drawing]:
         """ Reflecting the drawing of a diagram twice gives it back. """
         drawing = f.to_drawing()
-        return cat.Equation(drawing.dagger().dagger(), drawing)
+        return testable.Equation(drawing.dagger().dagger(), drawing)
 
     @axiom
     def foliation_idempotence[A: Obj[Ty], B: Obj[Ty]](
@@ -2389,24 +2419,6 @@ let(e(x2), lambda: h(x1), offset=1)))
         """ A foliation is its own foliation, on the nose. """
         foliated = f.foliation()
         return cat.Equation(foliated.foliation(), foliated)
-
-    @classmethod
-    def Equation(cls, *terms: "Diagram") -> AbstractEquation:
-        """
-        The equation of a law, compared on the nose. A hypergraph is faithful
-        only from :class:`~discopy.symmetric.Diagram` on, whose
-        ``Equation`` compares up to it: below, it is a quotient that
-        forgets the regions of a planar diagram and the side of its scalars,
-        identifies a braid with its inverse, a twist with the identity and
-        the adjoints of a type, so a planar law is compared syntactically
-        until each doctrine has a normal form of its own.
-
-        >>> X = Ty("X")
-        >>> f, g = Box("f", Ty(), X), Box("g", X, Ty())
-        >>> assert not Diagram.Equation(f @ g, g >> f)
-        >>> assert Diagram.Equation(f @ g, f @ g)
-        """
-        return Equation(*terms)
 
     def to_hypergraph(self) -> "Hypergraph":
         """
@@ -2753,7 +2765,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     def interchange(self, i: int, j: int, left=False) -> "Diagram":
         """
-        Interchange a box from layer ``i`` to layer ``j``, a planar rewrite:
+        Pulling a box from layer ``i`` to layer ``j``, a planar rewrite:
         see :meth:`normalize` for its scope.
 
         Parameters:
@@ -3012,7 +3024,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         The rewrite from the diagram to its :meth:`normal_form`, of its
         :attr:`Rewrite`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
-        :meth:`Interchange.at`, any other a :class:`~discopy.rewrite.Step`
+        :meth:`Pulling.at`, any other a :class:`~discopy.rewrite.Step`
         named after ``normalize``, e.g. a snake removal.
 
         Example
@@ -3021,7 +3033,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> rewrite = (f @ X >> X @ g >> f @ X).normalization()
         >>> print(rewrite)
-        f @ X >> Interchange(g, f)
+        f @ X >> Pulling(g, f)
         >>> assert rewrite.cod == f @ X >> f @ X >> X @ g
         """
         normalize = type(self).normalize if normalize is None else normalize
@@ -3172,7 +3184,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> diagram = f @ X >> X @ h >> g @ X
         >>> rewrite, start, stop = diagram.gather([0, 2])
         >>> print(rewrite)
-        Interchange(f, h, left=True) >> g @ X
+        Pulling(f, h, left=True) >> g @ X
         >>> assert rewrite.cod[start:stop] == f @ X >> g @ X
         >>> _, start, stop = (f >> h >> g).gather([0, 2])
         >>> assert (start, stop) == (0, 3)
@@ -3209,7 +3221,7 @@ let(e(x2), lambda: h(x1), offset=1)))
                 break
             i, j = pair
             from discopy.symmetric import Crossing  # only plumbing slides
-            moves = [(Interchange.at, i, {})] if j == i + 1 else [
+            moves = [(Pulling.at, i, {})] if j == i + 1 else [
                 (Crossing.at, i, {"down": True}),
                 (Crossing.at, j, {"down": False})]
             for move, k, params in moves:
@@ -3310,7 +3322,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``, one move
-        apart: here an interchanger, see :meth:`Interchange.at`, and from
+        apart: here an interchanger, see :meth:`Pulling.at`, and from
         :mod:`~discopy.rigid` up an unsnake too, see
         :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
@@ -3327,13 +3339,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> print((f @ X >> X @ g).rewrite_to(X @ g >> f @ X))
-        Interchange(f, g, left=True)
+        Pulling(f, g, left=True)
 
         When the two boxes are equal, only the lower layer changes:
 
         >>> s = Box("s", Ty(), X)
         >>> print((s >> s @ X).rewrite_to(s >> X @ s))
-        Interchange(s, s)
+        Pulling(s, s)
         """
         if len(self) == len(other) and self.inside != other.inside:
             i = next(i for i, (layer, that) in enumerate(
@@ -3342,7 +3354,7 @@ let(e(x2), lambda: h(x1), offset=1)))
                 if not 0 <= j < len(self) - 1:
                     continue
                 try:
-                    step = Interchange.at(self, j, side)
+                    step = Pulling.at(self, j, side)
                 except AxiomError:
                     continue
                 if step.cod == other:
@@ -3751,7 +3763,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
         up unless asked explicitly), so the property matrix exercises
         located boxes without breaking the laws above them that interchange
-        any two boxes, e.g. bifunctoriality.
+        any two boxes, e.g. pulling.
 
         Example
         -------
@@ -3983,9 +3995,8 @@ class Functor(cat.Functor):
     >>> assert F(F(f0)) == f0
     >>> assert F(f0 @ f1) == f1 @ f0
     >>> assert F(f0 >> f0[::-1]) == f1 >> f1[::-1]
-    >>> source, target = f0 >> f0[::-1], F(f0 >> f0[::-1])
-
-    >>> Equation(source, target, symbol="$\\\\mapsto$").draw(
+    >>> source = f0 >> f0[::-1]
+    >>> Equation(F[source], F(source)).draw(
     ...     doctest="docs/_static/monoidal/functor-example.svg")
 
     .. image:: /_static/monoidal/functor-example.svg
@@ -4152,6 +4163,7 @@ class Functor(cat.Functor):
                 self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping else self.ar_map[other]
         if isinstance(other, Box) and other.args\
+                and not isinstance(other, cat.FunctorBox)\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             fields = other.fields()
             kept = {
@@ -4198,9 +4210,18 @@ class Match:
 CMap = cmap.CMap[Diagram]
 
 
+@Diagram.extend
 class Equation(cat.Equation, RichDisplay):
     """
-    An :class:`.cat.Equation` of diagrams, i.e. with a :meth:`draw` method.
+    An :class:`.cat.Equation` of diagrams, i.e. with a :meth:`draw` method,
+    the ``Equation`` of :class:`Diagram`, compared on the nose. A hypergraph
+    is faithful only from :class:`symmetric.Diagram
+    <discopy.symmetric.Diagram>` on, whose
+    ``Equation`` compares up to it: below, it is a quotient that forgets the
+    regions of a planar diagram and the side of its scalars, identifies a
+    braid with its inverse, a twist with the identity and the adjoints of a
+    type, so a planar law is compared syntactically until each doctrine has
+    a normal form of its own.
 
     Parameters:
         terms : The terms of the equation.
@@ -4221,13 +4242,17 @@ class Equation(cat.Equation, RichDisplay):
     >>> print(Equation(f, g, name="e"))
     Equation(f, g, name='e')
     """
-    def __init__(self, *terms: Diagram, symbol="=", symbols=None, space=1,
-                 up_to=None, name: str | None = None):
+    space = 1
+
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, *terms: Diagram, symbol=None, symbols=None, space=1,
+                 up_to=None, name: str | None = None, is_dagger=False):
         super().__init__(
-            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name)
+            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name,
+            is_dagger=is_dagger)
         self.space = space
 
-    def __eq__(self, other):
+    def equality(self, other):
         """
         Two equations of diagrams are equal when they are equal as
         :class:`.cat.Equation` and have the same space between their terms.
@@ -4236,7 +4261,7 @@ class Equation(cat.Equation, RichDisplay):
         >>> f = Box("f", X, X)
         >>> assert Equation(f, f) == Equation(f, f) != Equation(f, f, space=2)
         """
-        return super().__eq__(other) and self.space == other.space
+        return super().equality(other) and self.space == other.space
 
     __hash__ = cat.Equation.__hash__
 
@@ -4245,16 +4270,13 @@ class Equation(cat.Equation, RichDisplay):
         The representation of a :class:`.cat.Equation`, then the space
         unless it is ``1``, after the terms if there are any.
 
-        >>> Equation(Ty(), Ty(), space=2)
-        monoidal.Equation(monoidal.Ty(), monoidal.Ty(), space=2)
-        >>> Equation(space=2, name="e")
-        monoidal.Equation(name='e', space=2)
+        >>> Equation(Box("s", Ty(), Ty()), space=2)
+        monoidal.Equation(monoidal.Box('s', monoidal.Ty(), monoidal.Ty()), \
+space=2)
         """
         if self.space == 1:
             return super().__repr__()
-        result = super().__repr__()[:-1]
-        comma = "" if result.endswith("(") else ", "
-        return f"{result}{comma}space={self.space!r})"
+        return f"{super().__repr__()[:-1]}, space={self.space!r})"
 
     def to_tree(self) -> dict:
         """
@@ -4284,10 +4306,8 @@ class Equation(cat.Equation, RichDisplay):
         return equation
 
     def to_drawing(self):
-        result = self.terms[0].to_drawing()
-        for symbol, term in zip(self.symbols, self.terms[1:]):
-            result = result.add(term.to_drawing(), symbol, self.space)
-        return result
+        return drawing.side_by_side(
+            *self.terms, symbols=self.symbols, space=self.space)
 
     def draw(self, path=None, **params):
         """
@@ -4305,15 +4325,14 @@ Diagram.to_gif = drawing.to_gif
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
-Diagram.Rewrite = classproperty(
-    lambda cls: rewrite.Rewrite[cls.ar])
 
 
-class Interchange[category](rewrite.Step):
+class Pulling[category](rewrite.Equation):
     """
     The interchanger of a box ``top`` with a box ``bottom`` under it, which
-    moves ``bottom`` above ``top``: the instance of ``bifunctoriality`` with
-    identities that :class:`Diagram` breaks, a step of the rewrites of the
+    moves ``bottom`` above ``top``: the instance of ``pulling`` with
+    identities that :class:`Diagram` breaks, see
+    :class:`~discopy.rewrite.Equation`, a step of the rewrites of the
     ``category``, that of ``top`` when not given.
 
     Parameters:
@@ -4329,22 +4348,28 @@ class Interchange[category](rewrite.Step):
     -------
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Interchange(f, g, left=True)
-    >>> assert type(step) is Interchange[Diagram]
+    >>> step = Pulling(f, g, left=True)
+    >>> assert type(step) is Pulling[Diagram]
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
-    >>> assert step.dagger() == Interchange(g, f)
+    >>> assert step.dagger() == Pulling(g, f)
+    >>> assert isinstance(step, Diagram.Equation)
+    >>> assert step.terms == Diagram.pulling.instance(
+    ...     Diagram.id(X), g, f, Diagram.id(X)).terms[::-1]
     """
     serialised_attrs = ("top", "bottom", "left")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an interchanger is one.
+        The equations of the category, of which an interchanger is one.
 
-        >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Pulling.levels(Diagram)\\
+        ...     == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -4354,20 +4379,21 @@ class Interchange[category](rewrite.Step):
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
         self.top, self.bottom, self.left = top, bottom, left
-        if left:
-            dom = top @ bottom.dom >> top.cod @ bottom
-            cod = top.dom @ bottom >> top @ bottom.cod
-        else:
-            dom = bottom.dom @ top >> bottom @ top.cod
-            cod = bottom @ top.dom >> bottom.cod @ top
-        rewrite.Step.__init__(self, f"Interchange({top}, {bottom}"
-                              + (", left=True)" if left else ")"), dom, cod)
+        first, second = (top.dom, bottom) if left else (bottom.dom, top)
+        third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
+        terms = top.ar.pulling.instance(*(
+            x if isinstance(x, Diagram) else top.ar.id(x)
+            for x in (first, second, third, fourth))).terms
+        rewrite.Equation.__init__(
+            self, *(terms[::-1] if left else terms),
+            name=f"Pulling({top}, {bottom}"
+            + (", left=True)" if left else ")"))
 
     def __repr__(self):
-        return f"monoidal.Interchange({self.top!r}, {self.bottom!r}"\
+        return f"monoidal.Pulling({self.top!r}, {self.bottom!r}"\
             + (", left=True)" if self.left else ")")
 
-    def dagger(self) -> Interchange:
+    def dagger(self) -> Pulling:
         return type(self)(self.bottom, self.top, not self.left)
 
     def frame(self, t: float) -> Drawing:
@@ -4404,15 +4430,15 @@ class Interchange[category](rewrite.Step):
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> diagram = f @ X @ X >> X @ X @ g >> f @ X @ X
-        >>> step = Interchange.at(diagram, 0)
+        >>> step = Pulling.at(diagram, 0)
         >>> print(step)
-        Interchange(f, X @ g, left=True) >> f @ X @ X
+        Pulling(f, X @ g, left=True) >> f @ X @ X
         >>> assert step.cod == diagram.interchange(0, 1)
-        >>> Interchange.at(f >> g, 0)
+        >>> Pulling.at(f >> g, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Boxes f and g do not commute.
-        >>> Interchange.at((f @ g).foliation() >> f @ X, 0)
+        >>> Pulling.at((f @ g).foliation() >> f @ X, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ X \

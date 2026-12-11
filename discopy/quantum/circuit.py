@@ -62,10 +62,8 @@ Examples
 >>> F = pregroup.Functor(ob, ar, cod=Circuit)
 >>> assert abs(F(sentence).eval().array) ** 2
 
->>> from discopy.monoidal import Equation
->>> Equation(
-...     sentence, F(sentence).foliation(), symbol="$\\\\mapsto$").draw(
-...         doctest="docs/_static/quantum/functor-example.svg")
+>>> Circuit.Equation(F[sentence], F(sentence)).draw(
+...     doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg
     :align: center

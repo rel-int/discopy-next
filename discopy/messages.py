@@ -38,6 +38,9 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
+FREE_TWIST_INVERSE = (
+    "A free twist is a box: the free balanced diagrams do not cancel a "
+    "twist with its inverse.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
@@ -89,7 +92,7 @@ INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
-    "From symmetric categories on, bifunctoriality and the naturality of "
+    "From symmetric categories on, pulling and the naturality of "
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
@@ -116,6 +119,7 @@ NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
@@ -158,7 +162,7 @@ COLOURED_QUOTIENT = (
 NO_VALUES = "{} has no sample of values, see testable.values."
 NO_DAGGER = "There is no dagger here, so the dagger laws do not apply."
 SWAP_INVOLUTION = (
-    "The inverse of a swap is the swap the other way, see swap_inverse.")
+    "The inverse of a swap is the swap the other way, see swapping.")
 PAIR_LENGTH = (
     "A pair of types has no single number of atoms for a trace or a curry "
     "to count.")

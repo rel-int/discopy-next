@@ -67,12 +67,9 @@ def test_BraidedCategory_braid_inverse():
             return cls.braid(right, left)
 
     other = Inverted.braid(y, x)
-    assert BraidedCategory.inverse_braiding.function(Inverted, x, y) == other
-    for law, terms in {
-            "braid_then_inverse": (braid >> other, braid.id(x @ y)),
-            "inverse_then_braid": (other >> braid, braid.id(y @ x))}.items():
-        equation = getattr(BraidedCategory, law).function(Inverted, x, y)
-        assert equation.terms == terms
+    assert BraidedCategory.atomic_inverse_braid.function(Inverted, x, y) == other
+    equation = BraidedCategory.braiding.function(Inverted, x, y)
+    assert equation.terms == (braid >> other, braid.id(x @ y), braid >> other)
 
 
 def test_SymmetricCategory_braid_inverse_needs_no_dagger():

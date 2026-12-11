@@ -165,7 +165,8 @@ class Law(torch.nn.Module):
 
     Terms that do not share their domain and codomain are no equation:
 
-    >>> Law(cat.Equation(Box("h", x, Dims(3)), Network.id(x)))
+    >>> from discopy import testable
+    >>> Law(testable.Equation(Box("h", x, Dims(3)), Network.id(x)))
     Traceback (most recent call last):
     ...
     ValueError: Expected terms with one domain and codomain, got \

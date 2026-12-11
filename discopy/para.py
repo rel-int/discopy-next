@@ -249,11 +249,11 @@ class Symmetric[category](
     param: ob = None  # ty: ignore[invalid-type-form]
     copar: ob = None  # ty: ignore[invalid-type-form]
 
-    bifunctoriality = SymmetricCategory.bifunctoriality.failing(
+    pulling = SymmetricCategory.pulling.failing(
         messages.PARA_REPARAM)
     scalar_sliding = SymmetricCategory.scalar_sliding.failing(
         messages.PARA_REPARAM)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
+    crossing = SymmetricCategory.crossing.failing(
         messages.PARA_REPARAM)
 
     @classmethod
@@ -470,11 +470,11 @@ class Traced(Symmetric, TracedCategory):
     traced category, with the parameters swapped out of the way.
     """
     category = traced.Diagram
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+    looping_left = TracedCategory.looping_left.failing(
         messages.PARA_REPARAM)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+    looping_right = TracedCategory.looping_right.failing(
         messages.PARA_REPARAM)
-    sliding = TracedCategory.sliding.failing(
+    looping = TracedCategory.looping.failing(
         messages.PARA_REPARAM)
 
     def trace(self, n: int = 1, left: bool = False) -> Traced:
@@ -615,7 +615,7 @@ class Feedback(Symmetric, SymmetricFeedbackCategory):
     """
     joining = FeedbackCategory.joining.failing(
         messages.FREE_FEEDBACK)
-    sliding = FeedbackCategory.sliding.failing(
+    looping = FeedbackCategory.looping.failing(
         messages.FREE_FEEDBACK)
     strength = FeedbackCategory.strength.failing(
         messages.FREE_FEEDBACK)
@@ -675,7 +675,7 @@ class Compact(Traced, CompactCategory):
         .inapplicable(messages.NO_ROTATION)
     transpose_contravariance = CompactCategory.transpose_contravariance\
         .failing(messages.PARA_REPARAM)
-    inverse_twisting = CompactCategory.inverse_twisting.inapplicable(
+    atomic_inverse_twist = CompactCategory.atomic_inverse_twist.inapplicable(
         messages.NO_DAGGER)
     category = compact.Diagram
 
