@@ -766,6 +766,37 @@ class Model(beta.Model):
         return Equation(model(Possible(a)), model(~Necessary(~a)))
 
     @axiom
+    def rigidity_left(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires go into a bubble of possibility, since individuals are the
+        same at every world: ``Possible(g >> a) == g >> Possible(a)`` for a
+        diagram ``g`` with no box, here distinctness and a merge.
+        """
+        g = ~Id(x) @ x >> Spider(2, 1, x)
+        return Equation(model(Possible(g >> a)), model(g >> Possible(a)))
+
+    @axiom
+    def rigidity_right(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires come out of a bubble of possibility: ``Possible(a >> g) ==
+        Possible(a) >> g`` for a diagram ``g`` with no box, here a copy, a
+        discard and a start, whose cut with the discard alone is the Barcan
+        formula and its converse.
+        """
+        g = Spider(1, 2, x) >> x @ (Spider(1, 0, x) >> Spider(0, 1, x))
+        return Equation(model(Possible(a >> g)), model(Possible(a) >> g))
+
+    @axiom
+    def rigidity_tensor(cls, model: Self) -> Equation[Tensor]:
+        """
+        Wires beside a bubble of possibility go through it: ``Possible(a @
+        g) == Possible(a) @ g`` for a diagram ``g`` with no box, here a swap
+        and distinctness.
+        """
+        g = Diagram.swap(x, x) >> ~Id(x) @ x
+        return Equation(model(Possible(a @ g)), model(Possible(a) @ g))
+
+    @axiom
     def desire_belief_possibility(cls, model: Self) -> Inequation[Tensor]:
         """
         If an agent wants ``a``, it believes ``a`` possible: ``Desire(a) ⊸
