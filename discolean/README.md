@@ -308,7 +308,8 @@ auxiliary port of one agent to an auxiliary port of the other. The files of
   (`stuck`): `lamping` has no rule for them, and none is needed.
 - An agent pushes back what it popped (`partial_bijection`).
 
-No `sorry` stands in for what follows: it is not stated in Lean.
+No `sorry` stands in for what follows: it is not stated in Lean
+([next#1117](https://github.com/rel-int/discopy-next/issues/1117)).
 
 - A context is a function from the levels to stacks, where the Python has a
   tuple with every level beyond its last empty, and an agent is a shape and a
