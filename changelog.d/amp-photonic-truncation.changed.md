@@ -3,4 +3,5 @@ The truncation of a photonic diagram to a tensor network is gathered in
 overrides `photon_number_transform` in place of the removed
 `PhotonNumberPreservation` flag, the kind of a wire is read from
 `Ob.is_mode` and `Ob.is_bit`, and `Mode(n)` and `Bit(n)` are functions
-returning `mode ** n` and `bit ** n` rather than classes.
+returning `mode ** n` and `bit ** n` rather than classes
+([next#1077](https://github.com/rel-int/discopy-next/pull/1077)).
