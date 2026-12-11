@@ -8,7 +8,7 @@
 >
 > Do the work yourself, no further threads. Split it into reviewable pieces as you see fit. Reply to this thread at each milestone and at the end, saying what runs, what is proved, and what is open.
 
-- [WIP] @T-d2821982-2026-12-11 18:19 `DisCoLean/Interaction/Context.lean`, the context semantics of `discopy.interaction.Context`: a stack of marks for each level, `push` and `pop` of an abstraction, an application, a fan, a croissant, a bracket and an eraser, and `lift`, the levels of `discopy.interaction.LEVELS`
+- [x] `DisCoLean/Interaction/Context.lean`, the context semantics of `discopy.interaction.Context`: a stack of marks for each level, `push` and `pop` of an abstraction, an application, a fan, a croissant, a bracket and an eraser, and `lift`, the levels of `discopy.interaction.LEVELS`
 - [WIP] @T-d2821982-2026-12-11 18:19 `DisCoLean/Interaction/Lamping.lean`: the execution of an active pair is invariant under each rule of `lamping`, annihilation and commutation at any two levels, and a pair with no rule stops every token
 - [WIP] @T-d2821982-2026-12-11 18:20 `Statements/Interaction.lean` restating the definitions and the theorems, under `Audit.lean`: no `sorry`, no axiom beyond the three standard ones
 - [ ] README rows and a section saying what is proved and what is open, changelog fragment
