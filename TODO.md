@@ -14,3 +14,4 @@
 - [ ] DPO: a match of Hypergraph.rewrite on a symmetric diagram rewritten in place
 - [ ] Barbara premises (4 and 6 interactions) reduce with no jump; tests and doctests; a rendered video
 - [ ] changelog fragment, PR description saying which matches are handled and which refused
+- [WIP] @T-32d3007d-2026-12-11 13:06 Rename braided.Slide and symmetric.Slide to Crossing (Alexis), and #1015's Sliding to match
