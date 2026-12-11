@@ -11,4 +11,4 @@
 - [x] one wire: `copies 1` is the copy, the Frobenius law on `copies 1` and `merges 1`, and Leibniz on one wire
 - [x] `cups_le_map`, a map keeps tuples equal; `leibniz`: under the cup of `n` wires the two projections agree, by induction through `init` and `last`
 - [x] the twist `pair snd fst`: the cup is symmetric; `merges_eqv_guard`, the merge is a projection guarded by the cup; `le_cups`, a predicate under which the projections agree is in the cup
-- [WIP] @T-19385355-2026-12-11 11:25 changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
