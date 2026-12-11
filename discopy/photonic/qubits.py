@@ -298,11 +298,12 @@ We can also create a graph state as follows
 
 from typing import Literal
 from enum import Enum
+from fractions import Fraction
 import numpy as np
 from discopy import quantum as quantum_discopy
 from discopy import symmetric
+from discopy.quantum import zx as quantum_zx
 from sympy import lambdify
-from discopy.photonic.utils.misc import explode_channel
 from discopy.photonic import channel
 from discopy.photonic.core import (
     diagram,
@@ -449,8 +450,6 @@ class Circuit(Diagram):
                         f"Unsupported tket operation: {name}")
                 box = QubitChannel.from_discopy(
                     cls._discopy_gate_from_tket(tk_gate))
-                if name in ("Rx", "Ry", "Rz"):
-                    phase -= tk_gate.op.params[0] / 2
                 targets = [tk_qubits.index(q) for q in tk_gate.qubits]
             offset = min(targets)
             before = [i for i in range(offset) if i not in targets]
@@ -473,12 +472,7 @@ class Circuit(Diagram):
         """
         Convert a PyZX circuit to a photonic channel diagram.
         """
-        zx_diagram = zx.ZXDiagram.from_pyzx(underlying_circuit)
-        return explode_channel(
-            zx_diagram,
-            Channel,
-            Diagram
-        )
+        return zx2qubits(quantum_zx.Diagram.from_pyzx(underlying_circuit))
 
     @classmethod
     def _to_optyx_from_discopy(cls, underlying_circuit):
@@ -562,85 +556,31 @@ class Circuit(Diagram):
             EdgeType.HADAMARD)
         for node, measurement in open_graph.measurements.items():
             if measurement.plane == Plane.XY:
-                graph.set_phase(to_pyzx[node], measurement.angle)
+                graph.set_phase(to_pyzx[node], Fraction(measurement.angle))
         for node, vertex in zip(gadgets, gadget_vertices):
             graph.add_edge((to_pyzx[node], vertex), EdgeType.HADAMARD)
-            graph.set_phase(vertex, open_graph.measurements[node].angle)
+            graph.set_phase(
+                vertex, Fraction(open_graph.measurements[node].angle))
         return graph
 
 
 class QubitChannel(Channel):
     """Qubit channel."""
 
-    # pylint: disable=too-many-locals
-    # pylint: disable=too-many-return-statements
-    # pylint: disable=too-many-branches
     @classmethod
     def from_discopy(cls, discopy_circuit):
-        """Turns gates into ZX diagrams."""
+        """
+        Turns a box of a discopy circuit into a channel: a measurement, a
+        discard or an encoding here, any other gate through
+        :data:`~discopy.quantum.zx.circuit2zx` and :data:`zx2qubits`.
+
+        >>> from discopy.quantum import gates
+        >>> assert QubitChannel.from_discopy(gates.CX) == Z(1, 2) @ Id(1)\\
+        ...     >> Id(1) @ X(2, 1) @ Scalar(2 ** .5)
+        """
         # pylint: disable=import-outside-toplevel
-        from discopy.quantum.gates import (
-            Bra as Bra_, CX, CY, CZ, Controlled, QuantumGate,
-            Ket as Ket_, Rx, Ry, Rz, Scalar as GatesScalar, U1,
-        )
         from discopy.photonic import classical
 
-        root2 = Scalar(2**0.5)
-        if isinstance(discopy_circuit, (Bra_, Ket_)):
-            dom, cod = (1, 0) if isinstance(discopy_circuit, Bra_) else (0, 1)
-            spiders = [X(dom, cod, phase=0.5 * bit)
-                       for bit in discopy_circuit.bitstring]
-            return Id(0).tensor(*spiders) @ Scalar(
-                pow(2, -len(discopy_circuit.bitstring) / 2)
-            )
-        if isinstance(discopy_circuit, (Rz, U1)):
-            return Z(1, 1, discopy_circuit.phase)
-        if isinstance(discopy_circuit, Rx):
-            return X(1, 1, discopy_circuit.phase)
-        if isinstance(discopy_circuit, Ry):
-            return (
-                Z(1, 1, -0.25)
-                >> X(1, 1, discopy_circuit.phase)
-                >> Z(1, 1, 0.25)
-            )
-        if isinstance(discopy_circuit,
-                      Controlled) and discopy_circuit.distance != 1:
-            # pylint: disable=protected-access
-            return Circuit(discopy_circuit._decompose())
-        if isinstance(discopy_circuit, Controlled) and isinstance(
-                discopy_circuit.controlled, (Rz, Rx, Ry)):
-            gadget = (
-                Z(1, 2) @ Z(1, 2, discopy_circuit.phase / 2)
-                >> Id(1) @
-                (X(2, 1) >> Z(1, 0, -discopy_circuit.phase / 2)) @
-                Id(1) @ root2
-            )
-            if isinstance(discopy_circuit.controlled, Rz):
-                return gadget
-            rx_gadget = Id(1) @ H() >> gadget >> Id(1) @ H()
-            if isinstance(discopy_circuit.controlled, Rx):
-                return rx_gadget
-            return (
-                Id(1) @ Z(1, 1, -0.25) >> rx_gadget >> Id(1) @ Z(1, 1, 0.25)
-            )
-        if isinstance(discopy_circuit, Controlled) and isinstance(
-                discopy_circuit.controlled, U1):
-            return (
-                Z(1, 2, discopy_circuit.phase / 2) @
-                Z(1, 2, discopy_circuit.phase / 2) >>
-                Id(1) @
-                (X(2, 1) >> Z(1, 0, -discopy_circuit.phase / 2)) @
-                Id(1) @ root2
-            )
-        if (isinstance(discopy_circuit, QuantumGate)
-                and discopy_circuit.is_dagger):
-            return cls.from_discopy(discopy_circuit.dagger()).dagger()
-        if isinstance(discopy_circuit, GatesScalar):
-            if discopy_circuit.is_mixed:
-                raise NotImplementedError(
-                    "Converting a mixed scalar to QubitChannel "
-                    "is not implemented.")
-            return Scalar(discopy_circuit.data)
         if isinstance(discopy_circuit, quantum_discopy.Discard):
             q = quantum_discopy.circuit.qubit
             if all(i == q for i in discopy_circuit.dom):
@@ -665,33 +605,7 @@ class QubitChannel(Channel):
             raise NotImplementedError(
                 "Converting Encode to QubitChannel is not implemented."
             )
-        standard_gates = {
-            quantum_discopy.SWAP: Diagram.swap(qubit, qubit),
-            quantum_discopy.H: H(),
-            quantum_discopy.Z: Z(1, 1, 0.5),
-            quantum_discopy.X: X(1, 1, 0.5),
-            quantum_discopy.Y: Z(1, 1, 0.5) >> X(1, 1, 0.5) @ Scalar(1j),
-            quantum_discopy.S: Z(1, 1, 0.25),
-            quantum_discopy.T: Z(1, 1, 0.125),
-            CZ: (
-                Z(1, 2) @ Id(1) >>
-                Id(1) @ H() @ Id(1) >>
-                Id(1) @ Z(2, 1) @ root2
-                ),
-            CX: (
-                Z(1, 2) @ Id(1) >>
-                Id(1) @ X(2, 1) @ root2
-                ),
-            CY: (
-                Id(1) @ Z(1, 1, -0.25)
-                >> Z(1, 2) @ Id(1)
-                >> Id(1) @ X(2, 1) @ root2
-                >> Id(1) @ Z(1, 1, 0.25)
-                ),
-        }
-        if discopy_circuit in standard_gates:
-            return standard_gates[discopy_circuit]
-        raise NotImplementedError(f"Unsupported gate: {discopy_circuit}")
+        return zx2qubits(quantum_zx.circuit2zx(discopy_circuit))
 
 
 class Measure(MeasureChannel):
@@ -1124,3 +1038,35 @@ def Id(n):
     """
     return Diagram.id(n) if \
         isinstance(n, channel.Ty) else Diagram.id(qubit**n)
+
+
+def box2qubits(box: quantum_zx.Box) -> Diagram:
+    """
+    The qubit channel of a box of :mod:`~discopy.quantum.zx`: a spider is
+    :class:`Z` or :class:`X`, a :class:`~discopy.quantum.zx.Y` spider that of
+    its :meth:`~discopy.quantum.zx.Y.to_x`, a Z box the channel of a
+    :class:`~discopy.photonic.core.zx.ZBox`, the Hadamard :class:`H` and a
+    scalar :class:`Scalar`.
+
+    >>> assert box2qubits(quantum_zx.X(2, 1, .5)) == X(2, 1, .5)
+    >>> assert box2qubits(quantum_zx.ZBox(1, 1, 2)).kraus == zx.ZBox(1, 1, 2)
+    """
+    n_legs_in, n_legs_out = len(box.dom), len(box.cod)
+    if isinstance(box, quantum_zx.Y):
+        return zx2qubits(box.to_x())
+    if isinstance(box, quantum_zx.ZBox):
+        kraus = zx.ZBox(n_legs_in, n_legs_out, box.data)
+        return Channel(kraus.name, kraus)
+    if isinstance(box, (quantum_zx.Z, quantum_zx.X)):
+        spider = Z if isinstance(box, quantum_zx.Z) else X
+        return spider(n_legs_in, n_legs_out, box.phase)
+    if box == quantum_zx.H:
+        return H()
+    if isinstance(box, quantum_zx.Scalar):
+        return Scalar(box.data)
+    raise NotImplementedError(f"{box} has no qubit channel.")
+
+
+zx2qubits = symmetric.Functor(
+    ob_map=lambda typ: qubit ** len(typ), ar_map=box2qubits,
+    dom=quantum_zx.Diagram, cod=Diagram)

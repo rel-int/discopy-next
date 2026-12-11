@@ -634,19 +634,10 @@ class Diagram(frobenius.Diagram):
         return d
 
     def to_pyzx(self):
+        """ The pyzx graph of a diagram on bits, see :data:`zx.diagram2zx`. """
         from discopy.photonic.core import zx
 
-        try:
-            zx_diagram = zx.ZXDiagram(
-                dom=self.dom,
-                cod=self.cod,
-                inside=self.inside,
-            )
-        except TypeError as error:
-            raise NotImplementedError(
-                "Conversion to PyZX is not implemented for this diagram."
-            ) from error
-        return zx_diagram.to_pyzx()
+        return zx.diagram2zx(self).to_pyzx()
 
     def inflate(self, d):
         r"""
