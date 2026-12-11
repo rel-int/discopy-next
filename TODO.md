@@ -6,7 +6,7 @@
 >
 > Do the work yourself and do not start another thread. When it is done, reply to thread T-01a26175-0cf8-7430-bc5a-469bce85fd1f with the pull request and a rendered example of a reduction.
 
-- [WIP] @T-004a5410-2026-12-11 07:44 Rewriter keeps its first hypergraph and the history of its substitutions
+- [x] Rewriter keeps its first hypergraph and the history of its substitutions
 - [WIP] @T-004a5410-2026-12-11 07:44 Substitution: a step of a net from the agents removed to the agents added, with its own motion
 - [WIP] @T-004a5410-2026-12-11 07:44 Rewriter.reduction replays the history as a rewrite that to_gif and to_manim play
 - [ ] Doctest with a GIF baseline, tests, changelog fragment
