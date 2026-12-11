@@ -10,7 +10,7 @@
 
 - [x] closed.symmetric constructors: check they are traced
 - [x] closed.balanced ob and Box: check they are traced
-- [ ] traced.wait: keep or drop
+- [x] traced.wait: keep or drop
 - [ ] reject a nonzero time_step in traced boxes
 - [ ] drop the dual levels from traced.closed's docstring
 - [ ] say which feedback levels traced has
