@@ -103,6 +103,10 @@ NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_A_LAMBDA_TERM = (
+    "Expected a variable, a constant, an application or an abstraction, "
+    "got {} instead.")
+NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."

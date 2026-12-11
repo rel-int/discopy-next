@@ -1,13 +1,16 @@
+from itertools import combinations_with_replacement, product
+
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, raises
 
 from discopy import compact, frobenius, hypergraph
+from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
-    Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
-    Pair, Rewriter, Ribbon, Semicompact, Substitution, System, Term, Ty,
-    combinators)
+    Agent, Compact, Configuration, Context, Execution, Functor, Id, Int,
+    Interaction, Name, Net, Pair, Rewriter, Ribbon, Semicompact, Substitution,
+    System, Term, Token, Ty, combinators, commute, executions, lamping)
 from discopy.monoidal import Interchange
 from discopy.symmetric import Slide
 from discopy.monoidal import List
@@ -805,3 +808,157 @@ def test_Semicompact_checks_its_legs():
         Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
     with raises(TypeError):
         Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))
+
+
+U = terms.Ty(terms.Unitype())
+
+
+@st.composite
+def untyped(draw, depth=5, scope=()):
+    """ Untyped lambda terms, their free variables those of ``scope``. """
+    shape = "variable" if scope else "lambda"
+    if depth and scope:
+        shape = draw(st.sampled_from(("variable", "lambda", "application")))
+    if shape == "variable":
+        return draw(st.sampled_from(scope))
+    if shape == "application":
+        return draw(untyped(depth - 1, scope))(
+            draw(untyped(depth - 1, scope)))
+    var = terms.Variable(f"v{len(scope)}", U)
+    return terms.Lambda(
+        var, draw(untyped(max(depth - 1, 0), scope + (var, ))))
+
+
+FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
+
+
+def lamping_rules(levels):
+    """ The rules of Lamping's algorithm below a level, on frobenius. """
+    x = compact.Ty(frobenius.Wire("x"))
+    agents = [Agent("ε", compact.Ty(), x)] + [
+        Agent(name, x ** arity, x, data=level)
+        for level in range(levels) for name, arity in (
+            ("λ", 2), ("@", 2), ("δ", 2), ("croissant", 1), ("bracket", 1))]
+    return [(to_frobenius((a >> b[::-1]).to_hypergraph()),
+             to_frobenius(lamping(a, b).to_hypergraph()))
+            for a, b in combinations_with_replacement(agents, 2)
+            if lamping(a, b) is not None]
+
+
+LAMPING_RULES = lamping_rules(3)
+
+
+@settings(max_examples=30, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow,
+                                 HealthCheck.filter_too_much])
+@given(data=st.data())
+def test_lamping_is_double_pushout(data):
+    """
+    Reducing the sharing graph of a term in place gives the normal form of
+    double-pushout rewriting with the rules of the levels it reaches.
+    """
+    graph = Net.sharing(
+        data.draw(untyped(3, data.draw(FREE)))).to_hypergraph()
+    rewriter = Rewriter(graph)
+    try:
+        rewriter.interact(lamping, max_steps=20)
+    except RuntimeError:
+        assume(False)
+    assume(all((box.data or 0) < 3 for *_, rule in rewriter.history
+               for side in rule for box in side.boxes))
+    assert to_frobenius(rewriter.to_hypergraph())\
+        == to_frobenius(graph).normal_form(*LAMPING_RULES)
+
+
+@mark.slow
+def test_lamping_is_double_pushout_on_church_numerals():
+    f, x = terms.Variable("f", U), terms.Variable("x", U)
+    two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+    graph = Net.sharing(two(two)).to_hypergraph()
+    rewriter = Rewriter(graph)
+    assert rewriter.interact(lamping) == 77
+    assert to_frobenius(rewriter.to_hypergraph())\
+        == to_frobenius(graph).normal_form(*lamping_rules(5))
+
+
+@settings(max_examples=60, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow,
+                                 HealthCheck.filter_too_much])
+@given(data=st.data())
+def test_readback_is_the_normal_form(data):
+    """
+    The readback of the sharing graph of a term is its beta normal form:
+    before any reduction, through the Int construction on partial functions
+    and by walking the net, and once Lamping's algorithm has reduced it,
+    which leaves no active pair without a rule.
+    """
+    variables = data.draw(FREE)
+    term = data.draw(untyped(5, variables))
+    try:
+        expected = term.normal_form(budget=30)
+    except ValueError:
+        assume(False)
+    net = Net.sharing(term)
+    variables = term.freevars
+    rewriter = Rewriter(net.to_hypergraph())
+    before = rewriter.readback(None, *variables)
+    assert before.alpha_eq(expected)
+    if len(net.boxes) < 30:
+        assert net.readback(None, *variables) == before
+    rewriter.interact(lamping, max_steps=3000)
+    assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
+    assert rewriter.readback(None, *variables) == before
+
+
+@settings(max_examples=50, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_execute_is_Execution(data):
+    """
+    Walking a token along the wires of a net computes its execution, the
+    functor into the Int construction on partial functions.
+    """
+    typ = data.draw(st.sampled_from(
+        [compact.Ty(frobenius.Wire("x")), compact.Ty("A")]))
+    graph = data.draw(nets(typ, (None, 0, 1)))
+    token = data.draw(Context.strategy())
+    rewriter, execution = Rewriter(graph), Execution()(graph.to_diagram())
+    for entry in range(len(graph.dom) + len(graph.cod)):
+        try:
+            expected = rewriter.execute(token, entry, max_steps=100)
+        except RuntimeError:
+            assume(False)
+        assert execution.inside(token, entry) == expected
+
+
+def level_fans():
+    """ The agents of a net typed in elementary affine logic: abstraction
+    and application with no level, a fan for each level and the eraser. """
+    x = compact.Ty(frobenius.Wire("x"))
+    return [Agent(name, x @ x, x) for name in "λ@"], [
+        Agent("ε", compact.Ty(), x)] + [
+        Agent("δ", x @ x, x, data=level) for level in (0, 1)]
+
+
+def test_lamping_on_level_fans_is_the_abstract_algorithm():
+    (lam, app), fans = level_fans()
+    assert lamping(lam, app) == Net.id(lam.dom) == lamping(app, lam)
+    for alpha, beta in product(fans, repeat=2):
+        assert lamping(alpha, beta) == combinators(alpha, beta)
+    for alpha, beta in product((lam, app), fans):
+        assert lamping(alpha, beta) == commute(alpha, beta)
+        assert lamping(beta, alpha) == commute(beta, alpha)
+
+
+@settings(max_examples=15, deadline=None)
+@given(token=st.one_of(
+    Token.strategy(keys=(("λ", None), ("δ", 0), ("δ", 1))),
+    Context.strategy(keys=(("λ", None), ))))
+def test_execution_of_level_fans_is_invariant(token):
+    """
+    With no croissant and no bracket, a stack for each level of fan is
+    enough: the execution is invariant on plain tokens as on contexts.
+    """
+    agents = sum(level_fans(), [])
+    for alpha, beta in combinations_with_replacement(agents, 2):
+        assert executions(alpha, beta, lamping, token)
