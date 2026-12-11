@@ -10,4 +10,4 @@
 
 - [x] the Henkin chain: stages of consistent predicates on growing contexts, a step gives a task fresh witnesses when they are consistent, and what holds along a chain that does every task again and again is a Henkin theory, Theorem 8.13
 - [x] completeness for a countable signature, from the truth lemma
-- [ ] restate in Statements/Peirce.lean, README rows, changelog fragment
+- [WIP] @T-19385355-2026-12-11 18:18 restate in Statements/Peirce.lean, README rows, changelog fragment
