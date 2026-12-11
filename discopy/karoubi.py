@@ -603,6 +603,8 @@ class Compact(Symmetric, CompactCategory):
         """
         def rest(boundary, k):
             return boundary[k:] if left else boundary[:len(boundary) - k]
+        if mem is None and not n:
+            return self
         if mem is None:
             mem = self.dom[:n] if left else self.dom[len(self.dom) - n:]
         dom, cod = (rest(boundary, len(mem)) if x is None else x

@@ -44,6 +44,8 @@ def test_trace():
     assert traced == Compact.lift(f.trace()) == Compact.lift(f).trace(1)
     with raises(ValueError):
         Karoubi(Rel).id(Karoubi(Rel).ob(per) @ Karoubi(Rel).ob(per)).trace(1)
+    identity = Karoubi(Rel).id(Karoubi(Rel).ob(per))
+    assert identity.trace(0) == identity == identity.trace(0, left=True)
     with raises(AxiomError):
         Compact.lift(f).trace(
             dom=Compact.ob(u), cod=Compact.ob(a), mem=Compact.ob(u))
