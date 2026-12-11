@@ -18,9 +18,10 @@ DisCoPy documentation
     api/drawing
     api/lambek
     api/peirce
-    api/optyx
+    api/photonic
     api/quantum
     api/neural
+    api/utils
 
 .. toctree::
     :caption: What is a diagram?
@@ -42,20 +43,20 @@ DisCoPy documentation
     notebooks/21-05-05-tallcat
 
 .. toctree::
-    :caption: Optyx notebooks
+    :caption: Photonic notebooks
     :hidden:
 
-    notebooks/optyx/what_is_a_channel
-    notebooks/optyx/readme_example
-    notebooks/optyx/fixpoints
-    notebooks/optyx/feed_forward_example
-    notebooks/optyx/linear_logic
-    notebooks/optyx/photon_distinguishability
-    notebooks/optyx/contextuality
-    notebooks/optyx/zw_examples
-    notebooks/optyx/bose_hubbard
-    notebooks/optyx/distributed-412-code
-    notebooks/optyx/distributed-422-code
+    notebooks/photonic/what_is_a_channel
+    notebooks/photonic/readme_example
+    notebooks/photonic/fixpoints
+    notebooks/photonic/feed_forward_example
+    notebooks/photonic/linear_logic
+    notebooks/photonic/photon_distinguishability
+    notebooks/photonic/contextuality
+    notebooks/photonic/zw_examples
+    notebooks/photonic/bose_hubbard
+    notebooks/photonic/distributed-412-code
+    notebooks/photonic/distributed-422-code
 
 .. toctree::
     :caption: Linguistics notebooks

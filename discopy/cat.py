@@ -133,7 +133,8 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, Nat, TracedCategory)
+    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    TracedCategory)
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -1656,6 +1657,17 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
     >>> assert list(F.ar_map.mapping) == [f]
     >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
+
+    A functor whose domain is :class:`Functor`, i.e. the category of
+    categories, sends a category, i.e. a class, by :code:`ob_map` and
+    anything else, e.g. a functor, by :code:`ar_map`, which is then a
+    callable since functors are not hashable. A functor into it, i.e.
+    an indexed category sending each object to a category and each box to a
+    functor, then composes with one.
+
+    >>> I = Functor({X: Arrow, Y: Arrow}, {f: Functor.id()}, cod=Functor)
+    >>> Same = Functor(lambda C: C, lambda F: F, dom=Functor, cod=Functor)
+    >>> assert Same(Arrow) is Arrow and (I >> Same)(f) == Functor.id()
     """
     ob = type[Category]
     dom: type[Any] = Arrow
@@ -1862,6 +1874,10 @@ which JSON cannot hold.
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
+        if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
+                and not isinstance(self.ar_map.mapping, Mapping)\
+                and isinstance(other, self.dom):
+            return self.ar_map[other]
         if isinstance(other, Sum):
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
@@ -1892,6 +1908,15 @@ which JSON cannot hold.
                 else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
+        if not issubclass(self.dom, Arrow):
+            if issubclass(self.dom, Functor):
+                return self.ob_map[other] if isinstance(other, type)\
+                    else self.ar_map[other]
+            if isinstance(other, self.dom):
+                return self.ar_map[other]
+            if isinstance(other, get_origin(self.dom.ob)):
+                return self.ob_map[other]
+            assert_isinstance(other, self.dom)
         assert_isinstance(other, Arrow)
         result = self.cod.id(self(other.dom))
         for box in other.inside:

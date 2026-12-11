@@ -1,4 +1,7 @@
+import numpy as np
+import pytest
 from pytest import raises
+
 from discopy.drawing import spiral
 
 
@@ -138,3 +141,39 @@ def test_functor_of_rewrites_with_a_functor_below():
                 dom=type(left).ar, cod=type(left).ar)(left)
     with raises(AxiomError):
         Functor(H, {eh: eh})(eh)
+
+
+def test_to_manim_moves_one_drawing_in_place():
+    """ Each frame of the animation is the drawing of the rewrite at its
+    time, on the canvas of its frames, not two overlaid: the parts of the
+    frame before are emptied, and the mobject keeps where it was put. """
+    manim = pytest.importorskip("manim")
+    from discopy.monoidal import Box, Interchange, Ty
+    X = Ty("X")
+    f, g = Box("f", X, X), Box("g", X, X)
+    rewrite = Interchange(f, g)
+    animation, = rewrite.to_manim().animations
+    mobject = animation.mobject
+    mobject.scale(.5).to_corner(manim.UL)
+    height, centre = mobject.height, mobject.get_center()
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+    move, = rewrite.moves()
+
+    def points(mob):
+        return [part.points for part in mob.family_members_with_points()]
+
+    def expected(t):
+        drawing = move(t)
+        return points(drawing.stretch(stretch - drawing.height).to_manim(
+            **params).match_height(mobject).move_to(mobject))
+
+    animation.begin()
+    parts = mobject.family_members_with_points()
+    for t in (0, .5, 1):
+        animation.interpolate(t)
+        actual = points(mobject)
+        assert len(actual) == len(expected(t))
+        assert all(np.allclose(a, b) for a, b in zip(actual, expected(t)))
+    assert all(len(part.points) == 0 for part in parts)
+    assert np.isclose(mobject.height, height)
+    assert np.allclose(mobject.get_center(), centre)

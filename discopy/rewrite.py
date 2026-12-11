@@ -95,15 +95,17 @@ X @ g >> Interchange(f, h, left=True)
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages
-from discopy.drawing import Drawing, tweened, to_gif
+from discopy.drawing import Drawing, to_gif
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
+    import manim
     import sympy
 
     from discopy import monoidal
@@ -786,14 +788,45 @@ dimension: whisker the higher cell instead, e.g. with @.
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
+    def moves(self) -> list[Callable[[float], Drawing]]:
+        """
+        The moves of the animation of the rewrite, each a function from time,
+        from ``0`` to ``1``, to drawings: the frame of each layer, see
+        :meth:`Layer.frame`, and between two drawings of one diagram that are
+        not equal, e.g. the drawing of the domain and the first frame of a
+        layer, the laxator from one to the other, see
+        :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
+        the drawing of the domain and the last ends at that of the codomain.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+        >>> m = Box("m", X @ X, X)
+        >>> rewrite = Interchange(e, s, left=True).whisker(left=m)
+        >>> laxator, layer = rewrite.moves()
+        >>> assert laxator(0) == rewrite.dom.to_drawing()
+        >>> assert laxator(1) == layer(0) != laxator(0)
+        >>> assert layer(1) == rewrite.cod.to_drawing()
+        >>> assert Rewrite.id(m).moves() == []
+        """
+        result, last = [], self.dom.to_drawing()
+        for layer in self.inside:
+            first = layer.frame(0)
+            if last != first:
+                result.append(partial(last.interpolate, first))
+            result.append(layer.frame)
+            last = layer.frame(1)
+        if last != (cod := self.cod.to_drawing()):
+            result.append(partial(last.interpolate, cod))
+        return result
+
     def frames(self, tween: int = 1) -> list[Drawing]:
         """
-        The drawings of each layer at times ``k / tween`` for ``k`` from
-        ``0`` to ``tween``, see :meth:`Layer.frame`, from the drawing of the
-        domain to that of the codomain. Two drawings of one diagram need not
-        be equal, e.g. the frame of a layer and the drawing of its domain:
-        between them the laxator moves from one to the other in ``tween``
-        frames, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        The drawings of each move at times ``k / tween`` for ``k`` from
+        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
+        domain.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -812,16 +845,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        result = [self.dom.to_drawing()]
-        for layer in self.inside:
-            first, *others = (layer.frame(k / tween) for k in range(tween + 1))
-            if result[-1] != first:
-                result += tweened([result[-1], first], tween)[1:]
-            result += others
-        last = self.cod.to_drawing()
-        if result[-1] != last:
-            result += tweened([result[-1], last], tween)[1:]
-        return result
+        return [self.dom.to_drawing()] + [
+            move(k / tween) for move in self.moves()
+            for k in range(1, tween + 1)]
 
     def to_gif(self, tween: int = 1, **params):
         """
@@ -836,17 +862,108 @@ dimension: whisker the higher cell instead, e.g. with @.
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         frames = self.frames(tween)
-        height = max(frame.height for frame in frames)
-        frames = [frame.stretch(height - frame.height) for frame in frames]
         params.setdefault("smooth_wires", tween > 1)
+        height, params = self.canvas(frames, **params)
+        return to_gif(*(frame.stretch(height - frame.height)
+                        for frame in frames), **params)
+
+    def canvas(self, frames: list[Drawing], **params) -> tuple[float, dict]:
+        """
+        The height of the tallest of the ``frames``, to which each is
+        stretched, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
+        boundary wires reach the top and the bottom, and the ``params`` that
+        draw every frame on one canvas the size of the largest.
+
+        Parameters:
+            frames : The frames, e.g. :meth:`frames`.
+            params : The params of the drawing, which are kept.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Interchange(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> height, params = rewrite.canvas(rewrite.frames(2))
+        >>> assert params["figsize"] == (2, height) == (2, 2)
+        >>> assert (params["xlim"], params["ylim"]) == ((0, 2), (0, 2))
+        """
         params.setdefault("left_to_right", getattr(
             type(self.dom), "draw_left_to_right", False))
-        width = max(frame.width for frame in frames)
-        if params["left_to_right"]:
-            width, height = height, width
-        params.setdefault("xlim", (0, width))
-        params.setdefault("ylim", (0, height))
-        return to_gif(*frames, **params)
+        width, height = (max(getattr(frame, attr) for frame in frames)
+                         for attr in ("width", "height"))
+        size = (height, width) if params["left_to_right"] else (width, height)
+        params.setdefault("xlim", (0, size[0]))
+        params.setdefault("ylim", (0, size[1]))
+        params.setdefault("figsize", size)
+        return height, params
+
+    def to_manim(self, run_time: float = 1., tween: int = 8, **params
+                 ) -> "manim.Succession":
+        """
+        Animate the rewrite with `manim <https://www.manim.community>`_,
+        which needs manim: each of its :meth:`moves` plays for ``run_time``
+        seconds, eased by manim's ``smooth``, every frame of the video drawn
+        at its own time by DisCoPy, see
+        :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
+        :meth:`canvas`. So the boxes and wires move continuously, at the
+        frame rate of the scene, rather than through a fixed number of
+        frames as in :meth:`to_gif`.
+
+        The animation draws on one mobject, its ``mobject``, which fits the
+        frame of the scene and may be moved or scaled before it plays: each
+        frame keeps its height and its centre. A frame replaces the parts of
+        the one before, which it empties, since manim's renderer draws the
+        parts a mobject had when the animation began.
+
+        Parameters:
+            run_time : The seconds of each move.
+            tween : The number of frames of each move that size the canvas.
+            params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> loop = Interchange(s0, s1, left=True)\\
+        ...     >> Interchange(s1, s0, left=True)
+        >>> animation = loop.to_manim(run_time=2)  # doctest: +EXTRA
+        >>> print(len(animation.animations), animation.run_time)
+        2 4.0
+        >>> loop.to_manim(tween=0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
+
+        Played in a scene, e.g. rendered by ``manim -qm eckmann_hilton.py``:
+
+        .. code-block:: python
+
+            from manim import Scene
+
+            class EckmannHilton(Scene):
+                def construct(self):
+                    self.play(loop.to_manim(run_time=2))
+        """
+        from manim import config, Succession, UpdateFromAlphaFunc
+        moves = self.moves() or [lambda _: self.dom.to_drawing()]
+        params.setdefault("smooth_wires", True)
+        height, params = self.canvas(self.frames(tween), **params)
+
+        def draw(drawing):
+            return drawing.stretch(height - drawing.height).to_manim(**params)
+
+        def update(mobject, drawing):
+            frame = draw(drawing).match_height(mobject).move_to(mobject)
+            for part in mobject.family_members_with_points():
+                part.clear_points()
+            mobject.submobjects = frame.submobjects
+
+        mobject = draw(moves[0](0))
+        mobject.scale(min(config.frame_width / mobject.width,
+                          config.frame_height / mobject.height))
+        return Succession(*(UpdateFromAlphaFunc(
+            mobject, lambda m, t, move=move: update(m, move(t)),
+            run_time=run_time) for move in moves))
 
 
 @Rewrite.extend

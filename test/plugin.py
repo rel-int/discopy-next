@@ -11,7 +11,7 @@ under ``--import-mode=importlib`` a module collected for its doctests while
 its package is not yet imported is executed twice, once by the package's own
 import and once by pytest, so a doctest of ``discopy/feedback.py`` run alone
 reads a ``Ty`` that ``markov`` does not know, and one of
-``discopy/optyx/core/path.py`` an ``Amplitudes`` that ``eval`` does not
+``discopy/photonic/core/path.py`` an ``Amplitudes`` that ``eval`` does not
 return.
 """
 
@@ -40,8 +40,8 @@ UNIMPORTABLE = (
     "discopy/drawing/widget.py",
     "discopy/drawing/vision.py")
 
-# A package whose own import needs an extra, e.g. ``discopy.optyx``.
-UNIMPORTABLE_PACKAGES = ("discopy/optyx/", "test/optyx/")
+# A package whose own import needs an extra, e.g. ``discopy.photonic``.
+UNIMPORTABLE_PACKAGES = ("discopy/photonic/", "test/photonic/")
 
 
 def pytest_addoption(parser):
