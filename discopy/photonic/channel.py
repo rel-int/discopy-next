@@ -234,6 +234,7 @@ from cotengra import (
 )
 import numpy as np
 from discopy import tensor
+from discopy.matrix import Quimb
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
@@ -1059,7 +1060,8 @@ class Diagram(frobenius.Diagram):
                 [2] * len(self.dom.double())).cod]
 
     def fix(self, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
-            max_steps: int = DEFAULT_MAX_STEPS, *, backend=None):
+            max_steps: int = DEFAULT_MAX_STEPS, *, contractor=None,
+            optimize=None):
         """
         Approximate the stationary state of a stateful diagram as a density
         matrix over its codomain.
@@ -1091,13 +1093,15 @@ class Diagram(frobenius.Diagram):
                 whatever that costs.
             max_steps : The maximum number of time steps, including the final
                 readout. The public `DEFAULT_MAX_STEPS` is sixty-four.
-            backend : An optional
-                :class:`~discopy.photonic.core.backends.AbstractBackend` for
-                the
-                certified contraction. DisCoPy evaluates with
-                ``tensor.Functor``; Quimb contracts the same doubled network
-                with an optimised path, compressed to `max_chi`. The
-                fallback iteration takes no backend — see :meth:`power_fix`.
+            contractor : The contractor of the certified contraction, as
+                in :meth:`eval`. Given neither `contractor` nor `optimize`,
+                Quimb with a ``HyperCompressedOptimizer`` compressing to
+                `max_chi` unless `max_chi` is `None`; a `contractor` alone
+                contracts exactly and ignores `max_chi`.
+            optimize : The contraction path of the certified contraction,
+                compressed to `max_chi` when it is a compressed ``cotengra``
+                optimiser. The fallback iteration takes neither — see
+                :meth:`power_fix`.
 
         A delay whose loop block vanishes forgets its initial state after one
         step; the following step reads its stationary output. With loss on
@@ -1121,13 +1125,9 @@ class Diagram(frobenius.Diagram):
                 "max_steps must be at least 2: one burn-in step and one "
                 "readout step.")
         backends = import_module("discopy.photonic.core.backends")
-        if backend is None:
-            backend = backends.QuimbBackend(
-                hyperoptimiser=None if max_chi is None
-                else HyperCompressedOptimizer())
-        elif not isinstance(backend, backends.AbstractBackend):
-            raise ValueError(
-                "backend must implement the AbstractBackend interface.")
+        if contractor is None and optimize is None:
+            contractor = Quimb()
+            optimize = None if max_chi is None else HyperCompressedOptimizer()
 
         obstruction = self.certificate_obstruction()
         if obstruction is not None:
@@ -1141,7 +1141,7 @@ class Diagram(frobenius.Diagram):
         network = self.at_time(depth - 1)
 
         compressible = max_chi is not None and isinstance(
-            getattr(backend, "hyperoptimiser", None),
+            optimize,
             (ReusableHyperCompressedOptimizer, HyperCompressedOptimizer))
         needed = max(network.truncation_dimensions(), default=1)
         if compressible and needed > max_chi:
@@ -1152,7 +1152,9 @@ class Diagram(frobenius.Diagram):
                 "those bonds truncated down to max_chi.",
                 UserWarning, stacklevel=2)
         result = network.eval(
-            backend, **({"max_bond": max_chi} if compressible else {}))
+            contractor=contractor,
+            **({} if optimize is None else {"optimize": optimize}),
+            **({"max_bond": max_chi} if compressible else {}))
 
         state = np.asarray(result.density_matrix)
         discarded = Discard(self.cod).double().to_tensor(list(state.shape))
@@ -1202,8 +1204,8 @@ class Diagram(frobenius.Diagram):
                 being watched, which is one more reason the criterion is
                 not a certificate.
 
-        There is no backend to choose: every state is contracted with the
-        default one.
+        There is no contractor to choose: every state is contracted with
+        Quimb.
 
         >>> from discopy.photonic.qubits import Ket, X, Z
         >>> loop = (X(1, 1, .25) >> Z(1, 2)).feedback(
@@ -1238,11 +1240,10 @@ class Diagram(frobenius.Diagram):
                         f"max_chi={max_chi}: the result is an approximation "
                         "with those bonds truncated down to max_chi.",
                         UserWarning, stacklevel=3)
-            backend = backends.QuimbBackend(
-                hyperoptimiser=None if max_chi is None
-                else HyperCompressedOptimizer())
-            result = network.eval(backend, **(
-                {"max_bond": max_chi} if max_chi is not None else {}))
+            result = network.eval(contractor=Quimb(), **(
+                {} if max_chi is None else {
+                    "optimize": HyperCompressedOptimizer(),
+                    "max_bond": max_chi}))
             state = np.asarray(result.density_matrix)
             discarded = Discard(self.cod).double().to_tensor(
                 list(state.shape))
@@ -1603,7 +1604,7 @@ class Diagram(frobenius.Diagram):
         and with symbols.
         """
         from discopy.photonic import modes
-        from discopy.photonic.utils import perceval_conversion
+        from discopy.photonic import perceval as perceval_conversion
         import perceval as pcvl
 
         if isinstance(p, pcvl.Circuit):
@@ -1665,16 +1666,41 @@ class Diagram(frobenius.Diagram):
             circuit >>= perceval_conversion.postselection(circuit, p)
         return circuit
 
-    def eval(self, backend=None, **kwargs):
+    def eval(self, backend=None, contractor=None, **params):
         """
-        Evaluate the diagram using the specified backend.
-        If no backend is specified, it uses the QuimbBackend.
-        """
-        from discopy.photonic.core.backends import QuimbBackend
-        if backend is None:
-            backend = QuimbBackend()
+        Evaluate the diagram as an
+        :class:`~discopy.photonic.core.backends.EvalResult`.
 
-        return backend.eval(self, **kwargs)
+        Without a backend, contract the tensor network of the Kraus map of a
+        pure diagram, or of the doubled diagram otherwise, with
+        :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`.
+
+        Parameters:
+            backend : An optional
+                :class:`~discopy.photonic.core.backends.AbstractBackend`,
+                e.g. :class:`~discopy.photonic.perceval.PercevalBackend`,
+                which evaluates the diagram instead, given `params`.
+            contractor : The contractor of the tensor network,
+                :class:`~discopy.matrix.Quimb` by default.
+            params : The other parameters of
+                :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`,
+                e.g. ``optimize`` and, for a compressed contraction with
+                Quimb, ``max_bond``.
+
+        >>> from discopy.matrix import NumPy
+        >>> from discopy.photonic.modes import Create, BS
+        >>> result = (Create(1, 1) >> BS).eval(contractor=NumPy())
+        >>> assert np.isclose(result.single_prob((2, 0)), .5)
+        """
+        backends = import_module("discopy.photonic.core.backends")
+        if backend is not None:
+            return backend.eval(self, **params)
+        network = self.get_kraus().to_tensor() if self.is_pure\
+            else self.double().to_tensor()
+        return backends.EvalResult(
+            network.eval(contractor=contractor or Quimb(), **params),
+            output_types=self.cod, state_type=backends.StateType.AMP
+            if self.is_pure else backends.StateType.DM)
 
 
 class Channel(Diagram, frobenius.Box):

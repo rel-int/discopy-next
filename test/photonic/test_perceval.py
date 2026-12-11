@@ -70,7 +70,7 @@ def test_perceval_probs_are_not_conditional(circuit: Diagram, expected):
 	probability given that the selection happened. Perceval's own
 	post-selection renormalises over the outcomes that survive it, which reads
 	right exactly when they carry all of the mass or none of it -- as both
-	doctests of :meth:`prob_with_perceval` used to, and as the Hong-Ou-Mandel
+	doctests of `prob_with_perceval` used to, and as the Hong-Ou-Mandel
 	cell below still does."""
 	qpath_probs = circuit.to_path().prob()
 	perceval_probs = circuit.to_path().prob(with_perceval=True)
@@ -360,7 +360,7 @@ def test_threshold_detector_feeds_forward(state):
 
 def test_conversion_guards():
     from discopy.photonic.modes import Id as Id_
-    from discopy.photonic.utils.perceval_conversion import (
+    from discopy.photonic.perceval import (
         detector, heralds_diagram)
     with pytest.raises(ValueError, match="detector type"):
         detector(pcvl.Detector.ppnr(2), (0, ))
