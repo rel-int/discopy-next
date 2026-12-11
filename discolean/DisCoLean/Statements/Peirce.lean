@@ -408,6 +408,19 @@ theorem statement_countable [Countable S.Box] {n m n' m' : ℕ} (d : Diagram S n
     Countable (Diagram S n m) ∧ (d.shape = d'.shape → n = n' ∧ m = m' ∧ HEq d d') :=
   ⟨inferInstance, d.shape_inj d'⟩
 
+/-- Every consistent predicate of a countable signature, one that does not
+derive the false predicate, holds in a Henkin theory, of some tuple of its
+variables: Theorem 8.13 of arXiv:2505.05306. -/
+theorem statement_exists_henkin [Countable S.Box] {n : ℕ} {p : Diagram S n 0}
+    (hp : ¬ p ≲ (discards .white n).neg) : ∃ (T : Henkin S) (x : Fin n → T.V), T.mem x p :=
+  exists_henkin hp
+
+/-- Completeness for a countable signature: every semantic inclusion of
+diagrams is derivable. -/
+theorem statement_complete_of_countable [Countable S.Box] {n m : ℕ} (d e : Diagram S n m)
+    (h : d ≦ e) : d ≲ e :=
+  complete_of_countable d e h
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
