@@ -48,19 +48,11 @@ from discopy.photonic.core.truncation import (
     MAX_DIM, BasisTransition, is_diagram_LO, truncation_tensor)
 
 
-class ControlDiagram(diagram.Diagram):
+class ControlBox(diagram.Box):
     pass
 
 
-class ControlBox(diagram.Box, ControlDiagram):
-    pass
-
-
-class ClassicalDiagram(diagram.Diagram):
-    pass
-
-
-class ClassicalBox(diagram.Box, ClassicalDiagram):
+class ClassicalBox(diagram.Box):
     def conjugate(self):
         return self
 
@@ -362,7 +354,6 @@ class ClassicalFunctionBox(ClassicalBox):
         super().__init__("F", dom, cod)
 
         self.function = function
-        self.input_size = len(dom)
         self.output_size = len(cod)
         self.is_dagger = is_dagger
 
