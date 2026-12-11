@@ -1,0 +1,80 @@
+# -*- coding: utf-8 -*-
+
+"""
+The free symmetric traced category, i.e. symmetric diagrams with traces, the
+symmetric feedback diagrams of :mod:`~discopy.feedback.symmetric` whose delay
+is the identity, see :mod:`~discopy.traced`. Their traces satisfy the axioms
+of a symmetric traced category up to the hypergraph of each side, see
+:class:`Equation`.
+
+Summary
+-------
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Ty
+    Layer
+    Diagram
+    Box
+    Permutation
+    Swap
+    Trace
+    Sum
+    Functor
+
+Example
+-------
+>>> X = Ty("X")
+>>> assert Equation(Swap(X, X).trace(), Id(X))
+>>> assert Diagram.wait(X) == Id(X)
+"""
+
+from __future__ import annotations
+
+from discopy import cmap, feedback, hypergraph, symmetric
+from discopy.abc import SymmetricFeedbackCategory
+from discopy.cat import category, kappa_calculus
+from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
+    Equation)
+from discopy.traced import balanced
+from discopy.utils import export
+
+
+class Layer(feedback.symmetric.Layer, balanced.Layer):
+    """ A symmetric traced layer is a symmetric feedback layer, its own
+    delay. """
+
+
+@category
+class Diagram(feedback.symmetric.Diagram, balanced.Diagram):
+    """
+    A symmetric traced diagram is a symmetric feedback diagram and a balanced
+    traced diagram, whose wait, the identity, is the trace of the swap up to
+    its hypergraph.
+
+    Parameters:
+        inside(Layer) : The layers inside the diagram.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
+    """
+    Layer = Layer
+    wait_swap = SymmetricFeedbackCategory.wait_swap.modulo(
+        symmetric.Diagram.to_hypergraph)
+
+
+CMap = cmap.CMap[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
+Id = Diagram.id
+
+TermBase = kappa_calculus(Diagram)
+TermBase.extend(feedback.lifting(symmetric.Kappa))
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+
+Bubble = Diagram.Box.from_args
+
+
+export(__name__)

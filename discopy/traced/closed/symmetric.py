@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+
+"""
+The free symmetric traced closed category, the symmetric closed feedback
+diagrams of :mod:`~discopy.feedback.closed.symmetric` whose delay is the
+identity: the setting of the geometry of interaction,
+:cite:t:`AbramskyEtAl02`.
+
+Summary
+-------
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Wire
+    Ty
+    Exp
+    Diagram
+    Box
+    Eval
+    Curry
+    Swap
+    Permutation
+    Trace
+    Sum
+    Functor
+
+Example
+-------
+>>> X, Y = map(Ty, "XY")
+>>> assert Equation(Swap(X, X).trace(), Id(X))
+>>> assert (X ** Y).delay() == X ** Y
+"""
+
+from __future__ import annotations
+
+from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy.abc import DaggerMonoidalCategory
+from discopy.cat import category
+from discopy.traced import symmetric as traced
+from discopy.traced.closed import balanced
+from discopy.traced.closed import monoidal as planar
+# pylint: disable-next=unused-import
+from discopy.symmetric import Equation  # noqa: F401
+from discopy.utils import export
+
+
+class Wire(feedback.closed.symmetric.Wire, planar.Wire):
+    """ A symmetric traced closed object, its own delay. """
+
+
+@category
+class Ty(feedback.closed.symmetric.Ty, balanced.Ty, traced.Ty):
+    """ A symmetric traced closed type, its own delay. """
+    Atom = Wire
+
+
+class Exp(Wire, feedback.closed.symmetric.Exp):
+    """ An exponential object, its own delay. """
+
+
+@category
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Diagram(
+        feedback.closed.symmetric.Diagram, balanced.Diagram, traced.Diagram):
+    """
+    A symmetric traced closed diagram is a symmetric closed feedback diagram
+    and a balanced traced closed diagram.
+
+    Parameters:
+        inside(Layer) : The layers of the diagram.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
+    """
+    ob = Ty
+    Layer = traced.Layer
+    Twist = vars(symmetric.Diagram)["Twist"]
+    Braid = vars(symmetric.Diagram)["Braid"]
+
+
+CMap = cmap.CMap[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
+for law in (
+        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
+    setattr(Hypergraph, law, getattr(
+        DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
+Ty.Under = Ty.Over = staticmethod(Exp)
+
+Id = Diagram.id
+
+Bubble = Diagram.Box.from_args
+
+export(__name__)
