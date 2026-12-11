@@ -220,6 +220,7 @@ from __future__ import annotations
 
 from typing import Self
 
+from discopy import monoidal
 from discopy.peirce import alpha, beta
 # pylint: disable-next=unused-import  # the region a string names
 from discopy.peirce.alpha import white  # noqa: F401
@@ -269,7 +270,7 @@ class Diagram(beta.Diagram):
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
 
-    def to_beta(self) -> beta.Diagram:
+    def to_beta(self: alpha.Diagram) -> beta.Diagram:
         """
         The standard translation of a diagram into beta, from the wire ``W``
         of the worlds and its domain to its codomain: each box ``R`` from
@@ -307,6 +308,15 @@ class Diagram(beta.Diagram):
         return result if steps else result >> D.spiders(1, 0, world) @ typ
 
 
+def names(typ: beta.Ty) -> list[str]:
+    """
+    The names of the wires of a type, forgetting their colours and delays.
+
+    >>> assert names(Ty("x", "y")) == ["x", "y"] == names(beta.Ty("x", "y"))
+    """
+    return [wire.name for wire in typ.inside]
+
+
 def cast(typ: beta.Ty) -> beta.Ty:
     """
     The beta type with the wires of a type.
@@ -316,7 +326,7 @@ def cast(typ: beta.Ty) -> beta.Ty:
     return beta.Ty(*typ.inside) if typ.inside else beta.Ty(dom=typ.dom)
 
 
-def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
+def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
     """
     The beta diagram of a box from the wire of the worlds ``world`` and its
     domain to its codomain, see :meth:`Diagram.to_beta`.
@@ -324,6 +334,12 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
     >>> x = Ty("x")
     >>> print(translate(Box("R", x, x), beta.Ty("W")))
     R
+
+    A rotation is the converse, its wires reversed, as wires are self-dual.
+
+    >>> y = Ty("y")
+    >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
+    W @ R[::-1] >> Spider(2, 0, W) @ x
     """
     D, dom, cod = beta.Diagram, cast(box.dom), cast(box.cod)
     if isinstance(box, alpha.Cut):
@@ -332,9 +348,13 @@ def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
-    if box.is_dagger:
-        return world @ translate(box.dagger(), world)[::-1]\
-            >> D.spiders(2, 0, world) @ cod
+    if box.is_dagger or box.z:
+        base = box.rotate(left=box.z > 0) if box.z else box.dagger()
+        step, typ = -1 if box.z else 1, cast(base.dom)
+        return world @ D.permutation(list(range(len(dom)))[::step], dom)\
+            >> world @ translate(base, world)[::-1]\
+            >> D.spiders(2, 0, world) @ typ\
+            >> D.permutation(list(range(len(typ)))[::step], typ)
     if isinstance(box, Told):
         speaker, hearer = cast(box.agent[:1]), cast(box.agent[1:])
         arg_dom, arg_cod = cast(box.arg.dom), cast(box.arg.cod)
@@ -382,6 +402,11 @@ class Modality(Box):
     >>> assert Bel(R).dom == A @ x and Bel(R).cod == x
     >>> assert Bel(R, agent=x).agent == x and Nec(R).agent == Ty()
     >>> assert Bel(R) != Des(R) and Bel(R)[::-1][::-1] == Bel(R)
+    >>> Bel(R, cod=Ty("y"))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: A modality keeps the wires of its arg, \
+got x -> x inside A @ x -> y.
     >>> Bel(R.negative(), dom=A @ x, cod=x)
     Traceback (most recent call last):
     ...
@@ -402,7 +427,7 @@ got black inside white.
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("name", "*", "args", "method")))
 
-    def __init__(self, arg: Diagram, dom=None, cod=None, agent=None,
+    def __init__(self, arg: alpha.Diagram, dom=None, cod=None, agent=None,
                  **params):
         if params.pop("method", "bubble") != "bubble":
             raise ValueError("A modality is a bubble, its method 'bubble'.")
@@ -417,10 +442,17 @@ got black inside white.
             raise AxiomError(
                 "A modality keeps the colour of its region, "
                 f"got {arg.colour.name} inside {dom.dom.name}.")
+        source, target = (cod, dom) if params.get("is_dagger") else (dom, cod)
+        if not params.get("z", 0) and (
+                names(source)[len(source) - len(arg.dom):] != names(arg.dom)
+                or names(target) != names(arg.cod)):
+            raise AxiomError(
+                "A modality keeps the wires of its arg, got "
+                f"{arg.dom} -> {arg.cod} inside {source} -> {target}.")
         params.setdefault("drawing_name", self.mode)
         super().__init__(self.mode, dom, cod, args=(arg, ), **params)
 
-    def default_agent(self, arg: Diagram) -> Ty:
+    def default_agent(self, arg: alpha.Diagram) -> Ty:
         """
         The agent wire of a modality around ``arg`` by default: :data:`A` in
         the region of ``arg``, or none.
@@ -500,7 +532,7 @@ got black inside white.
         >>> assert Bel(R).keywords() == {} and Nec(R).keywords() == {}
         >>> assert Bel(R, agent=Ty("x")).keywords() == {"agent": Ty("x")}
         >>> assert Bel(R, dom=A @ A @ Ty("x")).keywords() == {"agent": A @ A}
-        >>> assert Bel(R, cod=Ty("y")).keywords() == {"cod": Ty("y")}
+        >>> assert Bel(R, data=42).keywords() == {"data": 42}
         """
         kwargs = {} if self.agent == self.default_agent(self.arg)\
             else {"agent": self.agent}

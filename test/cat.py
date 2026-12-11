@@ -651,12 +651,13 @@ ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametr
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
-    "{lambek.pregroup,peirce.beta,tensor}.{Pack,Unpack} "
+    "{lambek.pregroup,peirce.beta,peirce.gamma,tensor}.{Pack,Unpack} "
     "quantum.{circuit,zx}.{Pack,Unpack}":
         "its types have no products, which frobenius gets from closed",
-    "peirce.beta.{Head,FollowedBy}":
+    "peirce.{beta,gamma}.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "peirce.gamma.Modality": "a modality is one of its subclasses, its mode",
     "{tensor,peirce.beta}.Trace":
         "its trace is made of cups and caps, see pivotal.Diagram.dual_trace",
     "quantum.{circuit,zx}.{Cup,Cap}":
@@ -704,6 +705,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
+    "peirce.gamma.{Bel,Des,Nec,Pos}":
+        'c(c.ar.Box("f", x, y, data=v), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -917,7 +920,7 @@ BROKEN = {
         "*.{Feedback,Feedforward} "
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,dataflow.*,feedback.closed.*}.Wait "
-        "{neural.network,peirce.beta}.Wait "
+        "{neural.network,peirce.beta,peirce.gamma}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
         "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
