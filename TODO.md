@@ -4,4 +4,4 @@
 
 - [WIP] @T-01a262af-2026-12-11 01:52 photonic.interaction.CMap subclasses cmap.CMap[channel.Diagram] with protocol, unroll and fix; interaction.Box removed
 - [WIP] @T-01a262af-2026-12-11 01:52 port contextuality.MessagePassingScenario, its tests and notebook to the new CMap
-- [ ] changelog fragment
+- [WIP] @T-01a262af-2026-12-11 01:53 changelog fragment
