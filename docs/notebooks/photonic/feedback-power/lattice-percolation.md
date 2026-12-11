@@ -378,7 +378,7 @@ unchanged from `lattice_percolation/model.py`, for the square lattice.
 ```python {.marimo}
 def sample(N, T, q=0.5, k=1, delta=0.0, tau=1, fill=1.0, eta_d=1.0, rng=None,
            margin_rows=2):
-    """One heralded graph on T rows: (alive, edges, stats), as in model.py."""
+    """One heralded graph on T rows: (alive, edges), as in model.py."""
     rng = np.random.default_rng(rng)
     gamma = 1.0 - delta
     n = N * (T + 2 * margin_rows)

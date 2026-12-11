@@ -186,7 +186,7 @@ of boson sampling.
 
 ```python {.marimo}
 U = haar(3, np.random.default_rng(7))
-boson = modes.Create(1, 0, 0) >> chip(U) >> modes.NumberResolvingMeasurement(3)
+boson = modes.Create(1, 0, 0) >> chip(U, L=0) >> modes.NumberResolvingMeasurement(3)
 boson.draw(figsize=(4, 2.5))
 ```
 
@@ -538,7 +538,7 @@ exchange no light, and every tick is a sample of $V$. Here $V$ is the chip
 of (a) above, and `at_time(n)` is the output of tick $n + 1$.
 
 ```python {.marimo}
-unused = (modes.Create(1, 0, 0) @ qmode >> chip(U) @ qmode
+unused = (modes.Create(1, 0, 0) @ qmode >> chip(U, L=0) @ qmode
           >> modes.NumberResolvingMeasurement(3) @ qmode
           ).feedback(mem=qmode, state=modes.Create(0))
 _once = boson.eval().prob_dist()
