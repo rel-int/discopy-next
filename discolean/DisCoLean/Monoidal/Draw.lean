@@ -70,10 +70,15 @@ namespace Draw
     | _ :: rest@(_ :: _) => return "<svg" ++ "<svg".intercalate rest
     | _ => throw <| IO.userError "draw.py returned no SVG"
 
-  /-- The SVG on a white ground, so that it reads in a dark theme. -/
+  /-- The SVG made transparent and drawn in the colour of the text, black
+  strokes and glyphs in `currentColor` and white boxes unfilled, so that it
+  reads in any theme, and shrunk to the width of the infoview. -/
+  def transparent (svg : String) : String :=
+    ((svg.replace "#000000" "currentColor").replace "fill: #ffffff" "fill: none").replace
+      "<svg " "<svg style=\"fill: currentColor; max-width: 100%; height: auto\" "
+
   def html (svg : String) : Html :=
-    .element "div" #[("style", json% {background: "white", display: "inline-block"}),
-      ("dangerouslySetInnerHTML", Json.mkObj [("__html", svg)])] #[]
+    .element "div" #[("dangerouslySetInnerHTML", Json.mkObj [("__html", transparent svg)])] #[]
 
   def error (msg : String) : Html :=
     .element "pre" #[("className", "red")] #[.text msg]
