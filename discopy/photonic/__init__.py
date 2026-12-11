@@ -15,8 +15,10 @@ the empirical models of their Bell tests,
 combinatorial maps of recurrent channels with stream and stationary
 semantics, :mod:`~discopy.photonic.term` compiles linear terms with bangs to
 them, :mod:`~discopy.photonic.sampling` samples their outputs tick after
-tick, and :mod:`~discopy.photonic.compiler` compiles measurement-based
-patterns to single-emitter photonic hardware.
+tick, :mod:`~discopy.photonic.compiler` compiles measurement-based
+patterns to single-emitter photonic hardware, and
+:mod:`~discopy.photonic.perceval` converts from and simulates with
+Perceval.
 
 .. autosummary::
     :template: module.rst
@@ -33,6 +35,7 @@ patterns to single-emitter photonic hardware.
     term
     core
     sampling
+    perceval
     compiler
 
 Note

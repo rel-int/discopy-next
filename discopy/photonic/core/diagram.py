@@ -19,13 +19,13 @@ of :class:`zw` diagrams, including :class:`modes` circuits.
 These are also known as QPath diagrams [FC23]_,
 or matrices with creations and annihilation.
 They are implemented in the :class:`path.Matrix` class,
-with an interface :class:`backends.PercevalBackend`
+with an interface :class:`~discopy.photonic.perceval.PercevalBackend`
 or the internal evaluation method :class:`eval`.
 The DisCoPy class :class:`tensor.Diagram` is used as an
 implementation of tensor networks,
 with dimensions as types and tensors as boxes,
-with an interface :class:`backends.QuimbBackend`
-or the internal evaluation method :class:`eval`.
+evaluated by the internal evaluation method :class:`eval`
+with any contractor, e.g. Quimb.
 Linear optical circuits, built from the generators of :class:`modes`,
 can be evaluated as tensor networks,
 since the Kraus map of each gate is a :class:`zw` diagram.
@@ -415,19 +415,10 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         return d
 
     def to_pyzx(self):
+        """ The pyzx graph of a diagram on bits, see :data:`zx.diagram2zx`. """
         from discopy.photonic.core import zx
 
-        try:
-            zx_diagram = zx.ZXDiagram(
-                dom=self.dom,
-                cod=self.cod,
-                inside=self.inside,
-            )
-        except TypeError as error:
-            raise NotImplementedError(
-                "Conversion to PyZX is not implemented for this diagram."
-            ) from error
-        return zx_diagram.to_pyzx()
+        return zx.diagram2zx(self).to_pyzx()
 
     def inflate(self, d):
         r"""

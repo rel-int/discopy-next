@@ -222,11 +222,13 @@ dual-rail encoding. For example, we can create a GHZ state:
 from __future__ import annotations
 
 from collections.abc import Sequence
+from importlib import import_module
 from inspect import signature
 from numbers import Integral
 
 import numpy as np
 from discopy import symmetric, frobenius, hypergraph, messages
+from discopy.matrix import Quimb
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
@@ -674,11 +676,12 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
                 [2] * len(self.dom.double())).cod]
 
     def fix(self, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
-            max_steps: int = DEFAULT_MAX_STEPS, *, backend=None):
+            max_steps: int = DEFAULT_MAX_STEPS, *, contractor=None,
+            optimize=None):
         """ See :func:`~discopy.photonic.fixpoint.fix`. """
         return fixpoint.fix(
             self, tol=tol, max_chi=max_chi, max_steps=max_steps,
-            backend=backend)
+            contractor=contractor, optimize=optimize)
 
     def power_fix(self, tol: float = 1e-3, n_steps: int = 1,
                   max_steps: int = DEFAULT_MAX_STEPS,
@@ -884,7 +887,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         and with symbols.
         """
         from discopy.photonic import modes
-        from discopy.photonic.utils import perceval_conversion
+        from discopy.photonic import perceval as perceval_conversion
         import perceval as pcvl
 
         if isinstance(p, pcvl.Circuit):
@@ -946,16 +949,41 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             circuit >>= perceval_conversion.postselection(circuit, p)
         return circuit
 
-    def eval(self, backend=None, **kwargs):
+    def eval(self, backend=None, contractor=None, **params):
         """
-        Evaluate the diagram using the specified backend.
-        If no backend is specified, it uses the QuimbBackend.
-        """
-        from discopy.photonic.core.backends import QuimbBackend
-        if backend is None:
-            backend = QuimbBackend()
+        Evaluate the diagram as an
+        :class:`~discopy.photonic.core.backends.EvalResult`.
 
-        return backend.eval(self, **kwargs)
+        Without a backend, contract the tensor network of the Kraus map of a
+        pure diagram, or of the doubled diagram otherwise, with
+        :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`.
+
+        Parameters:
+            backend : An optional
+                :class:`~discopy.photonic.core.backends.AbstractBackend`,
+                e.g. :class:`~discopy.photonic.perceval.PercevalBackend`,
+                which evaluates the diagram instead, given `params`.
+            contractor : The contractor of the tensor network,
+                :class:`~discopy.matrix.Quimb` by default.
+            params : The other parameters of
+                :meth:`tensor.Diagram.eval <discopy.tensor.Diagram.eval>`,
+                e.g. ``optimize`` and, for a compressed contraction with
+                Quimb, ``max_bond``.
+
+        >>> from discopy.matrix import NumPy
+        >>> from discopy.photonic.modes import Create, BS
+        >>> result = (Create(1, 1) >> BS).eval(contractor=NumPy())
+        >>> assert np.isclose(result.single_prob((2, 0)), .5)
+        """
+        backends = import_module("discopy.photonic.core.backends")
+        if backend is not None:
+            return backend.eval(self, **params)
+        network = self.get_kraus().to_tensor() if self.is_pure\
+            else self.double().to_tensor()
+        return backends.EvalResult(
+            network.eval(contractor=contractor or Quimb(), **params),
+            output_types=self.cod, state_type=backends.StateType.AMP
+            if self.is_pure else backends.StateType.DM)
 
 
 class Channel(Diagram, frobenius.Box):

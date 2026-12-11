@@ -36,6 +36,7 @@ from cotengra import (
 import numpy as np
 
 from discopy import tensor
+from discopy.matrix import Quimb
 from discopy.photonic import channel
 from discopy.photonic.core import diagram as core
 
@@ -400,7 +401,8 @@ def unroll_certificate(
 
 
 def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
-        max_steps: int = DEFAULT_MAX_STEPS, *, backend=None):
+        max_steps: int = DEFAULT_MAX_STEPS, *, contractor=None,
+        optimize=None):
     """
     Approximate the stationary state of a stateful diagram as a density
     matrix over its codomain.
@@ -432,13 +434,16 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
             whatever that costs.
         max_steps : The maximum number of time steps, including the final
             readout. The public `DEFAULT_MAX_STEPS` is sixty-four.
-        backend : An optional
-            :class:`~discopy.photonic.core.backends.AbstractBackend` for
-            the
-            certified contraction. DisCoPy evaluates with
-            ``tensor.Functor``; Quimb contracts the same doubled network
-            with an optimised path, compressed to `max_chi`. The
-            fallback iteration takes no backend — see :meth:`power_fix`.
+        contractor : The contractor of the certified contraction, as
+            in :meth:`~discopy.photonic.channel.Diagram.eval`. Given neither
+            `contractor` nor `optimize`, Quimb with a
+            ``HyperCompressedOptimizer`` compressing to `max_chi` unless
+            `max_chi` is `None`; a `contractor` alone contracts exactly and
+            ignores `max_chi`.
+        optimize : The contraction path of the certified contraction,
+            compressed to `max_chi` when it is a compressed ``cotengra``
+            optimiser. The fallback iteration takes neither — see
+            :func:`power_fix`.
 
     A delay whose loop block vanishes forgets its initial state after one
     step; the following step reads its stationary output. With loss on
@@ -465,13 +470,9 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
         raise ValueError(
             "max_steps must be at least 2: one burn-in step and one "
             "readout step.")
-    if backend is None:
-        backend = backends.QuimbBackend(
-            hyperoptimiser=None if max_chi is None
-            else HyperCompressedOptimizer())
-    elif not isinstance(backend, backends.AbstractBackend):
-        raise ValueError(
-            "backend must implement the AbstractBackend interface.")
+    if contractor is None and optimize is None:
+        contractor = Quimb()
+        optimize = None if max_chi is None else HyperCompressedOptimizer()
 
     obstruction = certificate_obstruction(diagram)
     if obstruction is not None:
@@ -485,8 +486,7 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
     network = diagram.at_time(depth - 1)
 
     compressible = max_chi is not None and isinstance(
-        getattr(backend, "hyperoptimiser", None),
-        (ReusableHyperCompressedOptimizer, HyperCompressedOptimizer))
+        optimize, (ReusableHyperCompressedOptimizer, HyperCompressedOptimizer))
     needed = max(network.truncation_dimensions(), default=1)
     if compressible and needed > max_chi:
         refuse_chi_one(needed, max_chi)
@@ -496,7 +496,9 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
             "those bonds truncated down to max_chi.",
             UserWarning, stacklevel=3)
     result = network.eval(
-        backend, **({"max_bond": max_chi} if compressible else {}))
+        contractor=contractor,
+        **({} if optimize is None else {"optimize": optimize}),
+        **({"max_bond": max_chi} if compressible else {}))
 
     return backends.EvalResult(
         tensor.Box(
@@ -538,8 +540,8 @@ def power_fix(diagram, tol: float = 1e-3, n_steps: int = 1,
             being watched, which is one more reason the criterion is
             not a certificate.
 
-    There is no backend to choose: every state is contracted with the
-    default one.
+    There is no contractor to choose: every state is contracted with
+    Quimb.
 
     >>> from discopy.photonic.channel import Diagram, qmode, qubit
     >>> from discopy.photonic.qubits import Ket, X, Z
@@ -577,11 +579,10 @@ def power_fix(diagram, tol: float = 1e-3, n_steps: int = 1,
                     f"max_chi={max_chi}: the result is an approximation "
                     "with those bonds truncated down to max_chi.",
                     UserWarning, stacklevel=4)
-        backend = backends.QuimbBackend(
-            hyperoptimiser=None if max_chi is None
-            else HyperCompressedOptimizer())
-        result = network.eval(backend, **(
-            {"max_bond": max_chi} if max_chi is not None else {}))
+        result = network.eval(contractor=Quimb(), **(
+            {} if max_chi is None else {
+                "optimize": HyperCompressedOptimizer(),
+                "max_bond": max_chi}))
         return result, normalise(result.density_matrix, diagram.cod)
 
     def distance(left, right):

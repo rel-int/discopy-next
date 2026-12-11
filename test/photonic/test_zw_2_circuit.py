@@ -103,7 +103,7 @@ def test_BBS(photons_1, photons_2, bias):
     n_photons_out = n_photons_out[1] - n_photons_out[0]
 
     prob_zw = np.abs(tensor_2_amplitudes(tensor, n_photons_out)) ** 2
-    prob_perceval = diagram_qpath.to_path().prob_with_perceval().array
+    prob_perceval = diagram_qpath.to_path().prob(with_perceval=True).array
 
     assert np.allclose(prob_zw, prob_perceval)
 
@@ -150,7 +150,7 @@ def test_MZI(photons_1, photons_2, theta, phi):
     n_photons_out = n_photons_out[1] - n_photons_out[0]
 
     prob_zw = np.abs(tensor_2_amplitudes(tensor, n_photons_out)) ** 2
-    prob_perceval = diagram_qpath.to_path().prob_with_perceval().array
+    prob_perceval = diagram_qpath.to_path().prob(with_perceval=True).array
 
     assert np.allclose(prob_zw, prob_perceval)
 

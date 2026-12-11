@@ -9,7 +9,7 @@ from discopy.photonic.channel import (
     Diagram, Discard, Scalar, Ty, bit, qmode, qubit,
 )
 from discopy.photonic.core import diagram as core, zw
-from discopy.photonic.core.backends import DiscopyBackend, QuimbBackend
+from discopy.matrix import NumPy, OptEinsum, Quimb
 
 
 def source(photons=1, effect=None):
@@ -67,19 +67,17 @@ def flip():
         mem=bit, state=classical.Bit(0))
 
 
-class RecordingBackend(QuimbBackend):
-    """A deterministic compressed backend recording per-call parameters."""
+def record_contractions(monkeypatch):
+    """The parameters of each contraction, which returns a fixed state."""
+    calls, result = [], source().at_time(2).eval(contractor=NumPy())
 
-    def __init__(self):
-        super().__init__(hyperoptimiser=HyperCompressedOptimizer())
-        self.calls = []
-        self.result = source().at_time(2).eval(DiscopyBackend())
+    def spy(diagram_, backend=None, **params):
+        assert isinstance(diagram_, Diagram) and backend is None
+        calls.append(params)
+        return result
 
-    def eval(self, diagram, **extra):
-        assert isinstance(diagram, Diagram)
-        self.calls.append(
-            (diagram.cod, {**self.contraction_params, **extra}))
-        return self.result
+    monkeypatch.setattr(Diagram, "eval", spy)
+    return calls
 
 
 def test_one_step():
@@ -205,7 +203,7 @@ def test_fix_converges_to_eigen():
     for diagram_ in (delay(), lossy_delay(.5)):
         certified = diagram_.fix(
             tol=1e-6, max_chi=None,
-            backend=DiscopyBackend()).density_matrix
+            contractor=NumPy()).density_matrix
         exact = diagram_.eigen_fix().density_matrix
         assert np.allclose(certified, exact, atol=1e-6)
 
@@ -220,11 +218,12 @@ def test_fix_is_a_state():
 
 def test_power_fix_normalises_the_contracted_state():
     """A scalar in the diagram scales every contracted state; the returned
-    density matrix is normalised regardless, with no backend to inject."""
+    density matrix is normalised regardless, with no contractor to
+    inject."""
     result = (Scalar(2) @ source()).power_fix(tol=1e-2)
     assert np.allclose(result.density_matrix, [[1, 0], [0, 0]])
     with pytest.raises(TypeError):
-        source().power_fix(tol=1e-2, backend=DiscopyBackend())
+        source().power_fix(tol=1e-2, contractor=NumPy())
 
 
 def test_power_fix_contracts_each_depth_with_a_fresh_optimiser(
@@ -233,13 +232,13 @@ def test_power_fix_contracts_each_depth_with_a_fresh_optimiser(
     reused across depths loses the trace once `max_chi` truncates (#289).
     The warning comes once, from the first depth that truncates, here the
     second of three."""
-    optimisers, contract = [], QuimbBackend.eval
+    optimisers, contract = [], Diagram.eval
 
-    def spy(backend, diagram_, **extra):
-        optimisers.append(backend.hyperoptimiser)
-        return contract(backend, diagram_, **extra)
+    def spy(diagram_, **params):
+        optimisers.append(params["optimize"])
+        return contract(diagram_, **params)
 
-    monkeypatch.setattr(QuimbBackend, "eval", spy)
+    monkeypatch.setattr(Diagram, "eval", spy)
     loop = (modes.Create(1) @ qmode >> modes.MZI(.06, 0)
             >> qmode @ modes.PhotonLoss(.1)).feedback(
         mem=qmode, state=modes.Create(0))
@@ -363,22 +362,22 @@ def test_eigen_periodic_and_non_unique():
         identity().eigen_fix()
 
 
-def test_chi_bounds_the_bond_and_warns_past_the_budget():
+def test_chi_bounds_the_bond_and_warns_past_the_budget(monkeypatch):
     """`chi` is the bond dimension of the one certified contraction and
     warns only when the photon budget outgrows it, which is when the state
     itself no longer fits."""
-    backend = RecordingBackend()
-    lossy_delay().fix(tol=1e-2, max_chi=8, backend=backend)
-    assert [params["max_bond"] for _, params in backend.calls] == [8]
+    calls = record_contractions(monkeypatch)
+    lossy_delay().fix(tol=1e-2, max_chi=8)
+    assert [params["max_bond"] for params in calls] == [8]
 
-    backend = RecordingBackend()
-    lossy_delay().fix(tol=1e-2, max_chi=None, backend=backend)
-    assert all("max_bond" not in params for _, params in backend.calls)
+    calls.clear()
+    lossy_delay().fix(tol=1e-2, max_chi=None)
+    assert calls and all("max_bond" not in params for params in calls)
 
-    backend = RecordingBackend()
+    calls.clear()
     with pytest.warns(UserWarning, match="needs dimension 3 but max_chi=2"):
-        sampler(loss=.9).fix(tol=.5, max_chi=2, backend=backend)
-    assert [params["max_bond"] for _, params in backend.calls] == [2]
+        sampler(loss=.9).fix(tol=.5, max_chi=2)
+    assert [params["max_bond"] for params in calls] == [2]
 
 
 def test_compressed_solvers_refuse_chi_one():
@@ -413,26 +412,26 @@ def test_fix_truncates_a_growing_photon_budget():
         sampler(loss=.9).fix(tol=.5, max_chi=4)
 
 
-def test_only_a_compressing_backend_warns_of_truncation():
-    """A backend that contracts exactly ignores `max_chi` and returns the
-    exact state, so it has no truncation to warn about."""
+def test_only_a_compressing_contraction_warns_of_truncation():
+    """A contraction that is exact ignores `max_chi` and returns the exact
+    state, so it has no truncation to warn about."""
     exact = sampler(loss=.5).fix(tol=1e-3, max_chi=None).density_matrix
-    for backend in (DiscopyBackend(), QuimbBackend()):
+    for contractor in (OptEinsum(), Quimb()):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             result = sampler(loss=.5).fix(
-                tol=1e-3, max_chi=2, backend=backend)
+                tol=1e-3, max_chi=2, contractor=contractor)
         assert np.allclose(result.density_matrix, exact)
 
 
-def test_chi_defaults_to_a_laptop_sized_budget():
+def test_chi_defaults_to_a_laptop_sized_budget(monkeypatch):
     """`fix` truncates bonds past `MAX_BOND_DIMENSION` unless told
     otherwise, so a deep unrolling cannot exhaust memory by default; `None`
     is the explicit exact mode."""
     assert channel.MAX_BOND_DIMENSION == 8
-    backend = RecordingBackend()
-    lossy_delay().fix(tol=1e-2, backend=backend)
-    assert [params["max_bond"] for _, params in backend.calls] == [8]
+    calls = record_contractions(monkeypatch)
+    lossy_delay().fix(tol=1e-2)
+    assert [params["max_bond"] for params in calls] == [8]
 
 
 def test_certification_and_truncation_warn_separately():
@@ -570,19 +569,23 @@ def test_certificate_names_the_box_it_cannot_read(step, obstruction):
     assert obstruction in loop.certificate_obstruction()
 
 
-def test_backend_uses_existing_interface():
-    with pytest.raises(ValueError, match="AbstractBackend"):
-        source().fix(max_chi=4, backend=object())
+def test_fix_compresses_with_a_given_optimiser(monkeypatch):
+    """A compressed optimiser given to `fix` compresses to `max_chi`."""
+    calls = record_contractions(monkeypatch)
+    optimize = HyperCompressedOptimizer()
+    lossy_delay().fix(tol=1e-2, max_chi=4, optimize=optimize)
+    assert [(params["optimize"], params["max_bond"]) for params in calls] \
+        == [(optimize, 4)]
 
 
 def test_fix_supports_numpy_tensor_functor():
-    result = lossy_delay().fix(tol=1e-2, backend=DiscopyBackend())
+    result = lossy_delay().fix(tol=1e-2, contractor=NumPy())
     assert np.allclose(result.density_matrix, [[.5, 0], [0, .5]])
 
 
 def test_fix_supports_exact_quimb():
     result = lossy_delay().fix(
-        tol=1e-2, max_chi=None, backend=QuimbBackend())
+        tol=1e-2, max_chi=None, contractor=Quimb())
     assert np.allclose(result.density_matrix, [[.5, 0], [0, .5]])
 
 
