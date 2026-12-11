@@ -1011,6 +1011,17 @@ class Crossing[category](rewrite.Step):
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
         >>> print(Crossing.at(diagram, 0))
         Crossing(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> g = Box("g", Y @ Y, Y)
+        >>> Crossing.at(Y @ Swap(Y, Y) >> g @ Y, 1, down=False)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Box g has no permutation \
+Permutation(Y @ Y @ Y, [0, 2, 1]) to slide through at wire 0.
+        >>> Crossing.at(Swap(Y, Y) @ Y >> Y @ g, 1, down=False)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Box g has no permutation \
+Permutation(Y @ Y @ Y, [1, 0, 2]) to slide through at wire 1.
         >>> slide = Crossing.at(diagram, 2, down=False)
         >>> print(slide.cod)
         f @ Y >> f[::-1] @ Y >> Swap(X, Y)

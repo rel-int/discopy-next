@@ -1044,3 +1044,20 @@ def test_to_sharing_needs_two_levels():
         return Rewriter(net.to_hypergraph()).readback(*term.freevars)
     assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
+
+
+def test_unsnake_fuses_the_permutations_between_cap_and_cup():
+    """ A snake whose wire a third one crosses twice on its way: the two
+    permutations between the cap and the cup are fused into one, the cap
+    and the cup slide through it, and the third wire is left crossing the
+    yanked one twice. """
+    x, y = compact.Ty("x"), compact.Ty("y")
+    net = y @ x @ Net.caps(x.r, x) >> Net.swap(y, x) @ x.r @ x\
+        >> x @ Net.swap(y, x.r) @ x >> Net.swap(x, x.r) @ y @ x\
+        >> Net.cups(x.r, x) @ y @ x
+    reduction = Interaction.unsnake(net, 0, 4)
+    steps = [type(step).__name__.split("[")[0]
+             for layer in reduction.inside for step in layer.steps]
+    assert steps == ["Substitution", "Substitution", "Crossing", "Crossing",
+                     "Untwist", "Unsnake"]
+    assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)

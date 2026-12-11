@@ -3867,6 +3867,8 @@ class Interaction[category](rewrite.Step):
     >>> print(step.dom, "|", step.cod)
     γ >> ε[::-1] | ε[::-1] @ A >> ε[::-1]
     >>> assert step.dagger().cod == step.dom
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
     >>> Interaction(gamma, Agent("f", A, A), combinators)
     Traceback (most recent call last):
     ...

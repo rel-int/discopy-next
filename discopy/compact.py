@@ -455,6 +455,10 @@ class Untwist[category](rewrite.Step):
     Cap(X, X.r) >> Swap(X, X.r)
     >>> assert Equation(step.dom, step.cod)
     >>> assert step.dagger().dagger() == step
+    >>> from discopy import compact
+    >>> back = Untwist(X, X.r, cap=True, is_dagger=True)
+    >>> assert eval(repr(back)) == back
+    >>> assert back.frame(0) == back.dom.to_drawing()
     """
     serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
 
