@@ -219,6 +219,37 @@ theorem below_map {N m} {s l : Diagram S N m} (hl : IsMap l) (h : s ≲ l) :
     s ≲ guard s.dom ⨾ l ∧ guard s.dom ⨾ l ≲ s :=
   eqv_guard_dom_comp hl h
 
+/-- The converse law of a diagram, with maps: under a predicate of a context,
+a tuple `l` is in the image of a tuple `k` by the diagram exactly when `k` is
+in the image of `l` by its mirror image. -/
+theorem converse_def {n m} (d : Diagram S n m) :
+    Converse d ↔ ∀ {N : ℕ} (p : Diagram S N 0) {k : Diagram S N n} {l : Diagram S N m},
+      IsMap k → IsMap l → (guard p ⨾ l ≲ k ⨾ d ↔ guard p ⨾ k ≲ l ⨾ d.op) :=
+  ⟨fun h => h.iff, fun h => ⟨h⟩⟩
+
+/-- A diagram has the converse law exactly when it slides through the cup as
+its mirror image, which is how `Equation.converse_cup` states it for a box. -/
+theorem converse_iff_cups {n m} (d : Diagram S n m) :
+    Converse d ↔ ((d ⊗ ids .white m) ⨾ cups .white m ≲ (ids .white n ⊗ d.op) ⨾ cups .white n
+      ∧ (ids .white n ⊗ d.op) ⨾ cups .white n ≲ (d ⊗ ids .white m) ⨾ cups .white m) :=
+  ⟨Converse.slides, Slides.converse⟩
+
+/-- A map and a box have the converse law, and the mirror image, the white
+composition and the white tensor keep it. -/
+theorem converse_white {n m k n' m'} (R : S.Box) {f d : Diagram S n m} {e : Diagram S m k}
+    {e' : Diagram S n' m'} (hf : IsMap f) (hd : Converse d) (he : Converse e)
+    (he' : Converse e') :
+    Converse f ∧ Converse (box .white R : Diagram S _ _) ∧ Converse d.op ∧ Converse (d ⨾ e)
+      ∧ Converse (d ⊗ e') :=
+  ⟨hf.converse, (Slides.box R).converse, hd.op, (hd.slides.comp he.slides).converse,
+    hd.tensor he'⟩
+
+/-- Every diagram has the converse law once a cut keeps it. -/
+theorem converse_of_cut
+    (hneg : ∀ {n m : ℕ} (d : Diagram S n m), Converse d → Converse d.neg) {n m : ℕ}
+    (d : Diagram S n m) : Converse d :=
+  converse_of_neg hneg d
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
