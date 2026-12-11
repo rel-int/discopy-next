@@ -3,9 +3,12 @@ import DisCoLean.Peirce.Beta.Tabulation
 /-!
 # Henkin theories
 
-A Henkin theory is a complete theory with witnesses, on the variables `ℕ`
-and with no constant added to the signature: `T.mem x p` says that the
-predicate `p` of `n` wires holds of the tuple `x` of `n` variables. For each
+A Henkin theory is a complete theory with witnesses, on a type of variables
+`T.V` and with no constant added to the signature: `T.mem x p` says that the
+predicate `p` of `n` wires holds of the tuple `x` of `n` variables. The
+variables are `ℕ` for a theory with an element, and there is none for a
+theory that says there is no element, whose model is the empty one: the
+paper treats these theories apart, Lemmas 8.14 to 8.17. For each
 tuple the predicates that hold are an ultrafilter (`mem_mono`, `mem_conj`,
 `mem_neg`); a renaming is a substitution, `mem_ren`; and a tuple of which
 `p` holds with its last wires hidden is completed by variables to one of
@@ -35,19 +38,21 @@ open Diagram
 
 variable {S : Signature}
 
-/-- A Henkin theory: for each tuple of variables, an ultrafilter of
-predicates, compatible with renamings and with witnesses. -/
+/-- A Henkin theory: a type of variables and, for each tuple of them, an
+ultrafilter of predicates, compatible with renamings and with witnesses. -/
 structure Henkin (S : Signature) where
+  /-- The variables of the theory. -/
+  V : Type
   /-- A predicate holds of a tuple of variables. -/
-  mem : {n : ℕ} → (Fin n → ℕ) → Diagram S n 0 → Prop
-  mem_mono : ∀ {n : ℕ} {x : Fin n → ℕ} {p q : Diagram S n 0}, mem x p → p ≲ q → mem x q
-  mem_conj : ∀ {n : ℕ} {x : Fin n → ℕ} {p q : Diagram S n 0},
+  mem : {n : ℕ} → (Fin n → V) → Diagram S n 0 → Prop
+  mem_mono : ∀ {n : ℕ} {x : Fin n → V} {p q : Diagram S n 0}, mem x p → p ≲ q → mem x q
+  mem_conj : ∀ {n : ℕ} {x : Fin n → V} {p q : Diagram S n 0},
     mem x p → mem x q → mem x (Diagram.conj p q)
-  mem_ren : ∀ {N n : ℕ} (f : Fin n → Fin N) (x : Fin N → ℕ) (p : Diagram S n 0),
+  mem_ren : ∀ {N n : ℕ} (f : Fin n → Fin N) (x : Fin N → V) (p : Diagram S n 0),
     mem x (Diagram.ren f ⨾ p) ↔ mem (x ∘ f) p
-  mem_neg : ∀ {n : ℕ} (x : Fin n → ℕ) (p : Diagram S n 0), mem x p.neg ↔ ¬ mem x p
-  mem_ex : ∀ {n j : ℕ} (x : Fin n → ℕ) (p : Diagram S (n + j) 0),
-    mem x ((Diagram.fst n j).op ⨾ p) → ∃ z : Fin j → ℕ, mem (Fin.append x z) p
+  mem_neg : ∀ {n : ℕ} (x : Fin n → V) (p : Diagram S n 0), mem x p.neg ↔ ¬ mem x p
+  mem_ex : ∀ {n j : ℕ} (x : Fin n → V) (p : Diagram S (n + j) 0),
+    mem x ((Diagram.fst n j).op ⨾ p) → ∃ z : Fin j → V, mem (Fin.append x z) p
 
 /-! ## Tuples of variables -/
 
@@ -72,20 +77,20 @@ variable (T : Henkin S)
 
 /-! ## The ultrafilter of a tuple -/
 
-theorem mem_congr {n} {x : Fin n → ℕ} {p q : Diagram S n 0} (h : p ≋ q) :
+theorem mem_congr {n} {x : Fin n → T.V} {p q : Diagram S n 0} (h : p ≋ q) :
     T.mem x p ↔ T.mem x q :=
   ⟨fun hp => T.mem_mono hp h.1, fun hq => T.mem_mono hq h.2⟩
 
 /-- The true predicate holds of every tuple. -/
-theorem mem_true {n} (x : Fin n → ℕ) : T.mem x (discards .white n) := by
+theorem mem_true {n} (x : Fin n → T.V) : T.mem x (discards .white n) := by
   by_contra h
   exact h (T.mem_mono ((T.mem_neg x _).2 h) (false_le _))
 
 /-- The false predicate holds of no tuple: the theory is consistent. -/
-theorem not_mem_false {n} (x : Fin n → ℕ) : ¬ T.mem x (discards .white n).neg :=
+theorem not_mem_false {n} (x : Fin n → T.V) : ¬ T.mem x (discards .white n).neg :=
   fun h => (T.mem_neg x _).1 h (T.mem_true x)
 
-theorem mem_conj_iff {n} {x : Fin n → ℕ} {p q : Diagram S n 0} :
+theorem mem_conj_iff {n} {x : Fin n → T.V} {p q : Diagram S n 0} :
     T.mem x (Diagram.conj p q) ↔ T.mem x p ∧ T.mem x q :=
   ⟨fun h => ⟨T.mem_mono h (conj_le_left p q), T.mem_mono h (conj_le_right p q)⟩,
     fun h => T.mem_conj h.1 h.2⟩
@@ -94,18 +99,18 @@ theorem mem_conj_iff {n} {x : Fin n → ℕ} {p q : Diagram S n 0} :
 
 /-- A relation holds of two tuples of variables: its graph holds of the one
 followed by the other. -/
-def Holds {n m} (c : Diagram S n m) (x : Fin n → ℕ) (y : Fin m → ℕ) : Prop :=
+def Holds {n m} (c : Diagram S n m) (x : Fin n → T.V) (y : Fin m → T.V) : Prop :=
   T.mem (Fin.append x y) c.graph
 
-theorem holds_congr {n m} {c c' : Diagram S n m} (h : c ≋ c') {x : Fin n → ℕ}
-    {y : Fin m → ℕ} : T.Holds c x y ↔ T.Holds c' x y :=
+theorem holds_congr {n m} {c c' : Diagram S n m} (h : c ≋ c') {x : Fin n → T.V}
+    {y : Fin m → T.V} : T.Holds c x y ↔ T.Holds c' x y :=
   T.mem_congr (graph_congr h)
 
 /-- In a context, a renaming is in a relation after another exactly when the
 relation holds of the variables the two pick. -/
-theorem mem_pair_cups {N n m} {a : Fin N → ℕ} {k : Diagram S N n} {l : Diagram S N m}
+theorem mem_pair_cups {N n m} {a : Fin N → T.V} {k : Diagram S N n} {l : Diagram S N m}
     {f : Fin n → Fin N} {g : Fin m → Fin N} (hk : k ≋ ren f) (hl : l ≋ ren g)
-    (c : Diagram S n m) {x : Fin n → ℕ} {y : Fin m → ℕ} (hx : a ∘ f = x) (hy : a ∘ g = y) :
+    (c : Diagram S n m) {x : Fin n → T.V} {y : Fin m → T.V} (hx : a ∘ f = x) (hy : a ∘ g = y) :
     T.mem a (pair (k ⨾ c) l ⨾ cups .white m) ↔ T.Holds c x y := by
   have h : pair (k ⨾ c) l ⨾ cups .white m ≋ ren (Fin.append f g) ⨾ c.graph :=
     (pair_comp_graph k l c).symm.trans
@@ -114,13 +119,13 @@ theorem mem_pair_cups {N n m} {a : Fin N → ℕ} {k : Diagram S N n} {l : Diagr
   rw [T.mem_congr h, T.mem_ren, comp_append, hx, hy]
 
 /-- A cut holds exactly when what is cut does not. -/
-theorem holds_neg {n m} (c : Diagram S n m) (x : Fin n → ℕ) (y : Fin m → ℕ) :
+theorem holds_neg {n m} (c : Diagram S n m) (x : Fin n → T.V) (y : Fin m → T.V) :
     T.Holds c.neg x y ↔ ¬ T.Holds c x y :=
   (T.mem_congr (graph_neg c)).trans (T.mem_neg _ _)
 
 /-- A mirror image holds exactly when the diagram does, with the tuples
 exchanged. -/
-theorem holds_op {n m} (c : Diagram S n m) (x : Fin n → ℕ) (y : Fin m → ℕ) :
+theorem holds_op {n m} (c : Diagram S n m) (x : Fin n → T.V) (y : Fin m → T.V) :
     T.Holds c.op y x ↔ T.Holds c x y := by
   have h : c.graph ≋ ren (Fin.append (Fin.natAdd n) (Fin.castAdd m)) ⨾ c.op.graph :=
     (graph_op c).symm.trans (Eqv.comp .white
@@ -131,7 +136,7 @@ theorem holds_op {n m} (c : Diagram S n m) (x : Fin n → ℕ) (y : Fin m → �
 /-- A tensor holds exactly when each of its two parts does, of its own
 variables. -/
 theorem holds_tensor {n m n' m'} (d : Diagram S n m) (e : Diagram S n' m')
-    (x : Fin (n + n') → ℕ) (y : Fin (m + m') → ℕ) :
+    (x : Fin (n + n') → T.V) (y : Fin (m + m') → T.V) :
     T.Holds (d ⊗ e) x y ↔ T.Holds d (x ∘ Fin.castAdd n') (y ∘ Fin.castAdd m')
       ∧ T.Holds e (x ∘ Fin.natAdd n) (y ∘ Fin.natAdd m) := by
   have hf := fst_eqv_ren (S := S) (n + n') (m + m')
@@ -148,9 +153,9 @@ theorem holds_tensor {n m n' m'} (d : Diagram S n m) (e : Diagram S n' m')
 
 /-- A composition holds exactly when some tuple of variables stands between
 its two parts: the witnesses of the theory. -/
-theorem holds_comp {n j m} (c : Diagram S n j) (c' : Diagram S j m) (x : Fin n → ℕ)
-    (y : Fin m → ℕ) :
-    T.Holds (c ⨾ c') x y ↔ ∃ z : Fin j → ℕ, T.Holds c x z ∧ T.Holds c' z y := by
+theorem holds_comp {n j m} (c : Diagram S n j) (c' : Diagram S j m) (x : Fin n → T.V)
+    (y : Fin m → T.V) :
+    T.Holds (c ⨾ c') x y ↔ ∃ z : Fin j → T.V, T.Holds c x z ∧ T.Holds c' z y := by
   constructor
   · intro h
     set s : Diagram S (n + m) j := Diagram.conj (fst n m ⨾ c) (snd n m ⨾ c'.op)
@@ -186,11 +191,11 @@ theorem holds_comp {n j m} (c : Diagram S n j) (c' : Diagram S j m) (x : Fin n �
 /-! ## Equality of variables -/
 
 /-- Two variables are equal in the theory. -/
-def Eq (i j : ℕ) : Prop := T.Holds (wire .white) (fun _ => i) (fun _ => j)
+def Eq (i j : T.V) : Prop := T.Holds (wire .white) (fun _ => i) (fun _ => j)
 
 /-- The identity holds of two tuples exactly when they are equal, wire by
 wire. -/
-theorem holds_ids : ∀ {m : ℕ} (x y : Fin m → ℕ),
+theorem holds_ids : ∀ {m : ℕ} (x y : Fin m → T.V),
     T.Holds (ids .white m) x y ↔ ∀ i, T.Eq (x i) (y i)
   | 0, x, y => by
     have hm : IsMap ((ids .white 0 : Diagram S 0 0).graph) :=
@@ -207,7 +212,7 @@ theorem holds_ids : ∀ {m : ℕ} (x y : Fin m → ℕ),
 
 /-- A renaming holds exactly when the variables it picks are equal to those
 on the other side. -/
-theorem holds_ren {n m} (g : Fin m → Fin n) (x : Fin n → ℕ) (y : Fin m → ℕ) :
+theorem holds_ren {n m} (g : Fin m → Fin n) (x : Fin n → T.V) (y : Fin m → T.V) :
     T.Holds (ren g) x y ↔ ∀ i, T.Eq (x (g i)) (y i) := by
   have h : (ren g : Diagram S n m).graph
       ≋ pair ((fst n m ⨾ ren g) ⨾ ids .white m) (snd n m) ⨾ cups .white m :=
@@ -220,7 +225,7 @@ theorem holds_ren {n m} (g : Fin m → Fin n) (x : Fin n → ℕ) (y : Fin m →
   exact (T.mem_congr h).trans <| hb.trans (T.holds_ids _ _)
 
 /-- The identity holds of a tuple and itself. -/
-theorem holds_ids_self {n} (x : Fin n → ℕ) : T.Holds (ids .white n) x x := by
+theorem holds_ids_self {n} (x : Fin n → T.V) : T.Holds (ids .white n) x x := by
   have h : discards .white n ≲ ren (Fin.append id id) ⨾ (ids .white n : Diagram S n n).graph :=
     calc discards .white n
         ≲ pair (ids .white n ⨾ ids .white n) (ids .white n) ⨾ cups .white n :=
@@ -232,18 +237,18 @@ theorem holds_ids_self {n} (x : Fin n → ℕ) : T.Holds (ids .white n) x x := b
   rw [comp_append, Function.comp_id] at h'
   exact h'
 
-theorem eq_refl (i : ℕ) : T.Eq i i :=
+theorem eq_refl (i : T.V) : T.Eq i i :=
   (T.holds_ids (fun _ : Fin 1 => i) (fun _ => i)).1 (T.holds_ids_self _) 0
 
-theorem eq_symm {i j : ℕ} (h : T.Eq i j) : T.Eq j i :=
+theorem eq_symm {i j : T.V} (h : T.Eq i j) : T.Eq j i :=
   (T.holds_op (wire .white) (fun _ => i) (fun _ => j)).2 h
 
-theorem eq_trans {i j k : ℕ} (h : T.Eq i j) (h' : T.Eq j k) : T.Eq i k :=
+theorem eq_trans {i j k : T.V} (h : T.Eq i j) (h' : T.Eq j k) : T.Eq i k :=
   (T.holds_congr ((Eqv.comp .white ids_one.symm (.refl _)).trans
     (Eqv.of_equation (.id_left _)))).1 ((T.holds_comp _ _ _ _).2 ⟨_, h, h'⟩)
 
 /-- What holds does not tell equal variables apart. -/
-theorem holds_of_eq {n m} {c : Diagram S n m} {x x' : Fin n → ℕ} {y y' : Fin m → ℕ}
+theorem holds_of_eq {n m} {c : Diagram S n m} {x x' : Fin n → T.V} {y y' : Fin m → T.V}
     (hx : ∀ i, T.Eq (x i) (x' i)) (hy : ∀ i, T.Eq (y' i) (y i)) (h : T.Holds c x' y') :
     T.Holds c x y :=
   (T.holds_congr ((Eqv.of_equation (.id_right _)).trans (Eqv.of_equation (.id_left c)))).1

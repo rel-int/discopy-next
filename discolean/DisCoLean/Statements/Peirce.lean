@@ -350,6 +350,27 @@ theorem statement_graph_tensor {n m n' m' : ℕ} (d : Diagram S n m) (e : Diagra
             ⨾ cups .white m') :=
   graph_tensor d e
 
+/-- What holds in a Henkin theory reads each constructor of a diagram as a
+model does: a cut as a negation, a mirror image as an exchange, a tensor as a
+conjunction, and a composition as an existential over tuples of variables. -/
+theorem statement_henkin (T : Henkin S) {n j m n' m' : ℕ} (c : Diagram S n j)
+    (c' : Diagram S j m) (d : Diagram S n m) (e : Diagram S n' m') (x : Fin n → T.V)
+    (y : Fin m → T.V) (u : Fin (n + n') → T.V) (v : Fin (m + m') → T.V) :
+    (T.Holds d x y ↔ T.mem (Fin.append x y) d.graph)
+    ∧ (T.Holds d.neg x y ↔ ¬ T.Holds d x y)
+    ∧ (T.Holds d.op y x ↔ T.Holds d x y)
+    ∧ (T.Holds (d ⊗ e) u v ↔ T.Holds d (u ∘ Fin.castAdd n') (v ∘ Fin.castAdd m')
+      ∧ T.Holds e (u ∘ Fin.natAdd n) (v ∘ Fin.natAdd m))
+    ∧ (T.Holds (c ⨾ c') x y ↔ ∃ z : Fin j → T.V, T.Holds c x z ∧ T.Holds c' z y) :=
+  ⟨Iff.rfl, T.holds_neg d x y, T.holds_op d x y, T.holds_tensor d e u v, T.holds_comp c c' x y⟩
+
+/-- A renaming holds exactly when the variables it picks are equal to those
+on the other side, for the equality of the theory, an equivalence. -/
+theorem statement_henkin_eq (T : Henkin S) {n m : ℕ} (g : Fin m → Fin n) (x : Fin n → T.V)
+    (y : Fin m → T.V) :
+    (T.Holds (ren g) x y ↔ ∀ i, T.Eq (x (g i)) (y i)) ∧ Equivalence T.Eq :=
+  ⟨T.holds_ren g x y, ⟨T.eq_refl, T.eq_symm, T.eq_trans⟩⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
