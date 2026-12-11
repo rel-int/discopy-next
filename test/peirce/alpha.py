@@ -304,3 +304,37 @@ def test_double_cut_inside_a_named_cut():
     proof = named.eliminate_double_cuts()
     assert len(proof.inside) == 1
     assert proof.cod == Cut((p @ q).negative(), name="c")
+
+
+def test_foliated_frames_animate_every_inference():
+    """ Each step of modus ponens moves through frames of its own, from the
+    drawing of its domain to that of its codomain, so that two steps meet on
+    one frame, and a double cut thins onto what it cuts, which keeps its
+    size. """
+    p, q = Box("p"), Box("q")
+    proof = Iterate(p, ~q, is_dagger=True)\
+        >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+    frames = proof.frames(4, foliation=True)
+    assert len(frames) == 1 + 4 * len(proof.inside)
+    for k, layer in enumerate(proof.inside):
+        start, *middle, end = frames[4 * k:4 * k + 5]
+        assert start == layer.dom.foliation().to_drawing()
+        assert end == layer.cod.foliation().to_drawing()
+        assert all(frame not in (start, end) for frame in middle)
+    from discopy.drawing.planegraph import corners
+    step = DoubleCut(q)
+    source, target = step.dom.to_drawing(), step.cod.to_drawing()
+    thin = source.morph(target, .5)
+
+    def box(drawing, name):
+        drawing = drawing.framed()
+        j, = (node.j for node in drawing.box_nodes if node.box.name == name)
+        return corners(p for node, p in drawing.positions.items()
+                       if node.kind.startswith("box-corner") and node.j == j)
+    (x0, y0), (x1, y1) = box(source, "q")
+    low, high = box(thin, "q")
+    assert (high.x - low.x, high.y - low.y) == (x1 - x0, y1 - y0)
+    for node, point in thin.positions.items():
+        if node.kind == "box" and node.box.name in ("top", "bot"):
+            assert low.x - .01 <= point.x <= high.x + .01
+            assert low.y - .01 <= point.y <= high.y + .01

@@ -213,7 +213,7 @@ class Layer[category](cat.Box, TestableGeneric):
             ob_map=lambda x: x, ar_map=ar_map,
             dom=diagram.ar, cod=diagram.ar)(diagram)
 
-    def frame(self, t: float, foliation: bool = False) -> Drawing:
+    def frame(self, t: float) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -221,8 +221,6 @@ class Layer[category](cat.Box, TestableGeneric):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-            foliation : Whether to draw the :meth:`~discopy.monoidal.\
-Diagram.foliation` of the context, as short as it can be.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -244,7 +242,7 @@ Diagram.foliation` of the context, as short as it can be.
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
-        return draw(self.context.foliation() if foliation else self.context)
+        return draw(self.context)
 
     def to_tree(self) -> dict:
         """
@@ -618,10 +616,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
-            foliation : Whether to draw the foliation of each diagram, see
-                :meth:`Layer.frame`, a layer from its domain to its codomain
-                drawn as theirs, so that the frames of consecutive layers
-                agree.
+            foliation : Whether to draw the foliation of each diagram, a
+                layer moving from the drawing of its domain to that of its
+                codomain, see :meth:`~discopy.drawing.Drawing.interpolate`,
+                so that the frames of consecutive layers agree.
 
         Example
         -------
@@ -642,10 +640,13 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             return (diagram.foliation() if foliation else diagram).to_drawing()
         result = [draw(self.dom)]
         for layer in self.inside:
-            first, *others = (
-                layer.frame(k / tween, foliation) for k in range(tween + 1))
             if foliation:
-                first, others[-1] = draw(layer.dom), draw(layer.cod)
+                first, last = draw(layer.dom), draw(layer.cod)
+                others = [first.interpolate(last, k / tween)
+                          for k in range(1, tween + 1)]
+            else:
+                first, *others = (
+                    layer.frame(k / tween) for k in range(tween + 1))
             if result[-1] != first:
                 result += tweened([result[-1], first], tween)[1:]
             result += others
@@ -924,8 +925,9 @@ h: X -> X @ X instead.
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate`, which raises unless
-        they are one interchanger or one slide apart.
+        :meth:`~discopy.drawing.Drawing.interpolate`: an interchanger, a
+        slide, or else a :meth:`~discopy.drawing.Drawing.morph`, which moves
+        what the two drawings share, shrinks what goes and grows what comes.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1084,25 +1086,6 @@ h: X -> X @ X instead.
             return self.with_up_to(self.root(
                 a, b, name=self.name, is_dagger=self.is_dagger))
         return super().__getitem__(key)
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
-        else of the domain for the first half of the way and of the
-        codomain for the second, when they are no one move apart.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-
-        >>> from discopy.markov import Diagram, Ty
-        >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
-        """
-        try:
-            return super().frame(t)
-        except ValueError:
-            return (self.dom if t < .5 else self.cod).to_drawing()
 
     def dagger(self) -> Inequation:
         return self.with_up_to(type(self)(
