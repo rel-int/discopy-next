@@ -11,5 +11,5 @@
 - [x] `Beta/Saturation.lean`: a proper family of filters with witnesses, on any variables, extends to a Henkin theory on the same variables, closed under any calculus that extends NPR
 - [x] `Gamma/Modal.lean`: what the laws derive, kept apart for the cartesian normal forms: a renaming goes through a bubble, the graph of a bubble is the bubble of the graph, the necessity of identity and of distinctness, and the family of what is necessary at a world
 - [x] `Gamma/Canonical.lean`: the root world, the canonical Kripke model on the variables of the root and the truth lemma
-- [WIP] @T-7830d379-2026-12-11 23:39 `Gamma/Completeness.lean`: completeness of K for countably many boxes and relations, then for any signature by restriction
+- [x] `Gamma/Completeness.lean`: completeness of K for countably many boxes and relations, then for any signature by restriction
 - [ ] The statements, the axiom audit, the README rows and a changelog fragment
