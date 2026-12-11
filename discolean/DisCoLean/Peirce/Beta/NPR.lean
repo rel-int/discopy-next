@@ -28,8 +28,9 @@ laws, `linear_frobenius_black_white` and `linear_frobenius_white_black`, on
 `n` wires: Definition 6.1 of the long version (arXiv:2505.05306) states them
 for every object, as `discopy.peirce.beta.NPR` does for every type. On one
 wire they are the case `n = 1`, `linear_frobenius_black_white_one`, and no
-derivation of the laws of `n` wires from those of one is known: it would
-distribute a white wire over a black tensor.
+derivation of the laws of `n` wires from those of one is known
+(rel-int/discopy-next#1100): it would distribute a white wire over a black
+tensor.
 
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
