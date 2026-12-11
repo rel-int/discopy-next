@@ -91,7 +91,7 @@ theorem flat_def {n m k} (c : Colour) (r : S.Rel) (d : Diagram S n m) (e : Diagr
 /-- The agents of a bubble copied, beside `n` wires. -/
 theorem copyAgents_def (k n : ℕ) :
     (Diagram.copyAgents k n : Diagram S (k + n) (k + (k + n)))
-      = .ofBeta ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
+      = .unflat ((Beta.Diagram.tensor .white (Beta.Diagram.copies .white k)
           (Beta.Diagram.ids .white n)).cast rfl (Nat.add_assoc k k n)) := rfl
 
 /-! ## The laws -/

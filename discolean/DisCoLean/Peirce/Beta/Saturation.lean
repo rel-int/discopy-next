@@ -37,21 +37,6 @@ variable {S : Signature}
 /-- The implication of two predicates, `p ⊸ q`. -/
 def Diagram.impl {n} (p q : Diagram S n 0) : Diagram S n 0 := (conj p q.neg).neg
 
-/-- A conjunction reads as both relations. -/
-theorem Model.eval_conj {M : Model S} {n m} (d e : Diagram S n m) (xs ys : List M.X)
-    (hx : xs.length = n) (hy : ys.length = m) :
-    M.eval (conj d e) xs ys ↔ M.eval d xs ys ∧ M.eval e xs ys := by
-  simp only [Diagram.conj, eval, (isFun_copies n).2, eval_merges]
-  constructor
-  · rintro ⟨_, -, ⟨_, -, ⟨-, rfl⟩, hd, he⟩, -, rfl⟩
-    rw [List.take_left' hx, List.take_left' hy] at hd
-    rw [List.drop_left' hx, List.drop_left' hy] at he
-    exact ⟨hd, he⟩
-  · rintro ⟨hd, he⟩
-    exact ⟨ys ++ ys, by simp [hy], ⟨xs ++ xs, by simp [hx], ⟨hx, rfl⟩,
-      by rwa [List.take_left' hx, List.take_left' hy],
-      by rwa [List.drop_left' hx, List.drop_left' hy]⟩, hy, rfl⟩
-
 theorem Eqv.conj {n m} {a a' b b' : Diagram S n m} (ha : a ≋ a') (hb : b ≋ b') :
     Diagram.conj a b ≋ Diagram.conj a' b' :=
   ⟨Derives.conj ha.1 hb.1, Derives.conj ha.2 hb.2⟩

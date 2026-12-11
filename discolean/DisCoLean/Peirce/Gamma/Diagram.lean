@@ -144,17 +144,6 @@ theorem neg_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) :
     (d.cast h h').neg = d.neg.cast h h' := by
   subst h; subst h'; rfl
 
-/-- The identity of `n` wires. -/
-abbrev ids (n : ℕ) : Diagram S n n := ofBeta (.ids .white n)
-
-/-- The true predicate of `n` wires, their discards. -/
-abbrev top (n : ℕ) : Diagram S n 0 := ofBeta (.discards .white n)
-
-/-- The conjunction of two relations, `d & e`: copy, both, merge. -/
-def conj {n m} (d e : Diagram S n m) : Diagram S n m :=
-  .comp .white (.comp .white (.ofBeta (.copies .white n)) (.tensor .white d e))
-    (.ofBeta (.merges .white m))
-
 end Diagram
 
 end DisCoLean.Peirce.Gamma

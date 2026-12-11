@@ -106,22 +106,6 @@ theorem eval_cast {n m n' m'} (h : n = n') (h' : m = m') (d : Diagram S n m) (w 
     (xs ys : List K.D) : K.eval (d.cast h h') w xs ys = K.eval d w xs ys := by
   subst h; subst h'; rfl
 
-/-- A conjunction reads as both relations. -/
-theorem eval_conj {n m} (d e : Diagram S n m) (w : K.W)
-    (xs ys : List K.D) (hx : xs.length = n) (hy : ys.length = m) :
-    K.eval (d.conj e) w xs ys ↔ K.eval d w xs ys ∧ K.eval e w xs ys := by
-  simp only [Diagram.conj, Kripke.eval, Kripke.eval_ofBeta, (Beta.Model.isFun_copies n).2,
-    Beta.Model.eval_merges]
-  constructor
-  · rintro ⟨_, -, ⟨_, -, ⟨-, rfl⟩, hd, he⟩, -, rfl⟩
-    rw [List.take_left' hx, List.take_left' hy] at hd
-    rw [List.drop_left' hx, List.drop_left' hy] at he
-    exact ⟨hd, he⟩
-  · rintro ⟨hd, he⟩
-    exact ⟨ys ++ ys, by simp [hy], ⟨xs ++ xs, by simp [hx], ⟨hx, rfl⟩,
-      by rwa [List.take_left' hx, List.take_left' hy],
-      by rwa [List.drop_left' hx, List.drop_left' hy]⟩, hy, rfl⟩
-
 end Kripke
 
 /-- Semantic inclusion: at every world of every Kripke model, the first

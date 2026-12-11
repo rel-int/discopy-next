@@ -274,6 +274,21 @@ theorem eval_caps (n : ℕ) (xs ys : List M.X) :
   · rintro ⟨zs, hz, ⟨-, rfl⟩, -, rfl⟩; exact ⟨rfl, zs, hz, rfl⟩
   · rintro ⟨rfl, zs, hz, rfl⟩; exact ⟨zs, hz, ⟨hz, rfl⟩, hz, rfl⟩
 
+/-- A conjunction reads as both relations. -/
+theorem eval_conj {n m} (d e : Diagram S n m) (xs ys : List M.X)
+    (hx : xs.length = n) (hy : ys.length = m) :
+    M.eval (Diagram.conj d e) xs ys ↔ M.eval d xs ys ∧ M.eval e xs ys := by
+  simp only [Diagram.conj, eval, (isFun_copies n).2, eval_merges]
+  constructor
+  · rintro ⟨_, -, ⟨_, -, ⟨-, rfl⟩, hd, he⟩, -, rfl⟩
+    rw [List.take_left' hx, List.take_left' hy] at hd
+    rw [List.drop_left' hx, List.drop_left' hy] at he
+    exact ⟨hd, he⟩
+  · rintro ⟨hd, he⟩
+    exact ⟨ys ++ ys, by simp [hy], ⟨xs ++ xs, by simp [hx], ⟨hx, rfl⟩,
+      by rwa [List.take_left' hx, List.take_left' hy],
+      by rwa [List.drop_left' hx, List.drop_left' hy]⟩, hy, rfl⟩
+
 end Model
 
 end DisCoLean.Peirce.Beta
