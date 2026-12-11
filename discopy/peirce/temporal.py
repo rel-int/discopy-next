@@ -155,8 +155,10 @@ def lasso(prefix: int, cycle: int) -> list[list[bool]]:
     >>> numpy.array(lasso(1, 2)).astype(int).tolist()
     [[0, 1, 0], [0, 0, 1], [0, 1, 0]]
     """
-    if cycle < 1:
-        raise ValueError(f"A lasso has a cycle of time points, got {cycle}.")
+    if prefix < 0 or cycle < 1:
+        raise ValueError(
+            "A lasso has a prefix of time points and a cycle of at least "
+            f"one, got {prefix} and {cycle}.")
     size = prefix + cycle
     return [[v == (t + 1 if t + 1 < size else prefix) for v in range(size)]
             for t in range(size)]

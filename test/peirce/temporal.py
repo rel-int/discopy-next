@@ -35,8 +35,9 @@ def test_next_after_the_cycle_comes_back():
     p = Box("p", Ty(), Ty())
     M = Model(ob={"T": 3}, ar={"p": [0, 1, 0], "Next": lasso(2, 1)})
     assert M(Next(p)).array.astype(int).tolist() == [1, 0, 0]
-    with raises(ValueError):
-        lasso(1, 0)
+    for prefix, cycle in ((1, 0), (-1, 2)):
+        with raises(ValueError):
+            lasso(prefix, cycle)
 
 
 def test_laws_need_a_functional_successor():
