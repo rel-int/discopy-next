@@ -8,7 +8,7 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [ ] the copies, discards and swaps of `n` wires are maps, by induction on their definitions
+- [WIP] @T-19385355-2026-12-11 00:39 the copies, discards and swaps of `n` wires are maps, by induction on their definitions
 - [ ] maps are homomorphisms of comonoids (Proposition 4.4 of arXiv:2505.05306), left adjoints, ordered discretely, and their mirror images go through a cut (Proposition 6.5.(2))
 - [ ] the greatest relation, and the conjunction is above every lower bound
 - [ ] the counit law of `n` wires by induction from one wire (Appendix D.2), to measure the route
