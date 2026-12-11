@@ -344,7 +344,7 @@ class Layer[category](cat.Box, TestableGeneric):
         """
         The animation of a layer of substitutions, see
         :attr:`is_substitution`, as a function from time, from ``0`` to
-        ``1``, to manim mobjects, which needs manim: a dotted outline
+        ``1``, to manim mobjects, which needs manim: a dashed outline
         appears around the domain of each step, which turns into its
         codomain by manim's interpolation, as a ``Transform`` does, while
         each node of the context moves in a straight line from where it is
