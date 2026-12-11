@@ -201,7 +201,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
