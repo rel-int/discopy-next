@@ -122,7 +122,7 @@ Rules out: a functor that composes the images of two boxes in the wrong order. -
 theorem lift {Ob' Ar' : Type} [ExtrinsicCategory Ob' Ar'] (F : Functor S Ar') :
     ∃ G : ExtrinsicFunctor (Free S) Ar', G.obj = F.ob ∧
       ∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val :=
-  ⟨F.toExtrinsicFunctor, rfl, fun b => congrArg Subtype.val (Functor.apply_box b (.box b))⟩
+  ⟨F.toExtrinsicFunctor, rfl, fun b => congrArg Subtype.val (Functor.map_box b)⟩
 
 /-- **Coherence of `discopy.cat`**: evaluating a term as an arrow is an
 equivalence of categories, from the free category to arrows compared on the

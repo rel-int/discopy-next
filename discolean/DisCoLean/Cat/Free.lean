@@ -115,6 +115,20 @@ namespace Free
     @[simp] theorem comp_val (f : Hom S A B) (g : Hom S B C) :
         (f.comp g).val = Free.comp f.val g.val := rfl
 
+    /-- **Induction on a typed term**, a case for each rule of `abc.Category`:
+    the induction on its typing, with the typing bundled in the term. -/
+    @[elab_as_elim]
+    theorem induction {motive : ∀ {A B : S.Ob}, Hom S A B → Prop}
+        (id : ∀ A : S.Ob, motive (Hom.id A)) (box : ∀ b : S.Box, motive (Hom.box b))
+        (comp : ∀ {A B C : S.Ob} (f : Hom S A B) (g : Hom S B C),
+          motive f → motive g → motive (f.comp g))
+        {A B : S.Ob} (t : Hom S A B) : motive t := by
+      obtain ⟨t, ht⟩ := t
+      induction ht with
+      | id A => exact id A
+      | box b => exact box b
+      | comp hf hg ihf ihg => exact comp ⟨_, hf⟩ ⟨_, hg⟩ ihf ihg
+
   end Hom
 
   /-- A constructor for each axiom of `abc.Category`, one for the congruence

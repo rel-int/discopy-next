@@ -313,7 +313,8 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
       ∀ {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D),
         (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
           (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
-  ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl, fun b => Functor.apply_box b (.box b),
+  ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl,
+    fun b => congrArg Subtype.val (Functor.map_box b),
     fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
 /-- The interchange law, as `monoidal.InterchangeEquation` states it on two

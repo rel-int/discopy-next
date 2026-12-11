@@ -53,6 +53,10 @@ independent of DisCoPy, written for Mathlib and proved with no `sorry`:
   for `Cat.Arrow.Rel`, `Cat.Free.Rel` and `Monoidal.Free.Rel`: related arrows
   have the same types (`Rel.typing_iff`), so every case is stated on `Hom`s
   and a proof by induction carries no typing;
+- `Free.Hom.induction` is the induction on a typed term, a case for each rule,
+  and `Functor.map` is `Functor.__call__` on a typed term, with `map_id`,
+  `map_box`, `map_comp` and `map_tensor`: the recursion `Functor.apply` on raw
+  terms is stated nowhere else;
 - `Extrinsic.Cat Ar` is the `Category` of Mathlib that the raw arrows present,
   a `MonoidalCategory` when they tensor: the one place a quotient appears;
 - an `ExtrinsicFunctor` presents a functor, and one with an `Inverse` up to
@@ -326,7 +330,7 @@ eight levels above it at once, each a one-line `coherence` in its
 | `Formal.lift` | a typed term is a formal morphism | `Functor.__call__` into `On.Strict` |
 | `Formal.lift_congr` | related terms have the same lift | `Functor.map_congr`, each axiom a law of `On.Strict` |
 | `Formal.exists_lift` | every formal morphism is a lift up to `can` | induction on the morphism |
-| `Functor.formal_map_lift` | `On.project` on a lift is `Functor.__call__` | induction on the typing |
+| `Functor.formal_map_lift` | `On.project` on a lift is `Functor.__call__` | induction on the typed term |
 | `Formal.strictification` | `ofFree : Cat (Free S) ⥤ Formal S` is an equivalence | full and essentially surjective by `exists_lift`, faithful since `Monoidal.free` is |
 | `Formal.coherence` | `eval` is an equivalence | `ofFree ⋙ eval ≅ Monoidal.eval`, two out of three |
 

@@ -71,24 +71,22 @@ namespace Arrow
 
 end Arrow
 
-/-- A term is related to the reading of its evaluation, by induction on its
-typing. -/
-theorem quote_eval {t : Free S} {A B : S.Ob} (h : t.Typing A B) :
-    Free.Rel ((eval S).map ⟨t, h⟩).val.quote t := by
-  induction h with
-  | id X =>
-    rw [show (eval S).map ⟨.id X, .id X⟩ = ExtrinsicCategory.id X from
-      Functor.apply_id X (.id X)]
+/-- A term is related to the reading of its evaluation, by induction on the
+typed term. -/
+theorem quote_eval {A B : S.Ob} (t : Free.Hom S A B) :
+    Free.Rel ((eval S).map t).val.quote t.val := by
+  induction t using Free.Hom.induction with
+  | id A =>
+    rw [show (eval S).map (Free.Hom.id A) = ExtrinsicCategory.id A from Functor.map_id A]
     exact .refl _
   | box b =>
-    rw [show (eval S).map ⟨.box b, .box b⟩ = box b from Functor.apply_box b (.box b)]
+    rw [show (eval S).map (Free.Hom.box b) = box b from Functor.map_box b]
     exact .comp_id (.box b)
-  | @comp f g A B C hf hg ihf ihg =>
-    rw [show (eval S).map ⟨.comp f g, .comp hf hg⟩ =
-      ExtrinsicCategory.comp ((eval S).map ⟨f, hf⟩) ((eval S).map ⟨g, hg⟩)
-      from Functor.apply_comp hf hg (.comp hf hg)]
-    have hf' := ((eval S).map ⟨f, hf⟩).property
-    have hg' := ((eval S).map ⟨g, hg⟩).property
+  | comp f g ihf ihg =>
+    rw [show (eval S).map (f.comp g) = ExtrinsicCategory.comp ((eval S).map f) ((eval S).map g)
+      from Functor.map_comp f g]
+    have hf' := ((eval S).map f).property
+    have hg' := ((eval S).map g).property
     exact .trans (Arrow.quote_comp hf' hg' (hf'.cod_eq.trans hg'.dom_eq.symm))
       (.comp_congr ihf ihg)
 
@@ -96,14 +94,13 @@ theorem quote_eval {t : Free S} {A B : S.Ob} (h : t.Typing A B) :
 theorem eval_quote {f : Arrow S.Box} {A B : S.Ob} (h : f.Typing A B) :
     ((eval S).map ⟨f.quote, h.quote⟩).val = f := by
   induction h with
-  | id X => exact congrArg Subtype.val (Functor.apply_id X (.id X))
+  | id X => exact congrArg Subtype.val (Functor.map_id (F := Functor.mk _root_.id box) X)
   | @cons b bs X Y Z hb hbs ih =>
     have hX : S.dom b = X := hb.1
     have hY : S.cod b = Y := hb.2
     subst hX hY
-    have e := Functor.apply_comp (F := Functor.mk _root_.id box) (Free.Typing.box b) hbs.quote
-      (Free.Typing.comp (.box b) hbs.quote)
-    rw [Functor.apply_box] at e
+    have e := Functor.map_comp (F := Functor.mk _root_.id box) (Free.Hom.box b) ⟨_, hbs.quote⟩
+    rw [Functor.map_box] at e
     refine (congrArg Subtype.val e).trans ?_
     show Arrow.mk ([b] ++ ((eval S).map ⟨Arrow.quote ⟨bs, S.cod b, Z⟩, hbs.quote⟩).val.inside)
       (S.dom b) ((eval S).map ⟨Arrow.quote ⟨bs, S.cod b, Z⟩, hbs.quote⟩).val.cod = _
@@ -114,7 +111,7 @@ theorem eval_quote {f : Arrow S.Box} {A B : S.Ob} (h : f.Typing A B) :
 def coherence (S : Signature) : (eval S).Inverse where
   quote f := ⟨f.val.quote, f.property.quote⟩
   quote_congr h := Free.Rel.of_eq (congrArg Arrow.quote (Arrow.Rel.eq h))
-  quote_map f := quote_eval f.property
+  quote_map f := quote_eval f
   map_quote g := Arrow.Rel.of_eq (eval_quote g.property)
   obj_surjective A := ⟨A, rfl⟩
 

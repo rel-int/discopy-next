@@ -118,40 +118,35 @@ namespace Formal
 
   /-- The formal morphism of a typed term, between the formal objects of its
   types: `Functor.__call__` inserts a `can` around each tensor. -/
-  def lift (t : Free S) {A B : Ty S} (h : t.Typing A B) : (⟨ty A⟩ : On (V S)) ⟶ ⟨ty B⟩ :=
-    On.Strict.homOf ((liftFunctor S).apply t h)
+  def lift {A B : Ty S} (t : Free.Hom S A B) : (⟨ty A⟩ : On (V S)) ⟶ ⟨ty B⟩ :=
+    On.Strict.homOf ((liftFunctor S).map t)
 
   section lift
 
-    variable {f g : Free S} {A B C D A' B' : Ty S}
+    variable {A B C D A' B' : Ty S}
 
-    theorem lift_id (A : Ty S) (h : (Free.id A).Typing A A) : lift (.id A) h = 𝟙 _ :=
-      (congrArg On.Strict.homOf (Subtype.ext (Functor.apply_id A h))).trans
-        (On.Strict.homOf_homMk _)
+    theorem lift_id (A : Ty S) : lift (Free.Hom.id A) = 𝟙 _ :=
+      (congrArg On.Strict.homOf (Functor.map_id A)).trans (On.Strict.homOf_homMk _)
 
-    theorem lift_box (b : S.Box) (h : (Free.box b).Typing (S.dom b) (S.cod b)) :
-        lift (.box b) h = On.of (.box b) :=
-      (congrArg On.Strict.homOf (Subtype.ext (Functor.apply_box b h))).trans
-        (On.Strict.homOf_homMk _)
+    theorem lift_box (b : S.Box) : lift (Free.Hom.box b) = On.of (.box b) :=
+      (congrArg On.Strict.homOf (Functor.map_box b)).trans (On.Strict.homOf_homMk _)
 
-    theorem lift_comp (hf : f.Typing A B) (hg : g.Typing B C) (h : (f.comp g).Typing A C) :
-        lift (.comp f g) h = lift f hf ≫ lift g hg :=
-      (congrArg On.Strict.homOf (Functor.apply_comp hf hg h)).trans (On.Strict.homOf_homMk _)
+    theorem lift_comp (f : Free.Hom S A B) (g : Free.Hom S B C) :
+        lift (f.comp g) = lift f ≫ lift g :=
+      (congrArg On.Strict.homOf (Functor.map_comp f g)).trans (On.Strict.homOf_homMk _)
 
-    theorem lift_tensor (hf : f.Typing A B) (hg : g.Typing C D)
-        (h : (f.tensor g).Typing (A * C) (B * D)) :
-        lift (.tensor f g) h =
+    theorem lift_tensor (f : Free.Hom S A B) (g : Free.Hom S C D) :
+        lift (f.tensor g) =
           can (X := ⟨ty (A * C)⟩) (Y := (⟨ty A⟩ : On (V S)) ⊗ ⟨ty C⟩) (by simp) ≫
-          (lift f hf ⊗ₘ lift g hg) ≫
+          (lift f ⊗ₘ lift g) ≫
             can (X := (⟨ty B⟩ : On (V S)) ⊗ ⟨ty D⟩) (Y := ⟨ty (B * D)⟩) (by simp) :=
-      (congrArg On.Strict.homOf (Subtype.ext (Functor.apply_tensor hf hg h))).trans
-        (On.Strict.homOf_homMk _)
+      (congrArg On.Strict.homOf (Functor.map_tensor f g)).trans (On.Strict.homOf_homMk _)
 
     /-- Retyping a term conjugates its lift by `can`. -/
-    theorem lift_cast (h : f.Typing A B) (hA : A = A') (hB : B = B') :
-        lift f (h.cast hA hB) = can (by rw [hA]) ≫ lift f h ≫ can (by rw [hB]) := by
+    theorem lift_cast (f : Free.Hom S A B) (hA : A = A') (hB : B = B') :
+        lift (f.cast hA hB) = can (by rw [hA]) ≫ lift f ≫ can (by rw [hB]) := by
       subst hA hB
-      simp
+      simp [lift, Free.Hom.cast]
 
   end lift
 
@@ -161,7 +156,7 @@ namespace Formal
   sides. -/
   inductive Ax (S : Signature) [Free.Axioms S] : HomRel (On (V S))
     | mk {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) :
-        Ax S (lift t.val t.property) (lift u.val u.property)
+        Ax S (lift t) (lift u)
 
   /-- The relation of a level on formal morphisms: its axioms, in any
   context. -/
@@ -178,18 +173,18 @@ namespace Formal
       fun b => On.Strict.homMk (On.of (.box b))
 
   /-- The image of a term does not depend on the relation, by induction on
-  the term. -/
-  theorem liftFunctorQuotient_apply (t : Free S) {A B : Ty S} (ht : t.Typing A B) :
-      @Functor.apply S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) t A B ht =
-        (liftFunctor S).apply t ht := by
-    induction t generalizing A B with
-    | id X => rfl
+  the typed term. -/
+  theorem liftFunctorQuotient_map {A B : Ty S} (t : Free.Hom S A B) :
+      @Functor.map S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) A B t =
+        (liftFunctor S).map t := by
+    induction t using Free.Hom.induction with
+    | id A => rfl
     | box b => rfl
     | comp f g ihf ihg =>
-      simp only [Functor.apply, ihf, ihg]
+      rw [@Functor.map_comp S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_comp]
       rfl
     | tensor f g ihf ihg =>
-      simp only [Functor.apply, ihf, ihg]
+      rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_tensor]
       rfl
 
   /-- The functor respects the axioms of the level, which are relations of
@@ -197,20 +192,17 @@ namespace Formal
   theorem liftFunctorQuotient_sound :
       @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) _ :=
     fun {A B t u} h => by
-      unfold Functor.map
-      rw [liftFunctorQuotient_apply, liftFunctorQuotient_apply]
+      rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
       exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
   /-- Related terms have the same lift in the free category of the level:
   `Functor.map_congr`, into the strictification up to the axioms. -/
-  theorem lift_congr {t u : Free S} (h : Free.Rel t u) {A B : Ty S} (ht : t.Typing A B)
-      (hu : u.Typing A B) :
-      (CategoryTheory.Quotient.functor (rel S)).map (lift t ht) =
-        (CategoryTheory.Quotient.functor (rel S)).map (lift u hu) := by
+  theorem lift_congr {A B : Ty S} {t u : Free.Hom S A B} (h : t ≈ u) :
+      (CategoryTheory.Quotient.functor (rel S)).map (lift t) =
+        (CategoryTheory.Quotient.functor (rel S)).map (lift u) := by
     have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S)
-      A B _ liftFunctorQuotient_sound ⟨t, ht⟩ ⟨u, hu⟩ h
-    unfold Functor.map at e
-    rw [liftFunctorQuotient_apply, liftFunctorQuotient_apply] at e
+      A B _ liftFunctorQuotient_sound t u h
+    rw [liftFunctorQuotient_map, liftFunctorQuotient_map] at e
     exact On.Strict.toQuotient_eq_iff.1 e
 
 end Formal
@@ -241,16 +233,14 @@ namespace Formal
   def ofFree (S : Signature) [Free.Axioms S] : Cat (Free S) ⥤ Formal S where
     obj A := ⟨⟨ty A.as⟩⟩
     map {A B} := _root_.Quotient.lift
-      (fun f : Hom (Free S) A.as B.as => (of S).map (lift f.val f.property))
-      fun f g h => lift_congr h f.property g.property
-    map_id A := (congrArg (of S).map (lift_id A.as _)).trans ((of S).map_id _)
+      (fun f : Free.Hom S A.as B.as => (of S).map (lift f)) fun _ _ h => lift_congr h
+    map_id A := (congrArg (of S).map (lift_id A.as)).trans ((of S).map_id _)
     map_comp := by
       rintro A B C ⟨f⟩ ⟨g⟩
-      exact (congrArg (of S).map (lift_comp f.property g.property _)).trans
-        ((of S).map_comp _ _)
+      exact (congrArg (of S).map (lift_comp f g)).trans ((of S).map_comp _ _)
 
   @[simp] theorem ofFree_map_homMk {A B : Ty S} (f : Hom (Free S) A B) :
-      (ofFree S).map (Cat.homMk f) = (of S).map (lift f.val f.property) := rfl
+      (ofFree S).map (Cat.homMk f) = (of S).map (lift f) := rfl
 
 end Formal
 
@@ -300,38 +290,34 @@ namespace Functor
   variable {F} in
   /-- On the lift of a term, the functor from the free monoidal category is
   `Functor.__call__`, up to the equalities of `projectObj_ty`: by induction
-  on the typing of the term. -/
-  theorem formal_map_lift {t : Free S} {A B : Ty S} (ht : t.Typing A B) :
-      F.formal.map (lift t ht) ≍ Cat.homMk (F.apply t ht) := by
-    induction ht with
+  on the typed term. -/
+  theorem formal_map_lift {A B : Ty S} (t : Free.Hom S A B) :
+      F.formal.map (lift t) ≍ Cat.homMk (F.map t) := by
+    induction t using Free.Hom.induction with
     | id X =>
-      rw [Formal.lift_id, CategoryTheory.Functor.map_id,
-        show F.apply (.id X) (.id X) = ExtrinsicCategory.id (F.ob X) from
-          Subtype.ext (apply_id X _)]
+      rw [Formal.lift_id, CategoryTheory.Functor.map_id, map_id]
       exact congr_arg_heq (fun X : Cat Ar' => 𝟙 X) (F.projectObj_ty X)
     | box b =>
-      rw [Formal.lift_box, show F.apply (.box b) (.box b) = F.ar b from
-        Subtype.ext (apply_box b _)]
+      rw [Formal.lift_box, map_box]
       exact (CategoryTheory.conj_eqToHom_iff_heq _ _ (F.projectObj_ty _) (F.projectObj_ty _)).1 rfl
-    | @comp f g A B C hf hg ihf ihg =>
-      rw [Formal.lift_comp hf hg, CategoryTheory.Functor.map_comp, apply_comp hf hg]
+    | @comp A B C f g ihf ihg =>
+      rw [Formal.lift_comp, CategoryTheory.Functor.map_comp, map_comp]
       exact CategoryTheory.heq_comp (F.projectObj_ty A) (F.projectObj_ty B) (F.projectObj_ty C)
         ihf ihg
-    | @tensor f g A B C D hf hg ihf ihg =>
+    | @tensor A B C D f g ihf ihg =>
       obtain ⟨e, he⟩ : ∃ e, F.formal.map (can (X := ⟨ty (A * C)⟩)
           (Y := (⟨ty A⟩ : On (V S)) ⊗ ⟨ty C⟩) (by simp)) = eqToHom e :=
         On.project_map_can F.wire F.gen (by simp)
       obtain ⟨e', he'⟩ : ∃ e, F.formal.map (can (X := (⟨ty B⟩ : On (V S)) ⊗ ⟨ty D⟩)
           (Y := ⟨ty (B * D)⟩) (by simp)) = eqToHom e :=
         On.project_map_can F.wire F.gen (by simp)
-      rw [Formal.lift_tensor hf hg, CategoryTheory.Functor.map_comp,
-        CategoryTheory.Functor.map_comp, apply_tensor' hf hg, he, he']
+      rw [Formal.lift_tensor, CategoryTheory.Functor.map_comp,
+        CategoryTheory.Functor.map_comp, map_tensor, he, he']
       refine HEq.trans ?_ (Cat.homMk_cast_heq _ _ _).symm
       refine (CategoryTheory.eqToHom_comp_heq_iff _ _ e).2 ?_
       refine (CategoryTheory.comp_eqToHom_heq_iff _ _ e').2 ?_
-      rw [show F.formal.map (lift f hf ⊗ₘ lift g hg) =
-          F.formal.map (lift f hf) ⊗ₘ F.formal.map (lift g hg) from
-        On.project_map_tensorHom _ _ _ _, ← Cat.tensorHom_homMk]
+      rw [show F.formal.map (lift f ⊗ₘ lift g) = F.formal.map (lift f) ⊗ₘ F.formal.map (lift g)
+        from On.project_map_tensorHom _ _ _ _, ← Cat.tensorHom_homMk]
       exact CategoryTheory.MonoidalCategory.heq_tensorHom (F.projectObj_ty A) (F.projectObj_ty C)
         (F.projectObj_ty B) (F.projectObj_ty D) ihf ihg
 
@@ -345,8 +331,7 @@ namespace Functor
     induction h with
     | of h =>
       obtain @⟨_, _, t, u, h⟩ := h
-      refine eq_of_heq ((formal_map_lift t.property).trans
-        (HEq.trans ?_ (formal_map_lift u.property).symm))
+      refine eq_of_heq ((formal_map_lift t).trans (HEq.trans ?_ (formal_map_lift u).symm))
       exact heq_of_eq (Cat.homMk_eq_iff.2 (hF h))
     | whiskerLeft X _ ih =>
       exact (On.project_map_whiskerLeft _ _ X _).trans
@@ -368,7 +353,7 @@ namespace Functor
     CategoryTheory.NatIso.ofComponents (fun A => eqToIso (F.projectObj_ty A.as)) (by
       rintro ⟨A⟩ ⟨B⟩ ⟨f⟩
       exact CategoryTheory.comp_eqToHom_of_heq (F.projectObj_ty A) (F.projectObj_ty B)
-        (formal_map_lift f.property))
+        (formal_map_lift f))
 
 end Functor
 
@@ -380,39 +365,36 @@ namespace Formal
 
   /-- A morphism of structure is the lift of an identity, up to `can`. -/
   theorem exists_lift_can {X Y : On (V S)} (h : word X.as = word Y.as) :
-      ∃ (t : Free S) (ht : t.Typing (word X.as) (word Y.as)),
-        can h = can (by simp) ≫ lift t ht ≫ can (by simp) :=
-    ⟨.id _, (Free.Typing.id _).cast rfl h, by
-      rw [lift_cast (Free.Typing.id _) rfl h, lift_id]; simp⟩
+      ∃ t : Free.Hom S (word X.as) (word Y.as), can h = can (by simp) ≫ lift t ≫ can (by simp) :=
+    ⟨(Free.Hom.id _).cast rfl h, by rw [lift_cast, lift_id]; simp⟩
 
   /-- The identity of a formal object is the lift of that of its word, up to
   `can`. -/
   theorem lift_id_conj (X : On (V S)) :
-      𝟙 X = can (by simp) ≫ lift (.id (word X.as)) (.id _) ≫ can (by simp) := by
+      𝟙 X = can (by simp) ≫ lift (Free.Hom.id (word X.as)) ≫ can (by simp) := by
     rw [lift_id]
     simp
 
   /-- The tensor of two lifts, up to `can`, is the lift of the tensor. -/
-  theorem conj_lift_tensorHom {W X Y Z : On (V S)} {t u : Free S}
-      (ht : t.Typing (word W.as) (word Y.as)) (hu : u.Typing (word X.as) (word Z.as)) :
-      (can (by simp) ≫ lift t ht ≫ can (by simp)) ⊗ₘ (can (by simp) ≫ lift u hu ≫ can (by simp)) =
+  theorem conj_lift_tensorHom {W X Y Z : On (V S)} (t : Free.Hom S (word W.as) (word Y.as))
+      (u : Free.Hom S (word X.as) (word Z.as)) :
+      (can (by simp) ≫ lift t ≫ can (by simp)) ⊗ₘ (can (by simp) ≫ lift u ≫ can (by simp)) =
         can (X := W ⊗ X) (Y := ⟨ty (word W.as * word X.as)⟩) (by simp) ≫
-          lift (.tensor t u) (.tensor ht hu) ≫
+          lift (t.tensor u) ≫
             can (X := ⟨ty (word Y.as * word Z.as)⟩) (Y := Y ⊗ Z) (by simp) := by
-    rw [lift_tensor ht hu, On.conj_tensorHom_conj]
+    rw [lift_tensor, On.conj_tensorHom_conj]
     exact (On.conj_can_conj_can _ _ _ _ _).symm
 
-  /-- Every formal morphism is the lift of a term, up to `can`: by induction
-  on the morphism. -/
+  /-- Every formal morphism is the lift of a typed term, up to `can`: by
+  induction on the morphism. -/
   theorem exists_lift {X Y : On (V S)} (g : X ⟶ Y) :
-      ∃ (t : Free S) (ht : t.Typing (word X.as) (word Y.as)),
-        g = can (by simp) ≫ lift t ht ≫ can (by simp) := by
+      ∃ t : Free.Hom S (word X.as) (word Y.as), g = can (by simp) ≫ lift t ≫ can (by simp) := by
     induction g using On.Hom.inductionOn with
     | of f =>
       obtain ⟨b⟩ := f
-      exact ⟨.box b, (Free.Typing.box b).cast (word_ty _).symm (word_ty _).symm, by
-        rw [lift_cast (Free.Typing.box b) (word_ty _).symm (word_ty _).symm, lift_box]; simp⟩
-    | id X => exact ⟨.id _, .id _, by rw [lift_id]; simp⟩
+      exact ⟨(Free.Hom.box b).cast (word_ty _).symm (word_ty _).symm, by
+        rw [lift_cast, lift_box]; simp⟩
+    | id X => exact ⟨Free.Hom.id _, by rw [lift_id]; simp⟩
     | α_hom X Y Z => rw [On.associator_hom_eq_can]; exact exists_lift_can _
     | α_inv X Y Z => rw [On.associator_inv_eq_can]; exact exists_lift_can _
     | l_hom X => rw [On.leftUnitor_hom_eq_can]; exact exists_lift_can _
@@ -420,19 +402,19 @@ namespace Formal
     | ρ_hom X => rw [On.rightUnitor_hom_eq_can]; exact exists_lift_can _
     | ρ_inv X => rw [On.rightUnitor_inv_eq_can]; exact exists_lift_can _
     | comp f g ihf ihg =>
-      obtain ⟨t, ht, rfl⟩ := ihf
-      obtain ⟨u, hu, rfl⟩ := ihg
-      exact ⟨.comp t u, .comp ht hu, by rw [lift_comp ht hu]; simp⟩
+      obtain ⟨t, rfl⟩ := ihf
+      obtain ⟨u, rfl⟩ := ihg
+      exact ⟨t.comp u, by rw [lift_comp]; simp⟩
     | whiskerLeft X f ih =>
-      obtain ⟨t, ht, rfl⟩ := ih
-      refine ⟨.tensor (.id _) t, .tensor (.id (word X.as)) ht, ?_⟩
+      obtain ⟨t, rfl⟩ := ih
+      refine ⟨(Free.Hom.id (word X.as)).tensor t, ?_⟩
       rw [← CategoryTheory.MonoidalCategory.id_tensorHom]
-      exact (congrArg (· ⊗ₘ _) (lift_id_conj X)).trans (conj_lift_tensorHom (.id _) ht)
+      exact (congrArg (· ⊗ₘ _) (lift_id_conj X)).trans (conj_lift_tensorHom (Free.Hom.id _) t)
     | whiskerRight f Z ih =>
-      obtain ⟨t, ht, rfl⟩ := ih
-      refine ⟨.tensor t (.id _), .tensor ht (.id (word Z.as)), ?_⟩
+      obtain ⟨t, rfl⟩ := ih
+      refine ⟨t.tensor (Free.Hom.id (word Z.as)), ?_⟩
       rw [← CategoryTheory.MonoidalCategory.tensorHom_id]
-      exact (congrArg (_ ⊗ₘ ·) (lift_id_conj Z)).trans (conj_lift_tensorHom ht (.id _))
+      exact (congrArg (_ ⊗ₘ ·) (lift_id_conj Z)).trans (conj_lift_tensorHom t (Free.Hom.id _))
 
   variable [Free.Axioms S]
 
@@ -447,9 +429,8 @@ namespace Formal
     map_surjective := by
       rintro ⟨A⟩ ⟨B⟩ x
       obtain ⟨g, rfl⟩ := (of S).map_surjective x
-      obtain ⟨t, ht, rfl⟩ := exists_lift g
-      exact ⟨Cat.homMk ⟨t, ht.cast (word_ty A) (word_ty B)⟩, by
-        rw [ofFree_map_homMk, lift_cast ht (word_ty A) (word_ty B)]⟩
+      obtain ⟨t, rfl⟩ := exists_lift g
+      exact ⟨Cat.homMk (t.cast (word_ty A) (word_ty B)), by rw [ofFree_map_homMk, lift_cast]⟩
 
   variable [DecidableEq S.Ob]
 

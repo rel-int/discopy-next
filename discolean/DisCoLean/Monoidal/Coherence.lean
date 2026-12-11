@@ -39,28 +39,23 @@ section coherence
     Functor.mk (MonoidHom.id _) box
 
   /-- `Functor.__call__` of the identity on boxes is `Free.toDiagram`, by
-  induction on the typing of the term. -/
-  theorem Free.apply_evalFunctor {t : Free S} {A B : Ty S} (h : t.Typing A B) :
-      ((evalFunctor S).apply t h).val = t.toDiagram := by
-    induction h with
-    | id X => exact Functor.apply_id X _
-    | box b => exact Functor.apply_box b _
-    | @comp f g A B C hf hg ihf ihg =>
-      rw [Functor.apply_comp hf hg]
-      show Cat.Arrow.mk (((evalFunctor S).apply f hf).val.inside ++
-        ((evalFunctor S).apply g hg).val.inside) ((evalFunctor S).apply f hf).val.dom
-        ((evalFunctor S).apply g hg).val.cod = _
-      rw [ihf, ihg]
-      rfl
-    | @tensor f g A B C D hf hg ihf ihg =>
-      refine (Functor.apply_tensor hf hg _).trans ?_
-      show Diagram.tensor ((evalFunctor S).apply f hf).val ((evalFunctor S).apply g hg).val = _
-      rw [ihf, ihg]
-      rfl
-
+  induction on the typed term. -/
   theorem Free.map_evalFunctor {A B : Ty S} (t : Free.Hom S A B) :
-      ((evalFunctor S).map t).val = t.val.toDiagram :=
-    Free.apply_evalFunctor t.property
+      ((evalFunctor S).map t).val = t.val.toDiagram := by
+    induction t using Free.Hom.induction with
+    | id A => exact congrArg Subtype.val (Functor.map_id A)
+    | box b => exact congrArg Subtype.val (Functor.map_box b)
+    | comp f g ihf ihg =>
+      rw [Functor.map_comp]
+      show Cat.Arrow.mk (((evalFunctor S).map f).val.inside ++ ((evalFunctor S).map g).val.inside)
+        ((evalFunctor S).map f).val.dom ((evalFunctor S).map g).val.cod = _
+      rw [ihf, ihg]
+      rfl
+    | tensor f g ihf ihg =>
+      rw [Functor.map_tensor]
+      show Diagram.tensor ((evalFunctor S).map f).val ((evalFunctor S).map g).val = _
+      rw [ihf, ihg]
+      rfl
 
   /-! ### Reading back -/
 
@@ -545,8 +540,8 @@ section coherence
       rw [Free.map_evalFunctor]
       exact quote_eval f.property
     map_quote g := by
-      show Cat.Arrow.Rel ((evalFunctor S).apply (Diagram.quote g.val) _).val g.val
-      rw [Free.apply_evalFunctor]
+      show Cat.Arrow.Rel ((evalFunctor S).map ⟨Diagram.quote g.val, _⟩).val g.val
+      rw [Free.map_evalFunctor]
       exact eval_quote g.property
     obj_surjective A := ⟨A, rfl⟩
 

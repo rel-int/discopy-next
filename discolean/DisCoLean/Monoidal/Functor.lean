@@ -42,61 +42,41 @@ namespace Functor
         ((map_mul F.ob _ _).symm.trans (congrArg F.ob h.tensor_inv.2.2.1))
         ((map_mul F.ob _ _).symm.trans (congrArg F.ob h.tensor_inv.2.2.2))
 
-  variable {F} {f g : Free S} {A B C D X Y : Ty S}
-
-  theorem apply_id (X : Ty S) (h : (Free.id X).Typing A B) :
-      (F.apply (.id X) h).val = (ExtrinsicCategory.id (F.ob X) : Hom Ar' _ _).val := by
-    rw [apply]
-    rfl
-
-  theorem apply_box (b : S.Box) (h : (Free.box b).Typing A B) :
-      (F.apply (.box b) h).val = (F.ar b).val := by
-    rw [apply]
-    rfl
-
-  /-- The image of a composite, whatever the object the two terms meet at. -/
-  theorem apply_comp (hf : f.Typing A B) (hg : g.Typing B C) (h : (f.comp g).Typing A C) :
-      F.apply (.comp f g) h = ExtrinsicCategory.comp (F.apply f hf) (F.apply g hg) := by
-    obtain rfl := hf.cod_eq
-    rw [apply]
-
-  /-- The image of a tensor, whatever the types its terms are given. -/
-  theorem apply_tensor (hf : f.Typing A B) (hg : g.Typing C D) (h : (f.tensor g).Typing X Y) :
-      (F.apply (.tensor f g) h).val = (tensor (F.apply f hf) (F.apply g hg)).val := by
-    obtain rfl := hf.dom_eq
-    obtain rfl := hf.cod_eq
-    obtain rfl := hg.dom_eq
-    obtain rfl := hg.cod_eq
-    rw [apply]
-    rfl
-
-  /-- The image of a tensor of terms typed as the rule `mix` types them. -/
-  theorem apply_tensor' (hf : f.Typing A B) (hg : g.Typing C D) :
-      F.apply (.tensor f g) (.tensor hf hg) = (tensor (F.apply f hf) (F.apply g hg)).cast
-        (map_mul F.ob A C).symm (map_mul F.ob B D).symm :=
-    Subtype.ext (apply_tensor hf hg _)
+  variable {F} {A B C D : Ty S}
 
   variable (F) in
   /-- `Functor.__call__` on a typed term: `apply`, with the typing it takes
   bundled in the term. -/
   def map (t : Free.Hom S A B) : Hom Ar' (F.ob A) (F.ob B) := F.apply t.val t.property
 
-  @[simp] theorem map_id (A : Ty S) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) :=
-    Subtype.ext (apply_id A _)
+  @[simp] theorem map_id (A : Ty S) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) := by
+    rw [map, Free.Hom.id, apply]
+    rfl
 
-  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b :=
-    Subtype.ext (apply_box b _)
+  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b := by
+    rw [map, Free.Hom.box, apply]
+    rfl
 
   @[simp] theorem map_comp (f : Free.Hom S A B) (g : Free.Hom S B C) :
-      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) :=
-    apply_comp f.property g.property _
+      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) := by
+    obtain ⟨f, hf⟩ := f
+    obtain rfl := hf.cod_eq
+    rw [map, Free.Hom.comp, apply]
+    rfl
 
   /-- The image of a tensor is the tensor of the images, retyped along
   `map_mul`: the functor is a morphism of monoids on the types. -/
   @[simp] theorem map_tensor (f : Free.Hom S A B) (g : Free.Hom S C D) :
       F.map (f.tensor g) = (tensor (F.map f) (F.map g)).cast
-        (map_mul F.ob A C).symm (map_mul F.ob B D).symm :=
-    apply_tensor' f.property g.property
+        (map_mul F.ob A C).symm (map_mul F.ob B D).symm := by
+    obtain ⟨f, hf⟩ := f
+    obtain ⟨g, hg⟩ := g
+    obtain rfl := hf.dom_eq
+    obtain rfl := hf.cod_eq
+    obtain rfl := hg.dom_eq
+    obtain rfl := hg.cod_eq
+    rw [map, Free.Hom.tensor, apply]
+    rfl
 
   @[simp] theorem map_cast {A' B' : Ty S} (f : Free.Hom S A B) (hA : A = A') (hB : B = B') :
       F.map (f.cast hA hB) = (F.map f).cast (congrArg F.ob hA) (congrArg F.ob hB) := by

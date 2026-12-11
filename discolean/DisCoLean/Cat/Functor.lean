@@ -34,37 +34,27 @@ namespace Functor
     | .box b, _, _, h => (F.ar b).cast (congrArg F.ob h.dom_eq) (congrArg F.ob h.cod_eq)
     | .comp f g, _, _, h => ExtrinsicCategory.comp (apply f h.comp_inv.1) (apply g h.comp_inv.2)
 
-  variable {F} {f g : Free S} {A B C : S.Ob}
-
-  theorem apply_id (X : S.Ob) (h : (Free.id X).Typing X X) :
-      F.apply (.id X) h = ExtrinsicCategory.id (F.ob X) := by
-    rw [apply]
-    rfl
-
-  theorem apply_box (b : S.Box) (h : (Free.box b).Typing (S.dom b) (S.cod b)) :
-      F.apply (.box b) h = F.ar b := by
-    rw [apply]
-    rfl
-
-  /-- The image of a composite, whatever the object the two terms meet at. -/
-  theorem apply_comp (hf : f.Typing A B) (hg : g.Typing B C) (h : (f.comp g).Typing A C) :
-      F.apply (.comp f g) h = ExtrinsicCategory.comp (F.apply f hf) (F.apply g hg) := by
-    obtain rfl := hf.cod_eq
-    rw [apply]
+  variable {F} {A B C : S.Ob}
 
   variable (F) in
   /-- `Functor.__call__` on a typed term: `apply`, with the typing it takes
   bundled in the term. -/
   def map (t : Free.Hom S A B) : Hom Ar' (F.ob A) (F.ob B) := F.apply t.val t.property
 
-  @[simp] theorem map_id (A : S.Ob) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) :=
-    apply_id A _
+  @[simp] theorem map_id (A : S.Ob) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) := by
+    rw [map, Free.Hom.id, apply]
+    rfl
 
-  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b := apply_box b _
+  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b := by
+    rw [map, Free.Hom.box, apply]
+    rfl
 
   @[simp] theorem map_comp (f : Free.Hom S A B) (g : Free.Hom S B C) :
-      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) :=
-    apply_comp f.property g.property _
+      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) := by
+    obtain ⟨f, hf⟩ := f
+    obtain rfl := hf.cod_eq
+    rw [map, Free.Hom.comp, apply]
+    rfl
 
   /-- Related terms have related images: by induction on the relation between
   typed terms, each axiom closed by the law of the same name in the codomain. -/
