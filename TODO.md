@@ -10,4 +10,4 @@
 
 - [x] tabulation: a relation is recovered from its graph, so its domain is the graph with the last wires hidden
 - [x] the graph of a cut, a mirror image, a tensor and a composition, as predicates of maps
-- [WIP] @T-19385355-2026-12-11 17:21 restate in Statements/Peirce.lean, README row, changelog fragment
+- [x] restate in Statements/Peirce.lean, README row, changelog fragment
