@@ -19,8 +19,6 @@ variable {R : Type u} [CommRing R] {n m : ℕ}
 
 instance : Trans (Eqv : Diagram R n m → Diagram R n m → Prop) Eqv Eqv := ⟨Eqv.trans⟩
 
-instance : Trans (Eqv : Diagram R n m → Diagram R n m → Prop) Eqv Eqv := ⟨Eqv.trans⟩
-
 namespace Eqv
 
 /-- Whisker a diagram on the right of an equation. -/

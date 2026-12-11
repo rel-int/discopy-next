@@ -5,4 +5,6 @@ import DisCoLean.ZW.Soundness
 import DisCoLean.ZW.NormalForm
 import DisCoLean.ZW.Universality
 import DisCoLean.ZW.Calculus
+import DisCoLean.ZW.Attr
+import DisCoLean.ZW.Hom
 import DisCoLean.ZW.Rewriting
