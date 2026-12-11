@@ -8,4 +8,4 @@
 
 - [x] `converse_cup` and `converse_cap` are axioms of a box only; the law of every diagram holds in every model, `eval_converse_cup` and `eval_converse_cap`, and soundness goes through them
 - [x] the countermodel of `not_complete` stays excluded: a proposition derives its converse from the law of a box
-- [WIP] @T-19385355-2026-12-11 07:48 Statements, README row, changelog fragment and the docstring of `NPR.lean` say boxes; the law of every diagram, by induction on the diagram, is filed on #1069
+- [x] Statements, README row, changelog fragment and the docstring of `NPR.lean` say boxes; the law of every diagram, by induction on the diagram, is filed on #1069, filed as #1069
