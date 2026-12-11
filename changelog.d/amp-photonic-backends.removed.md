@@ -5,4 +5,5 @@ tensor network with the contractor of `discopy.tensor`, Quimb by default, and
 Perceval code is one module, `discopy.photonic.perceval`, holding
 `PercevalBackend`, the conversions of `utils.perceval_conversion` and
 `prob`, which replaces `path.Matrix.prob_with_perceval`, still reached by
-`Matrix.prob(with_perceval=True)` (#272).
+`Matrix.prob(with_perceval=True)`
+([next#1090](https://github.com/rel-int/discopy-next/pull/1090)).
