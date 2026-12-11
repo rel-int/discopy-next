@@ -908,11 +908,17 @@ class Slide[category](rewrite.Step):
     the permutation, the box sits where its codomain went, and the
     permutation carries the wires of its domain instead.
 
+    A box with no output, e.g. a cup, can sit anywhere under the permutation,
+    by naturality with the unit, so where it goes is the wire ``j`` of
+    ``perm.cod`` it lands before.
+
     Parameters:
         box : The box that slides.
         perm : The permutation under it.
         i : The wire of ``perm.dom`` where the codomain of ``box`` starts.
         is_dagger : Whether the box slides up instead.
+        j : The wire of ``perm.cod`` where the box lands, read from ``i``
+            unless the box has no output.
 
     Example
     -------
@@ -929,8 +935,14 @@ class Slide[category](rewrite.Step):
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
+
+    A box with no output slides down to the wire ``j`` it is given:
+
+    >>> e = Box("e", X @ X, Ty())
+    >>> print(Slide(e, Swap(Y, Z), 1, j=0).cod)
+    Permutation(Y @ X @ X @ Z, [1, 2, 3, 0]) >> e @ Z @ Y
     """
-    serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
+    serialised_attrs = ("box", "perm", "i", "*", "is_dagger", "j")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -949,32 +961,35 @@ class Slide[category](rewrite.Step):
         return (args[0] if args else kwargs["box"]).ar
 
     def __init__(self, box: monoidal.Box, perm: Permutation, i: int,
-                 is_dagger=False):
-        self.box, self.perm, self.i = box, perm, i
+                 is_dagger=False, j: int | None = None):
         n, k, xs = len(box.cod), len(box.dom), list(perm.perm)
-        j = xs.index(i) if i in xs else None
-        if not n or j is None or perm.dom[i:i + n] != box.cod\
+        if n:
+            j = xs.index(i) if i in xs else None
+        self.box, self.perm, self.i, self.j = box, perm, i, j
+        if j is None or not 0 <= i <= len(xs) - n or not 0 <= j <= len(xs) - n\
+                or perm.dom[i:i + n] != box.cod\
                 or xs[j:j + n] != list(range(i, i + n)):
             raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
                 box, perm, i))
-        blocks = [x if x <= i else x - n + 1 for x in xs[:j + 1] + xs[j + n:]]
+        ys = [x if x < i else x - n + k for x in xs[:j] + xs[j + n:]]
+        ys[j:j] = range(i, i + k)
         dom = perm.dom[:i] @ box @ perm.dom[i + n:] >> perm
         cod = box.ar.from_permutation(
-            [b + (k - 1) * (b > i) + t for b in blocks
-             for t in range(k if b == i else 1)],
-            perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
+            ys, perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
             >> perm.cod[:j] @ box @ perm.cod[j + n:]
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(
-            self, f"Slide({box}, {perm}, {i})", dom, cod, is_dagger=is_dagger)
+            self, f"Slide({box}, {perm}, {i}" + ("" if n else f", j={j}")
+            + ")", dom, cod, is_dagger=is_dagger)
 
     def __repr__(self):
         return f"symmetric.Slide({self.box!r}, {self.perm!r}, {self.i}"\
-            + (", is_dagger=True)" if self.is_dagger else ")")
+            + (", is_dagger=True" if self.is_dagger else "")\
+            + ("" if self.box.cod else f", j={self.j}") + ")"
 
     def dagger(self) -> Slide:
-        return type(self)(
-            self.box, self.perm, self.i, is_dagger=not self.is_dagger)
+        return type(self)(self.box, self.perm, self.i,
+                          is_dagger=not self.is_dagger, j=self.j)
 
     def frame(self, t: float):
         """
@@ -987,18 +1002,21 @@ class Slide[category](rewrite.Step):
         return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
 
     @classmethod
-    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+    def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:
         """
         The slide of box ``k`` of a diagram with one box in each layer
-        down through the permutation under it, whiskered by the rest.
+        down through the permutation under it, or up through the one above
+        it, whiskered by the rest. A box with no input slides up to where
+        its outputs cross the fewest wires.
 
         Parameters:
             diagram : The diagram to rewrite.
             k : The index of the box to slide.
+            down : Whether the box slides down, else up.
 
         Raises:
-            AxiomError : When the box under it is not a permutation that
-                keeps its codomain together.
+            AxiomError : When the box next to it is not a permutation that
+                keeps the wires of the box together.
 
         Example
         -------
@@ -1007,18 +1025,43 @@ class Slide[category](rewrite.Step):
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
         >>> print(Slide.at(diagram, 0))
         Slide(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> slide = Slide.at(diagram, 2, down=False)
+        >>> print(slide.cod)
+        f @ Y >> f[::-1] @ Y >> Swap(X, Y)
+        >>> assert slide.dom == diagram
         """
-        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)
+               if 0 <= j < len(diagram)) or not 0 <= k - (not down) < len(
+                   diagram) - 1:
             raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
-        box, perm = diagram.boxes[k], diagram.boxes[k + 1]
-        offset, wires = diagram.offsets[k + 1], diagram.inside[k + 1].dom
+        above = k if down else k - 1
+        perm, box = diagram.boxes[above + down], diagram.boxes[k]
+        offset, wires = diagram.offsets[above + down], diagram.inside[
+            above + down].dom if down else diagram.inside[above].dom
         if not isinstance(perm, Permutation):
             raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
                 box, perm, diagram.offsets[k] - offset))
-        step = cls(box, perm, diagram.offsets[k] - offset)
+        if down:
+            step = cls(box, perm, diagram.offsets[k] - offset)
+        else:
+            xs, j = list(perm.perm), diagram.offsets[k] - offset
+            n, a = len(box.cod), len(box.dom)
+            if not 0 <= j <= len(xs) - a:
+                raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                    box, perm, j))
+            i = xs[j] if a else min(range(len(xs) + 1), key=lambda i: sum(
+                (t < j) != (x < i) for t, x in enumerate(xs)))
+            if xs[j:j + a] != list(range(i, i + a)):
+                raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                    box, perm, j))
+            ys = [x if x < i else x - a + n for x in xs[:j] + xs[j + a:]]
+            ys[j:j] = range(i, i + n)
+            step = cls(box, box.ar.Permutation(
+                perm.dom[:i] @ box.cod @ perm.dom[i + a:], ys), i,
+                is_dagger=True, j=j)
         return step.whisker(
             left=wires[:offset], right=wires[offset + len(perm.dom):]
-        ).whisker(left=diagram[:k], right=diagram[k + 2:])
+        ).whisker(left=diagram[:above], right=diagram[above + 2:])
 
 
 class Equation(monoidal.Equation):
