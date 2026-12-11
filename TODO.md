@@ -10,10 +10,11 @@
 
 Relayed by Amp thread T-01a2655d (Puck). Pieces 1 and 2 land in this pull request; piece 3, the DisCoLean proof, gets a pull request of its own on top.
 
-- [WIP] @T-d2821982-2026-12-11 17:41 `lamping`, the interaction system of Gonthier, Abadi and Lévy: `λ`, `@`, fans `δ`, croissants and brackets, each with a level, sharing its commutation with `combinators`; a net with no croissant and no bracket reduces as with level-indexed fans alone
-- [ ] `Net.from_term`, the sharing graph of a lambda term of `closed.copydiscard`
-- [ ] the in-place `Rewriter` under `lamping` checked against double-pushout rewriting (`Hypergraph.normal_form`)
-- [ ] `Context`, the token of the context semantics, a level per wire of the bus, with the `Execution` functor into `Int` of partial functions invariant under each rule of `lamping`
-- [ ] `Rewriter.execute`, the token machine on the net in place, checked against `Execution`
-- [ ] `Net.to_term`, the readback of the Böhm tree from the execution alone: the beta normal form before and after reduction
+- [x] `lamping`, the interaction system of Gonthier, Abadi and Lévy: `λ`, `@`, fans `δ`, croissants and brackets, each with a level, sharing its commutation with `combinators`; a net with no croissant and no bracket reduces as with level-indexed fans alone
+- [x] `Net.sharing` (not `from_term`: `to_term` is the kappa term of a diagram), the sharing graph of a lambda term of `closed.copydiscard`
+- [x] the in-place `Rewriter` under `lamping` checked against double-pushout rewriting (`Hypergraph.normal_form`)
+- [x] `Context`, the token of the context semantics, a level per wire of the bus, with the `Execution` functor into `Int` of partial functions invariant under each rule of `lamping`
+- [x] `Rewriter.execute`, the token machine on the net in place, checked against `Execution`
+- [x] `Net.readback` through `Execution` and `Rewriter.readback` in place, the readback of the Böhm tree from the execution alone: the beta normal form before and after reduction
 - [ ] docs, references checked against Crossref, changelog fragment, every gate of next-checks
+- [ ] file the readback of a net of level fans alone (no croissant, no bracket), which `readback` does not cover, as an issue for the Montague thread
