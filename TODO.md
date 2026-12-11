@@ -8,6 +8,6 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [WIP] @T-19385355-2026-12-11 11:36 the copy of `b + N` wires with the first `b` of the first copy is `copies b ⊗ ids N` up to associativity, `copies_fst_ids`, and a relation beside the wires kept goes through it, `copies_fst_ids_comp`
+- [x] the copy of `b + N` wires with the first `b` of the first copy is `copies b ⊗ ids N` up to associativity, `copies_fst_ids`, and a relation beside the wires kept goes through it, `copies_fst_ids_comp`
 - [ ] `guard_tensor_fst` and the graph of a relation: a map is in a relation under their equality, `guard_pair_cups_comp_le`; a relation below a map is the map guarded, a coreflexive is the guard of its domain
 - [ ] changelog fragment, `discolean/README.md` row, Statements restatement
