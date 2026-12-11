@@ -7,6 +7,6 @@
 - [x] `Gamma/Diagram.lean`: gamma diagrams, the diagrams of beta with a `necessity` and a `possibility` bubble for each accessibility relation, and their cut
 - [x] `Gamma/Kripke.lean`: Kripke models with a constant domain, the relation a diagram reads as at a world, and semantic inclusion
 - [x] `Gamma/Worlds.lean` and `Gamma/Translation.lean`: the standard translation into beta on a world wire, the worlds a predicate of the one sort, the wire bookkeeping in lemmas of its own
-- [ ] `Gamma/Agreement.lean`: a Kripke model and a beta model read a diagram and its translation alike
+- [WIP] @T-7830d379-2026-12-11 21:06 `Gamma/Agreement.lean`: a Kripke model and a beta model read a diagram and its translation alike
 - [ ] `Gamma/Completeness.lean`: K is sound and complete, lifted from `complete` of beta
 - [ ] `Statements/Gamma.lean`, the axiom audit, the README table and a changelog fragment
