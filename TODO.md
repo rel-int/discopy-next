@@ -10,4 +10,4 @@
 
 - [x] the product law of `n + 1` wires, `copies_fst_snd`, and a map to no wire is the discard
 - [x] a map into `n + 1` wires is the pair of its two parts, and a map into `n` wires is determined by its projections, `IsMap.ext`
-- [WIP] @T-19385355-2026-12-11 08:53 changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
