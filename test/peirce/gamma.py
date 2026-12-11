@@ -22,9 +22,10 @@ def relations(n):
 def is_kd45(B):
     """ Serial, transitive and euclidean, by definition. """
     n = len(B)
-    return all(B[w].any() for w in range(n)) and all(
-        B[v, u] for w, v, u in product(range(n), repeat=3)
-        if B[w, v] and (B[v, u] or B[w, u]))
+    triples = list(product(range(n), repeat=3))
+    return all(B[w].any() for w in range(n))\
+        and all(B[w, u] for w, v, u in triples if B[w, v] and B[v, u])\
+        and all(B[v, u] for w, v, u in triples if B[w, v] and B[w, u])
 
 
 def test_kripke_semantics():
