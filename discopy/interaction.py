@@ -9,6 +9,15 @@ the natural numbers". This so-called Int-construction first appeared in Joyal,
 Street & Verity :cite:p:`JoyalEtAl96`. It is sometimes called the "geometry of
 interaction" construction, see :cite:t:`Abramsky96`.
 
+An interaction :class:`Net` is a compact diagram of agents, rewritten by an
+interaction :data:`System`, e.g. Lafont's :func:`combinators` or Lamping's
+algorithm for the optimal reduction of lambda terms, :func:`lamping`. Its
+:class:`Execution` is a functor into the ``Int`` of partial functions, i.e.
+the token machine of the geometry of interaction, invariant under reduction:
+the :func:`readback` of the sharing graph of a lambda term, see
+:meth:`Net.sharing`, is its beta normal form whether the net is reduced or
+not.
+
 Summary
 -------
 
@@ -2182,7 +2191,8 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
     another kind and changes no level. Without croissants and brackets the
     levels never change, and this is the abstract algorithm with a fan for
     each level, as for the terms typed in elementary affine logic
-    :cite:p:`Asperti98`, whose levels are fixed by their types.
+    :cite:p:`Asperti98,CoppolaMartini06`, whose levels are fixed by their
+    types.
 
     Example
     -------
