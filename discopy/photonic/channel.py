@@ -2687,12 +2687,9 @@ Scalar = lambda s: Channel(  # noqa: E731
 for reason, laws in (
         (messages.PHOTONIC_FEEDBACK,
          ("joining", "vanishing", "delay_feedback")),
-        (messages.CHANNEL_TREE, ("serialisation", )),
         (messages.CHANNEL_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-Hypergraph.serialisation = hypergraph.Hypergraph.serialisation.failing(
-    messages.CHANNEL_TREE)
 Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
     messages.CHANNEL_STRING)
 
