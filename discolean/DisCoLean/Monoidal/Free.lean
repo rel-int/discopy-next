@@ -245,6 +245,99 @@ namespace Free
     obtain ⟨hc, hd, hcod⟩ := h.check_eq
     rw [Free.typing_iff, Free.typing_iff, hc, hd, hcod]
 
+  /-- **Induction on the relation between typed terms.** The relation is on
+  raw terms. Between two terms of the same type, every term it goes through
+  has that type, by `Rel.typing_iff`: a case of the induction is an axiom of
+  `abc.MonoidalCategory` on `Hom`s, and a proof by induction carries no
+  typing. A strict axiom changes the boundary by an equality of types, which
+  its case states with a `cast`, here and nowhere else. -/
+  @[elab_as_elim]
+  theorem Rel.hom_induction {motive : ∀ {A B : Ty S} (t u : Hom S A B), Rel t.val u.val → Prop}
+      (refl : ∀ {A B : Ty S} (t : Hom S A B), motive t t (.refl t.val))
+      (symm : ∀ {A B : Ty S} {t u : Hom S A B} (h : Rel t.val u.val),
+        motive t u h → motive u t h.symm)
+      (trans : ∀ {A B : Ty S} {t u v : Hom S A B} (h : Rel t.val u.val) (h' : Rel u.val v.val),
+        motive t u h → motive u v h' → motive t v (h.trans h'))
+      (comp_congr : ∀ {A B C : Ty S} {f f' : Hom S A B} {g g' : Hom S B C}
+        (h : Rel f.val f'.val) (h' : Rel g.val g'.val), motive f f' h → motive g g' h' →
+        motive (f.comp g) (f'.comp g') (.comp_congr h h'))
+      (tensor_congr : ∀ {A B C D : Ty S} {f f' : Hom S A B} {g g' : Hom S C D}
+        (h : Rel f.val f'.val) (h' : Rel g.val g'.val), motive f f' h → motive g g' h' →
+        motive (f.tensor g) (f'.tensor g') (.tensor_congr h h'))
+      (id_comp : ∀ {A B : Ty S} (f : Hom S A B),
+        motive ((Hom.id A).comp f) f (.id_comp f.property))
+      (comp_id : ∀ {A B : Ty S} (f : Hom S A B),
+        motive (f.comp (Hom.id B)) f (.comp_id f.property))
+      (assoc : ∀ {A B C D : Ty S} (f : Hom S A B) (g : Hom S B C) (h : Hom S C D),
+        motive ((f.comp g).comp h) (f.comp (g.comp h)) (.assoc f.val g.val h.val))
+      (tensor_id : ∀ A B : Ty S,
+        motive ((Hom.id A).tensor (Hom.id B)) (Hom.id (A * B)) (.tensor_id A B))
+      (tensor_comp : ∀ {A B C A' B' C' : Ty S} (f : Hom S A B) (g : Hom S B C)
+        (h : Hom S A' B') (k : Hom S B' C'),
+        motive ((f.comp g).tensor (h.comp k)) ((f.tensor h).comp (g.tensor k))
+          (.tensor_comp f.property g.property h.property k.property))
+      (tensor_assoc : ∀ {A B C D E F : Ty S} (f : Hom S A B) (g : Hom S C D) (h : Hom S E F),
+        motive ((f.tensor g).tensor h)
+          ((f.tensor (g.tensor h)).cast (mul_assoc A C E).symm (mul_assoc B D F).symm)
+          (.tensor_assoc f.val g.val h.val))
+      (one_tensor : ∀ {A B : Ty S} (f : Hom S A B),
+        motive (((Hom.id 1).tensor f).cast (one_mul A) (one_mul B)) f (.one_tensor f.val))
+      (tensor_one : ∀ {A B : Ty S} (f : Hom S A B),
+        motive ((f.tensor (Hom.id 1)).cast (mul_one A) (mul_one B)) f (.tensor_one f.val))
+      (ax : ∀ {A B : Ty S} {t u : Hom S A B} (h : Axioms.Ax t u), motive t u (.ax h))
+      {A B : Ty S} {t u : Hom S A B} (h : Rel t.val u.val) : motive t u h := by
+    suffices aux : ∀ {t u : Free S} (h : Rel t u) {A B : Ty S} (ht : t.Typing A B)
+        (hu : u.Typing A B), motive ⟨t, ht⟩ ⟨u, hu⟩ h from aux h t.property u.property
+    intro t u h
+    induction h with
+    | refl t => intro A B ht _; exact refl ⟨t, ht⟩
+    | symm h ih => intro A B ht hu; exact symm h (ih hu ht)
+    | trans h h' ih ih' =>
+      intro A B ht hu
+      exact trans h h' (ih ht (h.typing_iff.1 ht)) (ih' (h.typing_iff.1 ht) hu)
+    | comp_congr h h' ih ih' =>
+      intro A C ht hu
+      obtain ⟨hf, hg⟩ := ht.comp_inv
+      exact comp_congr (f := ⟨_, hf⟩) (g := ⟨_, hg⟩) h h' (ih hf (h.typing_iff.1 hf))
+        (ih' hg (h'.typing_iff.1 hg))
+    | tensor_congr h h' ih ih' =>
+      intro A B ht hu
+      obtain ⟨hf, hg, rfl, rfl⟩ := ht.tensor_inv
+      exact tensor_congr (f := ⟨_, hf⟩) (g := ⟨_, hg⟩) h h' (ih hf (h.typing_iff.1 hf))
+        (ih' hg (h'.typing_iff.1 hg))
+    | id_comp hf =>
+      intro A B ht hu
+      obtain ⟨rfl, rfl⟩ := hf.unique hu
+      exact id_comp ⟨_, hu⟩
+    | comp_id hf =>
+      intro A B ht hu
+      obtain ⟨rfl, rfl⟩ := hf.unique hu
+      exact comp_id ⟨_, hu⟩
+    | assoc f g h =>
+      intro A D ht hu
+      obtain ⟨hfg, hh⟩ := ht.comp_inv
+      obtain ⟨hf, hg⟩ := hfg.comp_inv
+      exact assoc ⟨f, hf⟩ ⟨g, hg⟩ ⟨h, hh⟩
+    | tensor_id A B =>
+      intro X Y ht hu
+      cases hu
+      exact tensor_id A B
+    | tensor_comp hf hg hh hk =>
+      intro X Y ht hu
+      obtain ⟨rfl, rfl⟩ := (Typing.comp (.tensor hf hh) (.tensor hg hk)).unique hu
+      exact tensor_comp ⟨_, hf⟩ ⟨_, hg⟩ ⟨_, hh⟩ ⟨_, hk⟩
+    | tensor_assoc f g h =>
+      intro X Y ht hu
+      obtain ⟨hfg, hh, rfl, rfl⟩ := ht.tensor_inv
+      obtain ⟨hf, hg, -, -⟩ := hfg.tensor_inv
+      exact tensor_assoc ⟨f, hf⟩ ⟨g, hg⟩ ⟨h, hh⟩
+    | one_tensor f => intro A B ht hu; exact one_tensor ⟨f, hu⟩
+    | tensor_one f => intro A B ht hu; exact tensor_one ⟨f, hu⟩
+    | @ax _ _ t u h =>
+      intro A B ht hu
+      obtain ⟨rfl, rfl⟩ := t.property.unique ht
+      exact ax h
+
   /-- The laws hold by construction: each is a constructor of `Rel`. -/
   instance category : ExtrinsicMonoidalCategory (Ty S) (Free S) where
     toExtrinsicQuiver := quiver

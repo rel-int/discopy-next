@@ -58,6 +58,10 @@ section coherence
       rw [ihf, ihg]
       rfl
 
+  theorem Free.map_evalFunctor {A B : Ty S} (t : Free.Hom S A B) :
+      ((evalFunctor S).map t).val = t.val.toDiagram :=
+    Free.apply_evalFunctor t.property
+
   /-! ### Reading back -/
 
   omit [DecidableEq S.Ob] in
@@ -508,8 +512,9 @@ section coherence
         have r := Layer.toDiagram_quote l.inside
         rwa [Layer.toDiagram_of_valid hl.1, (Layer.typing_iff.1 hl.2).1,
           (Layer.typing_iff.1 hl.2).2] at r
-      have r' := (Cat.Arrow.Rel.comp_right r hl' hls').trans
-        (Cat.Arrow.Rel.comp_left ih (.cons hl (.id M)) hls')
+      have hl'' : Cat.Arrow.Typing (⟨[l], A, M⟩ : Diagram S (Ty S)) A M := .cons hl (.id M)
+      have r' := (Cat.Arrow.Rel.comp_right (f := ⟨_, hl'⟩) (f' := ⟨_, hl''⟩) r ⟨_, hls'⟩).trans
+        (Cat.Arrow.Rel.comp_left ⟨_, hl''⟩ (g := ⟨_, hls'⟩) (g' := ⟨_, hls⟩) ih)
       rw [hl'.dom_eq, hls'.cod_eq] at r'
       have e : (Diagram.quote ⟨l :: ls, A, B⟩).toDiagram = (⟨l.quote.toDiagram.inside ++
           (Diagram.quote ⟨ls, M, B⟩).toDiagram.inside, A, B⟩ : Diagram S (Ty S)) :=
@@ -520,7 +525,8 @@ section coherence
   /-- The identity on boxes respects the axioms of the level, which are steps
   of its diagrams. -/
   theorem evalFunctor_sound : (evalFunctor S).Sound := fun {_ _ t u} h => by
-    rw [Free.apply_evalFunctor t.property, Free.apply_evalFunctor u.property]
+    refine Subtype.equiv_iff.2 ?_
+    rw [Free.map_evalFunctor, Free.map_evalFunctor]
     exact Diagram.rel_ax h
 
   /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
@@ -535,8 +541,8 @@ section coherence
     quote f := ⟨Diagram.quote f.val, Diagram.Typing.quote f.property⟩
     quote_congr h := Diagram.quote_congr h
     quote_map f := by
-      show Free.Rel (Diagram.quote ((evalFunctor S).apply f.val f.property).val) f.val
-      rw [Free.apply_evalFunctor]
+      show Free.Rel (Diagram.quote ((evalFunctor S).map f).val) f.val
+      rw [Free.map_evalFunctor]
       exact quote_eval f.property
     map_quote g := by
       show Cat.Arrow.Rel ((evalFunctor S).apply (Diagram.quote g.val) _).val g.val

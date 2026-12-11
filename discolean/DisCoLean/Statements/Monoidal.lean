@@ -244,7 +244,7 @@ to `B` are the arrows typed so, equal exactly when the arrows are related.
 Rules out: a compiled `cut` whose typing does not let `comp` land in the
 hom-set it should, and a category whose morphisms forget the relation. -/
 theorem toMathlib_hom {C0 : Type u} {C1 : Type v} [ABC.Category C0 C1] {A B : C0}
-    (f g : Hom C1 A B) : Cat.homMk f = Cat.homMk g ↔ f.val ≈ g.val :=
+    (f g : Hom C1 A B) : Cat.homMk f = Cat.homMk g ↔ f ≈ g :=
   Cat.homMk_eq_iff
 
 /-- A strict premonoidal category is an `ABC.PremonoidalCategory` with `=`
@@ -314,7 +314,7 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
         (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
           (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
   ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl, fun b => Functor.apply_box b (.box b),
-    F.map_tensor F.sound_none⟩
+    fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
 /-- The interchange law, as `monoidal.InterchangeEquation` states it on two
 layers: their tensor is the left one then the right one, and the right one

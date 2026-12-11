@@ -23,7 +23,10 @@ interchange law. This file relates the two.
   read `f : A ⟶ B`, with `Extrinsic.Hom Ar A B` the arrows it types.
 * `ExtrinsicCategory Ob Ar`: identities and composition of typed arrows, with
   the laws of a category up to a chosen `Setoid Ar`. Nothing is quotiented:
-  the operations compute on raw arrows.
+  the operations compute on raw arrows. The relation is chosen on raw arrows
+  and read on `Extrinsic.Hom Ar A B` as the setoid of a subtype, i.e.
+  `f ≈ g ↔ f.val ≈ g.val` by `Subtype.equiv_iff`: a law between arrows of the
+  same boundary is stated on `Hom`s.
 * `Extrinsic.Cat Ar`: the category of Mathlib that `Ar` presents, with
   morphisms the typed arrows up to the relation.
 
@@ -81,11 +84,11 @@ class ExtrinsicCategory (Ob : outParam (Type u)) (Ar : Type v) extends
   /-- Composition, in diagrammatic order. -/
   comp {A B C : Ob} : Hom Ar A B → Hom Ar B C → Hom Ar A C
   comp_congr {A B C : Ob} {f f' : Hom Ar A B} {g g' : Hom Ar B C} :
-    f.val ≈ f'.val → g.val ≈ g'.val → (comp f g).val ≈ (comp f' g').val
-  id_comp {A B : Ob} (f : Hom Ar A B) : (comp (id A) f).val ≈ f.val
-  comp_id {A B : Ob} (f : Hom Ar A B) : (comp f (id B)).val ≈ f.val
+    f ≈ f' → g ≈ g' → comp f g ≈ comp f' g'
+  id_comp {A B : Ob} (f : Hom Ar A B) : comp (id A) f ≈ f
+  comp_id {A B : Ob} (f : Hom Ar A B) : comp f (id B) ≈ f
   assoc {A B C D : Ob} (f : Hom Ar A B) (g : Hom Ar B C) (h : Hom Ar C D) :
-    (comp (comp f g) h).val ≈ (comp f (comp g h)).val
+    comp (comp f g) h ≈ comp f (comp g h)
 
 namespace Extrinsic
 
@@ -144,7 +147,7 @@ theorem homMk_surjective {A B : Cat Ar} (f : A ⟶ B) : ∃ g : Hom Ar A.as B.as
   Quotient.exists_rep f
 
 /-- Arrows are equal morphisms exactly when they are related. -/
-theorem homMk_eq_iff {A B : Ob} {f g : Hom Ar A B} : homMk f = homMk g ↔ f.val ≈ g.val :=
+theorem homMk_eq_iff {A B : Ob} {f g : Hom Ar A B} : homMk f = homMk g ↔ f ≈ g :=
   ⟨Quotient.exact, fun h => Quotient.sound h⟩
 
 @[simp] theorem id_def (A : Cat Ar) : 𝟙 A = homMk (ExtrinsicCategory.id A.as) := rfl

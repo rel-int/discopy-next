@@ -14,8 +14,10 @@ public import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Basic
 
 The objects form a monoid, the tensor of typed arrows is typed by their
 products and the laws of a strict monoidal category hold up to the chosen
-relation, stated on raw arrows: `(f ⊗ g) ⊗ h ≈ f ⊗ (g ⊗ h)` needs no
-transport along `mul_assoc`, since both sides are raw arrows.
+relation. A law between arrows of the same boundary, e.g. the interchange
+law, is stated on `Hom`s. A strict law is stated on raw arrows:
+`(f ⊗ g) ⊗ h ≈ f ⊗ (g ⊗ h)` needs no transport along `mul_assoc`, since both
+sides are raw arrows.
 
 ## Main statements
 
@@ -37,12 +39,14 @@ class ExtrinsicMonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid O
   /-- The tensor of typed arrows. -/
   tensor {A B C D : Ob} : Hom Ar A B → Hom Ar C D → Hom Ar (A * C) (B * D)
   tensor_congr {A B C D : Ob} {f f' : Hom Ar A B} {g g' : Hom Ar C D} :
-    f.val ≈ f'.val → g.val ≈ g'.val → (tensor f g).val ≈ (tensor f' g').val
-  tensor_id (A B : Ob) : (tensor (id A) (id B)).val ≈ (id (A * B)).val
+    f ≈ f' → g ≈ g' → tensor f g ≈ tensor f' g'
+  tensor_id (A B : Ob) : tensor (id A) (id B) ≈ id (A * B)
   /-- Bifunctoriality, i.e. the interchange law. -/
   tensor_comp {A B C A' B' C' : Ob} (f : Hom Ar A B) (g : Hom Ar B C)
       (h : Hom Ar A' B') (k : Hom Ar B' C') :
-    (tensor (comp f g) (comp h k)).val ≈ (comp (tensor f h) (tensor g k)).val
+    tensor (comp f g) (comp h k) ≈ comp (tensor f h) (tensor g k)
+  /-- The strict laws change the boundary, by an equality of objects that is
+  not `rfl`: they are stated on raw arrows, with no transport. -/
   tensor_assoc {A B C D E F : Ob} (f : Hom Ar A B) (g : Hom Ar C D) (h : Hom Ar E F) :
     (tensor (tensor f g) h).val ≈ (tensor f (tensor g h)).val
   one_tensor {A B : Ob} (f : Hom Ar A B) : (tensor (id 1) f).val ≈ f.val

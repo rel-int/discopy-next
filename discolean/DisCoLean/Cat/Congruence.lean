@@ -55,44 +55,73 @@ namespace Arrow
           obtain rfl := h.cod_eq
           exact hf
 
-    /-- A step above an arrow is a step. -/
-    theorem comp_right (h : Rel f f') (hf : f.Typing A B) (hg : g.Typing B C) :
-        Rel ⟨f.inside ++ g.inside, f.dom, g.cod⟩ ⟨f'.inside ++ g.inside, f'.dom, g.cod⟩ := by
+    /-- **Induction on the relation between typed arrows.** The relation is
+    on raw arrows, as a program compares them. Between two arrows of the same
+    type, every arrow it goes through has that type, by `typing_iff`: a proof
+    by induction stays in `Hom (Arrow Box) A B`, and carries no typing. -/
+    @[elab_as_elim]
+    theorem hom_induction
+        {motive : ∀ {A B : Ob} (f g : Hom (Arrow Box) A B), Rel f.val g.val → Prop}
+        (refl : ∀ {A B : Ob} (f : Hom (Arrow Box) A B), motive f f (.refl f.val))
+        (symm : ∀ {A B : Ob} {f g : Hom (Arrow Box) A B} (h : Rel f.val g.val),
+          motive f g h → motive g f h.symm)
+        (trans : ∀ {A B : Ob} {f g k : Hom (Arrow Box) A B} (h : Rel f.val g.val)
+          (h' : Rel g.val k.val), motive f g h → motive g k h' → motive f k (h.trans h'))
+        (step : ∀ {pre ls ls' post : List Box} {X Y : Ob} (s : Congruence.Step ls ls')
+          (hl : Typing ⟨pre ++ ls ++ post, X, Y⟩ X Y)
+          (hr : Typing ⟨pre ++ ls' ++ post, X, Y⟩ X Y), motive ⟨_, hl⟩ ⟨_, hr⟩ (.step s hl hr))
+        {A B : Ob} {f g : Hom (Arrow Box) A B} (h : Rel f.val g.val) : motive f g h := by
+      suffices aux : ∀ {f g : Arrow Box} (h : Rel f g) {A B : Ob} (hf : f.Typing A B)
+          (hg : g.Typing A B), motive ⟨f, hf⟩ ⟨g, hg⟩ h from aux h f.property g.property
+      intro f g h
       induction h with
+      | refl f => intro A B hf _; exact refl ⟨f, hf⟩
+      | symm h ih => intro A B hf hg; exact symm h (ih hg hf)
+      | trans h h' ih ih' =>
+        intro A B hf hg
+        exact trans h h' (ih hf (h.typing_iff.1 hf)) (ih' (h.typing_iff.1 hf) hg)
+      | step s hl hr =>
+        intro A B hf hg
+        obtain rfl := hf.dom_eq
+        obtain rfl := hf.cod_eq
+        exact step s hl hr
+
+    /-- A step above an arrow is a step. -/
+    theorem comp_right {f f' : Hom (Arrow Box) A B} (h : Rel f.val f'.val)
+        (g : Hom (Arrow Box) B C) :
+        Rel ⟨f.val.inside ++ g.val.inside, f.val.dom, g.val.cod⟩
+          ⟨f'.val.inside ++ g.val.inside, f'.val.dom, g.val.cod⟩ := by
+      induction h using hom_induction generalizing C with
       | refl => exact .refl _
-      | symm h ih => exact (ih (h.typing_iff.2 hf)).symm
-      | trans h _ ih ih' => exact (ih hf).trans (ih' (h.typing_iff.1 hf))
+      | symm _ ih => exact (ih g).symm
+      | trans _ _ ih ih' => exact (ih g).trans (ih' g)
       | @step pre ls ls' post X Y s hl hr =>
-        have hY : Y = B := hf.cod_eq
-        subst hY
-        have hC : g.cod = C := hg.cod_eq
-        subst hC
-        have hg' : Typing ⟨g.inside, Y, g.cod⟩ Y g.cod := hg.self
-        have hl' := Typing.append hl hg'
-        have hr' := Typing.append hr hg'
+        obtain ⟨g, hg⟩ := g
+        have hl' := Typing.append hl hg.self
+        have hr' := Typing.append hr hg.self
         have e : ∀ m : List Box, pre ++ m ++ post ++ g.inside = pre ++ m ++ (post ++ g.inside) :=
           fun m => List.append_assoc _ _ _
+        obtain rfl := hg.cod_eq
         show Rel ⟨pre ++ ls ++ post ++ g.inside, X, g.cod⟩ ⟨pre ++ ls' ++ post ++ g.inside, X, g.cod⟩
         simp only [e] at hl' hr' ⊢
         exact .step s hl' hr'
 
     /-- A step below an arrow is a step. -/
-    theorem comp_left (h : Rel g g') (hf : f.Typing A B) (hg : g.Typing B C) :
-        Rel ⟨f.inside ++ g.inside, f.dom, g.cod⟩ ⟨f.inside ++ g'.inside, f.dom, g'.cod⟩ := by
-      induction h with
+    theorem comp_left (f : Hom (Arrow Box) A B) {g g' : Hom (Arrow Box) B C}
+        (h : Rel g.val g'.val) :
+        Rel ⟨f.val.inside ++ g.val.inside, f.val.dom, g.val.cod⟩
+          ⟨f.val.inside ++ g'.val.inside, f.val.dom, g'.val.cod⟩ := by
+      induction h using hom_induction generalizing A with
       | refl => exact .refl _
-      | symm h ih => exact (ih (h.typing_iff.2 hg)).symm
-      | trans h _ ih ih' => exact (ih hg).trans (ih' (h.typing_iff.1 hg))
+      | symm _ ih => exact (ih f).symm
+      | trans _ _ ih ih' => exact (ih f).trans (ih' f)
       | @step pre ls ls' post X Y s hl hr =>
-        have hX : X = B := hg.dom_eq
-        subst hX
-        have hA : f.dom = A := hf.dom_eq
-        subst hA
-        have hf' : Typing ⟨f.inside, f.dom, X⟩ f.dom X := hf.self
-        have hl' := Typing.append hf' hl
-        have hr' := Typing.append hf' hr
+        obtain ⟨f, hf⟩ := f
+        have hl' := Typing.append hf.self hl
+        have hr' := Typing.append hf.self hr
         have e : ∀ m : List Box, f.inside ++ (pre ++ m ++ post) = f.inside ++ pre ++ m ++ post :=
           fun m => by simp only [List.append_assoc]
+        obtain rfl := hf.dom_eq
         show Rel ⟨f.inside ++ (pre ++ ls ++ post), f.dom, Y⟩ ⟨f.inside ++ (pre ++ ls' ++ post), f.dom, Y⟩
         simp only [e] at hl' hr' ⊢
         exact .step s hl' hr'
@@ -103,7 +132,9 @@ namespace Arrow
         (has : Typing ⟨as, X, Y⟩ X Y) (hpost : Typing ⟨post, Y, Z⟩ Y Z)
         (h : Rel ⟨as, X, Y⟩ ⟨bs, X, Y⟩) :
         Rel ⟨pre ++ as ++ post, W, Z⟩ ⟨pre ++ bs ++ post, W, Z⟩ :=
-      comp_right (comp_left h hpre has) (hpre.append has) hpost
+      have hbs := h.typing_iff.1 has
+      comp_right (f := ⟨_, hpre.append has⟩) (f' := ⟨_, hpre.append hbs⟩)
+        (comp_left ⟨_, hpre⟩ (g := ⟨_, has⟩) (g' := ⟨_, hbs⟩) h) ⟨_, hpost⟩
 
     /-- A map of boxes that keeps their typing and their steps, along a map of
     objects, keeps the relation: by induction on the relation. -/
@@ -135,9 +166,7 @@ namespace Arrow
     id X := ⟨id X, .id X⟩
     comp f g := ⟨comp f.val g.val (f.property.cod_eq.trans g.property.dom_eq.symm),
       f.property.comp g.property _⟩
-    comp_congr {_ _ _ f f' g g'} hf hg :=
-      (Rel.comp_right hf f.property g.property).trans
-        (Rel.comp_left hg f'.property g.property)
+    comp_congr {_ _ _ _ f' g _} hf hg := (Rel.comp_right hf g).trans (Rel.comp_left f' hg)
     id_comp f := by
       obtain ⟨⟨bs, X, Y⟩, hf⟩ := f
       obtain rfl := hf.dom_eq
@@ -152,6 +181,10 @@ namespace Arrow
       exact .refl _
 
   theorem rel_def {f g : Arrow Box} : f ≈ g ↔ Rel f g := Iff.rfl
+
+  /-- The relation on typed arrows is the one on raw arrows: the setoid of
+  each boundary is that of a subtype. -/
+  theorem hom_rel_def {A B : Ob} {f g : Hom (Arrow Box) A B} : f ≈ g ↔ Rel f.val g.val := Iff.rfl
 
   @[simp] theorem id_val (X : Ob) : (ExtrinsicCategory.id X : Hom (Arrow Box) X X).val = id X :=
     rfl

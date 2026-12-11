@@ -36,31 +36,41 @@ namespace CategoryTheory.Extrinsic
 
 open ExtrinsicQuiver (Typing)
 
-/-- A normal form on raw arrows, sound and complete on the normalisable ones. -/
+/-- A normal form on raw arrows, sound and complete on the normalisable ones.
+The function is the one a program computes, on raw arrows; its laws are
+stated on the typed ones. -/
 class Normalising {Ob : outParam (Type u)} (Ar : Type v) [ExtrinsicCategory Ob Ar] where
   /-- The arrows the normal form is complete on. -/
   Normalisable : Ar → Prop
   /-- The normal form of a raw arrow. -/
   normalForm : Ar → Ar
-  typing {f : Ar} {A B : Ob} : Typing f A B → Typing (normalForm f) A B
-  sound {f : Ar} {A B : Ob} : Typing f A B → Normalisable f → normalForm f ≈ f
-  complete {f g : Ar} {A B : Ob} : Typing f A B → Typing g A B → Normalisable f →
-    Normalisable g → f ≈ g → normalForm f = normalForm g
+  typing {A B : Ob} (f : Hom Ar A B) : Typing (normalForm f.val) A B
+  sound {A B : Ob} (f : Hom Ar A B) : Normalisable f.val → normalForm f.val ≈ f.val
+  complete {A B : Ob} {f g : Hom Ar A B} : Normalisable f.val → Normalisable g.val → f ≈ g →
+    normalForm f.val = normalForm g.val
 
 namespace Normalising
 
-variable {Ob : Type u} {Ar : Type v} [ExtrinsicCategory Ob Ar] [Normalising Ar]
+variable {Ob : Type u} {Ar : Type v} [ExtrinsicCategory Ob Ar] [Normalising Ar] {A B : Ob}
+
+/-- The normal form of a typed arrow, typed alike. -/
+def hom (f : Hom Ar A B) : Hom Ar A B := ⟨normalForm f.val, typing f⟩
+
+@[simp] theorem hom_val (f : Hom Ar A B) : (hom f).val = normalForm f.val := rfl
+
+/-- A normalisable arrow is related to its normal form. -/
+theorem hom_equiv (f : Hom Ar A B) (nf : Normalisable f.val) : hom f ≈ f := sound f nf
 
 /-- Normalisable arrows are related exactly when their normal forms are equal. -/
-theorem equiv_iff {f g : Ar} {A B : Ob} (hf : Typing f A B) (hg : Typing g A B)
-    (nf : Normalisable f) (ng : Normalisable g) : f ≈ g ↔ normalForm f = normalForm g :=
-  ⟨complete hf hg nf ng, fun h =>
-    Setoid.trans (Setoid.symm (sound hf nf)) (h ▸ sound hg ng)⟩
+theorem equiv_iff {f g : Hom Ar A B} (nf : Normalisable f.val) (ng : Normalisable g.val) :
+    f ≈ g ↔ hom f = hom g :=
+  ⟨fun h => Subtype.ext (complete nf ng h), fun h =>
+    Setoid.trans (Setoid.symm (hom_equiv f nf)) (h ▸ hom_equiv g ng)⟩
 
 /-- The relation is decidable on normalisable arrows of the same type. -/
-def decidableEquiv [DecidableEq Ar] {f g : Ar} {A B : Ob} (hf : Typing f A B)
-    (hg : Typing g A B) (nf : Normalisable f) (ng : Normalisable g) : Decidable (f ≈ g) :=
-  decidable_of_iff _ (equiv_iff hf hg nf ng).symm
+def decidableEquiv [DecidableEq Ar] {f g : Hom Ar A B} (nf : Normalisable f.val)
+    (ng : Normalisable g.val) : Decidable (f ≈ g) :=
+  decidable_of_iff _ (equiv_iff nf ng).symm
 
 end Normalising
 end CategoryTheory.Extrinsic

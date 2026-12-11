@@ -44,14 +44,22 @@ independent of DisCoPy, written for Mathlib and proved with no `sorry`:
 - a `Checker` computes the judgement, which is then decidable and functional;
 - an `ExtrinsicCategory` has identities and composition of typed arrows, with
   the laws of a category up to a chosen `Setoid` of raw arrows, and an
-  `ExtrinsicMonoidalCategory` a tensor over a monoid of objects;
+  `ExtrinsicMonoidalCategory` a tensor over a monoid of objects. The relation
+  is the one a program computes, on raw arrows, and `Hom Ar A B` has the
+  setoid of a subtype, `f ≈ g ↔ f.val ≈ g.val` by `Iff.rfl`: a law between
+  arrows of the same boundary is stated on `Hom`s, and a strict law, which
+  changes the boundary by an equality of objects, on raw arrows;
+- `Rel.hom_induction` is the induction on a relation between typed arrows,
+  for `Cat.Arrow.Rel`, `Cat.Free.Rel` and `Monoidal.Free.Rel`: related arrows
+  have the same types (`Rel.typing_iff`), so every case is stated on `Hom`s
+  and a proof by induction carries no typing;
 - `Extrinsic.Cat Ar` is the `Category` of Mathlib that the raw arrows present,
   a `MonoidalCategory` when they tensor: the one place a quotient appears;
 - an `ExtrinsicFunctor` presents a functor, and one with an `Inverse` up to
   the relations an equivalence of categories, which is how coherence is
   stated: full, faithful and essentially surjective;
-- `Normalising` is a normal form that decides the relation where it is
-  complete.
+- `Normalising` is a normal form on raw arrows whose laws are stated on
+  `Hom`s, and which decides the relation where it is complete.
 
 The implementation is Python's data, raw and with no quotient: an arrow is a
 list of boxes with a domain and a codomain, and what `__init__` checks is an
@@ -86,9 +94,9 @@ property and, where its plumbing is its types, the coherence theorem.
 ### `cat`: proved
 
 [`DisCoLean/Cat/`](DisCoLean/Cat/) has no `sorry`. `Cat.Free` has the laws of
-`abc.Category` by construction, `Cat.Functor.apply_congr` is the universal
-property, by induction on the relation, each axiom closed by the law of the
-same name in the codomain, and `Cat.free` is the coherence theorem: `eval` is
+`abc.Category` by construction, `Cat.Functor.map_congr` is the universal
+property, by `Rel.hom_induction`, each axiom closed by the law of the same
+name in the codomain, and `Cat.free` is the coherence theorem: `eval` is
 an equivalence of categories from the free category to arrows compared on the
 nose. Its three proofs are inductions on a judgement: the relation of arrows,
 the typing of terms and the typing of arrows.
@@ -99,7 +107,7 @@ the typing of terms and the typing of arrows.
 of them but `Normalisation.lean` have no `sorry`.
 
 - `Monoidal.Free`, the typing of terms, its checker, that related terms have
-  the same types, and the universal property `Monoidal.Functor.apply_congr`.
+  the same types, and the universal property `Monoidal.Functor.map_congr`.
 - `Layer.lean`: `Layer.Normal` is the judgement of the words `Layer.normalise`
   returns, which keeps the boundary and the boxes and is idempotent. Two words
   are the same layer when they have the same normal form, a congruence for the
@@ -316,7 +324,7 @@ eight levels above it at once, each a one-line `coherence` in its
 | step | statement | how |
 | --- | --- | --- |
 | `Formal.lift` | a typed term is a formal morphism | `Functor.__call__` into `On.Strict` |
-| `Formal.lift_congr` | related terms have the same lift | `Functor.apply_congr`, each axiom a law of `On.Strict` |
+| `Formal.lift_congr` | related terms have the same lift | `Functor.map_congr`, each axiom a law of `On.Strict` |
 | `Formal.exists_lift` | every formal morphism is a lift up to `can` | induction on the morphism |
 | `Functor.formal_map_lift` | `On.project` on a lift is `Functor.__call__` | induction on the typing |
 | `Formal.strictification` | `ofFree : Cat (Free S) ⥤ Formal S` is an equivalence | full and essentially surjective by `exists_lift`, faithful since `Monoidal.free` is |

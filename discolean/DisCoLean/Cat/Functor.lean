@@ -52,38 +52,38 @@ namespace Functor
     obtain rfl := hf.cod_eq
     rw [apply]
 
-  /-- Related terms have related images: by induction on the relation, each
-  axiom closed by the law of the same name in the codomain. -/
-  theorem apply_congr {t u : Free S} (h : Free.Rel t u) :
-      ∀ {A B : S.Ob} (ht : t.Typing A B) (hu : u.Typing A B),
-        (F.apply t ht).val ≈ (F.apply u hu).val := by
-    induction h with
-    | refl => intro _ _ _ _; exact Setoid.refl _
-    | symm _ ih => intro _ _ ht hu; exact Setoid.symm (ih hu ht)
-    | trans h _ ih ih' =>
-      intro _ _ ht hu
-      exact Setoid.trans (ih ht (h.typing_iff.1 ht)) (ih' (h.typing_iff.1 ht) hu)
-    | comp_congr h h' ih ih' =>
-      intro _ _ ht hu
-      obtain ⟨hf, hg⟩ := ht.comp_inv
-      rw [apply_comp hf hg ht, apply_comp (h.typing_iff.1 hf) (h'.typing_iff.1 hg) hu]
-      exact ExtrinsicCategory.comp_congr (ih hf _) (ih' hg _)
-    | id_comp hf =>
-      intro _ _ ht hu
-      obtain rfl := hf.dom_eq.symm.trans hu.dom_eq
-      rw [apply_comp (.id _) hu ht, apply_id]
+  variable (F) in
+  /-- `Functor.__call__` on a typed term: `apply`, with the typing it takes
+  bundled in the term. -/
+  def map (t : Free.Hom S A B) : Hom Ar' (F.ob A) (F.ob B) := F.apply t.val t.property
+
+  @[simp] theorem map_id (A : S.Ob) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) :=
+    apply_id A _
+
+  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b := apply_box b _
+
+  @[simp] theorem map_comp (f : Free.Hom S A B) (g : Free.Hom S B C) :
+      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) :=
+    apply_comp f.property g.property _
+
+  /-- Related terms have related images: by induction on the relation between
+  typed terms, each axiom closed by the law of the same name in the codomain. -/
+  theorem map_congr {t u : Free.Hom S A B} (h : t ≈ u) : F.map t ≈ F.map u := by
+    induction h using Free.Rel.hom_induction with
+    | refl => exact Setoid.refl _
+    | symm _ ih => exact Setoid.symm ih
+    | trans _ _ ih ih' => exact Setoid.trans ih ih'
+    | comp_congr _ _ ih ih' =>
+      rw [map_comp, map_comp]
+      exact ExtrinsicCategory.comp_congr ih ih'
+    | id_comp f =>
+      rw [map_comp, map_id]
       exact ExtrinsicCategory.id_comp _
-    | comp_id hf =>
-      intro _ _ ht hu
-      obtain rfl := hf.cod_eq.symm.trans hu.cod_eq
-      rw [apply_comp hu (.id _) ht, apply_id]
+    | comp_id f =>
+      rw [map_comp, map_id]
       exact ExtrinsicCategory.comp_id _
     | assoc f g h =>
-      intro _ _ ht hu
-      obtain ⟨hfg, hh⟩ := ht.comp_inv
-      obtain ⟨hf, hg⟩ := hfg.comp_inv
-      rw [apply_comp hfg hh ht, apply_comp hf hg hfg, apply_comp hf (.comp hg hh) hu,
-        apply_comp hg hh]
+      simp only [map_comp]
       exact ExtrinsicCategory.assoc _ _ _
 
   variable (F)
@@ -91,15 +91,10 @@ namespace Functor
   /-- A functor of DisCoPy is a functor from the free category. -/
   def toExtrinsicFunctor : ExtrinsicFunctor (Free S) Ar' where
     obj := F.ob
-    map f := F.apply f.val f.property
-    map_congr h := apply_congr h _ _
-    map_id X := by
-      rw [show (ExtrinsicCategory.id X : Hom (Free S) X X) = ⟨.id X, .id X⟩ from rfl, apply_id]
-      exact Setoid.refl _
-    map_comp f g := by
-      rw [show ExtrinsicCategory.comp f g = ⟨.comp f.val g.val, .comp f.property g.property⟩
-        from rfl, apply_comp f.property g.property]
-      exact Setoid.refl _
+    map := F.map
+    map_congr := map_congr
+    map_id X := equiv_of_eq (map_id X)
+    map_comp f g := equiv_of_eq (map_comp f g)
 
 end Functor
 

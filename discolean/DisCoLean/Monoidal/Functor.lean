@@ -70,22 +70,43 @@ namespace Functor
     rw [apply]
     rfl
 
-  /-- The image of a term does not depend on how it is typed. -/
-  theorem apply_val (h : f.Typing A B) (h' : f.Typing X Y) :
-      (F.apply f h).val = (F.apply f h').val := by
-    obtain ⟨rfl, rfl⟩ := h.unique h'
-    rfl
-
   /-- The image of a tensor of terms typed as the rule `mix` types them. -/
   theorem apply_tensor' (hf : f.Typing A B) (hg : g.Typing C D) :
       F.apply (.tensor f g) (.tensor hf hg) = (tensor (F.apply f hf) (F.apply g hg)).cast
         (map_mul F.ob A C).symm (map_mul F.ob B D).symm :=
     Subtype.ext (apply_tensor hf hg _)
 
+  variable (F) in
+  /-- `Functor.__call__` on a typed term: `apply`, with the typing it takes
+  bundled in the term. -/
+  def map (t : Free.Hom S A B) : Hom Ar' (F.ob A) (F.ob B) := F.apply t.val t.property
+
+  @[simp] theorem map_id (A : Ty S) : F.map (Free.Hom.id A) = ExtrinsicCategory.id (F.ob A) :=
+    Subtype.ext (apply_id A _)
+
+  @[simp] theorem map_box (b : S.Box) : F.map (Free.Hom.box b) = F.ar b :=
+    Subtype.ext (apply_box b _)
+
+  @[simp] theorem map_comp (f : Free.Hom S A B) (g : Free.Hom S B C) :
+      F.map (f.comp g) = ExtrinsicCategory.comp (F.map f) (F.map g) :=
+    apply_comp f.property g.property _
+
+  /-- The image of a tensor is the tensor of the images, retyped along
+  `map_mul`: the functor is a morphism of monoids on the types. -/
+  @[simp] theorem map_tensor (f : Free.Hom S A B) (g : Free.Hom S C D) :
+      F.map (f.tensor g) = (tensor (F.map f) (F.map g)).cast
+        (map_mul F.ob A C).symm (map_mul F.ob B D).symm :=
+    apply_tensor' f.property g.property
+
+  @[simp] theorem map_cast {A' B' : Ty S} (f : Free.Hom S A B) (hA : A = A') (hB : B = B') :
+      F.map (f.cast hA hB) = (F.map f).cast (congrArg F.ob hA) (congrArg F.ob hB) := by
+    subst hA hB
+    rfl
+
   /-- `monoidal` has no axiom of its own for a functor to respect. -/
   theorem sound_none (F : Functor S Ar') :
       ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax (self := Free.Axioms.none) t u →
-        (F.apply t.val t.property).val ≈ (F.apply u.val u.property).val :=
+        F.map t ≈ F.map u :=
     fun h => h.elim
 
   variable [Free.Axioms S]
@@ -94,85 +115,54 @@ namespace Functor
   /-- A functor respects the axioms of a level: the two sides of each have
   related images. -/
   def Sound : Prop := ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax t u →
-    (F.apply t.val t.property).val ≈ (F.apply u.val u.property).val
+    F.map t ≈ F.map u
 
-  /-- Related terms have related images: by induction on the relation, each
-  axiom closed by the law of the same name in the codomain. -/
-  theorem apply_congr (hF : F.Sound) {t u : Free S} (h : Free.Rel t u) :
-      ∀ {A B : Ty S} (ht : t.Typing A B) (hu : u.Typing A B),
-        (F.apply t ht).val ≈ (F.apply u hu).val := by
-    induction h with
-    | refl => intro _ _ _ _; exact Setoid.refl _
-    | symm _ ih => intro _ _ ht hu; exact Setoid.symm (ih hu ht)
-    | trans h _ ih ih' =>
-      intro _ _ ht hu
-      exact Setoid.trans (ih ht (h.typing_iff.1 ht)) (ih' (h.typing_iff.1 ht) hu)
-    | comp_congr h h' ih ih' =>
-      intro _ _ ht hu
-      obtain ⟨hf, hg⟩ := ht.comp_inv
-      rw [apply_comp hf hg ht, apply_comp (h.typing_iff.1 hf) (h'.typing_iff.1 hg) hu]
-      exact ExtrinsicCategory.comp_congr (ih hf _) (ih' hg _)
-    | tensor_congr h h' ih ih' =>
-      intro _ _ ht hu
-      obtain ⟨hf, hg, -, -⟩ := ht.tensor_inv
-      rw [apply_tensor hf hg ht, apply_tensor (h.typing_iff.1 hf) (h'.typing_iff.1 hg) hu]
-      exact tensor_congr (ih hf _) (ih' hg _)
-    | id_comp hf =>
-      intro _ _ ht hu
-      obtain ⟨rfl, rfl⟩ := hf.unique hu
-      rw [apply_comp (.id _) hu ht]
-      refine Setoid.trans ?_ (ExtrinsicCategory.id_comp _)
-      exact ExtrinsicCategory.comp_congr (equiv_of_eq (apply_id _ _)) (Setoid.refl _)
-    | comp_id hf =>
-      intro _ _ ht hu
-      obtain ⟨rfl, rfl⟩ := hf.unique hu
-      rw [apply_comp hu (.id _) ht]
-      refine Setoid.trans ?_ (ExtrinsicCategory.comp_id _)
-      exact ExtrinsicCategory.comp_congr (Setoid.refl _) (equiv_of_eq (apply_id _ _))
+  /-- Related terms have related images: by induction on the relation between
+  typed terms, each axiom closed by the law of the same name in the codomain. -/
+  theorem map_congr (hF : F.Sound) {t u : Free.Hom S A B} (h : t ≈ u) : F.map t ≈ F.map u := by
+    induction h using Free.Rel.hom_induction with
+    | refl => exact Setoid.refl _
+    | symm _ ih => exact Setoid.symm ih
+    | trans _ _ ih ih' => exact Setoid.trans ih ih'
+    | comp_congr _ _ ih ih' =>
+      rw [map_comp, map_comp]
+      exact ExtrinsicCategory.comp_congr ih ih'
+    | tensor_congr _ _ ih ih' =>
+      rw [map_tensor, map_tensor]
+      exact tensor_congr ih ih'
+    | id_comp f =>
+      rw [map_comp, map_id]
+      exact ExtrinsicCategory.id_comp _
+    | comp_id f =>
+      rw [map_comp, map_id]
+      exact ExtrinsicCategory.comp_id _
     | assoc f g h =>
-      intro _ _ ht hu
-      obtain ⟨hfg, hh⟩ := ht.comp_inv
-      obtain ⟨hf, hg⟩ := hfg.comp_inv
-      rw [apply_comp hfg hh ht, apply_comp hf hg hfg, apply_comp hf (.comp hg hh) hu,
-        apply_comp hg hh]
+      simp only [map_comp]
       exact ExtrinsicCategory.assoc _ _ _
     | tensor_id A B =>
-      intro _ _ ht hu
-      rw [apply_tensor (.id A) (.id B) ht, apply_id _ hu, id_val_congr (map_mul F.ob A B)]
-      refine Setoid.trans ?_ (tensor_id _ _)
-      exact tensor_congr (equiv_of_eq (apply_id _ _)) (equiv_of_eq (apply_id _ _))
-    | tensor_comp hf hg hh hk =>
-      intro _ _ ht hu
-      rw [apply_tensor (.comp hf hg) (.comp hh hk) ht, apply_comp hf hg, apply_comp hh hk,
-        apply_val hu (.comp (.tensor hf hh) (.tensor hg hk)),
-        apply_comp (.tensor hf hh) (.tensor hg hk), apply_tensor' hf hh, apply_tensor' hg hk,
-        comp_cast_val]
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_id, Hom.cast_val]
+      rw [id_val_congr (map_mul F.ob A B)]
+      exact tensor_id _ _
+    | tensor_comp f g h k =>
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_comp, Hom.cast_val, comp_cast_val]
       exact tensor_comp _ _ _ _
     | tensor_assoc f g h =>
-      intro _ _ ht hu
-      obtain ⟨hfg, hh, -, -⟩ := ht.tensor_inv
-      obtain ⟨hf, hg, -, -⟩ := hfg.tensor_inv
-      rw [apply_val ht (.tensor (.tensor hf hg) hh), apply_tensor (.tensor hf hg) hh,
-        apply_tensor' hf hg, tensor_cast_left_val,
-        apply_val hu (.tensor hf (.tensor hg hh)), apply_tensor hf (.tensor hg hh),
-        apply_tensor' hg hh, tensor_cast_right_val]
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_cast, Hom.cast_val, tensor_cast_left_val, tensor_cast_right_val]
       exact tensor_assoc _ _ _
     | one_tensor f =>
-      intro _ _ ht hu
-      rw [apply_tensor (.id 1) hu ht]
-      refine Setoid.trans ?_ (one_tensor _)
-      rw [← id_tensor_val_congr (map_one F.ob)]
-      exact tensor_congr (equiv_of_eq (apply_id _ _)) (Setoid.refl _)
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_cast, map_id, Hom.cast_val]
+      rw [id_tensor_val_congr (map_one F.ob)]
+      exact one_tensor _
     | tensor_one f =>
-      intro _ _ ht hu
-      rw [apply_tensor hu (.id 1) ht]
-      refine Setoid.trans ?_ (tensor_one _)
-      rw [← tensor_id_val_congr _ (map_one F.ob)]
-      exact tensor_congr (Setoid.refl _) (equiv_of_eq (apply_id _ _))
-    | @ax _ _ t u h =>
-      intro _ _ ht hu
-      rw [apply_val ht t.property, apply_val hu u.property]
-      exact hF h
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_cast, map_id, Hom.cast_val]
+      rw [tensor_id_val_congr _ (map_one F.ob)]
+      exact tensor_one _
+    | ax h => exact hF h
 
   variable (F)
 
@@ -180,20 +170,10 @@ namespace Functor
   from its free category. -/
   def toExtrinsicFunctor (hF : F.Sound) : ExtrinsicFunctor (Free S) Ar' where
     obj := F.ob
-    map f := F.apply f.val f.property
-    map_congr h := apply_congr hF h _ _
-    map_id X := equiv_of_eq (apply_id X (.id X))
-    map_comp f g := by
-      rw [show ExtrinsicCategory.comp f g = ⟨.comp f.val g.val, .comp f.property g.property⟩
-        from rfl, apply_comp f.property g.property]
-      exact Setoid.refl _
-
-  /-- The functor of a functor of DisCoPy preserves the tensor. -/
-  theorem map_tensor (hF : F.Sound) {A B C D : Ty S} (f : Hom (Free S) A B)
-      (g : Hom (Free S) C D) :
-      ((F.toExtrinsicFunctor hF).map (tensor f g)).val =
-        (tensor ((F.toExtrinsicFunctor hF).map f) ((F.toExtrinsicFunctor hF).map g)).val :=
-    apply_tensor f.property g.property (.tensor f.property g.property)
+    map := F.map
+    map_congr := map_congr hF
+    map_id X := equiv_of_eq (map_id X)
+    map_comp f g := equiv_of_eq (map_comp f g)
 
 end Functor
 

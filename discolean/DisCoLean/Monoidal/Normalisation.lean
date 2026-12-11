@@ -177,9 +177,8 @@ namespace Diagram
   /-- The orbit decides the relation on typed diagrams: by induction on
   `Arrow.Rel` one way, a step of the theory being steps of the program, and
   on the fuel of the orbit the other. -/
-  theorem interchangeEquation_iff {f g : Diagram S (Ty S)} {A B : Ty S}
-      (hf : Cat.Arrow.Typing f A B) (hg : Cat.Arrow.Typing g A B) :
-      InterchangeEquation f g = true ↔ f ≈ g := sorry
+  theorem interchangeEquation_iff {A B : Ty S} (f g : Hom (Diagram S (Ty S)) A B) :
+      InterchangeEquation f.val g.val = true ↔ f ≈ g := sorry
 
   /-- **Normal forms for monoidal diagrams**: on boundary-connected diagrams
   where no step repeats, two diagrams are equal up to interchange exactly

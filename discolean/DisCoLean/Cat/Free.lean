@@ -91,6 +91,32 @@ namespace Free
 
   instance checker [DecidableEq S.Ob] : Checker (Free S) := ⟨dom, cod, check, typing_iff⟩
 
+  /-- A typed term: `testable.Hom`, on the terms of the free category. -/
+  abbrev Hom (S : Signature) (A B : S.Ob) : Type := Extrinsic.Hom (Free S) A B
+
+  namespace Hom
+
+    variable {A B C : S.Ob}
+
+    /-- The rule `ax`. -/
+    protected def id (A : S.Ob) : Hom S A A := ⟨.id A, .id A⟩
+
+    /-- A box, typed by the signature. -/
+    protected def box (b : S.Box) : Hom S (S.dom b) (S.cod b) := ⟨.box b, .box b⟩
+
+    /-- The rule `cut`. -/
+    protected def comp (f : Hom S A B) (g : Hom S B C) : Hom S A C :=
+      ⟨.comp f.val g.val, .comp f.property g.property⟩
+
+    @[simp] theorem id_val (A : S.Ob) : (Hom.id A).val = Free.id A := rfl
+
+    @[simp] theorem box_val (b : S.Box) : (Hom.box b).val = Free.box b := rfl
+
+    @[simp] theorem comp_val (f : Hom S A B) (g : Hom S B C) :
+        (f.comp g).val = Free.comp f.val g.val := rfl
+
+  end Hom
+
   /-- A constructor for each axiom of `abc.Category`, one for the congruence
   of each rule, and an equivalence. -/
   inductive Rel : Free S → Free S → Prop
@@ -133,13 +159,62 @@ namespace Free
         fun h => by
           cases h with | comp hf hgh => cases hgh with | comp hg hh => exact .comp (.comp hf hg) hh⟩
 
+  /-- **Induction on the relation between typed terms.** The relation is on
+  raw terms. Between two terms of the same type, every term it goes through
+  has that type, by `Rel.typing_iff`: a case of the induction is an axiom of
+  `abc.Category` on `Hom`s, and a proof by induction carries no typing. -/
+  @[elab_as_elim]
+  theorem Rel.hom_induction {motive : ∀ {A B : S.Ob} (t u : Hom S A B), Rel t.val u.val → Prop}
+      (refl : ∀ {A B : S.Ob} (t : Hom S A B), motive t t (.refl t.val))
+      (symm : ∀ {A B : S.Ob} {t u : Hom S A B} (h : Rel t.val u.val),
+        motive t u h → motive u t h.symm)
+      (trans : ∀ {A B : S.Ob} {t u v : Hom S A B} (h : Rel t.val u.val) (h' : Rel u.val v.val),
+        motive t u h → motive u v h' → motive t v (h.trans h'))
+      (comp_congr : ∀ {A B C : S.Ob} {f f' : Hom S A B} {g g' : Hom S B C}
+        (h : Rel f.val f'.val) (h' : Rel g.val g'.val), motive f f' h → motive g g' h' →
+        motive (f.comp g) (f'.comp g') (.comp_congr h h'))
+      (id_comp : ∀ {A B : S.Ob} (f : Hom S A B),
+        motive ((Hom.id A).comp f) f (.id_comp f.property))
+      (comp_id : ∀ {A B : S.Ob} (f : Hom S A B),
+        motive (f.comp (Hom.id B)) f (.comp_id f.property))
+      (assoc : ∀ {A B C D : S.Ob} (f : Hom S A B) (g : Hom S B C) (h : Hom S C D),
+        motive ((f.comp g).comp h) (f.comp (g.comp h)) (.assoc f.val g.val h.val))
+      {A B : S.Ob} {t u : Hom S A B} (h : Rel t.val u.val) : motive t u h := by
+    suffices aux : ∀ {t u : Free S} (h : Rel t u) {A B : S.Ob} (ht : t.Typing A B)
+        (hu : u.Typing A B), motive ⟨t, ht⟩ ⟨u, hu⟩ h from aux h t.property u.property
+    intro t u h
+    induction h with
+    | refl t => intro A B ht _; exact refl ⟨t, ht⟩
+    | symm h ih => intro A B ht hu; exact symm h (ih hu ht)
+    | trans h h' ih ih' =>
+      intro A B ht hu
+      exact trans h h' (ih ht (h.typing_iff.1 ht)) (ih' (h.typing_iff.1 ht) hu)
+    | comp_congr h h' ih ih' =>
+      intro A C ht hu
+      obtain ⟨hf, hg⟩ := ht.comp_inv
+      exact comp_congr (f := ⟨_, hf⟩) (g := ⟨_, hg⟩) h h' (ih hf (h.typing_iff.1 hf))
+        (ih' hg (h'.typing_iff.1 hg))
+    | id_comp hf =>
+      intro A B ht hu
+      obtain rfl := hf.dom_eq.symm.trans hu.dom_eq
+      exact id_comp ⟨_, hu⟩
+    | comp_id hf =>
+      intro A B ht hu
+      obtain rfl := hf.cod_eq.symm.trans hu.cod_eq
+      exact comp_id ⟨_, hu⟩
+    | assoc f g h =>
+      intro A D ht hu
+      obtain ⟨hfg, hh⟩ := ht.comp_inv
+      obtain ⟨hf, hg⟩ := hfg.comp_inv
+      exact assoc ⟨f, hf⟩ ⟨g, hg⟩ ⟨h, hh⟩
+
   /-- The laws hold by construction: each is a constructor of `Rel`. -/
   instance category : ExtrinsicCategory S.Ob (Free S) where
     toExtrinsicQuiver := quiver
     r := Rel
     iseqv := ⟨Rel.refl, Rel.symm, Rel.trans⟩
-    id X := ⟨.id X, .id X⟩
-    comp f g := ⟨.comp f.val g.val, .comp f.property g.property⟩
+    id := Hom.id
+    comp := Hom.comp
     comp_congr := Rel.comp_congr
     id_comp f := Rel.id_comp f.property
     comp_id f := Rel.comp_id f.property

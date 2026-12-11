@@ -195,10 +195,10 @@ namespace Diagram
     rw [hf.dom_eq, hf.cod_eq, hf'.dom_eq, hf'.cod_eq] at e
     rw [hg.dom_eq, hg.cod_eq, hg'.dom_eq, hg'.cod_eq] at e'
     rw [tensor_eq hf hg, tensor_eq hf' hg']
-    exact (Cat.Arrow.Rel.comp_right e (typing_whisker_right hf.self C)
-      (typing_whisker_left B hg.self)).trans
-      (Cat.Arrow.Rel.comp_left e' (typing_whisker_right hf'.self C)
-        (typing_whisker_left B hg.self))
+    exact (Cat.Arrow.Rel.comp_right (f := ⟨_, typing_whisker_right hf.self C⟩)
+        (f' := ⟨_, typing_whisker_right hf'.self C⟩) e ⟨_, typing_whisker_left B hg.self⟩).trans
+      (Cat.Arrow.Rel.comp_left ⟨_, typing_whisker_right hf'.self C⟩
+        (g := ⟨_, typing_whisker_left B hg.self⟩) (g' := ⟨_, typing_whisker_left B hg'.self⟩) e')
 
   omit [Congruence S P] in
   /-- The tensor is associative on the nose, as whiskering twice is

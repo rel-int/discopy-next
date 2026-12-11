@@ -197,17 +197,19 @@ namespace Formal
   theorem liftFunctorQuotient_sound :
       @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) _ :=
     fun {A B t u} h => by
+      unfold Functor.map
       rw [liftFunctorQuotient_apply, liftFunctorQuotient_apply]
       exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
   /-- Related terms have the same lift in the free category of the level:
-  `Functor.apply_congr`, into the strictification up to the axioms. -/
+  `Functor.map_congr`, into the strictification up to the axioms. -/
   theorem lift_congr {t u : Free S} (h : Free.Rel t u) {A B : Ty S} (ht : t.Typing A B)
       (hu : u.Typing A B) :
       (CategoryTheory.Quotient.functor (rel S)).map (lift t ht) =
         (CategoryTheory.Quotient.functor (rel S)).map (lift u hu) := by
-    have e := @Functor.apply_congr S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S)
-      _ liftFunctorQuotient_sound t u h A B ht hu
+    have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S)
+      A B _ liftFunctorQuotient_sound ⟨t, ht⟩ ⟨u, hu⟩ h
+    unfold Functor.map at e
     rw [liftFunctorQuotient_apply, liftFunctorQuotient_apply] at e
     exact On.Strict.toQuotient_eq_iff.1 e
 
