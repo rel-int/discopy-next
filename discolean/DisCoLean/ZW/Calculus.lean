@@ -258,6 +258,22 @@ symmetry of two wires and one. -/
 theorem cap_nat : (cap ⊗ id 1 : Diagram R 3 1) ≈ swaps 2 ⨾ (id 1 ⊗ cap) :=
   (compId _).symm.trans (.rule (.swap_natural cap))
 
+/-- Transferring a swap through a cap: a swap on the two wires one of which a
+cap consumes moves to the cap's other side. -/
+theorem cap_reroute :
+    ((id 1 ⊗ swap) ⨾ (cap ⊗ id 1) : Diagram R 3 1) ≈ (swap ⊗ id 1) ⨾ (id 1 ⊗ cap) := by
+  have hbraid : ((id 1 ⊗ swap) ⨾ (id 1 ⊗ swap) : Diagram R 3 3) ≈ id 3 :=
+    (interchange _ _ _ _).trans
+      ((Eqv.tensor rfl rfl (idComp _) (Eqv.rule (.ax .swapSwap))).trans (by zw_tid))
+  calc ((id 1 ⊗ swap) ⨾ (cap ⊗ id 1) : Diagram R 3 1)
+      ≈ (id 1 ⊗ swap) ⨾ (swaps 2 ⨾ (id 1 ⊗ cap)) := compLeft _ cap_nat
+    _ ≈ (id 1 ⊗ swap) ⨾ (((id 1 ⊗ swap) ⨾ (swap ⊗ id 1)) ⨾ (id 1 ⊗ cap)) :=
+        compLeft _ (compRight swaps_two _)
+    _ ≈ ((id 1 ⊗ swap) ⨾ (id 1 ⊗ swap)) ⨾ ((swap ⊗ id 1) ⨾ (id 1 ⊗ cap)) :=
+        (compLeft _ (compAssoc _ _ _)).trans (compAssoc _ _ _).symm
+    _ ≈ id 3 ⨾ ((swap ⊗ id 1) ⨾ (id 1 ⊗ cap)) := compRight hbraid _
+    _ ≈ (swap ⊗ id 1) ⨾ (id 1 ⊗ cap) := idComp _
+
 end Diagram
 
 end DisCoLean.ZW
