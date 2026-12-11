@@ -901,13 +901,13 @@ def test_readback_is_the_normal_form(data):
     net = Net.sharing(term)
     variables = term.freevars
     rewriter = Rewriter(net.to_hypergraph())
-    before = rewriter.readback(None, *variables)
+    before = rewriter.readback(*variables)
     assert before.alpha_eq(expected)
     if len(net.boxes) < 30:
-        assert net.readback(None, *variables) == before
+        assert net.readback(*variables) == before
     rewriter.interact(lamping, max_steps=3000)
     assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
-    assert rewriter.readback(None, *variables) == before
+    assert rewriter.readback(*variables) == before
 
 
 @settings(max_examples=50, deadline=None,
