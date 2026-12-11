@@ -2,6 +2,6 @@
 >
 > The standard Alexis (toumix) set for these animations: render it, step through the frames yourself, and don't stop until the motion is perfectly smooth, with no jumps, snaps or overlaps. Do the work yourself, without creating other threads, then reply to thread T-01a26643-8f2d-7224-b7e1-6558e06c121d with what you built, the GIF and the mp4.
 
-- [ ] frobenius.Fusing: the step, its dagger and Fusing.at, with doctests
+- [WIP] @T-7383e8af-2026-12-11 21:50 frobenius.Fusing: the step, its dagger and Fusing.at, with doctests
 - [ ] Fusing.frame: the two spiders slide together along their shared wires, rendered and checked frame by frame
 - [ ] tests, EXAMPLES entry, changelog fragment, the checks of CONTRIBUTING.md
