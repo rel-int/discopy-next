@@ -83,7 +83,7 @@ from types import FunctionType
 from typing import Callable, Self, Sequence, cast, overload
 from dataclasses import dataclass
 from functools import wraps
-from itertools import combinations
+from itertools import combinations, product
 from operator import index
 
 from discopy import (
@@ -1746,8 +1746,13 @@ class Net(compact.Diagram):
         """
         The rewrite of the net to its normal form under ``system``, one
         :class:`Interaction` at a time, each of the first agent in an active
-        pair, see :meth:`Interaction.at`. It runs for ever when the net
-        has no normal form.
+        pair, see :meth:`Interaction.at`, or, when no pair meets through
+        permutations alone, of the first whose principal wire winds through
+        cups and caps, see :meth:`Interaction.around`. It runs for ever when
+        the net has no normal form.
+
+        Two upright agents that meet on a cup, or two upside down on a cap,
+        are left: their interaction needs the rotation of an agent.
 
         Parameters:
             system : The interaction system.
@@ -1778,9 +1783,11 @@ class Net(compact.Diagram):
         while True:
             if any(len(layer.boxes) != 1 for layer in result.cod.inside):
                 raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
-            for i in range(len(result.cod)):
+            for at, i in product(
+                    (Interaction.at, Interaction.around),
+                    range(len(result.cod))):
                 try:
-                    result >>= Interaction.at(result.cod, i, system)
+                    result >>= at(result.cod, i, system)
                     break
                 except AxiomError:
                     continue
@@ -3003,12 +3010,92 @@ class Interaction[category](rewrite.Step):
                 break
         raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))
 
+    @classmethod
+    def around(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
+        """
+        The rewrite of a net that lays it out again with agent ``i`` right
+        above the upside-down agent at its principal port, however the wire
+        between them winds through cups, caps and permutations, then makes
+        them interact, see :meth:`at`.
+
+        The first step is a :class:`Substitution` that keeps every agent,
+        i.e. an isotopy: the two nets have the same
+        :meth:`~discopy.compact.Diagram.to_hypergraph`.
+
+        Parameters:
+            net : The net to rewrite.
+            i : The index of an agent with its principal port as output.
+            system : The system that rewrites the pair.
+
+        Raises:
+            AxiomError : When the principal port of agent ``i`` meets no
+                principal port of an upside-down agent, or ``system`` does
+                not rewrite the pair.
+
+        Example
+        -------
+        The application of ``λf. f c`` to ``λy. y``, after its first
+        interaction: the abstraction left meets its application round a
+        cup and a cap.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> c = Agent("c", compact.Ty(), x)
+        >>> def beta(alpha, beta):
+        ...     if {alpha.name, beta.name} == {"λ", "@"}:
+        ...         return Net.id(alpha.dom)
+        >>> net = (Net.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
+        ...     >> x @ Net.cups(x, x) @ x >> x @ x @ Net.caps(x, x)
+        ...     >> x @ x @ lam >> x @ Net.cups(x, x))
+        >>> Interaction.at(net, 5, beta)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Agent λ at layer 5 is in no active pair.
+        >>> for layer in Interaction.around(net, 5, beta).inside:
+        ...     print(*layer.steps)
+        Substitution()
+        Interaction(λ, @)
+        >>> assert Interaction.around(net, 5, beta).cod.to_hypergraph()\\
+        ...     == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+        """
+        alpha = net.boxes[i]
+        agents = [j for j, box in enumerate(net.boxes)
+                  if isinstance(box, Agent)]
+        rewriter = Rewriter(net.to_hypergraph())
+        spider = rewriter.principal(agents.index(i)) if isinstance(
+            alpha, Agent) and not alpha.is_upside_down else None
+        pair = None if spider is None else rewriter.active(spider)
+        if spider is None or pair is None\
+                or not rewriter.boxes[pair[1]].is_dagger:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(alpha, i))
+        below = rewriter.boxes[pair[1]]
+        joined = Box(f"{cls.__name__}({alpha}, {below.dagger()})",
+                     alpha.dom, below.cod)
+        before = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        rewriter.step(spider, pair, (
+            (alpha >> below).to_hypergraph(), joined.to_hypergraph()))
+        after = [j for j, box in enumerate(rewriter.boxes) if box is not None]
+        laid = rewriter.to_hypergraph().to_diagram().to_staircases()
+        k = laid.boxes.index(joined)
+        wires, offset = laid.inside[k].dom, laid.offsets[k]
+        cod = laid[:k] >> wires[:offset] @ (alpha >> below)\
+            @ wires[offset + len(alpha.dom):] >> laid[k + 1:]
+        kept = [j for j, box in enumerate(cod.boxes) if isinstance(box, Agent)]
+        t = next(n for n, j in enumerate(after) if j not in before)
+        image = {pair[0]: kept[t], pair[1]: kept[t + 1]} | {
+            j: kept[n + (n > t)] for n, j in enumerate(after) if n != t}
+        return Substitution(net, cod, tuple(
+            (agents[n], image[j]) for n, j in enumerate(before)))\
+            >> cls.at(cod, kept[t], system)
+
 
 class Substitution[category](rewrite.Step):
     """
     The step of a net ``dom`` to a net ``cod`` that substitutes some of its
     agents, e.g. an interaction of a :class:`Rewriter`, see
-    :meth:`Rewriter.to_rewrite`, a step of the rewrites of the ``category``,
+    :meth:`Rewriter.to_rewrite`, or none, an isotopy, see
+    :meth:`Interaction.around`, a step of the rewrites of the ``category``,
     that of ``dom`` when not given. The agents it keeps are the pairs
     ``kept`` of the index of a box of ``dom`` and of the same box in
     ``cod``, its ``data``: the others of ``dom`` are substituted by the

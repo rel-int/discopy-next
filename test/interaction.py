@@ -598,6 +598,45 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
             assert step.dagger().rebuild() == step.dagger()
 
 
+def test_reduction_reaches_pairs_round_cups_and_caps():
+    """
+    Linear lambda terms with normal form ``c``, whose active pairs come to
+    meet round a cup and a cap as they reduce, see #898.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    c = Agent("c", compact.Ty(), x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+
+    def apply(f, a):
+        return (f >> app[::-1]) @ a >> x @ Net.cups(x, x)
+
+    def abstract(body):  # the variable is the last input of the body
+        return x ** (len(body.dom) - 1) @ Net.caps(x, x) >> body @ x >> lam
+    identity = abstract(Net.id(x))
+    swap_apply = abstract(abstract(  # λx. λy. y x
+        Net.swap(x, x) >> apply(Net.id(x), Net.id(x))))
+    for net, n_steps in [
+            (apply(abstract(apply(Net.id(x), c)), identity), 2),
+            (apply(apply(identity, identity), c), 2),
+            (apply(apply(swap_apply, c), identity), 3)]:
+        reduction = net.reduction(beta)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        assert sum(isinstance(step, Interaction) for step in steps)\
+            == n_steps
+        for step in steps:
+            if isinstance(step, Substitution):
+                assert len(step.kept) == len(
+                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+                assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
+        assert reduction.cod.to_hypergraph()\
+            == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+
+
 @st.composite
 def layered_nets(draw):
     """
