@@ -170,6 +170,40 @@ def cups (c : Colour) (n : ℕ) : Diagram S (n + n) 0 := comp c (merges c n) (di
 /-- The cap of `n` wires, the mirror image of `cups`. -/
 def caps (c : Colour) (n : ℕ) : Diagram S 0 (n + n) := comp c (starts c n) (copies c n)
 
+/-! The cut of the wires of `n` wires is their black version, as `ids_neg`. -/
+
+@[simp] theorem swapLast_neg (c : Colour) (m : ℕ) :
+    (swapLast c m : Diagram S (m + 1) (1 + m)).neg = swapLast c.swap m := by
+  induction m <;> simp_all [swapLast, neg]
+
+@[simp] theorem swaps_neg (c : Colour) (n m : ℕ) :
+    (swaps c n m : Diagram S (n + m) (m + n)).neg = swaps c.swap n m := by
+  induction m <;> simp_all [swaps, neg, neg_cast]
+
+@[simp] theorem copies_neg (c : Colour) (n : ℕ) :
+    (copies c n : Diagram S n (n + n)).neg = copies c.swap n := by
+  induction n <;> simp_all [copies, neg, neg_cast]
+
+@[simp] theorem discards_neg (c : Colour) (n : ℕ) :
+    (discards c n : Diagram S n 0).neg = discards c.swap n := by
+  induction n <;> simp_all [discards, neg]
+
+@[simp] theorem merges_neg (c : Colour) (n : ℕ) :
+    (merges c n : Diagram S (n + n) n).neg = merges c.swap n := by
+  rw [merges, ← neg_op, copies_neg, merges]
+
+@[simp] theorem starts_neg (c : Colour) (n : ℕ) :
+    (starts c n : Diagram S 0 n).neg = starts c.swap n := by
+  rw [starts, ← neg_op, discards_neg, starts]
+
+@[simp] theorem cups_neg (c : Colour) (n : ℕ) :
+    (cups c n : Diagram S (n + n) 0).neg = cups c.swap n := by
+  simp [cups, neg]
+
+@[simp] theorem caps_neg (c : Colour) (n : ℕ) :
+    (caps c n : Diagram S 0 (n + n)).neg = caps c.swap n := by
+  simp [caps, neg]
+
 /-- The conjunction of two relations, `d & e`: copy, both, merge. -/
 def conj {n m} (d e : Diagram S n m) : Diagram S n m :=
   copies .white n ⨾ (d ⊗ e) ⨾ merges .white m

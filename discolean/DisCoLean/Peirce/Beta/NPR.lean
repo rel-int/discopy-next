@@ -23,6 +23,14 @@ is: every diagram slides through as its mirror image in every model,
 `eval_converse_cup` and `eval_converse_cap`. `discopy.peirce.beta.NPR` has
 neither yet.
 
+The laws of the wires are stated on one wire, but for the linear Frobenius
+laws, `linear_frobenius_black_white` and `linear_frobenius_white_black`, on
+`n` wires: Definition 6.1 of the long version (arXiv:2505.05306) states them
+for every object, as `discopy.peirce.beta.NPR` does for every type. On one
+wire they are the case `n = 1`, `linear_frobenius_black_white_one`, and no
+derivation of the laws of `n` wires from those of one is known: it would
+distribute a white wire over a black tensor.
+
 `Derives d e`, `d ≲ e`, is the least precongruence for both compositions and
 both tensors that holds the laws, and that a cut turns upside down: `negate`
 is how `discopy.peirce.beta` states a law once on `Diagram` and applies it in
@@ -86,12 +94,16 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
       Equation ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .white : Diagram S 3 2))
         ((wire .white ⊗ copy .white : Diagram S 2 3) ⨾ (merge .white ⊗ wire .white : Diagram S 3 2))
   | spider_specialness : Equation (copy .white ⨾ merge .white) (wire .white)
-  | linear_frobenius_black_white :
-      Equation ((copy .black ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .white : Diagram S 3 2))
-        ((wire .white ⊗ copy .white : Diagram S 2 3) ⨾ (merge .black ⊗ wire .white : Diagram S 3 2))
-  | linear_frobenius_white_black :
-      Equation ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .black : Diagram S 3 2))
-        ((wire .white ⊗ copy .black : Diagram S 2 3) ⨾ (merge .white ⊗ wire .white : Diagram S 3 2))
+  | linear_frobenius_black_white (n : ℕ) :
+      Equation ((copies .black n ⊗ ids .white n) ⨾
+          (ids .white n ⊗ merges .white n).cast (Nat.add_assoc n n n).symm rfl)
+        ((ids .white n ⊗ copies .white n) ⨾
+          (merges .black n ⊗ ids .white n).cast (Nat.add_assoc n n n) rfl)
+  | linear_frobenius_white_black (n : ℕ) :
+      Equation ((copies .white n ⊗ ids .white n) ⨾
+          (ids .white n ⊗ merges .black n).cast (Nat.add_assoc n n n).symm rfl)
+        ((ids .white n ⊗ copies .black n) ⨾
+          (merges .white n ⊗ ids .white n).cast (Nat.add_assoc n n n) rfl)
   | converse_cup (R : S.Box) :
       Equation ((box .white R ⊗ ids .white (S.cod R)) ⨾ cups .white (S.cod R))
         ((ids .white (S.dom R) ⊗ converse .white R) ⨾ cups .white (S.dom R))
@@ -280,6 +292,124 @@ theorem eval_converse_cap {n m} (M : Model S) (d : Diagram S n m) (xs ys : List 
   rw [l, r]
 
 open Model in
+/-- The black copy of `n` wires then the white merge, on lists split at `n`:
+the second input is the second output, and the first input is not both. -/
+theorem eval_black_copies_merges (M : Model S) (n : ℕ) {x u a b : List M.X}
+    (hx : x.length = n) (ha : a.length = n) (hb : b.length = n) :
+    M.eval ((copies .black n ⊗ ids .white n) ⨾
+        (ids .white n ⊗ merges .white n).cast (Nat.add_assoc n n n).symm rfl) (x ++ u) (a ++ b)
+      ↔ u = b ∧ ¬(a = x ∧ b = x) := by
+  have hc : (copies .black n : Diagram S n (n + n)) = (copies .white n).neg := by simp [Colour.swap]
+  simp only [eval, eval_cast, hc, eval_neg, (isFun_copies n).2, (isFun_ids n).2, eval_merges, id,
+    List.take_left' hx, List.drop_left' hx, List.take_left' ha, List.drop_left' ha]
+  constructor
+  · rintro ⟨zs, -, ⟨h1, -, h2⟩, ⟨-, h3⟩, -, h4⟩
+    have hz : zs = a ++ (b ++ b) := by rw [← List.take_append_drop n zs, ← h3, h4]
+    subst hz
+    rw [← List.append_assoc, List.drop_left' (by simp [ha, hb])] at h2
+    rw [← List.append_assoc, List.take_left' (by simp [ha, hb])] at h1
+    refine ⟨h2.symm, fun h => h1 ⟨hx, ?_⟩⟩
+    rw [h.1, h.2]
+  · rintro ⟨rfl, h⟩
+    refine ⟨a ++ (u ++ u), by simp [ha, hb]; omega, ⟨?_, hb, ?_⟩, ⟨by simp [ha], ?_⟩, hb, ?_⟩
+    · rw [← List.append_assoc, List.take_left' (by simp [ha, hb])]
+      rintro ⟨-, h'⟩
+      obtain ⟨h1, h2⟩ := List.append_inj h' (ha.trans hx.symm)
+      exact h ⟨h1, h2⟩
+    · rw [← List.append_assoc, List.drop_left' (by simp [ha, hb])]
+    · rw [List.take_left' ha]
+    · rw [List.drop_left' ha]
+
+open Model in
+/-- The white copy of `n` wires then the black merge, on lists split at `n`. -/
+theorem eval_copies_black_merges (M : Model S) (n : ℕ) {x u a b : List M.X}
+    (hx : x.length = n) (hu : u.length = n) (ha : a.length = n) (hb : b.length = n) :
+    M.eval ((ids .white n ⊗ copies .white n) ⨾
+        (merges .black n ⊗ ids .white n).cast (Nat.add_assoc n n n) rfl) (x ++ u) (a ++ b)
+      ↔ u = b ∧ ¬(a = x ∧ b = x) := by
+  have hm : (merges .black n : Diagram S (n + n) n) = (merges .white n).neg := by
+    simp [Colour.swap]
+  simp only [eval, eval_cast, hm, eval_neg, (isFun_copies n).2, (isFun_ids n).2, eval_merges, id,
+    List.take_left' hx, List.drop_left' hx, List.take_left' ha, List.drop_left' ha]
+  constructor
+  · rintro ⟨zs, -, ⟨⟨-, h1⟩, -, h2⟩, h3, -, h4⟩
+    have hz : zs = x ++ (u ++ u) := by rw [← List.take_append_drop n zs, h1, h2]
+    subst hz
+    rw [← List.append_assoc, List.drop_left' (by simp [hx, hu])] at h4
+    rw [← List.append_assoc, List.take_left' (by simp [hx, hu])] at h3
+    refine ⟨h4.symm, fun h => h3 ⟨ha, ?_⟩⟩
+    rw [h.1, ← h4, h.2]
+  · rintro ⟨rfl, h⟩
+    refine ⟨x ++ (u ++ u), by simp [hx, hu], ⟨⟨hx, ?_⟩, hu, ?_⟩, ?_,
+      by simp [hx, hu], ?_⟩
+    · rw [List.take_left' hx]
+    · rw [List.drop_left' hx]
+    · rw [← List.append_assoc, List.take_left' (by simp [hx, hu])]
+      rintro ⟨-, h'⟩
+      obtain ⟨h1, h2⟩ := List.append_inj h' (hx.trans ha.symm)
+      exact h ⟨h1.symm, h1 ▸ h2⟩
+    · rw [← List.append_assoc, List.drop_left' (by simp [hx, hu])]
+
+open Model in
+/-- The white copy of `n` wires then the black merge: the first input is the
+first output, and the second input is not both. -/
+theorem eval_copies_black_merges' (M : Model S) (n : ℕ) {x u a b : List M.X}
+    (hx : x.length = n) (hu : u.length = n) (ha : a.length = n) (hb : b.length = n) :
+    M.eval ((copies .white n ⊗ ids .white n) ⨾
+        (ids .white n ⊗ merges .black n).cast (Nat.add_assoc n n n).symm rfl) (x ++ u) (a ++ b)
+      ↔ a = x ∧ ¬(b = x ∧ u = x) := by
+  have hm : (merges .black n : Diagram S (n + n) n) = (merges .white n).neg := by
+    simp [Colour.swap]
+  simp only [eval, eval_cast, hm, eval_neg, (isFun_copies n).2, (isFun_ids n).2, eval_merges, id,
+    List.take_left' hx, List.drop_left' hx, List.take_left' ha, List.drop_left' ha]
+  constructor
+  · rintro ⟨zs, -, ⟨⟨-, h1⟩, -, h2⟩, ⟨-, h3⟩, h4⟩
+    have hz : zs = x ++ (x ++ u) := by
+      rw [← List.take_append_drop (n + n) zs, h1, h2, List.append_assoc]
+    subst hz
+    rw [List.take_left' hx] at h3
+    rw [List.drop_left' hx] at h4
+    exact ⟨h3, fun h => h4 ⟨hb, by rw [h.1, h.2]⟩⟩
+  · rintro ⟨rfl, h⟩
+    refine ⟨a ++ (a ++ u), by simp [ha, hu]; omega, ⟨⟨ha, ?_⟩, hu, ?_⟩, ⟨by simp [ha], ?_⟩, ?_⟩
+    · rw [← List.append_assoc, List.take_left' (by simp [ha])]
+    · rw [← List.append_assoc, List.drop_left' (by simp [ha])]
+    · rw [List.take_left' ha]
+    · rw [List.drop_left' ha]
+      rintro ⟨-, h'⟩
+      obtain ⟨h1, h2⟩ := List.append_inj h' (ha.trans hb.symm)
+      exact h ⟨h1.symm, h1 ▸ h2⟩
+
+open Model in
+/-- The black copy of `n` wires then the white merge, the other way. -/
+theorem eval_black_copies_merges' (M : Model S) (n : ℕ) {x u a b : List M.X}
+    (hx : x.length = n) (hu : u.length = n) (ha : a.length = n) (hb : b.length = n) :
+    M.eval ((ids .white n ⊗ copies .black n) ⨾
+        (merges .white n ⊗ ids .white n).cast (Nat.add_assoc n n n) rfl) (x ++ u) (a ++ b)
+      ↔ a = x ∧ ¬(b = x ∧ u = x) := by
+  have hc : (copies .black n : Diagram S n (n + n)) = (copies .white n).neg := by simp [Colour.swap]
+  simp only [eval, eval_cast, hc, eval_neg, (isFun_copies n).2, (isFun_ids n).2, eval_merges, id,
+    List.take_left' hx, List.drop_left' hx, List.take_left' ha, List.drop_left' ha]
+  constructor
+  · rintro ⟨zs, -, ⟨⟨-, h1⟩, h2⟩, ⟨-, h3⟩, -, h4⟩
+    have hz : zs = a ++ (a ++ b) := by
+      rw [← List.take_append_drop (n + n) zs, h3, h4, List.append_assoc]
+    subst hz
+    rw [List.take_left' ha] at h1
+    rw [List.drop_left' ha] at h2
+    exact ⟨h1, fun h => h2 ⟨hu, by rw [h1, h.1, h.2]⟩⟩
+  · rintro ⟨rfl, h⟩
+    refine ⟨a ++ (a ++ b), by simp [ha, hb], ⟨⟨ha, ?_⟩, ?_⟩, ⟨ha, ?_⟩,
+      by simp [ha, hb], ?_⟩
+    · rw [List.take_left' ha]
+    · rw [List.drop_left' ha]
+      rintro ⟨-, h'⟩
+      obtain ⟨h1, h2⟩ := List.append_inj h' (ha.trans hu.symm)
+      exact h ⟨h1 ▸ h2, h1.symm⟩
+    · rw [← List.append_assoc, List.take_left' (by simp [ha])]
+    · rw [← List.append_assoc, List.drop_left' (by simp [ha])]
+
+open Model in
 theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
     ∀ (M : Model S) (xs ys : List M.X), xs.length = n → ys.length = m →
       (M.eval d xs ys ↔ M.eval e xs ys) := by
@@ -358,8 +488,16 @@ theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
   | merge_commutativity => npr_auto
   | frobenius_law => npr_auto
   | spider_specialness => npr_auto
-  | linear_frobenius_black_white => npr_auto
-  | linear_frobenius_white_black => npr_auto
+  | linear_frobenius_black_white n =>
+    intro M xs ys hx hy
+    obtain ⟨x, u, rfl, hx, hu⟩ := split hx
+    obtain ⟨a, b, rfl, ha, hb⟩ := split hy
+    rw [eval_black_copies_merges M n hx ha hb, eval_copies_black_merges M n hx hu ha hb]
+  | linear_frobenius_white_black n =>
+    intro M xs ys hx hy
+    obtain ⟨x, u, rfl, hx, hu⟩ := split hx
+    obtain ⟨a, b, rfl, ha, hb⟩ := split hy
+    rw [eval_copies_black_merges' M n hx hu ha hb, eval_black_copies_merges' M n hx hu ha hb]
 
 open Model in
 theorem inequation_sound {n m} {d e : Diagram S n m} (h : Inequation d e) : d ≦ e := by

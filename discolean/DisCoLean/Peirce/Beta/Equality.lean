@@ -95,6 +95,42 @@ theorem frobenius_one :
     Eqv.comp .white (Eqv.tensor .white ids_one copies_one) (Eqv.tensor .white hm ids_one)
   h1.trans ((Eqv.of_equation .frobenius_law).trans h2.symm)
 
+/-- Copying one wire in black is the black copy. -/
+theorem black_copies_one : (copies .black 1 : Diagram S 1 2) ≋ copy .black := by
+  simpa [Diagram.neg, Colour.swap] using (copies_one (S := S)).neg
+
+/-- The linear Frobenius law of the black copy and the white merge of one
+wire, `Equation.linear_frobenius_black_white` on `1` wire. -/
+theorem linear_frobenius_black_white_one :
+    ((copy .black ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .white : Diagram S 3 2))
+      ≋ (wire .white ⊗ copy .white : Diagram S 2 3) ⨾
+        (merge .black ⊗ wire .white : Diagram S 3 2) :=
+  have hm : (merges .white 1 : Diagram S 2 1) ≋ merge .white := copies_one.op
+  have hb : (merges .black 1 : Diagram S 2 1) ≋ merge .black := black_copies_one.op
+  have h1 : ((copies .black 1 ⊗ ids .white 1) ⨾ (ids .white 1 ⊗ merges .white 1) : Diagram S 2 2)
+      ≋ (copy .black ⊗ wire .white) ⨾ (wire .white ⊗ merge .white) :=
+    Eqv.comp .white (Eqv.tensor .white black_copies_one ids_one) (Eqv.tensor .white ids_one hm)
+  have h2 : ((ids .white 1 ⊗ copies .white 1) ⨾ (merges .black 1 ⊗ ids .white 1) : Diagram S 2 2)
+      ≋ (wire .white ⊗ copy .white) ⨾ (merge .black ⊗ wire .white) :=
+    Eqv.comp .white (Eqv.tensor .white ids_one copies_one) (Eqv.tensor .white hb ids_one)
+  h1.symm.trans ((Eqv.of_equation (.linear_frobenius_black_white 1)).trans h2)
+
+/-- The linear Frobenius law of the white copy and the black merge of one
+wire, `Equation.linear_frobenius_white_black` on `1` wire. -/
+theorem linear_frobenius_white_black_one :
+    ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .black : Diagram S 3 2))
+      ≋ (wire .white ⊗ copy .black : Diagram S 2 3) ⨾
+        (merge .white ⊗ wire .white : Diagram S 3 2) :=
+  have hm : (merges .white 1 : Diagram S 2 1) ≋ merge .white := copies_one.op
+  have hb : (merges .black 1 : Diagram S 2 1) ≋ merge .black := black_copies_one.op
+  have h1 : ((copies .white 1 ⊗ ids .white 1) ⨾ (ids .white 1 ⊗ merges .black 1) : Diagram S 2 2)
+      ≋ (copy .white ⊗ wire .white) ⨾ (wire .white ⊗ merge .black) :=
+    Eqv.comp .white (Eqv.tensor .white copies_one ids_one) (Eqv.tensor .white ids_one hb)
+  have h2 : ((ids .white 1 ⊗ copies .black 1) ⨾ (merges .white 1 ⊗ ids .white 1) : Diagram S 2 2)
+      ≋ (wire .white ⊗ copy .black) ⨾ (merge .white ⊗ wire .white) :=
+    Eqv.comp .white (Eqv.tensor .white ids_one black_copies_one) (Eqv.tensor .white hm ids_one)
+  h1.symm.trans ((Eqv.of_equation (.linear_frobenius_white_black 1)).trans h2)
+
 theorem copies_init_one : (copies .white 1 ⨾ init 1 : Diagram S 1 1) ≋ ids .white 1 :=
   (Eqv.comp .white (.refl _) (fst_one 1).symm).trans (copies_discards 1)
 
