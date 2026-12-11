@@ -601,19 +601,6 @@ class PercevalBackend(AbstractBackend):
             pcvl.BasicState(creations)
         )
 
-    def _get_effect_from_selections(
-        self,
-        selections,
-        external_perceval_effect
-    ):
-        # pylint: disable=import-outside-toplevel
-        import perceval as pcvl
-
-        return (
-            external_perceval_effect *
-            pcvl.BasicState(selections)
-        )
-
     def _process_state(self, perceval_state):
         # pylint: disable=import-outside-toplevel
         import perceval as pcvl

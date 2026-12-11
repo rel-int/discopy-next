@@ -25,11 +25,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from discopy.photonic import bit, qubit, qmode, Diagram, Discard
-from discopy.photonic.channel import Ty
 from discopy.photonic.classical import BitControlledGate
 from discopy.photonic.contextuality import (
     MessagePassingScenario, dual_rail_measurement)
-from discopy.photonic.interaction import Box, CMap
+from discopy.photonic.interaction import CMap
 from discopy.photonic.modes import BBS, Create
 from discopy.photonic.qubits import Z, H, Ket, Scalar, Measure
 from discopy.quantum.contextuality import Model, ascend
@@ -116,8 +115,9 @@ Each party's two settings end a quarter turn apart: `{abs(phases[1] - phases[0])
 
 ## 3. Message passing
 
-A `CMap` is a network of boxes carrying channels, with edges pairing ports
-that are fed back one tick later. Its `MessagePassingScenario` makes the
+A `CMap` is a network of boxes carrying channels, whose wires from an output
+of a box to an input of a box carry their message to the next tick, and whose
+wires to the codomain are the predictions of the boxes. Its `MessagePassingScenario` makes the
 nodes the parties: each measures the system it predicts at the last tick with
 a local measurement chosen by a bit, and since the nodes only interact through
 the messages on the edges, the model is contextual only through them.
@@ -127,12 +127,12 @@ predicts the half it kept a tick later, when the sink predicts the half it
 received.
 
 ```python {.marimo}
-source = Box("source", Ty(), qubit,
-             Discard(qubit) @ qubit >> Z(0, 2) @ qubit @ Scalar(.5 ** .5),
-             memory=qubit, prediction=qubit)
-sink = Box("sink", qubit, Ty(), Ket(0) @ qubit, prediction=qubit)
-network = CMap([source, sink], [((0, 0), (1, 0))])
-network.draw(figsize=(7, 5), wire_labels=False)
+source = Discard(qubit) @ qubit >> Z(0, 2) @ qubit @ Scalar(.5 ** .5)
+sink = Ket(0) @ qubit
+network = CMap.from_wires([source, sink], [
+    ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (0, 1))],
+    outputs=[(0, 2), (1, 1)])
+network.protocol.draw(figsize=(7, 5), wire_labels=False)
 ```
 
 At the first tick the predictions are independent; from the second on they
@@ -171,12 +171,12 @@ each of its two edges and keeps the third in its memory, to predict it a tick
 later, when the two leaves predict what they received.
 
 ```python {.marimo}
-hub = Box("hub", Ty(), qubit ** 2,
-          Discard(qubit ** 2) @ qubit >> Z(0, 3) @ qubit @ Scalar(.5 ** .5),
-          memory=qubit, prediction=qubit)
-leaf = Box("leaf", qubit, Ty(), Ket(0) @ qubit, prediction=qubit)
-star = CMap([hub, leaf, leaf], [((0, 0), (1, 0)), ((0, 1), (2, 0))])
-star.draw(figsize=(8, 5), wire_labels=False)
+hub = Discard(qubit ** 2) @ qubit >> Z(0, 3) @ qubit @ Scalar(.5 ** .5)
+leaf = Ket(0) @ qubit
+star = CMap.from_wires([hub, leaf, leaf], [
+    ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (2, 0)), ((2, 0), (0, 1)),
+    ((0, 2), (0, 2))], outputs=[(0, 3), (1, 1), (2, 1)])
+star.protocol.draw(figsize=(8, 5), wire_labels=False)
 ```
 
 Spelling the scenario out:
@@ -189,8 +189,8 @@ Spelling the scenario out:
   three predictions of a tick are written at once;
 - the **outcomes** are the bits the measurements return.
 
-The memory is the four paired ports and the hub's own qubit, started in
-$|0\rangle$.
+The memory is the four wires between the hub and the leaves and the hub's own
+qubit, started in $|0\rangle$.
 
 ```python {.marimo}
 three_nodes = MessagePassingScenario(star, Ket(0) ** 5, n_steps=1)

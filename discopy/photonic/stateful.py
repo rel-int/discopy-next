@@ -383,8 +383,8 @@ class Feedback(frobenius.Box):
         The feedback of the delayed diagram, its memory, state and effect
         delayed with it (next#747).
 
-        >>> from discopy.photonic.core.diagram import Diagram, Spider, Bit
-        >>> X = Bit(1)
+        >>> from discopy.photonic.core.diagram import Diagram, Spider, bit
+        >>> X = bit
         >>> loop = (Spider(1, 1, X) @ X >> Diagram.swap(X, X)).feedback()
         >>> assert loop.delay().dom == X.delay()
         >>> assert loop.delay().arg == loop.arg.delay()

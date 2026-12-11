@@ -8,7 +8,7 @@ from discopy.utils import AxiomError
 from discopy.photonic.core import control, diagram, zw, zx
 from discopy.photonic.core.diagram import (
     Bit, Box, Diagram, DualRail, EmbeddingTensor, Mode, Permutation,
-    PhotonNumberPreservation, PhotonThresholdDetector, Scalar, Spider, Swap,
+    PhotonThresholdDetector, Scalar, Spider, Swap,
     Ty, bit, dual_rail, embedding_tensor, mode)
 
 
@@ -29,9 +29,6 @@ def test_a_box_without_array_has_no_semantics():
         box.truncation()
     with pytest.raises(NotImplementedError, match="output_dimensions"):
         box.truncation([2])
-    box.photon_preservation_behaviour = PhotonNumberPreservation.CUSTOM
-    with pytest.raises(NotImplementedError, match="photon_number_transform"):
-        box.photon_number_transform([2], [2])
 
 
 def test_array_box_semantics():
@@ -258,10 +255,6 @@ DIAGRAM_BOXES = [
     Swap(mode, mode).feedback(state=Spider(0, 1, mode)),
     Scalar(1) + Scalar(2),
 ]
-
-
-def test_a_mode_loads_an_outdated_tree():
-    assert Mode.from_tree({"objects": [{}, {}]}) == Mode(2)
 
 
 def test_a_box_writes_the_tree_of_a_tensor_with_a_gradient():

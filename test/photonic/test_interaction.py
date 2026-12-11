@@ -6,8 +6,8 @@ from discopy.utils import AxiomError
 
 from discopy.photonic.channel import Diagram, Ty, qubit, qmode
 from discopy.photonic.core.backends import DiscopyBackend
-from discopy.photonic.interaction import Box, CMap
-from discopy.photonic.modes import BS, Create
+from discopy.photonic.interaction import CMap
+from discopy.photonic.modes import Create
 from discopy.photonic.qubits import Ket, Scalar, X, Z
 
 
@@ -15,122 +15,122 @@ def cnot():
     return Z(1, 2) @ qubit >> qubit @ X(2, 1) @ Scalar(2 ** 0.5)
 
 
-def box(name="f"):
-    return Box(name, qubit, qubit, cnot())
+def pair():
+    """Two cells passing a message both ways, each with a boundary port."""
+    return CMap.from_wires(
+        [cnot(), cnot()], [((0, 1), (1, 0)), ((1, 0), (0, 1))],
+        inputs=[(0, 0), (1, 1)], outputs=[(0, 0), (1, 1)])
 
 
-def readout(name="m"):
-    return Box(name, Ty(), Ty(), Z(1, 2), memory=qubit, prediction=qubit)
+def readout():
+    """A cell that keeps a memory and predicts it."""
+    return CMap.from_wires([Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
 
 
-def test_box_axioms():
+def cup():
+    """A cell whose two ports pass a message to each other."""
+    return CMap.from_wires([cnot()], [((0, 0), (0, 1)), ((0, 1), (0, 0))])
+
+
+def delay(typ=qubit):
+    """A swap with one wire fed back: a delay line from dom to cod."""
+    return CMap.from_wires([Diagram.swap(typ, typ)], [((0, 1), (0, 1))],
+                           inputs=[(0, 0)], outputs=[(0, 0)])
+
+
+def test_wire_axioms():
+    with pytest.raises(ValueError, match="no output"):
+        CMap.from_wires([cnot()], [((0, 5), (0, 0))])
+    for box in (-1, 1):
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [((box, 0), (0, 0))])
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [], inputs=[(box, 0)])
+        with pytest.raises(ValueError, match=f"no box {box}"):
+            CMap.from_wires([cnot()], [], outputs=[(box, 0)])
+    with pytest.raises(ValueError, match="no input -1"):
+        CMap.from_wires([cnot()], [], inputs=[(0, -1)])
+    with pytest.raises(ValueError):
+        CMap.from_wires([cnot()], [((0, 0), (0, 0)), ((0, 0), (0, 1))])
     with pytest.raises(AxiomError):
-        Box("f", qubit, qubit, Diagram.id(qubit))
-    with pytest.raises(AxiomError):
-        Box("f", qmode, qmode, cnot())
-    with pytest.raises(AxiomError):
-        Box("f", qubit, qubit, cnot(), memory=qubit)
-    with pytest.raises(AxiomError):
-        Box("f", Ty(), Ty(), Z(1, 2), memory=qubit, prediction=qmode)
+        CMap.from_wires([Z(1, 1), Diagram.id(qmode)],
+                        [((0, 0), (1, 0)), ((1, 0), (0, 0))])
 
 
-def test_box_ports():
-    assert box().ports == qubit ** 2
-    assert Box("g", Ty(), qubit ** 2, Diagram.id(qubit ** 2)).ports \
-        == qubit ** 2
-    assert readout().ports == Ty()
-
-
-def test_box_equality():
-    assert box() == box() and box() != box("g")
-    assert readout() == readout() and readout() != box("m")
-    assert Box("m", Ty(), Ty(), Diagram.id(qubit), memory=qubit) \
-        != Box("m", Ty(), Ty(), Ket(0), prediction=qubit)
-
-
-def test_edge_axioms():
-    with pytest.raises(AxiomError):
-        CMap([box()], [((0, 0), (0, 5))])
-    with pytest.raises(AxiomError):
-        CMap([box(), box()], [((0, 1), (1, 0)), ((0, 1), (1, 1))])
-    with pytest.raises(AxiomError):
-        CMap([box(), Box("g", qmode, qmode, BS)], [((0, 0), (1, 0))])
-    with pytest.raises(AxiomError, match="paired with itself"):
-        CMap([box()], [((0, 0), (0, 0))])
+def test_boundary_wires_can_be_generators():
+    cmap = CMap.from_wires(
+        [Z(1, 2)], [((0, 0), (0, 0))], outputs=(wire for wire in [(0, 1)]))
+    assert cmap == readout()
 
 
 def test_repr_is_transparent():
-    wait = Box("wait", Ty(), qmode, Diagram.swap(qmode, qmode), memory=qmode)
-    cmap = CMap([wait], []) @ delay()
-    assert eval(repr(cmap), {"photonic": photonic, "Box": Box, "CMap": CMap}) \
-        == cmap
+    cmap = delay(qmode) @ readout()
+    assert eval(repr(cmap), {"photonic": photonic}) == cmap
 
 
-def test_memory_is_not_a_port():
-    with pytest.raises(AxiomError, match="not a port"):
-        CMap([readout(), readout()], [((0, 0), (1, 0))])
+def test_wires_without_direction_have_no_protocol():
+    with pytest.raises(AxiomError, match="no direction"):
+        CMap.cups(qubit, qubit).protocol
+    with pytest.raises(AxiomError, match="no direction"):
+        (cup() @ CMap.cups(qubit, qubit)).memory
 
 
-def test_boundary_and_memory():
-    cmap = CMap([box(), box()], [((0, 1), (1, 0))])
-    assert cmap.memory == qubit ** 2
-    assert cmap.boundary == [(0, 0), (1, 1)]
-    assert cmap.dom == cmap.cod == qubit ** 2
+def test_types():
+    assert pair().dom == pair().cod == pair().memory == qubit ** 2
+    assert readout().dom == Ty() and readout().cod == readout().memory == qubit
+    assert cup().dom == cup().cod == Ty() and cup().memory == qubit ** 2
+    no_wires = CMap.from_box(cnot())
+    assert no_wires.memory == Ty() and no_wires.step == cnot()
 
 
-def test_no_edges_is_all_boundary():
-    cmap = CMap([box()], [])
-    assert cmap.memory == Ty()
-    assert cmap.dom == qubit ** 2
-    assert cmap.protocol.mem == Ty()
-    assert cmap.protocol.one_step() == cmap.parallel
+def test_step_and_protocol_types():
+    for cmap in (pair(), readout(), cup(), pair() @ readout()):
+        assert cmap.step.dom == cmap.dom @ cmap.memory
+        assert cmap.step.cod == cmap.cod @ cmap.memory
+        assert (cmap.protocol.dom, cmap.protocol.cod, cmap.protocol.mem) \
+            == (cmap.dom, cmap.cod, cmap.memory)
 
 
-def test_protocol_types():
-    cmap = CMap([box()], [((0, 0), (0, 1))])
-    assert cmap.protocol.dom == cmap.dom == Ty()
-    assert cmap.protocol.mem == cmap.memory == qubit ** 2
-
-
-def test_memory_and_prediction_types():
-    cmap = CMap([box(), readout()], [((0, 0), (0, 1))])
-    assert cmap.dom == cmap.cod == Ty()
-    assert cmap.memory == qubit ** 3
-    assert cmap.prediction == qubit
-    assert cmap.memories == [(1, 0)]
-    assert cmap.predictions == [(1, 1)]
-    assert cmap.protocol.dom == Ty()
-    assert cmap.protocol.cod == qubit
-    assert cmap.protocol.mem == qubit ** 3
+def test_protocol_against_hand_built():
+    swap = Diagram.swap(qubit, qubit)
+    wait = CMap.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
+    assert wait.protocol == swap.feedback(dom=Ty(), cod=Ty(), mem=qubit ** 2)
 
 
 def test_unroll_types():
-    cmap = CMap([box(), box()], [((0, 1), (1, 0))])
-    for n_steps in (0, 1, 2):
-        unrolled = cmap.unroll(n_steps)
-        assert unrolled.dom == cmap.dom ** (n_steps + 1) @ cmap.memory
-        assert unrolled.cod == cmap.cod ** (n_steps + 1)
+    for cmap in (pair(), readout()):
+        for n_steps in (0, 1, 2):
+            unrolled = cmap.unroll(n_steps)
+            assert unrolled == cmap.protocol.unroll(n_steps)
+            assert unrolled.dom == cmap.dom ** (n_steps + 1) @ cmap.memory
+            assert unrolled.cod == cmap.cod ** (n_steps + 1)
 
 
-def test_unroll_prediction_types():
-    cmap = CMap([readout()], [])
-    for n_steps in (0, 1, 2):
-        unrolled = cmap.unroll(n_steps)
-        assert unrolled.dom == cmap.memory
-        assert unrolled.cod == cmap.prediction ** (n_steps + 1)
-
-
-def test_unroll_matches_protocol():
-    cmap = CMap([box(), box()], [((0, 1), (1, 0))])
-    assert cmap.unroll(1) == cmap.protocol.unroll(1)
+def test_tensor_is_disjoint_union():
+    both = cup() @ readout()
+    assert both.boxes == cup().boxes + readout().boxes
+    assert both.memory == qubit ** 3
+    assert both.cod == qubit
 
 
 def test_readout_predicts_its_memory():
-    unrolled = Ket(1) >> CMap([readout()], []).unroll(1)
+    unrolled = Ket(1) >> readout().unroll(1)
     array = unrolled.double().to_tensor().eval().array
     expected = (Ket(1) @ Ket(1)).double().to_tensor().eval().array
     assert np.allclose(
         np.asarray(array).flatten(), np.asarray(expected).flatten())
+
+
+@pytest.mark.parametrize("n_steps", (1, 2))
+def test_memory_is_a_delay_line(n_steps):
+    inputs = [Ket(1)] + [Ket(0)] * n_steps + [Ket(0)]
+    unrolled = Diagram.id().tensor(*inputs) >> delay().unroll(n_steps)
+    array = unrolled.double().to_tensor().eval().array
+    outputs = [Ket(0)] + [Ket(1)] + [Ket(0)] * (n_steps - 1)
+    expected = Diagram.id().tensor(*outputs).double().to_tensor()
+    assert np.allclose(
+        np.asarray(array).flatten(),
+        np.asarray(expected.eval().array).flatten())
 
 
 def without_certificate(call):
@@ -141,8 +141,10 @@ def without_certificate(call):
 
 
 def fixed_wire():
-    wire = Box("wire", qubit, qubit ** 2, Diagram.id(qubit ** 3))
-    return CMap([wire], [((0, 1), (0, 2))])
+    """The domain goes straight through, beside two wires in a loop."""
+    return CMap.from_wires(
+        [Diagram.id(qubit ** 3)], [((0, 1), (0, 2)), ((0, 2), (0, 1))],
+        inputs=[(0, 0)], outputs=[(0, 0)])
 
 
 def test_fix_requires_input_state():
@@ -158,85 +160,28 @@ def test_fix_requires_input_state():
 
 def test_fix_reuses_protocol_fixed_point():
     result = without_certificate(lambda: fixed_wire().fix(
-        Ket(1), Ket(0) @ Ket(0), max_steps=2,
-        backend=DiscopyBackend()))
+        Ket(1), Ket(0) @ Ket(0), max_steps=2, backend=DiscopyBackend()))
     assert np.allclose(result.density_matrix, [[0, 0], [0, 1]])
 
 
 def test_fix_certifies_an_optical_delay():
-    wait = Box("wait", Ty(), qmode,
-               Diagram.swap(qmode, qmode), memory=qmode)
-    fixed = CMap([wait], []).fix(Create(1), Create(0), max_chi=None)
+    fixed = delay(qmode).fix(Create(1), Create(0), max_chi=None)
     assert np.allclose(fixed.density_matrix, [[0, 0], [0, 1]])
 
 
 def test_fix_with_internal_memory():
-    result = without_certificate(lambda: CMap([readout()], []).fix(
+    result = without_certificate(lambda: readout().fix(
         initial_state=Ket(1), max_steps=2, backend=DiscopyBackend()))
     assert np.allclose(result.density_matrix, [[0, 0], [0, 1]])
 
 
-def test_tensor_is_disjoint_union():
-    cmap = CMap([box()], [((0, 0), (0, 1))])
-    both = cmap @ cmap
-    assert both.boxes == cmap.boxes * 2
-    assert both.memory == cmap.memory ** 2
-    assert both.edges == [((0, 0), (0, 1)), ((1, 0), (1, 1))]
-
-
-def test_cup_on_one_box():
-    cmap = CMap([box()], [((0, 0), (0, 1))])
-    assert cmap.dom == Ty()
-    assert cmap.memory == qubit ** 2
-
-
-def test_read_and_write_are_permutations():
-    cmap = CMap([box(), readout()], [((0, 1), (1, 0))][:0])
-    channels = Ty().tensor(*map(cmap.port_type, cmap.inputs))
-    assert cmap.read.dom == cmap.dom @ cmap.memory
-    assert cmap.read.cod == channels
-    assert cmap.write.dom \
-        == Ty().tensor(*map(cmap.port_type, cmap.outputs))
-    assert cmap.write.cod == cmap.cod @ cmap.prediction @ cmap.memory
-
-
-def delay():
-    swap = Diagram.swap(qubit, qubit)
-    return CMap([Box("wait", qubit, qubit, swap)], [((0, 0), (0, 1))])
-
-
 def test_closed_fix_needs_no_input_state():
-    result = without_certificate(lambda: delay().fix(
+    swap = Diagram.swap(qubit, qubit)
+    wait = CMap.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
+    result = without_certificate(lambda: wait.fix(
         initial_state=Ket(0) @ Ket(0), max_steps=2,
         backend=DiscopyBackend()))
     assert np.allclose(result.density_matrix, 1)
-
-
-def test_protocol_against_hand_built():
-    swap = Diagram.swap(qubit, qubit)
-    assert delay().protocol == (
-        Diagram.id(qubit ** 2) >> swap >> swap
-    ).feedback(dom=Ty(), cod=Ty(), mem=qubit ** 2)
-
-
-@pytest.mark.parametrize("n_steps", (1, 2))
-def test_memory_is_a_delay_line(n_steps):
-    wait = Box("wait", Ty(), qubit,
-               Diagram.swap(qubit, qubit), memory=qubit)
-    inputs = [Ket(1)] + [Ket(0)] * n_steps + [Ket(0)]
-    unrolled = Diagram.id().tensor(*inputs) \
-        >> CMap([wait], []).unroll(n_steps)
-    array = unrolled.double().to_tensor().eval().array
-    outputs = [Ket(0)] + [Ket(1)] + [Ket(0)] * (n_steps - 1)
-    expected = Diagram.id().tensor(*outputs).double().to_tensor()
-    assert np.allclose(
-        np.asarray(array).flatten(),
-        np.asarray(expected.eval().array).flatten())
-
-
-def test_drawing():
-    cmap = CMap([box()], [((0, 0), (0, 1))])
-    assert cmap.to_drawing() == cmap.protocol.to_drawing()
 
 
 def test_gradient_through_the_memory_wire():
@@ -253,9 +198,8 @@ def test_gradient_through_the_memory_wire():
     )).to(torch.float64)
     rotation = Channel(
         "R", CoreBox("R", core_bit, core_bit, array=array), qubit, qubit)
-    memory = Box("m", Ty(), Ty(), rotation >> Z(1, 2),
-                 memory=qubit, prediction=qubit)
-    step = CMap([memory], []).step
+    step = CMap.from_wires(
+        [rotation >> Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)]).step
     network = Ket(0) >> step >> Diagram.id(qubit) @ step \
         >> Bra(1) @ Bra(1) @ Bra(1)
 

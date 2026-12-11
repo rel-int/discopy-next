@@ -3,7 +3,7 @@ from discopy.photonic.core.diagram import mode, Swap
 import numpy as np
 import pytest
 from discopy.photonic.modes import ansatz, MZI, TBS
-from discopy.photonic.utils.misc import matrix_to_zw, filter_occupation_numbers
+from discopy.photonic.utils.misc import matrix_to_zw
 
 @pytest.mark.skip(reason="Helper function for testing")
 def kron_truncation_swap(input_dims: list[int]) -> np.ndarray[complex]:
@@ -67,9 +67,9 @@ class W_test(ZWBox):
         for n in range(max_dim):
             allowed_configs = occupation_numbers(n, self.n_legs)
             if self.is_dagger:
-                allowed_configs = filter_occupation_numbers(
-                    allowed_configs, np.array(input_dims) - 1
-                )
+                allowed_configs = [
+                    config for config in allowed_configs
+                    if all(np.array(config) <= np.array(input_dims) - 1)]
 
             for config in allowed_configs:
                 coef = np.sqrt(multinomial(config))

@@ -1346,13 +1346,18 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         The tree of a box: its :meth:`fields`, each a tree in turn when it
         has one, but those equal to their default in the constructor of the
-        box or of a base, the nearest first.
+        box or of a base, the nearest first. Its ``data`` is written as it
+        is, but for an arrow, e.g. the step in the hole of a rewrite, see
+        :class:`~discopy.rewrite.Layer`, which is written as its tree.
 
         >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
          'dom': {'factory': 'cat.Ob', 'name': 'X'},
          'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
+        >>> g = Box("g", Ob("X"), Ob("Y"), data=f)
+        >>> assert g.to_tree()["data"] == f.to_tree()
+        >>> assert Box.from_tree(g.to_tree()) == g
         """
         defaults = {
             name: param.default for klass in reversed(type(self).__mro__)
@@ -1360,7 +1365,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 klass.__init__).parameters.items()
             if param.default is not param.empty}
         return {"factory": factory_name(type(self))} | {
-            name: value if name == "data" else utils.field_tree(value)
+            name: utils.field_tree(value)
+            if name != "data" or isinstance(value, Arrow) else value
             for name, value in self.fields().items()
             if name not in defaults
             or type(value) is not type(defaults[name])
@@ -1371,10 +1377,13 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Decode a box from its tree, see :meth:`to_tree`. A tree from before
         #560 holds its one arg as :code:`arg`, and a bubble of a tree from
-        before its name was kept has the empty name.
+        before its name was kept has the empty name. A ``data`` whose
+        factory names an arrow of DisCoPy is the tree of that arrow, any
+        other ``data`` is read as it is, see :func:`is_arrow_tree`.
         """
         fields = {
-            key: value if key == "data" else utils.field_value(value)
+            key: utils.field_value(value)
+            if key != "data" or is_arrow_tree(value) else value
             for key, value in tree.items() if key != "factory"}
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
@@ -1384,6 +1393,38 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 for param in parameters(cls)):
             fields = {"name": ""} | fields
         return cls.construct(fields)
+
+
+def is_arrow_tree(data) -> bool:
+    """
+    Whether the ``data`` of a box tree is the tree of an arrow, e.g. the step
+    in the hole of a rewrite, see :class:`~discopy.rewrite.Layer`: a dict
+    whose factory names a subclass of :class:`Arrow`. Any other dict, e.g.
+    one naming an object or a node no class of DisCoPy reads, is data.
+
+    >>> f = Box("f", Ob("x"), Ob("y"))
+    >>> assert is_arrow_tree(f.to_tree())
+    >>> assert not is_arrow_tree(Ob("x").to_tree())
+    >>> assert not is_arrow_tree({"factory": "sympy.sin", "args": []})
+
+    A user ``data`` dict whose factory names an arrow is read back as the
+    tree of that arrow, so one that is not the tree of an arrow does not
+    read back:
+
+    >>> from discopy.utils import from_tree
+    >>> g = Box("g", Ob("x"), Ob("x"), data={"factory": "cat.Arrow"})
+    >>> from_tree(g.to_tree())
+    Traceback (most recent call last):
+    ...
+    KeyError: 'dom'
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("factory"), str):
+        return False
+    try:
+        cls = resolve_factory(data["factory"])
+    except (AttributeError, ImportError, TypeError, ValueError):
+        return False
+    return isinstance(cls, type) and issubclass(cls, Arrow)
 
 
 class Structural:

@@ -836,38 +836,6 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             cod=Diagram,
         )(self.decomp())
 
-    def to_tket(self):  # pragma: no cover
-        """
-        Convert to tket circuit. The circuit must be a pure circuit.
-        """
-
-        # pylint: disable=import-outside-toplevel
-        from pytket.extensions.pyzx import pyzx_to_tk
-        from pyzx import extract_circuit
-
-        assert self.is_pure, "Diagram must be pure to convert to tket."
-
-        kraus_maps = []
-        for layer in self.to_staircases():
-            (generator, offset), = layer.inside[0].boxes_and_offsets
-            left = layer.dom[:offset]
-            right = layer.dom[offset + len(generator.dom):]
-
-            kraus_maps.append(
-                diagram.Bit(len(left)) @
-                generator.kraus @
-                diagram.Bit(len(right))
-            )
-
-        # pylint: disable=no-value-for-parameter
-        return pyzx_to_tk(
-            extract_circuit(
-                diagram.Diagram.then(
-                    *kraus_maps
-                ).to_pyzx()
-            ).to_basic_gates()
-        )
-
     def to_pyzx(self):
         """Convert to PyZX circuit. The circuit must be a pure circuit."""
         assert self.is_pure, "Diagram must be pure for conversion."
