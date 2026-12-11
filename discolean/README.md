@@ -99,6 +99,14 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/ZW/Diagram.lean`](DisCoLean/ZW/Diagram.lean) | the generators and the diagrams of the qubit ZW calculus over a commutative ring |
+| [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean) | its rules: those of a PROP, 32 axioms with no label, 7 rules of the labels, and the congruence they generate |
+| [`DisCoLean/ZW/Semantics.lean`](DisCoLean/ZW/Semantics.lean) | the matrix of a diagram, indexed by bit strings |
+| [`DisCoLean/ZW/Soundness.lean`](DisCoLean/ZW/Soundness.lean) | equal diagrams have the same matrix |
+| [`DisCoLean/ZW/NormalForm.lean`](DisCoLean/ZW/NormalForm.lean) | the normal form of a matrix, built from controlled states |
+| [`DisCoLean/ZW/Universality.lean`](DisCoLean/ZW/Universality.lean) | the matrix of the normal form of a matrix is this matrix |
+| [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
+| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from four statements that are `axiom`s there |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -302,6 +310,34 @@ rule gives a diagram whose map is the host's with the image replaced
 - One box per layer, no colours, as in the premonoidal model, and no
   scalars apart from boxes: loops and spacial components are not modelled.
 - There is no differential test against the Python.
+
+## The ZW calculus is sound and universal
+
+[`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) is about the
+qubit ZW calculus of Hadzihasanovic over a commutative ring `R`
+(arXiv:1709.08086, Chapter 5), which no module of DisCoPy implements:
+`discopy.photonic.core.zw` is the bosonic calculus. A diagram is a term on
+eight generators, typed by its numbers of wires, and its matrix has the bit
+strings of its outputs for rows and those of its inputs for columns. Proved,
+over every commutative ring: two diagrams the rules prove equal have the same
+matrix (`sound`), every matrix is that of its normal form (`universal`), and
+two diagrams have the same matrix exactly when they have the same normal form
+(`nf_unique`).
+
+- Completeness, Theorem 5.27 of the thesis, is not proved. It is that every
+  diagram is equal in the calculus to its normal form, and
+  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) derives it from four
+  statements it takes as `axiom`s: the identity, each generator, a composition
+  of normal forms and a tensor of normal forms rewrite to a normal form. Check
+  the draft with `lake env lean ZWCompletenessDraft.lean`; `lake build` does
+  not read it.
+- The rules are the finite ones of Definitions 5.3 to 5.9, not the spider
+  schemes at the end of Section 5.2, and the normal form is built by recursion
+  on the wires from controlled states, not from spiders of every arity.
+- An axiom with no label is checked by the kernel on the matrices over the
+  integers, and the map from the integers carries it to every ring.
+- The symmetry is natural in every diagram by a rule, not by one rule per
+  generator.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
