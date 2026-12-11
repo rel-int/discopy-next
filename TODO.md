@@ -8,4 +8,4 @@
 - [x] karoubi.py:239 the tensor of objects of a category with no tensor
 - [x] testable.py:404 callables of object that reject a sampled value
 - [x] test/karoubi.py:33 check the tensor of relations, not only that it is non-empty
-- [WIP] @T-56502f57-2026-12-11 14:27 Karoubi.lean:11 Retracts U in the docstring
+- [x] Karoubi.lean:11 Retracts U in the docstring
