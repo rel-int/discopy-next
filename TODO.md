@@ -12,7 +12,7 @@
 >
 > Follow discopy-next's rules for the branch, the changelog fragment and TODO.md. Reply to T-01a261ce-491e-7266-a470-57f098a72037 with the PR link when it's open.
 
-- [ ] Gather memory.md, convergence.md and lattice-percolation.md (renamed from nonpassivity.md) under docs/notebooks/photonic/feedback-power/
+- [WIP] @T-01a263ba-c7bc-7209-9123-1ee2311a1315-2026-12-11 10:59 Gather memory.md, convergence.md and lattice-percolation.md (renamed from nonpassivity.md) under docs/notebooks/photonic/feedback-power/
 - [ ] Make export_notebooks.py and docs/index.rst pick up the folder
 - [ ] Add a README with doctested examples: sampling and entanglement persistence for (i), (ii), (iii)
 - [ ] Add a changelog fragment and run the checks
