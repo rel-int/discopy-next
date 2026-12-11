@@ -8,7 +8,7 @@
 >
 > If the calculus forks in a way only toumix can decide (e.g. which laws are primitive), stop and ask one question with your recommendation. Reply when the laws are stated and sound, and when completeness for K, then for the full theory, is proved or blocked.
 
-- [ ] `Beta/Saturation.lean`: a proper family of filters with witnesses, on any variables, extends to a Henkin theory on the same variables, closed under any calculus that extends NPR
+- [WIP] @T-7830d379-2026-12-11 23:04 `Beta/Saturation.lean`: a proper family of filters with witnesses, on any variables, extends to a Henkin theory on the same variables, closed under any calculus that extends NPR
 - [ ] `Gamma/Modal.lean`: what the laws derive, kept apart for the cartesian normal forms: a renaming goes through a bubble, the graph of a bubble is the bubble of the graph, the necessity of identity and of distinctness, and the family of what is necessary at a world
 - [ ] `Gamma/Canonical.lean`: the root world, the canonical Kripke model on the variables of the root and the truth lemma
 - [ ] `Gamma/Completeness.lean`: completeness of K for countably many boxes and relations, then for any signature by restriction
