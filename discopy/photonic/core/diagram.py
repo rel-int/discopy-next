@@ -221,6 +221,7 @@ from discopy.utils import (
     export, AxiomError, assert_istraceable, factory_name, from_tree)
 from discopy.quantum.gates import format_number
 from discopy.photonic.core import path, truncation
+# pylint: disable-next=unused-import  # re-exported for qubits and the tests
 from discopy.photonic.core.truncation import (  # noqa: F401
     MAX_DIM, BasisTransition, EmbeddingTensor, embedding_tensor,
     truncation_tensor)
