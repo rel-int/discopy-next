@@ -1,0 +1,92 @@
+import DisCoLean.ZW
+
+/-!
+# What is proved of the ZW calculus
+
+The qubit ZW calculus of Hadzihasanovic over a commutative ring `R`,
+arXiv:1709.08086, Chapter 5: its diagrams, its rules and its matrices. The
+definitions are restated by `rfl` and each theorem names one broken
+implementation it rules out. `Audit.lean` covers this file. No module of
+DisCoPy implements this calculus: `discopy.photonic.core.zw` is the bosonic
+one, of infinite dimension.
+-/
+
+namespace DisCoLean.Statements.ZW
+open _root_.DisCoLean.ZW _root_.DisCoLean.ZW.Diagram
+
+universe u
+
+variable {R : Type u} [CommRing R] {n k l n' k' : ℕ}
+
+/-! ## Definitions -/
+
+/-- The composition of two diagrams is the product of their matrices, the
+tensor their Kronecker product and the identity the identity matrix. -/
+theorem eval_def (a : Diagram R n k) (b : Diagram R k l) (c : Diagram R n' k')
+    (o : Bits (k + k')) (i : Bits (n + n')) :
+    (Diagram.id n : Diagram R n n).eval = 1 ∧ (a ⨾ b).eval = b.eval * a.eval ∧
+      (a ⊗ c).eval o i = a.eval (o.left rfl) (i.left rfl) * c.eval (o.right rfl) (i.right rfl) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- The matrices of the generators, Section 5.2 of the thesis: the swap, the
+cup `|00⟩ + |11⟩`, the cap, the crossing with its sign on `|11⟩`, the black
+nodes `|01⟩ + |10⟩` and `|001⟩ + |010⟩ + |100⟩`, the white node
+`|000⟩ + |111⟩` and the label `|0⟩⟨0| + r |1⟩⟨1|`. -/
+theorem eval_gen (r : R) (o₂ i₂ : Bits 2) (o₃ : Bits 3) (o₁ i₁ : Bits 1) (e : Bits 0) :
+    (swap : Diagram R 2 2).eval o₂ i₂ = (if o₂ 0 = i₂ 1 ∧ o₂ 1 = i₂ 0 then 1 else 0) ∧
+    (cup : Diagram R 0 2).eval o₂ e = (if o₂ 0 = o₂ 1 then 1 else 0) ∧
+    (cap : Diagram R 2 0).eval e i₂ = (if i₂ 0 = i₂ 1 then 1 else 0) ∧
+    (cross : Diagram R 2 2).eval o₂ i₂ =
+      (if o₂ 0 = i₂ 1 ∧ o₂ 1 = i₂ 0 then (if i₂ 0 && i₂ 1 then -1 else 1) else 0) ∧
+    (w2 : Diagram R 0 2).eval o₂ e = (if o₂ 0 = !o₂ 1 then 1 else 0) ∧
+    (w3 : Diagram R 0 3).eval o₃ e =
+      (if (o₃ 0 && !o₃ 1 && !o₃ 2) || (!o₃ 0 && o₃ 1 && !o₃ 2) || (!o₃ 0 && !o₃ 1 && o₃ 2)
+        then 1 else 0) ∧
+    (z3 : Diagram R 0 3).eval o₃ e = (if o₃ 0 = o₃ 1 ∧ o₃ 1 = o₃ 2 then 1 else 0) ∧
+    (label r).eval o₁ i₁ = (if o₁ 0 = i₁ 0 then (if i₁ 0 then r else 1) else 0) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+omit [CommRing R] in
+/-- The maps the rules are stated on, Definitions 5.4 to 5.8: the negation,
+the comultiplication `w` and its transpose `m`, the copy `c` and the curl. -/
+theorem derived_def :
+    (not : Diagram R 1 1) = (id 1 ⊗ w2) ⨾ (cap ⊗ id 1) ∧
+    (w : Diagram R 1 2) = not ⨾ (id 1 ⊗ w3) ⨾ (cap ⊗ id 2) ∧
+    (m : Diagram R 2 1) =
+      (cup ⊗ id 2) ⨾ (id 1 ⊗ w ⊗ id 2) ⨾ (id 2 ⊗ cap ⊗ id 1) ⨾ (id 1 ⊗ cap) ∧
+    (c : Diagram R 1 2) = (id 1 ⊗ z3) ⨾ (cap ⊗ id 2) ∧
+    (curl : Diagram R 1 1) = (cup ⊗ id 1) ⨾ (id 1 ⊗ cross) ⨾ (cap ⊗ id 1) :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The rules of the labels, Definition 5.9: composition multiplies them and
+convolution by `w` and `m` adds them. -/
+theorem rule_labels (r s : R) :
+    label r ⨾ label s ≈ label (r * s) ∧ w ⨾ (label r ⊗ label s) ⨾ m ≈ label (r + s) ∧
+      label (1 : R) ≈ id 1 ∧ label (-1 : R) ≈ curl :=
+  ⟨.rule (.rngMul r s), .rule (.rngAdd r s), .rule .rng1, .rule .rngNeg⟩
+
+/-! ## Theorems -/
+
+/-- The calculus is sound: two diagrams the rules prove equal have the same
+matrix, over every commutative ring.
+Rules out: an axiom that fails on some basis state, e.g. `unx` with a swap for
+the crossing on both sides of a `w` it does not follow. -/
+theorem sound {a b : Diagram R n k} (h : a ≈ b) : a.eval = b.eval := h.sound
+
+/-- Every axiom with no label holds of the matrices: there are 32 of them.
+Rules out: a transcription of an axiom of the thesis with a mirrored leg. -/
+theorem axiom_sound (v : Axiom n k) : (v.lhs R).eval = (v.rhs R).eval := v.sound
+
+/-- The semantics is natural in the ring: the matrix of the image of a diagram
+under a ring homomorphism is the image of its matrix.
+Rules out: a generator whose matrix has an entry that is not built from its
+label, `0`, `1` and `-1`. -/
+theorem eval_map {S : Type u} [CommRing S] (f : R →+* S) (a : Diagram R n k) :
+    (a.map f).eval = a.eval.map f := a.eval_map f
+
+/-- The symmetry of `n` wires and one moves the last bit to the front. -/
+theorem swaps_eval (o : Bits (1 + n)) (i : Bits (n + 1)) :
+    (swaps n : Diagram R (n + 1) (1 + n)).eval o i =
+      if o = (i.right rfl).append (i.left rfl) then 1 else 0 := swaps_isFun n o i
+
+end DisCoLean.Statements.ZW

@@ -6,3 +6,4 @@ import DisCoLean.Feedback
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Statements
+import DisCoLean.ZW
