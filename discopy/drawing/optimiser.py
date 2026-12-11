@@ -161,6 +161,17 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
         """
         Draw the drawing ``under`` a layered one first, see
         :attr:`Optimised.under`, then its own wires each over a halo.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Box
+        >>> from discopy.braided import Pull
+        >>> frame = Pull(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(.5)
+        >>> backend = Matplotlib()
+        >>> backend.draw_drawing(frame.framed())
+        >>> assert any(patch.get_linewidth() == 7 * backend.linewidth
+        ...            for patch in backend.axis.patches)
+        >>> backend.axis.figure.clf()
         """
         if getattr(graph, "under", None) is None:
             return super().draw_drawing(graph, **params)
@@ -231,6 +242,14 @@ class Optimised(Drawing):
         """
         Relabel as :meth:`Drawing.relabel_nodes` does, into an optimised
         drawing over the same one.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Box
+        >>> from discopy.braided import Pull
+        >>> frame = Pull(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(0)
+        >>> copy = frame.relabel_nodes()
+        >>> assert isinstance(copy, Optimised) and copy.under is frame.under
         """
         result = super().relabel_nodes(*args, **kwargs)
         if result is self:
@@ -1139,6 +1158,15 @@ class PlanarMap:
         waypoint along the axis that separates them now, everything in the
         frame and the ports of the boundary in order. A bound that does not
         hold now is relaxed to where it stands.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> planar = PlanarMap.from_drawing(to_drawing(f))
+        >>> rows, lower, upper = planar.constraints(planar.start)
+        >>> print(rows[0] == {2: 1., 3: 0.}, lower[0], upper[0])
+        True 1.0 1.0
         """
         rows, lower, upper = [], [], []
 
@@ -1198,6 +1226,14 @@ class PlanarMap:
 
         Parameters:
             n : The number of waypoints on each segment.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> planar = PlanarMap.from_drawing(to_drawing(f))
+        >>> print([len(wire) for wire in planar.subdivide(2).wires])
+        [4, 4]
         """
         z, wires, points = self.start, [], []
         for wire, chain_ in zip(self.wires, self.chains()):
@@ -1460,6 +1496,15 @@ class Pulled(PlanarMap):
         handles : The point to which each box is pulled.
         stiffness : The stiffness of the springs to the handles.
         torsion : The stiffness of the springs that turn each box upright.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> planar = PlanarMap.from_drawing(to_drawing(f))
+    >>> pulled = Pulled(**vars(planar), handles=(Point(2, .5), ))
+    >>> print(pulled.start[0], round(pulled.relax(pulled.start)[0], 2))
+    0.5 2.0
     """
     pins: dict = field(default_factory=dict)
     handles: tuple = ()
@@ -1549,6 +1594,18 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     Raises:
         NotImplementedError : When the box slides through more than one
             wire, or through a braid that is not one.
+
+    Example
+    -------
+    >>> from discopy.ribbon import Ty, Box
+    >>> from discopy.braided import Slide
+    >>> simulation = simulate(Slide(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> print(len(simulation.path))
+    49
+    >>> simulation(.3).draw(doctest="docs/_static/drawing/optimiser-pull.svg")
+
+    .. image:: /_static/drawing/optimiser-pull.svg
+        :align: center
     """
     if len(step.wire) != 1:
         raise NotImplementedError(messages.SIMULATE_ONE_WIRE)
@@ -1603,6 +1660,14 @@ class Simulation:
         path : Its variables at each equilibrium, evenly spaced in time.
         fixed : The drawing of the wire that stays fixed.
         over : Whether the planar map is drawn over the fixed wire.
+
+    Example
+    -------
+    >>> from discopy.ribbon import Ty, Box
+    >>> from discopy.braided import Slide
+    >>> simulation = simulate(Slide(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> assert (simulation.state(0) == simulation.path[0]).all()
+    >>> assert simulation(1).under is simulation.fixed
     """
     planar: Pulled
     path: tuple[np.ndarray, ...]
@@ -1634,6 +1699,12 @@ def fixed_wire(wire: monoidal.Ty, top: Point, bottom: Point,
     """
     The drawing of a wire alone, from a point at the top of a frame to one
     at the bottom, through a waypoint half way, see :class:`Waypoints`.
+
+    Example
+    -------
+    >>> drawing = fixed_wire(monoidal.Ty("Z"), Point(0, 2), Point(1, 0), 1, 2)
+    >>> print(sorted(drawing.positions.values()))
+    [Point(x=0, y=2), Point(x=0.5, y=1.0), Point(x=1, y=0)]
     """
     middle = between(top, bottom, .5)
     nodes = [Node("dom", i=0, x=wire), Node("wire", i=0, x=wire, tangent=(
