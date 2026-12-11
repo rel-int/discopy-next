@@ -8,7 +8,7 @@
 > 6. docs/api/syntax.rst:31 [P3] The documentation overstates `discopy.traced` as containing every `feedback` level.
 > 7. discopy/traced/closed/symmetric.py:81 [P3] This `Exp` example asserts on the enclosing `Ty`, so it never checks the exponential itself.
 
-- [ ] closed.symmetric constructors: check they are traced
+- [x] closed.symmetric constructors: check they are traced
 - [ ] closed.balanced ob and Box: check they are traced
 - [ ] traced.wait: keep or drop
 - [ ] reject a nonzero time_step in traced boxes
