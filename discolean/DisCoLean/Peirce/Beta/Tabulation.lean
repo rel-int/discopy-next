@@ -107,11 +107,11 @@ theorem fst_op (n m : ℕ) :
 
 /-- A relation then fresh wires is fresh wires then the relation beside
 them. -/
-theorem comp_fst_op {N j} (s : Diagram S N j) :
-    s ⨾ (fst j j).op ≋ (fst N j).op ⨾ (s ⊗ ids .white j) := by
+theorem comp_fst_op {N n} (s : Diagram S N n) (j : ℕ) :
+    s ⨾ (fst n j).op ≋ (fst N j).op ⨾ (s ⊗ ids .white j) := by
   rw [fst_op, fst_op]
   exact (Eqv.comp .white (Eqv.of_equation (.tensor_unit_right s)).symm (.refl _)).trans <|
-    (Eqv.of_equation (.interchange s (unit .white) (ids .white j) (starts .white j))).trans <|
+    (Eqv.of_equation (.interchange s (unit .white) (ids .white n) (starts .white j))).trans <|
       (Eqv.tensor .white
         ((Eqv.of_equation (.id_right s)).trans (Eqv.of_equation (.id_left s)).symm)
         ((Eqv.of_equation (.id_left (starts .white j))).trans
@@ -130,7 +130,7 @@ theorem le_tabulation {N j} (s : Diagram S N j) :
         (Derives.equation_symm (.comp_assoc ..)).trans
           (.comp_left .white (.equation_symm (.comp_assoc ..)) _)
     _ ≲ (((fst N j).op ⨾ (s ⊗ ids .white j)) ⨾ guard (cups .white j)) ⨾ snd j j :=
-        .comp_left .white (.comp_left .white (comp_fst_op s).1 _) _
+        .comp_left .white (.comp_left .white (comp_fst_op s j).1 _) _
     _ ≲ ((fst N j).op ⨾ ((s ⊗ ids .white j) ⨾ guard (cups .white j))) ⨾ snd j j :=
         .comp_left .white (.equation (.comp_assoc ..)) _
     _ ≲ ((fst N j).op ⨾ (guard (graph s) ⨾ (s ⊗ ids .white j))) ⨾ snd j j :=
