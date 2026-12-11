@@ -8,5 +8,5 @@
 
 - [x] A step with no move of its own (Step.is_substitution) draws its domain, then its codomain, instead of raising
 - [x] Rewrite.to_manim plays a layer of substitutions: dotted outline around L, L transforms into R while the context moves, outline fades
-- [ ] Render a box into two boxes, a step in the middle of a larger diagram, and a substitution followed by interchangers; step through the frames
+- [x] Render a box into two boxes, a step in the middle of a larger diagram, and a substitution followed by interchangers; step through the frames
 - [ ] Tests, doctests and a changelog fragment
