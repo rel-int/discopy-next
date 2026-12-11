@@ -271,6 +271,18 @@ theorem statement_converse_of_equality (hi : Irreflexive S) (hd : Decided S) {n 
     (d : Diagram S n m) : (Converse d → Converse d.neg) ∧ Converse d :=
   ⟨fun h => h.neg hi hd, converse_of_equality hi hd d⟩
 
+/-- The two laws of equality hold, the two halves of one: a relation of `n`
+wires never relates a tuple to itself exactly when it is in the black
+identity. -/
+theorem statement_equality {n : ℕ} (W : Diagram S n n) :
+    (pair W (ids .white n) ⨾ cups .white n ≲ (discards .white n).neg ↔ W ≲ ids .black n)
+    ∧ Irreflexive S ∧ Decided S :=
+  ⟨pair_ids_cups_le_iff, irreflexive, decided⟩
+
+/-- Every diagram has the converse law, with maps and with cups. -/
+theorem statement_converse_law {n m : ℕ} (d : Diagram S n m) : Converse d ∧ Slides d :=
+  ⟨converse_law d, slides_law d⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
