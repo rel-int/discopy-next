@@ -13,12 +13,14 @@ The two laws are the two halves of one, `pair_ids_cups_le_iff`: a relation of
 identity. The black identity is a black copy then a white merge,
 `black_copies_merges`, Lemma D.2.(2) of Bonchi, Di Giorgio, Haydon and
 Sobociński (arXiv:2505.05306), and each half is one inclusion of the linear
-Frobenius law, which moves the black copy to a black merge.
+Frobenius law, which exchanges a black merge after a white copy for a black
+copy before a white merge.
 
-* `decided_ids`, from the copy to the merge: two tuples that the black merge
-  relates to the first of them are different, `conj_fst_black_merges_le`.
-* `irreflexive_ids`, from the merge to the copy, once a leg of the copy is
-  weakened: a black copy holds the pair of a relation in the black identity
+* `decided_ids`, from the black merge to the black copy: two tuples that the
+  black merge relates to the first of them are different,
+  `conj_fst_black_merges_le`.
+* `irreflexive_ids`, from the black copy to the black merge, once a leg of the
+  copy is weakened: a black copy holds the pair of a relation in the black identity
   and of any other, the full one here, since their conjunction is in the first.
   The weakening is the step (η!°) of the proof of Lemma E.10 of the conference
   version (arXiv:2401.07055), which proves the same law at the black identity,
