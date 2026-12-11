@@ -1,3 +1,4 @@
+from functools import cache
 from itertools import combinations_with_replacement, product
 
 from hypothesis import HealthCheck, assume, given, settings
@@ -832,6 +833,7 @@ def untyped(draw, depth=5, scope=()):
 FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
 
 
+@cache
 def lamping_rules(levels):
     """ The rules of Lamping's algorithm below a level, on frobenius. """
     x = compact.Ty(frobenius.Wire("x"))
@@ -845,17 +847,14 @@ def lamping_rules(levels):
             if lamping(a, b) is not None]
 
 
-LAMPING_RULES = lamping_rules(3)
-
-
 @settings(max_examples=30, deadline=None,
-          suppress_health_check=[HealthCheck.too_slow,
-                                 HealthCheck.filter_too_much])
+          suppress_health_check=[HealthCheck.too_slow])
 @given(data=st.data())
 def test_lamping_is_double_pushout(data):
     """
     Reducing the sharing graph of a term in place gives the normal form of
-    double-pushout rewriting with the rules of the levels it reaches.
+    double-pushout rewriting with the rules of the levels it reaches,
+    however high a croissant or a bracket lifts an agent.
     """
     graph = Net.sharing(
         data.draw(untyped(3, data.draw(FREE)))).to_hypergraph()
@@ -864,10 +863,10 @@ def test_lamping_is_double_pushout(data):
         rewriter.interact(lamping, max_steps=20)
     except RuntimeError:
         assume(False)
-    assume(all((box.data or 0) < 3 for *_, rule in rewriter.history
-               for side in rule for box in side.boxes))
+    levels = 1 + max((box.data or 0 for *_, rule in rewriter.history
+                      for side in rule for box in side.boxes), default=0)
     assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*LAMPING_RULES)
+        == to_frobenius(graph).normal_form(*lamping_rules(levels))
 
 
 @mark.slow
