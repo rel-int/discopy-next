@@ -38,7 +38,7 @@ namespace Kripke
 variable {S : Signature} (K : Kripke S)
 
 /-- The model of beta at a world. -/
-def «at» (w : K.W) : Beta.Model S.toSignature := ⟨K.D, K.I w⟩
+abbrev «at» (w : K.W) : Beta.Model S.toSignature := ⟨K.D, K.I w⟩
 
 /-- The relation a diagram reads as at a world, on lists of the lengths of
 its wires. -/
@@ -78,9 +78,9 @@ theorem eval_ofBeta {n m} (d : Beta.Diagram S.toSignature n m) (w : K.W)
     (xs ys : List K.D) : K.eval (.ofBeta d) w xs ys ↔ (K.at w).eval d xs ys := by
   induction d generalizing xs ys with
   | comp c d e ihd ihe =>
-    cases c <;> simp only [Diagram.ofBeta, eval, Beta.Model.eval, ihd, ihe] <;> exact Iff.rfl
+    cases c <;> simp only [Diagram.ofBeta, eval, Beta.Model.eval, ihd, ihe]
   | tensor c d e ihd ihe =>
-    cases c <;> simp only [Diagram.ofBeta, eval, Beta.Model.eval, ihd, ihe] <;> exact Iff.rfl
+    cases c <;> simp only [Diagram.ofBeta, eval, Beta.Model.eval, ihd, ihe]
   | _ => rfl
 
 end Kripke
