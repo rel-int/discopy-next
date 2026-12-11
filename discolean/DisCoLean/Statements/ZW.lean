@@ -74,7 +74,7 @@ Rules out: an axiom that fails on some basis state, e.g. `unx` with a swap for
 the crossing on both sides of a `w` it does not follow. -/
 theorem sound {a b : Diagram R n k} (h : a ≈ b) : a.eval = b.eval := h.sound
 
-/-- Every axiom with no label holds of the matrices: there are 32 of them.
+/-- Every axiom with no label holds of the matrices: there are 33 of them.
 Rules out: a transcription of an axiom of the thesis with a mirrored leg. -/
 theorem axiom_sound (v : Axiom n k) : (v.lhs R).eval = (v.rhs R).eval := v.sound
 

@@ -25,8 +25,11 @@ the involution of the swap, then those of Definitions 5.3 to 5.8. -/
 inductive Axiom : ℕ → ℕ → Type
   /-- The swap is an involution, an axiom of PROPs. -/
   | swapSwap : Axiom 2 2
-  /-- The snake equation `adj_L` of the self-duality. -/
+  /-- The left snake equation `adj_L` of the self-duality. -/
   | adj : Axiom 1 1
+  /-- The right snake equation `adj_R` of the self-duality; with `adj` these
+  are the two triangle identities of the self-dual wire, `CSDual`. -/
+  | adjR : Axiom 1 1
   /-- The cup is symmetric, `com^co`. -/
   | comCo : Axiom 0 2
   /-- The cap is symmetric, `com`. -/
@@ -93,6 +96,7 @@ inductive Axiom : ℕ → ℕ → Type
 def Axiom.lhs (R : Type u) : {n m : ℕ} → Axiom n m → Diagram R n m
   | _, _, .swapSwap => swap ⨾ swap
   | _, _, .adj => (id 1 ⊗ cup) ⨾ (cap ⊗ id 1)
+  | _, _, .adjR => (cup ⊗ id 1) ⨾ (id 1 ⊗ cap)
   | _, _, .comCo => cup ⨾ swap
   | _, _, .com => swap ⨾ cap
   | _, _, .rei2 => cross ⨾ cross
@@ -128,6 +132,7 @@ def Axiom.lhs (R : Type u) : {n m : ℕ} → Axiom n m → Diagram R n m
 def Axiom.rhs (R : Type u) : {n m : ℕ} → Axiom n m → Diagram R n m
   | _, _, .swapSwap => id 2
   | _, _, .adj => id 1
+  | _, _, .adjR => id 1
   | _, _, .comCo => cup
   | _, _, .com => cap
   | _, _, .rei2 => id 2

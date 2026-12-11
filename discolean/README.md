@@ -100,7 +100,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`DisCoLean/ZW/Diagram.lean`](DisCoLean/ZW/Diagram.lean) | the generators and the diagrams of the qubit ZW calculus over a commutative ring |
-| [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean) | its rules: those of a PROP, 32 axioms with no label, 7 rules of the labels, and the congruence they generate |
+| [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean) | its rules: those of a PROP, 33 axioms with no label, 7 rules of the labels, and the congruence they generate |
 | [`DisCoLean/ZW/Semantics.lean`](DisCoLean/ZW/Semantics.lean) | the matrix of a diagram, indexed by bit strings |
 | [`DisCoLean/ZW/Soundness.lean`](DisCoLean/ZW/Soundness.lean) | equal diagrams have the same matrix |
 | [`DisCoLean/ZW/Calculus.lean`](DisCoLean/ZW/Calculus.lean) | derived rules: `w` is cocommutative for the swap |

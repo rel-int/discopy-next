@@ -46,6 +46,18 @@ theorem compAssoc {k l : ℕ} (a : Diagram R n m) (b : Diagram R m k) (c : Diagr
 theorem interchange {k n' m' k' : ℕ} (a : Diagram R n m) (b : Diagram R n' m')
     (c : Diagram R m k) (d : Diagram R m' k') : (a ⊗ b) ⨾ (c ⊗ d) ≈ (a ⨾ c) ⊗ (b ⨾ d) :=
   .rule (.tensor_comp a b c d rfl rfl rfl)
+/-- A tensor as a box on the left whiskered, then a box on the right. -/
+theorem whiskerSeqL {k l : ℕ} (a : Diagram R n m) (b : Diagram R k l) :
+    (a ⊗ id k) ⨾ (id m ⊗ b) ≈ a ⊗ b :=
+  (interchange a (id k) (id m) b).trans (.tensor rfl rfl (compId a) (idComp b))
+/-- A tensor as a box on the right whiskered, then a box on the left. -/
+theorem whiskerSeqR {k l : ℕ} (a : Diagram R n m) (b : Diagram R k l) :
+    (id n ⊗ b) ⨾ (a ⊗ id l) ≈ a ⊗ b :=
+  (interchange (id n) b a (id l)).trans (.tensor rfl rfl (idComp a) (compId b))
+/-- The swap is an involution, so a diagram into two wires is unchanged by two
+swaps appended. -/
+theorem reSwap (a : Diagram R n 2) : a ≈ (a ⨾ swap) ⨾ swap :=
+  ((compId a).symm.trans (compLeft _ (Eqv.rule (.ax .swapSwap)).symm)).trans (compAssoc _ _ _).symm
 
 end Eqv
 
@@ -159,6 +171,33 @@ theorem nat_swap (a : Diagram R 1 1) : (a ⊗ id 1) ⨾ swap ≈ swap ⨾ (id 1 
       ≈ (a ⊗ id 1) ⨾ swaps 1 := compLeft _ swaps_one.symm
     _ ≈ swaps 1 ⨾ (id 1 ⊗ a) := .rule (.swap_natural a)
     _ ≈ swap ⨾ (id 1 ⊗ a) := compRight swaps_one _
+
+/-- Mirror of `nat_swap`: a box on the right slides to the left through a
+swap. -/
+theorem nat_swap' (a : Diagram R 1 1) : (id 1 ⊗ a) ⨾ swap ≈ swap ⨾ (a ⊗ id 1) := by
+  have hX : ((id 1 ⊗ a) ⨾ swap) ⨾ swap ≈ id 1 ⊗ a :=
+    (compAssoc _ _ _).trans ((compLeft _ (Eqv.rule (.ax .swapSwap))).trans (compId _))
+  have hY : (swap ⨾ (a ⊗ id 1)) ⨾ swap ≈ id 1 ⊗ a :=
+    calc (swap ⨾ (a ⊗ id 1)) ⨾ swap ≈ swap ⨾ ((a ⊗ id 1) ⨾ swap) := compAssoc _ _ _
+      _ ≈ swap ⨾ (swap ⨾ (id 1 ⊗ a)) := compLeft _ (nat_swap a)
+      _ ≈ (swap ⨾ swap) ⨾ (id 1 ⊗ a) := (compAssoc _ _ _).symm
+      _ ≈ id 1 ⊗ a := (compRight (Eqv.rule (.ax .swapSwap)) _).trans (idComp _)
+  calc (id 1 ⊗ a) ⨾ swap
+      ≈ (((id 1 ⊗ a) ⨾ swap) ⨾ swap) ⨾ swap := reSwap _
+    _ ≈ ((swap ⨾ (a ⊗ id 1)) ⨾ swap) ⨾ swap := compRight (hX.trans hY.symm) _
+    _ ≈ swap ⨾ (a ⊗ id 1) := (reSwap _).symm
+
+/-- Naturality of the swap over two single boxes, `(a ⊗ b) ⨾ swap ≈
+swap ⨾ (b ⊗ a)`. -/
+theorem swap_nat (a b : Diagram R 1 1) : (a ⊗ b) ⨾ swap ≈ swap ⨾ (b ⊗ a) :=
+  calc (a ⊗ b) ⨾ swap
+      ≈ ((a ⊗ id 1) ⨾ (id 1 ⊗ b)) ⨾ swap := compRight (whiskerSeqL a b).symm _
+    _ ≈ (a ⊗ id 1) ⨾ ((id 1 ⊗ b) ⨾ swap) := compAssoc _ _ _
+    _ ≈ (a ⊗ id 1) ⨾ (swap ⨾ (b ⊗ id 1)) := compLeft _ (nat_swap' b)
+    _ ≈ ((a ⊗ id 1) ⨾ swap) ⨾ (b ⊗ id 1) := (compAssoc _ _ _).symm
+    _ ≈ (swap ⨾ (id 1 ⊗ a)) ⨾ (b ⊗ id 1) := compRight (nat_swap a) _
+    _ ≈ swap ⨾ ((id 1 ⊗ a) ⨾ (b ⊗ id 1)) := compAssoc _ _ _
+    _ ≈ swap ⨾ (b ⊗ a) := compLeft _ (whiskerSeqR b a)
 
 end Diagram
 
