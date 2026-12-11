@@ -19,6 +19,9 @@ by cases on a diagram has one case for them all. As in `Beta.Diagram`, the
 cuts are left out: `neg`, the photographic negative, is the cut. It exchanges
 the two bubbles, so that possibility is the cut of the necessity of the cut,
 `possibility_duality` in the Python, by definition: `neg_necessity_neg`.
+
+The Python is that of rel-int/discopy-next#1123, which is not on `main` yet:
+the files of `Gamma/` follow it and name what they model in it.
 -/
 
 namespace DisCoLean.Peirce.Gamma
