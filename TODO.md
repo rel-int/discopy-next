@@ -2,4 +2,4 @@
 
 - [x] `Bel` and `Des` take an input wire of an agent type, their relations `W @ A → W`
 - [x] laws, `Model`, its strategy and the frame condition per agent
-- [WIP] @T-01a266b5-2026-12-11 20:43 the unicorn doctest with John a wire into the bubble, "everyone believes" and "someone wants", the docs and tests
+- [x] the unicorn doctest with John a wire into the bubble, "everyone believes" and "someone wants", the docs and tests
