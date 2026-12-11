@@ -5,4 +5,4 @@
 - [x] Fig. 3(c) twice: the letter's distinguishability formulas and the diagram's Grice rates
 - [x] README, convergence/lattice references and summary on 0bceadb; 91ea323 only for comparison
 - [x] cubic: BoostedFusionTypeII docstring says the table assumes identical photons, distinguishable ones read as possibly wrong parities
-- [ ] cubic: one commit reference for the letter (0bceadb) across README, memory.md, fbqc-protocol.md; summary rows on the new L and cap
+- [x] cubic: one commit reference for the letter (0bceadb) across README, memory.md, fbqc-protocol.md; summary rows on the new L and cap
