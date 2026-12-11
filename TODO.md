@@ -7,7 +7,7 @@
 
 - [x] 4(a): one shared stateful base (photonic/stateful.py) for core.diagram and channel: Diagram methods, Feedback, Feedforward, Functor, Hypergraph; no attribute copying
 - [x] 4(i): type the feedback memory M.delay() (arg: dom @ mem.d -> cod @ mem), retype call sites, docs and notebooks, filed as #803
-- [ ] 4(i): remove the failing declarations of waiting, feedback_right, joining, vanishing, delay_feedback on both diagrams; check their cells pass
+- [x] 4(i): remove the failing declarations of waiting, feedback_right, joining, vanishing, delay_feedback on both diagrams; check their cells pass, filed as #803
 - [x] 7(a): fixpoint module for fix, power_fix, eigen_fix, check_fixpoint, certificate_obstruction, unroll_certificate; one trace-normalisation function
 - [x] 7(a): converters next to their targets, sampling delegates; channel.Diagram methods as one-line delegates
 - [ ] changelog fragment, next-checks, photonic tests and doctests
