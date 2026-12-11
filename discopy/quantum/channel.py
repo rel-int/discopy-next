@@ -421,7 +421,11 @@ class Channel[category](
 
     @property
     def array(self):
-        """ The array inside a channel over an array category. """
+        """
+        The array inside a channel over an array category.
+
+        >>> assert Channel.encode(Dim(2)).array.shape == (2, 2, 2)
+        """
         return self.inside.array
 
     @classmethod
@@ -464,7 +468,12 @@ class Channel[category](
 
     @classmethod
     def from_tree(cls, tree: dict) -> Channel:
-        """ Decode a serialised channel. """
+        """
+        Decode a serialised channel.
+
+        >>> channel = Channel.measure(Dim(2))
+        >>> assert Channel.from_tree(channel.to_tree()) == channel
+        """
         return cls(*map(from_tree, (tree["inside"], tree["dom"], tree["cod"])))
 
     def __add__(self, other):
@@ -476,11 +485,21 @@ class Channel[category](
         return self if other == 0 else self.__add__(other)
 
     def round(self, decimals=0) -> Channel:
-        """ Round the arrow inside a channel, see :meth:`Array.round`. """
+        """
+        Round the arrow inside a channel, see :meth:`Array.round`.
+
+        >>> f = Channel([.4, .6], CQ(), C(Dim(2)))
+        >>> assert f.round() == Channel([0, 1], CQ(), C(Dim(2)))
+        """
         return type(self)(self.inside.round(decimals), self.dom, self.cod)
 
     def is_close(self, other: Channel, **params) -> bool:
-        """ Whether the arrows inside two channels are close. """
+        """
+        Whether the arrows inside two channels are close.
+
+        >>> f = Channel([.5, .5], CQ(), C(Dim(2)))
+        >>> assert f.is_close(Channel([.5, .5 + 1e-12], CQ(), C(Dim(2))))
+        """
         assert_isinstance(other, self.ar)
         assert_isparallel(self, other)
         return self.inside.is_close(other.inside, **params)
