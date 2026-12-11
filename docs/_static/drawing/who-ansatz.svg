@@ -26,13 +26,13 @@ z
 " clip-path="url(#p2ef0fd938a)" style="fill: none"/>
    </g>
    <g id="dark-stroke-1">
-    <path d="M 90 36 
+    <path d="M 126 36 
 Q 36 36 36 72 
 " clip-path="url(#p2ef0fd938a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-2">
-    <path d="M 90 36 
-Q 144 36 144 72 
+    <path d="M 126 36 
+Q 216 36 216 72 
 " clip-path="url(#p2ef0fd938a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
@@ -41,8 +41,8 @@ Q 36 288 36 288
 " clip-path="url(#p2ef0fd938a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
-    <path d="M 144 72 
-Q 144 90 144 90 
+    <path d="M 216 72 
+Q 216 90 216 90 
 " clip-path="url(#p2ef0fd938a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-8">
@@ -151,7 +151,7 @@ z
    </g>
    <g id="dark-fill-5">
     <!-- n -->
-    <g transform="translate(148.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(220.5 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6e"/>
     </g>
    </g>

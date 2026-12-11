@@ -908,7 +908,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         between the points of one frame and of the next, those of the
         drawing it lies over included, see
         :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
-        depend on how the nodes are named.
+        depend on how the nodes are named. The points are those drawn, once
+        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
+        so that a node moving where it is not drawn, e.g. that of a cap,
+        does not count.
 
         Parameters:
             tween : The number of steps each move is measured in.
@@ -933,8 +936,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         import numpy as np
 
         def points(drawing):
-            under = getattr(drawing, "under", None)
-            return [tuple(p) for p in drawing.positions.values()] + (
+            framed, under = drawing.relabel_nodes(), getattr(
+                drawing, "under", None)
+            framed.add_box_corners()
+            return [tuple(p) for p in framed.positions.values()] + (
                 [] if under is None else points(under))
 
         def hausdorff(first, second):
