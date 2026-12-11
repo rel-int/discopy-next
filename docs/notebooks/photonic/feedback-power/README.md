@@ -11,7 +11,13 @@ how long the entanglement of the light they release survives a gap in time:
 - [memory.md](memory.md): entanglement persistence (Proposition 4) and the
   letter's Fig. 3, with an interleaved fusion-based memory;
 - [lattice-percolation.md](lattice-percolation.md): the two-loop lattice
-  percolation model of the letter's repository and the rules it samples.
+  percolation model of the letter's repository and the rules it samples;
+- [fbqc-protocol.md](fbqc-protocol.md): the fusion-based memory of (iii) as one
+  diagram, from the three architectures down to each fusion's error channels.
+
+![One tick of (i), (ii) and (iii), closed with feedback](../../../_static/photonic/feedback-power/architectures.png)
+
+![One module of the fusion-based memory: a chip and a controller on bits](../../../_static/photonic/feedback-power/fbqc-tick.png)
 
 Below, each architecture is one tick closed with `feedback`, sampled with
 `Diagram.sample` and unrolled into a stream whose entanglement across ticks
