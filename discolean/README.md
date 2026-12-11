@@ -110,7 +110,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Rewriting.lean`](DisCoLean/ZW/Rewriting.lean) | towards the normal form: `m` is a commutative monoid and the transpose of `w`, `w` and `c` are coassociative, `c` copies `\|0⟩` and `\|1⟩`, the negation is its own transpose |
 | [`DisCoLean/ZW/Controlled.lean`](DisCoLean/ZW/Controlled.lean) | the controlled states as a predicate on morphisms, closed under a label; the normal form of the scalar one is the empty diagram |
 | [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
-| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from four statements that are `axiom`s there |
+| [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) | every diagram is a composite of layers; the calculus is complete when the states in normal form are closed under each generator at any position |
+| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from the closures that are `axiom`s there, one per generator |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -328,13 +329,14 @@ matrix (`sound`), every matrix is that of its normal form (`universal`), and
 two diagrams have the same matrix exactly when they have the same normal form
 (`nf_unique`).
 
-- Completeness, Theorem 5.27 of the thesis, is not proved. It is that every
-  diagram is equal in the calculus to its normal form, and
-  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) derives it from four
-  statements it takes as `axiom`s: the identity, each generator, a composition
-  of normal forms and a tensor of normal forms rewrite to a normal form. Check
-  the draft with `lake env lean ZWCompletenessDraft.lean`; `lake build` does
-  not read it.
+- Completeness, Theorem 5.27 of the thesis, is proved from one hypothesis:
+  [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) shows that
+  two diagrams with the same matrix are equal in the calculus when the states
+  in normal form are closed under each generator applied at any position
+  (`complete_of_closure`). These closures are not proved:
+  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes one `axiom` per
+  generator and derives the theorem. Check the draft with
+  `lake env lean ZWCompletenessDraft.lean`; `lake build` does not read it.
 - The rules are the finite ones of Definitions 5.3 to 5.9, not the spider
   schemes at the end of Section 5.2, and the normal form is built by recursion
   on the wires from controlled states, not from spiders of every arity.
