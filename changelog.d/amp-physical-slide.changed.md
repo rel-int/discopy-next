@@ -1,0 +1,2 @@
+`Rewrite.to_manim` eases each move by `smootherstep`, which starts and stops at rest where `smooth` ended with a jolt, and holds the codomain in the same play, with no seam in the video; `Rewrite.moves` draws no laxator between drawings of two kinds, e.g. a monoidal drawing and the frames of a `braided.Pull`, and `Rewrite.frames` starts at the first move
+([next#1129](https://github.com/rel-int/discopy-next/pull/1129)).

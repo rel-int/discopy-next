@@ -129,8 +129,10 @@ The transpose of a box is the box turned upside down:
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from math import atan2, ceil, cos, hypot, sin, sqrt
+from functools import cached_property
+from math import atan2, ceil, cos, hypot, pi, sin, sqrt
 from itertools import count
 import networkx as nx
 import numpy as np
@@ -1118,18 +1120,25 @@ class PlanarMap:
         support.axes = ((a, b), (-b, a))
         return self.separation(z, k, z[4 * other: 4 * other + 2], support)[1]
 
-    def step(self, z: np.ndarray, proximal: float = 1e-4) -> np.ndarray:
+    def step(self, z: np.ndarray, proximal: float | np.ndarray = 1e-4
+             ) -> np.ndarray:
         """
         The solution of the quadratic program at the variables, its
         rotations projected back to the unit circle.
+
+        Parameters:
+            z : The variables.
+            proximal : The weight of the square of how far each variable
+                moves, one for all or one for each.
         """
         import osqp
         from scipy import sparse
         n = len(z)
+        proximal = np.broadcast_to(proximal, n)
         quadratic = sparse.dok_matrix((n, n))
         linear = -2 * proximal * z
         for i in range(n):
-            quadratic[i, i] += 2 * proximal
+            quadratic[i, i] += 2 * proximal[i]
         for weight, (form, constant) in self.terms():
             for i, a in form.items():
                 linear[i] += 2 * weight * a * constant
@@ -1496,6 +1505,7 @@ class Pulled(PlanarMap):
         handles : The point to which each box is pulled.
         stiffness : The stiffness of the springs to the handles.
         torsion : The stiffness of the springs that turn each box upright.
+        damping : The proximal weight of each rotation in a :meth:`step`.
 
     Example
     -------
@@ -1510,6 +1520,7 @@ class Pulled(PlanarMap):
     handles: tuple = ()
     stiffness: float = 1.
     torsion: float = 0.
+    damping: float = 1.
 
     def terms(self) -> list[tuple[float, tuple]]:
         """
@@ -1531,36 +1542,55 @@ class Pulled(PlanarMap):
             upper.append(value)
         return rows, lower, upper
 
+    def step(self, z: np.ndarray, proximal: float | np.ndarray = 1e-4
+             ) -> np.ndarray:
+        """
+        The step of :meth:`PlanarMap.step`, with a heavier proximal weight
+        on each rotation, the :attr:`damping`, which stands for the
+        curvature of the circle that the tangent leaves out, so that a box
+        turns to its equilibrium rather than past it.
+        """
+        weights = np.broadcast_to(proximal, len(z)).copy()
+        for k in range(len(self.boxes)):
+            weights[4 * k + 2: 4 * k + 4] += self.damping
+        return super().step(z, weights)
+
     def relax(self, z: np.ndarray, tolerance: float = 1e-5,
-              iterations: int = 50) -> np.ndarray:
+              iterations: int = 200) -> np.ndarray:
         """
         The equilibrium the springs pull the variables to: each
-        :meth:`step`, halved until the drawing :meth:`is_valid`, until it
-        moves by less than the ``tolerance``, so that every drawing on the
-        way is isotopic to the one it starts from.
+        :meth:`step`, halved until the drawing :meth:`is_valid` and its
+        :meth:`energy` does not increase, until it moves by less than the
+        ``tolerance``, so that every drawing on the way is isotopic to the
+        one it starts from. A step that turns a box overshoots, since it
+        moves its rotation along the tangent of the circle, so it is halved
+        rather than taken whole, which would go round in a cycle.
 
         Parameters:
             z : The valid variables it starts from.
             tolerance : How far the last step moves at most.
             iterations : The number of steps at most.
         """
+        energy = self.energy(z)
         for _ in range(iterations):
             target, scale = self.step(z), 1.
             while scale > 1e-3:
                 candidate = self.project(z + scale * (target - z))
-                if self.is_valid(candidate):
+                value = self.energy(candidate)
+                if value <= energy + 1e-12 and self.is_valid(candidate):
                     break
                 scale /= 2
             else:
                 return z
             if np.abs(candidate - z).max() < tolerance:
                 return candidate
-            z = candidate
+            z, energy = candidate, value
         return z
 
 
 SPAN = 2.5
-""" How far apart the two ends of a wire a box slides through are. """
+""" How far apart the two ends of a wire a box slides through are, on top
+of the width of the box. """
 
 STIFFNESS = 10.
 """ The stiffness of the spring that pulls a sliding box. """
@@ -1583,7 +1613,10 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
 
     The frames are equilibria of the springs, the quasi-static limit of
     the motion, each relaxed from the one before as the handle moves, so
-    that each is a valid drawing and the box moves continuously.
+    that each is a valid drawing and the box moves continuously. The
+    torsion spring is as stiff as :data:`TORSION` over the square of
+    ``sin(pi * t)`` at time ``t``, so that the box turns away from upright
+    and back smoothly, and its rotation is pinned upright at both ends.
 
     Parameters:
         step : The slide.
@@ -1593,7 +1626,8 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
 
     Raises:
         NotImplementedError : When the box slides through more than one
-            wire, or through a braid that is not one.
+            wire, or the wire crosses the side of the box it meets by
+            anything but one braid each way, all over or all under.
 
     Example
     -------
@@ -1607,18 +1641,23 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     .. image:: /_static/drawing/optimiser-pull.svg
         :align: center
     """
-    if len(step.wire) != 1:
+    crossings = step.dom.boxes[1:] if step.down else step.dom.boxes[:-1]
+    side = step.box.cod if step.down else step.box.dom
+    if len(step.wire) != 1 or not side or len(crossings) != len(side)\
+            or not all(getattr(box, "draw_as_braid", False)
+                       for box in crossings)\
+            or len({box.is_dagger for box in crossings}) != 1:
         raise NotImplementedError(messages.SIMULATE_ONE_WIRE)
-    crossing = next(box for box in step.dom.boxes
-                    if getattr(box, "draw_as_braid", False))
+    crossing = crossings[0]
     over = (step.left == step.down) != crossing.is_dagger
     side = int(step.left == step.down)
     drawing = to_drawing(step.box)
     planar = PlanarMap.from_drawing(drawing).subdivide(waypoints)
     (k, (w, h)), = enumerate(planar.sizes)
-    columns = (.5 + w + .25, .5 + w + .25 + SPAN)
+    span = SPAN + 2 * w
+    columns = (.75 + w, .75 + w + span)
     margin = h + 3 * STUB
-    width, height = columns[1] + w + .75, 2 * margin + SPAN
+    width, height = columns[1] + w + .75, 2 * margin + span
     centre = drawing.positions[drawing.box_nodes[0]]
     pins = {planar.offset("height"): height}
     pins.update({
@@ -1640,7 +1679,15 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
                     pins=pins, stiffness=STIFFNESS, torsion=TORSION)
     z, path = planar.start, []
     for i in range(states + 1):
-        planar.handles = (between(start, end, i / states), )
+        t = i / states
+        planar.handles = (between(start, end, t), )
+        planar.torsion, planar.pins = TORSION, {
+            **pins, 4 * k + 2: 1., 4 * k + 3: 0.}
+        if 0 < i < states:
+            planar.torsion, planar.pins = TORSION / sin(pi * t) ** 2, pins
+        else:
+            z = z.copy()
+            z[4 * k + 2: 4 * k + 4] = 1., 0.
         z = planar.relax(z)
         path.append(z)
     fixed = fixed_wire(step.wire, Point(columns[1 - side], height),
@@ -1676,13 +1723,18 @@ class Simulation:
 
     def state(self, t: float) -> np.ndarray:
         """
-        The variables at a time from ``0`` to ``1``, between the two
-        equilibria around it, each rotation projected on the circle.
+        The variables at a time from ``0`` to ``1``, on the cubic spline
+        through the equilibria, so that the velocity is continuous, each
+        rotation projected on the circle.
         """
-        n = len(self.path) - 1
-        i = min(int(t * n), n - 1)
-        return self.planar.project(self.path[i] + (t * n - i) * (
-            self.path[i + 1] - self.path[i]))
+        return self.planar.project(self.spline(t))
+
+    @cached_property
+    def spline(self) -> Callable[[float], np.ndarray]:
+        """ The cubic spline through the equilibria, in time. """
+        from scipy.interpolate import CubicSpline
+        return CubicSpline(np.linspace(0, 1, len(self.path)),
+                           np.array(self.path))
 
     def __call__(self, t: float) -> Optimised:
         """ The drawing at a time from ``0`` to ``1``, see :meth:`state`. """

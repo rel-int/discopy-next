@@ -396,7 +396,9 @@ OPTIMISED_DAGGER = (
     "An optimised drawing has no dagger: lay out the dagger of the diagram.")
 PLANAR_NOT_PIVOTAL = (
     "A pivotal layout draws boxes, cups and caps, not swaps or spiders.")
-SIMULATE_ONE_WIRE = "A box slides through one wire at a time."
+SIMULATE_ONE_WIRE = (
+    "A box slides through one wire at a time, which crosses each of its "
+    "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")

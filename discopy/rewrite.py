@@ -908,7 +908,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         scene, which needs manim: the scene plays its ``animation``, then
         waits a second on the codomain, in one play so that the video has
         no seam where the wait begins. Each of the :meth:`moves` plays for
-        ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
+        ``run_time`` seconds, eased by manim's ``smootherstep``, which starts
+        and stops with no speed and no acceleration, every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
@@ -961,6 +962,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         from tempfile import TemporaryDirectory
         from manim import (
             config, tempconfig, Scene, Succession, UpdateFromAlphaFunc, Wait)
+        from manim.utils.rate_functions import smootherstep
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
@@ -979,7 +981,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                           config.frame_height / mobject.height))
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
-            run_time=run_time) for move in moves))
+            run_time=run_time, rate_func=smootherstep) for move in moves))
 
         class RewriteScene(Scene):
             animation = succession

@@ -994,14 +994,18 @@ class Pull(Slide):
     >>> from discopy.ribbon import Ty, Box
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> step = Pull(Box("f", X, Y), Z)
-    >>> print(step.dom, "|", step.cod)
-    Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
+    >>> print(step, "|", step.dom, "|", step.cod)
+    Pull(f, Z) | Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
     >>> assert step.dagger() == Pull(Box("f", X, Y), Z, left=False, down=False)
     >>> start, end = step.frame(0), step.frame(1)  # doctest: +EXTRA
     >>> box, = start.box_nodes
     >>> print(start.positions[box].y > end.positions[box].y)
     True
     """
+    def __init__(self, box: monoidal.Box, wire: monoidal.Ty, **kwargs):
+        super().__init__(box, wire, **kwargs)
+        self.name = "Pull" + self.name.removeprefix("Slide")
+
     def __repr__(self):
         return "braided.Pull" + super().__repr__().removeprefix(
             "braided.Slide")
