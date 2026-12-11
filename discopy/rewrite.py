@@ -340,7 +340,8 @@ class Layer[category](cat.Box, TestableGeneric):
 
     def to_manim(  # pylint: disable=too-many-locals  # the three phases
             self, draw: Callable[[Drawing], "manim.Mobject"],
-            height: float, **params) -> Callable[[float], "manim.VGroup"]:
+            height: float, easing: str = "rewrite",
+            **params) -> Callable[[float], "manim.VGroup"]:
         """
         The animation of a layer of substitutions, see
         :attr:`is_substitution`, as a function from time, from ``0`` to
@@ -349,15 +350,23 @@ class Layer[category](cat.Box, TestableGeneric):
         codomain by manim's interpolation, as a ``Transform`` does, while
         each node of the context moves in a straight line from where it is
         around one to where it is around the other, see :meth:`frame` with
-        ``blank``, and the outline fades. The outline takes the first and the
-        last tenth of the way, and each of the three starts and stops at
-        rest.
+        ``blank``, and the outline fades.
+
+        By default, the outline fades in over the first tenth of the way and
+        out over the last, while the drawing stands still, and the motion
+        between starts and stops at rest. With ``easing="steady"``, as in
+        :meth:`Rewrite.to_manim`, the drawing moves at one speed from the
+        start of the way to its end, the outline fading in over its first
+        quarter and out over its last, so that a substitution keeps the speed
+        of the moves around it.
 
         Parameters:
             draw : The function that draws a frame of the context on the
                 canvas, e.g. that of :meth:`Rewrite.to_manim`.
             height : The height of the canvas, which each frame is stretched
                 to, see :meth:`Rewrite.canvas`.
+            easing : ``"steady"`` to move all the way, the outline over
+                the motion, else to stand still while the outline fades.
             params : The params of the canvas, see :meth:`Rewrite.canvas`.
 
         Example
@@ -402,8 +411,11 @@ class Layer[category](cat.Box, TestableGeneric):
                     d.width + d.height for d in (source, target))))
 
         def frame(t):  # pylint: disable=too-many-locals
-            s = smooth(min(1, max(0, (t - .1) / .8)))
-            opacity = smooth(min(1, 10 * t, 10 - 10 * t))
+            if easing == "steady":
+                s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
+            else:
+                s = smooth(min(1, max(0, (t - .1) / .8)))
+                opacity = smooth(min(1, 10 * t, 10 - 10 * t))
             drawing = ends[0].relabel_nodes(positions={
                 node: between(p, ends[1].positions[node], s)
                 for node, p in ends[0].positions.items()}).resized(*ends, s)
@@ -1123,7 +1135,13 @@ dimension: whisker the higher cell instead, e.g. with @.
         A layer of steps with no move of their own, e.g. a box replaced by
         two, plays as a substitution, see :meth:`Layer.to_manim`: a dashed
         outline appears around each domain, which turns into its codomain
-        while the rest of the diagram moves, then fades.
+        while the rest of the diagram moves, then fades. By default, the
+        motion eases to rest before a substitution and from rest after it,
+        so that its outline fades in and out while the drawing stands
+        still, and each run of other moves between is eased at once, as the
+        whole rewrite is with ``easing="steady"``, where a substitution keeps
+        the speed of the moves around it and its outline fades over the
+        motion.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
@@ -1135,8 +1153,9 @@ dimension: whisker the higher cell instead, e.g. with @.
             run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
-            easing : ``"rewrite"`` to ease the whole rewrite at once,
-                ``"move"`` to ease each move.
+            easing : ``"rewrite"`` to ease each run of moves between
+                substitutions at once, ``"steady"`` to ease the whole rewrite
+                at once, ``"move"`` to ease each move.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1175,7 +1194,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         from manim import (
             config, tempconfig, Scene, Succession, UpdateFromAlphaFunc, Wait)
         from manim.utils.rate_functions import linear, smootherstep
-        if easing not in ("rewrite", "move"):
+        if easing not in ("rewrite", "steady", "move"):
             raise ValueError(messages.NOT_EASING.format(easing))
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
@@ -1185,10 +1204,13 @@ dimension: whisker the higher cell instead, e.g. with @.
             return drawing.stretch(height - drawing.height).to_manim(**params)
 
         from manim import Mobject  # what a move of substitutions draws
+        substitutions = [
+            isinstance(getattr(move, "__self__", None), Layer)
+            and move.__self__.is_substitution for move in moves]
         start, moves = moves[0](0), [
-            move.__self__.to_manim(draw, height, **params)
-            if isinstance(getattr(move, "__self__", None), Layer)
-            and move.__self__.is_substitution else move for move in moves]
+            move.__self__.to_manim(draw, height, easing, **params)
+            if substitution else move
+            for move, substitution in zip(moves, substitutions)]
 
         def update(mobject, drawing):
             frame = (drawing if isinstance(drawing, Mobject) else draw(
@@ -1200,17 +1222,28 @@ dimension: whisker the higher cell instead, e.g. with @.
         mobject = draw(start)
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
-        each, whole = (linear, smootherstep) if easing == "rewrite"\
-            else (smootherstep, linear)
+        groups = []  # the runs of moves eased at once
+        for k, substitution in enumerate(substitutions):
+            if not groups or easing == "move" or easing == "rewrite" and (
+                    substitution or substitutions[k - 1]):
+                groups.append([])
+            groups[-1].append(k)
         times = [run_time] * len(moves)
-        lengths = self.lengths(tween) if easing == "rewrite" else []
-        if len(lengths) > 1 and sum(lengths):
-            times = [run_time * len(moves) * length / sum(lengths)
-                     for length in lengths]
-        succession = Succession(*(UpdateFromAlphaFunc(
-            mobject, lambda m, t, move=move: update(m, move(t)),
-            run_time=time, rate_func=each)
-            for move, time in zip(moves, times)), rate_func=whole)
+        lengths = self.lengths(tween) if easing != "move" else []
+        for group in groups:
+            total = sum(lengths[k] for k in group) if lengths else 0
+            for k in group if len(group) > 1 and total else ():
+                times[k] = run_time * len(group) * lengths[k] / total
+
+        def play(k, rate_func):
+            return UpdateFromAlphaFunc(
+                mobject, lambda m, t, move=moves[k]: update(m, move(t)),
+                run_time=times[k], rate_func=rate_func)
+        eased = [play(*group, smootherstep) if len(group) == 1
+                 else Succession(*(play(k, linear) for k in group),
+                                 rate_func=smootherstep) for group in groups]
+        succession = eased[0] if len(eased) == 1 and len(groups[0]) > 1\
+            else Succession(*eased, rate_func=linear)
 
         class RewriteScene(Scene):
             animation = succession

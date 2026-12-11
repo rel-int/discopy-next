@@ -220,6 +220,24 @@ def test_to_manim_substitutes_a_step_with_no_move():
             assert np.allclose(outline.get_corner(manim.UR),
                                morph.get_corner(manim.UR))
         assert np.isclose(mobject.height, height)
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+
+    def draw(drawing):
+        return drawing.stretch(stretch - drawing.height).to_manim(**params)
+
+    def b(move, t):
+        return [part.points for part in move(t)[-3 if t else -2]
+                .family_members_with_points()]
+    for easing, still in (("steady", False), ("rewrite", True)):
+        move = layer.to_manim(draw, stretch, easing, **params)
+        assert all(np.allclose(*pair) for pair in zip(
+            b(move, 0), b(move, .05))) == still
+    layer = Layer(step.hole @ X >> X @ f)
+    first = Rewrite((layer, ), layer.dom, layer.cod)
+    both = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
+    runs = both.to_manim().animation.animations
+    assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
+    assert len(both.to_manim(easing="steady").animation.animations) == 3
 
 
 def test_to_manim_renders_its_scene_to_path(tmp_path):
