@@ -15,3 +15,4 @@
 - [ ] Build X.Functor by its factory with no class written, requires derived from the level and the codomain checked at construction
 - [ ] Move what a codomain means into the codomain, tensors last, and draw functors into concrete categories and with composite images of boxes
 - [ ] Merge main, 15 commits ahead at 809b888, and rerun the checks
+- [WIP] @T-01a25126-3329-7795-8453-9309e8fa335b-2026-12-11 12:10 Side branch amp/functor-rules, daydream6728 on 2026-12-11: "Do them all in a new side branch on top of this one (no PR yet)". Plumbing: one Plumbing.fold for the seven classes, no isinstance(functor, Functor)
