@@ -229,6 +229,83 @@ theorem plus_medial {n : ℕ} (a b c d : Hom R 1 n) :
   simp only [plus_eq_pair, pair_precomp]
   rw [pair_medial a b c d, natWW_assoc]
 
+/-- The wire counts between three tensors can be restated. -/
+theorem comp_mid3 {i₁ j₁ i₂ j₂ k₁ l₁ k₂ l₂ p₁ q₁ p₂ q₂ M M' M₂ M₂' : ℕ} (a : Hom R i₁ j₁)
+    (b : Hom R i₂ j₂) (c : Hom R k₁ l₁) (d : Hom R k₂ l₂) (e : Hom R p₁ q₁) (f : Hom R p₂ q₂)
+    (h1 : N = i₁ + i₂) (h2 : M = j₁ + j₂) (h3 : M = k₁ + k₂) (h4 : M₂ = l₁ + l₂)
+    (h5 : M₂ = p₁ + p₂) (h6 : K = q₁ + q₂) (h2' : M' = j₁ + j₂) (h3' : M' = k₁ + k₂)
+    (h4' : M₂' = l₁ + l₂) (h5' : M₂' = p₁ + p₂) :
+    tensor a b h1 h2 ≫ tensor c d h3 h4 ≫ tensor e f h5 h6
+      = tensor a b h1 h2' ≫ tensor c d h3' h4' ≫ tensor e f h5' h6 := by
+  subst h2 h4
+  obtain rfl : M' = j₁ + j₂ := h2'
+  obtain rfl : M₂' = l₁ + l₂ := h4'
+  rfl
+
+/-- The merge of two blocks of `k + n` wires merges their first `k` wires and
+their last `n` wires. -/
+theorem merge_add : (k n : ℕ) → {T : ℕ} → (hT : T = k + n) →
+    (merge T : Hom R (T + T) T)
+      = tensor (tensor (idn k) (braid n k) rfl rfl) (idn n) (by omega : T + T = k + (n + k) + n) rfl
+        ≫ tensor (merge k) (merge n) (by omega : k + (k + n) + n = k + k + (n + n)) hT
+  | 0, n, T, hT => by
+    obtain rfl : T = n := by omega
+    rw [braid_zero, tensor_cast_right, tensor_id', tensor_cast_left, tensor_id', cast_idn_comp,
+      cast_tensor, merge_zero, unit_tensor']
+    rfl
+  | k + 1, n, T, hT => by
+    obtain rfl : T = k + n + 1 := by omega
+    rw [merge_succ (k + n), merge_add k n rfl, tensor_split_right m, braid_succ, merge_succ k,
+      tensor_split_left (tensor (tensor (idn 1) (swaps k) rfl rfl) (idn k) _ _), swaps_add k n]
+    have hL : (tensor (tensor (idn 1) (tensor (idn k) (swaps n) rfl
+              (by omega : k + 1 + n = k + (1 + n))
+            ≫ tensor (swaps k) (idn n) rfl (by omega : 1 + (k + n) = 1 + k + n)) rfl rfl)
+            (idn (k + n)) (by omega : k + n + 1 + (k + n + 1) = 1 + (k + n + 1) + (k + n)) rfl
+          ≫ tensor (idn 2) (tensor (tensor (idn k) (braid n k) rfl rfl) (idn n)
+              (by omega : k + n + (k + n) = k + (n + k) + n) rfl)
+              (by omega : 1 + (1 + (k + n)) + (k + n) = 2 + (k + n + (k + n))) rfl
+          : Hom R (k + n + 1 + (k + n + 1)) (2 + (k + (k + n) + n)))
+        = tensor (tensor (idn (1 + k)) (swaps n) rfl rfl) (idn (k + n)) (by omega) rfl
+          ≫ tensor (tensor (idn 1) (swaps k) rfl rfl) (tensor (braid n k) (idn n) rfl rfl)
+              (by omega : 1 + k + (1 + n) + (k + n) = 1 + (k + 1) + (n + k + n)) (by omega) := by
+      rw [tensor_idn_comp, tensor_comp_idn, tensor_assoc' (idn 1) (idn k) (swaps n), tensor_id,
+        tensor_assoc' (idn 1) (swaps k) (idn n),
+        tensor_assoc (tensor (idn 1) (swaps k) rfl rfl) (idn n) (idn (k + n)), tensor_id,
+        tensor_assoc (idn k) (braid n k) (idn n), tensor_assoc' (idn 2) (idn k) (braid n k ⊠ idn n),
+        tensor_id, Category.assoc, tensor_congr_idn (by omega : n + (k + n) = n + k + n),
+        tensor_idn_congr (by omega : 2 + k = 1 + (1 + k)),
+        tensor_comp (tensor (idn 1) (swaps k) rfl rfl), Category.comp_id, Category.id_comp]
+      conv_lhs => rw [tensor_left_canon (idn (1 + k)) (swaps n) (idn (k + n))]
+      exact comp_mid _ _ _ _ _ _ _ _ _ _
+    have hR : (tensor (tensor (idn (k + 1)) (tensor (swaps n) (idn k)
+              (by omega : n + (k + 1) = n + 1 + k) rfl
+            ≫ tensor (idn 1) (braid n k) (by omega : 1 + n + k = 1 + (n + k))
+              (by omega : k + 1 + n = 1 + (k + n))) rfl rfl) (idn n)
+              (by omega : k + n + 1 + (k + n + 1) = k + 1 + (n + (k + 1)) + n) rfl
+          ≫ tensor (tensor (tensor (idn 1) (swaps k) rfl rfl) (idn k)
+              (by omega : k + 1 + (k + 1) = 1 + (k + 1) + k) rfl) (idn (n + n))
+              (by omega : k + 1 + (k + 1 + n) + n = k + 1 + (k + 1) + (n + n)) rfl
+          : Hom R (k + n + 1 + (k + n + 1)) (1 + (1 + k) + k + (n + n)))
+        = tensor (tensor (idn (1 + k)) (swaps n) rfl rfl) (idn (k + n)) (by omega) rfl
+          ≫ tensor (tensor (idn 1) (swaps k) rfl rfl) (tensor (braid n k) (idn n) rfl rfl)
+              (by omega : 1 + k + (1 + n) + (k + n) = 1 + (k + 1) + (n + k + n)) (by omega) := by
+      rw [tensor_idn_comp, tensor_comp_idn, tensor_assoc' (idn (k + 1)) (swaps n) (idn k),
+        tensor_assoc (tensor (idn (k + 1)) (swaps n) rfl rfl) (idn k) (idn n), tensor_id,
+        tensor_assoc' (idn (k + 1)) (idn 1) (braid n k), tensor_id,
+        tensor_assoc (idn (k + 1 + 1)) (braid n k) (idn n),
+        tensor_assoc (tensor (idn 1) (swaps k) rfl rfl) (idn k) (idn (n + n)), tensor_id,
+        Category.assoc, tensor_idn_congr (Nat.add_comm k 1),
+        tensor_idn_congr (by omega : k + 1 + 1 = 1 + (k + 1)),
+        tensor_congr_idn (by omega : k + (n + n) = k + n + n), tensor_comp (idn (1 + (k + 1))),
+        Category.comp_id, Category.id_comp]
+      conv_lhs => rw [tensor_left_canon (idn (1 + k)) (swaps n) (idn (k + n))]
+      exact comp_mid _ _ _ _ _ _ _ _ _ _
+    rw [← Category.assoc, hL]
+    conv_rhs => rw [← Category.assoc, hR, tensor_assoc m (merge k) (merge n)]
+    simp only [Category.assoc]
+    conv_lhs => rw [tensor_right_canon m (merge k) (merge n)]
+    exact comp_mid3 (R := R) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
 end Hom
 
 end DisCoLean.ZW
