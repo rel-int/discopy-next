@@ -56,7 +56,7 @@ from discopy.abc import (
     Category, ComarkovCategory, CompactCategory, DaggerCategory,
     DaggerMonoidalCategory, HypergraphCategory, Monoid)
 from discopy.matrix import Array, backend
-from discopy.testable import Serialisable, TestableGeneric
+from discopy.testable import Serialisable, TestableGeneric, no_strategy
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
@@ -388,7 +388,17 @@ class Channel[category](
         >>> from hypothesis import find
         >>> channel = find(Channel.strategy(dom=Q(Dim(2))), lambda _: True)
         >>> assert channel.dom == Q(Dim(2))
+
+        Channels over any other category than tensors draw none:
+
+        >>> Channel[frobenius.Diagram].strategy()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: No strategy implemented for \
+quantum.channel.Channel[frobenius.Diagram].
         """
+        if not issubclass(cls.category, Tensor):
+            return no_strategy.__get__(None, cls)()
         from hypothesis import strategies as st
 
         @st.composite
