@@ -10,5 +10,5 @@
 - [x] 4(i): remove the failing declarations of waiting, feedback_right, joining, vanishing, delay_feedback on both diagrams; check their cells pass, filed as #803
 - [x] 7(a): fixpoint module for fix, power_fix, eigen_fix, check_fixpoint, certificate_obstruction, unroll_certificate; one trace-normalisation function
 - [x] 7(a): converters next to their targets, sampling delegates; channel.Diagram methods as one-line delegates
-- [ ] changelog fragment, next-checks, photonic tests and doctests
+- [x] changelog fragment, next-checks, photonic tests and doctests
 - [ ] port amp/photonic-backends' fix(contractor=..., optimize=...) into fixpoint.fix and the delegate, once it is merged into main
