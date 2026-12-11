@@ -2,7 +2,7 @@
 
 - [x] memory.md Sec. 4 on the 0bceadb model: constant-wait schedule, L = 2d²(1+6τ), δ = 0.02, checkerboard Grice rates, renewal witness with the τ hold
 - [x] Decoder port reproduces 0bceadb persistence.json exactly
-- [ ] Fig. 3(c) twice: the letter's distinguishability formulas and the diagram's Grice rates
+- [x] Fig. 3(c) twice: the letter's distinguishability formulas and the diagram's Grice rates
 - [ ] README, convergence/lattice references and summary on 0bceadb; 91ea323 only for comparison
 - [ ] cubic: BoostedFusionTypeII docstring says the table assumes identical photons, distinguishable ones read as possibly wrong parities
 - [ ] cubic: one commit reference for the letter (0bceadb) across README, memory.md, fbqc-protocol.md; summary rows on the new L and cap
