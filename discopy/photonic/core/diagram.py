@@ -12,7 +12,8 @@ with generators :class:`zw.Z`, :class:`zw.W`, creations and selections.
 - :class:`zx` calculus: for qubit systems (Bit type), with generators \
 :class:`zx.Z` and :class:`zx.X`.
 
-Mode and Bit types can moreover be combined using :class:`DualRail`
+Mode and Bit types can moreover be combined using
+:class:`~discopy.photonic.core.control.DualRail`
 or other instances of :class:`Box`.
 Note that the permanent method is only defined for a subclass
 of :class:`zw` diagrams, including :class:`modes` circuits.
@@ -55,7 +56,6 @@ Generators and diagrams
     Box
     Swap
     Scalar
-    DualRail
     Feedback
 
 Other classes
@@ -74,7 +74,6 @@ Functions
     :nosignatures:
     :toctree:
 
-    dual_rail
     embedding_tensor
     unqualified_repr
 
@@ -124,7 +123,8 @@ We can check their equivalence as tensors.
 Let's check the branching law from [FC23]_.
 
 >>> from discopy.photonic.core.zw import Create, W
->>> from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+>>> from discopy.photonic.core.truncation import (
+...     compare_arrays_of_different_sizes)
 >>> branching_l = Create(1) >> W(2)
 >>> branching_r = Create(1) @ Create(0) + Create(0) @ Create(1)
 
@@ -201,7 +201,6 @@ preprint arXiv:2409.13541.
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Tuple, Iterable
 
 import numpy as np
@@ -215,7 +214,6 @@ from discopy.abc import (
 from discopy.cat import category, rsubs
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
-from discopy.photonic.utils.misc import hashable
 from discopy.utils import (
     export, factory_name)
 from discopy.quantum.gates import format_number
@@ -225,6 +223,36 @@ from discopy.photonic.core import path, truncation
 from discopy.photonic.core.truncation import (  # noqa: F401
     MAX_DIM, BasisTransition, EmbeddingTensor, embedding_tensor,
     truncation_tensor)
+
+
+def hashable(value):
+    """
+    A value as a hashable one, a list or an array as the tuple of its own
+    hashable entries, so that a semantic attribute can go in a
+    :meth:`setoid` without making the box unhashable, as an
+    unhashable :code:`data` makes a :class:`~discopy.cat.Box`.
+
+    Example
+    -------
+    >>> assert hashable([[1, 2], [3]]) == ((1, 2), (3, ))
+    >>> assert hashable(np.array([1, 2])) == (1, 2)
+    >>> assert hashable(np.array(1)) == 1
+    >>> assert hashable("xy") == "xy"
+
+    An array of another backend is read through its :code:`tolist`, unless
+    it has no concrete value, e.g. a JAX tracer.
+    """
+    if not isinstance(value, (list, tuple, np.ndarray))\
+            and hasattr(value, "tolist"):
+        try:
+            return hashable(value.tolist())
+        except TypeError:
+            return value
+    if isinstance(value, np.ndarray) and not value.ndim:
+        return value.item()
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return tuple(map(hashable, value))
+    return value
 
 
 class Ob(frobenius.Wire):
@@ -310,27 +338,30 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
     def environment(cls) -> dict:
         """
         The namespace of :class:`~discopy.testable.Testable` with the public
-        names of :mod:`~discopy.photonic.core.zx` and
-        :mod:`~discopy.photonic.core.zw` under those of this module, so that
-        the
-        string of a diagram, which names its generators, reads back.
+        names of :mod:`~discopy.photonic.core.control`,
+        :mod:`~discopy.photonic.core.zx` and :mod:`~discopy.photonic.core.zw`
+        under those of this module, so that the string of a diagram, which
+        names its generators, reads back. The import is local because they
+        import this module, as in
+        :meth:`~discopy.quantum.circuit.Circuit.environment`.
 
         The two modules both name a class ``ZBox``, and ``ZBox`` here is
         :class:`zw.ZBox <discopy.photonic.core.zw.ZBox>`: the string of a
         diagram holding a :class:`zx.ZBox <discopy.photonic.core.zx.ZBox>`
         reads back in the namespace of :mod:`~discopy.photonic.core.zx` only.
 
+        >>> from discopy.photonic.core.control import DualRail
         >>> from discopy.photonic.core.zw import W, ZBox
         >>> d = DualRail() >> ZBox(2, 1, [1, 1j]) >> W(2)
         >>> assert eval(str(d), Diagram.environment()) == d
         """
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.photonic.core import zw, zx
+        from discopy.photonic.core import control, zw, zx
         public = lambda module: {
             name: value for name, value in vars(module).items()
             if not name.startswith("_")}
         environment = super().environment()
-        return public(zx) | public(zw) | environment
+        return public(control) | public(zx) | public(zw) | environment
 
     def conjugate(self) -> Diagram:
         """Conjugates every box in the diagram"""
@@ -391,29 +422,6 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         """
         return truncation.to_tensor(self, input_dims)
 
-    @classmethod
-    def from_bosonic_operator(
-        cls,
-        n_modes,
-        operators,
-        scalar=1
-    ):  # pragma: no cover
-        """Create a :class:`zw` diagram from a bosonic operator."""
-        from discopy.photonic.core import zw
-
-        d = cls.id(mode ** n_modes)
-        annil = zw.Split(2) >> zw.Select(1) @ zw.Id(1)
-        create = annil.dagger()
-        for idx, dagger in operators:
-            if not 0 <= idx < n_modes:
-                raise ValueError(f"Index {idx} out of bounds.")
-            box = create if dagger else annil
-            d = d >> zw.Id(idx) @ box @ zw.Id(n_modes - idx - 1)
-
-        if scalar != 1:
-            d = Scalar(scalar) @ d
-        return d
-
     def to_pyzx(self):
         """ The pyzx graph of a diagram on bits, see :data:`zx.diagram2zx`. """
         from discopy.photonic.core import zx
@@ -459,7 +467,8 @@ def unqualified_repr(box) -> str:
     binds it, which a box built from its arguments takes as its string, so
     that the string reads back after ``from <module> import *``.
 
-    >>> assert unqualified_repr(DualRail()) == str(DualRail()) == "DualRail()"
+    >>> from discopy.photonic.core.zw import Create
+    >>> assert unqualified_repr(Create(1)) == str(Create(1)) == "Create(1)"
     """
     return repr(box).replace(factory_name(type(box)), type(box).__name__, 1)
 
@@ -487,9 +496,9 @@ class Box(frobenius.Box, Diagram):
     def strategy(cls, *, types=None, dom=None, cod=None):
         """
         Generate the boxes of a photonic diagram: one of the generators of
-        :mod:`~discopy.photonic.core.zx` and :mod:`~discopy.photonic.core.zw`
-        that has the boundary asked for, or a free box named by an
-        identifier.
+        :mod:`~discopy.photonic.core.zx`, :mod:`~discopy.photonic.core.zw`
+        and :mod:`~discopy.photonic.core.control` that has the boundary asked
+        for, or a free box named by an identifier.
 
         Parameters:
             types : The strategy to draw a boundary from, that of
@@ -516,15 +525,15 @@ class Box(frobenius.Box, Diagram):
         from hypothesis import strategies as st
 
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.photonic.core import zw, zx
+        from discopy.photonic.core import control, zw, zx
 
         given, types = types, Ty.strategy() if types is None else types
         sample = (
             zx.Z(1, 2, .25), zx.X(2, 1), zx.Z(0, 1, .5), zx.And(), zx.Or(),
             zw.W(2), zw.W(2, is_dagger=True), zw.ZBox(1, 2), zw.Create(1),
             zw.Create(2, 0), zw.Select(1), zw.Endo(.5j), zw.Add(2),
-            zw.Multiply(), zw.Divide(), zw.Mod2(), Scalar(2), DualRail(),
-            PhotonThresholdDetector())
+            zw.Multiply(), zw.Divide(), control.Mod2(), Scalar(2),
+            control.DualRail(), control.PhotonThresholdDetector())
         gates = [] if given is not None else [
             box for box in sample
             if dom in (None, box.dom) and cod in (None, box.cod)]
@@ -963,169 +972,6 @@ class Scalar(Box):
     ) -> list[int]:
         """Determine the output dimensions"""
         return []
-
-
-class DualRail(Box):
-    """
-    A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
-    """
-
-    serialised_attrs = (
-        "is_dagger", "internal_state", "dom", "cod", "time_step")
-    __str__ = unqualified_repr
-
-    def __init__(self,
-                 is_dagger=False,
-                 internal_state=None):
-        dom = mode ** 2 if is_dagger else bit
-        cod = bit if is_dagger else mode ** 2
-        super().__init__("2R", dom, cod)
-        self.internal_state = None if internal_state is None\
-            else np.asarray(internal_state).tolist()
-        self.is_dagger = is_dagger
-
-    def setoid(self):
-        """
-        The internal state of the photon is in no other component, so two
-        encodings in different states were equal.
-
-        >>> assert DualRail() != DualRail(internal_state=[1, 0])
-        >>> assert DualRail() == DualRail()
-        """
-        return super().setoid() + (hashable(self.internal_state), )
-
-    def photon_number_transform(self, dims_in, dims_out):
-        from discopy.photonic.core.zw import Create
-        from discopy.photonic.core.zx import Z
-
-        prev_layers = []
-        prev_layers.append(Z(1, 0) if not self.is_dagger else Z(0, 1))
-        prev_layers.append(Create(1) if not self.is_dagger else Z(1, 0))
-        box = deepcopy(self)
-        if not self.is_dagger:
-            box.dom = mode
-        prev_layers.append(box)
-        return prev_layers if not self.is_dagger else prev_layers[::-1]
-
-    def conjugate(self):
-        return self
-
-    def truncation_specification(
-        self,
-        inp: Tuple[int, ...] = None,
-        max_output_dims: Tuple[int, ...] = None
-    ) -> Iterable[BasisTransition]:
-        out = (1, 0) if inp[0] == 0 else (0, 1)
-        yield BasisTransition(
-            out=out,
-            amp=1.0
-        )
-
-    def determine_output_dimensions(self,
-                                    input_dims: list[int]) -> list[int]:
-        """Determine the output dimensions"""
-        if self.is_dagger:
-            return [2]
-        return [2, 2]
-
-    def inflate(self, d):
-        from discopy.photonic.core.zw import W, Endo
-
-        assert self.internal_state is not None, \
-            "Internal state must be provided"
-        assert len(self.internal_state) == d, \
-            "Internal state must be of len d"
-
-        dgrm = DualRail() >> Diagram.tensor(
-            *[
-                (W(d) >>
-                 Diagram.tensor(*[Endo(d_i) for d_i in self.internal_state]))
-                for _ in range(2)
-            ]
-        )
-        if self.is_dagger:
-            return dgrm.dagger()
-        return dgrm
-
-    def dagger(self) -> Diagram:
-        return DualRail(not self.is_dagger,
-                        internal_state=self.internal_state).delay(
-                            self.time_step or 0)
-
-
-class PhotonThresholdDetector(Box):
-    """
-    Photon-number non-resolving detector from mode to bit.
-    Detects whether one or more photons are present.
-    """
-
-    serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
-    __str__ = unqualified_repr
-
-    def __init__(self, is_dagger=False):
-        if is_dagger:
-            super().__init__("PTD dagger", bit, mode)
-        else:
-            super().__init__("PTD", mode, bit)
-        self.is_dagger = is_dagger
-
-    def photon_number_transform(self, dims_in, dims_out):
-        from discopy.photonic.core.zw import Create, Select
-        from discopy.photonic.core.zx import Z
-
-        prev_layers = []
-        if self.is_dagger:
-            prev_layers.append(Z(1, 0))
-            prev_layers.append(Create(dims_out[0]-1))
-        else:
-            prev_layers.append(Select(0))
-            prev_layers.append(Z(0, 1))
-        return prev_layers
-
-    def truncation_specification(
-        self,
-        inp: Tuple[int, ...] = None,
-        max_output_dims: Tuple[int, ...] = None
-    ) -> Iterable[BasisTransition]:
-        yield BasisTransition(
-            out=(0,) if inp[0] == 0 else (1,),
-            amp=1.0
-        )
-
-    def determine_output_dimensions(self, input_dims):
-        if self.is_dagger:
-            return [MAX_DIM] * len(input_dims)
-        return [2] * len(input_dims)
-
-    def conjugate(self):
-        return self
-
-    def dagger(self):
-        return PhotonThresholdDetector(not self.is_dagger).delay(
-            self.time_step or 0)
-
-    def inflate(self, d):
-        from discopy.photonic.core.zw import Add
-        dgrm = Add(d) >> PhotonThresholdDetector()
-        if self.is_dagger:
-            return dgrm.dagger()
-        return dgrm
-
-
-def dual_rail(n, internal_states=None):
-    """
-    Encode n qubits into 2n modes via the dual-rail encoding.
-    """
-
-    if internal_states is None:
-        d = DualRail()
-        for _ in range(n - 1):
-            d @= DualRail()
-    else:
-        d = DualRail(internal_state=internal_states[0])
-        for state in internal_states[1:]:
-            d @= DualRail(internal_state=state)
-    return d
 
 
 @Diagram.extend

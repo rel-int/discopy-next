@@ -162,7 +162,8 @@ We can calculate the probability of an input-output pair:
 We can check that the probabilities of a normalised state sum to 1:
 
 >>> bell_state = Channel("Bell", diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
->>> dual_rail = Channel("2R", diagram.dual_rail(2))
+>>> from discopy.photonic.core.control import dual_rail
+>>> dual_rail = Channel("2R", dual_rail(2))
 >>> measure = Discard(qmode ** 3) @ Measure(qmode)
 >>> setup = bell_state >> dual_rail >> channel >> measure
 >>> assert np.isclose(sum(setup.double().to_tensor().eval().array), 1)
@@ -180,13 +181,13 @@ We can construct a lossy optical channel and compute its probabilities:
 
 **Diagrams from Bosonic Operators**
 
-The :code:`from_bosonic_operator` method
-supports creating :class:`path` diagrams:
+:func:`~discopy.photonic.modes.from_bosonic_operator` creates
+:class:`path` diagrams:
 
 >>> from discopy.photonic.core.zw import Split, Select, Id
 >>> from discopy.photonic.core.diagram import Mode
->>> from discopy.photonic.modes import Scalar
->>> d1 = Diagram.from_bosonic_operator(
+>>> from discopy.photonic.modes import Scalar, from_bosonic_operator
+>>> d1 = from_bosonic_operator(
 ...     n_modes=2,
 ...     operators=((0, False), (1, False), (0, True)),
 ...     scalar=2.1
@@ -222,7 +223,6 @@ dual-rail encoding. For example, we can create a GHZ state:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from importlib import import_module
 from inspect import signature
 from numbers import Integral
 
@@ -234,11 +234,11 @@ from discopy.abc import (
 from discopy.cat import Structural, category
 from discopy.python import finset
 from discopy.utils import export, factory_name
-from discopy.photonic import fixpoint, stateful
+from discopy.photonic import backends, fixpoint, stateful
 from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
 from discopy.photonic.core import diagram, control, path, zw
-from discopy.photonic.utils.misc import hashable
+from discopy.photonic.core.diagram import hashable
 from discopy.photonic.sampling import Interferometer, Unravelling
 
 
@@ -845,114 +845,10 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 
         return self.get_kraus().to_pyzx()
 
-    @classmethod
-    def from_tket(cls, tket_circuit):
-        """Convert from tket circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(tket_circuit)
-
-    @classmethod
-    def from_pyzx(cls, pyzx_circuit):
-        """Convert from PyZX circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(pyzx_circuit)
-
-    @classmethod
-    def from_discopy(cls, discopy_circuit):
-        """Convert from discopy circuit."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(discopy_circuit)
-
-    @classmethod
-    def from_bosonic_operator(cls, n_modes, operators, scalar=1):
-        """ See :func:`~discopy.photonic.modes.from_bosonic_operator`. """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.photonic import modes
-        return modes.from_bosonic_operator(n_modes, operators, scalar)
-
-    @classmethod
-    def from_graphix(cls, measurement_pattern):
-        """Convert from Graphix measurement pattern."""
-        from discopy.photonic.qubits import Circuit
-        return Circuit(measurement_pattern)
-
-    @classmethod
-    def from_perceval(cls, p):
-        """
-        Convert pcvl.Circuit or pcvl.Processor
-        into photonic diagrams.
-
-        Cannot convert objects involving components
-        acting on polarisation modes, time delays,
-        and with symbols.
-        """
-        from discopy.photonic import modes
-        from discopy.photonic import perceval as perceval_conversion
-        import perceval as pcvl
-
-        if isinstance(p, pcvl.Circuit):
-            p_ = pcvl.Processor("SLOS", p.m)
-            p_.add(0, p)
-
-            p_new = pcvl.Processor("SLOS", p.m)
-            for c in p_.flatten():
-                p_new.add(c[0][0], c[1])
-            p = p_new
-
-        n_modes = p.circuit_size
-        circuit = modes.Id(n_modes)
-
-        circuit = perceval_conversion.heralds_diagram(
-            p.in_heralds, n_modes, circuit, "in"
-        ) >> circuit
-
-        for wires, component in p.components:
-            left = circuit.cod[:min(wires)]
-            right = circuit.cod[max(wires) + 1:]
-
-            if isinstance(component, pcvl.Detector):
-                box = perceval_conversion.detector(component, wires)
-            elif isinstance(
-                component,
-                pcvl.components.feed_forward_configurator.FFCircuitProvider
-            ):
-                box, left, right = perceval_conversion.ff_circuit_provider(
-                    component, wires, circuit
-                )
-            elif isinstance(
-                component,
-                pcvl.components.feed_forward_configurator.FFConfigurator
-            ):
-                box, left, right = perceval_conversion.ff_configurator(
-                    component, wires, circuit
-                )
-            elif isinstance(component, pcvl.components.Barrier):
-                continue
-            elif hasattr(component, "U"):
-                box = perceval_conversion.unitary(component, wires)
-            else:
-                raise ValueError(
-                    f"Unsupported perceval component type: {type(component)}"
-                )
-
-            circuit >>= (left @ box @ right)
-
-        for m, component in enumerate(p.detectors):
-            if component is not None and circuit.cod[m] == qmode:
-                box = perceval_conversion.detector(component, (m, ))
-                circuit >>= circuit.cod[:m] @ box @ circuit.cod[m + 1:]
-
-        circuit >>= perceval_conversion.heralds_diagram(
-            p.heralds, n_modes, circuit, "out"
-        )
-        if p.post_select_fn.has_condition:
-            circuit >>= perceval_conversion.postselection(circuit, p)
-        return circuit
-
     def eval(self, backend=None, contractor=None, **params):
         """
         Evaluate the diagram as an
-        :class:`~discopy.photonic.core.backends.EvalResult`.
+        :class:`~discopy.photonic.backends.EvalResult`.
 
         Without a backend, contract the tensor network of the Kraus map of a
         pure diagram, or of the doubled diagram otherwise, with
@@ -960,7 +856,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 
         Parameters:
             backend : An optional
-                :class:`~discopy.photonic.core.backends.AbstractBackend`,
+                :class:`~discopy.photonic.backends.AbstractBackend`,
                 e.g. :class:`~discopy.photonic.perceval.PercevalBackend`,
                 which evaluates the diagram instead, given `params`.
             contractor : The contractor of the tensor network,
@@ -975,7 +871,6 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         >>> result = (Create(1, 1) >> BS).eval(contractor=NumPy())
         >>> assert np.isclose(result.single_prob((2, 0)), .5)
         """
-        backends = import_module("discopy.photonic.core.backends")
         if backend is not None:
             return backend.eval(self, **params)
         network = self.get_kraus().to_tensor() if self.is_pure\

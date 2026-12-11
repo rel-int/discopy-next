@@ -1,9 +1,8 @@
 """
 The interface of :mod:`~discopy.photonic` with `Perceval
 <https://perceval.quandela.net>`_ [FGL+23]_, the linear optics simulator of
-Quandela: the conversion of its circuits and processors to diagrams, which
-:meth:`~discopy.photonic.channel.Diagram.from_perceval` calls, and the
-simulation of linear optical diagrams by it.
+Quandela: the conversion of its circuits and processors to diagrams,
+:func:`from_perceval`, and the simulation of linear optical diagrams by it.
 
 Classes
 -------
@@ -24,6 +23,7 @@ Functions
     :nosignatures:
     :toctree:
 
+    from_perceval
     to_unitary
     prob
 
@@ -47,17 +47,30 @@ import perceval as pcvl
 from perceval.components.detector import DetectionType
 
 from discopy import tensor as discopy_tensor
-from discopy.photonic.utils.misc import (
-    matrix_to_zw, invert_perm, occupation_numbers, amplitudes_2_tensor)
-from discopy.photonic import Channel, mode, qmode, modes, bit
+from discopy.photonic import modes
+from discopy.photonic.channel import Channel, mode, qmode, bit
 from discopy.photonic.classical import ClassicalFunction, BitControlledGate
 from discopy.photonic.channel import Spider, Diagram, Measure
 from discopy.photonic.modes import Create, Select
 from discopy.photonic.utils.postselect_parser import compile_postselect
-from discopy.photonic.core.zw import Endo
-from discopy.photonic.core.path import Matrix, Probabilities
-from discopy.photonic.core.backends import (
+from discopy.photonic.core.zw import Endo, matrix_to_zw
+from discopy.photonic.core.path import (
+    Matrix, Probabilities, Sum, amplitudes_2_tensor, occupation_numbers)
+from discopy.photonic.backends import (
     AbstractBackend, EvalResult, StateType)
+
+
+def invert_perm(p):
+    """
+    The inverse of a permutation given as a list of images.
+
+    >>> invert_perm([2, 0, 1])
+    [1, 2, 0]
+    """
+    q = [0] * len(p)
+    for out, inn in enumerate(p):
+        q[inn] = out
+    return q
 
 
 def _default_action(component):
@@ -314,6 +327,79 @@ def postselection(circuit, p):
     return measure
 
 
+def from_perceval(p) -> Diagram:
+    """
+    The diagram of a Perceval circuit or processor.
+
+    It cannot convert components acting on polarisation modes, time delays or
+    symbols.
+
+    >>> from discopy.photonic.modes import Create
+    >>> diagram = from_perceval(pcvl.Circuit(2) // pcvl.BS())
+    >>> result = (Create(1, 1) >> diagram).eval()
+    >>> np.round(result.single_prob((2, 0)), 1)
+    np.float64(0.5)
+    """
+    if isinstance(p, pcvl.Circuit):
+        p_ = pcvl.Processor("SLOS", p.m)
+        p_.add(0, p)
+
+        p_new = pcvl.Processor("SLOS", p.m)
+        for c in p_.flatten():
+            p_new.add(c[0][0], c[1])
+        p = p_new
+
+    n_modes = p.circuit_size
+    circuit = modes.Id(n_modes)
+
+    circuit = heralds_diagram(
+        p.in_heralds, n_modes, circuit, "in"
+    ) >> circuit
+
+    for wires, component in p.components:
+        left = circuit.cod[:min(wires)]
+        right = circuit.cod[max(wires) + 1:]
+
+        if isinstance(component, pcvl.Detector):
+            box = detector(component, wires)
+        elif isinstance(
+            component,
+            pcvl.components.feed_forward_configurator.FFCircuitProvider
+        ):
+            box, left, right = ff_circuit_provider(
+                component, wires, circuit
+            )
+        elif isinstance(
+            component,
+            pcvl.components.feed_forward_configurator.FFConfigurator
+        ):
+            box, left, right = ff_configurator(
+                component, wires, circuit
+            )
+        elif isinstance(component, pcvl.components.Barrier):
+            continue
+        elif hasattr(component, "U"):
+            box = unitary(component, wires)
+        else:
+            raise ValueError(
+                f"Unsupported perceval component type: {type(component)}"
+            )
+
+        circuit >>= (left @ box @ right)
+
+    for m, component in enumerate(p.detectors):
+        if component is not None and circuit.cod[m] == qmode:
+            box = detector(component, (m, ))
+            circuit >>= circuit.cod[:m] @ box @ circuit.cod[m + 1:]
+
+    circuit >>= heralds_diagram(
+        p.heralds, n_modes, circuit, "out"
+    )
+    if p.post_select_fn.has_condition:
+        circuit >>= postselection(circuit, p)
+    return circuit
+
+
 def to_unitary(matrix: Matrix) -> pcvl.components.Unitary:
     """
     The unitary of a :class:`~discopy.photonic.core.path.Matrix` as one
@@ -336,7 +422,7 @@ def prob(matrix: Matrix, n_photons=0, simulator: str = "SLOS",
     """
     The Born rule of the amplitudes of a
     :class:`~discopy.photonic.core.path.Matrix`, simulated by Perceval, what
-    :meth:`Matrix.prob` computes with ``with_perceval=True``.
+    :meth:`Matrix.prob` computes by permanents.
 
     Note
     ----
@@ -376,7 +462,18 @@ def prob(matrix: Matrix, n_photons=0, simulator: str = "SLOS",
     >>> assert prob(bunching.to_path()).round(2) \\
     ...     == bunching.to_path().prob().round(2) \\
     ...     == Probabilities[complex]([0.5+0.j], dom=1, cod=1)
+
+    Perceval simulates one unitary, which a formal sum of matrices is not:
+
+    >>> try:
+    ...     prob(bunching.to_path() + bunching.to_path())
+    ... except NotImplementedError as error:
+    ...     print(error)
+    Perceval simulates one unitary, not a formal sum.
     """
+    if isinstance(matrix, Sum):
+        raise NotImplementedError(
+            "Perceval simulates one unitary, not a formal sum.")
     if not matrix._umatrix_is_unitary():  # pylint: disable=protected-access
         matrix = matrix.dilate()
 
