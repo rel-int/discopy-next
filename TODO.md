@@ -11,4 +11,4 @@
 - [x] the left counit of `n` wires, `copies_snd`, and `snd`, the last `m` of `n + m` wires
 - [x] the conjunction is a meet: `conj_le_left`, `conj_le_right`
 - [x] `n + m` wires are the product of `n` wires and `m`, `copies_fst_snd`
-- [WIP] @T-19385355-2026-12-11 09:05 changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
