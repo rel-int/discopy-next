@@ -6,4 +6,4 @@
 - [x] Fusing.frame: the two spiders slide together along their shared wires, rendered and checked frame by frame
 - [x] tests, EXAMPLES entry, changelog fragment, the checks of CONTRIBUTING.md
 - [x] EyePopping (speciality, the eye or a spider with a self-loop) and LegCrossing (commutativity), each with a smooth animation, rendered and checked frame by frame
-- [ ] Follow #1015 (amp/law-rewrites): the three steps as instances of spider_fusion, spider_specialness and spider_commutativity, the general shapes derived steps with a proof, once its merge with main lands
+- [x] Follow #1015 (amp/law-rewrites): the three steps as instances of spider_fusion, spider_specialness and spider_commutativity, the general shapes derived steps with a proof, once its merge with main lands
