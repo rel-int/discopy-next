@@ -10,12 +10,12 @@ arity.
 
 A state `v` on `n` wires is drawn as a *controlled state* `ctrl v`, from one
 wire to `n`, that sends `|0⟩` to `|0…0⟩` and `|1⟩` to `v`. A scalar `r` is the
-label `r` then the counit of the white node; a state on `1 + n` wires is the
-sum of `|0⟩ ⊗ v₀` and `|1⟩ ⊗ v₁`: the control goes through `w`, which sends
-`|1⟩` to `|01⟩ + |10⟩`, one leg controls `v₀` and the other is copied to the
-first output and controls `v₁`, and the two states are added by merging their
-wires pairwise with `m`. Plugging `|1⟩` in the control gives the state, and
-bending the inputs of a matrix one by one gives its diagram.
+label `r` then the counit of the white node. Two controlled states are added
+by `plus`: the control goes through `w`, which sends `|1⟩` to `|01⟩ + |10⟩`,
+one leg controls each state and their wires are merged pairwise by `m`. A
+state on `1 + n` wires is the sum of `|0⟩ ⊗ v₀` and `|1⟩ ⊗ v₁`, the first wire
+of the latter a copy of the control. Plugging `|1⟩` in the control gives the
+state, and bending the inputs of a matrix one by one gives its diagram.
 -/
 
 namespace DisCoLean.ZW
@@ -26,8 +26,7 @@ variable {R : Type u}
 
 namespace Diagram
 
-/-- The counit `εc` of the white node as a diagram on one wire was `discardZ`;
-this is the state `|1⟩`, the unit of `m` negated. -/
+/-- The state `|1⟩`, the unit of `m` negated. -/
 def one : Diagram R 0 1 := unitW ⨾ not
 
 /-- Two blocks of `n` wires merged pairwise by `m`: the sum of two controlled
@@ -37,12 +36,17 @@ def merge : (n : ℕ) → Diagram R (n + n) n
   | n + 1 => tensor (tensor (id 1) (swaps n) rfl rfl) (id n) (by omega) rfl
       ⨾ tensor m (merge n) (by omega) (by omega)
 
-/-- The controlled state of `v`: `|0⟩ ↦ |0…0⟩` and `|1⟩ ↦ v`. -/
+/-- The sum of two controlled states: the control goes through `w`, one leg
+to each, and their wires are merged pairwise. -/
+def plus {n : ℕ} (a b : Diagram R 1 n) : Diagram R 1 n := w ⨾ (a ⊗ b) ⨾ merge n
+
+/-- The controlled state of `v`: `|0⟩ ↦ |0…0⟩` and `|1⟩ ↦ v`. On one more
+wire, it is the sum of `|0⟩ ⊗ v₀` and of `|1⟩ ⊗ v₁`, whose first wire is a
+copy of the control. -/
 def ctrl : {n : ℕ} → (Bits n → R) → Diagram R 1 n
   | 0, v => label (v fun k => k.elim0) ⨾ discardZ
-  | n + 1, v =>
-    w ⨾ (ctrl (fun x => v (Fin.cons false x)) ⊗ (c ⨾ (id 1 ⊗ ctrl fun x => v (Fin.cons true x))))
-      ⨾ tensor (swaps n) (id n) (by omega) rfl ⨾ tensor (id 1) (merge n) (by omega) (by omega)
+  | _ + 1, v => plus (tensor unitW (ctrl fun x => v (Fin.cons false x)) (by omega) (by omega))
+      (c ⨾ tensor (id 1) (ctrl fun x => v (Fin.cons true x)) rfl (by omega))
 
 /-- The normal form of a state on `n` wires. -/
 def state {n : ℕ} (v : Bits n → R) : Diagram R 0 n := one ⨾ ctrl v

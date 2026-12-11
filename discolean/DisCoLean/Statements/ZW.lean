@@ -4,7 +4,8 @@ import DisCoLean.ZW
 # What is proved of the ZW calculus
 
 The qubit ZW calculus of Hadzihasanovic over a commutative ring `R`,
-arXiv:1709.08086, Chapter 5: its diagrams, its rules and its matrices. The
+arXiv:1709.08086, Chapter 5: its diagrams, its rules, its matrices and its
+normal form. The
 definitions are restated by `rfl` and each theorem names one broken
 implementation it rules out. `Audit.lean` covers this file. No module of
 DisCoPy implements this calculus: `discopy.photonic.core.zw` is the bosonic
@@ -88,5 +89,22 @@ theorem eval_map {S : Type u} [CommRing S] (f : R →+* S) (a : Diagram R n k) :
 theorem swaps_eval (o : Bits (1 + n)) (i : Bits (n + 1)) :
     (swaps n : Diagram R (n + 1) (1 + n)).eval o i =
       if o = (i.right rfl).append (i.left rfl) then 1 else 0 := swaps_isFun n o i
+
+/-- The calculus is universal, Theorem 5.18 of the thesis: every matrix over
+`R` is the matrix of a diagram, its normal form.
+Rules out: a normal form that adds two states by merging wires of the wrong
+pairs, or that bends an input to the wrong output. -/
+theorem universal (A : Matrix (Bits k) (Bits n) R) : (nf A).eval = A := eval_nf A
+
+/-- Normal forms are unique: two diagrams have the same matrix exactly when
+they have the same normal form, so the calculus is complete as soon as every
+diagram is equal in it to its normal form. -/
+theorem nf_unique {a b : Diagram R n k} : nf a.eval = nf b.eval ↔ a.eval = b.eval :=
+  nf_eval_eq_iff
+
+/-- The controlled state of `v` sends `|0⟩` to `|0…0⟩` and `|1⟩` to `v`. -/
+theorem ctrl_eval (v : Bits n → R) (o : Bits n) (i : Bits 1) :
+    (ctrl v).eval o i = if i 0 then v o else if o = (fun _ => false) then 1 else 0 :=
+  ctrl_isCtrl v o i
 
 end DisCoLean.Statements.ZW

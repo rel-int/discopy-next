@@ -4,9 +4,8 @@ import DisCoLean.ZW
 # Draft: the completeness of the ZW calculus, on what is yet to be proved
 
 Theorem 5.27 of arXiv:1709.08086, that two diagrams of `ZW_R` with the same
-matrix are equal in the calculus, and its Theorem 5.18, that every matrix is
-the matrix of a diagram, proved from the statements about the normal form of
-`DisCoLean/ZW/NormalForm.lean` that are not theorems yet. Each is an `axiom`
+matrix are equal in the calculus, proved from the statements about the normal
+form of `DisCoLean/ZW/NormalForm.lean` that are not theorems yet. Each is an `axiom`
 here, under a heading `PENDING`, so this file is outside the library, nothing
 imports it and `Audit.lean` does not read it: it proves nothing until they are
 theorems. It goes away when its proofs move to the library on those theorems.
@@ -23,16 +22,11 @@ variable {R : Type u} [CommRing R] {n m k n' m' N M : ℕ}
 
 namespace Diagram
 
-/-! ## PENDING: the matrix of the normal form, Theorem 5.18 -/
-
-/-- The normal form of a matrix has this matrix. The kernel checks it on a
-state of two wires and on a matrix from one wire to one over the integers. -/
-axiom eval_nf (A : Matrix (Bits m) (Bits n) R) : (nf A).eval = A
-
 /-! ## PENDING: every diagram rewrites to its normal form
 
-Section 5.2 of the thesis, from Lemma 5.22 to Theorem 5.27. Each statement
-holds of the matrices by `eval_nf` and soundness. -/
+Section 5.2 of the thesis, from Lemma 5.22 to Theorem 5.27. The two sides of
+each statement have the same matrix, by `eval_nf`, the universality that
+`DisCoLean/ZW/Universality.lean` proves: none is refuted by soundness. -/
 
 /-- The identity is its normal form: the snake equation on `n` wires. -/
 axiom nf_id (n : ℕ) : nf (1 : Matrix (Bits n) (Bits n) R) ≈ id n
@@ -76,17 +70,6 @@ theorem complete {a b : Diagram R n m} (h : a.eval = b.eval) : a ≈ b :=
 matrix. -/
 theorem eqv_iff {a b : Diagram R n m} : a ≈ b ↔ a.eval = b.eval := ⟨Eqv.sound, complete⟩
 
-/-- The ZW calculus is universal, Theorem 5.18: every matrix over `R` is the
-matrix of a diagram. -/
-theorem universal (A : Matrix (Bits m) (Bits n) R) : ∃ a : Diagram R n m, a.eval = A :=
-  ⟨nf A, eval_nf A⟩
-
-/-- Normal forms are unique: two diagrams have the same matrix exactly when
-they have the same normal form. -/
-theorem nf_eval_eq_iff {a b : Diagram R n m} : nf a.eval = nf b.eval ↔ a.eval = b.eval :=
-  ⟨fun h => by rw [← eval_nf a.eval, h, eval_nf], fun h => by rw [h]⟩
-
 end DisCoLean.ZW
 
 #print axioms DisCoLean.ZW.complete
-#print axioms DisCoLean.ZW.universal
