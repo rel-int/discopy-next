@@ -1103,6 +1103,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         def draw(drawing):
             return drawing.stretch(height - drawing.height).to_manim(**params)
 
+        from manim import Mobject  # what a move of substitutions draws
+        start, moves = moves[0](0), [
+            move.__self__.to_manim(draw, height, **params)
+            if isinstance(getattr(move, "__self__", None), Layer)
+            and move.__self__.is_substitution else move for move in moves]
+
         def update(mobject, drawing):
             frame = (drawing if isinstance(drawing, Mobject) else draw(
                 drawing)).match_height(mobject).move_to(mobject)
@@ -1110,14 +1116,9 @@ dimension: whisker the higher cell instead, e.g. with @.
                 part.clear_points()
             mobject.submobjects = frame.submobjects
 
-        mobject = draw(moves[0](0))
+        mobject = draw(start)
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
-        from manim import Mobject  # what a move of substitutions draws
-        moves = [move.__self__.to_manim(draw, height, **params)
-                 if isinstance(getattr(move, "__self__", None), Layer)
-                 and move.__self__.is_substitution else move
-                 for move in moves]
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
             run_time=run_time) for move in moves))
