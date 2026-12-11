@@ -10,6 +10,6 @@
 
 - [x] A bubble is a box of NPR, as `Modality` is a `Box` in the Python: `bubble c r d`, white or black, with its converse `bubbleOp`, necessity the white bubble and possibility the black bubble of the cut; the Kripke models, the translation and the agreement follow
 - [x] `Gamma/Atoms.lean`: the signature of beta whose boxes are the boxes and the bubbles, a gamma diagram as a diagram of it, `flat`, and the model of beta at a world of a Kripke model
-- [WIP] @T-7830d379-2026-12-11 22:54 `Gamma/Wiring.lean` and `Gamma/Laws.lean`: the laws of gamma, `Modal`, on top of those of NPR, its derivations, `Derives`, and their soundness
+- [x] `Gamma/Wiring.lean` and `Gamma/Laws.lean`: the laws of gamma, `Modal`, on top of those of NPR, its derivations, `Derives`, and their soundness
 - [ ] The `Derives` of #1127 becomes lemmas of the translation; `Statements/Gamma.lean`, the axiom audit, the README rows and a changelog fragment
 - [ ] Send the laws to the thread of #1123 and ask it to state them on `gamma.Diagram`
