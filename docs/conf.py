@@ -131,7 +131,23 @@ if os.environ.get("READTHEDOCS") == "True":
             export_notebooks.REPOSITORY, export_notebooks.BRANCH))
 
 
+def short_toctree_titles(_app, doctree):
+    """
+    Show an API page in a toctree, e.g. the sidebar, by its last name, e.g.
+    ``symmetric`` under ``feedback.closed``, while its own page is titled
+    ``feedback.closed.symmetric`` by ``_templates/module.rst``.
+    """
+    from sphinx import addnodes
+    for toctree in doctree.findall(addnodes.toctree):
+        toctree["entries"] = [
+            (title, ref) if title or not ref.startswith("_api/")
+            else (ref.rsplit(".", 1)[-1], ref)
+            for title, ref in toctree["entries"]]
+
+
 def setup(app):
+    # Before the toctree collector, at the default priority 500, copies them.
+    app.connect("doctree-read", short_toctree_titles, priority=400)
     # Run the marimo notebooks (docs/notebooks/*.md and
     # docs/notebooks/photonic/*.md) and export them to the .ipynb pages
     # myst-nb renders, before Sphinx reads the sources.
