@@ -78,6 +78,22 @@ theorem prop_converse (R : S.Box) (hd : S.dom R = 0) (hc : S.cod R = 0) :
 theorem soundness {n m} {d e : Diagram S n m} (h : d ≲ e) : d ≦ e :=
   _root_.DisCoLean.Peirce.Beta.soundness h
 
+/-- Residuation, Lemma 5.7 of arXiv:2505.05306: an inclusion is a unit, the
+mirror image inside a cut being the linear adjoint. -/
+theorem residuation {n m} {d e : Diagram S n m} :
+    d ≲ e ↔ ids .white n ≲ comp .black e d.op.neg :=
+  _root_.DisCoLean.Peirce.Beta.residuation
+
+/-- The mirror image is monotone. -/
+theorem derives_op {n m} {d e : Diagram S n m} (h : d ≲ e) : d.op ≲ e.op := h.op
+
+/-- A map, a total and single-valued relation, goes through a cut,
+Proposition 6.5 of arXiv:2505.05306. -/
+theorem map_comp_neg {n m k} {f : Diagram S n m} (total : ids .white n ≲ f ⨾ f.op)
+    (single_valued : f.op ⨾ f ≲ ids .white m) (d : Diagram S m k) :
+    (f ⨾ d).neg ≲ f ⨾ d.neg ∧ f ⨾ d.neg ≲ (f ⨾ d).neg :=
+  IsMap.comp_neg ⟨total, single_valued⟩ d
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
