@@ -181,6 +181,11 @@ class ZWBox(diagram.Box, diagram.Diagram):
         super().__init__(name=name, dom=dom, cod=cod, **params)
 
     def photon_number_transform(self, dims_in, dims_out):
+        """
+        A linear optical box is seen as it is by the light cone.
+
+        >>> assert Create(1).photon_number_transform([], [2]) == [Create(1)]
+        """
         return [self]
 
 

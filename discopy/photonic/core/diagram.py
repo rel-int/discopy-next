@@ -240,12 +240,20 @@ class Ob(frobenius.Wire):
 
     @property
     def is_mode(self) -> bool:
-        """ Whether the wire is an optical mode. """
+        """
+        Whether the wire is an optical mode.
+
+        >>> assert mode.inside[0].is_mode
+        """
         return self.name == "mode"
 
     @property
     def is_bit(self) -> bool:
-        """ Whether the wire is a bit. """
+        """
+        Whether the wire is a bit.
+
+        >>> assert bit.inside[0].is_bit
+        """
         return self.name == "bit"
 
 
