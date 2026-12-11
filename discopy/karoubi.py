@@ -11,7 +11,10 @@ An object of the Karoubi envelope of a category ``C`` is an idempotent
 ``(A, e)`` is ``e`` itself. The category ``C`` embeds fully and faithfully,
 an object ``A`` going to ``(A, id(A))``, and every idempotent of ``C`` splits
 there: the envelope is the free completion of ``C`` under the splitting of
-idempotents :cite:p:`LambekScott86`.
+idempotents :cite:p:`LambekScott86`. Defined on semicategories, i.e.
+categories without identities, the envelope is the right adjoint of the
+functor forgetting the identities of a category, which
+``DisCoLean.Statements.Karoubi`` proves.
 
 The envelope of a monoidal, symmetric or compact category is one too, with
 the tensor, swaps, cups and caps of the category taken between the
