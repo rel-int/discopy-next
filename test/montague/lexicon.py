@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import pytest
+from matplotlib import pyplot as plt
 
 from discopy.lambek import abstract, categorial
 from discopy.montague import (
@@ -186,6 +187,26 @@ def test_tree_draw(tmp_path):
     tree.draw(path=tmp_path / "tree.svg", show=False)
     assert (tmp_path / "tree.svg").exists()
     tree.draw(show=False)
+
+
+def test_tree_draw_fits_every_label(monkeypatch):
+    dogs_bark = t("ba", "S[dcl]", t("u", "NP", w("Dogs", "N")),
+                  w("bark", r"S[dcl]\NP"))
+    boxes = []
+
+    def show():
+        figure = plt.gcf()
+        renderer = figure.canvas.get_renderer()
+        boxes.extend(text.get_window_extent(renderer)
+                     for text in figure.axes[0].texts)
+        assert all(figure.bbox.x0 <= box.x0 and box.x1 <= figure.bbox.x1
+                   for box in boxes)
+        plt.close(figure)
+    monkeypatch.setattr(plt, "show", show)
+    Lexicon().tree(dogs_bark).draw()
+    assert len(boxes) == 4 and not any(
+        first.overlaps(second) for i, first in enumerate(boxes)
+        for second in boxes[i + 1:])
 
 
 def test_readings_dedup():

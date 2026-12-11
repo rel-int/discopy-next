@@ -7,7 +7,7 @@ A :class:`Function` sends input ``i`` to output ``inside[i]``: it is an arrow
 of the category of finite sets and functions, the free comarkov category on
 one object, where the merges and the noise are the functions onto one
 element. Its opposite :class:`Cofunction`, i.e. :class:`op.Markov[Function]
-<discopy.op.Markov>`, is the free Markov category on one object, whose
+<discopy.op.Markov>`, is the free copy-discard category on one object, whose
 copies and discards are the merges and the noise read backwards.
 
 Summary

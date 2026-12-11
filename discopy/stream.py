@@ -589,8 +589,8 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
         implement, swapping and copying step by step: not its trace, since
         the feedback of a stream delays.
 
-        >>> from discopy import abc, markov, python
-        >>> assert issubclass(Stream[markov.Diagram], abc.MarkovCategory)
+        >>> from discopy import abc, copydiscard, python
+        >>> assert issubclass(Stream[copydiscard.Diagram], abc.MarkovCategory)
         >>> assert not issubclass(
         ...     Stream[python.Function], abc.ComarkovCategory)
         """
@@ -627,9 +627,9 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
 
         Example
         -------
-        >>> from discopy import markov
-        >>> S = Stream[markov.Diagram]
-        >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
+        >>> from discopy import copydiscard
+        >>> S = Stream[copydiscard.Diagram]
+        >>> x, m = [S.ob.sequence(copydiscard.Ty(n)) for n in "xm"]
         >>> f = S.sequence("f", x, x, m.delay())
         >>> print(f.head.now)
         f0 >> Cofunction(x0 @ m0, [0])
@@ -962,7 +962,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         """
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
-        >>> from discopy.markov import Diagram
+        >>> from discopy.copydiscard import Diagram
         >>> x = Stream[Diagram].ob.sequence("x")
         >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """

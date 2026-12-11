@@ -238,11 +238,14 @@ FEEDBACK_HAS_NO_ROTATION = (
 MARKOV_HAS_NO_DAGGER = (
     "A copy or a discard has no dagger: a Markov category is not a dagger "
     "category.")
+MARKOV_IS_AFFINE = (
+    "Every box of {} is affine, discarding being natural: {} is not.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
-    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+    "A symmetric closed type has no terms yet, "
+    "see discopy.closed.copydiscard.")
 
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
@@ -310,7 +313,6 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
-CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")

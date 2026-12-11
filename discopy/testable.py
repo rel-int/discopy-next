@@ -1453,9 +1453,9 @@ class Factory[**P, T](Declaration[P, T]):
     level below, the factory is the subclass of the factory of each base of the
     level, of the factories of the level that the root subclasses, and of the
     level itself when the root subclasses its category, so that
-    ``closed.markov.Swap`` subclasses ``markov.Swap``,
-    ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
-    ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
+    ``closed.copydiscard.Swap`` subclasses ``copydiscard.Swap``,
+    ``closed.symmetric.Swap``, ``closed.copydiscard.Permutation``,
+    ``closed.copydiscard.Box`` and ``closed.copydiscard.Diagram``. A class
     attribute assigned by hand wins, :meth:`Testable.extend` adds a class
     of its own to the bases of a level and a subscript of a generic level, e.g.
     ``tensor.Diagram[complex]``, subscripts the factory of its origin.
@@ -1466,12 +1466,13 @@ class Factory[**P, T](Declaration[P, T]):
 
     Example
     -------
-    >>> from discopy import symmetric, markov, closed
+    >>> from discopy import symmetric, copydiscard, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
     >>> from discopy.utils import BinaryBoxConstructor
-    >>> assert closed.markov.Swap.__bases__ == (
-    ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
-    ...     BinaryBoxConstructor, closed.markov.Box, closed.markov.Diagram)
+    >>> assert closed.copydiscard.Swap.__bases__ == (
+    ...     copydiscard.Swap, closed.symmetric.Swap,
+    ...     closed.copydiscard.Permutation, BinaryBoxConstructor,
+    ...     closed.copydiscard.Box, closed.copydiscard.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
 
@@ -1531,7 +1532,7 @@ class Factory[**P, T](Declaration[P, T]):
         The names of the factories of the category that the root subclasses
         directly or through bases that are not factories, e.g. the box of
         :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
-        e.g. the wire of a :class:`~discopy.closed.markov.Product`.
+        e.g. the wire of a :class:`~discopy.closed.copydiscard.Product`.
         """
         roots = {
             getattr(self.category, name): name for name in (

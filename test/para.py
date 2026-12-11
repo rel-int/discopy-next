@@ -2,7 +2,7 @@
 
 from pytest import raises
 
-from discopy import closed, comarkov, compact, frobenius, markov
+from discopy import closed, comarkov, compact, frobenius, copydiscard
 from discopy import feedback
 from discopy.para import (
     Closed, Comarkov, Compact, Feedback, Functor, Hypergraph, Markov, Para,
@@ -68,9 +68,9 @@ def test_reparam():
 
 
 def test_markov():
-    X = markov.Ty("x")
-    assert Markov.copy(X, 3) == Markov.lift(markov.Diagram.copy(X, 3))
-    assert Markov.copy(X).param == markov.Ty()
+    X = copydiscard.Ty("x")
+    assert Markov.copy(X, 3) == Markov.lift(copydiscard.Diagram.copy(X, 3))
+    assert Markov.copy(X).param == copydiscard.Ty()
 
 
 def test_comarkov():
@@ -83,32 +83,32 @@ def test_comarkov():
 
 
 def test_closed():
-    a, b, c, P = map(closed.markov.Ty, "abcP")
-    k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
-    assert Closed.ev(c, b).param == closed.markov.Ty()
+    a, b, c, P = map(closed.copydiscard.Ty, "abcP")
+    k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
+    assert Closed.ev(c, b).param == closed.copydiscard.Ty()
     left, right = k.curry(left=True), k.curry(left=False)
     assert k.curry() == left
     assert k.curry(0) == k == k.curry(0, left=False)
     assert (left.dom, left.cod, left.param) == (a, c << b, P)
     assert (right.dom, right.cod, right.param) == (b, a >> c, P)
     assert left.inside\
-        == (a @ closed.markov.Diagram.swap(P, b) >> k.inside).curry(left=True)
+        == (a @ closed.copydiscard.Diagram.swap(P, b) >> k.inside).curry(left=True)
     with raises(ValueError):
-        Closed(a @ b, c, closed.markov.Box("k", a @ b, c @ P), copar=P).curry()
+        Closed(a @ b, c, closed.copydiscard.Box("k", a @ b, c @ P), copar=P).curry()
 
 
 def test_closed_curry_stays_in_the_domain():
-    a, b, c, P = map(closed.markov.Ty, "abcP")
-    k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
+    a, b, c, P = map(closed.copydiscard.Ty, "abcP")
+    k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
     for n, left in [(3, True), (3, False), (-1, True), (-1, False)]:
         with raises(ValueError, match="off a @ b"):
             k.curry(n, left=left)
 
 
 def test_feedback():
-    x, y, z, P = map(feedback.markov.Ty, "xyzP")
+    x, y, z, P = map(feedback.copydiscard.Ty, "xyzP")
     f = Feedback(x @ y.delay(), z @ y,
-                 feedback.markov.Box("f", x @ y.delay() @ P, z @ y), P)
+                 feedback.copydiscard.Box("f", x @ y.delay() @ P, z @ y), P)
     fb = f.feedback()
     assert (fb.dom, fb.cod, fb.param) == (x, z, P)
     assert fb == f.feedback(1) == f.feedback(mem=y) == f.feedback(cod=z)
@@ -172,9 +172,9 @@ def test_copar_trace():
 
 
 def test_copar_feedback():
-    x, y, z, m, P = map(feedback.markov.Ty, "xyzmP")
+    x, y, z, m, P = map(feedback.copydiscard.Ty, "xyzmP")
     f = Feedback(x @ y.delay(), z @ y,
-                 feedback.markov.Box("f", x @ y.delay() @ P, z @ y @ m), P, m)
+                 feedback.copydiscard.Box("f", x @ y.delay() @ P, z @ y @ m), P, m)
     fb = f.feedback()
     assert (fb.dom, fb.cod, fb.param, fb.copar) == (x, z, P, m)
     assert f.delay().copar == m.delay()
@@ -191,11 +191,11 @@ def test_copar_python():
 
 def terms():
     m, X = Ty("m"), frobenius.Ty("x")
-    a, b, c, P = map(closed.markov.Ty, "abcP")
+    a, b, c, P = map(closed.copydiscard.Ty, "abcP")
     return (f, f >> g, f @ g, Symmetric.id(x),
             Symmetric(x, y, Box("t", x @ p, y @ m), p, m),
             Hypergraph.spiders(1, 2, X),
-            Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P))
+            Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P))
 
 
 def test_tree():
@@ -226,7 +226,7 @@ def test_Para_declares_exactly_the_levels_of_its_category():
             assert issubclass(construction, level) == all(
                 issubclass(category, base) for base in level.__mro__
                 if base.__module__ == "discopy.abc")
-    assert Para(Diagram) is Symmetric and Para(markov.Diagram) is Markov
+    assert Para(Diagram) is Symmetric and Para(copydiscard.Diagram) is Markov
     assert not issubclass(Para(compact.Diagram), Markov)
     f = Para(compact.Diagram).id(compact.Ty("x"))
     assert loads_dumps(f) == f and type(loads_dumps(f)) is type(f)
@@ -241,7 +241,7 @@ def loads_dumps(term):
 
 
 def test_Para_acts_on_functors():
-    from discopy.markov import Ty as T, Box as B, Diagram as D, Functor as F
+    from discopy.copydiscard import Ty as T, Box as B, Diagram as D, Functor as F
     from discopy.python import Function
     a, b, r = map(T, "abr")
     f, g = B("f", a @ r, b), B("g", b @ r, a @ r)

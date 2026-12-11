@@ -12,7 +12,7 @@ module for each level the bang makes sense at.
     cat
     monoidal
     symmetric
-    markov
+    copydiscard
 
 :mod:`linear.cat <discopy.linear.cat>` is the comonad, the
 :class:`cat.Dereliction` ``!x -> x`` and the :class:`cat.Digging`
@@ -22,10 +22,11 @@ module for each level the bang makes sense at.
 on a banged object, the :class:`monoidal.Laxator` and the
 :class:`monoidal.Exchange`, which makes a banged object central rather than
 the category symmetric. :mod:`~discopy.linear.symmetric` takes the swap
-for the exchange and :mod:`~discopy.linear.markov` the copy and discard of a
-banged object for its contraction and weakening. Linear logic and
+for the exchange and :mod:`~discopy.linear.copydiscard` the copy and discard of
+a banged object for its contraction and weakening. Linear logic and
 :mod:`~discopy.feedback` do not import each other: they meet in
 :class:`~discopy.abc.GoISituation`.
 """
 
-from discopy.linear import cat, monoidal, symmetric, markov  # noqa: F401
+from discopy.linear import (  # noqa: F401
+    cat, monoidal, symmetric, copydiscard, markov)

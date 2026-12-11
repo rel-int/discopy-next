@@ -641,14 +641,16 @@ class Simple[category, context](abc.Category, TestableGeneric):
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ Integer matrices (cartesian) and free Markov diagrams: every
-        Markov category gives a valid fibre category. """
+        """ Integer matrices (cartesian) and free copy-discard diagrams:
+        every copy-discard category gives a valid fibre category. """
         # pylint: disable-next=import-outside-toplevel  # matrix imports op
-        from discopy import markov
+        from discopy import copydiscard
         # pylint: disable-next=import-outside-toplevel  # matrix imports op
         from discopy.matrix import Matrix, Nat
 
-        return ((Matrix[int], Nat(1)), (markov.Diagram, markov.Ty("x")))
+        return (
+            (Matrix[int], Nat(1)),
+            (copydiscard.Diagram, copydiscard.Ty("x")))
 
     def __post_init__(self):
         if not isinstance(self.category, type)\

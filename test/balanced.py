@@ -90,11 +90,12 @@ def test_dual_rail_composes():
 
 
 @mark.parametrize("name", [
-    "markov", "comarkov", "biproduct", "compact", "frobenius",
-    "closed.markov", "closed.symmetric", "linear.markov", "linear.symmetric",
+    "copydiscard", "comarkov", "biproduct", "compact", "frobenius",
+    "closed.copydiscard", "closed.symmetric", "linear.copydiscard",
+    "linear.symmetric",
     "lambek.abstract", "lambek.pregroup", "peirce.beta",
-    "dataflow.markov", "dataflow.symmetric", "feedback.markov",
-    "feedback.comarkov", "feedback.biproduct", "feedback.closed.markov",
+    "dataflow.copydiscard", "dataflow.symmetric", "feedback.copydiscard",
+    "feedback.comarkov", "feedback.biproduct", "feedback.closed.copydiscard",
     "feedback.closed.symmetric"])
 def test_to_braided_below(name):
     """#993: the dual rail of a swap is a crossing of ribbons at its level."""

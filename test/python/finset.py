@@ -4,7 +4,7 @@ from pytest import raises
 
 
 def test_FinSet():
-    from discopy.markov import Ty, Diagram, Functor
+    from discopy.copydiscard import Ty, Diagram, Functor
     from discopy.python import finset
 
     p = finset.Permutation.swap(2, 3)

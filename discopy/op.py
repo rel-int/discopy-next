@@ -66,9 +66,9 @@ of categories, that sends a class, a functor or a transformation to its
 opposite. It is involutive on the nose, the opposite of an opposite being
 what it wraps:
 
->>> from discopy import markov
->>> assert Op(markov.Diagram) is Comarkov[markov.Diagram]
->>> assert Op(Op(markov.Diagram)) is markov.Diagram
+>>> from discopy import copydiscard
+>>> assert Op(copydiscard.Diagram) is Comarkov[copydiscard.Diagram]
+>>> assert Op(Op(copydiscard.Diagram)) is copydiscard.Diagram
 
 so that an indexed category, i.e. a functor into categories, composes with
 it into its fibrewise opposite:
@@ -76,10 +76,10 @@ it into its fibrewise opposite:
 >>> from discopy.cat import Ob, Box, Functor as F
 >>> x, y = Ob("x"), Ob("y")
 >>> g = Box("g", x, y)
->>> I = F({x: markov.Diagram, y: markov.Diagram},
-...       {g: markov.Functor.id(markov.Diagram)}, cod=F)
->>> assert (I >> Op)(x) is Comarkov[markov.Diagram]
->>> assert (I >> Op)(g) == Functor.id(Comarkov[markov.Diagram])
+>>> I = F({x: copydiscard.Diagram, y: copydiscard.Diagram},
+...       {g: copydiscard.Functor.id(copydiscard.Diagram)}, cod=F)
+>>> assert (I >> Op)(x) is Comarkov[copydiscard.Diagram]
+>>> assert (I >> Op)(g) == Functor.id(Comarkov[copydiscard.Diagram])
 """
 
 from __future__ import annotations
@@ -353,7 +353,7 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> from discopy.markov import Ty, Box, Diagram, Functor as F
+    >>> from discopy.copydiscard import Ty, Box, Diagram, Functor as F
     >>> x, y = Ty("x"), Ty("y")
     >>> f, g = Box("f", x, y), Box("g", y, x)
     >>> G = F({x: y, y: x}, {f: g}, cod=Diagram)
@@ -401,7 +401,7 @@ class Functor(cat.Functor):
 
         Example
         -------
-        >>> from discopy.markov import Ty, Diagram, Functor as F
+        >>> from discopy.copydiscard import Ty, Diagram, Functor as F
         >>> x, y, z = map(Ty, "xyz")
         >>> G, H = F({x: y}, {}, cod=Diagram), F({y: z}, {}, cod=Diagram)
         >>> assert Op(G) >> Op(H) == Op(G >> H)

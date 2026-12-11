@@ -40,10 +40,10 @@ def test_delayed_Box_to_tree():
 
 def test_delay_keeps_the_attributes_of_a_box():
     from discopy import frobenius
-    from discopy.feedback import markov
-    X = markov.Ty("X")
-    sample = markov.Box("sample", X, X, is_deterministic=False)
-    F = markov.Functor({X: X}, {sample: markov.Box("g", X, X)})
+    from discopy.feedback import copydiscard
+    X = copydiscard.Ty("X")
+    sample = copydiscard.Box("sample", X, X, is_deterministic=False)
+    F = copydiscard.Functor({X: X}, {sample: copydiscard.Box("g", X, X)})
     assert not sample.delay().is_deterministic
     assert F(sample.delay()) == F(sample).delay()
     f = frobenius.Box("f", frobenius.Ty("X"), frobenius.Ty("Y"))
@@ -357,12 +357,12 @@ def test_traced_levels_with_duals():
 
 def test_time_stepped_wires_below_feedback():
     from discopy import compact, frobenius, pivotal
-    from discopy.feedback import closed, markov
-    X = markov.Ty("X")
+    from discopy.feedback import closed, copydiscard
+    X = copydiscard.Ty("X")
     assert X.delay() != X and X.delay().inside[0].time_step == 1
-    f = markov.Box("f", X @ X.delay(), X @ X)
-    assert isinstance(f.feedback(), markov.Feedback)
-    assert isinstance(markov.Box("g", X @ X, X @ X).trace(), markov.Trace)
+    f = copydiscard.Box("f", X @ X.delay(), X @ X)
+    assert isinstance(f.feedback(), copydiscard.Feedback)
+    assert isinstance(copydiscard.Box("g", X @ X, X @ X).trace(), copydiscard.Trace)
     Y = pivotal.Ty("Y")
     assert Y.delay().l == Y.l.delay() and Y.delay().l.l == Y.delay()
     g = pivotal.Box("g", Y @ Y.delay(), Y @ Y)
@@ -373,7 +373,7 @@ def test_time_stepped_wires_below_feedback():
     g = closed.monoidal.Box("g", Y @ Y.delay(), Y @ Y)
     assert isinstance(g.feedback(), closed.monoidal.Feedback)
     assert g.delay().time_step == 1 and (Y << Y).delay() != Y.d << Y.d
-    for level in (closed.monoidal, closed.markov):
+    for level in (closed.monoidal, closed.copydiscard):
         Z = level.Ty("Z")
         F = level.Functor.below(compact.Diagram)(
             {Z: compact.Ty("Z")}, {}, dom=level.Diagram, cod=compact.Diagram)
@@ -384,14 +384,13 @@ def test_generated_boxes_at_every_level():
     import pickle
     from discopy import compact, dataflow, frobenius, pivotal, ribbon
     from discopy.feedback import (
-        balanced, biproduct, closed, comarkov, markov, symmetric)
+        balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
-    for module in (balanced, symmetric, markov, comarkov, biproduct, pivotal,
-                   ribbon,
-                   compact, frobenius, closed.monoidal, closed.balanced,
-                   closed.symmetric, closed.markov, network,
-                   dataflow.symmetric, dataflow.markov):
+    for module in (balanced, symmetric, copydiscard, comarkov, biproduct,
+                   pivotal, ribbon, compact, frobenius, closed.monoidal, closed.balanced,
+                   closed.symmetric, closed.copydiscard, network,
+                   dataflow.symmetric, dataflow.copydiscard):
         diagram = getattr(module, "Diagram", getattr(module, "Network", None))
         for name in ("Feedback", "Trace"):
             cls = getattr(module, name)
@@ -401,8 +400,8 @@ def test_generated_boxes_at_every_level():
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
         assert diagram.Feedback is module.Feedback
-    for module in (balanced, symmetric, markov, comarkov, biproduct,
-                   dataflow.symmetric, dataflow.markov):
+    for module in (balanced, symmetric, copydiscard, comarkov, biproduct,
+                   dataflow.symmetric, dataflow.copydiscard):
         X = module.Ty("X")
         f = module.Box("f", X @ X.delay(), X @ X)
         for box in (f.feedback(), module.Box("g", X @ X, X @ X).trace()):
@@ -417,16 +416,16 @@ def test_generated_boxes_at_every_level():
 
 
 def test_structural_boxes_have_no_time_step():
-    from discopy.feedback import closed, markov
+    from discopy.feedback import closed, copydiscard
     from discopy.quantum.gates import CX, Copy, Match
     assert Copy().delay(2).time_step == Match().delay(2).time_step == 2
     assert Copy().delay(2).reset() == Copy()
-    X, Y = closed.markov.Ty("X"), closed.markov.Ty("Y")
-    copy = closed.markov.Copy(X).delay(42)
+    X, Y = closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")
+    copy = closed.copydiscard.Copy(X).delay(42)
     assert copy.time_step is None and copy.dom == X.delay(42)
     assert copy.reset() == copy and str(copy) == "Copy(X.delay(42))"
-    assert closed.markov.Box("f", X, X).delay(42).time_step == 42
-    ev = closed.markov.Eval(X << Y)
+    assert closed.copydiscard.Box("f", X, X).delay(42).time_step == 42
+    ev = closed.copydiscard.Eval(X << Y)
     assert ev.delay(2).time_step == 2 and ev.delay(2).reset() == ev
     assert CX.delay(2).time_step == 2 and CX.delay(2).reset() == CX
 
@@ -435,7 +434,7 @@ def test_structural_boxes_delay_through_their_arguments():
     import pickle
     from discopy import frobenius, pivotal
     from discopy.feedback import (
-        balanced, biproduct, comarkov, markov, symmetric)
+        balanced, biproduct, comarkov, copydiscard, symmetric)
 
     def cases(module, *builds):
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -443,8 +442,8 @@ def test_structural_boxes_delay_through_their_arguments():
     for box, delayed in (
             *cases(symmetric, symmetric.Swap,
                    lambda x, y: symmetric.Permutation(x @ y @ x, [2, 0, 1])),
-            *cases(markov, lambda x, _: markov.Copy(x, 3),
-                   lambda x, _: markov.Discard(x)),
+            *cases(copydiscard, lambda x, _: copydiscard.Copy(x, 3),
+                   lambda x, _: copydiscard.Discard(x)),
             *cases(comarkov, lambda x, _: comarkov.Merge(x)),
             *cases(biproduct,
                    lambda x, _: biproduct.Matrix(x @ x, x, [[2], [1]]),
@@ -474,12 +473,12 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
     from discopy import compact, feedback, frobenius, pivotal, ribbon
     from discopy.feedback import (
-        balanced, biproduct, closed, comarkov, markov, symmetric)
+        balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.utils import dumps, loads
-    modules = (feedback, balanced, symmetric, markov, comarkov, biproduct,
+    modules = (feedback, balanced, symmetric, copydiscard, comarkov, biproduct,
                pivotal,
                ribbon, compact, frobenius, closed.monoidal, closed.balanced,
-               closed.symmetric, closed.markov)
+               closed.symmetric, closed.copydiscard)
     namespace = {module.__name__.split(".")[-1]: module for module in modules}
     for module in modules:
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -508,7 +507,7 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
         assert ((f + g) >> h).delay() == (f + g).delay() >> h.delay()
         assert (f + g).delay(2) == (f + g).delay().delay()
         assert F((f + g).delay()) == F(f + g).delay()
-    noisy = markov.Box("f", markov.Ty("X"), markov.Ty("X")).bubble(
+    noisy = copydiscard.Box("f", copydiscard.Ty("X"), copydiscard.Ty("X")).bubble(
         is_deterministic=False)
     assert not noisy.delay().is_deterministic
 
@@ -521,7 +520,7 @@ def test_Ty_has_canonical_instances():
 
 
 def test_delay_types():
-    from discopy.feedback.closed.markov import Product, Ty, Unitype
+    from discopy.feedback.closed.copydiscard import Product, Ty, Unitype
     from discopy.utils import dumps, loads
     U = Ty(Unitype())
     X, Y = map(Ty, "XY")
@@ -545,7 +544,7 @@ def test_delay_types():
 
 def test_delay_diagrams():
     from discopy.drawing import Drawing
-    from discopy.feedback.closed.markov import (
+    from discopy.feedback.closed.copydiscard import (
         Box, Copy, Diagram, Discard, Functor, Pack, Ty, Unpack)
     from discopy.utils import dumps, loads
     X, Y, Z = map(Ty, "XYZ")
@@ -571,7 +570,7 @@ def test_delay_diagrams():
 
 
 def test_Curry_of_no_wire_maps_as_its_argument():
-    from discopy.feedback.closed.markov import Box, Curry, Diagram, Functor, Ty
+    from discopy.feedback.closed.copydiscard import Box, Curry, Diagram, Functor, Ty
     X, Y, Z = map(Ty, "XYZ")
     f = Box("f", X @ Y, Z)
     for left in (True, False):
@@ -695,22 +694,22 @@ def test_functor_keeps_the_whisker_of_a_nested_trace():
 
 
 def test_drawing_name_of_a_delayed_exponential():
-    from discopy.feedback.closed import markov, monoidal, symmetric
-    for level in (monoidal, symmetric, markov):
+    from discopy.feedback.closed import copydiscard, monoidal, symmetric
+    for level in (monoidal, symmetric, copydiscard):
         X, Y = level.Ty("X"), level.Ty("Y")
         assert (X >> Y).delay().to_drawing().inside[0].name == "(X >> Y).d"
 
 
 def test_closed_markov_is_closed_symmetric():
-    from discopy.feedback.closed import markov, symmetric
-    X, Y = markov.Ty("X"), markov.Ty("Y")
-    swap = markov.Swap(X, Y).delay()
+    from discopy.feedback.closed import copydiscard, symmetric
+    X, Y = copydiscard.Ty("X"), copydiscard.Ty("Y")
+    swap = copydiscard.Swap(X, Y).delay()
     assert isinstance(swap, symmetric.Swap) and isinstance(X, symmetric.Ty)
-    assert isinstance(markov.Box("f", X, Y).curry(), symmetric.Diagram)
+    assert isinstance(copydiscard.Box("f", X, Y).curry(), symmetric.Diagram)
 
 
 def test_TraceTerm():
-    from discopy.feedback import markov
+    from discopy.feedback import copydiscard
     X, U, V = map(Ty, "XUV")
     f = Box("f", X @ U @ V, X @ U @ V)
     a = Variable("a", X)
@@ -723,13 +722,13 @@ def test_TraceTerm():
         box.name.upper(), F(box.dom), F(box.cod)))
     h = Box("h", X @ U, X @ U)
     assert U.trace(lambda w: Constant(h)(a, w)).eval(F) == F(h.trace())
-    X, U = markov.Ty("X"), markov.Ty("U")
-    k = markov.Box("k", X @ U @ U, X @ U)
-    a = markov.Variable("a", X)
-    shared = U.trace(lambda w: markov.Constant(k)(a, w, w))
-    assert isinstance(shared, markov.TraceTerm)
+    X, U = copydiscard.Ty("X"), copydiscard.Ty("U")
+    k = copydiscard.Box("k", X @ U @ U, X @ U)
+    a = copydiscard.Variable("a", X)
+    shared = U.trace(lambda w: copydiscard.Constant(k)(a, w, w))
+    assert isinstance(shared, copydiscard.TraceTerm)
     assert shared.eval() == (
-        X @ markov.Diagram.copy(U) >> k).trace()
+        X @ copydiscard.Diagram.copy(U) >> k).trace()
 
 
 def test_FeedbackTerm():
@@ -794,7 +793,7 @@ def test_open_binders_slide_on_the_nose():
 
 
 def test_fix_and_gfix():
-    from discopy.feedback import markov as M
+    from discopy.feedback import copydiscard as M
     x = M.Ty('x')
     f, g = M.Constant(M.Box('f', x, x)), M.Constant(M.Box('g', x.d, x))
     traced, guarded = x.fix(lambda a: f(a)), x.gfix(lambda a: g(a))

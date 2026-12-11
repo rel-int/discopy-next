@@ -1,10 +1,10 @@
 """
-The corpus of :class:`discopy.markov.TermBase`, aimed at what its strategy
+The corpus of :class:`discopy.copydiscard.TermBase`, aimed at what its strategy
 does not draw: statements whose variables are copied or discarded, as the
 argument of a box and nested on the left of another.
 """
 
-from discopy.markov import Box, Constant, TermBase, Ty, Variable, let
+from discopy.copydiscard import Box, Constant, TermBase, Ty, Variable, let
 
 x, y = Ty("x"), Ty("y")
 f, g = Constant(Box("f", x, y)), Constant(Box("g", y @ y, x))
