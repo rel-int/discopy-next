@@ -225,6 +225,120 @@ theorem m_assoc : ((m ⊠ idn 1) ≫ m : Hom R 3 1) = (idn 1 ⊠ m) ≫ m := by
     whiskerRight_comp_assoc]
   rw [w_coassoc]
 
+/-- `c` is cocommutative. -/
+@[reassoc] theorem c_swap : (c : Hom R 1 2) ≫ swap = c := by
+  simpa only [zw_mk] using sound (Diagram.c_swap (R := R))
+
+/-- The left counit law of `c`. -/
+@[reassoc] theorem unCoZL : ((c : Hom R 1 2) ≫ (discardZ ⊠ idn 1)) = idn 1 := by
+  rw [← c_swap, Category.assoc, swap_effect, unCoZR]
+
+/-- A label is a comodule homomorphism for `c` on the second leg too. -/
+@[reassoc] theorem phR' (r : R) : (c ≫ (idn 1 ⊠ label r) : Hom R 1 2) = label r ≫ c := by
+  conv_lhs => rw [← c_swap, Category.assoc, ← swap_nat, phR_assoc, c_swap]
+
+/-- A swap of the middle two of four wires, then an effect on the second, is
+the effect on the third. -/
+theorem swap_mid_effect (e : Hom R 1 0) :
+    (((idn 1 ⊠ swap) ⊠ idn 1) ≫ ((idn 1 ⊠ e) ⊠ idn 2) : Hom R 4 3) = idn 2 ⊠ (e ⊠ idn 1) := by
+  rw [id2, tensor_assoc' (idn 1 ⊠ e) (idn 1) (idn 1), tensor_assoc (idn 1) e (idn 1),
+    whiskerRight_comp, whiskerLeft_comp, swap_effect, tensor_assoc' (idn 1) (idn 1) e,
+    tensor_assoc (idn 1 ⊠ idn 1) e (idn 1)]
+
+/-- `c` is coassociative. -/
+@[reassoc] theorem c_coassoc : ((c : Hom R 1 2) ≫ (c ⊠ idn 1)) = c ≫ (idn 1 ⊠ c) := by
+  have h := congrArg (· ≫ ((idn 1 ⊠ discardZ) ⊠ idn 2)) (natZZ (R := R))
+  simp only [Category.assoc] at h
+  rw [swap_mid_effect, tensor_comp, tensor_comp, Category.comp_id, unCoZL, unCoZR] at h
+  exact h
+
+/-- The cup copied on its second leg is the white node. -/
+theorem cup_c : (cup ≫ (idn 1 ⊠ c) : Hom R 0 3) = z3 := by
+  rw [c_def, ← whiskerLeft_comp, tensor_assoc' (idn 1) (idn 1) z3, ← id2,
+    tensor_assoc' (idn 1) cap (idn 2), state_right_assoc z3 cup, unit_tensor, id3,
+    tensor_assoc' cup (idn 1) (idn 2), whiskerRight_comp, adjR, ← id3, Category.comp_id]
+
+/-- The cup copied on its first leg is the white node. -/
+theorem cup_c' : (cup ≫ (c ⊠ idn 1) : Hom R 0 3) = z3 := by
+  have h : (cup ≫ (c ⊠ idn 1) ≫ swaps 2 : Hom R 0 3) = z3 := by
+    rw [swap_natural, swaps_one, comCo_assoc, cup_c]
+  calc (cup ≫ (c ⊠ idn 1) : Hom R 0 3)
+      = (cup ≫ (c ⊠ idn 1) ≫ swaps 2) ≫ (swap ⊠ idn 1) ≫ (idn 1 ⊠ swap) := by
+        simp only [Category.assoc]
+        rw [swaps_two_inv, Category.comp_id]
+    _ = z3 := by rw [h, symZL_assoc, symZR]
+
+/-- The three copies of `c` are symmetric in the last two. -/
+theorem c3_swap : ((c : Hom R 1 2) ≫ (c ⊠ idn 1) ≫ (idn 1 ⊠ swap)) = c ≫ (c ⊠ idn 1) := by
+  rw [c_coassoc_assoc, whiskerLeft_comp, c_swap, ← c_coassoc]
+
+/-- The white node on four wires, from the cup. -/
+theorem cup_cc : (cup ≫ (c ⊠ c) : Hom R 0 4) = cup ≫ ((c ≫ (c ⊠ idn 1)) ⊠ idn 1) := by
+  rw [← right_left c c, ← Category.assoc, cup_c, ← cup_c', Category.assoc, id2,
+    tensor_assoc' c (idn 1) (idn 1), whiskerRight_comp]
+
+/-- The white node on four wires is symmetric in its middle two. -/
+@[reassoc] theorem cup_cc_swap :
+    (cup ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) : Hom R 0 4) = cup ≫ (c ⊠ c) := by
+  rw [← Category.assoc, cup_cc, Category.assoc, whiskerRight_comp, Category.assoc, c3_swap]
+
+/-- The cup with the counit of `w` on its second leg is the unit of `m`. -/
+@[reassoc] theorem cup_discardW : (cup ≫ (idn 1 ⊠ discardW) : Hom R 0 1) = unitW := by
+  rw [← unitW_cap, ← whiskerLeft_comp, tensor_assoc' (idn 1) (idn 1) unitW, ← id2,
+    state_right_assoc unitW cup, unit_tensor, adjR, Category.comp_id]
+
+/-- The cup with the counit of `w` on both legs is the empty diagram. -/
+theorem cup_discardW2 : (cup ≫ (discardW ⊠ discardW) : Hom R 0 0) = idn 0 := by
+  rw [← right_left discardW discardW, tensor_unit, cup_discardW_assoc, ← natMEtaEpsW]
+
+/-- `c` copies the unit of `m`. -/
+@[reassoc] theorem unitW_c : ((unitW : Hom R 0 1) ≫ c) = unitW ⊠ unitW := by
+  conv_lhs => rw [unitW_def, Category.assoc, ← natMC, cup_cc_swap_assoc, tensor_comp, loop,
+    ← tensor_comp discardW discardW unitW unitW rfl rfl rfl, ← Category.assoc, cup_discardW2,
+    Category.id_comp]
+
+/-- The counit of `c` on the unit of `m` is the empty diagram. -/
+theorem unitW_discardZ : ((unitW : Hom R 0 1) ≫ discardZ) = idn 0 := by
+  have h1 : ((unitW ⊠ unitW) ≫ (idn 1 ⊠ discardZ) : Hom R 0 1) = unitW := by
+    rw [← unitW_c, Category.assoc, unCoZR, Category.comp_id]
+  rw [tensor_comp, Category.comp_id] at h1
+  have h2 := congrArg (· ≫ (discardW ⊠ idn 0)) h1
+  beta_reduce at h2
+  rw [tensor_comp, Category.comp_id, tensor_unit, ← natMEtaEpsW, unit_tensor] at h2
+  exact h2
+
+/-- The transpose of a symmetric state on two wires is symmetric. -/
+theorem transpose_symm (s : Hom R 0 2) (hs : s ≫ swap = s) :
+    (swap ≫ (idn 2 ⊠ s) ≫ cap2 : Hom R 2 0) = (idn 2 ⊠ s) ≫ cap2 := by
+  have h : (swap ≫ (idn 2 ⊠ s) : Hom R 2 4) = (idn 2 ⊠ s) ≫ (swap ⊠ idn 2) := by
+    conv_lhs => arg 1; rw [← tensor_unit swap]
+    rw [left_right, ← right_left]
+  have h' : ((idn 2 ⊠ swap) ≫ cap2 : Hom R 4 0) = (swap ⊠ idn 2) ≫ cap2 := caps_swap
+  rw [reassoc_of% h, ← h', whiskerLeft_comp_assoc, hs]
+
+/-- The negation is its own transpose. -/
+theorem not_cap : ((not ⊠ idn 1) ≫ cap : Hom R 2 0) = (idn 1 ⊠ not) ≫ cap := by
+  have e1 : ((idn 1 ⊠ not) ≫ cap : Hom R 2 0) = (idn 2 ⊠ w2) ≫ cap2 := by
+    rw [not_def, ← whiskerLeft_comp_assoc, tensor_assoc' (idn 1) (idn 1) w2, ← id2,
+      tensor_assoc' (idn 1) cap (idn 1), cap2]
+  conv_lhs => rw [← com, swap_nat_assoc]
+  rw [e1, transpose_symm w2 sym2]
+
+/-- Two negations under a cap cancel. -/
+theorem not_not_cap : ((not ⊠ not) ≫ cap : Hom R 2 0) = cap := by
+  rw [← left_right not not, Category.assoc, ← not_cap, whiskerRight_comp_assoc, inv, tensor_id,
+    Category.id_comp]
+
+/-- `c` copies the state `|1⟩`. -/
+@[reassoc] theorem one_c : ((one : Hom R 0 1) ≫ c) = one ⊠ one := by
+  rw [one_def, Category.assoc, ← natNC, unitW_c_assoc, tensor_comp]
+
+/-- The counit of `c` on the state `|1⟩` is the empty diagram. -/
+theorem one_discardZ : ((one : Hom R 0 1) ≫ discardZ) = idn 0 := by
+  rw [discardZ_def, one_c_assoc, one_def, ← tensor_comp unitW unitW not not rfl rfl rfl,
+    Category.assoc, not_not_cap, ← left_right unitW unitW, tensor_unit, Category.assoc, unitW_cap,
+    ← natMEtaEpsW]
+
 end Hom
 
 /-- The multiplication `m` is commutative, in the calculus. -/

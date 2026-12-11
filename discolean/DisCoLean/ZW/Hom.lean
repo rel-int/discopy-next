@@ -444,6 +444,15 @@ theorem swap_natural (a : Hom R i j) :
 theorem swaps_one : (swaps 1 : Hom R 2 2) = swap := by
   simpa only [zw_mk] using sound (Diagram.swaps_one (R := R))
 
+/-- Moving the last of three wires to the front, as two swaps. -/
+theorem swaps_two : (swaps 2 : Hom R 3 3) = (idn 1 ⊠ swap) ≫ (swap ⊠ idn 1) := by
+  simpa only [zw_mk] using sound (Diagram.swaps_two (R := R))
+
+/-- Moving the last of three wires to the front, then back. -/
+theorem swaps_two_inv : ((swaps 2 : Hom R 3 3) ≫ (swap ⊠ idn 1) ≫ (idn 1 ⊠ swap)) = idn 3 := by
+  rw [swaps_two, Category.assoc, whiskerRight_comp_assoc, swapSwap, tensor_id, Category.id_comp,
+    whiskerLeft_comp, swapSwap, tensor_id]
+
 end Hom
 
 end DisCoLean.ZW

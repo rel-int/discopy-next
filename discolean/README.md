@@ -107,7 +107,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/NormalForm.lean`](DisCoLean/ZW/NormalForm.lean) | the normal form of a matrix, built from controlled states |
 | [`DisCoLean/ZW/Universality.lean`](DisCoLean/ZW/Universality.lean) | the matrix of the normal form of a matrix is this matrix |
 | [`DisCoLean/ZW/Hom.lean`](DisCoLean/ZW/Hom.lean) | the category of diagrams up to the rules, where an equation of the calculus is an equality that `rw` rewrites with ([`Attr.lean`](DisCoLean/ZW/Attr.lean) registers its simp set) |
-| [`DisCoLean/ZW/Rewriting.lean`](DisCoLean/ZW/Rewriting.lean) | towards the normal form: `m` is commutative, and so is the sum of two controlled states on one wire |
+| [`DisCoLean/ZW/Rewriting.lean`](DisCoLean/ZW/Rewriting.lean) | towards the normal form: `m` is a commutative monoid and the transpose of `w`, `w` and `c` are coassociative, `c` copies `\|0⟩` and `\|1⟩`, the negation is its own transpose |
+| [`DisCoLean/ZW/Controlled.lean`](DisCoLean/ZW/Controlled.lean) | the controlled states as a predicate on morphisms, closed under a label; the normal form of the scalar one is the empty diagram |
 | [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
 | [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from four statements that are `axiom`s there |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |

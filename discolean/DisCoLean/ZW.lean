@@ -8,3 +8,4 @@ import DisCoLean.ZW.Calculus
 import DisCoLean.ZW.Attr
 import DisCoLean.ZW.Hom
 import DisCoLean.ZW.Rewriting
+import DisCoLean.ZW.Controlled
