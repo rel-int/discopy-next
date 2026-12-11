@@ -7,4 +7,4 @@
 > Do the work yourself and do not start another thread. When it is done, reply to thread T-01a26175-0cf8-7430-bc5a-469bce85fd1f with the pull request.
 
 - [x] Net.reduction reaches active pairs whose principal wire winds through cups and caps, with the Rewriter's normal forms
-- [ ] Regression test: a net smaller than the Barbara premises showing the same bug
+- [x] Regression test: a net smaller than the Barbara premises showing the same bug
