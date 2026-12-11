@@ -2,8 +2,8 @@ Part of the discopy.photonic reorganisation. Plan and context: https://ampcode.c
 
 Your task, the cleanup: remove commented-out methods at `channel.py:1603` and `qubits.py:575-595`; remove untested `Diagram.to_tket` (pragma: no cover) if unused; remove empty `ControlDiagram` and `ClassicalDiagram`; deal with `tensor_2_amplitudes`, `filter_occupation_numbers`, `calculate_num_creations_selections` (used by tests only: move into tests or delete with their tests); drop the five photonic entries in the vulture whitelist once they're no longer needed. Don't touch `compiler/`. Keep tests passing. Do the work yourself, don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 when done or blocked.
 
-- [ ] remove the commented-out methods of `channel.py` and `qubits.py`
-- [ ] remove `channel.Diagram.to_tket`
-- [ ] remove `ControlDiagram` and `ClassicalDiagram`
-- [ ] move the test-only helpers of `utils/misc.py` into the tests
-- [ ] drop the photonic vulture whitelist entries that are no longer needed
+- [x] remove the commented-out methods of `channel.py` and `qubits.py`
+- [x] remove `channel.Diagram.to_tket`
+- [x] remove `ControlDiagram` and `ClassicalDiagram`
+- [x] move the test-only helpers of `utils/misc.py` into the tests
+- [x] drop the photonic vulture whitelist entries that are no longer needed

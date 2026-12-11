@@ -47,19 +47,11 @@ from discopy.photonic.utils.misc import BasisTransition, is_diagram_LO
 from discopy.photonic.core import diagram, zw
 
 
-class ControlDiagram(diagram.Diagram):
+class ControlBox(diagram.Box):
     pass
 
 
-class ControlBox(diagram.Box, ControlDiagram):
-    pass
-
-
-class ClassicalDiagram(diagram.Diagram):
-    pass
-
-
-class ClassicalBox(diagram.Box, ClassicalDiagram):
+class ClassicalBox(diagram.Box):
     def conjugate(self):
         return self
 
@@ -363,7 +355,6 @@ class ClassicalFunctionBox(ClassicalBox):
         super().__init__("F", dom, cod)
 
         self.function = function
-        self.input_size = len(dom)
         self.output_size = len(cod)
         self.is_dagger = is_dagger
 
