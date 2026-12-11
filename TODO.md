@@ -4,6 +4,6 @@
 >
 > The puzzle: two doors, two guards g ≠ g' (the other guard as the relation ≠ on agents, a line of identity), and you ask either guard which door the other guard would say leads to freedom. Show A(g, d) := Told(g, you, Told(g', you, Free(d))) ⟺ ¬Free(d) for every g, so you take the other door. Give it as a diagrammatic proof as well as a model check: exactly one liar lies on the path, so exactly one cut is left, and the truthful guard's bubble is no cut, whichever order they come in. Also show that a naive question such as "is door d free?" can't be decoded without knowing which guard you asked. Include it as a doctest or notebook with drawings, simplified once the fusion fix lands. Reply when it's ready for review.
 
-- [WIP] @T-01a266b5-2026-12-11 21:11 `Told`, a bubble with a speaker and a hearer wire, read as `(T(a) & P) | (~T(a) & ~P)` in beta
+- [x] `Told`, a bubble with a speaker and a hearer wire, read as `(T(a) & P) | (~T(a) & ~P)` in beta
 - [WIP] @T-01a266b5-2026-12-11 21:11 the veracity laws of `Told` in the property matrix
 - [WIP] @T-01a266b5-2026-12-11 21:11 the two doors and two guards as a doctest: the model check, the proof by cases with one cut left, the naive question, drawings
