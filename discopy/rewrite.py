@@ -1053,7 +1053,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         also be played in a scene of one's own, with ``self.play``.
 
         A layer of steps with no move of their own, e.g. a box replaced by
-        two, plays as a substitution, see :meth:`Layer.to_manim`: a dotted
+        two, plays as a substitution, see :meth:`Layer.to_manim`: a dashed
         outline appears around each domain, which turns into its codomain
         while the rest of the diagram moves, then fades.
 
