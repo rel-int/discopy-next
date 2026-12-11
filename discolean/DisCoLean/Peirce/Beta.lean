@@ -3,3 +3,4 @@ import DisCoLean.Peirce.Beta.Model
 import DisCoLean.Peirce.Beta.NPR
 import DisCoLean.Peirce.Beta.Derived
 import DisCoLean.Peirce.Beta.Wires
+import DisCoLean.Peirce.Beta.Tuples
