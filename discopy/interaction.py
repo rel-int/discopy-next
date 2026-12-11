@@ -27,7 +27,6 @@ Summary
     Box
     Agent
     Interaction
-    Substitution
     Token
     Execution
     Rewriter
@@ -103,8 +102,6 @@ from discopy.abc import (
     BalancedCategory, CompactCategory, DaggerCategory,
     DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
-from discopy.drawing import Drawing, Node
-from discopy.drawing.planegraph import Point, between
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
@@ -2930,13 +2927,13 @@ class Interaction[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The drawing of the active pair until half way, then of the net it
-        rewrites into: they need not have the same boxes.
+        The active pair shrinks until half way, then the net it rewrites
+        into grows, see :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return (self.dom if t < .5 else self.cod).to_drawing()
+        return Substitution(self.dom, self.cod).frame(t)
 
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
@@ -3090,118 +3087,4 @@ class Interaction[category](rewrite.Step):
             >> cls.at(cod, kept[t], system)
 
 
-class Substitution[category](rewrite.Step):
-    """
-    The step of a net ``dom`` to a net ``cod`` that substitutes some of its
-    agents, e.g. an interaction of a :class:`Rewriter`, see
-    :meth:`Rewriter.to_rewrite`, or none, an isotopy, see
-    :meth:`Interaction.around`, a step of the rewrites of the ``category``,
-    that of ``dom`` when not given. The agents it keeps are the pairs
-    ``kept`` of the index of a box of ``dom`` and of the same box in
-    ``cod``, its ``data``: the others of ``dom`` are substituted by the
-    others of ``cod``, which it is named after.
-
-    Parameters:
-        dom : The net before.
-        cod : The net after, with the same boundary.
-        kept : The indices of each agent kept, in ``dom`` and in ``cod``.
-
-    Example
-    -------
-    >>> A = compact.Ty("A")
-    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
-    >>> step = Substitution(gamma >> epsilon[::-1], epsilon[::-1] @ A
-    ...     >> epsilon[::-1], ())
-    >>> print(step, "|", step.dagger())
-    Substitution(γ, ε[::-1]) | Substitution(ε[::-1], ε[::-1])
-    >>> assert step.dagger().dagger() == step
-    >>> assert step.frame(0) == step.dom.to_drawing()
-    >>> assert step.frame(1) == step.cod.to_drawing()
-    """
-    serialised_attrs = ("dom", "cod", "kept")
-
-    @classmethod
-    def levels(cls, C) -> tuple[type, ...]:
-        """
-        The steps of the category, of which a substitution is one.
-
-        >>> assert Substitution.levels(Net) == (rewrite.Step[Net], )
-        """
-        return (rewrite.Step[C], )
-
-    def __init__(self, dom: Net, cod: Net, kept: tuple[tuple[int, int], ...]):
-        self.kept = tuple(map(tuple, kept))
-        removed = sorted(set(range(len(dom.boxes))) - {j for j, _ in kept})
-        agents = ", ".join(str(dom.boxes[j]) for j in removed
-                           if isinstance(dom.boxes[j], Agent))
-        rewrite.Step.__init__(
-            self, f"Substitution({agents})", dom, cod, data=self.kept)
-
-    def dagger(self) -> Substitution:
-        return type(self)(self.cod, self.dom, tuple(
-            (k, j) for j, k in self.kept))
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing of the net ``dom`` until half way, then of ``cod``, each
-        node moving a fraction ``t`` of the way along a straight line: an
-        agent kept, its ports and the boundary from where they are in
-        ``dom`` to where they are in ``cod``, the agents substituted towards
-        the middle of their boxes, the new agents out of it and the cups,
-        caps and swaps, which are not kept from one net to the other, with
-        the kept nodes near them.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-        """
-        nets = (self.dom, self.cod)
-        ends = tuple(net.to_drawing() for net in nets)
-        pairs = (dict(self.kept), {k: j for j, k in self.kept})
-
-        def kept(node, side):
-            j = node.data.get("j")
-            if j is None:
-                return node
-            return None if j not in pairs[side] else Node(
-                node.kind, **dict(node.data, j=pairs[side][j]))
-        anchors = [{node: ends[1 - side].positions[other]
-                    for node in ends[side].nodes
-                    if (other := kept(node, side)) is not None}
-                   for side in range(2)]
-
-        def moved(point, side):
-            weights = {node: 1 / (1 + (ends[side].positions[node].x - point.x)
-                                  ** 2 + (ends[side].positions[node].y
-                                          - point.y) ** 2)
-                       for node in anchors[side]}
-            total = sum(weights.values()) or 1
-            return Point(*(getattr(point, axis) + sum(
-                weight * (getattr(anchors[side][node], axis)
-                          - getattr(ends[side].positions[node], axis))
-                for node, weight in weights.items()) / total
-                for axis in "xy"))
-
-        def substituted(node, side):
-            j = node.data.get("j")
-            return j is not None and j not in pairs[side]\
-                and isinstance(nets[side].boxes[j], Agent)
-
-        def centre(side):
-            points = [ends[side].positions[node] for node in ends[side].nodes
-                      if node.kind == "box" and substituted(node, side)]
-            return Point(sum(p.x for p in points) / len(points),
-                         sum(p.y for p in points) / len(points))\
-                if points else None
-        middle = centre(0) or moved(centre(1) or Point(0, 0), 1)
-        side, s = (0, t) if t < .5 else (1, 1 - t)
-        middle = middle if side else moved(middle, 0)
-
-        def target(node):
-            if node in anchors[side]:
-                return anchors[side][node]
-            if substituted(node, side):
-                return middle
-            return moved(ends[side].positions[node], side)
-        return ends[side].relabel_nodes(positions={
-            node: between(p, target(node), s)
-            for node, p in ends[side].positions.items()}).resized(*ends, t)
+Substitution = rewrite.Substitution

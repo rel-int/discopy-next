@@ -1042,7 +1042,11 @@ class Slide[category](rewrite.Step):
             raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
                 box, perm, diagram.offsets[k] - offset))
         if down:
-            step = cls(box, perm, diagram.offsets[k] - offset)
+            xs, i = list(perm.perm), diagram.offsets[k] - offset
+            j = None if box.cod else min(
+                range(len(xs) + 1), key=lambda j: sum(
+                    (x < i) != (t < j) for t, x in enumerate(xs)))
+            step = cls(box, perm, i, j=j)
         else:
             xs, j = list(perm.perm), diagram.offsets[k] - offset
             n, a = len(box.cod), len(box.dom)

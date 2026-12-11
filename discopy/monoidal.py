@@ -3044,6 +3044,75 @@ let(e(x2), lambda: h(x1), offset=1)))
             result = result >> step
         return result
 
+    def gather(self, boxes: Iterable[int]
+               ) -> tuple[rewrite.Rewrite, int, int]:
+        """
+        The rewrite by interchangers that brings some boxes of a diagram with
+        one box in each layer into consecutive layers, i.e. a block, so that
+        its codomain reads ``A >> x @ L @ y >> B`` with ``L`` the block. With
+        them come the boxes on a path from one of them to another, the least
+        set that holds them and is convex, i.e. no path leaves it and comes
+        back, see :cite:t:`BonchiEtAl22b`, Definition 25: the boxes above it
+        that it does not reach and the boxes below it that do not reach it
+        move out of the way, and the block keeps its order.
+
+        Parameters:
+            boxes : The indices of the boxes to gather.
+
+        Returns:
+            The rewrite, and the first layer of the block in its codomain
+            and the one after its last.
+
+        Raises:
+            AxiomError : When a layer has more than one box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X, X)
+        >>> diagram = f @ X >> X @ h >> g @ X
+        >>> rewrite, start, stop = diagram.gather([0, 2])
+        >>> print(rewrite)
+        f @ X >> Interchange(h, g)
+        >>> assert rewrite.cod[start:stop] == f @ X >> g @ X
+        >>> _, start, stop = (f >> h >> g).gather([0, 2])
+        >>> assert (start, stop) == (0, 3)
+        """
+        if any(len(layer.boxes) != 1 for layer in self.inside):
+            raise AxiomError(messages.NOT_ONE_BOX_EACH.format(self))
+        below = []
+        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
+            below.append(set())
+            for wire in range(offset, offset + len(box.cod)):
+                for k in range(m + 1, len(self)):
+                    other, start = self.boxes[k], self.offsets[k]
+                    if start <= wire < start + len(other.dom):
+                        below[m].add(k)
+                        break
+                    if wire >= start + len(other.dom):
+                        wire += len(other.cod) - len(other.dom)
+        above = [{m for m in range(len(self)) if k in below[m]}
+                 for k in range(len(self))]
+
+        def reach(start, edges):
+            seen, todo = set(start), list(start)
+            while todo:
+                todo += [k for k in edges[todo.pop()] if k not in seen]
+                seen |= set(todo)
+            return seen
+        boxes = set(boxes)
+        hull = reach(boxes, below) & reach(boxes, above)
+        down, up = reach(hull, below), reach(hull, above)
+        rank = {m: (0 if m in up or m not in down and m < min(hull)
+                    else 2) if m not in hull else 1 for m in range(len(self))}
+        order, result = list(range(len(self))), self.Rewrite.id(self)
+        while (i := next((i for i in range(len(order) - 1) if rank[
+                order[i]] > rank[order[i + 1]]), None)) is not None:
+            result >>= Interchange.at(result.cod, i)
+            order[i], order[i + 1] = order[i + 1], order[i]
+        start = sum(rank[m] == 0 for m in order)
+        return result, start, start + len(hull)
+
     def interchanges_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         A rewrite by interchangers from the diagram to ``other``, equal to it
