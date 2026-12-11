@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from discopy.photonic.channel import Channel
-from discopy.photonic.core import diagram, zw, zx
+from discopy.photonic.core import diagram, zw
 from discopy.photonic.core.path import Matrix
-from discopy.photonic.utils.misc import (
-    basis_vector_from_kets, explode_channel, matrix_to_zw, occupation_numbers)
+from discopy.photonic.core.path import (
+    basis_vector_from_kets, occupation_numbers)
+from discopy.photonic.core.zw import matrix_to_zw
 from discopy.photonic.core.truncation import get_max_dim_for_box
 
 
@@ -13,13 +13,6 @@ def test_no_photons_fit_in_no_modes():
     assert occupation_numbers(0, 0) == [()]
     with pytest.raises(ValueError, match="zero modes"):
         occupation_numbers(1, 0)
-
-
-def test_explode_channel_keeps_the_kraus_map():
-    kraus = zx.Z(1, 2) >> zx.X(2, 1)
-    assert explode_channel(kraus).get_kraus() == kraus
-    identity = diagram.Diagram.id(diagram.bit)
-    assert explode_channel(identity) == Channel("Id", identity)
 
 
 @pytest.mark.parametrize("array", [

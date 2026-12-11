@@ -1,7 +1,7 @@
 import pytest
 from discopy.photonic import modes, qubits, classical, mode, qubit, qmode, bit
 from cotengra import ReusableHyperCompressedOptimizer, ReusableHyperOptimizer
-from discopy.photonic.core.backends import (
+from discopy.photonic.backends import (
     EvalResult,
     StateType,
     PermanentBackend,

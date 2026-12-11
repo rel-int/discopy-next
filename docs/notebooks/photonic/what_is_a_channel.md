@@ -235,12 +235,12 @@ amplitude.eval().tensor.array
 ```
 
 **Observables** are built from creation and annihilation operators.
-`Diagram.from_bosonic_operator` takes a list of `(mode, dagger)` pairs
+`modes.from_bosonic_operator` takes a list of `(mode, dagger)` pairs
 applied in diagram order, so the photon-number operator
 $a^\dagger a$ on one mode is:
 
 ```python {.marimo}
-number = Diagram.from_bosonic_operator(n_modes=1, operators=((0, False), (0, True)))
+number = modes.from_bosonic_operator(n_modes=1, operators=((0, False), (0, True)))
 _state = modes.Create(2)
 (_state >> number >> _state.dagger()).eval().tensor.array
 ```
@@ -251,7 +251,7 @@ to formal sums, so the total photon number is an observable too — and an
 interferometer conserves it:
 
 ```python {.marimo}
-total = Diagram.from_bosonic_operator(2, ((0, False), (0, True))) + Diagram.from_bosonic_operator(2, ((1, False), (1, True)))
+total = modes.from_bosonic_operator(2, ((0, False), (0, True))) + modes.from_bosonic_operator(2, ((1, False), (1, True)))
 _state = modes.Create(2, 1)
 rotated = _state >> modes.BS
 assert np.allclose((_state >> total >> _state.dagger()).eval().tensor.array, (rotated >> total >> rotated.dagger()).eval().tensor.array)

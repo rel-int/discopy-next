@@ -39,7 +39,8 @@ or using :code:`quimb` (with :code:`tensor.to_quimb()`).
 
 **W commutativity**
 
->>> from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+>>> from discopy.photonic.core.truncation import (
+...     compare_arrays_of_different_sizes)
 >>> from discopy.symmetric import Equation
 >>> bSym_l = W(2)
 >>> bSym_r = W(2) >> SWAP
@@ -153,15 +154,84 @@ from discopy import messages, tensor
 from discopy.utils import factory_key, factory_name
 from discopy.quantum.gates import format_number
 from discopy.photonic.core import diagram
-from discopy.photonic.utils.misc import (
-    hashable,
-    listed,
-    occupation_numbers,
-    multinomial,
-    compare_arrays_of_different_sizes
-)
-from discopy.photonic.core.path import Matrix
-from discopy.photonic.core.truncation import MAX_DIM, BasisTransition
+from discopy.photonic.core.diagram import hashable
+from discopy.photonic.core.path import Matrix, occupation_numbers
+from discopy.photonic.core.truncation import (
+    MAX_DIM, BasisTransition, compare_arrays_of_different_sizes)
+
+
+def listed(internal_states: tuple) -> tuple[list, ...]:
+    """
+    The internal states as lists of numbers, which is how a box keeps them,
+    so that its representation and its tree read them back: they are
+    declared as lists and used as arrays, and `STYLE.md` reads a
+    representation holding an array up to elision.
+
+    >>> listed((np.array([1, 0]), [0, 1]))
+    ([1, 0], [0, 1])
+    """
+    return tuple(np.asarray(state).tolist() for state in internal_states)
+
+
+def multinomial(lst: list) -> int:
+    """Returns the multinomial coefficient for a given list of numbers"""
+    # https://stackoverflow.com/questions/46374185/does-python-have-a-function-which-computes-multinomial-coefficients
+    res, i = 1, int(sum(lst))
+    i0 = lst.index(max(lst))
+    for a in lst[:i0] + lst[i0 + 1:]:
+        for j in range(1, a + 1):
+            res *= i
+            res //= j
+            i -= 1
+    return res
+
+
+def _build_w_layer(n_nonzero_counts, dagger=False):
+    layer = Id(0)
+    for count in n_nonzero_counts:
+        if count > 1:
+            w_gate = W(count)
+            layer @= w_gate.dagger() if dagger else w_gate
+        elif count == 1:
+            layer @= Id(1)
+        else:
+            layer @= Create(0) if dagger else Select(0)
+    return layer
+
+
+def matrix_to_zw(U, dense=False):
+    """
+    The ZW diagram of a matrix: a W layer, an endomorphism per entry, a
+    permutation and a dual W layer. A zero entry is left out unless
+    :code:`dense`, which keeps every entry, e.g. one whose value is zero at
+    a point but whose derivative is not.
+    """
+    nonzero = np.ones(U.shape, dtype=bool) if dense\
+        else np.asarray(U != 0, dtype=bool)
+    diagram = _build_w_layer(nonzero.sum(axis=1), dagger=False)
+
+    # endomorphism layer
+    endo_layer = Id(0)
+    rows, cols = np.nonzero(nonzero)
+    for r, c in zip(rows, cols):
+        endo_layer @= Endo(U[r, c])
+
+    diagram >>= endo_layer
+
+    # permutation: the position of each nonzero entry, read row by row,
+    # sent to its position read column by column
+    sorted_indices = np.lexsort((rows, cols))
+    flat = U.shape[1] * rows[sorted_indices] + cols[sorted_indices]
+    nonzero_before = np.concatenate([[0], np.cumsum(nonzero.flatten())])
+    permutation = [int(nonzero_before[i]) for i in flat]
+
+    if permutation:
+        diagram = diagram.permute(*permutation)
+
+    # W-dagger layer
+    diagram >>= _build_w_layer(nonzero.sum(axis=0), dagger=True)
+
+    return diagram
 
 
 class ZWBox(diagram.Box, diagram.Diagram):
@@ -1028,63 +1098,6 @@ class Divide(ZWBox):
 
     def dagger(self):
         return Divide(not self.is_dagger).delay(self.time_step or 0)
-
-    def __repr__(self):
-        dagger = "is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({dagger})"
-
-    __str__ = diagram.unqualified_repr
-
-
-class Mod2(ZWBox):
-    """
-    Reduces a classical mode to its parity (even/odd), i.e., modulo 2.
-
-    Example
-    -------
-    >>> m2 = Mod2()
-    >>> array = m2.to_tensor(input_dims=[5]).eval().array
-    >>> import numpy as np
-    >>> assert np.allclose([np.argmax(array[i]) for i in range(5)],
-    ...    [i % 2 for i in range(5)])
-    """
-
-    def __init__(self, is_dagger: bool = False):
-        dom = diagram.bit if is_dagger else diagram.mode
-        cod = diagram.mode if is_dagger else diagram.bit
-        super().__init__("Mod2", dom, cod)
-        self.is_dagger = is_dagger
-
-    def photon_number_transform(self, dims_in, dims_out):
-        from discopy.photonic.core.zx import Z
-        prev_layers = []
-        if self.is_dagger:
-            prev_layers.append(Z(1, 0))
-            prev_layers.append(Create(dims_out[0] - 1))
-        else:
-            prev_layers.append(Select(0))
-            prev_layers.append(Z(0, 1))
-        return prev_layers
-
-    def truncation_specification(
-        self,
-        inp: Tuple[int, ...] = None,
-        max_output_dims: Tuple[int, ...] = None
-    ) -> Iterable[BasisTransition]:
-        yield BasisTransition(
-            out=(inp[0] % 2,), amp=1.0
-        )
-
-    def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
-        if self.is_dagger:
-            return [MAX_DIM]
-        return [2]
-
-    def conjugate(self):
-        return self
-
-    def dagger(self):
-        return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""

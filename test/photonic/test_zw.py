@@ -2,9 +2,10 @@ import math
 
 from discopy.photonic.core.zw import *
 from discopy.photonic.core.zw import (
-    Add, Create, Divide, Endo, Mod2, Multiply, Select, W, ZBox)
-from discopy.photonic.core.diagram import mode, DualRail, EmbeddingTensor, Swap, Diagram, Mode, Spider, Scalar, Functor
-from discopy.photonic.utils.misc import compare_arrays_of_different_sizes
+    Add, Create, Divide, Endo, Multiply, Select, W, ZBox)
+from discopy.photonic.core.control import DualRail, Mod2
+from discopy.photonic.core.diagram import mode, EmbeddingTensor, Swap, Diagram, Mode, Spider, Scalar, Functor
+from discopy.photonic.core.truncation import compare_arrays_of_different_sizes
 import discopy.photonic.core.zx as zx
 from discopy.photonic import modes
 import itertools

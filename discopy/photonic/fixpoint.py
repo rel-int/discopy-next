@@ -37,7 +37,7 @@ import numpy as np
 
 from discopy import tensor
 from discopy.matrix import Quimb
-from discopy.photonic import channel
+from discopy.photonic import backends, channel
 from discopy.photonic.core import diagram as core
 
 
@@ -461,8 +461,6 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
     See :doc:`/notebooks/photonic/fixpoints` for the semantic diagram,
     agreement map and contraction planning.
     """
-    # pylint: disable-next=import-outside-toplevel  # it imports channel
-    from discopy.photonic.core import backends
 
     check_fixpoint(diagram, tol, max_chi)
     if not isinstance(max_steps, Integral) \
@@ -552,8 +550,6 @@ def power_fix(diagram, tol: float = 1e-3, n_steps: int = 1,
     ...     result.density_matrix,
     ...     loop.eigen_fix().density_matrix, atol=1e-2)
     """
-    # pylint: disable-next=import-outside-toplevel  # it imports channel
-    from discopy.photonic.core import backends
 
     check_fixpoint(diagram, tol, max_chi)
     for name, value in {
@@ -663,8 +659,6 @@ def eigen_fix(diagram, tol: float = 1e-6,
     ...     delay.eigen_fix().density_matrix, [[0, 0], [0, 1]],
     ...     atol=1e-6)
     """
-    # pylint: disable-next=import-outside-toplevel  # it imports channel
-    from discopy.photonic.core import backends
 
     check_fixpoint(diagram, tol, max_truncation)
     step = diagram.one_step()

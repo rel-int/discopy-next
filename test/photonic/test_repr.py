@@ -33,7 +33,7 @@ import discopy
 from discopy import photonic
 from discopy.photonic import channel, classical, modes, qubits
 from discopy.photonic.channel import bit, mode, qubit, qmode
-from discopy.photonic.core import diagram, zw, zx
+from discopy.photonic.core import control, diagram, zw, zx
 
 
 def environment(module):
@@ -99,13 +99,13 @@ CORE = [
     zw.Create(), zw.Create(1, 0, 2), zw.Select(), zw.Select(2),
     zw.Endo(0.5), zw.Endo(2j), zw.Endo(-2j), zw.Endo(2j).dagger(),
     zw.Add(2), zw.Add(3).dagger(), zw.Multiply(), zw.Multiply().dagger(),
-    zw.Divide(), zw.Divide().dagger(), zw.Mod2(), zw.Mod2().dagger(),
+    zw.Divide(), zw.Divide().dagger(), control.Mod2(), control.Mod2().dagger(),
     zx.Spider(1, 1), zx.Z(1, 2), zx.X(0, 1, 0.5), zx.ZBox(1, 1),
     zx.And(), zx.And(3), zx.And().dagger(), zx.Or(), zx.Or(3).dagger(),
     diagram.Scalar(2), diagram.Scalar(0.5j),
-    diagram.DualRail(), diagram.DualRail(True),
-    diagram.PhotonThresholdDetector(),
-    diagram.PhotonThresholdDetector(True),
+    control.DualRail(), control.DualRail(True),
+    control.PhotonThresholdDetector(),
+    control.PhotonThresholdDetector(True),
     diagram.EmbeddingTensor(1, 2), diagram.EmbeddingTensor(3, 2),
     diagram.Box("f", diagram.Mode(1), diagram.Mode(1)),
     diagram.Spider(1, 2, diagram.Mode(1)),
@@ -115,7 +115,7 @@ CORE = [
 
 SEMANTIC = [
     zw.Create(1, 1, internal_states=(np.array([1, 0]), [0, 1])),
-    diagram.DualRail(internal_state=[1, 0]),
+    control.DualRail(internal_state=[1, 0]),
     modes.BBS(0.5, is_conj=True),
     modes.TBS(0.25, is_gate_dagger=True),
     modes.MZI(0.25, 0.5, is_conj=True),
@@ -164,9 +164,9 @@ def test_transparency_of_a_symbol(box):
 
 CORE_DIAGRAMS = [
     zw.Create(1) >> zw.W(2) >> zw.Endo(0.5) @ diagram.Mode(1),
-    zw.Create(2) >> zw.Mod2() >> zx.Z(1, 2),
+    zw.Create(2) >> control.Mod2() >> zx.Z(1, 2),
     diagram.Scalar(2) @ zx.And() >> zx.Z(1, 1),
-    zw.Add(2).dagger() >> diagram.PhotonThresholdDetector() @ zw.Select(),
+    zw.Add(2).dagger() >> control.PhotonThresholdDetector() @ zw.Select(),
 ]
 
 
@@ -195,8 +195,8 @@ def test_transparency_of_nan_and_inf(box):
     (zx, zx.And()), (zx, zx.Or(3).dagger()), (zx, zx.Z(1, 2, .25)),
     (zw, zw.W(2)), (zw, zw.Add(2)), (zw, zw.Create(2, 0)),
     (zw, zw.ZBox(1, 2, [1, 1j])), (zw, zw.Multiply().dagger()),
-    (diagram, diagram.DualRail()),
-    (diagram, diagram.PhotonThresholdDetector()),
+    (control, control.DualRail()),
+    (control, control.PhotonThresholdDetector()),
     (qubits, qubits.Z(1, 2, .25)), (qubits, qubits.X(2, 1, .5))])
 def test_strings_read_back(module, box):
     namespace = {

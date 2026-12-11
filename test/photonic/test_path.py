@@ -3,7 +3,7 @@ import pytest
 import sympy
 
 from discopy.abc import Nat
-from discopy.photonic import modes, qmode
+from discopy.photonic import modes, perceval, qmode
 from discopy.photonic.channel import Diagram
 from discopy.photonic.core import zw
 from discopy.photonic.core.path import Matrix, Sum, npperm
@@ -65,11 +65,11 @@ def test_selecting_more_photons_than_there_are():
         zw.Select(2).to_path().eval(1)
 
 
-@pytest.mark.parametrize("with_perceval", [False, True])
-def test_probabilities_as_a_tensor(with_perceval):
+@pytest.mark.parametrize("prob", [Matrix.prob, perceval.prob])
+def test_probabilities_as_a_tensor(prob):
     """The Born rule squares the amplitudes, whoever computes them."""
     matrix = beam_splitter()
-    probabilities = matrix.prob(1, with_perceval=with_perceval, as_tensor=True)
+    probabilities = prob(matrix, 1, as_tensor=True)
     amplitudes = matrix.eval(1, as_tensor=True)
     assert np.allclose(probabilities.array, np.abs(amplitudes.array) ** 2)
 
@@ -126,7 +126,7 @@ def test_zero_is_the_empty_sum():
 def test_a_sum_is_neither_a_unitary_nor_hashable():
     a, b = selected_phase(2j), selected_phase(5j)
     with pytest.raises(NotImplementedError, match="one unitary"):
-        (a + b).prob(2, with_perceval=True)
+        perceval.prob(a + b, 2)
     with pytest.raises(TypeError, match="unhashable"):
         hash(a + b)
 

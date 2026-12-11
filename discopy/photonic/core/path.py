@@ -78,7 +78,8 @@ using the rules of the :class:`path` calculus:
 .. image:: /_static/photonic/left_hs.png
     :align: center
 
->>> left_hs.to_path().prob(with_perceval=True).array[0, 0]
+>>> from discopy.photonic import perceval
+>>> perceval.prob(left_hs.to_path()).array[0, 0]
 np.complex128(0j)
 
 According to the rewrite rules of the :class:`path` calculus,
@@ -143,7 +144,73 @@ from discopy.utils import (
     resolve_factory, unbiased)
 import discopy.matrix as underlying
 from discopy.tensor import Tensor
-from discopy.photonic.utils.misc import occupation_numbers, amplitudes_2_tensor
+from discopy.frobenius import Dim
+
+
+def occupation_numbers(n_photons, m_modes):
+    """
+    Returns vectors of occupation numbers for n_photons in m_modes.
+
+    Example
+    -------
+    >>> occupation_numbers(3, 2)
+    [(3, 0), (2, 1), (1, 2), (0, 3)]
+    >>> occupation_numbers(2, 3)
+    [(2, 0, 0), (1, 1, 0), (1, 0, 1), (0, 2, 0), (0, 1, 1), (0, 0, 2)]
+    """
+    if not n_photons:
+        return [m_modes * (0,)]
+    if not m_modes:
+        raise ValueError(f"Can't put {n_photons} photons in zero modes!")
+    if m_modes == 1:
+        return [(n_photons,)]
+    return [
+        (head,) + tail
+        for head in range(n_photons, -1, -1)
+        for tail in occupation_numbers(n_photons - head, m_modes - 1)
+    ]
+
+
+def basis_vector_from_kets(
+    indices: list | np.ndarray, max_index_sizes: list | np.ndarray
+):
+    """Each index from indices specifies the index
+    of a "1" in a state basis vector (the occupation number)
+    - max_index_sizes specifies the maximum index size (not the maximum index)
+    """
+
+    if any(not 0 <= i < j for i, j in zip(indices, max_index_sizes)):
+        raise ValueError(
+            "Each index must be non-negative and smaller than "
+            "the corresponding max index size"
+        )
+
+    j = 0
+    for k, i_k in enumerate(indices):
+        j += i_k * (np.prod(np.array(max_index_sizes[k + 1:]), dtype=int))
+    return j
+
+
+def amplitudes_2_tensor(perceval_result, input_occ, output_occ):
+    dom_dims = [
+        int(max(np.array(input_occ)[:, i]) + 1)
+        for i in range(len(input_occ[0]))
+    ]
+    cod_dims = [
+        int(max(np.array(output_occ)[:, i]) + 1)
+        for i in range(len(output_occ[0]))
+    ]
+
+    tensor_result_array = np.zeros(
+        (int(np.prod(dom_dims)), int(np.prod(cod_dims))), dtype=complex
+    )
+
+    for i, o in enumerate(input_occ):
+        for j, o_out in enumerate(output_occ):
+            i_basis = basis_vector_from_kets(o, dom_dims)
+            j_basis = basis_vector_from_kets(o_out, cod_dims)
+            tensor_result_array[i_basis, j_basis] = perceval_result[i, j]
+    return Tensor(tensor_result_array, Dim(*dom_dims), Dim(*cod_dims))
 
 
 def npperm(matrix):
@@ -470,16 +537,10 @@ class Matrix(underlying.Matrix):
         self,
         n_photons=0,
         permanent=npperm,
-        with_perceval=False,
         as_tensor=False,
     ) -> Probabilities:
         """Computes the Born rule of the amplitudes of the :class:`Matrix`,
-        simulated by :func:`~discopy.photonic.perceval.prob` when
-        ``with_perceval``."""
-        if with_perceval:
-            # pylint: disable-next=import-outside-toplevel  # an extra
-            from discopy.photonic import perceval
-            return perceval.prob(self, n_photons, as_tensor=as_tensor)
+        which :func:`~discopy.photonic.perceval.prob` simulates instead."""
         amplitudes = self.eval(n_photons, permanent, as_tensor)
         probabilities = np.abs(amplitudes.array) ** 2
         if as_tensor:
@@ -628,17 +689,12 @@ class Sum(cat.Sum):
         self,
         n_photons=0,
         permanent=npperm,
-        with_perceval=False,
         as_tensor=False,
     ) -> Probabilities:
         """
         The Born rule of the amplitudes a sum evaluates to, with the
-        signature of :meth:`Matrix.prob`. Perceval simulates one unitary,
-        which a formal sum of matrices is not, so ``with_perceval`` raises.
+        signature of :meth:`Matrix.prob`.
         """
-        if with_perceval:
-            raise NotImplementedError(
-                "Perceval simulates one unitary, not a formal sum.")
         amplitudes = self.eval(n_photons, permanent, as_tensor)
         probabilities = np.abs(amplitudes.array) ** 2
         if as_tensor:

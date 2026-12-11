@@ -9,9 +9,9 @@ from discopy.photonic.core.control import (
     BinaryMatrixBox, BitControlledBox, ClassicalFunctionBox)
 from discopy.photonic.core.diagram import MAX_DIM
 from discopy.photonic.core.zw import Create, W, ZBox
-from discopy.photonic.core.diagram import PhotonThresholdDetector, Mode, Swap, Bit, Id
+from discopy.photonic.core.diagram import Mode, Swap, Bit, Id
 from discopy.photonic.modes import Phase, BS, MZI
-from discopy.photonic.utils.misc import matrix_to_zw
+from discopy.photonic.core.zw import matrix_to_zw
 from discopy.photonic.classical import BitControlledGate, BitControlledPhaseShift
 from discopy.photonic.channel import Channel, qmode
 from discopy.photonic import modes
