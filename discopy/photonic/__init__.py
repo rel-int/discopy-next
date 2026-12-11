@@ -24,6 +24,7 @@ patterns to single-emitter photonic hardware.
 
     channel
     stateful
+    fixpoint
     qubits
     modes
     classical
