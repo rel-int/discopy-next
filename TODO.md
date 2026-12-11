@@ -4,6 +4,6 @@
 >
 > Build the docs to check for new warnings against main. Do the work yourself, then reply to thread T-01a2615e-406a-71e6-a4c5-96e028b8e986 with what changed.
 
-- [WIP] @T-515faec9-5915-4324-96b0-b68d13073435-2026-12-11 08:26 Title module pages with their path after discopy in docs/_templates/module.rst
+- [x] Title module pages with their path after discopy in docs/_templates/module.rst
 - [ ] Check the sidebar, toctrees and architecture table links
 - [ ] Compare docs build warnings against main
