@@ -3,7 +3,7 @@ Overview
 --------
 
 ZX diagrams on bits, evaluated by the truncation of each box. They go to
-:code:`pyzx` through :mod:`discopy.quantum.zx`, with the functor
+:code:`pyzx` through :mod:`~discopy.quantum.zx`, with the functor
 :data:`diagram2zx`.
 
 
@@ -23,7 +23,7 @@ Generators
 Examples of usage
 ------------------
 
-:data:`diagram2zx` sends each box to that of :mod:`discopy.quantum.zx` with
+:data:`diagram2zx` sends each box to that of :mod:`~discopy.quantum.zx` with
 the same array, see :func:`box2zx`.
 
 >>> bialgebra = Z(1, 2) @ Z(1, 2) >> Id(1) @ SWAP @ Id(1) >> X(2, 1) @ X(2, 1)
@@ -296,7 +296,7 @@ SWAP = diagram.Swap(diagram.bit, diagram.bit)
 
 def ob2zx(typ: diagram.Ty) -> quantum_zx.Nat:
     """
-    A bit is a qubit of :mod:`discopy.quantum.zx`, a mode is not.
+    A bit is a qubit of :mod:`~discopy.quantum.zx`, a mode is not.
 
     >>> assert ob2zx(diagram.Bit(2)) == quantum_zx.Nat(2)
     """
@@ -307,7 +307,7 @@ def ob2zx(typ: diagram.Ty) -> quantum_zx.Nat:
 
 def box2zx(box: diagram.Box) -> quantum_zx.Diagram:
     """
-    The box of :mod:`discopy.quantum.zx` with the same array: a :class:`ZBox`
+    The box of :mod:`~discopy.quantum.zx` with the same array: a :class:`ZBox`
     is a Z box, an :class:`X` an X spider, any other spider on bits a Z
     spider, :data:`H` the Hadamard and a scalar its number.
 

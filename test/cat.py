@@ -782,7 +782,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "quantum.gates.Scalar": 'c(v, "s", True, 1)',
     "quantum.gates.MixedScalar": "c(v, 1)",
     "quantum.gates.Sqrt": "c(v, False, 1)",
-    "quantum.zx.Spider": "c(1, 2, v)",
+    "quantum.zx.{Spider,ZBox}": "c(1, 2, v)",
     "quantum.zx.Scalar": "c(v)",
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":

@@ -572,7 +572,7 @@ class QubitChannel(Channel):
         """
         Turns a box of a discopy circuit into a channel: a measurement, a
         discard or an encoding here, any other gate through
-        :data:`discopy.quantum.zx.circuit2zx` and :data:`zx2qubits`.
+        :data:`~discopy.quantum.zx.circuit2zx` and :data:`zx2qubits`.
 
         >>> from discopy.quantum import gates
         >>> assert QubitChannel.from_discopy(gates.CX) == Z(1, 2) @ Id(1)\\
@@ -1042,7 +1042,7 @@ def Id(n):
 
 def box2qubits(box: quantum_zx.Box) -> Diagram:
     """
-    The qubit channel of a box of :mod:`discopy.quantum.zx`: a spider is
+    The qubit channel of a box of :mod:`~discopy.quantum.zx`: a spider is
     :class:`Z` or :class:`X`, a :class:`~discopy.quantum.zx.Y` spider that of
     its :meth:`~discopy.quantum.zx.Y.to_x`, a Z box the channel of a
     :class:`~discopy.photonic.core.zx.ZBox`, the Hadamard :class:`H` and a
