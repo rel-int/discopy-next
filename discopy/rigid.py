@@ -771,7 +771,9 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .failing(messages.NOT_BOUNDARY_CONNECTED)
     currying_naturality_right = RigidCategory.currying_naturality_right\
         .failing(messages.NOT_BOUNDARY_CONNECTED)
-    snake_equations = RigidCategory.snake_equations.modulo(normal_form)
+    snaking = RigidCategory.snaking.modulo(normal_form)
+    sliding_cap = RigidCategory.sliding_cap.modulo(normal_form)
+    sliding_cup = RigidCategory.sliding_cup.modulo(normal_form)
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(
         messages.NOT_BOUNDARY_CONNECTED)
 
@@ -1174,7 +1176,7 @@ Rewrite = rewrite.Rewrite[Diagram]
 
 class Unsnake[category](rewrite.Step):
     """
-    A snake yanked into a wire: the instance of ``snake_equations`` of
+    A snake yanked into a wire: the instance of ``snaking`` of
     :class:`~discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
     identity, a step of the rewrites of the ``category``, :class:`Diagram`
     when not given.
@@ -1205,7 +1207,7 @@ class Unsnake[category](rewrite.Step):
     >>> f, g = Box("f", n, n), Box("g", n, n)
     >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
-    g >> n @ Cap(n.r, n) >> Interchanging(f, Cup(n, n.r))
+    g >> n @ Cap(n.r, n) >> Pulling(f, Cup(n, n.r))
     g >> Unsnake(n) >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,

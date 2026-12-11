@@ -86,3 +86,4 @@
 - [x] rewrite.py:1082 chain[-1] is the last step
 - [x] Bring back Diagram.entailment: Denial states a law as Inequation(right, left), drop DenialInequation
 - [x] Rename the steps braided.Sliding and symmetric.Sliding to Crossing (Alexis, on #1084)
+- [x] Name each law by its step's gerund in lower case, no aliases (toumix via T-01a26643), `Interchanging` → `Pulling`, regenerate ABC.lean and list the renamed Lean names; fix `test_lemmas` after the merge of main

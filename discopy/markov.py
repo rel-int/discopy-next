@@ -44,9 +44,9 @@ Axioms
 
 >>> x = Ty("x")
 >>> f = Box("f", x, x)
->>> discard_naturality = Equation(f >> Discard(x), Discard(x))
->>> assert discard_naturality
->>> discard_naturality.draw(doctest="docs/_static/markov/discard.svg")
+>>> discarding = Equation(f >> Discard(x), Discard(x))
+>>> assert discarding
+>>> discarding.draw(doctest="docs/_static/markov/discard.svg")
 
 .. image:: /_static/markov/discard.svg
     :align: center
@@ -131,7 +131,7 @@ class Diagram(copydiscard.Diagram):
                  if spider in spiders})
 
     @axiom
-    def discard_naturality[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
+    def discarding[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
             cls, f: Hom[Self, A, B]) -> AbstractEquation:
         """ Discarding the output is discarding the input. """
         return cls.Equation(f >> cls.discard(f.cod), cls.discard(f.dom))

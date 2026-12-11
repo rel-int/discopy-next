@@ -23,7 +23,7 @@ Summary
     Sum
     Functor
     Match
-    Interchanging
+    Pulling
     Equation
     TermBase
     Variable
@@ -69,7 +69,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
 Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Interchanging`:
+:class:`~discopy.monoidal.Pulling`:
 
 .. image:: /_static/rewrite/eckmann-hilton.gif
     :align: center
@@ -1658,7 +1658,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             normalize
             normal_form
     """
-    bifunctoriality = MonoidalCategory.bifunctoriality.failing(
+    pulling = MonoidalCategory.pulling.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -2765,7 +2765,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     def interchange(self, i: int, j: int, left=False) -> "Diagram":
         """
-        Interchanging a box from layer ``i`` to layer ``j``, a planar rewrite:
+        Pulling a box from layer ``i`` to layer ``j``, a planar rewrite:
         see :meth:`normalize` for its scope.
 
         Parameters:
@@ -3024,7 +3024,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         The rewrite from the diagram to its :meth:`normal_form`, of its
         :attr:`Rewrite`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
-        :meth:`Interchanging.at`, any other a :class:`~discopy.rewrite.Step`
+        :meth:`Pulling.at`, any other a :class:`~discopy.rewrite.Step`
         named after ``normalize``, e.g. a snake removal.
 
         Example
@@ -3033,7 +3033,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> rewrite = (f @ X >> X @ g >> f @ X).normalization()
         >>> print(rewrite)
-        f @ X >> Interchanging(g, f)
+        f @ X >> Pulling(g, f)
         >>> assert rewrite.cod == f @ X >> f @ X >> X @ g
         """
         normalize = type(self).normalize if normalize is None else normalize
@@ -3126,7 +3126,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``, one move
-        apart: here an interchanger, see :meth:`Interchanging.at`, and from
+        apart: here an interchanger, see :meth:`Pulling.at`, and from
         :mod:`~discopy.rigid` up an unsnake too, see
         :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
@@ -3143,13 +3143,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> print((f @ X >> X @ g).rewrite_to(X @ g >> f @ X))
-        Interchanging(f, g, left=True)
+        Pulling(f, g, left=True)
 
         When the two boxes are equal, only the lower layer changes:
 
         >>> s = Box("s", Ty(), X)
         >>> print((s >> s @ X).rewrite_to(s >> X @ s))
-        Interchanging(s, s)
+        Pulling(s, s)
         """
         if len(self) == len(other) and self.inside != other.inside:
             i = next(i for i, (layer, that) in enumerate(
@@ -3158,7 +3158,7 @@ let(e(x2), lambda: h(x1), offset=1)))
                 if not 0 <= j < len(self) - 1:
                     continue
                 try:
-                    step = Interchanging.at(self, j, side)
+                    step = Pulling.at(self, j, side)
                 except AxiomError:
                     continue
                 if step.cod == other:
@@ -3567,7 +3567,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
         up unless asked explicitly), so the property matrix exercises
         located boxes without breaking the laws above them that interchange
-        any two boxes, e.g. bifunctoriality.
+        any two boxes, e.g. pulling.
 
         Example
         -------
@@ -4131,10 +4131,10 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 
-class Interchanging[category](rewrite.Equation):
+class Pulling[category](rewrite.Equation):
     """
     The interchanger of a box ``top`` with a box ``bottom`` under it, which
-    moves ``bottom`` above ``top``: the instance of ``bifunctoriality`` with
+    moves ``bottom`` above ``top``: the instance of ``pulling`` with
     identities that :class:`Diagram` breaks, see
     :class:`~discopy.rewrite.Equation`, a step of the rewrites of the
     ``category``, that of ``top`` when not given.
@@ -4152,13 +4152,13 @@ class Interchanging[category](rewrite.Equation):
     -------
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Interchanging(f, g, left=True)
-    >>> assert type(step) is Interchanging[Diagram]
+    >>> step = Pulling(f, g, left=True)
+    >>> assert type(step) is Pulling[Diagram]
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
-    >>> assert step.dagger() == Interchanging(g, f)
+    >>> assert step.dagger() == Pulling(g, f)
     >>> assert isinstance(step, Diagram.Equation)
-    >>> assert step.terms == Diagram.bifunctoriality.instance(
+    >>> assert step.terms == Diagram.pulling.instance(
     ...     Diagram.id(X), g, f, Diagram.id(X)).terms[::-1]
     """
     serialised_attrs = ("top", "bottom", "left")
@@ -4170,7 +4170,7 @@ class Interchanging[category](rewrite.Equation):
         """
         The equations of the category, of which an interchanger is one.
 
-        >>> assert Interchanging.levels(Diagram)\\
+        >>> assert Pulling.levels(Diagram)\\
         ...     == (Diagram.Equation[Diagram], )
         """
         return (C.Equation[C], )
@@ -4185,19 +4185,19 @@ class Interchanging[category](rewrite.Equation):
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
-        terms = top.ar.bifunctoriality.instance(*(
+        terms = top.ar.pulling.instance(*(
             x if isinstance(x, Diagram) else top.ar.id(x)
             for x in (first, second, third, fourth))).terms
         rewrite.Equation.__init__(
             self, *(terms[::-1] if left else terms),
-            name=f"Interchanging({top}, {bottom}"
+            name=f"Pulling({top}, {bottom}"
             + (", left=True)" if left else ")"))
 
     def __repr__(self):
-        return f"monoidal.Interchanging({self.top!r}, {self.bottom!r}"\
+        return f"monoidal.Pulling({self.top!r}, {self.bottom!r}"\
             + (", left=True)" if self.left else ")")
 
-    def dagger(self) -> Interchanging:
+    def dagger(self) -> Pulling:
         return type(self)(self.bottom, self.top, not self.left)
 
     def frame(self, t: float) -> Drawing:
@@ -4234,15 +4234,15 @@ class Interchanging[category](rewrite.Equation):
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> diagram = f @ X @ X >> X @ X @ g >> f @ X @ X
-        >>> step = Interchanging.at(diagram, 0)
+        >>> step = Pulling.at(diagram, 0)
         >>> print(step)
-        Interchanging(f, X @ g, left=True) >> f @ X @ X
+        Pulling(f, X @ g, left=True) >> f @ X @ X
         >>> assert step.cod == diagram.interchange(0, 1)
-        >>> Interchanging.at(f >> g, 0)
+        >>> Pulling.at(f >> g, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Boxes f and g do not commute.
-        >>> Interchanging.at((f @ g).foliation() >> f @ X, 0)
+        >>> Pulling.at((f @ g).foliation() >> f @ X, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ X \

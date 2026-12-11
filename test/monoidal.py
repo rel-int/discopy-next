@@ -500,7 +500,7 @@ def test_Diagram_interchange():
     for i, j in [(0, 1), (0, 0)]:
         with raises(NotImplementedError):
             folded.interchange(i, j)
-    # Interchanging needs one box per layer, not three components: a layer with
+    # Pulling needs one box per layer, not three components: a layer with
     # plumbing on one side only holds two, and still interchanges.
     assert [len(layer.boxes_or_types) for layer in d.inside] == [2, 2]
     assert [len(layer.boxes) for layer in d.inside] == [1, 1]
@@ -773,7 +773,7 @@ def test_interchanges_to_planar_match():
         assert (rewrite.dom, rewrite.cod) == (diagram, target)
         passed = [diagram] + [layer.cod for layer in rewrite.inside]
         assert len(set(passed)) == len(passed)
-        assert all(isinstance(step, Interchanging)
+        assert all(isinstance(step, Pulling)
                    for layer in rewrite.inside for step in layer.steps)
 
 

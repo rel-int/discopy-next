@@ -53,7 +53,7 @@ def test_draw_baseline(tmp_path, monkeypatch):
         box.draw(doctest=path, show=False)
     assert actual_path.exists()
 
-    # Deleting a failing baseline regenerates it on the next draw.
+    # Discarding a failing baseline regenerates it on the next draw.
     path.unlink()
     box.draw(doctest=path, show=False)
     assert path.exists()

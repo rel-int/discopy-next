@@ -159,7 +159,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    pivotality = PivotalCategory.pivotality.failing(
+    pivoting = PivotalCategory.pivoting.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     def to_drawing(self):

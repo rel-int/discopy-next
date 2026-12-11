@@ -3,7 +3,7 @@ once, with `@Diagram.factory` above its class, e.g. `symmetric.Diagram.Swap`,
 and every level below builds the subclass it needs on first access, or reuses
 that of its base when the class depends on no level, e.g. `markov.Swap`, so
 that a module writes only the classes it changes, with `@Diagram.extend`. A
-generator concluding a rule, e.g. `Braid` of `BraidedCategory.braiding`, knows
+generator concluding a rule, e.g. `Braid` of `BraidedCategory.atomic_braid`, knows
 its `rule` and its `premises`, which a functor reads instead of matching the
 class of each box. A box rebuilds, serialises and prints its `repr` from its
 fields, and a box built from the arguments of its constructor, e.g. a swap or a

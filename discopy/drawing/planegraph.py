@@ -430,17 +430,15 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     permutation_swaps = SymmetricCategory.permutation_swaps.failing(
         messages.DRAWING_PLUMBING)
-    swap_inverse = SymmetricCategory.swap_inverse.failing(
+    swapping = SymmetricCategory.swapping.failing(
         messages.DRAWING_PLUMBING)
-    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
-        messages.DRAWING_PLUMBING)
-    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+    braiding = SymmetricCategory.braiding.failing(
         messages.DRAWING_PLUMBING)
     hexagon_left = SymmetricCategory.hexagon_left.failing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
+    crossing = SymmetricCategory.crossing.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -794,7 +792,7 @@ which to_drawing recomputes.
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`~discopy.monoidal.Interchanging`: the two boxes move apart
+        :class:`~discopy.monoidal.Pulling`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -807,7 +805,7 @@ which to_drawing recomputes.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
-                :class:`~discopy.monoidal.Interchanging`.
+                :class:`~discopy.monoidal.Pulling`.
 
         Raises:
             ValueError : When the drawings are not one move apart.

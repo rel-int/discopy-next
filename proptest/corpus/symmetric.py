@@ -44,7 +44,7 @@ CORPUS = {symmetric.Diagram: {
         "states, effects and a scalar": lambda: {
             "f": state, "g": x @ Box("h", y, z), "h": x @ effect @ scalar},
     },
-    "braid_naturality": {
+    "crossing": {
         "same name, other type": lambda: {"f": f, "g": g},
         "a state and ten wires": lambda: {"f": state, "g": permutation},
     },

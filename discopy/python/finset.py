@@ -867,9 +867,10 @@ class Cospan(
 
 
 for name in (
-        "snake_equations", "caps_coherence", "cups_coherence",
+        "snaking", "sliding_cap", "sliding_cup", "caps_coherence",
+        "cups_coherence",
         "transpose_contravariance", "rotate_contravariance", "adjunction",
-        "self_dual", "pivotality", "reidemeister_1_cap", "reidemeister_1_cup",
+        "self_dual", "pivoting", "curling_cap", "curling_cup",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "counit", "unit",

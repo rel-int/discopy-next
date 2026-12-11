@@ -201,7 +201,7 @@ structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob H
   mix : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
 
 /-- Bifunctoriality of the tensor, i.e. the interchange law. -/
-def MonoidalCategory.bifunctoriality (cat : MonoidalCategory Ob Hom) : Prop :=
+def MonoidalCategory.pulling (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D U V : Ob) (f g h k : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.dom h = B → cat.cod h = U → cat.dom k = D → cat.cod k = V → cat.comp (cat.tensor f g) (cat.tensor h k) = cat.tensor (cat.comp f h) (cat.comp g k)
 
 /-- Preservation of identities by tensor. -/
@@ -228,13 +228,13 @@ def MonoidalCategory.left_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Pr
 def MonoidalCategory.right_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B X : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerRight f X = cat.tensor f (cat.id X)
 
-/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `bifunctoriality` hold of `discopy.monoidal`. -/
+/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `pulling` hold of `discopy.monoidal`. -/
 def MonoidalCategory.tensor_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.tensor f g = cat.comp (cat.tensor f (cat.id (cat.dom g))) (cat.tensor (cat.id (cat.cod f)) g)
 
 /-- The laws of `MonoidalCategory`. -/
 structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends toPrecategory : Precategory.Laws cat.toPrecategory where
-  bifunctoriality : cat.bifunctoriality
+  pulling : cat.pulling
   tensor_unitality : cat.tensor_unitality
   tensor_associativity : cat.tensor_associativity
   tensor_unit : cat.tensor_unit
@@ -342,7 +342,7 @@ def FeedbackCategory.tightening (cat : FeedbackCategory Ob Hom) : Prop :=
   ∀ (W X Y Z M : Ob) (f g h : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y M → cat.dom g = W → cat.cod g = X → cat.dom h = Y → cat.cod h = Z → cat.feedbackDomCodMem (cat.comp (cat.comp (cat.tensor g (cat.delay (cat.id M) 1)) f) (cat.tensor h (cat.id M))) (cat.dom g) (cat.cod h) M = cat.comp (cat.comp g (cat.feedbackDomCodMem f X Y M)) h
 
 /-- A morphism slides around the feedback, delayed on its way back in: the memory is its codomain on one side and its domain on the other. -/
-def FeedbackCategory.sliding (cat : FeedbackCategory Ob Hom) : Prop :=
+def FeedbackCategory.looping (cat : FeedbackCategory Ob Hom) : Prop :=
   ∀ (X Y M N : Ob) (f k : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y N → cat.dom k = N → cat.cod k = M → cat.feedbackDomCodMem (cat.comp f (cat.tensor (cat.id Y) k)) X Y (cat.cod k) = cat.feedbackDomCodMem (cat.comp (cat.tensor (cat.id X) (cat.delay k 1)) f) X Y (cat.dom k)
 
 /-- The delay preserves the feedback, i.e. it is a feedback functor: the law a feedback category needs to embed in a compact semicategory, whose half-delays compose to it, see `discopy.semicompact`. -/
@@ -355,7 +355,7 @@ structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends t
   joining : cat.joining
   strength : cat.strength
   tightening : cat.tightening
-  sliding : cat.sliding
+  looping : cat.looping
   delay_feedback : cat.delay_feedback
 
 /-- A functor of `FeedbackCategory`: it preserves each of its operations. -/
@@ -520,18 +520,14 @@ structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') ex
 structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory Ob Hom where
   braid : Ob → Ob → Hom
   braid_inverse : Ob → Ob → Hom
-  /-- `braiding`: The braid of two atoms. -/
-  braiding : ∀ (X Y : Ob), dom (braid X Y) = tensorOb X Y ∧ cod (braid X Y) = tensorOb Y X
-  /-- `inverse_braiding`: The inverse of the braid of two atoms. -/
-  inverse_braiding : ∀ (X Y : Ob), dom (braid_inverse X Y) = tensorOb Y X ∧ cod (braid_inverse X Y) = tensorOb X Y
+  /-- `atomic_braid`: The braid of two atoms. -/
+  atomic_braid : ∀ (X Y : Ob), dom (braid X Y) = tensorOb X Y ∧ cod (braid X Y) = tensorOb Y X
+  /-- `atomic_inverse_braid`: The inverse of the braid of two atoms. -/
+  atomic_inverse_braid : ∀ (X Y : Ob), dom (braid_inverse X Y) = tensorOb Y X ∧ cod (braid_inverse X Y) = tensorOb X Y
 
-/-- The braid followed by its inverse is the identity. -/
-def BraidedCategory.braid_then_inverse (cat : BraidedCategory Ob Hom) : Prop :=
-  ∀ (X Y : Ob), cat.comp (cat.braid X Y) (cat.braid_inverse X Y) = cat.id (cat.tensorOb X Y)
-
-/-- The inverse of the braid followed by it is the identity. -/
-def BraidedCategory.inverse_then_braid (cat : BraidedCategory Ob Hom) : Prop :=
-  ∀ (X Y : Ob), cat.comp (cat.braid_inverse X Y) (cat.braid X Y) = cat.id (cat.tensorOb Y X)
+/-- A braid and its inverse cancel in either order: the braid of `x` over `y` then its inverse, the identity, and the inverse of the braid of `y` over `x` then that braid. -/
+def BraidedCategory.braiding (cat : BraidedCategory Ob Hom) : Prop :=
+  ∀ (X Y : Ob), cat.comp (cat.braid X Y) (cat.braid_inverse X Y) = cat.id (cat.tensorOb X Y) ∧ cat.id (cat.tensorOb X Y) = cat.comp (cat.braid_inverse Y X) (cat.braid Y X)
 
 /-- The left hexagon equation. -/
 def BraidedCategory.hexagon_left (cat : BraidedCategory Ob Hom) : Prop :=
@@ -542,16 +538,15 @@ def BraidedCategory.hexagon_right (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (X Y Z : Ob), cat.braid (cat.tensorOb X Y) Z = cat.comp (cat.tensor (cat.id X) (cat.braid Y Z)) (cat.tensor (cat.braid X Z) (cat.id Y))
 
 /-- Naturality of the braid. -/
-def BraidedCategory.braid_naturality (cat : BraidedCategory Ob Hom) : Prop :=
+def BraidedCategory.crossing (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.comp (cat.tensor f g) (cat.braid (cat.cod f) (cat.cod g)) = cat.comp (cat.braid (cat.dom f) (cat.dom g)) (cat.tensor g f)
 
 /-- The laws of `BraidedCategory`. -/
 structure BraidedCategory.Laws (cat : BraidedCategory Ob Hom) : Prop extends toSpacialCategory : SpacialCategory.Laws cat.toSpacialCategory where
-  braid_then_inverse : cat.braid_then_inverse
-  inverse_then_braid : cat.inverse_then_braid
+  braiding : cat.braiding
   hexagon_left : cat.hexagon_left
   hexagon_right : cat.hexagon_right
-  braid_naturality : cat.braid_naturality
+  crossing : cat.crossing
 
 /-- A functor of `BraidedCategory`: it preserves each of its operations. -/
 structure BraidedCategory.Functor (cat : BraidedCategory Ob Hom) (cat' : BraidedCategory Ob' Hom') extends toSpacialCategory : SpacialCategory.Functor cat.toSpacialCategory cat'.toSpacialCategory where

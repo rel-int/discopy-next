@@ -881,8 +881,8 @@ class Declaration[**P, T]:
         an :class:`AxiomFailure` with the reason as message and what it
         evaluates to, e.g. an inequation of terms with no order, or the
         error raised when the implementation refuses to build it, e.g.
-        ``braid_naturality =
-        BraidedCategory.braid_naturality.failing("A free braid is a box.")``.
+        ``crossing =
+        BraidedCategory.crossing.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.
         """
@@ -1189,9 +1189,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         >>> from discopy.monoidal import Box, Diagram, Ty
         >>> X = Ty("X")
         >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
-        >>> step = Diagram.bifunctoriality.instance(I, g, f, I)
+        >>> step = Diagram.pulling.instance(I, g, f, I)
         >>> print(step.name, "|", step.dom, "|", step.cod)
-        bifunctoriality | X @ g >> f @ X | f @ X >> X @ g
+        pulling | X @ g >> f @ X | f @ X >> X @ g
         """
         if self.category is None:
             raise TypeError(f"{self.name} is not bound to a class.")
@@ -1266,7 +1266,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         of :meth:`~discopy.monoidal.Equation.draw`.
 
         >>> from discopy import rigid
-        >>> rigid.Diagram.snake_equations.draw(
+        >>> rigid.Diagram.snaking.draw(
         ...     doctest="docs/_static/rigid/snake-equations-law.svg")
 
         .. image:: /_static/rigid/snake-equations-law.svg
@@ -1358,7 +1358,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.braided import Diagram
         >>> from discopy.abc import BraidedCategory
-        >>> assert Diagram.braiding.level is BraidedCategory
+        >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
                     if isinstance(vars(klass).get(self.name), Rule))
@@ -1371,7 +1371,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         :class:`Generator`, or :obj:`None` when the rule calls none.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
-        >>> BraidedCategory.braiding.operation
+        >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
@@ -1758,8 +1758,8 @@ class Generator[**P, T](Factory[P, T]):
     """
     A :class:`Factory` whose class is the conclusion of an inference rule with
     no morphism among its premises, e.g. the braid of two atoms is
-    :meth:`~discopy.abc.BraidedCategory.braiding`. Every box it builds reads
-    the rule as its ``rule`` and the objects the rule takes as its
+    :meth:`~discopy.abc.BraidedCategory.atomic_braid`. Every box it builds
+    reads the rule as its ``rule`` and the objects the rule takes as its
     ``premises``, so that a functor sends it to the rule of its codomain on
     the image of its premises, see :meth:`~discopy.cat.Functor.__call__`,
     rather than each level matching the class of its boxes.
@@ -1777,7 +1777,7 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid.rule.function is BraidedCategory.atomic_braid.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
     """
@@ -1947,8 +1947,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
         :class:`Generator` concluding it, e.g.
-        ``@Diagram.factory(BraidedCategory.braiding)`` above ``class Braid``,
-        which defines the ``premises`` of its boxes.
+        ``@Diagram.factory(BraidedCategory.atomic_braid)`` above
+        ``class Braid``, which defines the ``premises`` of its boxes.
 
         Example
         -------

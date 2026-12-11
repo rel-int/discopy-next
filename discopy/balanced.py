@@ -150,8 +150,10 @@ class Diagram(braided.Diagram, BalancedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    twist_naturality = BalancedCategory.twist_naturality.failing(
+    box_twisting = BalancedCategory.box_twisting.failing(
         messages.FREE_TWIST)
+    twisting = BalancedCategory.twisting.failing(
+        messages.FREE_TWIST_INVERSE)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
@@ -323,7 +325,7 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.factory(BalancedCategory.twisting)
+@Diagram.factory(BalancedCategory.atomic_twist)
 class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.

@@ -790,7 +790,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
     "rewrite.{Inequation,Equation} monoidal.Equation":
     'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
-    "monoidal.Interchanging":
+    "monoidal.Pulling":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
     "peirce.alpha.DoubleCutting":
@@ -803,7 +803,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
     '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
-    "peirce.beta.{Copying,Deleting}":
+    "peirce.beta.{Copying,Discarding}":
     'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
     'P.Ty("y")), is_dagger=True)',
     "peirce.beta.{Iterating,Projecting}":

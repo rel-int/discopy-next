@@ -662,10 +662,10 @@ memory m0 has no head: no step before it writes that memory.
             now = now >> self.cod.now @ self.category.discard(mem)
         return self.singleton(now)
 
-    sliding = FeedbackCategory.sliding.failing(messages.STREAM_SLIDING)
-    bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
+    looping = FeedbackCategory.looping.failing(messages.STREAM_SLIDING)
+    pulling = FeedbackCategory.pulling.modulo(up_to_memory)
     scalar_sliding = SymmetricCategory.scalar_sliding.modulo(up_to_memory)
-    braid_naturality = SymmetricCategory.braid_naturality.modulo(
+    crossing = SymmetricCategory.crossing.modulo(
         up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)

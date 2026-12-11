@@ -28,7 +28,7 @@ Summary
     Extending
     Iterating
     Copying
-    Deleting
+    Discarding
     Projecting
     Functor
     Model
@@ -213,7 +213,7 @@ Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
 :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
-:meth:`Diagram.copy_naturality`, its figure in its documentation. A law is
+:meth:`Diagram.copying`, its figure in its documentation. A law is
 stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
 its first term to its second in :class:`Assertion` and the other way round in
 :class:`Denial`, so the black figures are the :class:`Denial` cells of the
@@ -221,7 +221,7 @@ white laws. A free diagram is no model,
 so the matrix declares them failing, and :class:`Model` checks the
 canonical instance of each in both regions, in models drawn by their seed:
 
->>> step = Denial.copy_naturality.canonical()
+>>> step = Denial.copying.canonical()
 >>> print(step.dom, "|", step.cod)
 Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 >>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
@@ -484,7 +484,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     # black figures are their instances in Denial, the order reversed, see
     # alpha.Diagram.entailment. The equations of Fig. 2 are
     # the inherited laws of copy, merge and spiders, e.g.
-    # copy_coassociativity and spider_specialness.
+    # copy_coassociativity and eye_popping.
     @axiom
     def discard_counit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
@@ -515,14 +515,14 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """
         A line entails its copy merged (Fig. 2), redundant on purpose as in
-        the paper: :meth:`spider_specialness` is the equation.
+        the paper: :meth:`eye_popping` is the equation.
         """
         return cls.entailment(
             cls.id(x), cls.spiders(1, 2, x) >> cls.spiders(2, 1, x),
             up_to=cls.up_to)
 
     @axiom
-    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+    def copying[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Inequation[Hom[C1, A, testable.Tensor[B, B]]]:
         """ A relation then copy entails copy then two of it (Fig. 2). """
@@ -531,7 +531,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             up_to=cls.up_to)
 
     @axiom
-    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+    def discarding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Inequation[Hom[C1, A, Unit[C0]]]:
         """ A relation then discard entails discard (Fig. 2). """
         return cls.entailment(
@@ -738,9 +738,9 @@ for law in ("str_transparency", "yanking", "scalar_sliding"):
 NPR = (
     "copy_coassociativity", "copy_counitality", "copy_cocommutativity",
     "merge_associativity", "merge_unitality", "merge_commutativity",
-    "frobenius_law", "spider_specialness", "double_cut",
+    "frobenius_law", "eye_popping", "double_cutting",
     "discard_counit", "copy_counit",
-    "discard_unit", "copy_unit", "copy_naturality", "discard_naturality",
+    "discard_unit", "copy_unit", "copying", "discarding",
     "linear_distributivity_left", "linear_distributivity_right",
     "swap_white_unit", "swap_black_unit", "box_unit", "par_identity",
     "linear_strength_left", "linear_strength_right", "copy_black_merge_unit",
@@ -778,7 +778,7 @@ class Equation(frobenius.Equation):
 class Assertion(alpha.Assertion, Diagram):
     """
     The sheet of assertion of beta graphs, see :class:`alpha.Assertion`,
-    where a line of identity extends into a cut, see :meth:`extension`.
+    where a line of identity extends into a cut, see :meth:`extending`.
 
     >>> x = Ty("x")
     >>> assert Box("R", x, x).region is Assertion
@@ -796,20 +796,20 @@ class Assertion(alpha.Assertion, Diagram):
     ob = Ty
 
     @axiom
-    def extension[A: Obj[C0]](
+    def extending[A: Obj[C0]](
             cls, p: Hom[C1, A, Unit[C0]], q: Hom[C1, A, Unit[C0]]
     ) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """
         A line of identity extends into a cut beside it: ``∃x p(x)`` and
         ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extending`,
-        compared as :meth:`alpha.Assertion.erasure` is.
+        compared as :meth:`alpha.Assertion.erasing` is.
         """
         line = cls.spiders(0, 1, p.dom)
         return Inequation(
             (line >> p) @ ~(line >> q), line >> p.conjunction(~q),
             up_to=Model(seed=0))
 
-    extension = extension.weaken(fuel=1)
+    extending = extending.weaken(fuel=1)
 
 
 @category
@@ -847,7 +847,7 @@ class Extending(Inference):
     """
     The extension of a line of identity into the cut beside it, from
     ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
-    :meth:`Assertion.extension`, sound in every model, see :class:`Model`.
+    :meth:`Assertion.extending`, sound in every model, see :class:`Model`.
 
     Parameters:
         diagram : The predicate ``d`` on the line, from its wire to nothing.
@@ -871,7 +871,7 @@ class Extending(Inference):
     def __init__(self, diagram: Diagram, target: Diagram, *,
                  is_dagger=False):
         self.diagram, self.target = diagram, target
-        self.instantiate(diagram.ar.Assertion.extension, diagram, target,
+        self.instantiate(diagram.ar.Assertion.extending, diagram, target,
                          name=f"Extending({diagram}, {target})",
                          is_dagger=is_dagger)
 
@@ -887,8 +887,8 @@ class Extending(Inference):
 class Copying(Inference):
     """
     The copying of a relation: from ``d`` then copy to copy then ``d`` on
-    each copy, the instance of :meth:`Diagram.copy_naturality`, as
-    :class:`~discopy.braided.Crossing` is that of ``braid_naturality``.
+    each copy, the instance of :meth:`Diagram.copying`, as
+    :class:`~discopy.braided.Crossing` is that of ``crossing``.
 
     Parameters:
         diagram : The relation ``d`` to copy.
@@ -905,7 +905,7 @@ class Copying(Inference):
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
-        self.instantiate(diagram.ar.copy_naturality, diagram,
+        self.instantiate(diagram.ar.copying, diagram,
                          name=f"Copying({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
@@ -919,17 +919,17 @@ class Copying(Inference):
         return Copying(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-class Deleting(Inference):
+class Discarding(Inference):
     """
     The deleting of a relation: from ``d`` then discard to discard, the
-    instance of :meth:`Diagram.discard_naturality`.
+    instance of :meth:`Diagram.discarding`.
 
     Parameters:
         diagram : The relation ``d`` to delete.
         is_dagger : Whether to read it backwards.
 
     >>> x = Ty("x")
-    >>> step = Deleting(Box("d", x, x))
+    >>> step = Discarding(Box("d", x, x))
     >>> print(step.dom, "|", step.cod)
     d >> Spider(1, 0, x) | Spider(1, 0, x)
     """
@@ -937,18 +937,18 @@ class Deleting(Inference):
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
-        self.instantiate(diagram.ar.discard_naturality, diagram,
-                         name=f"Deleting({diagram})", is_dagger=is_dagger)
+        self.instantiate(diagram.ar.discarding, diagram,
+                         name=f"Discarding({diagram})", is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"beta.Deleting({self.diagram!r}"\
+        return f"beta.Discarding({self.diagram!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Deleting:
+    def dagger(self) -> Discarding:
         return type(self)(self.diagram, is_dagger=not self.is_dagger)
 
-    def negative(self) -> Deleting:
-        return Deleting(self.diagram.negative(), is_dagger=self.is_dagger)
+    def negative(self) -> Discarding:
+        return Discarding(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
 class Projecting(Inference):
@@ -994,14 +994,14 @@ class Projecting(Inference):
         """
         The 3-cell from the step to the rewrite of axioms it stands for:
         ``d`` is entailed by the top relation, which is discarded, by
-        :class:`Deleting`. In the black region, where the inequations go the
+        :class:`Discarding`. In the black region, where the inequations go the
         other way, the proof is the dagger of the chain read backwards.
 
         >>> x = Ty("x")
         >>> d, e = Box("d", x, x), Box("e", x, x)
         >>> cell = Projecting(d, e).proof
         >>> print(*cell.cod.captions, sep=", ")
-        discard unit, Deleting, copy counitality, bifunctoriality, \
+        discard unit, Discarding, copy counitality, pulling, \
 merge unitality
         >>> for step in (Projecting(d, e), Projecting(d, e).negative()):
         ...     assert (step.proof.cod.dom, step.proof.cod.cod)\\
@@ -1014,12 +1014,12 @@ merge unitality
         inequations = [
             (C.discard_unit.instance(B).whisker(left=d) @ A).whisker(
                 left=copy, right=B @ e >> merge),
-            (Deleting(d) @ A).whisker(
+            (Discarding(d) @ A).whisker(
                 left=copy, right=start @ A >> B @ e >> merge)]
         equations = [
             C.copy_counitality.instance(A)[0].whisker(
                 right=start @ A >> B @ e >> merge),
-            C.bifunctoriality.instance(C.id(), e, start, C.id(B)).dagger()
+            C.pulling.instance(C.id(), e, start, C.id(B)).dagger()
             .whisker(right=merge),
             C.merge_unitality.instance(B)[0].whisker(left=e)]
         proof = reduce(operator.rshift, inequations + equations)\
@@ -1163,7 +1163,7 @@ class Model(alpha.Model, Testable):
     >>> M = Model(ob={"f": 2}, seed=3)
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
-    >>> assert Model.copy_naturality(M) and Model.linear_distributivity_left(M)
+    >>> assert Model.copying(M) and Model.linear_distributivity_left(M)
     """
     # pylint: disable=unused-argument  # a law quantifies over models
     diagram = Diagram
@@ -1265,8 +1265,8 @@ class Model(alpha.Model, Testable):
         relations, an equation for a law that is one.
 
         >>> M = Model(seed=0)
-        >>> assert M.instance(Assertion.copy_naturality)
-        >>> assert M.instance(Denial.copy_naturality)
+        >>> assert M.instance(Assertion.copying)
+        >>> assert M.instance(Denial.copying)
         """
         equation = statement.canonical()
         if isinstance(equation, testable.Equation):
@@ -1312,7 +1312,7 @@ def holds(name: str) -> testable.Axiom:
     read in both regions, from its domain to its codomain, see
     :meth:`~discopy.peirce.alpha.Diagram.entailment`.
 
-    >>> law = holds("copy_naturality").bind(Model)
+    >>> law = holds("copying").bind(Model)
     >>> assert law(Model(seed=1))
     """
     # pylint: disable-next=unused-argument  # a law quantifies over models

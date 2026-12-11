@@ -11,7 +11,7 @@ axioms defined in its module.
 The objects of the category :class:`Rewrite` are diagrams and its arrows are
 sequences of :class:`Layer`, each a diagram with holes, its ``context``,
 where every hole is filled by a :class:`Step`, a generating 2-cell, e.g. an
-:class:`~discopy.monoidal.Interchanging` or a
+:class:`~discopy.monoidal.Pulling` or a
 :class:`~discopy.braided.Crossing` of a box through a braid. Each step
 of a layer happens at once, so that a rewrite can rewrite in parallel.
 
@@ -61,13 +61,13 @@ Two interchangers take one scalar round the other: the side each one goes
 is an argument of the step, since both interchangers of two scalars have the
 same domain and codomain.
 
->>> from discopy.monoidal import Box, Interchanging, Ty
+>>> from discopy.monoidal import Box, Pulling, Ty
 >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> loop = Interchanging(s0, s1, left=True) >> Interchanging(s1, s0, left=True)
+>>> loop = Pulling(s0, s1, left=True) >> Pulling(s1, s0, left=True)
 >>> print(loop)
-Interchanging(s0, s1, left=True) >> Interchanging(s1, s0, left=True)
+Pulling(s0, s1, left=True) >> Pulling(s1, s0, left=True)
 >>> assert loop.dom == s0 >> s1 == loop.cod
->>> assert Interchanging(s0, s1).dom == Interchanging(s0, s1, left=True).dom
+>>> assert Pulling(s0, s1).dom == Pulling(s0, s1, left=True).dom
 >>> _ = loop.to_gif(tween=12, timestep=60, loop=True,
 ...     doctest="docs/_static/rewrite/eckmann-hilton.gif")
 
@@ -83,8 +83,8 @@ diagram to another through their normal form:
 >>> target = X @ g >> X @ h >> f @ X @ X
 >>> rewrite = source.normalization() >> target.normalization().dagger()
 >>> for layer in rewrite.inside: print(layer)
-Interchanging(f, g, left=True) >> X @ h
-X @ g >> Interchanging(f, h, left=True)
+Pulling(f, g, left=True) >> X @ h
+X @ g >> Pulling(f, h, left=True)
 >>> _ = rewrite.to_gif(tween=8, timestep=80, loop=True,
 ...     doctest="docs/_static/rewrite/planar-isotopy.gif")
 
@@ -94,7 +94,7 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
@@ -154,9 +154,9 @@ def above(cell, category: type) -> bool:
         cell : Any cell, e.g. a type, a diagram or a rewrite.
         category : The category of the cells to compare with.
 
-    >>> from discopy.monoidal import Box, Diagram, Interchanging, Ty
+    >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
     >>> f = Box("f", Ty(), Ty())
-    >>> step = Interchanging(f, f)
+    >>> step = Pulling(f, f)
     >>> assert above(step, Diagram) and not above(f, Diagram)
     >>> assert above(Step("s", step, step), Diagram)
     >>> assert not above(step, type(step).ar)
@@ -184,14 +184,14 @@ class Layer[category](cat.Box, TestableGeneric):
 
     Example
     -------
-    >>> from discopy.monoidal import Box, Diagram, Interchanging, Ty
+    >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Interchanging(f, g)
+    >>> step = Pulling(f, g)
     >>> layer = Layer(f @ X >> step.hole)
     >>> assert type(layer) is Layer[Diagram]
     >>> print(layer, "|", layer.dom, "|", layer.cod)
-    f @ X >> Interchanging(f, g) | f @ X >> X @ f >> g @ X \
+    f @ X >> Pulling(f, g) | f @ X >> X @ f >> g @ X \
 | f @ X >> g @ X >> X @ f
     >>> assert layer.steps == (step, )
     """
@@ -221,10 +221,10 @@ class Layer[category](cat.Box, TestableGeneric):
         The steps of the holes, in the order of the boxes, those inside the
         args of a box in the order of its args, e.g. a hole inside a bubble.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchanging(f, g)
+        >>> step = Pulling(f, g)
         >>> layer = Layer(step.hole.bubble() >> f @ X)
         >>> assert layer.steps == (step, )
         >>> assert layer.dom == step.dom.bubble() >> f @ X
@@ -241,9 +241,9 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             diagram : The diagram or the rewrite with holes.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> step = Pulling(Box("f", X, X), Box("g", X, X))
         >>> assert list(Layer.holes(step.hole.bubble().bubble())) == [step]
         >>> up = Step("up", step, step)
         >>> assert list(Layer.holes(up.hole)) == [up]
@@ -293,10 +293,10 @@ class Layer[category](cat.Box, TestableGeneric):
         inside the args of a box too, which may be of another category,
         e.g. inside a functor box or a cut.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchanging(f, g)
+        >>> step = Pulling(f, g)
         >>> context = step.hole.bubble()
         >>> assert Layer.fill_holes(context, lambda s: s.cod)\\
         ...     == step.cod.bubble()
@@ -323,10 +323,10 @@ class Layer[category](cat.Box, TestableGeneric):
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
 Diagram.foliation` of the context, as short as it can be.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> layer = Layer(Interchanging(f, g).hole.bubble())
+        >>> layer = Layer(Pulling(f, g).hole.bubble())
         >>> assert layer.frame(0) == layer.dom.to_drawing()
         """
         # pylint: disable-next=import-outside-toplevel,redefined-outer-name
@@ -365,13 +365,13 @@ Diagram.foliation` of the context, as short as it can be.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchanging(f, g).whisker(left=f @ X, right=f @ X)
+        >>> step = Pulling(f, g).whisker(left=f @ X, right=f @ X)
         >>> layer, = step.inside
         >>> print(layer)
-        f @ X >> Interchanging(f, g) >> f @ X
+        f @ X >> Pulling(f, g) >> f @ X
         >>> layer.locate(3)
         2
         >>> layer.locate(1)
@@ -408,14 +408,14 @@ Diagram.foliation` of the context, as short as it can be.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchanging(f, g).whisker(right=f @ X >> X @ g)
-        >>> then = Interchanging(f, g, left=True).whisker(left=first.cod[:2])
+        >>> first = Pulling(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Pulling(f, g, left=True).whisker(left=first.cod[:2])
         >>> k, q, step = first.inside[0].position(then.inside[0])
         >>> print(k, q, step)
-        2 1 Interchanging(f, g, left=True)
+        2 1 Pulling(f, g, left=True)
         """
         holes = [k for k, layer in enumerate(other.context.inside)
                  if any(isinstance(box.data, Step) for box in layer.boxes)]
@@ -439,16 +439,16 @@ Diagram.foliation` of the context, as short as it can be.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchanging(f, g).whisker(right=f @ X >> X @ g)
-        >>> then = Interchanging(f, g, left=True).whisker(left=first.cod[:2])
+        >>> first = Pulling(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Pulling(f, g, left=True).whisker(left=first.cod[:2])
         >>> before, after = first.inside[0].commute(then.inside[0])
         >>> print(before)
-        X @ f >> g @ X >> Interchanging(f, g, left=True)
+        X @ f >> g @ X >> Pulling(f, g, left=True)
         >>> print(after)
-        Interchanging(f, g) >> X @ g >> f @ X
+        Pulling(f, g) >> X @ g >> f @ X
         >>> assert (before.dom, after.cod) == (first.dom, then.cod)
         """
         k, q, step = self.position(other)
@@ -473,14 +473,14 @@ Diagram.foliation` of the context, as short as it can be.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> first = Interchanging(f, g).whisker(right=f @ X >> X @ g)
-        >>> then = Interchanging(f, g, left=True).whisker(left=first.cod[:2])
+        >>> first = Pulling(f, g).whisker(right=f @ X >> X @ g)
+        >>> then = Pulling(f, g, left=True).whisker(left=first.cod[:2])
         >>> both = first.inside[0].merge(then.inside[0])
         >>> print(both)
-        Interchanging(f, g) >> Interchanging(f, g, left=True)
+        Pulling(f, g) >> Pulling(f, g, left=True)
         >>> assert (both.dom, both.cod) == (first.dom, then.cod)
         """
         k, q, step = self.position(other)
@@ -504,7 +504,7 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     :class:`Layer` from a diagram ``dom`` to a diagram ``cod``. Each level
     of the hierarchy has its own, its :attr:`Diagram.Rewrite
     <discopy.monoidal.Diagram.Rewrite>`, with the steps of its
-    axioms, e.g. :class:`~discopy.monoidal.Interchanging` from
+    axioms, e.g. :class:`~discopy.monoidal.Pulling` from
     :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Crossing` from
     :mod:`~discopy.braided` up.
 
@@ -519,7 +519,7 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     >>> X = monoidal.Ty("X")
     >>> f = monoidal.Box("f", X, X)
     >>> assert monoidal.Rewrite is Rewrite[monoidal.Diagram]
-    >>> assert type(monoidal.Interchanging(f, f)).ar is monoidal.Rewrite
+    >>> assert type(monoidal.Pulling(f, f)).ar is monoidal.Rewrite
     >>> braided.Rewrite.id(f)
     Traceback (most recent call last):
     ...
@@ -554,6 +554,12 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy import monoidal
         return (monoidal.Diagram, Rewrite[monoidal.Diagram])
+
+    def __new__(cls, *args, **kwargs):
+        if cls.category is not None:
+            return object.__new__(cls)
+        dom = kwargs["dom"] if "dom" in kwargs else args[1]
+        return object.__new__(cls[dom.ar])
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
@@ -612,9 +618,9 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
         and nothing else, else its layer, so that a step is equal to the
         rewrite of its hole, as a box is equal to the diagram of its layer.
 
-        >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+        >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
         >>> X = Ty("X")
-        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> step = Pulling(Box("f", X, X), Box("g", X, X))
         >>> assert Rewrite.id(step.dom) >> step == step
         >>> assert Rewrite(step.inside, step.dom, step.cod).generator == step
         """
@@ -639,34 +645,34 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchanging(f, g).whisker(right=X).whisker(left=f @ X @ X)
+        >>> step = Pulling(f, g).whisker(right=X).whisker(left=f @ X @ X)
         >>> print(step)
-        f @ X @ X >> Interchanging(f, g) @ X
+        f @ X @ X >> Pulling(f, g) @ X
         >>> print(step.cod)
         f @ X @ X >> g @ X @ X >> X @ f @ X
 
         A rewrite of rewrites is whiskered by rewrites, diagrams and types:
 
-        >>> up = Step("up", Interchanging(f, g), Interchanging(f, g))
-        >>> after = Interchanging(g, f, left=True)
+        >>> up = Step("up", Pulling(f, g), Pulling(f, g))
+        >>> after = Pulling(g, f, left=True)
         >>> print(up.whisker(right=after).whisker(left=X).dom)
-        X @ Interchanging(f, g) >> X @ Interchanging(g, f, left=True)
+        X @ Pulling(f, g) >> X @ Pulling(g, f, left=True)
 
         For a rewrite of diagrams, ``whisker(left=f)`` composes ``f``
         before it, whereas ``f @ step`` tensors ``f`` beside it, as for any
         cell of lower dimension; a cell of higher dimension does not
         whisker:
 
-        >>> assert Interchanging(f, g).whisker(left=f @ X).dom\\
-        ...     == f @ X >> Interchanging(f, g).dom
-        >>> assert (f @ Interchanging(f, g)).dom == f @ Interchanging(f, g).dom
-        >>> Interchanging(f, g).whisker(left=up)
+        >>> assert Pulling(f, g).whisker(left=f @ X).dom\\
+        ...     == f @ X >> Pulling(f, g).dom
+        >>> assert (f @ Pulling(f, g)).dom == f @ Pulling(f, g).dom
+        >>> Pulling(f, g).whisker(left=up)
         Traceback (most recent call last):
         ...
-        TypeError: Cannot whisker Interchanging(f, g) by up, a cell of higher \
+        TypeError: Cannot whisker Pulling(f, g) by up, a cell of higher \
 dimension: whisker the higher cell instead, e.g. with @.
         """
         for other in (left, right):
@@ -698,12 +704,12 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> inside = Interchanging(f, g).bubble()
-        >>> assert inside.dom == Interchanging(f, g).dom.bubble()
-        >>> assert inside.cod == Interchanging(f, g).cod.bubble()
+        >>> inside = Pulling(f, g).bubble()
+        >>> assert inside.dom == Pulling(f, g).dom.bubble()
+        >>> assert inside.cod == Pulling(f, g).cod.bubble()
         >>> _ = inside.to_gif(tween=8, timestep=80, loop=True,
         ...     doctest="docs/_static/rewrite/bubble.gif")
 
@@ -729,16 +735,16 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> both = Interchanging(f, g, left=True)\\
-        ...     @ Interchanging(g, f, left=True)
+        >>> both = Pulling(f, g, left=True)\\
+        ...     @ Pulling(g, f, left=True)
         >>> layer, = both.inside
         >>> assert len(layer.steps) == 2
         >>> print(both.cod)
         X @ g @ X @ X >> f @ X @ X @ X >> X @ X @ X @ f >> X @ X @ g @ X
-        >>> print((f @ Interchanging(f, g)).dom)
+        >>> print((f @ Pulling(f, g)).dom)
         f @ X @ X >> X @ X @ f >> X @ g @ X
         """
         if above(other, self.ar):
@@ -778,7 +784,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> source = (f @ X @ X @ X >> X @ g @ X @ X
@@ -790,8 +796,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         2 1
         >>> layer, = rewrite.foliation().inside
         >>> for step in layer.steps: print(step)
-        Interchanging(f, g, left=True)
-        Interchanging(f, g, left=True)
+        Pulling(f, g, left=True)
+        Pulling(f, g, left=True)
         """
         layers = []
         for layer in self.inside:
@@ -827,11 +833,11 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+        >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
         >>> X = Ty("X")
         >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
         >>> m = Box("m", X @ X, X)
-        >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
+        >>> rewrite = Pulling(e, s, left=True).whisker(left=m)
         >>> laxator, layer = rewrite.moves()
         >>> assert laxator(0) == rewrite.dom.to_drawing()
         >>> assert laxator(1) == layer(0) != laxator(0)
@@ -872,11 +878,11 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+        >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
         >>> X = Ty("X")
         >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
         >>> m = Box("m", X @ X, X)
-        >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
+        >>> rewrite = Pulling(e, s, left=True).whisker(left=m)
         >>> layer, = rewrite.inside
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
         >>> assert len(rewrite.frames(4)) == 1 + 4 + 4
@@ -894,12 +900,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         The caption of each layer, the :attr:`Step.caption` of its steps.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> step = Interchanging(f, g)
+        >>> step = Pulling(f, g)
         >>> print((step >> step.dagger()).captions)
-        ['Interchanging', 'Interchanging']
+        ['Pulling', 'Pulling']
         """
         return [", ".join(step.caption for step in layer.steps)
                 for layer in self.inside]
@@ -947,13 +953,13 @@ dimension: whisker the higher cell instead, e.g. with @.
             tween : The number of frames for each layer and each laxator.
             foliation : Whether to draw the foliation of each diagram.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> step = Pulling(Box("f", X, X), Box("g", X, X))
         >>> _, captions = step.captioned_frames(
         ...     ["f, g", *step.captions, "g, f"])
         >>> print(captions)
-        ['f, g', 'Interchanging', 'g, f']
+        ['f, g', 'Pulling', 'g, f']
         """
         if len(captions) not in (len(self.inside) + 1, len(self.inside) + 2):
             raise ValueError(messages.NOT_CAPTIONS.format(
@@ -981,9 +987,9 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> rewrite = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
         >>> height, params = rewrite.canvas(rewrite.frames(2))
         >>> assert params["figsize"] == (2, height) == (2, 2)
         >>> assert (params["xlim"], params["ylim"]) == ((0, 2), (0, 2))
@@ -1032,10 +1038,10 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Example
         -------
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-        >>> loop = Interchanging(s0, s1, left=True)\\
-        ...     >> Interchanging(s1, s0, left=True)
+        >>> loop = Pulling(s0, s1, left=True)\\
+        ...     >> Pulling(s1, s0, left=True)
         >>> scene = loop.to_manim(run_time=2)  # doctest: +EXTRA
         >>> print(len(scene.animation.animations), scene.animation.run_time)
         2 4.0
@@ -1117,7 +1123,10 @@ class Functor(cat.Functor):
 
     Parameters:
         ob_map : The functor on the cells one dimension down, if any.
-        ar_map : The map from steps to rewrites between their images.
+        ar_map : The map from steps to rewrites between their images. A
+            dictionary sends the dagger of a step to the dagger of its
+            image, a function is called on each step as it is, e.g. on a
+            derived step whose dagger has a proof of its own.
         dom : The rewrites the functor maps, those of the domain of
             ``ob_map`` by default.
         cod : The rewrites it maps them to, those of the codomain of
@@ -1125,10 +1134,10 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> step = Interchanging(s0, s1, left=True)
-    >>> loop = step >> Interchanging(s1, s0, left=True)
+    >>> step = Pulling(s0, s1, left=True)
+    >>> loop = step >> Pulling(s1, s0, left=True)
     >>> F = Functor(ar_map={step: loop >> loop.dagger() >> step},
     ...             dom=Rewrite, cod=Rewrite)
     >>> assert (F(step).dom, F(step).cod) == (step.dom, step.cod)
@@ -1139,12 +1148,12 @@ class Functor(cat.Functor):
 
     >>> from discopy import monoidal
     >>> G = monoidal.Functor(ar_map={s0: s0 >> s0})
-    >>> H = Functor(G, {step: Interchanging(s0 >> s0, s1, left=True)})
+    >>> H = Functor(G, {step: Pulling(s0 >> s0, s1, left=True)})
     >>> assert H(step).dom == G(step.dom) and H(step).cod == G(step.cod)
     >>> Functor(G, {step: step})(step)
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: The image of Interchanging(s0, s1, left=True) \
+    discopy.utils.AxiomError: The image of Pulling(s0, s1, left=True) \
 goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
     """
     dom = cod = Rewrite
@@ -1165,7 +1174,8 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
             images = {}
             for step in other.steps:
                 image = self.image(step.dagger()).dagger()\
-                    if step.is_dagger else self.image(step)
+                    if step.is_dagger and isinstance(
+                        self.ar_map.mapping, Mapping) else self.image(step)
                 expected = self(step.dom), self(step.cod)
                 if (image.dom, image.cod) != expected:
                     raise AxiomError(messages.NOT_AN_IMAGE.format(
@@ -1194,7 +1204,7 @@ class Step[category](cat.Box, Rewrite):
 
     A step is drawn by :meth:`frame`. Its subclasses are the steps the axioms
     give, each in the module of its axiom with its own frames, e.g.
-    :class:`~discopy.monoidal.Interchanging` and
+    :class:`~discopy.monoidal.Pulling` and
     :class:`~discopy.braided.Crossing`, and a user's own 2-cells. Such a
     subclass takes the category from its arguments, see :meth:`category_of`.
 
@@ -1292,9 +1302,9 @@ h: X -> X @ X instead.
         diagrams.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> assert Interchanging(Box("f", X, X, data=phi), Box("g", X, X))\\
+        >>> assert Pulling(Box("f", X, X, data=phi), Box("g", X, X))\\
         ...     .free_symbols == {phi}
         """
         return super().free_symbols.union(*(
@@ -1310,11 +1320,11 @@ h: X -> X @ X instead.
         <discopy.peirce.alpha.Inference>`.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
-        >>> assert Interchanging(f, g).subs(phi, 1)\\
-        ...     == Interchanging(Box("f", X, X, data=1), g)
+        >>> assert Pulling(f, g).subs(phi, 1)\\
+        ...     == Pulling(Box("f", X, X, data=1), g)
         """
         return self.map_fields(lambda arrow: arrow.subs(*args))(
             super().subs(*args))
@@ -1325,11 +1335,11 @@ h: X -> X @ X instead.
         with them, as :meth:`subs` substitutes.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
-        >>> assert Interchanging(f, g).lambdify(phi)(1)\\
-        ...     == Interchanging(Box("f", X, X, data=1), g)
+        >>> assert Pulling(f, g).lambdify(phi)(1)\\
+        ...     == Pulling(Box("f", X, X, data=1), g)
         """
         step = super().lambdify(*symbols, **kwargs)
         fields = self.map_fields(
@@ -1342,9 +1352,9 @@ h: X -> X @ X instead.
         of the fields of this one that is a diagram or a tuple of them,
         passed through ``then``, the identity by default, see :meth:`subs`.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> step = Pulling(Box("f", X, X), Box("g", X, X))
         >>> assert step.map_fields(lambda arrow: arrow)(step) == step
         """
         def mapped(value):
@@ -1380,10 +1390,10 @@ h: X -> X @ X instead.
         The name of the step in a frame of an animation, see
         :meth:`Rewrite.to_gif`: its name, without its arguments, words apart.
 
-        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
-        >>> print(Interchanging(Box("f", X, X), Box("g", X, X)).caption)
-        Interchanging
+        >>> print(Pulling(Box("f", X, X), Box("g", X, X)).caption)
+        Pulling
         """
         return self.name.split("(")[0].replace("_", " ")
 
@@ -1475,7 +1485,7 @@ h: X -> X @ X instead.
         """
         Initialise a subclass as the instance of ``law`` at ``args``, read
         backwards when ``is_dagger``, e.g. an interchanger of
-        ``bifunctoriality``, with a ``name`` of its own.
+        ``pulling``, with a ``name`` of its own.
         """
         instance = law.instance(*args)
         terms = instance.terms
@@ -1490,9 +1500,9 @@ h: X -> X @ X instead.
         :meth:`~discopy.testable.Inequation.__eq__`, and to a rewrite of
         which it is the generator, as a step is to the rewrite of its hole.
 
-        >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+        >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
         >>> X = Ty("X")
-        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> step = Pulling(Box("f", X, X), Box("g", X, X))
         >>> assert Rewrite.id(step.dom) >> step == step != step.dagger()
         >>> assert len({step, Rewrite.id(step.dom) >> step}) == 1
         """
@@ -1610,10 +1620,10 @@ class Equation[category](testable.Equation, Inequation):
     e.g. the Eckmann-Hilton argument, a 3-cell between the two ways of
     interchanging two scalars:
 
-    >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    >>> from discopy.monoidal import Box, Pulling, Rewrite, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> left = Interchanging(s0, s1, left=True)
-    >>> right = Interchanging(s0, s1)
+    >>> left = Pulling(s0, s1, left=True)
+    >>> right = Pulling(s0, s1)
     >>> eh = Rewrite.Equation(left, right, name="eh")
     >>> assert (eh.dom, eh.cod) == (left, right) and not eh
     """
