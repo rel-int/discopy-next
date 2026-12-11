@@ -12,4 +12,4 @@
 - [x] maps are homomorphisms of comonoids (Proposition 4.4 of arXiv:2505.05306), left adjoints, ordered discretely, and their mirror images go through a cut (Proposition 6.5.(2))
 - [x] the greatest relation, and the conjunction is above every lower bound
 - [x] the counit law of `n` wires by induction from one wire (Appendix D.2), to measure the route
-- [ ] changelog fragment, `discolean/README.md` row, Statements restatement
+- [x] changelog fragment, `discolean/README.md` row, Statements restatement
