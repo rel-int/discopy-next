@@ -1218,24 +1218,32 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
-class SpiderStep[category](rewrite.Step):
+class SpiderStep[category](rewrite.Equation):
     """
     A step of the rewrites of spiders, i.e. of the laws of a special
     commutative Frobenius algebra: :class:`Fusing`, :class:`EyePopping` and
     :class:`LegCrossing`, whose frames all move the drawing of the domain to
     that of the codomain, see :meth:`frame`, each node to its :meth:`place`.
 
+    Each is an equation of diagrams, see :class:`~discopy.rewrite.Equation`,
+    the instance of its law in one shape, a step derived from it in the
+    others: its :attr:`proof` is the 3-cell from the step to the instance.
+
     Example
     -------
     >>> X = Ty("X")
     >>> step = LegCrossing(Spider(2, 1, X), 0)
-    >>> assert isinstance(step, SpiderStep)
-    >>> assert SpiderStep.levels(Diagram) == (rewrite.Step[Diagram], )
+    >>> assert isinstance(step, SpiderStep) and step
+    >>> assert isinstance(step, Diagram.Equation)
+    >>> assert SpiderStep.levels(Diagram) == (Diagram.Equation[Diagram], )
     """
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
-        """ The steps of the category, of which a spider step is one. """
-        return (rewrite.Step[C], )
+        """ The equations of the category, of which a spider step is one. """
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1244,6 +1252,30 @@ class SpiderStep[category](rewrite.Step):
 
     def dagger(self) -> SpiderStep:
         return self.rebuild(is_dagger=not self.is_dagger)
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of the law the step is, in the order the step goes,
+        ``None`` when the step has another shape.
+        """
+
+    @property
+    def proof(self) -> rewrite.Equation | None:
+        """
+        The 3-cell from the step to the instance of its law, see
+        :meth:`law`, ``None`` for the shapes not derived from it yet, see
+        `next#1136 <https://github.com/rel-int/discopy-next/issues/1136>`_.
+
+        >>> X = Ty("X")
+        >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
+        >>> print(cell.cod.captions)
+        ['spider fusion']
+        >>> assert cell.cod.dom == Spider(2, 3, X)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).proof is None
+        """
+        law = self.law()
+        return None if law is None else self.ar.Equation(
+            self, law, name=self.caption)
 
     def place(self, node: Node, source: Drawing, target: Drawing
               ) -> Point | tuple[Point, Point]:
@@ -1367,7 +1399,7 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
     """
     serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
 
-    def __init__(self, top: Spider, bottom: Spider, i: int = 0,
+    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0,
                  is_dagger=False):
         self.top, self.bottom, self.i = top, bottom, i
         n, m = len(top.cod), len(bottom.dom)
@@ -1380,13 +1412,36 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             >> x ** max(0, i) @ bottom @ x ** max(0, n - i - m)
         cod = top.ar.Spider(len(dom.dom), len(dom.cod), x)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
-        rewrite.Step.__init__(
-            self, f"Fusing({top}, {bottom}, {i})", dom, cod,
+        rewrite.Equation.__init__(
+            self, dom, cod, name=f"Fusing({top}, {bottom}, {i})",
             is_dagger=is_dagger)
 
     def __repr__(self):
         return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
+
+    @property
+    def caption(self) -> str:
+        """
+        Splitting when reversed, else Fusing.
+
+        >>> X = Ty("X")
+        >>> print(Fusing(Spider(1, 1, X), Spider(1, 1, X)).dagger().caption)
+        Splitting
+        """
+        return "Splitting" if self.is_dagger else "Fusing"
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``spider_fusion``, when ``top`` has one output and
+        ``bottom`` one input.
+        """
+        top, bottom = self.top, self.bottom
+        if (len(top.cod), len(bottom.dom), self.i) != (1, 1, 0):
+            return None
+        law = self.category.spider_fusion.instance(
+            top.typ, len(top.dom), len(bottom.cod))
+        return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
         """
@@ -1430,7 +1485,6 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                 else o + k + w - self.i - m if w >= self.i + m else w
         return target.positions[fused if leg is None else legs[leg]]
 
-
     @classmethod
     def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
         """
@@ -1467,7 +1521,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
     @staticmethod
-    def spider_at(box: Box, offset: int) -> tuple[Box, int]:
+    def spider_at(box: monoidal.Box, offset: int
+                  ) -> tuple[monoidal.Box, int]:
         """
         The one spider of a box and where it is: the box itself or, for a
         :class:`Cospan`, the spider of its one point with legs other than
@@ -1538,14 +1593,21 @@ class EyePopping(SpiderStep):
             else spider(1, 2, x) >> spider(2, 1, x)
         dom, cod = eye, self.category.id(x)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
-        rewrite.Step.__init__(
-            self, f"EyePopping({x}" + (", loop=True)" if loop else ")"),
-            dom, cod, is_dagger=is_dagger)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
 
     def __repr__(self):
         return f"frobenius.EyePopping({self.x!r}"\
             + (", loop=True" if self.loop else "")\
             + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """ The instance of ``spider_specialness``, without a loop. """
+        if self.loop:
+            return None
+        law = self.category.spider_specialness.instance(self.x)
+        return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
         """
@@ -1631,14 +1693,26 @@ class LegCrossing(SpiderStep):
         swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
         dom, cod = (spider >> swap) if out else (swap >> spider), spider
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
-        rewrite.Step.__init__(
-            self, f"LegCrossing({spider}, {i}"
-            + (", out=True)" if out else ")"), dom, cod, is_dagger=is_dagger)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"LegCrossing({spider}, {i}"
+            + (", out=True)" if out else ")"))
 
     def __repr__(self):
         return f"frobenius.LegCrossing({self.spider!r}, {self.i}"\
             + (", out=True" if self.out else "")\
             + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``spider_commutativity``, for the swap of the two
+        inputs of a spider with one output.
+        """
+        spider = self.spider
+        if self.out or (len(spider.dom), len(spider.cod)) != (2, 1):
+            return None
+        law = self.category.spider_commutativity.instance(spider.typ)
+        return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing
               ) -> Point | tuple[Point, Point]:
@@ -1648,8 +1722,8 @@ class LegCrossing(SpiderStep):
         to the leg of the other wire, the swap going through it to the
         height of the legs, flat. Any other end goes to the leg its wire
         becomes, those next to the spider at its height half way so that no
-        leg bends back. The spider meets the crossing half way along its own way
-        and at the height the swap would be half way, so that the two
+        leg bends back. The spider meets the crossing half way along its own
+        way and at the height the swap would be half way, so that the two
         crossing wires come into it from different sides.
 
         Parameters:
