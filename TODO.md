@@ -8,6 +8,6 @@
 >
 > Build it as a series of readable pull requests rather than one. Audit the final theorem for axioms (propext, Classical.choice and Quot.sound only, as soundness). If the proof forks in a way only toumix can decide, stop and ask one question with your recommendation. Do the work yourself and don't start other threads. Reply to thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 when the converse question is settled, and when completeness is proved or blocked, with branches, commits and the theorem statement.
 
-- [WIP] @T-19385355-2026-12-11 15:46 The cut case of the converse law from two laws of equality on n wires: a predicate under which a map differs from itself is false, and a relation that never meets a map is in the cut of the map
+- [x] The cut case of the converse law from two laws of equality on n wires: a predicate under which a map differs from itself is false, and a relation that never meets a map is in the cut of the map
 - [ ] Prove the two laws of equality from the linear Frobenius laws (Lemmas D.2 to D.4, (6.2)), or file them
 - [ ] Restate in Statements/Peirce.lean, README row, changelog fragment
