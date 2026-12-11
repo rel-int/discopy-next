@@ -121,7 +121,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean) | the tensor of two controlled states is one (`Ctrl.tensor`), so the states in normal form are closed under a generator that is one of them (`closedUnder_of_St`) |
 | [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) | the cup, `w₂`, `w₃` and `z₃` are states in normal form, so the states in normal form are closed under each at any position |
 | [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) | the cap is a negation, `m`, a negation and the counit of `w` (`cap_eq`), each going through the first node of a state in normal form, so the states in normal form are closed under a cap at any position |
-| [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) | outside the library: the completeness of the ZW calculus from what is not proved yet, an `axiom` there: the closure under the crossing |
+| [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) | `m` slides through a crossing (`natMX`), a crossing of two copies of a wire is a curl (`c_cross`); a crossing of the first two wires of a controlled state exchanges its middle branches and negates its last (`plus_cons_cons_cross`), so the states in normal form are closed under a crossing at any position |
+| [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) | the ZW calculus is complete (`complete`): the rules prove two diagrams equal exactly when they have the same matrix (`eqv_iff`), and every diagram rewrites to the normal form of its matrix (`eqv_nf`) |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
@@ -385,11 +386,13 @@ qubit ZW calculus of Hadzihasanovic over a commutative ring `R`
 eight generators, typed by its numbers of wires, and its matrix has the bit
 strings of its outputs for rows and those of its inputs for columns. Proved,
 over every commutative ring: two diagrams the rules prove equal have the same
-matrix (`sound`), every matrix is that of its normal form (`universal`), and
-two diagrams have the same matrix exactly when they have the same normal form
-(`nf_unique`).
+matrix (`sound`), every matrix is that of its normal form (`universal`), two
+diagrams have the same matrix exactly when they have the same normal form
+(`nf_unique`), and two diagrams with the same matrix are equal by the rules
+(`complete`), so the rules prove two diagrams equal exactly when they have the
+same matrix (`eqv_iff`).
 
-- Completeness, Theorem 5.27 of the thesis, is proved from one hypothesis:
+- Completeness, Theorem 5.27 of the thesis, is proved in two steps.
   [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) shows that
   two diagrams with the same matrix are equal in the calculus when the states
   in normal form are closed under each generator applied at any position
@@ -400,11 +403,12 @@ two diagrams have the same matrix exactly when they have the same normal form
   `w₃` and `z₃`, from the tensor of two states in normal form
   ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)), and
   [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) under the cap, which is a
-  negation, `m`, a negation and the counit of `w`. The last closure, under the
-  crossing, is not proved:
-  [`ZWCompletenessDraft.lean`](ZWCompletenessDraft.lean) takes it as an `axiom`
-  and derives the theorem. Check the draft with
-  `lake env lean ZWCompletenessDraft.lean`; `lake build` does not read it.
+  negation, `m`, a negation and the counit of `w`, and
+  [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) under the crossing,
+  which on the first two wires of a controlled state exchanges the two middle
+  branches and negates the last.
+  [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) puts the eight
+  closures together.
 - The rules are the finite ones of Definitions 5.3 to 5.9, not the spider
   schemes at the end of Section 5.2, and the normal form is built by recursion
   on the wires from controlled states, not from spiders of every arity.

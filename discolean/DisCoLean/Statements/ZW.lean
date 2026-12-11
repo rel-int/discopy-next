@@ -111,7 +111,7 @@ theorem ctrl_eval (v : Bits n → R) (o : Bits n) (i : Bits 1) :
 swap, from `nat^w_w` and the two counit laws. -/
 theorem w_swap : (w : Diagram R 1 2) ⨾ swap ≈ w := Diagram.w_swap
 
-/-! ## Towards completeness -/
+/-! ## Completeness -/
 
 /-- The calculus is complete as soon as the states in normal form are closed
 under each generator applied at any position: two diagrams with the same matrix
@@ -159,5 +159,39 @@ theorem closed_z3 : Hom.ClosedUnder (R := R) .z3 := Hom.closedUnder_z3
 /-- The states in normal form are closed under a cap at any position: the
 trace, Lemma 5.24 of the thesis. -/
 theorem closed_cap : Hom.ClosedUnder (R := R) .cap := Hom.closedUnder_cap
+
+/-- A crossing of the first two wires of a controlled state exchanges its two
+middle branches and negates its last one, `|11⟩`. Rules out: a crossing that
+is a swap, or that puts its sign on another branch. -/
+theorem ctrl_cross {x00 x01 x10 x11 : Hom R 1 n} (h : n + 1 + 1 = 2 + n) :
+    CategoryTheory.CategoryStruct.comp
+        (Hom.plus (Hom.zeroCons (Hom.plus (Hom.zeroCons x00) (Hom.copyCons x01)))
+          (Hom.copyCons (Hom.plus (Hom.zeroCons x10) (Hom.copyCons x11))))
+        (Hom.tensor Hom.cross (Hom.idn n) h h)
+      = Hom.plus (Hom.zeroCons (Hom.plus (Hom.zeroCons x00) (Hom.copyCons x10)))
+          (Hom.copyCons (Hom.plus (Hom.zeroCons x01) (Hom.copyCons
+            (CategoryTheory.CategoryStruct.comp (Hom.label (-1)) x11)))) :=
+  Hom.plus_cons_cons_cross x00 x01 x10 x11 h
+
+/-- The states in normal form are closed under a crossing at any position. -/
+theorem closed_cross : Hom.ClosedUnder (R := R) .cross := Hom.closedUnder_cross
+
+/-- The states in normal form are closed under every generator at any
+position: the hypothesis of `complete_of_closure`. -/
+theorem closure : Hom.Closure R := DisCoLean.ZW.closure
+
+/-- The ZW calculus is complete, Theorem 5.27 of the thesis: two diagrams with
+the same matrix over `R` are equal in the calculus. Rules out: a set of rules
+that misses an equation between two diagrams of the same matrix. -/
+theorem complete {a b : Diagram R n k} (h : a.eval = b.eval) : a ≈ b :=
+  DisCoLean.ZW.complete h
+
+/-- The rules prove two diagrams equal exactly when they have the same matrix:
+soundness and completeness. -/
+theorem eqv_iff {a b : Diagram R n k} : a ≈ b ↔ a.eval = b.eval := DisCoLean.ZW.eqv_iff
+
+/-- Every diagram rewrites to the normal form of its matrix. Rules out: a
+normal form that some diagram of its matrix does not reach. -/
+theorem eqv_nf (a : Diagram R n k) : a ≈ nf a.eval := DisCoLean.ZW.eqv_nf a
 
 end DisCoLean.Statements.ZW

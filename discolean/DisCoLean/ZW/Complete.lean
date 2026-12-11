@@ -1,38 +1,23 @@
-import DisCoLean.ZW
+import DisCoLean.ZW.Cross
 
 /-!
-# Draft: the completeness of the ZW calculus, on what is yet to be proved
+# The ZW calculus is complete
 
-Theorem 5.27 of arXiv:1709.08086, that two diagrams of `ZW_R` with the same
-matrix are equal in the calculus. `DisCoLean/ZW/Completeness.lean` proves it
-from the closure of the states in normal form under each generator applied at
-any position, `Hom.ClosedUnder`. The closures that are not theorems yet are
-`axiom`s here, under a heading `PENDING`, so this file is outside the library,
-nothing imports it and `Audit.lean` does not read it: it proves nothing until
-they are theorems. It goes away when its last axiom is a theorem of the
-library.
-
-Check it with `lake env lean ZWCompletenessDraft.lean`, which ends by printing
-the axioms that `complete` depends on.
+Theorem 5.27 of arXiv:1709.08086: two diagrams of the qubit ZW calculus over a
+commutative ring with the same matrix are equal in the calculus. The states in
+normal form are closed under each of the eight generators applied at any
+position (`closure`), one theorem of `Closure.lean`, `States.lean`, `Cap.lean`
+or `Cross.lean` for each, and `complete_of_closure` derives the theorem
+(`complete`). With soundness, the rules prove two diagrams equal exactly when
+they have the same matrix (`eqv_iff`), and every diagram rewrites to the normal
+form of its matrix (`eqv_nf`).
 -/
 
 namespace DisCoLean.ZW
 
 universe u
 
-variable {R : Type u} [CommRing R] {n m k n' m' N M : ℕ}
-
-/-! ## PENDING: the states in normal form are closed under a crossing
-
-Section 5.2 of the thesis, from Lemma 5.22 to Theorem 5.27. Each statement is
-sound: a generator applied to a state is a state, and every state is the matrix
-of a normal form by `eval_nf`. The seven other closures are theorems of
-`DisCoLean/ZW/Closure.lean`, `DisCoLean/ZW/States.lean` and `DisCoLean/ZW/Cap.lean`. -/
-
-/-- A crossing of two wires of a state in normal form. -/
-axiom closedUnder_cross : Hom.ClosedUnder (R := R) .cross
-
-/-! ## Mine -/
+variable {R : Type u} [CommRing R] {n m k : ℕ}
 
 /-- The states in normal form are closed under every generator. -/
 theorem closure : Hom.Closure R := fun g => by
@@ -40,7 +25,7 @@ theorem closure : Hom.Closure R := fun g => by
   | swap => exact Hom.closedUnder_swap
   | cup => exact Hom.closedUnder_cup
   | cap => exact Hom.closedUnder_cap
-  | cross => exact closedUnder_cross
+  | cross => exact Hom.closedUnder_cross
   | w2 => exact Hom.closedUnder_w2
   | w3 => exact Hom.closedUnder_w3
   | z3 => exact Hom.closedUnder_z3
@@ -74,5 +59,3 @@ theorem nf_comp (A : Matrix (Bits m) (Bits n) R) (B : Matrix (Bits k) (Bits m) R
   complete (by rw [eval_nf, Diagram.eval, eval_nf, eval_nf])
 
 end DisCoLean.ZW
-
-#print axioms DisCoLean.ZW.complete

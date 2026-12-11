@@ -14,5 +14,6 @@
 - [x] Generators, the rules of Definitions 5.3 to 5.9 of arXiv:1709.08086 as equations, the semantics in Mathlib matrices over a commutative ring
 - [x] Soundness of every rule, restated in Statements/ZW.lean and audited
 - [x] ZWCompletenessDraft.lean, outside the library: the normal form and completeness from axioms
-- [WIP] @T-718b50de-2026-12-11 15:51 Discharge the axioms of the draft, the semantics of the normal form first
+- [x] Discharge the axioms of the draft, the semantics of the normal form first: all eight closures are theorems, `complete` is in `DisCoLean/ZW/Complete.lean` and the draft is deleted
 - [x] Changelog fragment, README and CONTRIBUTING for the new files
+- [ ] Hand over to review: waits on @chalex-eth, the pull request stays a draft until then (deleting this file takes it out of draft)

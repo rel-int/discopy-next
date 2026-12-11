@@ -5,8 +5,8 @@ import DisCoLean.ZW.Hom
 
 The algebra of the controlled states of `DisCoLean/ZW/NormalForm.lean`, proved
 from the rules: the building blocks of the argument that every diagram rewrites
-to its normal form (arXiv:1709.08086, Section 5.2). A work in progress towards
-the axioms of `ZWCompletenessDraft.lean`.
+to its normal form (arXiv:1709.08086, Section 5.2), which
+`DisCoLean/ZW/Complete.lean` concludes.
 
 The proofs rewrite in the category of `DisCoLean/ZW/Hom.lean`, where an
 equation of the calculus is an equality; the namespace `Diagram` restates a

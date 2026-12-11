@@ -3,7 +3,10 @@ import DisCoLean.ZW.Cap
 /-!
 # The crossing on a controlled state
 
-Towards the closure of the states in normal form under the crossing. A wire
+The states in normal form are closed under the crossing at any position
+(`closedUnder_cross`): on the first two wires of a controlled state it
+exchanges the two middle branches and negates the last (`plus_cons_cons_cross`).
+A wire
 slides over a cap, a cup and `w` through crossings (`cross_cap`, `cup_cross`,
 `cross_w`). A crossing between a copy of a leg of a `w` and its other leg is a
 swap (`w_c_cross`): `unx` with a copy discarded. A crossing between the two
@@ -11,6 +14,14 @@ copies of a wire is a curl (`c_cross`), Proposition 5.17 of arXiv:1709.08086,
 by `ant^n_x` and `unx`. `m` slides through a crossing (`natMX`), the transpose of
 `nat^w_x`: the wire slides under the cup and `w` of `m` (`cup_w_cross`), then
 over its two caps (`cross_cap2`).
+
+A controlled state on two more wires is a fixed branching `fork2`, then the
+merge of its four branches (`plus_cons_cons_eq`). The first output of `fork2`
+is a copy of the second leg of a `w`, the second the `m` of a copy from each
+leg. The crossing slides through `m` and splits in two: with the copy from the
+first leg it is a swap (`w_w_c_cross`, from `unx`), and with the copy from the
+second, which a fork of its own sibling made, it is a swap and a curl on the
+control of the last branch (`c_fork_cross`). The curl is the label `-1`.
 -/
 
 namespace DisCoLean.ZW

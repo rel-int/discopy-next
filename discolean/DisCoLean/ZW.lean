@@ -21,3 +21,4 @@ import DisCoLean.ZW.Tensor
 import DisCoLean.ZW.States
 import DisCoLean.ZW.Cap
 import DisCoLean.ZW.Cross
+import DisCoLean.ZW.Complete
