@@ -10,4 +10,4 @@
 
 - [x] le_neg_iff: two relations are disjoint exactly when their equality is false, from pair_ids_cups_le_iff and the converse law
 - [x] pair_neg_cups: a map is in the cut of a relation exactly when it is not in the relation; non-contradiction and substitution of predicates along a map
-- [ ] restate in Statements/Peirce.lean, README row, changelog fragment
+- [WIP] @T-19385355-2026-12-11 17:07 restate in Statements/Peirce.lean, README row, changelog fragment
