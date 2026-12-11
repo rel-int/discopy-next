@@ -288,6 +288,103 @@ theorem w_c_c3_m_cross :
   rw [reassoc_of% (w_c_c3_cross (R := R)), exchange_assoc (idn 1 ⊠ (cross ⊠ idn 1)) curl,
     exchange (idn 1 ⊠ (idn 1 ⊠ m)) curl, reassoc_of% (w_c_c3_unx (R := R))]
 
+/-- The same copies: `m` then a swap, in place of a swap then `m`, since the
+two copies of the second leg are exchangeable. -/
+theorem w_c_c3_m_swap :
+    (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ ((swap ⊠ idn 1) ≫ (idn 1 ⊠ m))) ⊠ idn 1) : Hom R 1 4)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ ((m ⊠ idn 1) ≫ swap)) ⊠ idn 1) := by
+  have hs : ((m ⊠ idn 1) ≫ swap : Hom R 3 2) = (idn 1 ⊠ swap) ≫ (swap ⊠ idn 1) ≫ (idn 1 ⊠ m) := by
+    have h := swap_natural (m : Hom R 2 1)
+    rw [swaps_one, swaps_two, Category.assoc] at h
+    exact h
+  have e1 : ((idn 1 ⊠ (idn 1 ⊠ swap)) ⊠ idn 1 : Hom R 5 5) = idn 2 ⊠ (swap ⊠ idn 1) := by
+    rw [tensor_assoc' (idn 1) (idn 1) swap, tensor_id, tensor_assoc (idn 2) swap (idn 1)]
+  have h3 : (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ (idn 1 ⊠ swap)) ⊠ idn 1) : Hom R 1 5)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) := by
+    rw [e1, tensor_comp, Category.comp_id, Category.assoc, whiskerRight_comp, c_swap]
+  rw [hs]
+  simp only [← whiskerLeft_comp, ← whiskerRight_comp]
+  rw [reassoc_of% h3]
+
+/-- A copy beside a fork of the other copy, through `copyW`: `w`, then a copy
+of its first leg and three of its second, the first of the first moved after
+the second of the second, and `m` on the next two. -/
+theorem c_fork_eq :
+    (c ≫ (idn 1 ⊠ fork) : Hom R 1 4)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ (braid 1 3 ⊠ idn 1) ≫ (m ⊠ idn 3) := by
+  have e1 : (c ⊠ (c ≫ (c ⊠ idn 1)) : Hom R 2 5) = (c ⊠ c) ≫ (idn 3 ⊠ c) := by
+    rw [c_coassoc, id3', tensor_assoc (idn 2) (idn 1) c, tensor_comp, Category.comp_id]
+  have e4 : (((idn 1 ⊠ swap) ⊠ idn 1) ≫ (idn 3 ⊠ c) : Hom R 4 5)
+      = (idn 3 ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 2) := by
+    rw [left_right (idn 1 ⊠ swap) c, ← right_left (idn 1 ⊠ swap) c]
+  have e5 : (idn 2 ⊠ ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1)) : Hom R 4 5)
+      = (idn 3 ⊠ c) ≫ (idn 2 ⊠ (swap ⊠ idn 1)) := by
+    rw [← whiskerLeft_comp, tensor_assoc' (idn 2) (idn 1) c, tensor_id]
+  have e6 : ((m ⊠ idn 2) ≫ (idn 1 ⊠ ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1))) : Hom R 4 4)
+      = (idn 2 ⊠ ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1))) ≫ (m ⊠ idn 3) := by
+    rw [left_right m ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1)),
+      ← right_left m ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1))]
+  have hb3 : (braid 1 3 : Hom R 4 4)
+      = (swap ⊠ idn 2) ≫ (idn 1 ⊠ ((swap ⊠ idn 1) ≫ (idn 1 ⊠ swap))) := by
+    have h3 : (braid 1 3 : Hom R 4 4) = (swaps 1 ⊠ idn 2) ≫ (idn 1 ⊠ braid 1 2) := braid_succ 1 2
+    have h2 : (braid 1 2 : Hom R 3 3) = (swaps 1 ⊠ idn 1) ≫ (idn 1 ⊠ braid 1 1) := braid_succ 1 1
+    rw [h3, h2, braid_one, swaps_one]
+  have hπ : ((swap ⊠ idn 3) ≫ ((idn 1 ⊠ swap) ⊠ idn 2) ≫ (idn 2 ⊠ (swap ⊠ idn 1)) : Hom R 5 5)
+      = braid 1 3 ⊠ idn 1 := by
+    have a1 : ((swap ⊠ idn 2) ⊠ idn 1 : Hom R 5 5) = swap ⊠ idn 3 := by
+      rw [tensor_assoc swap (idn 2) (idn 1), tensor_id]
+    have a2 : ((idn 1 ⊠ (swap ⊠ idn 1)) ⊠ idn 1 : Hom R 5 5) = (idn 1 ⊠ swap) ⊠ idn 2 := by
+      rw [tensor_assoc' (idn 1) swap (idn 1), tensor_assoc (idn 1 ⊠ swap) (idn 1) (idn 1),
+        tensor_id]
+    have a3 : ((idn 1 ⊠ (idn 1 ⊠ swap)) ⊠ idn 1 : Hom R 5 5) = idn 2 ⊠ (swap ⊠ idn 1) := by
+      rw [tensor_assoc' (idn 1) (idn 1) swap, tensor_id, tensor_assoc (idn 2) swap (idn 1)]
+    rw [hb3, ← whiskerRight_comp, ← whiskerLeft_comp, ← whiskerRight_comp, a1, a2, a3]
+  have hsym : (w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) : Hom R 1 5)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ (swap ⊠ idn 3) := by
+    rw [tensor_comp, Category.comp_id, c_swap]
+  calc (c ≫ (idn 1 ⊠ fork) : Hom R 1 4)
+      = (c ≫ (idn 1 ⊠ w)) ≫ (idn 1 ⊠ ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1))) := by
+        unfold fork
+        rw [← whiskerLeft_comp, Category.assoc]
+    _ = w ≫ (c ⊠ c) ≫ ((idn 1 ⊠ swap) ⊠ idn 1) ≫ (idn 3 ⊠ c) ≫ (idn 2 ⊠ (swap ⊠ idn 1))
+          ≫ (m ⊠ idn 3) := by
+        rw [← copyW]
+        simp only [Category.assoc]
+        rw [e6, e5]
+        simp only [Category.assoc]
+    _ = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ swap) ⊠ idn 2) ≫ (idn 2 ⊠ (swap ⊠ idn 1))
+          ≫ (m ⊠ idn 3) := by
+        rw [reassoc_of% e4, e1]
+        simp only [Category.assoc]
+    _ = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ (braid 1 3 ⊠ idn 1) ≫ (m ⊠ idn 3) := by
+        rw [← hπ]
+        conv_lhs => rw [← Category.assoc, hsym]
+        simp only [Category.assoc]
+
+/-- A crossing between a copy of a wire and the copy that a fork of its other
+copy makes is a swap, with a curl on the control of the copy branch. -/
+theorem c_fork_cross :
+    (c ≫ (idn 1 ⊠ fork) ≫ (cross ⊠ idn 2) : Hom R 1 4)
+      = c ≫ (idn 1 ⊠ fork) ≫ (swap ⊠ idn 2) ≫ (idn 3 ⊠ curl) := by
+  have hY : ∀ Y : Hom R 3 2, ((braid 1 3 ⊠ idn 1) ≫ ((Y ⊠ idn 1) ⊠ idn 1) : Hom R 5 4)
+      = ((idn 1 ⊠ Y) ⊠ idn 1) ≫ (braid 1 2 ⊠ idn 1) := by
+    intro Y
+    rw [whiskerRight_comp, whiskerRight_comp, braid_natural_right 1 Y]
+  have hm : ∀ Q : Hom R 2 2, ((m ⊠ idn 3) ≫ (Q ⊠ idn 2) : Hom R 5 4)
+      = (((m ⊠ idn 1) ≫ Q) ⊠ idn 1) ⊠ idn 1 := by
+    intro Q
+    rw [tensor_assoc ((m ⊠ idn 1) ≫ Q) (idn 1) (idn 1), tensor_id, ← whiskerRight_comp,
+      tensor_assoc m (idn 1) (idn 2), tensor_id]
+  have hG : ∀ Q : Hom R 2 2, (c ≫ (idn 1 ⊠ fork) ≫ (Q ⊠ idn 2) : Hom R 1 4)
+      = w ≫ (c ⊠ (c ≫ (c ⊠ idn 1))) ≫ ((idn 1 ⊠ ((m ⊠ idn 1) ≫ Q)) ⊠ idn 1)
+        ≫ (braid 1 2 ⊠ idn 1) := by
+    intro Q
+    rw [← Category.assoc, c_fork_eq]
+    simp only [Category.assoc]
+    rw [hm Q, hY]
+  rw [hG cross, reassoc_of% (hG swap), reassoc_of% (w_c_c3_m_cross (R := R)),
+    reassoc_of% (w_c_c3_m_swap (R := R)), exchange (braid 1 2) curl]
+
 end Hom
 
 end DisCoLean.ZW
