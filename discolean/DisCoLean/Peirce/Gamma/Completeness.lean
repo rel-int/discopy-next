@@ -1,4 +1,6 @@
 import DisCoLean.Peirce.Gamma.Canonical
+import DisCoLean.Peirce.Gamma.Countable
+import DisCoLean.Peirce.Gamma.Restriction
 
 /-!
 # Completeness of gamma
@@ -16,6 +18,10 @@ there is no individual, on no variable at all, `Beta.Calculus.closed`, since
 the domain of a Kripke model may be empty. The theory is a world of the
 canonical model, where, by the truth lemma, `d` relates two tuples that `e`
 does not.
+
+For any signature, two diagrams are diagrams of their own boxes and
+relations, of which there are finitely many, `Restriction.lean`, and the
+diagrams of these are countable, `Countable.lean`.
 -/
 
 namespace DisCoLean.Peirce.Gamma
@@ -185,5 +191,29 @@ theorem complete_of_countable [Countable S.flat.Box] {n m} {d e : Diagram S n m}
     (h : d ⊨ e) : d ≲[Frame.K] e :=
   complete_of_canonical Frame.consistent_K (fun _ _ _ => Kripke.obeys_K _)
     ((valid_K d e).2 h)
+
+/-- **Completeness** of gamma: what holds at every world of every Kripke
+model, with a constant domain, is derivable from the laws of K. -/
+theorem complete {n m} {d e : Diagram S n m} (h : d ⊨ e) : d ≲[Frame.K] e := by
+  obtain ⟨d', hd⟩ := Diagram.exists_incl (P := fun R => R ∈ d.boxes ++ e.boxes)
+    (Q := fun r => r ∈ d.rels ++ e.rels) d (fun R hR => List.mem_append_left _ hR)
+    fun r hr => List.mem_append_left _ hr
+  obtain ⟨e', he⟩ := Diagram.exists_incl (P := fun R => R ∈ d.boxes ++ e.boxes)
+    (Q := fun r => r ∈ d.rels ++ e.rels) e (fun R hR => List.mem_append_right _ hR)
+    fun r hr => List.mem_append_right _ hr
+  have : Countable {R // R ∈ d.boxes ++ e.boxes} :=
+    (List.finite_toSet (d.boxes ++ e.boxes)).countable.to_subtype
+  have : Countable {r // r ∈ d.rels ++ e.rels} :=
+    (List.finite_toSet (d.rels ++ e.rels)).countable.to_subtype
+  have h' : d'.incl ⊨ e'.incl := by rw [hd, he]; exact h
+  have key := Derives.incl (F := Frame.K) (complete_of_countable (d := d') (e := e')
+    fun K w xs ys hx hy hd' => (K.eval_incl e' w xs ys).1
+      (h' K.extend w xs ys hx hy ((K.eval_incl d' w xs ys).2 hd')))
+  rwa [hd, he] at key
+
+/-- **Soundness and completeness** of gamma: the laws of K derive exactly what
+holds at every world of every Kripke model with a constant domain. -/
+theorem derives_iff_entails {n m} (d e : Diagram S n m) : (d ≲[Frame.K] e) ↔ d ⊨ e :=
+  ⟨fun h => (valid_K d e).1 (soundness h), complete⟩
 
 end DisCoLean.Peirce.Gamma
