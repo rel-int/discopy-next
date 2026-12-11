@@ -20,6 +20,7 @@ Summary
     BraidWord
     Braid
     Slide
+    Pull
     Unbraid
     Sum
     Functor
@@ -73,6 +74,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable, Sequence
+from functools import cached_property
 from typing import ClassVar
 
 from discopy import monoidal, messages, rewrite
@@ -969,6 +971,58 @@ class Slide[category](rewrite.Step):
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
         return step.whisker(left=outside[0], right=outside[1]).whisker(
             left=diagram[:start], right=diagram[start + len(step.dom):])
+
+
+class Pull(Slide):
+    """
+    A slide whose animation is a physical simulation, see
+    :func:`~discopy.drawing.optimiser.simulate`: the wire it slides
+    through stays fixed and the box is pulled along by a spring, its wires
+    springs too, so that it turns and its wires bend as they would, every
+    frame a drawing isotopic to the last.
+
+    Parameters:
+        box : The box that slides.
+        wire : The type of the one wire it slides through.
+        left : Whether the wire is on the left of the box, else right.
+        down : Whether the box slides down, else up.
+        braid : The braid, the :meth:`Diagram.braid` of the
+            box's diagram by default.
+
+    Example
+    -------
+    >>> from discopy.ribbon import Ty, Box
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> step = Pull(Box("f", X, Y), Z)
+    >>> print(step.dom, "|", step.cod)
+    Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
+    >>> assert step.dagger() == Pull(Box("f", X, Y), Z, left=False, down=False)
+    >>> start, end = step.frame(0), step.frame(1)  # doctest: +EXTRA
+    >>> box, = start.box_nodes
+    >>> print(start.positions[box].y > end.positions[box].y)
+    True
+    """
+    def __repr__(self):
+        return "braided.Pull" + super().__repr__().removeprefix(
+            "braided.Slide")
+
+    @cached_property
+    def simulation(self) -> Callable[[float], Drawing]:
+        """ The frame at each time, see
+        :func:`~discopy.drawing.optimiser.simulate`. """
+        # pylint: disable-next=import-outside-toplevel  # it needs osqp
+        from discopy.drawing.optimiser import simulate
+        return simulate(self)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The equilibrium of the springs a fraction ``t`` of the way, see
+        :attr:`simulation`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.simulation(t)
 
 
 class Unbraid[category](rewrite.Step):

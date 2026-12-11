@@ -796,7 +796,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain.
+        the drawing of the domain and the last ends at that of the codomain,
+        unless a layer is drawn as a picture, e.g. by
+        :class:`~discopy.braided.Pull`: there is no laxator between drawings
+        of two kinds, and the picture plays alone.
 
         Example
         -------
@@ -812,21 +815,22 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert Rewrite.id(m).moves() == []
         """
         result, last = [], self.dom.to_drawing()
+
+        def laxator(source, target):
+            if source != target and type(source) is type(target):
+                result.append(partial(source.interpolate, target))
         for layer in self.inside:
-            first = layer.frame(0)
-            if last != first:
-                result.append(partial(last.interpolate, first))
+            laxator(last, layer.frame(0))
             result.append(layer.frame)
             last = layer.frame(1)
-        if last != (cod := self.cod.to_drawing()):
-            result.append(partial(last.interpolate, cod))
+        laxator(last, self.cod.to_drawing())
         return result
 
     def frames(self, tween: int = 1) -> list[Drawing]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
-        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
-        domain.
+        ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
+        the drawing of the domain unless it is a picture.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -845,9 +849,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        return [self.dom.to_drawing()] + [
-            move(k / tween) for move in self.moves()
-            for k in range(1, tween + 1)]
+        moves = self.moves()
+        return [moves[0](0) if moves else self.dom.to_drawing()] + [
+            move(k / tween) for move in moves for k in range(1, tween + 1)]
 
     def to_gif(self, tween: int = 1, **params):
         """
@@ -902,7 +906,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
-        waits a second on the codomain. Each of the :meth:`moves` plays for
+        waits a second on the codomain, in one play so that the video has
+        no seam where the wait begins. Each of the :meth:`moves` plays for
         ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
@@ -955,7 +960,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         import os
         from tempfile import TemporaryDirectory
         from manim import (
-            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
+            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc, Wait)
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
@@ -980,8 +985,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             animation = succession
 
             def construct(self):
-                self.play(self.animation)
-                self.wait()
+                self.play(Succession(self.animation, Wait()))
 
         if path is None:
             return RewriteScene()

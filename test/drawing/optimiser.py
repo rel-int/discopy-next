@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 
-from discopy import monoidal, pivotal, symmetric
+from discopy import monoidal, pivotal, ribbon, symmetric
+from discopy.braided import Pull
 from discopy.monoidal import Ty, Box
 from discopy.drawing.optimiser import (
     OpenQP, PlanarMap, to_drawing, to_pivotal_drawing)
@@ -199,3 +200,24 @@ def test_what_it_does_not_draw():
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
             pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))
+
+
+@pytest.mark.parametrize("left, down", [
+    (True, True), (True, False), (False, True), (False, False)])
+def test_a_pulled_box_goes_through_a_fixed_wire(left, down):
+    A, B, C = map(ribbon.Ty, "ABC")
+    step = Pull(ribbon.Box("f", A, B), C, left=left, down=down)
+    simulation = step.simulation
+    assert all(simulation.planar.is_valid(simulation.state(t))
+               for t in np.linspace(0, 1, 41))
+    frames = [step.frame(t) for t in (0, .5, 1)]
+    fixed = [frame.under if frame.boxes else frame for frame in frames]
+    assert all(f.positions == fixed[0].positions for f in fixed)
+    strands = [frame if frame.boxes else frame.under for frame in frames]
+    centres = [s.positions[s.box_nodes[0]] for s in strands]
+    middle = fixed[0].width / 2
+    assert (centres[0].x > middle) == left
+    assert (centres[2].x > middle) != left
+    assert (centres[0].y > centres[2].y) == down
+    assert bool(frames[1].boxes) == (left == down)
+    assert len(step.moves()) == 1
