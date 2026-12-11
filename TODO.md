@@ -13,5 +13,5 @@
 - [x] traced.wait: keep or drop
 - [x] reject a nonzero time_step in traced boxes
 - [x] drop the dual levels from traced.closed's docstring
-- [ ] say which feedback levels traced has
+- [x] say which feedback levels traced has
 - [ ] check the Exp itself in the Exp examples
