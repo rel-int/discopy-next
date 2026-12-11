@@ -581,4 +581,201 @@ theorem exists_theory [Countable S.Box] [Countable V] (F : Family C V) :
 
 end Family
 
+/-! ## The theorems of a calculus
+
+Where to start a saturation from: what a calculus proves of numbers, with as
+many fresh numbers as a witness needs, `Calculus.free`, and, on no variable
+at all, what follows from a closed predicate that says there is no
+individual, `Calculus.closed`. -/
+
+/-- A predicate, with one that it and another exclude, excludes the other. -/
+theorem conj_neg_le {n} (a b : Diagram S n 0) : conj a (conj a b).neg ≲ b.neg :=
+  complete _ _ fun M xs ys hx hy => by
+    simp only [Model.eval_neg, Model.eval_conj _ _ xs ys hx hy]; tauto
+
+/-- There is an individual where there is a wire. -/
+theorem le_fst_op_of_pos {n} (i : Fin n) :
+    (discards .white n : Diagram S n 0) ≲ (fst n 1).op ⨾ discards .white (n + 1) :=
+  (IsMap.ren fun _ : Fin 1 => i).comp_discards.2.trans
+    ((exists_graph_eqv_dom (Diagram.ren fun _ : Fin 1 => i)).2.trans
+      (.comp_right .white _ (le_discards _)))
+
+/-- The renaming of no variable to no variable is the identity. -/
+theorem ren_elim0_comp (g : Diagram S 0 0) :
+    Diagram.ren (fun i : Fin 0 => (i.elim0 : Fin 0)) ⨾ g ≋ g := by
+  rw [show (fun i : Fin 0 => (i.elim0 : Fin 0)) = id from funext fun i => i.elim0]
+  exact ⟨(Derives.comp_left .white (ren_id 0).1 _).trans (.equation (.id_left g)),
+    (Derives.equation_symm (.id_left g)).trans (.comp_left .white (ren_id 0).2 _)⟩
+
+/-- Hiding no wire. -/
+theorem fst_op_zero_comp_le (p : Diagram S (0 + 0) 0) : (fst 0 0).op ⨾ p ≲ p :=
+  complete _ _ fun M xs ys hx _ h => by
+    obtain ⟨zs, hz, -, h⟩ := h
+    rw [List.length_eq_zero_iff.1 hx]
+    rwa [List.length_eq_zero_iff.1 hz] at h
+
+/-- A witness is an individual. -/
+theorem fst_op_succ_comp_le (j : ℕ) (p : Diagram S (0 + (j + 1)) 0) :
+    (fst 0 (j + 1)).op ⨾ p ≲ (fst 0 1).op ⨾ discards .white (0 + 1) :=
+  complete _ _ fun M xs ys hx hy h => by
+    obtain ⟨zs, hz, -, -⟩ := h
+    obtain rfl := List.length_eq_zero_iff.1 hx
+    obtain rfl := List.length_eq_zero_iff.1 hy
+    refine ⟨zs.take 1, by simp; omega, ?_, ?_⟩
+    · rw [Model.eval_op]
+      simp [fst, Model.eval, Model.eval_ids, (Model.isFun_discards _).2]
+      omega
+    · simp [(Model.isFun_discards _).2]
+      omega
+
+/-- A bound on a tuple of numbers. -/
+theorem exists_lt {n} (x : Fin n → ℕ) : ∃ N, ∀ i, x i < N :=
+  ⟨Finset.univ.sup x + 1, fun i => Nat.lt_succ_of_le (Finset.le_sup (Finset.mem_univ i))⟩
+
+/-- A tuple of numbers below a bound. -/
+def below {n N} (x : Fin n → ℕ) (hx : ∀ i, x i < N) : Fin n → Fin N := fun i => ⟨x i, hx i⟩
+
+/-- The `j` numbers from `M` on, moved after the `N` first. -/
+def shift (M N j : ℕ) (i : Fin N) : Fin (N + j) :=
+  if h : M ≤ i.1 ∧ i.1 < M + j then Fin.natAdd N ⟨i.1 - M, by omega⟩ else Fin.castAdd j i
+
+theorem shift_append {n j M N} (x : Fin n → ℕ) (hM : ∀ i, x i < M)
+    (hxz : ∀ i, Fin.append x (fun i : Fin j => M + i.1) i < N) (hx : ∀ i, x i < N) :
+    shift M N j ∘ below (Fin.append x fun i : Fin j => M + i.1) hxz
+      = Fin.append (Fin.castAdd j ∘ below x hx) (Fin.natAdd N) := by
+  funext i
+  refine Fin.addCases (fun i => ?_) (fun i => ?_) i
+  · have e : Fin.append x (fun i : Fin j => M + i.1) (Fin.castAdd j i) = x i :=
+      Fin.append_left _ _ i
+    have := hM i
+    apply Fin.ext
+    simp only [Function.comp, below, shift, e, Fin.append_left]
+    split_ifs with h
+    · omega
+    · rfl
+  · have e : Fin.append x (fun i : Fin j => M + i.1) (Fin.natAdd n i) = M + i.1 :=
+      Fin.append_right _ _ i
+    have := i.2
+    apply Fin.ext
+    simp only [Function.comp, below, shift, e, Fin.append_right]
+    split_ifs with h
+    · simp
+    · omega
+
+namespace Calculus
+
+variable (C : Calculus S)
+
+/-- What holds of everything holds of every renaming. -/
+theorem lift {N N'} (g : Fin N → Fin N') {P : Diagram S N 0}
+    (h : C.le (discards .white N) P) : C.le (discards .white N') (Diagram.ren g ⨾ P) :=
+  C.trans (C.of_derives (IsMap.ren g).comp_discards.2) (C.comp _ h)
+
+theorem top_conj {n} {a b : Diagram S n 0} (ha : C.le (discards .white n) a)
+    (hb : C.le (discards .white n) b) : C.le (discards .white n) (Diagram.conj a b) :=
+  C.trans (C.of_derives (le_conj (.refl _) (.refl _)))
+    (C.trans (C.conj _ hb) (C.conj_left b ha))
+
+/-- Generalisation: what fails of everything, with `j` more wires, has no
+witness. -/
+theorem forall_intro {N j} {q : Diagram S (N + j) 0}
+    (h : C.le (discards .white (N + j)) q.neg) :
+    C.le (discards .white N) ((fst N j).op ⨾ q).neg := by
+  have h1 : C.le q (discards .white (N + j)).neg := by
+    have := C.neg h
+    rwa [Diagram.neg_neg] at this
+  have h2 := C.neg (C.trans (C.comp (fst N j).op h1) (C.of_derives (fst_op_comp_false N j)))
+  rwa [Diagram.neg_neg] at h2
+
+/-- Two predicates that nothing satisfies together exclude each other. -/
+theorem le_neg_of_top_le {n} {a b : Diagram S n 0}
+    (h : C.le (discards .white n) (Diagram.conj a b).neg) : C.le a b.neg :=
+  C.trans (C.of_derives (le_conj (.refl a) (le_discards a)))
+    (C.trans (C.conj a h) (C.of_derives (conj_neg_le a b)))
+
+/-- The calculus proves a predicate of a tuple of numbers: of them among all
+the numbers below a bound. -/
+def Proves {n} (x : Fin n → ℕ) (q : Diagram S n 0) : Prop :=
+  ∃ N, ∃ hx : ∀ i, x i < N, C.le (discards .white N) (Diagram.ren (below x hx) ⨾ q)
+
+variable {C}
+
+/-- What is proved below a bound is proved below every greater one. -/
+theorem Proves.of_le {n} {x : Fin n → ℕ} {q : Diagram S n 0} (h : C.Proves x q) :
+    ∃ N₀, ∀ N, N₀ ≤ N → ∃ hx : ∀ i, x i < N,
+      C.le (discards .white N) (Diagram.ren (below x hx) ⨾ q) := by
+  obtain ⟨N₀, hx, h⟩ := h
+  exact ⟨N₀, fun N hN => ⟨fun i => lt_of_lt_of_le (hx i) hN,
+    C.trans (C.lift (Fin.castLE hN) h) (C.of_derives (ren_ren _ _ q).1)⟩⟩
+
+variable (C)
+
+/-- The family of what a calculus proves of numbers, if it does not prove
+that nothing holds. -/
+def free (hC : ∀ N, ¬ C.le (discards .white N) (discards .white N).neg) : Family C ℕ where
+  mem x q := C.Proves x q
+  mono := fun ⟨N, hx, h⟩ hpq => ⟨N, hx, C.trans h (C.comp _ hpq)⟩
+  conj {n x p q} hp hq := by
+    obtain ⟨N₁, k₁⟩ := hp.of_le
+    obtain ⟨N₂, k₂⟩ := hq.of_le
+    obtain ⟨hx, h₁⟩ := k₁ (max N₁ N₂) (le_max_left _ _)
+    obtain ⟨_, h₂⟩ := k₂ (max N₁ N₂) (le_max_right _ _)
+    exact ⟨_, hx, C.trans (C.top_conj h₁ h₂) (C.of_derives ((IsMap.ren _).comp_conj p q).2)⟩
+  top x := by
+    obtain ⟨N, hx⟩ := exists_lt x
+    exact ⟨N, hx, C.of_derives (IsMap.ren _).comp_discards.2⟩
+  ren f x p := by
+    constructor
+    · rintro ⟨N, hx, h⟩
+      exact ⟨N, fun i => hx (f i), C.trans h (C.of_derives (ren_ren _ f p).1)⟩
+    · intro h
+      obtain ⟨N₀, k⟩ := h.of_le
+      obtain ⟨M, hM⟩ := exists_lt x
+      obtain ⟨_, h'⟩ := k (max N₀ M) (le_max_left _ _)
+      have hx : ∀ i, x i < max N₀ M := fun i => lt_of_lt_of_le (hM i) (le_max_right _ _)
+      exact ⟨max N₀ M, hx, C.trans h' (C.of_derives (ren_ren (below x hx) f p).2)⟩
+  proper := fun ⟨N, _, h⟩ => hC N (C.trans h (C.of_derives (IsMap.ren _).comp_false.1))
+  ex {n j} x p h := by
+    by_contra hc
+    obtain ⟨M, hM⟩ := exists_lt x
+    obtain ⟨N, hxz, hN⟩ : C.Proves (Fin.append x fun i : Fin j => M + i.1) p.neg :=
+      not_not.1 fun hn => hc ⟨_, hn⟩
+    have hx : ∀ i, x i < N := fun i => by
+      have := hxz (Fin.castAdd j i)
+      rwa [Fin.append_left] at this
+    have h1 := C.trans (C.lift (shift M N j) hN) (C.of_derives (ren_ren _ _ p.neg).1)
+    rw [shift_append x hM hxz hx] at h1
+    have h2 := C.forall_intro (C.trans h1 (C.of_derives ((IsMap.ren _).comp_neg p).2))
+    exact h ⟨N, hx, C.trans h2 (C.of_derives
+      ((fst_op_comp_ren (below x hx) p).neg.1.trans ((IsMap.ren _).comp_neg _).1))⟩
+
+/-- The family, on no variable, of what follows from a closed predicate that
+is not false and says that there is no individual. -/
+def closed (g : Diagram S 0 0) (hg : ¬ C.le g (discards .white 0).neg)
+    (he : C.le g ((fst 0 1).op ⨾ discards .white (0 + 1)).neg) : Family C Empty where
+  mem {n} _ q := C.le (Diagram.ren (fun i : Fin 0 => i.elim0) ⨾ g) q
+  mono h hpq := C.trans h hpq
+  conj hp hq := C.trans (C.of_derives (le_conj (.refl _) (.refl _)))
+    (C.trans (C.conj _ hq) (C.conj_left _ hp))
+  top _ := C.of_derives (le_discards _)
+  ren {N n} f x p := by
+    obtain rfl : N = 0 := Nat.eq_zero_of_not_pos fun h => (x ⟨0, h⟩).elim
+    obtain rfl : n = 0 := Nat.eq_zero_of_not_pos fun h => (f ⟨0, h⟩).elim0
+    obtain rfl : f = id := funext fun i => i.elim0
+    exact ⟨fun h => C.trans h (C.of_derives
+        ((Derives.comp_left .white (ren_id 0).1 _).trans (.equation (.id_left p)))),
+      fun h => C.trans h (C.of_derives
+        ((Derives.equation_symm (.id_left p)).trans (.comp_left .white (ren_id 0).2 _)))⟩
+  proper h := hg (C.trans (C.of_derives (ren_elim0_comp g).2) h)
+  ex {n j} x p h := by
+    obtain rfl : n = 0 := Nat.eq_zero_of_not_pos fun h => (x ⟨0, h⟩).elim
+    cases j with
+    | zero =>
+      exact ⟨Fin.elim0, fun h' => h (C.trans h' (C.of_derives (fst_op_zero_comp_le p).negate))⟩
+    | succ j =>
+      exact (h (C.trans (C.of_derives (ren_elim0_comp g).1) (C.trans he
+        (C.of_derives (fst_op_succ_comp_le j p).negate)))).elim
+
+end Calculus
+
 end DisCoLean.Peirce.Beta
