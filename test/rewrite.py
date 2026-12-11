@@ -236,9 +236,14 @@ def test_to_manim_substitutes_a_step_with_no_move():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     both = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     runs = both.to_manim().animation.animations
+    move = layer.to_manim(draw, stretch, **params)
     with manim.tempconfig({"background_color": manim.WHITE}):
-        outline = move(.5)[-1]
+        *_, morph, outline = move(.5)
     assert outline.get_stroke_color().to_hex() == "#000000"
+    assert "#FFFFFF" not in {
+        part.get_stroke_color().to_hex()
+        for part in morph.family_members_with_points()
+        if part.get_stroke_width()}
     assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
     assert len(both.to_manim(easing="steady").animation.animations) == 3
 

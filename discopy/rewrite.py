@@ -403,14 +403,16 @@ class Layer[category](cat.Box, TestableGeneric):
                 node.x.inside[0].skip_label = True
             return unlabelled.to_manim(**dict(
                 params, xlim=(0, size[0]), ylim=(0, size[1]), figsize=size))
-        holes = []
-        for j, box in enumerate(ends[0].boxes):
-            if hasattr(box, "blanked"):
-                source, target = box.blanked, ends[1].boxes[j].blanked
-                mobjects = hole(source), hole(target)
-                mobjects[0].align_data(mobjects[1])
-                holes.append((j, (source, target), mobjects, 8 * max(
-                    d.width + d.height for d in (source, target))))
+        holes = []  # drawn at the first frame, under its background
+
+        def draw_holes():
+            for j, box in enumerate(ends[0].boxes):
+                if hasattr(box, "blanked"):
+                    source, target = box.blanked, ends[1].boxes[j].blanked
+                    mobjects = hole(source), hole(target)
+                    mobjects[0].align_data(mobjects[1])
+                    holes.append((j, (source, target), mobjects, 8 * max(
+                        d.width + d.height for d in (source, target))))
 
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
@@ -438,6 +440,8 @@ class Layer[category](cat.Box, TestableGeneric):
                 return Rectangle(width=abs(high[0] - low[0]),
                                  height=abs(high[1] - low[1])).move_to(
                                      (low + high) / 2)
+            if not holes:
+                draw_holes()
             for j, ends_of_hole, mobjects, dashes in holes:
                 centre = drawing.positions[drawing.box_nodes[j]]
                 fitted = [mobject.copy().stretch_to_fit_width(box.width)
