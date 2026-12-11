@@ -291,6 +291,8 @@ class Diagram(beta.Diagram):
         Spider(1, 2, W) @ x >> W @ R >> R
         >>> print(Diagram.to_beta(beta.Box("p", beta.Ty(), beta.Ty())))
         p
+        >>> print(Diagram.to_beta(~alpha.Box("p")))
+        ~p
         """
         D, colour = beta.Diagram, self.colour
         world = beta.Ty(beta.Wire(WORLD, dom=colour))
@@ -348,9 +350,10 @@ def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
-    if box.is_dagger or box.z:
-        base = box.rotate(left=box.z > 0) if box.z else box.dagger()
-        step, typ = -1 if box.z else 1, cast(base.dom)
+    z = getattr(box, "z", 0)
+    if box.is_dagger or z:
+        base = box.rotate(left=z > 0) if z else box.dagger()
+        step, typ = -1 if z else 1, cast(base.dom)
         return world @ D.permutation(list(range(len(dom)))[::step], dom)\
             >> world @ translate(base, world)[::-1]\
             >> D.spiders(2, 0, world) @ typ\
