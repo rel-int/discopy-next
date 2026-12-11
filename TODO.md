@@ -15,4 +15,4 @@
 - [x] `discopy/peirce/temporal.py`: `Diagram` whose `to_beta` threads the time wire `T`, and `Next`, a bubble of no agent read through the successor box `Next: T -> T`
 - [x] `Model`: lasso models, a prefix and a cycle of time points, the successor and the reachability order computed from them, each atom a relation at each time point, with a strategy
 - [x] Laws on `Model`: `Next` commutes with negation, distributes over `&` and over `|`, property-tested
-- [ ] Tests in `test/peirce/temporal.py` against the semantics of an ultimately periodic word, the API page, a changelog fragment
+- [WIP] @T-aa2e1bc2-2026-12-11 23:21 Tests in `test/peirce/temporal.py` against the semantics of an ultimately periodic word, the API page, a changelog fragment
