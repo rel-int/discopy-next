@@ -144,6 +144,7 @@ from __future__ import annotations
 
 from typing import Self
 
+from discopy import monoidal
 from discopy.peirce import alpha, beta
 # pylint: disable-next=unused-import  # the region a string names
 from discopy.peirce.alpha import white  # noqa: F401
@@ -193,7 +194,7 @@ class Diagram(beta.Diagram):
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
 
-    def to_beta(self) -> beta.Diagram:
+    def to_beta(self: alpha.Diagram) -> beta.Diagram:
         """
         The standard translation of a diagram into beta, from the wire ``W``
         of the worlds and its domain to its codomain: each box ``R`` from
@@ -249,7 +250,7 @@ def cast(typ: beta.Ty) -> beta.Ty:
     return beta.Ty(*typ.inside) if typ.inside else beta.Ty(dom=typ.dom)
 
 
-def translate(box: beta.Diagram, world: beta.Ty) -> beta.Diagram:
+def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
     """
     The beta diagram of a box from the wire of the worlds ``world`` and its
     domain to its codomain, see :meth:`Diagram.to_beta`.
@@ -343,7 +344,7 @@ got black inside white.
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("name", "*", "args", "method")))
 
-    def __init__(self, arg: Diagram, dom=None, cod=None, agent=None,
+    def __init__(self, arg: alpha.Diagram, dom=None, cod=None, agent=None,
                  **params):
         if params.pop("method", "bubble") != "bubble":
             raise ValueError("A modality is a bubble, its method 'bubble'.")
@@ -368,7 +369,7 @@ got black inside white.
         params.setdefault("drawing_name", self.mode)
         super().__init__(self.mode, dom, cod, args=(arg, ), **params)
 
-    def default_agent(self, arg: Diagram) -> Ty:
+    def default_agent(self, arg: alpha.Diagram) -> Ty:
         """
         The agent wire of a modality around ``arg`` by default: :data:`A` in
         the region of ``arg``, or none.
