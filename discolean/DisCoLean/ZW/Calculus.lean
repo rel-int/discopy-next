@@ -237,6 +237,27 @@ theorem state_swap2 (s : Diagram R 0 2) :
     _ ≈ (s ⨾ id 2) ⊗ (id 2 ⨾ swap) := by zw_cong <;> [exact (compId _).symm; exact (idComp _).symm]
     _ ≈ (s ⊗ id 2) ⨾ (id 2 ⊗ swap) := (interchange _ _ _ _).symm
 
+/-- The symmetry of two wires and one is a braid of two swaps. -/
+theorem swaps_two : (swaps 2 : Diagram R 3 3) ≈ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1) := by
+  show ((id 1 ⊗ swap) ⨾ (swaps 1 ⊗ id 1) : Diagram R 3 3) ≈ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1)
+  exact compLeft _ (whiskerRight swaps_one _)
+
+/-- The Yang-Baxter equation for the swap, derived from the naturality of the
+symmetry applied to the swap itself (it is not an axiom). -/
+theorem yang_baxter :
+    ((swap ⊗ id 1) ⨾ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1) : Diagram R 3 3)
+    ≈ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1) ⨾ (id 1 ⊗ swap) :=
+  calc ((swap ⊗ id 1) ⨾ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1) : Diagram R 3 3)
+      ≈ (swap ⊗ id 1) ⨾ ((id 1 ⊗ swap) ⨾ (swap ⊗ id 1)) := compAssoc _ _ _
+    _ ≈ (swap ⊗ id 1) ⨾ swaps 2 := compLeft _ swaps_two.symm
+    _ ≈ swaps 2 ⨾ (id 1 ⊗ swap) := .rule (.swap_natural swap)
+    _ ≈ (id 1 ⊗ swap) ⨾ (swap ⊗ id 1) ⨾ (id 1 ⊗ swap) := compRight swaps_two _
+
+/-- Naturality of the symmetry for the cap: moving the cap past a wire is the
+symmetry of two wires and one. -/
+theorem cap_nat : (cap ⊗ id 1 : Diagram R 3 1) ≈ swaps 2 ⨾ (id 1 ⊗ cap) :=
+  (compId _).symm.trans (.rule (.swap_natural cap))
+
 end Diagram
 
 end DisCoLean.ZW
