@@ -401,6 +401,13 @@ theorem statement_truth (T : Henkin S) {n m : ℕ} (c : Diagram S n m) (x : Fin 
     (y : Fin m → T.V) : T.model.eval c (T.cls x) (T.cls y) ↔ T.Holds c x y :=
   T.eval_iff c x y
 
+/-- The diagrams of a countable signature are countable: a diagram is its
+shape, the tree of its constructors. -/
+theorem statement_countable [Countable S.Box] {n m n' m' : ℕ} (d : Diagram S n m)
+    (d' : Diagram S n' m') :
+    Countable (Diagram S n m) ∧ (d.shape = d'.shape → n = n' ∧ m = m' ∧ HEq d d') :=
+  ⟨inferInstance, d.shape_inj d'⟩
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
