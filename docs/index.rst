@@ -59,6 +59,14 @@ DisCoPy documentation
     notebooks/photonic/distributed-422-code
 
 .. toctree::
+    :caption: The power of feedback in photonics
+    :hidden:
+
+    notebooks/photonic/feedback-power/convergence
+    notebooks/photonic/feedback-power/memory
+    notebooks/photonic/feedback-power/lattice-percolation
+
+.. toctree::
     :caption: Linguistics notebooks
     :hidden:
 

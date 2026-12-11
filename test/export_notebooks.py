@@ -100,6 +100,12 @@ def test_every_name_must_match_a_notebook(monkeypatch, capsys):
     assert "fixpoint" in capsys.readouterr().err
 
 
+def test_a_subdirectory_readme_is_not_a_notebook():
+    names = list(map(export_notebooks.name_of, export_notebooks.notebooks()))
+    assert "photonic/feedback-power/memory" in names
+    assert "photonic/feedback-power/README" not in names
+
+
 @pytest.mark.parametrize("names, runs", [
     ([], False), (["readme_example"], True)])
 def test_an_unexecuted_notebook_runs_only_when_named(
