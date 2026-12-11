@@ -320,6 +320,51 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             colour_map=lambda _: None)
         return functor(self)
 
+    def simplify(self) -> Diagram:
+        """
+        The diagram with the spiders of every region fused, its lines of
+        identity each one spider, the inside of each cut simplified first:
+        each region goes back and forth to its frobenius hypergraph, its
+        boxes and cuts carried as they are, then takes its colour back. A
+        line of identity with two ends is a cap or a cup.
+
+        >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
+        >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
+        >>> print((~~line).simplify())
+        ~(~(Cap(E, E) >> R))
+        >>> assert (~~line).simplify().up_to() == (~~line).up_to()
+        """
+        colour = self.colour
+
+        def ob_map(typ):
+            return frobenius.Ty(*(
+                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+
+        def opaque(box):
+            return frobenius.Box(
+                box.name, uncolour(box.dom), uncolour(box.cod), data=box)
+
+        def image(box):
+            if isinstance(box, Cut):
+                return opaque(box.rebuild(arg=box.arg.simplify()))
+            return uncolour(box)
+        uncolour = frobenius.Functor(
+            ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
+            colour_map=lambda _: None)
+        recolour = frobenius.Functor(
+            lambda typ: self.ob(*(
+                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                dom=colour),
+            lambda box: box.data, dom=frobenius.Diagram, cod=self.ar,
+            colour_map=lambda _: colour)
+        region = frobenius.Diagram.id(uncolour(self.dom))
+        for layer in self.inside:
+            for box, offset in layer.boxes_and_offsets:
+                cod = region.cod
+                region >>= cod[:offset] @ image(box)\
+                    @ cod[offset + len(box.dom):]
+        return recolour(region.simplify())
+
     @classmethod
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
         """
