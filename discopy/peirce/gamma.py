@@ -356,11 +356,11 @@ def translate(box: monoidal.Box, world: beta.Ty) -> beta.Diagram:
             >> D.spiders(2, 0, world) @ typ\
             >> D.permutation(list(range(len(typ)))[::step], typ)
     if isinstance(box, Told):
-        speaker, hearer = cast(box.agent[:1]), cast(box.agent[1:])
-        arg_dom, arg_cod = cast(box.arg.dom), cast(box.arg.cod)
-        truthful = beta.Box("T", world @ speaker, beta.Ty(dom=world.dom))\
-            @ D.spiders(1, 0, hearer) @ D.blank(arg_dom, arg_cod)
-        said = world @ D.spiders(1, 0, speaker @ hearer) @ arg_dom\
+        truthful = beta.Box(
+            "T", world @ cast(box.agent[:1]), beta.Ty(dom=world.dom))\
+            @ D.spiders(1, 0, cast(box.agent[1:]))\
+            @ D.blank(cast(box.arg.dom), cast(box.arg.cod))
+        said = world @ D.spiders(1, 0, cast(box.agent)) @ cast(box.arg.dom)\
             >> Diagram.to_beta(box.arg)
         return (truthful & said) | (~truthful & ~said)
     if isinstance(box, Modality):
