@@ -787,9 +787,11 @@ class Retract(Ty):
     @classmethod
     def strategy(cls):
         """
-        Generate tensors of at most two retracts of one object each, from
-        ``object``, ``bool``, ``str`` and the functions of an object, by
-        one :meth:`product` or :meth:`exponential` at most.
+        Generate the unit or a retract of one object, from ``object``,
+        ``bool``, ``str`` and the functions of an object, by one
+        :meth:`product` or :meth:`exponential` at most: a law tensors up to
+        three, and their equality is checked on every tuple of sampled
+        values.
         """
         from hypothesis import strategies as st
 
@@ -798,7 +800,7 @@ class Retract(Ty):
         trees = st.one_of(leaves, st.tuples(leaves, leaves).flatmap(
             lambda pair: st.sampled_from(
                 (pair[0].product(pair[1]), pair[0].exponential(pair[1])))))
-        return st.lists(trees, max_size=2).map(
+        return st.lists(trees, max_size=1).map(
             lambda xs: cls().tensor(*xs))
 
 
