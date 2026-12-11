@@ -6,7 +6,7 @@
 > Keep tests passing. Do the work yourself, don't create other threads. Reply to thread T-01a261ce-491e-7266-a470-57f098a72037 after each step or when blocked.
 
 - [x] 4(a): one shared stateful base (photonic/stateful.py) for core.diagram and channel: Diagram methods, Feedback, Feedforward, Functor, Hypergraph; no attribute copying
-- [ ] 4(i): type the feedback memory M.delay() (arg: dom @ mem.d -> cod @ mem), retype call sites, docs and notebooks
+- [x] 4(i): type the feedback memory M.delay() (arg: dom @ mem.d -> cod @ mem), retype call sites, docs and notebooks, filed as #803
 - [ ] 4(i): remove the failing declarations of waiting, feedback_right, joining, vanishing, delay_feedback on both diagrams; check their cells pass
 - [x] 7(a): fixpoint module for fix, power_fix, eigen_fix, check_fixpoint, certificate_obstruction, unroll_certificate; one trace-normalisation function
 - [x] 7(a): converters next to their targets, sampling delegates; channel.Diagram methods as one-line delegates
