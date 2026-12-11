@@ -10,4 +10,4 @@
 
 - [x] the copy of `b + N` wires with the first `b` of the first copy is `copies b ⊗ ids N` up to associativity, `copies_fst_ids`, and a relation beside the wires kept goes through it, `copies_fst_ids_comp`
 - [x] `guard_tensor_fst` and the graph of a relation: a map is in a relation under their equality, `guard_pair_cups_comp_le`; a relation below a map is the map guarded, a coreflexive is the guard of its domain
-- [ ] changelog fragment, `discolean/README.md` row, Statements restatement
+- [WIP] @T-19385355-2026-12-11 11:38 changelog fragment, `discolean/README.md` row, Statements restatement
