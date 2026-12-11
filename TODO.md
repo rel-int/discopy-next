@@ -13,6 +13,6 @@
 > This branch is slice 1 of 5: **Next and the time wire.** `Next`, lasso models, `to_beta`. Law: `Next` commutes with negation and distributes over `&` and `|`.
 
 - [WIP] @T-aa2e1bc2-2026-12-11 22:58 `discopy/peirce/temporal.py`: `Diagram` whose `to_beta` threads the time wire `T`, and `Next`, a bubble of no agent read through the successor box `Next: T -> T`
-- [ ] `Model`: lasso models, a prefix and a cycle of time points, the successor and the reachability order computed from them, each atom a relation at each time point, with a strategy
+- [WIP] @T-aa2e1bc2-2026-12-11 22:58 `Model`: lasso models, a prefix and a cycle of time points, the successor and the reachability order computed from them, each atom a relation at each time point, with a strategy
 - [ ] Laws on `Model`: `Next` commutes with negation, distributes over `&` and over `|`, property-tested
 - [ ] Tests in `test/peirce/temporal.py` against the semantics of an ultimately periodic word, the API page, a changelog fragment
