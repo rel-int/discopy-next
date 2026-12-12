@@ -937,6 +937,11 @@ for law in ("denial_identity", "denial_composition"):
         "from the time point T too"))
 
 
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
+
+
 def closure(relation: list[list[bool]]) -> numpy.ndarray:
     """
     The reflexive-transitive closure of a relation from ``T`` to ``T``, the
@@ -1059,9 +1064,5 @@ class Branching(Model):
         return Equation(model(~Until(a, b)), model(
             WeakUntil(~b, ~a & ~b, step=SomeNext)))
 
-
-globals().update({
-    name: getattr(Assertion, name) for name in factories(Assertion)
-    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 export(__name__)
