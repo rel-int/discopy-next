@@ -806,6 +806,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.{Copying,Discarding}":
     'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
     'P.Ty("y")), is_dagger=True)',
+    "copydiscard.{Copying,Discarding}": 'c((K := sys.modules['
+    '"discopy.copydiscard"]).Box("f", K.Ty("x"), K.Ty("y"), data=v), '
+    'is_dagger=True)',
     "peirce.beta.{Iterating,Projecting}":
     'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
