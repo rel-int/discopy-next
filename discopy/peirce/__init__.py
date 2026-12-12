@@ -32,6 +32,6 @@ X.exists(lambda x0: P(x0) & ~Q(x0))
     :align: center
 """
 
-from discopy.peirce import alpha, beta, gamma
+from discopy.peirce import alpha, beta, gamma, temporal
 
-__all__ = ["alpha", "beta", "gamma"]
+__all__ = ["alpha", "beta", "gamma", "temporal"]
