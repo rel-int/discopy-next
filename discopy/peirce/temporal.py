@@ -700,13 +700,17 @@ class Model(beta.Model):
         [1, 1, 1]
         >>> M.fixed_point(Greatest(p & Next(Z))).astype(int).tolist()
         [0, 0, 0]
+        >>> q = Box("q", Ty(), Ty())
+        >>> M = Model(ob={"T": 2}, ar={"Next": lasso(0, 2)}, seed=0)
+        >>> assert M(Least(q | Next(Z))).array.shape == (2, )
         """
         body = loop.arg if loop.colour == white else loop.arg.negative()
         shape = [self.dim(TIME)] + [self.dim(name) for name in gamma.names(
             loop.dom) + gamma.names(loop.cod)]
         relation = numpy.full(shape, isinstance(loop, Greatest))
         while True:
-            model = type(self)(self.ob, self.ar | {loop.variable: relation})
+            model = type(self)(
+                self.ob, self.ar | {loop.variable: relation}, seed=self.seed)
             update = model(body).array.reshape(shape)
             if (update == relation).all():
                 return relation
