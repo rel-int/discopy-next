@@ -5,7 +5,7 @@ Ribbons as strips in space: surfaces of constant width, each a centre line
 in three dimensions with a unit director across it, relaxed by physical
 simulation and seen from above, see :func:`simulate`.
 
-A dual rail drawing, see :meth:`discopy.balanced.Diagram.to_braided`, is
+A dual rail drawing, see :meth:`~discopy.balanced.Diagram.to_braided`, is
 read as one strip by :func:`centreline`: its wires, braids, folds, twists
 and boxes are pieces of one ribbon, lying flat in the page but where it
 crosses itself or turns over. The frames of a rewrite step between two such
@@ -1145,12 +1145,12 @@ def flip(t: float, loop: list[int], centre: np.ndarray, pivot: np.ndarray,
     Example
     -------
     >>> centre = np.array([[-1., 0, 0], [1., 0, 0]])
-    >>> [p.round(6) + 0. for *_, p in flip(.7, [0, 1], centre, np.zeros(3), 1)]
+    >>> [p.round(6) + 0. for *_, p in flip(.9, [0, 1], centre, np.zeros(3), 1)]
     [array([1., 0., 0.]), array([-1.,  0.,  0.])]
     """
-    angle = sense * pi * smoothstep(t / .7)
+    angle = sense * pi * smoothstep(t / .9)
     stiffness = WEIGHTS["guide"] / len(loop) * (
-        1 - smoothstep((t - .75) / .2))
+        1 - smoothstep((t - .88) / .1))
     return [] if not stiffness else [
         (i, stiffness, pivot + rotate(centre[i] - pivot,
                                       np.array([0, 1., 0]), angle))
