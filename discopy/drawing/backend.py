@@ -635,21 +635,16 @@ class Backend(ABC):
         """
         The four control points of the cubic Bezier drawn by
         :meth:`draw_braid_strand`, i.e. a strand from ``source`` to ``target``
-        crossing the horizontal line at height ``middle``, vertical at both
-        ends and curving all the way between them, its control points half
-        way from each end to ``middle``. A strand that lies above or below
-        ``middle``, e.g. in a crossing shrinking along an isotopy, crosses its
-        own middle height instead, so that it never bends back.
-
-        >>> strand = Backend.braid_strand(Point(0, 1), Point(1, 0), .5)
-        >>> [tuple(point) for point in strand]
-        [(0, 1), (0, 0.75), (1, 0.25), (1, 0)]
+        crossing the horizontal line at height ``middle``. A strand that lies
+        above or below ``middle``, e.g. in a crossing shrinking along an
+        isotopy, crosses its own middle height instead, so that it never
+        bends back.
         """
         if not min(source[1], target[1]) <= middle <= max(
                 source[1], target[1]):
             middle = (source[1] + target[1]) / 2
-        return [source, Point(source[0], (source[1] + middle) / 2),
-                Point(target[0], (target[1] + middle) / 2), target]
+        return [
+            source, Point(source[0], middle), Point(target[0], middle), target]
 
     @staticmethod
     def half_circle_beziers(left, right, centre, sign, depth=None):
@@ -979,10 +974,10 @@ class Backend(ABC):
         bottom crosses the horizontal line at height ``y``, see
         :meth:`region_separators`. The control point of a quadratic
         separator is level with one of its endpoints, so its height is
-        monotone and the parameter has a closed form. The heights of the
-        two control points of a strand go down from its top to its bottom,
-        see :meth:`braid_strand`, so its height is monotone too, a cubic
-        inverted with :func:`monotone_root`.
+        monotone and the parameter has a closed form. The two control
+        points of a strand are level with each other in between its
+        endpoints, so its height is monotone too, a cubic inverted with
+        :func:`monotone_root`.
         """
         if len(curve) == 4:
             return monotone_root(lambda t: bezier(curve, t).y - y)
@@ -1752,7 +1747,7 @@ class Backend(ABC):
         # broken around the crossing so the one going over is clearly on top.
         # The rails are parallel to the centre of their ribbon, not to each
         # other's strand, so the band keeps its width across the crossing.
-        for (ribbon, color), gap in [(under, 0.1), (over, 0)]:
+        for (ribbon, color), gap in [(under, 0.2), (over, 0)]:
             for first, second in self.ribbon_strand(
                     ribbon, y_middle, gap, box.scale):
                 if color is not None:

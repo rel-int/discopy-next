@@ -79,7 +79,7 @@ TWIST_LENGTH = .5
 #: How far past the edge of a piece of the strip in front the piece behind
 #: it stops, as a ribbon under another stops in a braid, see
 #: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_braid`.
-UNDER_GAP = .066
+UNDER_GAP = .022
 
 #: How long the edges of a strip are, at most, in either drawing.
 SPACING = .04
@@ -177,11 +177,10 @@ def twist_angle(v: float) -> float:
     (0.0, 3.141592653589793, 6.283185)
     """
     half, q = (0, 2 * v) if v < .5 else (1, 2 * v - 1)
-    low, high = 0., 1.  # The height of a strand, see Backend.braid_strand.
+    low, high = 0., 1.  # The height of a strand is 3u(1-u)/2 + u^3.
     for _ in range(50):
         u = (low + high) / 2
-        height = .75 * u * (1 - u) ** 2 + 2.25 * u ** 2 * (1 - u) + u ** 3
-        low, high = (u, high) if height < q else (low, u)
+        low, high = (u, high) if 1.5 * u * (1 - u) + u ** 3 < q else (low, u)
     u = (low + high) / 2
     angle = acos(max(-1., min(1., 1 - 2 * (3 * u ** 2 - 2 * u ** 3))))
     return angle + pi * half
@@ -208,7 +207,6 @@ def centreline(drawing, samples: int = 64) -> Path:
     >>> (path.directors[[0, -1]].round(6) + 0.).tolist()
     [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
     """
-    from discopy.drawing.backend import Backend
     ports, links = ribbon_ports(drawing), {}
     for a, b in drawing.graph.edges:
         if "i" in a.data and "i" in b.data and a.i % 2 == 0:
@@ -254,7 +252,7 @@ def centreline(drawing, samples: int = 64) -> Path:
         if getattr(box, "draw_as_dual_rail_braid", False):
             top, bottom = (a, b) if down else (b, a)
             middle = drawing.positions[Node("box", box=box, j=j)].y
-            xy = bezier(Backend.braid_strand(top, bottom, middle), us)
+            xy = bezier([top, (top.x, middle), (bottom.x, middle), bottom], us)
             xy = xy if down else xy[::-1]
             under = (top.x < bottom.x) != box.is_dagger
             first = sum(map(len, points))
