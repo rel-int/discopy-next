@@ -884,12 +884,10 @@ def closure(relation: list[list[bool]]) -> numpy.ndarray:
     [[1, 1, 1], [0, 1, 1], [0, 1, 1]]
     """
     successor = numpy.asarray(relation, dtype=bool)
-    reach = successor | numpy.eye(len(successor), dtype=bool)
-    while True:
-        update = reach | (reach @ successor)
-        if (update == reach).all():
-            return reach
+    reach = numpy.eye(len(successor), dtype=bool) | successor
+    while not numpy.array_equal(reach, update := reach | reach @ successor):
         reach = update
+    return reach
 
 
 class Branching(Model):
@@ -928,6 +926,8 @@ class Branching(Model):
 
     def __init__(self, ob: dict | None = None, ar: dict | None = None):
         super().__init__(ob, ar)
+        if not all(map(any, numpy.asarray(self.ar["Next"]))):
+            raise ValueError("A branching model has a next to each point.")
         self.ar["Necessary"] = closure(self.ar["Next"]).tolist()
 
     def to_beta(self) -> beta.Model:

@@ -242,3 +242,5 @@ def test_branching_breaks_the_laws_of_a_function():
         True, False, True]
     assert M(WeakUntil(p, q)).array.tolist() == [True, True, True]
     assert M(Until(p, q) | Forever(p)).array.tolist() == [False, True, True]
+    with raises(ValueError, match="a next to each point"):
+        Branching(ob={"T": 2}, ar={"Next": [[0, 1], [0, 0]]})
