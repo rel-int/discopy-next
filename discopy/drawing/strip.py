@@ -38,6 +38,7 @@ Summary
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from math import acos, ceil, pi
 
 import numpy as np
@@ -499,12 +500,12 @@ class Energy:
         block(lift * centre[:, 2], [(cols_c[:, 2], lift)])
         # The surface keeps apart from itself, sampled on lines across it
         # closer than the gap, so that no rail passes through it.
-        from scipy.spatial import cKDTree
+        from scipy.spatial import KDTree
         arc = np.concatenate([[0], np.cumsum(length)])
         across = np.linspace(-1, 1, 5) * self.width / 2
         points = (centre[:, None, :] + across[None, :, None]
                   * director[:, None, :]).reshape(-1, 3)
-        pairs = cKDTree(points).query_pairs(GAP, output_type="ndarray")
+        pairs = KDTree(points).query_pairs(GAP, output_type="ndarray")
         i, j = pairs[:, 0] // len(across), pairs[:, 1] // len(across)
         far = np.abs(arc[j] - arc[i]) > 4 * GAP + self.width
         pairs, i, j = pairs[far], i[far], j[far]
@@ -678,7 +679,8 @@ class Strip:
         boxes : The triples of the first node, the last node and the box,
             with its width, of each box on it.
         port : The kind and the index of the port of its box that it is
-            drawn from, and where that port is from its origin.
+            drawn from, and where that port is from its origin, by default
+            its first input at its origin.
 
     Example
     -------
@@ -693,7 +695,7 @@ class Strip:
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, centre, director, width, colour=None, boxes=(),
-                 port=None):
+                 port=("box_dom", 0, (0., 0.))):
         self.centre, self.director = centre, director
         self.width, self.colour, self.boxes = width, colour, boxes
         self.port = port
@@ -821,11 +823,11 @@ class Strip:
         :data:`UNDER_GAP`, the more so the further
         in front that piece is, so that a gap opens as it moves in front.
         """
-        from scipy.spatial import cKDTree
+        from scipy.spatial import KDTree
         centre, half = self.centre, self.width / 2
         reach = half + UNDER_GAP
         page = centre[:, :2]
-        tree = cKDTree(page)
+        tree = KDTree(page)
         clearance = np.full(len(centre), np.inf)
         for i, j in tree.query_pairs(reach + SPACING, output_type="ndarray"):
             if abs(arc[i] - arc[j]) < self.width + 4 * GAP:
@@ -1237,7 +1239,8 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
     turned = [] if spin is None else [
         i for first, last, *_ in boxes for i in range(first, last + 1)
     ] if spin[0] is None else [round(spin[0] * (n - 1))]
-    loop, pivots = [], None
+    turn = 0. if spin is None else spin[1]
+    loop, guide = [], None
     if curl:
         (start, *_, crossing), (_, end, _) = paths[0].crossings[:2]
         lengths0 = paths[0].lengths
@@ -1250,17 +1253,21 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
         first, second = ((a + b) // 2 for a, b, _ in paths[0].crossings[:2])
         loop = list(range(*np.searchsorted(
             marks0, [lengths0[first], lengths0[second]])))
-        pivots = (np.array([crossing.x, crossing.y, 0.]), over)
+        guide = partial(flip, loop=loop, centre=centre0, pivot=np.array([
+            crossing.x, crossing.y, 0.]), sense=over)
     if curl == "coil":
         twist = next(node for node in framed[1].box_nodes
                      if node.box.draw_as_dual_rail_twist)
         middle = centre0[loop].mean(0)
-        pivots = (np.array([middle[0], middle[1], 0.]),
-                  np.array([*framed[1].positions[twist], 0.]))
         ends1 = np.searchsorted(marks0, [lengths0[start], lengths0[end]])
         travel = centre1[min(ends1[1], n - 1)] - centre1[ends1[0]]
-        axes = (np.array([0, 0, over]),
-                np.array([0, np.sign(travel[1]) or -1, 0.]))
+        guide = partial(
+            coil, loop=loop, centre=centre0, pivots=(
+                np.array([middle[0], middle[1], 0.]),
+                np.array([*framed[1].positions[twist], 0.])),
+            axes=(np.array([0, 0, over]),
+                  np.array([0, np.sign(travel[1]) or -1, 0.])),
+            lengths=(rest0[loop[:-1]].sum(), rest1[loop[:-1]].sum()))
     centre, director, result = centre0.copy(), director0.copy(), []
     for k in range(states + 1):
         t = k / states
@@ -1275,12 +1282,9 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
             director[i] = rotate(director0[i],
                                  centre0[min(i + 1, n - 1)]
                                  - centre0[max(i - 1, 0)],
-                                 spin[1] * smoothstep(t / .8))
+                                 turn * smoothstep(t / .8))
         director /= np.linalg.norm(director, axis=1)[:, None]
-        handles = flip(t, loop, centre0, *pivots) if curl == "flip" else []
-        if curl == "coil":
-            handles = coil(t, loop, centre0, pivots, axes, (
-                rest0[loop[:-1]].sum(), rest1[loop[:-1]].sum()))
+        handles = guide(t) if guide else []
         weight = WEIGHTS["anchor"]
         held = (weight * max(0, 1 - t / release[0]) ** 3,
                 weight * max(0, 1 - (1 - t) / release[1]) ** 3)

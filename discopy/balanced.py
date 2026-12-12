@@ -824,7 +824,8 @@ class DualRailStep[category](rewrite.Step):
     def forward(self) -> rewrite.Step:
         """ The step, or its dagger when it is one, kept so that its
         frames, e.g. a simulation, are computed once. """
-        return self.step.dagger() if self.step.is_dagger else self.step
+        return self.step.dagger() if self.step.is_dagger\
+            else self.step  # ty: ignore[invalid-return-type]
 
     def frame(self, t: float) -> Drawing:
         """
