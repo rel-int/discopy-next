@@ -585,10 +585,12 @@ when the gif is missing or when it writes the `.py`: when the `.py` is
 missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is `True`. So to
 regenerate a gif, delete its `.py`, or set the flag, run the doctest and
 commit both files.
-What renders the script without changing it, e.g. a new version of manim or
-of the gif encoder, leaves the `.py` as it was: set the flag to render the
-gifs again. The check needs manim, which CI's test job installs, and the
-example is skipped by `--skip-extra`.
+What changes the gif without changing its script leaves the `.py` as it
+was, and the gif stale: a change to how DisCoPy draws, e.g. the height of
+a braid, or to what renders the script, e.g. a new version of manim or of
+the gif encoder. After one, set the flag to render the gifs again. The
+check needs manim, which CI's test job installs, and the example is skipped
+by `--skip-extra`.
 
 A test checks the script of a step with `assert_script` of
 `test/fixtures/manim.py`, which needs no manim, against
