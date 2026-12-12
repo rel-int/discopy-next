@@ -1,4 +1,4 @@
-import DisCoLean.Peirce.Gamma.Canonical
+import DisCoLean.Peirce.Gamma.Frames
 import DisCoLean.Peirce.Gamma.Countable
 import DisCoLean.Peirce.Gamma.Restriction
 
@@ -8,7 +8,22 @@ import DisCoLean.Peirce.Gamma.Restriction
 Every inclusion of diagrams that holds at every world of every Kripke model
 with a constant domain is derivable from the laws of gamma, `complete`:
 quantified modal logic K with many modalities, the Barcan formula and its
-converse.
+converse. So is, from the laws of a frame with no bridge law and no trust,
+every inclusion that holds in the Kripke models that obey the frame,
+`complete_frame`: each relation with any of the laws D, 4 and 5, e.g. KD45
+for belief and KD for desire, since the canonical models obey the frame,
+`canonical_obeys`.
+
+The law of a trust, `trusted_request`, is complete for its frame condition,
+a trusted request reaching every world that the obligation does, for
+countably many boxes and relations, `complete_of_trust`: the canonical models
+obey it too. The restriction below does not carry it to any signature, since
+a trusted request of the diagrams may oblige by a relation outside them.
+
+The law of a bridge, `desire_belief_possibility`, is complete for the Kripke
+models in which it holds, `complete_of_satisfies`, for countably many boxes
+and relations, and not for those that obey its frame condition,
+`bridge_incomplete` in `Bridge.lean`.
 
 If `d` does not derive `e`, the predicate `gap d e` of the tuples that `d`
 relates to one that `e` does not is not false, `le_of_gap_le`. A theory holds
@@ -100,33 +115,33 @@ theorem exists_eval_of_mem [Countable S.flat.Box] {V : Type} [Countable V] (s : 
     (Beta.Model.eval_neg (M := w.1.henkin.model) _ _ _).1 h3.2
       ((w.1.henkin.eval_iff _ x y).2 ((truth e s w x y).1 hc))⟩
 
-/-- A frame is consistent: its laws do not prove that nothing holds, of any
-number of wires. -/
-def Frame.Consistent (F : Frame S) : Prop :=
-  ∀ N, ¬ (calculus F).le (discards .white N) (discards .white N).neg
-
-/-- A frame that a Kripke model with a world and an individual obeys is
-consistent. -/
-theorem Frame.consistent_of_obeys {K : Kripke S} (hK : K.Obeys F) (w : K.W) (a : K.D) :
-    F.Consistent := fun N h => by
-  have h1 := soundness h K hK w (List.replicate N a) [] (by simp) rfl
-  have h2 : (K.flat w).eval (discards .white N) (List.replicate N a) [] :=
-    ((Beta.Model.isFun_discards (M := K.flat w) N).2 (List.replicate N a) []).2
-      ⟨List.length_replicate, rfl⟩
-  exact (Beta.Model.eval_neg (M := K.flat w) _ _ _).1
-    ((Kripke.eval_unflat _ w _ _).1 (h1 ((Kripke.eval_unflat _ w _ _).2 h2))) h2
-
 /-- The Kripke model of one world and one individual, where every relation
-and every box holds. -/
-def Kripke.point (S : Signature) : Kripke S := ⟨Unit, Unit, fun _ _ _ _ => True, fun _ _ _ _ => True⟩
+and every box holds: it obeys every frame. -/
+def Kripke.point (S : Signature) : Kripke S :=
+  ⟨Unit, Unit, fun _ _ _ _ => True, fun _ _ _ _ => True⟩
 
-theorem Frame.consistent_K : (Frame.K : Frame S).Consistent :=
-  Frame.consistent_of_obeys (Kripke.point S).obeys_K () ()
+theorem Kripke.point_obeys (F : Frame S) : (Kripke.point S).Obeys F :=
+  ⟨fun _ _ _ _ _ => ⟨(), trivial⟩, fun _ _ _ _ _ _ _ _ => trivial,
+    fun _ _ _ _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ _ => ⟨(), trivial, trivial⟩,
+    fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial⟩
+
+/-- Every frame is consistent: its laws do not prove that nothing holds, of
+any number of wires, since the model of one world and one individual obeys
+it. -/
+theorem Frame.consistent (F : Frame S) (N : ℕ) :
+    ¬ (calculus F).le (discards .white N) (discards .white N).neg := fun h => by
+  have h1 := soundness h (Kripke.point S) (Kripke.point_obeys F) () (List.replicate N ()) []
+    List.length_replicate rfl
+  have h2 : ((Kripke.point S).flat ()).eval (discards .white N) (List.replicate N ()) [] :=
+    ((Beta.Model.isFun_discards (M := (Kripke.point S).flat ()) N).2 (List.replicate N ()) []).2
+      ⟨List.length_replicate, rfl⟩
+  exact (Beta.Model.eval_neg (M := (Kripke.point S).flat ()) _ _ _).1
+    ((Kripke.eval_unflat _ () _ _).1 (h1 ((Kripke.eval_unflat _ () _ _).2 h2))) h2
 
 /-- **The root world**: if a diagram does not derive another, a world of a
 canonical model has two tuples that the first relates and the second does
 not. -/
-theorem exists_world [Countable S.flat.Box] (hF : F.Consistent) {n m} {d e : Diagram S n m}
+theorem exists_world [Countable S.flat.Box] {n m} {d e : Diagram S n m}
     (h : ¬ d ≲[F] e) :
     ∃ (V : Type) (_ : Countable V) (s : Setoid V) (w : (canonical F V s).W)
       (xs ys : List (Quotient s)), xs.length = n ∧ ys.length = m
@@ -145,7 +160,7 @@ theorem exists_world [Countable S.flat.Box] (hF : F.Consistent) {n m} {d e : Dia
     exact ⟨Empty, inferInstance, T.henkin.setoid, ⟨T, rfl⟩, _, _, classes_length _ _,
       classes_length _ _, h1, h2⟩
   · let s : Beta.Family.Stage S.flat ℕ := ⟨n, fun i => i.1, gap d e⟩
-    have hs : s.Ok ((calculus F).free hF) := by
+    have hs : s.Ok ((calculus F).free F.consistent) := by
       rintro ⟨N, hx, hN⟩
       let ρ : Fin N → Fin (n + 1) := fun i =>
         if h : i.1 < n then Fin.castAdd 1 ⟨i.1, h⟩ else Fin.last n
@@ -168,7 +183,7 @@ theorem exists_world [Countable S.flat.Box] (hF : F.Consistent) {n m} {d e : Dia
     obtain ⟨T, hT⟩ := (s.family _ hs).exists_theory
     have hm : T.mem (fun i : Fin n => i.1) (gap d e) :=
       hT (fun i : Fin n => i.1) (gap d e) (Beta.Family.Stage.holds_of_le
-        (F := (calculus F).free hF) s id ((Beta.Derives.equation_symm (.id_left _)).trans
+        (F := (calculus F).free F.consistent) s id ((Beta.Derives.equation_symm (.id_left _)).trans
           (.comp_left .white (Beta.ren_id n).2 _)))
     obtain ⟨y, h1, h2⟩ := exists_eval_of_mem (V := ℕ) T.henkin.setoid ⟨T, rfl⟩ d e _ hm
     exact ⟨ℕ, inferInstance, T.henkin.setoid, ⟨T, rfl⟩, _, _, classes_length _ _,
@@ -176,25 +191,64 @@ theorem exists_world [Countable S.flat.Box] (hF : F.Consistent) {n m} {d e : Dia
 
 /-! ## Completeness -/
 
-/-- Completeness of the laws of a consistent frame that its canonical models
-obey, for countably many boxes and bubbles. -/
-theorem complete_of_canonical [Countable S.flat.Box] (hF : F.Consistent)
+/-- Completeness of the laws of a frame that its canonical models obey, for
+countably many boxes and bubbles. -/
+theorem complete_of_canonical [Countable S.flat.Box]
     (hcan : ∀ (V : Type) [Countable V] (s : Setoid V), (canonical F V s).Obeys F) {n m}
     {d e : Diagram S n m} (h : d ⊨[F] e) : d ≲[F] e := by
   by_contra hde
-  obtain ⟨V, _, s, w, xs, ys, hx, hy, h1, h2⟩ := exists_world hF hde
+  obtain ⟨V, _, s, w, xs, ys, hx, hy, h1, h2⟩ := exists_world hde
   exact h2 (h _ (hcan V s) w xs ys hx hy h1)
 
-/-- **Completeness** of gamma for countably many boxes and bubbles: what
-holds at every world of every Kripke model is derivable in K. -/
-theorem complete_of_countable [Countable S.flat.Box] {n m} {d e : Diagram S n m}
-    (h : d ⊨ e) : d ≲[Frame.K] e :=
-  complete_of_canonical Frame.consistent_K (fun _ _ _ => Kripke.obeys_K _)
-    ((valid_K d e).2 h)
+/-- **Completeness of a frame**, with its bridges, for the Kripke models that
+satisfy it, in which the law of each bridge holds: what holds at every world
+of every one of them is derivable from the laws of the frame, for countably
+many boxes and relations. The canonical models are such models,
+`canonical_satisfies`. -/
+theorem complete_of_satisfies [Countable S.Box] [Countable S.Rel] {n m} {d e : Diagram S n m}
+    (h : Consequence F d e) : d ≲[F] e := by
+  by_contra hde
+  obtain ⟨V, _, s, w, xs, ys, hx, hy, h1, h2⟩ := exists_world hde
+  exact h2 (h _ (canonical_satisfies s) w xs ys hx hy h1)
 
-/-- **Completeness** of gamma: what holds at every world of every Kripke
-model, with a constant domain, is derivable from the laws of K. -/
-theorem complete {n m} {d e : Diagram S n m} (h : d ⊨ e) : d ≲[Frame.K] e := by
+/-- **Soundness and completeness of a frame**, with its bridges, for the
+Kripke models that satisfy it. -/
+theorem derives_iff_consequence [Countable S.Box] [Countable S.Rel] {n m}
+    (d e : Diagram S n m) : (d ≲[F] e) ↔ Consequence F d e :=
+  ⟨Derives.consequence, complete_of_satisfies⟩
+
+/-- What holds in the Kripke models that satisfy a frame holds in those that
+obey it. -/
+theorem Consequence.valid {n m} {d e : Diagram S n m} (h : Consequence F d e) : d ⊨[F] e :=
+  fun K hK => h K hK.satisfies
+
+/-- Completeness of the laws of a frame with no bridge law, for countably
+many boxes and bubbles: the canonical models obey it, its trusted requests
+included, `canonical_trust`. -/
+theorem complete_of_countable [Countable S.flat.Box] (hb : ∀ d b p, ¬ F.bridge d b p) {n m}
+    {d e : Diagram S n m} (h : d ⊨[F] e) : d ≲[F] e :=
+  complete_of_canonical (fun _ _ s => canonical_obeys hb s) h
+
+/-- **Completeness of a frame with trust** and no bridge law, for countably
+many boxes and relations: what holds at every world of every Kripke model
+that obeys the frame, where a trusted request reaches every world that the
+obligation does, is derivable from its laws. -/
+theorem complete_of_trust [Countable S.Box] [Countable S.Rel] (hb : ∀ d b p, ¬ F.bridge d b p)
+    {n m} {d e : Diagram S n m} (h : d ⊨[F] e) : d ≲[F] e :=
+  complete_of_countable hb h
+
+/-- **Soundness and completeness of a frame with trust** and no bridge law,
+for countably many boxes and relations. -/
+theorem derives_iff_valid_of_countable [Countable S.Box] [Countable S.Rel]
+    (hb : ∀ d b p, ¬ F.bridge d b p) {n m} (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e :=
+  ⟨soundness, complete_of_trust hb⟩
+
+/-- **Completeness of a frame** with no bridge law and no trust, for any
+signature: what holds at every world of every Kripke model that obeys the
+frame, its relations serial, transitive or Euclidean as the frame says, is
+derivable from its laws. -/
+theorem complete_frame (hb : ∀ d b p, ¬ F.bridge d b p) (ht : ∀ t q o, ¬ F.trust t q o) {n m}
+    {d e : Diagram S n m} (h : d ⊨[F] e) : d ≲[F] e := by
   obtain ⟨d', hd⟩ := Diagram.exists_incl (P := fun R => R ∈ d.boxes ++ e.boxes)
     (Q := fun r => r ∈ d.rels ++ e.rels) d (fun R hR => List.mem_append_left _ hR)
     fun r hr => List.mem_append_left _ hr
@@ -205,11 +259,22 @@ theorem complete {n m} {d e : Diagram S n m} (h : d ⊨ e) : d ≲[Frame.K] e :=
     (List.finite_toSet (d.boxes ++ e.boxes)).countable.to_subtype
   have : Countable {r // r ∈ d.rels ++ e.rels} :=
     (List.finite_toSet (d.rels ++ e.rels)).countable.to_subtype
-  have h' : d'.incl ⊨ e'.incl := by rw [hd, he]; exact h
-  have key := Derives.incl (F := Frame.K) (complete_of_countable (d := d') (e := e')
-    fun K w xs ys hx hy hd' => (K.eval_incl e' w xs ys).1
-      (h' K.extend w xs ys hx hy ((K.eval_incl d' w xs ys).2 hd')))
+  have h' : d'.incl ⊨[F] e'.incl := by rw [hd, he]; exact h
+  have key := Derives.incl (complete_of_countable (F := F.sub _ _) (d := d') (e := e')
+    (fun d b p => hb d.1 b.1 p.1) fun K hK w xs ys hx hy hd' => (K.eval_incl e' w xs ys).1
+      (h' K.extend (Kripke.extend_obeys hb ht hK) w xs ys hx hy ((K.eval_incl d' w xs ys).2 hd')))
   rwa [hd, he] at key
+
+/-- **Soundness and completeness of a frame** with no bridge law and no
+trust, for any signature. -/
+theorem derives_iff_valid (hb : ∀ d b p, ¬ F.bridge d b p) (ht : ∀ t q o, ¬ F.trust t q o)
+    {n m} (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e :=
+  ⟨soundness, complete_frame hb ht⟩
+
+/-- **Completeness** of gamma: what holds at every world of every Kripke
+model, with a constant domain, is derivable from the laws of K. -/
+theorem complete {n m} {d e : Diagram S n m} (h : d ⊨ e) : d ≲[Frame.K] e :=
+  complete_frame (fun _ _ _ h => h) (fun _ _ _ h => h) ((valid_K d e).2 h)
 
 /-- **Soundness and completeness** of gamma: the laws of K derive exactly what
 holds at every world of every Kripke model with a constant domain. -/

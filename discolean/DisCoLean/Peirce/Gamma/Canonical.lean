@@ -47,6 +47,12 @@ theorem classes_drop {V : Type} (s : Setoid V) {n n'} (x : Fin (n + n') → V) :
     (classes s x).drop n = classes s (x ∘ Fin.natAdd n) := by
   rw [classes_append s x, List.drop_left' (classes_length s _)]
 
+/-- Every list of classes is the classes of a tuple. -/
+theorem exists_classes {V : Type} (s : Setoid V) {n} (as : List (Quotient s))
+    (h : as.length = n) : ∃ a : Fin n → V, classes s a = as := by
+  subst h
+  exact ⟨fun i => (as.get i).out, by simp [classes, Quotient.out_eq]⟩
+
 variable (F : Frame S) (V : Type)
 
 /-- The canonical Kripke model of a frame, on variables with an equality: its
@@ -104,6 +110,24 @@ theorem truth_tensor {n m n' m'} {d : Diagram S n m} {e : Diagram S n' m'}
   · exact (iff_of_eq (congrArg₂ ((canonical F V s).eval e w) (classes_drop s x)
       (classes_drop s y))).trans (he s w _ _)
 
+/-- A theory that holds all that is necessary at a world, of agents, is a
+world that the relation reaches from the classes of the agents: it has the
+same equality. -/
+theorem reaches {s : Setoid V} {T T' : Beta.Theory (calculus F) V} (hT : T.henkin.setoid = s)
+    {r : S.Rel} (a : Fin (S.agents r) → V)
+    (hacc : ∀ {n} (x : Fin n → V) (q : Beta.Diagram S.flat n 0),
+      T.mem (Fin.append a x) (nec r q) → T'.mem x q) :
+    ∃ hs : T'.henkin.setoid = s, (canonical F V s).R r ⟨T, hT⟩ (classes s a) ⟨T', hs⟩ := by
+  refine ⟨(Setoid.ext (s := T'.henkin.setoid) (t := T.henkin.setoid) fun i j =>
+    Theory.eq_iff_of_accessible T _ hacc i j).trans hT, ?_⟩
+  intro a' ha k z q hq
+  subst hT
+  have ha' : ∀ i, T.henkin.Eq (a' i) (a i) := T.henkin.cls_eq_iff.1 ha
+  refine hacc z q (T.mem_of_eq (fun i => ?_) hq)
+  refine Fin.addCases (fun i => ?_) (fun i => ?_) i
+  · simpa using T.henkin.eq_symm (ha' i)
+  · simpa using T.henkin.eq_refl (z i)
+
 theorem truth_bubble [Countable S.flat.Box] [Countable V] {n m} (r : S.Rel)
     {d : Diagram S n m} (hd : Truth F V d) : Truth F V (.bubble .white r d) := by
   rintro s ⟨T, hT⟩ x y
@@ -119,17 +143,7 @@ theorem truth_bubble [Countable S.flat.Box] [Countable V] {n m} (r : S.Rel)
     by_contra hn
     obtain ⟨T', hacc, hT'⟩ := exists_accessible (r := r) T (x ∘ Fin.castAdd n)
       (Fin.append (x ∘ Fin.natAdd _) y) d.flat.graph.neg (by rwa [Beta.Diagram.neg_neg])
-    have hs : T'.henkin.setoid = s :=
-      (Setoid.ext (s := T'.henkin.setoid) (t := T.henkin.setoid) fun i j =>
-        Theory.eq_iff_of_accessible T _ hacc i j).trans hT
-    have hR : (canonical F V s).R r ⟨T, hT⟩ (classes s (x ∘ Fin.castAdd n)) ⟨T', hs⟩ := by
-      intro a ha k z q hq
-      subst hT
-      have ha' : ∀ i, T.henkin.Eq (a i) ((x ∘ Fin.castAdd n) i) := T.henkin.cls_eq_iff.1 ha
-      refine hacc z q (T.mem_of_eq (fun i => ?_) hq)
-      refine Fin.addCases (fun i => ?_) (fun i => ?_) i
-      · simpa using T.henkin.eq_symm (ha' i)
-      · simpa using T.henkin.eq_refl (z i)
+    obtain ⟨hs, hR⟩ := reaches hT (x ∘ Fin.castAdd n) hacc
     exact (T'.neg _ _).1 hT' ((hd s ⟨T', hs⟩ _ y).1 (h _ hR))
   · intro h v hv
     exact (hd s v _ y).2 (hv _ rfl _ _ h)

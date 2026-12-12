@@ -1,5 +1,6 @@
 import DisCoLean.Peirce.Gamma.Atoms
 import DisCoLean.Peirce.Beta.NPR
+import DisCoLean.Peirce.Beta.Products
 
 /-!
 # The laws of gamma and their soundness
@@ -28,8 +29,11 @@ tensors and the bubbles, closed under the cut, that holds:
   `consistency`, the law D of a serial relation, `positive_introspection`,
   the law 4 of a transitive one, `negative_introspection`, the law 5 of a
   Euclidean one, where the agents of the bubble are copied to the bubble
-  inside, and `desire_belief_possibility`, of three relations: what one
-  desires one believes possible.
+  inside, `desire_belief_possibility`, of three relations: what one desires
+  one believes possible, and `trusted_request`, of a box and two relations:
+  where the box of trust holds of the agents of a request, what is requested
+  is an obligation of the last of them, `trusted_telling` when the request
+  is a telling.
 
 The cut exchanges necessity and possibility, `possibility_duality`, by the
 definition of `Diagram.neg`, and `Derives.negate` gives each law its dual.
@@ -45,6 +49,10 @@ namespace DisCoLean.Peirce.Gamma
 open Beta (Colour)
 
 variable {S : Signature}
+
+theorem drop_take_add {α : Type} (xs : List α) (j a : ℕ) :
+    (xs.take (j + a)).drop j = (xs.drop j).take a := by
+  rw [List.drop_take, Nat.add_sub_cancel_left]
 
 /-! ## Wires -/
 
@@ -76,15 +84,19 @@ end Diagram
 
 /-- A frame: the laws that each accessibility relation holds, beyond those of
 K. `bridge d b p` relates three relations, a desire, a belief and a
-possibility of no agent. -/
+possibility of no agent. `trust t q o` relates a box and two relations, a
+trust between agents, a request and an obligation: a trusted request is an
+obligation. -/
 structure Frame (S : Signature) where
   serial : S.Rel → Prop
   transitive : S.Rel → Prop
   euclidean : S.Rel → Prop
   bridge : S.Rel → S.Rel → S.Rel → Prop
+  trust : S.Box → S.Rel → S.Rel → Prop
 
 /-- The frame of the modal logic K: no law. -/
-def Frame.K : Frame S := ⟨fun _ => False, fun _ => False, fun _ => False, fun _ _ _ => False⟩
+def Frame.K : Frame S :=
+  ⟨fun _ => False, fun _ => False, fun _ => False, fun _ _ _ => False, fun _ _ _ => False⟩
 
 /-- A Kripke model obeys a frame: its relations have the properties the frame
 says, for every tuple of agents. `bridge d b p`: a world that `b` reaches
@@ -95,10 +107,51 @@ structure Kripke.Obeys (K : Kripke S) (F : Frame S) : Prop where
   transitive : ∀ r, F.transitive r → ∀ w as v u, K.R r w as v → K.R r v as u → K.R r w as u
   euclidean : ∀ r, F.euclidean r → ∀ w as v u, K.R r w as v → K.R r w as u → K.R r v as u
   bridge : ∀ d b p, F.bridge d b p → ∀ w as v, K.R b w as v → ∃ u, K.R d w as u ∧ K.R p v [] u
+  trust : ∀ t q o, F.trust t q o → S.dom t = S.agents q → S.cod t = 0 →
+    S.agents o ≤ S.agents q → ∀ w as v, as.length = S.agents q → K.I w t as [] →
+      K.R o w (as.drop (S.agents q - S.agents o)) v → K.R q w as v
 
 /-- Every Kripke model obeys the frame of K. -/
 theorem Kripke.obeys_K (K : Kripke S) : K.Obeys Frame.K :=
-  ⟨fun _ h => h.elim, fun _ h => h.elim, fun _ h => h.elim, fun _ _ _ h => h.elim⟩
+  ⟨fun _ h => h.elim, fun _ h => h.elim, fun _ h => h.elim, fun _ _ _ h => h.elim,
+    fun _ _ _ h => h.elim⟩
+
+/-- A Kripke model satisfies a frame: its relations are serial, transitive
+and Euclidean as the frame says, and the law `desire_belief_possibility` of
+each of its bridges holds at every world, of every diagram. A model that
+obeys the frame satisfies it, `Kripke.Obeys.satisfies`, and not the other way
+round. -/
+structure Kripke.Satisfies (K : Kripke S) (F : Frame S) : Prop where
+  serial : ∀ r, F.serial r → ∀ w as, as.length = S.agents r → ∃ v, K.R r w as v
+  transitive : ∀ r, F.transitive r → ∀ w as v u, K.R r w as v → K.R r v as u → K.R r w as u
+  euclidean : ∀ r, F.euclidean r → ∀ w as v u, K.R r w as v → K.R r w as u → K.R r v as u
+  bridge : ∀ d b p, F.bridge d b p → ∀ (hb : S.agents b = S.agents d) (hp : S.agents p = 0)
+    {n m} (a : Diagram S n m) (w : K.W) (xs ys : List K.D), xs.length = S.agents d + n →
+      ys.length = m → K.eval (.necessary d a) w xs ys →
+        K.eval ((Diagram.necessary b (.possible p a)).cast (by omega) rfl :
+          Diagram S (S.agents d + n) m) w xs ys
+  trust : ∀ t q o, F.trust t q o → S.dom t = S.agents q → S.cod t = 0 →
+    S.agents o ≤ S.agents q → ∀ w as v, as.length = S.agents q → K.I w t as [] →
+      K.R o w (as.drop (S.agents q - S.agents o)) v → K.R q w as v
+
+open Kripke in
+/-- A Kripke model that obeys a frame satisfies it: the law of a bridge holds
+where a world that the belief reaches shares a world with those that the
+desire reaches. -/
+theorem Kripke.Obeys.satisfies {K : Kripke S} {F : Frame S} (hK : K.Obeys F) :
+    K.Satisfies F where
+  serial := hK.serial
+  transitive := hK.transitive
+  euclidean := hK.euclidean
+  trust := hK.trust
+  bridge d b p hF hb hp _ _ a w xs ys _ _ h := by
+    rw [Kripke.eval_cast]
+    intro v hv
+    rw [hb] at hv
+    obtain ⟨u, hu, hpu⟩ := hK.bridge d b p hF w _ v hv
+    refine (eval_possible p a v _ ys).2 ⟨u, ?_, ?_⟩
+    · simpa [hp] using hpu
+    · simpa [hp, hb] using h u hu
 
 /-! ## The laws -/
 
@@ -136,6 +189,15 @@ inductive Inequation (F : Frame S) : {n m : ℕ} → Diagram S n m → Diagram S
   | desire_belief_possibility {n m} (d b p : S.Rel) (h : F.bridge d b p)
       (hb : S.agents b = S.agents d) (hp : S.agents p = 0) (a : Diagram S n m) :
       Inequation F (necessary d a) ((necessary b (possible p a)).cast (by omega) rfl)
+  | trusted_request {n m} (t : S.Box) (q o : S.Rel) (h : F.trust t q o) (j : ℕ)
+      (hd : S.dom t = S.agents q) (hc : S.cod t = 0) (hq : S.agents q = j + S.agents o)
+      (a : Diagram S n m) :
+      Inequation F
+        (.comp .white (copyAgents (S.agents q) n)
+          ((Diagram.tensor .white (.gen .white (.box t)) (necessary q a)).cast
+            (by omega) (by omega)))
+        ((Diagram.comp .white (unflat (Beta.Diagram.snd (S := S.flat) j (S.agents o + n)))
+          (necessary o a)).cast (by omega) rfl)
 
 /-- The derivations of gamma, syntactic inclusion: the least precongruence
 that holds the laws of NPR, with a bubble for a box, and those of gamma,
@@ -228,6 +290,14 @@ theorem eval_top (n : ℕ) (w : K.W) (xs ys : List K.D) :
     K.eval (.top n) w xs ys ↔ xs.length = n ∧ ys = [] :=
   (eval_unflat _ w xs ys).trans ((Beta.Model.isFun_discards (M := K.flat w) n).2 xs ys)
 
+theorem eval_snd (j n : ℕ) (w : K.W) (xs ys : List K.D) :
+    K.eval (.unflat (Beta.Diagram.snd (S := S.flat) j n)) w xs ys
+      ↔ xs.length = j + n ∧ ys = xs.drop j :=
+  (eval_unflat _ w xs ys).trans <|
+    (Beta.Model.eval_cast (M := K.flat w) rfl (Nat.zero_add n) _ xs ys).to_iff.trans <|
+      (((Beta.Model.isFun_discards (M := K.flat w) j).tensor (Beta.Model.isFun_ids n)).2 xs
+        ys).trans Iff.rfl
+
 theorem eval_copyAgents (k n : ℕ) (w : K.W) (xs ys : List K.D) :
     K.eval (.copyAgents k n) w xs ys
       ↔ xs.length = k + n ∧ ys = xs.take k ++ xs.take k ++ xs.drop k :=
@@ -235,6 +305,49 @@ theorem eval_copyAgents (k n : ℕ) (w : K.W) (xs ys : List K.D) :
     (Beta.Model.eval_cast (M := K.flat w) rfl (Nat.add_assoc k k n) _ xs ys).to_iff.trans <|
       (((Beta.Model.isFun_copies (M := K.flat w) k).tensor (Beta.Model.isFun_ids n)).2 xs
         ys).trans Iff.rfl
+
+/-- A trusted request, the premise of the law `trusted_request`: the box of
+trust holds of the agents of the request, and the request is made. -/
+theorem eval_trusted {n m} (t : S.Box) (q : S.Rel) (a : Diagram S n m)
+    (hd : S.dom t = S.agents q) (hc : S.cod t = 0)
+    (h1 : S.dom t + (S.agents q + n) = S.agents q + (S.agents q + n)) (h2 : S.cod t + m = m)
+    (w : K.W) (xs ys : List K.D) (hx : xs.length = S.agents q + n) :
+    K.eval (.comp .white (.copyAgents (S.agents q) n)
+        ((Diagram.tensor .white (.gen .white (.box t)) (.necessary q a)).cast h1 h2)) w xs ys
+      ↔ K.I w t (xs.take (S.agents q)) [] ∧ K.eval (.necessary q a) w xs ys := by
+  have ht : (xs.take (S.agents q)).length = S.agents q := by simp; omega
+  have key : ∀ zs : List K.D, zs = xs.take (S.agents q) ++ xs.take (S.agents q)
+      ++ xs.drop (S.agents q) →
+      (K.eval ((Diagram.tensor .white (.gen .white (.box t)) (.necessary q a)).cast h1 h2) w zs ys
+        ↔ K.I w t (xs.take (S.agents q)) [] ∧ K.eval (.necessary q a) w xs ys) := by
+    rintro zs rfl
+    rw [Kripke.eval_cast]
+    show K.I w t ((xs.take (S.agents q) ++ xs.take (S.agents q)
+        ++ xs.drop (S.agents q)).take (S.dom t)) (ys.take (S.cod t))
+      ∧ K.eval (.necessary q a) w ((xs.take (S.agents q) ++ xs.take (S.agents q)
+        ++ xs.drop (S.agents q)).drop (S.dom t)) (ys.drop (S.cod t)) ↔ _
+    rw [List.append_assoc, hd, List.take_left' ht, List.drop_left' ht, hc, List.take_zero,
+      List.drop_zero, List.take_append_drop]
+  constructor
+  · rintro ⟨zs, -, hcopy, h⟩
+    exact (key zs ((eval_copyAgents _ n w xs zs).1 hcopy).2).1 h
+  · intro h
+    exact ⟨_, by simp; omega, (eval_copyAgents _ n w xs _).2 ⟨hx, rfl⟩, (key _ rfl).2 h⟩
+
+/-- The obligation of the last agents of a request, the conclusion of the law
+`trusted_request`. -/
+theorem eval_obliged {n m} (o : S.Rel) (j : ℕ) (a : Diagram S n m) {k : ℕ}
+    (h : j + (S.agents o + n) = k) (w : K.W) (xs ys : List K.D)
+    (hx : xs.length = j + (S.agents o + n)) :
+    K.eval ((Diagram.comp .white (.unflat (Beta.Diagram.snd (S := S.flat) j (S.agents o + n)))
+        (.necessary o a)).cast h rfl) w xs ys
+      ↔ K.eval (.necessary o a) w (xs.drop j) ys := by
+  rw [Kripke.eval_cast]
+  constructor
+  · rintro ⟨zs, -, hs, h⟩
+    rwa [((eval_snd j _ w xs zs).1 hs).2] at h
+  · intro h
+    exact ⟨xs.drop j, by simp; omega, (eval_snd j _ w xs _).2 ⟨hx, rfl⟩, h⟩
 
 end Kripke
 
@@ -285,9 +398,9 @@ theorem Equation.sound {n m} {d e : Diagram S n m} (h : Equation d e) (K : Kripk
 
 open Kripke in
 /-- An inequation of gamma holds at every world of every Kripke model that
-obeys the frame. -/
+satisfies the frame. -/
 theorem Inequation.sound {F : Frame S} {n m} {d e : Diagram S n m} (h : Inequation F d e)
-    (K : Kripke S) (hK : K.Obeys F) (w : K.W) (xs ys : List K.D) (hx : xs.length = n)
+    (K : Kripke S) (hK : K.Satisfies F) (w : K.W) (xs ys : List K.D) (hx : xs.length = n)
     (hy : ys.length = m) : K.eval d w xs ys → K.eval e w xs ys := by
   cases h with
   | @distribution n m r a b =>
@@ -320,18 +433,32 @@ theorem Inequation.sound {F : Frame S} {n m} {d e : Diagram S n m} (h : Inequati
       simpa only [List.take_left' ht] using hK.euclidean r hr w _ v u hv hu, by
       simpa only [List.drop_left' ht] using hd⟩
   | @desire_belief_possibility n m d b p hF hb hp a =>
+    exact hK.bridge d b p hF hb hp a w xs ys hx hy
+  | @trusted_request n m t q o hF j hd hc hq a =>
     intro h
-    rw [Kripke.eval_cast]
-    intro v hv
-    rw [hb] at hv
-    obtain ⟨u, hu, hpu⟩ := hK.bridge d b p hF w _ v hv
-    refine (eval_possible p a v _ ys).2 ⟨u, ?_, ?_⟩
-    · simpa [hp] using hpu
-    · simpa [hp, hb] using h u hu
+    obtain ⟨h1, h2⟩ := (eval_trusted t q a hd hc _ _ w xs ys hx).1 h
+    refine (eval_obliged o j a _ w xs ys (by omega)).2 fun v hv => ?_
+    have ht : (xs.take (S.agents q)).length = S.agents q := by simp; omega
+    have e1 : (xs.take (S.agents q)).drop (S.agents q - S.agents o)
+        = (xs.drop j).take (S.agents o) := by
+      rw [hq, Nat.add_sub_cancel]
+      exact drop_take_add xs j _
+    have e2 : (xs.drop j).drop (S.agents o) = xs.drop (S.agents q) := by
+      rw [List.drop_drop, hq]
+    rw [e2]
+    exact h2 v (hK.trust t q o hF hd hc (by omega) w _ v ht h1 (e1 ▸ hv))
 
-/-- **Soundness**: what gamma derives in a frame holds at every world of every
-Kripke model that obeys it. -/
-theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d ⊨[F] e := by
+/-- Semantic inclusion in the Kripke models that satisfy a frame, where the
+law of each bridge holds: stronger than `Valid`, inclusion in the models that
+obey it, which are among them, `Kripke.Obeys.satisfies`. -/
+def Consequence (F : Frame S) {n m} (d e : Diagram S n m) : Prop :=
+  ∀ (K : Kripke S), K.Satisfies F → ∀ (w : K.W) (xs ys : List K.D), xs.length = n →
+    ys.length = m → K.eval d w xs ys → K.eval e w xs ys
+
+/-- What gamma derives in a frame holds at every world of every Kripke model
+that satisfies it. -/
+theorem Derives.consequence {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) :
+    Consequence F d e := by
   intro K hK
   induction h with
   | refl d => exact fun _ _ _ _ _ h => h
@@ -363,5 +490,10 @@ theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d
     exact fun w xs ys hx hy h =>
       (Kripke.eval_neg _ w xs ys).2 fun he =>
         (Kripke.eval_neg _ w xs ys).1 h (ih w xs ys hx hy he)
+
+/-- **Soundness**: what gamma derives in a frame holds at every world of every
+Kripke model that obeys it. -/
+theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d ⊨[F] e :=
+  fun K hK => h.consequence K hK.satisfies
 
 end DisCoLean.Peirce.Gamma

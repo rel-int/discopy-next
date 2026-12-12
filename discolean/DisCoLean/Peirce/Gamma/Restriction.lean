@@ -19,8 +19,10 @@ completeness for a countable signature is completeness for any, as in
   the boxes and bubbles of `S` is one of those of `S.sub P Q`,
   `Model.pull`;
 * a Kripke model of these is a Kripke model of all of them, `Kripke.extend`,
-  the other boxes and relations relating nothing, and a diagram reads in it
-  as it did, `Kripke.eval_incl`.
+  the other boxes relating nothing and each of the other relations reaching
+  a world from itself alone, so that it obeys a frame with no bridge law and
+  no trust when the model does, `Kripke.extend_obeys`, and a diagram reads
+  in it as it did, `Kripke.eval_incl`.
 -/
 
 namespace DisCoLean.Peirce.Gamma
@@ -143,6 +145,11 @@ theorem incl_unflat {n m} (q : Beta.Diagram (S.sub P Q).flat n m) :
       = .merges c n := by
   simp [Beta.Diagram.merges]
 
+@[simp] theorem flatIncl_snd (n m : ℕ) :
+    flatIncl (Beta.Diagram.snd (S := (S.sub P Q).flat) n m)
+      = Beta.Diagram.snd (S := S.flat) n m := by
+  simp [Beta.Diagram.snd, flatIncl]
+
 @[simp] theorem incl_cast {n m n' m'} (h : n = n') (h' : m = m')
     (d : Diagram (S.sub P Q) n m) : (d.cast h h').incl = d.incl.cast h h' := by
   subst h; subst h'; rfl
@@ -238,7 +245,7 @@ theorem Wiring.incl {n m} {g : Diagram (S.sub P Q) n m} (hg : Wiring g) : Wiring
 /-- The frame of some of the relations. -/
 def Frame.sub (F : Frame S) (P : S.Box → Prop) (Q : S.Rel → Prop) : Frame (S.sub P Q) :=
   ⟨fun r => F.serial r.1, fun r => F.transitive r.1, fun r => F.euclidean r.1,
-    fun d b p => F.bridge d.1 b.1 p.1⟩
+    fun d b p => F.bridge d.1 b.1 p.1, fun t q o => F.trust t.1 q.1 o.1⟩
 
 theorem Equation.incl {n m} {d e : Diagram (S.sub P Q) n m} (h : Equation d e) :
     Equation d.incl e.incl := by
@@ -263,6 +270,9 @@ theorem Inequation.incl {F : Frame S} {n m} {d e : Diagram (S.sub P Q) n m}
   | desire_belief_possibility d b p h hb hp a =>
     simpa [Diagram.incl] using
       Inequation.desire_belief_possibility d.1 b.1 p.1 h hb hp a.incl
+  | trusted_request t q o h j hd hc hq a =>
+    simpa [Diagram.incl, Diagram.incl_unflat, Gen.incl] using
+      Inequation.trusted_request t.1 q.1 o.1 h j hd hc hq a.incl
 
 /-- A model of the boxes and the bubbles of `S` is one of those of some of
 its boxes and relations. -/
@@ -312,12 +322,42 @@ theorem Derives.incl {F : Frame S} {n m} {d e : Diagram (S.sub P Q) n m}
 /-! ## Kripke models -/
 
 /-- A Kripke model of some of the boxes and relations is one of all of them:
-the others relate nothing. -/
+the other boxes relate nothing, and each of the other relations reaches a
+world from itself alone, which is serial, transitive and Euclidean. -/
 def Kripke.extend (K : Kripke (S.sub P Q)) : Kripke S where
   W := K.W
   D := K.D
-  R r w as v := ∃ h : Q r, K.R ⟨r, h⟩ w as v
+  R r w as v := (∃ h : Q r, K.R ⟨r, h⟩ w as v) ∨ (¬ Q r ∧ w = v)
   I w B xs ys := ∃ h : P B, K.I w ⟨B, h⟩ xs ys
+
+/-- The extension of a Kripke model that obeys a frame with no bridge law
+and no trust obeys it. -/
+theorem Kripke.extend_obeys {F : Frame S} (hb : ∀ d b p, ¬ F.bridge d b p)
+    (ht : ∀ t q o, ¬ F.trust t q o) {K : Kripke (S.sub P Q)} (hK : K.Obeys (F.sub P Q)) :
+    K.extend.Obeys F where
+  serial r hr w as has := by
+    by_cases hQ : Q r
+    · obtain ⟨v, hv⟩ := hK.serial ⟨r, hQ⟩ hr w as has
+      exact ⟨v, .inl ⟨hQ, hv⟩⟩
+    · exact ⟨w, .inr ⟨hQ, rfl⟩⟩
+  transitive r hr w as v u := by
+    rintro (⟨hQ, h1⟩ | ⟨hQ, rfl⟩) (⟨hQ', h2⟩ | ⟨hQ', rfl⟩)
+    · exact .inl ⟨hQ, hK.transitive ⟨r, hQ⟩ hr w as v u h1 h2⟩
+    · exact (hQ' hQ).elim
+    · exact (hQ hQ').elim
+    · exact .inr ⟨hQ, rfl⟩
+  euclidean r hr w as v u := by
+    rintro (⟨hQ, h1⟩ | ⟨hQ, rfl⟩) (⟨hQ', h2⟩ | ⟨hQ', rfl⟩)
+    · exact .inl ⟨hQ, hK.euclidean ⟨r, hQ⟩ hr w as v u h1 h2⟩
+    · exact (hQ' hQ).elim
+    · exact (hQ hQ').elim
+    · exact .inr ⟨hQ, rfl⟩
+  bridge d b p h := (hb d b p h).elim
+  trust t q o h := (ht t q o h).elim
+
+theorem Kripke.extend_R (K : Kripke (S.sub P Q)) (r : (S.sub P Q).Rel) (w : K.W)
+    (as : List K.D) (v : K.W) : K.extend.R r.1 w as v ↔ K.R r w as v :=
+  ⟨fun h => h.elim (fun ⟨_, h⟩ => h) fun h => (h.1 r.2).elim, fun h => .inl ⟨r.2, h⟩⟩
 
 theorem Kripke.eval_incl (K : Kripke (S.sub P Q)) {n m} (d : Diagram (S.sub P Q) n m) :
     ∀ (w : K.W) (xs ys : List K.D), K.extend.eval d.incl w xs ys ↔ K.eval d w xs ys := by
@@ -350,19 +390,19 @@ theorem Kripke.eval_incl (K : Kripke (S.sub P Q)) {n m} (d : Diagram (S.sub P Q)
     · exact or_congr (hd _ _ _) (he _ _ _)
   | bubble c r d hd =>
     intro w xs ys
-    have h : (∀ v, (∃ h : Q r.1, K.R ⟨r.1, h⟩ w (xs.take (S.agents r.1)) v) →
+    have h : (∀ v, K.extend.R r.1 w (xs.take (S.agents r.1)) v →
         K.extend.eval d.incl v (xs.drop (S.agents r.1)) ys) ↔
         ∀ v, K.R r w (xs.take (S.agents r.1)) v → K.eval d v (xs.drop (S.agents r.1)) ys :=
-      forall_congr' fun v => imp_congr ⟨fun ⟨_, h⟩ => h, fun h => ⟨r.2, h⟩⟩ (hd v _ _)
+      forall_congr' fun v => imp_congr (K.extend_R r w _ v) (hd v _ _)
     cases c
     · exact h
     · exact not_congr h
   | bubbleOp c r d hd =>
     intro w ys xs
-    have h : (∀ v, (∃ h : Q r.1, K.R ⟨r.1, h⟩ w (xs.take (S.agents r.1)) v) →
+    have h : (∀ v, K.extend.R r.1 w (xs.take (S.agents r.1)) v →
         K.extend.eval d.incl v (xs.drop (S.agents r.1)) ys) ↔
         ∀ v, K.R r w (xs.take (S.agents r.1)) v → K.eval d v (xs.drop (S.agents r.1)) ys :=
-      forall_congr' fun v => imp_congr ⟨fun ⟨_, h⟩ => h, fun h => ⟨r.2, h⟩⟩ (hd v _ _)
+      forall_congr' fun v => imp_congr (K.extend_R r w _ v) (hd v _ _)
     cases c
     · exact h
     · exact not_congr h

@@ -6,8 +6,13 @@ import DisCoLean.Peirce.Gamma.Agreement
 import DisCoLean.Peirce.Gamma.Relative
 import DisCoLean.Peirce.Gamma.Atoms
 import DisCoLean.Peirce.Gamma.Laws
+import DisCoLean.Peirce.Gamma.Bisimulation
+import DisCoLean.Peirce.Gamma.Bridge
 import DisCoLean.Peirce.Gamma.Modal
 import DisCoLean.Peirce.Gamma.Canonical
+import DisCoLean.Peirce.Gamma.Frames
 import DisCoLean.Peirce.Gamma.Countable
 import DisCoLean.Peirce.Gamma.Restriction
 import DisCoLean.Peirce.Gamma.Completeness
+import DisCoLean.Peirce.Gamma.Tell
+import DisCoLean.Peirce.Gamma.Agents
