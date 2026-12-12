@@ -1767,6 +1767,7 @@ class Substitution[category](Step):
     >>> assert step.frame(1) == step.cod.to_drawing()
     """
     serialised_attrs = ("dom", "cod", "kept")
+    is_substitution = True
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

@@ -3912,6 +3912,10 @@ class Interaction[category](rewrite.Step):
         return type(self)(self.alpha, self.beta, self.system,
                           is_dagger=not self.is_dagger)
 
+    is_substitution = True
+    """ An interaction substitutes its active pair at once, which
+    :meth:`~discopy.rewrite.Rewrite.to_manim` draws in a dashed outline. """
+
     def frame(self, t: float):
         """
         The active pair shrinks until half way, then the net it rewrites
