@@ -1441,6 +1441,7 @@ class Backend(ABC):
             ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
             ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
             ("draw_as_loop", "draw_loop"),
+            ("draw_as_strip", "draw_strip"),
             (None, "draw_box")]
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
         for node in box_nodes:
@@ -1919,6 +1920,14 @@ class Backend(ABC):
                                       bezier_subcurve(rail, s + gap, 1)]
                 for piece in pieces_of_rail:
                     self.draw_bezier(piece, adaptive=color is None)
+
+    def draw_strip(self, positions, node, **params):
+        """
+        Draws a frame of a ribbon simulated in space, the
+        :class:`~discopy.drawing.strip.Strip` of its box, see
+        :func:`~discopy.drawing.strip.simulate`.
+        """
+        node.box.strip.draw(self, positions, node, **params)
 
     def back_color(self, color):
         """

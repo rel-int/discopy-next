@@ -95,6 +95,7 @@ cap becomes a ribbon folding back.
 
 from __future__ import annotations
 
+from functools import cached_property
 from typing import ClassVar
 
 from discopy import (
@@ -104,6 +105,7 @@ from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
+from discopy.drawing.strip import Simulation, simulate
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
 
@@ -816,6 +818,42 @@ class Curling[category](rewrite.Step):
         result = composite.relabel_nodes(positions={
             node: between(*ends(node)) for node in composite.nodes})
         return result.resized(curl, flat, t)
+
+    @cached_property
+    def simulation(self) -> Simulation:
+        """
+        The curl pulled into its twist, simulated in space as a ribbon, see
+        :func:`~discopy.drawing.strip.simulate`: its loop turns over out of the
+        page and is pulled straight, its curl turning into the twist.
+        """
+        dom, cod = (side.to_braided().to_drawing()
+                    for side in (self.dom, self.cod))
+        return simulate(dom, cod, curl="flip", tension=(.015, .5),
+                        release=(.3, .5))
+
+    def dual_rail_frame(self, t: float) -> Drawing:
+        """
+        The frame of the curl pulled into its twist, see :attr:`simulation`
+        and :class:`~discopy.balanced.DualRailStep`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = balanced.DualRailStep(Curling(Ty("X")))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> _ = (step >> step.dagger()).to_gif(
+        ...     tween=12, timestep=60, loop=True,
+        ...     doctest="docs/_static/ribbon/curling-ribbon.gif")
+
+        .. image:: /_static/ribbon/curling-ribbon.gif
+            :align: center
+        """
+        if self.is_dagger:
+            return self.dagger().dual_rail_frame(1 - t)
+        return self.simulation(t)
 
 
 export(__name__)

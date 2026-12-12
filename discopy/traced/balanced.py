@@ -35,12 +35,13 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, monoidal, rewrite, traced
-from math import pi
+from functools import cached_property
 
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
-    DualRailStep, Equation, grow, pull)
+    DualRailStep, Equation, grow)
 from discopy.cat import category, kappa_calculus
 from discopy.drawing import Drawing
+from discopy.drawing.strip import Simulation, simulate
 from discopy.utils import export
 
 
@@ -181,10 +182,23 @@ class Yanking[category](rewrite.Step):
             return self.dagger().frame(1 - t)
         return grow(self.dom.to_drawing(), self.cod.to_drawing(), t)
 
+    @cached_property
+    def simulation(self) -> Simulation:
+        """
+        The ribbon pulled straight, simulated in space, see
+        :func:`~discopy.drawing.strip.simulate`: pulled ever tighter, its
+        loop rolls behind it out of the page and its curl turns into the
+        twist, as a ribbon pulled straight does.
+        """
+        dom, cod = (side.to_braided().to_drawing()
+                    for side in (self.dom, self.cod))
+        return simulate(dom, cod, curl="coil", tension=(.015, .5),
+                        release=(.3, .5))
+
     def dual_rail_frame(self, t: float) -> Drawing:
         """
-        The loop of the ribbon is pulled flat onto its band as the band turns
-        over a full circle below it, see :func:`~discopy.balanced.pull`.
+        The frame of the ribbon pulled straight, see :attr:`simulation` and
+        :class:`~discopy.balanced.DualRailStep`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -203,9 +217,7 @@ class Yanking[category](rewrite.Step):
         """
         if self.is_dagger:
             return self.dagger().dual_rail_frame(1 - t)
-        dom, cod = (side.to_braided().to_drawing()
-                    for side in (self.dom, self.cod))
-        return pull(dom, cod, t, (-1 if self.inverse else 1) * 2 * pi)
+        return self.simulation(t)
 
 
 export(__name__)

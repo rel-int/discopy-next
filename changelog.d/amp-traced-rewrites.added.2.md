@@ -1,0 +1,2 @@
+`discopy.drawing.strip`, a ribbon simulated as a strip in space: a surface of constant width relaxed from one frame to the next by Levenberg–Marquardt, which stays flat but where it twists or crosses itself, never passes through itself and is drawn front and back shaded. `balanced.DualRailStep` animates `Twisting`, `BoxTwisting`, `traced.balanced.Yanking`, whose curl coils out of the page into its twist, and `ribbon.Curling`, whose loop turns over into its twist, with it
+([next#1133](https://github.com/rel-int/discopy-next/pull/1133)).

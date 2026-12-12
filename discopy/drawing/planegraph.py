@@ -626,6 +626,21 @@ which to_drawing recomputes.
         folds = [node for node in self.box_nodes
                  if getattr(node.box, "draw_as_dual_rail_cup", False)
                  or getattr(node.box, "draw_as_dual_rail_cap", False)]
+        framings = [node.box.framing for node in self.box_nodes
+                    if getattr(node.box, "framing", None) is not None]
+        if framings:  # e.g. a frame of a strip, between two framings
+            (shift, grow), = framings
+            self.relabel_nodes(copy=False, positions={
+                n: p.shift(x=shift.x, y=shift.y)
+                for n, p in self.positions.items()})
+            self.width, self.height = (
+                self.width + grow.x, self.height + grow.y)
+            for node in self.dom_nodes:
+                self.positions[node] = Point(
+                    self.positions[node].x, self.height)
+            for node in self.cod_nodes:
+                self.positions[node] = Point(self.positions[node].x, 0)
+            return self
         if not folds:
             return self
         # The frame goes with the folds as they shrink, e.g. in a rewrite.
