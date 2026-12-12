@@ -1,0 +1,1 @@
+`to_lean` on objects, arrows, functors, laws, steps and rewrites, the image of a functor into Lean terms over the structures of `DisCoLean/ABC.lean`: a whole Lean file without a context, the term alone with one; `discolean/test_docs.py` checks with Lean every doctest that prints one.
