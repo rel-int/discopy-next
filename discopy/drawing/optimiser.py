@@ -167,8 +167,8 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
         Example
         -------
         >>> from discopy.ribbon import Ty, Box
-        >>> from discopy.braided import Pull
-        >>> frame = Pull(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(.5)
+        >>> from discopy.braided import Crossing
+        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(.5)
         >>> backend = Matplotlib()
         >>> backend.draw_drawing(frame.framed())
         >>> assert any(patch.get_linewidth() == 7 * backend.linewidth
@@ -248,8 +248,8 @@ class Optimised(Drawing):
         Example
         -------
         >>> from discopy.ribbon import Ty, Box
-        >>> from discopy.braided import Pull
-        >>> frame = Pull(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(0)
+        >>> from discopy.braided import Crossing
+        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(0)
         >>> copy = frame.relabel_nodes()
         >>> assert isinstance(copy, Optimised) and copy.under is frame.under
         """

@@ -145,7 +145,7 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     importorskip("osqp")
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty(*"ABCDE"[:dom]), ribbon.Ty(*"FGH"[:cod]))
-    step = Pull(box, ribbon.Ty("U"), left=left, down=down)
+    step = Crossing(box, ribbon.Ty("U"), left=left, down=down)
     simulation = step.simulation
     assert all(simulation.planar.is_valid(simulation.state(t))
                for t in np.linspace(0, 1, 41))

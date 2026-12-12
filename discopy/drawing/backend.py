@@ -1232,8 +1232,17 @@ class Backend(ABC):
             is_frame_boundary = (self.is_frame_boundary(source)
                                  or self.is_frame_boundary(target))\
                 and self.same_colour_on_both_sides(typ)
-            if source.kind in ["dom", "box_cod"]:
+            scale = graph.boxes[source.j].scale\
+                if source.kind == "box_cod" else 1
+            if source.kind in ["dom", "box_cod"] and scale == 1:
                 self.draw_wire_label(source.x, *source_position, **params)
+            elif source.kind == "box_cod" and scale * params.get(
+                    "fontsize_types", params.get("fontsize")
+                    or DEFAULT["fontsize"]) >= 1:
+                self.draw_wire_label(source.x, *source_position, **dict(
+                    params, fontsize_types=scale * params.get(
+                        "fontsize_types", params.get("fontsize")
+                        or DEFAULT["fontsize"])))
             if source_position == target_position:
                 continue
             if any(n.kind == "box" and n.box.is_crossing
@@ -1487,14 +1496,17 @@ class Backend(ABC):
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
-        if params.get("draw_box_labels", True):
+        fontsize = params.get("fontsize")
+        if box.scale != 1:
+            fontsize = box.scale * (fontsize or DEFAULT["fontsize"])
+        if params.get("draw_box_labels", True) and (
+                fontsize is None or fontsize >= 1):
             adaptive = self.is_transparent(box.color)
             self.draw_text(box.drawing_name, *label,
                            ha="center", va="center",
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get("fontsize"),
-                           adaptive=adaptive)
+                           fontsize=fontsize, adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
         """
@@ -3137,7 +3149,9 @@ class Matplotlib(Backend):
                 node_color=[self.resolve(self.spider_color(node.box))
                             for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
-                node_size=300 * params.get("nodesize", 1)
+                node_size=[
+                    300 * params.get("nodesize", 1) * node.box.scale ** 2
+                    for node in group]
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:

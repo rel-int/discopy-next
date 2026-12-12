@@ -811,8 +811,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
     "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
-    "braided.Pull":
-    'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "compact.Untwist": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
     'K.Ty("x").r, cap=True)',

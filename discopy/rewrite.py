@@ -1017,9 +1017,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         layer, the laxator from one to the other, see
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
         the drawing of the domain and the last ends at that of the codomain,
-        unless a layer is drawn as a picture, e.g. by
-        :class:`~discopy.braided.Pull`: there is no laxator between drawings
-        of two kinds, and the picture plays alone.
+        unless a layer is drawn as a picture, e.g. a
+        :class:`~discopy.braided.Crossing` pulled by a simulation: there is
+        no laxator between drawings of two kinds, and the picture plays
+        alone.
 
         Parameters:
             foliation : Whether to draw the foliation of each diagram, see

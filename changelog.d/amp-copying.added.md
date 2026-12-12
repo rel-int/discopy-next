@@ -1,0 +1,2 @@
+`copydiscard.Copying` and `copydiscard.Discarding`, the steps of the laws `copying` and `discarding` for a box with any number of wires, drawn by the new `Drawing.collapse`: the box and the copies or discards shrink to the point where they meet, and the other side grows out of it, e.g. a `γ` agent copied by a `δ` agent. A box has a drawing attribute `scale`, which shrinks its margins, its label, its wire labels and the dot of a spider
+([next#1015](https://github.com/rel-int/discopy-next/pull/1015)).
