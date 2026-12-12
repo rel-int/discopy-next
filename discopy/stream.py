@@ -1079,7 +1079,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         mem = mem.delay() if is_first else mem
         return type(self)(self.now, dom, cod, mem @ self.mem, _later)
 
-    followed_by = id
+    followed_by = followed_by_inverse = id
 
 
 for law in ("head_monoidality", "head_idempotence", "tail_of_head",

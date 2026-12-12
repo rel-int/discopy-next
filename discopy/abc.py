@@ -1198,6 +1198,74 @@ class DataflowCategory[
             dom : The object it is the followed-by of.
         """
 
+    @classmethod
+    def followed_by_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the followed-by of an object, from ``dom`` to
+        ``dom.head @ dom.tail.delay()``, by default its dagger.
+
+        Parameters:
+            dom : The object it is the inverse of the followed-by of.
+
+        Example
+        -------
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.followed_by_inverse(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by(dom).dagger()
+
+    @rule
+    def heading[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Head[A], Head[B]]:
+        """
+        The head of a morphism, its first step.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Head, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.heading(f) == f.head == Head(f)
+        """
+        return f.head
+
+    @rule
+    def tailing[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Tail[A], Tail[B]]:
+        """
+        The tail of a morphism, the steps after its first.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Tail, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.tailing(f) == f.tail == Tail(f)
+        """
+        return f.tail
+
+    @rule
+    def following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, Tensor[Head[X], Delay[C1, Tail[X]]], X]:
+        """
+        The followed-by of an object, from its head and tail to it.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.following(x) == FollowedBy(x)
+        >>> assert Diagram.following(x).dom == x.head @ x.tail.delay()
+        """
+        return cls.followed_by(x)
+
+    @rule
+    def inverse_following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, X, Tensor[Head[X], Delay[C1, Tail[X]]]]:
+        """
+        The inverse of the followed-by of an object.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.inverse_following(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by_inverse(x)
+
     @axiom
     def head_monoidality[
             X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0],

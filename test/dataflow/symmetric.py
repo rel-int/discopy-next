@@ -4,7 +4,7 @@ from pytest import raises
 
 from discopy import feedback, python, stream
 from discopy.dataflow.symmetric import *
-from discopy.utils import AxiomError, dumps, loads
+from discopy.utils import dumps, loads
 
 
 def test_invalid_inputs():
@@ -83,7 +83,7 @@ def test_stream_boxes_raise_into_a_codomain_without_streams():
     F = Functor({X: int}, {f: lambda n: n + 1}, cod=python.Function)
     assert F(f.delay())(1) == F(f)(1) == 2
     for term in (X.head, f.head, f.tail, FollowedBy(X), f.head.delay()):
-        with raises(AxiomError):
+        with raises(TypeError, match="Expected a codomain of abc.Dataflow"):
             F(term)
 
 
@@ -114,8 +114,15 @@ def test_mapping_or_callable_raises_into_a_codomain_without_streams():
                       cod=symmetric.Diagram),
               Functor(lambda _: Y, lambda _: g, cod=symmetric.Diagram)):
         for term in terms:
-            with raises(AxiomError, match="symmetric.Diagram is no abc.DataflowCategory"):
+            with raises(TypeError, match="got symmetric.Diagram, which cannot map"):
                 F(term)
+
+
+def test_head_tail_and_followed_by_have_a_map():
+    X = Ty(Wire("X", is_constant=False))
+    f = Box("f", X, X)
+    for term in (f.head, f.tail, FollowedBy(X), f.head.delay() @ f.tail):
+        assert term.to_map().to_diagram() == term
 
 
 def test_hypergraph_has_the_primitives():

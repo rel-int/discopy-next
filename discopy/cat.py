@@ -1844,6 +1844,28 @@ class Functor(Category[type, "Functor"]):
         ).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level))
 
     @classmethod
+    def conclusions(cls, x: Ob) -> list[tuple[Rule, dict, Arrow]]:
+        """
+        The conclusion on a generating object ``x`` of each rule of the
+        level with one object for premises, e.g. the cup of a wire.
+
+        >>> from discopy import rigid
+        >>> x = rigid.Ty("x")
+        >>> for rule, premises, conclusion in rigid.Functor.conclusions(x):
+        ...     print(rule.name, premises, conclusion)
+        ax {'x': rigid.Ty(rigid.Wire('x'))} Id(x)
+        counit {'x': rigid.Ty(rigid.Wire('x'))} Cup(x, x.r)
+        unit {'x': rigid.Ty(rigid.Wire('x'))} Cap(x, x.l)
+        """
+        result = []
+        for rule in cls.dom.rules.values():
+            names = [name for name in rule.annotations() if name != "return"]
+            if len(names) == 1 and rule.applicable and not rule.broken\
+                    and rule.takes_object(*names):
+                result.append((rule, {names[0]: x}, rule(**{names[0]: x})))
+        return result
+
+    @classmethod
     def relations(cls, x: Ob) -> list[tuple[Rule, dict, Box]]:
         """
         The equations of the level on a generating object ``x``: each rule
@@ -1860,13 +1882,7 @@ class Functor(Category[type, "Functor"]):
         unit {'x': rigid.Nat(1)} Z(0, 2) spider
         """
         result = []
-        for rule in cls.dom.rules.values():
-            names = [name for name in rule.annotations() if name != "return"]
-            if len(names) != 1 or not rule.applicable or rule.broken\
-                    or not rule.takes_object(*names):
-                continue
-            premises = {names[0]: x}
-            conclusion = rule(**premises)
+        for rule, premises, conclusion in cls.conclusions(x):
             box = next(iter(getattr(
                 conclusion, "boxes", conclusion.inside)), None)
             if box == conclusion and not box.is_dagger\
@@ -1878,18 +1894,38 @@ class Functor(Category[type, "Functor"]):
     def respects(cls, x: Ob, image: Ob) -> bool:
         """
         Whether a functor of the level into itself may send a generating
-        object ``x`` to ``image``: a functor sends a box to one image, so
-        when the box concludes two rules, see :meth:`relations`, they have
-        to agree on the image of the object, e.g. a wire of a ZX diagram
-        cannot go to two wires, whose cup is nested and whose spider is not.
+        object ``x`` to ``image``, for two reasons.
+
+        A functor is strict on objects, so the image satisfies the equations
+        that ``x`` does: the boundary of each of the :meth:`conclusions` on
+        ``x`` goes to that of the conclusion on the image, e.g. a constant
+        wire of a dataflow diagram, which is its own tail, cannot go to a
+        wire that is not.
+
+        A functor sends a box to one image, so when the box concludes two
+        rules, see :meth:`relations`, they have to agree on the image of the
+        object, e.g. a wire of a ZX diagram cannot go to two wires, whose
+        cup is nested and whose spider is not.
 
         >>> from discopy.quantum import zx
         >>> one, two = map(zx.Diagram.ob, (1, 2))
         >>> assert zx.Functor.respects(one, one)
         >>> assert not zx.Functor.respects(one, two)
+        >>> from discopy.dataflow import symmetric as dataflow
+        >>> constant = dataflow.Ty("x")
+        >>> varying = dataflow.Ty(dataflow.Wire("x", is_constant=False))
+        >>> assert dataflow.Functor.respects(varying, constant)
+        >>> assert not dataflow.Functor.respects(constant, varying)
         """
         functor = cls({x: image}, {}, dom=cls.dom, cod=cls.dom)
+
+        def strict(rule, premises, conclusion):
+            target = rule.fold(functor, premises)
+            return (functor(conclusion.dom), functor(conclusion.cod))\
+                == (target.dom, target.cod)
         return all(
+            strict(*conclusion) for conclusion in cls.conclusions(x)
+        ) and all(
             functor.cod.Equation(functor(box), rule.fold(functor, premises))
             for rule, premises, box in cls.relations(x))
 

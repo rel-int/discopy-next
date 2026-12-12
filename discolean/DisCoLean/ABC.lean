@@ -368,11 +368,20 @@ structure FeedbackCategory.Functor (cat : FeedbackCategory Ob Hom) (cat' : Feedb
 
 /-- `discopy.abc.DataflowCategory`: A dataflow category is a `FeedbackCategory` with two monoidal endofunctors `head` and `tail`, on its objects and its morphisms, and a natural isomorphism `followed_by` from `x.head @ x.tail.delay()` to `x`, see `DiLavoreEtAl22`: a morphism is a process on streams, its head the first step and its tail the steps after it, which the followed-by, the `fby` of Lucid, puts back together. -/
 structure DataflowCategory (Ob : Type u) (Hom : Type v) extends FeedbackCategory Ob Hom where
-  headOb : Ob → Ob
   head : Hom → Hom
-  tailOb : Ob → Ob
+  headOb : Ob → Ob
   tail : Hom → Hom
+  tailOb : Ob → Ob
   followed_by : Ob → Hom
+  followed_by_inverse : Ob → Hom
+  /-- `heading`: The head of a morphism, its first step. -/
+  heading : ∀ (A B : Ob) (f : Hom), dom f = A → cod f = B → dom (head f) = headOb A ∧ cod (head f) = headOb B
+  /-- `tailing`: The tail of a morphism, the steps after its first. -/
+  tailing : ∀ (A B : Ob) (f : Hom), dom f = A → cod f = B → dom (tail f) = tailOb A ∧ cod (tail f) = tailOb B
+  /-- `following`: The followed-by of an object, from its head and tail to it. -/
+  following : ∀ (X : Ob), dom (followed_by X) = tensorOb (headOb X) (dom (delay (id (tailOb X)) 1)) ∧ cod (followed_by X) = X
+  /-- `inverse_following`: The inverse of the followed-by of an object. -/
+  inverse_following : ∀ (X : Ob), dom (followed_by_inverse X) = X ∧ cod (followed_by_inverse X) = tensorOb (headOb X) (dom (delay (id (tailOb X)) 1))
 
 /-- The head is a monoidal endofunctor. -/
 def DataflowCategory.head_monoidality (cat : DataflowCategory Ob Hom) : Prop :=
@@ -419,11 +428,12 @@ structure DataflowCategory.Laws (cat : DataflowCategory Ob Hom) : Prop extends t
 
 /-- A functor of `DataflowCategory`: it preserves each of its operations. -/
 structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : DataflowCategory Ob' Hom') extends toFeedbackCategory : FeedbackCategory.Functor cat.toFeedbackCategory cat'.toFeedbackCategory where
-  ob_headOb : ∀ (X : Ob), ob (cat.headOb X) = cat'.headOb (ob X)
-  map_head : ∀ (f : Hom), map (cat.head f) = cat'.head (map f)
-  ob_tailOb : ∀ (X : Ob), ob (cat.tailOb X) = cat'.tailOb (ob X)
-  map_tail : ∀ (f : Hom), map (cat.tail f) = cat'.tail (map f)
+  map_head : ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.head f) = cat'.head (map f)
+  map_tail : ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.tail f) = cat'.tail (map f)
   map_followed_by : ∀ (X : Ob), map (cat.followed_by X) = cat'.followed_by (ob X)
+  map_followed_by_inverse : ∀ (X : Ob), map (cat.followed_by_inverse X) = cat'.followed_by_inverse (ob X)
+  ob_headOb : ∀ (X : Ob), ob (cat.headOb X) = cat'.headOb (ob X)
+  ob_tailOb : ∀ (X : Ob), ob (cat.tailOb X) = cat'.tailOb (ob X)
 
 /-- `discopy.abc.DaggerDataflowCategory`: A dagger dataflow category is a `DaggerMonoidalCategory` and a `DataflowCategory` whose head and tail commute with the dagger, and whose followed-by is unitary, i.e. its dagger is its inverse. -/
 structure DaggerDataflowCategory (Ob : Type u) (Hom : Type v) extends DaggerMonoidalCategory Ob Hom, DataflowCategory Ob Hom where

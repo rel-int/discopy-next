@@ -115,10 +115,10 @@ of the generators: the fold of the terms.
 - `requires` and `Functor.below` stay as written until the hierarchy lets them be derived. "The
   codomain subclasses every abstract base class of the level" disagrees with `below` on 295 of
   the 4,234 pairs of a class of functors and a category, measured on 2026-12-12, from four
-  causes: the levels whose structure concludes no rule yet, `linear` and `dataflow`
-  ([next#1144](https://github.com/rel-int/discopy-next/issues/1144)); the traced categories
-  that do not declare themselves feedback categories, e.g. a drawing, a map and a Python
-  function; `SpacialCategory`, which adds axioms and no rule, so that the rules of a category
+  causes: the levels whose structure concluded no rule, `dataflow`, fixed since
+  ([next#1144](https://github.com/rel-int/discopy-next/issues/1144)), and `linear`; the traced
+  categories that do not declare themselves feedback categories, e.g. a drawing, a map and a
+  Python function; `SpacialCategory`, which adds axioms and no rule, so that the rules of a category
   cannot say whether it is one; and the functors that are partial on purpose, e.g. into
   streams, which have feedback and no trace, a pregroup functor into a rigid category and a
   channel functor into a compact one. The first two are fixed by rules and declarations, the
@@ -129,11 +129,13 @@ of the generators: the fold of the terms.
   it requires the rules of both.
 - A box that a functor maps by its structure concludes a rule. `Curry`, `Trace`, `Feedback`,
   `Wait`, a braid under, an inverse twist and the delay of a box do, the feedback on the left
-  by the rule `feedback_left` that `FeedbackCategory` gains. Still to come: the bang boxes of
-  `linear` and the crossed compositions of `lambek.categorial`, whose operations no abstract
-  class states as rules, the rotations of a rigid box, the head and tail of `dataflow`, and
-  the rule `dagger` of `DaggerCategory`, which every strategy of a dagger category would then
-  draw: it waits for a run of the whole property matrix.
+  by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
+  followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
+  `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
+  object alone. Still to come: the bang boxes of `linear` and the crossed compositions of
+  `lambek.categorial`, whose operations no abstract class states as rules, the rotations of a
+  rigid box, and the rule `dagger` of `DaggerCategory`, which every strategy of a dagger
+  category would then draw: it waits for a run of the whole property matrix.
 - A box of plumbing is a `monoidal.Plumbing`: a functor that preserves the rules of its level
   maps its generators, by the one `Plumbing.fold`.
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes

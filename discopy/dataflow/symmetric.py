@@ -74,18 +74,18 @@ from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
-    DaggerCategory, DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+    DaggerDataflowCategory, DataflowCategory, SymmetricCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Tuple, let, wait)
-from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
+from discopy.testable import (
+    Equation as AbstractEquation, Obj, Rule, Var, axiom)
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, factory_name, from_tree)
+    assert_isinstance, factory_name, from_tree)
 
 
 class Wire(feedback.Wire):
@@ -451,6 +451,36 @@ class Head(Diagram.Box):
     serialised_attrs = ("*args", "time_step")
     part = "head"
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The rule of the category named after the :code:`part`, ``heading``
+        or ``tailing``, and its delay for a delayed head or tail.
+
+        Example
+        -------
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> f = Box("f", x, x)
+        >>> assert f.head.rule == Diagram.heading
+        >>> assert f.tail.rule(**f.tail.premises) == f.tail
+        >>> delayed = f.head.delay()
+        >>> assert delayed.rule == Diagram.delaying
+        >>> assert delayed.rule(**delayed.premises) == delayed
+        """
+        return getattr(self.ar, f"{self.part}ing")\
+            if super().rule is None else super().rule
+
+    @property
+    def premises(self) -> dict:
+        """
+        The diagram it is the head or the tail of, see :attr:`rule`.
+
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> f = Box("f", x, x)
+        >>> assert f.head.premises == {"f": f} == f.tail.premises
+        """
+        return super().premises if self.time_step else {"f": self.arg}
+
     def __init__(self, arg, time_step=0):
         dom, cod = (
             getattr(x, self.part).delay(time_step) for x in [arg.dom, arg.cod])
@@ -503,6 +533,38 @@ class FollowedBy(Diagram.Box):
     serialised_attrs = ("arg", "is_dagger", "time_step")
     arg = None  # a type, not the diagram Box.arg reads
     term_name = "fby"
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The following of the category, its inverse for the dagger of a
+        followed-by and its delay for a delayed one.
+
+        Example
+        -------
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> fby = FollowedBy(x)
+        >>> assert fby.rule == Diagram.following
+        >>> assert fby.rule(**fby.premises) == fby
+        >>> assert fby.delay().rule == Diagram.delaying
+        >>> inverse = fby.dagger()
+        >>> assert inverse.rule == Diagram.inverse_following
+        >>> assert inverse.rule(**inverse.premises) == inverse
+        """
+        if self.time_step:
+            return super().rule
+        return self.ar.inverse_following if self.is_dagger\
+            else self.ar.following
+
+    @property
+    def premises(self) -> dict:
+        """
+        The type it is the followed-by of, see :attr:`rule`.
+
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> assert FollowedBy(x).premises == {"x": x}
+        """
+        return super().premises if self.time_step else {"x": self.arg}
 
     def __init__(self, arg, is_dagger=False, time_step=0):
         self.arg = arg
@@ -563,27 +625,21 @@ class Functor(symmetric.Functor):
     >>> G(FollowedBy(x))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: python.multiplicative.Function is no ...
+    TypeError: Expected a codomain of abc.DataflowCategory, got ...
     """
     dom = cod = Diagram
 
     def __call__(self, other):
-        if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
+        if not isinstance(other, (HeadOb, TailOb)):
             return super().__call__(other)
         if not issubclass(self.cod, DataflowCategory):
-            raise AxiomError(messages.NO_DATAFLOW.format(
-                factory_name(self.cod)))
-        if other.time_step:
-            result = self(other.reset())
-            for _ in range(other.time_step):
-                result = result.delay()
-            return result
-        if not isinstance(other, FollowedBy):
-            return getattr(self(other.arg), other.part)
-        result = self.cod.followed_by(self(other.arg))
-        return result.dagger() if other.is_dagger\
-            and issubclass(self.cod, DaggerCategory)\
-            and self.cod.has_dagger() else result
+            raise TypeError(messages.NO_LEVEL.format(
+                factory_name(DataflowCategory), factory_name(self.cod),
+                other))
+        result = getattr(self(other.arg), other.part)
+        for _ in range(other.time_step):
+            result = result.delay()
+        return result
 
 
 class Hypergraph(
