@@ -1503,3 +1503,12 @@ def test_slide_through_a_spider_leaves_the_braid_behind():
         return dot, braid
     (dot0, braid0), (dot1, braid1) = heights(.6), heights(.8)
     assert dot1 < dot0 and braid1 >= braid0
+
+
+def test_collapse_tensors_with_another_drawing():
+    from discopy.monoidal import Box
+    f, g = Box("f", "x", "y"), Box("g", "y", "z")
+    a, b = (f >> g).to_drawing(), Box("h", "x", "z").to_drawing()
+    middle = a.collapse(b, .25)
+    wide = middle @ Box("k", "u", "v").to_drawing()
+    assert [box.name for box in wide.boxes] == ["f", "g", "k"]

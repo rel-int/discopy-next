@@ -96,6 +96,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from functools import cached_property, partial
+from itertools import count
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
@@ -1212,12 +1213,85 @@ dimension: whisker the higher cell instead, e.g. with @.
         if path is None:
             return RewriteScene()
         path = os.path.abspath(path)
-        with TemporaryDirectory() as directory, tempconfig({
-                "media_dir": directory, "output_file": path,
-                "format": os.path.splitext(path)[1][1:]}):
-            scene = RewriteScene()
-            scene.render()
+        extension = os.path.splitext(path)[1][1:]
+        with TemporaryDirectory() as directory:
+            movie = os.path.join(directory, "movie.mp4")\
+                if extension == "gif" else path
+            with tempconfig({
+                    "media_dir": directory, "output_file": movie,
+                    "format": "mp4" if extension == "gif" else extension}):
+                scene = RewriteScene()
+                scene.render()
+            if extension == "gif":
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                encode_gif(movie, path)
         return scene
+
+
+def encode_gif(movie: str, path: str) -> None:
+    """
+    Encode a movie as a gif with a palette of its own colours, which
+    :meth:`Rewrite.to_manim` uses rather than manim's encoder: manim reduces
+    the palette it computes to the fixed one of ``rgb8``, three bits of red
+    and green and two of blue, so that the greys of an anti-aliased wire
+    turn yellow and white turns blue.
+
+    Parameters:
+        movie : The path of the movie, e.g. an ``mp4``.
+        path : Where to write the gif.
+
+    Example
+    -------
+    >>> import os, av, numpy as np  # doctest: +EXTRA
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as directory:
+    ...     movie = os.path.join(directory, "grey.mp4")
+    ...     with av.open(movie, "w") as container:
+    ...         stream = container.add_stream("libx264", rate=10)
+    ...         stream.width = stream.height = 16
+    ...         for value in (0, 128, 255):
+    ...             image = np.full((16, 16, 3), value, dtype=np.uint8)
+    ...             frame = av.VideoFrame.from_ndarray(image, format="rgb24")
+    ...             container.mux(stream.encode(frame))
+    ...         container.mux(stream.encode())
+    ...     encode_gif(movie, os.path.join(directory, "grey.gif"))
+    ...     with av.open(os.path.join(directory, "grey.gif")) as container:
+    ...         images = [frame.to_ndarray(format="rgb24")
+    ...                   for frame in container.decode(video=0)]
+    >>> print(len(images), all(
+    ...     (image[..., 0] == image[..., 2]).all() for image in images))
+    3 True
+    """
+    import av
+    from av.filter import Graph
+    with av.open(movie) as source, av.open(path, "w") as target:
+        stream = source.streams.video[0]
+        gif = target.add_stream("gif", rate=stream.average_rate)
+        gif.width, gif.height, gif.pix_fmt = (
+            stream.width, stream.height, "pal8")
+        graph = Graph()
+        buffer, split = graph.add_buffer(template=stream), graph.add("split")
+        palette = graph.add("palettegen", "stats_mode=diff")
+        dither = graph.add(
+            "paletteuse", "dither=bayer:bayer_scale=5:diff_mode=rectangle")
+        sink = graph.add("buffersink")
+        buffer.link_to(split)
+        split.link_to(palette, 0, 0)
+        split.link_to(dither, 1, 0)
+        palette.link_to(dither, 0, 1)
+        dither.link_to(sink)
+        graph.configure()
+        for frame in source.decode(video=0):
+            graph.push(frame)
+        graph.push(None)
+        for pts in count():
+            try:
+                frame = graph.vpull()
+            except av.error.EOFError:
+                break
+            frame.pts, frame.time_base = pts, gif.codec_context.time_base
+            target.mux(gif.encode(frame))
+        target.mux(gif.encode())
 
 
 @Rewrite.extend
