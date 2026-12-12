@@ -398,16 +398,21 @@ def substitute(diagram: alpha.Diagram, variable: str,
     return result
 
 
-def loop_variable(diagram: Diagram) -> Box:
+def loop_variable(diagram: Diagram, *others: Diagram) -> Box:
     """
-    The box ``Z`` of the boundary of a diagram, the variable of the loops
-    of :func:`Forever`, :func:`Eventually`, :func:`Until` and
-    :func:`WeakUntil` around it.
+    The variable of the loops of :func:`Forever`, :func:`Eventually`,
+    :func:`Until` and :func:`WeakUntil` around some diagrams, a box of the
+    boundary of the first: ``Z``, or ``Z1``, ``Z2``... when that name is
+    free in one of them, so that the loop captures none of their boxes.
 
     >>> x = Ty("x")
     >>> assert loop_variable(Box("p", x, x)) == Box("Z", x, x)
+    >>> assert loop_variable(Box("Z", x, x)) == Box("Z1", x, x)
     """
-    return Box("Z", diagram.dom, diagram.cod)
+    names = ("Z", *(f"Z{i}" for i in range(1, len(others) + 2)))
+    name = next(name for name in names if not any(
+        any(True for _ in occurrences(d, name)) for d in (diagram, *others)))
+    return Box(name, diagram.dom, diagram.cod)
 
 
 def Forever(diagram: Diagram) -> Greatest:  # pylint: disable=invalid-name
@@ -420,7 +425,8 @@ def Forever(diagram: Diagram) -> Greatest:  # pylint: disable=invalid-name
     >>> M(Forever(p)).array.astype(int).tolist()
     [0, 1, 1]
     """
-    return Greatest(diagram & Next(loop_variable(diagram)))
+    bound = loop_variable(diagram)
+    return Greatest(diagram & Next(bound), variable=bound.name)
 
 
 def Eventually(diagram: Diagram) -> Least:  # pylint: disable=invalid-name
@@ -433,7 +439,8 @@ def Eventually(diagram: Diagram) -> Least:  # pylint: disable=invalid-name
     >>> M(Eventually(p)).array.astype(int).tolist()
     [1, 0, 0]
     """
-    return Least(diagram | Next(loop_variable(diagram)))
+    bound = loop_variable(diagram)
+    return Least(diagram | Next(bound), variable=bound.name)
 
 
 def Until(diagram: Diagram, other: Diagram) -> Least:  # noqa: N802
@@ -446,7 +453,9 @@ def Until(diagram: Diagram, other: Diagram) -> Least:  # noqa: N802
     >>> print(Until(p, q))
     Least(~(~q >> ~(p >> Next(Z))))
     """
-    return Least(other | (diagram & Next(loop_variable(diagram))))
+    bound = loop_variable(diagram, other)
+    return Least(
+        other | (diagram & Next(bound)), variable=bound.name)
 
 
 def WeakUntil(diagram: Diagram, other: Diagram) -> Greatest:  # noqa: N802
@@ -459,7 +468,9 @@ def WeakUntil(diagram: Diagram, other: Diagram) -> Greatest:  # noqa: N802
     >>> [M(f(p, q)).array.tolist() for f in (Until, WeakUntil)]
     [False, True]
     """
-    return Greatest(other | (diagram & Next(loop_variable(diagram))))
+    bound = loop_variable(diagram, other)
+    return Greatest(
+        other | (diagram & Next(bound)), variable=bound.name)
 
 
 def standard(operator: str, left: str = "a", right: str = "b") -> beta.Formula:

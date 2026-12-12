@@ -5,7 +5,8 @@ from pytest import raises
 
 from discopy import frobenius, monoidal, peirce
 from discopy.peirce.temporal import (
-    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, lasso)
+    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, Until,
+    WeakUntil, lasso)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -175,3 +176,13 @@ def test_the_dual_of_a_daggered_loop():
         loop = kind(f | Next(Z))[::-1]
         assert loop.dual().dom == loop.dom and loop.dual().cod == loop.cod
         assert M(loop.dual()) == M(loop)
+
+
+def test_derived_operators_capture_no_box():
+    # An operand named Z is a box of its own, not the variable of the loop.
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={"p": [0, 1], "Z": [1, 0], "Next": lasso(0, 2)})
+    assert M(Eventually(Z)).array.tolist() == [True, True]
+    assert M(Forever(Z)).array.tolist() == [False, False]
+    assert M(Until(p, Z)).array.tolist() == [True, True]
+    assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
