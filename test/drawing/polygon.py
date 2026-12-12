@@ -1,0 +1,27 @@
+import numpy as np
+import pytest
+
+from discopy.pivotal import Ty, Box, Cup
+from discopy.drawing.polygon import to_polygons
+
+X, Y = Ty("X"), Ty("Y")
+f, g, u = Box("f", X, X @ Y), Box("g", X, X @ Y.r), Box("u", X, X)
+
+
+def test_unit_regular_polygons():
+    strand = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y))
+    polygons = to_polygons(strand.trace())
+    p = polygons.positions
+    for a, b in polygons.edges:
+        assert np.isclose(np.linalg.norm(p[a] - p[b]), 1)
+    _, *bounded = polygons.faces
+    assert sorted(len(face) for face in bounded) == [2, 4]
+    square, = (face for face in bounded if len(face) == 4)
+    for k in range(4):
+        a, b, c = (p[square[(k + i) % 4]] for i in range(3))
+        assert np.isclose(np.dot(a - b, c - b), 0)
+
+
+def test_open_diagram():
+    with pytest.raises(NotImplementedError):
+        to_polygons(f)
