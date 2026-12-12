@@ -222,7 +222,7 @@ z
    </g>
    <g id="dark-fill-15">
     <!-- (X &gt;&gt; Y) -->
-    <g transform="translate(216.791209 194.798437) scale(0.1 -0.1)">
+    <g transform="translate(216.791209 223.598437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-28"/>
      <use xlink:href="#DejaVuSans-58" transform="translate(39.013672 0)"/>
      <use xlink:href="#DejaVuSans-20" transform="translate(107.519531 0)"/>
@@ -235,7 +235,7 @@ z
    </g>
    <g id="dark-fill-17">
     <!-- X -->
-    <g transform="translate(343.384615 194.798437) scale(0.1 -0.1)">
+    <g transform="translate(343.384615 223.598437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-58"/>
     </g>
    </g>

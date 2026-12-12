@@ -213,7 +213,7 @@ z
    </g>
    <g id="dark-fill-5">
     <!-- X -->
-    <g transform="translate(81.818182 34.598437) scale(0.1 -0.1)">
+    <g transform="translate(81.818182 45.398437) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-58" d="M 403 4666 
 L 1081 4666 
@@ -236,7 +236,7 @@ z
    </g>
    <g id="dark-fill-7">
     <!-- X.l -->
-    <g transform="translate(134.181818 34.598437) scale(0.1 -0.1)">
+    <g transform="translate(134.181818 45.398437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-58"/>
      <use xlink:href="#DejaVuSans-2e" transform="translate(68.505859 0)"/>
      <use xlink:href="#DejaVuSans-6c" transform="translate(100.292969 0)"/>
@@ -291,7 +291,7 @@ z
    </g>
    <g id="dark-fill-21">
     <!-- X.r.r -->
-    <g transform="translate(500.727273 34.598437) scale(0.1 -0.1)">
+    <g transform="translate(500.727273 45.398437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-58"/>
      <use xlink:href="#DejaVuSans-2e" transform="translate(68.505859 0)"/>
      <use xlink:href="#DejaVuSans-72" transform="translate(100.292969 0)"/>
@@ -301,7 +301,7 @@ z
    </g>
    <g id="dark-fill-23">
     <!-- X.r -->
-    <g transform="translate(553.090909 34.598437) scale(0.1 -0.1)">
+    <g transform="translate(553.090909 45.398437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-58"/>
      <use xlink:href="#DejaVuSans-2e" transform="translate(68.505859 0)"/>
      <use xlink:href="#DejaVuSans-72" transform="translate(100.292969 0)"/>

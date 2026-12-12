@@ -398,7 +398,7 @@ z
    </g>
    <g id="dark-fill-29">
     <!-- N -->
-    <g transform="translate(832.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(832.5 75.098437) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-4e" d="M 628 4666 
 L 1478 4666 
@@ -419,7 +419,7 @@ z
    </g>
    <g id="dark-fill-31">
     <!-- N -->
-    <g transform="translate(976.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(976.5 75.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
     </g>
    </g>

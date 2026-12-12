@@ -20,9 +20,9 @@
 \node [] (17) at (6.75, 2.75) {};
 \node [] (18) at (5.5, 2.5) {};
 \node [] (19) at (8.0, 2.5) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (20) at (5.5625, 2.6875) {n.r};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (20) at (5.5625, 2.5625) {n.r};
 \node [] (21) at (5.5, 0) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (22) at (8.0625, 2.6875) {n};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (22) at (8.0625, 2.5625) {n};
 \node [] (23) at (8.0, 2.25) {};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (24) at (6.5625, 1.6875) {n};
 \node [] (25) at (6.5, 1.75) {};
@@ -33,9 +33,9 @@
 \node [] (30) at (8.0, 1.25) {};
 \node [] (31) at (7.5, 1) {};
 \node [] (32) at (8.5, 1) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (33) at (7.5625, 1.1875) {s};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (33) at (7.5625, 1.0625) {s};
 \node [] (34) at (7.5, 0.75) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (35) at (8.5625, 1.1875) {s.l};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (35) at (8.5625, 1.0625) {s.l};
 \node [] (36) at (8.5, 0) {};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (37) at (7.0625, 0.1875) {n};
 \node [] (38) at (7.0, 0.25) {};

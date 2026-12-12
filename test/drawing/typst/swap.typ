@@ -8,6 +8,6 @@
     bezier((1.5, 0.5), (0.5, 0), (1.5, 0.25), (0.5, 0.25), stroke: rgb("#000000") + 1pt)
     content((0.5625, 0.4375), "x", anchor: "west")
     content((1.5625, 0.4375), "x", anchor: "west")
-    content((0.5625, 0.1875), "x", anchor: "west")
-    content((1.5625, 0.1875), "x", anchor: "west")
+    content((0.5625, 0.0625), "x", anchor: "west")
+    content((1.5625, 0.0625), "x", anchor: "west")
 })

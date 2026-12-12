@@ -1737,8 +1737,8 @@ which to_drawing recomputes.
 
         if box.draw_as_wires and not box.frame_boundary:
             for i, obj in enumerate(box.cod.inside):
-                obj.reposition_label = 0.5 if (
-                    box.bubble_closing or box.bubble_opening and i) else 0.25
+                obj.reposition_label = min(1, box.height) * (0.5 if (
+                    box.bubble_closing or box.bubble_opening and i) else 0.25)
 
         is_bubble = box.bubble_opening or box.bubble_closing
         offsets_dom = box.dom.wire_offsets()

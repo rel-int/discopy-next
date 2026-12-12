@@ -11,8 +11,8 @@
 \node [] (8) at (2.0, 0.75) {};
 \node [] (9) at (1.5, 0.5) {};
 \node [] (10) at (2.5, 0.5) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (11) at (1.7, 0.55) {x.r};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (12) at (2.7, 0.55) {x};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (11) at (1.7, 0.425) {x.r};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (12) at (2.7, 0.425) {x};
 \node [] (13) at (2.5, 0.0) {};
 \node [] (14) at (1.0, 0.25) {};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (15) at (4.7, 0.8) {x};
@@ -21,9 +21,9 @@
 \node [] (18) at (7.25, 0.75) {};
 \node [] (19) at (6.75, 0.5) {};
 \node [] (20) at (7.75, 0.5) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (21) at (6.95, 0.55) {x};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (21) at (6.95, 0.425) {x};
 \node [] (22) at (6.75, 0.0) {};
-\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (23) at (7.95, 0.55) {x.l};
+\node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (23) at (7.95, 0.425) {x.l};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (24) at (8.95, 0.8) {x};
 \node [] (25) at (8.75, 1.0) {};
 \node [] (26) at (8.75, 0.5) {};

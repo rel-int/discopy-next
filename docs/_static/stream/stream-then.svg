@@ -259,14 +259,14 @@ z
    </g>
    <g id="dark-fill-18">
     <!-- N0 -->
-    <g transform="translate(112.5 102.098438) scale(0.1 -0.1)">
+    <g transform="translate(112.5 111.098438) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
      <use xlink:href="#DejaVuSans-30" transform="translate(74.804688 0)"/>
     </g>
    </g>
    <g id="dark-fill-20">
     <!-- M1 -->
-    <g transform="translate(184.5 102.098438) scale(0.1 -0.1)">
+    <g transform="translate(184.5 111.098438) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4d"/>
      <use xlink:href="#DejaVuSans-31" transform="translate(86.279297 0)"/>
     </g>
@@ -302,14 +302,14 @@ z
    </g>
    <g id="dark-fill-26">
     <!-- M1 -->
-    <g transform="translate(112.5 210.098437) scale(0.1 -0.1)">
+    <g transform="translate(112.5 219.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4d"/>
      <use xlink:href="#DejaVuSans-31" transform="translate(86.279297 0)"/>
     </g>
    </g>
    <g id="dark-fill-27">
     <!-- N1 -->
-    <g transform="translate(184.5 210.098437) scale(0.1 -0.1)">
+    <g transform="translate(184.5 219.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
      <use xlink:href="#DejaVuSans-31" transform="translate(74.804688 0)"/>
     </g>

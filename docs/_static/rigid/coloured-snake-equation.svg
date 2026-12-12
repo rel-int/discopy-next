@@ -289,7 +289,7 @@ z
    </g>
    <g id="text_2">
     <!-- F.r -->
-    <g transform="translate(74.25 66.098438) scale(0.1 -0.1)">
+    <g transform="translate(74.25 75.098438) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2e" d="M 684 794 
 L 1344 794 
@@ -323,7 +323,7 @@ z
    </g>
    <g id="text_3">
     <!-- F -->
-    <g transform="translate(110.25 66.098438) scale(0.1 -0.1)">
+    <g transform="translate(110.25 75.098438) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-46"/>
     </g>
    </g>
