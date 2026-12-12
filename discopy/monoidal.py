@@ -4056,6 +4056,20 @@ class Equation(cat.Equation, RichDisplay):
             is_dagger=is_dagger)
         self.space = space
 
+    def dagger(self) -> Equation:
+        """
+        The equation read backwards, drawn with the same space.
+
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> equation = Equation(f, g, space=2)
+        >>> assert equation.dagger().space == 2
+        >>> assert equation.dagger().dagger() == equation
+        """
+        result = super().dagger()
+        result.space = self.space
+        return result
+
     def equality(self, other):
         """
         Two equations of diagrams are equal when they are equal as
