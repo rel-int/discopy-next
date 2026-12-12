@@ -285,7 +285,7 @@ x -> Ty.id(white), got x -> x.
         """
         return substitute(self.arg, self.variable, self)
 
-    def dual(self) -> Loop:
+    def dual(self) -> Diagram:
         """
         The loop of the other colour that means the same, by De Morgan:
         ``νZ. d == ~μZ. ~d[~Z / Z]`` and ``μZ. d == ~νZ. ~d[~Z / Z]``, one
@@ -299,7 +299,8 @@ x -> Ty.id(white), got x -> x.
         other = Least if isinstance(self, Greatest) else Greatest
         cut = ~Box(self.variable, self.arg.dom, self.arg.cod)
         body = substitute(self.arg, self.variable, cut)
-        return ~other(~body, variable=self.variable)
+        return ~other(
+            ~body, variable=self.variable, is_dagger=self.is_dagger)
 
     # pylint: disable-next=unused-argument  # the model reads the body
     def translate(self, world: beta.Ty, **params) -> beta.Diagram:

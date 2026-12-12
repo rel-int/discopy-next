@@ -163,3 +163,15 @@ def test_derived_operators_nest():
         assert M(Forever(Eventually(p))).array.astype(int).tolist() == often
         assert M(Eventually(Forever(p))).array.astype(int).tolist()\
             == finally_always
+
+
+def test_the_dual_of_a_daggered_loop():
+    y = Ty("y")
+    f, Z = Box("f", x, y), Box("Z", x, y)
+    rng = np.random.default_rng(1)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind in (Least, Greatest):
+        loop = kind(f | Next(Z))[::-1]
+        assert loop.dual().dom == loop.dom and loop.dual().cod == loop.cod
+        assert M(loop.dual()) == M(loop)
