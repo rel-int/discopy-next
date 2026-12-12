@@ -4173,6 +4173,8 @@ class Pulling[category](rewrite.Equation):
     >>> assert type(step) is Pulling[Diagram]
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
+    >>> from discopy import monoidal
+    >>> assert eval(repr(step)) == step
     >>> assert step.dagger() == Pulling(g, f)
     >>> assert isinstance(step, Diagram.Equation)
     >>> assert step.terms == Diagram.pulling.instance(

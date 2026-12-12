@@ -895,6 +895,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
         >>> assert len(rewrite.frames(4)) == 1 + 4 + 4
         >>> assert len(Rewrite.id(m).frames(4)) == 1
+        >>> rewrite.frames(0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
@@ -1138,6 +1142,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         Traceback (most recent call last):
         ...
         ValueError: tween must be a positive integer, not 0.
+        >>> loop.to_manim(easing="spring")
+        Traceback (most recent call last):
+        ...
+        ValueError: easing must be "rewrite" or "move", not 'spring'.
 
         Rendered to a gif of the docs, from its baked code:
 
