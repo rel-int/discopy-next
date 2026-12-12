@@ -992,8 +992,9 @@ class Branching(Model):
     weak_until_by_until = Model.weak_until_by_until.failing(
         "Each path can take its own disjunct of (p U q) | Forever(p).")
 
-    def __init__(self, ob: dict | None = None, ar: dict | None = None):
-        super().__init__(ob, ar)
+    def __init__(self, ob: dict | None = None, ar: dict | None = None,
+                 seed: int | None = None):
+        super().__init__(ob, ar, seed)
         if not all(map(any, numpy.asarray(self.ar["Next"]))):
             raise ValueError("A branching model has a next to each point.")
         self.ar["Necessary"] = closure(self.ar["Next"]).tolist()
@@ -1017,7 +1018,8 @@ class Branching(Model):
         """
         Generate a branching model of a number of time points in ``times``,
         a serial successor and its closure, with the sort ``x`` of a size in
-        ``sizes`` and the boxes of the laws.
+        ``sizes``, the boxes of the temporal laws and those of the laws of
+        beta drawn by a seed.
 
         >>> from hypothesis import find
         >>> M = find(Branching.strategy(), lambda M: M.dim("T") == 3)
@@ -1026,17 +1028,19 @@ class Branching(Model):
         from hypothesis import strategies as st
 
         def models(drawn):
-            n, size = drawn
+            n, size, seed = drawn
             relation = st.lists(
                 st.booleans(), min_size=size * n * n, max_size=size * n * n)
             row = st.lists(
                 st.booleans(), min_size=size, max_size=size).filter(any)
             successor = st.lists(row, min_size=size, max_size=size)
             return st.tuples(
-                st.fixed_dictionaries(dict.fromkeys("abcd", relation)),
+                st.fixed_dictionaries(dict.fromkeys("ab", relation)),
                 successor).map(lambda drawn: cls(
-                    ob={TIME: size, "x": n}, ar=drawn[0] | {"Next": drawn[1]}))
-        return st.tuples(*map(st.sampled_from, (sizes, times))).flatmap(models)
+                    ob={TIME: size, "x": n}, ar=drawn[0] | {"Next": drawn[1]},
+                    seed=seed))
+        return st.tuples(*map(st.sampled_from, (sizes, times)), st.integers(
+            0, 2 ** 32 - 1)).flatmap(models)
 
     @axiom
     def forever_necessary(cls, model: Self) -> Equation[Tensor]:
