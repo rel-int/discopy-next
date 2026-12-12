@@ -1266,9 +1266,9 @@ def encode_gif(movie: str, path: str) -> None:
     from av.filter import Graph
     with av.open(movie) as source, av.open(path, "w") as target:
         stream = source.streams.video[0]
-        gif = target.add_stream("gif", rate=stream.average_rate)
-        gif.width, gif.height, gif.pix_fmt = (
-            stream.width, stream.height, "pal8")
+        gif = target.add_stream(
+            "gif", rate=stream.average_rate, width=stream.width,
+            height=stream.height, pix_fmt="pal8")
         graph = Graph()
         buffer, split = graph.add_buffer(template=stream), graph.add("split")
         palette = graph.add("palettegen", "stats_mode=diff")
