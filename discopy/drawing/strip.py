@@ -721,6 +721,9 @@ class Strip:
         port : The kind and the index of the port of its box that it is
             drawn from, and where that port is from its origin, by default
             its first input at its origin.
+        breaks : The nodes that start a strip of their own, e.g. two
+            ribbons drawn together, which hide each other as one hides
+            itself.
 
     Example
     -------
@@ -735,16 +738,39 @@ class Strip:
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, centre, director, width, colour=None, boxes=(),
-                 port=("box_dom", 0, (0., 0.))):
+                 port=("box_dom", 0, (0., 0.)), breaks=()):
         self.centre, self.director = centre, director
         self.width, self.colour, self.boxes = width, colour, boxes
-        self.port = port
+        self.port, self.breaks = port, tuple(breaks)
+
+    @property
+    def chains(self) -> list[tuple[int, int]]:
+        """ The first and the last node of each strip it draws, see
+        ``breaks``.
+
+        >>> Strip(np.zeros((5, 3)), np.zeros((5, 3)), 1., breaks=[2]).chains
+        [(0, 1), (2, 4)]
+        """
+        starts = [0, *self.breaks, len(self.centre)]
+        return [(a, b - 1) for a, b in zip(starts, starts[1:])]
+
+    @property
+    def broken(self) -> np.ndarray:
+        """ Whether each edge goes from one of its strips to the next. """
+        result = np.zeros(len(self.centre) - 1, bool)
+        result[[k - 1 for k in self.breaks]] = True
+        return result
+
+    def gradient(self, values: np.ndarray) -> np.ndarray:
+        """ The gradient of ``values`` at each node, along its strip. """
+        return np.concatenate([np.gradient(values[a:b + 1], axis=0)
+                               for a, b in self.chains])
 
     @property
     def facing(self) -> np.ndarray:
         """ How far the strip faces the reader at each other node, the
         sine of its angle to the page, negative where it shows its back. """
-        tangent = np.gradient(self.centre, axis=0)
+        tangent = self.gradient(self.centre)
         normal = np.cross(tangent, self.director)
         return (normal[:, 2] / np.maximum(np.linalg.norm(
             normal, axis=1), 1e-12))[::2]
@@ -772,16 +798,19 @@ class Strip:
         page = np.array(port) - np.array(offset)
         left = centre[:, :2] - half * self.director[:, :2] + page
         right = centre[:, :2] + half * self.director[:, :2] + page
-        tangent = np.gradient(centre[:, :2], axis=0)
+        tangent = self.gradient(centre[:, :2])
         across = np.column_stack([-tangent[:, 1], tangent[:, 0]])
         signed = ((right - left) * across).sum(1)
         n, on_box = len(centre), np.zeros(len(centre) - 1, bool)
         for first, last, *_ in self.boxes:
             on_box[first:last] = True
+        broken = self.broken
         cuts = [(k, signed[k] / (signed[k] - signed[k + 1]))
                 for k in range(n - 1) if signed[k] * signed[k + 1] < 0
-                and not on_box[k]]
+                and not on_box[k] and not broken[k]]
         steps = np.linalg.norm(np.diff(centre, axis=0), axis=1)
+        # Its strips are far apart along it, so that they hide each other.
+        steps[broken] = len(centre) * self.width
         arc = np.concatenate([[0], np.cumsum(steps)])
         gaps = {"left": [], "right": []}
         for k, s in cuts:
@@ -798,7 +827,8 @@ class Strip:
         for side in gaps:
             gaps[side] += hidden
         depth = np.round((centre[1:, 2] + centre[:-1, 2]) / 2 / (GAP / 2))
-        order = sorted(range(n - 1), key=lambda i: (depth[i], i))
+        order = sorted((i for i in range(n - 1) if not broken[i]),
+                       key=lambda i: (depth[i], i))
         runs, last = [], None
         for i in order:
             if runs and not on_box[i] and last == (depth[i], i - 1)\
@@ -817,11 +847,13 @@ class Strip:
                                   **params)
                 continue
             a, b = run[0], run[-1] + 1
-            ends = (.5 if a > 0 and not on_box[a - 1] else 0,
-                    .5 if b < n - 1 and not on_box[b] else 0)
-            pieces = {side: smooth_curve(rail[max(a - 1, 0):b + 2])
+            low, high = next(c for c in self.chains if c[0] <= a <= c[1])
+            ends = (.5 if a > low and not on_box[a - 1] else 0,
+                    .5 if b < high and not on_box[b] else 0)
+            window = slice(max(a - 1, low), min(b + 2, high + 1))
+            pieces = {side: smooth_curve(rail[window])
                       for side, rail in (("left", left), ("right", right))}
-            shift = 1 if a > 0 else 0
+            shift = 1 if a > low else 0
 
             def span(side, k, t0=0., t1=1.):
                 return bezier_subcurve(pieces[side][k - a + shift], t0, t1)
@@ -864,7 +896,7 @@ class Strip:
         in front that piece is, so that a gap opens as it moves in front.
         """
         from scipy.spatial import KDTree
-        centre, half = self.centre, self.width / 2
+        centre, half, broken = self.centre, self.width / 2, self.broken
         reach = half + UNDER_GAP
         page = centre[:, :2]
         tree = KDTree(page)
@@ -881,7 +913,8 @@ class Strip:
                     continue
                 distance = min(
                     point_to_segment(page[under], page[k], page[k + 1])
-                    for k in (over - 1, over) if 0 <= k < len(page) - 1)
+                    for k in (over - 1, over)
+                    if 0 <= k < len(page) - 1 and not broken[k])
                 clearance[under] = min(clearance[under], distance - need)
 
         def crossing(k):
@@ -974,9 +1007,11 @@ class Simulation:
         states : The centre line and the director of the strip at each time.
         boxes : The first node, the last node, the box and the width of
             each box on the strip.
-        ends : The ports that the strip starts and ends at.
+        ends : The ports that the strip starts and ends at, those of each
+            of its strips in turn, see :class:`Strip`.
         framed : The two drawings as they are drawn, see
             :meth:`~discopy.drawing.Drawing.framed`, where the strip is.
+        breaks : The nodes that start a strip of their own.
 
     Example
     -------
@@ -989,9 +1024,10 @@ class Simulation:
     >>> assert simulation(.5).box_nodes[0].box.draw_as_strip
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
-    def __init__(self, dom, cod, states, boxes=(), ends=(), framed=None):
+    def __init__(self, dom, cod, states, boxes=(), ends=(), framed=None,
+                 breaks=()):
         self.dom, self.cod, self.states = dom, cod, states
-        self.boxes, self.ends = boxes, ends
+        self.boxes, self.ends, self.breaks = boxes, ends, tuple(breaks)
         self.framed = framed or (dom, cod)
 
     def state(self, t: float) -> tuple[np.ndarray, np.ndarray]:
@@ -1047,7 +1083,9 @@ class Simulation:
                 a, b = start.positions[node], end.positions[node]
                 positions[node] = Point(a.x + t * (b.x - a.x) - shift[0],
                                         a.y + t * (b.y - a.y) - shift[1])
-        for (kind, ribbon_index), k in zip(self.ends, (0, -1)):
+        starts = [0, *self.breaks, len(centre)]
+        for (kind, ribbon_index), k in zip(self.ends, (
+                k for a, b in zip(starts, starts[1:]) for k in (a, b - 1))):
             rails = sorted(
                 tuple(centre[k, :2] + side * width / 2 * director[k, :2])
                 for side in (-1, 1))
@@ -1060,7 +1098,8 @@ class Simulation:
         port = next(n for n in result.nodes if n.kind.startswith("box_"))
         result.box_nodes[0].box.strip = Strip(
             centre, director, width, getattr(ribbon, "name", None),
-            self.boxes, (port.kind, port.i, positions[port] + shift))
+            self.boxes, (port.kind, port.i, positions[port] + shift),
+            self.breaks)
         result.box_nodes[0].box.framing = (Point(*shift), Point(*(
             (1 - t) * (framed.width - drawing.width)
             + t * (other.width - drawn.width) if k == 0 else
@@ -1349,3 +1388,141 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
             if t < .5 else ((centre1, director1), 1 - (1 - t) / settling[1])
         result.append(settle((centre, director), target, smoothstep(weight)))
     return Simulation(dom, cod, result, boxes, paths[0].ends, framed)
+
+
+def band_angles(drawing, ys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The angles of a band of two ribbons, i.e. the dual rail drawing of
+    ``x @ y``, at each height of ``ys``: that of the band about its axis,
+    by which the ribbons wind round each other, a half turn in each braid
+    and a full turn in the twist of the band, and that of each ribbon about
+    its own centre line, a full turn in a twist of either or of the band.
+
+    Parameters:
+        drawing : The dual rail drawing of the band.
+        ys : The heights, from the top.
+
+    Example
+    -------
+    >>> from discopy.balanced import Diagram, DualRailTwist, Ty
+    >>> cod = Diagram.twist(Ty("x") @ Ty("y")).to_braided()
+    >>> ys = np.array([cod.to_drawing().height, 0])
+    >>> for f in (DualRailTwist(cod.dom), cod):
+    ...     band, ribbons = band_angles(f.to_drawing(), ys)
+    ...     print((band / pi).round(6).tolist(),
+    ...           (ribbons / pi).round(6).tolist())
+    [0.0, 2.0] [[0.0, 2.0], [0.0, 2.0]]
+    [0.0, 2.0] [[0.0, 2.0], [0.0, 2.0]]
+    """
+    ports = ribbon_ports(drawing)
+    xs = [ports["dom", None, r].x for r in (0, 1)]
+    axis, radius = (xs[0] + xs[1]) / 2, (xs[1] - xs[0]) / 2
+    tops = [ports["box_dom", j, 0].y for j in range(len(drawing.boxes))]
+    heights = np.concatenate([ys, tops])
+    band, ribbons = np.zeros(len(heights)), np.zeros((2, len(heights)))
+    vs = np.linspace(0, 1, 257)
+    for j, box in enumerate(drawing.boxes):
+        top, bottom = tops[j], ports["box_cod", j, 0].y
+        sign = -1 if box.is_dagger else 1
+        down = np.clip((top - heights) / (top - bottom), 0, 1)
+        if getattr(box, "draw_as_dual_rail_braid", False):
+            middle = drawing.positions[Node("box", box=box, j=j)].y
+            curve = bezier([(0, top), (0, middle), (0, middle),
+                            (0, bottom)], vs)[:, 1]
+            v = np.interp(-heights, -curve, vs)
+            band += sign * pi * (3 * v ** 2 - 2 * v ** 3)
+        elif getattr(box, "draw_as_dual_rail_twist", False):
+            turn = sign * np.array([twist_angle(v) for v in down])
+            if len(box.dom) > 2:
+                band += turn
+                ribbons += turn
+                continue
+            theta = band[len(ys) + j]
+            here = [axis + side * radius * np.cos(theta) for side in (-1, 1)]
+            x = ports["box_dom", j, 0].x
+            ribbons[int(abs(here[1] - x) < abs(here[0] - x))] += turn
+    return band[:len(ys)], ribbons[:, :len(ys)]
+
+
+def crossing_heights(drawing, samples: int = 64) -> np.ndarray:
+    """
+    The heights along each braid and twist of a dual rail drawing at which
+    its strands are drawn evenly, by the parameter of their curves, where a
+    strand nearly level needs many heights to be drawn smoothly.
+
+    >>> from discopy.balanced import Diagram, Ty
+    >>> drawing = Diagram.twist(Ty("x") @ Ty("y")).to_braided().to_drawing()
+    >>> len(crossing_heights(drawing, samples=8))
+    36
+    """
+    ports, result = ribbon_ports(drawing), []
+    vs = np.linspace(0, 1, samples + 1)
+    for j, box in enumerate(drawing.boxes):
+        top, bottom = ports["box_dom", j, 0].y, ports["box_cod", j, 0].y
+        if getattr(box, "draw_as_dual_rail_braid", False):
+            middle = drawing.positions[Node("box", box=box, j=j)].y
+            result.append(bezier([(0, top), (0, middle), (0, middle),
+                                  (0, bottom)], vs)[:, 1])
+        elif getattr(box, "draw_as_dual_rail_twist", False):
+            result.append(top + (bottom - top) * vs)
+    return np.concatenate(result) if result else np.zeros(0)
+
+
+def balance(dom, cod, states: int = 32) -> Simulation:
+    """
+    The animation of two ribbons from the dual rail drawing ``dom`` to the
+    dual rail drawing ``cod`` of the same band, e.g. its twist and its
+    braids and twists, see :class:`~discopy.balanced.Balancing`, read by
+    :func:`band_angles`: each ribbon lies across the axis of the band at
+    the angle of the band, its centre that far round, and turns about its
+    centre line by an angle of its own, each angle eased from ``dom`` to
+    ``cod`` at every height, so that the ribbons never meet. The frames are
+    those of a :class:`Simulation` of its two strips.
+
+    Parameters:
+        dom : The dual rail drawing of the band at the start.
+        cod : The dual rail drawing at the end, with the same boundary.
+        states : The number of times between them.
+
+    Example
+    -------
+    >>> from discopy.balanced import Diagram, DualRailTwist, Ty
+    >>> cod = Diagram.twist(Ty("x") @ Ty("y")).to_braided()
+    >>> dom, cod = DualRailTwist(cod.dom).to_drawing(), cod.to_drawing()
+    >>> simulation = balance(dom, cod, states=4)
+    >>> simulation(1) == cod, simulation(.5).box_nodes[0].box.strip.chains
+    (True, [(0, 388), (389, 777)])
+    """
+    heights = [drawing.height for drawing in (dom, cod)]
+    s = np.unique(np.concatenate([
+        np.linspace(0, 1, ceil(max(heights) / SPACING) + 1),
+        *(1 - crossing_heights(drawing) / drawing.height
+          for drawing in (dom, cod))]).round(9))
+    profiles = [band_angles(drawing, height * (1 - s))
+                for drawing, height in zip((dom, cod), heights)]
+    xs = [[ribbon_ports(drawing)["dom", None, r].x for r in (0, 1)]
+          for drawing in (dom, cod)]
+    result = []
+    for k in range(states + 1):
+        t = k / states
+        e = smoothstep(t)
+        band, ribbons = ((1 - e) * a + e * b for a, b in zip(*profiles))
+        left, right = ((1 - t) * a + t * b for a, b in zip(*xs))
+        axis, radius = (left + right) / 2, (right - left) / 2
+        height = (1 - t) * heights[0] + t * heights[1]
+        centre = np.concatenate([np.column_stack([
+            axis + side * radius * np.cos(band), height * (1 - s),
+            side * radius * np.sin(band)]) for side in (-1, 1)])
+        # Each ribbon turns from the page about its centre line, across
+        # which it keeps its width where it crosses the other, as drawn.
+        tangent = np.concatenate([np.gradient(centre[:len(s)], axis=0),
+                                  np.gradient(centre[len(s):], axis=0)])
+        across = np.cross([0, 0, 1.], tangent)
+        across /= np.linalg.norm(across, axis=1)[:, None]
+        up = np.cross(tangent, across)
+        up /= np.linalg.norm(up, axis=1)[:, None]
+        angle = np.concatenate(ribbons)[:, None]
+        director = np.cos(angle) * across + np.sin(angle) * up
+        result.append((centre, director))
+    return Simulation(dom, cod, result, ends=[
+        ("dom", 0), ("cod", 0), ("dom", 1), ("cod", 1)], breaks=[len(s)])
