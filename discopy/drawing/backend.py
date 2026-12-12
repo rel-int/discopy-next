@@ -3144,14 +3144,15 @@ class Matplotlib(Backend):
                  and self.on_neutral_canvas(node.box.dom, node.box.cod)),
                 []).append(node)
         for (shape, adaptive), group in groups.items():
+            sizes = [300 * params.get("nodesize", 1) * node.box.scale ** 2
+                     for node in group]
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
                 node_color=[self.resolve(self.spider_color(node.box))
                             for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
-                node_size=[
-                    300 * params.get("nodesize", 1) * node.box.scale ** 2
-                    for node in group]
+                # One size draws every dot as one marker, as in the baselines.
+                node_size=sizes if len(set(sizes)) > 1 else sizes[0]
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:
