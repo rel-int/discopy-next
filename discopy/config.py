@@ -94,6 +94,9 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_dual_rail_braid, box.draw_as_dual_rail_twist,
         box.draw_as_dual_rail_cup, box.draw_as_dual_rail_cap,
         box.draw_as_loop]),
+    # The size of a box drawn shrinking to a point, e.g. in a collapse, see
+    # Drawing.collapse: it scales its margins, its height and its label.
+    "scale": lambda _: 1,
     "min_width": lambda box:
         0 if box.no_label else text_width(box.drawing_name),
     "tikzstyle_name": lambda box: (
