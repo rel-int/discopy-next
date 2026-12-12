@@ -84,6 +84,10 @@ UNDER_GAP = .022
 #: How long the edges of a strip are, at most, in either drawing.
 SPACING = .04
 
+#: How thick a strip is, a fraction of its width: its edge shows as a band
+#: of that width where it turns edge on.
+THICKNESS = .1
+
 
 @dataclass
 class Path:
@@ -101,19 +105,22 @@ class Path:
             as a kind, ``"dom"`` or ``"cod"``, and the index of the ribbon.
         crossings : The pairs of indices of the points that start and end
             each pass through a braid, with the position of the braid.
+        twists : The pairs of indices of the points that start and end each
+            twist.
 
     Example
     -------
     >>> path = Path(np.array([[0, 0, 0], [0, -1, 0.]]),
     ...             np.tile([1., 0, 0], (2, 1)))
-    >>> path.boxes, path.ends, path.crossings
-    ([], (), [])
+    >>> path.boxes, path.ends, path.crossings, path.twists
+    ([], (), [], [])
     """
     points: np.ndarray
     directors: np.ndarray
     boxes: list = field(default_factory=list)
     ends: tuple = ()
     crossings: list = field(default_factory=list)
+    twists: list = field(default_factory=list)
 
     @property
     def lengths(self) -> np.ndarray:
@@ -225,7 +232,7 @@ def centreline(drawing, samples: int = 64) -> Path:
     cornered.add_box_corners()
     width = DRAWING_DEFAULT["ribbon_width"]
     us = np.linspace(0, 1, samples + 1)
-    points, hints, angles, boxes, crossings = [], [], [], [], []
+    points, hints, angles, boxes, crossings, twists = [], [], [], [], [], []
 
     def add(xy, z=None, angle=None):
         n = len(xy)
@@ -273,6 +280,8 @@ def centreline(drawing, samples: int = 64) -> Path:
                 sign = -1 if box.is_dagger else 1
                 angle = np.array([sign * twist_angle(u if down else 1 - u)
                                   for u in us])
+                first = sum(map(len, points))
+                twists.append((first, first + len(us) - 1))
                 add(xy, angle=angle)
             else:
                 start_index = sum(map(len, points))
@@ -299,7 +308,8 @@ def centreline(drawing, samples: int = 64) -> Path:
         if last is not None and d @ last < 0:
             d = -d
         directors[k] = last = d
-    return Path(xyz, directors, boxes, (start[::2], port[::2]), crossings)
+    return Path(xyz, directors, boxes, (start[::2], port[::2]), crossings,
+                twists)
 
 
 def resample(path: Path, counts: list[int]) -> tuple[np.ndarray, ...]:
@@ -724,6 +734,8 @@ class Strip:
         breaks : The nodes that start a strip of their own, e.g. two
             ribbons drawn together, which hide each other as one hides
             itself.
+        thickness : Its thickness, a fraction of its width, see
+            :data:`THICKNESS`.
 
     Example
     -------
@@ -738,10 +750,12 @@ class Strip:
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, centre, director, width, colour=None, boxes=(),
-                 port=("box_dom", 0, (0., 0.)), breaks=()):
+                 port=("box_dom", 0, (0., 0.)), breaks=(),
+                 thickness=THICKNESS):
         self.centre, self.director = centre, director
         self.width, self.colour, self.boxes = width, colour, boxes
         self.port, self.breaks = port, tuple(breaks)
+        self.thickness = thickness
 
     @property
     def chains(self) -> list[tuple[int, int]]:
@@ -866,6 +880,9 @@ class Strip:
                 middle = (k0 + (s0 or 0) + k1 + (s1 or 0)) / 2
                 if any(low < middle < high for low, high in hidden):
                     continue
+                if self.colour is not None:
+                    self.draw_edge(backend, page, k0 + (s0 or 0),
+                                   k1 + (s1 or 0))
                 steps = self.spans(span, k0, s0, k1, s1, a, b)
                 if not steps["left"] or self.colour is None:
                     continue
@@ -885,6 +902,48 @@ class Strip:
                                             a, b)[side]:
                         backend.draw_bezier(
                             piece, adaptive=self.colour is None)
+
+    @property
+    def normal(self) -> np.ndarray:
+        """ The unit normal to the strip at each node, on the side of it
+        that faces the reader. """
+        normal = np.cross(self.gradient(self.centre), self.director)
+        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, None]
+        return normal * np.where(normal[:, 2] < 0, -1, 1)[:, None]
+
+    def draw_edge(self, backend, page, start: float, end: float):
+        """
+        Draws the edge of the strip that faces the reader, from the node
+        ``start`` to the node ``end``, a fraction of the way between nodes
+        allowed: a band either side of it, of the :data:`THICKNESS` of the
+        strip, as wide as the strip is edge on, half of which its face, drawn
+        over it, covers.
+        """
+        thickness = self.width * self.thickness
+        normal, director = self.normal, self.director
+        edge = self.centre + self.width / 2 * np.where(
+            director[:, 2] < 0, -1, 1)[:, None] * director
+        xs = [start] + list(range(int(np.floor(start)) + 1,
+                                  int(np.ceil(end)))) + [end]
+        seen = [np.linalg.norm(normal[int(np.floor(x)), :2]) * thickness
+                > THICKNESS / 100 for x in xs]
+        if not any(seen):
+            return
+
+        def at(values, x):
+            k = min(int(np.floor(x)), len(values) - 2)
+            return (1 - (x - k)) * values[k] + (x - k) * values[k + 1]
+        front, back = ([at(edge, x)[:2] + side * thickness * at(normal, x)[:2]
+                        + page for x in xs] for side in (1, -1))
+        colour = backend.back_color(backend.back_color(self.colour))
+        backend.draw_filled_shape(Point(*front[0]), [
+            ("line", Point(*p)) for p in front[1:] + back[::-1]], colour)
+        for p, q, a, b in zip(back, back[1:], seen, seen[1:]):
+            if not (a or b):
+                continue
+            backend.draw_bezier([Point(*p), Point(*(p + (q - p) / 3)),
+                                 Point(*(p + 2 * (q - p) / 3)), Point(*q)],
+                                adaptive=False)
 
     def hidden(self, arc: np.ndarray) -> list:
         """
@@ -1012,6 +1071,8 @@ class Simulation:
         framed : The two drawings as they are drawn, see
             :meth:`~discopy.drawing.Drawing.framed`, where the strip is.
         breaks : The nodes that start a strip of their own.
+        times : The time of each state, by which its boundary moves, evenly
+            spaced by default, see :meth:`steady`.
 
     Example
     -------
@@ -1025,10 +1086,70 @@ class Simulation:
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, dom, cod, states, boxes=(), ends=(), framed=None,
-                 breaks=()):
+                 breaks=(), times=None):
         self.dom, self.cod, self.states = dom, cod, states
         self.boxes, self.ends, self.breaks = boxes, ends, tuple(breaks)
         self.framed = framed or (dom, cod)
+        self.times = np.linspace(0, 1, len(states)) if times is None\
+            else times
+
+    def steady(self, samples: int = 8) -> Simulation:
+        """
+        The same simulation at an even speed: as many states, at the times
+        between which its picture changes as much, measured on ``samples``
+        times as many states.
+
+        A node changes by how far it moves, with its rails, and how far it
+        turns to show its other side. The change between two times counts
+        twice, as much as each other: over all the nodes, so that a loop
+        turning over plays as long as it fills the picture, and over the
+        tenth that change most, weighted by how much the strip bends or
+        twists there, so that a small loop collapsing into a twist plays
+        slowly enough to follow. A fifth of the time is spread evenly, so
+        that nothing rushes.
+
+        Example
+        -------
+        >>> from discopy.balanced import Id, Ty, Twist
+        >>> x = Ty("X")
+        >>> dom, cod = (f.to_braided().to_drawing() for f in (Id(x), Twist(x)))
+        >>> simulation = simulate(dom, cod, states=8, spin=(.5, 2 * pi))
+        >>> steady = simulation.steady()
+        >>> len(steady.states), steady(1) == cod
+        (9, True)
+        """
+        n = len(self.states) - 1
+        ts = np.linspace(0, 1, samples * n + 1)
+        states = [self.state(t) for t in ts]
+        width = DRAWING_DEFAULT["ribbon_width"]
+
+        def facing(centre, director):
+            normal = np.cross(np.gradient(centre, axis=0), director)
+            return normal[:, 2] / np.maximum(
+                np.linalg.norm(normal, axis=1), 1e-12)
+
+        def change(c0, d0, c1, d1):
+            moves = np.linalg.norm(c1 - c0, axis=1)\
+                + width / 2 * np.linalg.norm(d1 - d0, axis=1)\
+                + width * np.abs(facing(c1, d1) - facing(c0, d0))
+            step = np.maximum(np.linalg.norm(
+                np.gradient(c0, axis=0), axis=1), 1e-12)[:, None]
+            tangent = np.gradient(c0, axis=0) / step
+            bend = np.linalg.norm(np.gradient(tangent, axis=0) / step
+                                  + np.gradient(d0, axis=0) / step, axis=1)
+            top = max(1, len(moves) // 10)
+            return moves.mean(), np.sort(
+                moves * np.clip((width * bend) ** 3, 1, 512))[-top:].mean()
+        plain, bent = (np.concatenate([[0], np.cumsum(c)]) for c in zip(*[
+            change(c0, d0, c1, d1)
+            for (c0, d0), (c1, d1) in zip(states, states[1:])]))
+        travel = plain / max(plain[-1], 1e-12)\
+            + bent / max(bent[-1], 1e-12) + ts / 2
+        times = np.interp(np.linspace(0, travel[-1], n + 1), travel, ts)
+        return Simulation(self.dom, self.cod, [self.state(t) for t in times],
+                          self.boxes, self.ends, self.framed, self.breaks,
+                          np.interp(times, np.linspace(0, 1, n + 1),
+                                    self.times))
 
     def state(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         """ The strip at time ``t``, between its states by the splines of
@@ -1059,6 +1180,11 @@ class Simulation:
         (drawing, framed), (drawn, other) = zip((self.dom, self.cod),
                                                 self.framed)
         centre, director = self.state(t)
+        # The drawings have no thickness, which the strip takes on and
+        # loses over the first and the last tenth of the way.
+        thickness = THICKNESS * smoothstep(min(t, 1 - t) / .1)
+        t = float(np.interp(t, np.linspace(0, 1, len(self.states)),
+                            self.times))
         # The frame is drawn framed as the drawings are, see
         # Drawing.frame_dual_rail, by a shift between theirs.
         shifts = [next((np.array(framed.positions[node]) - np.array(
@@ -1099,7 +1225,7 @@ class Simulation:
         result.box_nodes[0].box.strip = Strip(
             centre, director, width, getattr(ribbon, "name", None),
             self.boxes, (port.kind, port.i, positions[port] + shift),
-            self.breaks)
+            self.breaks, thickness)
         result.box_nodes[0].box.framing = (Point(*shift), Point(*(
             (1 - t) * (framed.width - drawing.width)
             + t * (other.width - drawn.width) if k == 0 else
@@ -1107,62 +1233,6 @@ class Simulation:
             + t * (other.height - drawn.height) for k in (0, 1))))
         result.width, result.height = size
         return result
-
-
-# pylint: disable-next=too-many-arguments,too-many-positional-arguments
-def coil(t: float, loop: list[int], centre: np.ndarray, pivots: tuple,
-         axes: tuple, lengths: tuple) -> list:
-    """
-    The handles that pull the ``loop`` of a strip, a curl, along a coil at
-    time ``t``: a curl is one turn of a helix about an axis out of the
-    page, its pitch the crossing, which tilts into the page and is pulled
-    straight as it moves from the first of ``pivots`` to the second, its
-    radius shrinking to nothing as its pitch takes up its length, so that
-    its curl becomes a twist.
-
-    Parameters:
-        t : The time, from ``0`` to ``1``.
-        loop : The nodes of the curl, from its first crossing to its second.
-        centre : The centre line of the strip at the start.
-        pivots : The centre of the curl at the start and the end.
-        axes : The axis of the coil at the start, out of the page on the
-            side of the second crossing, and at the end, the way the strip
-            goes through its twist.
-        lengths : The length of the loop at the start and at the end.
-
-    Example
-    -------
-    >>> loop = list(range(9))
-    >>> angle = np.linspace(0, 2 * pi, 9)
-    >>> centre = np.column_stack([np.cos(angle), np.sin(angle), 0 * angle])
-    >>> pivots = (np.zeros(3), np.zeros(3))
-    >>> axes = (np.array([0, 0, 1.]), np.array([0, -1, 0.]))
-    >>> start = coil(.05, loop, centre, pivots, axes, (2 * pi, 1.))
-    >>> end = coil(.7, loop, centre, pivots, axes, (2 * pi, 1.))
-    >>> [round(float(np.ptp([p[1] for *_, p in h])), 2) for h in (start, end)]
-    [1.97, 1.0]
-    """
-    n = len(loop)
-    ease = smoothstep(t / .7)
-    theta = np.linspace(0, 2 * pi, n)
-    offsets = centre[loop, :2] - pivots[0][:2]
-    phase = np.arctan2(offsets[0, 1], offsets[0, 0])
-    (x0, y0), (x1, y1) = offsets[0], offsets[n // 4]
-    sense = np.sign(x0 * y1 - y0 * x1) or 1
-    radius = np.linalg.norm(offsets, axis=1).mean() * (1 - ease)
-    pitch = GAP + (lengths[1] - GAP) * ease
-    hinge = np.cross(*axes)
-    axis, first, second = (rotate(v, hinge, pi / 2 * ease) for v in (
-        axes[0], np.array([1., 0, 0]), np.array([0, 1., 0])))
-    middle = pivots[0] + (pivots[1] - pivots[0]) * ease
-    stiffness = WEIGHTS["guide"] / n * (1 - smoothstep((t - .75) / .2))\
-        * smoothstep(t / .3)
-    return [] if not stiffness else [
-        (i, stiffness, middle + radius * (
-            np.cos(phase + sense * a) * first
-            + np.sin(phase + sense * a) * second)
-         + pitch * (a / (2 * pi) - .5) * axis)
-        for i, a in zip(loop, theta)]
 
 
 def flip(t: float, loop: list[int], centre: np.ndarray, pivot: np.ndarray,
@@ -1280,12 +1350,10 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
             the middle of a ribbon turning a full circle, by four fifths of
             the way, so that the strip settles before ``cod`` holds it.
         curl : How the loop between the two passes of the strip through
-            its braid turns into a twist, if it does: ``"coil"`` coils it
-            out of the page and pulls it straight, see :func:`coil`, as a
-            ribbon pulled straight does, e.g. in
-            :class:`~discopy.traced.balanced.Yanking`, and ``"flip"`` turns
-            it over about the vertical through the braid, see :func:`flip`,
+            its braid turns into a twist, if it does: ``"flip"`` turns it
+            over about the vertical through the braid, see :func:`flip`,
             which uncrosses it, e.g. in :class:`~discopy.ribbon.Curling`.
+            A ribbon pulled straight is :func:`pull` instead.
         tension : The tension at the start and at the end.
         release : How long ``dom`` holds the strip, and ``cod``.
         settling : How long the strip takes to settle from ``dom``, and
@@ -1329,34 +1397,17 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
         i for first, last, *_ in boxes for i in range(first, last + 1)
     ] if spin[0] is None else [round(spin[0] * (n - 1))]
     turn = 0. if spin is None else spin[1]
-    loop, guide = [], None
-    if curl:
-        (start, *_, crossing), (_, end, _) = paths[0].crossings[:2]
-        lengths0 = paths[0].lengths
-        loop = list(range(*np.searchsorted(
-            marks0, [lengths0[start], lengths0[end]])))
+    guide = None
+    if curl == "flip":
+        crossing, lengths0 = paths[0].crossings[0][2], paths[0].lengths
         hints = paths[0].points[:, 2]
         second = paths[0].crossings[1]
         over = np.sign(hints[(second[0] + second[1]) // 2]) or 1
-    if curl == "flip":
         first, second = ((a + b) // 2 for a, b, _ in paths[0].crossings[:2])
         loop = list(range(*np.searchsorted(
             marks0, [lengths0[first], lengths0[second]])))
         guide = partial(flip, loop=loop, centre=centre0, pivot=np.array([
             crossing.x, crossing.y, 0.]), sense=over)
-    if curl == "coil":
-        twist = next(node for node in framed[1].box_nodes
-                     if node.box.draw_as_dual_rail_twist)
-        middle = centre0[loop].mean(0)
-        ends1 = np.searchsorted(marks0, [lengths0[start], lengths0[end]])
-        travel = centre1[min(ends1[1], n - 1)] - centre1[ends1[0]]
-        guide = partial(
-            coil, loop=loop, centre=centre0, pivots=(
-                np.array([middle[0], middle[1], 0.]),
-                np.array([*framed[1].positions[twist], 0.])),
-            axes=(np.array([0, 0, over]),
-                  np.array([0, np.sign(travel[1]) or -1, 0.])),
-            lengths=(rest0[loop[:-1]].sum(), rest1[loop[:-1]].sum()))
     centre, director, result = centre0.copy(), director0.copy(), []
     for k in range(states + 1):
         t = k / states
@@ -1387,7 +1438,8 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
         target, weight = ((centre0, director0), 1 - t / settling[0])\
             if t < .5 else ((centre1, director1), 1 - (1 - t) / settling[1])
         result.append(settle((centre, director), target, smoothstep(weight)))
-    return Simulation(dom, cod, result, boxes, paths[0].ends, framed)
+    return Simulation(dom, cod, result, boxes, paths[0].ends,
+                      framed).steady()
 
 
 def band_angles(drawing, ys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -1526,3 +1578,258 @@ def balance(dom, cod, states: int = 32) -> Simulation:
         result.append((centre, director))
     return Simulation(dom, cod, result, ends=[
         ("dom", 0), ("cod", 0), ("dom", 1), ("cod", 1)], breaks=[len(s)])
+
+
+def sample(path: Path, marks) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The points and the directors of a ``path`` at the arc lengths ``marks``.
+
+    >>> path = Path(np.array([[0, 0, 0], [0, -2, 0.]]),
+    ...             np.array([[1, 0, 0], [1, 0, 0.]]))
+    >>> sample(path, [0, .5])[0][:, 1].tolist()
+    [0.0, -0.5]
+    """
+    lengths = path.lengths
+    keep = np.concatenate([[True], np.diff(lengths) > 0])
+    xs = lengths[keep]
+    points, directors = (np.column_stack([
+        np.interp(marks, xs, values[keep, k]) for k in range(3)])
+        for values in (path.points, path.directors))
+    return points, directors / np.linalg.norm(directors, axis=1)[:, None]
+
+
+def transport(centre: np.ndarray, director: np.ndarray) -> np.ndarray:
+    """
+    The ``director`` at the first node of a ``centre`` line carried along it
+    with no twist, by parallel transport: at each node it is the one before
+    turned only as much as the centre line turns.
+
+    >>> centre = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0.]])
+    >>> transport(centre, np.array([0, 0, 1.])).tolist()
+    [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]
+    """
+    tangent = np.gradient(centre, axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+    result = [director]
+    for t in tangent[1:]:
+        d = result[-1] - (result[-1] @ t) * t
+        result.append(d / np.linalg.norm(d))
+    return np.array(result)
+
+
+def angle_about(a: np.ndarray, b: np.ndarray, axis: np.ndarray) -> float:
+    """ The angle from ``a`` to ``b`` about ``axis``, from ``-pi`` to ``pi``.
+
+    >>> x, y, z = np.eye(3)
+    >>> angle_about(x, y, z) / pi
+    0.5
+    """
+    return float(np.arctan2(np.cross(a, b) @ axis, a @ b))
+
+
+def rotation(axis: np.ndarray, angle: float) -> np.ndarray:
+    """ The matrix of the rotation by ``angle`` about ``axis``.
+
+    >>> (rotation(np.array([0, 0, 1.]), pi / 2) @ [1, 0, 0]).round(6) + 0.
+    array([0., 1., 0.])
+    """
+    return np.array([rotate(v, axis, angle) for v in np.eye(3)]).T
+
+
+def arc(points: np.ndarray, count: int) -> np.ndarray:
+    """ ``count`` points evenly spaced along the polyline ``points``.
+
+    >>> arc(np.array([[0, 0, 0], [1, 0, 0], [3, 0, 0.]]), 4)[:, 0].tolist()
+    [0.0, 1.0, 2.0, 3.0]
+    """
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    lengths = np.concatenate([[0], np.cumsum(steps)])
+    marks = np.linspace(0, lengths[-1], count)
+    if lengths[-1] == 0:
+        return np.repeat(points[:1], count, axis=0)
+    keep = np.concatenate([[True], steps > 0])
+    return np.column_stack([np.interp(marks, lengths[keep], points[keep, k])
+                            for k in range(3)])
+
+
+def teardrop(sigma: np.ndarray, radius: float, angle: float
+             ) -> tuple[np.ndarray, np.ndarray]:
+    """
+    A loop from the origin back to it, at arc lengths ``sigma`` from ``0`` to
+    ``1`` of the way round, with its tangents: along the two lines from the
+    origin that touch the circle of ``radius`` round ``(radius / sin(angle),
+    0)``, at ``angle`` either side of its axis, and anticlockwise round the
+    circle between them. At a right ``angle`` it is the circle itself.
+
+    >>> points, tangents = teardrop(np.array([0, .5, 1]), 1, pi / 2)
+    >>> (points.round(6) + 0.).tolist()
+    [[0.0, 0.0], [2.0, 0.0], [0.0, 0.0]]
+    >>> (tangents.round(6) + 0.).tolist()
+    [[0.0, -1.0], [0.0, 1.0], [0.0, -1.0]]
+    """
+    side = radius * np.cos(angle) / np.sin(angle)
+    turn = pi + 2 * angle
+    total = 2 * side + radius * turn
+    s = np.asarray(sigma) * total
+    centre = np.array([radius / np.sin(angle), 0])
+    start = -(pi / 2 + angle)
+    out = np.array([np.cos(angle), -np.sin(angle)])
+    back = np.array([-np.cos(angle), -np.sin(angle)])
+    a = start + np.clip(s - side, 0, radius * turn) / max(radius, 1e-12)
+    on_arc = centre + radius * np.column_stack([np.cos(a), np.sin(a)])
+    points = np.where((s < side)[:, None], s[:, None] * out, on_arc)
+    points = np.where((s > total - side)[:, None],
+                      (total - s)[:, None] * -back, points)
+    tangents = np.column_stack([-np.sin(a), np.cos(a)])
+    tangents = np.where((s < side)[:, None], out, tangents)
+    tangents = np.where((s > total - side)[:, None], back, tangents)
+    return points, tangents
+
+
+def hermite(start, start_tangent, end, end_tangent, count=128):
+    """ The cubic from ``start`` to ``end`` with the given unit tangents,
+    each scaled by the distance between them.
+
+    >>> hermite(np.zeros(3), np.array([1, 0, 0.]), np.array([1, 0, 0.]),
+    ...         np.array([1, 0, 0.]), 3)[:, 0].tolist()
+    [0.0, 0.5, 1.0]
+    """
+    s = np.linspace(0, 1, count)[:, None]
+    scale = np.linalg.norm(end - start)
+    return ((2 * s ** 3 - 3 * s ** 2 + 1) * start
+            + (s ** 3 - 2 * s ** 2 + s) * scale * start_tangent
+            + (-2 * s ** 3 + 3 * s ** 2) * end
+            + (s ** 3 - s ** 2) * scale * end_tangent)
+
+
+# pylint: disable-next=too-many-locals,too-many-statements
+def pull(dom, cod, states: int = 96, window: tuple = (.4, .15)
+         ) -> Simulation:
+    """
+    The animation of a ribbon pulled tight from the dual rail drawing
+    ``dom``, where it curls through a braid, to the dual rail drawing
+    ``cod``, where it has a twist instead: the ribbon is pulled from both
+    ends at once and gets shorter as it goes, its loop drawn in until it
+    collapses into the twist.
+
+    The loop is a :func:`teardrop` through the braid, lying flat in a
+    plane, its radius shrinking to nothing as its length is taken up. As it
+    shrinks, its plane tilts from the page to stand across the ribbon, its
+    two passes through the braid drawn apart along the ribbon, so that the
+    loop, collapsing, is the twist: the ribbon lying flat round it turns a
+    full circle about it. The rest of the ribbon runs from its ends to the
+    loop, with no twist but where it meets the loop. The strip settles from
+    ``dom`` and onto ``cod`` over the first and the last ``window`` of the
+    way, see :func:`settle`.
+
+    Parameters:
+        dom : The dual rail drawing of one ribbon through a braid twice.
+        cod : The dual rail drawing of the same ribbon with a twist.
+        states : The number of states between them.
+        window : How long the strip takes to settle from ``dom``, and onto
+            ``cod``.
+
+    Example
+    -------
+    >>> from discopy.traced.balanced import Yanking, Ty
+    >>> step = Yanking(Ty("x"))
+    >>> dom, cod = (f.to_braided().to_drawing() for f in (step.dom, step.cod))
+    >>> simulation = pull(dom, cod, states=8)
+    >>> assert simulation(0) == dom and simulation(1) == cod
+    >>> lengths = [float(np.linalg.norm(np.diff(c[:, :2], axis=0), axis=1)
+    ...            .sum()) for c, _ in simulation.states]
+    >>> assert all(a > b for a, b in zip(lengths, lengths[1:]))
+    """
+    framed = dom.framed(), cod.framed()
+    paths = centreline(framed[0]), centreline(framed[1])
+    (a, b, crossing), (c, d, _) = paths[0].crossings[:2]
+    first, last = paths[1].twists[0]
+    lengths = paths[0].lengths, paths[1].lengths
+    loops = ((lengths[0][(a + b) // 2], lengths[0][(c + d) // 2]),
+             (lengths[1][first], lengths[1][last]))
+    n = max(16, ceil(lengths[0][-1] / SPACING)) + 1
+    i1, i2 = (round(x / lengths[0][-1] * (n - 1)) for x in loops[0])
+
+    def marks(loop, total):
+        return np.concatenate([np.linspace(0, loop[0], i1 + 1)[:-1],
+                               np.linspace(loop[0], loop[1], i2 - i1 + 1),
+                               np.linspace(loop[1], total, n - i2)[1:]])
+    start, end = (sample(path, marks(loop, length[-1])) for path, loop, length
+                  in zip(paths, loops, lengths))
+    corner = np.array([crossing.x, crossing.y, 0.])
+    offsets = start[0][i1:i2 + 1, :2] - corner[:2]
+    axis = offsets.mean(0) / np.linalg.norm(offsets.mean(0))
+    sense = np.sign((offsets[:-1, 0] * offsets[1:, 1]
+                     - offsets[:-1, 1] * offsets[1:, 0]).sum()) or 1
+    u0 = np.array([*axis, 0.])
+    w0 = sense * np.array([-axis[1], axis[0], 0.])
+    angle0 = pi / 4
+    radius0 = np.linalg.norm(offsets, axis=1).max() / (
+        1 / np.sin(angle0) + 1)
+    over = np.sign(start[0][i1, 2]) or 1
+    m0 = np.array([0, 0, -over])
+    target = end[0][(i1 + i2) // 2]
+    m1 = end[0][i2] - end[0][i1]
+    m1 /= np.linalg.norm(m1)
+    hinge = np.cross(m0, m1)
+    twist = end[0][i2] - end[0][i1]
+    pitch1 = np.linalg.norm(twist)
+    sigma = np.linspace(0, 1, i2 - i1 + 1)
+    tops = [(c[0], c[1] - c[0]) for c, _ in (start, end)]
+    bottoms = [(c[-1], c[-1] - c[-2]) for c, _ in (start, end)]
+    result, deltas, sign = [], [0., 0.], None
+    for k in range(states + 1):
+        t = k / states
+        e = smoothstep(t)
+        f = smoothstep((e - .35) / .55)
+        radius = radius0 * (1 - e) ** 2
+        angle = angle0 + (pi / 2 - angle0) * f
+        pitch = GAP + (pitch1 - GAP) * f
+        turn = rotation(hinge, pi / 2 * f)
+        m = turn @ m0
+        local, tangents = teardrop(sigma, max(radius, 1e-9), angle)
+        plane = np.array([u0, w0]) @ turn.T
+        loop = corner + (target - corner) * e + local @ plane\
+            + pitch * (sigma - .5)[:, None] * m
+        flat = tangents @ plane
+        size = 2 * radius * np.cos(angle) / np.sin(angle)\
+            + radius * (pi + 2 * angle)
+        along = size * flat + pitch * m
+        along /= np.linalg.norm(along, axis=1)[:, None]
+        across = np.cross(m, flat)
+        across /= np.linalg.norm(across, axis=1)[:, None]
+        legs = []
+        for (p0, v0), (p1, v1), j, s in ((*tops, 0, 1), (*bottoms, -1, -1)):
+            point = (1 - t) * p0 + t * p1
+            tangent = (1 - t) * v0 / np.linalg.norm(v0)\
+                + t * v1 / np.linalg.norm(v1)
+            tangent /= np.linalg.norm(tangent)
+            director = (1 - t) * start[1][j] + t * end[1][j]
+            director /= np.linalg.norm(director)
+            if s > 0:
+                leg = arc(hermite(point, tangent, loop[0], along[0]), i1 + 1)
+            else:
+                leg = arc(hermite(point, -tangent, loop[-1], -along[-1]),
+                          n - i2)
+            legs.append((leg, transport(leg, director)))
+        if sign is None:
+            sign = np.sign(across[0] @ legs[0][1][-1]) or 1
+        across *= sign
+        for i, ((leg, director), k_loop) in enumerate(zip(legs, (0, -1))):
+            tangent = np.gradient(leg, axis=0)
+            tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+            delta = angle_about(director[-1], across[k_loop], tangent[-1])
+            delta += 2 * pi * round((deltas[i] - delta) / (2 * pi))
+            deltas[i] = delta
+            ramp = [smoothstep(x) for x in np.linspace(0, 1, len(leg))]
+            legs[i] = (leg, np.array([
+                rotate(v, w, delta * r)
+                for v, w, r in zip(director, tangent, ramp)]))
+        centre = np.concatenate([legs[0][0][:-1], loop, legs[1][0][::-1][1:]])
+        director = np.concatenate([legs[0][1][:-1], across,
+                                   legs[1][1][::-1][1:]])
+        state = settle((centre, director), start, smoothstep(
+            1 - t / window[0])) if t < .5 else settle(
+                (centre, director), end, smoothstep(1 - (1 - t) / window[1]))
+        result.append(state)
+    return Simulation(dom, cod, result, [], paths[0].ends, framed).steady()

@@ -41,7 +41,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     DualRailStep, Equation, grow)
 from discopy.cat import category, kappa_calculus
 from discopy.drawing import Drawing
-from discopy.drawing.strip import Simulation, simulate
+from discopy.drawing.strip import Simulation, pull
 from discopy.utils import export
 
 
@@ -185,15 +185,13 @@ class Yanking[category](rewrite.Step):
     @cached_property
     def simulation(self) -> Simulation:
         """
-        The ribbon pulled straight, simulated in space, see
-        :func:`~discopy.drawing.strip.simulate`: pulled ever tighter, its
-        loop rolls behind it out of the page and its curl turns into the
-        twist, as a ribbon pulled straight does.
+        The ribbon pulled from both ends, see
+        :func:`~discopy.drawing.strip.pull`: it gets shorter as it goes, its
+        loop drawn in until it collapses into the twist.
         """
         dom, cod = (side.to_braided().to_drawing()
                     for side in (self.dom, self.cod))
-        return simulate(dom, cod, curl="coil", tension=(.015, .5),
-                        release=(.3, .5))
+        return pull(dom, cod)
 
     def dual_rail_frame(self, t: float) -> Drawing:
         """
@@ -209,7 +207,7 @@ class Yanking[category](rewrite.Step):
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> _ = (step >> step.dagger()).to_gif(
-        ...     tween=12, timestep=60, loop=True,
+        ...     tween=24, timestep=60, loop=True,
         ...     doctest="docs/_static/traced/yanking-ribbon.gif")
 
         .. image:: /_static/traced/yanking-ribbon.gif
