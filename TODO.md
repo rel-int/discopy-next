@@ -15,5 +15,5 @@
 > This branch is slice 2 of 5: **Coloured loops.** μ and ν loops guarded by `Next`, evaluated on lasso models by fixed-point iteration. Laws: unfolding (`μZ.φ == φ[μZ.φ/Z]`, the same for ν), μ ≤ ν, and a committed witness where they differ.
 
 - [x] `Least` and `Greatest`, bubbles binding a named `variable`, checked guarded (under a `Next`) and positive (under an even number of cuts), evaluated on lasso models by fixed-point iteration from all-false and all-true
-- [WIP] @T-aa2e1bc2-2026-12-12 12:51 Laws on `Model`: unfolding and rolling for μ and ν, μ ≤ ν, property-tested; a committed witness where μ and ν differ
+- [x] Laws on `Model`: unfolding and rolling for μ and ν, μ ≤ ν, property-tested; a committed witness where μ and ν differ
 - [WIP] @T-aa2e1bc2-2026-12-12 12:51 Tests in `test/peirce/temporal.py` against a hand-computed until, `test/cat.py` examples, a changelog fragment
