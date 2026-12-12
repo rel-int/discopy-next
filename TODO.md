@@ -4,4 +4,4 @@
 
 - [x] discopy.manim.Movie: a scene baked into its frames, printed as pure manim code
 - [x] doc gifs and assert_script check the baked code, the gif rendered from it; frame fixtures removed
-- [ ] pin manim, CONTRIBUTING, changelog fragment
+- [x] pin manim, CONTRIBUTING, changelog fragment
