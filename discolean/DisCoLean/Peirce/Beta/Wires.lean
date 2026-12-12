@@ -13,7 +13,7 @@ are those of the paper.
   cartesian bicategory on `n` wires is made of maps, Definition 4.1.(2).
 * `IsMap.comp_copies`, `IsMap.comp_discards`: a map is a homomorphism of
   comonoids, Proposition 4.4, where an arbitrary relation is a lax one,
-  `Inequation.copy_naturality` and `Inequation.discard_naturality`.
+  `Inequation.copying` and `Inequation.discarding`.
 * `IsMap.le_comp_iff`, `IsMap.comp_le_iff`: a map is a left adjoint, so that
   it moves across an inclusion as its mirror image, and `IsMap.eqv_of_le`:
   maps are ordered discretely.
@@ -92,11 +92,11 @@ theorem discards : ∀ n : ℕ, IsMap (discards .white n : Diagram S n 0)
 
 /-! ## Maps are homomorphisms of comonoids -/
 
-/-- A map commutes with copying, Proposition 4.4: `Inequation.copy_naturality`
+/-- A map commutes with copying, Proposition 4.4: `Inequation.copying`
 is one half, for any relation. -/
 theorem comp_copies {n m} {f : Diagram S n m} (hf : IsMap f) :
     f ⨾ Diagram.copies .white m ≋ Diagram.copies .white n ⨾ (f ⊗ f) := by
-  refine ⟨.inequation (.copy_naturality f), ?_⟩
+  refine ⟨.inequation (.copying f), ?_⟩
   calc Diagram.copies .white n ⨾ (f ⊗ f)
       ≲ Diagram.ids .white n ⨾ (Diagram.copies .white n ⨾ (f ⊗ f)) :=
         .equation_symm (.id_left _)
@@ -105,7 +105,7 @@ theorem comp_copies {n m} {f : Diagram S n m} (hf : IsMap f) :
     _ ≲ f ⨾ ((f.op ⨾ Diagram.copies .white n) ⨾ (f ⊗ f)) :=
         .comp_right .white f (.equation_symm (.comp_assoc ..))
     _ ≲ f ⨾ ((Diagram.copies .white m ⨾ (f.op ⊗ f.op)) ⨾ (f ⊗ f)) :=
-        .comp_right .white f (.comp_left .white (.inequation (.copy_naturality f.op)) _)
+        .comp_right .white f (.comp_left .white (.inequation (.copying f.op)) _)
     _ ≲ f ⨾ (Diagram.copies .white m ⨾ ((f.op ⊗ f.op) ⨾ (f ⊗ f))) :=
         .comp_right .white f (.equation (.comp_assoc ..))
     _ ≲ f ⨾ (Diagram.copies .white m ⨾ ((f.op ⨾ f) ⊗ (f.op ⨾ f))) :=
@@ -118,16 +118,16 @@ theorem comp_copies {n m} {f : Diagram S n m} (hf : IsMap f) :
     _ ≲ f ⨾ Diagram.copies .white m := .comp_right .white f (.equation (.id_right _))
 
 /-- A map commutes with discarding, Proposition 4.4:
-`Inequation.discard_naturality` is one half, for any relation. -/
+`Inequation.discarding` is one half, for any relation. -/
 theorem comp_discards {n m} {f : Diagram S n m} (hf : IsMap f) :
     f ⨾ Diagram.discards .white m ≋ Diagram.discards .white n := by
-  refine ⟨.inequation (.discard_naturality f), ?_⟩
+  refine ⟨.inequation (.discarding f), ?_⟩
   calc Diagram.discards .white n
       ≲ Diagram.ids .white n ⨾ Diagram.discards .white n := .equation_symm (.id_left _)
     _ ≲ (f ⨾ f.op) ⨾ Diagram.discards .white n := .comp_left .white hf.total _
     _ ≲ f ⨾ (f.op ⨾ Diagram.discards .white n) := .equation (.comp_assoc ..)
     _ ≲ f ⨾ Diagram.discards .white m :=
-        .comp_right .white f (.inequation (.discard_naturality f.op))
+        .comp_right .white f (.inequation (.discarding f.op))
 
 /-! ## Maps are left adjoints -/
 
@@ -197,7 +197,7 @@ theorem le_top {n m} (d : Diagram S n m) : d ≲ discards .white n ⨾ starts .w
       .comp_right .white d (IsMap.discards m).total
     _ ≲ (d ⨾ discards .white m) ⨾ starts .white m := .equation_symm (.comp_assoc ..)
     _ ≲ discards .white n ⨾ starts .white m :=
-      .comp_left .white (.inequation (.discard_naturality d)) _
+      .comp_left .white (.inequation (.discarding d)) _
 
 /-- A relation in two relations is in their conjunction. -/
 theorem le_conj {n m} {a b c : Diagram S n m} (ha : c ≲ a) (hb : c ≲ b) : c ≲ conj a b :=
@@ -206,7 +206,7 @@ theorem le_conj {n m} {a b c : Diagram S n m} (ha : c ≲ a) (hb : c ≲ b) : c 
       .comp_right .white c (IsMap.copies m).total
     _ ≲ (c ⨾ copies .white m) ⨾ merges .white m := .equation_symm (.comp_assoc ..)
     _ ≲ (copies .white n ⨾ (c ⊗ c)) ⨾ merges .white m :=
-      .comp_left .white (.inequation (.copy_naturality c)) _
+      .comp_left .white (.inequation (.copying c)) _
     _ ≲ conj a b := .comp_left .white (.comp_right .white _ (.tensor .white ha hb)) _
 
 /-- The conjunction is monotone. -/

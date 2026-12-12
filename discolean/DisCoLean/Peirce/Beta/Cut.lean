@@ -78,7 +78,7 @@ theorem Converse.neg_le (hi : Irreflexive S) (hd : Decided S) {n m} {d : Diagram
       _ ≲ guard p ⨾ ((k ⨾ d) ⨾ discards .white m) :=
         (Derives.comp_left .white (.equation (.comp_assoc ..)) _).trans
           (.equation (.comp_assoc ..))
-      _ ≲ (guard p).dom := .comp_right .white _ (.inequation (.discard_naturality _))
+      _ ≲ (guard p).dom := .comp_right .white _ (.inequation (.discarding _))
       _ ≲ p := (dom_guard p).1
   calc guard q ⨾ k ≲ (guard q ⨾ guard q) ⨾ k := .comp_left .white (guard_idem q).2 k
     _ ≲ guard q ⨾ (guard q ⨾ k) := .equation (.comp_assoc ..)

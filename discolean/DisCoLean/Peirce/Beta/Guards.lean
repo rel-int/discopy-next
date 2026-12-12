@@ -15,7 +15,7 @@ theory as predicates of a context and reads them as guards.
   one side, and `dom r`, the domain of a relation, a predicate. A guard is in
   the identity, `guard_le_ids`, its domain is its predicate, `dom_guard`, and
   every relation is itself after the guard of its domain, `le_guard_comp`, by
-  `Inequation.copy_naturality`.
+  `Inequation.copying`.
 * So a guard is the greatest coreflexive of its domain, `le_guard`, it is
   idempotent, `guard_idem`, and the guard of a conjunction is the composite of
   the guards, `guard_conj`: the guards of the predicates of a context are a
@@ -90,7 +90,7 @@ end Diagram
 
 /-- Every predicate is in the discard, the true one. -/
 theorem le_discards {n} (p : Diagram S n 0) : p ≲ discards .white n :=
-  (Derives.equation_symm (.id_right p)).trans (.inequation (.discard_naturality p))
+  (Derives.equation_symm (.id_right p)).trans (.inequation (.discarding p))
 
 theorem Derives.guard {n} {p q : Diagram S n 0} (h : p ≲ q) : guard p ≲ guard q :=
   .comp_right .white _ (.tensor .white (.refl _) h)
@@ -137,7 +137,7 @@ theorem le_guard_comp {n m} (r : Diagram S n m) : r ≲ guard r.dom ⨾ r :=
     _ ≲ (r ⨾ copies .white m) ⨾ (ids .white m ⊗ discards .white m) :=
       .equation_symm (.comp_assoc ..)
     _ ≲ (copies .white n ⨾ (r ⊗ r)) ⨾ (ids .white m ⊗ discards .white m) :=
-      .comp_left .white (.inequation (.copy_naturality r)) _
+      .comp_left .white (.inequation (.copying r)) _
     _ ≲ copies .white n ⨾ ((r ⊗ r) ⨾ (ids .white m ⊗ discards .white m)) :=
       .equation (.comp_assoc ..)
     _ ≲ copies .white n ⨾ (r ⊗ r.dom) :=
@@ -192,7 +192,7 @@ theorem comp_pair_le {j k n m} (x : Diagram S j k) (a : Diagram S k n) (b : Diag
     x ⨾ pair a b ≲ pair (x ⨾ a) (x ⨾ b) :=
   calc x ⨾ pair a b ≲ (x ⨾ copies .white k) ⨾ (a ⊗ b) := .equation_symm (.comp_assoc ..)
     _ ≲ (copies .white j ⨾ (x ⊗ x)) ⨾ (a ⊗ b) :=
-      .comp_left .white (.inequation (.copy_naturality x)) _
+      .comp_left .white (.inequation (.copying x)) _
     _ ≲ copies .white j ⨾ ((x ⊗ x) ⨾ (a ⊗ b)) := .equation (.comp_assoc ..)
     _ ≲ pair (x ⨾ a) (x ⨾ b) := .comp_right .white _ (.equation (.interchange x x a b))
 

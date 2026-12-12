@@ -115,7 +115,7 @@ theorem copies_map (n : ℕ) :
   ⟨(IsMap.copies n).total, (IsMap.copies n).single_valued⟩
 
 /-- A map commutes with copying, Proposition 4.4 of arXiv:2505.05306, where
-any relation only goes one way, `Inequation.copy_naturality`. -/
+any relation only goes one way, `Inequation.copying`. -/
 theorem map_comp_copies {n m} {f : Diagram S n m} (total : ids .white n ≲ f ⨾ f.op)
     (single_valued : f.op ⨾ f ≲ ids .white m) :
     copies .white n ⨾ (f ⊗ f) ≲ f ⨾ copies .white m :=

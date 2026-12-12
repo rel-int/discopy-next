@@ -132,7 +132,7 @@ theorem tensor_fst_le {n m n' m'} (a : Diagram S n m) (b : Diagram S n' m') :
         .equation (.interchange a b (ids .white m) (discards .white m'))
     _ ≲ (ids .white n ⨾ a) ⊗ (discards .white n' ⨾ Diagram.unit .white) :=
       .tensor .white ((Eqv.of_equation (.id_right a)).trans (Eqv.of_equation (.id_left a)).symm).1
-        ((Derives.inequation (.discard_naturality b)).trans
+        ((Derives.inequation (.discarding b)).trans
           (.equation_symm (.id_right (discards .white n'))))
     _ ≲ fst n n' ⨾ (a ⊗ Diagram.unit .white) :=
       .equation_symm (.interchange (ids .white n) (discards .white n') a (Diagram.unit .white))
@@ -147,7 +147,7 @@ theorem tensor_snd_le {n m n' m'} (a : Diagram S n m) (b : Diagram S n' m') :
   rw [h1]
   exact (Derives.cast rfl _
     ((Derives.equation (.interchange a b (discards .white m) (ids .white m'))).trans
-      (.tensor .white (.inequation (.discard_naturality a)) (.equation (.id_right b))))).trans
+      (.tensor .white (.inequation (.discarding a)) (.equation (.id_right b))))).trans
     (snd_comp b).2
 
 /-- The conjunction of two relations is in the first. -/
