@@ -8,4 +8,4 @@
 > 
 
 - [x] rewrite.py:1584 a dagger keeps the space of an equation
-- [ ] rewrite.py:970 captioned gifs keep the laxators between layers
+- [WIP] @T-38162d3d-2026-12-12 10:23 rewrite.py:970 captioned gifs keep the laxators between layers
