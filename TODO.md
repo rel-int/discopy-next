@@ -13,4 +13,4 @@
 
 - [x] rewrite.py:1398 a step with no name has an empty caption
 - [x] backend.py:138 every frame of a captioned gif keeps the caption band
-- [WIP] @T-38162d3d-2026-12-12 10:15 tallcat.md:319 the lemma says discarding
+- [x] tallcat.md:319 the lemma says discarding
