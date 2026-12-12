@@ -1247,7 +1247,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         from manim import Succession
         from manim.utils.rate_functions import linear, smootherstep
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.manim import Canvas, background, render, scene_class
+        from discopy.manim import (
+            Canvas, background, bake, render, scene_class)
         moves = self.moves() or [
             partial(laxator, self.dom.to_drawing, self.dom.to_drawing)]
         params.setdefault("smooth_wires", True)
@@ -1286,9 +1287,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 else eased(group) for group in groups), rate_func=linear)
         cls = scene_class(animation, background_color)
         if doctest is not None:
-            return self.to_movie(
-                run_time=run_time, tween=tween, easing=easing,
-                background_color=background_color, **params).doctest(doctest)
+            return bake(cls()).doctest(doctest)
         return cls() if path is None else render(cls, path)
 
     def to_movie(self, *args, frame_rate: int | None = None,
@@ -1314,7 +1313,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.manim import FRAME_RATE, bake
-        return bake(self.to_manim(*args, **params), frame_rate or FRAME_RATE)
+        return bake(self.to_manim(*args, **params),
+                    FRAME_RATE if frame_rate is None else frame_rate)
 
 
 def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
