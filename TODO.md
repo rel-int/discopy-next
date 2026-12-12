@@ -7,5 +7,5 @@
 > 
 > 
 
-- [ ] monoidal.py:2108 unfold draws each image one box a layer
+- [WIP] @T-38162d3d-2026-12-12 10:29 monoidal.py:2108 unfold draws each image one box a layer
 - [ ] monoidal.py:4097 repr of an equation with no terms
