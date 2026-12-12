@@ -117,6 +117,8 @@ def test_loops_are_guarded_and_positive():
             Next(Box("Z", x, x)) >> Box("g", x, Ty()))):
         with raises(AxiomError):
             kind(body)
+        with raises(AxiomError):
+            kind(Next(Box("Next", Ty(), Ty())), variable="Next")
     for body in (Next(Z), ~~Next(Z), Next(~~Z), p,
                  Least(Next(Z | Y), variable="Y")):
         Greatest(body)

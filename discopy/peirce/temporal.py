@@ -208,6 +208,9 @@ x -> Ty.id(white), got x -> x.
     def __init__(self, arg: alpha.Diagram, variable: str = "Z", **params):
         self.variable = variable
         super().__init__(arg, **params)
+        if variable == Next.mode:
+            raise AxiomError(
+                f"The variable of a loop is not {Next.mode}, the successor.")
         for cuts, guarded, box in occurrences(arg, variable):
             if (gamma.names(box.dom), gamma.names(box.cod)) != (
                     gamma.names(arg.dom), gamma.names(arg.cod)):
