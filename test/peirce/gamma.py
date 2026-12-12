@@ -157,3 +157,41 @@ def test_strategy_draws_frames(M):
     assert all(is_kd45(B[:, k]) for k in range(M.ob["A"]))
     assert D.any(axis=2).all()
     assert M.believes_possible()
+
+
+def test_tell_is_its_definition_and_no_box():
+    """
+    ``Tell(R)`` from speaker, hearer and ``x`` to ``x`` holds exactly when
+    the speaker is truthful iff ``R`` holds, whatever the hearer: so a liar
+    tells the full relation false, which no box modality does.
+    """
+    rng = np.random.default_rng(0)
+    for n, agents in product((1, 2), (1, 2, 3)):
+        r = rng.random((n, n)) < .5
+        t = rng.random(agents) < .5
+        M = Model(ob={"W": 1, "A": agents, "x": n}, ar={
+            "R": [r], "T": [t]})
+        expected = np.array([[[t[s] == r[i, j] for i, j in product(
+            range(n), repeat=2)] for _ in range(agents)]
+            for s in range(agents)])
+        assert (M(Tell(R)).array.reshape(agents, agents, -1)
+                == expected).all()
+        top = M(Tell(Diagram.blank(x, x))).array.reshape(agents, -1)
+        assert (top.all(axis=1) == t).all()
+        assert (M(~Tell(R)).array == ~M(Tell(R)).array).all()
+
+
+def test_tell_twice_cancels_out():
+    """
+    A speaker telling what it tells cancels out, as a double cut does: a
+    consequence of the veracity laws, checked here rather than in the
+    property matrix, whose largest models make it take minutes.
+    """
+    twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
+        >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
+    rng = np.random.default_rng(0)
+    for worlds, agents in product((1, 2), (1, 2)):
+        r = rng.random((worlds, 2, 2)) < .5
+        t = rng.random((worlds, agents)) < .5
+        M = Model(ob={"W": worlds, "A": agents, "x": 2}, ar={"a": r, "T": t})
+        assert M(twice >> Tell(Tell(a))) == M(content)
