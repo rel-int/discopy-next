@@ -17,9 +17,10 @@ and named the laws after their steps on 2026-12-11, `Interchanging` becoming `Pu
 
 A step is a gerund and its law is named after it: the axiom method is the step's gerund in
 lower case, so the law `pulling` returns a `Pulling` step, `crossing` a `Crossing`, `copying` a
-`Copying` and `double_cutting` a `DoubleCutting`, and a step read backwards is captioned by its
-opposite, e.g. `Deiterating`. A rule that builds a generator takes no gerund, e.g.
-`atomic_braid` and `atomic_twist`, which leaves `braiding` and `twisting` to the laws. Where two
+`Copying` and `double_cutting` a `DoubleCutting`. A step read backwards keeps its caption unless
+its reverse has a name of its own, as `Iterating` read backwards is captioned `Deiterating`. A rule that builds a generator takes no gerund, e.g.
+`atomic_braid` and `atomic_twist`, which leaves `braiding` and `twisting` to the laws: `twisting` is the naturality of the twist,
+and `double_twisting` cancels `n` twists with `n` inverse twists. Where two
 sides cannot be one law, because their terms live in different homs, the law takes a suffix,
 e.g. `tightening_left` and `tightening_right`, `curling_cap` and `curling_cup`. A law with no step
 yet keeps its noun, e.g. `hexagon_left`, which holds on the nose.

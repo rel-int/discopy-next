@@ -1,0 +1,188 @@
+from itertools import product
+
+import numpy as np
+from pytest import raises
+
+from discopy import frobenius, monoidal, peirce
+from discopy.peirce.temporal import (
+    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, Until,
+    WeakUntil, lasso)
+from discopy.utils import AxiomError
+
+x = Ty("x")
+R = Box("R", x, x)
+
+
+def successor(prefix, cycle):
+    """ The next time point of each, read off the lasso by hand. """
+    size = prefix + cycle
+    return [t + 1 if t + 1 < size else prefix for t in range(size)]
+
+
+def test_next_is_the_value_at_the_successor():
+    rng = np.random.default_rng(0)
+    for n, prefix, cycle in product((1, 2), (0, 1, 2), (1, 2, 3)):
+        size, nxt = prefix + cycle, successor(prefix, cycle)
+        r = rng.random((size, n, n)) < .5
+        M = Model(ob={"T": size, "x": n}, ar={
+            "R": r, "Next": lasso(prefix, cycle)})
+        for d, expected in (
+                (Next(R), r[nxt]), (Next(Next(R)), r[nxt][nxt]),
+                (~Next(R), ~r[nxt]), (Next(~R), ~r[nxt]),
+                (R & Next(R), r & r[nxt]), (R | Next(R), r | r[nxt]),
+                (R >> Next(R), (r.astype(int) @ r[nxt].astype(int)) > 0)):
+            assert (M(d).array.reshape(size, n, n) == expected).all(), d
+
+
+def test_next_after_the_cycle_comes_back():
+    # A prefix of two time points, then a cycle of one: p holds once, at the
+    # second time point, and never again.
+    p = Box("p", Ty(), Ty())
+    M = Model(ob={"T": 3}, ar={"p": [0, 1, 0], "Next": lasso(2, 1)})
+    assert M(Next(p)).array.astype(int).tolist() == [1, 0, 0]
+    for prefix, cycle in ((1, 0), (-1, 2)):
+        with raises(ValueError):
+            lasso(prefix, cycle)
+
+
+def test_laws_need_a_functional_successor():
+    # A control: with no successor at the last time point, ``Next`` is
+    # vacuously true there, and so is ``Next`` of the cut.
+    p = Box("p", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={"p": [0, 1], "Next": [[0, 1], [0, 0]]})
+    assert M(Next(~p)).array.tolist() == [False, True]
+    assert M(~Next(p)).array.tolist() == [False, False]
+
+
+def until(p, q, nxt, weak):
+    """ p U q (or p W q) at each time point, by walking the lasso by hand. """
+    def at(t):
+        seen = set()
+        while t not in seen:
+            if q[t]:
+                return True
+            if not p[t]:
+                return False
+            seen.add(t)
+            t = nxt[t]
+        return weak
+    return [at(t) for t in range(len(p))]
+
+
+def test_loops_are_until_and_weak_until():
+    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    rng = np.random.default_rng(0)
+    for prefix, cycle in product((0, 1, 2, 3), (1, 2, 3)):
+        size, nxt = prefix + cycle, successor(prefix, cycle)
+        for _ in range(8):
+            vp, vq = rng.random((2, size)) < .6
+            M = Model(ob={"T": size}, ar={
+                "p": vp, "q": vq, "Next": lasso(prefix, cycle)})
+            for kind, weak in ((Least, False), (Greatest, True)):
+                loop, expected = kind(q | (p & Next(Z))), until(
+                    vp, vq, nxt, weak)
+                assert M(loop).array.reshape(-1).tolist() == expected
+                assert M(~loop).array.reshape(-1).tolist() == [
+                    not v for v in expected]
+
+
+def test_least_and_greatest_differ_when_q_never_comes():
+    # The witness: p holds forever and q never, so p U q fails everywhere
+    # and p W q holds everywhere.
+    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    M = Model(ob={"T": 3}, ar={
+        "p": [1, 1, 1], "q": [0, 0, 0], "Next": lasso(1, 2)})
+    body = q | (p & Next(Z))
+    assert M(Least(body)).array.tolist() == [False] * 3
+    assert M(Greatest(body)).array.tolist() == [True] * 3
+
+
+def test_nested_loops_bind_their_own_variable():
+    # νY. μZ. (p & Next(Y)) | Next(Z): p holds infinitely often.
+    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
+    inner = Least((p & Next(Y)) | Next(Z))
+    infinitely_often = Greatest(inner, variable="Y")
+    for values, expected in (([1, 0, 0], [0, 0, 0]), ([0, 0, 1], [1, 1, 1])):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(infinitely_often).array.astype(int).tolist() == expected
+    assert Least(Next(Z)) != Least(Next(Z), variable="Y")
+    assert Least(Least(Next(Z))).unfold() == Least(Next(Z))
+    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal}
+    assert eval(repr(infinitely_often), names) == infinitely_often
+
+
+def test_loops_are_guarded_and_positive():
+    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
+    for kind, body in product((Least, Greatest), (
+            Z, p | Z, ~~Z, ~Next(Z), Next(~Z) & p,
+            Next(Box("Z", x, x)) >> Box("g", x, Ty()))):
+        with raises(AxiomError):
+            kind(body)
+        with raises(AxiomError):
+            kind(Next(Box("Next", Ty(), Ty())), variable="Next")
+    for body in (Next(Z), ~~Next(Z), Next(~~Z), p,
+                 Least(Next(Z | Y), variable="Y")):
+        Greatest(body)
+
+
+def test_the_dagger_of_a_loop_is_its_converse():
+    y = Ty("y")
+    f, Z = Box("f", x, y), Box("Z", x, y)
+    rng = np.random.default_rng(0)
+    for kind in (Least, Greatest):
+        loop = kind(f | Next(Z))
+        M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+            "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+        assert (M(loop[::-1]).array.reshape(3, 3, 2)
+                == M(loop).array.reshape(3, 2, 3).transpose(0, 2, 1)).all()
+
+
+def test_forever_is_a_double_cut_around_a_least_loop():
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+    double_cut = ~Least(~(p & Next(~Z)))
+    assert Forever(p).dual() == double_cut
+    # A control: without the cut on the variable, the loop is not monotone
+    # in it and is refused.
+    with raises(AxiomError):
+        Least(~(p & Next(Z)))
+    for values in product((0, 1), repeat=3):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        # 0 -> 1 -> 2 -> 1: time points 1 and 2 see each other.
+        expected = [all(values)] + 2 * [bool(values[1] and values[2])]
+        assert M(Forever(p)).array.tolist() == expected
+        assert M(double_cut).array.tolist() == expected
+
+
+def test_derived_operators_nest():
+    # G F p, p infinitely often, and F G p, p from some point on.
+    p = Box("p", Ty(), Ty())
+    for values, often, finally_always in (
+            ([1, 0, 0], [0, 0, 0], [0, 0, 0]),
+            ([0, 1, 0], [1, 1, 1], [0, 0, 0]),
+            ([0, 1, 1], [1, 1, 1], [1, 1, 1])):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(Forever(Eventually(p))).array.astype(int).tolist() == often
+        assert M(Eventually(Forever(p))).array.astype(int).tolist()\
+            == finally_always
+
+
+def test_the_dual_of_a_daggered_loop():
+    y = Ty("y")
+    f, Z = Box("f", x, y), Box("Z", x, y)
+    rng = np.random.default_rng(1)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind in (Least, Greatest):
+        loop = kind(f | Next(Z))[::-1]
+        assert loop.dual().dom == loop.dom and loop.dual().cod == loop.cod
+        assert M(loop.dual()) == M(loop)
+
+
+def test_derived_operators_capture_no_box():
+    # An operand named Z is a box of its own, not the variable of the loop.
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={"p": [0, 1], "Z": [1, 0], "Next": lasso(0, 2)})
+    assert M(Eventually(Z)).array.tolist() == [True, True]
+    assert M(Forever(Z)).array.tolist() == [False, False]
+    assert M(Until(p, Z)).array.tolist() == [True, True]
+    assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
