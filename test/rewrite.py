@@ -183,7 +183,7 @@ def test_to_manim_substitutes_a_step_with_no_move():
     """ A step with no move of its own is drawn by substitution: the context
     is laid out around a blank hole as around the step's domain and its
     codomain, so the move starts and ends where they are drawn, and the
-    outline is around the domain turning into the codomain only meanwhile. """
+    outline is drawn around the hole only meanwhile. """
     manim = pytest.importorskip("manim")
     from discopy.drawing import Node
     from discopy.monoidal import Box, Rewrite, Ty
@@ -212,22 +212,26 @@ def test_to_manim_substitutes_a_step_with_no_move():
     animation.begin()
     for t, outlined in ((0, False), (.5, True), (1, False)):
         animation.interpolate(t)
-        *_, morph, outline = mobject.submobjects
+        outline = mobject.submobjects[-1]
         assert isinstance(outline, manim.DashedVMobject) == outlined
-        if outlined:  # else the last part is the morph
-            assert np.allclose(outline.get_corner(manim.DL),
-                               morph.get_corner(manim.DL))
-            assert np.allclose(outline.get_corner(manim.UR),
-                               morph.get_corner(manim.UR))
+        if outlined:  # around the hole, inside the drawing
+            assert np.all(outline.get_corner(manim.DL)
+                          >= mobject.get_corner(manim.DL))
+            assert np.all(outline.get_corner(manim.UR)
+                          <= mobject.get_corner(manim.UR))
         assert np.isclose(mobject.height, height)
     stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
 
     def draw(drawing):
         return drawing.stretch(stretch - drawing.height).to_manim(**params)
 
+    def drawn(mobject):  # its parts but the outline
+        return [part for part in mobject
+                if not isinstance(part, manim.DashedVMobject)]
+
     def b(move, t):
-        return [part.points for part in move(t)[-3 if t else -2]
-                .family_members_with_points()]
+        return [part.points for whole in drawn(move(t))
+                for part in whole.family_members_with_points()]
     for easing, still in (("steady", False), ("rewrite", True)):
         move = layer.to_manim(draw, stretch, easing, **params)
         assert all(np.allclose(*pair) for pair in zip(
@@ -238,11 +242,13 @@ def test_to_manim_substitutes_a_step_with_no_move():
     runs = both.to_manim().animation.animations
     move = layer.to_manim(draw, stretch, **params)
     with manim.tempconfig({"background_color": manim.WHITE}):
-        *_, morph, outline = move(.5)
+        mobject = move(.25)
+    outline = mobject[-1]
     assert outline.get_stroke_color().to_hex() == "#000000"
     assert "#FFFFFF" not in {
         part.get_stroke_color().to_hex()
-        for part in morph.family_members_with_points()
+        for whole in drawn(mobject)
+        for part in whole.family_members_with_points()
         if part.get_stroke_width()}
     assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
     assert len(both.to_manim(easing="steady").animation.animations) == 3
