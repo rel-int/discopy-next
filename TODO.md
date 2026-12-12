@@ -5,5 +5,5 @@
 > (Both relayed by Amp thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 on 2026-12-12; toumix's own words for the first were "squash and merge".)
 
 - [x] rename the Lean laws `spider_specialness`, `copy_naturality` and `discard_naturality` to `eye_popping`, `copying` and `discarding`, and `double_cut` to `double_cutting` where the Lean names the Python law, with no alias
-- [ ] merge `amp/peirce-lean` (5853db5e2), then `main` once #1015 has squash-merged, and rerun the Lean build, the audit and the checks
+- [WIP] @T-19385355-2026-12-12 14:45 merge `amp/peirce-lean` (5853db5e2), then `main` once #1015 has squash-merged, and rerun the Lean build, the audit and the checks
 - [ ] open one pull request to `main` holding #1057 and #1061 to #1118, its description a short map of what it proves
