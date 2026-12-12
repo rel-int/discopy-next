@@ -185,8 +185,12 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         >>> swaps = Diagram.swap(X, Y) >> Diagram.swap(Y, X)
         >>> assert Diagram.tuple_equation((X, swaps), (X, Diagram.id(X @ Y)))
         >>> assert not Diagram.tuple_equation((X, swaps), (Y, swaps))
+        >>> assert Diagram.tuple_equation(((X, swaps), ), (
+        ...     (X, Diagram.id(X @ Y)), ))
         """
         def component(term):
+            if isinstance(term, tuple):
+                return tuple(map(component, term))
             equation = cls.Equation if isinstance(term, cls.ar)\
                 else cls.ob_equation
             up_to = getattr(equation, "up_to", None) if isinstance(
