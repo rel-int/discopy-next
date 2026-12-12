@@ -152,9 +152,34 @@ class Ty(monoidal.Ty):
         return self.over(other)
 
     def over(self, other: Ty) -> Ty:
+        """
+        The left exponential of a type, called with ``<<``. A natural number
+        has none, as :class:`~discopy.monoidal.Nat` is the free monoid on one
+        generator: only the exponent of an exponential may be one.
+
+        >>> X = Ty("X")
+        >>> assert X << Ty.Nat(1) == Ty(Over(X, Ty.Nat(1)))
+        >>> Ty.Nat(1) << Ty.Nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: Nat(1) has no exponential: a Nat is the free monoid...
+        """
+        if other and isinstance(self, monoidal.Nat):
+            raise TypeError(messages.NAT_HAS_NO_EXP.format(self))
         return self.ar(self.Over(self, other)) if other else self
 
     def under(self, other: Ty) -> Ty:
+        """
+        The right exponential of a type, called with ``>>``, which a natural
+        number has none of, as for :meth:`over`.
+
+        >>> Ty.Nat(1) >> Ty.Nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: Nat(2) has no exponential: a Nat is the free monoid...
+        """
+        if other and isinstance(self, monoidal.Nat):
+            raise TypeError(messages.NAT_HAS_NO_EXP.format(self))
         return self.ar(self.Under(self, other)) if other else self
 
     def __lshift__(self, other):

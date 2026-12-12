@@ -462,3 +462,6 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+NAT_HAS_NO_EXP = (
+    "{} has no exponential: a Nat is the free monoid on one generator, "
+    "take the exponential of the types of a closed level instead.")
