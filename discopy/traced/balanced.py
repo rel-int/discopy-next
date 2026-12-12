@@ -207,7 +207,7 @@ class Yanking[category](rewrite.Step):
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> _ = (step >> step.dagger()).to_gif(
-        ...     tween=12, timestep=60, loop=True,
+        ...     tween=24, timestep=60, loop=True,
         ...     doctest="docs/_static/traced/yanking-ribbon.gif")
 
         .. image:: /_static/traced/yanking-ribbon.gif

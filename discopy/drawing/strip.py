@@ -79,7 +79,7 @@ TWIST_LENGTH = .5
 #: How far past the edge of a piece of the strip in front the piece behind
 #: it stops, as a ribbon under another stops in a braid, see
 #: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_braid`.
-UNDER_GAP = .022
+UNDER_GAP = .066
 
 #: How long the edges of a strip are, at most, in either drawing.
 SPACING = .04
@@ -177,10 +177,11 @@ def twist_angle(v: float) -> float:
     (0.0, 3.141592653589793, 6.283185)
     """
     half, q = (0, 2 * v) if v < .5 else (1, 2 * v - 1)
-    low, high = 0., 1.  # The height of a strand is 3u(1-u)/2 + u^3.
+    low, high = 0., 1.  # The height of a strand, see Backend.braid_strand.
     for _ in range(50):
         u = (low + high) / 2
-        low, high = (u, high) if 1.5 * u * (1 - u) + u ** 3 < q else (low, u)
+        height = .75 * u * (1 - u) ** 2 + 2.25 * u ** 2 * (1 - u) + u ** 3
+        low, high = (u, high) if height < q else (low, u)
     u = (low + high) / 2
     angle = acos(max(-1., min(1., 1 - 2 * (3 * u ** 2 - 2 * u ** 3))))
     return angle + pi * half
@@ -207,6 +208,7 @@ def centreline(drawing, samples: int = 64) -> Path:
     >>> (path.directors[[0, -1]].round(6) + 0.).tolist()
     [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
     """
+    from discopy.drawing.backend import Backend
     ports, links = ribbon_ports(drawing), {}
     for a, b in drawing.graph.edges:
         if "i" in a.data and "i" in b.data and a.i % 2 == 0:
@@ -252,7 +254,7 @@ def centreline(drawing, samples: int = 64) -> Path:
         if getattr(box, "draw_as_dual_rail_braid", False):
             top, bottom = (a, b) if down else (b, a)
             middle = drawing.positions[Node("box", box=box, j=j)].y
-            xy = bezier([top, (top.x, middle), (bottom.x, middle), bottom], us)
+            xy = bezier(Backend.braid_strand(top, bottom, middle), us)
             xy = xy if down else xy[::-1]
             under = (top.x < bottom.x) != box.is_dagger
             first = sum(map(len, points))
@@ -731,6 +733,8 @@ class Strip:
         port : The kind and the index of the port of its box that it is
             drawn from, and where that port is from its origin, by default
             its first input at its origin.
+        thickness : Its thickness, a fraction of its width, see
+            :data:`THICKNESS`.
 
     Example
     -------
@@ -745,10 +749,10 @@ class Strip:
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, centre, director, width, colour=None, boxes=(),
-                 port=("box_dom", 0, (0., 0.))):
+                 port=("box_dom", 0, (0., 0.)), thickness=THICKNESS):
         self.centre, self.director = centre, director
         self.width, self.colour, self.boxes = width, colour, boxes
-        self.port = port
+        self.port, self.thickness = port, thickness
 
     @property
     def facing(self) -> np.ndarray:
@@ -884,7 +888,7 @@ class Strip:
         strip, as wide as the strip is edge on, half of which its face, drawn
         over it, covers.
         """
-        thickness = self.width * THICKNESS
+        thickness = self.width * self.thickness
         normal, director = self.normal, self.director
         edge = self.centre + self.width / 2 * np.where(
             director[:, 2] < 0, -1, 1)[:, None] * director
@@ -1057,13 +1061,18 @@ class Simulation:
 
     def steady(self, samples: int = 8) -> Simulation:
         """
-        The same simulation at an even speed: its states again, as many, at
-        the times the strip has travelled the same distance between, its
-        nodes and the rails either side of them, measured between
-        ``samples`` times as many states, so that it never speeds up or
-        slows down but as its frames are eased. Its boundary, which moves
-        as it did, at the times of its states, counts as much as its nodes,
-        so that it never rushes either.
+        The same simulation at an even speed: as many states, at the times
+        between which its picture changes as much, measured on ``samples``
+        times as many states.
+
+        A node changes by how far it moves, with its rails, and how far it
+        turns to show its other side. The change between two times counts
+        twice, as much as each other: over all the nodes, so that a loop
+        turning over plays as long as it fills the picture, and over the
+        tenth that change most, weighted by how much the strip bends or
+        twists there, so that a small loop collapsing into a twist plays
+        slowly enough to follow. A fifth of the time is spread evenly, so
+        that nothing rushes.
 
         Example
         -------
@@ -1079,11 +1088,29 @@ class Simulation:
         ts = np.linspace(0, 1, samples * n + 1)
         states = [self.state(t) for t in ts]
         width = DRAWING_DEFAULT["ribbon_width"]
-        travel = np.concatenate([[0], np.cumsum([
-            np.linalg.norm(c1 - c0, axis=1).mean()
-            + width / 2 * np.linalg.norm(d1 - d0, axis=1).mean()
-            for (c0, d0), (c1, d1) in zip(states, states[1:])])])
-        travel = travel / max(travel[-1], 1e-12) + ts
+
+        def facing(centre, director):
+            normal = np.cross(np.gradient(centre, axis=0), director)
+            return normal[:, 2] / np.maximum(
+                np.linalg.norm(normal, axis=1), 1e-12)
+
+        def change(c0, d0, c1, d1):
+            moves = np.linalg.norm(c1 - c0, axis=1)\
+                + width / 2 * np.linalg.norm(d1 - d0, axis=1)\
+                + width * np.abs(facing(c1, d1) - facing(c0, d0))
+            step = np.maximum(np.linalg.norm(
+                np.gradient(c0, axis=0), axis=1), 1e-12)[:, None]
+            tangent = np.gradient(c0, axis=0) / step
+            bend = np.linalg.norm(np.gradient(tangent, axis=0) / step
+                                  + np.gradient(d0, axis=0) / step, axis=1)
+            top = max(1, len(moves) // 10)
+            return moves.mean(), np.sort(
+                moves * np.clip((width * bend) ** 3, 1, 512))[-top:].mean()
+        plain, bent = (np.concatenate([[0], np.cumsum(c)]) for c in zip(*[
+            change(c0, d0, c1, d1)
+            for (c0, d0), (c1, d1) in zip(states, states[1:])]))
+        travel = plain / max(plain[-1], 1e-12)\
+            + bent / max(bent[-1], 1e-12) + ts / 2
         times = np.interp(np.linspace(0, travel[-1], n + 1), travel, ts)
         return Simulation(self.dom, self.cod, [self.state(t) for t in times],
                           self.boxes, self.ends, self.framed, np.interp(
@@ -1118,6 +1145,9 @@ class Simulation:
         (drawing, framed), (drawn, other) = zip((self.dom, self.cod),
                                                 self.framed)
         centre, director = self.state(t)
+        # The drawings have no thickness, which the strip takes on and
+        # loses over the first and the last tenth of the way.
+        thickness = THICKNESS * smoothstep(min(t, 1 - t) / .1)
         t = float(np.interp(t, np.linspace(0, 1, len(self.states)),
                             self.times))
         # The frame is drawn framed as the drawings are, see
@@ -1157,7 +1187,8 @@ class Simulation:
         port = next(n for n in result.nodes if n.kind.startswith("box_"))
         result.box_nodes[0].box.strip = Strip(
             centre, director, width, getattr(ribbon, "name", None),
-            self.boxes, (port.kind, port.i, positions[port] + shift))
+            self.boxes, (port.kind, port.i, positions[port] + shift),
+            thickness)
         result.box_nodes[0].box.framing = (Point(*shift), Point(*(
             (1 - t) * (framed.width - drawing.width)
             + t * (other.width - drawn.width) if k == 0 else
