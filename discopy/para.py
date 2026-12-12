@@ -677,6 +677,7 @@ class Compact(Traced, CompactCategory):
         .failing(messages.PARA_REPARAM)
     atomic_inverse_twist = CompactCategory.atomic_inverse_twist.inapplicable(
         messages.NO_DAGGER)
+    twisting = CompactCategory.twisting.inapplicable(messages.NO_DAGGER)
     category = compact.Diagram
 
     @classmethod
