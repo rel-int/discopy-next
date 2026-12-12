@@ -621,3 +621,16 @@ def test_Variable_casts_cod():
         abstract.Variable("a", feedback.Ty("x"))
     with raises(TypeError):
         categorial.Variable("a", feedback.Ty("x"))
+
+
+def test_Nat_has_no_exponential():
+    from discopy.lambek import abstract
+
+    for level in (Ty, closed.copydiscard.Ty, abstract.Ty):
+        assert level("X") << level.Nat(2) == level("X") ** level.Nat(2)
+        assert level.Nat(1) << level.Nat(0) == level.Nat(1)
+        assert level.Nat(0) >> level.Nat(1) == level.Nat(1)
+        with raises(TypeError, match="Nat"):
+            level.Nat(1) << level.Nat(2)
+        with raises(TypeError, match="Nat"):
+            level.Nat(1) >> level.Nat(2)
