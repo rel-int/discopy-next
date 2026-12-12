@@ -635,16 +635,21 @@ class Backend(ABC):
         """
         The four control points of the cubic Bezier drawn by
         :meth:`draw_braid_strand`, i.e. a strand from ``source`` to ``target``
-        crossing the horizontal line at height ``middle``. A strand that lies
-        above or below ``middle``, e.g. in a crossing shrinking along an
-        isotopy, crosses its own middle height instead, so that it never
-        bends back.
+        crossing the horizontal line at height ``middle``, vertical at both
+        ends and curving all the way between them, its control points half
+        way from each end to ``middle``. A strand that lies above or below
+        ``middle``, e.g. in a crossing shrinking along an isotopy, crosses its
+        own middle height instead, so that it never bends back.
+
+        >>> strand = Backend.braid_strand(Point(0, 1), Point(1, 0), .5)
+        >>> [tuple(point) for point in strand]
+        [(0, 1), (0, 0.75), (1, 0.25), (1, 0)]
         """
         if not min(source[1], target[1]) <= middle <= max(
                 source[1], target[1]):
             middle = (source[1] + target[1]) / 2
-        return [
-            source, Point(source[0], middle), Point(target[0], middle), target]
+        return [source, Point(source[0], (source[1] + middle) / 2),
+                Point(target[0], (target[1] + middle) / 2), target]
 
     @staticmethod
     def half_circle_beziers(left, right, centre, sign, depth=None):
@@ -1735,7 +1740,7 @@ class Backend(ABC):
         # broken around the crossing so the one going over is clearly on top.
         # The rails are parallel to the centre of their ribbon, not to each
         # other's strand, so the band keeps its width across the crossing.
-        for (ribbon, color), gap in [(under, 0.2), (over, 0)]:
+        for (ribbon, color), gap in [(under, 0.1), (over, 0)]:
             for first, second in self.ribbon_strand(ribbon, y_middle, gap):
                 if color is not None:
                     self.fill_strand_band(first, second, color)

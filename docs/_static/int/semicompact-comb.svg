@@ -27,17 +27,17 @@ z
    </g>
    <g id="dark-stroke-1">
     <path d="M 36 72 
-C 36 108 36 108 36 144 
+C 36 90 36 126 36 144 
 " clip-path="url(#p881ff01212)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-2">
     <path d="M 180 72 
-C 180 108 108 108 108 144 
+C 180 90 108 126 108 144 
 " clip-path="url(#p881ff01212)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-3">
     <path d="M 108 72 
-C 108 108 180 108 180 144 
+C 108 90 180 126 180 144 
 " clip-path="url(#p881ff01212)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-5">

@@ -1667,14 +1667,15 @@ which to_drawing recomputes.
             span_dom = offsets_dom[-1] if offsets_dom else -1
             span_cod = offsets_cod[-1] if offsets_cod else -1
 
+        crossing = box.draw_as_wires or getattr(
+            old_box, "draw_as_dual_rail_braid", False)
         result.add_nodes({
             x: Point((content - span - 1) / 2 + 0.5 + offsets[i], y)
             for xs, y, offsets, span in [
                 (dom, height, offsets_dom, span_dom),
-                (box_dom, height if box.draw_as_wires else height - 0.25,
+                (box_dom, height if crossing else height - 0.25,
                  offsets_dom, span_dom),
-                (box_cod, 0 if box.draw_as_wires else 0.25,
-                 offsets_cod, span_cod),
+                (box_cod, 0 if crossing else 0.25, offsets_cod, span_cod),
                 (cod, 0, offsets_cod, span_cod)]
             for i, x in enumerate(xs)})
         return result
