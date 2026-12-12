@@ -103,6 +103,13 @@ NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_A_LAMBDA_TERM = (
+    "Expected a variable, a constant, an application or an abstraction, "
+    "got {} instead.")
+NOT_ABSTRACT = (
+    "Expected the net of a term under the abstract algorithm, "
+    "got {} at {}.")
+NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
@@ -193,7 +200,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "

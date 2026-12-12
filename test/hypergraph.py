@@ -817,6 +817,12 @@ def test_trace_keeps_the_offsets():
     assert graph.trace().to_diagram() == symmetric.Trace(diagram.foliation())
 
 
+def test_explicit_trace_keeps_the_phases():
+    from discopy.quantum.zx import Z
+    traced = Z(2, 2, .25).to_hypergraph().explicit_trace()
+    assert traced.to_diagram().to_hypergraph() == Z(1, 1, .25).to_hypergraph()
+
+
 def test_trace_takes_the_keyword_form():
     from discopy.feedback import symmetric
     from discopy.utils import AxiomError

@@ -248,9 +248,8 @@ Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         >>> X = Ty("X")
         >>> cap = X.exists(lambda a: a << a)
         >>> assert Equation(cap.eval(), Spider(0, 2, X))
-        >>> assert Equation(
-        ...     X.exists(lambda a: a << a.dagger(), phase=.25).eval(),
-        ...     Spider(1, 1, X, .25))
+        >>> print(X.exists(lambda a: a << a.dagger(), phase=.25))
+        X.exists(lambda a: a << a.dagger(), phase=0.25)
         """
         variables, body = self.bind(function)
         if phase is not None and not isinstance(phase, tuple):
@@ -2399,7 +2398,14 @@ class Exists(TermBase):
     >>> print(phased)
     (X @ X).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
     >>> assert eval(str(phased)) == phased
-    >>> assert Equation(phased.eval(), Spider(1, 0, X, .5) >> Spider(0, 1, X))
+
+    Its phases are those of the hypergraph of its category, which only
+    :class:`~discopy.quantum.zx.Hypergraph` carries:
+
+    >>> phased.eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: frobenius.Diagram has no phases on ...
     """
     serialised_attrs = ("variables", "body", "phases")
 
@@ -2587,7 +2593,8 @@ class Machine:
         parent (list[int]) : The spider each spider was merged into, if any.
         types (list[Ty]) : The type of each spider.
         phases (list) : The phase each spider was made with, added up over
-            the spiders that fuse when :meth:`to_hypergraph` reads them.
+            the spiders that fuse when :meth:`to_hypergraph` reads them, in
+            a category whose hypergraph carries phases.
         boxes (list[Box]) : The boxes applied, in order.
         box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
         stacks (dict[str, list[int]]) : The stack at each location, its
