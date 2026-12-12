@@ -8,9 +8,9 @@
 > > also the chopped corners of a box on a black background is still white 
 > > the converse axioms look wrong because one side is chopped but not the other
 
-- [ ] `simplify` recurses into every bubble, gamma's modalities included, not only `beta.Cut`
-- [ ] a copy whose legs enter one bubble crosses it once, the copy moved inside
-- [ ] modal bubbles convex: a horizontal TikZ wire is straight
-- [ ] a nested region's fill and outline agree: TikZ draws the curve of `wire_bezier_points`
-- [ ] the corner chopped off a box takes the colour of the region around it
-- [ ] every box of a beta diagram chopped, so its converse is its mirror image
+- [x] `simplify` recurses into every bubble, gamma's modalities included, not only `beta.Cut`
+- [x] a copy whose legs enter one bubble crosses it once, the copy moved inside
+- [x] modal bubbles convex: a horizontal TikZ wire is straight
+- [x] a nested region's fill and outline agree: TikZ draws the curve of `wire_bezier_points`
+- [x] the corner chopped off a box takes the colour of the region around it
+- [x] every box of a beta diagram chopped, so its converse is its mirror image
