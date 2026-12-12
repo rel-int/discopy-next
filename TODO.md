@@ -11,7 +11,7 @@
 - [x] `Gamma/Frames.lean`: the canonical models obey the laws D, 4 and 5: a serial, a transitive and a Euclidean relation
 - [x] `Gamma/Completeness.lean`: completeness of every frame with no bridge law, for any signature: KD45 for `Believe`, KD for `Desire`; every frame is consistent
 - [x] The bridge law `desire_belief_possibility`: check it against Cresswell (1995), prove it or ask toumix one question
-- [WIP] @T-7830d379-2026-12-12 09:16 The laws of #1134 and #1137: `Tell`, obligation (KD), `trusted_request` and `trusted_telling`
+- [x] The laws of #1134 and #1137: `Tell`, obligation (KD), `trusted_request` and `trusted_telling`
 - [ ] The statements, the axiom audit, the README rows and a changelog fragment
 - [x] The bridge law, as toumix ruled: completeness for the Kripke models in which the law holds, `Kripke.Satisfies`, the canonical model being one
 - [x] `bridge_incomplete`: the counterexample to the completeness of the bridge law for its frame condition, with KD45 and KD; file the varying domains as an issue, filed as #1145
