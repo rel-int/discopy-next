@@ -1082,6 +1082,8 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
     followed_by = followed_by_inverse = id
 
 
+Stream.heading = DataflowCategory.heading.weaken(mem=Ty())
+
 for law in ("head_monoidality", "head_idempotence", "tail_of_head",
             "head_of_delay", "followed_by_naturality"):
     setattr(Stream, law, getattr(DataflowCategory, law).failing(

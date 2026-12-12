@@ -874,6 +874,24 @@ class Declaration[**P, T]:
         equation.__doc__ = reason
         return replace(self, function=equation, broken=True)
 
+    def weaken(self, **params) -> Self:
+        """
+        The same declaration quantified over the morphisms the strategy of
+        the category generates with the given parameters, e.g. the rigid
+        diagrams of the underlying monoidal category
+        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
+        see :meth:`~discopy.cat.Arrow.search`, or a rule that is partial
+        over the premises it is defined on, e.g. the head of a stream with
+        no memory. Assigned to its own attribute beside a ``.failing``
+        declaration, it shows the matrix one expected failure and one green
+        cell instead of one blanket expected failure.
+
+        >>> from discopy.stream import Stream, Ty
+        >>> assert Stream.heading.params == {"mem": Ty()}
+        >>> assert not Stream.tailing.params
+        """
+        return replace(self, params=dict(self.params, **params))
+
     def inapplicable(self, reason: str) -> Self:
         """
         The same declaration declared not to apply to the category: it
@@ -1128,18 +1146,6 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             return self.function(category, *args, **kwargs).modulo(
                 lambda term: category.graph(term, sample))
         return replace(self, function=equation)
-
-    def weaken(self, **params) -> Axiom[P, T]:
-        """
-        The same law quantified over the morphisms the strategy of the
-        category generates with the given parameters, e.g. the rigid
-        diagrams of the underlying monoidal category
-        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
-        see :meth:`~discopy.cat.Arrow.search`. Assigned to its own attribute
-        beside a ``.failing`` declaration, it shows the matrix one expected
-        failure and one green cell instead of one blanket expected failure.
-        """
-        return replace(self, params=dict(self.params, **params))
 
     def strategy(self) -> st.SearchStrategy[dict]:
         """
