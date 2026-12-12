@@ -142,7 +142,7 @@ identity, and a door ``d`` is the answer when
 >>> free, you = Box("Free", D, Ty()), Box("you", Ty(), Y)
 >>> other = Spider(1, 2, G) >> G @ ~Id(G)
 >>> wiring = other @ (you >> Spider(1, 2, Y)) @ D\\
-...     >> Diagram.permutation([0, 2, 1, 3, 4], G @ G @ Y @ Y @ D)
+...     >> Assertion.permutation([0, 2, 1, 3, 4], G @ G @ Y @ Y @ D)
 >>> inner = Tell(free, agent=G @ Y)
 >>> question = wiring >> Tell(inner, agent=G @ Y)
 >>> question.draw(doctest="docs/_static/peirce/two-guards.svg")
@@ -184,7 +184,7 @@ Spider(1, 0, G) @ Y @ G @ Y @ D >> Spider(1, 0, Y) @ G @ Y @ D \
 ...     for door in range(2):
 ...         M = Model(ob={"W": 1, "G": 2, "Y": 1, "D": 2},
 ...                   ar={"Free": [[d == door for d in range(2)]]})
-...         assert M(case) == M(Diagram.spiders(1, 0, G @ Y @ G @ Y) @ ~free)
+...         assert M(case) == M(Assertion.spiders(1, 0, G @ Y @ G @ Y) @ ~free)
 
 The naive question \"is door ``d`` free?\" cannot be decoded without
 knowing which guard you asked: guard ``0`` gives the same answers when it is
@@ -224,9 +224,9 @@ from typing import Self
 from discopy import monoidal
 from discopy.peirce import alpha, beta
 # pylint: disable-next=unused-import  # the region a string names
-from discopy.peirce.alpha import white  # noqa: F401
+from discopy.peirce.alpha import black, white  # noqa: F401
 from discopy.tensor import Tensor
-from discopy.testable import Equation, Inequation, axiom
+from discopy.testable import Equation, Inequation, axiom, factories
 from discopy.utils import (
     AxiomError, category, classproperty, export, factory_name)
 
@@ -252,7 +252,7 @@ class Diagram(beta.Diagram):
         nested at most twice.
 
         >>> from hypothesis import find
-        >>> bubble = find(Diagram.generator_strategy(),
+        >>> bubble = find(Assertion.generator_strategy(),
         ...               lambda f: isinstance(f.boxes[0], Modality))
         >>> assert bubble.colour == bubble.boxes[0].arg.colour
         """
@@ -306,13 +306,13 @@ class Diagram(beta.Diagram):
         >>> T = Necessary(R).to_beta(world="T")
         >>> assert T.dom == beta.Ty("T", "x") and "W" not in str(T)
         """
-        D, colour = beta.Diagram, self.colour
-        world = beta.Ty(beta.Wire(world, dom=colour))
+        D = region(self.colour)
+        world = D.Ty(world)
         typ, steps = cast(self.dom), list(zip(self.boxes, self.offsets))
         result = D.id(world @ typ)
         for i, (box, offset) in enumerate(steps):
             left, right = typ[:offset], typ[offset + len(box.dom):]
-            keep = world if i < len(steps) - 1 else beta.Ty(dom=colour)
+            keep = world if i < len(steps) - 1 else D.Ty()
             if keep:
                 result = result >> D.spiders(1, 2, world) @ typ
             result = result\
@@ -320,6 +320,54 @@ class Diagram(beta.Diagram):
                 >> keep @ left @ translate(box, world, **params) @ right
             typ = left @ cast(box.cod) @ right
         return result if steps else result >> D.spiders(1, 0, world) @ typ
+
+
+@category
+class Assertion(beta.Assertion, Diagram):
+    """
+    The sheet of assertion of gamma graphs, see :class:`beta.Assertion
+    <discopy.peirce.beta.Assertion>`.
+
+    >>> assert Believe(Box("p", Ty(), Ty())).region is Assertion
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the sheet of assertion, their wires white.
+
+        >>> assert Assertion.Ty("x").inside[0].dom == white
+        """
+        colour = white
+        Nat = Diagram.ob.Nat  # pylint: disable=no-member  # @category sets it
+
+    ob = Ty
+
+
+@category
+class Denial(beta.Denial, Diagram):
+    """
+    The region inside an odd number of cuts of gamma graphs, see
+    :class:`beta.Denial <discopy.peirce.beta.Denial>`, its modalities those
+    of :class:`Assertion` around black diagrams.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> assert Believe(p).negative() == Denial.Believe(p.negative())
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the region inside an odd number of cuts, their wires
+        black.
+
+        >>> assert Denial.Ty("x").inside[0].dom == black
+        """
+        colour, region = black, alpha.BlackRegion
+
+    ob = Ty
+
+
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
+Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
 
 
 def names(typ: beta.Ty) -> list[str]:
@@ -331,13 +379,25 @@ def names(typ: beta.Ty) -> list[str]:
     return [wire.name for wire in typ.inside]
 
 
+def region(colour: monoidal.Colour) -> type[beta.Diagram]:
+    """
+    The region of beta diagrams of a colour, :class:`beta.Assertion
+    <discopy.peirce.beta.Assertion>` for white and :class:`beta.Denial
+    <discopy.peirce.beta.Denial>` for black.
+
+    >>> assert region(white) is beta.Assertion and region(black) is beta.Denial
+    """
+    return beta.Denial if colour == black else beta.Assertion
+
+
 def cast(typ: beta.Ty) -> beta.Ty:
     """
-    The beta type with the wires of a type.
+    The beta type with the wires of a type, in the region of its colour.
 
     >>> assert cast(Ty("x")) == beta.Ty("x") != Ty("x")
+    >>> assert cast(Ty("x").negative()) == beta.Ty("x").negative()
     """
-    return beta.Ty(*typ.inside) if typ.inside else beta.Ty(dom=typ.dom)
+    return region(typ.dom).Ty(*typ.inside)
 
 
 def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
@@ -355,9 +415,9 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
     W @ R[::-1] >> Spider(2, 0, W) @ x
     """
-    D, dom, cod = beta.Diagram, cast(box.dom), cast(box.cod)
-    if isinstance(box, alpha.Cut):
-        return beta.Cut(
+    D, dom, cod = region(world.dom), cast(box.dom), cast(box.cod)
+    if isinstance(box, alpha.Diagram.Cut):
+        return D.Cut(
             Diagram.to_beta(box.arg, world.inside[0].name, **params),
             name=box.name)
     if isinstance(box, D.structural_boxes):
@@ -374,11 +434,11 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
             >> D.permutation(list(range(len(typ)))[::step], typ)
     if isinstance(box, Modality):
         return box.translate(world, **params)
-    return beta.Box(box.name, world @ dom, cod)
+    return D.Box(box.name, world @ dom, cod)
 
 
 @Diagram.extend
-class Box(beta.Box, Diagram):
+class Box(beta.Diagram.Box, Diagram):
     """
     A gamma box is a relation symbol, whose relation depends on the world.
 
@@ -433,6 +493,16 @@ got black inside white.
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("name", "*", "args", "method")))
 
+    def __new__(cls, arg: alpha.Diagram | None = None, *args, **params):
+        """ The modality of the region of its arg, e.g. a black one of
+        :class:`Denial`, built there when ``cls`` is that of another, and
+        one of ``cls`` with no arg, as :mod:`pickle` builds it. """
+        if arg is None:
+            return object.__new__(cls)
+        region = getattr(arg.region, cls.__name__)
+        return object.__new__(region) if issubclass(region, cls)\
+            else region(arg, *args, **params)
+
     def __init__(self, arg: alpha.Diagram, dom=None, cod=None, agent=None,
                  **params):
         if params.pop("method", "bubble") != "bubble":
@@ -466,8 +536,7 @@ got black inside white.
         >>> p = Box("p", Ty(), Ty())
         >>> assert Desire(p).default_agent(p) == A and not Possible(p).agent
         """
-        wires = self.agents * [beta.Wire(A.inside[0].name, dom=arg.colour)]
-        return self.ar.ob(*wires) if wires else self.ar.ob(dom=arg.colour)
+        return self.ar.ob(*self.agents * names(A))
 
     @property
     def arg(self) -> Diagram:
@@ -525,7 +594,7 @@ got black inside white.
         >>> assert Possible(Box("p", Ty(), Ty())).access(W) == beta.Box(
         ...     "Necessary", W, W)
         """
-        return beta.Box(
+        return region(world.dom).Box(
             self.relation or self.name, world @ cast(self.agent), world)
 
     def translate(self, world: beta.Ty, **params) -> beta.Diagram:
@@ -575,6 +644,7 @@ got black inside white.
         return f"{factory_name(type(self))}({self.arg!r}{keywords}{dagger})"
 
 
+@Diagram.factory
 class Believe(Modality):
     """
     Belief: ``Believe(d)`` holds at a world and an agent when ``d`` holds at
@@ -588,6 +658,7 @@ class Believe(Modality):
     mode = "Believe"
 
 
+@Diagram.factory
 class Desire(Modality):
     """
     Desire: ``Desire(d)`` holds at a world and an agent when ``d`` holds at
@@ -602,6 +673,7 @@ class Desire(Modality):
     mode = "Desire"
 
 
+@Diagram.factory
 class Necessary(Modality):
     """
     Necessity, a modality of no agent: ``Necessary(d)`` holds at a world when
@@ -615,6 +687,7 @@ class Necessary(Modality):
     mode, agents = "Necessary", 0
 
 
+@Diagram.factory
 class Possible(Necessary):
     """
     Possibility, Peirce's broken cut: ``Possible(d)`` holds at a world when
@@ -644,6 +717,7 @@ class Possible(Necessary):
         return self.access(world) @ cast(self.arg.dom) >> inside
 
 
+@Diagram.factory
 class Tell(Modality):
     """
     What a speaker tells a hearer, as the guards of a puzzle answer: from a
@@ -690,9 +764,8 @@ class Tell(Modality):
         >>> print(Tell(p).translate(beta.Ty("W")).dom)
         W @ A @ A
         """
-        D = beta.Diagram
-        truthful = beta.Box(
-            "T", world @ cast(self.agent[:1]), beta.Ty(dom=world.dom))\
+        D = region(world.dom)
+        truthful = D.Box("T", world @ cast(self.agent[:1]), D.Ty())\
             @ D.spiders(1, 0, cast(self.agent[1:]))\
             @ D.blank(cast(self.arg.dom), cast(self.arg.cod))
         said = world @ D.spiders(1, 0, cast(self.agent)) @ cast(self.arg.dom)\
@@ -711,7 +784,8 @@ class Functor(beta.Functor):
 
     >>> x = Ty("x")
     >>> R, S = Box("R", x, x), Box("S", x, x)
-    >>> F = Functor({x: x, A: A}, {R: S >> S}, dom=Diagram, cod=Diagram)
+    >>> F = Functor({x: x, A: A}, {R: S >> S}, dom=Assertion,
+    ...             cod=Assertion)
     >>> assert F(Desire(R)) == Desire(S >> S)
     """
     def __call__(self, other):
@@ -721,8 +795,9 @@ class Functor(beta.Functor):
         return super().__call__(other)
 
 
-Ty, Spider = Diagram.ob, Diagram.Spider
-Id = Diagram.id
+Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
+    Assertion.Ty, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Swap, Assertion.id)
 
 A = Ty("A")
 """ The type of agents, the wire a belief or a desire takes by default. """
@@ -736,12 +811,12 @@ a, b = (Box(name, x, x) for name in "ab")
 copy_agent = Spider(1, 2, A) @ x
 """ The agent copied, so that one agent holds two modalities. """
 
-veracity = Box("T", A, Ty()) @ Diagram.spiders(1, 0, A)\
-    @ Diagram.blank(x, x)
+veracity = Box("T", A, Ty()) @ Assertion.spiders(1, 0, A)\
+    @ Assertion.blank(x, x)
 """ Whether the speaker of a telling of ``a`` is truthful, its hearer
 discarded, from ``A @ A @ x`` to ``x``. """
 
-content = Diagram.spiders(1, 0, A @ A) @ a
+content = Assertion.spiders(1, 0, A @ A) @ a
 """ The relation ``a``, its speaker and hearer discarded. """
 
 
@@ -786,18 +861,18 @@ class Model(beta.Model):
         """
         Generate a Kripke model of a number of worlds in ``worlds``, of
         agents in ``agents`` and of the sort ``x`` of a size in ``sizes``,
-        the boxes of the laws of beta and gamma relations of ``x`` at each
-        world, the beliefs of each agent serial, transitive and euclidean,
-        its desires serial, and necessity any relation that
-        :meth:`believes_possible` holds of, each pair of worlds it misses
-        added, see :func:`frame`.
+        the boxes ``a`` and ``b`` of the laws of gamma relations of ``x`` at
+        each world, those of the laws of beta drawn by a seed, the beliefs of
+        each agent serial, transitive and euclidean, its desires serial, and
+        necessity any relation that :meth:`believes_possible` holds of, each
+        pair of worlds it misses added, see :func:`frame`.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, ), worlds=(3, ), agents=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"W": 3, "A": 2, "x": 2}
         >>> assert sorted(M.ar) == [
-        ...     "Believe", "Desire", "Necessary", "T", "a", "b", "c", "d"]
+        ...     "Believe", "Desire", "Necessary", "T", "a", "b"]
         >>> assert M.believes_possible()
         """
         from hypothesis import strategies as st
@@ -806,8 +881,8 @@ class Model(beta.Model):
             return [[row[w] for row in relations]
                     for w in range(len(relations[0]))]
 
-        def models(sizes):
-            n, w, k = sizes
+        def models(drawn):
+            n, w, k, seed = drawn
             relation = st.lists(
                 st.booleans(), min_size=w * n * n, max_size=w * n * n)
             serial = st.lists(st.lists(
@@ -816,7 +891,7 @@ class Model(beta.Model):
             square = st.lists(st.lists(
                 st.booleans(), min_size=w, max_size=w),
                 min_size=w, max_size=w)
-            boxes = dict.fromkeys("abcd", relation)
+            boxes = dict.fromkeys("ab", relation)
             return st.fixed_dictionaries({
                 **boxes, "Necessary": square, "T": st.lists(st.lists(
                     st.booleans(), min_size=k, max_size=k),
@@ -825,9 +900,10 @@ class Model(beta.Model):
                     per_agent) for name, kind in (
                         ("Believe", kd45(w)), ("Desire", serial))}}).map(
                     lambda ar: cls(ob={WORLD: w, "A": k, "x": n},
-                                   ar=frame(ar)))
+                                   ar=frame(ar), seed=seed))
         return st.tuples(*map(st.sampled_from, (
-            sizes, worlds, agents))).flatmap(models)
+            sizes, worlds, agents)), st.integers(0, 2 ** 32 - 1)
+        ).flatmap(models)
 
     def believes_possible(self) -> Inequation[Tensor]:
         """
@@ -875,8 +951,8 @@ class Model(beta.Model):
         relation.
         """
         return Equation(
-            model(Believe(Diagram.blank(x, x))),
-            model(Diagram.blank(A @ x, x)))
+            model(Believe(Assertion.blank(x, x))),
+            model(Assertion.blank(A @ x, x)))
 
     @axiom
     def belief_consistency(cls, model: Self) -> Inequation[Tensor]:
@@ -922,7 +998,8 @@ class Model(beta.Model):
         relation.
         """
         return Equation(
-            model(Desire(Diagram.blank(x, x))), model(Diagram.blank(A @ x, x)))
+            model(Desire(Assertion.blank(x, x))),
+            model(Assertion.blank(A @ x, x)))
 
     @axiom
     def desire_consistency(cls, model: Self) -> Inequation[Tensor]:
@@ -994,7 +1071,7 @@ class Model(beta.Model):
         g) == Possible(a) @ g`` for a diagram ``g`` with no box, here a swap
         and distinctness.
         """
-        g = Diagram.swap(x, x) >> ~Id(x) @ x
+        g = Assertion.swap(x, x) >> ~Id(x) @ x
         return Equation(model(Possible(a @ g)), model(Possible(a) @ g))
 
     @axiom
@@ -1009,6 +1086,12 @@ class Model(beta.Model):
         """
         return Inequation(
             model(Desire(a)), model(Believe(Possible(a))))
+
+
+for law in ("denial_identity", "denial_composition"):
+    setattr(Model, law, getattr(beta.Model, law).inapplicable(
+        "a law of the relations of x alone: a Kripke model reads every "
+        "diagram from the world W too"))
 
 
 def frame(ar: dict) -> dict:
@@ -1066,5 +1149,9 @@ def kd45(worlds: int):
         st.lists(st.booleans(), min_size=worlds, max_size=worlds)).map(
             relation)
 
+
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 export(__name__)

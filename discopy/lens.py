@@ -477,16 +477,16 @@ class Traced(Symmetric, TracedCategory):
     category = traced.Diagram
     trace_iteration_left = TracedCategory.trace_iteration_left.inapplicable(
         messages.PAIR_LENGTH)
-    trace_naturality_left = TracedCategory.trace_naturality_left.inapplicable(
+    tightening_left = TracedCategory.tightening_left.inapplicable(
         messages.PAIR_LENGTH)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left\
+    looping_left = TracedCategory.looping_left\
         .inapplicable(messages.PAIR_LENGTH)
 
     trace_iteration_right = TracedCategory.trace_iteration_right.inapplicable(
         messages.PAIR_LENGTH)
-    trace_naturality_right = TracedCategory.trace_naturality_right\
+    tightening_right = TracedCategory.tightening_right\
         .inapplicable(messages.PAIR_LENGTH)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right\
+    looping_right = TracedCategory.looping_right\
         .inapplicable(messages.PAIR_LENGTH)
     trace_left = TracedCategory.trace_left.inapplicable(
         messages.PAIR_LENGTH)
@@ -496,7 +496,7 @@ class Traced(Symmetric, TracedCategory):
         messages.PAIR_LENGTH)
     tightening = TracedCategory.tightening.inapplicable(
         messages.PAIR_LENGTH)
-    sliding = TracedCategory.sliding.inapplicable(
+    looping = TracedCategory.looping.inapplicable(
         messages.PAIR_LENGTH)
     strength = TracedCategory.strength.inapplicable(
         messages.PAIR_LENGTH)
@@ -595,12 +595,12 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
-    twist_naturality = Symmetric.twist_naturality.failing(
+    twisting = Symmetric.twisting.failing(
         messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
-    braid_naturality = Symmetric.braid_naturality.failing(
+    crossing = Symmetric.crossing.failing(
         messages.LENS_BRAID_NATURALITY)
 
     @classmethod
@@ -881,13 +881,13 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
-    twist_naturality = Symmetric.twist_naturality.failing(
+    twisting = Symmetric.twisting.failing(
         messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.PRISM_NATURALITY)
-    braid_naturality = Symmetric.braid_naturality.failing(
+    crossing = Symmetric.crossing.failing(
         messages.PRISM_BRAID_NATURALITY)
 
     @classmethod

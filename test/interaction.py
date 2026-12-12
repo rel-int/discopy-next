@@ -9,11 +9,12 @@ from discopy import compact, frobenius, hypergraph
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
-    Agent, Compact, Configuration, Context, Execution, Functor, Id, Int,
-    Interaction, Name, Net, Pair, Rewriter, Ribbon, Semicompact, Substitution,
-    System, Term, Token, Ty, combinators, commute, executions, lamping)
-from discopy.monoidal import Interchange
-from discopy.symmetric import Slide
+    Agent, Compact, Configuration, Context, Cup, Execution, Functor, Id, Int,
+    Interaction, Name, Net, Pair, Permutation, Rewriter, Ribbon, Semicompact,
+    Substitution, System, Term, Token, Ty, combinators, commute, executions,
+    lamping)
+from discopy.monoidal import Pulling
+from discopy.symmetric import Crossing
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -591,7 +592,7 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         reduction = net.reduction(combinators)
         steps = [step for layer in reduction.inside for step in layer.steps]
         assert reduction.dom == net
-        assert all(isinstance(step, (Interchange, Slide, Interaction))
+        assert all(isinstance(step, (Pulling, Crossing, Interaction))
                    for step in steps)
         assert any(isinstance(step, Interaction) for step in steps)
         assert reduction.cod.to_hypergraph()\
@@ -633,9 +634,9 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
         assert sum(isinstance(step, Interaction) for step in steps)\
             == n_steps
         for step in steps:
-            if isinstance(step, Substitution):
-                assert len(step.kept) == len(
-                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+            if isinstance(step, Substitution):  # permutations rewritten
+                assert all(isinstance(box, Permutation)
+                           for box in step.dom.boxes + step.cod.boxes)
                 assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
         assert reduction.cod.to_hypergraph()\
             == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
@@ -809,6 +810,28 @@ def test_Semicompact_checks_its_legs():
         Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
     with raises(TypeError):
         Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))
+
+
+def test_to_diagram_draws_no_curl():
+    """
+    A net, found by Hypothesis, whose diagram crossed the two wires of a cup
+    right before it, a curl that the cup of the other order draws without,
+    see #1084.
+    """
+    A = compact.Ty("x")
+    gamma = Agent("γ", A @ A, A)
+    net = Net.caps(A, A.r) >> Net.caps(A, A.r) @ A @ A.r\
+        >> A @ A.r @ gamma[::-1] @ A.r\
+        >> Permutation(A @ A.r @ A @ A @ A.r, [1, 2, 3, 0, 4])\
+        >> A.r @ A @ gamma @ A.r\
+        >> Permutation(A.r @ A @ A @ A.r, [1, 2, 0, 3])\
+        >> A @ Net.cups(A, A.r) @ A.r >> Net.cups(A, A.r)
+    diagram = net.to_hypergraph().to_diagram()
+    for k, (upper, lower) in enumerate(zip(diagram.boxes, diagram.boxes[1:])):
+        if isinstance(upper, Permutation) and isinstance(lower, Cup):
+            i = diagram.offsets[k + 1] - diagram.offsets[k]
+            assert upper.perm[i] < upper.perm[i + 1]
+    assert diagram.to_hypergraph() == net.to_hypergraph()
 
 
 U = terms.Ty(terms.Unitype())
@@ -1021,3 +1044,20 @@ def test_to_sharing_needs_two_levels():
         return Rewriter(net.to_hypergraph()).readback(*term.freevars)
     assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
+
+
+def test_unsnake_fuses_the_permutations_between_cap_and_cup():
+    """ A snake whose wire a third one crosses twice on its way: the two
+    permutations between the cap and the cup are fused into one, the cap
+    and the cup slide through it, and the third wire is left crossing the
+    yanked one twice. """
+    x, y = compact.Ty("x"), compact.Ty("y")
+    net = y @ x @ Net.caps(x.r, x) >> Net.swap(y, x) @ x.r @ x\
+        >> x @ Net.swap(y, x.r) @ x >> Net.swap(x, x.r) @ y @ x\
+        >> Net.cups(x.r, x) @ y @ x
+    reduction = Interaction.unsnake(net, 0, 4)
+    steps = [type(step).__name__.split("[")[0]
+             for layer in reduction.inside for step in layer.steps]
+    assert steps == ["Substitution", "Substitution", "Crossing", "Crossing",
+                     "Untwist", "Unsnake"]
+    assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)

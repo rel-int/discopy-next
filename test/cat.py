@@ -701,18 +701,20 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
     "{cat,copydiscard}.Sum": "c((box(c, x, y, v), ))",
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
-    "peirce.alpha.Box": 'c("f", data=v)',
-    "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.alpha.Cut": 'c(c.ar.Box("f", c.ob.id(sys.modules['
-    '"discopy.peirce.alpha"].black), data=v), name="b")',
-    "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
-    '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
-    'cod=k)), t, data=v), name="b")',
+    "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
+    'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Box": 'c("f", data=v)',
+    "peirce.beta.{Diagram,Assertion,Denial}.Box":
+    'c("f", x, y, data=v, is_deterministic=True)',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
+    "peirce.beta.{Diagram,Assertion,Denial}.Cut":
+    'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
     "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.{Next,Necessary,Possible}":
-        'c(c.ar.Box("f", x, y, data=v), data=v)',
+    "peirce.temporal.{Next,Necessary,Possible}": 'c((A := c.ar.Assertion).Box('
+    '"f", A.ob("x"), A.ob("y"), data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
-        'c(c.ar.Box("f", x, y, data=v), variable="Y", data=v)',
+    'c((A := c.ar.Assertion).Box("f", A.ob("x"), A.ob("y"), data=v), '
+    'variable="Y", data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -800,26 +802,38 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
-    "monoidal.Interchange":
+    "rewrite.{Inequation,Equation} monoidal.Equation":
+    'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
+    "monoidal.Pulling":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
-    "peirce.alpha.DoubleCut":
+    "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
-    "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
     '.Box("p"), A.Box("q"), is_dagger=True)',
-    "peirce.alpha.Erase":
+    "peirce.alpha.Erasing":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
-    "peirce.alpha.Insert":
+    "peirce.alpha.Inserting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
-    "braided.Slide":
+    "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
+    '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
+    "peirce.beta.{Copying,Discarding}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), is_dagger=True)',
+    "peirce.beta.{Iterating,Projecting}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
+    "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "compact.Untwist": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
+    'K.Ty("x").r, cap=True)',
+    "symmetric.Crossing": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
-    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    "rewrite.Substitution": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
     '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
     '[::-1], ())',
@@ -920,8 +934,6 @@ BROKEN = {
         ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
-        "peirce.alpha.{Erase,Insert}":
-        "an erasure or an insertion is not an equivalence",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -953,7 +965,7 @@ BROKEN = {
     "tree": {
         "interaction.Interaction":
         "its system of rules holds Python callables, which JSON cannot hold",
-        "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
+        "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
@@ -1059,7 +1071,7 @@ def test_Equation_tree():
     f = Box("f", X, X)
     equation = Equation(f >> f, f, Id(X), symbols=("=", "->"))
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and bool(loaded) is bool(equation)
+    assert type(loaded) is type(equation) and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))

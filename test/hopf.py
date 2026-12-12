@@ -778,3 +778,17 @@ def test_fusion_rules_from_braiding():
                 assert str(error) == "the space of intertwiners is zero"
                 r = 0
             assert r == N[a, b, c]
+
+
+def test_curling_twists_the_cup_and_the_cap_once_backwards():
+    """ A braid closed by a cup or a cap is the cup or the cap with a twist
+    count of -1, as the laws of a ribbon category state, on an anyon of the
+    double of Z3 whose twist is no identity. """
+    D = Double(GroupAlgebra(Cyclic[3]))
+    C = Intertwiner[D]
+    for a in (1, 2):
+        V = Representation[D].anyon(a, np.exp(2j * np.pi / 3))
+        for law in (C.curling_cup, C.curling_cap):
+            left, right = (term.eval(dtype=complex)
+                           for term in law(V).terms)
+            assert left.is_close(right)

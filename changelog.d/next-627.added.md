@@ -2,7 +2,7 @@
 default, as `equation_factory` says how it compares its arrows:
 `testable.inhabits` checks the boundary of a term with it. `stream.Stream`
 compares types over their first `stream.STEPS` steps (`stream.steps`), and
-reads `bifunctoriality`, `strength` and `tightening` up to a permutation of
+reads `pulling`, `strength` and `tightening` up to a permutation of
 the memory wires: `stream.up_to_memory` closes each one with a box of its
 own class, `stream.Memory[B]` over boxes `B`, whose order the isomorphism of
 hypergraphs forgets, and over a category with no boxes, e.g.

@@ -147,7 +147,7 @@ class Function(
         messages.SEEDED_TRACE)
     tightening = TracedCategory.tightening.failing(
         messages.SEEDED_TRACE)
-    sliding = TracedCategory.sliding.failing(
+    looping = TracedCategory.looping.failing(
         messages.SEEDED_TRACE)
     delay_feedback = TracedCategory.delay_feedback.failing(
         messages.SEEDED_TRACE)
@@ -159,13 +159,13 @@ class Function(
         messages.SEEDED_TRACE)
     trace_superposing_right = TracedCategory.trace_superposing_right.failing(
         messages.SEEDED_TRACE)
-    trace_naturality_left = TracedCategory.trace_naturality_left.failing(
+    tightening_left = TracedCategory.tightening_left.failing(
         messages.SEEDED_TRACE)
-    trace_naturality_right = TracedCategory.trace_naturality_right.failing(
+    tightening_right = TracedCategory.tightening_right.failing(
         messages.SEEDED_TRACE)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+    looping_left = TracedCategory.looping_left.failing(
         messages.SEEDED_TRACE)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+    looping_right = TracedCategory.looping_right.failing(
         messages.SEEDED_TRACE)
 
     @classmethod

@@ -38,6 +38,13 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
+FREE_CURL = (
+    "A free cup or cap has no twist count yet: the free ribbon diagrams do "
+    "not identify a braid closed by a cup or a cap with the cup or the cap "
+    "and a twist, see rel-int/discopy-next#1133.")
+FREE_TWIST_INVERSE = (
+    "A free twist is a box: the free balanced diagrams do not cancel a "
+    "twist with its inverse.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
@@ -89,7 +96,7 @@ INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
-    "From symmetric categories on, bifunctoriality and the naturality of "
+    "From symmetric categories on, pulling and the naturality of "
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
@@ -99,6 +106,8 @@ NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NOT_CONVEX = "Boxes {} and {} cannot pass each other."
+NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
@@ -114,6 +123,7 @@ NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
 TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
@@ -157,7 +167,7 @@ COLOURED_QUOTIENT = (
 NO_VALUES = "{} has no sample of values, see testable.values."
 NO_DAGGER = "There is no dagger here, so the dagger laws do not apply."
 SWAP_INVOLUTION = (
-    "The inverse of a swap is the swap the other way, see swap_inverse.")
+    "The inverse of a swap is the swap the other way, see swapping.")
 PAIR_LENGTH = (
     "A pair of types has no single number of atoms for a trace or a curry "
     "to count.")

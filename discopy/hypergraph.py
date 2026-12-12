@@ -4250,7 +4250,17 @@ class Decoder:
         """
         Place a box, gathering its domain wires at an offset in the scan.
         The box shares the layer of the box before it if :attr:`foliate`,
-        no permutation comes between them and it lies on its right.
+        no permutation comes between them and it lies on its right. A cup of
+        a symmetric category reads its legs in the order they are in the
+        scan, so that no permutation crosses them before it: the cup of
+        ``x.r @ x`` in place of that of ``x @ x.r`` after a swap.
+
+        >>> from discopy.compact import Ty, Diagram, Cup
+        >>> X = Ty("X")
+        >>> decoder = Decoder(Diagram, X @ X.r, (0, 1))
+        >>> decoder.place(Cup(X.r, X), (1, 0), ())
+        >>> print(decoder.close(()))
+        Cup(X, X.r)
 
         Parameters:
             box : The box to place.
@@ -4261,6 +4271,12 @@ class Decoder:
                 a box with no domain, where an offset past it is clamped to it.
         """
         positions = [self.wires.index(wire) for wire in dom_wires]
+        cups = getattr(self.category, "Cup", None)
+        if isclass(cups) and isinstance(box, cups)\
+                and issubclass(self.category, SymmetricCategory)\
+                and positions[0] > positions[1]:
+            box = cups(box.dom[1:], box.dom[:1])
+            dom_wires, positions = dom_wires[::-1], positions[::-1]
         if offset is None:
             offset = positions[0] if positions else len(self.wires)
         offset -= sum(j < offset for j in positions)

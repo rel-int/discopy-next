@@ -111,7 +111,7 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
             k: Hom[C1, C, D]
     ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, B, D]]]:
         """ Composition distributes over the sum, on either side. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (h.then(f + g), (f + g).then(k)),
             (h.then(f) + h.then(g), f.then(k) + g.then(k)))
 
@@ -120,7 +120,7 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
             cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
     ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, A, C]]]:
         """ Composing with a zero gives the zero, on either side. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (cls.zero(f.dom, f.cod).then(g), f.then(cls.zero(g.dom, g.cod))),
             (cls.zero(f.dom, g.cod), cls.zero(f.dom, g.cod)))
 
