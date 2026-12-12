@@ -1279,7 +1279,7 @@ class Unsnake[category](rewrite.Step):
         ...        if node.kind in ("dom", "cod"))
         [0.375, 1.375]
         >>> middle.height
-        1.0
+        0.5
         """
         if self.is_dagger:
             return self.dagger().frame(1 - t)

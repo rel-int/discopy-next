@@ -555,7 +555,7 @@ def test_typst_bezier_ends_where_the_curve_does():
     x = BTy("x")
     strands = [line for line in Braid(x, x).to_typst().render().splitlines()
                if "bezier" in line]
-    assert any("bezier((1.5, 1), (0.5, 0)," in line for line in strands)
+    assert any("bezier((1.5, 0.5), (0.5, 0)," in line for line in strands)
 
 
 def test_typst_names_are_not_markup():

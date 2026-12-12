@@ -547,9 +547,15 @@ class BraidWord(Diagram.Box):
         return result
 
     def to_drawing(self):
-        """ Draw as the crossings of :meth:`to_generators`. """
+        """ Draw as the crossings of :meth:`to_generators`, side by side
+        when they can be, see :meth:`~discopy.monoidal.Diagram.foliation`.
+
+        >>> braid = BraidWord(Ty("x", "y", "z", "w"), [1, 3])
+        >>> print(braid.to_drawing().height)
+        0.5
+        """
         return Drawing.id(self.dom.to_drawing()) if self.is_identity\
-            else self.to_generators().to_drawing()
+            else self.to_generators().merge_layers(fuse=False).to_drawing()
 
     def to_tree(self) -> dict:
         """
@@ -854,16 +860,21 @@ class Crossing[category](rewrite.Equation):
         """
         Whether the box is pulled through the wire by a physical simulation,
         see :attr:`simulation`: when it is a box of a pivotal category,
-        which can turn, with the braid of its category.
+        which can turn, through braids, e.g. the inverse of its category's,
+        so that the box goes under the wire.
 
         >>> from discopy import ribbon
-        >>> f = ribbon.Box("f", "x", "y")
-        >>> assert Crossing(f, ribbon.Ty("z")).is_pulled
+        >>> f, Z = ribbon.Box("f", "x", "y"), ribbon.Ty("z")
+        >>> assert Crossing(f, Z).is_pulled
+        >>> assert Crossing(f, Z, braid=lambda x, y: ribbon.Diagram.braid(
+        ...     y, x).dagger()).is_pulled
         >>> assert not Crossing(Box("f", "x", "y"), Ty("z")).is_pulled
         """
-        return self.braid is None and issubclass(
-            self.box.ar, abc.PivotalCategory) and not getattr(
-                self.box, "draw_as_braid", False)
+        braids = [box for box in self.dom.boxes + self.cod.boxes
+                  if box != self.box]
+        return issubclass(self.box.ar, abc.PivotalCategory) and not getattr(
+            self.box, "draw_as_braid", False) and all(
+                getattr(box, "draw_as_braid", False) for box in braids)
 
     @cached_property
     def simulation(self) -> Callable[[float], Drawing]:
@@ -915,9 +926,9 @@ class Crossing[category](rewrite.Equation):
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> middle = step.frame(.5)
         >>> for node in middle.box_nodes: print(middle.positions[node])
-        Point(x=1.0, y=2.0)
-        Point(x=2.0, y=1.0)
-        Point(x=1.5, y=1.5)
+        Point(x=1.0, y=1.0)
+        Point(x=2.0, y=0.5)
+        Point(x=1.5, y=0.75)
         >>> _ = step.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/reidemeister-3.gif")
 
@@ -1096,7 +1107,7 @@ class Unbraid[category](rewrite.Step):
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> step.frame(.5).height
-        1.0
+        0.5
         """
         if self.is_dagger:
             return self.dagger().frame(1 - t)

@@ -391,10 +391,10 @@ def test_region_cells_example():
     """
     Concrete example clarifying ``Backend.region_cells``: a coloured cup
     ``Cup(x, x.r)`` with ``x`` separating red from green, of width 2 and
-    height 1, decomposes into two height bands:
-        * below the cup, from 0 to 0.5: a single red cell spanning the
+    height 0.5, as plumbing is, decomposes into two height bands:
+        * below the cup, from 0 to 0.25: a single red cell spanning the
           full width, since no separator crosses the band;
-        * above, from 0.5 to 1: red left of the left leg, green inside
+        * above, from 0.25 to 0.5: red left of the left leg, green inside
           the cup between the legs, red right of the right leg.
     Each cell is bounded by quadratic Beziers ``(top, control, bottom)``
     hugging the wires on *both* sides, restricted to the band, with the
@@ -404,13 +404,13 @@ def test_region_cells_example():
     x = Ty(Wire("x", dom=red, cod=green))
     drawing = Cup(x, x.r).to_drawing()
     drawing.add_box_corners()
-    left_leg = ((0.5, 1), (0.5, 0.5), (1, 0.5))
-    right_leg = ((1.5, 1), (1.5, 0.5), (1, 0.5))
+    left_leg = ((0.5, 0.5), (0.5, 0.25), (1, 0.25))
+    right_leg = ((1.5, 0.5), (1.5, 0.25), (1, 0.25))
     assert Backend.region_cells(drawing) == [
-        (((0, 0.5), (0, 0), (0, 0)), ((2, 0.5), (2, 0), (2, 0)), "red"),
-        (((0, 1), (0, 0.5), (0, 0.5)), left_leg, "red"),
+        (((0, 0.25), (0, 0), (0, 0)), ((2, 0.25), (2, 0), (2, 0)), "red"),
+        (((0, 0.5), (0, 0.25), (0, 0.25)), left_leg, "red"),
         (left_leg, right_leg, "green"),
-        (right_leg, ((2, 1), (2, 0.5), (2, 0.5)), "red")]
+        (right_leg, ((2, 0.5), (2, 0.25), (2, 0.25)), "red")]
 
 
 def test_region_cells_do_not_overlap():
@@ -460,7 +460,8 @@ def test_region_cells_follow_the_strands_of_a_crossing():
     drawing.add_box_corners()
     separators = Backend.region_separators(drawing)
     assert [tuple(curve) for curve, _ in separators] == [
-        tuple(Backend.braid_strand((0.5 + source, 1), (0.5 + i, 0), 0.5))
+        tuple(Backend.braid_strand(
+            (0.5 + source, drawing.height), (0.5 + i, 0), drawing.height / 2))
         for i, source in enumerate((2, 1, 0))]
     assert [colour for _, colour in separators] == ["blue", "red", "blue"]
     strand = separators[0][0]
@@ -469,7 +470,8 @@ def test_region_cells_follow_the_strands_of_a_crossing():
     # The three strands meet at the middle height, which splits the canvas
     # in two bands of four cells each, alternating like the boundary does.
     cells = Backend.region_cells(drawing)
-    assert [left[0].y for left, _, _ in cells] == 4 * [0.5] + 4 * [1]
+    middle, top = drawing.height / 2, drawing.height
+    assert [left[0].y for left, _, _ in cells] == 4 * [middle] + 4 * [top]
     assert [colour for _, _, colour in cells] == 2 * ["red", "blue"] * 2
     assert len(region_hexes(permutation)) == 2
 
