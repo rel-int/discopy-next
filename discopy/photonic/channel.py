@@ -119,6 +119,7 @@ Generators and diagrams
 
     Diagram
     Channel
+    Doubled
     Measure
     Encode
     Discard
@@ -232,6 +233,7 @@ from discopy.matrix import Quimb
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
+from discopy.testable import no_strategy
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -239,6 +241,7 @@ from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
 from discopy.photonic.core import diagram, control, path, zw
 from discopy.photonic.core.diagram import hashable
+from discopy.quantum import channel as quantum_channel
 from discopy.photonic.sampling import Interferometer, Unravelling
 
 
@@ -881,6 +884,30 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             if self.is_pure else backends.StateType.DM)
 
 
+@category
+class Doubled(quantum_channel.Channel[diagram.Diagram]):
+    """
+    The classical-quantum channels of :mod:`~discopy.quantum.channel` over
+    photonic diagrams, a dagger hypergraph category: what a :class:`Channel`
+    doubles to, see :meth:`Channel.double`. A photonic diagram conjugates
+    entrywise, its wires in the same order, so that is its
+    :meth:`algebraic_conjugate`.
+
+    >>> from discopy.photonic.core.zw import Create
+    >>> state = Doubled.double(Create(1))
+    >>> assert state.to_tensor() == Create(1) @ Create(1).conjugate()
+    >>> assert state.cod == Doubled.ob(quantum=diagram.mode)
+
+    It draws no terms of its own: the laws of photonic channels are checked
+    on :class:`Diagram`, which doubles into it.
+    """
+    strategy = no_strategy
+
+    @classmethod
+    def algebraic_conjugate(cls, f: diagram.Diagram) -> diagram.Diagram:
+        return f.conjugate()
+
+
 class Channel(Diagram, frobenius.Box):
     """
     Channel initialised by its Kraus map, a free box of the same name when
@@ -950,44 +977,39 @@ class Channel(Diagram, frobenius.Box):
 
     def double(self):
         """
-        Returns the :class:`diagram.Diagram` representing
-        the action of the channel as a CP map on the doubled space.
+        The action of the channel as a CP map on the doubled space, an arrow
+        of :class:`Doubled`, i.e. a channel of :mod:`~discopy.quantum.channel`
+        over photonic diagrams: the double of its Kraus map with the
+        environment discarded, between the wires of its domain, each
+        classical one encoded, and those of its codomain, each classical one
+        measured. A permutation pairs each quantum wire with its conjugate.
+
+        >>> from discopy.photonic.core import zx
+        >>> kraus = zx.Z(1, 1, .25)
+        >>> assert Channel("Z", kraus).double()\\
+        ...     == Doubled.double(kraus).to_tensor()
+        >>> assert Measure(qubit).double()\\
+        ...     == Doubled.measure(diagram.bit).to_tensor()
         """
+        def wires(ty, decohere):
+            return diagram.Id().tensor(*(
+                (decohere(ob.single) if ob.is_classical else Doubled.id(
+                    Doubled.ob(quantum=ob.single))).to_tensor()
+                for ob in ty.inside))
 
-        def get_spiders(dom):
-            spiders = diagram.Id()
-            for ob in dom.inside:
-                if ob.is_classical:
-                    box = diagram.Spider(1, 2, ob.single)
-                else:
-                    box = diagram.Id(ob.double)
-                spiders @= box
-            return spiders
+        def pairs(single):
+            wires = quantum_channel.wires(single)
+            return diagram.Diagram.permutation(
+                list(range(0, 2 * len(wires), 2))
+                + list(range(1, 2 * len(wires), 2)),
+                [x for x in wires for _ in "xx"])
 
-        def get_perm(n):
-            return sorted(sorted(list(range(n))), key=lambda i: i % 2)
-
-        cod = self.cod.single()
-        top_spiders = get_spiders(self.dom)
-        top_perm = diagram.Diagram.permutation(
-            get_perm(len(top_spiders.cod)), top_spiders.cod
-        )
-        swap_env = diagram.Id(cod @ self.env) @ diagram.Diagram.swap(
-            cod, self.env
-        )
-        discard = (
-            diagram.Id(cod)
-            @ diagram.Diagram.spiders(2, 0, self.env)
-            @ diagram.Id(cod)
-        )
-        new_cod = diagram.Ty().tensor(*[ty @ ty for ty in cod])
-        bot_perm = diagram.Diagram.permutation(
-            get_perm(2 * len(cod)), new_cod
-        ).dagger()
-        bot_spiders = get_spiders(self.cod).dagger()
-        top = top_spiders >> top_perm
-        bot = swap_env >> discard >> bot_perm >> bot_spiders
-        return top >> self.kraus @ self.kraus.conjugate() >> bot
+        cpm = Doubled.double(self.kraus)\
+            >> Doubled.id(Doubled.ob(quantum=self.cod.single()))\
+            @ Doubled.discard(Doubled.ob(quantum=self.env))
+        return wires(self.dom, Doubled.encode) >> pairs(self.dom.single())\
+            >> cpm.to_tensor() >> pairs(self.cod.single()).dagger()\
+            >> wires(self.cod, Doubled.measure)
 
     def rebuild(self, **changes):
         """

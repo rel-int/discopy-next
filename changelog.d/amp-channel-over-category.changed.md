@@ -1,0 +1,2 @@
+`quantum.channel.Channel` is parameterised by a dagger compact category, `Channel[C]`, its arrows those of C between the doubles of `CQ[C.ob]` types and its classical wires the spiders of C, raising over a category without them: `Channel` is `Channel[Tensor[complex]]`, a subscript is a category, no longer a `dtype`: `Channel[float]` raises `TypeError`, write `Channel[Tensor[float]]` instead, and the photonic `Channel.double` is computed by `photonic.channel.Doubled`, the channels over photonic diagrams
+([next#1121](https://github.com/rel-int/discopy-next/pull/1121)).

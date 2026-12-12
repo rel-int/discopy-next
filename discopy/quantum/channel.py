@@ -24,14 +24,18 @@ Summary
 
         C
         Q
+        wires
+        reverse
 
 Note
 ----
 :class:`Channel` implements the classical-quantum processes of
-Coecke and Kissinger :cite:`CoeckeKissinger17`.
-Objects are given by a quantum dimension :class:`Q` (a.k.a. double wires)
-and a classical dimension :class:`C` (a.k.a. single wires).
-Arrows are given by arrays of the appropriate shape, see :class:`Channel`.
+Coecke and Kissinger :cite:`CoeckeKissinger17` over a dagger compact
+category, complex tensors by default.
+Objects are given by a quantum part :class:`Q` (a.k.a. double wires)
+and a classical part :class:`C` (a.k.a. single wires).
+Arrows are given by arrows of the category between their doubles, arrays of
+the appropriate shape for tensors, see :class:`Channel`.
 For example, states of type :class:`Q` are density matrices:
 
 Example
@@ -43,38 +47,82 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from discopy import frobenius, messages, tensor
-from discopy.cat import category
+from discopy import cat
 from discopy.frobenius import Box
 from discopy.abc import (
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory, Monoid)
+    Category, ComarkovCategory, CompactCategory, DaggerCategory,
+    DaggerMonoidalCategory, HypergraphCategory, Monoid)
 from discopy.matrix import Array, backend
+from discopy.testable import Serialisable, TestableGeneric, no_strategy
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, assert_iscomposable, factory_name,
-    from_tree,
-    product, unbiased)
+    AxiomError, assert_isinstance, assert_iscomposable,
+    assert_isparallel, classproperty, factory_name, from_tree, product,
+    unbiased)
 
 
-class CQ(Monoid):
+def wires(x) -> list:
     """
-    A classical-quantum dimension is a pair of dimensions
-    ``classical`` and ``quantum``.
+    The wires of an object, each an object of one wire.
+
+    >>> assert wires(Dim(2, 3)) == [Dim(2), Dim(3)]
+    """
+    return [x[i:i + 1] for i in range(len(x))]
+
+
+def reverse(x):
+    """
+    An object with its wires in the reverse order, each wire the same: the
+    reverse slice of a rigid type takes their adjoints as well.
+
+    >>> from discopy import compact
+    >>> x, y = compact.Ty("x"), compact.Ty("y")
+    >>> assert reverse(x @ y.r) == y.r @ x != (x @ y.r)[::-1]
+    """
+    return type(x)().tensor(*wires(x)[::-1])
+
+
+class CQ[base](Monoid, TestableGeneric):
+    """
+    A classical-quantum type is a pair of objects ``classical`` and
+    ``quantum`` of some class ``base``, dimensions by default.
 
     Parameters:
-        classical (Dim) : Classical dimension of the type.
-        quantum (Dim) : Quantum dimension of the type.
+        classical (base) : Classical part of the type.
+        quantum (base) : Quantum part of the type.
 
     Example
     -------
     >>> CQ(Dim(2), Dim(3)) @ CQ(Dim(4), Dim(5))
     quantum.channel.CQ(classical=Dim(2, 4), quantum=Dim(3, 5))
+
+    The objects of any category make one, e.g. those of
+    :class:`~discopy.frobenius.Diagram`:
+
+    >>> x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    >>> assert C(x) @ Q(y) == CQ[frobenius.Ty](x, y)
     """
-    def __init__(self, classical=Dim(1), quantum=Dim(1)):
-        self.classical, self.quantum = classical, quantum
+    base = Dim
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The dimensions, so that the property matrix checks the monoid of
+        classical-quantum dimensions, which :meth:`strategy` draws.
+
+        >>> assert CQ[CQ.checked_params()] is CQ
+        """
+        return (cls.base, )
+
+    def __init__(self, classical=None, quantum=None):
+        self.classical = self.base() if classical is None else classical
+        self.quantum = self.base() if quantum is None else quantum
 
     @classmethod
     # pylint: disable-next=unused-argument  # a monoid has no boundary
@@ -85,7 +133,17 @@ class CQ(Monoid):
 
         >>> from hypothesis import find
         >>> assert find(CQ.strategy(), lambda x: x.quantum) == Q(Dim(2))
+
+        The types over any other base than dimensions draw none:
+
+        >>> CQ[frobenius.Ty].strategy()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: No strategy implemented for \
+quantum.channel.CQ[frobenius.Ty].
         """
+        if cls.base is not Dim:
+            return no_strategy.__get__(None, cls)()
         from hypothesis import strategies as st
 
         return st.sampled_from((cls(), C(Dim(2)), Q(Dim(2))))
@@ -98,9 +156,7 @@ class CQ(Monoid):
         >>> from hypothesis import find
         >>> assert find(CQ.generator_strategy(), lambda _: True) == C(Dim(2))
         """
-        from hypothesis import strategies as st
-
-        return st.sampled_from((C(Dim(2)), Q(Dim(2))))
+        return cls.strategy().filter(lambda x: x.is_atomic)
 
     @property
     def is_atomic(self) -> bool:
@@ -112,16 +168,32 @@ class CQ(Monoid):
         """
         return len(self.classical) + len(self.quantum) == 1
 
-    def to_dim(self) -> Dim:
+    @property
+    def conjugate(self):
         """
-        The underlying dimension of the system, i.e. the classical dimension
-        tensored with the square of the quantum dimension.
+        The conjugate of the quantum part, its wires in the same order, each
+        replaced by its dual, i.e. the quantum part itself for dimensions.
+
+        >>> from discopy import compact
+        >>> x, y = compact.Ty("x"), compact.Ty("y")
+        >>> assert Q(x @ y).conjugate == x.r @ y.r
+        >>> assert Q(Dim(2, 3)).conjugate == Dim(2, 3)
+        """
+        return reverse(self.quantum.r)
+
+    def double(self):
+        """
+        The doubling of a classical-quantum type into an object of ``base``,
+        i.e. its classical part tensored with its quantum part and the
+        :attr:`conjugate` of it.
 
         Example
         -------
-        >>> assert CQ(Dim(2), Dim(3)).to_dim() == Dim(2, 3, 3)
+        >>> assert CQ(Dim(2), Dim(3)).double() == Dim(2, 3, 3)
         """
-        return self.classical @ self.quantum @ self.quantum
+        return self.classical @ self.quantum @ self.conjugate
+
+    to_dim = double
 
     def __eq__(self, other):
         return isinstance(other, CQ)\
@@ -137,7 +209,7 @@ class CQ(Monoid):
 
     def to_tree(self) -> dict:
         """
-        Serialise a classical-quantum dimension, and with it a channel.
+        Serialise a classical-quantum type, and with it a channel.
 
         >>> from discopy.utils import dumps, loads
         >>> assert loads(dumps(C(Dim(2)) @ Q(Dim(3)))) == C(Dim(2)) @ Q(Dim(3))
@@ -150,11 +222,11 @@ class CQ(Monoid):
 
     @classmethod
     def from_tree(cls, tree: dict) -> CQ:
-        """ Decode a serialised classical-quantum dimension. """
+        """ Decode a serialised classical-quantum type. """
         classical, quantum = map(from_tree, (
             tree["classical"], tree["quantum"]))
-        assert_isinstance(classical, Dim)
-        assert_isinstance(quantum, Dim)
+        assert_isinstance(classical, cls.base)
+        assert_isinstance(quantum, cls.base)
         return cls(classical, quantum)
 
     def __str__(self):
@@ -165,11 +237,11 @@ class CQ(Monoid):
 
     @classmethod
     def unit(cls) -> CQ:
-        return cls(Dim(), quantum=Dim())
+        return cls()
 
     def tensor(self, *others):
         """
-        The tensor of a classical-quantum dimension with some ``others``.
+        The tensor of a classical-quantum type with some ``others``.
 
         Parameters:
             others : The other types with which to tensor.
@@ -178,14 +250,14 @@ class CQ(Monoid):
             assert_isinstance(other, CQ)
         classical = self.classical.tensor(*(x.classical for x in others))
         quantum = self.quantum.tensor(*(x.quantum for x in others))
-        return CQ(classical, quantum)
+        return type(self)(classical, quantum)
 
     def __matmul__(self, other):
         return self.tensor(other) if isinstance(other, CQ) else NotImplemented
 
     def __pow__(self, n_times: int) -> CQ:
         """
-        The tensor of ``n_times`` copies of a classical-quantum dimension.
+        The tensor of ``n_times`` copies of a classical-quantum type.
 
         Parameters:
             n_times : The number of copies.
@@ -193,9 +265,10 @@ class CQ(Monoid):
         >>> x = CQ(Dim(2), Dim(3))
         >>> assert x ** 2 == x @ x and x ** 0 == CQ()
         """
-        return CQ(self.classical ** n_times, self.quantum ** n_times)
+        return type(self)(self.classical ** n_times, self.quantum ** n_times)
 
-    r = l = property(lambda self: CQ(self.classical[::-1], self.quantum[::-1]))
+    l = property(lambda self: type(self)(self.classical.l, self.quantum.l))
+    r = property(lambda self: type(self)(self.classical.r, self.quantum.r))
 
 
 def C(dim=Dim(1)) -> CQ:
@@ -203,9 +276,10 @@ def C(dim=Dim(1)) -> CQ:
     Syntactic sugar for ``CQ(classical=dim)``, see :class:`CQ`.
 
     Parameters:
-        dim : The dimension of the type.
+        dim : The classical part of the type.
     """
-    return CQ(classical=dim)
+    return CQ[type(dim)](  # ty: ignore[invalid-type-form]
+        classical=dim)
 
 
 def Q(dim=Dim(1)) -> CQ:
@@ -213,41 +287,109 @@ def Q(dim=Dim(1)) -> CQ:
     Syntactic sugar for ``CQ(quantum=dim)``, see :class:`CQ`.
 
     Parameters:
-        dim : The dimension of the type.
+        dim : The quantum part of the type.
     """
-    return CQ(quantum=dim)
+    return CQ[type(dim)](  # ty: ignore[invalid-type-form]
+        quantum=dim)
 
 
-@category
-class Channel(
-        Array, CompactCategory, ComarkovCategory, DaggerMonoidalCategory):
+@cat.category
+class Channel[category](
+        CompactCategory, ComarkovCategory, DaggerMonoidalCategory,
+        TestableGeneric, Serialisable):
     """
-    A channel is an :class:`~discopy.matrix.Array` with :class:`CQ` types as
-    ``dom`` and ``cod``, a sibling of :class:`~discopy.tensor.Tensor` rather
-    than one: it is a dagger :class:`~discopy.abc.CompactCategory` and a
-    :class:`~discopy.abc.ComarkovCategory`, its :meth:`spiders` the
-    classical ones tensored with the double of the quantum ones. It is not
-    Markov, hence not a hypergraph category: discarding a copy of a quantum
-    wire decoheres it, see :meth:`copy`. Its composition, tensor and dagger
-    are those of the tensors it doubles to, see :meth:`to_tensor`.
+    A channel over a dagger compact ``category`` C, by default
+    :class:`~discopy.tensor.Tensor` ``[complex]``, is an arrow of C between
+    the doubles of two :class:`CQ` types, see :meth:`CQ.double`: the
+    classical-quantum processes of Coecke and Kissinger
+    :cite:`CoeckeKissinger17`, the CPM construction of Selinger with
+    classical wires beside. Its composition, dagger, tensor, swaps, cups and
+    caps are those of C, the quantum wires doubled by the conjugate of C, see
+    :meth:`double`: a dagger compact category is enough for them.
+
+    Its classical structure, :meth:`copy`, :meth:`spiders`, :meth:`merge`,
+    :meth:`measure`, :meth:`encode` and :meth:`discard`, is made of the
+    spiders of C, which must then be a dagger hypergraph category, as tensors
+    are, and raises otherwise: a channel over tensors is a dagger
+    :class:`~discopy.abc.CompactCategory` and a
+    :class:`~discopy.abc.ComarkovCategory`. It is not Markov, hence not a
+    hypergraph category: discarding a copy of a quantum wire decoheres it,
+    see :meth:`copy`.
 
     Parameters:
-        array : The array of shape ``dom.to_dim() @ cod.to_dim()``
-                inside the channel.
+        inside : The arrow of C from ``dom.double()`` to ``cod.double()``,
+                 or what C is built from, e.g. an array for tensors.
         dom : The domain of the channel.
         cod : The codomain of the channel.
+        array : The ``inside`` of a channel over tensors, by its old name.
+
+    Example
+    -------
+    The channels of free dagger hypergraph diagrams are those of
+    :class:`~discopy.frobenius.Diagram`, where measuring a pure state is
+    drawn with spiders:
+
+    >>> x = frobenius.Ty("x")
+    >>> F = Channel[frobenius.Diagram]
+    >>> state = F.double(frobenius.Box("psi", frobenius.Ty(), x))
+    >>> measured = state >> F.measure(x)
+    >>> assert (measured.dom, measured.cod) == (CQ[frobenius.Ty](), C(x))
+    >>> measured.to_tensor().draw(
+    ...     figsize=(3, 3), doctest="docs/_static/channel/measure-psi.svg")
+
+    .. image:: /_static/channel/measure-psi.svg
+        :align: center
+
+    Free compact diagrams have no spiders: their channels compose and
+    tensor, but have no classical wires to measure into.
+
+    >>> from discopy import compact
+    >>> y = compact.Ty("y")
+    >>> K = Channel[compact.Diagram]
+    >>> f = K.double(compact.Box("f", y, y @ y))
+    >>> assert (f >> f @ Q(y)).cod == Q(y @ y @ y)
+    >>> K.measure(y)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    TypeError: Channel[compact.Diagram] has no classical wires: ...
+
+    A subscript is a dagger compact category, not a ``dtype``:
+
+    >>> Channel[float]  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    TypeError: A channel is over a dagger compact category, ...
+
+    A channel pickles by its category:
+
+    >>> import copy, pickle
+    >>> channel = Channel.measure(Dim(2), destructive=False)
+    >>> assert pickle.loads(pickle.dumps(channel)) == channel
+    >>> assert copy.deepcopy(channel) == channel
+    >>> real = Channel[Tensor[float]].id(Q(Dim(2)))
+    >>> assert pickle.loads(pickle.dumps(real)) == real
     """
-    ob = CQ
-    dtype = complex
+    category = Tensor[complex]
+    ob = classproperty(lambda cls: CQ[cls.category.ob])
+    dtype = classproperty(lambda cls: getattr(cls.category, "dtype", None))
+
+    def __class_getitem__(cls, values):
+        for value in values if isinstance(values, tuple) else (values, ):
+            if not (isinstance(value, type) and issubclass(
+                    value, CompactCategory) and issubclass(
+                    value, DaggerCategory)):
+                raise TypeError(messages.CHANNEL_SUBSCRIPT.format(value))
+        return super().__class_getitem__(values)
 
     @classmethod
     def checked_params(cls) -> tuple:
         """
-        Complex channels, the only ones: the class is its own subscript.
+        The category of the channels, complex tensors only: the class is its
+        own subscript.
 
         >>> assert Channel[Channel.checked_params()] is Channel
         """
-        return (complex, )
+        return (cls.category, )
 
     @classmethod
     # pylint: disable-next=arguments-differ  # a terminal strategy
@@ -264,14 +406,24 @@ class Channel(
         >>> from hypothesis import find
         >>> channel = find(Channel.strategy(dom=Q(Dim(2))), lambda _: True)
         >>> assert channel.dom == Q(Dim(2))
+
+        Channels over any other category than tensors draw none:
+
+        >>> Channel[frobenius.Diagram].strategy()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: No strategy implemented for \
+quantum.channel.Channel[frobenius.Diagram].
         """
+        if not issubclass(cls.category, Tensor):
+            return no_strategy.__get__(None, cls)()
         from hypothesis import strategies as st
 
         @st.composite
         def channels(draw):
             x = draw(CQ.strategy()) if dom is None else dom
             y = draw(CQ.strategy()) if cod is None else cod
-            size = product((x.to_dim() @ y.to_dim()).inside)
+            size = product((x.double() @ y.double()).inside)
             array = draw(st.lists(
                 st.integers(0, 1), min_size=size, max_size=size))
             return cls(array, x, y)
@@ -279,36 +431,112 @@ class Channel(
         return channels() if max_entries is None else channels().filter(
             lambda channel: channel.array.size <= max_entries)
 
+    # pylint: disable-next=super-init-not-called  # the levels are abstract
+    def __init__(self, inside=None, dom: CQ | None = None,
+                 cod: CQ | None = None, *, array=None):
+        inside = array if inside is None else inside
+        assert_isinstance(dom, self.ob)
+        assert_isinstance(cod, self.ob)
+        if isinstance(inside, Category) and not isinstance(
+                inside, self.category):
+            inside = self.category.id(inside.dom) >> inside
+        elif not isinstance(inside, Category):
+            inside = self.category(inside, dom.double(), cod.double())
+        if (inside.dom, inside.cod) != (dom.double(), cod.double()):
+            raise AxiomError(messages.CHANNEL_BOUNDARY.format(
+                inside, dom, cod))
+        self.inside, self.dom, self.cod = inside, dom, cod
+
+    @property
+    def array(self):
+        """
+        The array inside a channel over an array category.
+
+        >>> assert Channel.encode(Dim(2)).array.shape == (2, 2, 2)
+        """
+        return self.inside.array
+
     @classmethod
     def shape(cls, dom: CQ, cod: CQ) -> tuple:
         """
         One axis for each classical factor and two for each quantum one, of
-        the domain then the codomain, see :meth:`CQ.to_dim`.
+        the domain then the codomain, see :meth:`CQ.double`.
 
         >>> assert Channel.shape(C(Dim(2)), Q(Dim(3))) == (2, 3, 3)
         """
-        return dom.to_dim().inside + cod.to_dim().inside
+        return cls.category.shape(dom.double(), cod.double())
 
-    def __reduce__(self):
-        """
-        Pickle a channel the way a subscripted tensor is, by its state on an
-        instance made with ``object.__new__``: ``Matrix.__new__`` takes the
-        array, which unpickling an unsubscripted class does not pass it.
+    repr_transparency = Array.repr_transparency
 
-        >>> import copy, pickle
-        >>> channel = Channel.measure(Dim(2), destructive=False)
-        >>> assert pickle.loads(pickle.dumps(channel)) == channel
-        >>> assert copy.deepcopy(channel) == channel
-        >>> real = Channel[float].id(Q(Dim(2)))
-        >>> assert pickle.loads(pickle.dumps(real)) == real
-        """
-        return object.__reduce__(self)
+    def __eq__(self, other):
+        return isinstance(other, self.ar)\
+            and (self.dom, self.cod) == (other.dom, other.cod)\
+            and self.inside == other.inside
 
-    def to_tensor(self) -> Tensor:
+    __hash__ = None
+
+    def __repr__(self):
+        if isinstance(self.inside, Array):
+            return Array.__repr__(self)  # ty: ignore[invalid-argument-type]
+        return f"{type(self).__name__}({self.inside!r}, "\
+            f"dom={self.dom!r}, cod={self.cod!r})"
+
+    def to_tree(self) -> dict:
         """
-        The doubling functor from channels to tensors on arrows, as
-        :meth:`CQ.to_dim` is on objects: a classical wire goes to one wire
-        and a quantum wire to two, and the array is the same. It is
+        Serialise a channel by the arrow of its category inside.
+
+        >>> from discopy.utils import dumps, loads
+        >>> f = Channel[frobenius.Diagram].double(
+        ...     frobenius.Box("f", frobenius.Ty("x"), frobenius.Ty("y")))
+        >>> assert loads(dumps(f)) == f
+        """
+        return {"factory": factory_name(type(self)),
+                "inside": self.inside.to_tree(),
+                "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Channel:
+        """
+        Decode a serialised channel.
+
+        >>> channel = Channel.measure(Dim(2))
+        >>> assert Channel.from_tree(channel.to_tree()) == channel
+        """
+        return cls(*map(from_tree, (tree["inside"], tree["dom"], tree["cod"])))
+
+    def __add__(self, other):
+        assert_isinstance(other, self.ar)
+        assert_isparallel(self, other)
+        return type(self)(self.inside + other.inside, self.dom, self.cod)
+
+    def __radd__(self, other):
+        return self if other == 0 else self.__add__(other)
+
+    def round(self, decimals=0) -> Channel:
+        """
+        Round the arrow inside a channel, see :meth:`Array.round`.
+
+        >>> f = Channel([.4, .6], CQ(), C(Dim(2)))
+        >>> assert f.round() == Channel([0, 1], CQ(), C(Dim(2)))
+        """
+        return type(self)(self.inside.round(decimals), self.dom, self.cod)
+
+    def is_close(self, other: Channel, **params) -> bool:
+        """
+        Whether the arrows inside two channels are close.
+
+        >>> f = Channel([.5, .5], CQ(), C(Dim(2)))
+        >>> assert f.is_close(Channel([.5, .5 + 1e-12], CQ(), C(Dim(2))))
+        """
+        assert_isinstance(other, self.ar)
+        assert_isparallel(self, other)
+        return self.inside.is_close(other.inside, **params)
+
+    def to_tensor(self) -> CompactCategory:
+        """
+        The doubling functor from channels over C into C on arrows, as
+        :meth:`CQ.double` is on objects, i.e. the arrow :attr:`inside`: a
+        classical wire goes to one wire and a quantum wire to two. It is
         faithful and strict monoidal up to the interleaving of
         :meth:`tensor`, and :meth:`then` and :meth:`dagger` compute through
         it.
@@ -317,18 +545,18 @@ class Channel(
         >>> assert (f >> f).to_tensor() == f.to_tensor() >> f.to_tensor()
         >>> assert f.dagger().to_tensor() == f.to_tensor().dagger()
         """
-        return Tensor[self.dtype](
-            self.array, self.dom.to_dim(), self.cod.to_dim())
+        return self.inside
 
     @classmethod
-    def id(cls, dom=CQ()) -> Channel:
+    def id(cls, dom=None) -> Channel:
+        dom = cls.ob() if dom is None else dom
         assert_isinstance(dom, CQ)
-        return cls(Tensor[cls.dtype].id(dom.to_dim()).array, dom, dom)
+        return cls(cls.category.id(dom.double()), dom, dom)
 
     @classmethod
     def zero(cls, dom: CQ, cod: CQ) -> Channel:
         """
-        The zero channel, the zero tensor of the underlying dimensions.
+        The zero channel, the zero arrow of C between the doubles.
 
         >>> x, y = C(Dim(2)), Q(Dim(2))
         >>> f = Channel.id(x)
@@ -337,24 +565,61 @@ class Channel(
         """
         assert_isinstance(dom, CQ)
         assert_isinstance(cod, CQ)
-        return cls(Tensor[cls.dtype].zero(
-            dom.to_dim(), cod.to_dim()).array, dom, cod)
+        return cls(cls.category.zero(dom.double(), cod.double()), dom, cod)
 
     @unbiased
     def then(self, other: Channel) -> Channel:
         assert_isinstance(other, type(self))
         assert_iscomposable(self, other)
-        array = (self.to_tensor() >> other.to_tensor()).array
-        return type(self)(array, self.dom, other.cod)
+        return type(self)(self.inside >> other.inside, self.dom, other.cod)
 
     def dagger(self) -> Channel:
-        return type(self)(self.to_tensor().dagger().array, self.cod, self.dom)
+        return type(self)(self.inside.dagger(), self.cod, self.dom)
+
+    def conjugate(self) -> Channel:
+        """
+        The algebraic conjugate of a channel, that of the arrow inside, see
+        :meth:`algebraic_conjugate`.
+
+        >>> f = Channel(list(range(16)), Q(Dim(2)), Q(Dim(2)))
+        >>> assert f.conjugate() == f
+        """
+        return type(self)(
+            self.algebraic_conjugate(self.inside), self.dom, self.cod)
+
+    @classmethod
+    def reverse(cls, x) -> CompactCategory:
+        """
+        The permutation of C that reverses the wires of an object ``x``.
+
+        >>> assert Channel.reverse(Dim(2, 3))\\
+        ...     == Tensor[complex].swap(Dim(2), Dim(3))
+        """
+        return cls.category.permutation(range(len(x))[::-1], wires(x))
+
+    @classmethod
+    def algebraic_conjugate(cls, f: CompactCategory) -> CompactCategory:
+        """
+        The conjugate of an arrow ``f`` of C on its wires in the same order,
+        each replaced by its dual: the conjugate of C reverses them, as the
+        transpose of the dagger does, so they are permuted back with
+        :meth:`reverse`. It is the entrywise conjugate of a tensor.
+
+        Parameters:
+            f : The arrow of C to conjugate.
+
+        >>> f = Tensor[complex]([1j, 2, 3, 4], Dim(1), Dim(2, 2))
+        >>> assert Channel.algebraic_conjugate(f)\\
+        ...     == Tensor[complex]([-1j, 2, 3, 4], Dim(1), Dim(2, 2))
+        """
+        g = f.conjugate()
+        return cls.reverse(reverse(g.dom)) >> g >> cls.reverse(g.cod)
 
     @property
     def dims(self) -> list[int]:
         """
-        The number of axes in each of the six blocks that make up the shape
-        of a channel, i.e. the classical then twice the quantum dimension of
+        The number of wires in each of the six blocks that make up the
+        double of a channel, i.e. the classical then twice the quantum part of
         its domain, then the same for its codomain.
 
         Example
@@ -365,13 +630,43 @@ class Channel(
         return [len(dim) for cq in (self.dom, self.cod)
                 for dim in (cq.classical, cq.quantum, cq.quantum)]
 
+    @classmethod
+    def interleave(cls, left: CQ, right: CQ) -> CompactCategory:
+        """
+        The permutation of C from the double of ``left`` beside that of
+        ``right`` to the double of their tensor, which interleaves their
+        classical wires, then their quantum wires and their conjugates.
+
+        >>> x, y = C(Dim(2)), Q(Dim(3))
+        >>> f = Channel.interleave(x, y)
+        >>> assert (f.dom, f.cod) == (Dim(2, 3, 3), (x @ y).double())
+        """
+        blocks = [x for cq in (left, right)
+                  for x in (cq.classical, cq.quantum, cq.conjugate)]
+        return cls.category.permutation([0, 3, 1, 4, 2, 5], blocks)
+
     @unbiased
     def tensor(self, other: Channel) -> Channel:
         """
-        The tensor of two channels, given by interleaving the classical and
-        quantum wires of their underlying tensors.
+        The tensor of two channels, the tensor of their arrows inside with
+        their classical and quantum wires interleaved, see
+        :meth:`interleave`. Over an array category, e.g. tensors, the
+        interleaving moves the axes of the array, which is the same arrow
+        without contracting a permutation of the square of its size.
+
+        >>> f, g = Channel.measure(Dim(2)), Channel.encode(Dim(3))
+        >>> assert (f @ g).to_tensor()\\
+        ...     == Channel.interleave(f.dom, g.dom).dagger()\\
+        ...     >> f.to_tensor() @ g.to_tensor()\\
+        ...     >> Channel.interleave(f.cod, g.cod)
         """
         assert_isinstance(other, type(self))
+        dom, cod = self.dom @ other.dom, self.cod @ other.cod
+        if not isinstance(self.inside, Array):
+            inside = self.interleave(self.dom, other.dom).dagger()\
+                >> self.inside @ other.inside\
+                >> self.interleave(self.cod, other.cod)
+            return type(self)(inside, dom, cod)
         left, right = self.dims, other.dims
         offsets, index = [], 0
         for size in left + right:
@@ -387,34 +682,31 @@ class Channel(
             array = np.moveaxis(
                 np.tensordot(self.array, other.array, 0),
                 permutation, range(len(permutation)))
-        return type(self)(array, self.dom @ other.dom, self.cod @ other.cod)
+        return type(self)(array, dom, cod)
 
     @classmethod
     def swap(cls, left, right) -> Channel:
         """ The swap of the classical and of the doubled quantum wires. """
-        array = (Tensor.swap(left.classical, right.classical)
-                 @ Tensor.swap(left.quantum, right.quantum)
-                 @ Tensor.swap(left.quantum, right.quantum)).array
-        return cls(array, left @ right, right @ left)
+        return cls.permutation([1, 0], [left, right])
 
     braid = swap
 
     @classmethod
-    def permutation(cls, xs, doms) -> Channel:
+    def permutation(cls, xs: Sequence[int], doms: Sequence[CQ]) -> Channel:
         """ The permutation of the classical and the doubled quantum wires.
         """
-        dom = cls.ob.unit().tensor(*doms)
-        cod = cls.ob.unit().tensor(*(doms[i] for i in xs))
-        array = (Tensor.permutation(xs, [x.classical for x in doms])
-                 @ Tensor.permutation(xs, [x.quantum for x in doms])
-                 @ Tensor.permutation(xs, [x.quantum for x in doms])).array
-        return cls(array, dom, cod)
+        dom = cls.ob().tensor(*doms)
+        cod = cls.ob().tensor(*(doms[i] for i in xs))
+        inside = cls.category.permutation(xs, [x.classical for x in doms])\
+            @ cls.category.permutation(xs, [x.quantum for x in doms])\
+            @ cls.category.permutation(xs, [x.conjugate for x in doms])
+        return cls(inside, dom, cod)
 
     @classmethod
     def cups(cls, left, right):
         """ The cups of the classical and the doubled quantum wires. """
-        return cls.single(Tensor.cups(left.classical, right.classical))\
-            @ cls.double(Tensor.cups(left.quantum, right.quantum))
+        return cls.single(cls.category.cups(left.classical, right.classical))\
+            @ cls.double(cls.category.cups(left.quantum, right.quantum))
 
     @classmethod
     def caps(cls, left, right):
@@ -426,6 +718,20 @@ class Channel(
         >>> assert snake == Channel.id(x)
         """
         return cls.cups(left, right).dagger()
+
+    @classmethod
+    def spider_category(cls) -> type:
+        """
+        The category of the channels, which must be a dagger hypergraph
+        category for its spiders to make classical wires, see
+        :meth:`spiders`.
+
+        >>> assert Channel.spider_category() is Tensor[complex]
+        """
+        if not issubclass(cls.category, HypergraphCategory):
+            raise TypeError(messages.CHANNEL_NO_SPIDERS.format(
+                cls.__name__, factory_name(cls.category)))
+        return cls.category
 
     @classmethod
     def copy(cls, x: CQ, n: int = 2) -> Channel:
@@ -454,20 +760,17 @@ class Channel(
         So the copy of a quantum wire is counital only up to decoherence,
         and a channel is not a :class:`~discopy.abc.MarkovCategory`.
         """
-        if not n:
-            return cls.discard(x)
-        return cls.single(Tensor[cls.dtype].copy(x.classical, n))\
-            @ cls.double(Tensor[cls.dtype].copy(x.quantum, n))
+        return cls.spiders(1, n, x) if n else cls.discard(x)
 
     @classmethod
     def twist(cls, dom: CQ) -> Channel:
         """
-        The twist of a classical-quantum dimension, i.e. the identity, that
-        of its classical dimension tensored with the double of that of its
-        quantum one, as the twist of a tensor is.
+        The twist of a classical-quantum type, i.e. the identity, that of
+        its classical part tensored with the double of that of its quantum
+        one, as the twist of a tensor is.
 
         Parameters:
-            dom : The classical-quantum dimension to twist.
+            dom : The classical-quantum type to twist.
 
         Example
         -------
@@ -481,10 +784,9 @@ class Channel(
     def spiders(cls, n_legs_in: int, n_legs_out: int, typ: CQ, phase=None
                 ) -> Channel:
         """
-        The spiders of a classical-quantum dimension, i.e. the classical
-        spiders of its classical dimension tensored with the double of the
-        spiders of its quantum one, and with them :meth:`copy` and
-        :meth:`merge`.
+        The spiders of a classical-quantum type, i.e. the spiders of C on its
+        classical part tensored with the double of the spiders on its quantum
+        one, and with them :meth:`copy` and :meth:`merge`.
 
         Parameters:
             n_legs_in : The number of legs in for each spider.
@@ -503,10 +805,10 @@ class Channel(
         >>> assert Channel.copy(bit) >> Channel.merge(bit)\\
         ...     == Channel.single(Tensor.copy(Dim(2)) >> Tensor.merge(Dim(2)))
         """
-        return cls.single(Tensor.spiders(
+        spiders = cls.spider_category().spiders
+        return cls.single(spiders(
             n_legs_in, n_legs_out, typ.classical, phase))\
-            @ cls.double(Tensor.spiders(
-                n_legs_in, n_legs_out, typ.quantum, phase))
+            @ cls.double(spiders(n_legs_in, n_legs_out, typ.quantum, phase))
 
     @classmethod
     def merge(cls, x: CQ, n: int = 2) -> Channel:
@@ -527,7 +829,7 @@ class Channel(
               ) -> Channel:
         """
         The trace of a channel over a classical-quantum memory ``mem``, i.e.
-        the trace of its classical dimension and that of both copies of its
+        the trace of its classical part and that of both copies of its
         quantum one, made of :meth:`cups` and :meth:`caps`. A channel is
         traced in the keyword form of
         :meth:`~discopy.abc.FeedbackCategory.feedback` only: a
@@ -555,7 +857,7 @@ class Channel(
         if n is not None or mem is None:
             raise TypeError(messages.CQ_TRACE)
         k, m = len(mem.classical), len(mem.quantum)
-        rest = [CQ(x.classical[k:], x.quantum[m:]) if left else CQ(
+        rest = [type(x)(x.classical[k:], x.quantum[m:]) if left else type(x)(
             x.classical[:len(x.classical) - k], x.quantum[:len(x.quantum) - m])
             for x in (self.dom, self.cod)]
         dom, cod = (y if x is None else x for x, y in zip((dom, cod), rest))
@@ -570,75 +872,71 @@ class Channel(
             >> self @ cls.id(mem.r) >> cls.id(cod) @ cls.cups(mem, mem.r)
 
     @classmethod
-    def measure(cls, dim: Dim, destructive=True) -> Channel:
+    def measure(cls, dim, destructive=True) -> Channel:
         """
-        Measure a quantum dimension into a classical dimension.
+        Measure a quantum object of C into a classical one.
 
         Parameters:
-            dim : The dimension of the quantum system to measure.
+            dim : The object of the quantum system to measure.
             destructive : Whether the measurement discards the qubits.
 
         Note
         ----
-        Measuring in the computational basis is the copy spider of the
-        classical structure it induces, with the two legs in given by the
-        double wire of ``Q(dim)``.
+        Measuring in the computational basis is the spider of C with the two
+        legs in given by the double wire of ``Q(dim)``, and one leg out for
+        the classical wire, three when the measurement keeps the quantum one.
         """
-        if not dim:
-            return cls.id()
-        if len(dim) > 1:
-            return cls.measure(dim[:1], destructive)\
-                @ cls.measure(dim[1:], destructive)
-        n_legs_out = 2 if destructive else 4
-        array = Tensor[cls.dtype].copy(dim, n_legs_out).array
-        cod = C(dim) if destructive else C(dim) @ Q(dim)
-        return cls(array, Q(dim), cod)
+        n_legs_out = 1 if destructive else 3
+        cod = cls.ob(dim) if destructive else cls.ob(dim, dim)
+        return cls(cls.spider_category().spiders(2, n_legs_out, dim),
+                   cls.ob(quantum=dim), cod)
 
     @classmethod
-    def encode(cls, dim: Dim, constructive=True) -> Channel:
+    def encode(cls, dim, constructive=True) -> Channel:
         """
-        Encode a classical dimension into a quantum dimension.
+        Encode a classical object of C into a quantum one.
 
         Parameters:
-            dim : The dimension of the classical system to encode.
+            dim : The object of the classical system to encode.
             constructive : Whether the encoding prepares fresh qubits.
         """
         return cls.measure(dim, destructive=constructive).dagger()
 
     @classmethod
-    def double(cls, quantum: Tensor) -> Channel:
+    def double(cls, quantum: CompactCategory) -> Channel:
         """
-        Construct a pure quantum channel by doubling a given tensor.
+        Construct a pure quantum channel by doubling an arrow of C, i.e. its
+        tensor with its :meth:`algebraic_conjugate`.
 
         Parameters:
-            quantum : The tensor from which to make a pure quantum channel.
+            quantum : The arrow from which to make a pure quantum channel.
         """
-        array = (quantum @ quantum.conjugate(diagrammatic=False)).array
-        return cls(array, Q(quantum.dom), Q(quantum.cod))
+        return cls(quantum @ cls.algebraic_conjugate(quantum),
+                   cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
 
     @classmethod
-    def single(cls, classical: Tensor) -> Channel:
+    def single(cls, classical: CompactCategory) -> Channel:
         """
-        Construct a pure classical channel from a given tensor.
+        Construct a pure classical channel from an arrow of C.
 
         Parameters:
-            classical : The tensor from which to make a pure classical channel.
+            classical : The arrow from which to make a pure classical channel.
         """
-        return cls(classical.array, C(classical.dom), C(classical.cod))
+        return cls(classical, cls.ob(classical.dom), cls.ob(classical.cod))
 
     @classmethod
     def discard(cls, dom: CQ) -> Channel:
         """
-        Construct the channel that traces out the quantum dimension and takes
-        the marginal distribution over the classical dimension.
+        Construct the channel that traces out the quantum part and takes
+        the marginal distribution over the classical part, the spiders of C
+        with no leg out.
 
         Parameters:
-            dom : The classical-quantum dimension to discard.
+            dom : The classical-quantum type to discard.
         """
-        with backend() as np:
-            array = np.tensordot(
-                np.ones(dom.classical.inside), Tensor.id(dom.quantum).array, 0)
-        return cls(array, dom, CQ())
+        spiders = cls.spider_category().spiders
+        return cls(spiders(1, 0, dom.classical) @ spiders(2, 0, dom.quantum),
+                   dom, cls.ob())
 
 
 for law in (
@@ -663,10 +961,20 @@ class Functor(tensor.Functor):
         ob_map (dict[cat.Ob, CQ]) : The object mapping.
         ar_map (dict[cat.Box, array]) : The arrow mapping.
         dom : The domain of the functor.
-        dtype : The datatype for the codomain ``Channel[dtype]``.
+        dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``.
     """
     dom, cod = frobenius.Diagram, Channel
     requires = CompactCategory
+
+    @classmethod
+    def codomain(cls, dtype: type | None) -> type:
+        """
+        The channels over the tensors of a ``dtype``.
+
+        >>> assert Functor.codomain(float) is Channel[Tensor[float]]
+        >>> assert Functor({}, {}, dtype=complex).cod is Channel
+        """
+        return cls.cod[Tensor[dtype]]
 
     def __call__(self, other):
         if isinstance(other, Wire):
