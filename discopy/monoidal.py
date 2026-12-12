@@ -2092,6 +2092,9 @@ instead.
         >>> F = Functor(lambda x: x @ x, {f: f @ f})
         >>> assert (X @ F[f] >> f @ X @ X).unfold()\\
         ...     == X @ f @ X >> X @ X @ f >> f @ X @ X
+        >>> G = Functor(lambda x: x @ x, {f: (f @ f).foliation()})
+        >>> assert all(
+        ...     len(layer.boxes) == 1 for layer in (X @ G[f]).unfold().inside)
         >>> assert f.unfold() is f
         """
         dom, layers = self.encode()
@@ -2104,7 +2107,7 @@ instead.
         for layer in unfolded:
             for box, offset in layer:
                 cod = result.cod
-                result = result >> cod[:offset] @ box\
+                result = result >> cod[:offset] @ box.to_staircases()\
                     @ cod[offset + len(box.dom):]
         return result
 
