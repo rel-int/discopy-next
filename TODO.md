@@ -79,7 +79,7 @@
 - [x] monoidal.py:4073 Interchanging is a Diagram.Equation
 - [x] backend.py:161 the legend does not cover the caption
 - [x] drawing/__init__.py:74 side_by_side checks the number of symbols
-- [WIP] @T-38162d3d-2026-12-12 09:59 test/testable.py:350 canonical instances keep alpha and beta diagrams
+- [x] test/testable.py:350 canonical instances keep alpha and beta diagrams
 - [ ] backend.py:169 captions adapt to dark mode
 - [ ] ADR: only steps with an opposite caption change it reversed
 - [ ] changelog: the count of beta.Model's laws
