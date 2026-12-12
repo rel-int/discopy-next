@@ -12,4 +12,4 @@
 - [x] SomeNext and the E forms of the derived operators, as loops with step=SomeNext
 - [x] Laws: A Forever == Necessary and E Eventually == Possible over the closure
 - [x] Laws of a lasso that need a function declared failing, with a committed witness
-- [ ] Tests against every path walked by hand, changelog, checks, PR
+- [WIP] @T-aa2e1bc2-2026-12-12 17:58 Tests against every path walked by hand, changelog, checks, PR
