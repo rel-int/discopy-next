@@ -167,7 +167,7 @@ optimiser = [
 ]
 # Rewrite.to_manim, its pycairo and manimpango built against cairo and pango
 manim = [
-    "manim >= 0.19",
+    "manim == 0.22.1",
 ]
 
 [tool.setuptools_scm]

@@ -2,7 +2,7 @@ utils
 =====
 
 The tools around the core: the property tests that check the axioms of every
-category, their compilation to Lean, the scenes of manim as terms, and the
+category, their compilation to Lean, the scenes of manim baked into pure manim code, and the
 utilities shared by every module, i.e. serialisation, factories and
 configuration.
 

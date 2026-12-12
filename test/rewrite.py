@@ -195,15 +195,15 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
     assert image.open(path).n_frames == 15
 
 
-def test_to_script_is_its_control_data():
-    """ The script of a rewrite, with no manim: a laxator from the drawing
-    of the domain, then the frame of its layer, their run times in
-    proportion to how far each travels, on a canvas the size of the
-    largest frame, checked against its code in test/fixtures/manim. """
-    from fixtures.manim import assert_script
+def test_to_movie_is_its_control_data():
+    """ The movie of a rewrite: a laxator from the drawing of the domain,
+    then the frame of its layer, their run times in proportion to how far
+    each travels, every frame checked against test/fixtures/manim. """
+    pytest.importorskip("manim")
+    from fixtures.manim import assert_movie
     from discopy.monoidal import Box, Interchange, Ty
     X = Ty("X")
     e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
     m = Box("m", X @ X, X)
     rewrite = Interchange(e, s, left=True).whisker(left=m)
-    assert_script(rewrite, "laxator-then-interchange", run_time=2)
+    assert_movie(rewrite, "laxator-then-interchange", run_time=1)
