@@ -124,9 +124,8 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory,
-    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
-    SymmetricCategory)
+    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    RigidCategory, SpacialCategory, SymmetricCategory)
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -258,7 +257,8 @@ producer and one consumer.
     crossing = SymmetricCategory.crossing
     braiding = SymmetricCategory.braiding
     atomic_inverse_braid = SymmetricCategory.atomic_inverse_braid
-    box_twisting = BalancedCategory.box_twisting
+    twisting = BalancedCategory.twisting
+    double_twisting = BalancedCategory.double_twisting
 
     Box: ClassVar[type["balanced.Box"]]
     Functor: ClassVar[type["Functor"]]
@@ -881,6 +881,9 @@ for level in (
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
             setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+for name in ("curling_cap", "curling_cup"):
+    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+        messages.MAP_HAS_NO_ADJOINTS))
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id

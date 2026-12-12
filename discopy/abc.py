@@ -2511,7 +2511,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             >> cls.braid(y, x))
 
     @axiom
-    def box_twisting[A: Obj[C0], B: Obj[C0]](
+    def twisting[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Naturality of the twist. """
         return cls.Equation(
@@ -2523,16 +2523,42 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         unit = cls.ob()
         return cls.Equation(cls.twist(unit), cls.id(unit))
 
+    @classmethod
+    def twists(cls, dom: C0, n: int) -> C1:
+        """
+        The twist of ``dom`` composed with itself ``n`` times, its inverse
+        ``-n`` times when ``n`` is negative, the identity when it is ``0``.
+
+        Parameters:
+            dom : The object to twist.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twists(x, 2) == Diagram.twist(x) >> Diagram.twist(x)
+        >>> assert Diagram.twists(x, -1) == Diagram.twist(x).dagger()
+        >>> assert Diagram.twists(x, 0) == Diagram.id(x)
+        """
+        n, result = index(n), cls.id(dom)
+        twist = cls.twist(dom) if n > 0 else cls.atomic_inverse_twist(dom)
+        for _ in range(abs(n)):
+            result = result >> twist
+        return result
+
     @axiom
-    def twisting[X: Atom[C0]](
-            cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
+    def double_twisting[X: Atom[C0], N: Nat](
+            cls, x: Var[C0, X], n: Var[int, N]) -> Equation[Hom[C1, X, X]]:
         """
-        A twist and its inverse cancel in either order: the twist then its
-        inverse, the identity, and the inverse then the twist.
+        ``n`` twists and ``n`` inverse twists cancel in either order: the
+        twists then their inverses, the identity, and the inverses then the
+        twists.
         """
-        inverse = cls.atomic_inverse_twist(x)
+        n = index(n)
         return cls.Equation(
-            cls.twist(x) >> inverse, cls.id(x), inverse >> cls.twist(x))
+            cls.twists(x, n) >> cls.twists(x, -n), cls.id(x),
+            cls.twists(x, -n) >> cls.twists(x, n))
 
     @rule
     def atomic_twist[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
@@ -2579,6 +2605,21 @@ class SymmetricCategory[
         >>> from discopy.symmetric import Ty, Diagram
         >>> assert Diagram.twist(Ty("x")) == Diagram.id(Ty("x"))
         """
+        return cls.id(dom)
+
+    @classmethod
+    def twists(cls, dom: C0, n: int) -> C1:
+        """
+        Any number of twists of a symmetric category, the identity.
+
+        Parameters:
+            dom : The object to twist.
+            n : The number of twists.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twists(Ty("x"), -2) == Diagram.id(Ty("x"))
+        """
+        del n
         return cls.id(dom)
 
     @classmethod
@@ -3506,6 +3547,68 @@ class RibbonCategory[C0: Pregroup, C1: RibbonCategory](
     """
     yanking = BalancedTracedCategory.yanking
 
+    @classmethod
+    def twisted_cups(cls, left: C0, right: C0, n: int) -> C1:
+        """
+        The cups with ``n`` twists in the middle, the twists of ``left``
+        then the cups, see :meth:`twists`.
+
+        Parameters:
+            left : The object on the left.
+            right : The object on the right.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twisted_cups(x, x.r, 0) == Diagram.cups(x, x.r)
+        """
+        return cls.twists(left, n) @ right >> cls.cups(left, right)
+
+    @classmethod
+    def twisted_caps(cls, left: C0, right: C0, n: int) -> C1:
+        """
+        The caps with ``n`` twists in the middle, the caps then the twists
+        of ``right``, see :meth:`twists`.
+
+        Parameters:
+            left : The object on the left.
+            right : The object on the right.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twisted_caps(x.r, x, 0) == Diagram.caps(x.r, x)
+        """
+        return cls.caps(left, right) >> left @ cls.twists(right, n)
+
+    @axiom
+    def curling_cap[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[X], X]]]:
+        """
+        Reidemeister move 1 for caps: a cap closed by a braid is the cap with
+        a twist count of ``-1``, ``+1`` for the inverse braid.
+        """
+        return cls.Equation(
+            cls.caps(x, x.r) >> cls.braid(x, x.r),
+            cls.twisted_caps(x.r, x, -1))
+
+    @axiom
+    def curling_cup[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Tensor[X, R[X]], Unit[C0]]]:
+        """
+        Reidemeister move 1 for cups: a braid closed by a cup is the cup
+        with a twist count of ``-1``, ``+1`` for the inverse braid.
+        """
+        return cls.Equation(
+            cls.braid(x, x.r) >> cls.cups(x.r, x),
+            cls.twisted_cups(x, x.r, -1))
+
 
 class GoISituation[C0: ColouredMonoid, C1: GoISituation](
         LinearCategory[C0, C1], TracedCategory[C0, C1],
@@ -3674,22 +3777,6 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     @classmethod
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
-
-    @axiom
-    def curling_cap[X: Obj[C0]](
-            cls, x: Var[C0, X]
-    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[X], X]]]:
-        """ Reidemeister move 1 for caps. """
-        return cls.Equation(
-            cls.caps(x, x.r) >> cls.swap(x, x.r), cls.caps(x.r, x))
-
-    @axiom
-    def curling_cup[X: Obj[C0]](
-            cls, x: Var[C0, X]
-    ) -> Equation[Hom[C1, Tensor[X, R[X]], Unit[C0]]]:
-        """ Reidemeister move 1 for cups. """
-        return cls.Equation(
-            cls.swap(x, x.r) >> cls.cups(x.r, x), cls.cups(x, x.r))
 
 
 class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](

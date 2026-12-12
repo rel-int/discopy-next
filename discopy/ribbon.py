@@ -140,6 +140,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     Tangle: ClassVar[type["Tangle"]]
     Plumbing = classproperty(lambda cls: cls.Tangle)
     Layer = Layer
+    curling_cap = RibbonCategory.curling_cap.failing(messages.FREE_CURL)
+    curling_cup = RibbonCategory.curling_cup.failing(messages.FREE_CURL)
 
     def cup(self, x, y):
         """
