@@ -86,7 +86,7 @@ def test_wires_of_dual_rail_boxes_are_their_rails():
         Ty as T, DualRailBraid, DualRailTwist, DualRailCup, DualRailCap)
     y, ribbon = T("x"), T("x") @ T("x")
     braid = DualRailBraid(ribbon, ribbon).to_drawing()
-    assert len(wires(braid)) == 12 and features(braid)["bends"] == 1 / 3
+    assert len(wires(braid)) == 4 and features(braid)["bends"] == 1
     assert len(wires(DualRailTwist(ribbon).to_drawing())) == 6
     for box in (DualRailCup, DualRailCap):
         drawing = box(ribbon, y.r @ y.r).to_drawing()
