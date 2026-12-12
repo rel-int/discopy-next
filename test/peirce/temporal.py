@@ -3,7 +3,10 @@ from itertools import product
 import numpy as np
 from pytest import raises
 
-from discopy.peirce.temporal import Box, Model, Next, Ty, lasso
+from discopy import frobenius, monoidal, peirce
+from discopy.peirce.temporal import (
+    Box, Greatest, Least, Model, Next, Ty, lasso)
+from discopy.utils import AxiomError
 
 x = Ty("x")
 R = Box("R", x, x)
@@ -48,3 +51,70 @@ def test_laws_need_a_functional_successor():
     M = Model(ob={"T": 2}, ar={"p": [0, 1], "Next": [[0, 1], [0, 0]]})
     assert M(Next(~p)).array.tolist() == [False, True]
     assert M(~Next(p)).array.tolist() == [False, False]
+
+
+def until(p, q, nxt, weak):
+    """ p U q (or p W q) at each time point, by walking the lasso by hand. """
+    def at(t):
+        seen = set()
+        while t not in seen:
+            if q[t]:
+                return True
+            if not p[t]:
+                return False
+            seen.add(t)
+            t = nxt[t]
+        return weak
+    return [at(t) for t in range(len(p))]
+
+
+def test_loops_are_until_and_weak_until():
+    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    rng = np.random.default_rng(0)
+    for prefix, cycle in product((0, 1, 2, 3), (1, 2, 3)):
+        size, nxt = prefix + cycle, successor(prefix, cycle)
+        for _ in range(8):
+            vp, vq = rng.random((2, size)) < .6
+            M = Model(ob={"T": size}, ar={
+                "p": vp, "q": vq, "Next": lasso(prefix, cycle)})
+            for kind, weak in ((Least, False), (Greatest, True)):
+                loop, expected = kind(q | (p & Next(Z))), until(
+                    vp, vq, nxt, weak)
+                assert M(loop).array.reshape(-1).tolist() == expected
+                assert M(~loop).array.reshape(-1).tolist() == [
+                    not v for v in expected]
+
+
+def test_least_and_greatest_differ_when_q_never_comes():
+    # The witness: p holds forever and q never, so p U q fails everywhere
+    # and p W q holds everywhere.
+    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    M = Model(ob={"T": 3}, ar={
+        "p": [1, 1, 1], "q": [0, 0, 0], "Next": lasso(1, 2)})
+    body = q | (p & Next(Z))
+    assert M(Least(body)).array.tolist() == [False] * 3
+    assert M(Greatest(body)).array.tolist() == [True] * 3
+
+
+def test_nested_loops_bind_their_own_variable():
+    # νY. μZ. (p & Next(Y)) | Next(Z): p holds infinitely often.
+    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
+    inner = Least((p & Next(Y)) | Next(Z))
+    infinitely_often = Greatest(inner, variable="Y")
+    for values, expected in (([1, 0, 0], [0, 0, 0]), ([0, 0, 1], [1, 1, 1])):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(infinitely_often).array.astype(int).tolist() == expected
+    assert Least(Next(Z)) != Least(Next(Z), variable="Y")
+    assert Least(Least(Next(Z))).unfold() == Least(Next(Z))
+    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal}
+    assert eval(repr(infinitely_often), names) == infinitely_often
+
+
+def test_loops_are_guarded_and_positive():
+    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
+    for body in (Z, p | Z, ~~Z, ~Next(Z), Next(~Z) & p):
+        with raises(AxiomError):
+            Least(body)
+    for body in (Next(Z), ~~Next(Z), Next(~~Z), p,
+                 Least(Next(Z | Y), variable="Y")):
+        Greatest(body)
