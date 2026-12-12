@@ -56,6 +56,7 @@ def frame (full : Bool) : Frame sig where
   transitive r := full = true ∧ r = .belief
   euclidean r := full = true ∧ r = .belief
   bridge d b p := d = .desire ∧ b = .belief ∧ p = .possibility
+  trust _ _ _ := False
 
 /-! ## The inclusion -/
 
@@ -240,6 +241,7 @@ theorem model_satisfies (full : Bool) : model.Satisfies (frame full) where
   euclidean := by
     rintro r ⟨-, rfl⟩ w as v u h1 h2
     cases w <;> cases v <;> cases u <;> simp_all [model, reaches]
+  trust _ _ _ h := h.elim
   bridge := by
     rintro d b p ⟨rfl, rfl, rfl⟩ hb hp n m a w xs ys hx hy h
     rw [Kripke.eval_cast]

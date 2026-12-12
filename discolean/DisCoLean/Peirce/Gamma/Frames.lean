@@ -5,8 +5,11 @@ import DisCoLean.Peirce.Gamma.Canonical
 
 The laws D, 4 and 5 are canonical: where a frame says that a relation is
 serial, transitive or Euclidean, the relation of its canonical models is,
-`canonical_serial`, `canonical_transitive` and `canonical_euclidean`, so the
-canonical models of a frame with no bridge law obey it, `canonical_obeys`.
+`canonical_serial`, `canonical_transitive` and `canonical_euclidean`. So is
+the law of trust, `canonical_trust`: where the box of trust holds of the
+agents of a request, the request reaches every world that the obligation
+does. So the canonical models of a frame with no bridge law obey it,
+`canonical_obeys`.
 The law of a bridge is not: the canonical models satisfy it,
 `canonical_satisfies`, as they do every law the frame derives,
 `canonical_derives`, and need not obey its frame condition,
@@ -16,7 +19,9 @@ Seriality builds a world, by `exists_accessible`: by the law `consistency`,
 what is false is not necessary. Transitivity and Euclideanness build none:
 the laws `positive_introspection` and `negative_introspection` say that what
 is necessary, or possible, at a world is necessarily so, of the same agents,
-copied to the bubble inside, `Theory.mem_copyAgents`.
+copied to the bubble inside, `Theory.mem_copyAgents`. Trust builds none
+either: the law `trusted_request` says that what a trusted request makes
+necessary, the obligation does.
 -/
 
 namespace DisCoLean.Peirce.Gamma
@@ -155,6 +160,52 @@ theorem canonical_derives [Countable S.flat.Box] [Countable V] (s : Setoid V) {n
     exact .comp .white (.tensor .white h (.refl _)) (.refl _)
   exact (truth e s w x y).2 (w.1.mono ((truth d s w x y).1 hd) hg)
 
+/-- A trusted request is an obligation in the canonical models: where the
+box of trust holds of the agents of a request, the worlds that the obligation
+reaches, the request does, since the law `trusted_request` holds at every
+world, of every predicate. -/
+theorem canonical_trust [Countable S.flat.Box] [Countable V] (s : Setoid V) (t : S.Box)
+    (q o : S.Rel) (hF : F.trust t q o) (hd : S.dom t = S.agents q) (hc : S.cod t = 0)
+    (ho : S.agents o ≤ S.agents q) (w : (canonical F V s).W) (as : List (Quotient s))
+    (v : (canonical F V s).W) (_ : as.length = S.agents q)
+    (ht : (canonical F V s).I w t as [])
+    (hv : (canonical F V s).R o w (as.drop (S.agents q - S.agents o)) v) :
+    (canonical F V s).R q w as v := by
+  intro a ha n x p hp
+  subst ha
+  have hq : S.agents q = (S.agents q - S.agents o) + S.agents o := by omega
+  have hxs : classes s (Fin.append a x) = classes s a ++ classes s x := by
+    rw [classes_append, Beta.append_comp_castAdd, Beta.append_comp_natAdd]
+  have hla : (classes s a).length = S.agents q := classes_length s a
+  have hl : (classes s (Fin.append a x)).length = S.agents q + n := classes_length s _
+  have he : classes s (Fin.elim0 : Fin 0 → V) = [] := by simp [classes]
+  have htake : (classes s (Fin.append a x)).take (S.agents q) = classes s a := by
+    rw [hxs, List.take_left' hla]
+  have hdt : ((classes s (Fin.append a x)).drop (S.agents q - S.agents o)).take (S.agents o)
+      = (classes s a).drop (S.agents q - S.agents o) := by
+    rw [hxs, ← drop_take_add, ← hq, List.take_left' hla]
+  have hdd : ((classes s (Fin.append a x)).drop (S.agents q - S.agents o)).drop (S.agents o)
+      = classes s x := by
+    rw [List.drop_drop, ← hq, hxs, List.drop_left' hla]
+  have hnec : (canonical F V s).eval (.necessary q (.unflat p)) w
+      (classes s (Fin.append a x)) [] :=
+    Eq.mp (congrArg ((canonical F V s).eval (.necessary q (.unflat p)) w
+        (classes s (Fin.append a x))) he)
+      ((truth (Diagram.necessary q (Diagram.unflat p)) s w (Fin.append a x) Fin.elim0).2
+        ((w.1.holds_pred _ _).2 (by simpa [← unflat_nec] using hp)))
+  have hlaw := canonical_derives s
+    (.inequation (.trusted_request t q o hF _ hd hc hq (Diagram.unflat p))) w
+    (classes s (Fin.append a x)) [] hl rfl
+    ((Kripke.eval_trusted t q _ hd hc _ _ w _ [] hl).2
+      ⟨Eq.mpr (congrArg (fun l => (canonical F V s).I w t l []) htake) ht, hnec⟩)
+  have h2 := (Kripke.eval_obliged o _ (Diagram.unflat p) _ w _ [] (hl.trans (by omega))).1 hlaw
+  have h3 := h2 v (Eq.mpr (congrArg (fun l => (canonical F V s).R o w l v) hdt) hv)
+  have h4 : (canonical F V s).eval (.unflat p) v (classes s x) (classes s Fin.elim0) :=
+    Eq.mp (congrArg₂ ((canonical F V s).eval (.unflat p) v) hdd he.symm) h3
+  have h5 := (truth (Diagram.unflat p) s v x Fin.elim0).1 h4
+  rw [Diagram.flat_unflat] at h5
+  exact (v.1.holds_pred p x).1 h5
+
 /-- The canonical models of a frame satisfy it: its relations are serial,
 transitive and Euclidean as the frame says, and the law of each bridge holds
 at every world, since the frame derives it. -/
@@ -165,11 +216,12 @@ theorem canonical_satisfies [Countable S.flat.Box] [Countable V] (s : Setoid V) 
   euclidean := canonical_euclidean s
   bridge d b p hF hb hp _ _ a w xs ys hx hy :=
     canonical_derives s (.inequation (.desire_belief_possibility d b p hF hb hp a)) w xs ys hx hy
+  trust := canonical_trust s
 
 /-- The canonical models of a frame with no bridge law obey it. -/
 theorem canonical_obeys [Countable S.flat.Box] [Countable V]
     (hb : ∀ d b p, ¬ F.bridge d b p) (s : Setoid V) : (canonical F V s).Obeys F :=
   ⟨canonical_serial s, canonical_transitive s, canonical_euclidean s,
-    fun d b p h => (hb d b p h).elim⟩
+    fun d b p h => (hb d b p h).elim, canonical_trust s⟩
 
 end DisCoLean.Peirce.Gamma

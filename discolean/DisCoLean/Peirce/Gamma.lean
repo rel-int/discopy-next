@@ -14,3 +14,5 @@ import DisCoLean.Peirce.Gamma.Frames
 import DisCoLean.Peirce.Gamma.Countable
 import DisCoLean.Peirce.Gamma.Restriction
 import DisCoLean.Peirce.Gamma.Completeness
+import DisCoLean.Peirce.Gamma.Tell
+import DisCoLean.Peirce.Gamma.Agents

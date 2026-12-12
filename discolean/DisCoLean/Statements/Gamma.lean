@@ -13,10 +13,20 @@ and the Barcan formula and its converse are derived, `statement_barcan`.
 The laws of K are complete, `statement_completeness`: they derive every
 inclusion that holds at every world of every Kripke model, by the canonical
 model, `canonical_def`, and its truth lemma, `statement_truth`. So are the
-laws of a frame with no bridge law, `statement_frame_completeness`, for the
-Kripke models that obey it. The law of a bridge is complete for the Kripke
-models in which it holds, `statement_bridge_completeness`, and not for those
-that obey its frame condition, `statement_bridge_incomplete`.
+laws of a frame with no bridge law and no trust, `statement_frame_completeness`,
+for the Kripke models that obey it, and, for countably many boxes and
+relations, those of a frame with trust, `statement_trust_completeness`. The
+law of a bridge is complete for the Kripke models in which it holds,
+`statement_bridge_completeness`, and not for those that obey its frame
+condition, `statement_bridge_incomplete`.
+
+A telling as the guards answer is a diagram of the calculus, `tell_def`, and
+its three laws are derived, `law_tell_truth`, `law_tell_lie` and
+`law_tell_negation`. The theory of agents of `gamma.Model` and
+`gamma.EventModel` is one frame, `agents_def`: its laws of obligation and
+trust are complete for their frame condition,
+`statement_deontic_completeness`, and all of them for the Kripke models in
+which the law of the bridge holds, `statement_agents_completeness`.
 
 The standard translation sends a diagram to one of beta on one more wire, the
 world, and it is exact: a diagram entails another in every Kripke model
@@ -68,18 +78,23 @@ theorem modalities_def {n m} (r : S.Rel) (d : Diagram S n m) :
     Diagram.necessary r d = .bubble .white r d
     ∧ Diagram.possible r d = .bubble .black r d.neg := ⟨rfl, rfl⟩
 
-/-- A frame says which relations are serial, transitive and Euclidean, and
-which three hold the law of desire, belief and possibility; a Kripke model
-obeys it when its relations are, for every tuple of agents. -/
+/-- A frame says which relations are serial, transitive and Euclidean, which
+three hold the law of desire, belief and possibility, and which box, request
+and obligation the law of trust; a Kripke model obeys it when its relations
+are, for every tuple of agents, and a trusted request reaches every world
+that the obligation of its last agents does. -/
 theorem obeys_def (K : Kripke S) (F : Frame S) :
     K.Obeys F ↔
       (∀ r, F.serial r → ∀ w as, as.length = S.agents r → ∃ v, K.R r w as v)
       ∧ (∀ r, F.transitive r → ∀ w as v u, K.R r w as v → K.R r v as u → K.R r w as u)
       ∧ (∀ r, F.euclidean r → ∀ w as v u, K.R r w as v → K.R r w as u → K.R r v as u)
       ∧ (∀ d b p, F.bridge d b p → ∀ w as v, K.R b w as v →
-          ∃ u, K.R d w as u ∧ K.R p v [] u) :=
-  ⟨fun h => ⟨h.serial, h.transitive, h.euclidean, h.bridge⟩,
-    fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩⟩
+          ∃ u, K.R d w as u ∧ K.R p v [] u)
+      ∧ (∀ t q o, F.trust t q o → S.dom t = S.agents q → S.cod t = 0 →
+          S.agents o ≤ S.agents q → ∀ w as v, as.length = S.agents q → K.I w t as [] →
+            K.R o w (as.drop (S.agents q - S.agents o)) v → K.R q w as v) :=
+  ⟨fun h => ⟨h.serial, h.transitive, h.euclidean, h.bridge, h.trust⟩,
+    fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩⟩
 
 /-- Semantic inclusion in a frame: at every world of every Kripke model that
 obeys it, the worlds and the individuals possibly empty. -/
@@ -174,6 +189,20 @@ theorem law_desire_belief_possibility (F : Frame S) {n m} (d b p : S.Rel)
     Diagram.necessary d a
       ≲[F] (Diagram.necessary b (.possible p a)).cast (by omega) rfl :=
   .inequation (.desire_belief_possibility d b p h hb hp a)
+
+/-- `trusted_request`: a trusted request is an obligation. Where the box `t`
+of trust holds of the agents of the request `q`, what is requested is an
+obligation, by `o`, of the last of them. -/
+theorem law_trusted_request (F : Frame S) {n m} (t : S.Box) (q o : S.Rel) (h : F.trust t q o)
+    (j : ℕ) (hd : S.dom t = S.agents q) (hc : S.cod t = 0) (hq : S.agents q = j + S.agents o)
+    (a : Diagram S n m) :
+    Diagram.comp .white (.copyAgents (S.agents q) n)
+        ((Diagram.tensor .white (.gen .white (.box t)) (.necessary q a)).cast
+          (by omega) (by omega))
+      ≲[F] (Diagram.comp .white
+          (.unflat (Beta.Diagram.snd (S := S.flat) j (S.agents o + n)))
+          (.necessary o a)).cast (by omega) rfl :=
+  .inequation (.trusted_request t q o h j hd hc hq a)
 
 /-- Derivations are a precongruence for both compositions and both tensors,
 and a cut turns them upside down. -/
@@ -326,25 +355,36 @@ at every world of every Kripke model with a constant domain. -/
 theorem statement_soundness_completeness {n m} (d e : Diagram S n m) :
     (d ≲[Frame.K] e) ↔ d ⊨ e := derives_iff_entails d e
 
-/-- The canonical models of a frame with no bridge law obey it: the laws D, 4
-and 5 are canonical. -/
+/-- The canonical models of a frame with no bridge law obey it: the laws D,
+4 and 5 and the law of trust are canonical. -/
 theorem statement_canonical [Countable S.flat.Box] {F : Frame S} {V : Type} [Countable V]
     (hb : ∀ d b p, ¬ F.bridge d b p) (s : Setoid V) : (canonical F V s).Obeys F :=
   canonical_obeys hb s
 
-/-- **Soundness and completeness of a frame** with no bridge law, for any
-signature: its laws, each relation with any of D, 4 and 5, e.g. KD45 for
-belief and KD for desire, derive exactly what holds at every world of every
-Kripke model with a constant domain whose relations are serial, transitive
-and Euclidean as the frame says. -/
-theorem statement_frame_completeness {F : Frame S} (hb : ∀ d b p, ¬ F.bridge d b p) {n m}
-    (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e := derives_iff_valid hb d e
+/-- **Soundness and completeness of a frame** with no bridge law and no
+trust, for any signature: its laws, each relation with any of D, 4 and 5,
+e.g. KD45 for belief and KD for desire, derive exactly what holds at every
+world of every Kripke model with a constant domain whose relations are
+serial, transitive and Euclidean as the frame says. -/
+theorem statement_frame_completeness {F : Frame S} (hb : ∀ d b p, ¬ F.bridge d b p)
+    (ht : ∀ t q o, ¬ F.trust t q o) {n m} (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e :=
+  derives_iff_valid hb ht d e
+
+/-- **Soundness and completeness of a frame with trust** and no bridge law,
+for countably many boxes and relations: its laws derive exactly what holds
+at every world of every Kripke model with a constant domain that obeys the
+frame, where a trusted request reaches every world that the obligation
+does. -/
+theorem statement_trust_completeness [Countable S.Box] [Countable S.Rel] {F : Frame S}
+    (hb : ∀ d b p, ¬ F.bridge d b p) {n m} (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e :=
+  derives_iff_valid_of_countable hb d e
 
 /-! ## The bridge law -/
 
 /-- A Kripke model satisfies a frame when its relations are serial,
-transitive and Euclidean as the frame says and every instance of the law
-`desire_belief_possibility` of each of its bridges holds at every world. -/
+transitive and Euclidean as the frame says, every instance of the law
+`desire_belief_possibility` of each of its bridges holds at every world, and
+a trusted request reaches every world that the obligation does. -/
 theorem satisfies_def (K : Kripke S) (F : Frame S) :
     K.Satisfies F ↔
       (∀ r, F.serial r → ∀ w as, as.length = S.agents r → ∃ v, K.R r w as v)
@@ -354,18 +394,21 @@ theorem satisfies_def (K : Kripke S) (F : Frame S) :
           {n m} (a : Diagram S n m) (w : K.W) (xs ys : List K.D),
           xs.length = S.agents d + n → ys.length = m → K.eval (.necessary d a) w xs ys →
             K.eval ((Diagram.necessary b (.possible p a)).cast (by omega) rfl :
-              Diagram S (S.agents d + n) m) w xs ys) :=
-  ⟨fun h => ⟨h.serial, h.transitive, h.euclidean, h.bridge⟩,
-    fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩⟩
+              Diagram S (S.agents d + n) m) w xs ys)
+      ∧ (∀ t q o, F.trust t q o → S.dom t = S.agents q → S.cod t = 0 →
+          S.agents o ≤ S.agents q → ∀ w as v, as.length = S.agents q → K.I w t as [] →
+            K.R o w (as.drop (S.agents q - S.agents o)) v → K.R q w as v) :=
+  ⟨fun h => ⟨h.serial, h.transitive, h.euclidean, h.bridge, h.trust⟩,
+    fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩⟩
 
 /-- A Kripke model that obeys a frame satisfies it. -/
 theorem statement_obeys_satisfies {K : Kripke S} {F : Frame S} (h : K.Obeys F) :
     K.Satisfies F := h.satisfies
 
-/-- **Soundness and completeness of a frame with its bridges**, for countably
-many boxes and relations: its laws derive exactly what holds at every world
-of every Kripke model with a constant domain that satisfies the frame, in
-which the law of each bridge holds. -/
+/-- **Soundness and completeness of a frame with its bridges** and its
+trusts, for countably many boxes and relations: its laws derive exactly what
+holds at every world of every Kripke model with a constant domain that
+satisfies the frame, in which the law of each bridge holds. -/
 theorem statement_bridge_completeness [Countable S.Box] [Countable S.Rel] (F : Frame S) {n m}
     (d e : Diagram S n m) :
     (d ≲[F] e) ↔ ∀ (K : Kripke S), K.Satisfies F → ∀ (w : K.W) (xs ys : List K.D),
@@ -376,16 +419,17 @@ theorem statement_bridge_completeness [Countable S.Box] [Countable S.Rel] (F : F
 of no agent, with the bridge alone or, when `full`, with belief KD45 and
 desire KD; the premise is `∀z (□_d Q z ∨ □_b □_p A z)` and the conclusion
 `□_b ◇_p ∀z (Q z ∨ A z)`. -/
-theorem bridge_def (full : Bool) (r d b p : Bridge.Mod) :
+theorem bridge_def (full : Bool) (r d b p : Bridge.Mod) (t : Bool) :
     ((Bridge.frame full).serial r ↔ full = true ∧ (r = .belief ∨ r = .desire))
     ∧ ((Bridge.frame full).transitive r ↔ full = true ∧ r = .belief)
     ∧ ((Bridge.frame full).euclidean r ↔ full = true ∧ r = .belief)
     ∧ ((Bridge.frame full).bridge d b p ↔ d = .desire ∧ b = .belief ∧ p = .possibility)
+    ∧ ¬ (Bridge.frame full).trust t d b
     ∧ Bridge.premise = Bridge.all (Bridge.or (Bridge.box .desire (Bridge.pred true))
         (Bridge.box .belief (Bridge.box .possibility (Bridge.pred false))))
     ∧ Bridge.conclusion = Bridge.box .belief (Bridge.dia .possibility
         (Bridge.all (Bridge.or (Bridge.pred true) (Bridge.pred false)))) :=
-  ⟨Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, rfl, rfl⟩
+  ⟨Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, id, rfl, rfl⟩
 
 /-- **The bridge law is incomplete for its frame condition**, alone or with
 belief KD45 and desire KD: the conclusion holds wherever the premise does in
@@ -394,5 +438,166 @@ of the frame do not derive it. -/
 theorem statement_bridge_incomplete (full : Bool) :
     (Bridge.premise ⊨[Bridge.frame full] Bridge.conclusion)
       ∧ ¬ (Bridge.premise ≲[Bridge.frame full] Bridge.conclusion) := bridge_incomplete full
+
+/-! ## Telling -/
+
+/-- A telling, `gamma.Tell`, from a speaker, a hearer and the inputs of a
+diagram: the speaker is truthful, by the box `T`, and the diagram holds, or
+the speaker lies and it does not, the hearer discarded. -/
+theorem tell_def (T : S.Box) (hd : S.dom T = 1) (hc : S.cod T = 0) {n m} (a : Diagram S n m) :
+    Diagram.tell T hd hc a
+        = (Diagram.conj (Diagram.conj (.veracity T hd hc n m) (.content a)).neg
+            (Diagram.conj (Diagram.veracity T hd hc n m).neg (Diagram.content a).neg).neg).neg
+    ∧ Diagram.veracity T hd hc n m
+        = (Diagram.tensor .white (.tensor .white (.gen .white (.box T)) (.gen .white .discard))
+            (.full n m)).cast (by omega) (by omega)
+    ∧ Diagram.content a = (Diagram.tensor .white (.top 2) a).cast rfl (Nat.zero_add m) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- A telling holds at a world exactly when the speaker is truthful there if
+and only if what it tells holds. -/
+theorem statement_tell (K : Kripke S) (T : S.Box) (hd : S.dom T = 1) (hc : S.cod T = 0) {n m}
+    (a : Diagram S n m) (w : K.W) (xs ys : List K.D) (hx : xs.length = 2 + n)
+    (hy : ys.length = m) :
+    K.eval (.tell T hd hc a) w xs ys ↔ (K.I w T (xs.take 1) [] ↔ K.eval a w (xs.drop 2) ys) :=
+  Kripke.eval_tell T hd hc a w xs ys hx hy
+
+/-- `tell_truth`: a truthful speaker's telling is what it tells, in every
+frame. -/
+theorem law_tell_truth (F : Frame S) (T : S.Box) (hd : S.dom T = 1) (hc : S.cod T = 0) {n m}
+    (a : Diagram S n m) :
+    (Diagram.conj (.veracity T hd hc n m) (.tell T hd hc a)
+        ≲[F] Diagram.conj (.veracity T hd hc n m) (.content a))
+      ∧ (Diagram.conj (.veracity T hd hc n m) (.content a)
+        ≲[F] Diagram.conj (.veracity T hd hc n m) (.tell T hd hc a)) :=
+  tell_truth F T hd hc a
+
+/-- `tell_lie`: a liar's telling is the complement of what it tells. -/
+theorem law_tell_lie (F : Frame S) (T : S.Box) (hd : S.dom T = 1) (hc : S.cod T = 0) {n m}
+    (a : Diagram S n m) :
+    (Diagram.conj (Diagram.veracity T hd hc n m).neg (.tell T hd hc a)
+        ≲[F] Diagram.conj (Diagram.veracity T hd hc n m).neg (Diagram.content a).neg)
+      ∧ (Diagram.conj (Diagram.veracity T hd hc n m).neg (Diagram.content a).neg
+        ≲[F] Diagram.conj (Diagram.veracity T hd hc n m).neg (.tell T hd hc a)) :=
+  tell_lie F T hd hc a
+
+/-- `tell_negation`: telling commutes with the cut. -/
+theorem law_tell_negation (F : Frame S) (T : S.Box) (hd : S.dom T = 1) (hc : S.cod T = 0)
+    {n m} (a : Diagram S n m) :
+    (Diagram.tell T hd hc a.neg ≲[F] (Diagram.tell T hd hc a).neg)
+      ∧ ((Diagram.tell T hd hc a).neg ≲[F] Diagram.tell T hd hc a.neg) :=
+  tell_negation F T hd hc a
+
+/-! ## The theory of agents -/
+
+section Agents
+
+open Agents (Mod Pred)
+
+variable {B : Type} {dom cod : B → ℕ}
+
+/-- The signature of `gamma.Model`: belief, desire and obligation of one
+agent, necessity of none, requests and tellings of two, the box `T` of one
+agent and the box `Trusted` of two. Its frame, or that of `gamma.EventModel`
+when tellings are `events`: belief KD45, desire and obligation KD, the
+bridge of desire, belief and necessity, and the trust of requests, and of
+tellings when they are events; the frame of obligation and trust keeps the
+last two. -/
+theorem agents_def (events : Bool) (r d b p q o : Mod) (t : Pred B) :
+    ((Agents.sig dom cod).agents r
+        = match r with | .necessary => 0 | .request => 2 | .tell => 2 | _ => 1)
+    ∧ (Agents.sig dom cod).dom .truthful = 1 ∧ (Agents.sig dom cod).dom .trusted = 2
+    ∧ (Agents.sig dom cod).cod .truthful = 0 ∧ (Agents.sig dom cod).cod .trusted = 0
+    ∧ ((Agents.frame (dom := dom) (cod := cod) events).serial r
+        ↔ r = .believe ∨ r = .desire ∨ r = .should)
+    ∧ ((Agents.frame (dom := dom) (cod := cod) events).transitive r ↔ r = .believe)
+    ∧ ((Agents.frame (dom := dom) (cod := cod) events).euclidean r ↔ r = .believe)
+    ∧ ((Agents.frame (dom := dom) (cod := cod) events).bridge d b p
+        ↔ d = .desire ∧ b = .believe ∧ p = .necessary)
+    ∧ ((Agents.frame (dom := dom) (cod := cod) events).trust t q o
+        ↔ t = .trusted ∧ o = .should ∧ (q = .request ∨ (events = true ∧ q = .tell)))
+    ∧ ((Agents.deontic (dom := dom) (cod := cod) events).serial r ↔ r = .should)
+    ∧ ¬ (Agents.deontic (dom := dom) (cod := cod) events).transitive r
+    ∧ ¬ (Agents.deontic (dom := dom) (cod := cod) events).euclidean r
+    ∧ ¬ (Agents.deontic (dom := dom) (cod := cod) events).bridge d b p
+    ∧ ((Agents.deontic (dom := dom) (cod := cod) events).trust t q o
+        ↔ t = .trusted ∧ o = .should ∧ (q = .request ∨ (events = true ∧ q = .tell))) :=
+  ⟨by cases r <;> rfl, rfl, rfl, rfl, rfl, Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl,
+    id, id, id, Iff.rfl⟩
+
+/-- `permission_duality`: permission is the cut of the obligation of the
+cut, an identity of diagrams. -/
+theorem permission_duality {n m} (d : Diagram (Agents.sig dom cod) n m) :
+    (Diagram.necessary Mod.should d.neg).neg = .possible Mod.should d := rfl
+
+/-- `obligation_consistency`, the law D: no two obligations conflict. -/
+theorem law_obligation_consistency (events : Bool) {n m} (d : Diagram (Agents.sig dom cod) n m) :
+    Diagram.necessary Mod.should d ≲[Agents.deontic events] .possible Mod.should d :=
+  .inequation (.consistency _ rfl d)
+
+/-- `trusted_request`: a trusted request is an obligation, `Trusted(r, s) &
+Request(r, s, a) ⊸ Should(s, a)`, the two agents copied and the requester
+discarded. -/
+theorem law_agents_trusted_request (events : Bool) {n m}
+    (a : Diagram (Agents.sig dom cod) n m) :
+    Diagram.comp .white (.copyAgents 2 n)
+        ((Diagram.tensor .white (.gen .white (.box Pred.trusted))
+          (.necessary Mod.request a)).cast rfl (Nat.zero_add m))
+      ≲[Agents.deontic events] (Diagram.comp .white
+          (.unflat (Beta.Diagram.snd (S := (Agents.sig dom cod).flat) 1 (1 + n)))
+          (Diagram.necessary (S := Agents.sig dom cod) Mod.should a)).cast
+        (by omega) rfl :=
+  law_trusted_request (Agents.deontic events) Pred.trusted Mod.request Mod.should
+    ⟨rfl, rfl, .inl rfl⟩ 1 rfl rfl rfl a
+
+/-- `trusted_telling`, where a telling is an event, the bubble of the
+relation `tell`: a trusted telling is an obligation, `Trusted(r, s) &
+Tell(r, s, a) ⊸ Should(s, a)`. -/
+theorem law_agents_trusted_telling {n m} (a : Diagram (Agents.sig dom cod) n m) :
+    Diagram.comp .white (.copyAgents 2 n)
+        ((Diagram.tensor .white (.gen .white (.box Pred.trusted))
+          (.necessary Mod.tell a)).cast rfl (Nat.zero_add m))
+      ≲[Agents.deontic true] (Diagram.comp .white
+          (.unflat (Beta.Diagram.snd (S := (Agents.sig dom cod).flat) 1 (1 + n)))
+          (Diagram.necessary (S := Agents.sig dom cod) Mod.should a)).cast
+        (by omega) rfl :=
+  law_trusted_request (Agents.deontic true) Pred.trusted Mod.tell Mod.should
+    ⟨rfl, rfl, .inr ⟨rfl, rfl⟩⟩ 1 rfl rfl rfl a
+
+/-- The frame condition of obligation and trust: obligation is serial and,
+where an agent `s` trusts an agent `r`, the worlds that the obligation of
+`s` reaches are among those that the request of `r` to `s` does, and the
+telling of `r` to `s` when tellings are events. -/
+theorem deontic_def (events : Bool) (K : Kripke (Agents.sig dom cod)) :
+    K.Obeys (Agents.deontic events) ↔
+      (∀ w s, ∃ v, K.R .should w [s] v)
+      ∧ (∀ w r s v, K.I w .trusted [r, s] [] → K.R .should w [s] v → K.R .request w [r, s] v)
+      ∧ (events = true → ∀ w r s v, K.I w .trusted [r, s] [] → K.R .should w [s] v →
+          K.R .tell w [r, s] v) :=
+  Agents.obeys_deontic events K
+
+/-- **Soundness and completeness of obligation and trust**, for countably
+many boxes: the laws of obligation, KD, of trusted requests,
+`trusted_request`, and of trusted tellings when tellings are events,
+`trusted_telling`, derive exactly what holds at every world of every Kripke
+model with a constant domain that obeys their frame. -/
+theorem statement_deontic_completeness [Countable B] (events : Bool) {n m}
+    (d e : Diagram (Agents.sig dom cod) n m) :
+    (d ≲[Agents.deontic events] e) ↔ d ⊨[Agents.deontic events] e :=
+  Agents.deontic_complete events d e
+
+/-- **Soundness and completeness of the theory of agents**, for countably
+many boxes: the laws of `gamma.Model`, or of `gamma.EventModel`, derive
+exactly what holds at every world of every Kripke model with a constant
+domain that satisfies their frame, in which the law
+`desire_belief_possibility` holds. -/
+theorem statement_agents_completeness [Countable B] (events : Bool) {n m}
+    (d e : Diagram (Agents.sig dom cod) n m) :
+    (d ≲[Agents.frame events] e) ↔ ∀ (K : Kripke (Agents.sig dom cod)),
+      K.Satisfies (Agents.frame events) → ∀ (w : K.W) (xs ys : List K.D), xs.length = n →
+        ys.length = m → K.eval d w xs ys → K.eval e w xs ys :=
+  Agents.agents_complete events d e
+
+end Agents
 
 end DisCoLean.Statements.Gamma
