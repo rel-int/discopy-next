@@ -62,13 +62,13 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_images_path and html_extra_path.
-# The marimo notebooks under ``notebooks/`` and ``notebooks/photonic/`` are
+# The marimo notebooks under ``notebooks/`` and its subdirectories are
 # plain-text ``.md`` files; ``export_notebooks.py`` exports them to the
 # ``.ipynb`` pages next to them, keeping a copy in ``_static/notebooks/``,
 # so neither must be parsed as a Sphinx source page.
 exclude_patterns = [
     "_build", "Thumbs.db", ".DS_Store", "notebooks/*.md",
-    "notebooks/photonic/*.md", "_static/notebooks"]
+    "notebooks/**/*.md", "_static/notebooks"]
 
 
 # -- Options for HTML output -------------------------------------------------
