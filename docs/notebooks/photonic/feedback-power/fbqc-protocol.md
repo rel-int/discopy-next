@@ -142,7 +142,10 @@ decoder's correction into the frame, and a Z spider copies the frame out to
 graph, stays a box on bits.
 
 ```python {.marimo}
-NOT, XOR, COPY = classical.X(1, 1, .5), classical.X(2, 1), classical.Z(1, 2)
+NOT, COPY = classical.X(1, 1, .5), classical.Z(1, 2)
+SQRT2 = classical.Scalar(2 ** .5)
+XOR = classical.X(2, 1) @ classical.ClassicalBox(  # normalised: XOR on bits
+    "√2", SQRT2.density_matrix, SQRT2.dom, SQRT2.cod)
 
 
 @Diagram.from_callable(dom=bit ** 6 @ bit ** 3, cod=bit ** 5 @ bit ** 3)
@@ -172,9 +175,9 @@ def bits_of(state):
 
 
 assert (bits_of(classical.Bit(0) >> NOT) == [0, 1]).all()
-assert np.allclose(
-    bits_of(classical.Bit(1) @ classical.Bit(1) >> XOR) * 2 ** .5, [1, 0],
-    atol=1e-5)
+for _a, _b in itertools.product((0, 1), repeat=2):
+    _out = bits_of(classical.Bit(_a) @ classical.Bit(_b) >> XOR)
+    assert np.allclose(_out, np.eye(2)[_a ^ _b], atol=1e-5)
 assert (bits_of(classical.Bit(1) >> COPY) == [[0, 0], [0, 1]]).all()
 opened.draw(figsize=(16, 12), wire_labels=False)
 ```
@@ -326,7 +329,8 @@ distinguishable, four diagrams with `inflate`:
 ```python {.marimo}
 def private_law(private):
     """The fusion's law when the photons flagged in `private` are each in
-    an internal mode of their own."""
+    an internal mode of their own. Each parity is read on its own, so a
+    trial that flips both ZZ and XX counts as a flip of each."""
     k = 1 + sum(private)
     basis, j, states = np.eye(k), 1, []
     for flag in private:
@@ -343,9 +347,12 @@ def private_law(private):
                 continue
             zk, zz, xk, xx = BF.outcome(
                 [sum(counts[m * k:(m + 1) * k]) for m in range(8)])
-            law["nonid" if not zk else "zz_flip" if zz != z else "xx_er"
-                if not xk else "xx_flip" if xx != x else "xx_ok"
-                ] += abs(a) ** 2 / 4
+            weight = abs(a) ** 2 / 4
+            law["nonid"] += weight * (not zk)
+            law["zz_flip"] += weight * (zk and zz != z)
+            law["xx_er"] += weight * (zk and not xk)
+            law["xx_flip"] += weight * (zk and xk and xx != x)
+            law["xx_ok"] += weight * (zk and xk and xx == x)
     return law
 
 
@@ -356,9 +363,13 @@ for _i in range(4):
         slopes[_key] += _value
 slopes["xx_er"] -= 4 * .25
 slopes["xx_ok"] -= 4 * .75
-letter = {"nonid": 10 / 8, "xx_flip": 40 / 32, "zz_flip": 0}
-assert np.allclose([slopes[k] for k in letter], [9 / 8, 3 / 4, 5 / 8])
-mo.md("\n".join(["| outcome probability | $d/d(1-p)$ at $p = 1$, diagram | letter |",
+slopes["eps_xx"] = slopes["xx_flip"] / .75  # flip rate given XX is read
+slopes["eps_zz"] = slopes["zz_flip"]
+letter = {"nonid": 10 / 8, "xx_flip": 40 / 32, "zz_flip": 0,
+          "eps_xx": 40 / 24, "eps_zz": 0}
+assert np.allclose([slopes[k] for k in letter],
+                   [9 / 8, 17 / 16, 5 / 8, 17 / 12, 5 / 8])
+mo.md("\n".join(["| quantity | $d/d(1-p)$ at $p = 1$, diagram | letter |",
                  "|---|---|---|"] + [
     f"| {k} | {slopes[k]:.4f} | {v:.4f} |" for k, v in letter.items()]))
 ```
@@ -367,10 +378,11 @@ Here the diagram and the letter disagree. To first order in $1 - p$:
 
 - the diagram flags heralded non-ideal patterns at rate $9/8$, the letter at
   $10/8$;
-- the diagram flips $XX$ at rate $3/4$, the letter at $40/32$; these are
-  probabilities over all outcomes, and dividing by the $XX$ success $3/4$ gives
-  the flip rate the decoder uses, $\varepsilon_{XX} \approx 1 - p$ for the
-  diagram and $\varepsilon_{XX} \approx \tfrac53 (1 - p)$ for the letter;
+- the diagram flips $XX$ with probability $17/16$, the letter $40/32$, over
+  all outcomes, trials that also flip $ZZ$ included; dividing by the $XX$
+  success $3/4$ gives the flip rate the decoder uses,
+  $\varepsilon_{XX} \approx \tfrac{17}{12} (1 - p)$ for the diagram and
+  $\varepsilon_{XX} \approx \tfrac53 (1 - p)$ for the letter;
 - the diagram also flips $ZZ$, at rate $5/8$, from a distinguishable ancilla
   photon, and the letter has $\varepsilon_{ZZ} = 0$.
 

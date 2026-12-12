@@ -429,6 +429,9 @@ def diagram_rates(p):
 
 
 assert all(np.isclose(diagram_rates(1.)[k], v) for k, v in letter_rates(1.).items())
+_x = 1e-6
+assert np.isclose(diagram_rates(1 - _x)["flip_a"] / _x, 17 / 12, rtol=1e-4)
+assert np.isclose(diagram_rates(1 - _x)["flip_b"] / _x, 5 / 8, rtol=1e-4)
 _rows = []
 for _p in (1 - 1e-3, 1 - 1e-2):
     _l, _d = letter_rates(_p), diagram_rates(_p)
@@ -436,8 +439,9 @@ for _p in (1 - 1e-3, 1 - 1e-2):
 mo.md("\n".join(["| $1 - p$ | rate | letter | diagram |", "|---|---|---|---|"] + _rows))
 ```
 
-To first order in $1 - p$ the diagram flips $XX$ at $\varepsilon_{XX} \approx 1 - p$,
-not $\tfrac53 (1 - p)$, but it also flips $ZZ$, at $\tfrac58 (1 - p)$, when an
+To first order in $1 - p$ the diagram flips $XX$ at
+$\varepsilon_{XX} \approx \tfrac{17}{12} (1 - p)$, not $\tfrac53 (1 - p)$, counting
+the trials that flip $ZZ$ too, but it also flips $ZZ$, at $\tfrac58 (1 - p)$, when an
 ancilla photon is distinguishable, which the letter's closed forms rule out.
 
 ### The renewal witness
