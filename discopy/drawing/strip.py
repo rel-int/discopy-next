@@ -101,6 +101,13 @@ class Path:
             as a kind, ``"dom"`` or ``"cod"``, and the index of the ribbon.
         crossings : The pairs of indices of the points that start and end
             each pass through a braid, with the position of the braid.
+
+    Example
+    -------
+    >>> path = Path(np.array([[0, 0, 0], [0, -1, 0.]]),
+    ...             np.tile([1., 0, 0], (2, 1)))
+    >>> path.boxes, path.ends, path.crossings
+    ([], (), [])
     """
     points: np.ndarray
     directors: np.ndarray
@@ -124,6 +131,11 @@ def ribbon_ports(drawing) -> dict:
     """
     The ports of the ribbons of a dual rail drawing, i.e. the middle of each
     pair of rails, keyed by its kind, the index of its box and of its ribbon.
+
+    >>> from discopy.balanced import Ty, Twist
+    >>> ports = ribbon_ports(Twist(Ty("X")).to_braided().to_drawing())
+    >>> ports["dom", None, 0], ports["cod", None, 0]
+    (Point(x=0.625, y=1), Point(x=0.625, y=0))
     """
     ports = {}
     for node, point in drawing.positions.items():
@@ -135,7 +147,11 @@ def ribbon_ports(drawing) -> dict:
 
 
 def bezier(points, us):
-    """ The points of the cubic Bezier with control ``points`` at ``us``. """
+    """ The points of the cubic Bezier with control ``points`` at ``us``.
+
+    >>> bezier([(0, 0), (0, 1), (1, 1), (1, 0)], [0, .5, 1]).tolist()
+    [[0.0, 0.0], [0.5, 0.75], [1.0, 0.0]]
+    """
     p = np.array(points, dtype=float)
     us = np.asarray(us)[:, None]
     return ((1 - us) ** 3 * p[0] + 3 * (1 - us) ** 2 * us * p[1]
@@ -316,7 +332,13 @@ def resample(path: Path, counts: list[int]) -> tuple[np.ndarray, ...]:
 
 
 def piece_lengths(path: Path) -> list[float]:
-    """ The lengths of the pieces of a path between and along its boxes. """
+    """ The lengths of the pieces of a path between and along its boxes.
+
+    >>> from discopy.balanced import Ty, Box
+    >>> path = centreline(Box("f", Ty("X"), Ty("X")).to_braided().to_drawing())
+    >>> [round(float(length), 6) for length in piece_lengths(path)]
+    [0.25, 0.5, 0.25]
+    """
     lengths = path.lengths
     cuts = [0] + [k for start, end, *_ in path.boxes for k in (start, end)]\
         + [len(lengths) - 1]
@@ -374,6 +396,24 @@ class Energy:
             and of the angles of its director, see :func:`twist_angles`.
         weights : The weights of each term, see :data:`WEIGHTS`.
         width : The width of the strip.
+
+    Example
+    -------
+    A straight strip, flat in the page, costs nothing, and bent it does:
+
+    >>> n = 5
+    >>> centre = np.column_stack([np.zeros(n), -np.linspace(0, 1, n),
+    ...                           np.zeros(n)])
+    >>> director = np.tile([1., 0, 0], (n, 1))
+    >>> free = np.ones(n, bool)
+    >>> free[[0, n - 1]] = False
+    >>> energy = Energy(np.full(n - 1, .25), np.zeros(n, bool), (free, free))
+    >>> residual = energy(centre, director, jacobian=False)
+    >>> round(float(residual @ residual), 6)
+    0.0
+    >>> centre[2, 0] = .1
+    >>> residual = energy(centre, director, jacobian=False)
+    >>> assert residual @ residual > 0
     """
     # pylint: disable-next=too-many-arguments
     def __init__(self, rest, rigid, free, tension=0., handles=(),
@@ -937,6 +977,16 @@ class Simulation:
         ends : The ports that the strip starts and ends at.
         framed : The two drawings as they are drawn, see
             :meth:`~discopy.drawing.Drawing.framed`, where the strip is.
+
+    Example
+    -------
+    >>> from discopy.balanced import Id, Ty, Twist
+    >>> x = Ty("X")
+    >>> dom, cod = (f.to_braided().to_drawing() for f in (Id(x), Twist(x)))
+    >>> simulation = simulate(dom, cod, states=4, spin=(.5, 2 * pi))
+    >>> len(simulation.states), simulation(0) == dom
+    (5, True)
+    >>> assert simulation(.5).box_nodes[0].box.draw_as_strip
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, dom, cod, states, boxes=(), ends=(), framed=None):

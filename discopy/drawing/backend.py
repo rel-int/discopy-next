@@ -1926,6 +1926,11 @@ class Backend(ABC):
         Draws a frame of a ribbon simulated in space, the
         :class:`~discopy.drawing.strip.Strip` of its box, see
         :func:`~discopy.drawing.strip.simulate`.
+
+        >>> from discopy.balanced import DualRailStep, Twisting, Ty
+        >>> frame = DualRailStep(Twisting(Ty("X"))).frame(.5)
+        >>> assert frame.box_nodes[0].box.draw_as_strip
+        >>> frame.draw(show=False)
         """
         node.box.strip.draw(self, positions, node, **params)
 
