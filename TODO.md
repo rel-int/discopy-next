@@ -8,7 +8,7 @@
 >
 > The relay: Slice 4 uses option 1, with no new syntax: `Next` reads as AX on branching models, the E operators are one more cut, and every CTL operator is a loop. Post his word on the slice 4 PR. In the PR, also note that path-quantifier bubbles (CTL*) could later be added as notation that compiles to loops, since the modal μ-calculus subsumes CTL*.
 
-- [WIP] @T-aa2e1bc2-2026-12-12 17:47 Branching model: a serial Next read as A X, its closure as Necessary
+- [x] Branching model: a serial Next read as A X, its closure as Necessary
 - [WIP] @T-aa2e1bc2-2026-12-12 17:47 SomeNext and the E forms of the derived operators, as loops with step=SomeNext
 - [WIP] @T-aa2e1bc2-2026-12-12 17:47 Laws: A Forever == Necessary and E Eventually == Possible over the closure
 - [WIP] @T-aa2e1bc2-2026-12-12 17:47 Laws of a lasso that need a function declared failing, with a committed witness
