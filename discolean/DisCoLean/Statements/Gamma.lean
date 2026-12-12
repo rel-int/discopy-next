@@ -12,7 +12,9 @@ frame. They are sound for the Kripke models that obey the frame, `soundness`,
 and the Barcan formula and its converse are derived, `statement_barcan`.
 The laws of K are complete, `statement_completeness`: they derive every
 inclusion that holds at every world of every Kripke model, by the canonical
-model, `canonical_def`, and its truth lemma, `statement_truth`.
+model, `canonical_def`, and its truth lemma, `statement_truth`. So are the
+laws of a frame with no bridge law, `statement_frame_completeness`, for the
+Kripke models that obey it.
 
 The standard translation sends a diagram to one of beta on one more wire, the
 world, and it is exact: a diagram entails another in every Kripke model
@@ -321,5 +323,19 @@ theorem statement_completeness {n m} (d e : Diagram S n m) (h : d ⊨ e) : d ≲
 at every world of every Kripke model with a constant domain. -/
 theorem statement_soundness_completeness {n m} (d e : Diagram S n m) :
     (d ≲[Frame.K] e) ↔ d ⊨ e := derives_iff_entails d e
+
+/-- The canonical models of a frame with no bridge law obey it: the laws D, 4
+and 5 are canonical. -/
+theorem statement_canonical [Countable S.flat.Box] {F : Frame S} {V : Type} [Countable V]
+    (hb : ∀ d b p, ¬ F.bridge d b p) (s : Setoid V) : (canonical F V s).Obeys F :=
+  canonical_obeys hb s
+
+/-- **Soundness and completeness of a frame** with no bridge law, for any
+signature: its laws, each relation with any of D, 4 and 5, e.g. KD45 for
+belief and KD for desire, derive exactly what holds at every world of every
+Kripke model with a constant domain whose relations are serial, transitive
+and Euclidean as the frame says. -/
+theorem statement_frame_completeness {F : Frame S} (hb : ∀ d b p, ¬ F.bridge d b p) {n m}
+    (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e := derives_iff_valid hb d e
 
 end DisCoLean.Statements.Gamma
