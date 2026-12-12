@@ -30,6 +30,16 @@ body, which differ when ``p`` holds forever and ``q`` never does:
 Their laws, unfolding, rolling and μ ≤ ν, are those of the trace a loop
 draws, stated on :class:`Model`.
 
+:func:`Forever`, :func:`Eventually`, :func:`Until` and :func:`WeakUntil`
+are loops, not cuts of their own: ``Until(p, q)`` is ``Least(q | (p &
+Next(Z)))``, its two arguments two regions of one loop. Each agrees with
+its beta formula over the order of the time points, see :func:`standard`,
+and one colour of loop is enough with cuts, ``Greatest(d)`` meaning
+``~Least(~d[~Z / Z])``, see :meth:`Loop.dual`:
+
+>>> print(Forever(p).dual())
+~(Least(~(p >> Next(~Z))))
+
 Summary
 -------
 
@@ -54,6 +64,12 @@ Summary
     lasso
     occurrences
     substitute
+    loop_variable
+    Forever
+    Eventually
+    Until
+    WeakUntil
+    standard
 
 Example
 -------
@@ -269,6 +285,22 @@ x -> Ty.id(white), got x -> x.
         """
         return substitute(self.arg, self.variable, self)
 
+    def dual(self) -> Loop:
+        """
+        The loop of the other colour that means the same, by De Morgan:
+        ``νZ. d == ~μZ. ~d[~Z / Z]`` and ``μZ. d == ~νZ. ~d[~Z / Z]``, one
+        colour of loop and cuts for the other, as a universal is a cut
+        around an existential and a cut, see :meth:`Model.greatest_duality`.
+
+        >>> p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+        >>> print(Greatest(p & Next(Z)).dual())
+        ~(Least(~(p >> Next(~Z))))
+        """
+        other = Least if isinstance(self, Greatest) else Greatest
+        cut = ~Box(self.variable, self.arg.dom, self.arg.cod)
+        body = substitute(self.arg, self.variable, cut)
+        return ~other(~body, variable=self.variable)
+
     # pylint: disable-next=unused-argument  # the model reads the body
     def translate(self, world: beta.Ty, **params) -> beta.Diagram:
         """
@@ -365,6 +397,106 @@ def substitute(diagram: alpha.Diagram, variable: str,
     return result
 
 
+def loop_variable(diagram: Diagram) -> Box:
+    """
+    The box ``Z`` of the boundary of a diagram, the variable of the loops
+    of :func:`Forever`, :func:`Eventually`, :func:`Until` and
+    :func:`WeakUntil` around it.
+
+    >>> x = Ty("x")
+    >>> assert loop_variable(Box("p", x, x)) == Box("Z", x, x)
+    """
+    return Box("Z", diagram.dom, diagram.cod)
+
+
+def Forever(diagram: Diagram) -> Greatest:  # pylint: disable=invalid-name
+    """
+    ``G d``, that ``d`` holds now and at every time point after:
+    ``νZ. d & Next(Z)``.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> M = Model(ob={"T": 3}, ar={"p": [0, 1, 1], "Next": lasso(1, 2)})
+    >>> M(Forever(p)).array.astype(int).tolist()
+    [0, 1, 1]
+    """
+    return Greatest(diagram & Next(loop_variable(diagram)))
+
+
+def Eventually(diagram: Diagram) -> Least:  # pylint: disable=invalid-name
+    """
+    ``F d``, that ``d`` holds now or at some time point after:
+    ``μZ. d | Next(Z)``.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> M = Model(ob={"T": 3}, ar={"p": [1, 0, 0], "Next": lasso(1, 2)})
+    >>> M(Eventually(p)).array.astype(int).tolist()
+    [1, 0, 0]
+    """
+    return Least(diagram | Next(loop_variable(diagram)))
+
+
+def Until(diagram: Diagram, other: Diagram) -> Least:  # noqa: N802
+    """
+    ``d U e``, that ``e`` holds at some time point and ``d`` at every one
+    before it: ``μZ. e | (d & Next(Z))``. Its two arguments are two regions
+    of one loop.
+
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> print(Until(p, q))
+    Least(~(~q >> ~(p >> Next(Z))))
+    """
+    return Least(other | (diagram & Next(loop_variable(diagram))))
+
+
+def WeakUntil(diagram: Diagram, other: Diagram) -> Greatest:  # noqa: N802
+    """
+    ``d W e``, that ``d`` holds until ``e`` does, or forever: ``νZ. e | (d &
+    Next(Z))``, the greatest loop of the body of :func:`Until`.
+
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> M = Model(ob={"T": 1}, ar={"p": [1], "q": [0], "Next": lasso(0, 1)})
+    >>> [M(f(p, q)).array.tolist() for f in (Until, WeakUntil)]
+    [False, True]
+    """
+    return Greatest(other | (diagram & Next(loop_variable(diagram))))
+
+
+def standard(operator: str, left: str = "a", right: str = "b") -> beta.Formula:
+    """
+    The beta formula of a derived operator on the relations ``left`` and
+    ``right`` of the sort ``x`` at each time point, the time point ``t`` and
+    two elements of ``x`` as its context: ``G p`` is ``∀s ≥ t. p(s)``, ``F
+    p`` is ``∃s ≥ t. p(s)``, ``p U q`` is ``∃s ≥ t. q(s) ∧ ∀u ∈ [t, s).
+    p(u)`` and ``p W q`` is ``p U q ∨ G p``. On a lasso, ``Reach(t, s)`` is
+    that ``s`` comes at or after ``t`` and ``Between(t, s, u)`` that ``u``
+    comes from ``t`` before ``s`` first does, see :meth:`Model.to_beta`.
+
+    >>> print(standard("Eventually"))
+    T(lambda t: x(lambda i: x(lambda j: T.exists(lambda s: Reach(t, s) & \
+a(s, i, j)))))
+    """
+    T, X = beta.Sort(TIME), beta.Sort("x")
+    relation = T >> (X >> (X >> beta.Prop))
+    p, q = relation(left), relation(right)
+    reach = (T >> (T >> beta.Prop))("Reach")
+    between = (T >> (T >> (T >> beta.Prop)))("Between")
+
+    def body(t, i, j):
+        def forever():
+            return T.forall(lambda s: reach(t, s) <= p(s, i, j))
+
+        def until():
+            return T.exists(lambda s: reach(t, s) & q(s, i, j) & T.forall(
+                lambda u: between(t, s, u) <= p(u, i, j)))
+        return {
+            "Forever": forever,
+            "Eventually": lambda: T.exists(
+                lambda s: reach(t, s) & p(s, i, j)),
+            "Until": until,
+            "WeakUntil": lambda: until() | forever()}[operator]()
+    return T(lambda t: X(lambda i: X(lambda j: body(t, i, j))))
+
+
 Ty, Spider = Diagram.ob, Diagram.Spider
 Id = Diagram.id
 
@@ -394,6 +526,7 @@ def lasso(prefix: int, cycle: int) -> list[list[bool]]:
             for t in range(size)]
 
 
+# pylint: disable-next=too-many-public-methods  # a law is a method
 class Model(beta.Model):
     """
     A temporal model is a lasso: a set of time points, the size of the wire
@@ -466,6 +599,47 @@ class Model(beta.Model):
             if (update == relation).all():
                 return relation
             relation = update
+
+    def to_beta(self) -> beta.Model:
+        """
+        The beta model of the lasso, its boxes and the relations of its
+        time points: ``Reach`` from ``T @ T``, that the second comes at or
+        after the first, and ``Between`` from ``T @ T @ T``, that the third
+        comes from the first before the second first does, see
+        :func:`standard`.
+
+        >>> M = Model(ob={"T": 3}, ar={"Next": lasso(1, 2)})
+        >>> numpy.array(M.to_beta().ar["Reach"]).astype(int).tolist()
+        [[1, 1, 1], [0, 1, 1], [0, 1, 1]]
+        """
+        size = self.dim(TIME)
+        successor = [list(row).index(True) for row in numpy.asarray(
+            self.ar["Next"], dtype=bool)]
+        reach = numpy.zeros((size, size), dtype=bool)
+        between = numpy.zeros((size, size, size), dtype=bool)
+        for t in range(size):
+            path, s = [], t
+            while s not in path:
+                reach[t, s], between[t, s, path] = True, True
+                path.append(s)
+                s = successor[s]
+        return beta.Model(self.ob, self.ar | {
+            "Reach": reach, "Between": between})
+
+    def standard(self, operator: str) -> Tensor:
+        """
+        The tensor of the beta formula of a derived operator on ``a`` and
+        ``b``, see :func:`standard`, from ``T @ x`` to ``x`` as the operator
+        itself is.
+
+        >>> M = Model(ob={"T": 1, "x": 1}, ar={
+        ...     "a": [1], "b": [0], "Next": lasso(0, 1)})
+        >>> assert M.standard("Forever") == M(Forever(a))
+        """
+        dom, cod = (Diagram.to_beta(a).dom, Diagram.to_beta(a).cod)
+        functor = self.functor()
+        return Tensor[bool](standard(operator).eval(self.to_beta()).array,
+                            functor(dom), functor(cod))
 
     @classmethod
     def strategy(cls, sizes: tuple[int, ...] = (1, 2),
@@ -566,6 +740,80 @@ class Model(beta.Model):
         return Inequation(
             model(Least(a | (b & Next(z)))),
             model(Greatest(a | (b & Next(z)))))
+
+    # Derived operators against their beta formulas.
+    @axiom
+    def forever_standard(cls, model: Self) -> Equation[Tensor]:
+        """ ``Forever`` is ``∀s ≥ t``, see :func:`standard`. """
+        return Equation(model(Forever(a)), model.standard("Forever"))
+
+    @axiom
+    def eventually_standard(cls, model: Self) -> Equation[Tensor]:
+        """ ``Eventually`` is ``∃s ≥ t``, see :func:`standard`. """
+        return Equation(model(Eventually(a)), model.standard("Eventually"))
+
+    @axiom
+    def until_standard(cls, model: Self) -> Equation[Tensor]:
+        """ ``Until`` is ``∃s ≥ t ∀u ∈ [t, s)``, see :func:`standard`. """
+        return Equation(model(Until(a, b)), model.standard("Until"))
+
+    @axiom
+    def weak_until_standard(cls, model: Self) -> Equation[Tensor]:
+        """
+        ``WeakUntil`` is ``Until`` or ``Forever``, see :func:`standard`.
+        """
+        return Equation(model(WeakUntil(a, b)), model.standard("WeakUntil"))
+
+    # Expansions and how the operators relate.
+    @axiom
+    def until_expansion(cls, model: Self) -> Equation[Tensor]:
+        """ ``p U q == q | (p & Next(p U q))``. """
+        return Equation(model(Until(a, b)), model(b | (a & Next(Until(a, b)))))
+
+    @axiom
+    def weak_until_expansion(cls, model: Self) -> Equation[Tensor]:
+        """ ``p W q == q | (p & Next(p W q))``. """
+        return Equation(
+            model(WeakUntil(a, b)), model(b | (a & Next(WeakUntil(a, b)))))
+
+    @axiom
+    def weak_until_by_until(cls, model: Self) -> Equation[Tensor]:
+        """ ``p W q == (p U q) | Forever(p)``. """
+        return Equation(
+            model(WeakUntil(a, b)), model(Until(a, b) | Forever(a)))
+
+    @axiom
+    def until_by_weak_until(cls, model: Self) -> Equation[Tensor]:
+        """ ``p U q == (p W q) & Eventually(q)``. """
+        return Equation(
+            model(Until(a, b)), model(WeakUntil(a, b) & Eventually(b)))
+
+    @axiom
+    def until_negation(cls, model: Self) -> Equation[Tensor]:
+        """ ``~(p U q) == ~q W (~p & ~q)``. """
+        return Equation(
+            model(~Until(a, b)), model(WeakUntil(~b, ~a & ~b)))
+
+    # One colour of loop and cuts.
+    @axiom
+    def greatest_duality(cls, model: Self) -> Equation[Tensor]:
+        """ ``νZ. φ(Z) == ~μZ. ~φ(~Z)``, see :meth:`Loop.dual`. """
+        loop = Greatest(a | (b & Next(z)))
+        return Equation(model(loop), model(loop.dual()))
+
+    @axiom
+    def least_duality(cls, model: Self) -> Equation[Tensor]:
+        """ ``μZ. φ(Z) == ~νZ. ~φ(~Z)``, see :meth:`Loop.dual`. """
+        loop = Least(a | (b & Next(z)))
+        return Equation(model(loop), model(loop.dual()))
+
+    @axiom
+    def forever_duality(cls, model: Self) -> Equation[Tensor]:
+        """
+        ``Forever`` is a double cut around a least loop, ``νZ. a & Next(Z)
+        == ~μZ. ~(a & Next(~Z))``.
+        """
+        return Equation(model(Forever(a)), model(Forever(a).dual()))
 
 
 export(__name__)
