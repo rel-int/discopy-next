@@ -262,9 +262,16 @@ def bake(scene: manim.Scene, frame_rate: int = FRAME_RATE) -> Movie:
     >>> print(len(movie.frames), movie.background_color)
     16 #FFFFFF
     >>> assert bake(movie.to_manim()) == movie
+    >>> bake(movie.to_manim(), frame_rate=0)
+    Traceback (most recent call last):
+    ...
+    ValueError: frame_rate must be a positive integer, not 0.
     """
     # pylint: disable-next=import-outside-toplevel  # it needs numpy
     import numpy as np
+    if frame_rate < 1:
+        raise ValueError(
+            f"frame_rate must be a positive integer, not {frame_rate}.")
     animation = scene.animation
     animation._setup_scene(scene)  # pylint: disable=protected-access
     animation.begin()
@@ -300,7 +307,11 @@ def wrap(items: list[str], indent: int) -> list[str]:
     0, 1, 2, 3, 4,
     5, 6, 7, 8, 9,
     10, 11,
+    >>> wrap([], 8)
+    []
     """
+    if not items:
+        return []
     lines, line = [], ""
     for item in items:
         if line and indent + len(line) + len(item) + 2 > WIDTH:
