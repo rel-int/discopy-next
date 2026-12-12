@@ -236,6 +236,8 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     if len(captions) != len(steps):
         raise ValueError(
             f"Expected {len(steps)} captions, got {len(captions)}.")
+    if any(caption is not None for caption in captions):
+        captions = ["" if caption is None else caption for caption in captions]
     captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
