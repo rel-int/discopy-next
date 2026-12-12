@@ -12,7 +12,8 @@ arXiv:2401.07055), which the numbers below refer to.
   the other, and a cut turns a white law into the black one, e.g.
   `black_comp_assoc`.
 * `d.op.neg`, the mirror image inside a cut, is the linear adjoint of `d`
-  on both sides (`box_unit`, `box_counit` and their mirror images), for every
+  on both sides (`linear_adjoint`, `linear_adjoint_counit` and their mirror
+  images `linear_adjoint'` and `linear_adjoint_counit'`), for every
   diagram `d` by induction on it from the axioms of the generators, so that
   inclusion is `residuation`, Lemma 5.7, and `Derives.op`: the mirror image
   is monotone, Table 2.(a).
@@ -123,7 +124,7 @@ theorem ids_two : (ids .white 2 : Diagram S 2 2) ≋ wire .white ⊗ wire .white
 box `Inequation.box_unit` and `Inequation.converse_unit`, the units of two
 diagrams compose by linear distributivity and tensor by linear strength, as
 section 6.1 has it. -/
-theorem box_unit {n m} (d : Diagram S n m) : ids .white n ≲ d ⨟ d.op.neg := by
+theorem linear_adjoint {n m} (d : Diagram S n m) : ids .white n ≲ d ⨟ d.op.neg := by
   induction d with
   | unit c =>
     cases c
@@ -178,36 +179,36 @@ theorem box_unit {n m} (d : Diagram S n m) : ids .white n ≲ d ⨟ d.op.neg := 
         (.inequation (.linear_strength_right ..))
 
 /-- `d.op.neg` is right linear adjoint to `d`, the counit. -/
-theorem box_counit {n m} (d : Diagram S n m) : d.op.neg ⨾ d ≲ ids .black m := by
-  simpa [Diagram.neg, Colour.swap] using (box_unit d.op).negate
+theorem linear_adjoint_counit {n m} (d : Diagram S n m) : d.op.neg ⨾ d ≲ ids .black m := by
+  simpa [Diagram.neg, Colour.swap] using (linear_adjoint d.op).negate
 
 /-- `d.op.neg` is left linear adjoint to `d`, the unit. -/
-theorem box_unit' {n m} (d : Diagram S n m) : ids .white m ≲ d.op.neg ⨟ d := by
-  simpa using box_unit d.op.neg
+theorem linear_adjoint' {n m} (d : Diagram S n m) : ids .white m ≲ d.op.neg ⨟ d := by
+  simpa using linear_adjoint d.op.neg
 
 /-- `d.op.neg` is left linear adjoint to `d`, the counit. -/
-theorem box_counit' {n m} (d : Diagram S n m) : d ⨾ d.op.neg ≲ ids .black n := by
-  simpa using box_counit d.op.neg
+theorem linear_adjoint_counit' {n m} (d : Diagram S n m) : d ⨾ d.op.neg ≲ ids .black n := by
+  simpa using linear_adjoint_counit d.op.neg
 
 /-- **Residuation**, Lemma 5.7: an inclusion is a unit. -/
 theorem residuation {n m} {d e : Diagram S n m} :
     d ≲ e ↔ ids .white n ≲ e ⨟ d.op.neg := by
   constructor
-  · exact fun h => (box_unit d).trans (.comp_left .black h _)
+  · exact fun h => (linear_adjoint d).trans (.comp_left .black h _)
   · intro h
     calc d ≲ ids .white n ⨾ d := .equation_symm (.id_left d)
       _ ≲ (e ⨟ d.op.neg) ⨾ d := .comp_left .white h d
       _ ≲ e ⨟ (d.op.neg ⨾ d) := .inequation (.linear_distributivity_right ..)
-      _ ≲ e ⨟ ids .black m := .comp_right .black e (box_counit d)
+      _ ≲ e ⨟ ids .black m := .comp_right .black e (linear_adjoint_counit d)
       _ ≲ e := (black_id_right e).1
 
 /-- The linear adjoint turns inclusion upside down, Table 2.(b). -/
 theorem Derives.op_neg {n m} {d e : Diagram S n m} (h : d ≲ e) : e.op.neg ≲ d.op.neg :=
   calc e.op.neg ≲ e.op.neg ⨾ ids .white n := .equation_symm (.id_right _)
-    _ ≲ e.op.neg ⨾ (d ⨟ d.op.neg) := .comp_right .white _ (box_unit d)
+    _ ≲ e.op.neg ⨾ (d ⨟ d.op.neg) := .comp_right .white _ (linear_adjoint d)
     _ ≲ (e.op.neg ⨾ d) ⨟ d.op.neg := .inequation (.linear_distributivity_left ..)
     _ ≲ (e.op.neg ⨾ e) ⨟ d.op.neg := .comp_left .black (.comp_right .white _ h) _
-    _ ≲ ids .black m ⨟ d.op.neg := .comp_left .black (box_counit e) _
+    _ ≲ ids .black m ⨟ d.op.neg := .comp_left .black (linear_adjoint_counit e) _
     _ ≲ d.op.neg := (black_id_left _).1
 
 /-- The mirror image is monotone, Table 2.(a). -/
@@ -272,7 +273,7 @@ theorem comp_eqv {n m k} {f : Diagram S n m} (hf : IsMap f) (d : Diagram S m k) 
     f ⨾ d ≋ f.neg ⨟ d := by
   constructor
   · calc f ⨾ d ≲ Diagram.ids .white n ⨾ (f ⨾ d) := .equation_symm (.id_left _)
-      _ ≲ (f.neg ⨟ f.op) ⨾ (f ⨾ d) := .comp_left .white (by simpa using box_unit f.neg) _
+      _ ≲ (f.neg ⨟ f.op) ⨾ (f ⨾ d) := .comp_left .white (by simpa using linear_adjoint f.neg) _
       _ ≲ f.neg ⨟ (f.op ⨾ (f ⨾ d)) := .inequation (.linear_distributivity_right ..)
       _ ≲ f.neg ⨟ ((f.op ⨾ f) ⨾ d) :=
         .comp_right .black _ (.equation_symm (.comp_assoc ..))
@@ -285,7 +286,7 @@ theorem comp_eqv {n m k} {f : Diagram S n m} (hf : IsMap f) (d : Diagram S m k) 
       _ ≲ f ⨾ ((f.op ⨾ f.neg) ⨟ d) :=
         .comp_right .white f (.inequation (.linear_distributivity_left ..))
       _ ≲ f ⨾ (Diagram.ids .black m ⨟ d) :=
-        .comp_right .white f (.comp_left .black (by simpa using box_counit f.neg) d)
+        .comp_right .white f (.comp_left .black (by simpa using linear_adjoint_counit f.neg) d)
       _ ≲ f ⨾ d := .comp_right .white f (black_id_left d).1
 
 /-- A map goes through a cut: the negation of `f ⨾ d` is `f ⨾ d.neg`. -/

@@ -89,7 +89,7 @@ theorem box_unit (c : Colour) (R : S.Box) :
 /-- Every diagram is left linear adjoint to the cut of its mirror image, by
 induction on the diagram from the axioms of the generators. -/
 theorem linear_adjoint {n m} (d : Diagram S n m) : ids .white n ≲ comp .black d d.op.neg :=
-  _root_.DisCoLean.Peirce.Beta.box_unit d
+  _root_.DisCoLean.Peirce.Beta.linear_adjoint d
 
 /-- Residuation, Lemma 5.7 of arXiv:2505.05306: an inclusion is a unit, the
 mirror image inside a cut being the linear adjoint. -/

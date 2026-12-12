@@ -10,7 +10,7 @@ theory as predicates of a context and reads them as guards.
 * `left_residual`, `right_residual`: the white composition has both residuals,
   the black composition with the linear adjoint, as in Lemma 6.9 of Bonchi,
   Di Giorgio, Haydon and Sobociński, *The Calculus of Neo-Peircean Relations*
-  (arXiv:2505.05306). They hold for every diagram, as `box_unit` does.
+  (arXiv:2505.05306). They hold for every diagram, as `linear_adjoint` does.
 * `guard p`: the coreflexive of a predicate `p`, a copy with the predicate on
   one side, and `dom r`, the domain of a relation, a predicate. A guard is in
   the identity, `guard_le_ids`, its domain is its predicate, `dom_guard`, and
@@ -40,13 +40,13 @@ theorem left_residual {n m k} {f : Diagram S n m} {z : Diagram S m k} {w : Diagr
   constructor
   · intro h
     calc z ≲ ids .white m ⨾ z := .equation_symm (.id_left z)
-      _ ≲ (f.op.neg ⨟ f) ⨾ z := .comp_left .white (box_unit' f) z
+      _ ≲ (f.op.neg ⨟ f) ⨾ z := .comp_left .white (linear_adjoint' f) z
       _ ≲ f.op.neg ⨟ (f ⨾ z) := .inequation (.linear_distributivity_right ..)
       _ ≲ f.op.neg ⨟ w := .comp_right .black _ h
   · intro h
     calc f ⨾ z ≲ f ⨾ (f.op.neg ⨟ w) := .comp_right .white f h
       _ ≲ (f ⨾ f.op.neg) ⨟ w := .inequation (.linear_distributivity_left ..)
-      _ ≲ ids .black n ⨟ w := .comp_left .black (box_counit' f) w
+      _ ≲ ids .black n ⨟ w := .comp_left .black (linear_adjoint_counit' f) w
       _ ≲ w := (black_id_left w).1
 
 /-- The right residual: a relation moves from the right of a composite to the
@@ -56,13 +56,13 @@ theorem right_residual {n m k} {a : Diagram S n m} {b : Diagram S m k} {z : Diag
   constructor
   · intro h
     calc a ≲ a ⨾ ids .white m := .equation_symm (.id_right a)
-      _ ≲ a ⨾ (b ⨟ b.op.neg) := .comp_right .white a (box_unit b)
+      _ ≲ a ⨾ (b ⨟ b.op.neg) := .comp_right .white a (linear_adjoint b)
       _ ≲ (a ⨾ b) ⨟ b.op.neg := .inequation (.linear_distributivity_left ..)
       _ ≲ z ⨟ b.op.neg := .comp_left .black h _
   · intro h
     calc a ⨾ b ≲ (z ⨟ b.op.neg) ⨾ b := .comp_left .white h b
       _ ≲ z ⨟ (b.op.neg ⨾ b) := .inequation (.linear_distributivity_right ..)
-      _ ≲ z ⨟ ids .black k := .comp_right .black z (box_counit b)
+      _ ≲ z ⨟ ids .black k := .comp_right .black z (linear_adjoint_counit b)
       _ ≲ z := (black_id_right z).1
 
 /-- A composite is in the black identity when one part is in the linear

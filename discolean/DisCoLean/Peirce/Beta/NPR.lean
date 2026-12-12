@@ -38,7 +38,7 @@ left linear adjoint to the cut of the mirror image: `box_unit .white R` is
 `(τR◦)`, `converse_unit .black R` is `(τR•)`, and `(γR◦)` and `(γR•)` are the
 `negate` of `converse_unit .white R` and of `box_unit .black R`.
 `discopy.peirce.beta.NPR` states
-`box_unit` for every diagram: here that is a lemma, `box_unit` in
+`box_unit` for every diagram: here that is a lemma, `linear_adjoint` in
 `Derived.lean`, by induction on the diagram, and it holds in every model,
 `eval_unit`.
 
