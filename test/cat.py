@@ -720,6 +720,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
+    "traced.cat.Box": 'c("f", x, y, data=v)',
+    "traced{,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
+    ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
     "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
     "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
@@ -890,7 +894,8 @@ def globs(patterns: str) -> list[str]:
 
 BROKEN = {
     "rebuild": {
-        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
+        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
+        "traced.*,linear.*,"
         "copydiscard,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
@@ -902,10 +907,11 @@ BROKEN = {
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
-        "feedback.closed.copydiscard,"
-        "feedback.copydiscard,linear.copydiscard,dataflow.copydiscard}"
-        ".{Copy,Discard,Cofunction} "
-        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
+        "feedback.closed.copydiscard,traced.closed.copydiscard,"
+        "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
+        "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
+        "{comarkov,feedback.comarkov,traced.comarkov}"
+        ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
         "peirce.alpha.{Erase,Insert}":
@@ -918,8 +924,11 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
-        "{feedback,dataflow.*,feedback.closed.*}.Wait "
+        "{feedback,feedback.*,traced,traced.*,dataflow.*,neural.network}"
+        ".Trace "
+        "{feedback,dataflow.*,feedback.closed.*,traced,traced.spacial,"
+        "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
+        "traced.biproduct,traced.closed.*}.Wait "
         "{neural.network,peirce.beta,peirce.gamma}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
