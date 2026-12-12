@@ -14,7 +14,9 @@ The laws of K are complete, `statement_completeness`: they derive every
 inclusion that holds at every world of every Kripke model, by the canonical
 model, `canonical_def`, and its truth lemma, `statement_truth`. So are the
 laws of a frame with no bridge law, `statement_frame_completeness`, for the
-Kripke models that obey it.
+Kripke models that obey it. The law of a bridge is complete for the Kripke
+models in which it holds, `statement_bridge_completeness`, and not for those
+that obey its frame condition, `statement_bridge_incomplete`.
 
 The standard translation sends a diagram to one of beta on one more wire, the
 world, and it is exact: a diagram entails another in every Kripke model
@@ -337,5 +339,60 @@ Kripke model with a constant domain whose relations are serial, transitive
 and Euclidean as the frame says. -/
 theorem statement_frame_completeness {F : Frame S} (hb : ∀ d b p, ¬ F.bridge d b p) {n m}
     (d e : Diagram S n m) : (d ≲[F] e) ↔ d ⊨[F] e := derives_iff_valid hb d e
+
+/-! ## The bridge law -/
+
+/-- A Kripke model satisfies a frame when its relations are serial,
+transitive and Euclidean as the frame says and every instance of the law
+`desire_belief_possibility` of each of its bridges holds at every world. -/
+theorem satisfies_def (K : Kripke S) (F : Frame S) :
+    K.Satisfies F ↔
+      (∀ r, F.serial r → ∀ w as, as.length = S.agents r → ∃ v, K.R r w as v)
+      ∧ (∀ r, F.transitive r → ∀ w as v u, K.R r w as v → K.R r v as u → K.R r w as u)
+      ∧ (∀ r, F.euclidean r → ∀ w as v u, K.R r w as v → K.R r w as u → K.R r v as u)
+      ∧ (∀ d b p, F.bridge d b p → ∀ (hb : S.agents b = S.agents d) (hp : S.agents p = 0)
+          {n m} (a : Diagram S n m) (w : K.W) (xs ys : List K.D),
+          xs.length = S.agents d + n → ys.length = m → K.eval (.necessary d a) w xs ys →
+            K.eval ((Diagram.necessary b (.possible p a)).cast (by omega) rfl :
+              Diagram S (S.agents d + n) m) w xs ys) :=
+  ⟨fun h => ⟨h.serial, h.transitive, h.euclidean, h.bridge⟩,
+    fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩⟩
+
+/-- A Kripke model that obeys a frame satisfies it. -/
+theorem statement_obeys_satisfies {K : Kripke S} {F : Frame S} (h : K.Obeys F) :
+    K.Satisfies F := h.satisfies
+
+/-- **Soundness and completeness of a frame with its bridges**, for countably
+many boxes and relations: its laws derive exactly what holds at every world
+of every Kripke model with a constant domain that satisfies the frame, in
+which the law of each bridge holds. -/
+theorem statement_bridge_completeness [Countable S.Box] [Countable S.Rel] (F : Frame S) {n m}
+    (d e : Diagram S n m) :
+    (d ≲[F] e) ↔ ∀ (K : Kripke S), K.Satisfies F → ∀ (w : K.W) (xs ys : List K.D),
+      xs.length = n → ys.length = m → K.eval d w xs ys → K.eval e w xs ys :=
+  derives_iff_consequence d e
+
+/-- The counterexample: two predicates of one individual and three relations
+of no agent, with the bridge alone or, when `full`, with belief KD45 and
+desire KD; the premise is `∀z (□_d Q z ∨ □_b □_p A z)` and the conclusion
+`□_b ◇_p ∀z (Q z ∨ A z)`. -/
+theorem bridge_def (full : Bool) (r d b p : Bridge.Mod) :
+    ((Bridge.frame full).serial r ↔ full = true ∧ (r = .belief ∨ r = .desire))
+    ∧ ((Bridge.frame full).transitive r ↔ full = true ∧ r = .belief)
+    ∧ ((Bridge.frame full).euclidean r ↔ full = true ∧ r = .belief)
+    ∧ ((Bridge.frame full).bridge d b p ↔ d = .desire ∧ b = .belief ∧ p = .possibility)
+    ∧ Bridge.premise = Bridge.all (Bridge.or (Bridge.box .desire (Bridge.pred true))
+        (Bridge.box .belief (Bridge.box .possibility (Bridge.pred false))))
+    ∧ Bridge.conclusion = Bridge.box .belief (Bridge.dia .possibility
+        (Bridge.all (Bridge.or (Bridge.pred true) (Bridge.pred false)))) :=
+  ⟨Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, rfl, rfl⟩
+
+/-- **The bridge law is incomplete for its frame condition**, alone or with
+belief KD45 and desire KD: the conclusion holds wherever the premise does in
+every Kripke model with a constant domain that obeys the frame, and the laws
+of the frame do not derive it. -/
+theorem statement_bridge_incomplete (full : Bool) :
+    (Bridge.premise ⊨[Bridge.frame full] Bridge.conclusion)
+      ∧ ¬ (Bridge.premise ≲[Bridge.frame full] Bridge.conclusion) := bridge_incomplete full
 
 end DisCoLean.Statements.Gamma
