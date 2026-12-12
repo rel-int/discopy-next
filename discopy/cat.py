@@ -550,7 +550,19 @@ class Arrow(
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :data:`~discopy.export.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.export import TEXT
+        return str(TEXT(self))
 
     def atoms(self) -> list:
         """

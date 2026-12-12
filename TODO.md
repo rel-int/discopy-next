@@ -6,10 +6,13 @@
 
 (Alexis, relayed from Amp thread T-01a26643-8f2d-7224-b7e1-6558e06c121d.)
 
+> yes to `str` as a functor next. For JSON, he doesn't want the format to change: the current output can be a functor too. Make `to_tree` a functor into a category whose arrows are today's JSON (domain, codomain and the list of layer trees), where composition concatenates the layer lists and tensor does what DisCoPy's own tensor does on layers (whisker the first by the second's domain, then the second by the first's codomain, and concatenate). Generators go to one-layer lists. Then old dumps read as before and `loads` stays the parser. Do `str` first, then JSON, and check both against the existing doctests and dumps.
+
 - [x] list what compiles to Lean today and what does not
 - [x] `lean.Expr`, the category of Lean terms, and the functor of `to_lean` defined on generators
 - [x] `to_lean(context=None)` on `cat.Ob`, `cat.Arrow`, `cat.Functor`, `testable.Axiom`; steps and rewrites through `cat.Arrow`
 - [x] `discolean/test_docs.py`, run by the `lean` workflow
 - [ ] the levels above monoidal (braided, symmetric, ...) once `discopy.lean` compiles their structures
-- [ ] `to_tree` and `str` as functors: Alexis's pick
+- [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
+- [ ] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [ ] retarget to `main` once #1015 merges
