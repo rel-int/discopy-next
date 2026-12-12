@@ -166,7 +166,7 @@ def draw(graph: Drawing, **params):
             caption, (left + right) / 2, top - DEFAULT["caption_space"] / 2,
             horizontalalignment="center", verticalalignment="center",
             fontsize=params.get("fontsize_caption",
-                                DEFAULT["fontsize_caption"]))
+                                DEFAULT["fontsize_caption"]), adaptive=True)
     if params.get("legend", False):
         backend.draw_legend(graph, **params)
 
