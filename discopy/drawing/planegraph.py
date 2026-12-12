@@ -538,8 +538,7 @@ which to_drawing recomputes.
             else:
                 raise ValueError(f"Wrong edge {source} -> {target}")
 
-        assert self.height >= min(
-            (getattr(box, "height", 1) for box in self.boxes), default=0)
+        assert self.height >= (1 if self.boxes else 0)
         assert self.width >= (1 if self.boxes else 0)
         assert self.width >= max(
             (x for (x, _) in self.positions.values()), default=0)
@@ -921,8 +920,8 @@ which to_drawing recomputes.
         >>> middle = a.slide(b, .5)
         >>> for node in middle.box_nodes:
         ...     print(node.box, middle.positions[node])
-        Braid(X, X) Point(x=1.0, y=1.0)
-        f Point(x=1.0, y=0.75)
+        Braid(X, X) Point(x=1.0, y=1.25)
+        f Point(x=1.0, y=1.0)
         """
         ends = (self, other)
         crossings = [{
@@ -1644,49 +1643,6 @@ which to_drawing recomputes.
         return box
 
     @staticmethod
-    def plumbing_depth(box: "monoidal.Box") -> int:
-        """
-        The number of layers a box of plumbing takes when drawn as its
-        generators side by side and in sequence, i.e. the length of its
-        foliation, or ``0`` for a box that is not plumbing: a braid, a cup,
-        a cap, a copy or a discard is one generator, and a permutation takes
-        as many layers of swaps as the sorting network that swaps, layer by
-        layer, every pair of neighbours in the wrong order that it can. A
-        box of plumbing is drawn half as high, so that a step through
-        plumbing has room, see :meth:`from_box`.
-
-        Parameters:
-            box : The box, of a drawing.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Diagram, Box
-        >>> X = Ty("X")
-        >>> reverse = Diagram.permutation([2, 1, 0], X @ X @ X)
-        >>> print(Drawing.plumbing_depth(reverse.to_drawing().boxes[0]))
-        3
-        >>> print(*(Drawing.plumbing_depth(d.to_drawing().boxes[0])
-        ...         for d in (Diagram.swap(X, X), Box("f", X, X))))
-        1 0
-        >>> print(reverse.to_drawing().height)
-        1.5
-        """
-        perm = getattr(box, "perm", None)
-        if perm is not None:
-            order, depth = list(perm), 0
-            while order != sorted(order):
-                i, depth = 0, depth + 1
-                while i < len(order) - 1:
-                    if order[i] > order[i + 1]:
-                        order[i], order[i + 1] = order[i + 1], order[i]
-                        i += 1
-                    i += 1
-            return depth
-        return int(any(getattr(box, attr, False) for attr in (
-            "draw_as_braid", "draw_as_cup", "draw_as_cap"))
-            or getattr(box, "cofunc", None) is not None)
-
-    @staticmethod
     def from_box(box: "monoidal.Box") -> Drawing:
         """
         Draw a diagram with just one box.
@@ -1731,14 +1687,11 @@ which to_drawing recomputes.
 
         for attr, default in BOX_DRAWING_ATTRIBUTES.items():
             setattr(box, attr, getattr(old_box, attr, default(box)))
-        depth = Drawing.plumbing_depth(old_box)
-        if depth and "height" not in vars(old_box):
-            box.height = depth / 2
 
         if box.draw_as_wires and not box.frame_boundary:
             for i, obj in enumerate(box.cod.inside):
-                obj.reposition_label = min(1, box.height) * (0.5 if (
-                    box.bubble_closing or box.bubble_opening and i) else 0.25)
+                obj.reposition_label = 0.5 if (
+                    box.bubble_closing or box.bubble_opening and i) else 0.25
 
         is_bubble = box.bubble_opening or box.bubble_closing
         offsets_dom = box.dom.wire_offsets()
@@ -1974,34 +1927,6 @@ which to_drawing recomputes.
         result.height += y
         return result
 
-    def squash(self, height: float) -> Drawing:
-        """
-        The drawing of wires alone, no higher than ``height``: beside a box
-        of plumbing, which is lower than a box, see
-        :meth:`plumbing_depth`, wires take its height rather than give it
-        theirs, see :meth:`tensor`.
-
-        Parameters:
-            height : The height to squash to, if it is lower.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Swap
-        >>> X = Ty("X")
-        >>> print(Drawing.id(X).squash(.5).height)
-        0.5
-        >>> print((X @ Swap(X, X)).to_drawing().height)
-        0.5
-        """
-        if self.boxes or height >= self.height:
-            return self
-        scale = height / self.height
-        result = self.relabel_nodes(positions={
-            node: Point(p.x, p.y * scale)
-            for node, p in self.positions.items()})
-        result.height = height
-        return result
-
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """
@@ -2026,9 +1951,6 @@ which to_drawing recomputes.
             for n in other.nodes if "box" in n.kind}
         mapping.update({n: n.shift_i(len(self.dom)) for n in other.dom_nodes})
         mapping.update({n: n.shift_i(len(self.cod)) for n in other.cod_nodes})
-        self, other = (
-            drawing.squash(that.height) if not drawing.boxes and that.boxes
-            else drawing for drawing, that in ((self, other), (other, self)))
         if self.height < other.height:
             self = self.stretch(other.height - self.height)
         elif self.height > other.height:

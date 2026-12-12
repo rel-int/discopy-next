@@ -1,74 +1,74 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="360pt" height="108pt" viewBox="0 0 360 108" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="360pt" height="144pt" viewBox="0 0 360 144" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 108 
-L 360 108 
+   <path d="M 0 144 
+L 360 144 
 L 360 0 
 L 0 0 
-L 0 108 
+L 0 144 
 z
 " style="fill: none"/>
   </g>
   <g id="axes_1">
    <g id="patch_2">
-    <path d="M 0 108 
-L 360 108 
+    <path d="M 0 144 
+L 360 144 
 L 360 0 
 L 0 0 
-L 0 108 
+L 0 144 
 z
-" clip-path="url(#pf60af81f33)" style="fill: none"/>
+" clip-path="url(#p47b61f2627)" style="fill: none"/>
    </g>
    <g id="dark-stroke-2">
     <path d="M 36 54 
 Q 36 72 36 72 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
     <path d="M 108 54 
 Q 108 72 108 72 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
     <path d="M 180 54 
-Q 180 108 180 108 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+Q 180 144 180 144 
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-8">
     <path d="M 252 54 
 Q 252 72 252 72 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-10">
     <path d="M 324 54 
 Q 324 72 324 72 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-11">
     <path d="M 36 72 
-Q 36 90 72 90 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+Q 36 108 72 108 
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-12">
     <path d="M 108 72 
-Q 108 90 72 90 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+Q 108 108 72 108 
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-13">
     <path d="M 252 72 
-Q 252 90 288 90 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+Q 252 108 288 108 
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-14">
     <path d="M 324 72 
-Q 324 90 288 90 
-" clip-path="url(#pf60af81f33)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+Q 324 108 288 108 
+" clip-path="url(#p47b61f2627)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
     <path d="M 18 54 
@@ -76,7 +76,7 @@ L 18 18
 L 54 18 
 L 54 54 
 z
-" clip-path="url(#pf60af81f33)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 90 54 
@@ -84,7 +84,7 @@ L 90 18
 L 270 18 
 L 270 54 
 z
-" clip-path="url(#pf60af81f33)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 306 54 
@@ -92,7 +92,7 @@ L 306 18
 L 342 18 
 L 342 54 
 z
-" clip-path="url(#pf60af81f33)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-fill-1">
     <!-- N -->
@@ -443,8 +443,8 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pf60af81f33">
-   <rect x="0" y="0" width="360" height="108"/>
+  <clipPath id="p47b61f2627">
+   <rect x="0" y="0" width="360" height="144"/>
   </clipPath>
  </defs>
 </svg>

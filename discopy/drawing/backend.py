@@ -1152,8 +1152,7 @@ class Backend(ABC):
         if getattr(x.inside[0], "skip_label", False):
             return  # A wire at a fixed point of a permutation.
         if hasattr(x.inside[0], "reposition_label"):
-            # The label of e.g. cups, caps and swaps, lower on lower plumbing.
-            j += min(0.25, x.inside[0].reposition_label)
+            j += 0.25  # The label of e.g. cups, caps and swaps.
         label = wire_label(x.inside[0])
         pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
         i += pad_i

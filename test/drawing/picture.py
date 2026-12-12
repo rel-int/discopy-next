@@ -119,7 +119,6 @@ def test_decode_raises_on_what_is_not_a_picture():
 def test_an_adjoint_type_reads_compact():
     x = compact.Ty("a")
     diagram = compact.Swap(x.r, x)
-    diagram.height = 1  # Half as high, its four labels would overlap.
     mask = render(diagram, 96, mask=True)
     assert scan(coarsen(mask)) == "symmetric"
     assert equal(read_true_mask(mask, None), diagram, "compact")
