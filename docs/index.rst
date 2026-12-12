@@ -50,6 +50,7 @@ DisCoPy documentation
     notebooks/photonic/readme_example
     notebooks/photonic/fixpoints
     notebooks/photonic/feed_forward_example
+    notebooks/photonic/feedforward_ep
     notebooks/photonic/linear_logic
     notebooks/photonic/photon_distinguishability
     notebooks/photonic/contextuality
