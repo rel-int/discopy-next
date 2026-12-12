@@ -82,7 +82,7 @@
 - [x] test/testable.py:350 canonical instances keep alpha and beta diagrams
 - [x] backend.py:169 captions adapt to dark mode
 - [x] ADR: only steps with an opposite caption change it reversed
-- [ ] changelog: the count of beta.Model's laws
+- [WIP] @T-38162d3d-2026-12-12 10:02 changelog: the count of beta.Model's laws
 - [x] rewrite.py:1082 chain[-1] is the last step
 - [x] Bring back Diagram.entailment: Denial states a law as Inequation(right, left), drop DenialInequation
 - [x] Rename the steps braided.Sliding and symmetric.Sliding to Crossing (Alexis, on #1084)
