@@ -1009,6 +1009,17 @@ class Scope:
         context : The objects already declared, by identifier.
         declared : The categories and generators declared, by identifier.
         hypotheses : The name and the statement of each hypothesis.
+
+    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> X = Ty("X")
+    >>> scope = Scope({Diagram: "C", X: "X"})
+    >>> print(scope.show(Diagram, Box("f", X, X) >> Box("g", X, X)))
+    C.comp f g
+    >>> for line in scope.variables():
+    ...     print(line)
+    variable (f g : Hom)
+    variable (hf : C.dom f = X ∧ C.cod f = X)
+    variable (hg : C.dom g = X ∧ C.cod g = X)
     """
     context: dict
     declared: dict = field(default_factory=dict)
@@ -1140,8 +1151,13 @@ class Scope:
 
 
 def category_of(value) -> type:
-    """ The category of a DisCoPy object or arrow: its ``ar``, or for a type,
-    the diagrams of its module. """
+    """
+    The category of a DisCoPy object or arrow: its ``ar``, or for a type,
+    the diagrams of its module.
+
+    >>> from discopy.monoidal import Diagram, Ty
+    >>> assert category_of(Ty("x")) is Diagram is category_of(Diagram.id())
+    """
     if isinstance(value, cat.Arrow):
         return value.ar
     module = sys.modules[type(value).__module__]
@@ -1152,7 +1168,19 @@ def category_of(value) -> type:
 
 
 def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
-    """ The statement of a law, see :func:`to_lean`. """
+    """
+    The statement of a law and its proof: its definition in ``ABC.lean`` is
+    its statement compiled from the Python, a variable named as the
+    structure renamed.
+
+    >>> from discopy.monoidal import Diagram
+    >>> kind, proof = law_statement(Diagram.associativity,
+    ...                             Scope({Diagram: "C"}))
+    >>> print(kind, ":=", proof)  # doctest: +NORMALIZE_WHITESPACE
+    C.associativity ↔ ∀ (A B C' D : Ob) (f g h : Hom), C.dom f = A →
+    C.cod f = B → C.dom g = B → C.cod g = C' → C.dom h = C' → C.cod h = D →
+    C.comp (C.comp f g) h = C.comp f (C.comp g h) := Iff.rfl
+    """
     category = law.category
     if category is None:
         raise Unsupported(f"{law.name} is not bound to a class.")
@@ -1160,14 +1188,26 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     declaring = next(base for base in structure_of(category).__mro__
                      if law.name in vars(base))
     compiled = declaration(declaring, vars(declaring)[law.name])
-    statement = compiled.statement(f"{cat_name}.", operations(declaring))
+    statement = re.sub(rf"(?<![.\w']){re.escape(cat_name)}(?![.\w'])",
+                       cat_name + "'", compiled.statement(
+                           f"{cat_name}.", operations(declaring)))
     statement = re.sub(r"\bHom\b", hom, re.sub(r"\bOb\b", ob, statement))
     return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
 
 
 def step_statement(step, scope: Scope) -> tuple[str, str]:
-    """ The equation of a step and its proof, the hypothesis of the step it
-    is the dagger of when it is one. """
+    """
+    The equation of a step and its proof, a hypothesis, or that of the step
+    it is the dagger of reversed.
+
+    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g"})
+    >>> step = rewrite.Step("s", f, g)
+    >>> print(*step_statement(step.dagger(), scope), sep=" := ")
+    g = f := Eq.symm s
+    """
     base = step.dagger() if step.is_dagger else step
     sides = " = ".join(scope.show(step.category, side)
                        for side in (base.dom, base.cod))
@@ -1184,6 +1224,15 @@ def layer_statement(layer, scope: Scope, category: type) -> tuple[str, str]:
     holes before it filled with the codomains of their steps and those after
     with the domains, applied to the proof of the step, see
     :func:`step_statement`, the proofs of the steps composed.
+
+    >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> step = Pulling(f, g)
+    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g", step: "p"})
+    >>> layer, = step.whisker(right=f @ X).inside
+    >>> print(layer_statement(layer, scope, Diagram)[1])
+    congrArg (fun (x : Hom) => C.comp x (C.whiskerRight f X)) p
     """
     steps, (cat_name, _, hom) = layer.steps, scope.structure(category)
     compiler = scope.compiler(category)
@@ -1310,8 +1359,15 @@ def to_lean(value, context: dict | None = None) -> str:
 
 
 def statement(value, scope: Scope) -> tuple[str, str]:
-    """ The kind of the term of a DisCoPy object and the term, see
-    :func:`to_lean`. """
+    """
+    The kind of the term of a DisCoPy object and the term, see
+    :func:`to_lean`.
+
+    >>> from discopy.monoidal import Diagram, Ty
+    >>> X = Ty("X")
+    >>> print(statement(X @ X, Scope({Diagram: "C", X: "X"})))
+    ('Ob', 'C.tensorOb X X')
+    """
     if isinstance(value, Axiom):
         return law_statement(value, scope)
     if isinstance(value, rewrite.Step):
@@ -1336,8 +1392,18 @@ def statement(value, scope: Scope) -> tuple[str, str]:
 
 
 def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
-    """ A functor between two categories compiled to the same structure,
-    with its image of each generator as a hypothesis. """
+    """
+    A functor between two categories compiled to the same structure, with
+    its image of each generator as a hypothesis.
+
+    >>> from discopy.monoidal import Diagram, Functor, Ty
+    >>> X = Ty("X")
+    >>> scope = Scope({Diagram: "C", X: "X"})
+    >>> print(functor_statement(Functor({X: X @ X}, {}), scope))
+    ('DaggerMonoidalCategory.Functor C C', 'F')
+    >>> print(scope.variables()[-1])
+    variable (F_X : F.ob X = C.tensorOb X X)
+    """
     kind = structure_of(functor.dom)
     if structure_of(functor.cod) is not kind:
         raise Unsupported(f"{factory_name(functor.dom)} and "
