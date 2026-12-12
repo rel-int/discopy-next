@@ -7,3 +7,4 @@ import DisCoLean.Interaction
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Statements
+import DisCoLean.ZW

@@ -4,4 +4,5 @@ import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
+import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
