@@ -51,6 +51,7 @@ from matplotlib.testing.compare import compare_images
 from matplotlib.testing.exceptions import ImageComparisonFailure
 from matplotlib.patches import PathPatch, Patch
 from matplotlib.path import Path
+from matplotlib.transforms import blended_transform_factory
 from PIL import Image, ImageSequence
 
 from discopy import config
@@ -133,6 +134,11 @@ def draw(graph: Drawing, **params):
                 graph = graph.make_space(
                     space, graph.width, exclusive=True, copy=True)
                 width = graph.width
+    caption = params.get("caption")
+    if caption is not None:
+        bottom, top = params.get("ylim") or (0, height)
+        params["ylim"] = (bottom, top + DEFAULT["caption_space"])
+        height += DEFAULT["caption_space"]
     figsize = params.get("figsize", None if aspect == "auto" else (
         width or 1, height or 1))
     backend = params.get("backend") or (
@@ -153,6 +159,14 @@ def draw(graph: Drawing, **params):
         canvas = backend
         canvas.draw_boundary(graph, **params)
     canvas.draw_drawing(graph, **params)
+    if caption:
+        left, right = params.get("xlim") or (0, width)
+        top = params["ylim"][1]
+        backend.draw_text(
+            caption, (left + right) / 2, top - DEFAULT["caption_space"] / 2,
+            horizontalalignment="center", verticalalignment="center",
+            fontsize=params.get("fontsize_caption",
+                                DEFAULT["fontsize_caption"]), adaptive=True)
     if params.get("legend", False):
         backend.draw_legend(graph, **params)
 
@@ -3017,9 +3031,16 @@ class Matplotlib(Backend):
             Patch(facecolor=self.resolve(colour.name),
                   edgecolor="none", label=colour.legend_label)
             for colour in colours.values()]
+        top = params["ylim"][1] - DEFAULT["caption_space"]\
+            if params.get("caption") is not None else None
+        below_caption = {} if top is None else {
+            "bbox_to_anchor": (1, top),
+            "bbox_transform": blended_transform_factory(
+                self.axis.transAxes, self.axis.transData)}
         self.axis.legend(
             handles=handles, loc=params.get("legend_loc", "upper right"),
-            fontsize=params.get("fontsize_types", params.get("fontsize")))
+            fontsize=params.get("fontsize_types", params.get("fontsize")),
+            **below_caption)
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):

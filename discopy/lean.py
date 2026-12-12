@@ -231,6 +231,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    def tuple_equation(self, *terms):
+        """
+        The equation of tuples of terms, unchecked, Lean comparing tuples
+        component by component.
+
+        Example
+        -------
+        >>> from discopy.abc import Category
+        >>> assert Symbolic(Category).tuple_equation((1, 2), (1, 2))\\
+        ...     == Equation((1, 2), (1, 2))
+        """
+        return Equation(*terms)
+
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
@@ -293,7 +306,7 @@ class Compiled:
     def operations(self) -> dict[str, str]:
         """ The signature of each operation the declaration applies. """
         result = {}
-        terms = self.output.terms if isinstance(self.output, Equation)\
+        terms = self.output.terms if isinstance(self.output, Inequation)\
             else (self.output, )
         for term in (*terms, *self.boundaries):
             for item in term if isinstance(term, tuple) else (term, ):
@@ -336,7 +349,7 @@ def conclusion(decl: Declaration, output, scope: dict) -> tuple[str, list]:
         term = render(output)
         return (f"dom ({term}) = {render(dom)} ∧ cod ({term}) = "
                 f"{render(cod)}", [dom, cod])
-    if not isinstance(output, Equation) or isinstance(output, Inequation):
+    if not isinstance(output, Equation):
         raise Unsupported(f"it evaluates to {output!r}")
     terms = [render(term) for term in output.terms]
     return " ∧ ".join(

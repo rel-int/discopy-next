@@ -18,7 +18,7 @@ Summary
     Diagram
     Box
     Swap
-    Slide
+    Crossing
     Sum
     Functor
     Equation
@@ -59,7 +59,9 @@ Hexagon
 
 >>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
 >>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
->>> Equation(Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
 ...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
 
 .. image:: /_static/symmetric/hexagons.svg
@@ -122,9 +124,8 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory,
-    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
-    SymmetricCategory)
+    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    RigidCategory, SpacialCategory, SymmetricCategory)
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -247,17 +248,17 @@ producer and one consumer.
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
     # A hypergraph is faithful from symmetric categories on.
-    bifunctoriality = SymmetricCategory.bifunctoriality
+    pulling = SymmetricCategory.pulling
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
-    braid_naturality = SymmetricCategory.braid_naturality
-    braid_then_inverse = SymmetricCategory.braid_then_inverse
-    inverse_then_braid = SymmetricCategory.inverse_then_braid
-    inverse_braiding = SymmetricCategory.inverse_braiding
-    twist_naturality = BalancedCategory.twist_naturality
+    crossing = SymmetricCategory.crossing
+    braiding = SymmetricCategory.braiding
+    atomic_inverse_braid = SymmetricCategory.atomic_inverse_braid
+    twisting = BalancedCategory.twisting
+    double_twisting = BalancedCategory.double_twisting
 
     Box: ClassVar[type["balanced.Box"]]
     Functor: ClassVar[type["Functor"]]
@@ -268,21 +269,6 @@ producer and one consumer.
     Plumbing = None
     Layer = Layer
     Twist = classmethod(lambda cls, dom: cls.id(dom))
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> AbstractEquation:
-        """
-        The equation of a law, compared up to the isomorphism of the
-        hypergraphs of its terms, the coherence theorem of symmetric
-        categories: sliding boxes past each other and composing swaps is
-        absorbed, while a free trace, curry or feedback is a box of the
-        hypergraph like any other.
-
-        >>> X = Ty("X")
-        >>> f, g = Box("f", Ty(), X), Box("g", X, Ty())
-        >>> assert Diagram.Equation(f @ g, g >> f)
-        """
-        return Equation(*terms)
 
     @classmethod
     def strategy(  # pylint: disable=arguments-differ,too-many-arguments
@@ -895,12 +881,15 @@ for level in (
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
             setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+for name in ("curling_cap", "curling_cup"):
+    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+        messages.MAP_HAS_NO_ADJOINTS))
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
-class Slide[category](rewrite.Step):
+class Crossing[category](rewrite.Step):
     """
     A box slides down through a permutation that keeps the wires of its
     codomain together, in order: the naturality of the symmetry, a step of
@@ -918,14 +907,14 @@ class Slide[category](rewrite.Step):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X @ X, Y)
-    >>> step = Slide(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
+    >>> step = Crossing(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
     >>> print(step.dom)
     Z @ f @ Z >> Permutation(Z @ Y @ Z, [1, 2, 0])
     >>> print(step.cod)
     Permutation(Z @ X @ X @ Z, [1, 2, 3, 0]) >> f @ Z @ Z
     >>> assert step.dagger().dom == step.cod
     >>> g = Box("g", X, Y @ Y)
-    >>> Slide(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
+    >>> Crossing(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
@@ -938,8 +927,8 @@ class Slide[category](rewrite.Step):
         The steps of the category, of which a slide is one.
 
         >>> from discopy import rewrite
-        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
-        >>> assert issubclass(Slide[Diagram], rewrite.Step[Diagram])
+        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert issubclass(Crossing[Diagram], rewrite.Step[Diagram])
         """
         return (rewrite.Step[C], )
 
@@ -966,13 +955,14 @@ class Slide[category](rewrite.Step):
             >> perm.cod[:j] @ box @ perm.cod[j + n:]
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(
-            self, f"Slide({box}, {perm}, {i})", dom, cod, is_dagger=is_dagger)
+            self, f"Crossing({box}, {perm}, {i})", dom, cod,
+            is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"symmetric.Slide({self.box!r}, {self.perm!r}, {self.i}"\
+        return f"symmetric.Crossing({self.box!r}, {self.perm!r}, {self.i}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Slide:
+    def dagger(self) -> Crossing:
         return type(self)(
             self.box, self.perm, self.i, is_dagger=not self.is_dagger)
 
@@ -1005,8 +995,8 @@ class Slide[category](rewrite.Step):
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X, Y)
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
-        >>> print(Slide.at(diagram, 0))
-        Slide(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> print(Crossing.at(diagram, 0))
+        Crossing(f, Swap(Y, Y), 0) >> Y @ f[::-1]
         """
         if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
             raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
@@ -1021,6 +1011,7 @@ class Slide[category](rewrite.Step):
         ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to

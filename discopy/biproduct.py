@@ -335,17 +335,6 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
             typ ** n_legs_out)
 
     @classmethod
-    def Equation(cls, *terms: Diagram) -> symmetric.Equation:
-        """
-        The equation of a law, compared by the :class:`Paths` of its terms.
-
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X)
-        >>> assert Diagram.Equation(f >> Discard(X), Discard(X))
-        """
-        return Equation(*terms)
-
-    @classmethod
     def matrix(cls, array, doms, cods) -> Diagram:
         """
         The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
@@ -1027,6 +1016,7 @@ class Functor(copydiscard.Functor, comarkov.Functor):
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     The :class:`symmetric.Equation` of biproduct diagrams, compared by their

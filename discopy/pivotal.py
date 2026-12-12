@@ -37,7 +37,10 @@ A pivotal category is a rigid category where left and right transpose coincide.
 >>> assert X.r == X.l and X.l.l == X == X.r.r
 >>> f = Box("f", X, Y)
 
->>> Equation(f.transpose(left=True), f.r, f.transpose(left=False)).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     f.transpose(left=True), f.r, f.transpose(left=False), symbol="="
+...     ).draw(
 ...     doctest="docs/_static/pivotal/axiom.svg")
 
 .. image:: /_static/pivotal/axiom.svg
@@ -46,7 +49,7 @@ A pivotal category is a rigid category where left and right transpose coincide.
 For each diagram, we have its conjugate:
 
 >>> d = Box("g", X @ Y, Z).curry()
->>> Equation(d, d.conjugate(), symbol="").draw(
+>>> side_by_side(d, d.conjugate(), symbol="").draw(
 ...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
 
 .. image:: /_static/pivotal/box-conjugate.svg
@@ -54,7 +57,7 @@ For each diagram, we have its conjugate:
 
 We also have its dagger and its transpose:
 
->>> Equation(d.dagger(), d.rotate(), symbol="").draw(
+>>> side_by_side(d.dagger(), d.rotate(), symbol="").draw(
 ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
 
 .. image:: /_static/pivotal/dagger-transpose.svg
@@ -156,7 +159,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    pivotality = PivotalCategory.pivotality.failing(
+    pivoting = PivotalCategory.pivoting.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     def to_drawing(self):
@@ -247,7 +250,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X @ Y, Z).curry()
 
-        >>> Equation(f, f.dagger(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.dagger(), symbol="$\\\\mapsto$").draw(
         ...     asymmetry=.1,
         ...     doctest="docs/_static/pivotal/dagger.svg")
 
@@ -270,7 +274,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f = Box("f", X @ Y, Z).curry()
         >>> assert f.conjugate() == f[::-1].rotate() == f.rotate()[::-1]
 
-        >>> Equation(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/pivotal/conjugate.svg")
 
         .. image:: /_static/pivotal/conjugate.svg
@@ -987,6 +992,7 @@ CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(rigid.Equation):
     """ The :class:`rigid.Equation` of pivotal diagrams. """
 

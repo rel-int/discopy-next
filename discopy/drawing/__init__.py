@@ -45,6 +45,44 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
+    """
+    The drawings of some terms side by side, with a symbol between each two,
+    e.g. a diagram ``↦`` its image under a functor: a picture rather than an
+    equation, whose terms are parallel, see
+    :class:`~discopy.monoidal.Equation`, which draws itself the same way.
+
+    Parameters:
+        terms : Anything with a ``to_drawing`` method, e.g. diagrams.
+        symbol : The symbol between each two terms, none by default.
+        symbols : The symbol between each two consecutive terms, overriding
+            ``symbol``.
+        space : The space between the terms.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> side_by_side(f, f.dagger(), symbol="$\\mapsto$").draw(
+    ...     doctest="docs/_static/drawing/side-by-side.svg")
+    >>> side_by_side(f, f, f, symbols=["="])
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected 2 symbols, got 1.
+
+    .. image:: /_static/drawing/side-by-side.svg
+        :align: center
+    """
+    symbols = (symbol, ) * (len(terms) - 1) if symbols is None else symbols
+    if len(symbols) != len(terms) - 1:
+        raise ValueError(
+            f"Expected {len(terms) - 1} symbols, got {len(symbols)}.")
+    result = terms[0].to_drawing()
+    for symbol_, term in zip(symbols, terms[1:]):
+        result = result.add(term.to_drawing(), symbol_, space)
+    return result
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
@@ -176,6 +214,12 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         Whether to loop, default is :code:`False`, going back to the first
         diagram by playing the gif backwards unless it ends where it starts,
         e.g. the loop of an Eckmann-Hilton argument.
+    captions : list[str], optional
+        The caption above each diagram, drawn above its frames too when
+        :code:`tween > 1`, in a band of every frame, see
+        :data:`discopy.config.DRAWING_DEFAULT`.
+    caption : str, optional
+        The caption of every diagram, when no :code:`captions` are given.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
     """
@@ -186,6 +230,15 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
     steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    caption, captions = params.pop("caption", None), params.pop(
+        "captions", None)
+    captions = [caption] * len(steps) if captions is None else list(captions)
+    if len(captions) != len(steps):
+        raise ValueError(
+            f"Expected {len(steps)} captions, got {len(captions)}.")
+    if any(caption is not None for caption in captions):
+        captions = ["" if caption is None else caption for caption in captions]
+    captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
@@ -194,6 +247,9 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params["figsize"] = tuple(
             max(getattr(step, attr) for step in steps)
             for attr in (attrs[::-1] if params["left_to_right"] else attrs))
+        if any(caption is not None for caption in captions):
+            width, height = params["figsize"]
+            params["figsize"] = (width, height + DEFAULT["caption_space"])
     if tween > 1:
         width, height = (max(getattr(step, attr) for step in steps)
                          for attr in ("width", "height"))
@@ -202,9 +258,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
-        for i, _diagram in enumerate(steps):
+        for i, (_diagram, caption) in enumerate(zip(steps, captions)):
             tmp_path = os.path.join(directory, f"{i}.png")
-            _diagram.draw(path=tmp_path, **dict(params, show=False))
+            _diagram.draw(
+                path=tmp_path, **dict(params, show=False, caption=caption))
             frames.append(Image.open(tmp_path))
         if loop and diagrams and diagrams[-1] == diagram:
             frames = frames[:-1]

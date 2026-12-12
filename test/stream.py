@@ -124,9 +124,9 @@ def test_feedback_laws():
         assert getattr(FeedbackCategory, law).bind(Stream).modulo(up_to)(
             **arguments)
     sliding = dict(f=f, k=k, x=x, y=y)
-    assert not FeedbackCategory.sliding.bind(Stream).modulo(up_to)(**sliding)
+    assert not FeedbackCategory.looping.bind(Stream).modulo(up_to)(**sliding)
     with raises(AxiomFailure):
-        Stream.sliding(**sliding)
+        Stream.looping(**sliding)
 
 
 def test_no_tree():
@@ -183,7 +183,7 @@ def test_up_to_memory_over_functions():
     x = T(int)
     inc = S(python.Function(lambda n: n + 1, (int, ), (int, )), x, x)
     dbl = S(python.Function(lambda n: 2 * n, (int, ), (int, )), x, x)
-    assert S.bifunctoriality(inc, dbl, dbl, inc)
+    assert S.pulling(inc, dbl, dbl, inc)
     assert up_to_memory(inc) == up_to_steps(inc)
 
 

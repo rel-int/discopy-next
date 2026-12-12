@@ -103,9 +103,9 @@ import numpy
 
 from discopy.peirce import alpha, beta, gamma
 # pylint: disable-next=unused-import  # the region a string names
-from discopy.peirce.alpha import white  # noqa: F401
+from discopy.peirce.alpha import black, white  # noqa: F401
 from discopy.tensor import Tensor
-from discopy.testable import Equation, Inequation, axiom
+from discopy.testable import Equation, Inequation, axiom, factories
 from discopy.utils import AxiomError, category, classproperty, export
 
 TIME = "T"
@@ -129,7 +129,7 @@ class Diagram(gamma.Diagram):
         nested at most twice.
 
         >>> from hypothesis import find
-        >>> bubble = find(Diagram.generator_strategy(),
+        >>> bubble = find(Assertion.generator_strategy(),
         ...               lambda f: isinstance(f.boxes[0], Next))
         >>> assert bubble.colour == bubble.boxes[0].arg.colour
         """
@@ -155,7 +155,7 @@ class Diagram(gamma.Diagram):
 
 
 @Diagram.extend
-class Box(gamma.Box, Diagram):
+class Box(gamma.Diagram.Box, Diagram):
     """
     A temporal box is a relation symbol, whose relation depends on the time
     point.
@@ -165,6 +165,54 @@ class Box(gamma.Box, Diagram):
     """
 
 
+@category
+class Assertion(gamma.Assertion, Diagram):
+    """
+    The sheet of assertion of temporal graphs, see :class:`gamma.Assertion
+    <discopy.peirce.gamma.Assertion>`.
+
+    >>> assert Next(Box("p", Ty(), Ty())).region is Assertion
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the sheet of assertion, their wires white.
+
+        >>> assert Assertion.Ty("x").inside[0].dom == white
+        """
+        colour = white
+        Nat = Diagram.ob.Nat  # pylint: disable=no-member  # @category sets it
+
+    ob = Ty
+
+
+@category
+class Denial(gamma.Denial, Diagram):
+    """
+    The region inside an odd number of cuts of temporal graphs, see
+    :class:`gamma.Denial <discopy.peirce.gamma.Denial>`.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> assert Next(p).negative() == Denial.Next(p.negative())
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the region inside an odd number of cuts, their wires
+        black.
+
+        >>> assert Denial.Ty("x").inside[0].dom == black
+        """
+        colour, region = black, alpha.BlackRegion
+
+    ob = Ty
+
+
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
+Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
+
+
+@Diagram.factory
 # pylint: disable-next=too-few-public-methods  # a bubble, as gamma's
 class Next(Diagram.Modality):
     """
@@ -236,7 +284,7 @@ number of cuts, got Least(~Next(Z)).
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: The variable Z of a loop has its boundary \
-x -> Ty.id(white), got x -> x.
+x -> Assertion.Ty.id(white), got x -> x.
     """
     agents = 0
     variable: str
@@ -339,10 +387,13 @@ x -> Ty.id(white), got x -> x.
         >>> Z = Box("Z", Ty(), Ty())
         >>> assert Least(Next(Z)).to_beta().boxes[0].data == Least(Next(Z))
         """
-        return beta.Box(self.mode, world @ gamma.cast(self.dom),
-                        gamma.cast(self.cod), data=self)
+        return gamma.region(world.dom).Box(
+            self.mode, world @ gamma.cast(self.dom), gamma.cast(self.cod),
+            data=self)
 
 
+@Diagram.factory
+# pylint: disable-next=too-few-public-methods  # a loop, as Next
 class Least(Loop):
     """
     The least fixed point ``μZ. d``, a loop that holds only where unfolding
@@ -358,6 +409,8 @@ class Least(Loop):
     mode = "Least"
 
 
+@Diagram.factory
+# pylint: disable-next=too-few-public-methods  # a loop, as Next
 class Greatest(Loop):
     """
     The greatest fixed point ``νZ. d``, a loop that holds wherever no finite
@@ -389,9 +442,9 @@ def occurrences(diagram: alpha.Diagram, variable: str, cuts: int = 0,
     for box in diagram.boxes:
         if isinstance(box, Loop) and box.variable == variable:
             continue
-        if isinstance(box, (alpha.Cut, gamma.Modality)):
+        if isinstance(box, (alpha.Diagram.Cut, gamma.Modality)):
             yield from occurrences(
-                box.arg, variable, cuts + isinstance(box, alpha.Cut),
+                box.arg, variable, cuts + isinstance(box, alpha.Diagram.Cut),
                 guarded or isinstance(box, Next))
         elif box.name == variable:
             yield cuts, guarded, box
@@ -411,7 +464,7 @@ def substitute(diagram: alpha.Diagram, variable: str,
     def replace(box):
         if isinstance(box, Loop) and box.variable == variable:
             return box
-        if isinstance(box, (alpha.Cut, gamma.Modality)):
+        if isinstance(box, (alpha.Diagram.Cut, gamma.Modality)):
             return box.rebuild(arg=substitute(box.arg, variable, value))
         if box.name == variable:
             return value if box.colour == value.colour else value.negative()
@@ -555,8 +608,9 @@ a(s, i, j)))))
     return T(lambda t: X(lambda i: X(lambda j: body(t, i, j))))
 
 
-Ty, Spider = Diagram.ob, Diagram.Spider
-Id = Diagram.id
+Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
+    Assertion.Ty, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Swap, Assertion.id)
 
 x = Ty("x")
 """ The sort the laws are stated on. """
@@ -705,26 +759,29 @@ class Model(beta.Model):
                  cycles: tuple[int, ...] = (1, 2, 3)):
         """
         Generate a lasso of a prefix in ``prefixes`` and a cycle in
-        ``cycles``, with the sort ``x`` of a size in ``sizes`` and the boxes
-        of the laws of beta relations of ``x`` at each time point.
+        ``cycles``, with the sort ``x`` of a size in ``sizes``, the boxes
+        ``a`` and ``b`` of the laws of temporal relations of ``x`` at each
+        time point and those of the laws of beta drawn by a seed.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, ), prefixes=(1, ), cycles=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"T": 3, "x": 2} and M.ar["Next"] == lasso(1, 2)
-        >>> assert sorted(M.ar) == ["Next", "a", "b", "c", "d"]
+        >>> assert sorted(M.ar) == ["Next", "a", "b"]
         """
         from hypothesis import strategies as st
 
         def models(drawn):
-            n, prefix, cycle = drawn
+            n, prefix, cycle, seed = drawn
             size = (prefix + cycle) * n * n
             relation = st.lists(st.booleans(), min_size=size, max_size=size)
-            return st.fixed_dictionaries(dict.fromkeys("abcd", relation)).map(
+            return st.fixed_dictionaries(dict.fromkeys("ab", relation)).map(
                 lambda ar: cls(ob={TIME: prefix + cycle, "x": n},
-                               ar=ar | {"Next": lasso(prefix, cycle)}))
+                               ar=ar | {"Next": lasso(prefix, cycle)},
+                               seed=seed))
         return st.tuples(*map(st.sampled_from, (
-            sizes, prefixes, cycles))).flatmap(models)
+            sizes, prefixes, cycles)), st.integers(0, 2 ** 32 - 1)
+        ).flatmap(models)
 
     @axiom
     def next_negation(cls, model: Self) -> Equation[Tensor]:
@@ -872,6 +929,17 @@ class Model(beta.Model):
         == ~μZ. ~(a & Next(~Z))``.
         """
         return Equation(model(Forever(a)), model(Forever(a).dual()))
+
+
+for law in ("denial_identity", "denial_composition"):
+    setattr(Model, law, getattr(beta.Model, law).inapplicable(
+        "a law of the relations of x alone: a lasso reads every diagram "
+        "from the time point T too"))
+
+
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 
 def closure(relation: list[list[bool]]) -> numpy.ndarray:
