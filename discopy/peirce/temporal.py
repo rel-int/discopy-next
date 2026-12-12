@@ -132,7 +132,7 @@ class Next(Diagram.Modality):
     >>> M(Next(p)).array.astype(int).tolist()
     [1, 0]
     """
-    mode, has_agent = "Next", False
+    mode, agents = "Next", 0
 
 
 Ty, Spider = Diagram.ob, Diagram.Spider
