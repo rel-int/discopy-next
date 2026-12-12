@@ -10,6 +10,6 @@
 
 - [WIP] @T-aa2e1bc2-2026-12-12 17:47 Branching model: a serial Next read as A X, its closure as Necessary
 - [WIP] @T-aa2e1bc2-2026-12-12 17:47 SomeNext and the E forms of the derived operators, as loops with step=SomeNext
-- [ ] Laws: A Forever == Necessary and E Eventually == Possible over the closure
+- [WIP] @T-aa2e1bc2-2026-12-12 17:47 Laws: A Forever == Necessary and E Eventually == Possible over the closure
 - [ ] Laws of a lasso that need a function declared failing, with a committed witness
 - [ ] Tests against every path walked by hand, changelog, checks, PR
