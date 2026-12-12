@@ -73,7 +73,7 @@
 > ```
 
 - [x] cat.py:2196 FunctorBox equality includes the functor
-- [ ] abc.py:194 tuple_equation compares each component up to its quotient
+- [WIP] @T-38162d3d-2026-12-12 09:57 abc.py:194 tuple_equation compares each component up to its quotient
 - [x] rewrite.py:1196 rewrite.Functor keeps a layer with no steps
 - [x] drawing/__init__.py:252 a direct caption survives without captions
 - [x] monoidal.py:4073 Interchanging is a Diagram.Equation
