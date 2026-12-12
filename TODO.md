@@ -11,4 +11,4 @@
 - [x] balanced Yanking into the twist drawn with ribbons
 - [x] Curling drawn with ribbons
 - [x] the ribbons simulated as a strip in space, drawing.strip: Twisting, BoxTwisting, Yanking into the twist and Curling, each relaxed frame to frame, front and back shaded
-- [WIP] @T-17dbb264-2026-12-12 18:27 Yanking drawn as the ribbon pulled from both ends at once, getting shorter until its loop collapses into the twist; every ribbon a tenth of its width thick, its edge showing as it turns edge on, and moving at an even speed
+- [x] Yanking drawn as the ribbon pulled from both ends at once, getting shorter until its loop collapses into the twist; every ribbon a tenth of its width thick, its edge showing as it turns edge on, and moving at an even speed
