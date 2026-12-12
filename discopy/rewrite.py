@@ -96,12 +96,13 @@ X @ g >> Pulling(f, h, left=True)
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import Drawing, Node, to_gif
-from discopy.drawing.planegraph import Point, between
+from discopy.drawing import Drawing, Node, Point, to_gif
+from discopy.drawing.planegraph import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -381,11 +382,13 @@ Diagram.foliation` of the context, as short as it can be.
         The animation of a layer of substitutions, see
         :attr:`is_substitution`, as a function from time, from ``0`` to
         ``1``, to manim mobjects, which needs manim: a dashed outline
-        appears around the domain of each step, which turns into its
-        codomain by manim's interpolation, as a ``Transform`` does, while
-        each node of the context moves in a straight line from where it is
-        around one to where it is around the other, see :meth:`frame` with
-        ``blank``, and the outline fades.
+        appears around the domain of each step, which shrinks to the centre
+        of its hole by the first half of the way, its labels dropped once
+        a third of its size, and its codomain grows out of it by the second,
+        while each node of the context moves in a straight line from where
+        it is around one to where it is around the other, see :meth:`frame`
+        with ``blank``, so that the wires of the two sides are never drawn
+        at once, and the outline fades.
 
         By default, the outline fades in over the first tenth of the way and
         out over the last, while the drawing stands still, and the motion
@@ -414,8 +417,8 @@ Diagram.foliation` of the context, as short as it can be.
         >>> layer, = step.inside
         >>> move = layer.to_manim(  # doctest: +EXTRA
         ...     lambda d: d.to_manim(**params), height, **params)
-        >>> print(*(type(move(t)[-1]).__name__ for t in (0, .5)))
-        SVGMobject DashedVMobject
+        >>> print(*(type(move(t)[-1]).__name__ for t in (0, .5, 1)))
+        VMobjectFromSVGPath DashedVMobject VMobjectFromSVGPath
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
         from manim import (
@@ -428,26 +431,72 @@ Diagram.foliation` of the context, as short as it can be.
             return WHITE if Backend.readable_foreground(
                 config.background_color.to_hex()) == "white" else BLACK
 
-        def hole(drawing):
-            size = (drawing.height, drawing.width)\
-                if params["left_to_right"] else (drawing.width, drawing.height)
-            unlabelled = drawing.relabel_nodes({
-                node: Node("dom", i=node.i, x=node.x.to_drawing())
-                for node in drawing.dom_nodes})
-            for node in unlabelled.dom_nodes:
-                node.x.inside[0].skip_label = True
-            return unlabelled.to_manim(**dict(
-                params, xlim=(0, size[0]), ylim=(0, size[1]), figsize=size))
-        holes = []  # drawn at the first frame, under its background
+        fulls = [self.frame(side) for side in (0, 1)]
 
-        def draw_holes():
-            for j, box in enumerate(ends[0].boxes):
-                if hasattr(box, "blanked"):
-                    source, target = box.blanked, ends[1].boxes[j].blanked
-                    mobjects = hole(source), hole(target)
-                    mobjects[0].align_data(mobjects[1])
-                    holes.append((j, (source, target), mobjects, 8 * max(
-                        d.width + d.height for d in (source, target))))
+        def owners(side):  # each box of fulls[side]: its box of ends[side]
+            result, shift = {}, 0
+            for j, box in enumerate(ends[side].boxes):
+                size = len(box.blanked.boxes) if hasattr(box, "blanked") else 1
+                result.update({j + shift + k: (j, hasattr(box, "blanked"))
+                               for k in range(size)})
+                shift += size - 1
+            return result
+        owned = [owners(side) for side in (0, 1)]
+        rectangles = [{j: fulls[side].rectangle(j)
+                       for j, (_, inside) in owned[side].items() if inside}
+                      for side in (0, 1)]
+
+        def quiet(drawing, owner):
+            """ The drawing with no label on the boxes and wires of holes. """
+            def unlabelled(node):
+                if node.kind == "box":
+                    box = copy(node.box)
+                    box.drawing_name = ""
+                    return Node("box", **dict(node.data, box=box))
+                wires = tuple(map(copy, node.x.inside))
+                for wire in wires:
+                    wire.skip_label = True
+                return Node(node.kind, **dict(node.data, x=type(node.x)(
+                    *wires)))
+            mapping = {node: unlabelled(node) for node in drawing.nodes
+                       if node.kind in ("box", "box_cod")
+                       and owner[node.j][1]}
+            result = drawing.relabel_nodes(mapping)
+            result.boxes = tuple(
+                mapping.get(node, node).box for node in drawing.box_nodes)
+            return result
+
+        def substituted(s):
+            blank = ends[0].relabel_nodes(positions={
+                node: between(p, ends[1].positions[node], s)
+                for node, p in ends[0].positions.items()}).resized(*ends, s)
+            side, scale = (0, 1 - 2 * s) if s < .5 else (1, 2 * s - 1)
+            full, owner = fulls[side], owned[side]
+
+            def inward(k, p):  # p in the hole k, scaled towards its centre
+                start = ends[side].positions[ends[side].box_nodes[k]]
+                centre = blank.positions[blank.box_nodes[k]]
+                return Point(centre.x + scale * (p.x - start.x),
+                             centre.y + scale * (p.y - start.y))
+
+            def position(node, p):
+                j = node.data.get("j")
+                if j is None:
+                    return blank.positions[node]
+                k, inside = owner[j]
+                return inward(k, p) if inside else blank.positions[
+                    Node(node.kind, **dict(node.data, j=k))]
+            result = full.relabel_nodes(positions={
+                node: position(node, p) for node, p in full.positions.items()})
+            if scale < 1 / 3:  # its labels would pile up at the centre
+                result = quiet(result, owner)
+            result.add_nodes({
+                Node(f"box-corner-{a}{b}", j=j): inward(owner[j][0], Point(
+                    corners[a].x, corners[b].y))
+                for j, corners in rectangles[side].items()
+                for a in range(2) for b in range(2)})
+            result.width, result.height = blank.width, blank.height
+            return result, blank
 
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
@@ -455,11 +504,12 @@ Diagram.foliation` of the context, as short as it can be.
             else:
                 s = smooth(min(1, max(0, (t - .1) / .8)))
                 opacity = smooth(min(1, 10 * t, 10 - 10 * t))
-            drawing = ends[0].relabel_nodes(positions={
-                node: between(p, ends[1].positions[node], s)
-                for node, p in ends[0].positions.items()}).resized(*ends, s)
+            drawing, blank = substituted(s)
             drawing = drawing.stretch(height - drawing.height)
+            blank = blank.stretch(height - blank.height)
             result = draw(drawing)
+            if not opacity:
+                return result
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
@@ -468,35 +518,21 @@ Diagram.foliation` of the context, as short as it can be.
                     x, y = height - y, drawing.width - x
                 return corner + (x / cx * result.width, y / cy * result.height,
                                  0)
-
-            def around(centre, w, h):
+            for j, box in enumerate(ends[0].boxes):
+                if not hasattr(box, "blanked"):
+                    continue
+                centre, sizes = blank.positions[blank.box_nodes[j]], [
+                    (end.boxes[j].blanked.width, end.boxes[j].blanked.height)
+                    for end in ends]
+                w, h = (a + s * (b - a) for a, b in zip(*sizes))
                 low, high = (place(centre.x - w / 2, centre.y - h / 2),
                              place(centre.x + w / 2, centre.y + h / 2))
-                return Rectangle(width=abs(high[0] - low[0]),
-                                 height=abs(high[1] - low[1])).move_to(
-                                     (low + high) / 2)
-            if not holes:
-                draw_holes()
-            for j, ends_of_hole, mobjects, dashes in holes:
-                centre = drawing.positions[drawing.box_nodes[j]]
-                fitted = [mobject.copy().stretch_to_fit_width(box.width)
-                          .stretch_to_fit_height(box.height).move_to(box)
-                          for mobject, box in zip(mobjects, (
-                              around(centre, end.width, end.height)
-                              for end in ends_of_hole))]
-                box = around(centre, *(
-                    getattr(ends_of_hole[0], a) + s * (
-                        getattr(ends_of_hole[1], a)
-                        - getattr(ends_of_hole[0], a))
-                    for a in ("width", "height")))
-                morph = fitted[0].copy()
-                for part, *parts in zip(*(
-                        m.get_family() for m in [morph] + fitted)):
-                    part.interpolate(*parts, s)
-                result.add(morph)
-                if opacity:
-                    result.add(DashedVMobject(box, num_dashes=round(
-                        dashes)).set_stroke(colour(), 2, opacity))
+                outline = Rectangle(width=abs(high[0] - low[0]),
+                                    height=abs(high[1] - low[1]))
+                result.add(DashedVMobject(
+                    outline.move_to((low + high) / 2),
+                    num_dashes=round(8 * max(sum(size) for size in sizes)))
+                    .set_stroke(colour(), 2, opacity))
             return result
         return frame
 
@@ -1247,7 +1283,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         frame keeps its height and its centre. A frame replaces the parts of
         the one before, which it empties, since manim's renderer draws the
         parts a mobject had when the animation began. The animation can
-        also be played in a scene of one's own, with ``self.play``.
+        also be played in a scene of one's own, with ``self.play``, whose
+        background should then be ``background_color``, which the frames
+        are drawn for, or pass ``background_color=None`` to draw them for
+        manim's.
 
         A layer of steps with no move of their own, e.g. a box replaced by
         two, plays as a substitution, see :meth:`Layer.to_manim`: a dashed
