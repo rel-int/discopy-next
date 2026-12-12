@@ -493,9 +493,12 @@ got black inside white.
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("name", "*", "args", "method")))
 
-    def __new__(cls, arg: alpha.Diagram, *args, **params):
+    def __new__(cls, arg: alpha.Diagram | None = None, *args, **params):
         """ The modality of the region of its arg, e.g. a black one of
-        :class:`Denial`, built there when ``cls`` is that of another. """
+        :class:`Denial`, built there when ``cls`` is that of another, and
+        one of ``cls`` with no arg, as :mod:`pickle` builds it. """
+        if arg is None:
+            return object.__new__(cls)
         region = getattr(arg.region, cls.__name__)
         return object.__new__(region) if issubclass(region, cls)\
             else region(arg, *args, **params)
@@ -858,18 +861,18 @@ class Model(beta.Model):
         """
         Generate a Kripke model of a number of worlds in ``worlds``, of
         agents in ``agents`` and of the sort ``x`` of a size in ``sizes``,
-        the boxes of the laws of beta and gamma relations of ``x`` at each
-        world, the beliefs of each agent serial, transitive and euclidean,
-        its desires serial, and necessity any relation that
-        :meth:`believes_possible` holds of, each pair of worlds it misses
-        added, see :func:`frame`.
+        the boxes ``a`` and ``b`` of the laws of gamma relations of ``x`` at
+        each world, those of the laws of beta drawn by a seed, the beliefs of
+        each agent serial, transitive and euclidean, its desires serial, and
+        necessity any relation that :meth:`believes_possible` holds of, each
+        pair of worlds it misses added, see :func:`frame`.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, ), worlds=(3, ), agents=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"W": 3, "A": 2, "x": 2}
         >>> assert sorted(M.ar) == [
-        ...     "Believe", "Desire", "Necessary", "T", "a", "b", "c", "d"]
+        ...     "Believe", "Desire", "Necessary", "T", "a", "b"]
         >>> assert M.believes_possible()
         """
         from hypothesis import strategies as st
@@ -878,8 +881,8 @@ class Model(beta.Model):
             return [[row[w] for row in relations]
                     for w in range(len(relations[0]))]
 
-        def models(sizes):
-            n, w, k = sizes
+        def models(drawn):
+            n, w, k, seed = drawn
             relation = st.lists(
                 st.booleans(), min_size=w * n * n, max_size=w * n * n)
             serial = st.lists(st.lists(
@@ -888,7 +891,7 @@ class Model(beta.Model):
             square = st.lists(st.lists(
                 st.booleans(), min_size=w, max_size=w),
                 min_size=w, max_size=w)
-            boxes = dict.fromkeys("abcd", relation)
+            boxes = dict.fromkeys("ab", relation)
             return st.fixed_dictionaries({
                 **boxes, "Necessary": square, "T": st.lists(st.lists(
                     st.booleans(), min_size=k, max_size=k),
@@ -897,9 +900,10 @@ class Model(beta.Model):
                     per_agent) for name, kind in (
                         ("Believe", kd45(w)), ("Desire", serial))}}).map(
                     lambda ar: cls(ob={WORLD: w, "A": k, "x": n},
-                                   ar=frame(ar)))
+                                   ar=frame(ar), seed=seed))
         return st.tuples(*map(st.sampled_from, (
-            sizes, worlds, agents))).flatmap(models)
+            sizes, worlds, agents)), st.integers(0, 2 ** 32 - 1)
+        ).flatmap(models)
 
     def believes_possible(self) -> Inequation[Tensor]:
         """
@@ -1082,6 +1086,12 @@ class Model(beta.Model):
         """
         return Inequation(
             model(Desire(a)), model(Believe(Possible(a))))
+
+
+for law in ("denial_identity", "denial_composition"):
+    setattr(Model, law, getattr(beta.Model, law).inapplicable(
+        "a law of the relations of x alone: a Kripke model reads every "
+        "diagram from the world W too"))
 
 
 def frame(ar: dict) -> dict:

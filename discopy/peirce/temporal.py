@@ -250,26 +250,29 @@ class Model(beta.Model):
                  cycles: tuple[int, ...] = (1, 2, 3)):
         """
         Generate a lasso of a prefix in ``prefixes`` and a cycle in
-        ``cycles``, with the sort ``x`` of a size in ``sizes`` and the boxes
-        of the laws of beta relations of ``x`` at each time point.
+        ``cycles``, with the sort ``x`` of a size in ``sizes``, the boxes
+        ``a`` and ``b`` of the laws of temporal relations of ``x`` at each
+        time point and those of the laws of beta drawn by a seed.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, ), prefixes=(1, ), cycles=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"T": 3, "x": 2} and M.ar["Next"] == lasso(1, 2)
-        >>> assert sorted(M.ar) == ["Next", "a", "b", "c", "d"]
+        >>> assert sorted(M.ar) == ["Next", "a", "b"]
         """
         from hypothesis import strategies as st
 
         def models(drawn):
-            n, prefix, cycle = drawn
+            n, prefix, cycle, seed = drawn
             size = (prefix + cycle) * n * n
             relation = st.lists(st.booleans(), min_size=size, max_size=size)
-            return st.fixed_dictionaries(dict.fromkeys("abcd", relation)).map(
+            return st.fixed_dictionaries(dict.fromkeys("ab", relation)).map(
                 lambda ar: cls(ob={TIME: prefix + cycle, "x": n},
-                               ar=ar | {"Next": lasso(prefix, cycle)}))
+                               ar=ar | {"Next": lasso(prefix, cycle)},
+                               seed=seed))
         return st.tuples(*map(st.sampled_from, (
-            sizes, prefixes, cycles))).flatmap(models)
+            sizes, prefixes, cycles)), st.integers(0, 2 ** 32 - 1)
+        ).flatmap(models)
 
     @axiom
     def next_negation(cls, model: Self) -> Equation[Tensor]:
@@ -294,6 +297,12 @@ class Model(beta.Model):
         Next(b)``, as the successor is total.
         """
         return Equation(model(Next(a | b)), model(Next(a) | Next(b)))
+
+
+for law in ("denial_identity", "denial_composition"):
+    setattr(Model, law, getattr(beta.Model, law).inapplicable(
+        "a law of the relations of x alone: a lasso reads every diagram "
+        "from the time point T too"))
 
 
 globals().update({
