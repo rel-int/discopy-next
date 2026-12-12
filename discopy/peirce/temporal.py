@@ -940,6 +940,8 @@ for law in ("denial_identity", "denial_composition"):
 globals().update({
     name: getattr(Assertion, name) for name in factories(Assertion)
     if name not in globals() and isinstance(getattr(Assertion, name), type)})
+
+
 def closure(relation: list[list[bool]]) -> numpy.ndarray:
     """
     The reflexive-transitive closure of a relation from ``T`` to ``T``, the
