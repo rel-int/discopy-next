@@ -14,4 +14,4 @@
 - [ ] The laws of #1134 and #1137: `Tell`, obligation (KD), `trusted_request` and `trusted_telling`
 - [ ] The statements, the axiom audit, the README rows and a changelog fragment
 - [x] The bridge law, as toumix ruled: completeness for the Kripke models in which the law holds, `Kripke.Satisfies`, the canonical model being one
-- [WIP] @T-7830d379-2026-12-12 09:12 `bridge_incomplete`: the counterexample to the completeness of the bridge law for its frame condition, with KD45 and KD; file the varying domains as an issue
+- [x] `bridge_incomplete`: the counterexample to the completeness of the bridge law for its frame condition, with KD45 and KD; file the varying domains as an issue, filed as #1145
