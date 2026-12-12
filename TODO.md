@@ -10,3 +10,4 @@
 - [x] Twisting and BoxTwisting drawn with ribbons, see balanced.DualRailStep
 - [x] balanced Yanking into the twist drawn with ribbons
 - [ ] Curling drawn with ribbons
+- [WIP] @T-17dbb264-d171-41b3-bc1c-8c8bdfe55492-2026-12-12 12:02 the ribbons simulated as a strip in space, drawing.strip: Twisting, BoxTwisting, Yanking into the twist and Curling, each relaxed frame to frame, front and back shaded
