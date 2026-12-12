@@ -15,9 +15,28 @@ namespace DisCoLean.Cat
 
 open CategoryTheory Extrinsic
 
-/-- The local steps a level compares its arrows up to. -/
+/-- The directed local generators of a level's rewrites. -/
 class Congruence (Box : Type) where
-  Step : List Box → List Box → Prop
+  Generator : List Box → List Box → Type
+
+namespace Congruence
+
+  /-- A directed generator, forwards or reversed. -/
+  inductive Step {Box : Type} [Congruence Box] : List Box → List Box → Type
+    | forward {ls ls' : List Box} : Generator ls ls' → Step ls ls'
+    | backward {ls ls' : List Box} : Generator ls ls' → Step ls' ls
+
+  /-- Reverse a step. -/
+  def Step.dagger {Box : Type} [Congruence Box] {ls ls' : List Box} :
+      Step ls ls' → Step ls' ls
+    | .forward s => .backward s
+    | .backward s => .forward s
+
+  @[simp] theorem Step.dagger_dagger {Box : Type} [Congruence Box]
+      {ls ls' : List Box} (s : Step ls ls') : s.dagger.dagger = s := by
+    cases s <;> rfl
+
+end Congruence
 
 namespace Arrow
 
@@ -180,7 +199,7 @@ end Arrow
 
 /-- `cat` compares arrows of boxes on the nose: it has no step. -/
 class Congruence.Discrete (Box : Type) [Congruence Box] : Prop where
-  not_step {ls ls' : List Box} : ¬Congruence.Step ls ls'
+  not_generator {ls ls' : List Box} : IsEmpty (Congruence.Generator ls ls')
 
 /-- With no step, related arrows are equal. -/
 theorem Arrow.Rel.eq {Ob Box : Type} [ExtrinsicQuiver Ob Box] [Congruence Box]
@@ -189,6 +208,9 @@ theorem Arrow.Rel.eq {Ob Box : Type} [ExtrinsicQuiver Ob Box] [Congruence Box]
   | refl => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih ih' => exact ih.trans ih'
-  | step s => exact absurd s Congruence.Discrete.not_step
+  | step s =>
+    cases s with
+    | forward s => exact False.elim <| (Congruence.Discrete.not_generator (Box := Box)).false s
+    | backward s => exact False.elim <| (Congruence.Discrete.not_generator (Box := Box)).false s
 
 end DisCoLean.Cat

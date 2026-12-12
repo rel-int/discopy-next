@@ -13,7 +13,7 @@ open Monoidal (Free Ty)
 
 /-- A constructor for each axiom of `abc.SpacialCategory`, between two typed
 terms of the same boundary. -/
-inductive Ax {S : Monoidal.Signature} : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax {S : Monoidal.Signature} : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   /-- The axiom `scalar_sliding`. -/
   | scalar_sliding {A B : Ty S} (scalar : Free.Hom S 1 1) (f : Free.Hom S A B) :
       Ax ((scalar.tensor f).cast (one_mul A) (one_mul B))

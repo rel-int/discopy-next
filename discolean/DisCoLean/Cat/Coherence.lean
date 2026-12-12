@@ -23,9 +23,10 @@ open CategoryTheory Extrinsic
 variable {S : Signature}
 
 /-- `cat` compares arrows of boxes on the nose. -/
-instance : Congruence S.Box := ⟨fun _ _ => False⟩
+instance : Congruence S.Box := ⟨fun _ _ => Empty⟩
 
-instance : Congruence.Discrete S.Box := ⟨fun h => h⟩
+instance : Congruence.Discrete S.Box where
+  not_generator := ⟨fun h => Empty.elim h⟩
 
 /-- A box, as a typed arrow. -/
 def box (b : S.Box) : Hom (Arrow S.Box) (S.dom b) (S.cod b) := ⟨.box b, .box ⟨rfl, rfl⟩⟩

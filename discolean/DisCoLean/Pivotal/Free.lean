@@ -35,7 +35,7 @@ def cup_r (x : S.Ob) : Free.Hom S (of (Rigid.Structure.r x) * of x) 1 :=
 
 /-- A constructor for each axiom of `abc.PivotalCategory`, between two typed
 terms of the same boundary, and one for those it inherits. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | rigid {A B : Ty S} {t u : Free.Hom S A B} : Rigid.Ax t u → Ax t u
   /-- The axiom `pivotality`: the two transposes have the same boundary by
   the axiom `self_dual`. -/

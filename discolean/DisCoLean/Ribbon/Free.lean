@@ -35,7 +35,7 @@ def trace_braid_left (x : S.Ob) : Free.Hom S (of x) (of x) :=
 /-- A constructor for each side of the axiom `yanking` of
 `abc.BalancedTracedCategory`, between two typed terms of the same boundary,
 and one for the axioms of each parent of `abc.RibbonCategory`. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | pivotal {A B : Ty S} {t u : Free.Hom S A B} : Pivotal.Ax t u → Ax t u
   | balanced {A B : Ty S} {t u : Free.Hom S A B} : Balanced.Ax t u → Ax t u
   /-- The axiom `yanking`, on the left. -/

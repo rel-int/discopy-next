@@ -184,12 +184,12 @@ namespace Free
   the same type by construction. The free category of the level is the free
   monoidal category on its generators up to them. -/
   class Axioms (S : Signature) where
-    Ax {A B : Ty S} : Hom S A B → Hom S A B → Prop
+    Ax {A B : Ty S} : Hom S A B → Hom S A B → Type
 
   /-- `monoidal` adds none. It is not a global instance, so that a level
   never falls back on it for want of an import: a file about `monoidal` alone
   opens it with `attribute [local instance]`. -/
-  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => False⟩
+  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => Empty⟩
 
   variable [Axioms S]
 

@@ -115,7 +115,7 @@ def snake_left (x : S.Ob) : Free.Hom S (of x) (of x) :=
 
 /-- A constructor for each side of the axiom `snake_equations` of
 `abc.RigidCategory`, between two typed terms of the same boundary. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   /-- `x @ caps(x.r, x) >> cups(x, x.r) @ x == id(x)`. -/
   | snake_right (x : S.Ob) : Ax (snake_right x) (Free.Hom.id (of x))
   /-- `caps(x, x.l) @ x >> x @ cups(x.l, x) == id(x)`. -/

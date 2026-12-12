@@ -358,7 +358,7 @@ section coherence
     theorem rel_ax_whisker {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) (X Y : Ty S) :
         Hom.whisker X (t.toDiagram : Hom S (Ty S) A B) Y ≈ Hom.whisker X u.toDiagram Y := by
       have e := Cat.Arrow.Rel.step (pre := []) (post := []) (X := X * A * Y) (Y := X * B * Y)
-        (show Cat.Congruence.Step _ _ from Layer.Step.ax (P := Ty S) X Y h)
+        (show Cat.Congruence.Step _ _ from .forward (Layer.Step.ax (P := Ty S) X Y h))
         (by rw [List.nil_append, List.append_nil]
             exact (Hom.whisker X (t.toDiagram : Hom S (Ty S) A B) Y).property)
         (by rw [List.nil_append, List.append_nil]
@@ -396,22 +396,32 @@ section coherence
           ((pre ++ ls' ++ post).foldr (.comp ·.quote ·) (.id Y))
         simp only [List.foldr_append]
         refine quote_foldr_congr pre ?_
+        have forward : ∀ {ms ms' : List (Layer S (Ty S))}
+            (s : Cat.Congruence.Generator ms ms')
+            (hl : Cat.Arrow.Typing ⟨pre ++ ms ++ post, X, Y⟩ X Y)
+            (hr : Cat.Arrow.Typing ⟨pre ++ ms' ++ post, X, Y⟩ X Y),
+            Free.Rel (ms.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Y)))
+              (ms'.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Y))) := by
+          intro ms ms' s hl hr
+          cases s with
+          | interchange s => exact Layer.Interchange.quote s _
+          | @ax A B t u X' Y' h =>
+            have hT := (Hom.whisker X' (t.toDiagram : Hom S (Ty S) A B) Y').property
+            have hU := (Hom.whisker X' (u.toDiagram : Hom S (Ty S) A B) Y').property
+            by_cases hn : (t.val.toDiagram : Diagram S (Ty S)).inside = [] ∧
+                (u.val.toDiagram : Diagram S (Ty S)).inside = []
+            · rw [hn.1, hn.2]
+              exact .refl _
+            · have hpost : Cat.Arrow.Typing ⟨post, X' * B * Y', Y⟩ (X' * B * Y') Y := by
+                by_cases h1 : (t.val.toDiagram : Diagram S (Ty S)).inside = []
+                · exact typing_post (by simpa using fun h2 => hn ⟨h1, h2⟩) hU hr
+                · exact typing_post (by simpa using h1) hT hl
+              exact (Hom.quote_foldr (Hom.whisker X' t.toDiagram Y') ⟨_, hpost⟩).trans <| .trans
+                (.comp_congr (quote_ax_whisker h X' Y') (.refl _))
+                (Hom.quote_foldr (Hom.whisker X' u.toDiagram Y') ⟨_, hpost⟩).symm
         cases s with
-        | interchange s => exact Layer.Interchange.quote s _
-        | @ax A B t u X' Y' h =>
-          have hT := (Hom.whisker X' (t.toDiagram : Hom S (Ty S) A B) Y').property
-          have hU := (Hom.whisker X' (u.toDiagram : Hom S (Ty S) A B) Y').property
-          by_cases hn : (t.val.toDiagram : Diagram S (Ty S)).inside = [] ∧
-              (u.val.toDiagram : Diagram S (Ty S)).inside = []
-          · rw [hn.1, hn.2]
-            exact .refl _
-          · have hpost : Cat.Arrow.Typing ⟨post, X' * B * Y', Y⟩ (X' * B * Y') Y := by
-              by_cases h1 : (t.val.toDiagram : Diagram S (Ty S)).inside = []
-              · exact typing_post (by simpa using fun h2 => hn ⟨h1, h2⟩) hU hr
-              · exact typing_post (by simpa using h1) hT hl
-            exact (Hom.quote_foldr (Hom.whisker X' t.toDiagram Y') ⟨_, hpost⟩).trans <| .trans
-              (.comp_congr (quote_ax_whisker h X' Y') (.refl _))
-              (Hom.quote_foldr (Hom.whisker X' u.toDiagram Y') ⟨_, hpost⟩).symm
+        | forward s => exact forward s hl hr
+        | backward s => exact (forward s hr hl).symm
 
   end Diagram
 

@@ -36,7 +36,7 @@ def braid : (X : List S.Ob) → (Y : Ty S) → Free.Hom S (ofList X * Y) (Y * of
 /-- A constructor for each axiom of `abc.BraidedCategory`, between two typed
 terms of the same boundary, and one for those it inherits. The hexagons
 define the braid of two types. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | spacial {A B : Ty S} {t u : Free.Hom S A B} : Spacial.Ax t u → Ax t u
   /-- The axiom `braid_then_inverse`. -/
   | braid_then_inverse (x y : S.Ob) :

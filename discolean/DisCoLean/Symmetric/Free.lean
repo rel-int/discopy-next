@@ -17,7 +17,7 @@ open Monoidal (Free Ty)
 /-- The axioms of `abc.SymmetricCategory`: those of `abc.BalancedCategory` on
 the swaps. -/
 inductive Ax {S : Monoidal.Signature} [Balanced.Structure S] :
-    ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+    ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | balanced {A B : Ty S} {t u : Free.Hom S A B} : Balanced.Ax t u → Ax t u
 
 /-- The free symmetric category: the terms of `abc.MonoidalCategory` on the

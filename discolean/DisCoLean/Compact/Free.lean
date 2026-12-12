@@ -18,7 +18,7 @@ variable {S : Monoidal.Signature} [Pivotal.Structure S] [Balanced.Structure S]
 
 /-- A constructor for each axiom of `abc.CompactCategory`, between two typed
 terms of the same boundary, and one for those it inherits. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | ribbon {A B : Ty S} {t u : Free.Hom S A B} : Ribbon.Ax t u → Ax t u
   /-- The axiom `reidemeister_1_cap`. -/
   | reidemeister_1_cap (x : S.Ob) :

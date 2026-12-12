@@ -317,13 +317,13 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
     fun b => congrArg Subtype.val (Functor.map_box b),
     fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
-/-- The interchange law, as `monoidal.InterchangeEquation` states it on two
+/-- The two directed interchangers, as `monoidal.Interchange` states them on
 layers: their tensor is the left one then the right one, and the right one
 then the left one.
 Rules out: an interchange that forgets to whisker a layer by the boundary of
 the other. -/
-theorem interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
-    Layer.Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ∧
+def interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
+    Layer.Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ×
       Layer.Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
   ⟨.left l m, .right l m⟩
 

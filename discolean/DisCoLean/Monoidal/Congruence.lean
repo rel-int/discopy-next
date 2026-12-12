@@ -19,14 +19,14 @@ open CategoryTheory Extrinsic
 
 variable {S : Signature} {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P]
 
-/-- The interchange law, as steps on layers. -/
-inductive Layer.Interchange : List (Layer S P) → List (Layer S P) → Prop
+/-- The interchange law, as directed generators on layers. -/
+inductive Layer.Interchange : List (Layer S P) → List (Layer S P) → Type
   | left (l m : Layer S P) : Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1]
   | right (l m : Layer S P) : Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod]
 
 /-- An interchange whiskered is an interchange, of the left layer whiskered
 on the left and the right one on the right. -/
-theorem Layer.Interchange.whisker {ls ls' : List (Layer S P)} (h : Interchange ls ls')
+def Layer.Interchange.whisker {ls ls' : List (Layer S P)} (h : Interchange ls ls')
     (X Y : Ty S) :
     Interchange (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
   cases h with
@@ -44,20 +44,20 @@ them: the axioms its plumbing does not absorb. A step holds in any context,
 below and above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
 class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P] extends
     Cat.Congruence (Layer S P) where
-  interchange {ls ls' : List (Layer S P)} : Layer.Interchange ls ls' → Step ls ls'
-  /-- A step whiskered is a step. -/
-  whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Step ls ls' →
-    Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
+  interchange {ls ls' : List (Layer S P)} : Layer.Interchange ls ls' → Generator ls ls'
+  /-- A generator whiskered is a generator. -/
+  whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Generator ls ls' →
+    Generator (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
 
 /-- The steps of a level whose plumbing absorbs none of its axioms: the
 interchange law, and each axiom evaluated and whiskered. -/
-inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Prop
+inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Type
   | interchange {ls ls' : List (Layer S P)} : Interchange ls ls' → Step ls ls'
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       Step (t.val.toDiagram.inside.map (Layer.whisker X · Y))
         (u.val.toDiagram.inside.map (Layer.whisker X · Y))
 
-theorem Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
+def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
     (X Y : Ty S) : Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
   cases h with
   | interchange h => exact .interchange (h.whisker X Y)
@@ -72,11 +72,18 @@ theorem Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step
 interchange alone for `monoidal`, which has none. -/
 @[reducible] def Congruence.ofAxioms (S : Signature) (P : Type) [Monoid P] [Plumbing S P]
     [DecidableEq P] [Free.Axioms S] : Congruence S P where
-  Step := Layer.Step
+  Generator := Layer.Step
   interchange := .interchange
   whisker X Y h := h.whisker X Y
 
 instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S (Ty S)
+
+/-- Whiskering preserves an oriented step and its direction. -/
+def Congruence.whiskerStep [Congruence S P] {ls ls' : List (Layer S P)}
+    (X Y : Ty S) : Cat.Congruence.Step ls ls' →
+      Cat.Congruence.Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
+  | .forward s => .forward (Congruence.whisker X Y s)
+  | .backward s => .backward (Congruence.whisker X Y s)
 
 namespace Diagram
 
@@ -98,7 +105,8 @@ namespace Diagram
       (Cat.Arrow.Hom.box (Layer.Hom.whisker_left B ⟨m, hm⟩))).property
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
-    exact Cat.Arrow.Rel.step (pre := []) (post := []) (Congruence.interchange (.left l m)) ht h
+    exact Cat.Arrow.Rel.step (pre := []) (post := [])
+      (.forward (Congruence.interchange (.left l m))) ht h
 
   /-- The tensor of two layers is the right one then the left one. -/
   theorem rel_tensor_right (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
@@ -111,7 +119,8 @@ namespace Diagram
       (Cat.Arrow.Hom.box (Layer.Hom.whisker_right ⟨l, hl⟩ D))).property
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
-    exact Cat.Arrow.Rel.step (pre := []) (post := []) (Congruence.interchange (.right l m)) ht h
+    exact Cat.Arrow.Rel.step (pre := []) (post := [])
+      (.forward (Congruence.interchange (.right l m))) ht h
 
   /-- Two layers side by side go in either order: the interchange law, twice. -/
   theorem rel_interchange (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
@@ -173,13 +182,13 @@ namespace Diagram
     theorem whisker_right_congr {f f' : Hom S P A B} (h : f ≈ f') (Y : Ty S) :
         f.whisker_right Y ≈ f'.whisker_right Y :=
       Cat.Arrow.Rel.map (· * Y) (Layer.whisker 1 · Y) (fun hl => Layer.typing_whisker_right hl Y)
-        (fun s => Congruence.whisker 1 Y s) h
+        (Congruence.whiskerStep 1 Y) h
 
     /-- Whiskering on the left is a congruence. -/
     theorem whisker_left_congr (X : Ty S) {f f' : Hom S P A B} (h : f ≈ f') :
         f.whisker_left X ≈ f'.whisker_left X :=
       Cat.Arrow.Rel.map (X * ·) (Layer.whisker X · 1) (fun hl => Layer.typing_whisker_left X hl)
-        (fun s => Congruence.whisker X 1 s) h
+        (Congruence.whiskerStep X 1) h
 
     /-- The tensor is a congruence, as whiskering and composition are. -/
     theorem tensor_congr {f f' : Hom S P A B} {g g' : Hom S P C D} (h : f ≈ f') (h' : g ≈ g') :

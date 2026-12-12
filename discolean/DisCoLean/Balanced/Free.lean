@@ -26,7 +26,7 @@ def twist : (X : List S.Ob) → Free.Hom S (ofList X) (ofList X)
 /-- A constructor for each axiom of `abc.BalancedCategory`, between two typed
 terms of the same boundary, and one for those it inherits. A twist has an
 inverse, its dagger. -/
-inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Prop
+inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | braided {A B : Ty S} {t u : Free.Hom S A B} : Braided.Ax t u → Ax t u
   /-- The twist then its dagger. -/
   | twist_then_inverse (x : S.Ob) :
