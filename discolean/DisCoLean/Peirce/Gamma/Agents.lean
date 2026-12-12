@@ -7,8 +7,8 @@ import DisCoLean.Peirce.Gamma.Tell
 The signature and the frames of `gamma.Model` and `gamma.EventModel`, as of
 rel-int/discopy-next#1123, #1134 and #1137: belief, desire and obligation of
 one agent, necessity of none, requests and tellings of two, a box `T` saying
-who is truthful and a box `Trusted` saying who trusts whom, beside any other
-boxes.
+who is truthful and a box `Trusted` of two agents, the second trusting the
+first as in the Python, beside any other boxes.
 
 * `deontic events` is the frame of obligation and trust: obligation is KD,
   `obligation_consistency`, and a trusted request is an obligation,
@@ -36,8 +36,8 @@ inductive Mod
   | tell
   deriving Countable
 
-/-- The boxes: who is truthful, `T`, who trusts whom, `Trusted`, and any
-others. -/
+/-- The boxes: who is truthful, `T`, of one agent, trust, `Trusted`, of two
+agents, the second trusting the first, and any others. -/
 inductive Pred (B : Type)
   | truthful
   | trusted

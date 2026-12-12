@@ -449,7 +449,8 @@ theorem Inequation.sound {F : Frame S} {n m} {d e : Diagram S n m} (h : Inequati
     exact h2 v (hK.trust t q o hF hd hc (by omega) w _ v ht h1 (e1 ▸ hv))
 
 /-- Semantic inclusion in the Kripke models that satisfy a frame, where the
-law of each bridge holds: weaker than `Valid`, in the models that obey it. -/
+law of each bridge holds: stronger than `Valid`, inclusion in the models that
+obey it, which are among them, `Kripke.Obeys.satisfies`. -/
 def Consequence (F : Frame S) {n m} (d e : Diagram S n m) : Prop :=
   ∀ (K : Kripke S), K.Satisfies F → ∀ (w : K.W) (xs ys : List K.D), xs.length = n →
     ys.length = m → K.eval d w xs ys → K.eval e w xs ys
