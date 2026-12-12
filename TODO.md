@@ -8,6 +8,6 @@
 > A direction from Alexis that may settle your design: give manim a term language, the way `discopy.lean` compiles diagrams and laws to Lean terms. `to_manim` would first build a term, a syntax tree of the scene (the mobjects, the animations with their rate functions and run times, the order they play in), which can be printed as the manim Python code that renders it. Tests and doctests then check equality of terms, not of rendered frames or GIFs, and the GIF is only regenerated from the term. Look at how `discopy.lean` does it and follow the same pattern where it fits. Keep frame comparison only if something can't be checked on the term (for example the 3D ribbon simulation's numbers), and say what in your reply.
 
 - [x] discopy.manim: a term of the scene, printed as manim code, evaluated to the scene
-- [ ] Rewrite.to_manim builds its term first, with doctest= checking a GIF against its term
+- [x] Rewrite.to_manim builds its term first, with doctest= checking a GIF against its term
 - [ ] a pytest helper: the term of a step's scene, and its mobject data at sampled times
 - [ ] a doc GIF made this way, CONTRIBUTING on regenerating the control data, changelog fragment
