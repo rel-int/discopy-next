@@ -559,6 +559,47 @@ Commit the regenerated images just like any other test change, otherwise
 the CI won't pass. A plain `draw(path=...)` just saves the drawing,
 overwriting any existing file.
 
+### Animate with manim
+
+A gif made by manim, with `Rewrite.to_manim`, is not compared frame by frame:
+the scene is first built as a term, its script, which prints as the manim
+code that renders it, see [`discopy.manim`](discopy/manim.py), and the code
+of the script is the control data of the gif, committed beside it with the
+extension `.py`:
+
+```
+>>> from discopy.monoidal import Box, Interchange, Ty
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+>>> loop = Interchange(s0, s1, left=True)\
+...     >> Interchange(s1, s0, left=True)
+>>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
+...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
+
+.. image:: /_static/rewrite/eckmann-hilton-manim.gif
+    :align: center
+```
+
+The example raises an error with the diff when the code of the script
+differs from the `.py`, and renders the gif, at manim's low quality, only
+when the gif is missing or when it writes the `.py`: when the `.py` is
+missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is `True`. So to
+regenerate a gif, delete its `.py`, or set the flag, run the doctest and
+commit both files.
+What renders the script without changing it, e.g. a new version of manim or
+of the gif encoder, leaves the `.py` as it was: set the flag to render the
+gifs again. The check needs manim, which CI's test job installs, and the
+example is skipped by `--skip-extra`.
+
+A test checks the script of a step with `assert_script` of
+`test/fixtures/manim.py`, which needs no manim, against
+`test/fixtures/manim/<name>.py`. What the script cannot say, what DisCoPy
+draws at each time of a move, e.g. the frames of a simulation, is checked
+on the mobject data of the scene at sampled times, its points, colours and
+`z_index`, sampled by `sample`: with `assert_same_frames` against the scene
+it should equal, or with `assert_frames` against
+`test/fixtures/manim/<name>.npz`. Both control files
+are regenerated as a gif is.
+
 ## Request features
 
 DisCoPy has the ambition to cover all of applied category theory.

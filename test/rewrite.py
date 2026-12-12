@@ -193,3 +193,17 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
         scene = rewrite.to_manim(run_time=.5, path=str(path))
     assert scene.renderer.time == pytest.approx(.5 + 1)
     assert image.open(path).n_frames == 15
+
+
+def test_to_script_is_its_control_data():
+    """ The script of a rewrite, with no manim: a laxator from the drawing
+    of the domain, then the frame of its layer, their run times in
+    proportion to how far each travels, on a canvas the size of the
+    largest frame, checked against its code in test/fixtures/manim. """
+    from fixtures.manim import assert_script
+    from discopy.monoidal import Box, Interchange, Ty
+    X = Ty("X")
+    e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+    m = Box("m", X @ X, X)
+    rewrite = Interchange(e, s, left=True).whisker(left=m)
+    assert_script(rewrite, "laxator-then-interchange", run_time=2)
