@@ -280,27 +280,26 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
     assert image.open(path).n_frames == 15
 
 
-def test_to_script_is_its_control_data():
-    """ The script of a rewrite, with no manim: a laxator from the drawing
-    of the domain, then the frame of its layer, their run times in
-    proportion to how far each travels, on a canvas the size of the
-    largest frame, checked against its code in test/fixtures/manim. """
-    from fixtures.manim import assert_script
+def test_to_movie_is_its_control_data():
+    """ The movie of a rewrite: a laxator from the drawing of the domain,
+    then the frame of its layer, their run times in proportion to how far
+    each travels, every frame checked against test/fixtures/manim. """
+    pytest.importorskip("manim")
+    from fixtures.manim import assert_movie
     from discopy.monoidal import Box, Pulling, Ty
     X = Ty("X")
     e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
     m = Box("m", X @ X, X)
     rewrite = Pulling(e, s, left=True).whisker(left=m)
-    assert_script(rewrite, "laxator-then-interchange", run_time=2)
+    assert_movie(rewrite, "laxator-then-interchange", run_time=1)
 
 
-def test_to_script_of_a_substitution():
-    """ The script plays a layer of substitutions as its own move, a run of
-    one eased from rest to rest, and the interchanges after it as another,
-    checked against its code in test/fixtures/manim. The outline is the
-    same number of dashes as it fades in and as it fades out, half seen at
-    a fifth of the way and at four fifths, and gone at either end. """
-    from fixtures.manim import assert_script
+def test_to_movie_of_a_substitution():
+    """ A layer of substitutions plays as its own move, eased from rest to
+    rest, then the interchanges after it as one run: every frame, the
+    outline fading in and out included, is checked against the movie in
+    test/fixtures/manim. """
+    from fixtures.manim import assert_movie
     from discopy.monoidal import Box, Rewrite, Ty
     from discopy.rewrite import Layer, Step
     X, Y = Ty("X"), Ty("Y")
@@ -309,11 +308,4 @@ def test_to_script_of_a_substitution():
     layer = Layer(step.hole @ X >> X @ f)
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
-    assert_script(rewrite, "substitution-then-interchanges")
-    pytest.importorskip("manim")
-    from fixtures.manim import sample
-    times = (0, .2, .8, 1, 2)
-    faded = [[part[1][0, 3] for part in frame if 0 < part[1][0, 3] < 1]
-             for frame in sample(rewrite.to_manim(), times)]
-    assert [len(dashes) for dashes in faded] == [0, 32, 32, 0, 0]
-    assert np.allclose(faded[1], faded[2])
+    assert_movie(rewrite, "substitution-then-interchanges")

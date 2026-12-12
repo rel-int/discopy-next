@@ -1,31 +1,29 @@
+import sys
+
 import pytest
 
 from discopy.monoidal import Box, Pulling, Ty
 
 
-def test_code_of_a_script_reads_back():
-    """ The code a script prints makes the scene it evaluates to: the same
-    mobject data at every sampled time, through a laxator and a layer. """
+def test_movie_is_pure_manim_and_plays_its_scene(tmp_path):
+    """ The code of a movie imports no DisCoPy, and the scene it defines,
+    run in a process that never imports DisCoPy, bakes back to the movie:
+    it plays the frames of the live scene, through a laxator and a layer. """
     pytest.importorskip("manim")
-    from fixtures.manim import assert_same_frames, sample
+    import subprocess
     X = Ty("X")
     e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
     m = Box("m", X @ X, X)
-    script = Pulling(e, s, left=True).whisker(left=m).to_script()
-    scope = {}
-    exec(str(script), scope)
-    times = (0, .1, .3, .8, 1.5, 2)
-    assert_same_frames(
-        sample(scope["RewriteScene"](), times),
-        sample(script.to_manim(), times))
-
-
-def test_code_imports_no_name_it_binds():
-    """ A name the script binds is not imported, even when a module of
-    DisCoPy that is loaded defines it, e.g. discopy.drawing.picture.canvas,
-    so that its code does not depend on what else was imported. """
-    from discopy.drawing import picture
-    from discopy.manim import Script, Term
-    assert callable(picture.canvas)
-    script = Script(Term.name("canvas").animate, (("canvas", Term.value(1)), ))
-    assert "picture" not in str(script)
+    movie = Pulling(e, s, left=True).whisker(left=m).to_movie(run_time=1)
+    code = movie.code()
+    assert "import discopy" not in code and "from discopy" not in code
+    (tmp_path / "movie.py").write_text(code)
+    check = ("import movie, sys; scene = movie.RewriteScene(); "
+             "assert 'discopy' not in sys.modules; "
+             "print(len(movie.FRAMES), scene.animation.run_time)")
+    out = subprocess.run([sys.executable, "-c", check], cwd=tmp_path,
+                         capture_output=True, text=True, check=True).stdout
+    run_time = (len(movie.frames) - 1) / movie.frame_rate
+    assert out.split() == [str(len(movie.frames)), str(run_time)]
+    from discopy.manim import bake
+    assert bake(movie.to_manim()) == movie

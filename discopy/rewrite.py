@@ -113,7 +113,7 @@ if TYPE_CHECKING:
     import sympy
 
     from discopy import monoidal
-    from discopy.manim import Canvas, Script
+    from discopy.manim import Canvas, Movie
 
 
 class Parallel[category](NamedGeneric):
@@ -405,7 +405,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         Parameters:
             canvas : The canvas each frame is drawn on, e.g. that of
-                :meth:`Rewrite.to_script`.
+                :meth:`Rewrite.to_manim`.
             easing : ``"steady"`` to move all the way, the outline over
                 the motion, else to stand still while the outline fades.
 
@@ -1049,7 +1049,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         result = []
 
         def add(source, target):
-            if source() != target() and type(source()) is type(target()):
+            start, end = source(), target()
+            if start != end and type(start) is type(end):
                 result.append(partial(laxator, source, target))
         for layer in self.inside:
             move = partial(layer.frame, foliation=True) if foliation\
@@ -1258,129 +1259,35 @@ dimension: whisker the higher cell instead, e.g. with @.
                 hausdorff(*pair) for pair in zip(frames, frames[1:]))))
         return result
 
-    def to_script(self, run_time: float = 1., tween: int = 8,
-                  easing: str = "rewrite",
-                  background_color: str | None = "white",
-                  **params) -> Script:
-        """
-        The script of the animation of the rewrite, a term of its manim
-        scene built without manim, see :mod:`~discopy.manim`, which
-        :meth:`to_manim` evaluates: a :class:`~discopy.manim.Canvas` the
-        size of the largest of the :meth:`frames`, see :meth:`canvas`, a
-        mobject of the drawing the first of the :meth:`moves` starts at, fit
-        to manim's frame, and the moves played on it in turn, each the term
-        of the function that draws it, e.g. ``Layer(...).frame``, or
-        ``Layer(...).to_manim(canvas, easing)`` for a layer of substitutions,
-        see :meth:`Layer.to_manim`, with its run time and its rate function,
-        the runs of moves eased at once nested in a ``Succession`` of their
-        own, see :meth:`to_manim`.
-
-        Parameters:
-            run_time : The seconds of each move, on average.
-            tween : The number of frames of each move that size the canvas.
-            easing : ``"rewrite"`` to ease each run of moves between
-                substitutions at once, ``"steady"`` to ease the whole rewrite
-                at once, ``"move"`` to ease each move.
-            background_color : The colour of the scene, manim's if ``None``.
-            params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
-
-        Example
-        -------
-        >>> from discopy.monoidal import Box, Pulling, Ty
-        >>> X = Ty("X")
-        >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
-        >>> script = rewrite.to_script(run_time=2)
-        >>> (_, canvas), _ = script.bindings
-        >>> print(canvas)  # doctest: +NORMALIZE_WHITESPACE
-        Canvas(2, background_color='white', smooth_wires=True,
-            left_to_right=False, xlim=(0, 2.0), ylim=(0, 2), figsize=(2.0, 2))
-        >>> animation = script.animation
-        >>> (_, move), (whole, ) = animation.args, animation.kwargs
-        >>> print(*whole, *(f"{k}={v}" for k, v in move.kwargs))
-        rate_func smootherstep run_time=2.0 rate_func=linear
-        >>> assert script == rewrite.to_script(run_time=2)
-        >>> assert script != rewrite.to_script(run_time=2, easing="move")
-        >>> rewrite.to_script(tween=0)
-        Traceback (most recent call last):
-        ...
-        ValueError: tween must be a positive integer, not 0.
-        """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.manim import Canvas, Script, Term, quote
-        if easing not in ("rewrite", "steady", "move"):
-            raise ValueError(messages.NOT_EASING.format(easing))
-        moves = self.moves() or [
-            partial(laxator, self.dom.to_drawing, self.dom.to_drawing)]
-        params.setdefault("smooth_wires", True)
-        height, params = self.canvas(self.frames(tween), **params)
-        canvas, mobject = Term.name("canvas"), Term.name("mobject")
-        substitutions = [
-            isinstance(getattr(move, "__self__", None), Layer)
-            and move.__self__.is_substitution for move in moves]
-        terms = [quote(move.__self__).to_manim(canvas, easing)
-                 if substitution else quote(move)
-                 for move, substitution in zip(moves, substitutions)]
-        groups: list[list[int]] = []  # the runs of moves eased at once
-        for k, substitution in enumerate(substitutions):
-            if not groups or easing == "move" or easing == "rewrite" and (
-                    substitution or substitutions[k - 1]):
-                groups.append([])
-            groups[-1].append(k)
-        times = [run_time] * len(moves)
-        lengths = self.lengths(tween) if easing != "move" else []
-        for group in groups if lengths else ():
-            total = sum(lengths[k] for k in group)
-            for k in group if len(group) > 1 and total else ():
-                times[k] = run_time * len(group) * lengths[k] / total
-
-        def play(k, rate_func):
-            return canvas.move(
-                mobject, terms[k], run_time=round(float(times[k]), 6),
-                rate_func=Term.name(rate_func))
-
-        def eased(group):
-            return Term.name("Succession")(
-                *(play(k, "linear") for k in group),
-                rate_func=Term.name("smootherstep"))
-        animation = eased(groups[0]) if len(groups) == 1 and easing != "move"\
-            else Term.name("Succession")(*(
-                play(group[0], "smootherstep") if len(group) == 1
-                else eased(group) for group in groups),
-                rate_func=Term.name("linear"))
-        return Script(animation, (
-            ("canvas", quote(Canvas(height, background_color, **params))),
-            ("mobject", canvas.fit(canvas.draw(quote(moves[0])(0))))),
-            background_color)
-
     def to_manim(self, run_time: float = 1., tween: int = 8,
                  path: str | None = None, easing: str = "rewrite",
                  background_color: str | None = "white",
                  doctest: str | None = None, **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
-        scene, which needs manim, evaluated from its :meth:`to_script`: the
-        scene plays its ``animation``, then waits a second on the codomain,
-        in one play so that the video has no seam where the wait begins. The
-        :meth:`moves` play for ``run_time`` seconds each on average, eased
-        by manim's ``smootherstep``, which starts and stops with no speed
-        and no acceleration: once over the whole rewrite by default, each
-        move then taking a share of the time in proportion to how far it
-        travels, see :meth:`lengths`, so that the drawing keeps one speed
-        from move to move, or once for each move with ``easing="move"``,
-        each then playing for ``run_time`` seconds. Every frame of the
-        video drawn at its own time by DisCoPy, see
-        :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
-        :meth:`canvas`. So the boxes and wires move continuously, at the
-        frame rate of the scene, rather than through a fixed number of
-        frames as in :meth:`to_gif`.
+        scene, which needs manim: the scene plays its ``animation``, then
+        waits a second on the codomain, in one play so that the video has
+        no seam where the wait begins. The :meth:`moves` play for
+        ``run_time`` seconds each on average, eased by manim's
+        ``smootherstep``, which starts and stops with no speed and no
+        acceleration: once over the whole rewrite by default, each move then
+        taking a share of the time in proportion to how far it travels, see
+        :meth:`lengths`, so that the drawing keeps one speed from move to
+        move, or once for each move with ``easing="move"``, each then
+        playing for ``run_time`` seconds. Every frame of the video is drawn
+        at its own time by DisCoPy, see :meth:`~discopy.manim.Canvas.move`,
+        on one canvas the size of the largest of the :meth:`frames`, see
+        :meth:`canvas`.
 
         The animation draws on one mobject, its ``mobject``, which fits the
         frame of the scene and may be moved or scaled before it plays: each
-        frame keeps its height and its centre, see
-        :meth:`~discopy.manim.Canvas.move`. The animation can also be played
-        in a scene of one's own, with ``self.play``, whose background should
-        then be ``background_color``, which the frames are drawn for, or
-        pass ``background_color=None`` to draw them for manim's.
+        frame keeps its height and its centre. It can also be played in a
+        scene of one's own, whose background should then be
+        ``background_color``, which the frames are drawn for, or pass
+        ``background_color=None`` to draw them for manim's. The scene is
+        white by default, as are the drawings of :meth:`to_gif`: on a dark
+        background a stroke of a fixed colour, e.g. the black rails of a
+        ribbon, would disappear.
 
         A layer of steps with no move of their own, e.g. a box replaced by
         two, plays as a substitution, see :meth:`Layer.to_manim`: a dashed
@@ -1395,19 +1302,10 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
-        manim's ``config``, e.g. of a ``with tempconfig(...)`` around the
-        call; without one, ``scene.render()`` renders it in manim's
-        ``media_dir``. With a ``doctest``, a gif of the docs, the code of
-        the script is checked against the one beside it, and the gif
-        rendered only when it changes, see
-        :meth:`~discopy.manim.Script.doctest`.
-
-        The scene is white by default, as are the drawings of :meth:`to_gif`,
-        whatever manim's ``config.background_color``: on a dark background
-        :meth:`~discopy.utils.RichDisplay.to_manim` turns only the wires that
-        lie on the neutral canvas white, so a stroke of a fixed colour, e.g.
-        the black rails of a ribbon, would disappear. With
-        ``background_color=None`` the scene takes manim's.
+        manim's ``config``. With a ``doctest``, a gif of the docs, the scene
+        is baked into pure manim code, see :meth:`to_movie`, checked against
+        the ``.py`` beside the gif, and the gif rendered from that code only
+        when it changes, see :meth:`~discopy.manim.Movie.doctest`.
 
         Parameters:
             run_time : The seconds of each move, on average.
@@ -1439,9 +1337,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         0.25 0.104
         >>> print(scene.camera.background_color.to_hex())  # doctest: +EXTRA
         #FFFFFF
+        >>> loop.to_manim(tween=0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
 
-        Rendered to a gif of the docs, at manim's low quality, only when the
-        code of its script changes:
+        Rendered to a gif of the docs, from its baked code:
 
         >>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
         ...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
@@ -1449,11 +1350,82 @@ dimension: whisker the higher cell instead, e.g. with @.
         .. image:: /_static/rewrite/eckmann-hilton-manim.gif
             :align: center
         """
-        script = self.to_script(
-            run_time, tween, easing, background_color, **params)
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
+        if easing not in ("rewrite", "steady", "move"):
+            raise ValueError(messages.NOT_EASING.format(easing))
+        # pylint: disable-next=import-outside-toplevel  # it needs manim
+        from manim import Succession
+        from manim.utils.rate_functions import linear, smootherstep
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.manim import Canvas, background, render, scene_class
+        moves = self.moves() or [
+            partial(laxator, self.dom.to_drawing, self.dom.to_drawing)]
+        params.setdefault("smooth_wires", True)
+        height, params = self.canvas(self.frames(tween), **params)
+        canvas = Canvas(height, background_color, **params)
+        with background(background_color):
+            mobject = canvas.fit(canvas.draw(moves[0](0)))
+        substitutions = [
+            isinstance(getattr(move, "__self__", None), Layer)
+            and move.__self__.is_substitution for move in moves]
+        moves = [move.__self__.to_manim(canvas, easing) if substitution
+                 else move for move, substitution in zip(moves, substitutions)]
+        groups: list[list[int]] = []  # the runs of moves eased at once
+        for k, substitution in enumerate(substitutions):
+            if not groups or easing == "move" or easing == "rewrite" and (
+                    substitution or substitutions[k - 1]):
+                groups.append([])
+            groups[-1].append(k)
+        times = [run_time] * len(moves)
+        lengths = self.lengths(tween) if easing != "move" else []
+        for group in groups if lengths else ():
+            total = sum(lengths[k] for k in group)
+            for k in group if len(group) > 1 and total else ():
+                times[k] = run_time * len(group) * lengths[k] / total
+
+        def play(k, rate_func):
+            return canvas.move(
+                mobject, moves[k], run_time=times[k], rate_func=rate_func)
+
+        def eased(group):
+            return Succession(*(play(k, linear) for k in group),
+                              rate_func=smootherstep)
+        animation = eased(groups[0]) if len(groups) == 1 and easing != "move"\
+            else Succession(*(
+                play(group[0], smootherstep) if len(group) == 1
+                else eased(group) for group in groups), rate_func=linear)
+        cls = scene_class(animation, background_color)
         if doctest is not None:
-            return script.doctest(doctest)
-        return script.to_manim() if path is None else script.render(path)
+            return self.to_movie(
+                run_time=run_time, tween=tween, easing=easing,
+                background_color=background_color, **params).doctest(doctest)
+        return cls() if path is None else render(cls, path)
+
+    def to_movie(self, *args, frame_rate: int | None = None,
+                 **params) -> Movie:
+        """
+        The scene of :meth:`to_manim` baked into its frames, see
+        :func:`~discopy.manim.bake`, which prints as pure manim code, with
+        no import of DisCoPy: the control data of a gif of the docs.
+
+        Parameters:
+            args : Passed to :meth:`to_manim`.
+            frame_rate : The frames per second, by default
+                :data:`~discopy.manim.FRAME_RATE`.
+            params : Passed to :meth:`to_manim`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> code = rewrite.to_movie(run_time=1).code()  # doctest: +EXTRA
+        >>> assert "import discopy" not in code and "from discopy" not in code
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.manim import FRAME_RATE, bake
+        return bake(self.to_manim(*args, **params), frame_rate or FRAME_RATE)
 
 
 def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
@@ -1463,9 +1435,7 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     ``target()``, two drawings of one diagram, see
     :meth:`~discopy.drawing.Drawing.interpolate`: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
-    ``partial(layer.frame, 1)``, so that its term in a
-    :class:`~discopy.manim.Script` reads back, see
-    :func:`~discopy.manim.quote`.
+    ``partial(layer.frame, 1)``, drawn only when the move is played.
 
     Parameters:
         source : The call that draws the start.

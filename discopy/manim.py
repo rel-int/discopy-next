@@ -1,28 +1,17 @@
 """
-Scenes of `manim <https://www.manim.community>`_ as terms, built without
-manim, the way :mod:`~discopy.lean` compiles the categories of
-:mod:`~discopy.abc` to Lean.
+Scenes of `manim <https://www.manim.community>`_ baked into pure manim code.
 
-A :class:`Term` records a call: a name of manim, e.g. ``Succession``, a
-DisCoPy object, an attribute of a term or a term called on arguments. It
-prints as the Python code that makes it and evaluates to what that code
-makes, see :meth:`Term.eval`. A :class:`Script` is a scene of manim that
-plays one animation then waits a second: it prints as the module of its
-``Scene`` and evaluates to an instance of it, see :meth:`Script.to_manim`.
-So :meth:`~discopy.rewrite.Rewrite.to_manim` builds the script of a rewrite
-first, see :meth:`~discopy.rewrite.Rewrite.to_script`, and a test checks the
-equality of scripts, not of rendered frames.
+:meth:`~discopy.rewrite.Rewrite.to_manim` plays a rewrite live: each frame is
+drawn by DisCoPy at its own time, see :meth:`Canvas.move`. :func:`bake`
+samples such a scene at the frame rate of a gif of the docs, and the
+:class:`Movie` it gives prints as a module of manim alone: the style and the
+points of each part of each frame, rounded to hundredths of a unit, and a
+scene that plays them, with no import of DisCoPy and no call back into it.
 
-The control data of a gif of the docs is the code of its script, beside
-it with the extension ``.py``, see :meth:`Script.doctest`, and the gif is
-rendered from the script only when that code changes, as the Lean of
-``discolean/DisCoLean/ABC.lean`` is regenerated from :func:`lean.generate`.
-
-What a term cannot say is what DisCoPy draws at each time of a move: a move
-of a rewrite is a term such as ``Layer(...).frame``, which DisCoPy evaluates
-at the time manim asks for, e.g. by a simulation, see
-:class:`~discopy.braided.Pull`. That is checked on the data of the
-mobjects, at sampled times, by the tests of the steps.
+The control data of a gif of the docs is that code, beside it with the
+extension ``.py``, see :meth:`Movie.doctest`, as an SVG is the baseline of a
+drawing: a change to how DisCoPy lays out, simulates or draws a rewrite
+changes the code and fails the test, and the gif is rendered from the code.
 
 Summary
 -------
@@ -32,9 +21,8 @@ Summary
     :nosignatures:
     :toctree:
 
-    Term
-    Script
     Canvas
+    Movie
 
 .. admonition:: Functions
 
@@ -43,25 +31,22 @@ Summary
         :nosignatures:
         :toctree:
 
-        quote
         background
+        scene_class
+        render
+        bake
 """
 
 from __future__ import annotations
 
-import builtins
 import difflib
-import inspect
 import os
-import re
-import sys
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import partial
-from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from discopy import config as discopy_config
 
@@ -71,265 +56,16 @@ if TYPE_CHECKING:
     from discopy.drawing import Drawing
 
 WIDTH = 79
-""" The length of a line of code, past which a call breaks its arguments. """
+""" The length of a line of code, past which a list breaks. """
 
-QUALITY = {"quality": "low_quality"}
+FRAME_RATE = 15
+""" The frames per second a gif of the docs is baked and rendered at. """
+
+QUALITY = {"pixel_height": 480, "pixel_width": 854, "frame_rate": FRAME_RATE}
 """ The config of manim a gif of the docs is rendered under. """
 
-
-@dataclass(frozen=True)
-class Term:
-    """
-    A term of a manim scene: a ``name`` in the namespace of manim or of the
-    script, a ``value``, e.g. a DisCoPy object, printed by its ``repr``, an
-    ``attribute`` of a term or a ``call`` of a term on arguments. Calling a
-    term, or taking one of its attributes, gives a term, as on the terms of
-    :mod:`~discopy.lean`.
-
-    Parameters:
-        kind : One of ``"name"``, ``"value"``, ``"attribute"``, ``"call"``.
-        symbol : The name, or that of the attribute.
-        args : The value, the term of the attribute, or the function then
-            the arguments of the call.
-        kwargs : The keyword arguments of the call, as pairs.
-
-    Example
-    -------
-    >>> canvas = Term.name("canvas")
-    >>> move = canvas.move(Term.name("mobject"), run_time=2.)
-    >>> print(move)
-    canvas.move(mobject, run_time=2.0)
-    >>> assert move == canvas.move(Term.name("mobject"), run_time=2.)
-    >>> Term.value(1).eval()
-    1
-    """
-    kind: str
-    symbol: str = ""
-    args: tuple = ()
-    kwargs: tuple = ()
-
-    @staticmethod
-    def name(symbol: str) -> Term:
-        """ The term of a name, e.g. ``Succession``. """
-        return Term("name", symbol)
-
-    @staticmethod
-    def value(value) -> Term:
-        """ The term of a value, printed by its ``repr``. """
-        return Term("value", args=(value, ))
-
-    def __getattr__(self, name):
-        if name.startswith("_"):
-            raise AttributeError(name)
-        return Term("attribute", name, (self, ))
-
-    def __call__(self, *args, **kwargs):
-        return Term("call", args=(self, *args), kwargs=tuple(kwargs.items()))
-
-    def __str__(self):
-        return self.pretty()
-
-    def pretty(self, indent: int = 0, names: tuple = ()) -> str:
-        """
-        The code of the term, its calls broken one argument a line when they
-        do not fit in :data:`WIDTH` from ``indent``, a value that ``names``
-        pairs with a name written as that name.
-
-        Parameters:
-            indent : The column the code starts at.
-            names : Pairs of a value and of its name.
-        """
-        if self.kind == "name":
-            return self.symbol
-        if self.kind == "value":
-            return pretty(self.args[0], indent, names)
-        if self.kind == "attribute":
-            return f"{self.args[0].pretty(indent, names)}.{self.symbol}"
-        function, *args = self.args
-        items = [pretty(arg, indent + 4, names) for arg in args] + [
-            f"{key}={pretty(value, indent + 4, names)}"
-            for key, value in self.kwargs]
-        head, line = function.pretty(indent, names), ", ".join(items)
-        if indent + len(head) + len(line) + 2 <= WIDTH and "\n" not in line:
-            return f"{head}({line})"
-        return f"{head}(\n" + ",\n".join(
-            " " * (indent + 4) + item for item in items) + ")"
-
-    def values(self) -> list:
-        """ The values of the term, in the order its code reads them. """
-        if self.kind == "value":
-            return [self.args[0]]
-        return values(self.args + tuple(value for _, value in self.kwargs))
-
-    def eval(self, scope: dict | None = None):
-        """
-        What the code of the term makes, its names read in the ``scope``,
-        by default that of :func:`namespace`, its values as they are.
-
-        Parameters:
-            scope : The names the term reads.
-        """
-        scope = namespace() if scope is None else scope
-        if self.kind == "name":
-            return scope[self.symbol]
-        if self.kind == "value":
-            return self.args[0]
-        if self.kind == "attribute":
-            return getattr(self.args[0].eval(scope), self.symbol)
-        function, *args = (evaluate(arg, scope) for arg in self.args)
-        return function(*args, **{
-            key: evaluate(value, scope) for key, value in self.kwargs})
-
-
-def pretty(value, indent: int = 0, names: tuple = ()) -> str:
-    """
-    The code of a term, or of a value, a tuple or a list of them, a value
-    that ``names`` pairs with a name written as that name.
-
-    >>> print(pretty((Term.name("x"), 1.0), names=((1.0, "one"), )))
-    (x, one)
-    """
-    if isinstance(value, Term):
-        return value.pretty(indent, names)
-    name = lookup(value, names)
-    if name is not None:
-        return name
-    if (inspect.isfunction(value) or inspect.isclass(value))\
-            and value.__module__.startswith("discopy."):
-        return f"{value.__module__[8:]}.{value.__qualname__}"
-    if isinstance(value, (tuple, list)) and any(
-            isinstance(x, Term) for x in value):
-        items = ", ".join(pretty(x, indent, names) for x in value)
-        return f"({items}, )" if isinstance(value, tuple) and len(value) == 1\
-            else f"({items})" if isinstance(value, tuple) else f"[{items}]"
-    return repr(value)
-
-
-def values(value) -> list:
-    """
-    The values of a term, or of the terms in a tuple or a list.
-
-    >>> values((Term.value(1), Term.name("f")(Term.value("a")), 2))
-    [1, 'a']
-    """
-    if isinstance(value, Term):
-        return value.values()
-    if isinstance(value, (tuple, list)):
-        return [x for y in value for x in values(y)]
-    return []
-
-
-def requirements(code: str, scope=()) -> list[str]:
-    """
-    The imports of the names the ``code`` reads unqualified, but those in
-    ``scope`` and the builtins: a module of DisCoPy, e.g. ``monoidal``,
-    ``nx`` for networkx, or a class of DisCoPy, e.g. ``Drawing``, from the
-    first module, in alphabetical order, that defines it.
-
-    Parameters:
-        code : The code.
-        scope : The names to leave out, e.g. those of :func:`namespace`.
-
-    Example
-    -------
-    >>> from discopy.monoidal import Box, Ty
-    >>> code = repr(Box("f", Ty(), Ty()).to_drawing())
-    >>> for line in requirements(code): print(line)
-    import networkx as nx
-    from discopy import monoidal
-    from discopy.drawing.planegraph import Drawing, PlaneGraph
-    from discopy.utils import Node, Point
-    """
-    packages, classes = set(), {}
-    modules = sorted(
-        name for name in sys.modules if name.startswith("discopy"))
-    names = set(re.findall(r"(?<![\w.'\"])([A-Za-z_]\w*)(?=[.(])", code))
-    for name in sorted(names - set(scope) - set(dir(builtins))):
-        if find_spec(f"discopy.{name}") is not None:
-            packages.add(name)
-            continue
-        module = next((module for module in modules if getattr(
-            getattr(sys.modules[module], name, None), "__module__", None)
-            == module), None)
-        if module is not None:
-            classes.setdefault(module, []).append(name)
-    classes.setdefault("discopy.manim", []).extend(
-        name for name in ("Canvas", "background") if name in names)
-    classes = {module: names for module, names in classes.items() if names}
-    return ["import networkx as nx"] * ("nx" in names) + [
-        f"from discopy import {', '.join(sorted(packages))}"] * bool(
-        packages) + [f"from {module} import {', '.join(names)}"
-                     for module, names in sorted(classes.items())]
-
-
-def lookup(value, names: tuple) -> str | None:
-    """
-    The name ``names`` pairs with a value, if any, of the same type.
-
-    >>> print(lookup(1.0, ((1.0, "one"), )), lookup(1, ((1.0, "one"), )))
-    one None
-    """
-    return next((name for key, name in names if key is value or (
-        type(key) is type(value) and key == value)), None)
-
-
-def evaluate(value, scope: dict):
-    """
-    A term evaluated, as are those in a tuple or a list.
-
-    >>> evaluate((Term.name("x"), 2), {"x": 1})
-    (1, 2)
-    """
-    if isinstance(value, Term):
-        return value.eval(scope)
-    if isinstance(value, (tuple, list)):
-        return type(value)(evaluate(x, scope) for x in value)
-    return value
-
-
-def quote(value) -> Term:
-    """
-    The term of a value: a bound method is the attribute of the term of its
-    object, a :func:`functools.partial` the call of ``partial`` and anything
-    else a value, e.g. the bound method ``layer.frame`` that a rewrite plays,
-    see :meth:`~discopy.rewrite.Rewrite.moves`.
-
-    Parameters:
-        value : The value to quote.
-
-    Example
-    -------
-    >>> from discopy.monoidal import Box, Ty
-    >>> drawing = Box("f", Ty(), Ty()).to_drawing()
-    >>> term = quote(partial(drawing.interpolate, drawing))
-    >>> print(term.args[0], term.args[1].symbol)
-    partial interpolate
-    >>> assert term.eval()(.5) == drawing
-    """
-    if isinstance(value, Term):
-        return value
-    if isinstance(value, partial):
-        return Term.name("partial")(
-            quote(value.func), *map(quote, value.args), **{
-                key: quote(arg) for key, arg in value.keywords.items()})
-    if inspect.ismethod(value):
-        return getattr(quote(value.__self__), value.__name__)
-    return Term.value(value)
-
-
-def namespace() -> dict[str, Any]:
-    """ The names a script reads: those of ``from manim import *``, if
-    manim is installed, then :func:`~functools.partial`, :class:`Canvas`
-    and :func:`background`.
-
-    >>> print(namespace()["partial"].__name__)
-    partial
-    """
-    scope: dict[str, Any] = {}
-    if find_spec("manim") is not None:
-        exec("from manim import *", scope)  # pylint: disable=exec-used
-    return scope | {
-        "partial": partial, "Canvas": Canvas, "background": background}
+UNIT = 100
+""" The points of a movie are integers, in ``1 / UNIT`` of a unit. """
 
 
 @contextmanager
@@ -452,163 +188,264 @@ class Canvas:
         return UpdateFromAlphaFunc(mobject, update, **params)
 
 
-@dataclass(frozen=True)
-class Script:
+def scene_class(animation: manim.Animation,
+                background_color: str | None = "white",
+                name: str = "RewriteScene") -> type[manim.Scene]:
     """
-    A manim scene that plays one ``animation`` then waits a second, on
+    The class of a scene that plays an ``animation`` then waits a second, on
     ``background_color``, in one play so that the video has no seam where
-    the wait begins: the ``bindings`` name, in turn, what the animation
-    reads, e.g. a canvas and the mobject that moves on it.
-
-    It prints as the module of its scene and evaluates to an instance of
-    it, see :meth:`to_manim`, whose ``animation`` is that of the script.
+    the wait begins. Its instances have the ``animation`` as attribute.
 
     Parameters:
-        animation : The term of the animation.
-        bindings : The pairs of a name and of the term it is bound to.
+        animation : The animation.
         background_color : The colour of the scene, manim's if ``None``.
+        name : The name of the class.
+
+    Example
+    -------
+    >>> from manim import Wait  # doctest: +EXTRA
+    >>> scene = scene_class(Wait(2))()
+    >>> print(type(scene).__name__, scene.animation.run_time)
+    RewriteScene 2
+    """
+    # pylint: disable-next=import-outside-toplevel  # it needs manim
+    from manim import Scene, Succession, Wait
+
+    def __init__(self, **kwargs):
+        with background(background_color):
+            Scene.__init__(self, **kwargs)
+        self.animation = animation
+
+    def construct(self):
+        with background(background_color):
+            self.play(Succession(self.animation, Wait()))
+    return type(name, (Scene, ), {
+        "__init__": __init__, "construct": construct})
+
+
+def render(cls: Callable[[], manim.Scene], path: str) -> manim.Scene:
+    """
+    Render an instance of a scene class to ``path``, in the format its
+    extension names, e.g. ``gif`` or ``mp4``, under manim's ``config``, e.g.
+    of a ``with tempconfig(...)`` around the call, which the scene is built
+    under too.
+
+    Parameters:
+        cls : The class of the scene, see :func:`scene_class`.
+        path : Where to render the scene.
+    """
+    # pylint: disable-next=import-outside-toplevel  # it needs manim
+    from manim import tempconfig
+    path = os.path.abspath(path)
+    with TemporaryDirectory() as directory, tempconfig({
+            "media_dir": directory, "output_file": path,
+            "format": os.path.splitext(path)[1][1:]}):
+        scene = cls()
+        scene.render()
+    return scene
+
+
+def bake(scene: manim.Scene, frame_rate: int = FRAME_RATE) -> Movie:
+    """
+    The movie of the ``animation`` of a scene, see :func:`scene_class`, at
+    ``frame_rate``: the parts of its mobject at each frame, in the order
+    manim draws them, with their style and their points in ``1 / UNIT`` of
+    a unit. A frame is sampled at the time manim renders it, so that the
+    movie plays the frames the scene would.
+
+    Parameters:
+        scene : The scene.
+        frame_rate : The frames per second.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Pulling, Ty
+    >>> X = Ty("X")
+    >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
+    >>> movie = bake(rewrite.to_manim(run_time=1))  # doctest: +EXTRA
+    >>> print(len(movie.frames), movie.background_color)
+    16 #FFFFFF
+    >>> assert bake(movie.to_manim()) == movie
+    """
+    # pylint: disable-next=import-outside-toplevel  # it needs numpy
+    import numpy as np
+    animation = scene.animation
+    animation._setup_scene(scene)  # pylint: disable=protected-access
+    animation.begin()
+    n_frames = max(1, round(animation.run_time * frame_rate))
+    styles, shapes, frames = {}, {}, []
+    for k in range(n_frames + 1):
+        animation.interpolate(k / n_frames)
+        frame = []
+        for part in animation.mobject.family_members_with_points():
+            style = (
+                part.get_stroke_color().to_hex(),
+                round(float(part.get_stroke_opacity()), 2),
+                round(float(part.get_stroke_width()), 2),
+                part.get_fill_color().to_hex(),
+                round(float(part.get_fill_opacity()), 2), int(part.z_index))
+            points = np.rint(part.points[:, :2] * UNIT).astype(int)
+            shape = tuple(int(x) for x in (points - points[0]).ravel())
+            frame.append((
+                styles.setdefault(style, len(styles)),
+                shapes.setdefault(shape, len(shapes)),
+                int(points[0, 0]), int(points[0, 1])))
+        frames.append(tuple(frame))
+    return Movie(frame_rate, tuple(frames), tuple(styles), tuple(shapes),
+                 scene.camera.background_color.to_hex())
+
+
+def wrap(items: list[str], indent: int) -> list[str]:
+    """
+    The items, separated by commas, in lines of at most :data:`WIDTH` from
+    ``indent``, each line ending with a comma.
+
+    >>> for line in wrap(list(map(str, range(12))), 64): print(line.strip())
+    0, 1, 2, 3, 4,
+    5, 6, 7, 8, 9,
+    10, 11,
+    """
+    lines, line = [], ""
+    for item in items:
+        if line and indent + len(line) + len(item) + 2 > WIDTH:
+            lines.append(line)
+            line = ""
+        line = f"{line}, {item}" if line else item
+    return [" " * indent + text + "," for text in lines + [line]]
+
+
+@dataclass(frozen=True)
+class Movie:
+    """
+    A scene of manim as its frames, see :func:`bake`, which prints as a
+    module of manim alone, with no import of DisCoPy, and evaluates to the
+    scene that module defines, see :meth:`to_manim`.
+
+    Parameters:
+        frame_rate : The frames per second.
+        frames : The frames, each a tuple of parts: the index of its style,
+            that of its shape, and the point its shape starts at.
+        styles : The styles: a stroke colour, opacity and width, a fill
+            colour and opacity, and a z-index.
+        shapes : The shapes: the points of a path, from its first point,
+            four for each cubic Bézier curve, ``x`` then ``y``.
+        background_color : The colour of the scene.
         name : The name of the class of the scene.
 
     Example
     -------
-    >>> canvas = Term.name("Canvas")(2., xlim=(0, 1), ylim=(0, 2))
-    >>> script = Script(Term.name("Wait")(), (("canvas", canvas), ))
-    >>> print(script)  # doctest: +NORMALIZE_WHITESPACE
+    >>> movie = Movie(15, (((0, 0, -100, 0), ), ((0, 0, 100, 0), )),
+    ...               (("#000000", 1., 4., "#FFFFFF", 0., 0), ),
+    ...               ((0, 0, 50, 0, 150, 0, 200, 0), ))
+    >>> print(movie.code().split("# A stroke")[0].strip())
+    \"\"\"
+    A scene baked by DisCoPy: the parts of each frame, with their style and
+    their points in hundredths of a unit, played at its frame rate.
+    \"\"\"
+    <BLANKLINE>
+    import numpy as np
     from manim import *
     <BLANKLINE>
-    from discopy.manim import Canvas, background
-    <BLANKLINE>
-    <BLANKLINE>
-    class RewriteScene(Scene):
-        def __init__(self, **kwargs):
-            with background('white'):
-                super().__init__(**kwargs)
-            canvas = Canvas(2.0, xlim=(0, 1), ylim=(0, 2))
-            self.animation = Wait()
-    <BLANKLINE>
-        def construct(self):
-            with background('white'):
-                self.play(Succession(self.animation, Wait()))
-    >>> scene = script.to_manim()  # doctest: +EXTRA
-    >>> print(type(scene).__name__, scene.animation.run_time)
-    RewriteScene 1
+    BACKGROUND = '#FFFFFF'
+    FRAME_RATE = 15
+    >>> assert "discopy" not in movie.code().lower().replace(
+    ...     "baked by discopy", "")
+    >>> print(movie.to_manim().animation.run_time)  # doctest: +EXTRA
+    0.06666666666666667
     """
-    animation: Term
-    bindings: tuple[tuple[str, Term], ...] = ()
-    background_color: str | None = "white"
+    frame_rate: int
+    frames: tuple
+    styles: tuple
+    shapes: tuple
+    background_color: str = "#FFFFFF"
     name: str = "RewriteScene"
 
     def __str__(self):
         return self.code()
 
-    def code(self, context: dict | None = None) -> str:
-        """
-        The module of the scene: its imports, one name for each DisCoPy
-        object its terms read, e.g. ``layer0`` for the first
-        :class:`~discopy.rewrite.Layer`, then the class of the scene, as
-        :func:`~discopy.lean.generate` declares what its terms use. The
-        objects that the ``context`` maps to a name are written as that
-        name, and not declared.
+    def code(self) -> str:
+        """ The module of manim that plays the movie. """
+        lines = [
+            '"""',
+            "A scene baked by DisCoPy: the parts of each frame, with their "
+            "style and",
+            "their points in hundredths of a unit, played at its frame rate.",
+            '"""', "", "import numpy as np", "from manim import *", "",
+            f"BACKGROUND = {self.background_color!r}",
+            f"FRAME_RATE = {self.frame_rate}", "",
+            "# A stroke colour, opacity and width, a fill colour and opacity, "
+            "a z-index.",
+            "STYLES = [", *(f"    {style!r}," for style in self.styles), "]",
+            "", "# The points of a path from its first, x then y, four per "
+            "Bezier curve.", "SHAPES = ["]
+        for shape in self.shapes:
+            lines += ["    [", *wrap(list(map(str, shape)), 8), "    ],"]
+        lines += [
+            "]", "", "# The parts of each frame: a style, a shape, "
+            "where it starts.", "FRAMES = ["]
+        for frame in self.frames:
+            lines += ["    [", *wrap([str(part) for part in frame], 8),
+                      "    ],"]
+        lines += ["]", ""]
+        return "\n".join(lines) + f'''
 
-        Parameters:
-            context : A dict from DisCoPy objects to names already declared.
+def draw(frame):
+    """ The mobject of a frame, a group of its parts. """
+    parts = []
+    for style, shape, x, y in frame:
+        stroke, stroke_opacity, width, fill, fill_opacity, z_index = (
+            STYLES[style])
+        points = (np.array(SHAPES[shape]).reshape(-1, 2) + (x, y)) / {UNIT}
+        part = VMobject(
+            stroke_color=stroke, stroke_opacity=stroke_opacity,
+            stroke_width=width, fill_color=fill, fill_opacity=fill_opacity)
+        part.set_points(np.column_stack([points, np.zeros(len(points))]))
+        parts.append(part.set_z_index(z_index))
+    return VGroup(*parts)
 
-        Example
-        -------
-        >>> from discopy.monoidal import Box, Ty
-        >>> f = Box("f", Ty(), Ty())
-        >>> script = Script(Term.name("FadeIn")(Term.value(f).to_manim()))
-        >>> print(script.code().splitlines()[5])
-        box0 = monoidal.Box('f', monoidal.Ty(), monoidal.Ty())
-        >>> print(script.code({f: "f"}).splitlines()[-5].strip())
-        self.animation = FadeIn(f.to_manim())
-        >>> scene = script.to_manim()  # doctest: +EXTRA
-        >>> print(type(scene.animation).__name__)
-        FadeIn
-        """
-        names, declared = list((context or {}).items()), []
-        terms = [term for _, term in self.bindings] + [self.animation]
-        for value in values(terms):
-            if type(value).__module__.startswith("discopy.")\
-                    and not isinstance(value, Canvas)\
-                    and not inspect.isroutine(value)\
-                    and lookup(value, tuple(names)) is None:
-                prefix = type(value).__name__.split("[")[0].lower()
-                count = sum(name.startswith(prefix) for _, name in declared)
-                declared.append((value, f"{prefix}{count}"))
-                names.append(declared[-1])
-        names = tuple(names)
-        body = "\n".join(
-            f"            {key} = {pretty(term, 12, names)}" for key, term
-            in (*self.bindings, ("self.animation", self.animation)))
-        declarations = "".join(
-            f"{name} = {value!r}\n" for value, name in declared)
-        colour = repr(self.background_color)
-        imports = "from functools import partial\n\n"\
-            if "partial(" in body else ""
-        read = set(re.findall(r"\w+", declarations))
-        imports += "from manim import *\n\n" + "".join(
-            f"{line}\n" for line in requirements(
-                declarations + body + "background()", set(namespace()) - read
-                | {"self", *(key for key, _ in self.bindings)}))
-        if declarations:
-            imports += f"\n{declarations}"
-        return (
-            f"{imports}\n\nclass {self.name}(Scene):\n"
-            "    def __init__(self, **kwargs):\n"
-            f"        with background({colour}):\n"
-            "            super().__init__(**kwargs)\n"
-            f"{body}\n\n"
-            "    def construct(self):\n"
-            f"        with background({colour}):\n"
-            "            self.play(Succession(self.animation, Wait()))\n")
+
+def update(movie, alpha):
+    """ Replace the parts of the movie by those of the frame at alpha. """
+    frame = draw(FRAMES[round(alpha * (len(FRAMES) - 1))])
+    for part in movie.family_members_with_points():
+        part.clear_points()
+    movie.submobjects = frame.submobjects
+
+
+class {self.name}(Scene):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.camera.background_color = ManimColor(BACKGROUND)
+        self.animation = UpdateFromAlphaFunc(
+            draw(FRAMES[0]), update, rate_func=linear,
+            run_time=(len(FRAMES) - 1) / FRAME_RATE)
+
+    def construct(self):
+        self.play(Succession(self.animation, Wait()))
+'''
+
+    def scene_class(self) -> type[manim.Scene]:
+        """ The class of the scene the code of the movie defines. """
+        scope: dict = {}
+        exec(self.code(), scope)  # pylint: disable=exec-used
+        return scope[self.name]
 
     def to_manim(self) -> manim.Scene:
-        """
-        The scene of the script: an instance of a subclass of manim's
-        ``Scene``, its ``animation`` evaluated as the module of
-        :func:`str` reads.
-        """
-        # pylint: disable-next=import-outside-toplevel  # it needs manim
-        from manim import Scene, Succession, Wait
-        script = self
-
-        def __init__(self, **kwargs):
-            with background(script.background_color):
-                Scene.__init__(self, **kwargs)
-                scope = namespace()
-                for key, term in script.bindings:
-                    scope[key] = evaluate(term, scope)
-                self.animation = script.animation.eval(scope)
-
-        def construct(self):
-            with background(script.background_color):
-                self.play(Succession(self.animation, Wait()))
-        return type(self.name, (Scene, ), {
-            "__init__": __init__, "construct": construct})()
+        """ The scene of the movie, an instance of :meth:`scene_class`. """
+        return self.scene_class()()
 
     def render(self, path: str) -> manim.Scene:
         """
-        Render the scene to ``path``, in the format its extension names,
-        e.g. ``gif`` or ``mp4``, under manim's ``config``, e.g. of a
-        ``with tempconfig(...)`` around the call.
+        Render the scene of the movie to ``path``, see :func:`render`.
 
         Parameters:
             path : Where to render the scene.
         """
-        # pylint: disable-next=import-outside-toplevel  # it needs manim
-        from manim import tempconfig
-        path = os.path.abspath(path)
-        with TemporaryDirectory() as directory, tempconfig({
-                "media_dir": directory, "output_file": path,
-                "format": os.path.splitext(path)[1][1:]}):
-            scene = self.to_manim()
-            scene.render()
-        return scene
+        return render(self.scene_class(), path)
 
     def check(self, path: str) -> bool:
         """
-        Check the code of the script against the control data at ``path``:
+        Check the code of the movie against the control data at ``path``:
         write it there when missing, or when
         :data:`~discopy.config.OVERRIDE_DOCTEST_IMAGES` is ``True``, and
         raise an ``AssertionError`` with the diff otherwise when it differs.
@@ -622,29 +459,29 @@ class Script:
         Example
         -------
         >>> from tempfile import TemporaryDirectory
-        >>> script = Script(Term.name("Wait")())
+        >>> movie = Movie(15, (((0, 0, 0, 0), ), ), (), ((0, 0), ))
         >>> with TemporaryDirectory() as directory:
-        ...     path = os.path.join(directory, "wait.py")
-        ...     assert script.check(path) and not script.check(path)
-        ...     Script(Term.name("Wait")(2.)).check(path)
+        ...     path = os.path.join(directory, "still.py")
+        ...     assert movie.check(path) and not movie.check(path)
+        ...     Movie(15, (((0, 0, 1, 0), ), ), (), ((0, 0), )).check(path)
         Traceback (most recent call last):
         ...
-        AssertionError: ...wait.py is not the code of the script:
+        AssertionError: ...still.py is not the code of the movie:
         ...
-        -            self.animation = Wait()
-        +            self.animation = Wait(2.0)
+        -        (0, 0, 0, 0),
+        +        (0, 0, 1, 0),
         ...
         """
-        code = str(self)
+        code = self.code()
         if os.path.exists(path) and not discopy_config.OVERRIDE_DOCTEST_IMAGES:
             control = Path(path).read_text(encoding="utf-8")
             if control == code:
                 return False
             diff = "".join(difflib.unified_diff(
                 control.splitlines(True), code.splitlines(True),
-                str(path), "script"))
+                str(path), "movie"))
             raise AssertionError(
-                f"{path} is not the code of the script:\n{diff}\n"
+                f"{path} is not the code of the movie:\n{diff}\n"
                 "Delete it, or set discopy.config.OVERRIDE_DOCTEST_IMAGES "
                 "= True, to write it and render what it controls again.")
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -653,12 +490,10 @@ class Script:
 
     def doctest(self, path: str) -> manim.Scene:
         """
-        The scene, rendered to the gif at ``path`` under :data:`QUALITY`
-        only when its code changes: the code of the script is the control
-        data of the gif, beside it with the extension ``.py``, see
-        :meth:`check`, so that a gif of the docs is tested against the
-        code that renders it, not compared frame by frame. A missing gif is
-        rendered too.
+        The scene of the movie, rendered to the gif at ``path`` under
+        :data:`QUALITY` only when the gif is missing or :meth:`check` writes
+        its code, beside it with the extension ``.py``: the code of the movie
+        is the control data of the gif, as an SVG is that of a drawing.
 
         Parameters:
             path : The gif, e.g. ``docs/_static/traced/yanking.gif``.
