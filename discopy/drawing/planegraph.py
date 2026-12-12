@@ -218,6 +218,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
+import math
 from math import isfinite
 from typing import NamedTuple, TYPE_CHECKING, Sequence
 from dataclasses import dataclass
@@ -681,12 +682,14 @@ which to_drawing recomputes.
                     Node(kind, i=i, j=j, x=x) for i, x in enumerate(xs)]
                 for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)])
             xs = [self.positions[n].x for n in box_dom_nodes + box_cod_nodes]
-            left, right = min(xs + [box_x]) - 0.25, max(xs + [box_x]) + 0.25
-            half = max(box.height / 2 - 0.25, 0.25)
-            if box.min_width and right - left < box.min_width:
+            margin, scale = 0.25 * box.scale, box.scale
+            left = min(xs + [box_x]) - margin
+            right = max(xs + [box_x]) + margin
+            half = max(box.height / 2 - 0.25, 0.25) * scale
+            if box.min_width and right - left < box.min_width * scale:
                 center = (left + right) / 2
-                left = center - box.min_width / 2
-                right = center + box.min_width / 2
+                left = center - box.min_width * scale / 2
+                right = center + box.min_width * scale / 2
             self.add_nodes({
                 Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
                 for a, x in enumerate([left, right])
@@ -1140,6 +1143,72 @@ which to_drawing recomputes.
         self.height = source.height + t * (target.height - source.height)
         return self
 
+    def collapse(self, other: Drawing, t: float) -> Drawing:
+        """
+        The drawing a fraction ``t`` of the way from ``self`` to ``other``
+        when the boxes of one meet at a point and those of the other grow out
+        of it, e.g. a box copied or discarded, see
+        :class:`~discopy.copydiscard.Copying`: the boxes of ``self`` and the
+        wires between them shrink to a point by ``cos(pi * t) ** 2``, their
+        labels with them, until they meet half way, and those of ``other``
+        grow back out of it, while the ends of the boundary wires move in a
+        straight line. Every port keeps its side of every other, so no two
+        wires cross that did not, and the motion is smooth, the size of the
+        boxes still for an instant at the point.
+
+        Parameters:
+            other : The drawing to grow out, with the same boundary.
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box
+        >>> f, g = Box("f", "x", "y"), Box("g", "y", "z")
+        >>> a, b = (f >> g).to_drawing(), Box("h", "x", "z").to_drawing()
+        >>> assert a.collapse(b, 0) == a and a.collapse(b, 1) == b
+        >>> middle = a.collapse(b, .25)
+        >>> print(*(round(box.scale, 2) for box in middle.boxes))
+        0.5 0.5
+        >>> print(middle.positions[middle.box_nodes[0]])
+        Point(x=0.5, y=1.125)
+        """
+        if t <= 0 or t >= 1:
+            return self if t <= 0 else other
+        drawing, scale = self if t < .5 else other, math.cos(math.pi * t) ** 2
+        height = self.height + t * (other.height - self.height)
+        ends = {node: between(self.positions[node], other.positions[node], t)
+                for node in self.dom_nodes + self.cod_nodes}
+        ends = {node: Point(p.x, height if node.kind == "dom" else 0)
+                for node, p in ends.items()}
+
+        def core(d):
+            points = [p for node, p in d.positions.items()
+                      if node.kind not in ("dom", "cod")]
+            if not points:
+                return Point(d.width / 2, d.height / 2)
+            return Point((min(p.x for p in points) + max(p.x for p in points))
+                         / 2, (min(p.y for p in points)
+                               + max(p.y for p in points)) / 2)
+        source, target = core(self), core(other)
+        centre = Point(
+            source.x + t * (target.x - source.x),
+            (source.y / max(self.height, 1e-9) * (1 - t)
+             + target.y / max(other.height, 1e-9) * t) * height)
+        start = core(drawing)
+        boxes = [box.rebuild() for box in drawing.boxes]
+        for box in boxes:
+            box.scale = scale
+        relabel = {node: Node("box", box=boxes[node.j], j=node.j)
+                   for node in drawing.box_nodes}
+        positions = {
+            relabel.get(node, node): ends.get(node, Point(
+                centre.x + scale * (p.x - start.x),
+                centre.y + scale * (p.y - start.y)))
+            for node, p in drawing.positions.items()}
+        result = drawing.relabel_nodes(relabel, positions)
+        result.boxes = tuple(boxes)
+        return result.resized(self, other, t)
+
     def centre(self, j: int) -> Point:
         """
         The centre of the rectangle of box ``j``, see :meth:`rectangle`.
@@ -1379,10 +1448,18 @@ which to_drawing recomputes.
         return Drawing(inside, dom, cod, boxes, x, y, _check=_check)
 
     def make_space(self, space, x,
-                   y_min=None, y_max=None, exclusive=False, copy=False):
+                   y_min=None, y_max=None, exclusive=False, copy=False,
+                   start=None):
         """
         Make some horizontal space after position x
         for all nodes between y_min and y_max (inclusive).
+
+        With a ``start`` left of ``x``, the nodes in between are stretched
+        rather than left behind: each moves by a share of ``space`` that
+        grows with its distance from ``start`` as a smootherstep, so that the
+        positions it makes are smooth functions of the positions it is
+        given, with every node kept on the same side of every other, see
+        :meth:`then`.
 
         Example
         -------
@@ -1397,8 +1474,16 @@ which to_drawing recomputes.
         """
         y_min = 0 if y_min is None else y_min
         y_max = self.height if y_max is None else y_max
+
+        def shift(p):
+            if p.x > x if exclusive else p.x >= x:
+                return space
+            if start is None or p.x <= start:
+                return 0
+            t = (p.x - start) / (x - start)
+            return space * t ** 3 * (10 - 15 * t + 6 * t ** 2)
         result = self.relabel_nodes(copy=copy, positions={
-            n: p.shift(x=((p.x > x if exclusive else p.x >= x) * space))
+            n: p.shift(x=shift(p))
             for n, p in self.positions.items() if y_min <= p.y <= y_max})
         result.width += space
         return result
@@ -1783,12 +1868,18 @@ which to_drawing recomputes.
         for i, (u, v) in enumerate(zip(self.cod_nodes, other.dom_nodes)):
             top = result.positions[tmp_cod[i]].x
             bot = result.positions[tmp_dom[i]].x
+            top_start, bot_start = (None, None) if not i else (
+                result.positions[tmp_cod[i - 1]].x,
+                result.positions[tmp_dom[i - 1]].x)
             if top > bot:
                 bot_width += top - bot
-                result.make_space(top - bot, (i > 0) * bot, 0, cut)
+                result.make_space(
+                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
-                result.make_space(bot - top, (i > 0) * top, cut, result.height)
+                result.make_space(
+                    bot - top, (i > 0) * top, cut, result.height,
+                    start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])

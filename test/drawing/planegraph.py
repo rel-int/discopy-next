@@ -1045,9 +1045,9 @@ def test_Drawing_dagger_laws():
     assert Drawing.dagger_monoidality.broken
     a, x, y = monoidal.Ty("a"), monoidal.Ty("x"), monoidal.Ty("y")
     wide = "a box with a long name"
-    f = (monoidal.Box(wide, a, a) @ a >> a @ monoidal.Box(wide, a, a))\
-        .to_drawing()
-    g = monoidal.Box(wide, a @ a, a).to_drawing()
+    f = (monoidal.Box(wide, monoidal.Ty(), a)
+         >> monoidal.Box(wide, monoidal.Ty(), a) @ a).to_drawing()
+    g = (monoidal.Box("g", a, a @ a) @ a).to_drawing()
     with raises(AxiomFailure):
         Drawing.dagger_contravariance(f, g)
     h, k = monoidal.Box("h", x, y).to_drawing(), monoidal.Box(
@@ -1503,3 +1503,12 @@ def test_slide_through_a_spider_leaves_the_braid_behind():
         return dot, braid
     (dot0, braid0), (dot1, braid1) = heights(.6), heights(.8)
     assert dot1 < dot0 and braid1 >= braid0
+
+
+def test_collapse_tensors_with_another_drawing():
+    from discopy.monoidal import Box
+    f, g = Box("f", "x", "y"), Box("g", "y", "z")
+    a, b = (f >> g).to_drawing(), Box("h", "x", "z").to_drawing()
+    middle = a.collapse(b, .25)
+    wide = middle @ Box("k", "u", "v").to_drawing()
+    assert [box.name for box in wide.boxes] == ["f", "g", "k"]

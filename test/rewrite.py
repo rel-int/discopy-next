@@ -202,5 +202,19 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
     path = tmp_path / "rewrite" / "interchange.gif"
     with manim.tempconfig({"quality": "low_quality", "frame_rate": 10}):
         scene = rewrite.to_manim(run_time=.5, path=str(path))
-    assert scene.renderer.time == .5 + 1
+    assert scene.renderer.time == pytest.approx(.5 + 1)
     assert image.open(path).n_frames == 15
+
+
+def test_to_movie_is_its_control_data():
+    """ The movie of a rewrite: a laxator from the drawing of the domain,
+    then the frame of its layer, their run times in proportion to how far
+    each travels, every frame checked against test/fixtures/manim. """
+    pytest.importorskip("manim")
+    from fixtures.manim import assert_movie
+    from discopy.monoidal import Box, Pulling, Ty
+    X = Ty("X")
+    e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+    m = Box("m", X @ X, X)
+    rewrite = Pulling(e, s, left=True).whisker(left=m)
+    assert_movie(rewrite, "laxator-then-pulling", run_time=1)

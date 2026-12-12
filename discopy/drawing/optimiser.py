@@ -36,11 +36,13 @@ Summary
 
     OpenQP
     Optimised
+    PlanarMap
+    Pulled
+    Simulation
     Waypoints
     Matplotlib
     TikZ
     Typst
-    PlanarMap
 
 .. autosummary::
     :template: function.rst
@@ -49,6 +51,7 @@ Summary
 
     to_drawing
     to_pivotal_drawing
+    simulate
 
 Example
 -------
@@ -126,8 +129,10 @@ The transpose of a box is the box turned upside down:
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
-from math import atan2, ceil, cos, hypot, sin, sqrt
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from functools import cached_property
+from math import atan2, ceil, cos, hypot, pi, sin, sqrt
 from itertools import count
 import networkx as nx
 import numpy as np
@@ -136,7 +141,7 @@ from discopy import messages, monoidal
 from discopy.abc import MonoidalCategory
 from discopy.drawing import backend
 from discopy.drawing.planegraph import (
-    Drawing, Node, PlaneGraph, Point, trailing_margin)
+    Drawing, Node, PlaneGraph, Point, between, trailing_margin)
 from discopy.utils import assert_iscomposable, category, unbiased
 
 Linear = tuple[tuple[int, float], ...]
@@ -154,9 +159,33 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
     edge of no length, which a waypoint on an end or a turning point has,
     and every other edge as its backend does.
     """
+    def draw_drawing(self, graph, **params):
+        """
+        Draw the drawing ``under`` a layered one first, see
+        :attr:`Optimised.under`, then its own wires each over a halo.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Box
+        >>> from discopy.braided import Crossing
+        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(.5)
+        >>> backend = Matplotlib()
+        >>> backend.draw_drawing(frame.framed())
+        >>> assert any(patch.get_linewidth() == 7 * backend.linewidth
+        ...            for patch in backend.axis.patches)
+        >>> backend.axis.figure.clf()
+        """
+        if getattr(graph, "under", None) is None:
+            return super().draw_drawing(graph, **params)
+        self.draw_drawing(graph.under.framed(), **params)
+        return super().draw_drawing(graph, **dict(params, over=True))
+
     def draw_wires(self, graph, **params):
-        """ Draw the edges at a waypoint, then the others as before. """
-        rest = graph.relabel_nodes()
+        """
+        Draw the edges at a waypoint, then the others as before, over a
+        halo each when the drawing is ``over`` another.
+        """
+        rest, beziers = graph.relabel_nodes(), []
         for source, target in list(graph.edges):
             if "wire" not in (source.kind, target.kind):
                 continue
@@ -166,10 +195,17 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
                 self.draw_wire_label(source.x, *start, **params)
             if start == end:
                 continue
-            self.draw_bezier(
-                [start, *controls(source, target, start, end), end],
-                adaptive=self.on_neutral_canvas(
-                    getattr(source, "x", None) or getattr(target, "x", None)))
+            bezier = ([start, *controls(source, target, start, end), end],
+                      self.on_neutral_canvas(getattr(source, "x", None)
+                                             or getattr(target, "x", None)))
+            if params.get("over"):
+                beziers.append(bezier)
+            else:
+                self.draw_bezier(bezier[0], adaptive=bezier[1])
+        for points, adaptive in beziers:
+            self.draw_halo(points, adaptive=adaptive)
+        for points, adaptive in beziers:
+            self.draw_bezier(points, adaptive=adaptive)
         super().draw_wires(rest, **params)
 
 
@@ -192,11 +228,39 @@ class Optimised(Drawing):
     through waypoints, nodes of kind ``wire``, drawn by a backend with
     :class:`Waypoints`. It is a picture, not a morphism of drawings: it is
     not composed, and it has no dagger.
+
+    It may lie over another, its ``under``, e.g. the wire a box slides
+    through, see :func:`simulate`: that one is drawn first, and the wires
+    of this one over it, each over a halo, so that a strand over is
+    whole and a strand under broken where they cross.
     """
     wire_nodes = property(lambda self: self.nodes_of_kind("wire"))
+    under: Optimised | None = None
 
     def dagger(self):
         raise NotImplementedError(messages.OPTIMISED_DAGGER)
+
+    def relabel_nodes(self, *args, **kwargs):
+        """
+        Relabel as :meth:`Drawing.relabel_nodes` does, into an optimised
+        drawing over the same one.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Box
+        >>> from discopy.braided import Crossing
+        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(0)
+        >>> copy = frame.relabel_nodes()
+        >>> assert isinstance(copy, Optimised) and copy.under is frame.under
+        """
+        result = super().relabel_nodes(*args, **kwargs)
+        if result is self:
+            return result
+        result = Optimised(result.inside, result.dom, result.cod,
+                           result.boxes, result.width, result.height,
+                           _check=False)
+        result.under = self.under
+        return result
 
     def add_box_corners(self):
         """
@@ -230,6 +294,7 @@ class Optimised(Drawing):
         result = Optimised(
             PlaneGraph(self.graph.copy(), dict(self.positions)), self.dom,
             self.cod, self.boxes, self.width, self.height, _check=False)
+        result.under = self.under
         result.add_box_corners()
         result.frame_dual_rail()
         return result
@@ -1055,23 +1120,63 @@ class PlanarMap:
         support.axes = ((a, b), (-b, a))
         return self.separation(z, k, z[4 * other: 4 * other + 2], support)[1]
 
-    def step(self, z: np.ndarray, proximal: float = 1e-4) -> np.ndarray:
+    def step(self, z: np.ndarray, proximal: float | np.ndarray = 1e-4
+             ) -> np.ndarray:
         """
         The solution of the quadratic program at the variables, its
         rotations projected back to the unit circle.
+
+        Parameters:
+            z : The variables.
+            proximal : The weight of the square of how far each variable
+                moves, one for all or one for each.
         """
         import osqp
         from scipy import sparse
         n = len(z)
+        proximal = np.broadcast_to(proximal, n)
         quadratic = sparse.dok_matrix((n, n))
         linear = -2 * proximal * z
         for i in range(n):
-            quadratic[i, i] += 2 * proximal
+            quadratic[i, i] += 2 * proximal[i]
         for weight, (form, constant) in self.terms():
             for i, a in form.items():
                 linear[i] += 2 * weight * a * constant
                 for j, b in form.items():
                     quadratic[i, j] += 2 * weight * a * b
+        rows, lower, upper = self.constraints(z)
+        matrix = sparse.dok_matrix((len(rows), n))
+        for r, form in enumerate(rows):
+            for i, a in form.items():
+                matrix[r, i] += a
+        solver = osqp.OSQP()
+        solver.setup(sparse.triu(quadratic.tocsc(), format="csc"), linear,
+                     matrix.tocsc(), np.array(lower), np.array(upper),
+                     verbose=False, polishing=False, eps_abs=1e-7,
+                     eps_rel=1e-7, max_iter=20000)
+        result = solver.solve(raise_error=False)
+        if result.info.status_val not in (1, 2):
+            return z
+        return self.project(np.array(result.x))
+
+    def constraints(self, z: np.ndarray) -> tuple[list, list, list]:
+        """
+        The linear constraints of the quadratic program at the variables,
+        each a form with a lower and an upper bound: each rotation on the
+        tangent of the circle, each box apart from each box and each
+        waypoint along the axis that separates them now, everything in the
+        frame and the ports of the boundary in order. A bound that does not
+        hold now is relaxed to where it stands.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> planar = PlanarMap.from_drawing(to_drawing(f))
+        >>> rows, lower, upper = planar.constraints(planar.start)
+        >>> print(rows[0] == {2: 1., 3: 0.}, lower[0], upper[0])
+        True 1.0 1.0
+        """
         rows, lower, upper = [], [], []
 
         def at_least(form, bound, now):
@@ -1119,19 +1224,46 @@ class PlanarMap:
                     at_least({start + i: 1., start + i - 1: -1.},
                              offsets[i] - offsets[i - 1],
                              z[start + i] - z[start + i - 1])
-        matrix = sparse.dok_matrix((len(rows), n))
-        for r, form in enumerate(rows):
-            for i, a in form.items():
-                matrix[r, i] += a
-        solver = osqp.OSQP()
-        solver.setup(sparse.triu(quadratic.tocsc(), format="csc"), linear,
-                     matrix.tocsc(), np.array(lower), np.array(upper),
-                     verbose=False, polishing=False, eps_abs=1e-7,
-                     eps_rel=1e-7, max_iter=20000)
-        result = solver.solve(raise_error=False)
-        if result.info.status_val not in (1, 2):
-            return z
-        return self.project(np.array(result.x))
+        return rows, lower, upper
+
+    def subdivide(self, n: int) -> PlanarMap:
+        """
+        The same map with ``n`` waypoints on each wire between each pair of
+        its ends and turning points, in place of the ones it had, evenly
+        spaced at the start on the segment between them, from the tip of
+        each stub, so that a wire can bend.
+
+        Parameters:
+            n : The number of waypoints on each segment.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> planar = PlanarMap.from_drawing(to_drawing(f))
+        >>> print([len(wire) for wire in planar.subdivide(2).wires])
+        [4, 4]
+        """
+        z, wires, points = self.start, [], []
+        for wire, chain_ in zip(self.wires, self.chains()):
+            anchors = [(item, i) for i, item in enumerate(wire)
+                       if not isinstance(item, Point)]
+            items = [wire[0]]
+            for (_, i), (item, j) in zip(anchors, anchors[1:]):
+                start, end = (self.point(
+                    z, wire[m] if m in (0, len(wire) - 1) else chain_[m],
+                    tip=m in (0, len(wire) - 1)) for m in (i, j))
+                for k in range(1, n + 1):
+                    points.append(between(start, end, k / (n + 1)))
+                    items.append(points[-1])
+                if j < len(wire) - 1:
+                    points.append(end)
+                items.append(item)
+            wires.append(tuple(items))
+        start = np.concatenate([
+            z[:self.offset("points")], np.array(points).reshape(-1),
+            z[self.offset("top"):]])
+        return replace(self, wires=tuple(wires), start=start)
 
     def project(self, z: np.ndarray) -> np.ndarray:
         """ The variables with each rotation projected on the circle. """
@@ -1168,18 +1300,25 @@ class PlanarMap:
                 break
         return z
 
-    def to_drawing(self, z: np.ndarray) -> Optimised:
+    def to_drawing(self, z: np.ndarray, shift: float | None = None
+                   ) -> Optimised:
         """
         The drawing at the variables: each box rotated by its ``angle``,
         each cup and cap at its turning point, each wire through a waypoint
         node with the ``tangent`` of its spline.
+
+        Parameters:
+            z : The variables.
+            shift : The abscissa added to every point, by default so that
+                the leftmost is at a quarter.
         """
         drawing, curves = self.drawing, self.curves(z)
         lines = np.concatenate([np.array([s[0], s[3]]) for c in curves
                                 for s in c] + [self.corners(z, k) for k in
                                                range(len(self.boxes))] + [
             np.zeros((0, 2))])
-        shift = .25 - lines[:, 0].min(initial=.25)
+        if shift is None:
+            shift = .25 - lines[:, 0].min(initial=.25)
         boxes, relabel = list(drawing.boxes), {}
         for k, j in enumerate(self.boxes):
             boxes[j] = copy.copy(drawing.boxes[j])
@@ -1350,3 +1489,280 @@ def to_pivotal_drawing(diagram, iterations: int = 100) -> Optimised:
     """
     planar = PlanarMap.from_drawing(to_drawing(diagram))
     return planar.to_drawing(planar.solve(iterations))
+
+
+@dataclass
+class Pulled(PlanarMap):
+    """
+    A planar map in a fixed frame, pulled by springs: each variable of
+    ``pins`` is held at its value, e.g. the ports of the boundary and the
+    height, and each box is pulled to its handle by a spring of
+    ``stiffness``, on top of the springs of its wires, see
+    :meth:`PlanarMap.terms`.
+
+    Parameters:
+        pins : The value at which each pinned variable is held.
+        handles : The point to which each box is pulled.
+        stiffness : The stiffness of the springs to the handles.
+        torsion : The stiffness of the springs that turn each box upright.
+        damping : The proximal weight of each rotation in a :meth:`step`.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Ty, Box
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> planar = PlanarMap.from_drawing(to_drawing(f))
+    >>> pulled = Pulled(**vars(planar), handles=(Point(2, .5), ))
+    >>> print(pulled.start[0], round(pulled.relax(pulled.start)[0], 2))
+    0.5 2.0
+    """
+    pins: dict = field(default_factory=dict)
+    handles: tuple = ()
+    stiffness: float = 1.
+    torsion: float = 0.
+    damping: float = 1.
+
+    def terms(self) -> list[tuple[float, tuple]]:
+        """
+        The springs of the wires, of each box to its handle and of each
+        rotation to upright, the square of its sine.
+        """
+        return super().terms() + [
+            (self.stiffness, ({4 * k + axis: 1.}, -handle[axis]))
+            for k, handle in enumerate(self.handles) for axis in range(2)
+        ] + [(self.torsion, ({4 * k + 3: 1.}, 0.))
+             for k in range(len(self.boxes))]
+
+    def constraints(self, z: np.ndarray) -> tuple[list, list, list]:
+        """ Those of :meth:`PlanarMap.constraints`, and the pins. """
+        rows, lower, upper = super().constraints(z)
+        for i, value in self.pins.items():
+            rows.append({i: 1.})
+            lower.append(value)
+            upper.append(value)
+        return rows, lower, upper
+
+    def step(self, z: np.ndarray, proximal: float | np.ndarray = 1e-4
+             ) -> np.ndarray:
+        """
+        The step of :meth:`PlanarMap.step`, with a heavier proximal weight
+        on each rotation, the :attr:`damping`, which stands for the
+        curvature of the circle that the tangent leaves out, so that a box
+        turns to its equilibrium rather than past it.
+        """
+        weights = np.broadcast_to(proximal, len(z)).copy()
+        for k in range(len(self.boxes)):
+            weights[4 * k + 2: 4 * k + 4] += self.damping
+        return super().step(z, weights)
+
+    def relax(self, z: np.ndarray, tolerance: float = 1e-5,
+              iterations: int = 200) -> np.ndarray:
+        """
+        The equilibrium the springs pull the variables to: each
+        :meth:`step`, halved until the drawing :meth:`is_valid` and its
+        :meth:`energy` does not increase, until it moves by less than the
+        ``tolerance``, so that every drawing on the way is isotopic to the
+        one it starts from. A step that turns a box overshoots, since it
+        moves its rotation along the tangent of the circle, so it is halved
+        rather than taken whole, which would go round in a cycle.
+
+        Parameters:
+            z : The valid variables it starts from.
+            tolerance : How far the last step moves at most.
+            iterations : The number of steps at most.
+        """
+        energy = self.energy(z)
+        for _ in range(iterations):
+            target, scale = self.step(z), 1.
+            while scale > 1e-3:
+                candidate = self.project(z + scale * (target - z))
+                value = self.energy(candidate)
+                if value <= energy + 1e-12 and self.is_valid(candidate):
+                    break
+                scale /= 2
+            else:
+                return z
+            if np.abs(candidate - z).max() < tolerance:
+                return candidate
+            z, energy = candidate, value
+        return z
+
+
+SPAN = 2.5
+""" How far apart the two ends of a wire a box slides through are, on top
+of the width of the box. """
+
+STIFFNESS = 10.
+""" The stiffness of the spring that pulls a sliding box. """
+
+TORSION = 2.
+""" The stiffness of the spring that turns a sliding box upright. """
+
+
+def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
+    """
+    The animation of a box sliding through a wire, the naturality of the
+    braid, see :class:`~discopy.braided.Crossing`, by physical simulation:
+    the wire stays fixed, a straight line from one corner of the frame to
+    the other, and the box is pulled along the other diagonal by a spring
+    to a handle, its own wires as springs, see :class:`Pulled`, with its
+    rotation free and its ports on the boundary pinned. The box and its
+    wires lie on one layer and the wire on another, so that they pass
+    over or under each other as the braid says, and the layer of the box
+    stays a planar map isotopic to the start, see :meth:`Pulled.relax`.
+
+    The frames are equilibria of the springs, the quasi-static limit of
+    the motion, each relaxed from the one before as the handle moves, so
+    that each is a valid drawing and the box moves continuously. The
+    torsion spring is as stiff as :data:`TORSION` over the square of
+    ``sin(pi * t)`` at time ``t``, so that the box turns away from upright
+    and back smoothly, and its rotation is pinned upright at both ends.
+
+    Parameters:
+        step : The slide.
+        states : The number of equilibria computed between the start and
+            the end, between which the frames interpolate.
+        waypoints : The number of waypoints on each wire of the box.
+
+    Raises:
+        NotImplementedError : When the box slides through more than one
+            wire, or the wire crosses the side of the box it meets by
+            anything but one braid each way, all over or all under.
+
+    Example
+    -------
+    >>> from discopy.ribbon import Ty, Box
+    >>> from discopy.braided import Crossing
+    >>> simulation = simulate(Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> print(len(simulation.path))
+    49
+    >>> simulation(.3).draw(doctest="docs/_static/drawing/optimiser-pull.svg")
+
+    .. image:: /_static/drawing/optimiser-pull.svg
+        :align: center
+    """
+    crossings = step.dom.boxes[1:] if step.down else step.dom.boxes[:-1]
+    side = step.box.cod if step.down else step.box.dom
+    if len(step.wire) != 1 or not side or len(crossings) != len(side)\
+            or not all(getattr(box, "draw_as_braid", False)
+                       for box in crossings)\
+            or len({box.is_dagger for box in crossings}) != 1:
+        raise NotImplementedError(messages.SIMULATE_ONE_WIRE)
+    crossing = crossings[0]
+    over = (step.left == step.down) != crossing.is_dagger
+    side = int(step.left == step.down)
+    drawing = to_drawing(step.box)
+    planar = PlanarMap.from_drawing(drawing).subdivide(waypoints)
+    (k, (w, h)), = enumerate(planar.sizes)
+    span = SPAN + 2 * w
+    columns = (.75 + w, .75 + w + span)
+    margin = h + 3 * STUB
+    width, height = columns[1] + w + .75, 2 * margin + span
+    centre = drawing.positions[drawing.box_nodes[0]]
+    pins = {planar.offset("height"): height}
+    pins.update({
+        planar.offset("top") + i: columns[side] + p.x - centre.x
+        for i, p in enumerate(drawing.positions[n]
+                              for n in drawing.dom_nodes)})
+    pins.update({
+        planar.offset("bottom") + i: columns[1 - side] + p.x - centre.x
+        for i, p in enumerate(drawing.positions[n]
+                              for n in drawing.cod_nodes)})
+    ends = [Point(columns[side], height - margin),
+            Point(columns[1 - side], margin)]
+    start, end = ends if step.down else ends[::-1]
+    z = planar.start.copy()
+    z[4 * k: 4 * k + 2] = start
+    for i, value in pins.items():
+        z[i] = value
+    planar = Pulled(**vars(replace(planar, start=z).subdivide(waypoints)),
+                    pins=pins, stiffness=STIFFNESS, torsion=TORSION)
+    z, path = planar.start, []
+    for i in range(states + 1):
+        t = i / states
+        planar.handles = (between(start, end, t), )
+        planar.torsion, planar.pins = TORSION, {
+            **pins, 4 * k + 2: 1., 4 * k + 3: 0.}
+        if 0 < i < states:
+            planar.torsion, planar.pins = TORSION / sin(pi * t) ** 2, pins
+        else:
+            z = z.copy()
+            z[4 * k + 2: 4 * k + 4] = 1., 0.
+        z = planar.relax(z)
+        path.append(z)
+    fixed = fixed_wire(step.wire, Point(columns[1 - side], height),
+                       Point(columns[side], 0), width, height)
+    return Simulation(planar, tuple(path), fixed, over)
+
+
+@dataclass
+class Simulation:
+    """
+    The frames of a physical simulation, see :func:`simulate`: the
+    equilibria of a planar map pulled by springs, and a fixed wire over or
+    under it, with the drawing at each time in between.
+
+    Parameters:
+        planar : The planar map, see :class:`Pulled`.
+        path : Its variables at each equilibrium, evenly spaced in time.
+        fixed : The drawing of the wire that stays fixed.
+        over : Whether the planar map is drawn over the fixed wire.
+
+    Example
+    -------
+    >>> from discopy.ribbon import Ty, Box
+    >>> from discopy.braided import Crossing
+    >>> simulation = simulate(Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> assert (simulation.state(0) == simulation.path[0]).all()
+    >>> assert simulation(1).under is simulation.fixed
+    """
+    planar: Pulled
+    path: tuple[np.ndarray, ...]
+    fixed: Optimised
+    over: bool
+
+    def state(self, t: float) -> np.ndarray:
+        """
+        The variables at a time from ``0`` to ``1``, on the cubic spline
+        through the equilibria, so that the velocity is continuous, each
+        rotation projected on the circle.
+        """
+        return self.planar.project(self.spline(t))
+
+    @cached_property
+    def spline(self) -> Callable[[float], np.ndarray]:
+        """ The cubic spline through the equilibria, in time. """
+        from scipy.interpolate import CubicSpline
+        return CubicSpline(np.linspace(0, 1, len(self.path)),
+                           np.array(self.path))
+
+    def __call__(self, t: float) -> Optimised:
+        """ The drawing at a time from ``0`` to ``1``, see :meth:`state`. """
+        strand = self.planar.to_drawing(self.state(t), shift=0)
+        strand.width, strand.height = self.fixed.width, self.fixed.height
+        top, bottom = (strand, self.fixed) if self.over else (
+            self.fixed.relabel_nodes(), strand)
+        top.under = bottom
+        return top
+
+
+def fixed_wire(wire: monoidal.Ty, top: Point, bottom: Point,
+               width: float, height: float) -> Optimised:
+    """
+    The drawing of a wire alone, from a point at the top of a frame to one
+    at the bottom, through a waypoint half way, see :class:`Waypoints`.
+
+    Example
+    -------
+    >>> drawing = fixed_wire(monoidal.Ty("Z"), Point(0, 2), Point(1, 0), 1, 2)
+    >>> print(sorted(drawing.positions.values()))
+    [Point(x=0, y=2), Point(x=0.5, y=1.0), Point(x=1, y=0)]
+    """
+    middle = between(top, bottom, .5)
+    nodes = [Node("dom", i=0, x=wire), Node("wire", i=0, x=wire, tangent=(
+        (bottom.x - top.x) / 4, (bottom.y - top.y) / 4)),
+        Node("cod", i=0, x=wire)]
+    graph = nx.DiGraph(list(zip(nodes, nodes[1:])))
+    return Optimised(
+        PlaneGraph(graph, dict(zip(nodes, (top, middle, bottom)))),
+        wire, wire, (), width, height, _check=False)

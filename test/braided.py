@@ -1,5 +1,6 @@
 from discopy.braided import *
-from pytest import raises
+import numpy as np
+from pytest import importorskip, mark, param, raises
 from discopy.utils import AxiomError
 
 
@@ -134,3 +135,43 @@ def test_feedback_layers_read_braid_words_as_plumbing():
         assert layer.is_plumbing_box(module.BraidWord(X @ Y, [1]))
         assert layer(module.BraidWord(X @ Y, [1]), X)\
             == layer(module.BraidWord(X @ Y @ X, [1]))
+
+
+@mark.parametrize("dom, cod", [
+    (1, 1), param(2, 3, marks=mark.slow)])
+@mark.parametrize("left, down", [
+    (True, True), (True, False), (False, True), (False, False)])
+def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
+    importorskip("osqp")
+    from discopy import ribbon
+    box = ribbon.Box("f", ribbon.Ty(*"ABCDE"[:dom]), ribbon.Ty(*"FGH"[:cod]))
+    step = Crossing(box, ribbon.Ty("U"), left=left, down=down)
+    simulation = step.simulation
+    assert all(simulation.planar.is_valid(simulation.state(t))
+               for t in np.linspace(0, 1, 41))
+    frames = [step.frame(t) for t in (0, .5, 1)]
+    fixed = [frame.under if frame.boxes else frame for frame in frames]
+    assert all(f.positions == fixed[0].positions for f in fixed)
+    strands = [frame if frame.boxes else frame.under for frame in frames]
+    centres = [s.positions[s.box_nodes[0]] for s in strands]
+    angles = [s.boxes[0].angle for s in strands]
+    middle = fixed[0].width / 2
+    assert (centres[0].x > middle) == left
+    assert (centres[2].x > middle) != left
+    assert (centres[0].y > centres[2].y) == down
+    assert abs(angles[0]) < 1e-6 and abs(angles[2]) < 1e-6
+    assert abs(angles[1]) > .1
+    assert bool(frames[1].boxes) == (left == down)
+    assert len(step.moves()) == 1
+    assert step.lengths()[0] > 1
+
+
+def test_crossing_movie_is_its_control_data():
+    """ The frames of Crossing come from a simulation: every one of them is in
+    its movie, checked against test/fixtures/manim. """
+    importorskip("manim")
+    importorskip("osqp")
+    from fixtures.manim import assert_movie
+    from discopy import ribbon
+    box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))
+    assert_movie(Crossing(box, ribbon.Ty("U")), "crossing", run_time=1)

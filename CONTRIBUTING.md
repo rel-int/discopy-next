@@ -559,6 +559,47 @@ Commit the regenerated images just like any other test change, otherwise
 the CI won't pass. A plain `draw(path=...)` just saves the drawing,
 overwriting any existing file.
 
+### Animate with manim
+
+A gif made by manim, with `Rewrite.to_manim`, is not compared frame by frame:
+its scene is baked into pure manim code, see [`discopy.manim`](discopy/manim.py),
+the style and the points of every part of every frame, rounded to
+hundredths of a unit, with no import of DisCoPy. That code is the control
+data of the gif, committed beside it with the extension `.py`, as an SVG is
+that of a drawing:
+
+```
+>>> from discopy.monoidal import Box, Pulling, Ty
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+>>> loop = Pulling(s0, s1, left=True)\
+...     >> Pulling(s1, s0, left=True)
+>>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
+...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
+
+.. image:: /_static/rewrite/eckmann-hilton-manim.gif
+    :align: center
+```
+
+The example raises an error with the diff when the baked code differs from
+the `.py`: a change to how DisCoPy lays out, simulates or draws a rewrite
+changes it, unless it moves no point by a hundredth of a unit at any of the
+15 frames a second. It renders the gif from that code, at 15 frames a second and
+480p, only when the gif is missing or when it writes the `.py`: when the
+`.py` is missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is
+`True`. So to regenerate a gif, delete its `.py`, or set the flag, run the
+doctest and commit both files. manim is pinned in `pyproject.toml`, so that
+the same code renders the same gif; a change to manim's version or to the
+gif encoder leaves the code as it was, and is followed by setting the flag.
+The check needs manim, which CI's test job installs, and the example is
+skipped by `--skip-extra`.
+
+A test checks the movie of a step with `assert_movie` of
+`test/fixtures/manim.py` against `test/fixtures/manim/<name>.py`, which
+holds every frame, so that what DisCoPy draws between the ends of a move,
+e.g. a simulation, is checked too. To regenerate it, delete it, or set
+`discopy.config.OVERRIDE_DOCTEST_IMAGES = True`, run the test and commit the
+`.py`.
+
 ## Request features
 
 DisCoPy has the ambition to cover all of applied category theory.
