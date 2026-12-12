@@ -231,10 +231,9 @@ def test_to_manim_substitutes_a_step_with_no_move():
             assert np.all(outline.get_corner(manim.UR)
                           <= mobject.get_corner(manim.UR))
         assert np.isclose(mobject.height, height)
+    from discopy.manim import Canvas
     stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
-
-    def draw(drawing):
-        return drawing.stretch(stretch - drawing.height).to_manim(**params)
+    canvas = Canvas(stretch, **params)
 
     def drawn(mobject):  # its parts but the outline
         return [part for part in mobject
@@ -244,14 +243,14 @@ def test_to_manim_substitutes_a_step_with_no_move():
         return [part.points for whole in drawn(move(t))
                 for part in whole.family_members_with_points()]
     for easing, still in (("steady", False), ("rewrite", True)):
-        move = layer.to_manim(draw, stretch, easing, **params)
+        move = layer.to_manim(canvas, easing)
         assert all(np.allclose(*pair) for pair in zip(
             b(move, 0), b(move, .05))) == still
     layer = Layer(step.hole @ X >> X @ f)
     first = Rewrite((layer, ), layer.dom, layer.cod)
     both = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     runs = both.to_manim().animation.animations
-    move = layer.to_manim(draw, stretch, **params)
+    move = layer.to_manim(canvas)
     with manim.tempconfig({"background_color": manim.WHITE}):
         mobject = move(.25)
     outline = mobject[-1]
@@ -279,3 +278,42 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
         scene = rewrite.to_manim(run_time=.5, path=str(path))
     assert scene.renderer.time == pytest.approx(.5 + 1)
     assert image.open(path).n_frames == 15
+
+
+def test_to_script_is_its_control_data():
+    """ The script of a rewrite, with no manim: a laxator from the drawing
+    of the domain, then the frame of its layer, their run times in
+    proportion to how far each travels, on a canvas the size of the
+    largest frame, checked against its code in test/fixtures/manim. """
+    from fixtures.manim import assert_script
+    from discopy.monoidal import Box, Pulling, Ty
+    X = Ty("X")
+    e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+    m = Box("m", X @ X, X)
+    rewrite = Pulling(e, s, left=True).whisker(left=m)
+    assert_script(rewrite, "laxator-then-interchange", run_time=2)
+
+
+def test_to_script_of_a_substitution():
+    """ The script plays a layer of substitutions as its own move, a run of
+    one eased from rest to rest, and the interchanges after it as another,
+    checked against its code in test/fixtures/manim. The outline is the
+    same number of dashes as it fades in and as it fades out, half seen at
+    a fifth of the way and at four fifths, and gone at either end. """
+    from fixtures.manim import assert_script
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X, Y = Ty("X"), Ty("Y")
+    f = Box("f", X, X)
+    step = Step("split", f, Box("g", X, X @ Y) >> Box("h", X @ Y, X))
+    layer = Layer(step.hole @ X >> X @ f)
+    first = Rewrite((layer, ), layer.dom, layer.cod)
+    rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
+    assert_script(rewrite, "substitution-then-interchanges")
+    pytest.importorskip("manim")
+    from fixtures.manim import sample
+    times = (0, .2, .8, 1, 2)
+    faded = [[part[1][0, 3] for part in frame if 0 < part[1][0, 3] < 1]
+             for frame in sample(rewrite.to_manim(), times)]
+    assert [len(dashes) for dashes in faded] == [0, 32, 32, 0, 0]
+    assert np.allclose(faded[1], faded[2])

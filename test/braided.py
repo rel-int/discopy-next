@@ -164,3 +164,15 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     assert bool(frames[1].boxes) == (left == down)
     assert len(step.moves()) == 1
     assert step.lengths()[0] > 1
+
+
+def test_pull_frames_are_its_control_data():
+    """ The frames of Pull come from a simulation, which its script says
+    nothing of: its mobject data at sampled times is checked against the
+    control data in test/fixtures/manim instead. """
+    importorskip("manim")
+    from fixtures.manim import assert_frames
+    from discopy import ribbon
+    box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))
+    scene = Pull(box, ribbon.Ty("U")).to_manim(run_time=1)
+    assert_frames(scene, "pull", times=(.25, .5, .75))
