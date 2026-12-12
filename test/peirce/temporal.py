@@ -5,7 +5,8 @@ from pytest import raises
 
 from discopy import frobenius, monoidal, peirce
 from discopy.peirce.temporal import (
-    Box, Greatest, Least, Model, Next, Ty, lasso)
+    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, Until,
+    WeakUntil, lasso)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -134,3 +135,54 @@ def test_the_dagger_of_a_loop_is_its_converse():
             "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
         assert (M(loop[::-1]).array.reshape(3, 3, 2)
                 == M(loop).array.reshape(3, 2, 3).transpose(0, 2, 1)).all()
+
+
+def test_forever_is_a_double_cut_around_a_least_loop():
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+    double_cut = ~Least(~(p & Next(~Z)))
+    assert Forever(p).dual() == double_cut
+    # A control: without the cut on the variable, the loop is not monotone
+    # in it and is refused.
+    with raises(AxiomError):
+        Least(~(p & Next(Z)))
+    for values in product((0, 1), repeat=3):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        # 0 -> 1 -> 2 -> 1: time points 1 and 2 see each other.
+        expected = [all(values)] + 2 * [bool(values[1] and values[2])]
+        assert M(Forever(p)).array.tolist() == expected
+        assert M(double_cut).array.tolist() == expected
+
+
+def test_derived_operators_nest():
+    # G F p, p infinitely often, and F G p, p from some point on.
+    p = Box("p", Ty(), Ty())
+    for values, often, finally_always in (
+            ([1, 0, 0], [0, 0, 0], [0, 0, 0]),
+            ([0, 1, 0], [1, 1, 1], [0, 0, 0]),
+            ([0, 1, 1], [1, 1, 1], [1, 1, 1])):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(Forever(Eventually(p))).array.astype(int).tolist() == often
+        assert M(Eventually(Forever(p))).array.astype(int).tolist()\
+            == finally_always
+
+
+def test_the_dual_of_a_daggered_loop():
+    y = Ty("y")
+    f, Z = Box("f", x, y), Box("Z", x, y)
+    rng = np.random.default_rng(1)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind in (Least, Greatest):
+        loop = kind(f | Next(Z))[::-1]
+        assert loop.dual().dom == loop.dom and loop.dual().cod == loop.cod
+        assert M(loop.dual()) == M(loop)
+
+
+def test_derived_operators_capture_no_box():
+    # An operand named Z is a box of its own, not the variable of the loop.
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={"p": [0, 1], "Z": [1, 0], "Next": lasso(0, 2)})
+    assert M(Eventually(Z)).array.tolist() == [True, True]
+    assert M(Forever(Z)).array.tolist() == [False, False]
+    assert M(Until(p, Z)).array.tolist() == [True, True]
+    assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
