@@ -389,7 +389,6 @@ section coherence
     theorem Hom.quote_congr {f g : Hom S (Ty S) A B} (h : f ≈ g) : f.quote ≈ g.quote := by
       induction h using Cat.Arrow.Rel.hom_induction with
       | refl => exact Free.Rel.refl _
-      | symm _ ih => exact .symm ih
       | trans _ _ ih ih' => exact .trans ih ih'
       | @step pre ls ls' post X Y s hl hr =>
         show Free.Rel ((pre ++ ls ++ post).foldr (.comp ·.quote ·) (.id Y))

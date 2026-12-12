@@ -47,6 +47,16 @@ namespace Arrow
   /-- `len(arrow)`. -/
   def length (f : Arrow Box) : Nat := f.inside.length
 
+  /-- `Arrow.dagger`, given the dagger of a box: the boxes reversed, each
+  reversed. -/
+  def dagger (d : Box → Box) (f : Arrow Box) : Arrow Box :=
+    ⟨(f.inside.map d).reverse, f.cod, f.dom⟩
+
+  /-- A map of boxes along a map of objects, on raw arrows. -/
+  def map {Ob' Box' : Type} [ExtrinsicQuiver Ob' Box'] (F : Ob → Ob') (w : Box → Box')
+      (f : Arrow Box) : Arrow Box' :=
+    ⟨f.inside.map w, F f.dom, F f.cod⟩
+
   /-- What `Arrow.__init__` checks: the identity, and a box then an arrow. -/
   inductive Typing : Arrow Box → Ob → Ob → Prop
     | id (X : Ob) : Typing ⟨[], X, X⟩ X X
@@ -128,6 +138,20 @@ namespace Arrow
       | nil => cases hf; exact hg
       | cons b bs ih => cases hf with | cons hb hbs => exact .cons hb (ih hbs)
 
+    /-- A dagger of boxes that reverses their typing reverses the typing of
+    arrows. -/
+    theorem dagger {d : Box → Box}
+        (hd : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (d b) V U)
+        (h : Typing ⟨bs, X, Y⟩ X Y) : Typing ⟨(bs.map d).reverse, Y, X⟩ Y X := by
+      induction bs generalizing X with
+      | nil => cases h; exact .id _
+      | cons b bs ih =>
+        cases h with
+        | cons hb hbs =>
+          simp only [List.map_cons, List.reverse_cons]
+          exact append (ih hbs) (.cons (hd hb) (.id _))
+
     /-- A typed list of boxes splits anywhere, at some object. -/
     theorem split (h : Typing ⟨bs ++ cs, X, Z⟩ X Z) :
         ∃ Y, Typing ⟨bs, X, Y⟩ X Y ∧ Typing ⟨cs, Y, Z⟩ Y Z := by
@@ -200,6 +224,22 @@ namespace Arrow
 
     /-- A typed arrow is its boxes between its types. -/
     theorem val_eq (f : Hom Box A B) : f.val = ⟨f.val.inside, A, B⟩ := f.property.eq_mk
+
+    /-- A typed arrow maps as a raw one. -/
+    theorem val_map {Ob' Box' : Type} [ExtrinsicQuiver Ob' Box'] (F : Ob → Ob') (w : Box → Box')
+        (hw : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (w b) (F U) (F V))
+        (f : Hom Box A B) : (f.map F w hw).val = f.val.map F w := by
+      rw [f.val_eq]
+      rfl
+
+    /-- `Arrow.dagger`, typed, given a dagger of boxes that reverses their
+    typing. -/
+    protected def dagger (d : Box → Box)
+        (hd : ∀ {b : Box} {U V : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing (d b) V U)
+        (f : Hom Box A B) : Hom Box B A :=
+      ⟨f.val.dagger d, by rw [f.val_eq]; exact Typing.dagger hd f.property.self⟩
 
     @[simp] theorem comp_val (f : Hom Box A B) (g : Hom Box B C) :
         (f.comp g).val = ⟨f.val.inside ++ g.val.inside, A, C⟩ := (f.comp g).val_eq
