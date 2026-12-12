@@ -825,7 +825,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain.
+        the drawing of the domain and the last ends at that of the codomain,
+        unless a layer is drawn as a picture, e.g. a
+        :class:`~discopy.braided.Crossing` pulled by a simulation: there is
+        no laxator between drawings of two kinds, and the picture plays
+        alone.
 
         Parameters:
             foliation : Whether to draw the foliation of each diagram, see
@@ -852,22 +856,24 @@ dimension: whisker the higher cell instead, e.g. with @.
                 return draw(layer.cod if t else layer.dom)
             return layer.frame(t, foliation)
         result, last = [], draw(self.dom)
+
+        def laxator(source, target):
+            if source != target and type(source) is type(target):
+                result.append(partial(source.interpolate, target))
         for layer in self.inside:
             move = partial(frame, layer)
-            if last != (first := move(0)):
-                result.append(partial(last.interpolate, first))
+            laxator(last, move(0))
             result.append(move)
             last = move(1)
-        if last != (cod := draw(self.cod)):
-            result.append(partial(last.interpolate, cod))
+        laxator(last, draw(self.cod))
         return result
 
     def frames(self, tween: int = 1, foliation: bool = False
                ) -> list[Drawing]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
-        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
-        domain.
+        ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
+        the drawing of the domain unless it is a picture.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -890,10 +896,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
+        moves = self.moves(foliation)
         dom = (self.dom.foliation() if foliation else self.dom).to_drawing()
-        return [dom] + [
-            move(k / tween) for move in self.moves(foliation)
-            for k in range(1, tween + 1)]
+        return [moves[0](0) if moves else dom] + [
+            move(k / tween) for move in moves for k in range(1, tween + 1)]
 
     @property
     def captions(self) -> list[str]:
@@ -1004,13 +1010,78 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
+    def lengths(self, tween: int = 8) -> list[float]:
+        """
+        How far the drawing travels in each of the :meth:`moves`: the sum,
+        over its frames at times ``k / tween``, of the Hausdorff distance
+        between the points of one frame and of the next, those of the
+        drawing it lies over included, see
+        :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
+        depend on how the nodes are named. The points are those drawn, once
+        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
+        so that a node moving where it is not drawn, e.g. that of a cap,
+        does not count.
+
+        Parameters:
+            tween : The number of steps each move is measured in.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> print([round(length, 2) for length in rewrite.lengths()])
+        [2.0]
+        >>> rewrite.lengths(0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
+
+        The boxes swap heights, by one each, then the one that is now on top
+        moves one to the left.
+        """
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
+        import numpy as np
+
+        def points(drawing):
+            framed, under = drawing.relabel_nodes(), getattr(
+                drawing, "under", None)
+            framed.add_box_corners()
+            return [tuple(p) for p in framed.positions.values()] + (
+                [] if under is None else points(under))
+
+        def hausdorff(first, second):
+            a, b = (np.array(points(d)).reshape(-1, 2)
+                    for d in (first, second))
+            if not len(a) or not len(b):
+                return 0.
+            distances = np.linalg.norm(a[:, None] - b[None], axis=2)
+            return max(distances.min(axis=0).max(),
+                       distances.min(axis=1).max())
+        result = []
+        for move in self.moves():
+            frames = [move(k / tween) for k in range(tween + 1)]
+            result.append(float(sum(
+                hausdorff(*pair) for pair in zip(frames, frames[1:]))))
+        return result
+
     def to_manim(self, run_time: float = 1., tween: int = 8,
-                 path: str | None = None, **params) -> "manim.Scene":
+                 path: str | None = None, easing: str = "rewrite",
+                 background_color: str | None = "white",
+                 **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
-        waits a second on the codomain. Each of the :meth:`moves` plays for
-        ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
+        waits a second on the codomain, in one play so that the video has
+        no seam where the wait begins. The :meth:`moves` play for
+        ``run_time`` seconds each on average, eased by manim's
+        ``smootherstep``, which starts and stops with no speed and no
+        acceleration: once over the whole rewrite by default, each move then
+        taking a share of the time in proportion to how far it travels, see
+        :meth:`lengths`, so that the drawing keeps one speed from move to
+        move, or once for each move with ``easing="move"``, each then
+        playing for ``run_time`` seconds. Every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
@@ -1022,7 +1093,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         frame keeps its height and its centre. A frame replaces the parts of
         the one before, which it empties, since manim's renderer draws the
         parts a mobject had when the animation began. The animation can
-        also be played in a scene of one's own, with ``self.play``.
+        also be played in a scene of one's own, with ``self.play``, whose
+        background should then be ``background_color``, which the frames
+        are drawn for, or pass ``background_color=None`` to draw them for
+        manim's.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
@@ -1030,10 +1104,20 @@ dimension: whisker the higher cell instead, e.g. with @.
         call; without one, ``scene.render()`` renders it in manim's
         ``media_dir``.
 
+        The scene is white by default, as are the drawings of :meth:`to_gif`,
+        whatever manim's ``config.background_color``: on a dark background
+        :meth:`~discopy.utils.RichDisplay.to_manim` turns only the wires that
+        lie on the neutral canvas white, so a stroke of a fixed colour, e.g.
+        the black rails of a ribbon, would disappear. With
+        ``background_color=None`` the scene takes manim's.
+
         Parameters:
-            run_time : The seconds of each move.
+            run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
+            easing : ``"rewrite"`` to ease the whole rewrite at once,
+                ``"move"`` to ease each move.
+            background_color : The colour of the scene, manim's if ``None``.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1045,6 +1129,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> scene = loop.to_manim(run_time=2)  # doctest: +EXTRA
         >>> print(len(scene.animation.animations), scene.animation.run_time)
         2 4.0
+        >>> move, _ = scene.animation.animations
+        >>> print(scene.animation.rate_func(.5), move.rate_func(.25))
+        0.5 0.25
+        >>> scene = loop.to_manim(easing="move")  # doctest: +EXTRA
+        >>> move, _ = scene.animation.animations
+        >>> whole, each = scene.animation.rate_func, move.rate_func
+        >>> print(whole(.25), round(each(.25), 3))
+        0.25 0.104
+        >>> print(scene.camera.background_color.to_hex())  # doctest: +EXTRA
+        #FFFFFF
         >>> loop.to_manim(tween=0)
         Traceback (most recent call last):
         ...
@@ -1062,13 +1156,28 @@ dimension: whisker the higher cell instead, e.g. with @.
         import os
         from tempfile import TemporaryDirectory
         from manim import (
-            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
+            config, tempconfig, ManimColor, Scene, Succession,
+            UpdateFromAlphaFunc, Wait)
+        from manim.utils.rate_functions import linear, smootherstep
+        if easing not in ("rewrite", "move"):
+            raise ValueError(messages.NOT_EASING.format(easing))
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
 
+        background = ManimColor(background_color or config.background_color)
+
+        def coloured(function, *args):
+            default, config.background_color = (
+                config.background_color, background)
+            try:
+                return function(*args)
+            finally:
+                config.background_color = default
+
         def draw(drawing):
-            return drawing.stretch(height - drawing.height).to_manim(**params)
+            return coloured(lambda: drawing.stretch(
+                height - drawing.height).to_manim(**params))
 
         def update(mobject, drawing):
             frame = draw(drawing).match_height(mobject).move_to(mobject)
@@ -1079,16 +1188,26 @@ dimension: whisker the higher cell instead, e.g. with @.
         mobject = draw(moves[0](0))
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
+        each, whole = (linear, smootherstep) if easing == "rewrite"\
+            else (smootherstep, linear)
+        times = [run_time] * len(moves)
+        lengths = self.lengths(tween) if easing == "rewrite" else []
+        if len(lengths) > 1 and sum(lengths):
+            times = [run_time * len(moves) * length / sum(lengths)
+                     for length in lengths]
         succession = Succession(*(UpdateFromAlphaFunc(
             mobject, lambda m, t, move=move: update(m, move(t)),
-            run_time=run_time) for move in moves))
+            run_time=time, rate_func=each)
+            for move, time in zip(moves, times)), rate_func=whole)
 
         class RewriteScene(Scene):
             animation = succession
 
+            def __init__(self, **kwargs):
+                coloured(lambda: Scene.__init__(self, **kwargs))
+
             def construct(self):
-                self.play(self.animation)
-                self.wait()
+                coloured(self.play, Succession(self.animation, Wait()))
 
         if path is None:
             return RewriteScene()

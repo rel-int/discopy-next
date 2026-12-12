@@ -1045,9 +1045,9 @@ def test_Drawing_dagger_laws():
     assert Drawing.dagger_monoidality.broken
     a, x, y = monoidal.Ty("a"), monoidal.Ty("x"), monoidal.Ty("y")
     wide = "a box with a long name"
-    f = (monoidal.Box(wide, a, a) @ a >> a @ monoidal.Box(wide, a, a))\
-        .to_drawing()
-    g = monoidal.Box(wide, a @ a, a).to_drawing()
+    f = (monoidal.Box(wide, monoidal.Ty(), a)
+         >> monoidal.Box(wide, monoidal.Ty(), a) @ a).to_drawing()
+    g = (monoidal.Box("g", a, a @ a) @ a).to_drawing()
     with raises(AxiomFailure):
         Drawing.dagger_contravariance(f, g)
     h, k = monoidal.Box("h", x, y).to_drawing(), monoidal.Box(

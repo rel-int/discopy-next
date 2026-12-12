@@ -74,9 +74,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable, Sequence
+from functools import cached_property
 from typing import ClassVar
 
-from discopy import monoidal, messages, rewrite
+from discopy import abc, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
@@ -848,11 +849,50 @@ class Crossing[category](rewrite.Equation):
         return type(self)(self.box, self.wire, left=not self.left,
                           down=not self.down, braid=self.braid)
 
+    @property
+    def is_pulled(self) -> bool:
+        """
+        Whether the box is pulled through the wire by a physical simulation,
+        see :attr:`simulation`: when it is a box of a pivotal category,
+        which can turn, with the braid of its category.
+
+        >>> from discopy import ribbon
+        >>> f = ribbon.Box("f", "x", "y")
+        >>> assert Crossing(f, ribbon.Ty("z")).is_pulled
+        >>> assert not Crossing(Box("f", "x", "y"), Ty("z")).is_pulled
+        """
+        return self.braid is None and issubclass(
+            self.box.ar, abc.PivotalCategory) and not getattr(
+                self.box, "draw_as_braid", False)
+
+    @cached_property
+    def simulation(self) -> Callable[[float], Drawing]:
+        """
+        The frame at each time of a box pulled through the wire, see
+        :func:`~discopy.drawing.optimiser.simulate`: the wire stays fixed and
+        the box is pulled along by a spring, its wires springs too, so that
+        it turns and its wires bend as they would, every frame a drawing
+        isotopic to the last.
+
+        >>> from discopy import ribbon
+        >>> X, Y, Z = map(ribbon.Ty, "XYZ")
+        >>> step = Crossing(ribbon.Box("f", X, Y), Z)
+        >>> start, end = step.frame(0), step.frame(1)  # doctest: +EXTRA
+        >>> box, = start.box_nodes
+        >>> print(start.positions[box].y > end.positions[box].y)
+        True
+        """
+        # pylint: disable-next=import-outside-toplevel  # it needs osqp
+        from discopy.drawing.optimiser import simulate
+        return simulate(self)
+
     def frame(  # pylint: disable=too-many-locals  # Reidemeister III
             self, t: float) -> Drawing:
         """
-        The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
+        The box is pulled through the wire, see :attr:`simulation`, when it
+        :attr:`is_pulled`. Otherwise, the crossings shrink into the box and
+        grow out of its other side, see
+        :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
         the braid moves in a straight line through the wire, turning by up to
         ``TILT`` radians on the way, the wire keeps its curve and only moves
@@ -884,6 +924,8 @@ class Crossing[category](rewrite.Equation):
         .. image:: /_static/braided/reidemeister-3.gif
             :align: center
         """
+        if self.is_pulled:
+            return self.simulation(t)
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
         if not getattr(self.box, "draw_as_braid", False):
             return source.slide(target, t)
