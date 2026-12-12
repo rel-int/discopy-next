@@ -230,6 +230,17 @@ def render(cls: Callable[[], manim.Scene], path: str) -> manim.Scene:
     Parameters:
         cls : The class of the scene, see :func:`scene_class`.
         path : Where to render the scene.
+
+    Example
+    -------
+    >>> from manim import Wait, tempconfig  # doctest: +EXTRA
+    >>> with TemporaryDirectory() as directory, tempconfig({
+    ...         "pixel_height": 32, "pixel_width": 32, "frame_rate": 5,
+    ...         "verbosity": "WARNING", "progress_bar": "none"}):
+    ...     path = os.path.join(directory, "wait.mp4")
+    ...     scene = render(scene_class(Wait(.4)), path)
+    ...     print(os.path.exists(path), scene.renderer.time)
+    True 1.4
     """
     # pylint: disable-next=import-outside-toplevel  # it needs manim
     from manim import tempconfig
