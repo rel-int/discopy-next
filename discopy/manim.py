@@ -545,8 +545,8 @@ class Script:
         read = set(re.findall(r"\w+", declarations))
         imports += "from manim import *\n\n" + "".join(
             f"{line}\n" for line in requirements(
-                declarations + body + "background()",
-                set(namespace()) - read | {"self"}))
+                declarations + body + "background()", set(namespace()) - read
+                | {"self", *(key for key, _ in self.bindings)}))
         if declarations:
             imports += f"\n{declarations}"
         return (

@@ -18,3 +18,14 @@ def test_code_of_a_script_reads_back():
     assert_same_frames(
         sample(scope["RewriteScene"](), times),
         sample(script.to_manim(), times))
+
+
+def test_code_imports_no_name_it_binds():
+    """ A name the script binds is not imported, even when a module of
+    DisCoPy that is loaded defines it, e.g. discopy.drawing.picture.canvas,
+    so that its code does not depend on what else was imported. """
+    from discopy.drawing import picture
+    from discopy.manim import Script, Term
+    assert callable(picture.canvas)
+    script = Script(Term.name("canvas").animate, (("canvas", Term.value(1)), ))
+    assert "picture" not in str(script)
