@@ -1688,6 +1688,14 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         >>> print(Forall(X)(R(Variable("x", X))).to_lean())
         ∀ x0 : X, (R x) x0
 
+        A bound variable is renamed when a free one of another sort has its
+        name:
+
+        >>> Y = Sort("Y")
+        >>> Q = (Y >> (X >> Prop))("Q")
+        >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
+        ∃ x0 : X, Q x x0
+
         A sort of functions is a Lean function type:
 
         >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
@@ -1702,8 +1710,19 @@ class Formula(alpha.Formula, closed.markov.TermBase):
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+
+        def open_lambda(term):
+            var, body = term.var, term.body
+            names = {v.name for v in body.freevars if v != var}
+            if var.name in names:
+                var = self.ob.Variable(next(
+                    name for name in map(f"{var.name}{{}}".format, count())
+                    if name not in names), var.cod)
+                body = closed.markov.Substitution({term.var: var})(body)
+            return var, body
         if isinstance(self, self.ob.Lambda):
-            return f"fun {bind(self.var)} => {self.body.to_lean(0, ob)}", 0
+            var, body = open_lambda(self)
+            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
         head, args = self.spine()
         name = head.logic
         if name == "Eq" and len(args) == 2:
@@ -1711,7 +1730,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         if name in ("Forall", "Exists") and len(args) == 1:
             symbol = {"Forall": "∀", "Exists": "∃"}[name]
             if isinstance(args[0], self.ob.Lambda):
-                var, body = args[0].var, args[0].body
+                var, body = open_lambda(args[0])
                 return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
             predicate = args[0].to_lean(8, ob)
             names = chain(["x"], map("x{}".format, count()))
