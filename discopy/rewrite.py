@@ -322,7 +322,9 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
-Diagram.foliation` of the context, as short as it can be.
+Diagram.foliation` of the context, as short as it can be, the first and
+                the last frame that of the domain and of the codomain, so
+                that the frames of consecutive layers agree.
 
         >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
@@ -344,6 +346,8 @@ Diagram.foliation` of the context, as short as it can be.
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
+        if foliation and t in (0, 1):
+            return (self.cod if t else self.dom).foliation().to_drawing()
         return draw(self.context.foliation() if foliation else self.context)
 
     def dagger(self) -> Layer:
@@ -851,18 +855,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         def draw(diagram):
             return (diagram.foliation() if foliation else diagram).to_drawing()
-
-        def frame(layer, t):
-            if foliation and t in (0, 1):
-                return draw(layer.cod if t else layer.dom)
-            return layer.frame(t, foliation)
         result, last = [], draw(self.dom)
 
         def laxator(source, target):
             if source != target and type(source) is type(target):
                 result.append(partial(source.interpolate, target))
         for layer in self.inside:
-            move = partial(frame, layer)
+            move = partial(layer.frame, foliation=True) if foliation\
+                else layer.frame
             laxator(last, move(0))
             result.append(move)
             last = move(1)
