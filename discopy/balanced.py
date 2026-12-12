@@ -74,7 +74,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
-from discopy.drawing.strip import Simulation, simulate
+from discopy.drawing.strip import Simulation, balance, simulate
 from discopy.utils import Node, Point, export, factory_name, assert_isatomic
 
 
@@ -770,6 +770,97 @@ class BoxTwisting[category](rewrite.Step):
         if self.is_dagger:
             return self.dagger().dual_rail_frame(1 - t)
         return self.simulation(t)
+
+
+class Balancing[category](rewrite.Step):
+    """
+    The band of the ribbons of ``x`` and ``y`` twisted a full turn as one,
+    pulled apart into their braid, each twisted, and the braid back: the
+    instance of ``balanced_twist`` of :class:`~discopy.abc.BalancedCategory`
+    on ribbons, a step of the rewrites of the ``category``, :class:`Diagram`
+    when not given. :meth:`Diagram.twist` is ``balanced_twist`` itself, so
+    the step lies in the dual rail encoding, see :meth:`Diagram.to_braided`,
+    from the twist of the band, :class:`DualRailTwist` on all its rails, to
+    the dual rail of :code:`twist(x @ y)`. Its dagger pulls them back into
+    the band.
+
+    Parameters:
+        x : The type of the first ribbon, atomic.
+        y : The type of the second ribbon, atomic.
+        is_dagger : Whether the step goes the other way, into the band.
+
+    Example
+    -------
+    >>> step = Balancing(Ty("x"), Ty("y"))
+    >>> print(step.dom)
+    DualRailTwist(x @ x @ y @ y)
+    >>> print(step.cod)  # doctest: +NORMALIZE_WHITESPACE
+    DualRailBraid(x @ x, y @ y) >> DualRailTwist(y @ y) @ x @ x
+        >> y @ y @ DualRailTwist(x @ x) >> DualRailBraid(y @ y, x @ x)
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    >>> assert step.dagger().frame(.25) == step.frame(.75)
+
+    As the band turns over, its ribbons wind round each other once and
+    each turns over once:
+
+    >>> _ = (step >> step.dagger()).to_gif(
+    ...     tween=12, timestep=60, loop=True,
+    ...     doctest="docs/_static/balanced/balancing.gif")
+
+    .. image:: /_static/balanced/balancing.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "y", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a balancing is one.
+
+        >>> assert Balancing.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Balanced diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: monoidal.Ty, y: monoidal.Ty, is_dagger=False):
+        assert_isatomic(x, monoidal.Ty)
+        assert_isatomic(y, monoidal.Ty)
+        self.x, self.y = x, y
+        apart = self.category.twist(x @ y).to_braided()
+        band = DualRailTwist(apart.dom)
+        rewrite.Step.__init__(
+            self, f"Balancing({x}, {y})",
+            *((apart, band) if is_dagger else (band, apart)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"balanced.Balancing({self.x!r}, {self.y!r})"
+
+    def dagger(self) -> Balancing:
+        return type(self)(self.x, self.y, is_dagger=not self.is_dagger)
+
+    @cached_property
+    def simulation(self) -> Simulation:
+        """ The two ribbons pulled apart, see
+        :func:`~discopy.drawing.strip.balance`. """
+        forward = self.dagger() if self.is_dagger else self
+        return balance(forward.dom.to_drawing(), forward.cod.to_drawing())
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The frame of the band pulled apart, see :attr:`simulation`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.simulation(1 - t if self.is_dagger else t)
 
 
 class DualRailStep[category](rewrite.Step):
