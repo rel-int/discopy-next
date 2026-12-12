@@ -1,0 +1,1 @@
+`to_tree` of an arrow is the image of the functor `export.TREE`, defined on its layers, into the category `export.Tree` of serialised layers, whose tensor is that of diagrams; the JSON is unchanged and `loads` reads every dump as before.

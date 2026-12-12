@@ -1,0 +1,37 @@
+from discopy.export import TEXT, TREE
+from discopy.monoidal import Box, Diagram, Layer, Pulling, Ty
+from discopy.utils import dumps, loads
+
+X, Y, Z = map(Ty, "XYZ")
+f, g = Box("f", X, Y), Box("g", Z, X)
+
+
+def test_tensor_merges_types():
+    "Whiskering a layer that starts or ends with a type merges them."
+    for left, right in [(f @ X, g), (f, X @ g), (X @ f @ Y, Z @ g @ X)]:
+        assert TREE(left) @ TREE(right) == TREE(left @ right)
+        assert TEXT(left) @ TEXT(right) == TEXT(left @ right)
+
+
+def test_layer_is_a_generator():
+    "A layer of two boxes is one layer, which reads back as itself."
+    foliated = Diagram((Layer(f, g), ), X @ Z, Y @ X)
+    assert str(foliated) == "f @ g" and len(TREE(foliated).inside) == 1
+    assert loads(dumps(foliated)) == foliated
+
+
+def test_rewrite_starts_from_a_diagram():
+    "The objects of a rewrite are diagrams, serialised as such."
+    step = Pulling(f, g)
+    rewrite = step.ar.id(step.dom)
+    assert TREE(rewrite).dom == step.dom.to_tree()
+    assert str(rewrite) == f"Id({step.dom})"
+
+
+def test_boundary_of_a_rewrite_of_rewrites():
+    "A 4-cell keeps the tree of its own codomain, a step, not a rewrite."
+    from discopy.rewrite import Step
+    s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    left = Pulling(s0, s1, left=True)
+    eh = Step("eh", left, Pulling(s0, s1))
+    assert TREE(eh >> eh.dagger()).cod == left.to_tree()

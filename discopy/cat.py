@@ -260,6 +260,25 @@ class Ob(Sortable, Serialisable["Ob"]):
 
         return st.sampled_from(GENERATORS).map(cls)
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an object, as the image of the functor of
+        :func:`~discopy.lean.to_lean` into Lean terms, a whole Lean file
+        without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> print(Box("f", x, y).dom.to_lean({Arrow: "C", x: "x"}))
+        x
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a DisCoPy object, see :func:`dumps`.
@@ -531,7 +550,19 @@ class Arrow(
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :data:`~discopy.export.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.export import TEXT
+        return str(TEXT(self))
 
     def atoms(self) -> list:
         """
@@ -802,9 +833,33 @@ class Arrow(
             dom=self.dom, cod=self.cod, inside=tuple(
                 box.lambdify(*symbols, **kwargs)(*xs) for box in self.inside))
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an arrow, e.g. a diagram or a rewrite, as the
+        image of the functor of :func:`~discopy.lean.to_lean` into Lean
+        terms, a whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> print((f >> g).to_lean({Arrow: "C", x: "x", y: "y", f: "f"}))
+        variable (g : Hom)
+        variable (hg : C.dom g = y ∧ C.cod g = x)
+        C.comp f g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :data:`~discopy.export.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -827,10 +882,11 @@ class Arrow(
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.export import TREE
+        tree = TREE(self)
+        return {"factory": factory_name(type(self)), "inside": list(
+            tree.inside), "dom": tree.dom, "cod": tree.cod}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -1792,6 +1848,29 @@ class Functor(Category[type, "Functor"]):
             for attr, value in [("dom", self.dom), ("cod", self.cod)])
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}{dom_cod_repr})"
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of a functor whose maps are dictionaries, its image of
+        each generator a hypothesis, see :func:`~discopy.lean.to_lean`, a
+        whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
+        >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
+        variable (F : DaggerCategory.Functor C C)
+        variable (F_x : F.ob x = y)
+        variable (F_y : F.ob y = x)
+        (F : DaggerCategory.Functor C C)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
 
     def to_tree(self) -> dict:
         """

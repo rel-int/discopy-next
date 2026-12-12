@@ -35,6 +35,9 @@ Summary
 
     Term
     Unsupported
+    Ty
+    Expr
+    Scope
 
 .. admonition:: Functions
 
@@ -47,17 +50,22 @@ Summary
         structure
         theory
         generate
+        to_lean
 """
 
 from __future__ import annotations
 
 import inspect
 import re
+import sys
+from collections.abc import Callable, Hashable, Mapping
 from contextvars import ContextVar
-from dataclasses import dataclass
-from typing import Self, TypeVar, get_args, get_origin
+from dataclasses import dataclass, field
+from functools import cache
+from typing import Any, Self, TypeVar, get_args, get_origin
 
-from discopy import abc, monoidal, rig
+from discopy import abc, cat, monoidal, rewrite, rig
+from discopy.utils import factory_name
 from discopy.testable import (
     Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
     position, substitute)
@@ -789,6 +797,633 @@ def generate() -> str:
         "variable {Ob : Type u} {Hom : Type v} {Ob' : Type u'}"
         " {Hom' : Type v'}", "",
         *parts, "end DisCoLean.ABC", ""])
+
+
+KEYWORDS = {
+    "Ob", "Hom", "Type", "Prop", "fun", "let", "have", "show", "from", "at",
+    "by", "do", "then", "else", "if", "match", "with", "end", "where", "in",
+    "def", "example", "theorem", "variable", "open", "import", "namespace",
+    "rfl", "congr", "congrArg"}
+""" The words a generated file does not give to a generator. """
+
+STRUCTURE: ContextVar[str] = ContextVar("STRUCTURE", default="cat")
+""" The identifier of the structure the terms being built are in. """
+
+
+def identifier(name: str) -> str:
+    """
+    A Lean identifier for a name, in guillemets unless it is one already.
+
+    >>> print(identifier("f"), identifier("f g"), identifier("then"))
+    f «f g» «then»
+    """
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*'*", name)\
+            and name not in KEYWORDS:
+        return name
+    return f"«{name}»"
+
+
+@dataclass(frozen=True)
+class Ty:
+    """
+    An object of the category of Lean terms :class:`Expr`: the expressions
+    of the objects it is the tensor of, in the structure
+    :data:`STRUCTURE`, ``cat`` unless set.
+
+    Parameters:
+        inside : The expressions of its objects.
+
+    >>> x, y = Ty("x"), Ty("y")
+    >>> print(x @ y @ Ty(), "|", Ty())
+    cat.tensorOb x y | cat.unitOb
+    """
+    inside: tuple[str, ...]
+
+    def __init__(self, *inside: str):
+        object.__setattr__(self, "inside", inside)
+
+    def tensor(self, *others: Ty) -> Ty:
+        """ The tensor of objects, the concatenation of their lists. """
+        return Ty(*self.inside, *(x for other in others for x in other.inside))
+
+    def __matmul__(self, other):
+        return other.whisker(left=self) if isinstance(other, Expr)\
+            else self.tensor(other)
+
+    def __str__(self):
+        cat = STRUCTURE.get()
+        if not self.inside:
+            return f"{cat}.unitOb"
+        *init, last = self.inside
+        for expression in reversed(init):
+            last = f"{cat}.tensorOb {wrap(expression)} {wrap(last)}"
+        return last
+
+
+@dataclass(frozen=True)
+class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
+    """
+    A morphism of the category of Lean terms: the expression of a term in
+    the structure :data:`STRUCTURE`, with its domain and codomain. It is the
+    codomain of the functor :func:`compiler`, which :func:`to_lean` applies:
+    composition is ``cat.comp``, the tensor ``cat.tensor``, whiskering
+    ``cat.whiskerLeft`` and ``cat.whiskerRight``, the dagger ``cat.dagger``,
+    and an identity is left out of a composition and of a tensor, the unit
+    out of a whiskering.
+
+    Parameters:
+        expression : The Lean expression.
+        dom : Its domain.
+        cod : Its codomain.
+        is_identity : Whether it is an identity, left out when composed.
+
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Expr("f", x, y), Expr("g", y, x)
+    >>> print(Expr.id(x) >> f >> g, "|", x @ f @ y, "|", (f @ g).dagger())
+    cat.comp f g | cat.whiskerRight (cat.whiskerLeft f x) y \
+| cat.dagger (cat.tensor f g)
+    """
+    expression: str
+    dom: Ty
+    cod: Ty
+    is_identity: bool = False
+
+    ob = Ty
+
+    def __str__(self):
+        return self.expression
+
+    def apply(self, name: str, *args, dom: Ty, cod: Ty) -> Expr:
+        """
+        The term of an operation of the structure on this one and arguments.
+
+        >>> print(Expr("f", Ty("x"), Ty("x")).apply(
+        ...     "delay", 1, dom=Ty("x"), cod=Ty("x")))
+        cat.delay f 1
+        """
+        return Expr(" ".join([f"{STRUCTURE.get()}.{name}", *(
+            wrap(str(arg)) for arg in (self, *args))]), dom, cod)
+
+    @classmethod
+    def id(cls, dom: Ty) -> Expr:
+        return cls(f"{STRUCTURE.get()}.id {wrap(str(dom))}", dom, dom, True)
+
+    def then(self, *others: Expr) -> Expr:
+        result = self
+        for other in others:
+            result = other if result.is_identity else result\
+                if other.is_identity else result.apply(
+                    "comp", other, dom=result.dom, cod=other.cod)
+        return result
+
+    def tensor(self, *others: Expr) -> Expr:
+        result = self
+        for other in others:
+            result = result.whisker(right=other.dom) if other.is_identity\
+                else other.whisker(left=result.dom) if result.is_identity\
+                else result.apply("tensor", other, dom=result.dom @ other.dom,
+                                  cod=result.cod @ other.cod)
+        return result
+
+    def whisker(self, *, left: Ty | None = None,
+                right: Ty | None = None) -> Expr:
+        result = self
+        if result.is_identity:
+            return Expr.id((left or Ty()) @ result.dom @ (right or Ty()))
+        if left is not None and left.inside:
+            result = result.apply("whiskerLeft", left, dom=left @ result.dom,
+                                  cod=left @ result.cod)
+        if right is not None and right.inside:
+            result = result.apply("whiskerRight", right,
+                                  dom=result.dom @ right,
+                                  cod=result.cod @ right)
+        return result
+
+    def __matmul__(self, other):
+        return self.whisker(right=other) if isinstance(other, Ty)\
+            else self.tensor(other)
+
+    def dagger(self) -> Expr:
+        return self.apply("dagger", dom=self.cod, cod=self.dom)
+
+
+def structure_of(category: type) -> type:
+    """
+    The compiled class of :mod:`~discopy.abc` that a category is an
+    instance of, the one extending the others, see :func:`compiles`.
+
+    >>> from discopy import cat, symmetric
+    >>> print(structure_of(cat.Arrow).__name__,
+    ...       structure_of(monoidal.Diagram).__name__)
+    DaggerCategory DaggerMonoidalCategory
+    >>> structure_of(symmetric.Diagram)
+    Traceback (most recent call last):
+    ...
+    discopy.lean.Unsupported: symmetric.Diagram is a SymmetricCategory, \
+which does not compile.
+    """
+    found = [base for base in getattr(category, "__mro__", ())
+             if base.__module__ == abc.__name__
+             and issubclass(base, abc.Category)]
+    for base in found:
+        if base not in generated():
+            raise Unsupported(f"{factory_name(category)} is a "
+                              f"{base.__name__}, which does not compile.")
+    joins = [base for base in found
+             if all(issubclass(base, other) for other in found)]
+    if not joins:
+        raise Unsupported(f"no compiled class extends those of {category}.")
+    return joins[0]
+
+
+@cache
+def generated() -> frozenset[type]:
+    """
+    The classes :func:`generate` compiles to a structure.
+
+    >>> assert abc.MonoidalCategory in generated()
+    >>> assert abc.SymmetricCategory not in generated()
+    """
+    result: set[type] = set()
+    for cls in [*vars(abc).values(), *RIGS]:
+        if compiles(cls) and set(bases(cls)) <= result:
+            try:
+                structure(cls)
+            except Unsupported:
+                continue
+            result.add(cls)
+    return frozenset(result)
+
+
+@dataclass
+class Scope:
+    """
+    The identifiers of a Lean file: those of the ``context``, a dictionary
+    from DisCoPy objects to the identifiers they already have, and those it
+    gives to the generators missing from it, which the file declares with
+    the boundary of each box as a hypothesis. A category is a key too, its
+    value the identifier of its structure, with the types of its objects and
+    morphisms ``Ob`` and ``Hom`` unless given, e.g. ``("C", "X", "f")``.
+
+    Parameters:
+        context : The objects already declared, by identifier.
+        declared : The categories and generators declared, by identifier.
+        hypotheses : The name and the statement of each hypothesis.
+
+    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> X = Ty("X")
+    >>> scope = Scope({Diagram: "C", X: "X"})
+    >>> print(scope.show(Diagram, Box("f", X, X) >> Box("g", X, X)))
+    C.comp f g
+    >>> for line in scope.variables():
+    ...     print(line)
+    variable (f g : Hom)
+    variable (hf : C.dom f = X ∧ C.cod f = X)
+    variable (hg : C.dom g = X ∧ C.cod g = X)
+    """
+    context: dict
+    declared: dict = field(default_factory=dict)
+    hypotheses: list = field(default_factory=list)
+
+    def taken(self) -> set[str]:
+        """ The identifiers of the context and of the declarations. """
+        result = set(KEYWORDS)
+        for value in [*self.context.values(), *self.declared.values(),
+                      *self.hypotheses]:
+            result.update(value if isinstance(value, tuple) else (value, ))
+        return result
+
+    def fresh(self, name: str) -> str:
+        """ An identifier for a name, primed until it is not taken. """
+        result, taken = identifier(name), self.taken()
+        while result in taken:
+            result = result[:-1] + "'»" if result.endswith("»")\
+                else result + "'"
+        return result
+
+    def structure(self, category: type) -> tuple[str, str, str]:
+        """ The identifiers of the structure of a category, its objects and
+        its morphisms, declared when missing. """
+        value = self.context.get(category, self.declared.get(category))
+        if value is None:
+            primes = "'" * sum(isinstance(key, type) for key in self.declared)
+            structure_of(category)
+            value = self.declared[category] = (
+                self.fresh("cat" + primes), "Ob" + primes, "Hom" + primes)
+        return (value, "Ob", "Hom") if isinstance(value, str) else value
+
+    def name(self, obj, sort: str, hint: str | None = None) -> str:
+        """ The identifier of a generator, declared of a sort if missing,
+        e.g. a functor, which is not hashable, by its ``id``. """
+        if not isinstance(obj, Hashable):
+            obj = id(obj)
+        if obj in self.context:
+            return self.context[obj]
+        if obj not in self.declared:
+            self.declared[obj] = (self.fresh(hint or (
+                obj.name if isinstance(obj, cat.Box) else str(obj))), sort)
+        return self.declared[obj][0]
+
+    def assume(self, name: str, statement: str) -> str:
+        """ The name of a hypothesis, added unless it is there. """
+        for known, other in self.hypotheses:
+            if other == statement:
+                return known
+        name = self.fresh(name)
+        self.hypotheses.append((name, statement))
+        return name
+
+    def variables(self) -> list[str]:
+        """ The ``variable`` lines of the declarations, then of the
+        hypotheses on them. """
+        lines, groups = [], {}
+        for key, value in self.declared.items():
+            if isinstance(key, type):
+                cat, ob, hom = value
+                lines.append(f"variable {{{ob} {hom} : Type}} ({cat} : "
+                             f"{structure_of(key).__name__} {ob} {hom})")
+            else:
+                groups.setdefault(value[1], []).append(value[0])
+        lines += [f"variable ({' '.join(names)} : {sort})"
+                  for sort, names in groups.items()]
+        return lines + [f"variable ({name} : {statement})"
+                        for name, statement in self.hypotheses]
+
+    def compiler(self, category: type, holes=None) -> Callable:
+        """
+        The functor sending the arrows of a category to :class:`Expr`,
+        defined on its generators: an object or a box of the context is
+        sent to its identifier, any other to one the scope declares, and a
+        box for which ``holes`` returns an image, e.g. a hole of a rewrite,
+        to that image.
+
+        Parameters:
+            category : The category of the arrows, e.g.
+                :class:`~discopy.monoidal.Diagram`.
+            holes : A function from a box to its image or ``None``.
+        """
+        cat_name, ob, hom = self.structure(category)
+
+        def ob_map(x):
+            return Ty(self.name(x, ob))
+
+        def ar_map(box):
+            image = holes and holes(box)
+            if image is not None:
+                return image
+            dom, cod = functor(box.dom), functor(box.cod)
+            if box in self.context:
+                return Expr(self.context[box], dom, cod)
+            name = self.name(box, hom)
+            self.assume("h" + name.strip("«»"), f"{cat_name}.dom {name} = "
+                        f"{dom} ∧ {cat_name}.cod {name} = {cod}")
+            return Expr(name, dom, cod)
+
+        functor = getattr(category, "Functor", cat.Functor)(
+            ob_map, ar_map, dom=category, cod=Expr)
+
+        def compiled(value):
+            token = STRUCTURE.set(cat_name)
+            try:
+                if value in self.context:
+                    return Expr(self.context[value], *map(
+                        functor, (value.dom, value.cod)))\
+                        if isinstance(value, cat.Arrow)\
+                        else Ty(self.context[value])
+                return functor(value)
+            finally:
+                STRUCTURE.reset(token)
+        return compiled
+
+    def show(self, category: type, value) -> str:
+        """ The expression of an object or an arrow of a category. """
+        token = STRUCTURE.set(self.structure(category)[0])
+        try:
+            return str(self.compiler(category)(value))
+        finally:
+            STRUCTURE.reset(token)
+
+    def file(self, kind: str, term: str) -> str:
+        """ A Lean file of the declarations and of a term of a kind. """
+        return "\n".join(["import DisCoLean.ABC", "", "open DisCoLean.ABC",
+                          "", *self.variables(), "",
+                          f"example : {kind} := {term}", ""])
+
+
+def category_of(value) -> type:
+    """
+    The category of a DisCoPy object or arrow: its ``ar``, or for a type,
+    the diagrams of its module.
+
+    >>> from discopy.monoidal import Diagram, Ty
+    >>> assert category_of(Ty("x")) is Diagram is category_of(Diagram.id())
+    """
+    if isinstance(value, cat.Arrow):
+        return value.ar
+    module = sys.modules[type(value).__module__]
+    result = getattr(module, "Diagram", getattr(module, "Arrow", None))
+    if not isinstance(result, type):
+        raise Unsupported(f"{value!r} is in no category.")
+    return result
+
+
+def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
+    """
+    The statement of a law and its proof: its definition in ``ABC.lean`` is
+    its statement compiled from the Python, a variable named as the
+    structure renamed.
+
+    >>> from discopy.monoidal import Diagram
+    >>> kind, proof = law_statement(Diagram.associativity,
+    ...                             Scope({Diagram: "C"}))
+    >>> print(kind, ":=", proof)  # doctest: +NORMALIZE_WHITESPACE
+    C.associativity ↔ ∀ (A B C' D : Ob) (f g h : Hom), C.dom f = A →
+    C.cod f = B → C.dom g = B → C.cod g = C' → C.dom h = C' → C.cod h = D →
+    C.comp (C.comp f g) h = C.comp f (C.comp g h) := Iff.rfl
+    """
+    category = law.category
+    if category is None:
+        raise Unsupported(f"{law.name} is not bound to a class.")
+    cat_name, ob, hom = scope.structure(category)
+    declaring = next(base for base in structure_of(category).__mro__
+                     if law.name in vars(base))
+    compiled = declaration(declaring, vars(declaring)[law.name])
+    statement = re.sub(rf"(?<![.\w']){re.escape(cat_name)}(?![.\w'])",
+                       cat_name + "'", compiled.statement(
+                           f"{cat_name}.", operations(declaring)))
+    statement = re.sub(r"\bHom\b", hom, re.sub(r"\bOb\b", ob, statement))
+    return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
+
+
+def step_statement(step, scope: Scope) -> tuple[str, str]:
+    """
+    The equation of a step and its proof, a hypothesis, or that of the step
+    it is the dagger of reversed.
+
+    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g"})
+    >>> step = rewrite.Step("s", f, g)
+    >>> print(*step_statement(step.dagger(), scope), sep=" := ")
+    g = f := Eq.symm s
+    """
+    base = step.dagger() if step.is_dagger else step
+    sides = " = ".join(scope.show(step.category, side)
+                       for side in (base.dom, base.cod))
+    name = scope.name(base, sides, hint=re.sub(r"\W.*", "", base.name))
+    lhs, rhs = (scope.show(step.category, side)
+                for side in (step.dom, step.cod))
+    return f"{lhs} = {rhs}", f"Eq.symm {name}" if step.is_dagger else name
+
+
+def layer_statement(layer, scope: Scope, category: type) -> tuple[str, str]:
+    """
+    The equation of a layer of a rewrite and its proof: for each of its
+    steps in turn, the context as a function of the hole of that step, the
+    holes before it filled with the codomains of their steps and those after
+    with the domains, applied to the proof of the step, see
+    :func:`step_statement`, the proofs of the steps composed.
+
+    >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> step = Pulling(f, g)
+    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g", step: "p"})
+    >>> layer, = step.whisker(right=f @ X).inside
+    >>> print(layer_statement(layer, scope, Diagram)[1])
+    congrArg (fun (x : Hom) => C.comp x (C.whiskerRight f X)) p
+    """
+    steps, (cat_name, _, hom) = layer.steps, scope.structure(category)
+    compiler = scope.compiler(category)
+
+    def side(image):
+        holes = iter(range(len(steps)))
+
+        def hole(box):
+            return image(next(holes)) if any(
+                getattr(box, "data", None) is step for step in steps)\
+                else None
+        token = STRUCTURE.set(cat_name)
+        try:
+            return str(scope.compiler(category, hole)(layer.context))
+        finally:
+            STRUCTURE.reset(token)
+
+    def filled(i, j):
+        step = steps[j]
+        return compiler(step.cod if j < i else step.dom)
+    proofs = []
+    for i, step in enumerate(steps):
+        name = scope.fresh("x")
+        body = side(lambda j, i=i, name=name: Expr(
+            name, *map(compiler, (steps[i].dom.dom, steps[i].dom.cod)))
+            if j == i else filled(i, j))
+        proofs.append(f"congrArg (fun ({name} : {hom}) => {body}) "
+                      f"{wrap(step_statement(step, scope)[1])}")
+    proof = proofs[0]
+    for other in proofs[1:]:
+        proof = f"Eq.trans ({proof}) ({other})"
+    lhs = side(lambda j: compiler(steps[j].dom))
+    rhs = side(lambda j: compiler(steps[j].cod))
+    return f"{lhs} = {rhs}", proof
+
+
+def to_lean(value, context: dict | None = None) -> str:
+    """
+    The Lean term of a DisCoPy object, a category, a type, a box, a diagram,
+    a functor, a law, a step or a rewrite, as the image of a functor into
+    :class:`Expr` defined on the generators, see :meth:`Scope.compiler`.
+
+    Without a ``context``, a Lean file checking the term: what it imports
+    and opens, a ``variable`` for the structure the term is in, see
+    :func:`structure_of`, and for each generator, with the boundary of
+    each box as a hypothesis, then the term as an ``example``. With one, a
+    dictionary from DisCoPy objects to the identifiers they already have,
+    the term alone, after a ``variable`` for each generator missing from it.
+
+    A law is the equivalence of its definition in ``DisCoLean/ABC.lean``
+    with its statement, a step the hypothesis that its sides are equal, and
+    a rewrite the equation of each of its layers, proved from the steps by
+    congruence: that the layers compose, i.e. that the codomain of one is
+    the domain of the next up to the laws of the structure, is not proved,
+    as the morphisms of ``ABC.lean`` are untyped.
+
+    Parameters:
+        value : The DisCoPy object.
+        context : The objects already declared, by identifier, a category
+            by the identifier of its structure, see :class:`Scope`.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Box("f", x, y), Box("g", y, x)
+    >>> print(to_lean(f >> g))
+    import DisCoLean.ABC
+    <BLANKLINE>
+    open DisCoLean.ABC
+    <BLANKLINE>
+    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
+    variable (x y : Ob)
+    variable (f g : Hom)
+    variable (hf : cat.dom f = x ∧ cat.cod f = y)
+    variable (hg : cat.dom g = y ∧ cat.cod g = x)
+    <BLANKLINE>
+    example : Hom := cat.comp f g
+    <BLANKLINE>
+
+    A rewrite is proved from its steps, each a hypothesis:
+
+    >>> from discopy.monoidal import Pulling
+    >>> X = Ty("X")
+    >>> h, k = Box("h", X, X), Box("k", X, X)
+    >>> print(Pulling(h, k).whisker(right=h @ X).to_lean())
+    ... # doctest: +NORMALIZE_WHITESPACE
+    import DisCoLean.ABC
+    <BLANKLINE>
+    open DisCoLean.ABC
+    <BLANKLINE>
+    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
+    variable (X : Ob)
+    variable (h k : Hom)
+    variable (Pulling : cat.comp (cat.whiskerLeft h X) (cat.whiskerRight k X)
+        = cat.comp (cat.whiskerRight k X) (cat.whiskerLeft h X))
+    variable (hh : cat.dom h = X ∧ cat.cod h = X)
+    variable (hk : cat.dom k = X ∧ cat.cod k = X)
+    <BLANKLINE>
+    example : cat.comp (cat.comp (cat.whiskerLeft h X) (cat.whiskerRight k X))
+        (cat.whiskerRight h X) = cat.comp (cat.comp (cat.whiskerRight k X)
+        (cat.whiskerLeft h X)) (cat.whiskerRight h X) := congrArg
+        (fun (x : Hom) => cat.comp x (cat.whiskerRight h X)) Pulling
+    <BLANKLINE>
+
+    With a context, only what is missing from it is declared:
+
+    >>> context = {monoidal.Diagram: "cat", x: "x", y: "y", f: "f"}
+    >>> print(to_lean(x @ f @ g[::-1], context))
+    ... # doctest: +NORMALIZE_WHITESPACE
+    variable (g : Hom)
+    variable (hg : cat.dom g = y ∧ cat.cod g = x)
+    cat.comp (cat.whiskerRight (cat.whiskerLeft f x) x)
+             (cat.whiskerLeft (cat.dagger g) (cat.tensorOb x y))
+    """
+    scope = Scope(dict(context or {}))
+    kind, term = statement(value, scope)
+    if context is None:
+        return scope.file(kind, term)
+    is_plain = isinstance(value, (cat.Ob, cat.Arrow))\
+        and not isinstance(value, rewrite.Rewrite)
+    return "\n".join([*scope.variables(),
+                      term if is_plain else f"({term} : {kind})"])
+
+
+def statement(value, scope: Scope) -> tuple[str, str]:
+    """
+    The kind of the term of a DisCoPy object and the term, see
+    :func:`to_lean`.
+
+    >>> from discopy.monoidal import Diagram, Ty
+    >>> X = Ty("X")
+    >>> print(statement(X @ X, Scope({Diagram: "C", X: "X"})))
+    ('Ob', 'C.tensorOb X X')
+    """
+    if isinstance(value, Axiom):
+        return law_statement(value, scope)
+    if isinstance(value, rewrite.Step):
+        return step_statement(value, scope)
+    if isinstance(value, rewrite.Rewrite):
+        if not value.inside:
+            side = scope.show(value.category, value.dom)
+            return f"{side} = {side}", "rfl"
+        kinds, proofs = zip(*(layer_statement(layer, scope, value.category)
+                              for layer in value.inside))
+        return " ∧ ".join(kinds), (proofs[0] if len(proofs) == 1
+                                   else f"⟨{', '.join(proofs)}⟩")
+    if isinstance(value, cat.Functor):
+        return functor_statement(value, scope)
+    if isinstance(value, type):
+        cat_name, ob, hom = scope.structure(value)
+        return f"{structure_of(value).__name__} {ob} {hom}", cat_name
+    category = category_of(value)
+    _, ob, hom = scope.structure(category)
+    term = scope.show(category, value)
+    return (hom if isinstance(value, cat.Arrow) else ob), term
+
+
+def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
+    """
+    A functor between two categories compiled to the same structure, with
+    its image of each generator as a hypothesis.
+
+    >>> from discopy.monoidal import Diagram, Functor, Ty
+    >>> X = Ty("X")
+    >>> scope = Scope({Diagram: "C", X: "X"})
+    >>> print(functor_statement(Functor({X: X @ X}, {}), scope))
+    ('DaggerMonoidalCategory.Functor C C', 'F')
+    >>> print(scope.variables()[-1])
+    variable (F_X : F.ob X = C.tensorOb X X)
+    """
+    kind = structure_of(functor.dom)
+    if structure_of(functor.cod) is not kind:
+        raise Unsupported(f"{factory_name(functor.dom)} and "
+                          f"{factory_name(functor.cod)} are not compiled to "
+                          "the same structure.")
+    maps = functor.ob_map.mapping, functor.ar_map.mapping
+    if not all(isinstance(mapping, Mapping) for mapping in maps):
+        raise Unsupported("its maps are functions.")
+    dom, cod = (scope.structure(c)[0] for c in (functor.dom, functor.cod))
+    kind = f"{kind.__name__}.Functor {dom} {cod}"
+    name = scope.name(functor, kind, hint="F")
+    for key in maps[0]:
+        scope.assume(f"{name}_{scope.show(functor.dom, key)}",
+                     f"{name}.ob {wrap(scope.show(functor.dom, key))} = "
+                     f"{scope.show(functor.cod, functor(key))}")
+    for key in maps[1]:
+        scope.assume(f"{name}_{scope.show(functor.dom, key)}",
+                     f"{name}.map {wrap(scope.show(functor.dom, key))} = "
+                     f"{scope.show(functor.cod, functor(key))}")
+    return kind, name
 
 
 if __name__ == "__main__":
