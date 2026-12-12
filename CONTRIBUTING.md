@@ -568,18 +568,23 @@ of the script is the control data of the gif, committed beside it with the
 extension `.py`:
 
 ```
->>> scene = rewrite.to_manim(  # doctest: +EXTRA
-...     doctest="docs/_static/traced/yanking.gif")
+>>> from discopy.monoidal import Box, Interchange, Ty
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+>>> loop = Interchange(s0, s1, left=True)\
+...     >> Interchange(s1, s0, left=True)
+>>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
+...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
 
-.. image:: /_static/traced/yanking.gif
+.. image:: /_static/rewrite/eckmann-hilton-manim.gif
     :align: center
 ```
 
 The example raises an error with the diff when the code of the script
 differs from the `.py`, and renders the gif, at manim's low quality, only
-when it writes the `.py`: when it is missing, or when
-`discopy.config.OVERRIDE_DOCTEST_IMAGES` is `True`. So to regenerate a gif,
-delete its `.py`, or set the flag, run the doctest and commit both files.
+when the gif is missing or when it writes the `.py`: when the `.py` is
+missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is `True`. So to
+regenerate a gif, delete its `.py`, or set the flag, run the doctest and
+commit both files.
 What renders the script without changing it, e.g. a new version of manim or
 of the gif encoder, leaves the `.py` as it was: set the flag to render the
 gifs again. The check needs manim, which CI's test job installs, and the
@@ -590,8 +595,9 @@ A test checks the script of a step with `assert_script` of
 `test/fixtures/manim/<name>.py`. What the script cannot say, what DisCoPy
 draws at each time of a move, e.g. the frames of a simulation, is checked
 on the mobject data of the scene at sampled times, its points, colours and
-`z_index`, with `sample` against the scene it should equal, or with
-`assert_frames` against `test/fixtures/manim/<name>.npz`. Both control files
+`z_index`, sampled by `sample`: with `assert_same_frames` against the scene
+it should equal, or with `assert_frames` against
+`test/fixtures/manim/<name>.npz`. Both control files
 are regenerated as a gif is.
 
 ## Request features

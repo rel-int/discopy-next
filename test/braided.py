@@ -171,6 +171,7 @@ def test_pull_frames_are_its_control_data():
     nothing of: its mobject data at sampled times is checked against the
     control data in test/fixtures/manim instead. """
     importorskip("manim")
+    importorskip("osqp")
     from fixtures.manim import assert_frames
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))

@@ -818,7 +818,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         result, last = [], self.dom.to_drawing
 
         def add(source, target):
-            if source() != target() and type(source()) is type(target()):
+            start, end = source(), target()
+            if start != end and type(start) is type(end):
                 result.append(partial(laxator, source, target))
         for layer in self.inside:
             add(last, partial(layer.frame, 0))
