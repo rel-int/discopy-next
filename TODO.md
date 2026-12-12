@@ -11,6 +11,6 @@
 > 
 > 
 
-- [ ] rewrite.py:1398 a step with no name has an empty caption
+- [WIP] @T-38162d3d-2026-12-12 10:13 rewrite.py:1398 a step with no name has an empty caption
 - [ ] backend.py:138 every frame of a captioned gif keeps the caption band
 - [ ] tallcat.md:319 the lemma says discarding
