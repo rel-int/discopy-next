@@ -371,7 +371,7 @@ class Cap(rigid.Cap, Box):
 
 
 @Diagram.factory
-class TemperleyLieb(Diagram.Box):
+class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -422,6 +422,7 @@ class TemperleyLieb(Diagram.Box):
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
     """
+    level = PivotalCategory
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
 
@@ -973,13 +974,6 @@ class Functor:
     >>> assert Functor.id(Diagram)(matching) == matching
     """
     requires = PivotalCategory
-
-    def __call__(self, other):
-        if isinstance(other, TemperleyLieb):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)

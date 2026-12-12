@@ -237,9 +237,9 @@ RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
-NO_TRACE = (
-    "{} has no trace, only a delayed feedback: an undelayed trace has no "
-    "image there, e.g. no stream, see rel-int/discopy-next#843.")
+NO_DELAY = (
+    "A drawing, a hypergraph or a map has no delay of its own: a delayed "
+    "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
@@ -346,9 +346,6 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
-NO_DATAFLOW = "{} is no abc.DataflowCategory, whose head, tail and "\
-    "followed-by a dataflow functor sends those of its domain to, e.g. "\
-    "discopy.stream.Stream."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -423,6 +420,12 @@ NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_REQUIRED = "{} requires a codomain of {}, got {}."
+NO_FUNCTOR_STRATEGY = (
+    "No strategy implemented for {}: it is not the class of functors of a "
+    "free category with named objects that generates its terms.")
+ONE_LEVEL = (
+    "A functor is generated from its level to itself, not between the "
+    "categories a rule or a law of composition would sample.")
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (

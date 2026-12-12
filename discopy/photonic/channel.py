@@ -357,6 +357,8 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
+        messages.PHOTONIC_FEEDBACK)
 
     # pylint: disable=too-many-arguments
     def sample(self, ticks: int = 1, tol: float = 1e-3,

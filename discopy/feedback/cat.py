@@ -47,8 +47,9 @@ from __future__ import annotations
 from typing import ClassVar
 
 from discopy import cat, messages
-from discopy.abc import DaggerCategory, DelayCategory
+from discopy.abc import DelayCategory
 from discopy.cat import category
+from discopy.testable import Rule
 from discopy.utils import export, assert_isinstance
 
 
@@ -215,6 +216,29 @@ class Box(cat.Box, Arrow):
             *args, dom=boundary[0], cod=boundary[1], time_step=time_step,
             **params)
 
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The delay of the category, which a delayed box concludes from the
+        box one time step before, see :attr:`premises`.
+
+        Example
+        -------
+        >>> f = Box("f", "X", "Y")
+        >>> assert f.rule is None and f.d.rule(**f.d.premises) == f.d
+        """
+        return self.ar.delaying if self.time_step else super().rule
+
+    @property
+    def premises(self) -> dict[str, Box]:
+        """
+        The box one time step before, which :attr:`rule` delays.
+
+        >>> f = Box("f", "X", "Y")
+        >>> assert f.delay(2).premises == {"f": f.d}
+        """
+        return {"f": self.delay(-1)}
+
     def delay(self, n_steps: int = 1) -> Box:
         return self.rebuild(
             dom=self.dom.delay(n_steps), cod=self.cod.delay(n_steps),
@@ -254,6 +278,25 @@ class Wait(Box):
     """
     serialised_attrs = ("arg", "is_dagger")
     arg: Ob = None  # ty: ignore[invalid-assignment]  # shadows Box.arg
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The waiting of the category, but for the dagger of a wait.
+
+        >>> wait = Wait(Ob("X"))
+        >>> assert wait.rule(**wait.premises) == wait
+        """
+        return None if self.is_dagger else self.ar.waiting
+
+    @property
+    def premises(self) -> dict[str, Ob]:
+        """
+        The object waited on, see :attr:`rule`.
+
+        >>> assert Wait(Ob("X")).premises == {"x": Ob("X")}
+        """
+        return {"x": self.arg}
 
     def __init__(self, arg: Ob, is_dagger: bool = False):
         self.arg = arg
@@ -302,19 +345,11 @@ class Functor(cat.Functor):
     requires = DelayCategory
 
     def __call__(self, other):
-        if isinstance(other, Wait) and (
-                not other.is_dagger or issubclass(self.cod, DaggerCategory)
-                and self.cod.has_dagger()) and (
-                self(other.dom) == self(other.cod) or getattr(
-                    self.cod.wait, "__func__", None)
-                is not DelayCategory.wait.__func__):
-            result = self.cod.wait(self(other.arg))
-            return result.dagger() if other.is_dagger else result
-        if isinstance(other, (Ob, Box)) and other.time_step:
-            result = self(other.reset())
-            delay = getattr(result, "delay", None)
-            return result if delay is None else delay(other.time_step)
-        return super().__call__(other)
+        if not isinstance(other, Ob) or not other.time_step:
+            return super().__call__(other)
+        result = self(other.reset())
+        return result.delay(other.time_step) if hasattr(result, "delay")\
+            else result
 
 
 Arrow.Atom = Arrow.Box = Box

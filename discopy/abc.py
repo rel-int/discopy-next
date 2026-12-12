@@ -1009,9 +1009,25 @@ class FeedbackCategory[
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, Delay[C1, M]], Tensor[Δ, M]],
-            mem: Var[C0, M]) -> Hom[C1, Γ, Δ]:
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
         """ The feedback of a memory on the right. """
-        return f.feedback(mem=mem)
+        return f.feedback(dom=dom, cod=cod, mem=mem)
+
+    @rule
+    def feedback_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Delay[C1, M], Γ], Tensor[M, Δ]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
+        """
+        The feedback of a memory on the left.
+
+        >>> from discopy.feedback import Ty, Box, Diagram
+        >>> X, Y, M = map(Ty, "XYM")
+        >>> f = Box("f", M.d @ X, M @ Y)
+        >>> assert Diagram.feedback_left(f, X, Y, M) == f.feedback(left=True)
+        """
+        return f.feedback(dom=dom, cod=cod, mem=mem, left=True)
 
     def split_memory(
             self, n: int | None = None, left: bool = False, *,
@@ -1181,6 +1197,74 @@ class DataflowCategory[
         Parameters:
             dom : The object it is the followed-by of.
         """
+
+    @classmethod
+    def followed_by_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the followed-by of an object, from ``dom`` to
+        ``dom.head @ dom.tail.delay()``, by default its dagger.
+
+        Parameters:
+            dom : The object it is the inverse of the followed-by of.
+
+        Example
+        -------
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.followed_by_inverse(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by(dom).dagger()
+
+    @rule
+    def heading[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Head[A], Head[B]]:
+        """
+        The head of a morphism, its first step.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Head, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.heading(f) == f.head == Head(f)
+        """
+        return f.head
+
+    @rule
+    def tailing[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Tail[A], Tail[B]]:
+        """
+        The tail of a morphism, the steps after its first.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Tail, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.tailing(f) == f.tail == Tail(f)
+        """
+        return f.tail
+
+    @rule
+    def following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, Tensor[Head[X], Delay[C1, Tail[X]]], X]:
+        """
+        The followed-by of an object, from its head and tail to it.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.following(x) == FollowedBy(x)
+        >>> assert Diagram.following(x).dom == x.head @ x.tail.delay()
+        """
+        return cls.followed_by(x)
+
+    @rule
+    def inverse_following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, X, Tensor[Head[X], Delay[C1, Tail[X]]]]:
+        """
+        The inverse of the followed-by of an object.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.inverse_following(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by_inverse(x)
 
     @axiom
     def head_monoidality[
@@ -2441,6 +2525,22 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             dom : The object on which to take the twist.
         """
 
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist on an object, by default its dagger.
+
+        Parameters:
+            dom : The object on which to take the inverse twist.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
+        """
+        return cls.twist(dom).dagger()
+
     @axiom
     def balanced_twist[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
@@ -2473,7 +2573,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     def inverse_twisting[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """ The inverse of the twist of an atom. """
-        return cls.twist(x).dagger()
+        return cls.twist_inverse(x)
 
 
 class SymmetricCategory[

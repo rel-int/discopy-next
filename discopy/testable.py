@@ -47,6 +47,7 @@ Summary
     Declaration
     Axiom
     Rule
+    Preservation
     Factory
     Generator
     Deprecated
@@ -873,6 +874,24 @@ class Declaration[**P, T]:
         equation.__doc__ = reason
         return replace(self, function=equation, broken=True)
 
+    def weaken(self, **params) -> Self:
+        """
+        The same declaration quantified over the morphisms the strategy of
+        the category generates with the given parameters, e.g. the rigid
+        diagrams of the underlying monoidal category
+        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
+        see :meth:`~discopy.cat.Arrow.search`, or a rule that is partial
+        over the premises it is defined on, e.g. the head of a stream with
+        no memory. Assigned to its own attribute beside a ``.failing``
+        declaration, it shows the matrix one expected failure and one green
+        cell instead of one blanket expected failure.
+
+        >>> from discopy.stream import Stream, Ty
+        >>> assert Stream.heading.params == {"mem": Ty()}
+        >>> assert not Stream.tailing.params
+        """
+        return replace(self, params=dict(self.params, **params))
+
     def inapplicable(self, reason: str) -> Self:
         """
         The same declaration declared not to apply to the category: it
@@ -1128,18 +1147,6 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
                 lambda term: category.graph(term, sample))
         return replace(self, function=equation)
 
-    def weaken(self, **params) -> Axiom[P, T]:
-        """
-        The same law quantified over the morphisms the strategy of the
-        category generates with the given parameters, e.g. the rigid
-        diagrams of the underlying monoidal category
-        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
-        see :meth:`~discopy.cat.Arrow.search`. Assigned to its own attribute
-        beside a ``.failing`` declaration, it shows the matrix one expected
-        failure and one green cell instead of one blanket expected failure.
-        """
-        return replace(self, params=dict(self.params, **params))
-
     def strategy(self) -> st.SearchStrategy[dict]:
         """
         Generate the arguments of the bound axiom, with the parameters
@@ -1368,6 +1375,146 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         goal on a side that is not a variable.
         """
         return self.arguments(self.given(dom, cod), **params)
+
+    def fold(self, functor: Callable, premises: dict):
+        """
+        The rule of the codomain of a ``functor`` on the image of the
+        ``premises``, each mapped by its sort in the sequent: an object
+        ``Var[C0, X]``, a morphism ``Hom[C1, A, B]`` and each of the objects
+        ``Objs[C0, N]`` by the functor, a number ``Var[int, N]`` or a
+        permutation ``Perm[N]`` by nothing. A functor is the map that sends
+        the conclusion of every rule of its domain to this, see
+        :class:`Preservation`.
+
+        >>> from discopy.braided import Ty, Diagram, Functor
+        >>> x, y, z = map(Ty, "xyz")
+        >>> F = Functor({x: y @ z, y: x}, {})
+        >>> rule, premises = Diagram.braiding, {"x": x, "y": y}
+        >>> assert rule.fold(F, premises) == Diagram.braid(y @ z, x)
+        """
+        annotations = self.annotations()
+
+        def image(name, value):
+            if get_origin(annotations[name]) is Objs:
+                return tuple(map(functor, value))
+            return functor(value) if self.takes_object(name)\
+                or get_origin(annotations[name]) is Hom else value
+        return getattr(functor.cod, self.name)(**{
+            name: image(name, value) for name, value in premises.items()})
+
+    def takes_object(self, name: str) -> bool:
+        """
+        Whether the premise of that ``name`` is an object, ``Var[C0, X]``,
+        rather than a number, ``Var[int, N]``, or anything else.
+
+        >>> from discopy.abc import HypergraphCategory
+        >>> spider = HypergraphCategory.spider
+        >>> assert spider.takes_object("x") and not spider.takes_object("m")
+        """
+        kind = self.annotations()[name]
+        return get_origin(kind) is Var\
+            and isinstance(get_args(kind)[0], TypeVar)
+
+
+@dataclass(repr=False)
+class Preservation[**P, T](Axiom[P, T]):
+    """
+    The law that the functors of a category preserve a rule of their domain:
+    the image of its conclusion is its conclusion in the codomain on the
+    image of its premises, see :meth:`Rule.fold`, an equation of the
+    codomain, see :meth:`~discopy.abc.Category.Equation`. The class of
+    functors of a level states one for each rule of the level, see
+    :class:`~discopy.cat.Functor`: together they say that a functor is a
+    homomorphism of the models of the rules, which determines it on a free
+    category.
+
+    Its arguments are a functor, from the strategy of its category, and the
+    premises of the rule in the domain of that functor. It does not apply
+    where the domain does not have the rule, or breaks it.
+
+    Parameters:
+        rule : The name of the rule preserved.
+
+    Example
+    -------
+    >>> from discopy.braided import Ty, Diagram, Functor
+    >>> x, y = map(Ty, "xy")
+    >>> F = Functor({x: y, y: x @ x}, {})
+    >>> assert Functor.preserves_braiding(F, x=x, y=y)
+    """
+    rule: str = None  # ty: ignore[invalid-assignment]
+
+    __hash__ = Declaration.__hash__
+
+    @classmethod
+    def of(cls, rule: str) -> Self:
+        """
+        The law that functors preserve the ``rule`` of that name.
+
+        >>> Preservation.of("cut")
+        Preservation(preserves_cut)
+        """
+        def law(_category, functor, **premises):
+            preserved = getattr(functor.dom, rule)
+            return functor.cod.Equation(
+                functor(preserved(**premises)),
+                preserved.fold(functor, premises))
+        law.__name__ = f"preserves_{rule}"
+        law.__doc__ = f"A functor preserves the rule ``{rule}``."
+        return cls(law, rule=rule)
+
+    def bind(self, category: type[T]) -> Self:
+        preserved = getattr(category.dom, self.rule, None)
+        applicable = self.applicable and isinstance(preserved, Rule)\
+            and preserved.applicable and not preserved.broken
+        return replace(self, category=category, applicable=applicable)
+
+    def sequents(
+            self, given: dict | None = None, **params
+    ) -> st.SearchStrategy[tuple]:
+        """
+        Generate a functor of the category and the premises of the rule in
+        its domain, see :meth:`Declaration.sequents`, with the functor and
+        the variables of the rule as scope.
+        """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def sequents(draw):
+            functor = draw(self.category.strategy(**params), label="functor")
+            variables, premises = draw(getattr(
+                functor.dom, self.rule).sequents(given), label=self.rule)
+            scope = {"functor": functor, "variables": variables}
+            return scope, {"functor": functor} | premises
+
+        return sequents()
+
+    def output(self, scope: dict):
+        """
+        The type of the equation, the sequent of the rule read in the
+        codomain on the image of its variables: a law about the object
+        expressions of the rule too, e.g. that the image of an adjoint is
+        the adjoint of the image.
+
+        >>> from discopy.rigid import Ty, Diagram, Functor
+        >>> x, y = map(Ty, "xy")
+        >>> F, law = Functor({x: x @ y}, {}), Functor.preserves_counit
+        >>> X, = Diagram.counit.function.__type_params__
+        >>> _, dom, cod = get_args(get_args(
+        ...     law.output({"functor": F, "variables": {X: x}}))[0])
+        >>> assert (dom, cod) == (x @ y @ y.r @ x.r, Ty())
+        """
+        functor, variables = scope["functor"], scope["variables"]
+        preserved = getattr(functor.cod, self.rule)
+        images = {
+            variable.__name__: functor(variables[variable])
+            if get_origin(variable.__bound__) in (Obj, Atom)
+            else variables[variable]
+            for variable in inspect.unwrap(
+                preserved.function).__type_params__}
+        conclusion = preserved.output(preserved.scope(
+            lambda name, sort: images[name], images))
+        return Equation[conclusion]  # ty: ignore[invalid-type-form]
 
 
 def legacy_name(name: str) -> str:
@@ -1625,7 +1772,8 @@ class Factory[**P, T](Declaration[P, T]):
             key: level for klass in reversed([
                 klass for root in (self.function, *roots)
                 for klass in root.__mro__
-                if vars(klass).get("ar") is not klass])
+                if vars(klass).get("ar") is not klass
+                or issubclass(klass, self.function)])
             for key, value in vars(klass).items()
             if isinstance(value, type) and value is not level
             and is_level(value)
@@ -1687,7 +1835,7 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid(x, y).rule.function is BraidedCategory.braiding.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
     """

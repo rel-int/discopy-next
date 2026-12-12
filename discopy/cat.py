@@ -136,8 +136,8 @@ from discopy.abc import (
     Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
 from discopy.testable import (
-    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, Sortable, TestableGeneric, axiom)
+    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Preservation,
+    Rule, Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
     category,
@@ -200,6 +200,30 @@ class Ob(Sortable, Serialisable["Ob"]):
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
         return [self]
+
+    def fold(self, functor: Functor):
+        """
+        The image of the object by a ``functor``: that of a generator, read
+        off :code:`ob_map` and cast to an object of the codomain, or its
+        :meth:`~Functor.default` when a dictionary does not have it.
+
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> F = Functor({X: Y}, {})
+        >>> assert X.fold(F) == Y == F(X) and Y.fold(F) == Y
+        """
+        if isinstance(functor.ob_map.mapping, Mapping)\
+                and self not in functor.ob_map.mapping:
+            return functor.default(self)
+        ob, result = functor.cod.ob, functor.ob_map[self]
+        if isinstance(result, Ob) and hasattr(get_origin(ob), "cast"):
+            return ob.cast(result)
+        if isinstance(result, get_origin(ob)):
+            return result
+        if isinstance(result, tuple) and not issubclass(get_origin(ob), Nat):
+            return ob(*result)
+        return ob(result)
 
     def named(self, variable: str | None) -> Ob:
         """
@@ -717,6 +741,24 @@ class Arrow(
         on homsets, see :meth:`Box.from_args`.
         """
         return self.Box.from_args(self, *args, **kwargs)
+
+    def fold(self, functor: Functor):
+        """
+        The image of the arrow by a ``functor``: the composite of the images
+        of the boxes :code:`inside`, from the identity on the image of its
+        domain.
+
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert (f >> f).fold(F) == F(f) >> F(f)
+        >>> assert Arrow.id(X).fold(F) == Arrow.id(Y)
+        """
+        assert_isinstance(self, functor.dom.ar)
+        return reduce(
+            lambda result, image: result >> image, map(functor, self.inside),
+            functor.cod.id(functor(self.dom)))
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
@@ -1244,6 +1286,48 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
             dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
             **changes)
 
+    def fold(self, functor: Functor):
+        """
+        The image of the box by a ``functor``, the first of these that
+        applies:
+
+        * the conclusion of a rule of the level of the functor is that rule
+          of the codomain on the image of its :code:`premises`, see
+          :meth:`Functor.rule` and :meth:`~discopy.testable.Rule.fold`,
+        * a dagger is the dagger of the image, when the codomain has one,
+        * a box of ``args`` is the :code:`method` of the codomain on their
+          images, e.g. a bubble,
+        * a generator is its :meth:`~Functor.image`.
+
+        Raises:
+            TypeError : When the codomain lacks the rule the box concludes.
+
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert f.fold(F) == F.image(f) == Box("f", Y, Y)
+        >>> assert f.dagger().fold(F) == F(f).dagger()
+        >>> assert f.bubble().fold(F) == F(f).bubble()
+        """
+        cod, rule = functor.cod, functor.rule(self)
+        if rule is not None:
+            if not isinstance(getattr(cod, rule.name, None), Rule):
+                raise TypeError(messages.NO_LEVEL.format(
+                    factory_name(rule.level), factory_name(cod), self))
+            return rule.fold(functor, self.premises)
+        if self.is_dagger and issubclass(cod, DaggerCategory)\
+                and cod.has_dagger():
+            return functor(self.dagger()).dagger()
+        if self.args and hasattr(cod, self.method):
+            params = {"name": self.name, "data": self.data,
+                      "is_dagger": self.is_dagger}\
+                if self.method == "bubble" and issubclass(cod, Arrow) else {}
+            return getattr(cod, self.method)(
+                *map(functor, self.args), dom=functor(self.dom),
+                cod=functor(self.cod), **params)
+        return functor.image(self)
+
     def __getitem__(self, key):
         if key == slice(None, None, -1):
             return self.dagger()
@@ -1570,6 +1654,18 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         terms = tuple(f.dagger() for f in self.terms)
         return self.Sum(terms, self.cod, self.dom)
 
+    def fold(self, functor: Functor):
+        """
+        The image of the sum by a ``functor``: the sum of the images of its
+        terms, from the zero of the codomain.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert (f + f).fold(F) == F(f) + F(f)
+        """
+        return sum(map(functor, self.terms), functor.cod.zero(
+            functor(self.dom), functor(self.cod)))
+
     @property
     def free_symbols(self):
         return {x for box in self.terms for x in box.free_symbols}
@@ -1673,6 +1769,165 @@ class Functor(Category[type, "Functor"]):
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
     requires: type[Category] = Category
+
+    ax = Category.ax.inapplicable(messages.ONE_LEVEL)
+    cut = Category.cut.inapplicable(messages.ONE_LEVEL)
+    unitality = Category.unitality.inapplicable(messages.ONE_LEVEL)
+    associativity = Category.associativity.inapplicable(messages.ONE_LEVEL)
+
+    def __init_subclass__(cls, **kwargs):
+        """
+        The functors of a level are a category of their own, which states
+        that they preserve each rule of the level that the functors above
+        do not already, see :class:`~discopy.testable.Preservation`.
+
+        >>> from discopy import braided, monoidal
+        >>> assert {"preserves_ax", "preserves_cut"} <= set(vars(Functor))
+        >>> assert "preserves_braiding" in vars(braided.Functor)
+        >>> assert not hasattr(monoidal.Functor, "preserves_braiding")
+        >>> assert "preserves_cut" not in vars(braided.Functor)
+        """
+        super().__init_subclass__(**kwargs)
+        cls.ar = cls
+        for name in cls.dom.rules:
+            if not hasattr(cls, f"preserves_{name}"):
+                setattr(cls, f"preserves_{name}", Preservation.of(name))
+
+    @classmethod
+    def strategy(cls, **_):
+        """
+        Generate the functors of a level into itself: a type for each of
+        some of its generating objects, at least one, drawn as the level
+        draws them, and for each box that of the same name on
+        the image of its boundary, see :meth:`default`. Only the class of
+        functors of a free category that generates its own terms generates
+        them, and only when its objects have names, so that an object the
+        functor does not name has a default image, e.g. not a network, whose
+        objects are dimensions.
+
+        The generators of a level satisfy equations, which their images have
+        to satisfy for the functor to exist. An object that is its own
+        adjoint goes to one that is, e.g. a wire of a hypergraph category to
+        a palindrome: the adjoint of a type reverses it, and a functor
+        preserves adjoints. A box that concludes two rules goes to one
+        conclusion, see :meth:`respects`.
+
+        >>> from hypothesis import find
+        >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
+        >>> assert F.dom is F.cod is Arrow and not F.ar_map
+        """
+        from hypothesis import strategies as st
+
+        level = cls.dom
+        if getattr(level, "Functor", None) is not cls\
+                or not issubclass(level, FreeCategory):
+            raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
+                factory_name(cls)))
+        try:
+            level.ob(GENERATORS[0])
+        except TypeError as error:
+            raise NotImplementedError(messages.NO_FUNCTOR_STRATEGY.format(
+                factory_name(cls))) from error
+        level.strategy()
+        types = level.ob.strategy()
+        atoms = getattr(level.ob, "generator_strategy", level.ob.strategy)()
+
+        def images(key):
+            candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
+                if getattr(key, "r", None) == key else types
+            return candidates.filter(lambda x: cls.respects(key, x))
+
+        return st.lists(
+            atoms, unique=True, min_size=1, max_size=len(GENERATORS)
+        ).flatmap(lambda keys: st.fixed_dictionaries(
+            {key: images(key) for key in keys})
+        ).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level))
+
+    @classmethod
+    def conclusions(cls, x: Ob) -> list[tuple[Rule, dict, Arrow]]:
+        """
+        The conclusion on a generating object ``x`` of each rule of the
+        level with one object for premises, e.g. the cup of a wire.
+
+        >>> from discopy import rigid
+        >>> x = rigid.Ty("x")
+        >>> for rule, premises, conclusion in rigid.Functor.conclusions(x):
+        ...     print(rule.name, premises, conclusion)
+        ax {'x': rigid.Ty(rigid.Wire('x'))} Id(x)
+        counit {'x': rigid.Ty(rigid.Wire('x'))} Cup(x, x.r)
+        unit {'x': rigid.Ty(rigid.Wire('x'))} Cap(x, x.l)
+        """
+        result = []
+        for rule in cls.dom.rules.values():
+            names = [name for name in rule.annotations() if name != "return"]
+            if len(names) == 1 and rule.applicable and not rule.broken\
+                    and rule.takes_object(*names):
+                result.append((rule, {names[0]: x}, rule(**{names[0]: x})))
+        return result
+
+    @classmethod
+    def relations(cls, x: Ob) -> list[tuple[Rule, dict, Box]]:
+        """
+        The equations of the level on a generating object ``x``: each rule
+        of one object whose conclusion on ``x`` is a box that concludes
+        another rule, e.g. the cup of a wire of a ZX diagram is a spider
+        with two legs. A free category has none.
+
+        >>> from discopy import frobenius
+        >>> from discopy.quantum import zx
+        >>> assert not frobenius.Functor.relations(frobenius.Ty("x"))
+        >>> for rule, premises, box in zx.Functor.relations(zx.Diagram.ob(1)):
+        ...     print(rule.name, premises, box, box.rule.name)
+        counit {'x': rigid.Nat(1)} Z(2, 0) spider
+        unit {'x': rigid.Nat(1)} Z(0, 2) spider
+        """
+        result = []
+        for rule, premises, conclusion in cls.conclusions(x):
+            box = next(iter(getattr(
+                conclusion, "boxes", conclusion.inside)), None)
+            if box == conclusion and not box.is_dagger\
+                    and box.rule not in (None, rule):
+                result.append((rule, premises, box))
+        return result
+
+    @classmethod
+    def respects(cls, x: Ob, image: Ob) -> bool:
+        """
+        Whether a functor of the level into itself may send a generating
+        object ``x`` to ``image``, for two reasons.
+
+        A functor is strict on objects, so the image satisfies the equations
+        that ``x`` does: the boundary of each of the :meth:`conclusions` on
+        ``x`` goes to that of the conclusion on the image, e.g. a constant
+        wire of a dataflow diagram, which is its own tail, cannot go to a
+        wire that is not.
+
+        A functor sends a box to one image, so when the box concludes two
+        rules, see :meth:`relations`, they have to agree on the image of the
+        object, e.g. a wire of a ZX diagram cannot go to two wires, whose
+        cup is nested and whose spider is not.
+
+        >>> from discopy.quantum import zx
+        >>> one, two = map(zx.Diagram.ob, (1, 2))
+        >>> assert zx.Functor.respects(one, one)
+        >>> assert not zx.Functor.respects(one, two)
+        >>> from discopy.dataflow import symmetric as dataflow
+        >>> constant = dataflow.Ty("x")
+        >>> varying = dataflow.Ty(dataflow.Wire("x", is_constant=False))
+        >>> assert dataflow.Functor.respects(varying, constant)
+        >>> assert not dataflow.Functor.respects(constant, varying)
+        """
+        functor = cls({x: image}, {}, dom=cls.dom, cod=cls.dom)
+
+        def strict(rule, premises, conclusion):
+            target = rule.fold(functor, premises)
+            return (functor(conclusion.dom), functor(conclusion.cod))\
+                == (target.dom, target.cod)
+        return all(
+            strict(*conclusion) for conclusion in cls.conclusions(x)
+        ) and all(
+            functor.cod.Equation(functor(box), rule.fold(functor, premises))
+            for rule, premises, box in cls.relations(x))
 
     @classmethod
     def id(cls, dom: type | None = None) -> Self:
@@ -1819,6 +2074,60 @@ which JSON cannot hold.
                     factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
+    level = classproperty(lambda cls: cls.dom)
+    """
+    The level of the functors of the class, i.e. the free category whose
+    rules they preserve, e.g. ``monoidal.Diagram`` for ``monoidal.Functor``.
+    It is data of a functor beside its domain and codomain, which may both
+    have more structure than it preserves, e.g. a
+    :meth:`~discopy.balanced.Diagram.DualRail` is a functor of feedback
+    diagrams from ribbon diagrams to ribbon diagrams.
+    """
+
+    def rule(self, box: Box) -> Rule | None:
+        """
+        The rule of the :attr:`level` of the functor that a ``box``
+        concludes, :obj:`None` when it concludes none of them, or one that
+        the codomain declares inapplicable, e.g. the delay of a drawing,
+        where a delayed box is drawn as it is: the box is then a generator
+        to the functor, read off :code:`ar_map`.
+
+        Example
+        -------
+        >>> from discopy import braided, monoidal
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
+        >>> braid = braided.Braid(x, y)
+        >>> assert braided.Functor().rule(braid) == braided.Diagram.braiding
+        >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert F.rule(braid) is None
+        """
+        rule = None if box.rule is None\
+            else getattr(self.level, box.rule.name, None)
+        if not isinstance(rule, Rule) or not rule.applicable:
+            return None
+        target = getattr(self.cod, rule.name, None)
+        return None if isinstance(target, Rule) and not target.applicable\
+            else rule
+
+    def preserves(self, level: type) -> bool:
+        """
+        Whether the functor preserves the rules that a ``level`` states,
+        an abstract base class: when its own :attr:`level` and its codomain
+        both subclass it. A box that concludes a rule it does not preserve
+        is a generator to it, read off :code:`ar_map`.
+
+        Example
+        -------
+        >>> from discopy import braided, monoidal
+        >>> from discopy.abc import BraidedCategory, MonoidalCategory
+        >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert F.preserves(MonoidalCategory)
+        >>> assert not F.preserves(BraidedCategory)
+        >>> assert braided.Functor().preserves(BraidedCategory)
+        """
+        return issubclass(self.level, level) and isinstance(self.cod, type)\
+            and issubclass(self.cod, level)
+
     @classmethod
     def below(cls, cod: type) -> type[Functor]:
         """
@@ -1860,55 +2169,28 @@ which JSON cannot hold.
                         if isinstance(rule, Rule)))
 
     def __call__(self, other):
-        if isinstance(other, AlphaEquivalence):
-            return other.eval(self)
-        if isinstance(other, Ob) and isinstance(self.ob_map.mapping, Mapping)\
-                and other not in self.ob_map.mapping:
-            return self.default(other)
-        if isinstance(other, Ob):
-            origin, result = get_origin(self.cod.ob), self.ob_map[other]
-            if isinstance(result, Ob) and hasattr(origin, "cast"):
-                return self.cod.ob.cast(result)
-            if isinstance(result, origin):
-                return result
-            if isinstance(result, tuple) and not issubclass(origin, Nat):
-                return self.cod.ob(*result)
-            return self.cod.ob(result)
+        """
+        The image of a term of the domain, which folds itself: see
+        :meth:`Ob.fold`, :meth:`Arrow.fold`, :meth:`Box.fold` and
+        :meth:`Sum.fold`, and :meth:`TermBase.eval` for a term. A functor
+        from a category that is not free has no term to fold: it sends an
+        object by :code:`ob_map` and a morphism by :code:`ar_map`, a class
+        and anything else when its domain is :class:`Functor`.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert F(f >> f) == (f >> f).fold(F) == F(f) >> F(f)
+        >>> F(42)
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected cat.Arrow, got int instead.
+        """
         if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
                 and not isinstance(self.ar_map.mapping, Mapping)\
                 and isinstance(other, self.dom):
             return self.ar_map[other]
-        if isinstance(other, Sum):
-            return sum(map(self, other.terms),
-                       self.cod.zero(self(other.dom), self(other.cod)))
-        if isinstance(other, Box) and other.args\
-                and hasattr(self.cod, other.method):
-            dom, cod = map(self, (other.dom, other.cod))
-            if other.method == "bubble" and issubclass(self.cod, Arrow):
-                return self.cod.bubble(
-                    *map(self, other.args), dom=dom, cod=cod, name=other.name,
-                    data=other.data, is_dagger=other.is_dagger)
-            return getattr(self.cod, other.method)(
-                *map(self, other.args), dom=dom, cod=cod)
-        if isinstance(other, Box) and other.is_dagger\
-                and issubclass(self.cod, DaggerCategory)\
-                and self.cod.has_dagger():
-            return self(other.dagger()).dagger()
-        rule = getattr(other, "rule", None)\
-            if isinstance(other, Box) and not other.is_dagger else None
-        level = rule and getattr(type(self).dom, rule.name, None)
-        if isinstance(level, Rule) and not issubclass(self.cod, level.level):
-            raise TypeError(messages.NO_LEVEL.format(
-                factory_name(level.level), factory_name(self.cod), other))
-        if isinstance(level, Rule) and issubclass(self.cod, level.level):
-            return level.bind(self.cod)(**{
-                key: self(value) if isinstance(value, Ob)
-                else tuple(map(self, value)) if isinstance(value, tuple)
-                and value and all(isinstance(x, Ob) for x in value)
-                else value for key, value in other.premises.items()})
-        if isinstance(other, Box):
-            return self.image(other)
-        if not issubclass(self.dom, Arrow):
+        if not issubclass(self.dom, Arrow)\
+                and not isinstance(other, (Ob, AlphaEquivalence)):
             if issubclass(self.dom, Functor):
                 return self.ob_map[other] if isinstance(other, type)\
                     else self.ar_map[other]
@@ -1916,11 +2198,9 @@ which JSON cannot hold.
                 return self.ar_map[other]
             if isinstance(other, get_origin(self.dom.ob)):
                 return self.ob_map[other]
-        assert_isinstance(other, self.dom.ar)
-        result = self.cod.id(self(other.dom))
-        for box in other.inside:
-            result = result >> self(box)
-        return result
+        if not hasattr(other, "fold"):
+            assert_isinstance(other, self.dom.ar)
+        return other.fold(self)
 
     def image(self, box: Box) -> Arrow:
         """
@@ -1934,9 +2214,19 @@ which JSON cannot hold.
         >>> f, g = Box("f", X, X), Box("g", Y, Y)
         >>> F = Functor({X: Y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
+
+        A box that cannot be hashed, e.g. one whose data is a function, is
+        the key of no dictionary, hence missing from it.
+
+        >>> h = Box("h", X, X, data=[])
+        >>> assert F.image(h) == Box("h", Y, Y, data=[])
         """
-        if isinstance(self.ar_map.mapping, Mapping)\
-                and box not in self.ar_map.mapping:
+        mapping = self.ar_map.mapping
+        try:
+            missing = isinstance(mapping, Mapping) and box not in mapping
+        except TypeError:
+            missing = True
+        if missing:
             return self.default(box)
         result = self.ar_map[box]
         if isinstance(result, AlphaEquivalence):
@@ -1984,6 +2274,9 @@ which JSON cannot hold.
 
 
 Arrow.Atom = Box
+
+
+Functor.__init_subclass__()
 
 
 @category
@@ -2289,6 +2582,18 @@ class AlphaEquivalence(Equivalence):
     :class:`closed.monoidal.TermBase <discopy.closed.monoidal.TermBase>`.
 
     """
+    def fold(self, functor: Functor):
+        """
+        The image of the term by a ``functor``, i.e. its evaluation, see
+        :meth:`TermBase.eval`.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> term = Constant(f)(Variable("x", X))
+        >>> assert term.fold(F) == term.eval(F) == F(f)
+        """
+        return self.eval(functor)
+
     def alpha_eq(self, *others: Term) -> bool:
         """
         Whether the terms are all alpha-equivalent to this one, i.e. equal up

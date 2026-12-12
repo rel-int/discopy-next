@@ -567,7 +567,7 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
         return call(*args)
 
 
-class Cospan(Box):
+class Cospan(monoidal.Plumbing, Box):
     """
     A cospan of finite sets as plumbing: input ``i`` and output ``j`` are
     legs of the spiders ``left[i]`` and ``right[j]`` of the apex, i.e.
@@ -611,6 +611,8 @@ class Cospan(Box):
     .. image:: /_static/frobenius/cospan.svg
         :align: center
     """
+    level = HypergraphCategory
+
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
         if apex is None or cls is not cls.ar.Cospan:
             # the box a factory builds, which pylint misreads
@@ -682,6 +684,19 @@ class Cospan(Box):
         return factory_key(type(self)), self.apex, tuple(
             self.legs.left), tuple(
             self.legs.right)
+
+    def to_generators(self) -> Diagram:
+        """
+        The spiders and permutations of the cospan, see :meth:`to_spiders`,
+        which a hypergraph functor maps it by, see
+        :class:`~discopy.monoidal.Plumbing`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> cospan, F = Cospan(X @ Y, [0, 1, 0], [1, 1]), Functor({X: Y}, {})
+        >>> assert Equation(F(cospan), F(cospan.to_generators()))
+        >>> assert Equation(F(cospan), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
+        """
+        return self.to_spiders()
 
     def to_spiders(self) -> Diagram:
         """
@@ -929,26 +944,33 @@ class Spider(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The spider of the category, but for a spider with a phase.
+        The spider of the category, but for a spider with a phase, which
+        concludes the delay of the category when its type is delayed.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
         >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X").d, data=.5).rule == Diagram.delaying
         """
-        return None if self.phase is not None else self.ar.spider
+        return super().rule if self.phase is not None else self.ar.spider
 
     @property
     def premises(self) -> dict:
         """
-        The type of the spider and the number of its legs.
+        The type of the spider and the number of its legs, or for a spider
+        with a phase on a delayed type, the spider one time step before.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
+        >>> phased = Spider(2, 1, Ty("X"), data=.5)
+        >>> assert phased.d.rule(**phased.d.premises) == phased.d
         """
+        if getattr(self.rule, "name", None) != "spider":
+            return super().premises
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()
@@ -1110,17 +1132,6 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
 
     dom = cod = Diagram
     requires = HypergraphCategory
-
-    def __call__(self, other):
-        if isinstance(other, Cospan)\
-                and not isinstance(other, symmetric.Permutation):
-            return self(other.to_spiders())
-        if isinstance(other, copydiscard.Copy)\
-                or isinstance(other, Box) and other.args:
-            return copydiscard.Functor.__call__(self, other)
-        if isinstance(other, comarkov.Merge):
-            return comarkov.Functor.__call__(self, other)
-        return compact.Functor.__call__(self, other)
 
 
 def interleaving(cls: type, factory: Callable

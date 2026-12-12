@@ -86,7 +86,8 @@ from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
     ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
-    DataflowCategory, DelayCategory, HypergraphCategory, MarkovCategory,
+    DataflowCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
+    MarkovCategory,
     MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
     TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
@@ -349,6 +350,13 @@ class Hypergraph[category](
     >>> assert (f @ g).n_spiders == 4
     >>> assert (f @ g).wires == ((0, 1), (((0,), (2,)), ((1,), (3,))), (2, 3))
     """
+    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
+    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY)
+    feedback_left = FeedbackCategory.feedback_left.inapplicable(
+        messages.NO_DELAY)
+
     @classmethod
     def checked_params(cls) -> tuple:
         """

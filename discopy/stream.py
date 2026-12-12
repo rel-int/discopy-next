@@ -980,11 +980,12 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         The domain, codomain and memory of a feedback of a stream, at every
         time step: the memory is ``mem``, or the last ``n`` objects of the
         codomain, one by default; the codomain defaults to what the memory
-        leaves of it, the domain to what its delay leaves.
+        leaves of it, the domain to what its delay leaves. On the left the
+        memory is given, with the domain and codomain.
         """
         if n is not None and (dom, cod, mem) != (None, None, None):
             raise TypeError(messages.FEEDBACK_FORMS)
-        if left or (mem is None and cod is not None):
+        if mem is None and (left or cod is not None):
             raise NotImplementedError
         mem = self.cod.last(1 if n is None else n) if mem is None else mem
         dom = self.dom.without(mem.delay()) if dom is None else dom
@@ -997,11 +998,13 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
             mem: Ty | None = None) -> Stream:
         """
         The delayed feedback of a monoidal stream, in either form of
-        :meth:`~discopy.abc.FeedbackCategory.feedback`, on the right only.
+        :meth:`~discopy.abc.FeedbackCategory.feedback`. A feedback on the
+        left is that of the stream on the right, between the swaps that
+        bring its memory there, and takes the keyword form.
 
         Parameters:
             n : The number of objects to feed back.
-            left : Feeding back on the left, which is not implemented.
+            left : Whether to feed back on the left rather than the right.
             dom (Ty) : The domain of the result.
             cod (Ty) : The codomain of the result.
             mem (Ty) : The memory over which we are taking a feedback.
@@ -1019,7 +1022,14 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         .. image:: /_static/stream/feedback-unrolling.svg
             :align: center
+
+        >>> g = Stream.sequence("g", m.delay() @ x, m @ y)
+        >>> left = g.feedback(dom=x, cod=y, mem=m, left=True)
+        >>> assert (left.dom, left.cod) == (x, y)
         """
+        if left and None not in (dom, cod, mem):
+            return (self.swap(dom, mem.delay()) >> self
+                    >> self.swap(mem, cod)).feedback(dom=dom, cod=cod, mem=mem)
         dom, cod, mem = self.split_memory(n, left, dom=dom, cod=cod, mem=mem)
         if mem.is_constant and not mem.now:
             self.assert_feeds_back(dom, cod, mem)
@@ -1069,8 +1079,10 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         mem = mem.delay() if is_first else mem
         return type(self)(self.now, dom, cod, mem @ self.mem, _later)
 
-    followed_by = id
+    followed_by = followed_by_inverse = id
 
+
+Stream.heading = DataflowCategory.heading.weaken(mem=Ty())
 
 for law in ("head_monoidality", "head_idempotence", "tail_of_head",
             "head_of_delay", "followed_by_naturality"):

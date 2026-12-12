@@ -222,6 +222,7 @@ class Brauer(Diagram.TemperleyLieb):
     .. image:: /_static/compact/brauer.svg
         :align: center
     """
+    level = CompactCategory
     planar = False
 
     def normal_loops(self, loops) -> tuple:
@@ -412,11 +413,6 @@ class Functor(traced.Functor, ribbon.Functor):
     """
     dom = cod = Diagram
     requires = CompactCategory
-
-    def __call__(self, other):
-        if isinstance(other, (symmetric.Swap, symmetric.Permutation)):
-            return symmetric.Functor.__call__(self, other)
-        return ribbon.Functor.__call__(self, other)
 
 
 CMap = cmap.CMap[Diagram]

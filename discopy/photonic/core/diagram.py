@@ -333,6 +333,8 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
+        messages.PHOTONIC_FEEDBACK)
 
     @classmethod
     def environment(cls) -> dict:

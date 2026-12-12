@@ -1466,6 +1466,21 @@ disjoint locations, got shared locations: io.
             for x in self),
             normalise=False)
 
+    def fold(self, functor: Functor):
+        """
+        The image of the layer by a ``functor``: the tensor of the images of
+        its boxes and types, an identity for each type.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert Layer(X, f, X).fold(F) == Y @ F(f) @ Y
+        """
+        images = list(map(functor, self))
+        head = images[0] if len(images) == 1 else images[0] @ images[1]
+        return head.tensor(*(
+            image if isinstance(image, abc.MonoidalCategory)
+            else functor.cod.ar.id(image) for image in images[2:]))
+
     @property
     def is_generator(self):
         return len(self.boxes_or_types) == 1\
@@ -1758,14 +1773,13 @@ instead.
         premises, up to the laws of the category, see
         :class:`~discopy.testable.Generator`: it has the boundary the rule
         concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
-        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
-        inverse twist, and a box that concludes no rule is its own.
+        ``y @ x``, and a braid under concludes the inverse braiding. A box
+        that concludes no rule is its own, and so is one whose rule the
+        category declares inapplicable or broken.
         """
         rule = getattr(box, "rule", None)
-        if rule is None:
+        if rule is None or not rule.applicable or rule.broken:
             return cls.Equation(box, box)
-        if box.is_dagger:
-            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
         return cls.Equation(rule(**box.premises), box)
 
     @axiom
@@ -3360,6 +3374,41 @@ class Box(cat.Box, Diagram):
             else (self.Layer(self, normalise=False), )
         Diagram.__init__(self, inside, dom, cod)
 
+    def fold(self, functor: cat.Functor):
+        """
+        A monoidal ``functor`` draws a box of ``args`` around them, when its
+        codomain is :class:`~discopy.drawing.Drawing`, and sends a bubble to
+        the bubble of a free codomain on the images of its ``args``, which
+        keeps the fields that codomain has, e.g. how it is drawn.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> bubble = f.bubble(drawing_name="box")
+        >>> assert bubble.fold(F) == F(f).bubble(drawing_name="box")
+        >>> assert bubble.fold(F).drawing_name == "box"
+        """
+        cod = functor.cod
+        if not self.args or not isinstance(functor, Functor)\
+                or functor.rule(self) is not None:
+            return super().fold(functor)
+        if cod is Drawing:
+            return self.to_drawing() if isinstance(
+                functor.ar_map.mapping, Mapping)\
+                and self not in functor.ar_map.mapping\
+                else functor.ar_map[self]
+        if self.method != "bubble" or not issubclass(cod, Diagram):
+            return super().fold(functor)
+        fields = self.fields()
+        kept = {
+            attr: fields[attr] for attr in self.serialised_attrs
+            if attr in getattr(cod, "Elementwise", cod.Box).serialised_attrs
+            and attr not in ("*", "*args", "args", "dom", "cod", "method")} | {
+            attr: getattr(self, attr) for attr in (
+                "drawing_name", "draw_as_frame", "draw_as_square",
+                "draw_vertically")}
+        return cod.bubble(*map(functor, self.args), dom=functor(self.dom),
+                          cod=functor(self.cod), **kept)
+
     def bubble_drawing(
             self, draw_as_frame: bool | None, draw_as_square: bool | None,
             draw_vertically: bool):
@@ -3686,6 +3735,49 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         return result
 
 
+class Plumbing:
+    """
+    A box of plumbing: a normal form of the morphisms of the free category
+    of a ``level`` on no box, e.g. a :class:`~discopy.braided.BraidWord`,
+    equal to the diagram of its generators, see ``to_generators``, by the
+    laws of that level.
+
+    A functor that preserves the rules of the ``level``, see
+    :meth:`~discopy.cat.Functor.preserves`, sends the plumbing to the image
+    of its generators, merged into the layers of a free codomain, where
+    they are one box of plumbing again. To any other the generators are
+    boxes like any other and so is the plumbing, read off :code:`ar_map`,
+    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    :class:`~discopy.copydiscard.Copy`, is mapped by its rule.
+
+    Example
+    -------
+    >>> from discopy import braided
+    >>> from discopy.braided import BraidWord
+    >>> X, Y = map(braided.Ty, "XY")
+    >>> word = BraidWord(X @ X @ X, [1, 2])
+    >>> F = braided.Functor({X: Y}, {})
+    >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
+    >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
+    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    """
+    level: ClassVar[type]
+    """ The abstract base class of the categories with the generators. """
+
+    def fold(self, functor: cat.Functor):
+        """ The image of the plumbing by a ``functor``, see above. """
+        if functor.rule(self) is None and functor.preserves(self.level):
+            return self.unfold(functor)
+        return super().fold(functor)  # ty: ignore[unresolved-attribute]
+
+    def unfold(self, functor: cat.Functor):
+        """ The image of the generators of the plumbing, merged. """
+        generators = self.to_generators()  # ty: ignore[unresolved-attribute]
+        result = functor(generators)
+        return result.merge_layers() if isinstance(result, Diagram)\
+            else result
+
+
 @Diagram.extend
 class Sum(cat.Sum, Box):
     """
@@ -3945,31 +4037,6 @@ class Functor(cat.Functor):
                     raise AxiomError(messages.NOT_GLOBULAR.format(
                         result.dom, result.cod, *expected))
             return result
-        if isinstance(other, Layer):
-            images = list(map(self, other))
-            head = images[0] if len(images) == 1 else images[0] @ images[1]
-            return head.tensor(*(
-                image if isinstance(image, abc.MonoidalCategory)
-                else self.cod.ar.id(image) for image in images[2:]))
-        if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing() if isinstance(
-                self.ar_map.mapping, Mapping)\
-                and other not in self.ar_map.mapping else self.ar_map[other]
-        if isinstance(other, Box) and other.args\
-                and other.method == "bubble" and issubclass(self.cod, Diagram):
-            fields = other.fields()
-            kept = {
-                attr: fields[attr] for attr in other.serialised_attrs
-                if attr in getattr(
-                    self.cod, "Elementwise", self.cod.Box
-                ).serialised_attrs
-                and attr not in (
-                    "*", "*args", "args", "dom", "cod", "method")} | {
-                attr: getattr(other, attr) for attr in (
-                    "drawing_name", "draw_as_frame", "draw_as_square",
-                    "draw_vertically")}
-            return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
-                                   cod=self(other.cod), **kept)
         return super().__call__(other)
 
 
