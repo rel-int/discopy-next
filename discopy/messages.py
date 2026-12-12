@@ -115,6 +115,7 @@ IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
+TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
@@ -466,3 +467,6 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+NAT_HAS_NO_EXP = (
+    "{} has no exponential: a Nat is the free monoid on one generator, "
+    "take the exponential of the types of a closed level instead.")
