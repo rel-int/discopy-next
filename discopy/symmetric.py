@@ -1029,6 +1029,11 @@ Permutation(Y @ Y @ Y, [1, 0, 2]) to slide through at wire 1.
         >>> print(slide.cod)
         f @ Y >> f[::-1] @ Y >> Swap(X, Y)
         >>> assert slide.dom == diagram
+        >>> Crossing.at(diagram, 3)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 3 and 4 of \
+f @ Y >> Swap(Y, Y) >> Y @ f[::-1] do not have one box each.
         """
         if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)
                if 0 <= j < len(diagram)) or not 0 <= k - (not down) < len(

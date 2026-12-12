@@ -1845,3 +1845,24 @@ def test_locations_terms():
         Constant(io)(a), lambda u: Constant(h)(u, Constant(both)(b)))
     assert inline_blocked.normal_form() == inline_blocked
     assert inline_blocked.canonical_form() == inline_blocked
+
+
+def test_gather_splits_a_permutation_neither_box_slides_through():
+    """ A box g that reaches h but not f, under a permutation that keeps
+    neither the outputs of f nor its inputs together: g moves above f
+    through a double swap, so that f and h are gathered without it, the
+    hypergraph unchanged. A layer of two boxes cannot be gathered. """
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", symmetric.Ty(), X @ X)
+    g, h = symmetric.Box("g", X @ X, X), symmetric.Box("h", X, X)
+    diagram = f @ X ** 4 >> symmetric.Permutation(X ** 6, [0, 2, 4, 1, 3, 5])\
+        >> X @ g @ X ** 3 >> X @ h @ X ** 3
+    rewrite, start, stop = diagram.gather([0, 3])
+    steps = [type(step).__name__.split("[")[0]
+             for layer in rewrite.inside for step in layer.steps]
+    assert steps == ["Substitution", "Crossing", "Crossing", "Pulling"]
+    assert g not in rewrite.cod.boxes[start:stop]
+    assert {f, h} <= set(rewrite.cod.boxes[start:stop])
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    with raises(AxiomError):
+        (g @ h).foliation().gather([0])

@@ -4082,6 +4082,16 @@ class Interaction[category](rewrite.Step):
         Untwist(x, x.r)
         Unsnake(x)
         >>> assert Interaction.unsnake(net, 0, 2).cod == Net.id(x)
+
+        An agent on the wire of the snake is in the way:
+
+        >>> h = Agent("h", x.r, x.r)
+        >>> net = x @ Net.caps(x.r, x) >> x @ h @ x >> Net.cups(x, x.r) @ x
+        >>> Interaction.unsnake(net, 0, 2)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Boxes Cap(x.r, x) and Cup(x, x.r) cannot \
+pass each other.
         """
         result, start, stop = net.gather([cap, cup])
         d = result.cod

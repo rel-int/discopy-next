@@ -3090,6 +3090,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> print(rewrite.cod[1:3])
         f @ X @ X @ X @ X >> X @ X @ X @ g @ X
         >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        >>> shared = f @ X >> Permutation(X ** 3, [0, 2, 1]) >> g @ X
+        >>> assert shared.split(0, 2) is None
         """
         from discopy.symmetric import Crossing  # only plumbing splits
         dom, perm = self.inside[i + 1].dom, list(range(len(
