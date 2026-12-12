@@ -114,6 +114,7 @@ NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_TWEEN = "tween must be a positive integer, not {}."
+TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
@@ -200,7 +201,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
@@ -461,3 +463,6 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+NAT_HAS_NO_EXP = (
+    "{} has no exponential: a Nat is the free monoid on one generator, "
+    "take the exponential of the types of a closed level instead.")

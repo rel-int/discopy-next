@@ -24,8 +24,10 @@ module with duals from ``pivotal`` down extends the level of
 ``feedback.closed`` with its structure. Forgetful functors between the
 categories go the other way. The table leaves out ``comarkov`` and
 ``feedback.comarkov``, which add merges where ``copydiscard`` adds copies,
-``linear``, which adds a bang, and ``dataflow``, which adds the head, tail and
-followed-by of streams. Each module is pictured by its characteristic
+``linear``, which adds a bang, ``dataflow``, which adds the head, tail and
+followed-by of streams, and ``traced``, whose levels are those of
+``feedback`` but its deprecated ``markov`` aliases, with the identity as delay,
+so that feedback is the trace. Each module is pictured by its characteristic
 generator or equation, drawn by the module itself: ``docs/architecture.py``
 draws the pictures and writes the table.
 
@@ -41,6 +43,7 @@ draws the pictures and writes the table.
     spacial
     braided
     feedback
+    traced
     dataflow
     balanced
     symmetric
