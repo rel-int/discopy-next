@@ -330,7 +330,9 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
-Diagram.foliation` of the context, as short as it can be.
+Diagram.foliation` of the context, as short as it can be, the first and
+                the last frame that of the domain and of the codomain, so
+                that the frames of consecutive layers agree.
             blank : Whether to leave the holes of substitutions blank.
 
         >>> from discopy.monoidal import Box, Pulling, Ty
@@ -359,6 +361,8 @@ Diagram.foliation` of the context, as short as it can be.
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
+        if foliation and t in (0, 1):
+            return (self.cod if t else self.dom).foliation().to_drawing()
         return draw(self.context.foliation() if foliation else self.context)
 
     @property
@@ -1869,12 +1873,14 @@ h: X -> X @ X instead.
         The name of the step in a frame of an animation, see
         :meth:`Rewrite.to_gif`: its name, without its arguments, words apart.
 
-        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
         >>> X = Ty("X")
         >>> print(Pulling(Box("f", X, X), Box("g", X, X)).caption)
         Pulling
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Diagram.Inequation(f, g).caption == ""
         """
-        return self.name.split("(")[0].replace("_", " ")
+        return (self.name or "").split("(")[0].replace("_", " ")
 
 
 class Substitution[category](Step):
