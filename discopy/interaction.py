@@ -3903,10 +3903,23 @@ class Interaction[category](rewrite.Step):
                               dom, cod, is_dagger=is_dagger)
 
     def __repr__(self):
+        """
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
+        >>> step = Interaction(gamma, gamma, combinators)
+        >>> print(repr(step).split(", ")[-1])
+        interaction.combinators)
+        """
+        system = self.system
+        if isinstance(system, FunctionType):
+            module = system.__module__.removeprefix("discopy.")
+            system = f"{module}.{system.__name__}"\
+                if system.__module__.startswith("discopy.")\
+                else system.__name__
+        else:
+            system = repr(system)
         return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
-            f"{self.system.__name__ if isinstance(self.system, FunctionType)
-               else repr(self.system)}"\
-            + (", is_dagger=True)" if self.is_dagger else ")")
+            f"{system}" + (", is_dagger=True)" if self.is_dagger else ")")
 
     def dagger(self) -> Interaction:
         return type(self)(self.alpha, self.beta, self.system,
