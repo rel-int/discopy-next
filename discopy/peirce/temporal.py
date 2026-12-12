@@ -184,6 +184,9 @@ class Necessary(gamma.Necessary, Diagram.Modality):
     """
     :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
     temporal diagram, ``A G`` on a :class:`Branching` model.
+
+    >>> print(Necessary(Box("p", Ty(), Ty())).to_beta())
+    ~(Necessary >> ~p)
     """
 
 
@@ -191,6 +194,9 @@ class Possible(gamma.Possible, Necessary):
     """
     :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
     temporal diagram, ``E F`` on a :class:`Branching` model.
+
+    >>> print(Possible(Box("p", Ty(), Ty())).to_beta())
+    Necessary >> p
     """
 
 
@@ -503,8 +509,7 @@ def WeakUntil(diagram: Diagram, other: Diagram,  # noqa: N802
 def SomeNext(diagram: Diagram) -> Diagram:  # pylint: disable=invalid-name
     """
     ``E X d``, that ``d`` holds at some next time point: ``~Next(~d)``, one
-    more cut, ``Next`` on a lasso, where the successor is a function, and
-    not on a :class:`Branching` model, where ``Next`` is ``A X``.
+    more cut, ``Next`` on a lasso and not on a :class:`Branching` model.
 
     >>> p = Box("p", Ty(), Ty())
     >>> M = Branching(ob={"T": 2}, ar={"p": [0, 1], "Next": [[1, 1], [0, 1]]})
@@ -890,13 +895,12 @@ def closure(relation: list[list[bool]]) -> numpy.ndarray:
 class Branching(Model):
     """
     A branching model, Prior's Peircean time: the successor ``Next`` is any
-    serial relation, each time point with at least one next, a tree of
-    futures folded on a finite set, and the relation ``Necessary`` its
-    reflexive-transitive closure, see :func:`closure`. ``Next(d)`` holds when
-    ``d`` holds at every next time point, ``A X d``, and :func:`SomeNext`
-    when it holds at some, ``E X d``: each derived operator is the ``A``
-    form of CTL, and its ``E`` form with ``step=SomeNext``, both loops. The
-    laws of a lasso that need the successor a function are declared failing.
+    serial relation, each time point with at least one next, and the
+    relation ``Necessary`` its reflexive-transitive closure, see
+    :func:`closure`. ``Next(d)`` holds when ``d`` holds at every next time
+    point, ``A X d``, and :func:`SomeNext` when it holds at some, ``E X d``:
+    each derived operator is the ``A`` form of CTL, and its ``E`` form with
+    ``step=SomeNext``, both loops.
 
     >>> p = Box("p", Ty(), Ty())
     >>> successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
@@ -912,14 +916,11 @@ class Branching(Model):
     >>> assert eval(repr(M)) == M
     """
     next_negation = Model.next_negation.failing(
-        "Next is A X and its cut E X when a time point has two next ones, "
-        "see SomeNext.")
+        "Next is A X and its cut E X, see SomeNext.")
     next_disjunction = Model.next_disjunction.failing(
-        "A X does not distribute over |, with a in one future and b in the "
-        "other.")
+        "A X does not distribute over |, a in one future, b in another.")
     eventually_standard = Model.eventually_standard.failing(
-        "Eventually is A F and the formula over Reach E F, see "
-        "eventually_possible.")
+        "Eventually is A F, the formula over Reach E F.")
     until_standard = Model.until_standard.inapplicable(
         "Between is the order of one path, a branching model has many.")
     weak_until_standard = Model.weak_until_standard.inapplicable(
