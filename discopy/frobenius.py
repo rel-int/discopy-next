@@ -876,6 +876,30 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
+    def to_drawing(self):
+        """
+        Draw the permutation of the wires it moves, between the wires it
+        fixes on either side, so that it is drawn the same whiskered or
+        not, as a frobenius layer tensors the wires beside a permutation
+        into it.
+
+        >>> X = Ty("X")
+        >>> perm = Permutation(X ** 4, [0, 2, 1, 3])
+        >>> assert perm == X @ Swap(X, X) @ X
+        >>> assert perm.to_drawing() == (X @ Swap(X, X) @ X).to_drawing()\\
+        ...     == X.to_drawing() @ Swap(X, X).to_drawing() @ X.to_drawing()
+        """
+        perm, n = list(self.perm), len(self.dom)
+        left = next((i for i, j in enumerate(perm) if i != j), n)
+        right = n - next((i for i, j in reversed(list(enumerate(perm)))
+                          if i != j), -1) - 1
+        if left == n or (left, right) == (0, 0):
+            return super().to_drawing()
+        inside = self.ar.Permutation(self.dom[left:n - right], [
+            j - left for j in perm[left:n - right]])
+        return self.dom[:left].to_drawing() @ inside.to_drawing()\
+            @ self.dom[n - right:].to_drawing()
+
 
 @Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
@@ -1298,11 +1322,17 @@ class SpiderStep[category](rewrite.Equation):
         Every node moves in a straight line at constant speed from where it
         is drawn in the domain to its :meth:`place` in the codomain, and the
         drawing shrinks from the height and width of the one to those of the
-        other, see :meth:`~discopy.drawing.Drawing.resized`. A spider stays
-        where its node is, rather than between its legs as
+        other, tall enough for every node, so that each is drawn between its
+        inputs and outputs. A codomain of wires keeps the height of the
+        domain, so that it does not vanish inside a diagram as wires one
+        high do, see :meth:`~discopy.drawing.Drawing.then`: the wires
+        shorten after the step, see :meth:`~discopy.rewrite.Rewrite.moves`.
+        A spider stays where its node is, rather than between its legs as
         :meth:`~discopy.drawing.Drawing.add_box_corners` puts it, and the
-        spiders fade out when the codomain has none. The dagger plays it
-        backwards.
+        spiders fade out when the codomain has none. Each box is ``placed``,
+        so that :meth:`~discopy.drawing.Drawing.then` moves none of its
+        outputs and the frame is drawn the same in any context. The dagger
+        plays it backwards.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1321,6 +1351,8 @@ class SpiderStep[category](rewrite.Equation):
         if self.is_dagger:
             return self.dagger().frame(1 - t)
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
+        if target.is_identity:
+            target = target.stretch(source.height - target.height)
         if t in (0, 1):
             return (source, target)[int(t)]
         start, end = source.framed(), target.framed()
@@ -1332,18 +1364,28 @@ class SpiderStep[category](rewrite.Equation):
             (via, place), u = place, min(2 * t, 2 - 2 * t)
             return between(p if t < .5 else place, via, u * u * (3 - 2 * u))
         positions = {node: position(node) for node in source.nodes}
-        result = source.relabel_nodes(
-            positions=positions).resized(source, target, t)
+        inside = [p.y for n, p in positions.items()
+                  if n.kind not in ("dom", "cod")]
+        low = min(0, *inside)
+        height = max(start.height + t * (end.height - start.height),
+                     *inside) - low
+        positions = {n: Point(p.x, height if n.kind == "dom" else 0
+                              if n.kind == "cod" else p.y - low)
+                     for n, p in positions.items()}
+        result = source.relabel_nodes(positions=positions)
+        result.width = start.width + t * (end.width - start.width)
+        result.height = height
         result.add_box_corners()
         result.relabel_nodes(copy=False, positions={
             node: positions[node] for node in result.box_nodes})
-        if any(box.draw_as_spider for box in target.boxes):
-            return result
-        faded = {node: Node("box", j=node.j, box=copy(node.box))
-                 for node in result.box_nodes if node.box.draw_as_spider}
-        for node in faded.values():
-            node.box.color = (0, 0, 0, 1 - t)
-        result = result.relabel_nodes(faded)
+        fade = not any(box.draw_as_spider for box in target.boxes)
+        placed = {node: Node("box", j=node.j, box=copy(node.box))
+                  for node in result.box_nodes}
+        for node in placed.values():
+            node.box.placed = True
+            if fade and node.box.draw_as_spider:
+                node.box.color = (0, 0, 0, 1 - t)
+        result = result.relabel_nodes(placed)
         result.boxes = tuple(node.box for node in result.box_nodes)
         return result
 
@@ -1754,15 +1796,19 @@ or it has a phase.
             between(source.positions[spider], centre, .5).x,
             between(source.positions[swap], Point(0, flat), .5).y)
         if node.kind == "box":
-            return crossing, centre if is_spider\
-                else Point(centre.x, flat)
+            return crossing, centre if is_spider else between(
+                target.positions[legs[self.i]],
+                target.positions[legs[self.i + 1]], .5)
         near = (node.kind == "box_dom") == (is_spider != self.out)
         if is_spider and not near:
             far = target.box_dom_nodes if self.out else target.box_cod_nodes
             return target.positions[far[node.i]]
-        if near and node.i in (self.i, self.i + 1):
-            return crossing, target.positions[legs[2 * self.i + 1 - node.i]]
-        leg = target.positions[legs[node.i]]
+        k = node.i if is_spider else node.i + self.i - next(
+            k for k, j in enumerate(swap.box.perm) if k != j)
+        if k in (self.i, self.i + 1):
+            return crossing, target.positions[
+                legs[2 * self.i + 1 - k if near else k]]
+        leg = target.positions[legs[k]]
         return leg if not near else (Point(between(
             source.positions[node], leg, .5).x, crossing.y), leg)
 

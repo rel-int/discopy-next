@@ -308,9 +308,10 @@ class Layer[category](cat.Box, TestableGeneric):
                 return box.rebuild(args=tuple(
                     Layer.fill_holes(arg, side) for arg in box.args))
             return box
-        return diagram.Functor(
-            ob_map=lambda x: x, ar_map=ar_map,
-            dom=diagram.ar, cod=diagram.ar)(diagram)
+        return diagram.id(diagram.dom).then(*(
+            diagram.id().tensor(*(
+                ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
+                for x in layer)) for layer in diagram.inside))
 
     def frame(self, t: float, foliation: bool = False) -> Drawing:
         """
