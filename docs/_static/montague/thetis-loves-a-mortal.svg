@@ -19,32 +19,32 @@ z
    <g id="line2d_1">
     <path d="M 148.95 36 
 L 42.3 108 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_2">
     <path d="M 148.95 36 
 L 255.6 108 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_3">
     <path d="M 255.6 108 
 L 160.65 180 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_4">
     <path d="M 255.6 108 
 L 350.55 180 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_5">
     <path d="M 350.55 180 
 L 303.75 252 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_6">
     <path d="M 350.55 180 
 L 397.35 252 
-" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#p8d70099171)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="text_1">
     <g id="patch_2">
@@ -970,7 +970,7 @@ z
 " style="fill: #ffffff"/>
     </g>
     <!-- mortal -->
-    <g transform="translate(380.951562 243.561563) scale(0.1 -0.1)">
+    <g transform="translate(380.951563 243.561563) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
      <use xlink:href="#DejaVuSans-6f" transform="translate(97.412109 0)"/>
      <use xlink:href="#DejaVuSans-72" transform="translate(158.59375 0)"/>
@@ -995,7 +995,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pdc7dbcbdce">
+  <clipPath id="p8d70099171">
    <rect x="0" y="0" width="423.9" height="288"/>
   </clipPath>
  </defs>

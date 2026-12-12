@@ -87,6 +87,25 @@ def test_line_of_identity_into_a_bubble():
     assert M(de_dicto).array.astype(int).tolist() == [1, 1]
 
 
+def test_simplify_carries_a_branch_into_every_bubble():
+    # Two lines of identity that branch into the cut of a belief cross the
+    # cut and the belief once each, then branch inside.
+    y, j = Ty("y"), Box("j", Ty(), A)
+    Q = Box("Q", x @ y @ y @ x, Ty())
+    diagram = j @ Spider(0, 1, x) @ Spider(0, 1, y)\
+        >> A @ Spider(1, 2, x) @ Spider(1, 2, y)\
+        >> A @ Diagram.permutation([0, 2, 3, 1], x @ x @ y @ y)\
+        >> ~Believe(Q)
+    simplified = diagram.simplify()
+    cut, = (box for box in simplified.boxes if box.args)
+    assert cut.dom == A @ x @ y and len(cut.arg.boxes[0].dom) == 3
+    q = np.zeros((2, 2, 2, 2, 2), dtype=bool)
+    q[0, 0, 1, 1, 0] = True
+    M = Model(ob={"W": 2, "A": 1, "x": 2, "y": 2}, ar={
+        "j": [[1], [1]], "Q": q, "Believe": [[[1, 0]], [[0, 1]]]})
+    assert M(diagram).array.tolist() == M(simplified).array.tolist()
+
+
 def test_modality():
     assert Believe(R) != Desire(R) and Possible(R) != Necessary(R) and Possible(R).name == "Possible"
     assert Believe(R).dom == A @ x and Necessary(R).dom == x

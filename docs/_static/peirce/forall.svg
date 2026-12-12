@@ -752,18 +752,34 @@ Q 234 506.25 126 506.25
 " clip-path="url(#pffa92448cb)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_102">
+    <path d="M 90 253.125 
+L 90 240.46875 
+L 76.5 253.125 
+z
+" clip-path="url(#pffa92448cb)"/>
+   </g>
+   <g id="patch_103">
     <path d="M 54 253.125 
 L 54 219.375 
 L 90 219.375 
-L 90 253.125 
+L 90 240.46875 
+L 76.5 253.125 
 z
 " clip-path="url(#pffa92448cb)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="patch_103">
+   <g id="patch_104">
+    <path d="M 162 388.125 
+L 162 375.46875 
+L 148.5 388.125 
+z
+" clip-path="url(#pffa92448cb)" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_105">
     <path d="M 126 388.125 
 L 126 354.375 
 L 162 354.375 
-L 162 388.125 
+L 162 375.46875 
+L 148.5 388.125 
 z
 " clip-path="url(#pffa92448cb)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

@@ -363,6 +363,8 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     assert simplified.up_to() == diagram.up_to()
     named, = Cut(line.negative(), name="c", data=1).simplify().boxes
     assert (named.name, named.data) == ("c", 1)
+    branch = Spider(0, 2, E) >> ~P
+    assert str(branch.simplify()) == "Spider(0, 1, E) >> ~(Spider(1, 2, E) >> P)"
 
 
 def test_spiders_cups_and_caps_read_back():

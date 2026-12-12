@@ -57,8 +57,9 @@ def test_draw_discard_grounds_every_wire(tmp_path):
 
 def test_tikz_wire_separates_its_style_keys():
     tikz = TikZ()
-    tikz.draw_wire((0, 0), (1, 2), style="->")
-    assert "->, looseness=" in tikz.edgelayer[-1]
+    tikz.draw_wire((0, 0), (1, 2), style="->", color="red")
+    assert tikz.edgelayer[-1].startswith("\\draw [->, color=")
+    assert " .. controls " in tikz.edgelayer[-1]
 
 
 def test_tikz_twist_in_an_xcolor_name(tmp_path):
