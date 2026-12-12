@@ -979,10 +979,10 @@ class Backend(ABC):
         bottom crosses the horizontal line at height ``y``, see
         :meth:`region_separators`. The control point of a quadratic
         separator is level with one of its endpoints, so its height is
-        monotone and the parameter has a closed form. The two control
-        points of a strand are level with each other in between its
-        endpoints, so its height is monotone too, a cubic inverted with
-        :func:`monotone_root`.
+        monotone and the parameter has a closed form. The heights of the
+        two control points of a strand go down from its top to its bottom,
+        see :meth:`braid_strand`, so its height is monotone too, a cubic
+        inverted with :func:`monotone_root`.
         """
         if len(curve) == 4:
             return monotone_root(lambda t: bezier(curve, t).y - y)
