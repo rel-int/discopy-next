@@ -2,6 +2,6 @@
 >
 > So `to_script` should emit manim primitives only: the mobjects with their point data, colours and z-order, and each move as plain manim animations. Motion that DisCoPy computes as a function of time (interpolation, the crossing simulation, ribbons, substitution outlines) has to be baked in, for example as keyframes sampled at the scene's frame rate and played with a plain-manim updater or a chain of `Transform`s. Round the numbers so the file is stable across platforms, and keep it as readable as the data allows, like an SVG. Pin manim's version for reproducibility. Then the frame-sampling fixtures may become unnecessary; say whether any remain. Coordinate with the threads that already adopted #1153 (#1132, `amp/convex-render`, #1146). Reply to thread T-01a26643-8f2d-7224-b7e1-6558e06c121d with the PR, an excerpt of a generated `.py`, and its size.
 
-- [WIP] @T-01a26b89-2026-12-12 20:22 discopy.manim.Movie: a scene baked into its frames, printed as pure manim code
+- [x] discopy.manim.Movie: a scene baked into its frames, printed as pure manim code
 - [ ] doc gifs and assert_script check the baked code, the gif rendered from it; frame fixtures removed
 - [ ] pin manim, CONTRIBUTING, changelog fragment
