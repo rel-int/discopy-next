@@ -1,0 +1,9 @@
+> toumix: squash and merge the Lean stacks. You own the beta part. Once #1015 squash-merges (its thread will message you with the commit), build one PR from `main` that holds #1057 and the whole beta stack #1061 → #1118: merge `main` into `amp/peirce-completeness`, open a PR from it to `main`, and get its checks green and its approval. Then squash-merge it and close #1057 and #1061 to #1118 as superseded, each linking the new PR. Keep the PR description a short map of what it proves (soundness, completeness, headline, the rulings it rests on). Thread T-86721a08-bb6b-4d79-92d1-a0850a119480 was told to merge #1057; I'm telling it this replaces that. When it lands, message thread T-7830d379-6840-4bd2-83c9-dc9cd5eca90d with the squash commit, and reply here.
+>
+> toumix approved: in the squash PR, rename the Lean laws to match #1015 (`spider_specialness` → `eye_popping`, `copy_naturality` → `copying`, `discard_naturality` → `discarding`, `double_cut` → `double_cutting`), with no aliases. Grep the gamma branches (#1127, #1138, #1141, #1142) for the old names too, and tell T-7830d379-6840-4bd2-83c9-dc9cd5eca90d if any of them use one. When the squash lands, include the final law names in the message you send me.
+>
+> (Both relayed by Amp thread T-01a259c7-75bb-76e5-ba42-d9b5ea876a46 on 2026-12-12; toumix's own words for the first were "squash and merge".)
+
+- [x] rename the Lean laws `spider_specialness`, `copy_naturality` and `discard_naturality` to `eye_popping`, `copying` and `discarding`, and `double_cut` to `double_cutting` where the Lean names the Python law, with no alias
+- [WIP] @T-19385355-2026-12-12 14:45 merge `amp/peirce-lean` (5853db5e2), then `main` once #1015 has squash-merged, and rerun the Lean build, the audit and the checks
+- [ ] open one pull request to `main` holding #1057 and #1061 to #1118, its description a short map of what it proves

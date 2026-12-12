@@ -93,7 +93,7 @@ theorem comp_guard_le {n m} (x : Diagram S n m) (q : Diagram S m 0) :
     x ⨾ guard q ≲ guard (x ⨾ q) ⨾ x :=
   calc x ⨾ guard q ≲ (x ⨾ copies .white m) ⨾ (ids .white m ⊗ q) := .equation_symm (.comp_assoc ..)
     _ ≲ (copies .white n ⨾ (x ⊗ x)) ⨾ (ids .white m ⊗ q) :=
-        .comp_left .white (.inequation (.copy_naturality x)) _
+        .comp_left .white (.inequation (.copying x)) _
     _ ≲ copies .white n ⨾ ((x ⊗ x) ⨾ (ids .white m ⊗ q)) := .equation (.comp_assoc ..)
     _ ≲ copies .white n ⨾ (x ⊗ (x ⨾ q)) := .comp_right .white _
         ((Derives.equation (.interchange ..)).trans

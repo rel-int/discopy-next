@@ -212,8 +212,8 @@ one.
 Diagrams are a sound and complete axiomatisation of first-order logic
 ---------------------------------------------------------------------
 
-The sentence compiles from its parse to a statement of ``discolean/``, the
-Lean of DisCoPy, proved equivalent to completeness, which is not proved yet.
+The sentence compiles from its parse to a theorem of ``discolean/``, the
+Lean of DisCoPy: it is proved equivalent to completeness, which is proved.
 Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
 into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
 making *and* a word that coordinates two adjectives, written out here so that
@@ -267,9 +267,15 @@ Peirce.lean``, which defines each word: *diagrams* are the derivations of the
 laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
 empty one included, *sound* and *complete* say that a calculus derives only
 and all of it, and an *axiomatisation* of a logic derives what it does.
-``soundness`` proves that the derivations of NPR hold in every model, and
-``headline_iff_complete`` that, given it, ``Headline`` is completeness: a
-statement, not yet a theorem.
+``soundness`` proves that the derivations of NPR hold in every model,
+``headline_iff_complete`` that, given it, ``Headline`` is completeness, and
+``completeness`` that every inclusion that holds in every model is derived,
+with the model of a Henkin theory: ``headline`` is a theorem. The Lean states
+the laws of :data:`NPR` in its own terms, e.g. ``box_unit`` for a box only,
+that of every diagram, ``linear_adjoint``, being derived from it, and two
+laws :data:`NPR` does not have yet, ``converse_cup`` and ``converse_cap``, a
+box sliding through a cup or a cap as its converse, without which
+completeness fails.
 
 The reading is not the one a logician writes in three places. *And* needs
 ``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
@@ -1682,6 +1688,14 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         >>> print(Forall(X)(R(Variable("x", X))).to_lean())
         ∀ x0 : X, (R x) x0
 
+        A bound variable is renamed when a free one of another sort has its
+        name:
+
+        >>> Y = Sort("Y")
+        >>> Q = (Y >> (X >> Prop))("Q")
+        >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
+        ∃ x0 : X, Q x x0
+
         A sort of functions is a Lean function type:
 
         >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
@@ -1696,8 +1710,19 @@ class Formula(alpha.Formula, closed.markov.TermBase):
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+
+        def open_lambda(term):
+            var, body = term.var, term.body
+            names = {v.name for v in body.freevars if v != var}
+            if var.name in names:
+                var = self.ob.Variable(next(
+                    name for name in map(f"{var.name}{{}}".format, count())
+                    if name not in names), var.cod)
+                body = closed.markov.Substitution({term.var: var})(body)
+            return var, body
         if isinstance(self, self.ob.Lambda):
-            return f"fun {bind(self.var)} => {self.body.to_lean(0, ob)}", 0
+            var, body = open_lambda(self)
+            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
         head, args = self.spine()
         name = head.logic
         if name == "Eq" and len(args) == 2:
@@ -1705,7 +1730,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
         if name in ("Forall", "Exists") and len(args) == 1:
             symbol = {"Forall": "∀", "Exists": "∃"}[name]
             if isinstance(args[0], self.ob.Lambda):
-                var, body = args[0].var, args[0].body
+                var, body = open_lambda(args[0])
                 return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
             predicate = args[0].to_lean(8, ob)
             names = chain(["x"], map("x{}".format, count()))

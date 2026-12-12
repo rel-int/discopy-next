@@ -8,7 +8,7 @@ is the greatest predicate under which the map is in the relation: the graph
 of `r` when `l` is a projection. `le_pair_cups` is one half, for any
 predicate, and `guard_pair_cups_comp_le` the other.
 
-The lax naturality of the copy, `Inequation.copy_naturality`, bounds a
+The lax naturality of the copy, `Inequation.copying`, bounds a
 relation from above only, so this half needs one fact of tensors:
 `copies_fst_ids`, the copy of `b + N` wires with the first `b` of its first
 copy is `copies b ⊗ ids N`, up to the associativity of the wires. A relation

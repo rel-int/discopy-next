@@ -18,4 +18,5 @@ import DisCoLean.Peirce.Beta.Henkin
 import DisCoLean.Peirce.Beta.TermModel
 import DisCoLean.Peirce.Beta.Countable
 import DisCoLean.Peirce.Beta.Chain
+import DisCoLean.Peirce.Beta.Restriction
 import DisCoLean.Peirce.Beta.Completeness

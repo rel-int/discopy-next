@@ -89,7 +89,7 @@ theorem box_unit (c : Colour) (R : S.Box) :
 /-- Every diagram is left linear adjoint to the cut of its mirror image, by
 induction on the diagram from the axioms of the generators. -/
 theorem linear_adjoint {n m} (d : Diagram S n m) : ids .white n ≲ comp .black d d.op.neg :=
-  _root_.DisCoLean.Peirce.Beta.box_unit d
+  _root_.DisCoLean.Peirce.Beta.linear_adjoint d
 
 /-- Residuation, Lemma 5.7 of arXiv:2505.05306: an inclusion is a unit, the
 mirror image inside a cut being the linear adjoint. -/
@@ -115,7 +115,7 @@ theorem copies_map (n : ℕ) :
   ⟨(IsMap.copies n).total, (IsMap.copies n).single_valued⟩
 
 /-- A map commutes with copying, Proposition 4.4 of arXiv:2505.05306, where
-any relation only goes one way, `Inequation.copy_naturality`. -/
+any relation only goes one way, `Inequation.copying`. -/
 theorem map_comp_copies {n m} {f : Diagram S n m} (total : ids .white n ≲ f ⨾ f.op)
     (single_valued : f.op ⨾ f ≲ ids .white m) :
     copies .white n ⨾ (f ⊗ f) ≲ f ⨾ copies .white m :=
@@ -421,6 +421,20 @@ theorem statement_complete_of_countable [Countable S.Box] {n m : ℕ} (d e : Dia
     (h : d ≦ e) : d ≲ e :=
   complete_of_countable d e h
 
+/-- A diagram of some of the boxes is a diagram of all of them: what these
+boxes derive all the boxes do, and a model of these boxes, extended by
+relating nothing with the others, reads the diagram as it did. -/
+theorem statement_incl {P : S.Box → Prop} (N : Model (S.sub P)) {n m : ℕ}
+    {d e : Diagram (S.sub P) n m} (xs ys : List N.X) :
+    (d ≲ e → d.incl ≲ e.incl) ∧ (N.extend.eval d.incl xs ys ↔ N.eval d xs ys) :=
+  ⟨Derives.incl, N.eval_incl d xs ys⟩
+
+/-- **Completeness**: every semantic inclusion of diagrams is derivable,
+Gödel's completeness theorem for the calculus of neo-Peircean relations,
+section 8 of arXiv:2505.05306. -/
+theorem completeness {n m : ℕ} (d e : Diagram S n m) (h : d ≦ e) : d ≲ e :=
+  _root_.DisCoLean.Peirce.Beta.complete d e h
+
 /-! ## The headline
 
 *Diagrams are a sound and complete axiomatisation of first-order logic*, the
@@ -484,6 +498,10 @@ theorem headline_iff_complete :
       funext n m d e; exact propext ⟨soundness, h d e⟩
     refine ⟨_, rfl, _, ⟨⟨fun _ _ _ _ => soundness, eq⟩,
       fun _ _ d e => h d e, eq⟩, rfl⟩
+
+/-- **Diagrams are a sound and complete axiomatisation of first-order
+logic.** -/
+theorem headline : Headline S := headline_iff_complete.2 completeness
 
 /-- Half of the headline: NPR's derivations are sound. -/
 theorem diagrams_are_sound : sound (S := S) fun _ _ d e => d ≲ e :=

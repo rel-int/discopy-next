@@ -8,7 +8,7 @@ import DisCoLean.Peirce.Beta.Guards
 the Frobenius law of one wire, `Equation.frobenius_law`, and with no swap to
 move: every step goes through maps.
 
-* `cups_le_map`: a map keeps tuples equal, by `Inequation.copy_naturality` of
+* `cups_le_map`: a map keeps tuples equal, by `Inequation.copying` of
   its mirror image.
 * `leibniz`: under the cup the two projections agree,
   `guard (cups n) ⨾ fst n n ≲ snd n n`. It is the Frobenius law on one wire,
@@ -217,7 +217,7 @@ theorem merges_le_snd (n : ℕ) : (merges .white n : Diagram S (n + n) n) ≲ sn
 theorem cups_le_map {k n} {f : Diagram S k n} (hf : IsMap f) :
     cups .white k ≲ (f ⊗ f) ⨾ cups .white n := by
   have h : merges .white k ⨾ f ≲ (f ⊗ f) ⨾ merges .white n := by
-    have := (Derives.inequation (Inequation.copy_naturality f.op)).op
+    have := (Derives.inequation (Inequation.copying f.op)).op
     simpa [Diagram.op, merges] using this
   calc cups .white k ≲ merges .white k ⨾ (f ⨾ discards .white n) :=
         .comp_right .white _ hf.comp_discards.2

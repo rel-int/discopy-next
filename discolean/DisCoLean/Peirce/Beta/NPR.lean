@@ -7,7 +7,7 @@ The laws of `discopy.peirce.beta.NPR`, Fig. 9 of Bonchi, Di Giorgio, Haydon
 and Sobociński (arXiv:2401.07055), under the same names but for
 `copy_counitality` and `merge_unitality`, each split in a `_left` and a
 `_right` law, with the equations of the symmetric monoidal structure the paper
-calls structural congruence (Table 1). `double_cut` and `de_morgan` are
+calls structural congruence (Table 1). `double_cutting` and `de_morgan` are
 identities of diagrams here, `Diagram.neg_neg` and `Diagram.de_morgan`.
 
 The paper defines the mirror image of a box by bending its wires (Table 1).
@@ -38,7 +38,7 @@ left linear adjoint to the cut of the mirror image: `box_unit .white R` is
 `(τR◦)`, `converse_unit .black R` is `(τR•)`, and `(γR◦)` and `(γR•)` are the
 `negate` of `converse_unit .white R` and of `box_unit .black R`.
 `discopy.peirce.beta.NPR` states
-`box_unit` for every diagram: here that is a lemma, `box_unit` in
+`box_unit` for every diagram: here that is a lemma, `linear_adjoint` in
 `Derived.lean`, by induction on the diagram, and it holds in every model,
 `eval_unit`.
 
@@ -104,7 +104,7 @@ inductive Equation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
   | frobenius_law :
       Equation ((copy .white ⊗ wire .white : Diagram S 2 3) ⨾ (wire .white ⊗ merge .white : Diagram S 3 2))
         ((wire .white ⊗ copy .white : Diagram S 2 3) ⨾ (merge .white ⊗ wire .white : Diagram S 3 2))
-  | spider_specialness : Equation (copy .white ⨾ merge .white) (wire .white)
+  | eye_popping : Equation (copy .white ⨾ merge .white) (wire .white)
   | linear_frobenius_black_white (n : ℕ) :
       Equation ((copies .black n ⊗ ids .white n) ⨾
           (ids .white n ⊗ merges .white n).cast (Nat.add_assoc n n n).symm rfl)
@@ -129,9 +129,9 @@ inductive Inequation : {n m : ℕ} → Diagram S n m → Diagram S n m → Prop
       Inequation (merge .white ⨾ copy .white) (wire .white ⊗ wire .white : Diagram S 2 2)
   | discard_unit : Inequation (wire .white) (discard .white ⨾ start .white)
   | copy_unit : Inequation (wire .white) (copy .white ⨾ merge .white)
-  | copy_naturality {n m} (d : Diagram S n m) :
+  | copying {n m} (d : Diagram S n m) :
       Inequation (d ⨾ copies .white m) (copies .white n ⨾ (d ⊗ d))
-  | discard_naturality {n m} (d : Diagram S n m) :
+  | discarding {n m} (d : Diagram S n m) :
       Inequation (d ⨾ discards .white m) (discards .white n)
   | linear_distributivity_left {n m k l} (d : Diagram S n m) (e : Diagram S m k)
       (f : Diagram S k l) : Inequation (d ⨾ (e ⨟ f)) ((d ⨾ e) ⨟ f)
@@ -513,7 +513,7 @@ theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
   | merge_unitality_right => npr_auto
   | merge_commutativity => npr_auto
   | frobenius_law => npr_auto
-  | spider_specialness => npr_auto
+  | eye_popping => npr_auto
   | linear_frobenius_black_white n =>
     intro M xs ys hx hy
     obtain ⟨x, u, rfl, hx, hu⟩ := split hx
@@ -528,14 +528,14 @@ theorem equation_sound {n m} {d e : Diagram S n m} (h : Equation d e) :
 open Model in
 theorem inequation_sound {n m} {d e : Diagram S n m} (h : Inequation d e) : d ≦ e := by
   cases h with
-  | copy_naturality d =>
+  | copying d =>
     intro M xs zs hx hz h
     simp only [eval, (isFun_copies _).2] at h ⊢
     obtain ⟨ys, hy, h1, -, rfl⟩ := h
     refine ⟨xs ++ xs, by simp; omega, ⟨hx, rfl⟩, ?_⟩
     simp [List.take_left' hx, List.drop_left' hx, List.take_left' hy,
       List.drop_left' hy, h1]
-  | discard_naturality d =>
+  | discarding d =>
     intro M xs zs hx _ h
     simp only [eval, (isFun_discards _).2] at h ⊢
     obtain ⟨_, _, _, -, rfl⟩ := h

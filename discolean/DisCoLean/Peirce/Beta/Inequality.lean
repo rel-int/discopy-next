@@ -63,7 +63,7 @@ theorem black_interchange {n m k n' m' k'} (a : Diagram S n m) (b : Diagram S n'
 /-! ## The black identity -/
 
 /-- Copying `n` wires then merging the copies is the identity:
-`spider_specialness` on `n` wires. -/
+`eye_popping` on `n` wires. -/
 theorem copies_merges (n : ℕ) :
     copies .white n ⨾ merges .white n ≋ (ids .white n : Diagram S n n) :=
   ⟨(Derives.comp_right .white _ (merges_le_fst n)).trans (copies_discards n).1,
