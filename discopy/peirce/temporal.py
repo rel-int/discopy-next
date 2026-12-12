@@ -54,7 +54,10 @@ Summary
     Loop
     Least
     Greatest
+    Necessary
+    Possible
     Model
+    Branching
 
 .. autosummary::
     :template: function.rst
@@ -69,7 +72,9 @@ Summary
     Eventually
     Until
     WeakUntil
+    SomeNext
     standard
+    closure
 
 Example
 -------
@@ -91,6 +96,7 @@ and every other one after it:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Self
 
 import numpy
@@ -172,6 +178,20 @@ class Next(Diagram.Modality):
     [1, 0]
     """
     mode, agents = "Next", 0
+
+
+class Necessary(gamma.Necessary, Diagram.Modality):
+    """
+    :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
+    temporal diagram, ``A G`` on a :class:`Branching` model.
+    """
+
+
+class Possible(gamma.Possible, Necessary):
+    """
+    :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
+    temporal diagram, ``E F`` on a :class:`Branching` model.
+    """
 
 
 class Loop(Diagram.Modality):
@@ -415,10 +435,12 @@ def loop_variable(diagram: Diagram, *others: Diagram) -> Box:
     return Box(name, diagram.dom, diagram.cod)
 
 
-def Forever(diagram: Diagram) -> Greatest:  # pylint: disable=invalid-name
+def Forever(  # pylint: disable=invalid-name
+        diagram: Diagram, step: Callable = Next) -> Greatest:
     """
     ``G d``, that ``d`` holds now and at every time point after:
-    ``νZ. d & Next(Z)``.
+    ``νZ. d & Next(Z)``, or ``νZ. d & step(Z)``, e.g. ``E G d`` on a
+    :class:`Branching` model with ``step=SomeNext``.
 
     >>> p = Box("p", Ty(), Ty())
     >>> M = Model(ob={"T": 3}, ar={"p": [0, 1, 1], "Next": lasso(1, 2)})
@@ -426,13 +448,15 @@ def Forever(diagram: Diagram) -> Greatest:  # pylint: disable=invalid-name
     [0, 1, 1]
     """
     bound = loop_variable(diagram)
-    return Greatest(diagram & Next(bound), variable=bound.name)
+    return Greatest(diagram & step(bound), variable=bound.name)
 
 
-def Eventually(diagram: Diagram) -> Least:  # pylint: disable=invalid-name
+def Eventually(  # pylint: disable=invalid-name
+        diagram: Diagram, step: Callable = Next) -> Least:
     """
     ``F d``, that ``d`` holds now or at some time point after:
-    ``μZ. d | Next(Z)``.
+    ``μZ. d | Next(Z)``, or ``μZ. d | step(Z)``, e.g. ``E F d`` on a
+    :class:`Branching` model with ``step=SomeNext``.
 
     >>> p = Box("p", Ty(), Ty())
     >>> M = Model(ob={"T": 3}, ar={"p": [1, 0, 0], "Next": lasso(1, 2)})
@@ -440,14 +464,15 @@ def Eventually(diagram: Diagram) -> Least:  # pylint: disable=invalid-name
     [1, 0, 0]
     """
     bound = loop_variable(diagram)
-    return Least(diagram | Next(bound), variable=bound.name)
+    return Least(diagram | step(bound), variable=bound.name)
 
 
-def Until(diagram: Diagram, other: Diagram) -> Least:  # noqa: N802
+def Until(diagram: Diagram, other: Diagram,  # noqa: N802
+          step: Callable = Next) -> Least:
     """
     ``d U e``, that ``e`` holds at some time point and ``d`` at every one
-    before it: ``μZ. e | (d & Next(Z))``. Its two arguments are two regions
-    of one loop.
+    before it: ``μZ. e | (d & Next(Z))``, or with ``step`` for ``Next``.
+    Its two arguments are two regions of one loop.
 
     >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> print(Until(p, q))
@@ -455,13 +480,15 @@ def Until(diagram: Diagram, other: Diagram) -> Least:  # noqa: N802
     """
     bound = loop_variable(diagram, other)
     return Least(
-        other | (diagram & Next(bound)), variable=bound.name)
+        other | (diagram & step(bound)), variable=bound.name)
 
 
-def WeakUntil(diagram: Diagram, other: Diagram) -> Greatest:  # noqa: N802
+def WeakUntil(diagram: Diagram, other: Diagram,  # noqa: N802
+              step: Callable = Next) -> Greatest:
     """
     ``d W e``, that ``d`` holds until ``e`` does, or forever: ``νZ. e | (d &
-    Next(Z))``, the greatest loop of the body of :func:`Until`.
+    Next(Z))``, the greatest loop of the body of :func:`Until`, or with
+    ``step`` for ``Next``.
 
     >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> M = Model(ob={"T": 1}, ar={"p": [1], "q": [0], "Next": lasso(0, 1)})
@@ -470,7 +497,21 @@ def WeakUntil(diagram: Diagram, other: Diagram) -> Greatest:  # noqa: N802
     """
     bound = loop_variable(diagram, other)
     return Greatest(
-        other | (diagram & Next(bound)), variable=bound.name)
+        other | (diagram & step(bound)), variable=bound.name)
+
+
+def SomeNext(diagram: Diagram) -> Diagram:  # pylint: disable=invalid-name
+    """
+    ``E X d``, that ``d`` holds at some next time point: ``~Next(~d)``, one
+    more cut, ``Next`` on a lasso, where the successor is a function, and
+    not on a :class:`Branching` model, where ``Next`` is ``A X``.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> M = Branching(ob={"T": 2}, ar={"p": [0, 1], "Next": [[1, 1], [0, 1]]})
+    >>> [M(f(p)).array.tolist() for f in (Next, SomeNext)]
+    [[False, True], [True, True]]
+    """
+    return ~Next(~diagram)
 
 
 def standard(operator: str, left: str = "a", right: str = "b") -> beta.Formula:
@@ -826,6 +867,133 @@ class Model(beta.Model):
         == ~μZ. ~(a & Next(~Z))``.
         """
         return Equation(model(Forever(a)), model(Forever(a).dual()))
+
+
+def closure(relation: list[list[bool]]) -> numpy.ndarray:
+    """
+    The reflexive-transitive closure of a relation from ``T`` to ``T``, the
+    time points a path of it reaches from each, ``Necessary`` on a
+    :class:`Branching` model.
+
+    >>> closure(lasso(1, 2)).astype(int).tolist()
+    [[1, 1, 1], [0, 1, 1], [0, 1, 1]]
+    """
+    successor = numpy.asarray(relation, dtype=bool)
+    reach = successor | numpy.eye(len(successor), dtype=bool)
+    while True:
+        update = reach | (reach @ successor)
+        if (update == reach).all():
+            return reach
+        reach = update
+
+
+class Branching(Model):
+    """
+    A branching model, Prior's Peircean time: the successor ``Next`` is any
+    serial relation, each time point with at least one next, a tree of
+    futures folded on a finite set, and the relation ``Necessary`` its
+    reflexive-transitive closure, see :func:`closure`. ``Next(d)`` holds when
+    ``d`` holds at every next time point, ``A X d``, and :func:`SomeNext`
+    when it holds at some, ``E X d``: each derived operator is the ``A``
+    form of CTL, and its ``E`` form with ``step=SomeNext``, both loops. The
+    laws of a lasso that need the successor a function are declared failing.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
+    >>> M = Branching(ob={"T": 3}, ar={
+    ...     "p": [0, 1, 0], "Next": successor,
+    ...     "Necessary": closure(successor).tolist()})
+    >>> for d in (Eventually(p), Eventually(p, step=SomeNext), Possible(p)):
+    ...     print(M(d).array.astype(int).tolist())
+    [0, 1, 0]
+    [1, 1, 0]
+    [1, 1, 0]
+    >>> from discopy import peirce
+    >>> assert eval(repr(M)) == M
+    """
+    next_negation = Model.next_negation.failing(
+        "Next is A X and its cut E X when a time point has two next ones, "
+        "see SomeNext.")
+    next_disjunction = Model.next_disjunction.failing(
+        "A X does not distribute over |, with a in one future and b in the "
+        "other.")
+    eventually_standard = Model.eventually_standard.failing(
+        "Eventually is A F and the formula over Reach E F, see "
+        "eventually_possible.")
+    until_standard = Model.until_standard.inapplicable(
+        "Between is the order of one path, a branching model has many.")
+    weak_until_standard = Model.weak_until_standard.inapplicable(
+        "Between is the order of one path, a branching model has many.")
+    weak_until_by_until = Model.weak_until_by_until.failing(
+        "Each path can take its own disjunct of (p U q) | Forever(p).")
+
+    def to_beta(self) -> beta.Model:
+        """
+        The beta model of its boxes with ``Reach`` the closure of ``Next``,
+        see :func:`standard`; a branching model has no ``Between``, which
+        reads one path.
+
+        >>> M = Branching(ob={"T": 2}, ar={"Next": [[1, 1], [0, 1]]})
+        >>> M.to_beta().ar["Reach"].astype(int).tolist()
+        [[1, 1], [0, 1]]
+        """
+        return beta.Model(
+            self.ob, self.ar | {"Reach": closure(self.ar["Next"])})
+
+    @classmethod  # pylint: disable-next=arguments-differ  # no lasso
+    def strategy(cls, sizes: tuple[int, ...] = (1, 2),
+                 times: tuple[int, ...] = (1, 2, 3)):
+        """
+        Generate a branching model of a number of time points in ``times``,
+        a serial successor and its closure, with the sort ``x`` of a size in
+        ``sizes`` and the boxes of the laws.
+
+        >>> from hypothesis import find
+        >>> M = find(Branching.strategy(), lambda M: M.dim("T") == 3)
+        >>> assert M.ar["Necessary"] == closure(M.ar["Next"]).tolist()
+        """
+        from hypothesis import strategies as st
+
+        def models(drawn):
+            n, size = drawn
+            relation = st.lists(
+                st.booleans(), min_size=size * n * n, max_size=size * n * n)
+            row = st.lists(
+                st.booleans(), min_size=size, max_size=size).filter(any)
+            successor = st.lists(row, min_size=size, max_size=size)
+            return st.tuples(
+                st.fixed_dictionaries(dict.fromkeys("abcd", relation)),
+                successor).map(lambda drawn: cls(
+                    ob={TIME: size, "x": n}, ar=drawn[0] | {
+                        "Next": drawn[1],
+                        "Necessary": closure(drawn[1]).tolist()}))
+        return st.tuples(*map(st.sampled_from, (sizes, times))).flatmap(models)
+
+    @axiom
+    def forever_necessary(cls, model: Self) -> Equation[Tensor]:
+        """
+        ``A G`` is necessity over the closure of ``Next``, ``Forever(a) ==
+        Necessary(a)``.
+        """
+        return Equation(model(Forever(a)), model(Necessary(a)))
+
+    @axiom
+    def eventually_possible(cls, model: Self) -> Equation[Tensor]:
+        """
+        ``E F`` is possibility over the closure of ``Next``,
+        ``Eventually(a, step=SomeNext) == Possible(a)``.
+        """
+        return Equation(
+            model(Eventually(a, step=SomeNext)), model(Possible(a)))
+
+    @axiom
+    def until_negation(cls, model: Self) -> Equation[Tensor]:
+        """
+        The cut of ``A (p U q)`` is ``E (~q W (~p & ~q))``, the negation
+        duality of a lasso with ``SomeNext`` for ``Next`` in the weak until.
+        """
+        return Equation(model(~Until(a, b)), model(
+            WeakUntil(~b, ~a & ~b, step=SomeNext)))
 
 
 export(__name__)
