@@ -1583,12 +1583,14 @@ h: X -> X @ X instead.
         The name of the step in a frame of an animation, see
         :meth:`Rewrite.to_gif`: its name, without its arguments, words apart.
 
-        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
         >>> X = Ty("X")
         >>> print(Pulling(Box("f", X, X), Box("g", X, X)).caption)
         Pulling
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Diagram.Inequation(f, g).caption == ""
         """
-        return self.name.split("(")[0].replace("_", " ")
+        return (self.name or "").split("(")[0].replace("_", " ")
 
 
 class Inequation[category](testable.Inequation, Step):

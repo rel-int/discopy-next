@@ -137,6 +137,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     currying_eta_right = CompactCategory.currying_eta_right
     currying_naturality_left = CompactCategory.currying_naturality_left
     currying_naturality_right = CompactCategory.currying_naturality_right
+    curling_cap = CompactCategory.curling_cap
+    curling_cup = CompactCategory.curling_cup
     tightening_left = TracedCategory.tightening_left
     tightening_right = TracedCategory.tightening_right
     looping_left = TracedCategory.looping_left

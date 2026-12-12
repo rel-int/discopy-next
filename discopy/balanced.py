@@ -82,7 +82,7 @@ class Ribbon(Colour):
 
     Parameters:
         name : The colour filling the inside of the ribbon, ``"gray"`` by
-            default with the back of a twisting ribbon filled dark gray.
+            default with the back of a double_twisting ribbon filled dark gray.
         label : An optional label for the drawing legend.
         width : The gap between the two rails, defaults to the
             ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.
@@ -150,9 +150,9 @@ class Diagram(braided.Diagram, BalancedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    box_twisting = BalancedCategory.box_twisting.failing(
-        messages.FREE_TWIST)
     twisting = BalancedCategory.twisting.failing(
+        messages.FREE_TWIST)
+    double_twisting = BalancedCategory.double_twisting.failing(
         messages.FREE_TWIST_INVERSE)
 
     @classmethod

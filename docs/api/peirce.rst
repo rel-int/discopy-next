@@ -9,3 +9,5 @@ peirce
 
     alpha
     beta
+    gamma
+    temporal
