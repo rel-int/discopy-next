@@ -3912,19 +3912,45 @@ class Interaction[category](rewrite.Step):
         return type(self)(self.alpha, self.beta, self.system,
                           is_dagger=not self.is_dagger)
 
-    is_substitution = True
-    """ An interaction substitutes its active pair at once, which
-    :meth:`~discopy.rewrite.Rewrite.to_manim` draws in a dashed outline. """
+    @property
+    def is_substitution(self) -> bool:
+        """
+        Whether the pair is substituted at once, drawn in a dashed outline
+        by :meth:`~discopy.rewrite.Rewrite.to_manim`: when the net it
+        rewrites into has no agent, e.g. an annihilation, which only
+        rewires. Otherwise, e.g. a commutation or an erasure, the pair
+        shrinks to a point and the agents grow out of it, see
+        :meth:`frame`.
+
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> assert Interaction(gamma, gamma, combinators).is_substitution
+        >>> assert not Interaction(gamma, delta, combinators).is_substitution
+        """
+        return not any(isinstance(box, Agent)
+                       for box in (self.dom if self.is_dagger
+                                   else self.cod).boxes)
 
     def frame(self, t: float):
         """
-        The active pair shrinks until half way, then the net it rewrites
-        into grows, see :meth:`~discopy.rewrite.Substitution.frame`.
+        The pair collapsing to a point and the agents it rewrites into
+        growing out of it, see :meth:`~discopy.drawing.Drawing.collapse`,
+        unless it is substituted at once, see :attr:`is_substitution`,
+        then the pair shrinks until half way and the net it rewrites into
+        grows, see :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> step = Interaction(gamma, delta, combinators)
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
         """
-        return Substitution(self.dom, self.cod).frame(t)
+        if self.is_substitution:
+            return Substitution(self.dom, self.cod).frame(t)
+        return self.dom.to_drawing().collapse(self.cod.to_drawing(), t)
 
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:

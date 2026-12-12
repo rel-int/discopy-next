@@ -1241,7 +1241,7 @@ which to_drawing recomputes.
                 centre.y + scale * (p.y - start.y)))
             for node, p in drawing.positions.items()}
         result = drawing.relabel_nodes(relabel, positions)
-        result.boxes = boxes
+        result.boxes = tuple(boxes)
         return result.resized(self, other, t)
 
     def centre(self, j: int) -> Point:
