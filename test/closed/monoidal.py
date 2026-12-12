@@ -629,6 +629,7 @@ def test_Nat_has_no_exponential():
     for level in (Ty, closed.copydiscard.Ty, abstract.Ty):
         assert level("X") << level.Nat(2) == level("X") ** level.Nat(2)
         assert level.Nat(1) << level.Nat(0) == level.Nat(1)
+        assert level.Nat(0) >> level.Nat(1) == level.Nat(1)
         with raises(TypeError, match="Nat"):
             level.Nat(1) << level.Nat(2)
         with raises(TypeError, match="Nat"):

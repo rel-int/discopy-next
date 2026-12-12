@@ -155,7 +155,7 @@ class Ty(monoidal.Ty):
         """
         The left exponential of a type, called with ``<<``. A natural number
         has none, as :class:`~discopy.monoidal.Nat` is the free monoid on one
-        generator: only the exponent of an exponential may be one.
+        generator: a ``Nat`` may only be the exponent of an exponential.
 
         >>> X = Ty("X")
         >>> assert X << Ty.Nat(1) == Ty(Over(X, Ty.Nat(1)))
