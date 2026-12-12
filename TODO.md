@@ -12,4 +12,4 @@
 - [x] `Forever`, `Eventually`, `Until` and `WeakUntil` as one-line functions over `Least` and `Greatest`, and their beta formulas over the relations `Reach` and `Between` of a lasso
 - [x] Laws: each operator agrees with its beta formula, the expansions of until and weak until, W by U and G, U by W and F, the negation duality
 - [x] `Loop.dual`, `~μZ. ~φ(~Z)` for `νZ. φ(Z)` and back, as laws on lassos, and `Forever` as a double cut around a `Least` loop
-- [WIP] @T-aa2e1bc2-2026-12-12 14:42 Tests, `test/cat.py` if needed, a changelog fragment
+- [x] Tests, `test/cat.py` if needed, a changelog fragment
