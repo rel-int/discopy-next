@@ -5,8 +5,8 @@ from pytest import raises
 
 from discopy import frobenius, monoidal, peirce
 from discopy.peirce.temporal import (
-    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, Until,
-    WeakUntil, lasso)
+    Box, Branching, Eventually, Forever, Greatest, Least, Model, Next,
+    SomeNext, Ty, Until, WeakUntil, lasso)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -186,3 +186,61 @@ def test_derived_operators_capture_no_box():
     assert M(Forever(Z)).array.tolist() == [False, False]
     assert M(Until(p, Z)).array.tolist() == [True, True]
     assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
+
+
+def paths(successor, t, length):
+    """ Every path of a successor relation from t, of a number of steps. """
+    if not length:
+        return [[t]]
+    return [[t] + rest for s, edge in enumerate(successor[t]) if edge
+            for rest in paths(successor, s, length - 1)]
+
+
+def test_ctl_operators_quantify_over_paths():
+    # Every path of length 2n reaches each lasso of a model of n time
+    # points, so ``A`` and ``E`` of ``p U q`` and ``p W q`` read on those
+    # prefixes are the loops, by walking every path by hand.
+    rng = np.random.default_rng(0)
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for size in (1, 2, 3, 4):
+        for _ in range(20):
+            successor = rng.random((size, size)) < .4
+            successor[np.arange(size), rng.integers(size, size=size)] = True
+            P, Q = (rng.random(size) < .5 for _ in "pq")
+            M = Branching(ob={"T": size}, ar={
+                "p": P, "q": Q, "Next": successor})
+
+            def holds(path, weak):
+                for t in path:
+                    if Q[t]:
+                        return True
+                    if not P[t]:
+                        return False
+                return weak
+            for (step, quantifier), weak in product(
+                    ((Next, all), (SomeNext, any)), (False, True)):
+                expected = [quantifier(holds(path, weak) for path in paths(
+                    successor, t, 2 * size)) for t in range(size)]
+                loop = (WeakUntil if weak else Until)(p, q, step=step)
+                assert M(loop).array.reshape(size).tolist() == expected, (
+                    loop, successor)
+
+
+def test_branching_breaks_the_laws_of_a_function():
+    # A committed witness: from 0, a future where p holds forever and one
+    # where q comes at once.
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
+    M = Branching(ob={"T": 3}, ar={
+        "p": [1, 1, 0], "q": [0, 0, 1], "Next": successor})
+    assert M(Next(~q)).array.tolist() == [False, True, False]
+    assert M(~Next(q)).array.tolist() == [True, True, False]
+    assert M(Next(q | ~q)).array.tolist() == [True, True, True]
+    assert M(Next(q) | Next(~q)).array.tolist() == [False, True, True]
+    assert M(Eventually(q)).array.tolist() == [False, False, True]
+    assert M(Eventually(q, step=SomeNext)).array.tolist() == [
+        True, False, True]
+    assert M(WeakUntil(p, q)).array.tolist() == [True, True, True]
+    assert M(Until(p, q) | Forever(p)).array.tolist() == [False, True, True]
+    with raises(ValueError, match="a next to each point"):
+        Branching(ob={"T": 2}, ar={"Next": [[0, 1], [0, 0]]})

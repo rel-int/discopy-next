@@ -709,7 +709,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
     "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.Next":
+    "peirce.temporal.{Next,Necessary,Possible}":
         'c(c.ar.Box("f", x, y, data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
         'c(c.ar.Box("f", x, y, data=v), variable="Y", data=v)',
