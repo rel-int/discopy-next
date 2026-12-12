@@ -10,4 +10,4 @@
 - [x] discopy.manim: a term of the scene, printed as manim code, evaluated to the scene
 - [x] Rewrite.to_manim builds its term first, with doctest= checking a GIF against its term
 - [x] a pytest helper: the term of a step's scene, and its mobject data at sampled times
-- [ ] a doc GIF made this way, CONTRIBUTING on regenerating the control data, changelog fragment
+- [x] a doc GIF made this way, CONTRIBUTING on regenerating the control data, changelog fragment
