@@ -191,7 +191,8 @@ def scene_class(animation: manim.Animation,
     """
     The class of a scene that plays an ``animation`` then waits a second, on
     ``background_color``, in one play so that the video has no seam where
-    the wait begins. Its instances have the ``animation`` as attribute.
+    the wait begins. Its instances have the ``animation`` as attribute, the
+    same for each, which plays once: build one instance of the class.
 
     Parameters:
         animation : The animation.
@@ -230,6 +231,17 @@ def render(cls: Callable[[], manim.Scene], path: str) -> manim.Scene:
     Parameters:
         cls : The class of the scene, see :func:`scene_class`.
         path : Where to render the scene.
+
+    Example
+    -------
+    >>> from manim import Wait, tempconfig  # doctest: +EXTRA
+    >>> with TemporaryDirectory() as directory, tempconfig({
+    ...         "pixel_height": 32, "pixel_width": 32, "frame_rate": 5,
+    ...         "verbosity": "WARNING", "progress_bar": "none"}):
+    ...     path = os.path.join(directory, "wait.mp4")
+    ...     scene = render(scene_class(Wait(.4)), path)
+    ...     print(os.path.exists(path), scene.renderer.time)
+    True 1.4
     """
     # pylint: disable-next=import-outside-toplevel  # it needs manim
     from manim import tempconfig
@@ -270,9 +282,16 @@ def bake(scene: manim.Scene, frame_rate: int = FRAME_RATE) -> Movie:
     >>> print(len(movie.frames), movie.background_color)
     16 #FFFFFF
     >>> assert bake(movie.to_manim()) == movie
+    >>> bake(movie.to_manim(), frame_rate=0)
+    Traceback (most recent call last):
+    ...
+    ValueError: frame_rate must be a positive integer, not 0.
     """
     # pylint: disable-next=import-outside-toplevel  # it needs numpy
     import numpy as np
+    if frame_rate < 1:
+        raise ValueError(
+            f"frame_rate must be a positive integer, not {frame_rate}.")
     animation = scene.animation
     animation._setup_scene(scene)  # pylint: disable=protected-access
     animation.begin()
@@ -308,7 +327,11 @@ def wrap(items: list[str], indent: int) -> list[str]:
     0, 1, 2, 3, 4,
     5, 6, 7, 8, 9,
     10, 11,
+    >>> wrap([], 8)
+    []
     """
+    if not items:
+        return []
     lines, line = [], ""
     for item in items:
         if line and indent + len(line) + len(item) + 2 > WIDTH:
@@ -495,7 +518,8 @@ class {self.name}(Scene):
     def doctest(self, path: str) -> manim.Scene:
         """
         The scene of the movie, rendered to the gif at ``path`` under
-        :data:`QUALITY` only when the gif is missing or :meth:`check` writes
+        :data:`QUALITY`, at the frame rate of the movie, only when the gif
+        is missing or :meth:`check` writes
         its code, beside it with the extension ``.py``: the code of the movie
         is the control data of the gif, as an SVG is that of a drawing.
 
@@ -507,7 +531,8 @@ class {self.name}(Scene):
         written = self.check(os.path.splitext(path)[0] + ".py")
         if written or not os.path.exists(path):
             with tempconfig(QUALITY | {
-                    "verbosity": "WARNING", "progress_bar": "none"}):
+                    "frame_rate": self.frame_rate, "verbosity": "WARNING",
+                    "progress_bar": "none"}):
                 return self.render(path)
         return self.to_manim()
 
