@@ -857,7 +857,9 @@ class Arrow(
 
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :data:`~discopy.export.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -880,10 +882,11 @@ class Arrow(
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.export import TREE
+        tree = TREE(self)
+        return {"factory": factory_name(type(self)), "inside": list(
+            tree.inside), "dom": tree.dom, "cod": tree.cod}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:

@@ -14,5 +14,5 @@
 - [x] `discolean/test_docs.py`, run by the `lean` workflow
 - [ ] the levels above monoidal (braided, symmetric, ...) once `discopy.lean` compiles their structures
 - [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
-- [ ] `to_tree` as a functor into today's JSON, `loads` unchanged
+- [x] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [ ] retarget to `main` once #1015 merges

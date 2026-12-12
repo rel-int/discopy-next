@@ -1,9 +1,12 @@
 """
 The exports of an arrow as the images of functors out of the free category
 whose boxes are its layers: :meth:`~discopy.cat.Arrow.__str__` is the image
-of :data:`TEXT` in :class:`Text`, so that an arrow prints as it always
-did. The Lean export, :func:`~discopy.lean.to_lean`, is a functor too, on
-the boxes of a diagram rather than its layers.
+of :data:`TEXT` in :class:`Text` and :meth:`~discopy.cat.Arrow.to_tree` that
+of :data:`TREE` in :class:`Tree`, its ``factory`` added, so that an arrow
+prints and serialises as it always did and :func:`~discopy.utils.loads`
+reads every dump as before. The Lean export,
+:func:`~discopy.lean.to_lean`, is a functor too, on the boxes of a diagram
+rather than its layers.
 
 A layer is a generator rather than the tensor of its boxes, so that a layer
 of several boxes, e.g. one made by
@@ -15,6 +18,7 @@ is a monoidal one:
 >>> X, Y, Z = map(Ty, "XYZ")
 >>> f, g = Box("f", X, Y), Box("g", Z, X)
 >>> assert TEXT(f @ g) == TEXT(f) @ TEXT(g)
+>>> assert TREE(f @ g) == TREE(f) @ TREE(g)
 >>> print(TEXT(f @ g))
 f @ Z >> Y @ g
 
@@ -28,7 +32,17 @@ Summary
 
     Label
     Text
+    Tree
     Export
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        merge
 
 """
 
@@ -131,6 +145,92 @@ class Text(abc.MonoidalCategory[Any, "Text"]):
         return " >> ".join(self.inside) or f"Id({self.dom})"
 
 
+def merge(left: dict, right: dict) -> dict:
+    """
+    The tensor of the trees of two types, the unit being one with no wire.
+
+    >>> from discopy.monoidal import Ty
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert merge(X.to_tree(), Y.to_tree()) == (X @ Y).to_tree()
+    >>> assert merge(Ty().to_tree(), X.to_tree()) == X.to_tree()
+    """
+    if not left.get("inside"):
+        return right
+    if not right.get("inside"):
+        return left
+    return {"factory": left["factory"],
+            "inside": left["inside"] + right["inside"]}
+
+
+@dataclass(frozen=True)
+class Tree(abc.MonoidalCategory[Any, "Tree"]):
+    """
+    A morphism of the category of serialised arrows: the tree of each layer,
+    from the tree of a type to that of a type, i.e. the tree of an arrow
+    without its ``factory``, which names the class of the arrow rather than
+    anything the functor sees. Composition concatenates the layers and the
+    tensor is that of diagrams, the first whiskered by the domain of the
+    second, then the second by the codomain of the first, a type whiskered
+    beside a type merged with it as :meth:`~discopy.monoidal.Layer.normalise`
+    does. Plumbing that merges with a type, e.g. a
+    :class:`~discopy.symmetric.Permutation`, is whiskered beside it, so the
+    tensor is that of diagrams where types are the only plumbing.
+
+    Parameters:
+        inside : The tree of each layer.
+        dom : The tree of the domain.
+        cod : The tree of the codomain.
+
+    >>> from discopy.monoidal import Box, Ty
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g = Box("f", X, Y), Box("g", Y, X)
+    >>> assert TREE(f) @ TREE(g) == TREE(f @ g)
+    >>> assert TREE(f) >> TREE(g) == TREE(f >> g)
+    """
+    inside: tuple[dict, ...]
+    dom: dict
+    cod: dict
+
+    ob = dict
+
+    @classmethod
+    def id(cls, dom: dict) -> Tree:
+        return cls((), dom, dom)
+
+    def then(self, *others: Tree) -> Tree:
+        if not others:
+            return self
+        return Tree(sum((other.inside for other in others), self.inside),
+                    self.dom, others[-1].cod)
+
+    def whisker(self, *, left: dict | None = None,
+                right: dict | None = None) -> Tree:
+        """ Each layer with the type ``left`` and ``right`` on either side. """
+        left, right = left or {}, right or {}
+
+        def whiskered(layer):
+            inside = list(layer["inside"])
+            for side, index in ((left, 0), (right, -1)):
+                if not side.get("inside"):
+                    continue
+                if inside[index].get("factory") == side["factory"]:
+                    inside[index] = merge(side, inside[index]) if index == 0\
+                        else merge(inside[index], side)
+                else:
+                    inside.insert(len(inside) if index else 0, side)
+            return {**layer, "inside": inside}
+        return Tree(tuple(map(whiskered, self.inside)),
+                    merge(merge(left, self.dom), right),
+                    merge(merge(left, self.cod), right))
+
+    def tensor(self, *others: Tree) -> Tree:
+        result = self
+        for other in others:
+            result = result.whisker(right=other.dom).then(
+                other.whisker(left=result.cod))
+        return result
+
+
 class Export(cat.Functor):
     """
     A functor out of the free category whose boxes are the layers of an
@@ -174,3 +274,10 @@ TEXT = Export(
         Label.of, (layer.dom, layer.cod))), Text)
 """ The functor printing an arrow, which :meth:`~discopy.cat.Arrow.__str__`
 applies. """
+
+
+TREE = Export(
+    lambda x: x.to_tree(), lambda layer: Tree((layer.to_tree(), ), *(
+        x.to_tree() for x in (layer.dom, layer.cod))), Tree)
+""" The functor serialising an arrow, which
+:meth:`~discopy.cat.Arrow.to_tree` applies. """
