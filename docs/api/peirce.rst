@@ -9,3 +9,4 @@ peirce
 
     alpha
     beta
+    gamma

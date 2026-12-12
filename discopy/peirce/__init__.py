@@ -8,7 +8,9 @@ A :class:`alpha.Formula <discopy.peirce.alpha.Formula>` (propositional) or
 :class:`beta.Formula <discopy.peirce.beta.Formula>` (first- and higher-order)
 is compiled to such a diagram, see
 :meth:`~discopy.peirce.beta.Formula.to_diagram`, and a diagram reads back as a
-formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`.
+formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`. Gamma graphs
+(:mod:`~discopy.peirce.gamma`) add bubbles for belief, desire, necessity and
+possibility, read in Rel over a set of worlds.
 
 Example
 -------
@@ -30,6 +32,6 @@ X.exists(lambda x0: P(x0) & ~Q(x0))
     :align: center
 """
 
-from discopy.peirce import alpha, beta
+from discopy.peirce import alpha, beta, gamma
 
-__all__ = ["alpha", "beta"]
+__all__ = ["alpha", "beta", "gamma"]
