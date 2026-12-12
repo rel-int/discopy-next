@@ -6,7 +6,7 @@ from pytest import raises
 from discopy import frobenius, monoidal, peirce
 from discopy.peirce.temporal import (
     Box, Branching, Eventually, Forever, Greatest, Least, Model, Next,
-    SomeNext, Ty, Until, WeakUntil, closure, lasso)
+    SomeNext, Ty, Until, WeakUntil, lasso)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -208,8 +208,7 @@ def test_ctl_operators_quantify_over_paths():
             successor[np.arange(size), rng.integers(size, size=size)] = True
             P, Q = (rng.random(size) < .5 for _ in "pq")
             M = Branching(ob={"T": size}, ar={
-                "p": P, "q": Q, "Next": successor,
-                "Necessary": closure(successor)})
+                "p": P, "q": Q, "Next": successor})
 
             def holds(path, weak):
                 for t in path:
@@ -233,8 +232,7 @@ def test_branching_breaks_the_laws_of_a_function():
     p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
     M = Branching(ob={"T": 3}, ar={
-        "p": [1, 1, 0], "q": [0, 0, 1], "Next": successor,
-        "Necessary": closure(successor).tolist()})
+        "p": [1, 1, 0], "q": [0, 0, 1], "Next": successor})
     assert M(Next(~q)).array.tolist() == [False, True, False]
     assert M(~Next(q)).array.tolist() == [True, True, False]
     assert M(Next(q | ~q)).array.tolist() == [True, True, True]

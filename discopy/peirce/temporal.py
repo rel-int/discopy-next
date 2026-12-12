@@ -904,9 +904,7 @@ class Branching(Model):
 
     >>> p = Box("p", Ty(), Ty())
     >>> successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
-    >>> M = Branching(ob={"T": 3}, ar={
-    ...     "p": [0, 1, 0], "Next": successor,
-    ...     "Necessary": closure(successor).tolist()})
+    >>> M = Branching(ob={"T": 3}, ar={"p": [0, 1, 0], "Next": successor})
     >>> for d in (Eventually(p), Eventually(p, step=SomeNext), Possible(p)):
     ...     print(M(d).array.astype(int).tolist())
     [0, 1, 0]
@@ -927,6 +925,10 @@ class Branching(Model):
         "Between is the order of one path, a branching model has many.")
     weak_until_by_until = Model.weak_until_by_until.failing(
         "Each path can take its own disjunct of (p U q) | Forever(p).")
+
+    def __init__(self, ob: dict | None = None, ar: dict | None = None):
+        super().__init__(ob, ar)
+        self.ar["Necessary"] = closure(self.ar["Next"]).tolist()
 
     def to_beta(self) -> beta.Model:
         """
@@ -965,9 +967,7 @@ class Branching(Model):
             return st.tuples(
                 st.fixed_dictionaries(dict.fromkeys("abcd", relation)),
                 successor).map(lambda drawn: cls(
-                    ob={TIME: size, "x": n}, ar=drawn[0] | {
-                        "Next": drawn[1],
-                        "Necessary": closure(drawn[1]).tolist()}))
+                    ob={TIME: size, "x": n}, ar=drawn[0] | {"Next": drawn[1]}))
         return st.tuples(*map(st.sampled_from, (sizes, times))).flatmap(models)
 
     @axiom
