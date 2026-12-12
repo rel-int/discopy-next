@@ -562,16 +562,17 @@ overwriting any existing file.
 ### Animate with manim
 
 A gif made by manim, with `Rewrite.to_manim`, is not compared frame by frame:
-the scene is first built as a term, its script, which prints as the manim
-code that renders it, see [`discopy.manim`](discopy/manim.py), and the code
-of the script is the control data of the gif, committed beside it with the
-extension `.py`:
+its scene is baked into pure manim code, see [`discopy.manim`](discopy/manim.py),
+the style and the points of every part of every frame, rounded to
+hundredths of a unit, with no import of DisCoPy. That code is the control
+data of the gif, committed beside it with the extension `.py`, as an SVG is
+that of a drawing:
 
 ```
->>> from discopy.monoidal import Box, Interchange, Ty
+>>> from discopy.monoidal import Box, Pulling, Ty
 >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> loop = Interchange(s0, s1, left=True)\
-...     >> Interchange(s1, s0, left=True)
+>>> loop = Pulling(s0, s1, left=True)\
+...     >> Pulling(s1, s0, left=True)
 >>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
 ...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
 
@@ -579,28 +580,22 @@ extension `.py`:
     :align: center
 ```
 
-The example raises an error with the diff when the code of the script
-differs from the `.py`, and renders the gif, at manim's low quality, only
-when the gif is missing or when it writes the `.py`: when the `.py` is
-missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is `True`. So to
-regenerate a gif, delete its `.py`, or set the flag, run the doctest and
-commit both files.
-What changes the gif without changing its script leaves the `.py` as it
-was, and the gif stale: a change to how DisCoPy draws, e.g. the height of
-a braid, or to what renders the script, e.g. a new version of manim or of
-the gif encoder. After one, set the flag to render the gifs again. The
-check needs manim, which CI's test job installs, and the example is skipped
-by `--skip-extra`.
+The example raises an error with the diff when the baked code differs from
+the `.py`: a change to how DisCoPy lays out, simulates or draws a rewrite
+changes it. It renders the gif from that code, at 15 frames a second and
+480p, only when the gif is missing or when it writes the `.py`: when the
+`.py` is missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is
+`True`. So to regenerate a gif, delete its `.py`, or set the flag, run the
+doctest and commit both files. manim is pinned in `pyproject.toml`, so that
+the same code renders the same gif; a change to manim's version or to the
+gif encoder leaves the code as it was, and is followed by setting the flag.
+The check needs manim, which CI's test job installs, and the example is
+skipped by `--skip-extra`.
 
-A test checks the script of a step with `assert_script` of
-`test/fixtures/manim.py`, which needs no manim, against
-`test/fixtures/manim/<name>.py`. What the script cannot say, what DisCoPy
-draws at each time of a move, e.g. the frames of a simulation, is checked
-on the mobject data of the scene at sampled times, its points, colours and
-`z_index`, sampled by `sample`: with `assert_same_frames` against the scene
-it should equal, or with `assert_frames` against
-`test/fixtures/manim/<name>.npz`. Both control files
-are regenerated as a gif is.
+A test checks the movie of a step with `assert_movie` of
+`test/fixtures/manim.py` against `test/fixtures/manim/<name>.py`, which
+holds every frame, so that what DisCoPy draws between the ends of a move,
+e.g. a simulation, is checked too. It is regenerated as a gif is.
 
 ## Request features
 

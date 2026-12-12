@@ -1357,7 +1357,7 @@ requires-dist = [
     { name = "jaxlib", marker = "extra == 'quantum'" },
     { name = "jinja2", marker = "extra == 'docs'", specifier = "==3.1.*" },
     { name = "joblib", marker = "extra == 'notebooks'" },
-    { name = "manim", marker = "extra == 'manim'", specifier = ">=0.19" },
+    { name = "manim", marker = "extra == 'manim'", specifier = "==0.22.1" },
     { name = "marimo", marker = "extra == 'notebooks'" },
     { name = "marimo", marker = "extra == 'test'" },
     { name = "matplotlib" },
