@@ -4,4 +4,4 @@ with any of the laws D, 4 and 5, e.g. KD45 for belief and KD for desire, for
 the Kripke models with a constant domain whose relations are serial,
 transitive and Euclidean as the frame says. The three laws are canonical,
 `Gamma/Frames.lean`
-([next#PRNUM](https://github.com/rel-int/discopy-next/pull/PRNUM)).
+([next#1142](https://github.com/rel-int/discopy-next/pull/1142)).
