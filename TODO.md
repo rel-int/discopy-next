@@ -2,4 +2,4 @@
 
 - [WIP] @T-17dbb264-d171-41b3-bc1c-8c8bdfe55492-2026-12-12 12:43 balanced.Balancing: the band of two ribbons twisted a full turn is their braid, each twisted, then the braid back, animated as two strips in space
 - [WIP] @T-17dbb264-d171-41b3-bc1c-8c8bdfe55492-2026-12-12 12:43 the twist of a band of several ribbons drawn as one, DualRailTwist on more than two rails
-- [WIP] @T-17dbb264-d171-41b3-bc1c-8c8bdfe55492-2026-12-12 12:44 the gifs of the report encoded with the movie's own palette, as rewrite.encode_gif of #1146
+- [x] the gifs of the report encoded with the movie's own palette, as rewrite.encode_gif of #1146
