@@ -80,7 +80,7 @@
 - [x] backend.py:161 the legend does not cover the caption
 - [x] drawing/__init__.py:74 side_by_side checks the number of symbols
 - [x] test/testable.py:350 canonical instances keep alpha and beta diagrams
-- [ ] backend.py:169 captions adapt to dark mode
+- [WIP] @T-38162d3d-2026-12-12 10:00 backend.py:169 captions adapt to dark mode
 - [ ] ADR: only steps with an opposite caption change it reversed
 - [ ] changelog: the count of beta.Model's laws
 - [x] rewrite.py:1082 chain[-1] is the last step
