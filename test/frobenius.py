@@ -551,7 +551,8 @@ def test_spider_steps_move_continuously_inside_a_diagram():
         for rewrite in (step, step.dagger()):
             layer, = (X @ rewrite @ X).whisker(
                 left=above, right=below).inside
-            for t, u in ((0, 1e-6), (1, 1 - 1e-6)):
+            for t, u in ((0, 1e-6), (.25, .25 + 1e-6), (.5 - 1e-6, .5 + 1e-6),
+                         (.75, .75 + 1e-6), (1, 1 - 1e-6)):
                 a, b = layer.frame(t), layer.frame(u)
                 assert abs(a.width - b.width) < 1e-3
                 assert abs(a.height - b.height) < 1e-3
