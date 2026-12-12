@@ -582,7 +582,8 @@ that of a drawing:
 
 The example raises an error with the diff when the baked code differs from
 the `.py`: a change to how DisCoPy lays out, simulates or draws a rewrite
-changes it. It renders the gif from that code, at 15 frames a second and
+changes it, unless it moves no point by a hundredth of a unit at any of the
+15 frames a second. It renders the gif from that code, at 15 frames a second and
 480p, only when the gif is missing or when it writes the `.py`: when the
 `.py` is missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is
 `True`. So to regenerate a gif, delete its `.py`, or set the flag, run the
@@ -595,7 +596,9 @@ skipped by `--skip-extra`.
 A test checks the movie of a step with `assert_movie` of
 `test/fixtures/manim.py` against `test/fixtures/manim/<name>.py`, which
 holds every frame, so that what DisCoPy draws between the ends of a move,
-e.g. a simulation, is checked too. It is regenerated as a gif is.
+e.g. a simulation, is checked too. To regenerate it, delete it, or set
+`discopy.config.OVERRIDE_DOCTEST_IMAGES = True`, run the test and commit the
+`.py`.
 
 ## Request features
 

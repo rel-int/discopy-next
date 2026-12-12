@@ -190,7 +190,8 @@ def scene_class(animation: manim.Animation,
     """
     The class of a scene that plays an ``animation`` then waits a second, on
     ``background_color``, in one play so that the video has no seam where
-    the wait begins. Its instances have the ``animation`` as attribute.
+    the wait begins. Its instances have the ``animation`` as attribute, the
+    same for each, which plays once: build one instance of the class.
 
     Parameters:
         animation : The animation.
@@ -498,7 +499,8 @@ class {self.name}(Scene):
     def doctest(self, path: str) -> manim.Scene:
         """
         The scene of the movie, rendered to the gif at ``path`` under
-        :data:`QUALITY` only when the gif is missing or :meth:`check` writes
+        :data:`QUALITY`, at the frame rate of the movie, only when the gif
+        is missing or :meth:`check` writes
         its code, beside it with the extension ``.py``: the code of the movie
         is the control data of the gif, as an SVG is that of a drawing.
 
@@ -510,6 +512,7 @@ class {self.name}(Scene):
         written = self.check(os.path.splitext(path)[0] + ".py")
         if written or not os.path.exists(path):
             with tempconfig(QUALITY | {
-                    "verbosity": "WARNING", "progress_bar": "none"}):
+                    "frame_rate": self.frame_rate, "verbosity": "WARNING",
+                    "progress_bar": "none"}):
                 return self.render(path)
         return self.to_manim()
