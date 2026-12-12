@@ -211,7 +211,9 @@ per-file-ignores = [
 [tool.vulture]
 paths = ["discopy", "test", "proptest", "docs", "benchmark",
          ".github/vulture_whitelist.py"]
-exclude = ["discopy/version.py", "docs/_build/"]
+# the code of a manim script is the control data of what it renders
+exclude = ["discopy/version.py", "docs/_build/", "docs/_static/",
+           "test/fixtures/manim/"]
 ignore_decorators = ["@axiom", "@rule"]
 
 [tool.ruff.lint]
