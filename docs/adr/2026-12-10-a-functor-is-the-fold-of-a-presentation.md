@@ -50,11 +50,19 @@ of the generators: the fold of the terms.
   `method` are a rule and its premises, a daggered box concludes `dagger` or the inverse rule of
   its level, and no branch of `__call__` names a class: it has none.
 - **A functor preserves the rules both its ends have.** A box maps by its rule when the level
-  of the functor and its codomain both have it, and as a generator otherwise. This is one
+  of the functor and its codomain both have it, and as a generator when the level has not, or
+  when the codomain declares that it has the rule only trivially. This is one
   statement of three behaviours written separately today: a monoidal functor reads a braid off
   `ar_map`, a functor into a category with no dagger reads a daggered box off `ar_map`, and
   `Functor.below` picks the class of functors of the highest level whose rules the codomain
   has.
+- **The level of a functor is data of its own**, not read off its ends: the dual rail encoding
+  goes from ribbon diagrams to ribbon diagrams and sends a braid to a box, so it is a monoidal
+  functor between two categories that both have braids. `X.Functor` has the level `X`.
+- **A codomain that lacks a rule of the level is an error**, not a reason to read the box off
+  `ar_map`: `to_stream` maps with a function for `ar_map`, which would otherwise take an
+  undelayed trace for a box and give it a stream, where it has none. Lowering the level is
+  explicit, `Functor.below`.
 - **The data respects the presentation.** A homomorphism out of a presented algebra exists only
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
@@ -104,6 +112,18 @@ of the generators: the fold of the terms.
   `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
+- `requires` and `Functor.below` stay as written until the hierarchy lets them be derived. "The
+  codomain subclasses every abstract base class of the level" disagrees with `below` on 295 of
+  the 4,234 pairs of a class of functors and a category, measured on 2026-12-12, from four
+  causes: the levels whose structure concludes no rule yet, `linear` and `dataflow`
+  ([next#1144](https://github.com/rel-int/discopy-next/issues/1144)); the traced categories
+  that do not declare themselves feedback categories, e.g. a drawing, a map and a Python
+  function; `SpacialCategory`, which adds axioms and no rule, so that the rules of a category
+  cannot say whether it is one; and the functors that are partial on purpose, e.g. into
+  streams, which have feedback and no trace, a pregroup functor into a rigid category and a
+  channel functor into a compact one. The first two are fixed by rules and declarations, the
+  last is a ruling to make: such a functor either states the smaller level it requires, as
+  `requires` does today, or is checked box by box only.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and
   its last, that a functor class of two levels requires the abc of its first base, is replaced:
   it requires the rules of both.
