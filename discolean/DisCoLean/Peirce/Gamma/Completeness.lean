@@ -13,6 +13,11 @@ that holds in the Kripke models that obey the frame, `complete_frame`: each
 relation with any of the laws D, 4 and 5, e.g. KD45 for belief and KD for
 desire, since the canonical models obey the frame, `canonical_obeys`.
 
+The law of a bridge, `desire_belief_possibility`, is complete for the Kripke
+models in which it holds, `complete_of_satisfies`, for countably many boxes
+and relations, and not for those that obey its frame condition,
+`bridge_incomplete` in `Bridge.lean`.
+
 If `d` does not derive `e`, the predicate `gap d e` of the tuples that `d`
 relates to one that `e` does not is not false, `le_of_gap_le`. A theory holds
 it of a tuple of variables, `exists_world`: on the numbers, starting from
@@ -186,6 +191,28 @@ theorem complete_of_canonical [Countable S.flat.Box]
   by_contra hde
   obtain ⟨V, _, s, w, xs, ys, hx, hy, h1, h2⟩ := exists_world hde
   exact h2 (h _ (hcan V s) w xs ys hx hy h1)
+
+/-- **Completeness of a frame**, with its bridges, for the Kripke models that
+satisfy it, in which the law of each bridge holds: what holds at every world
+of every one of them is derivable from the laws of the frame, for countably
+many boxes and relations. The canonical models are such models,
+`canonical_satisfies`. -/
+theorem complete_of_satisfies [Countable S.Box] [Countable S.Rel] {n m} {d e : Diagram S n m}
+    (h : Consequence F d e) : d ≲[F] e := by
+  by_contra hde
+  obtain ⟨V, _, s, w, xs, ys, hx, hy, h1, h2⟩ := exists_world hde
+  exact h2 (h _ (canonical_satisfies s) w xs ys hx hy h1)
+
+/-- **Soundness and completeness of a frame**, with its bridges, for the
+Kripke models that satisfy it. -/
+theorem derives_iff_consequence [Countable S.Box] [Countable S.Rel] {n m}
+    (d e : Diagram S n m) : (d ≲[F] e) ↔ Consequence F d e :=
+  ⟨Derives.consequence, complete_of_satisfies⟩
+
+/-- What holds in the Kripke models that satisfy a frame holds in those that
+obey it. -/
+theorem Consequence.valid {n m} {d e : Diagram S n m} (h : Consequence F d e) : d ⊨[F] e :=
+  fun K hK => h K hK.satisfies
 
 /-- Completeness of the laws of a frame with no bridge law, for countably
 many boxes and bubbles. -/

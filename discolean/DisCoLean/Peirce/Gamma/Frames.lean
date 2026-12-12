@@ -7,6 +7,10 @@ The laws D, 4 and 5 are canonical: where a frame says that a relation is
 serial, transitive or Euclidean, the relation of its canonical models is,
 `canonical_serial`, `canonical_transitive` and `canonical_euclidean`, so the
 canonical models of a frame with no bridge law obey it, `canonical_obeys`.
+The law of a bridge is not: the canonical models satisfy it,
+`canonical_satisfies`, as they do every law the frame derives,
+`canonical_derives`, and need not obey its frame condition,
+`Bridge.lean`.
 
 Seriality builds a world, by `exists_accessible`: by the law `consistency`,
 what is false is not necessary. Transitivity and Euclideanness build none:
@@ -133,6 +137,34 @@ theorem canonical_euclidean (s : Setoid V) (r : S.Rel) (hr : F.euclidean r)
   have h4 := h1 a ha (Fin.append a x) (pos r q.neg)
     ((Theory.mem_copyAgents w.1 a x _).1 (w.1.mono h3 (pos_le_nec_pos hr q.neg)))
   exact (v.1.neg _ (nec r q)).1 (by simpa [pos] using h4) hq
+
+/-- What a frame derives holds at every world of its canonical models: the
+theory of a world is closed under the laws. -/
+theorem canonical_derives [Countable S.flat.Box] [Countable V] (s : Setoid V) {n m}
+    {d e : Diagram S n m} (h : d ≲[F] e) (w : (canonical F V s).W) (xs ys : List (Quotient s))
+    (hx : xs.length = n) (hy : ys.length = m) (hd : (canonical F V s).eval d w xs ys) :
+    (canonical F V s).eval e w xs ys := by
+  obtain ⟨x, rfl⟩ := exists_classes s xs hx
+  obtain ⟨y, rfl⟩ := exists_classes s ys hy
+  have hg : (calculus F).le d.flat.graph e.flat.graph := by
+    show Diagram.comp .white (.tensor .white (Diagram.unflat d.flat)
+        (Diagram.unflat (Beta.Diagram.ids .white m))) (Diagram.unflat (Beta.Diagram.cups .white m))
+      ≲[F] Diagram.comp .white (.tensor .white (Diagram.unflat e.flat)
+        (Diagram.unflat (Beta.Diagram.ids .white m))) (Diagram.unflat (Beta.Diagram.cups .white m))
+    rw [Diagram.unflat_flat, Diagram.unflat_flat]
+    exact .comp .white (.tensor .white h (.refl _)) (.refl _)
+  exact (truth e s w x y).2 (w.1.mono ((truth d s w x y).1 hd) hg)
+
+/-- The canonical models of a frame satisfy it: its relations are serial,
+transitive and Euclidean as the frame says, and the law of each bridge holds
+at every world, since the frame derives it. -/
+theorem canonical_satisfies [Countable S.flat.Box] [Countable V] (s : Setoid V) :
+    (canonical F V s).Satisfies F where
+  serial := canonical_serial s
+  transitive := canonical_transitive s
+  euclidean := canonical_euclidean s
+  bridge d b p hF hb hp _ _ a w xs ys hx hy :=
+    canonical_derives s (.inequation (.desire_belief_possibility d b p hF hb hp a)) w xs ys hx hy
 
 /-- The canonical models of a frame with no bridge law obey it. -/
 theorem canonical_obeys [Countable S.flat.Box] [Countable V]

@@ -100,6 +100,39 @@ structure Kripke.Obeys (K : Kripke S) (F : Frame S) : Prop where
 theorem Kripke.obeys_K (K : Kripke S) : K.Obeys Frame.K :=
   ⟨fun _ h => h.elim, fun _ h => h.elim, fun _ h => h.elim, fun _ _ _ h => h.elim⟩
 
+/-- A Kripke model satisfies a frame: its relations are serial, transitive
+and Euclidean as the frame says, and the law `desire_belief_possibility` of
+each of its bridges holds at every world, of every diagram. A model that
+obeys the frame satisfies it, `Kripke.Obeys.satisfies`, and not the other way
+round. -/
+structure Kripke.Satisfies (K : Kripke S) (F : Frame S) : Prop where
+  serial : ∀ r, F.serial r → ∀ w as, as.length = S.agents r → ∃ v, K.R r w as v
+  transitive : ∀ r, F.transitive r → ∀ w as v u, K.R r w as v → K.R r v as u → K.R r w as u
+  euclidean : ∀ r, F.euclidean r → ∀ w as v u, K.R r w as v → K.R r w as u → K.R r v as u
+  bridge : ∀ d b p, F.bridge d b p → ∀ (hb : S.agents b = S.agents d) (hp : S.agents p = 0)
+    {n m} (a : Diagram S n m) (w : K.W) (xs ys : List K.D), xs.length = S.agents d + n →
+      ys.length = m → K.eval (.necessary d a) w xs ys →
+        K.eval ((Diagram.necessary b (.possible p a)).cast (by omega) rfl :
+          Diagram S (S.agents d + n) m) w xs ys
+
+open Kripke in
+/-- A Kripke model that obeys a frame satisfies it: the law of a bridge holds
+where a world that the belief reaches shares a world with those that the
+desire reaches. -/
+theorem Kripke.Obeys.satisfies {K : Kripke S} {F : Frame S} (hK : K.Obeys F) :
+    K.Satisfies F where
+  serial := hK.serial
+  transitive := hK.transitive
+  euclidean := hK.euclidean
+  bridge d b p hF hb hp _ _ a w xs ys _ _ h := by
+    rw [Kripke.eval_cast]
+    intro v hv
+    rw [hb] at hv
+    obtain ⟨u, hu, hpu⟩ := hK.bridge d b p hF w _ v hv
+    refine (eval_possible p a v _ ys).2 ⟨u, ?_, ?_⟩
+    · simpa [hp] using hpu
+    · simpa [hp, hb] using h u hu
+
 /-! ## The laws -/
 
 open Diagram in
@@ -285,9 +318,9 @@ theorem Equation.sound {n m} {d e : Diagram S n m} (h : Equation d e) (K : Kripk
 
 open Kripke in
 /-- An inequation of gamma holds at every world of every Kripke model that
-obeys the frame. -/
+satisfies the frame. -/
 theorem Inequation.sound {F : Frame S} {n m} {d e : Diagram S n m} (h : Inequation F d e)
-    (K : Kripke S) (hK : K.Obeys F) (w : K.W) (xs ys : List K.D) (hx : xs.length = n)
+    (K : Kripke S) (hK : K.Satisfies F) (w : K.W) (xs ys : List K.D) (hx : xs.length = n)
     (hy : ys.length = m) : K.eval d w xs ys → K.eval e w xs ys := by
   cases h with
   | @distribution n m r a b =>
@@ -320,18 +353,18 @@ theorem Inequation.sound {F : Frame S} {n m} {d e : Diagram S n m} (h : Inequati
       simpa only [List.take_left' ht] using hK.euclidean r hr w _ v u hv hu, by
       simpa only [List.drop_left' ht] using hd⟩
   | @desire_belief_possibility n m d b p hF hb hp a =>
-    intro h
-    rw [Kripke.eval_cast]
-    intro v hv
-    rw [hb] at hv
-    obtain ⟨u, hu, hpu⟩ := hK.bridge d b p hF w _ v hv
-    refine (eval_possible p a v _ ys).2 ⟨u, ?_, ?_⟩
-    · simpa [hp] using hpu
-    · simpa [hp, hb] using h u hu
+    exact hK.bridge d b p hF hb hp a w xs ys hx hy
 
-/-- **Soundness**: what gamma derives in a frame holds at every world of every
-Kripke model that obeys it. -/
-theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d ⊨[F] e := by
+/-- Semantic inclusion in the Kripke models that satisfy a frame, where the
+law of each bridge holds: weaker than `Valid`, in the models that obey it. -/
+def Consequence (F : Frame S) {n m} (d e : Diagram S n m) : Prop :=
+  ∀ (K : Kripke S), K.Satisfies F → ∀ (w : K.W) (xs ys : List K.D), xs.length = n →
+    ys.length = m → K.eval d w xs ys → K.eval e w xs ys
+
+/-- What gamma derives in a frame holds at every world of every Kripke model
+that satisfies it. -/
+theorem Derives.consequence {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) :
+    Consequence F d e := by
   intro K hK
   induction h with
   | refl d => exact fun _ _ _ _ _ h => h
@@ -363,5 +396,10 @@ theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d
     exact fun w xs ys hx hy h =>
       (Kripke.eval_neg _ w xs ys).2 fun he =>
         (Kripke.eval_neg _ w xs ys).1 h (ih w xs ys hx hy he)
+
+/-- **Soundness**: what gamma derives in a frame holds at every world of every
+Kripke model that obeys it. -/
+theorem soundness {F : Frame S} {n m} {d e : Diagram S n m} (h : d ≲[F] e) : d ⊨[F] e :=
+  fun K hK => h.consequence K hK.satisfies
 
 end DisCoLean.Peirce.Gamma
