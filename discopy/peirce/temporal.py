@@ -189,6 +189,12 @@ got Least(~(~p >> ~Z)).
     ...
     discopy.utils.AxiomError: The variable Z of a loop is under an even \
 number of cuts, got Least(~Next(Z)).
+    >>> x = Ty("x")
+    >>> Least(Next(Box("Z", x, x)) >> Box("g", x, Ty()))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: The variable Z of a loop has its boundary \
+x -> Ty.id(white), got x -> x.
     """
     agents = 0
     variable: str
@@ -202,7 +208,12 @@ number of cuts, got Least(~Next(Z)).
     def __init__(self, arg: alpha.Diagram, variable: str = "Z", **params):
         self.variable = variable
         super().__init__(arg, **params)
-        for cuts, guarded in occurrences(arg, variable):
+        for cuts, guarded, box in occurrences(arg, variable):
+            if (gamma.names(box.dom), gamma.names(box.cod)) != (
+                    gamma.names(arg.dom), gamma.names(arg.cod)):
+                raise AxiomError(
+                    f"The variable {variable} of a loop has its boundary "
+                    f"{arg.dom} -> {arg.cod}, got {box.dom} -> {box.cod}.")
             if not guarded:
                 raise AxiomError(
                     f"The variable {variable} of a loop is under a Next, "
@@ -303,11 +314,12 @@ class Greatest(Loop):
 def occurrences(diagram: alpha.Diagram, variable: str, cuts: int = 0,
                 guarded: bool = False):
     """
-    The boxes named ``variable`` in a diagram, free in it, as the number of
-    cuts around each and whether a :class:`Next` is.
+    The boxes named ``variable`` in a diagram, free in it, each with the
+    number of cuts around it and whether a :class:`Next` is.
 
     >>> Z = Box("Z", Ty(), Ty())
-    >>> list(occurrences(Z & ~Next(Z), "Z"))
+    >>> found = occurrences(Z & ~Next(Z), "Z")
+    >>> [(cuts, guarded) for cuts, guarded, _ in found]
     [(0, False), (1, True)]
     >>> list(occurrences(Least(Next(Z)), "Z"))
     []
@@ -320,7 +332,7 @@ def occurrences(diagram: alpha.Diagram, variable: str, cuts: int = 0,
                 box.arg, variable, cuts + isinstance(box, alpha.Cut),
                 guarded or isinstance(box, Next))
         elif box.name == variable:
-            yield cuts, guarded
+            yield cuts, guarded, box
 
 
 def substitute(diagram: alpha.Diagram, variable: str,

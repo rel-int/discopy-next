@@ -112,9 +112,23 @@ def test_nested_loops_bind_their_own_variable():
 
 def test_loops_are_guarded_and_positive():
     p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
-    for body in (Z, p | Z, ~~Z, ~Next(Z), Next(~Z) & p):
+    for kind, body in product((Least, Greatest), (
+            Z, p | Z, ~~Z, ~Next(Z), Next(~Z) & p,
+            Next(Box("Z", x, x)) >> Box("g", x, Ty()))):
         with raises(AxiomError):
-            Least(body)
+            kind(body)
     for body in (Next(Z), ~~Next(Z), Next(~~Z), p,
                  Least(Next(Z | Y), variable="Y")):
         Greatest(body)
+
+
+def test_the_dagger_of_a_loop_is_its_converse():
+    y = Ty("y")
+    f, Z = Box("f", x, y), Box("Z", x, y)
+    rng = np.random.default_rng(0)
+    for kind in (Least, Greatest):
+        loop = kind(f | Next(Z))
+        M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+            "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+        assert (M(loop[::-1]).array.reshape(3, 3, 2)
+                == M(loop).array.reshape(3, 2, 3).transpose(0, 2, 1)).all()
