@@ -658,6 +658,7 @@ INAPPLICABLE = {
     "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
     "peirce.{gamma,temporal}.Modality":
         "a modality is one of its subclasses, its mode",
     "{tensor,peirce.beta}.Trace":
@@ -711,6 +712,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
     "peirce.temporal.Next": 'c((A := c.ar.Assertion).Box("f", A.ob("x"), '
     'A.ob("y"), data=v), data=v)',
+    "peirce.temporal.{Least,Greatest}":
+    'c((A := c.ar.Assertion).Box("f", A.ob("x"), A.ob("y"), data=v), '
+    'variable="Y", data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
