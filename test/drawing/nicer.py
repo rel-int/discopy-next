@@ -131,6 +131,9 @@ def test_stretch_and_nicer_layout():
     off_centre = Box("e", X @ X, X) @ X >> Box("t", X @ X, X @ X)\
         >> Box("r", X, Ty()) @ X
     moved = off_centre.to_drawing()
+    box = moved.box_nodes[1]
+    moved = moved.relabel_nodes(
+        positions={box: moved.positions[box].shift(x=-.25)})
     assert len(knots(moved)[0]) > len({p.x for p in moved.positions.values()})
     assert nicer_layout(moved).is_feasible(moved)
     nicer = nicer_layout(drawing)
