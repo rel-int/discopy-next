@@ -498,3 +498,62 @@ def test_loops_of_a_cospan_in_any_order():
     graph = loop(X).to_hypergraph()
     assert graph.make_left_monogamous() == graph
     assert graph.make_right_monogamous() == graph
+
+
+def test_spider_steps_are_the_laws_in_one_shape():
+    X = Ty("X")
+    steps = {
+        Fusing(Spider(2, 1, X), Spider(1, 3, X)): Diagram.fusing.instance(
+            X, 2, 3),
+        EyePopping(X): Diagram.eye_popping.instance(X),
+        LegCrossing(Spider(2, 1, X)): Diagram.leg_crossing.instance(X)}
+    for step, law in steps.items():
+        for step, law in ((step, law), (step.dagger(), law.dagger())):
+            assert step and step.terms == law.terms
+            assert step.proof.cod == law
+    for step in (Fusing(Spider(1, 2, X), Spider(2, 1, X), 1),
+                 EyePopping(X, loop=True),
+                 LegCrossing(Spider(3, 2, X), 0, out=True)):
+        assert step and step.dagger() and step.proof is None
+        assert Equation(step.dom, step.cod)
+    with raises(AxiomError):
+        LegCrossing(Box("f", X @ X, X))
+
+
+def test_spider_steps_move_continuously_inside_a_diagram():
+    X = Ty("X")
+
+    def visible(drawing):
+        nodes = {}
+        for node, point in drawing.positions.items():
+            if not node.kind.startswith("box-corner"):
+                nodes.setdefault(node.data.get("j"), []).append((node, point))
+        hidden = {j for j, box in enumerate(drawing.boxes)
+                  if isinstance(box.color, tuple) and box.color[3] < 1e-3
+                  or len({(round(p.x, 3), round(p.y, 3))
+                          for _, p in nodes.get(j, ())}) == 1}
+        return [point for j, pairs in nodes.items() if j not in hidden
+                for node, point in pairs if node.kind != "box"
+                or not drawing.boxes[j].draw_as_wires]
+
+    def distance(a, b):
+        points = [visible(d) for d in (a, b)]
+        return max(min(abs(p.x - q.x) + abs(p.y - q.y) for q in other)
+                   for one, other in (points, points[::-1]) for p in one)
+
+    for step in (Fusing(Spider(1, 3, X), Spider(3, 1, X), 1),
+                 EyePopping(X), EyePopping(X, loop=True),
+                 LegCrossing(Spider(3, 1, X), 1),
+                 LegCrossing(Spider(1, 3, X), 0, out=True)):
+        n, m = len(step.dom.dom), len(step.dom.cod)
+        above = Cap(X, X) @ X ** n >> X ** n @ Swap(X, X)
+        below = X ** (m + 1) @ Box("f", X, X) >> Cup(X, X) @ X ** m
+        for rewrite in (step, step.dagger()):
+            layer, = (X @ rewrite @ X).whisker(
+                left=above, right=below).inside
+            for t, u in ((0, 1e-6), (.25, .25 + 1e-6), (.5 - 1e-6, .5 + 1e-6),
+                         (.75, .75 + 1e-6), (1, 1 - 1e-6)):
+                a, b = layer.frame(t), layer.frame(u)
+                assert abs(a.width - b.width) < 1e-3
+                assert abs(a.height - b.height) < 1e-3
+                assert distance(a, b) < 1e-3

@@ -1803,6 +1803,8 @@ which to_drawing recomputes.
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
+            if box.placed:
+                continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
             else:

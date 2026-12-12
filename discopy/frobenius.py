@@ -116,7 +116,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
     monoidal, copydiscard, comarkov, compact, pivotal, cmap,
-    hypergraph, symmetric)
+    hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
 from discopy.cat import category, parameters
@@ -125,8 +125,10 @@ from discopy.testable import Rule
 from discopy.python import finset
 from discopy.testable import (
     Equation as AbstractEquation, Serialisable, Sortable, axiom)
+from discopy.drawing import Drawing
+from discopy.drawing.planegraph import Node, Point, between
 from discopy.utils import (
-    export,
+    export, AxiomError,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
     factory_name, from_tree)
 
@@ -874,6 +876,30 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
+    def to_drawing(self):
+        """
+        Draw the permutation of the wires it moves, between the wires it
+        fixes on either side, so that it is drawn the same whiskered or
+        not, as a frobenius layer tensors the wires beside a permutation
+        into it.
+
+        >>> X = Ty("X")
+        >>> perm = Permutation(X ** 4, [0, 2, 1, 3])
+        >>> assert perm == X @ Swap(X, X) @ X
+        >>> assert perm.to_drawing() == (X @ Swap(X, X) @ X).to_drawing()\\
+        ...     == X.to_drawing() @ Swap(X, X).to_drawing() @ X.to_drawing()
+        """
+        perm, n = list(self.perm), len(self.dom)
+        left = next((i for i, j in enumerate(perm) if i != j), n)
+        right = n - next((i for i, j in reversed(list(enumerate(perm)))
+                          if i != j), -1) - 1
+        if left == n or (left, right) == (0, 0):
+            return super().to_drawing()
+        inside = self.ar.Permutation(self.dom[left:n - right], [
+            j - left for j in perm[left:n - right]])
+        return self.dom[:left].to_drawing() @ inside.to_drawing()\
+            @ self.dom[n - right:].to_drawing()
+
 
 @Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
@@ -1214,6 +1240,577 @@ Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
     Diagram.to_hypergraph)
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
+
+
+class SpiderStep[category](rewrite.Equation):
+    """
+    A step of the rewrites of spiders, i.e. of the laws of a special
+    commutative Frobenius algebra: :class:`Fusing`, :class:`EyePopping` and
+    :class:`LegCrossing`, whose frames all move the drawing of the domain to
+    that of the codomain, see :meth:`frame`, each node to its :meth:`place`.
+
+    Each is an equation of diagrams, see :class:`~discopy.rewrite.Equation`,
+    the instance of its law in one shape, a step derived from it in the
+    others: its :attr:`proof` is the 3-cell from the step to the instance.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert isinstance(step, SpiderStep) and step
+    >>> assert isinstance(step, Diagram.Equation)
+    >>> assert SpiderStep.levels(Diagram) == (Diagram.Equation[Diagram], )
+    """
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category, of which a spider step is one. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the first argument, a spider. """
+        return (args[0] if args else next(iter(kwargs.values()))).ar
+
+    def dagger(self) -> SpiderStep:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of the law the step is, in the order the step goes,
+        ``None`` when the step has another shape.
+        """
+
+    @property
+    def proof(self) -> rewrite.Equation | None:
+        """
+        The 3-cell from the step to the instance of its law, see
+        :meth:`law`, ``None`` for the shapes not derived from it yet, see
+        `next#1136 <https://github.com/rel-int/discopy-next/issues/1136>`_.
+
+        >>> X = Ty("X")
+        >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
+        >>> print(cell.cod.captions)
+        ['fusing']
+        >>> assert cell.cod.dom == Spider(2, 3, X)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).proof is None
+        """
+        law = self.law()
+        return None if law is None else self.ar.Equation(
+            self, law, name=self.caption)
+
+    def place(self, node: Node, source: Drawing, target: Drawing
+              ) -> Point | tuple[Point, Point]:
+        """
+        Where a node of the drawing of the domain goes in that of the
+        codomain: the same node on the boundary, by default, or a pair of
+        points, the first a waypoint the node reaches half way and leaves
+        again, slowing down to it and speeding up from it.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+        """
+        del source
+        return target.positions[Node(node.kind, **node.data)]
+
+    def frame(self, t: float) -> Drawing:
+        """
+        Every node moves in a straight line at constant speed from where it
+        is drawn in the domain to its :meth:`place` in the codomain, and the
+        drawing shrinks from the height and width of the one to those of the
+        other, tall enough for every node, so that each is drawn between its
+        inputs and outputs. A codomain of wires keeps the height of the
+        domain, so that it does not vanish inside a diagram as wires one
+        high do, see :meth:`~discopy.drawing.Drawing.then`: the wires
+        shorten after the step, see :meth:`~discopy.rewrite.Rewrite.moves`.
+        A spider stays where its node is, rather than between its legs as
+        :meth:`~discopy.drawing.Drawing.add_box_corners` puts it, and the
+        spiders fade out when the codomain has none. Each box is ``placed``,
+        so that :meth:`~discopy.drawing.Drawing.then` moves none of its
+        outputs and the frame is drawn the same in any context. The dagger
+        plays it backwards.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> half = step.frame(.5)
+        >>> top, bottom = half.box_nodes
+        >>> print(half.positions[top], half.positions[bottom])
+        Point(x=1.0, y=1.0) Point(x=1.5, y=0.5)
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+        if target.is_identity:
+            target = target.stretch(source.height - target.height)
+        if t in (0, 1):
+            return (source, target)[int(t)]
+        start, end = source.framed(), target.framed()
+
+        def position(node):
+            place, p = self.place(node, start, end), start.positions[node]
+            if not isinstance(place[0], Point):
+                return between(p, place, t)
+            (via, place), u = place, min(2 * t, 2 - 2 * t)
+            return between(p if t < .5 else place, via, u * u * (3 - 2 * u))
+        positions = {node: position(node) for node in source.nodes}
+        inside = [p.y for n, p in positions.items()
+                  if n.kind not in ("dom", "cod")]
+        low = min(0, *inside)
+        height = max(start.height + t * (end.height - start.height),
+                     *inside) - low
+        positions = {n: Point(p.x, height if n.kind == "dom" else 0
+                              if n.kind == "cod" else p.y - low)
+                     for n, p in positions.items()}
+        result = source.relabel_nodes(positions=positions)
+        result.width = start.width + t * (end.width - start.width)
+        result.height = height
+        result.add_box_corners()
+        result.relabel_nodes(copy=False, positions={
+            node: positions[node] for node in result.box_nodes})
+        fade = not any(box.draw_as_spider for box in target.boxes)
+        placed = {node: Node("box", j=node.j, box=copy(node.box))
+                  for node in result.box_nodes}
+        for node in placed.values():
+            node.box.placed = True
+            if fade and node.box.draw_as_spider:
+                node.box.color = (0, 0, 0, 1 - t)
+        result = result.relabel_nodes(placed)
+        result.boxes = tuple(node.box for node in result.box_nodes)
+        return result
+
+
+class Fusing(SpiderStep):
+    """
+    Spider fusion, a step of the rewrites of the ``category``, that of
+    ``top`` when not given: a spider ``top`` above a spider ``bottom`` of
+    the same type, connected by at least one wire, fuse into one spider
+    whose legs are all their other legs. Its dagger splits a spider in two.
+
+    The wires of the domain are the legs of either spider: those of the
+    outputs of ``top`` that ``bottom`` does not take go round it, those of
+    the inputs of ``bottom`` that ``top`` does not give come from above, so
+    the fused spider has, from left to right, the inputs of ``bottom`` left
+    of ``top``, those of ``top`` and those of ``bottom`` on its right, and
+    the same for its outputs.
+
+    Parameters:
+        top : The spider above.
+        bottom : The spider below.
+        i : The output of ``top`` where the inputs of ``bottom`` start,
+            negative when ``bottom`` also takes wires on the left of ``top``.
+        is_dagger : Whether the spider splits instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+    >>> step = Fusing(split, merge, 1)
+    >>> assert type(step) is Fusing[Diagram]
+    >>> assert step.dom == split @ X >> X @ merge
+    >>> print(step.cod)
+    Spider(2, 2, X)
+    >>> assert Fusing(split, merge).cod == Spider(1, 1, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> Fusing(split, merge, 2)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spiders Spider(1, 2, X) and Spider(2, 1, X) \
+do not fuse at wire 2: they need one type, no phase and a wire between them.
+
+    The two spiders slide together along the wires between them, which
+    shrink to nothing where they meet, at the fused spider:
+
+    >>> left = Spider(1, 3, X) @ X >> X @ Spider(3, 1, X)
+    >>> _ = Fusing.at(left, 0).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/fusing.gif")
+
+    .. image:: /_static/frobenius/fusing.gif
+        :align: center
+    """
+    serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
+
+    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0,
+                 is_dagger=False):
+        self.top, self.bottom, self.i = top, bottom, i
+        n, m = len(top.cod), len(bottom.dom)
+        if not all(isinstance(s, Spider) and s.phase is None
+                   for s in (top, bottom)) or top.typ != bottom.typ\
+                or max(0, i) >= min(n, i + m):
+            raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
+        x = top.typ
+        dom = x ** max(0, -i) @ top @ x ** max(0, i + m - n)\
+            >> x ** max(0, i) @ bottom @ x ** max(0, n - i - m)
+        cod = top.ar.Spider(len(dom.dom), len(dom.cod), x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, name=f"Fusing({top}, {bottom}, {i})",
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    @property
+    def caption(self) -> str:
+        """
+        Splitting when reversed, else Fusing.
+
+        >>> X = Ty("X")
+        >>> print(Fusing(Spider(1, 1, X), Spider(1, 1, X)).dagger().caption)
+        Splitting
+        """
+        return "Splitting" if self.is_dagger else "Fusing"
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``fusing``, when ``top`` has one output and
+        ``bottom`` one input.
+        """
+        top, bottom = self.top, self.bottom
+        if (len(top.cod), len(bottom.dom), self.i) != (1, 1, 0):
+            return None
+        law = self.category.fusing.instance(
+            top.typ, len(top.dom), len(bottom.cod))
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        The fused spider for each spider and each end of a wire between
+        them, the leg of the fused spider it becomes for any other leg.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*{step.place(node, source, target)
+        ...         for node in source.box_nodes})
+        Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        fused, = target.box_nodes
+        if node.kind == "box":
+            return target.positions[fused]
+        n, m, k = len(self.top.cod), len(self.bottom.dom), len(self.bottom.cod)
+        x, o, j, w = max(0, -self.i), max(0, self.i), node.j, node.i
+        legs = target.box_dom_nodes if node.kind == "box_dom"\
+            else target.box_cod_nodes
+        if node.kind == "box_dom" and j == 0:
+            leg = x + w
+        elif node.kind == "box_dom":
+            w += self.i
+            leg = None if 0 <= w < n\
+                else x + w + len(self.top.dom) - n if w >= n else x + w
+        elif j == 1:
+            leg = o + w
+        else:
+            leg = None if self.i <= w < self.i + m\
+                else o + k + w - self.i - m if w >= self.i + m else w
+        return target.positions[fused if leg is None else legs[leg]]
+
+    @classmethod
+    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+        """
+        The fusing of the spider of layer ``k`` with that of layer
+        ``k + 1``, in a diagram where each of the two layers is one spider
+        and wires, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            k : The layer of the spider above.
+
+        Raises:
+            AxiomError : When either layer is not one spider and wires, or
+                the two spiders do not fuse.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> diagram = X @ (Spider(1, 2, X) @ X >> X @ Spider(2, 1, X)) @ X
+        >>> step = Fusing.at(diagram, 0)
+        >>> print(step)
+        X @ Fusing(Spider(1, 2, X), Spider(2, 1, X), 1) @ X
+        >>> assert step.dom == diagram
+        >>> assert step.cod == X @ Spider(2, 2, X) @ X
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
+        (top, at_top), (bottom, at_bottom) = (cls.spider_at(
+            diagram.boxes[j], diagram.offsets[j]) for j in (k, k + 1))
+        step = cls(top, bottom, at_bottom - at_top)
+        wires, start = diagram.inside[k].dom, min(at_top, at_bottom)
+        return step.whisker(
+            left=wires[:start], right=wires[start + len(step.dom.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
+
+    @staticmethod
+    def spider_at(box: monoidal.Box, offset: int
+                  ) -> tuple[monoidal.Box, int]:
+        """
+        The one spider of a box and where it is: the box itself or, for a
+        :class:`Cospan`, the spider of its one point with legs other than
+        one in and one out, see :meth:`Cospan.to_spiders`, at its wire.
+
+        Parameters:
+            box : The spider or the cospan.
+            offset : The wire of the box.
+
+        >>> X = Ty("X")
+        >>> print(*Fusing.spider_at(X @ Spider(2, 1, X), 3))
+        Spider(2, 1, X) 4
+        """
+        spiders = box.to_spiders() if isinstance(box, Cospan) else box
+        if not isinstance(spiders, Box) and len(spiders.inside) == 1\
+                and len(spiders.boxes) == 1:
+            return spiders.boxes[0], offset + spiders.offsets[0]
+        return box, offset
+
+
+class EyePopping(SpiderStep):
+    """
+    Speciality, a step of the rewrites of the ``category``,
+    :class:`Diagram` when not given: the eye, a merge after a split, pops
+    into a plain wire, and its dagger puts an eye into a wire. With
+    ``loop``, the eye is the shape a fusion of its two spiders along one
+    wire leaves, one spider with a self-loop, i.e. its trace.
+
+    Parameters:
+        x : The atomic type of the wire.
+        loop : Whether the eye is one spider with a self-loop.
+        is_dagger : Whether the eye opens instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = EyePopping(X)
+    >>> assert type(step) is EyePopping[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, X) >> Spider(2, 1, X) | Id(X)
+    >>> assert EyePopping(X, loop=True).dom == Spider(2, 2, X).trace()
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+
+    The eye shuts onto the wire between its two spiders, which fade into
+    it, or the loop shrinks into its spider:
+
+    >>> rewrite = EyePopping(X) >> EyePopping(X, loop=True).dagger()
+    >>> _ = rewrite.to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/eye-popping.gif")
+
+    .. image:: /_static/frobenius/eye-popping.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "loop", "*", "is_dagger")
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ :class:`Diagram`, since the type of a wire has no category. """
+        del args, kwargs
+        return Diagram
+
+    def __init__(self, x: Ty, loop=False, is_dagger=False):
+        assert_isatomic(x)
+        self.x, self.loop = x, loop
+        spider = self.category.Spider
+        eye = spider(2, 2, x).trace() if loop\
+            else spider(1, 2, x) >> spider(2, 1, x)
+        dom, cod = eye, self.category.id(x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
+
+    def __repr__(self):
+        return f"frobenius.EyePopping({self.x!r}"\
+            + (", loop=True" if self.loop else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """ The instance of ``eye_popping``, without a loop. """
+        if self.loop:
+            return None
+        law = self.category.eye_popping.instance(self.x)
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        The point of the wire level with the node, its height scaled to that
+        of the wire, for the spiders and the legs of the eye, and for the
+        self-loop that of its spider.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = EyePopping(X)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*(step.place(node, source, target)
+        ...         for node in source.box_nodes))
+        Point(x=0.25, y=0.75) Point(x=0.25, y=0.25)
+        """
+        if node.kind in ("dom", "cod"):
+            return super().place(node, source, target)
+        if self.loop:
+            spider, = (n for n in source.box_nodes if n.box.draw_as_spider)
+            if node != spider and (
+                    node.j != spider.j or node.kind == "box" or node.i):
+                node = spider
+        return Point(target.positions[target.dom_nodes[0]].x,
+                     source.positions[node].y * target.height / source.height)
+
+
+class LegCrossing(SpiderStep):
+    """
+    Commutativity, a step of the rewrites of the ``category``, that of
+    ``spider`` when not given: a spider absorbs a swap of its legs ``i`` and
+    ``i + 1``, above it or, with ``out``, below it, and its dagger crosses
+    two legs.
+
+    Parameters:
+        spider : The spider.
+        i : The first of the two legs.
+        out : Whether the legs are outputs, else inputs.
+        is_dagger : Whether the legs cross instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert type(step) is LegCrossing[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Swap(X, X) >> Spider(2, 1, X) | Spider(2, 1, X)
+    >>> step = LegCrossing(Spider(1, 3, X), 1, out=True)
+    >>> assert step.dom == Spider(1, 3, X) >> X @ Swap(X, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> LegCrossing(Spider(2, 1, X), 1)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spider(2, 1, X) has no legs 1 and 2 to cross, \
+or it has a phase.
+
+    The crossing slides into the spider, and its two wires become legs:
+
+    >>> rewrite = LegCrossing(Spider(3, 1, X), 1)\\
+    ...     >> LegCrossing(Spider(3, 1, X), 0).dagger()
+    >>> _ = rewrite.to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/leg-crossing.gif")
+
+    .. image:: /_static/frobenius/leg-crossing.gif
+        :align: center
+    """
+    serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
+
+    def __init__(self, spider: Spider, i: int = 0, out=False,
+                 is_dagger=False):
+        self.spider, self.i, self.out = spider, i, out
+        legs = len(spider.cod if out else spider.dom)\
+            if isinstance(spider, Spider) else 0
+        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
+            raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
+        x = spider.typ
+        swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
+        dom, cod = (spider >> swap) if out else (swap >> spider), spider
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"LegCrossing({spider}, {i}"
+            + (", out=True)" if out else ")"))
+
+    def __repr__(self):
+        return f"frobenius.LegCrossing({self.spider!r}, {self.i}"\
+            + (", out=True" if self.out else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``leg_crossing``, for the swap of the two
+        inputs of a spider with one output.
+        """
+        spider = self.spider
+        if self.out or (len(spider.dom), len(spider.cod)) != (2, 1):
+            return None
+        law = self.category.leg_crossing.instance(spider.typ)
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing
+              ) -> Point | tuple[Point, Point]:
+        """
+        The spider goes through the crossing, which it absorbs half way, and
+        so do the ends next to it of the two crossing wires, which then go
+        to the leg of the other wire, the swap going through it to the
+        height of the legs, flat. Any other end goes to the leg its wire
+        becomes, those next to the spider at its height half way so that no
+        leg bends back. The spider meets the crossing half way along its own
+        way and at the height the swap would be half way, so that the two
+        crossing wires come into it from different sides.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = LegCrossing(Spider(2, 1, X), 0)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> swap, spider = source.box_nodes
+        >>> print(*step.place(spider, source, target))
+        Point(x=1.0, y=1.125) Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        centre, = (target.positions[n] for n in target.box_nodes)
+        legs = target.box_cod_nodes if self.out else target.box_dom_nodes
+        is_spider = source.boxes[node.j].draw_as_spider
+        swap, spider = sorted(source.box_nodes, key=lambda n: (
+            n.box.draw_as_spider, n.j))
+        flat = target.positions[legs[self.i]].y
+        crossing = Point(
+            between(source.positions[spider], centre, .5).x,
+            between(source.positions[swap], Point(0, flat), .5).y)
+        if node.kind == "box":
+            return crossing, centre if is_spider else between(
+                target.positions[legs[self.i]],
+                target.positions[legs[self.i + 1]], .5)
+        near = (node.kind == "box_dom") == (is_spider != self.out)
+        if is_spider and not near:
+            far = target.box_dom_nodes if self.out else target.box_cod_nodes
+            return target.positions[far[node.i]]
+        k = node.i if is_spider else node.i + self.i - next(
+            k for k, j in enumerate(swap.box.perm) if k != j)
+        if k in (self.i, self.i + 1):
+            return crossing, target.positions[
+                legs[2 * self.i + 1 - k if near else k]]
+        leg = target.positions[legs[k]]
+        return leg if not near else (Point(between(
+            source.positions[node], leg, .5).x, crossing.y), leg)
 
 
 @Diagram.extend
