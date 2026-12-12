@@ -26,18 +26,18 @@ z
 " clip-path="url(#pa2320b392a)" style="fill: none"/>
    </g>
    <g id="dark-stroke-1">
-    <path d="M 243 19.636364 
-Q 162 19.636364 162 39.272727 
+    <path d="M 256.5 19.636364 
+Q 189 19.636364 189 39.272727 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-2">
-    <path d="M 243 19.636364 
+    <path d="M 256.5 19.636364 
 Q 324 19.636364 324 39.272727 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 162 39.272727 
-Q 162 49.090909 162 49.090909 
+    <path d="M 189 39.272727 
+Q 189 49.090909 189 49.090909 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
@@ -46,18 +46,18 @@ Q 324 392.727273 324 392.727273
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-7">
-    <path d="M 162 58.909091 
+    <path d="M 189 58.909091 
 Q 126 58.909091 126 68.727273 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-8">
-    <path d="M 162 58.909091 
+    <path d="M 189 58.909091 
 Q 252 58.909091 252 68.727273 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-9">
-    <path d="M 162 49.090909 
-Q 162 58.909091 162 58.909091 
+    <path d="M 189 49.090909 
+Q 189 58.909091 189 58.909091 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-11">
@@ -230,7 +230,7 @@ z
 "/>
     </defs>
     <g clip-path="url(#pa2320b392a)">
-     <use xlink:href="#C0_0_01ec529ced" x="162" y="58.909091" style="stroke: #000000"/>
+     <use xlink:href="#C0_0_01ec529ced" x="189" y="58.909091" style="stroke: #000000"/>
     </g>
     <g clip-path="url(#pa2320b392a)">
      <use xlink:href="#C0_0_01ec529ced" x="126" y="373.090909" style="stroke: #000000"/>
@@ -238,7 +238,7 @@ z
    </g>
    <g id="dark-fill-3">
     <!-- x: X.d -->
-    <g transform="translate(166.5 39.507528) scale(0.1 -0.1)">
+    <g transform="translate(193.5 39.507528) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-78" d="M 3513 3500 
 L 2247 1797 

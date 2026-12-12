@@ -1264,7 +1264,7 @@ class Hypergraph[category](
 
     def interchange(self, i: int, j: int) -> "Hypergraph":
         """
-        Interchange boxes at indices ``i`` and ``j``.
+        Pulling boxes at indices ``i`` and ``j``.
 
         Parameters:
             i : The index of the first box.

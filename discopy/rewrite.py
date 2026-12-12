@@ -314,29 +314,40 @@ class Layer[category](cat.Box, TestableGeneric):
             ob_map=lambda x: x, ar_map=ar_map,
             dom=diagram.ar, cod=diagram.ar)(diagram)
 
-    def frame(self, t: float, foliation: bool = False) -> Drawing:
+    def frame(self, t: float, foliation: bool = False,
+              blank: bool = False) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
-        its args drawn around their frames, e.g. a bubble.
+        its args drawn around their frames, e.g. a bubble. With ``blank``,
+        the hole of a substitution, see :attr:`Step.is_substitution`, is a
+        box with nothing drawn the size of its frame, see
+        :meth:`~discopy.drawing.Drawing.blank`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
 Diagram.foliation` of the context, as short as it can be.
+            blank : Whether to leave the holes of substitutions blank.
 
         >>> from discopy.monoidal import Box, Pulling, Ty
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> layer = Layer(Pulling(f, g).hole.bubble())
         >>> assert layer.frame(0) == layer.dom.to_drawing()
+        >>> layer = Layer(f @ X >> Step("s", f, g >> g).hole @ X)
+        >>> blank = layer.frame(1, blank=True)
+        >>> assert blank.boxes[1].blanked == (g >> g).to_drawing()
+        >>> assert blank.width == layer.frame(1).width
         """
         # pylint: disable-next=import-outside-toplevel,redefined-outer-name
         from discopy.monoidal import Functor  # monoidal imports this module
 
         def ar_map(box):
             if isinstance(box.data, Step):
-                return box.data.frame(t)
+                frame = box.data.frame(t)
+                return frame.blank()\
+                    if blank and box.data.is_substitution else frame
             if any(next(self.holes(arg), None) is not None
                    for arg in box.args):
                 return box.to_drawing([draw(arg) for arg in box.args])
@@ -346,6 +357,148 @@ Diagram.foliation` of the context, as short as it can be.
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
         return draw(self.context.foliation() if foliation else self.context)
+
+    @property
+    def is_substitution(self) -> bool:
+        """
+        Whether every step of the layer is a substitution, see
+        :attr:`Step.is_substitution`, which :meth:`to_manim` animates.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Layer(Step("s", f, g >> f).hole @ X).is_substitution
+        >>> assert not Layer(f @ X).is_substitution
+        """
+        return bool(self.steps) and all(
+            step.is_substitution for step in self.steps)
+
+    def to_manim(  # pylint: disable=too-many-locals  # the three phases
+            self, draw: Callable[[Drawing], "manim.Mobject"],
+            height: float, easing: str = "rewrite",
+            **params) -> Callable[[float], "manim.VGroup"]:
+        """
+        The animation of a layer of substitutions, see
+        :attr:`is_substitution`, as a function from time, from ``0`` to
+        ``1``, to manim mobjects, which needs manim: a dashed outline
+        appears around the domain of each step, which turns into its
+        codomain by manim's interpolation, as a ``Transform`` does, while
+        each node of the context moves in a straight line from where it is
+        around one to where it is around the other, see :meth:`frame` with
+        ``blank``, and the outline fades.
+
+        By default, the outline fades in over the first tenth of the way and
+        out over the last, while the drawing stands still, and the motion
+        between starts and stops at rest. With ``easing="steady"``, as in
+        :meth:`Rewrite.to_manim`, the drawing moves at one speed from the
+        start of the way to its end, the outline fading in over its first
+        quarter and out over its last, so that a substitution keeps the speed
+        of the moves around it.
+
+        Parameters:
+            draw : The function that draws a frame of the context on the
+                canvas, e.g. that of :meth:`Rewrite.to_manim`.
+            height : The height of the canvas, which each frame is stretched
+                to, see :meth:`Rewrite.canvas`.
+            easing : ``"steady"`` to move all the way, the outline over
+                the motion, else to stand still while the outline fades.
+            params : The params of the canvas, see :meth:`Rewrite.canvas`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g >> g)
+        >>> height, params = step.canvas(step.frames(2))
+        >>> layer, = step.inside
+        >>> move = layer.to_manim(  # doctest: +EXTRA
+        ...     lambda d: d.to_manim(**params), height, **params)
+        >>> print(*(type(move(t)[-1]).__name__ for t in (0, .5)))
+        SVGMobject DashedVMobject
+        """
+        # pylint: disable-next=import-outside-toplevel  # it needs manim
+        from manim import (
+            BLACK, DL, WHITE, DashedVMobject, Rectangle, config, smooth)
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.drawing.backend import Backend
+        ends = [self.frame(side, blank=True) for side in (0, 1)]
+
+        def colour():  # read as each frame is drawn, under its config
+            return WHITE if Backend.readable_foreground(
+                config.background_color.to_hex()) == "white" else BLACK
+
+        def hole(drawing):
+            size = (drawing.height, drawing.width)\
+                if params["left_to_right"] else (drawing.width, drawing.height)
+            unlabelled = drawing.relabel_nodes({
+                node: Node("dom", i=node.i, x=node.x.to_drawing())
+                for node in drawing.dom_nodes})
+            for node in unlabelled.dom_nodes:
+                node.x.inside[0].skip_label = True
+            return unlabelled.to_manim(**dict(
+                params, xlim=(0, size[0]), ylim=(0, size[1]), figsize=size))
+        holes = []  # drawn at the first frame, under its background
+
+        def draw_holes():
+            for j, box in enumerate(ends[0].boxes):
+                if hasattr(box, "blanked"):
+                    source, target = box.blanked, ends[1].boxes[j].blanked
+                    mobjects = hole(source), hole(target)
+                    mobjects[0].align_data(mobjects[1])
+                    holes.append((j, (source, target), mobjects, 8 * max(
+                        d.width + d.height for d in (source, target))))
+
+        def frame(t):  # pylint: disable=too-many-locals
+            if easing == "steady":
+                s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
+            else:
+                s = smooth(min(1, max(0, (t - .1) / .8)))
+                opacity = smooth(min(1, 10 * t, 10 - 10 * t))
+            drawing = ends[0].relabel_nodes(positions={
+                node: between(p, ends[1].positions[node], s)
+                for node, p in ends[0].positions.items()}).resized(*ends, s)
+            drawing = drawing.stretch(height - drawing.height)
+            result = draw(drawing)
+            (cx, cy), corner = (
+                params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
+
+            def place(x, y):
+                if params["left_to_right"]:
+                    x, y = height - y, drawing.width - x
+                return corner + (x / cx * result.width, y / cy * result.height,
+                                 0)
+
+            def around(centre, w, h):
+                low, high = (place(centre.x - w / 2, centre.y - h / 2),
+                             place(centre.x + w / 2, centre.y + h / 2))
+                return Rectangle(width=abs(high[0] - low[0]),
+                                 height=abs(high[1] - low[1])).move_to(
+                                     (low + high) / 2)
+            if not holes:
+                draw_holes()
+            for j, ends_of_hole, mobjects, dashes in holes:
+                centre = drawing.positions[drawing.box_nodes[j]]
+                fitted = [mobject.copy().stretch_to_fit_width(box.width)
+                          .stretch_to_fit_height(box.height).move_to(box)
+                          for mobject, box in zip(mobjects, (
+                              around(centre, end.width, end.height)
+                              for end in ends_of_hole))]
+                box = around(centre, *(
+                    getattr(ends_of_hole[0], a) + s * (
+                        getattr(ends_of_hole[1], a)
+                        - getattr(ends_of_hole[0], a))
+                    for a in ("width", "height")))
+                morph = fitted[0].copy()
+                for part, *parts in zip(*(
+                        m.get_family() for m in [morph] + fitted)):
+                    part.interpolate(*parts, s)
+                result.add(morph)
+                if opacity:
+                    result.add(DashedVMobject(box, num_dashes=round(
+                        dashes)).set_stroke(colour(), 2, opacity))
+            return result
+        return frame
 
     def dagger(self) -> Layer:
         """ The layer in the same context, with each step reversed. """
@@ -827,7 +980,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain.
+        the drawing of the domain and the last ends at that of the codomain,
+        unless a layer is drawn as a picture, e.g. by
+        :class:`~discopy.braided.Pull`: there is no laxator between drawings
+        of two kinds, and the picture plays alone.
 
         Parameters:
             foliation : Whether to draw the foliation of each diagram, see
@@ -854,22 +1010,24 @@ dimension: whisker the higher cell instead, e.g. with @.
                 return draw(layer.cod if t else layer.dom)
             return layer.frame(t, foliation)
         result, last = [], draw(self.dom)
+
+        def laxator(source, target):
+            if source != target and type(source) is type(target):
+                result.append(partial(source.interpolate, target))
         for layer in self.inside:
-            move = partial(frame, layer)
-            if last != (first := move(0)):
-                result.append(partial(last.interpolate, first))
+            move = partial(frame, layer) if foliation else layer.frame
+            laxator(last, move(0))
             result.append(move)
             last = move(1)
-        if last != (cod := draw(self.cod)):
-            result.append(partial(last.interpolate, cod))
+        laxator(last, draw(self.cod))
         return result
 
     def frames(self, tween: int = 1, foliation: bool = False
                ) -> list[Drawing]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
-        ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
-        domain.
+        ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
+        the drawing of the domain unless it is a picture.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -892,10 +1050,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
+        moves = self.moves(foliation)
         dom = (self.dom.foliation() if foliation else self.dom).to_drawing()
-        return [dom] + [
-            move(k / tween) for move in self.moves(foliation)
-            for k in range(1, tween + 1)]
+        return [moves[0](0) if moves else dom] + [
+            move(k / tween) for move in moves for k in range(1, tween + 1)]
 
     @property
     def captions(self) -> list[str]:
@@ -1006,13 +1164,78 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
+    def lengths(self, tween: int = 8) -> list[float]:
+        """
+        How far the drawing travels in each of the :meth:`moves`: the sum,
+        over its frames at times ``k / tween``, of the Hausdorff distance
+        between the points of one frame and of the next, those of the
+        drawing it lies over included, see
+        :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
+        depend on how the nodes are named. The points are those drawn, once
+        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
+        so that a node moving where it is not drawn, e.g. that of a cap,
+        does not count.
+
+        Parameters:
+            tween : The number of steps each move is measured in.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> X = Ty("X")
+        >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
+        >>> print([round(length, 2) for length in rewrite.lengths()])
+        [2.0]
+        >>> rewrite.lengths(0)
+        Traceback (most recent call last):
+        ...
+        ValueError: tween must be a positive integer, not 0.
+
+        The boxes swap heights, by one each, then the one that is now on top
+        moves one to the left.
+        """
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
+        import numpy as np
+
+        def points(drawing):
+            framed, under = drawing.relabel_nodes(), getattr(
+                drawing, "under", None)
+            framed.add_box_corners()
+            return [tuple(p) for p in framed.positions.values()] + (
+                [] if under is None else points(under))
+
+        def hausdorff(first, second):
+            a, b = (np.array(points(d)).reshape(-1, 2)
+                    for d in (first, second))
+            if not len(a) or not len(b):
+                return 0.
+            distances = np.linalg.norm(a[:, None] - b[None], axis=2)
+            return max(distances.min(axis=0).max(),
+                       distances.min(axis=1).max())
+        result = []
+        for move in self.moves():
+            frames = [move(k / tween) for k in range(tween + 1)]
+            result.append(float(sum(
+                hausdorff(*pair) for pair in zip(frames, frames[1:]))))
+        return result
+
     def to_manim(self, run_time: float = 1., tween: int = 8,
-                 path: str | None = None, **params) -> "manim.Scene":
+                 path: str | None = None, easing: str = "rewrite",
+                 background_color: str | None = "white",
+                 **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
-        waits a second on the codomain. Each of the :meth:`moves` plays for
-        ``run_time`` seconds, eased by manim's ``smooth``, every frame of the
+        waits a second on the codomain, in one play so that the video has
+        no seam where the wait begins. The :meth:`moves` play for
+        ``run_time`` seconds each on average, eased by manim's
+        ``smootherstep``, which starts and stops with no speed and no
+        acceleration: once over the whole rewrite by default, each move then
+        taking a share of the time in proportion to how far it travels, see
+        :meth:`lengths`, so that the drawing keeps one speed from move to
+        move, or once for each move with ``easing="move"``, each then
+        playing for ``run_time`` seconds. Every frame of the
         video drawn at its own time by DisCoPy, see
         :meth:`~discopy.utils.RichDisplay.to_manim`, on one canvas, see
         :meth:`canvas`. So the boxes and wires move continuously, at the
@@ -1026,16 +1249,38 @@ dimension: whisker the higher cell instead, e.g. with @.
         parts a mobject had when the animation began. The animation can
         also be played in a scene of one's own, with ``self.play``.
 
+        A layer of steps with no move of their own, e.g. a box replaced by
+        two, plays as a substitution, see :meth:`Layer.to_manim`: a dashed
+        outline appears around each domain, which turns into its codomain
+        while the rest of the diagram moves, then fades. By default, the
+        motion eases to rest before a substitution and from rest after it,
+        so that its outline fades in and out while the drawing stands
+        still, and each run of other moves between is eased at once, as the
+        whole rewrite is with ``easing="steady"``, where a substitution keeps
+        the speed of the moves around it and its outline fades over the
+        motion.
+
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
         manim's ``config``, e.g. of a ``with tempconfig(...)`` around the
         call; without one, ``scene.render()`` renders it in manim's
         ``media_dir``.
 
+        The scene is white by default, as are the drawings of :meth:`to_gif`,
+        whatever manim's ``config.background_color``: on a dark background
+        :meth:`~discopy.utils.RichDisplay.to_manim` turns only the wires that
+        lie on the neutral canvas white, so a stroke of a fixed colour, e.g.
+        the black rails of a ribbon, would disappear. With
+        ``background_color=None`` the scene takes manim's.
+
         Parameters:
-            run_time : The seconds of each move.
+            run_time : The seconds of each move, on average.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
+            easing : ``"rewrite"`` to ease each run of moves between
+                substitutions at once, ``"steady"`` to ease the whole rewrite
+                at once, ``"move"`` to ease each move.
+            background_color : The colour of the scene, manim's if ``None``.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1047,6 +1292,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> scene = loop.to_manim(run_time=2)  # doctest: +EXTRA
         >>> print(len(scene.animation.animations), scene.animation.run_time)
         2 4.0
+        >>> move, _ = scene.animation.animations
+        >>> print(scene.animation.rate_func(.5), move.rate_func(.25))
+        0.5 0.25
+        >>> scene = loop.to_manim(easing="move")  # doctest: +EXTRA
+        >>> move, _ = scene.animation.animations
+        >>> whole, each = scene.animation.rate_func, move.rate_func
+        >>> print(whole(.25), round(each(.25), 3))
+        0.25 0.104
+        >>> print(scene.camera.background_color.to_hex())  # doctest: +EXTRA
+        #FFFFFF
         >>> loop.to_manim(tween=0)
         Traceback (most recent call last):
         ...
@@ -1064,33 +1319,79 @@ dimension: whisker the higher cell instead, e.g. with @.
         import os
         from tempfile import TemporaryDirectory
         from manim import (
-            config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
+            config, tempconfig, ManimColor, Scene, Succession,
+            UpdateFromAlphaFunc, Wait)
+        from manim.utils.rate_functions import linear, smootherstep
+        if easing not in ("rewrite", "steady", "move"):
+            raise ValueError(messages.NOT_EASING.format(easing))
         moves = self.moves() or [lambda _: self.dom.to_drawing()]
         params.setdefault("smooth_wires", True)
         height, params = self.canvas(self.frames(tween), **params)
 
+        background = ManimColor(background_color or config.background_color)
+
+        def coloured(function, *args):
+            default, config.background_color = (
+                config.background_color, background)
+            try:
+                return function(*args)
+            finally:
+                config.background_color = default
+
         def draw(drawing):
-            return drawing.stretch(height - drawing.height).to_manim(**params)
+            return coloured(lambda: drawing.stretch(
+                height - drawing.height).to_manim(**params))
+
+        from manim import Mobject  # what a move of substitutions draws
+        substitutions = [
+            isinstance(getattr(move, "__self__", None), Layer)
+            and move.__self__.is_substitution for move in moves]
+        start, moves = moves[0](0), [
+            move.__self__.to_manim(draw, height, easing, **params)
+            if substitution else move
+            for move, substitution in zip(moves, substitutions)]
 
         def update(mobject, drawing):
-            frame = draw(drawing).match_height(mobject).move_to(mobject)
+            frame = (drawing if isinstance(drawing, Mobject) else draw(
+                drawing)).match_height(mobject).move_to(mobject)
             for part in mobject.family_members_with_points():
                 part.clear_points()
             mobject.submobjects = frame.submobjects
 
-        mobject = draw(moves[0](0))
+        mobject = draw(start)
         mobject.scale(min(config.frame_width / mobject.width,
                           config.frame_height / mobject.height))
-        succession = Succession(*(UpdateFromAlphaFunc(
-            mobject, lambda m, t, move=move: update(m, move(t)),
-            run_time=run_time) for move in moves))
+        groups = []  # the runs of moves eased at once
+        for k, substitution in enumerate(substitutions):
+            if not groups or easing == "move" or easing == "rewrite" and (
+                    substitution or substitutions[k - 1]):
+                groups.append([])
+            groups[-1].append(k)
+        times = [run_time] * len(moves)
+        lengths = self.lengths(tween) if easing != "move" else []
+        for group in groups:
+            total = sum(lengths[k] for k in group) if lengths else 0
+            for k in group if len(group) > 1 and total else ():
+                times[k] = run_time * len(group) * lengths[k] / total
+
+        def play(k, rate_func):
+            return UpdateFromAlphaFunc(
+                mobject, lambda m, t, move=moves[k]: update(m, move(t)),
+                run_time=times[k], rate_func=rate_func)
+        eased = [play(*group, smootherstep) if len(group) == 1
+                 else Succession(*(play(k, linear) for k in group),
+                                 rate_func=smootherstep) for group in groups]
+        succession = eased[0] if len(eased) == 1 and len(groups[0]) > 1\
+            else Succession(*eased, rate_func=linear)
 
         class RewriteScene(Scene):
             animation = succession
 
+            def __init__(self, **kwargs):
+                coloured(lambda: Scene.__init__(self, **kwargs))
+
             def construct(self):
-                self.play(self.animation)
-                self.wait()
+                coloured(self.play, Succession(self.animation, Wait()))
 
         if path is None:
             return RewriteScene()
@@ -1375,15 +1676,50 @@ h: X -> X @ X instead.
                 for name, value in fields.items()})
         return rebuild
 
+    @property
+    def is_substitution(self) -> bool:
+        """
+        Whether the step has no move of its own to draw: its class does not
+        define :meth:`frame` and its diagrams are not one interchanger or
+        one slide apart, see :meth:`~discopy.drawing.Drawing.interpolate`,
+        so it substitutes its domain by its codomain, see
+        :meth:`Layer.to_manim`.
+
+        >>> from discopy.monoidal import Box, Pulling, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Step("s", f, g >> f).is_substitution
+        >>> step = Pulling(f, g)
+        >>> assert not Step("s", step.dom, step.cod).is_substitution
+        """
+        if type(self).frame is not Step.frame:
+            return False
+        try:
+            self.dom.to_drawing().interpolate(self.cod.to_drawing(), 0)
+        except ValueError:
+            return True
+        return False
+
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate`, which raises unless
-        they are one interchanger or one slide apart.
+        :meth:`~discopy.drawing.Drawing.interpolate` when they are one
+        interchanger or one slide apart, else the drawing of ``dom`` for the
+        first half of the way and of ``cod`` for the second, see
+        :attr:`is_substitution`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g >> f)
+        >>> assert step.frame(.4) == f.to_drawing()
+        >>> assert step.frame(.5) == (g >> f).to_drawing()
         """
+        if self.is_substitution:
+            return (self.dom if t < .5 else self.cod).to_drawing()
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
 
     @property

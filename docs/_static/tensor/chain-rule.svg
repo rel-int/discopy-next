@@ -126,23 +126,23 @@ Q 108 576 108 576
 " clip-path="url(#p92beea22b9)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-23">
-    <path d="M 396 36 
+    <path d="M 414 36 
 Q 360 36 360 54 
 " clip-path="url(#p92beea22b9)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-24">
-    <path d="M 396 36 
+    <path d="M 414 36 
 Q 468 36 468 54 
 " clip-path="url(#p92beea22b9)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-25">
-    <path d="M 396 0 
-Q 396 18 396 18 
+    <path d="M 414 0 
+Q 414 18 414 18 
 " clip-path="url(#p92beea22b9)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-26">
-    <path d="M 396 18 
-Q 396 36 396 36 
+    <path d="M 414 18 
+Q 414 36 414 36 
 " clip-path="url(#p92beea22b9)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-27">
@@ -342,7 +342,7 @@ z
 "/>
     </defs>
     <g clip-path="url(#p92beea22b9)">
-     <use xlink:href="#C0_0_8c61628325" x="396" y="36" style="stroke: #000000"/>
+     <use xlink:href="#C0_0_8c61628325" x="414" y="36" style="stroke: #000000"/>
     </g>
     <g clip-path="url(#p92beea22b9)">
      <use xlink:href="#C0_0_8c61628325" x="414" y="540" style="stroke: #000000"/>

@@ -1140,6 +1140,41 @@ which to_drawing recomputes.
         self.height = source.height + t * (target.height - source.height)
         return self
 
+    def blank(self) -> Drawing:
+        """
+        The drawing of one box with nothing drawn, the size of this drawing
+        and with its wires ending where those of this one start, e.g. the
+        hole of a substitution, see :meth:`~discopy.rewrite.Layer.frame`: a
+        diagram drawn around it is laid out as around this drawing, which the
+        box keeps as its ``blanked``. The labels of its outputs are left out,
+        since this drawing draws them.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f = (Box("g", X, X @ X) >> Box("h", X @ X, X)).to_drawing()
+        >>> blank = f.blank()
+        >>> assert (blank.width, blank.height) == (f.width, f.height)
+        >>> assert blank.box.blanked is f
+        >>> assert not any(blank.box_nodes[0] in edge for edge in blank.edges)
+        >>> assert (X @ blank).dom_nodes[1] in (X @ blank).positions
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.monoidal import Box
+        result = Drawing.from_box(
+            Box("", self.dom, self.cod, draw_as_wires=True))
+        result.box.blanked = self
+        for wire in result.box.cod.inside:
+            wire.skip_label = True
+        ends = {node: self.positions[Node(
+            "dom" if "dom" in node.kind else "cod", i=node.i, x=node.x)]
+            for node in result.nodes if node.kind != "box"}
+        result = result.relabel_nodes(positions=ends | {
+            result.box_nodes[0]: Point(self.width / 2, self.height / 2)})
+        result.graph.remove_edges_from([
+            edge for edge in result.edges if result.box_nodes[0] in edge])
+        result.width, result.height = self.width, self.height
+        return result
+
     def centre(self, j: int) -> Point:
         """
         The centre of the rectangle of box ``j``, see :meth:`rectangle`.
@@ -1379,10 +1414,18 @@ which to_drawing recomputes.
         return Drawing(inside, dom, cod, boxes, x, y, _check=_check)
 
     def make_space(self, space, x,
-                   y_min=None, y_max=None, exclusive=False, copy=False):
+                   y_min=None, y_max=None, exclusive=False, copy=False,
+                   start=None):
         """
         Make some horizontal space after position x
         for all nodes between y_min and y_max (inclusive).
+
+        With a ``start`` left of ``x``, the nodes in between are stretched
+        rather than left behind: each moves by a share of ``space`` that
+        grows with its distance from ``start`` as a smootherstep, so that the
+        positions it makes are smooth functions of the positions it is
+        given, with every node kept on the same side of every other, see
+        :meth:`then`.
 
         Example
         -------
@@ -1397,8 +1440,16 @@ which to_drawing recomputes.
         """
         y_min = 0 if y_min is None else y_min
         y_max = self.height if y_max is None else y_max
+
+        def shift(p):
+            if p.x > x if exclusive else p.x >= x:
+                return space
+            if start is None or p.x <= start:
+                return 0
+            t = (p.x - start) / (x - start)
+            return space * t ** 3 * (10 - 15 * t + 6 * t ** 2)
         result = self.relabel_nodes(copy=copy, positions={
-            n: p.shift(x=((p.x > x if exclusive else p.x >= x) * space))
+            n: p.shift(x=shift(p))
             for n, p in self.positions.items() if y_min <= p.y <= y_max})
         result.width += space
         return result
@@ -1783,12 +1834,18 @@ which to_drawing recomputes.
         for i, (u, v) in enumerate(zip(self.cod_nodes, other.dom_nodes)):
             top = result.positions[tmp_cod[i]].x
             bot = result.positions[tmp_dom[i]].x
+            top_start, bot_start = (None, None) if not i else (
+                result.positions[tmp_cod[i - 1]].x,
+                result.positions[tmp_dom[i - 1]].x)
             if top > bot:
                 bot_width += top - bot
-                result.make_space(top - bot, (i > 0) * bot, 0, cut)
+                result.make_space(
+                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
-                result.make_space(bot - top, (i > 0) * top, cut, result.height)
+                result.make_space(
+                    bot - top, (i > 0) * top, cut, result.height,
+                    start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])

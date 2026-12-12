@@ -1591,7 +1591,7 @@ class CMap[category](
 
     def interchange(self, i: int, j: int) -> "CMap":
         """
-        Interchange boxes at indices ``i`` and ``j``.
+        Pulling boxes at indices ``i`` and ``j``.
 
         The edges permutation is relabeled so that ports follow the canonical
         order induced by the new box order. Unlike

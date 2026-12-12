@@ -190,6 +190,75 @@ def test_to_manim_moves_one_drawing_in_place():
     assert np.allclose(mobject.get_center(), centre)
 
 
+def test_to_manim_substitutes_a_step_with_no_move():
+    """ A step with no move of its own is drawn by substitution: the context
+    is laid out around a blank hole as around the step's domain and its
+    codomain, so the move starts and ends where they are drawn, and the
+    outline is around the domain turning into the codomain only meanwhile. """
+    manim = pytest.importorskip("manim")
+    from discopy.drawing import Node
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X, Y = Ty("X"), Ty("Y")
+    f, a, b = Box("f", X, X), Box("a", Ty(), X @ X), Box("b", X @ X @ X, Ty())
+    step = Step("split", f, Box("g", X, X @ Y) >> Box("h", X @ Y, X))
+    layer = Layer(a @ X >> X @ step.hole @ X >> b)
+    assert layer.is_substitution and not Layer(a @ X).is_substitution
+    for side, inside in ((0, step.dom), (1, step.cod)):
+        drawn, blank = layer.frame(side), layer.frame(side, blank=True)
+        n = len(inside.boxes) - 1
+
+        def shifted(node):
+            j = node.data.get("j")
+            return node if j is None or j < 1 else Node(
+                node.kind, **dict(node.data, j=j + n))
+        assert (blank.width, blank.height) == (drawn.width, drawn.height)
+        for node, point in blank.positions.items():
+            if node.data.get("j") != 1:
+                assert drawn.positions[shifted(node)] == point
+    rewrite = Rewrite((layer, ), layer.dom, layer.cod)
+    animation, = rewrite.to_manim().animation.animations
+    mobject = animation.mobject
+    height = mobject.height
+    animation.begin()
+    for t, outlined in ((0, False), (.5, True), (1, False)):
+        animation.interpolate(t)
+        *_, morph, outline = mobject.submobjects
+        assert isinstance(outline, manim.DashedVMobject) == outlined
+        if outlined:  # else the last part is the morph
+            assert np.allclose(outline.get_corner(manim.DL),
+                               morph.get_corner(manim.DL))
+            assert np.allclose(outline.get_corner(manim.UR),
+                               morph.get_corner(manim.UR))
+        assert np.isclose(mobject.height, height)
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+
+    def draw(drawing):
+        return drawing.stretch(stretch - drawing.height).to_manim(**params)
+
+    def b(move, t):
+        return [part.points for part in move(t)[-3 if t else -2]
+                .family_members_with_points()]
+    for easing, still in (("steady", False), ("rewrite", True)):
+        move = layer.to_manim(draw, stretch, easing, **params)
+        assert all(np.allclose(*pair) for pair in zip(
+            b(move, 0), b(move, .05))) == still
+    layer = Layer(step.hole @ X >> X @ f)
+    first = Rewrite((layer, ), layer.dom, layer.cod)
+    both = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
+    runs = both.to_manim().animation.animations
+    move = layer.to_manim(draw, stretch, **params)
+    with manim.tempconfig({"background_color": manim.WHITE}):
+        *_, morph, outline = move(.5)
+    assert outline.get_stroke_color().to_hex() == "#000000"
+    assert "#FFFFFF" not in {
+        part.get_stroke_color().to_hex()
+        for part in morph.family_members_with_points()
+        if part.get_stroke_width()}
+    assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
+    assert len(both.to_manim(easing="steady").animation.animations) == 3
+
+
 def test_to_manim_renders_its_scene_to_path(tmp_path):
     """ With a path, the scene is rendered there in the format of its
     extension, playing each move then waiting a second, at the frame rate
@@ -202,5 +271,5 @@ def test_to_manim_renders_its_scene_to_path(tmp_path):
     path = tmp_path / "rewrite" / "interchange.gif"
     with manim.tempconfig({"quality": "low_quality", "frame_rate": 10}):
         scene = rewrite.to_manim(run_time=.5, path=str(path))
-    assert scene.renderer.time == .5 + 1
+    assert scene.renderer.time == pytest.approx(.5 + 1)
     assert image.open(path).n_frames == 15
