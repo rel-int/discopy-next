@@ -58,9 +58,9 @@ from typing import Self
 
 from discopy.peirce import alpha, beta, gamma
 # pylint: disable-next=unused-import  # the region a string names
-from discopy.peirce.alpha import white  # noqa: F401
+from discopy.peirce.alpha import black, white  # noqa: F401
 from discopy.tensor import Tensor
-from discopy.testable import Equation, axiom
+from discopy.testable import Equation, axiom, factories
 from discopy.utils import category, export
 
 TIME = "T"
@@ -84,7 +84,7 @@ class Diagram(gamma.Diagram):
         nested at most twice.
 
         >>> from hypothesis import find
-        >>> bubble = find(Diagram.generator_strategy(),
+        >>> bubble = find(Assertion.generator_strategy(),
         ...               lambda f: isinstance(f.boxes[0], Next))
         >>> assert bubble.colour == bubble.boxes[0].arg.colour
         """
@@ -110,7 +110,7 @@ class Diagram(gamma.Diagram):
 
 
 @Diagram.extend
-class Box(gamma.Box, Diagram):
+class Box(gamma.Diagram.Box, Diagram):
     """
     A temporal box is a relation symbol, whose relation depends on the time
     point.
@@ -120,6 +120,54 @@ class Box(gamma.Box, Diagram):
     """
 
 
+@category
+class Assertion(gamma.Assertion, Diagram):
+    """
+    The sheet of assertion of temporal graphs, see :class:`gamma.Assertion
+    <discopy.peirce.gamma.Assertion>`.
+
+    >>> assert Next(Box("p", Ty(), Ty())).region is Assertion
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the sheet of assertion, their wires white.
+
+        >>> assert Assertion.Ty("x").inside[0].dom == white
+        """
+        colour = white
+        Nat = Diagram.ob.Nat  # pylint: disable=no-member  # @category sets it
+
+    ob = Ty
+
+
+@category
+class Denial(gamma.Denial, Diagram):
+    """
+    The region inside an odd number of cuts of temporal graphs, see
+    :class:`gamma.Denial <discopy.peirce.gamma.Denial>`.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> assert Next(p).negative() == Denial.Next(p.negative())
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the region inside an odd number of cuts, their wires
+        black.
+
+        >>> assert Denial.Ty("x").inside[0].dom == black
+        """
+        colour, region = black, alpha.BlackRegion
+
+    ob = Ty
+
+
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
+Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
+
+
+@Diagram.factory
 # pylint: disable-next=too-few-public-methods  # a bubble, as gamma's
 class Next(Diagram.Modality):
     """
@@ -135,8 +183,9 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
-Ty, Spider = Diagram.ob, Diagram.Spider
-Id = Diagram.id
+Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
+    Assertion.Ty, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Swap, Assertion.id)
 
 x = Ty("x")
 """ The sort the laws are stated on. """
@@ -246,5 +295,9 @@ class Model(beta.Model):
         """
         return Equation(model(Next(a | b)), model(Next(a) | Next(b)))
 
+
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
 
 export(__name__)

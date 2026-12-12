@@ -100,7 +100,7 @@ def test_modality():
     with raises(ValueError):
         Believe(R, method="frame")
     with raises(AxiomError):
-        Necessary(R, dom=Ty(beta.Wire("x", dom=black)))
+        Necessary(R, dom=Denial.Ty("x"))
 
 
 def test_laws_fail_off_their_frames():
@@ -176,7 +176,7 @@ def test_tell_is_its_definition_and_no_box():
             for s in range(agents)])
         assert (M(Tell(R)).array.reshape(agents, agents, -1)
                 == expected).all()
-        top = M(Tell(Diagram.blank(x, x))).array.reshape(agents, -1)
+        top = M(Tell(Assertion.blank(x, x))).array.reshape(agents, -1)
         assert (top.all(axis=1) == t).all()
         assert (M(~Tell(R)).array == ~M(Tell(R)).array).all()
 
@@ -188,7 +188,7 @@ def test_tell_twice_cancels_out():
     property matrix, whose largest models make it take minutes.
     """
     twice = Spider(1, 2, A) @ Spider(1, 2, A) @ x\
-        >> Diagram.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
+        >> Assertion.permutation([0, 2, 1, 3, 4], A @ A @ A @ A @ x)
     rng = np.random.default_rng(0)
     for worlds, agents in product((1, 2), (1, 2)):
         r = rng.random((worlds, 2, 2)) < .5

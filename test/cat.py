@@ -709,8 +709,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.{Diagram,Assertion,Denial}.Cut":
     'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
     "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.Next":
-        'c(c.ar.Box("f", x, y, data=v), data=v)',
+    "peirce.temporal.Next": 'c((A := c.ar.Assertion).Box("f", A.ob("x"), '
+    'A.ob("y"), data=v), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
