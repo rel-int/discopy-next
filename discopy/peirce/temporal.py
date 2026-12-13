@@ -269,7 +269,6 @@ x -> Ty.id(white), got x -> x.
 
     def __init__(self, arg: alpha.Diagram, variable: str = "Z", **params):
         self.variable = variable
-        params.setdefault("bubble_colour", type(self).bubble_colour)
         super().__init__(arg, **params)
         if variable == Next.mode:
             raise AxiomError(
@@ -311,7 +310,9 @@ x -> Ty.id(white), got x -> x.
         default = type(self)(
             self.arg, variable=self.variable, is_dagger=self.is_dagger)
         variable = {} if self.variable == "Z" else {"variable": self.variable}
-        return variable | {
+        colour = {key: vars(self)[key] for key in ["bubble_colour"]
+                  if key in vars(self)}
+        return variable | colour | {
             key: value for key, value in self.fields().items()
             if key != "variable" and default.fields().get(key) != value}
 

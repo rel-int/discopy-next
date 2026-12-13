@@ -250,12 +250,15 @@ def test_loops_draw_their_outline_in_their_colour():
     p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
 
     def outline(diagram):
-        return {getattr(node.x.inside[0], "bubble_colour", "black")
-                for node in diagram.to_drawing().graph.nodes
-                if getattr(node, "x", None) and node.x.inside}
-    assert outline(Next(p)) == {"black"}
-    assert outline(Least(p | Next(Z))) == {"black", "red"}
-    assert outline(Greatest(p & Next(Z))) == {"black", "blue"}
+        """ The colours of the two sides of the outermost bubble. """
+        opening = diagram.to_drawing().boxes[0]
+        return [getattr(wire, "bubble_colour", "black")
+                for wire in opening.cod.inside[::len(opening.cod) - 1]]
+    assert outline(Next(p)) == ["black", "black"]
+    assert outline(Least(p | Next(Z))) == ["red", "red"]
+    assert outline(Greatest(p & Next(Z))) == ["blue", "blue"]
     green = Least(p | Next(Z), bubble_colour="green")
-    assert outline(green) == {"black", "green"}
+    assert outline(green) == outline(green.dagger()) == ["green", "green"]
     assert "bubble_colour" not in repr(Least(p | Next(Z)))
+    assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
+        == eval(str(green)).bubble_colour == "green"
