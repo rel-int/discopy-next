@@ -16,4 +16,4 @@
 - [x] Guarded and positive checked on the line; substitute, unfold, dual and the fixed point along it
 - [x] Laws kept, diagonal identity added for least and greatest; derived operators pick no names
 - [x] Line drawn in its loop's colour, the gif redone; images to Puck
-- [ ] Tests, changelog, checks, PR
+- [WIP] @T-aa2e1bc2-2026-12-13 10:31 Tests, changelog, checks, PR
