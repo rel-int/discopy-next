@@ -389,7 +389,11 @@ cuts, got Least(lambda Z: ~Next(Z)).
 
     @property
     def agent(self) -> Ty:
-        """ A loop has no agent. """
+        """
+        A loop has no agent.
+
+        >>> assert Least(lambda Z: Next(Z)).agent == Ty()
+        """
         return self.dom[:0]
 
     def keywords(self) -> dict:
