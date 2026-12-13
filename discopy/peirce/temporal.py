@@ -140,6 +140,7 @@ from itertools import count
 from typing import Self
 
 import numpy
+from matplotlib.colors import to_hex
 
 from discopy import frobenius, symmetric
 from discopy.peirce import alpha, beta, gamma
@@ -296,8 +297,15 @@ class Occurrence(Box):
 
     @property
     def color(self) -> str:
-        """ The colour of its line. """
-        return self.dom.inside[0].bubble_colour
+        """
+        The colour its line is stroked in, as a hexcode, so that the dot is
+        not the paler shade a box of that name is filled with.
+
+        >>> occurrence, = occurrences(Least(lambda Z: Next(Z)).arg)
+        >>> occurrence[2].color
+        '#ff0000'
+        """
+        return to_hex(self.dom.inside[0].bubble_colour)
 
 
 NESTING = ContextVar("NESTING", default=0)
@@ -387,6 +395,19 @@ cuts, got Least(lambda Z: ~Next(Z)).
                 raise AxiomError(
                     "The line of a loop crosses an even number of cuts, "
                     f"got {lambda_form(self.mode, arg)}.")
+
+    def bubble_drawing(  # pylint: disable=unused-argument  # always a bubble
+            self, draw_as_frame, draw_as_square, draw_vertically):
+        """
+        A loop is drawn as a rounded bubble, like every region of
+        :mod:`~discopy.peirce`, though its body has one more wire than its
+        boundary: its line, which starts at the border.
+
+        >>> loop = Least(lambda Z: Next(Z))
+        >>> assert not loop.draw_as_square and not loop[::-1].draw_as_frame
+        """
+        vars(self).update(draw_as_frame=False, draw_as_square=False,
+                          draw_vertically=draw_vertically)
 
     @property
     def agent(self) -> Ty:

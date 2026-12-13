@@ -335,6 +335,28 @@ def add_dark_mode_style(text):
     return text[:opening] + DARK_MODE_STYLE + text[opening:]
 
 
+REGION_STYLE = (
+    '<style type="text/css">'
+    '[id^="region"] path { shape-rendering: crispEdges; }</style>')
+
+
+def add_region_style(text):
+    """
+    Insert :data:`REGION_STYLE` after the opening tag of the SVG ``text`` when
+    it has cells of a region, tagged by :meth:`Matplotlib.draw_region_cell`:
+    a browser then draws them without antialiasing, as the raster backends
+    do, so that abutting cells leave no seam at any resolution, the wires
+    drawn over their sides keeping the outline smooth.
+
+    >>> assert add_region_style("<svg>") == "<svg>"
+    >>> assert REGION_STYLE in add_region_style('<svg><g id="region-1">')
+    """
+    if 'id="region-' not in text:
+        return text
+    opening = text.index(">", text.index("<svg")) + 1
+    return text[:opening] + REGION_STYLE + text[opening:]
+
+
 def savefig(path, format=None, compare=False, tol=DEFAULT["plt_tol"]):
     """
     Save the current Matplotlib figure, as a baseline when ``compare``.
@@ -363,7 +385,7 @@ def savefig(path, format=None, compare=False, tol=DEFAULT["plt_tol"]):
             plt.savefig(target, format="svg" if is_svg else format,
                         metadata=metadata, transparent=is_svg)
         if is_svg:
-            text = add_dark_mode_style(target.getvalue())
+            text = add_region_style(add_dark_mode_style(target.getvalue()))
             with cbook.open_file_cm(
                     actual_path, "w", encoding="utf-8") as file:
                 file.write(text if cbook.file_requires_unicode(file)
@@ -3002,7 +3024,8 @@ class Matplotlib(Backend):
         Fill the cell between two Beziers with a single patch: down the
         ``left`` boundary, straight across the bottom, up the ``right``
         boundary and straight back across the top. Antialiasing is
-        disabled, which the raster backends honour, and an opaque cell is
+        disabled, which the raster backends honour and an SVG asks a browser
+        for with :data:`REGION_STYLE`, and an opaque cell is
         stroked with a hairline in its own colour, as
         :meth:`TikZ.draw_region_cell` does, so that abutting cells of the same
         colour leave no seam where the background shows through, not even in
@@ -3019,7 +3042,8 @@ class Matplotlib(Backend):
             Path(vertices, [Path.MOVETO] + codes(left) + [Path.LINETO]
                  + codes(right) + [Path.CLOSEPOLY]),
             linewidth=.25 if opaque else 0, antialiased=False,
-            facecolor=colour, edgecolor=colour if opaque else "none"))
+            facecolor=colour, edgecolor=colour if opaque else "none",
+            gid=f"region-{len(self.axis.patches)}"))
         super().draw_region_cell(left, right, facecolor)
 
     def draw_legend(self, graph, **params):
