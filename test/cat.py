@@ -53,6 +53,13 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
     X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
