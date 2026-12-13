@@ -2169,6 +2169,11 @@ which to_drawing recomputes.
         if colour != "black":
             left.inside[0].bubble_colour = right.inside[0].bubble_colour\
                 = colour
+        if wire_map is not None and tuple(map(len, wire_map)) != (
+                len(dom), len(cod)):
+            raise ValueError(
+                f"A wire map has an entry for each of the {len(dom)} wires "
+                f"coming in and the {len(cod)} coming out, got {wire_map}.")
         wires_can_go_straight = wire_map is not None or (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
         if frame_sides:

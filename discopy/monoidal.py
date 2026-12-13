@@ -3417,6 +3417,14 @@ class Box(cat.Box, Diagram):
 
         .. image:: /_static/monoidal/bubble-wire-map.svg
             :align: center
+
+        It has an entry for each wire coming in and coming out.
+
+        >>> f.bubble(dom=Y @ X, cod=X, wire_map=((0, ), (0, ))).draw()
+        Traceback (most recent call last):
+        ...
+        ValueError: A wire map has an entry for each of the 2 wires coming \
+in and the 1 coming out, got ((0,), (0,)).
         """
         return vars(self).get(
             "wire_map", BOX_DRAWING_ATTRIBUTES["wire_map"](self))
@@ -3424,6 +3432,22 @@ class Box(cat.Box, Diagram):
     @wire_map.setter
     def wire_map(self, wire_map):
         vars(self)["wire_map"] = wire_map
+
+    def dagger(self) -> Box:
+        """
+        The dagger of a box, its :attr:`wire_map` reversed when given, as the
+        wires coming out of the bubble now come in.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> g = Box("f", X, X).bubble(
+        ...     dom=Y @ X, cod=X, wire_map=((None, 0), (0, )))
+        >>> assert g[::-1].wire_map == ((0, ), (None, 0))
+        >>> assert g[::-1][::-1].wire_map == g.wire_map
+        """
+        result = super().dagger()
+        if vars(self).get("wire_map") is not None:
+            result.wire_map = self.wire_map[::-1]
+        return result
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
         """
