@@ -8,6 +8,11 @@
 
 > yes to `str` as a functor next. For JSON, he doesn't want the format to change: the current output can be a functor too. Make `to_tree` a functor into a category whose arrows are today's JSON (domain, codomain and the list of layer trees), where composition concatenates the layer lists and tensor does what DisCoPy's own tensor does on layers (whisker the first by the second's domain, then the second by the first's codomain, and concatenate). Generators go to one-layer lists. Then old dumps read as before and `loads` stays the parser. Do `str` first, then JSON, and check both against the existing doctests and dumps.
 
+> Decision from Alexis on how rewrites compile to Lean: as data, not `Eq`. Rewrites go to terms of a Type-valued family `Rewrite f g` (the steps as generators, closed under composition, whiskering and dagger), and a rewrite of rewrites goes to an equality, or the next Type-valued level, between such terms. The aim is to prove that iterated rewrites form an n-precategory, which needs the types. `Eq` stays available by truncation: a map from `Rewrite f g` to `f = g` (or `Nonempty`), used when only the proposition is needed.
+>
+> build both, and prove them equivalent. `to_lean` itself emits rewrites indexed by layer lists, as close as possible to DisCoPy's own `Diagram`, so start there as planned. Also define `Rewrite` over the `Hom`s of an abstract `cat` from `ABC.lean`, with the casts proved from the laws, and prove the two equivalent: a map each way between rewrites over layer lists and rewrites over `cat` (through the evaluation of layer lists into `cat`), inverse up to the relevant equality. That equivalence is the coherence statement.
+
+
 - [x] list what compiles to Lean today and what does not
 - [x] `lean.Expr`, the category of Lean terms, and the functor of `to_lean` defined on generators
 - [x] `to_lean(context=None)` on `cat.Ob`, `cat.Arrow`, `cat.Functor`, `testable.Axiom`; steps and rewrites through `cat.Arrow`
@@ -16,3 +21,8 @@
 - [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
 - [x] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [ ] retarget to `main` once #1015 merges
+- [ ] `DisCoLean/Rewrite.lean`: `Rewrite Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level, every level a precategory
+- [ ] `to_lean` emits a step as a generator and a rewrite as a path term
+- [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws
+- [ ] the equivalence of the two, the coherence statement
+- [ ] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
