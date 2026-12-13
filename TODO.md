@@ -8,7 +8,7 @@
 >
 > The relay: In slice 5, do the GIF of `p U q` unfolding first, plus one still drawing of a least loop and a greatest loop with their colours. As soon as they render, even before the PR is ready, upload them with thread_file_url and reply to the Puck thread with the URLs and one line on what each frame shows. Then go on with the rest of the slice as planned.
 
-- [WIP] @T-aa2e1bc2-2026-12-13 09:26 A bubble's bubble_colour colours its closed line; Least red, Greatest blue
+- [x] A bubble's bubble_colour colours its closed line; Least red, Greatest blue
 - [WIP] @T-aa2e1bc2-2026-12-13 09:26 GIF of p U q unfolding and a still of Least and Greatest, shown to toumix
 - [WIP] @T-aa2e1bc2-2026-12-13 09:26 Doctests drawing them against committed baselines, a test of the colours
 - [ ] Changelog, checks, PR
