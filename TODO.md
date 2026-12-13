@@ -7,5 +7,5 @@
 > > P2 discopy/drawing/backend.py:817: `wire_colour` bypasses backend overrides by calling `Backend.foreground` directly. Dispatch through the concrete backend, such as a classmethod calling `cls.foreground`, so custom backends retain their foreground-color behavior.
 
 - [x] fixed_point picks a name the model does not have
-- [WIP] @T-aa2e1bc2-2026-12-13 10:41 a converse bubble threads the line into the converse of its body
+- [x] a converse bubble threads the line into the converse of its body
 - [WIP] @T-aa2e1bc2-2026-12-13 10:42 wire_colour dispatches through the backend
