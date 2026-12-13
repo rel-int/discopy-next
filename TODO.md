@@ -7,4 +7,4 @@
 - [WIP] @T-aa2e1bc2-2026-12-13 12:23 Loops draw as rounded bubbles, their line starting at the border
 - [WIP] @T-aa2e1bc2-2026-12-13 12:23 Each dot in the exact colour of its line
 - [WIP] @T-aa2e1bc2-2026-12-13 12:23 No seam between the layers of a region in a browser
-- [ ] The ≤ checked upright; the xpassed cell explained; gif and still redone
+- [WIP] @T-aa2e1bc2-2026-12-13 12:23 The ≤ checked upright; the xpassed cell explained; gif and still redone
