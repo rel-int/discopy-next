@@ -36,7 +36,7 @@ from discopy.abc import CocartesianCategory, TracedCategory
 from discopy.testable import Extensional, values
 from discopy.utils import assert_isinstance
 from discopy.python import finset, function
-from discopy.python.function import Divergence, Ty, fixed_point
+from discopy.python.function import Ty
 
 
 def pack_value(value, tag: int, ty: Ty):
@@ -118,27 +118,20 @@ class Function(
     def graph(cls, term: Function) -> tuple:
         """
         The outputs of a function on the :meth:`arguments` of its domain, in
-        their order, each a value and its tag, or ``None`` when the function
-        diverges, see :class:`~discopy.python.function.Divergence`.
+        their order, each a value and its tag.
 
         >>> f = Function(lambda x: (x, 0) if x else (x, 1), bool, (bool, bool))
         >>> assert Function.graph(f) == ((False, 1), (True, 0))
         """
-        def point(args):
-            try:
-                return term.apply(*args)
-            except Divergence:
-                return None
-        return tuple(map(point, cls.arguments(term.dom)))
+        return tuple(term.apply(*args) for args in cls.arguments(term.dom))
 
     @classmethod
     def Equation(cls, *terms: Function) -> Extensional:
         """
-        The equation of functions, compared by their :meth:`graph`, where a
-        loop that does not terminate is the value ⊥.
+        The equation of functions, compared by their :meth:`graph`.
 
         >>> X = Ty(int)
-        >>> loop = Function(lambda x, tag: (x, 1), X @ X, X @ X).trace()
+        >>> loop = Function(lambda x, tag: (x, 0), X @ X, X @ X).trace()
         >>> assert Function.Equation(loop, loop >> Function.id(X))
         """
         return Extensional(*terms).modulo(cls.graph)
@@ -276,8 +269,7 @@ class Function(
         The additive trace of a function, i.e. a ``while`` loop: an output
         in one of the last ``n`` summands of the codomain goes back in as an
         input in the matching summand of the domain, until it lands in
-        another. A loop whose values cycle raises :class:`Divergence`, the
-        value ⊥ of a loop that does not terminate, see :func:`fixed_point`.
+        another. A value that keeps feeding back loops forever.
 
         Parameters:
             n : The number of types to trace over.
@@ -292,11 +284,6 @@ class Function(
         >>> f = Function(lambda x, tag: (x // 2, 1) if x % 2 == 0 else (x, 0),
         ...              X @ X, X @ X)
         >>> assert f.trace()(12) == 3
-        >>> f.trace()(0)
-        Traceback (most recent call last):
-        ...
-        discopy.python.function.Divergence: No output from 0: the loop \
-feeds 0 back forever.
         """
         if n == 0:
             return self
@@ -304,16 +291,10 @@ feeds 0 back forever.
             return self.left_trace(n)
         dom, cod = self.dom[:-n], self.cod[:-n]
 
-        def step(state):
-            obj, tag = state
-            if tag < len(cod):
-                return state
-            return self.apply(obj, tag - len(cod) + len(dom))
-
-        def inside(x, tag=0):
-            obj, tag = fixed_point(step, self.apply(x, tag))
-            if tag >= len(cod):
-                raise Divergence(messages.NO_OUTPUT.format(x, obj))
+        def inside(obj, tag=0):
+            obj, tag = self.apply(obj, tag)
+            while tag >= len(cod):
+                obj, tag = self.apply(obj, tag - len(cod) + len(dom))
             return pack_value(obj, tag, cod)
         return type(self)(inside, dom, cod)
 

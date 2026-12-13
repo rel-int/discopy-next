@@ -39,7 +39,6 @@ from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
     category)
 from discopy.python import finset, function
-from discopy.python.function import fixed_point
 
 
 class Ty(function.Ty, ResiduatedMonoid):
@@ -396,8 +395,8 @@ class Function(
         the last ``n`` types ``X`` of its domain, i.e. ``fix(f) : A -> X``
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
-        ``t``, e.g. ``0`` for ``int``, see
-        :func:`~discopy.python.function.fixed_point`.
+        ``t``, e.g. ``0`` for ``int``, which stops when two iterates are
+        equal.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -411,10 +410,8 @@ class Function(
 
         Note
         ----
-        A feedback whose iterates cycle raises
-        :class:`~discopy.python.function.Divergence`, and one whose iterates
-        neither repeat nor stop does not terminate, as the function it would
-        compute has no value.
+        A feedback with no fixed point reachable from the seed does not
+        terminate, as the function it would compute has no value.
         """
         if n < 0 or n > len(self.dom):
             raise ValueError
@@ -425,9 +422,10 @@ class Function(
             raise AxiomError(messages.NOT_TRACEABLE.format(traced, self.cod))
 
         def inside(*xs):
-            seed = tuple(t() for t in traced.inside)
-            return untuplify(fixed_point(
-                lambda ys: tuplify(self(*xs, *ys), n), seed))
+            ys = tuple(t() for t in traced.inside)
+            while (zs := tuplify(self(*xs, *ys), n)) != ys:
+                ys = zs
+            return untuplify(ys)
         return type(self)(inside, self.dom[:len(self.dom) - n], self.cod)
 
     def trace(self, n=1, left=False):

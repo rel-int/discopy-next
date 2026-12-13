@@ -10,7 +10,6 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
-from discopy.python.function import Divergence
 from discopy.utils import AxiomError
 
 
@@ -84,8 +83,6 @@ def test_fixed_point():
     assert pair.fix(2).dom == Ty(int) and pair.fix(2)(3) == (3, 3)
     with raises(AxiomError):
         Function(lambda x, y: x, (int, int), str).fix()
-    with raises(Divergence):
-        Function(lambda x: (x + 1) % 3, int, int).fix()()
 
 
 def test_trace():
