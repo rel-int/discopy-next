@@ -11,4 +11,4 @@
 - [x] A bubble's bubble_colour colours its closed line; Least red, Greatest blue
 - [x] GIF of p U q unfolding and a still of Least and Greatest, shown to toumix
 - [x] Doctests drawing them against committed baselines, a test of the colours
-- [ ] Changelog, checks, PR
+- [WIP] @T-aa2e1bc2-2026-12-13 09:40 Changelog, checks, PR
