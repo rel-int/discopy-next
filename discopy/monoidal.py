@@ -3426,7 +3426,12 @@ class Box(cat.Box, Diagram):
         vars(self)["wire_map"] = wire_map
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
-        """ The :attr:`wire_map` of the box unless given, none by default. """
+        """
+        The :attr:`wire_map` of the box unless given, none by default.
+
+        >>> f = Box("f", Ty("X"), Ty("X"))
+        >>> assert f.bubble().default_wire_map() is None
+        """
 
     def aligned_wire_map(
             self, at_end: bool = True) -> tuple[tuple[int | None, ...], ...]:
