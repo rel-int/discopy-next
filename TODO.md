@@ -14,6 +14,6 @@
 
 - [x] Line, Occurrence and Variable; loops built from a function of their variable, the line threaded by bind
 - [x] Guarded and positive checked on the line; substitute, unfold, dual and the fixed point along it
-- [WIP] @T-aa2e1bc2-2026-12-13 10:12 Laws kept, diagonal identity added for least and greatest; derived operators pick no names
+- [x] Laws kept, diagonal identity added for least and greatest; derived operators pick no names
 - [WIP] @T-aa2e1bc2-2026-12-13 10:12 Line drawn in its loop's colour, the gif redone; images to Puck
 - [ ] Tests, changelog, checks, PR
