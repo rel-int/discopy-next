@@ -3445,8 +3445,9 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> assert g[::-1][::-1].wire_map == g.wire_map
         """
         result = super().dagger()
-        if vars(self).get("wire_map") is not None:
-            result.wire_map = self.wire_map[::-1]
+        wire_map = vars(self).get("wire_map")
+        if wire_map is not None:
+            result.wire_map = wire_map[::-1]
         return result
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
