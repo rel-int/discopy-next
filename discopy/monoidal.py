@@ -888,6 +888,8 @@ instead.
             for flag in ("frame_boundary", "always_draw_label"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
+            if hasattr(old, "bubble_colour"):
+                new.bubble_colour = old.bubble_colour
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
@@ -3670,6 +3672,8 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
             kwargs["draw_as_square"] = self.draw_as_square
+            kwargs["colour"] = vars(self).get(
+                "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,

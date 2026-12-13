@@ -244,3 +244,21 @@ def test_branching_breaks_the_laws_of_a_function():
     assert M(Until(p, q) | Forever(p)).array.tolist() == [False, True, True]
     with raises(ValueError, match="a next to each point"):
         Branching(ob={"T": 2}, ar={"Next": [[0, 1], [0, 0]]})
+
+
+def test_loops_draw_their_outline_in_their_colour():
+    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+
+    def outline(diagram):
+        """ The colours of the two sides of the outermost bubble. """
+        opening = diagram.to_drawing().boxes[0]
+        return [getattr(wire, "bubble_colour", "black")
+                for wire in opening.cod.inside[::len(opening.cod) - 1]]
+    assert outline(Next(p)) == ["black", "black"]
+    assert outline(Least(p | Next(Z))) == ["red", "red"]
+    assert outline(Greatest(p & Next(Z))) == ["blue", "blue"]
+    green = Least(p | Next(Z), bubble_colour="green")
+    assert outline(green) == outline(green.dagger()) == ["green", "green"]
+    assert "bubble_colour" not in repr(Least(p | Next(Z)))
+    assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
+        == eval(str(green)).bubble_colour == "green"

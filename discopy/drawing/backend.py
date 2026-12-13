@@ -1226,7 +1226,9 @@ class Backend(ABC):
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
-            color = self.foreground("black", typ)
+            color = self.foreground(getattr(
+                typ.inside[0], "bubble_colour", "black") if getattr(
+                    typ, "inside", ()) else "black", typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
                     and source_position.x == target_position.x\
                     and color != self.foreground("black", target.x):

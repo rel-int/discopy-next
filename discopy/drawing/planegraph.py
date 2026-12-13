@@ -2048,7 +2048,8 @@ which to_drawing recomputes.
         return result
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
-               draw_as_square=False, frame_sides=False) -> Drawing:
+               draw_as_square=False, frame_sides=False,
+               colour="black") -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2065,6 +2066,7 @@ which to_drawing recomputes.
                 the regions they separate show the edge in their place. A
                 bubble drawn as a square has no such colours, so it keeps its
                 sides.
+            colour : The colour of the closed line, black by default.
 
         >>> from discopy.symmetric import *
         >>> A, B, C, D = map(Ty, "ABCD")
@@ -2082,6 +2084,9 @@ which to_drawing recomputes.
         left = Ty(Wire(name or "", dom.dom, arg_dom.dom))
         right = Ty(Wire("", arg_dom.cod, dom.cod))
         left.inside[0].always_draw_label = True
+        if colour != "black":
+            left.inside[0].bubble_colour = right.inside[0].bubble_colour\
+                = colour
         wires_can_go_straight = (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
         if frame_sides:

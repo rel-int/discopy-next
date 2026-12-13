@@ -40,6 +40,26 @@ and one colour of loop is enough with cuts, ``Greatest(d)`` meaning
 >>> print(Forever(p).dual())
 ~(Least(~(p >> Next(~Z))))
 
+A loop is drawn as a bubble whose closed line has its colour, red for
+:class:`Least` and blue for :class:`Greatest`, its ``bubble_colour``:
+
+>>> from discopy.monoidal import Equation
+>>> body = q | (p & Next(Z))
+>>> Equation(Least(body), Greatest(body), symbol="≤").draw(
+...     figsize=(7, 6), doctest="docs/_static/peirce/temporal/loops.svg")
+
+.. image:: /_static/peirce/temporal/loops.svg
+    :align: center
+
+Unfolding ``p U q`` puts the loop one :class:`Next` deeper each time:
+
+>>> frames = [Until(p, q).unfold(times) for times in range(3)]
+>>> _ = frames[0].to_gif(*frames[1:], timestep=1500, figsize=(5, 9),
+...     doctest="docs/_static/peirce/temporal/until-unfolding.gif")
+
+.. image:: /_static/peirce/temporal/until-unfolding.gif
+    :align: center
+
 Summary
 -------
 
@@ -290,7 +310,9 @@ x -> Ty.id(white), got x -> x.
         default = type(self)(
             self.arg, variable=self.variable, is_dagger=self.is_dagger)
         variable = {} if self.variable == "Z" else {"variable": self.variable}
-        return variable | {
+        colour = {key: vars(self)[key] for key in ["bubble_colour"]
+                  if key in vars(self)}
+        return variable | colour | {
             key: value for key, value in self.fields().items()
             if key != "variable" and default.fields().get(key) != value}
 
@@ -300,16 +322,23 @@ x -> Ty.id(white), got x -> x.
         dagger = "[::-1]" if self.is_dagger else ""
         return f"{self.mode}({self.arg}{keywords}){dagger}"
 
-    def unfold(self) -> Diagram:
+    def unfold(self, times: int = 1) -> Diagram:
         """
         The body of the loop with each box of its variable replaced by the
-        loop, ``d[μZ. d / Z]``, which has the same meaning in every model.
+        loop, ``d[μZ. d / Z]``, which has the same meaning in every model,
+        and that unfolded again ``times - 1`` times, the loop itself when
+        ``times`` is zero.
 
         >>> p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
         >>> print(Greatest(p & Next(Z)).unfold())
         p >> Next(Greatest(p >> Next(Z)))
+        >>> print(Greatest(p & Next(Z)).unfold(2))
+        p >> Next(p >> Next(Greatest(p >> Next(Z))))
         """
-        return substitute(self.arg, self.variable, self)
+        result = self
+        for _ in range(times):
+            result = substitute(self.arg, self.variable, result)
+        return result
 
     def dual(self) -> Diagram:
         """
@@ -355,7 +384,7 @@ class Least(Loop):
     >>> M(Least(q | (p & Next(Z)))).array.astype(int).tolist()
     [0, 0]
     """
-    mode = "Least"
+    mode, bubble_colour = "Least", "red"
 
 
 class Greatest(Loop):
@@ -370,7 +399,7 @@ class Greatest(Loop):
     >>> M(Greatest(q | (p & Next(Z)))).array.astype(int).tolist()
     [1, 1]
     """
-    mode = "Greatest"
+    mode, bubble_colour = "Greatest", "blue"
 
 
 def occurrences(diagram: alpha.Diagram, variable: str, cuts: int = 0,
