@@ -15,5 +15,5 @@
 - [WIP] @T-aa2e1bc2-2026-12-13 10:12 Line, Occurrence and Variable; loops built from a function of their variable, the line threaded by bind
 - [WIP] @T-aa2e1bc2-2026-12-13 10:12 Guarded and positive checked on the line; substitute, unfold, dual and the fixed point along it
 - [WIP] @T-aa2e1bc2-2026-12-13 10:12 Laws kept, diagonal identity added for least and greatest; derived operators pick no names
-- [ ] Line drawn in its loop's colour, the gif redone; images to Puck
+- [WIP] @T-aa2e1bc2-2026-12-13 10:12 Line drawn in its loop's colour, the gif redone; images to Puck
 - [ ] Tests, changelog, checks, PR
