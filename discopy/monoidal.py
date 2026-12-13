@@ -885,7 +885,7 @@ instead.
             .named(getattr(x, "variable", None))
             for x in self.inside))
         for new, old in zip(result.inside, self.inside):
-            for flag in ("frame_boundary", "always_draw_label"):
+            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
             if hasattr(old, "bubble_colour"):
@@ -3468,9 +3468,8 @@ class Box(cat.Box, Diagram):
             if attr in vars(self) and given:
                 setattr(box, attr, getattr(self, attr))
         if self.args and box.args:
-            Box.bubble_drawing(
-                box, self.draw_as_frame, self.draw_as_square,
-                self.draw_vertically)
+            box.bubble_drawing(
+                self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return box
 
     def drawing_attributes(self) -> dict:
