@@ -804,6 +804,20 @@ class Backend(ABC):
                          adaptive=adaptive, **self.stroke_params(color))
 
     @staticmethod
+    def wire_colour(typ) -> str:
+        """
+        The colour a wire of a type is stroked in: its ``bubble_colour``, the
+        colour of the closed line of a bubble, or black, readable over the
+        region it is in, see :meth:`foreground`.
+
+        >>> from discopy.monoidal import Ty
+        >>> assert Backend.wire_colour(Ty("x")) == "black"
+        """
+        wires = getattr(typ, "inside", ())
+        return Backend.foreground(getattr(
+            wires[0], "bubble_colour", "black") if wires else "black", typ)
+
+    @staticmethod
     def stroke_params(color) -> dict:
         """
         The keyword a wire in ``color`` passes to :meth:`draw_bezier` and
@@ -1226,12 +1240,10 @@ class Backend(ABC):
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
-            color = self.foreground(getattr(
-                typ.inside[0], "bubble_colour", "black") if getattr(
-                    typ, "inside", ()) else "black", typ)
+            color = self.wire_colour(typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
                     and source_position.x == target_position.x\
-                    and color != self.foreground("black", target.x):
+                    and color != self.wire_colour(target.x):
                 # A wire into a bubble changes colour where its region does.
                 middle = Point(source_position.x, (
                     source_position.y + target_position.y) / 2)
@@ -1241,7 +1253,7 @@ class Backend(ABC):
                 self.draw_wire(middle, target_position,
                                adaptive=self.on_neutral_canvas(target.x),
                                **self.stroke_params(
-                                   self.foreground("black", target.x)))
+                                   self.wire_colour(target.x)))
                 continue
             if params.get("smooth_wires") and not (
                     bend_out or bend_in or is_frame_boundary):

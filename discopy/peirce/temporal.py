@@ -1,3 +1,4 @@
+# pylint: disable=too-many-lines  # the brief #1135, its laws as methods
 """
 Temporal graphs: the gamma graphs of :mod:`~discopy.peirce.gamma` read over
 time rather than over worlds, with the bubble :class:`Next`, a cut that
@@ -14,44 +15,50 @@ successor, see :func:`lasso`. As the successor is a function, ``Next`` is
 both ``Necessary`` and ``Possible`` over it: it commutes with the cut and
 distributes over ``&`` and ``|``, each a law of :class:`Model`.
 
-The loops :class:`Least` and :class:`Greatest` bind a variable, a name for
-boxes inside them, and are its least (μ) and greatest (ν) fixed points, read
-by iteration on a lasso. Strong and weak until are the two loops of one
-body, which differ when ``p`` holds forever and ``q`` never does:
+The loops :class:`Least` and :class:`Greatest` are coloured traces: a
+:class:`Line` starts at their border and ends wherever the loop stands for
+itself inside, a variable with no name, and they are the least (μ) and
+greatest (ν) fixed points of their body, read by iteration on a lasso. A
+loop is built from a function of its variable. Strong and weak until are the
+two loops of one body, which differ when ``p`` holds forever and ``q`` never
+does:
 
->>> p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+>>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
 >>> M = Model(ob={"T": 3}, ar={
 ...     "p": [1, 1, 1], "q": [0, 0, 0], "Next": lasso(1, 2)})
 >>> for loop in (Least, Greatest):
-...     print(M(loop(q | (p & Next(Z)))).array.astype(int).tolist())
+...     until = loop(lambda Z: q | (p & Next(Z)))
+...     print(M(until).array.astype(int).tolist())
 [0, 0, 0]
 [1, 1, 1]
 
-Their laws, unfolding, rolling and μ ≤ ν, are those of the trace a loop
-draws, stated on :class:`Model`.
+Their laws, unfolding, rolling, the diagonal identity and μ ≤ ν, are those
+of the iteration operators of Bloom and Ésik, stated on :class:`Model`.
 
 :func:`Forever`, :func:`Eventually`, :func:`Until` and :func:`WeakUntil`
-are loops, not cuts of their own: ``Until(p, q)`` is ``Least(q | (p &
-Next(Z)))``, its two arguments two regions of one loop. Each agrees with
+are loops, not cuts of their own: ``Until(p, q)`` is ``Least(lambda Z: q |
+(p & Next(Z)))``, its two arguments two regions of one loop. Each agrees with
 its beta formula over the order of the time points, see :func:`standard`,
 and one colour of loop is enough with cuts, ``Greatest(d)`` meaning
 ``~Least(~d[~Z / Z])``, see :meth:`Loop.dual`:
 
 >>> print(Forever(p).dual())
-~(Least(~(p >> Next(~Z))))
+~(Least(lambda Z: ~(p >> Next(~Z))))
 
-A loop is drawn as a bubble whose closed line has its colour, red for
-:class:`Least` and blue for :class:`Greatest`, its ``bubble_colour``:
+A loop is drawn in its colour, red for :class:`Least` and blue for
+:class:`Greatest`, its border and its line, which ends at a dot:
 
 >>> from discopy.monoidal import Equation
->>> body = q | (p & Next(Z))
->>> Equation(Least(body), Greatest(body), symbol="≤").draw(
+>>> least, greatest = (loop(lambda Z: q | (p & Next(Z)))
+...                    for loop in (Least, Greatest))
+>>> Equation(least, greatest, symbol="≤").draw(
 ...     figsize=(7, 6), doctest="docs/_static/peirce/temporal/loops.svg")
 
 .. image:: /_static/peirce/temporal/loops.svg
     :align: center
 
-Unfolding ``p U q`` puts the loop one :class:`Next` deeper each time:
+Unfolding ``p U q`` puts the loop, with its line, one :class:`Next`
+deeper each time:
 
 >>> frames = [Until(p, q).unfold(times) for times in range(3)]
 >>> _ = frames[0].to_gif(*frames[1:], timestep=1500, figsize=(5, 9),
@@ -71,6 +78,9 @@ Summary
     Diagram
     Box
     Next
+    Line
+    Variable
+    Occurrence
     Loop
     Least
     Greatest
@@ -87,7 +97,15 @@ Summary
     lasso
     occurrences
     substitute
-    loop_variable
+    bind
+    bound
+    follow
+    free
+    drop
+    boundary_of
+    advance
+    box_names
+    lambda_form
     Forever
     Eventually
     Until
@@ -117,10 +135,12 @@ and every other one after it:
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Self
 
 import numpy
 
+from discopy import frobenius, symmetric
 from discopy.peirce import alpha, beta, gamma
 # pylint: disable-next=unused-import  # the region a string names
 from discopy.peirce.alpha import white  # noqa: F401
@@ -220,124 +240,194 @@ class Possible(gamma.Possible, Necessary):
     """
 
 
+class Line(beta.Wire):
+    """
+    The wire of the variable of a loop, which lives only inside it: it starts
+    at the border of the loop and ends at each :class:`Occurrence` of the
+    variable, branching as a line of identity does, and the border closes it
+    as a trace closes its feedback. It is named after its loop, whose colour
+    it is drawn in.
+
+    >>> assert Line("Least").bubble_colour == "red"
+    """
+    skip_label = True
+
+    @property
+    def bubble_colour(self) -> str:
+        """ The colour of its loop, see :class:`Least` and :class:`Greatest`.
+        """
+        return {loop.mode: loop.bubble_colour for loop in (Least, Greatest)}\
+            .get(self.name, "black")
+
+
+class Variable(Box):
+    """
+    The variable of a loop while its body is built, the argument of the
+    function a :class:`Loop` is given: a box of the boundary of the body, at
+    the ``nesting`` of its loop, which the loop replaces by an
+    :class:`Occurrence` at the end of its :class:`Line`, so that the loop
+    keeps no name.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> body = Least(lambda Z: p | Next(Z)).arg
+    >>> assert not any(isinstance(box, Variable) for box in body.boxes)
+    """
+    serialised_attrs = classproperty(
+        lambda cls: cls.ar.Box.serialised_attrs + ("nesting", ))
+
+    def __init__(self, name: str, dom, cod, nesting: int = 0, **params):
+        self.nesting = nesting
+        super().__init__(name, dom, cod, **params)
+
+
+class Occurrence(Box):
+    """
+    An occurrence of the variable of a loop, the end of its :class:`Line`:
+    from the line and the boundary of the body of the loop to its codomain,
+    the loop itself, drawn as a dot in the colour of the line.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> occurrence, = occurrences(Least(lambda Z: p | Next(Z)).arg)
+    >>> print(occurrence[2].dom)
+    Least
+    """
+    draw_as_spider, drawing_name = True, ""
+
+    @property
+    def color(self) -> str:
+        """ The colour of its line. """
+        return self.dom.inside[0].bubble_colour
+
+
+NESTING = ContextVar("NESTING", default=0)
+""" The number of loops whose body is being built, the ``nesting`` of the
+:class:`Variable` of the next. """
+
+
 class Loop(Diagram.Modality):
     """
-    A loop is a bubble that binds a :attr:`variable`, the name of the boxes
-    inside it that stand for the loop itself: ``Least(d)`` is the least
-    fixed point ``μZ. d`` and ``Greatest(d)`` the greatest ``νZ. d``, where
-    ``d`` is a diagram with boxes named ``Z`` of its own boundary.
+    A loop is a bubble around a body with a :class:`Line` of its own, which
+    starts at its border and ends at each :class:`Occurrence` of the loop
+    itself inside: ``Least(lambda Z: d)`` is the least fixed point ``μZ. d``
+    and ``Greatest(lambda Z: d)`` the greatest ``νZ. d``. The function is
+    called once, on a :class:`Variable` of the boundary ``dom`` to ``cod``,
+    the unit by default, and the loop keeps the diagram it returns with a
+    line from its border to each place the variable was, so that it binds
+    no name and captures no box. The bubble is a coloured trace, an
+    iteration operator in the sense of Bloom and Ésik.
 
-    The variable is guarded, under a :class:`Next`, and positive, under an
-    even number of cuts, so that ``d`` is monotone in ``Z`` and the fixed
-    points exist; a loop inside of the same variable binds its own. A model
-    reads a loop by fixed-point iteration, from the empty relation for
+    The line passes through a :class:`Next` on its way to each occurrence,
+    it is guarded, and crosses an even number of cuts, it is positive, so
+    that the body is monotone in the loop and the fixed points exist. A
+    model reads a loop by fixed-point iteration, from the empty relation for
     :class:`Least` and from the full one for :class:`Greatest`, see
     :meth:`Model.fixed_point`.
 
     Parameters:
-        arg : The diagram inside the bubble, its body.
-        variable : The name of the boxes the loop binds, ``"Z"`` by default.
+        arg : A function from the variable to the body, or the body with its
+            line as its first wire.
+        dom : The domain of the variable, of the body and of the loop.
+        cod : The codomain, ``dom`` by default.
 
-    >>> p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
-    >>> print(Least(q | (p & Next(Z))))
-    Least(~(~q >> ~(p >> Next(Z))))
-    >>> Least(p | Z)
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> print(Least(lambda Z: q | (p & Next(Z))))
+    Least(lambda Z: ~(~q >> ~(p >> Next(Z))))
+    >>> Least(lambda Z: p | Z)
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: The variable Z of a loop is under a Next, \
-got Least(~(~p >> ~Z)).
-    >>> Least(~Next(Z))
+    discopy.utils.AxiomError: The line of a loop passes through a Next, \
+got Least(lambda Z: ~(~p >> ~Z)).
+    >>> Least(lambda Z: ~Next(Z))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: The variable Z of a loop is under an even \
-number of cuts, got Least(~Next(Z)).
-    >>> x = Ty("x")
-    >>> Least(Next(Box("Z", x, x)) >> Box("g", x, Ty()))
-    Traceback (most recent call last):
-    ...
-    discopy.utils.AxiomError: The variable Z of a loop has its boundary \
-x -> Ty.id(white), got x -> x.
+    discopy.utils.AxiomError: The line of a loop crosses an even number of \
+cuts, got Least(lambda Z: ~Next(Z)).
     """
     agents = 0
-    variable: str
-    """ The name of the boxes the loop binds. """
+    serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
+        attr for attr in cls.ar.Box.serialised_attrs
+        if attr not in ("name", "*", "args", "method")))
 
-    serialised_attrs = classproperty(lambda cls: (
-        "arg", "variable") + tuple(
-            attr for attr in cls.ar.Box.serialised_attrs
-            if attr not in ("name", "*", "args", "method")))
-
-    def __init__(self, arg: alpha.Diagram, variable: str = "Z", **params):
-        self.variable = variable
-        super().__init__(arg, **params)
-        if variable == Next.mode:
+    def __init__(self, arg, dom=None, cod=None, **params):
+        if not isinstance(arg, alpha.Diagram):
+            dom = Ty() if dom is None else dom
+            cod, nesting = dom if cod is None else cod, NESTING.get() + 1
+            token = NESTING.set(nesting)
+            try:
+                body = arg(Variable("Z", dom, cod, nesting=nesting))
+            finally:
+                NESTING.reset(token)
+            arg, dom, cod = bind(body, nesting, self.mode), None, None
+        line = arg.dom.inside[0] if arg.dom.inside else None
+        if not isinstance(line, Line) or line.name != self.mode:
             raise AxiomError(
-                f"The variable of a loop is not {Next.mode}, the successor.")
-        for cuts, guarded, box in occurrences(arg, variable):
-            if (gamma.names(box.dom), gamma.names(box.cod)) != (
-                    gamma.names(arg.dom), gamma.names(arg.cod)):
+                f"The body of a loop starts with its line, got {arg.dom}.")
+        boundary = (arg.dom[1:], arg.cod)[::-1 if params.get(
+            "is_dagger") else 1]
+        dom, cod = boundary[0] if dom is None else dom, \
+            boundary[1] if cod is None else cod
+        for key in ("method", "name", "agent"):
+            params.pop(key, None)
+        params.setdefault("drawing_name", self.mode)
+        # pylint: disable-next=non-parent-init-called  # no agent to check
+        gamma.Box.__init__(self, self.mode, dom, cod, args=(arg, ), **params)
+        dom, cod = boundary_of(arg)
+        for cuts, guarded, box in occurrences(arg):
+            if (gamma.names(box.dom[1:]), gamma.names(box.cod)) != (
+                    gamma.names(dom), gamma.names(cod)):
                 raise AxiomError(
-                    f"The variable {variable} of a loop has its boundary "
-                    f"{arg.dom} -> {arg.cod}, got {box.dom} -> {box.cod}.")
+                    f"An occurrence of a loop has its boundary {dom} -> "
+                    f"{cod}, got {box.dom[1:]} -> {box.cod}.")
             if not guarded:
                 raise AxiomError(
-                    f"The variable {variable} of a loop is under a Next, "
-                    f"got {self.mode}({arg}).")
+                    "The line of a loop passes through a Next, got "
+                    f"{lambda_form(self.mode, arg)}.")
             if cuts % 2:
                 raise AxiomError(
-                    f"The variable {variable} of a loop is under an even "
-                    f"number of cuts, got {self.mode}({arg}).")
+                    "The line of a loop crosses an even number of cuts, "
+                    f"got {lambda_form(self.mode, arg)}.")
 
-    def setoid(self):
-        """
-        That of a modality, with the :attr:`variable`: two loops that bind
-        different names are different loops.
-
-        >>> Z = Box("Z", Ty(), Ty())
-        >>> assert Least(Next(Z)) != Least(Next(Z), variable="Y")
-        """
-        return super().setoid() + (self.variable, )
+    @property
+    def agent(self) -> Ty:
+        """ A loop has no agent. """
+        return self.dom[:0]
 
     def keywords(self) -> dict:
         """
         The fields of the loop that differ from those of the loop around its
-        arg by default, its variable when that is not ``"Z"``.
+        body by default, and its colour when it is given one.
 
-        >>> Z, Y = Box("Z", Ty(), Ty()), Box("Y", Ty(), Ty())
-        >>> assert Least(Next(Y), variable="Y").keywords() == {"variable": "Y"}
-        >>> assert Least(Next(Z)).keywords() == {}
+        >>> Z = Least(lambda Z: Next(Z))
+        >>> assert Least(Z.arg, data=42).keywords() == {"data": 42}
         """
-        default = type(self)(
-            self.arg, variable=self.variable, is_dagger=self.is_dagger)
-        variable = {} if self.variable == "Z" else {"variable": self.variable}
+        default = type(self)(self.arg, is_dagger=self.is_dagger)
         colour = {key: vars(self)[key] for key in ["bubble_colour"]
                   if key in vars(self)}
-        return variable | colour | {
+        return colour | {
             key: value for key, value in self.fields().items()
-            if key != "variable" and default.fields().get(key) != value}
+            if default.fields().get(key) != value}
 
     def __str__(self):
         keywords = "".join(
             f", {key}={value!r}" for key, value in self.keywords().items())
         dagger = "[::-1]" if self.is_dagger else ""
-        return f"{self.mode}({self.arg}{keywords}){dagger}"
+        return lambda_form(self.mode, self.arg, keywords) + dagger
 
     def unfold(self, times: int = 1) -> Diagram:
         """
-        The body of the loop with each box of its variable replaced by the
-        loop, ``d[μZ. d / Z]``, which has the same meaning in every model,
-        and that unfolded again ``times - 1`` times, the loop itself when
-        ``times`` is zero.
+        The body of the loop with the loop at the end of its line, ``d[μZ. d
+        / Z]``, which has the same meaning in every model, and that unfolded
+        again ``times - 1`` times, the loop itself when ``times`` is zero.
 
-        >>> p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
-        >>> print(Greatest(p & Next(Z)).unfold())
-        p >> Next(Greatest(p >> Next(Z)))
-        >>> print(Greatest(p & Next(Z)).unfold(2))
-        p >> Next(p >> Next(Greatest(p >> Next(Z))))
+        >>> p = Box("p", Ty(), Ty())
+        >>> print(Greatest(lambda Z: p & Next(Z)).unfold())
+        p >> Next(Greatest(lambda Z: p >> Next(Z)))
+        >>> print(Greatest(lambda Z: p & Next(Z)).unfold(2))
+        p >> Next(p >> Next(Greatest(lambda Z: p >> Next(Z))))
         """
         result = self
         for _ in range(times):
-            result = substitute(self.arg, self.variable, result)
+            result = substitute(self.arg, result)
         return result
 
     def dual(self) -> Diagram:
@@ -347,15 +437,14 @@ x -> Ty.id(white), got x -> x.
         colour of loop and cuts for the other, as a universal is a cut
         around an existential and a cut, see :meth:`Model.greatest_duality`.
 
-        >>> p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
-        >>> print(Greatest(p & Next(Z)).dual())
-        ~(Least(~(p >> Next(~Z))))
+        >>> p = Box("p", Ty(), Ty())
+        >>> print(Greatest(lambda Z: p & Next(Z)).dual())
+        ~(Least(lambda Z: ~(p >> Next(~Z))))
         """
         other = Least if isinstance(self, Greatest) else Greatest
-        cut = ~Box(self.variable, self.arg.dom, self.arg.cod)
-        body = substitute(self.arg, self.variable, cut)
         return ~other(
-            ~body, variable=self.variable, is_dagger=self.is_dagger)
+            lambda Z: ~substitute(self.arg, ~Z), *boundary_of(self.arg),
+            is_dagger=self.is_dagger)
 
     # pylint: disable-next=unused-argument  # the model reads the body
     def translate(self, world: beta.Ty, **params) -> beta.Diagram:
@@ -365,8 +454,8 @@ x -> Ty.id(white), got x -> x.
         carries the loop as its ``data`` for :meth:`Model.fixed_point` to
         read.
 
-        >>> Z = Box("Z", Ty(), Ty())
-        >>> assert Least(Next(Z)).to_beta().boxes[0].data == Least(Next(Z))
+        >>> loop = Least(lambda Z: Next(Z))
+        >>> assert loop.to_beta().boxes[0].data == loop
         """
         return beta.Box(self.mode, world @ gamma.cast(self.dom),
                         gamma.cast(self.cod), data=self)
@@ -375,13 +464,13 @@ x -> Ty.id(white), got x -> x.
 class Least(Loop):
     """
     The least fixed point ``μZ. d``, a loop that holds only where unfolding
-    it finitely many times shows it does: ``Least(q | (p & Next(Z)))`` is
-    ``p`` until ``q``, which needs ``q`` to come.
+    it finitely many times shows it does: ``Least(lambda Z: q | (p &
+    Next(Z)))`` is ``p`` until ``q``, which needs ``q`` to come.
 
-    >>> p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> M = Model(ob={"T": 2}, ar={
     ...     "p": [1, 1], "q": [0, 0], "Next": lasso(0, 2)})
-    >>> M(Least(q | (p & Next(Z)))).array.astype(int).tolist()
+    >>> M(Least(lambda Z: q | (p & Next(Z)))).array.astype(int).tolist()
     [0, 0]
     """
     mode, bubble_colour = "Least", "red"
@@ -390,84 +479,257 @@ class Least(Loop):
 class Greatest(Loop):
     """
     The greatest fixed point ``νZ. d``, a loop that holds wherever no finite
-    unfolding shows it fails: ``Greatest(q | (p & Next(Z)))`` is ``p`` weak
-    until ``q``, which also holds when ``p`` holds forever.
+    unfolding shows it fails: ``Greatest(lambda Z: q | (p & Next(Z)))`` is
+    ``p`` weak until ``q``, which also holds when ``p`` holds forever.
 
-    >>> p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> M = Model(ob={"T": 2}, ar={
     ...     "p": [1, 1], "q": [0, 0], "Next": lasso(0, 2)})
-    >>> M(Greatest(q | (p & Next(Z)))).array.astype(int).tolist()
+    >>> M(Greatest(lambda Z: q | (p & Next(Z)))).array.astype(int).tolist()
     [1, 1]
     """
     mode, bubble_colour = "Greatest", "blue"
 
 
-def occurrences(diagram: alpha.Diagram, variable: str, cuts: int = 0,
-                guarded: bool = False):
+def lambda_form(mode: str, arg: alpha.Diagram, keywords: str = "") -> str:
     """
-    The boxes named ``variable`` in a diagram, free in it, each with the
-    number of cuts around it and whether a :class:`Next` is.
+    The string of a loop of some mode around a body with its line, as the
+    function of a variable it is built from: ``Z``, or ``Z1``, ``Z2``... when
+    a box of the body has that name.
 
-    >>> Z = Box("Z", Ty(), Ty())
-    >>> found = occurrences(Z & ~Next(Z), "Z")
-    >>> [(cuts, guarded) for cuts, guarded, _ in found]
-    [(0, False), (1, True)]
-    >>> list(occurrences(Least(Next(Z)), "Z"))
-    []
+    >>> print(lambda_form("Least", Least(lambda Z: Next(Z)).arg))
+    Least(lambda Z: Next(Z))
+    """
+    names = set(box_names(arg))
+    name = next(name for name in (
+        "Z", *(f"Z{i}" for i in range(1, len(names) + 1)))
+        if name not in names)
+    dom, cod = boundary_of(arg)
+    body = substitute(arg, Variable(name, dom, cod))
+    boundary = f", {dom}, {cod}" if dom.inside or cod.inside else ""
+    return f"{mode}(lambda {name}: {body}{boundary}{keywords})"
+
+
+def boundary_of(arg: alpha.Diagram) -> tuple[Ty, Ty]:
+    """
+    The boundary of the variable of a loop around a body with its line: that
+    of the body without the lines, its own and those of the loops around it
+    that pass through.
+
+    >>> loop = Least(lambda Z: Next(Z))
+    >>> assert boundary_of(loop.arg) == (Ty(), Ty())
+    """
+    lines = {i for i, wire in enumerate(arg.dom.inside)
+             if isinstance(wire, Line)}
+    return drop(arg.dom, lines), arg.cod
+
+
+def box_names(diagram: alpha.Diagram):
+    """
+    The names of the boxes of a diagram, inside its bubbles too.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> assert list(box_names(~p)) == ["p"]
     """
     for box in diagram.boxes:
-        if isinstance(box, Loop) and box.variable == variable:
-            continue
-        if isinstance(box, (alpha.Cut, gamma.Modality)):
-            yield from occurrences(
-                box.arg, variable, cuts + isinstance(box, alpha.Cut),
-                guarded or isinstance(box, Next))
-        elif box.name == variable:
-            yield cuts, guarded, box
+        if box.args:
+            yield from (name for arg in box.args for name in box_names(arg))
+        else:
+            yield box.name
 
 
-def substitute(diagram: alpha.Diagram, variable: str,
-               value: Diagram) -> Diagram:
+def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     """
-    The diagram with each box named ``variable`` free in it replaced by
+    Where the wires ``inside`` the domain of a box go: to every output of a
+    spider, to where a permutation sends them, and into the body of a
+    bubble at the positions it returns with the shift from the domain of the
+    bubble to that of its body, ``None`` when the box ends them, as an
+    :class:`Occurrence` does its line.
+
+    >>> x = Ty("x")
+    >>> follow(Diagram.swap(x, x).boxes[0], {0})
+    ({1}, None)
+    """
+    if isinstance(box, frobenius.Spider):
+        return set(range(len(box.cod))), None
+    if isinstance(box, symmetric.Permutation):
+        return {list(box.perm).index(i) for i in inside}, None
+    if isinstance(box, Occurrence) and inside == {0}:
+        return set(), None
+    if isinstance(box, (alpha.Cut, gamma.Modality)) and not box.is_dagger\
+            and min(inside) + len(box.arg.dom) - len(box.dom) >= 0:
+        return set(), len(box.arg.dom) - len(box.dom)
+    raise AxiomError(
+        f"The line of a loop ends in an occurrence of it, got {box}.")
+
+
+def occurrences(diagram: alpha.Diagram, line: frozenset = frozenset({0}),
+                cuts: int = 0, guarded: bool = False):
+    """
+    The occurrences at the end of the line at the positions ``line`` of
+    the domain of a diagram, the first wire by default, each with the number
+    of cuts the line crosses to reach it and whether it passes through a
+    :class:`Next`.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> body = Least(lambda Z: Next(Z) & ~~Next(Z)).arg
+    >>> [(cuts, guarded) for cuts, guarded, _ in occurrences(body)]
+    [(0, True), (2, True)]
+    """
+    tracked = set(line)
+    for box, offset in zip(diagram.boxes, diagram.offsets):
+        inside = {i - offset for i in tracked
+                  if offset <= i < offset + len(box.dom)}
+        out = set()
+        if inside:
+            out, shift = follow(box, inside)
+            if isinstance(box, Occurrence):
+                yield cuts, guarded, box
+            elif shift is not None:
+                yield from occurrences(
+                    box.arg, frozenset(i + shift for i in inside),
+                    cuts + isinstance(box, alpha.Cut),
+                    guarded or isinstance(box, Next))
+        tracked = advance(tracked, box, offset, out)
+
+
+def advance(tracked: set[int], box: alpha.Diagram, offset: int,
+            out: set[int]) -> set[int]:
+    """
+    The positions of the wires ``tracked`` after a box at some offset, the
+    outputs ``out`` of the box among them, see :func:`follow`.
+
+    >>> x = Ty("x")
+    >>> assert advance({0, 2}, Diagram.spiders(1, 2, x).boxes[0], 0, {0, 1})\\
+    ...     == {0, 1, 3}
+    """
+    return {i for i in tracked if i < offset} | {
+        i + len(box.cod) - len(box.dom) for i in tracked
+        if i >= offset + len(box.dom)} | {offset + j for j in out}
+
+
+def drop(typ: Ty, positions) -> Ty:
+    """
+    The type without the wires at some positions, in its region.
+
+    >>> x, y = Ty("x"), Ty("y")
+    >>> assert drop(x @ y, {0}) == y and drop(x, {0}) == Ty()
+    """
+    result = typ[:0]
+    for i in range(len(typ)):
+        result = result if i in positions else result @ typ[i:i + 1]
+    return result
+
+
+# pylint: disable-next=too-many-locals  # one walk of the layers
+def substitute(diagram: alpha.Diagram, value: alpha.Diagram,
+               line: frozenset = frozenset({0})) -> Diagram:
+    """
+    The diagram without the line at the positions ``line`` of its domain,
+    the first wire by default, each occurrence at its end replaced by
     ``value``, or by its :meth:`~discopy.peirce.alpha.Diagram.negative` in
     the other region.
 
-    >>> p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
-    >>> print(substitute(p | Next(Z), "Z", q))
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> print(substitute(Least(lambda Z: p | Next(Z)).arg, q))
     ~(~p >> ~Next(q))
     """
-    def replace(box):
-        if isinstance(box, Loop) and box.variable == variable:
-            return box
-        if isinstance(box, (alpha.Cut, gamma.Modality)):
-            return box.rebuild(arg=substitute(box.arg, variable, value))
-        if box.name == variable:
-            return value if box.colour == value.colour else value.negative()
-        return box
-    result, typ = diagram.id(diagram.dom), diagram.dom
+    tracked, typ = set(line), drop(diagram.dom, line)
+    result = diagram.id(typ)
     for box, offset in zip(diagram.boxes, diagram.offsets):
+        inside = {i - offset for i in tracked
+                  if offset <= i < offset + len(box.dom)}
+        new, out = box, set()
+        if inside:
+            out, shift = follow(box, inside)
+            dom = drop(box.dom, inside)
+            if isinstance(box, Occurrence):
+                new = value if box.colour == value.colour\
+                    else value.negative()
+            elif shift is not None:
+                new = box.rebuild(arg=substitute(
+                    box.arg, value, frozenset(i + shift for i in inside)),
+                    dom=dom, cod=box.cod)
+            elif isinstance(box, symmetric.Permutation):
+                kept = [i for i in range(len(box.dom)) if i not in inside]
+                perm = [kept.index(j) for j in box.perm if j in kept]
+                new = diagram.permutation(perm, dom)
+            else:
+                new = diagram.id(dom)
+        start = offset - len({i for i in tracked if i < offset})
+        left, right = typ[:start], typ[start + len(new.dom):]
+        result, typ = result >> left @ new @ right, left @ new.cod @ right
+        tracked = advance(tracked, box, offset, out)
+    return result
+
+
+def free(diagram: alpha.Diagram, nesting: int) -> bool:
+    """
+    Whether a diagram has a :class:`Variable` at some nesting, inside its
+    bubbles too.
+
+    >>> Z = Variable("Z", Ty(), Ty(), nesting=1)
+    >>> assert free(~Next(Z), 1) and not free(~Next(Z), 2)
+    """
+    return any(
+        isinstance(box, Variable) and box.nesting == nesting
+        or any(free(arg, nesting) for arg in box.args)
+        for box in diagram.boxes)
+
+
+def bind(diagram: alpha.Diagram, nesting: int, mode: str) -> Diagram:
+    """
+    The diagram with a :class:`Line` named ``mode`` as its first wire, which
+    ends at each :class:`Variable` of some nesting, now an
+    :class:`Occurrence`, branching as a line of identity: copied before each
+    box that needs it but the last, and moved past the wires on its left.
+
+    >>> Z = Variable("Z", Ty(), Ty(), nesting=1)
+    >>> print(bind(Next(Z) & Next(Z), 1, "Least"))
+    Spider(1, 2, Least) >> Least @ Next(Least) >> Next(Least)
+    """
+    line = Ty(Line(mode, dom=diagram.colour))
+    uses = [i for i, box in enumerate(diagram.boxes) if free(box, nesting)]
+    if not uses:
+        return diagram.spiders(1, 0, line) @ diagram
+    result, typ = diagram.id(line @ diagram.dom), diagram.dom
+    for i, (box, offset) in enumerate(zip(diagram.boxes, diagram.offsets)):
         left, right = typ[:offset], typ[offset + len(box.dom):]
-        result = result >> left @ replace(box) @ right
+        keep = line if i < uses[-1] else line[:0]
+        if i in uses:
+            if i < uses[-1]:
+                result = result >> diagram.spiders(1, 2, line) @ typ
+            result = result\
+                >> keep @ diagram.swap(line, left) @ box.dom @ right\
+                >> keep @ left @ bound(box, nesting, line) @ right
+        else:
+            result = result >> keep @ left @ box @ right
         typ = left @ box.cod @ right
     return result
 
 
-def loop_variable(diagram: Diagram, *others: Diagram) -> Box:
+def bound(box: alpha.Diagram, nesting: int, line: Ty) -> Diagram:
     """
-    The variable of the loops of :func:`Forever`, :func:`Eventually`,
-    :func:`Until` and :func:`WeakUntil` around some diagrams, a box of the
-    boundary of the first: ``Z``, or ``Z1``, ``Z2``... when that name is
-    free in one of them, so that the loop captures none of their boxes.
+    A box that needs the line of :func:`bind`, from the line and its
+    domain: the :class:`Occurrence` of a :class:`Variable`, or a bubble with
+    the line threaded through its border into its body, after the line of a
+    loop.
 
-    >>> x = Ty("x")
-    >>> assert loop_variable(Box("p", x, x)) == Box("Z", x, x)
-    >>> assert loop_variable(Box("Z", x, x)) == Box("Z1", x, x)
+    >>> Z = Variable("Z", Ty(), Ty(), nesting=1)
+    >>> print(bound(Next(Z), 1, Ty(Line("Least"))))
+    Next(Least)
     """
-    names = ("Z", *(f"Z{i}" for i in range(1, len(others) + 2)))
-    name = next(name for name in names if not any(
-        any(True for _ in occurrences(d, name)) for d in (diagram, *others)))
-    return Box(name, diagram.dom, diagram.cod)
+    if isinstance(box, Variable):
+        return Occurrence(line.inside[0].name, line @ box.dom, box.cod)
+    shift = len(box.arg.dom) - len(box.dom)
+    if box.is_dagger or shift not in (0, isinstance(box, Loop)):
+        raise ValueError(
+            f"A loop threads its line into a bubble with no agent, got {box}.")
+    arg = bind(box.arg, nesting, line.inside[0].name)
+    if isinstance(box, Loop):
+        own, rest = box.arg.dom[:1], box.arg.dom[1:]
+        arg = box.arg.swap(own, arg.dom[:1]) @ rest >> arg
+    return box.rebuild(arg=arg, dom=line @ box.dom, cod=box.cod)
 
 
 def Forever(  # pylint: disable=invalid-name
@@ -482,8 +744,7 @@ def Forever(  # pylint: disable=invalid-name
     >>> M(Forever(p)).array.astype(int).tolist()
     [0, 1, 1]
     """
-    bound = loop_variable(diagram)
-    return Greatest(diagram & step(bound), variable=bound.name)
+    return Greatest(lambda Z: diagram & step(Z), diagram.dom, diagram.cod)
 
 
 def Eventually(  # pylint: disable=invalid-name
@@ -498,8 +759,7 @@ def Eventually(  # pylint: disable=invalid-name
     >>> M(Eventually(p)).array.astype(int).tolist()
     [1, 0, 0]
     """
-    bound = loop_variable(diagram)
-    return Least(diagram | step(bound), variable=bound.name)
+    return Least(lambda Z: diagram | step(Z), diagram.dom, diagram.cod)
 
 
 def Until(diagram: Diagram, other: Diagram,  # noqa: N802
@@ -511,11 +771,10 @@ def Until(diagram: Diagram, other: Diagram,  # noqa: N802
 
     >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> print(Until(p, q))
-    Least(~(~q >> ~(p >> Next(Z))))
+    Least(lambda Z: ~(~q >> ~(p >> Next(Z))))
     """
-    bound = loop_variable(diagram, other)
-    return Least(
-        other | (diagram & step(bound)), variable=bound.name)
+    return Least(lambda Z: other | (diagram & step(Z)),
+                 diagram.dom, diagram.cod)
 
 
 def WeakUntil(diagram: Diagram, other: Diagram,  # noqa: N802
@@ -530,9 +789,8 @@ def WeakUntil(diagram: Diagram, other: Diagram,  # noqa: N802
     >>> [M(f(p, q)).array.tolist() for f in (Until, WeakUntil)]
     [False, True]
     """
-    bound = loop_variable(diagram, other)
-    return Greatest(
-        other | (diagram & step(bound)), variable=bound.name)
+    return Greatest(lambda Z: other | (diagram & step(Z)),
+                    diagram.dom, diagram.cod)
 
 
 def SomeNext(diagram: Diagram) -> Diagram:  # pylint: disable=invalid-name
@@ -590,8 +848,8 @@ Id = Diagram.id
 x = Ty("x")
 """ The sort the laws are stated on. """
 
-a, b, z = (Box(name, x, x) for name in "abZ")
-""" The boxes the laws are stated on, ``z`` the variable of their loops. """
+a, b = (Box(name, x, x) for name in "ab")
+""" The boxes the laws are stated on. """
 
 
 def lasso(prefix: int, cycle: int) -> list[list[bool]]:
@@ -651,9 +909,9 @@ class Model(beta.Model):
         :meth:`beta.Model.array <discopy.peirce.beta.Model.array>`, or the
         :meth:`fixed_point` of the loop it translates.
 
-        >>> Z = Box("Z", Ty(), Ty())
         >>> M = Model(ob={"T": 1}, ar={"Next": lasso(0, 1)})
-        >>> M.array(Greatest(Next(Z)).to_beta().boxes[0]).tolist()
+        >>> loop = Greatest(lambda Z: Next(Z))
+        >>> M.array(loop.to_beta().boxes[0]).tolist()
         [True]
         """
         if isinstance(box.data, Loop):
@@ -664,24 +922,27 @@ class Model(beta.Model):
         """
         The relation of a loop at each time point, by iteration: from the
         empty relation for :class:`Least` and the full one for
-        :class:`Greatest`, the body is read with its variable the relation
-        so far until the relation stays the same. As the body is monotone
-        in its variable, see :class:`Loop`, the iteration is monotone on a
+        :class:`Greatest`, the body is read with the relation so far at the
+        end of its line until the relation stays the same. As the body is
+        monotone in its line, see :class:`Loop`, the iteration is monotone on a
         finite lattice and stops at the fixed point it starts from.
 
-        >>> p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
+        >>> p = Box("p", Ty(), Ty())
         >>> M = Model(ob={"T": 3}, ar={"p": [1, 1, 0], "Next": lasso(1, 2)})
-        >>> M.fixed_point(Least(p | Next(Z))).astype(int).tolist()
+        >>> M.fixed_point(Least(lambda Z: p | Next(Z))).astype(int).tolist()
         [1, 1, 1]
-        >>> M.fixed_point(Greatest(p & Next(Z))).astype(int).tolist()
+        >>> M.fixed_point(Greatest(lambda Z: p & Next(Z))).astype(int)\\
+        ...     .tolist()
         [0, 0, 0]
         """
-        body = loop.arg if loop.colour == white else loop.arg.negative()
+        value = Box(f"{loop.mode} {len(self.ar)}", *boundary_of(loop.arg))
+        body = substitute(loop.arg, value)
+        body = body if loop.colour == white else body.negative()
         shape = [self.dim(TIME)] + [self.dim(name) for name in gamma.names(
             loop.dom) + gamma.names(loop.cod)]
         relation = numpy.full(shape, isinstance(loop, Greatest))
         while True:
-            model = type(self)(self.ob, self.ar | {loop.variable: relation})
+            model = type(self)(self.ob, self.ar | {value.name: relation})
             update = model(body).array.reshape(shape)
             if (update == relation).all():
                 return relation
@@ -785,7 +1046,7 @@ class Model(beta.Model):
         A least loop is its unfolding, ``μZ. d == d[μZ. d / Z]``, here ``b``
         until ``a``.
         """
-        loop = Least(a | (b & Next(z)))
+        loop = Least(lambda z: a | (b & Next(z)), x, x)
         return Equation(model(loop), model(loop.unfold()))
 
     @axiom
@@ -794,7 +1055,7 @@ class Model(beta.Model):
         A greatest loop is its unfolding, ``νZ. d == d[νZ. d / Z]``, here
         ``b`` weak until ``a``.
         """
-        loop = Greatest(a | (b & Next(z)))
+        loop = Greatest(lambda z: a | (b & Next(z)), x, x)
         return Equation(model(loop), model(loop.unfold()))
 
     @axiom
@@ -805,8 +1066,8 @@ class Model(beta.Model):
         trace that slides a box from one end of its loop to the other.
         """
         return Equation(
-            model(Least(a | (b & Next(z)))),
-            model(a | Least(b & Next(a | z))))
+            model(Least(lambda z: a | (b & Next(z)), x, x)),
+            model(a | Least(lambda z: b & Next(a | z), x, x)))
 
     @axiom
     def greatest_rolling(cls, model: Self) -> Equation[Tensor]:
@@ -815,8 +1076,31 @@ class Model(beta.Model):
         ψ(φ(Z)))``, with the ``φ`` and ``ψ`` of :meth:`least_rolling`.
         """
         return Equation(
-            model(Greatest(a | (b & Next(z)))),
-            model(a | Greatest(b & Next(a | z))))
+            model(Greatest(lambda z: a | (b & Next(z)), x, x)),
+            model(a | Greatest(lambda z: b & Next(a | z), x, x)))
+
+    @axiom
+    def least_diagonal(cls, model: Self) -> Equation[Tensor]:
+        """
+        Two nested loops over one line are one loop, the diagonal identity
+        of Bloom and Ésik, ``μX. μY. φ(X, Y) == μX. φ(X, X)``, here with
+        ``φ(X, Y) = a | (b & Next(X)) | Next(Y)``.
+        """
+        return Equation(
+            model(Least(lambda X: Least(
+                lambda Y: a | (b & Next(X)) | Next(Y), x, x), x, x)),
+            model(Least(lambda X: a | (b & Next(X)) | Next(X), x, x)))
+
+    @axiom
+    def greatest_diagonal(cls, model: Self) -> Equation[Tensor]:
+        """
+        The diagonal identity of :meth:`least_diagonal` for greatest loops,
+        ``νX. νY. φ(X, Y) == νX. φ(X, X)``.
+        """
+        return Equation(
+            model(Greatest(lambda X: Greatest(
+                lambda Y: a | (b & Next(X)) | Next(Y), x, x), x, x)),
+            model(Greatest(lambda X: a | (b & Next(X)) | Next(X), x, x)))
 
     @axiom
     def least_below_greatest(cls, model: Self) -> Inequation[Tensor]:
@@ -825,8 +1109,8 @@ class Model(beta.Model):
         until below weak until.
         """
         return Inequation(
-            model(Least(a | (b & Next(z)))),
-            model(Greatest(a | (b & Next(z)))))
+            model(Least(lambda z: a | (b & Next(z)), x, x)),
+            model(Greatest(lambda z: a | (b & Next(z)), x, x)))
 
     # Derived operators against their beta formulas.
     @axiom
@@ -885,13 +1169,13 @@ class Model(beta.Model):
     @axiom
     def greatest_duality(cls, model: Self) -> Equation[Tensor]:
         """ ``νZ. φ(Z) == ~μZ. ~φ(~Z)``, see :meth:`Loop.dual`. """
-        loop = Greatest(a | (b & Next(z)))
+        loop = Greatest(lambda z: a | (b & Next(z)), x, x)
         return Equation(model(loop), model(loop.dual()))
 
     @axiom
     def least_duality(cls, model: Self) -> Equation[Tensor]:
         """ ``μZ. φ(Z) == ~νZ. ~φ(~Z)``, see :meth:`Loop.dual`. """
-        loop = Least(a | (b & Next(z)))
+        loop = Least(lambda z: a | (b & Next(z)), x, x)
         return Equation(model(loop), model(loop.dual()))
 
     @axiom
