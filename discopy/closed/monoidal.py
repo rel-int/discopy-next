@@ -619,6 +619,20 @@ class Curry(Diagram.Box):
     def __str__(self):
         return self.name
 
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The wires a curry keeps go straight through, the curried ones end at
+        the bubble, as does the exponential unless it comes out of one wire.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().wire_map == ((0, ), (0, ))
+        >>> assert f.curry(left=False).wire_map == ((1, ), (0, ))
+        >>> assert Box("g", X, Y @ Z).curry().wire_map == ((), (None, ))
+        """
+        dom, cod = self.aligned_wire_map(at_end=not self.left)
+        return dom, cod if len(self.arg.cod) == 1 else (None, )
+
     def dagger(self):
         """
         A curry has no dagger, which would uncurry an exponential in the

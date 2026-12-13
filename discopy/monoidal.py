@@ -3377,7 +3377,8 @@ class Box(cat.Box, Diagram):
         """
         self.draw_vertically = draw_vertically
         if len(self.args) == 1:
-            can_draw_as_bubble = (len(self.dom), len(self.cod)) == (
+            can_draw_as_bubble = self.wire_map is not None or (
+                len(self.dom), len(self.cod)) == (
                 len(self.arg.dom), len(self.arg.cod))
             self.draw_as_square = draw_as_square or not can_draw_as_bubble
             self.draw_as_frame = draw_as_frame or (
@@ -3396,6 +3397,63 @@ class Box(cat.Box, Diagram):
     @frame_colour.setter
     def frame_colour(self, colour):
         vars(self)["frame_colour"] = colour
+
+    @property
+    def wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
+        """
+        For the wires coming in and out of a bubble, the index of the wire of
+        its arg each one goes straight through as, or ``None`` for a wire
+        that ends at the bubble, the default of
+        :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES` unless given.
+
+        A bubble with a wire map is drawn rounded even when it has more or
+        fewer wires than its arg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> g = f.bubble(dom=Y @ X, cod=X, wire_map=((None, 0), (0, )))
+        >>> assert g.wire_map == ((None, 0), (0, )) and not g.draw_as_square
+        >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
+
+        .. image:: /_static/monoidal/bubble-wire-map.svg
+            :align: center
+        """
+        return vars(self).get(
+            "wire_map", BOX_DRAWING_ATTRIBUTES["wire_map"](self))
+
+    @wire_map.setter
+    def wire_map(self, wire_map):
+        vars(self)["wire_map"] = wire_map
+
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
+        """ The :attr:`wire_map` of the box unless given, none by default. """
+
+    def aligned_wire_map(
+            self, at_end: bool = True) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The :attr:`wire_map` of a bubble whose wires go straight through as
+        those of its arg aligned at their end, or at their start, the others
+        ending at the bubble, e.g. the agent of a modality.
+
+        Parameters:
+            at_end : Whether to align the wires at their end.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> f.bubble(dom=Y @ X, cod=X).aligned_wire_map()
+        ((None, 0), (0,))
+        >>> f.bubble(dom=X @ Y, cod=X).aligned_wire_map(at_end=False)
+        ((0, None), (0,))
+        """
+        def side(outside, inside):
+            common = min(outside, inside)
+            shift = (outside - common, inside - common) if at_end else (0, 0)
+            return tuple(
+                i - shift[0] + shift[1]
+                if shift[0] <= i < shift[0] + common else None
+                for i in range(outside))
+        return (side(len(self.dom), len(self.arg.dom)),
+                side(len(self.cod), len(self.arg.cod)))
 
     @property
     def locations(self) -> frozenset[str]:
@@ -3671,6 +3729,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
             kwargs["draw_as_square"] = self.draw_as_square
+            kwargs["wire_map"] = self.wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)

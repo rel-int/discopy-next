@@ -365,6 +365,54 @@ def swap_colours(wire):
     return result
 
 
+def bubble_columns(
+        wire_map: tuple[int | None, ...], inside: int
+        ) -> tuple[list[int], list[int], list[int], int]:
+    """
+    The columns of the wires outside and inside one side of a bubble, given
+    for each wire outside the index of the wire inside it goes straight
+    through as, or ``None``: each wire that goes straight shares its column,
+    the others each have their own, in the order of the wires.
+
+    Parameters:
+        wire_map : The index inside for each wire outside, or ``None``.
+        inside : The number of wires inside.
+
+    Returns:
+        The columns of the wires outside, of those inside, those of the wires
+        that end at the bubble, and the number of columns.
+
+    >>> bubble_columns((None, 0), 1)
+    ([0, 1], [1], [0], 2)
+    >>> bubble_columns((1, ), 2)
+    ([1], [0, 1], [0], 2)
+    """
+    mapped = [k for k in wire_map if k is not None]
+    if mapped != sorted(set(mapped)) or any(
+            not 0 <= k < inside for k in mapped):
+        raise ValueError(
+            "A wire map sends the wires outside a bubble to distinct wires "
+            f"inside in the same order, got {wire_map} for {inside} wires.")
+    outer, inner, free, column = [], [], [], 0
+    for k in wire_map:
+        if k is None:
+            outer.append(column)
+            free.append(column)
+            column += 1
+            continue
+        while len(inner) <= k:
+            if len(inner) < k:
+                free.append(column)
+            inner.append(column)
+            column += 1
+        outer.append(inner[k])
+    while len(inner) < inside:
+        free.append(column)
+        inner.append(column)
+        column += 1
+    return outer, inner, free, column
+
+
 @category
 @dataclass
 class Drawing(
@@ -692,6 +740,9 @@ which to_drawing recomputes.
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
+            if box.wire_map is not None and (
+                    box.bubble_opening or box.bubble_closing):
+                continue  # Where the wires that end at the bubble meet it.
             self.positions[box_node] = Point(
                 (right + left) / 2, self.positions[box_node].y)
 
@@ -1420,7 +1471,8 @@ which to_drawing recomputes.
         """ Recenter cod nodes to recover legacy behaviour for layers. """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
-        if box.bubble_closing and len(box.dom[1:-1]) == len(box.cod):
+        if box.bubble_closing and (
+                len(box.dom[1:-1]) == len(box.cod) or box.wire_map):
             return  # Otherwise the wires would bend when coming out.
         xs = [self.positions[n].x for n in self.nodes
               if n.kind == "box_dom" and n.j == j]
@@ -1622,6 +1674,15 @@ which to_drawing recomputes.
         content = max(content, box.min_width + 0.5)\
             if box.min_width else content
 
+        columns = None
+        if is_bubble and box.wire_map is not None:
+            # The wires going straight through a bubble share a column, those
+            # that end at it each have their own, where the bubble meets them.
+            columns = bubble_columns(
+                box.wire_map[0 if box.bubble_opening else 1],
+                len(box.cod if box.bubble_opening else box.dom) - 2)
+            content = max(content, columns[-1] + 0.5)
+
         trailing = 0 if is_bubble else max(
             (trailing_margin(row.inside[-1])
              for row in (box.dom, box.cod) if row.inside), default=0)
@@ -1634,7 +1695,10 @@ which to_drawing recomputes.
             inside, box.dom, box.cod, (box, ), width, height, _check=False)
 
         box_node = Node("box", box=box, j=0)
-        result.add_nodes({box_node: Point(content / 2, height / 2)})
+        box_x = content / 2 if columns is None or not columns[2]\
+            else (content - columns[-1]) / 2 + 0.5 + sum(
+                columns[2]) / len(columns[2])
+        result.add_nodes({box_node: Point(box_x, height / 2)})
 
         dom = [Node("dom", i=i, x=x) for i, x in enumerate(box.dom)]
         cod = [Node("cod", i=i, x=x) for i, x in enumerate(box.cod)]
@@ -1666,6 +1730,11 @@ which to_drawing recomputes.
             offsets_cod = list(range(len(cod)))
             span_dom = offsets_dom[-1] if offsets_dom else -1
             span_cod = offsets_cod[-1] if offsets_cod else -1
+        if columns is not None:
+            outer, inner, _, count = columns
+            offsets_dom, offsets_cod = (outer, inner) if box.bubble_opening\
+                else (inner, outer)
+            span_dom = span_cod = count - 1
 
         result.add_nodes({
             x: Point((content - span - 1) / 2 + 0.5 + offsets[i], y)
@@ -1956,7 +2025,8 @@ which to_drawing recomputes.
             inside, dom, cod, boxes, self.width, self.height, _check=False)
 
     @staticmethod
-    def bubble_opening(dom, arg_dom, left, right, frame_boundary=False):
+    def bubble_opening(dom, arg_dom, left, right, frame_boundary=False,
+                       wire_map=None):
         """
         Construct the opening of a bubble, i.e. a box drawn as wires.
 
@@ -1972,10 +2042,12 @@ which to_drawing recomputes.
         return Box(
             "top", dom, left @ arg_dom @ right,
             bubble_opening=True, frame_boundary=frame_boundary,
+            wire_map=wire_map,
             height=(0.5 if frame_boundary else 1)).to_drawing()
 
     @staticmethod
-    def bubble_closing(arg_cod, cod, left, right, frame_boundary=False):
+    def bubble_closing(arg_cod, cod, left, right, frame_boundary=False,
+                       wire_map=None):
         """
         Construct the closing of a bubble, i.e. a box drawn as wires.
 
@@ -1991,6 +2063,7 @@ which to_drawing recomputes.
         return Box(
             "bot", left @ arg_cod @ right, cod,
             bubble_closing=True, frame_boundary=frame_boundary,
+            wire_map=wire_map,
             height=(0.5 if frame_boundary else 1)).to_drawing()
 
     @staticmethod
@@ -2049,7 +2122,7 @@ which to_drawing recomputes.
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
                draw_as_square=None, frame_sides=False,
-               colour="black") -> Drawing:
+               colour="black", wire_map=None) -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2070,6 +2143,12 @@ which to_drawing recomputes.
                 bubble drawn as a square has no such colours, so it keeps its
                 sides.
             colour : The colour of the closed line, black by default.
+            wire_map : For the wires coming in and for those coming out, the
+                index of the wire inside each one goes straight through as,
+                or ``None`` for a wire that ends at the bubble. By default,
+                each wire goes straight when there are as many inside as
+                outside. A bubble with a wire map is not drawn as a square
+                unless told so.
 
         >>> from discopy.symmetric import *
         >>> A, B, C, D = map(Ty, "ABCD")
@@ -2090,7 +2169,7 @@ which to_drawing recomputes.
         if colour != "black":
             left.inside[0].bubble_colour = right.inside[0].bubble_colour\
                 = colour
-        wires_can_go_straight = (
+        wires_can_go_straight = wire_map is not None or (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
         if frame_sides:
             left.inside[0].frame_boundary = right.inside[0].frame_boundary \
@@ -2100,8 +2179,10 @@ which to_drawing recomputes.
             top = Drawing.frame_opening(dom, arg_dom, left, right)
             bot = Drawing.frame_closing(arg_cod, cod, left, right)
         else:
-            top = Drawing.bubble_opening(dom, arg_dom, left, right)
-            bot = Drawing.bubble_closing(arg_cod, cod, left, right)
+            top = Drawing.bubble_opening(
+                dom, arg_dom, left, right, wire_map=wire_map)
+            bot = Drawing.bubble_closing(
+                arg_cod, cod, left, right, wire_map=wire_map)
         middle = self if height is None else self.stretch(height - self.height)
         result = top >> left @ middle @ right >> bot
         result.make_space(-0.25, 0.25, exclusive=True)
@@ -2112,26 +2193,26 @@ which to_drawing recomputes.
             space = (width - result.width) / 2
             result.make_space(space, 0.25, exclusive=True)
             result.make_space(space, result.width - 0.25)
-        if len(dom) == len(arg_dom):
-            dom_nodes, arg_dom_nodes = ([
-                    Node(kind, x=x, i=i + off, j=0)
-                    for i, x in enumerate(xs)]
-                for (kind, xs, off) in [
-                    ("box_dom", dom, 0), ("box_cod", arg_dom, 1)])
-            node = Node("box", j=0, box=top.box)
-            result.graph.add_edges_from(zip(dom_nodes, arg_dom_nodes))
-            result.graph.remove_edges_from([(x, node) for x in dom_nodes])
-            result.graph.remove_edges_from([(node, x) for x in arg_dom_nodes])
-        if len(cod) == len(arg_cod):
-            arg_cod_nodes, cod_nodes = ([
-                    Node(kind, x=x, i=i + off, j=len(result.boxes) - 1)
-                    for i, x in enumerate(xs)]
-                for (kind, xs, off) in [
-                    ("box_dom", arg_cod, 1), ("box_cod", cod, 0)])
-            node = Node("box", j=len(result.boxes) - 1, box=bot.box)
-            result.graph.add_edges_from(zip(arg_cod_nodes, cod_nodes))
-            result.graph.remove_edges_from([(x, node) for x in arg_cod_nodes])
-            result.graph.remove_edges_from([(node, x) for x in cod_nodes])
+        if wire_map is None:
+            wire_map = tuple(
+                tuple(range(len(outside))) if len(outside) == len(inside)
+                else len(outside) * (None, )
+                for outside, inside in [(dom, arg_dom), (cod, arg_cod)])
+        last = len(result.boxes) - 1
+        outer, inner = (list(dom), list(cod)), (list(arg_dom), list(arg_cod))
+        for j, box, pairs in [
+                (0, top.box, [
+                    (Node("box_dom", i=i, j=0, x=outer[0][i]),
+                     Node("box_cod", i=k + 1, j=0, x=inner[0][k]))
+                    for i, k in enumerate(wire_map[0]) if k is not None]),
+                (last, bot.box, [
+                    (Node("box_dom", i=k + 1, j=last, x=inner[1][k]),
+                     Node("box_cod", i=i, j=last, x=outer[1][i]))
+                    for i, k in enumerate(wire_map[1]) if k is not None])]:
+            node = Node("box", j=j, box=box)
+            result.graph.add_edges_from(pairs)
+            result.graph.remove_edges_from(
+                [(x, node) for x, _ in pairs] + [(node, y) for _, y in pairs])
         return result
 
     def slot(self, colour, **params):

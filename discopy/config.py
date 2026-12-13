@@ -53,6 +53,11 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # The colour of the closed line of a bubble, that of its class unless
     # given, e.g. a least or a greatest loop of discopy.peirce.temporal.
     "bubble_colour": lambda box: getattr(type(box), "bubble_colour", "black"),
+    # For the wires coming in and out of a bubble, the index of the wire of
+    # its arg each one goes straight through as, or None, e.g. the agent of
+    # a modality of discopy.peirce.gamma. None draws a bubble with as many
+    # wires inside as outside with all of them going straight.
+    "wire_map": lambda box: getattr(box, "default_wire_map", lambda: None)(),
     # Whether a reflection of the drawing, not the dagger of the diagram,
     # mirrors the drawings nested in a box.
     "draw_as_permutation": lambda _: False,
