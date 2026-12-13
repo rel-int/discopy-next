@@ -6,5 +6,5 @@
 
 - [WIP] @T-aa2e1bc2-2026-12-13 12:23 Loops draw as rounded bubbles, their line starting at the border
 - [WIP] @T-aa2e1bc2-2026-12-13 12:23 Each dot in the exact colour of its line
-- [ ] No seam between the layers of a region in a browser
+- [WIP] @T-aa2e1bc2-2026-12-13 12:23 No seam between the layers of a region in a browser
 - [ ] The ≤ checked upright; the xpassed cell explained; gif and still redone
