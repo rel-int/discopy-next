@@ -803,8 +803,8 @@ class Backend(ABC):
         self.draw_bezier(bezier_subcurve(control, 0.5 + gap, 1),
                          adaptive=adaptive, **self.stroke_params(color))
 
-    @staticmethod
-    def wire_colour(typ) -> str:
+    @classmethod
+    def wire_colour(cls, typ) -> str:
         """
         The colour a wire of a type is stroked in: its ``bubble_colour``, the
         colour of the closed line of a bubble, or black, readable over the
@@ -814,7 +814,7 @@ class Backend(ABC):
         >>> assert Backend.wire_colour(Ty("x")) == "black"
         """
         wires = getattr(typ, "inside", ())
-        return Backend.foreground(getattr(
+        return cls.foreground(getattr(
             wires[0], "bubble_colour", "black") if wires else "black", typ)
 
     @staticmethod

@@ -136,6 +136,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextvars import ContextVar
+from itertools import count
 from typing import Self
 
 import numpy
@@ -717,14 +718,25 @@ def bound(box: alpha.Diagram, nesting: int, line: Ty) -> Diagram:
     A box that needs the line of :func:`bind`, from the line and its
     domain: the :class:`Occurrence` of a :class:`Variable`, or a bubble with
     the line threaded through its border into its body, after the line of a
-    loop.
+    loop. A bubble the other way round is the bubble of its body the other way
+    round, as the converse of a relation commutes with its complement and
+    with every step in time; a variable the other way round is itself when it
+    has no wires, and a loop the other way round is refused.
 
     >>> Z = Variable("Z", Ty(), Ty(), nesting=1)
     >>> print(bound(Next(Z), 1, Ty(Line("Least"))))
     Next(Least)
+    >>> print(bound(Next(Z).dagger(), 1, Ty(Line("Least"))))
+    Next(Least)
     """
+    if isinstance(box, Variable) and box.is_dagger and box.dom @ box.cod:
+        raise ValueError(
+            f"A loop has no converse of a variable with wires, got {box}.")
     if isinstance(box, Variable):
         return Occurrence(line.inside[0].name, line @ box.dom, box.cod)
+    if box.is_dagger and not isinstance(box, Loop):
+        box = box.rebuild(
+            arg=box.arg.dagger(), is_dagger=False, dom=box.dom, cod=box.cod)
     shift = len(box.arg.dom) - len(box.dom)
     if box.is_dagger or shift not in (0, isinstance(box, Loop)):
         raise ValueError(
@@ -939,7 +951,9 @@ class Model(beta.Model):
         ...     .tolist()
         [0, 0, 0]
         """
-        value = Box(f"{loop.mode} {len(self.ar)}", *boundary_of(loop.arg))
+        name = next(name for i in count(len(self.ar))
+                    if (name := f"{loop.mode} {i}") not in self.ar)
+        value = Box(name, *boundary_of(loop.arg))
         body = substitute(loop.arg, value)
         body = body if loop.colour == white else body.negative()
         shape = [self.dim(TIME)] + [self.dim(name) for name in gamma.names(

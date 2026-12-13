@@ -217,6 +217,22 @@ def test_derived_operators_capture_no_box():
     assert M(Forever(Z)).array.tolist() == [False, False]
     assert M(Until(p, Z)).array.tolist() == [True, True]
     assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
+    # Nor does the fixed point overwrite a relation of the model.
+    q = Box("Least 3", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={
+        "p": [0, 0], "Least 3": [1, 1], "Next": lasso(0, 2)})
+    assert M(Eventually(q)).array.tolist() == [True, True]
+
+
+def test_a_loop_reaches_its_line_through_a_converse():
+    # A predicate is its own converse, so F p is also μZ. p | Next(Z)†.
+    p = Box("p", Ty(), Ty())
+    for values in product((0, 1), repeat=3):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(Least(lambda Z: p | Next(~~Z).dagger())) == M(Eventually(p))
+    # The converse of a relation is another relation: it is refused.
+    with raises(ValueError, match="converse of a variable"):
+        Least(lambda X: R | Next(R & X).dagger(), x, x)
 
 
 def paths(successor, t, length):
