@@ -175,6 +175,7 @@ class Box:
         if self.time_step:
             raise ValueError(messages.TRACED_TIME_STEP)
 
+    # pylint: disable-next=unused-argument  # every delay is the identity
     def delay(self, n_steps=1) -> Box:
         """ A traced box, its own delay. """
         return self
