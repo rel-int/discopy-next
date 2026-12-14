@@ -165,6 +165,8 @@ class Term:
         raise Unsupported("it takes the length of a symbol")
 
     def __getitem__(self, key):
+        if key == slice(None, 0):
+            return apply("unit", (), {}, "Ob")
         raise Unsupported("it slices a symbol")
 
 

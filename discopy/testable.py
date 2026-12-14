@@ -507,20 +507,36 @@ def substitute(annotation, scope: dict):
 def unify(pattern, value, scope: dict) -> None:
     """
     Bind in the scope the variables of an object expression that a
-    ``value`` determines: a variable is the value itself, and a tensor with
-    one part left open is the value with the parts it knows split off, by
-    their length. A closed expression must be the value, and any other is
-    left for another premise to bind.
+    ``value`` determines: a variable is the value itself, and a tensor is
+    split by the widths of its parts, a closed part as wide as it is, a
+    variable of sort ``Atom`` one wire and an adjoint as wide as what it is
+    the adjoint of, so that one variable of unknown width, however often it
+    occurs, takes the rest. A closed expression must be the value, and any
+    other is left for another premise to bind.
 
     Raises:
         AxiomError : When a closed expression is not the value.
 
-    >>> from discopy.monoidal import Ty
+    >>> from discopy.rigid import Ty
+    >>> from discopy.abc import RigidCategory
     >>> A, B = TypeVar("A"), TypeVar("B")
     >>> scope = {B: Ty("z")}
     >>> unify(Tensor[A, B], Ty("x", "y", "z"), scope)
     >>> assert scope[A] == Ty("x", "y")
+    >>> X = inspect.unwrap(RigidCategory.counit.function).__type_params__[0]
+    >>> unify(Tensor[X, R[X]], Ty("x", "y") @ Ty("x", "y").r, scope)
+    >>> assert scope[X] == Ty("x", "y")
     """
+    def width(part) -> tuple:
+        """ The width of a part, known or as the variable it is that of. """
+        if not is_open(part):
+            return len(part), None
+        if get_origin(part) in (L, R):
+            return width(get_args(part)[0])
+        if isinstance(part, TypeVar):
+            return (1, None) if get_origin(part.__bound__) is Atom\
+                else (None, part)
+        return None, None
     pattern = substitute(pattern, scope)
     if isinstance(pattern, TypeVar):
         scope[pattern] = value
@@ -529,16 +545,20 @@ def unify(pattern, value, scope: dict) -> None:
             raise AxiomError(messages.DOES_NOT_UNIFY.format(pattern, value))
     elif get_origin(pattern) is Tensor:
         parts = get_args(pattern)
-        widths = [None if is_open(part) else len(part) for part in parts]
-        if widths.count(None) != 1:
+        widths = list(map(width, parts))
+        unknown = {variable for size, variable in widths if size is None}
+        if None in unknown or len(unknown) > 1:
             return
-        start, missing = 0, len(value) - sum(w or 0 for w in widths)
-        if missing < 0:
+        known = sum(size for size, _ in widths if size is not None)
+        count = sum(size is None for size, _ in widths)
+        size, rest = divmod(len(value) - known, count or 1)
+        if rest or size < 0 or not count and known != len(value):
             raise AxiomError(messages.DOES_NOT_UNIFY.format(pattern, value))
-        for part, width in zip(parts, widths):
-            width = missing if width is None else width
-            unify(part, value[start:start + width], scope)
-            start += width
+        start = 0
+        for part, (width_, _) in zip(parts, widths):
+            width_ = size if width_ is None else width_
+            unify(part, value[start:start + width_], scope)
+            start += width_
 
 
 class Constructor:
@@ -581,18 +601,21 @@ class Tensor[*Objects](Constructor):
         return reduce(matmul, objects)
 
 
-class Unit[Coarse](Constructor):
+class Unit[Coarse, *Objects](Constructor):
     """
     The unit of a monoid of objects in a signature: ``Unit[C0]`` is the
-    object ``C0()``.
+    object ``C0()`` and ``Unit[C0, X]`` the unit of the colour of ``X``,
+    ``X[:0]``, e.g. the codomain of a cup.
 
-    >>> from discopy.monoidal import Ty
+    >>> from discopy.monoidal import Ty, Wire, Colour
     >>> assert Unit[Ty] == Ty()
+    >>> x = Ty(Wire("x", dom=Colour("a"), cod=Colour("b")))
+    >>> assert Unit[Ty, x] == Ty.id(Colour("a")) != Ty()
     """
     @staticmethod
     def form(*args):
-        ob, = args
-        return ob()
+        ob, *objects = args
+        return objects[0][:0] if objects else ob()
 
 
 class L[Object](Constructor):

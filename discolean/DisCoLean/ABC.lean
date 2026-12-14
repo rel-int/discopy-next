@@ -11,7 +11,7 @@ does not compile yet:
 - `TracedCategory`: it takes the length of a symbol
 - `SpacialTracedCategory`: it extends TracedCategory
 - `ClosedMonoidalCategory`: it takes the length of a symbol
-- `LinearCategory`: it slices a symbol
+- `LinearCategory`: laxator takes or returns C0 | None
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
 - `SymmetricCategory`: N is not an object

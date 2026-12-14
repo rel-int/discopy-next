@@ -2353,13 +2353,13 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
 
     @rule
     def counit[X: Obj[C0]](
-            cls, x: Var[C0, X]) -> Hom[C1, Tensor[X, R[X]], Unit[C0]]:
+            cls, x: Var[C0, X]) -> Hom[C1, Tensor[X, R[X]], Unit[C0, X]]:
         """ The counit of a duality, i.e. a cup ``X @ X.r -> X[:0]``. """
         return cls.cups(x, x.r)
 
     @rule
     def unit[X: Obj[C0]](
-            cls, x: Var[C0, X]) -> Hom[C1, Unit[C0], Tensor[X, L[X]]]:
+            cls, x: Var[C0, X]) -> Hom[C1, Unit[C0, X], Tensor[X, L[X]]]:
         """ The unit of a duality, i.e. a cap ``X[:0] -> X @ X.l``. """
         return cls.caps(x, x.l)
 
