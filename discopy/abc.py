@@ -411,16 +411,26 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     def whisker_left[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
             cls, x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Hom[C1, Then[X, A], Then[X, B]]:
-        """ Whiskering on the left: an arrow after a cell one dimension
-        down. """
+        """
+        Whiskering on the left: an arrow after a cell one dimension down.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, f = Ty("x"), Box("f", Ty("a"), Ty("b"))
+        >>> assert Diagram.whisker_left(x, f) == x @ f
+        """
         return f.whisker(left=x)
 
     @rule
     def whisker_right[A: Obj[C0], B: Obj[C0], X: Obj[C0]](
             cls, f: Hom[C1, A, B], x: Var[C0, X]
     ) -> Hom[C1, Then[A, X], Then[B, X]]:
-        """ Whiskering on the right: an arrow before a cell one dimension
-        down. """
+        """
+        Whiskering on the right: an arrow before a cell one dimension down.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, f = Ty("x"), Box("f", Ty("a"), Ty("b"))
+        >>> assert Diagram.whisker_right(f, x) == f @ x
+        """
         return f.whisker(right=x)
 
 
@@ -485,8 +495,14 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     @rule
     def product[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
-        """ The product rule: the tensor of two elements that meet at a
-        colour, which is their composition :meth:`Category.cut`. """
+        """
+        The product rule: the tensor of two elements that meet at a colour,
+        which is their composition :meth:`Category.cut`.
+
+        >>> from discopy.monoidal import Ty
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Ty.product(x, y) == Ty.cut(x, y) == Ty("x", "y")
+        """
         return f.tensor(g)
 
     @classmethod

@@ -416,7 +416,14 @@ def evaluate(cls: type, decl: Declaration) -> Compiled:
 
 
 def result_boundaries(annotation) -> tuple:
-    """ The hom boundaries in a rule or equation's return annotation. """
+    """
+    The hom boundaries in a rule or equation's return annotation.
+
+    >>> result_boundaries(abc.Category.cut.annotations()["return"])
+    (A, C)
+    >>> result_boundaries(abc.Category.unitality.annotations()["return"])
+    (A, B)
+    """
     origin, args = get_origin(annotation), get_args(annotation)
     if origin is Equation:
         return result_boundaries(args[0])
@@ -1025,14 +1032,17 @@ class Checker:
 def summary(obj) -> str:
     """
     The first sentence of a docstring, on one line, its reStructuredText
-    read as Markdown.
+    read as Markdown: it ends with its paragraph, e.g. before an example.
 
     >>> print(summary(abc.SpacialCategory))
     A spacial category is a `MonoidalCategory` where scalars slide: a \
 scalar `s : I -> I` on the left of any morphism is the same scalar on its \
 right, see `Selinger10`.
+    >>> print(summary(abc.Precategory.whisker_left))
+    Whiskering on the left: an arrow after a cell one dimension down.
     """
-    doc = " ".join((inspect.getdoc(obj) or "").split())
+    paragraph = (inspect.getdoc(obj) or "").split("\n\n")[0]
+    doc = " ".join(paragraph.split())
     doc = re.sub(r"`([^`<]*) <([^>]*)>`_", r"[\1](\2)", doc)
     doc = re.sub(r"(:[a-z:]+:)?``?([^`]*)``?", r"`\2`", doc)
     doc = doc.replace("`~", "`").replace("`t:`", "`")
@@ -1060,7 +1070,14 @@ def parameters(cls: type, prime: str = "", out: bool = True) -> str:
 
 
 def boundary(checker: Checker, rule: Compiled) -> tuple[Term, Term]:
-    """ The boundary a rule concludes, typed by a checker of the rule. """
+    """
+    The boundary a rule concludes, typed by a checker of the rule.
+
+    >>> rule = typing_rule(abc.PremonoidalCategory, "tensor")
+    >>> checker = Checker.of(abc.PremonoidalCategory, rule)
+    >>> print(*boundary(checker, rule), sep=" | ")
+    tensorOb A C | tensorOb B D
+    """
     dom, cod = map(checker.object, rule.result)
     checker.parallel(dom, cod)
     return dom, cod
@@ -1072,6 +1089,15 @@ def premises(checker: Checker, compiled: Compiled, arguments=None,
     The binders of a declaration: its objects, explicit when they are
     ``arguments`` of the operation it types, by default those no boundary
     mentions, then its morphisms.
+
+    >>> rule = typing_rule(abc.Category, "comp")
+    >>> for binder in premises(Checker.of(abc.Category, rule), rule):
+    ...     print(*binder)
+    A C0 False
+    B C0 False
+    C C0 False
+    f Hom C1 A B True
+    g Hom C1 B C True
     """
     if arguments is None:
         arguments = compiled.explicit
@@ -1373,6 +1399,14 @@ def write(root: str) -> None:
 
     Parameters:
         root : The directory, e.g. ``discolean/DisCoLean``.
+
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as root:
+    ...     write(root)
+    ...     print(*sorted(path.name for path in Path(root).iterdir()))
+    ...     assert Path(root, "ABC", "Category.lean").read_text(
+    ...         encoding="utf-8") == generate()["ABC/Category.lean"]
+    ABC ABC.lean
     """
     files = generate()
     for path in Path(root, "ABC").glob("*.lean"):
