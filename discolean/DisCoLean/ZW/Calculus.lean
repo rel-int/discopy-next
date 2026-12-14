@@ -40,7 +40,7 @@ theorem compId (a : Diagram R n m) : a ⨾ id m ≈ a := .rule (.comp_id a)
 /-- Composition is associative. -/
 theorem compAssoc {k l : ℕ} (a : Diagram R n m) (b : Diagram R m k) (c : Diagram R k l) :
     a ⨾ b ⨾ c ≈ a ⨾ (b ⨾ c) := .rule (.comp_assoc a b c)
-/-- The interchange law of a premonoidal category. -/
+/-- The interchange law of a strict monoidal category. -/
 theorem interchange {k n' m' k' : ℕ} (a : Diagram R n m) (b : Diagram R n' m')
     (c : Diagram R m k) (d : Diagram R m' k') : (a ⊗ b) ⨾ (c ⊗ d) ≈ (a ⨾ c) ⊗ (b ⨾ d) :=
   .rule (.tensor_comp a b c d rfl rfl rfl)

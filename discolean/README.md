@@ -409,9 +409,14 @@ same matrix (`eqv_iff`).
   branches and negates the last.
   [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) puts the eight
   closures together.
-- The rules are the finite ones of Definitions 5.3 to 5.9, not the spider
-  schemes at the end of Section 5.2, and the normal form is built by recursion
-  on the wires from controlled states, not from spiders of every arity.
+- The rules are the finite ones of Definitions 4.29 and 5.3 to 5.9 as
+  transcribed in [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean), not the
+  spider schemes at the end of Section 5.2: equation (5.3) stands for `frm`
+  and `frm'`, as the thesis allows, and `m` is the mirror image of the
+  thesis's picture. Completeness holds for these rules; no person has yet
+  checked the transcription against the thesis figures.
+- The normal form is built by recursion on the wires from controlled states,
+  not from spiders of every arity.
 - An axiom with no label is checked by the kernel on the matrices over the
   integers, and the map from the integers carries it to every ring.
 - The symmetry is natural in every diagram by a rule, not by one rule per
