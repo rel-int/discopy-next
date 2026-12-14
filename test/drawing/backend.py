@@ -1245,10 +1245,11 @@ def test_frame_has_the_corner_of_its_variant_cut():
 
 
 def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
-    """ A box drawn as a crossing has the wires of a swap and, around the
-    point where they meet, a closed curve with no fill: no frame, no label. """
+    """ A box drawn as a crossing has every stroke of a swap and, around the
+    point where they meet, a closed loop of four arcs stroked like its wires:
+    white over a black region. """
+    from discopy.monoidal import Colour, Wire
     from discopy.symmetric import Box as SBox
-    X = STy("x")
 
     def tikz(diagram, name):
         path = tmp_path / f"{name}.tikz"
@@ -1258,16 +1259,25 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
             r"\\node \[\] \((\d+)\) at \(([-\d.]+), ([-\d.]+)\)", text)}
         return text, nodes
 
-    swap, _ = tikz(Swap(X, X), "swap")
-    crossing, nodes = tikz(
-        SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
-    strokes = [line for line in crossing.splitlines()
-               if line.startswith("\\draw")]
-    extra = [line for line in strokes if line not in swap.splitlines()]
-    assert sorted(set(strokes) - set(extra)) == sorted(
-        line for line in swap.splitlines() if line.startswith("\\draw"))
-    assert len(extra) == 1 and "fill={none}" in extra[0]
-    circle = [nodes[name] for name in re.findall(r"\((\d+)\.center\)",
-                                                 extra[0])[:-1]]
-    assert len(circle) > 8 and "{cross}" not in crossing
-    assert np.allclose(np.mean(circle, axis=0), (1, .5))
+    def arcs(X):
+        swap, _ = tikz(Swap(X, X), "swap")
+        crossing, nodes = tikz(
+            SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
+        strokes = [line for line in crossing.splitlines()
+                   if line.startswith("\\draw")]
+        extra = [line for line in strokes if line not in swap.splitlines()]
+        assert sorted(set(strokes) - set(extra)) == sorted(
+            line for line in swap.splitlines() if line.startswith("\\draw"))
+        assert "{cross}" not in crossing and len(extra) == 4
+        return [[nodes[name] for name in re.findall(r"\((\d+)\.center\)", arc)]
+                for arc in extra], extra
+
+    loop, _ = arcs(STy("x"))
+    starts, ends = [arc[0] for arc in loop], [arc[-1] for arc in loop]
+    assert np.allclose(ends, starts[1:] + starts[:1])
+    assert np.allclose(np.mean(starts, axis=0), (1, .5))
+    assert all(np.isclose(np.hypot(x - 1, y - .5), .18) for x, y in starts)
+
+    black = Colour("black")
+    _, white = arcs(STy(Wire("x", black, black)))
+    assert all("red,255; green,255; blue,255" in arc for arc in white)

@@ -1488,12 +1488,13 @@ class Backend(ABC):
                     getattr(self, method)(graph.positions, node, **params)
                     break
 
-    def draw_crossing(self, positions, node, radius=.18, sides=32, **params):
+    def draw_crossing(self, positions, node, radius=.18, **params):
         """
-        Draw a circle around the point where the wires of a crossing meet,
-        as a polygon with no fill, so that every backend draws it. The
-        wires themselves are those of a swap, see
-        :attr:`~discopy.monoidal.Box.draw_as_crossing`.
+        Draw a circle around the point where the wires of a crossing meet, as
+        four cubic Bezier arcs stroked like its wires, see :meth:`foreground`
+        and :meth:`on_neutral_canvas`: white over a black region, and turned
+        white with the wires on a dark page. The wires themselves are those
+        of a swap, see :attr:`~discopy.monoidal.Box.draw_as_crossing`.
 
         Example
         -------
@@ -1507,12 +1508,18 @@ class Backend(ABC):
             :align: center
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
-        centre = positions[node]
-        angles = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-        self.draw_polygon(
-            *zip(centre[0] + radius * np.cos(angles),
-                 centre[1] + radius * np.sin(angles)),
-            facecolor=TRANSPARENT, edgecolor="black")
+        (i, j), box = positions[node], node.box
+        handle = radius * 4 * (sqrt(2) - 1) / 3  # the arc of a quarter circle
+        corners = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 0)]
+        color = self.foreground("black", box.dom, box.cod)
+        adaptive = self.on_neutral_canvas(box.dom, box.cod)
+        for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+            start = (i + radius * x0, j + radius * y0)
+            end = (i + radius * x1, j + radius * y1)
+            self.draw_bezier(
+                [start, (start[0] - handle * y0, start[1] + handle * x0),
+                 (end[0] + handle * y1, end[1] - handle * x1), end],
+                adaptive=adaptive, color=color)
 
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
