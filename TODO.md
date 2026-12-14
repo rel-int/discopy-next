@@ -6,5 +6,5 @@
 >
 > — cubic-dev-ai, https://github.com/rel-int/discopy-next/pull/1164#discussion_r4915802073
 
-- [ ] Test that a crossing keeps every stroke of the swap, not only that it adds one circle
+- [WIP] @T-01a2744a-2026-12-14 15:53 Test that a crossing keeps every stroke of the swap, not only that it adds one circle
 - [ ] Mask: draw a crossing as the swap it is labelled, with no circle, so render(mask=True) does not crash
