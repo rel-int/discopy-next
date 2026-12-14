@@ -17,7 +17,7 @@
 > When finished, or when you need a ruling from the owner, use send_thread_message to send T-01a25126-3329-7795-8453-9309e8fa335b what you changed, the evidence for it, the branch name and head commit, and anything you could not do or verify. Give the same result in your final answer.
 
 - [x] testable.Generator derives premises, serialised_attrs and the rule a dagger concludes from the rule's signature, and the boundary from its sequent
-- [ ] The generators of no morphism take their rule's signature: Braid, Twist, Cup, Cap, Copy, Merge, Spider, Permutation, Eval, Wait, FollowedBy
+- [WIP] @T-01a27514-97b4-72c7-bcea-1055152cb0cd-2026-12-14 16:23 The generators of no morphism take their rule's signature: Braid, Twist, Cup, Cap, Copy, Merge, Spider, Permutation, Eval, Wait, FollowedBy
 - [ ] The generators of a morphism take their rule's signature: Curry, Trace, Feedback, the delayed boxes, Timed, Head
 - [ ] A ruling for the boxes that conclude no rule: a pivotal cup, a phased spider, a feedback over its own delay, Wait(Ty()), the delayed boxes
 - [ ] Old trees and pickles of the classes that change still load, as far as #1162 promises
