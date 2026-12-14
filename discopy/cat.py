@@ -1031,8 +1031,9 @@ cat.Ob('Y'), data=[42]),))
         tree or a pickle that an older version wrote, which
         :meth:`from_tree` and :meth:`__setstate__` read through it. A class
         whose constructor changed says here how its old fields read, e.g. a
-        cup that took both its types, see
-        :class:`~discopy.rigid.Cup`; any other reads them as they are.
+        generator, which reads its premises off its old boundary, see
+        :meth:`~discopy.testable.Generator.upgrade`; any other reads them as
+        they are.
 
         >>> fields = {"name": "f", "dom": Ob("x"), "cod": Ob("y")}
         >>> assert Box.upgrade(fields) == fields

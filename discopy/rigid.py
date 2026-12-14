@@ -964,25 +964,6 @@ class Cup(Structural, Box):
     def rotate(self, left=False):
         return self.Cap(self.x) if left else self.Cap(self.x.r.r)
 
-    @classmethod
-    def upgrade(cls, fields: dict) -> dict:
-        """
-        The fields of a cup written when it took both its types, ``left``
-        and ``right``, the second the right adjoint of the first.
-
-        >>> X = Ty("X")
-        >>> old = {"left": X, "right": X.r}
-        >>> assert Cup.construct(Cup.upgrade(old)) == Cup(X)
-        """
-        if "left" not in fields:
-            return fields
-        fields = dict(fields)
-        x = fields.pop("left")
-        del fields["right"]
-        name = {"name": f"{cls.__name__}({x})"} if "name" in fields\
-            else {}
-        return fields | {"x": x} | name
-
     def dagger(self):
         """
         The dagger of a rigid cup is ill-defined,
@@ -1047,25 +1028,6 @@ class Cap(Structural, Box):
 
     def rotate(self, left=False):
         return self.Cup(self.x.l.l) if left else self.Cup(self.x)
-
-    @classmethod
-    def upgrade(cls, fields: dict) -> dict:
-        """
-        The fields of a cap written when it took both its types, ``left``
-        and ``right``, the second the left adjoint of the first.
-
-        >>> X = Ty("X")
-        >>> old = {"left": X, "right": X.l}
-        >>> assert Cap.construct(Cap.upgrade(old)) == Cap(X)
-        """
-        if "left" not in fields:
-            return fields
-        fields = dict(fields)
-        x = fields.pop("left")
-        del fields["right"]
-        name = {"name": f"{cls.__name__}({x})"} if "name" in fields\
-            else {}
-        return fields | {"x": x} | name
 
     def dagger(self):
         """

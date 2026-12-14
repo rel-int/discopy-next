@@ -709,25 +709,6 @@ class Braid(Structural, Diagram.Box):
     def dagger(self):
         return type(self)(self.x, self.y, not self.is_dagger)
 
-    @classmethod
-    def upgrade(cls, fields: dict) -> dict:
-        """
-        The fields of a braid written when it took the types on top,
-        ``left`` and ``right``, swapped for a braid under.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> old = {"left": Y, "right": X, "is_dagger": True}
-        >>> assert Braid.construct(Braid.upgrade(old)) == Braid(X, Y)[::-1]
-        """
-        if "left" not in fields:
-            return fields
-        fields = dict(fields)
-        left, right = fields.pop("left"), fields.pop("right")
-        x, y = (right, left) if fields.get("is_dagger") else (left, right)
-        name = {"name": f"{cls.__name__}({x}, {y})"} if "name" in fields\
-            else {}
-        return fields | {"x": x, "y": y} | name
-
 
 def hexagon(cls: type, factory: Callable
             ) -> Callable[[monoidal.Ty, monoidal.Ty], Diagram]:

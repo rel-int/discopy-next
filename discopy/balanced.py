@@ -367,17 +367,6 @@ class Twist(Structural, Diagram.Box):
     def dagger(self):
         return type(self)(self.x, not self.is_dagger)
 
-    @classmethod
-    def upgrade(cls, fields: dict) -> dict:
-        """
-        The fields of a twist written when it took its domain ``dom``.
-
-        >>> X = Ty("X")
-        >>> old = {"dom": X, "is_dagger": True}
-        >>> assert Twist.construct(Twist.upgrade(old)) == Twist(X)[::-1]
-        """
-        return fields if "x" in fields else fields | {"x": fields["dom"]}
-
 
 @Diagram.extend
 class Functor(braided.Functor):

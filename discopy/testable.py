@@ -1488,10 +1488,8 @@ braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')))
         ...
         ValueError: Expected braided.Ty of length 1, got length 2 instead.
         """
-        annotations = self.annotations()
+        annotations, scope = self.annotations(), self.constants()
         variables = inspect.unwrap(self.function).__type_params__
-        scope = {key: value for key, value in self.scope(
-            lambda *_: None).items() if key not in variables}
         for name in sorted(premises, key=lambda name: get_origin(
                 annotations[name]) is Hom):
             kind, value = annotations[name], premises[name]
@@ -1505,6 +1503,42 @@ braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')))
                     and hasattr(scope[variable], "is_atomic"):
                 assert_isatomic(scope[variable])
         return get_args(substitute(annotations["return"], scope))[1:]
+
+    def constants(self) -> dict:
+        """ The scope of the sequent before a premise binds a variable. """
+        variables = inspect.unwrap(self.function).__type_params__
+        return {key: value for key, value in self.scope(
+            lambda *_: None).items() if key not in variables}
+
+    def match(self, dom, cod, is_dagger=False) -> dict:
+        """
+        The premises, by name, that the boundary of a conclusion, or of its
+        dagger, determines, the converse of :meth:`boundary`: its domain
+        then its codomain, unless :obj:`None`, is unified with its side of
+        the sequent, see :func:`unify`, a side that does not unify binding
+        nothing.
+
+        >>> from discopy.rigid import Ty, Diagram
+        >>> x = Ty("x", "y")
+        >>> assert Diagram.unit.match(None, x @ x.l) == {"x": x}
+        >>> assert Diagram.counit.match(x @ x.r, None) == {"x": x}
+        >>> from discopy import braided
+        >>> y = braided.Ty("x", "y")
+        >>> braid = braided.Diagram.braiding
+        >>> assert braid.match(y, y[::-1], True)["x"] == braided.Ty("y")
+        """
+        annotations, scope = self.annotations(), self.constants()
+        patterns = get_args(annotations["return"])[1:]
+        for pattern, value in zip(patterns[::-1] if is_dagger else patterns, (
+                dom, cod)):
+            try:
+                unify(pattern, value, scope) if value is not None else None
+            except AxiomError:
+                continue
+        return {
+            name: scope[get_args(kind)[1]]
+            for name, kind in annotations.items() if name != "return"
+            and self.takes_object(name) and get_args(kind)[1] in scope}
 
     def takes_object(self, name: str) -> bool:
         """
@@ -1966,7 +2000,9 @@ class Generator[**P, T](Factory[P, T]):
             + (("is_dagger", ) if self.inverse is not None else ()),
             "boundary": lambda box, is_dagger=False: Generator.boundary(
                 getattr(type(box).ar, self.rule.name),
-                {name: getattr(box, name) for name in names}, is_dagger)}
+                {name: getattr(box, name) for name in names}, is_dagger),
+            "upgrade": classmethod(lambda cls, fields: Generator.upgrade(
+                cls, getattr(cls.ar, self.rule.name), fields))}
         for key, value in namespace.items():
             if key not in vars(self.function):
                 setattr(self.function, key, value)
@@ -1984,6 +2020,39 @@ class Generator[**P, T](Factory[P, T]):
         """
         dom, cod = rule.boundary(**premises)
         return (cod, dom) if is_dagger else (dom, cod)
+
+    @staticmethod
+    def upgrade(factory: type, rule: Rule, fields: dict) -> dict:
+        """
+        The fields of a box of a ``factory`` from those an older version
+        wrote, see :meth:`~discopy.cat.Box.upgrade`: when they miss a
+        premise of the ``rule``, the premises its boundary determines, see
+        :meth:`Rule.match`, the boundary being its ``dom`` and ``cod``, or
+        else the objects among its fields, e.g. the ``left`` and ``right``
+        of a cup, which were its domain, or of a cap, which were its
+        codomain.
+
+        >>> from discopy.rigid import Ty, Cup, Cap
+        >>> x = Ty("x")
+        >>> assert Cup.construct(Cup.upgrade({"left": x, "right": x.r}))\\
+        ...     == Cup(x)
+        >>> assert Cap.upgrade({"left": x, "right": x.l})["x"] == x
+        """
+        names = [parameter.name for parameter in rule.parameters]
+        if set(names) <= fields.keys():
+            return fields
+        upgraded = {key: value for key, value in fields.items() if key in (
+            "dom", "cod") or not isinstance(value, factory.ob)}
+        objects = [value for key, value in fields.items()
+                   if key not in upgraded]
+        old = objects[0].tensor(*objects[1:]) if objects else None
+        dom, cod = fields.get("dom", old), fields.get("cod", old)
+        premises = rule.match(dom, cod, fields.get("is_dagger", False))
+        if set(premises) != set(names):
+            return fields
+        name = {"name": factory(**premises).name} if "name" in fields\
+            else {}
+        return upgraded | premises | name
 
 
 class Conclusion:

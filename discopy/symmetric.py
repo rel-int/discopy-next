@@ -802,6 +802,8 @@ class Swap(Permutation, balanced.Diagram.Braid, Diagram.Box):
     def __setstate__(self, state):
         state.setdefault("perm", finset.Permutation([1, 0], 2))
         super().__setstate__(state)
+        if "x" not in state:  # Backward compatibility
+            self.x, self.y = self.dom[:1], self.dom[1:]
 
     def __init__(self, x, y):
         if not isinstance(y, monoidal.Ty) and len(x) == 2:
