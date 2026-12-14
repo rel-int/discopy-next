@@ -7,4 +7,4 @@
 > — cubic-dev-ai, https://github.com/rel-int/discopy-next/pull/1164#discussion_r4915911589
 
 - [x] Draw the circle as four Bezier arcs in the wires' foreground colour, adaptive on the neutral canvas, so it turns white in dark mode and over a black region
-- [WIP] @T-01a2744a-2026-12-14 16:00 Test that the circle is closed and takes the wire colour
+- [x] Test that the circle is closed and takes the wire colour
