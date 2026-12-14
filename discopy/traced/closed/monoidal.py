@@ -149,6 +149,7 @@ class Eval:
     >>> f = Eval(Ty("x") >> Ty("y"))
     >>> assert f.delay() == f
     """
+    # pylint: disable-next=unused-argument  # every delay is the identity
     def delay(self, n_steps=1):
         """ An evaluation, its own delay. """
         return self

@@ -53,6 +53,13 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
     X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
@@ -712,7 +719,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.temporal.{Next,Necessary,Possible}":
         'c(c.ar.Box("f", x, y, data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
-        'c(c.ar.Box("f", x, y, data=v), variable="Y", data=v)',
+        'c(lambda Z: c.ar.Box("f", x, y, data=v), x, y, data=v)',
+    "peirce.temporal.Variable": 'c("f", x, y, nesting=1, data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
