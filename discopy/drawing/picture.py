@@ -378,6 +378,10 @@ class Mask(Matplotlib):
         super().draw_polygon(
             *points, facecolor=self.current, edgecolor=self.current)
 
+    def draw_crossing(self, positions, node, **params):
+        """ A crossing is labelled a swap, so its mask is a swap's: its
+        circle, which tells it apart from one on the page, is left out. """
+
     def draw_box(self, positions, node, **params):
         self.current = self.colour(self.label(node))
         super().draw_box(positions, node, **params)

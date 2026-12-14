@@ -1261,10 +1261,24 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
     swap, _ = tikz(Swap(X, X), "swap")
     crossing, nodes = tikz(
         SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
-    extra = [line for line in crossing.splitlines()
-             if line not in swap.splitlines() and line.startswith("\\draw")]
+    strokes = [line for line in crossing.splitlines()
+               if line.startswith("\\draw")]
+    extra = [line for line in strokes if line not in swap.splitlines()]
+    assert sorted(set(strokes) - set(extra)) == sorted(
+        line for line in swap.splitlines() if line.startswith("\\draw"))
     assert len(extra) == 1 and "fill={none}" in extra[0]
     circle = [nodes[name] for name in re.findall(r"\((\d+)\.center\)",
                                                  extra[0])[:-1]]
     assert len(circle) > 8 and "{cross}" not in crossing
     assert np.allclose(np.mean(circle, axis=0), (1, .5))
+
+
+def test_mask_of_a_crossing_is_that_of_a_swap():
+    """ The mask labels a crossing a swap and draws it as one. """
+    from discopy.drawing.picture import TYPES, render
+    from discopy.symmetric import Box as SBox
+    X = STy(TYPES[0])
+    crossing = SBox("x", X @ X, X @ X, draw_as_crossing=True)
+    assert np.array_equal(
+        np.asarray(render(crossing.to_drawing(), mask=True)),
+        np.asarray(render(Swap(X, X).to_drawing(), mask=True)))
