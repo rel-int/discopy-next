@@ -70,3 +70,29 @@ def test_typed():
     section = Typed(Function(lambda b: b, bool, object), bools, boolean)
     assert Typed.Equation(retraction >> section, Typed.id(boolean))
     assert Typed.Equation(section >> retraction, Typed.id(bools))
+
+
+def test_structure():
+    K = Karoubi(Rel)
+    X = K.ob(per)
+    with raises(AxiomError):
+        K.ob(Rel([1, 1, 0], x, Dim(1)))
+    assert hash(X) == hash(K.ob(per)) and K.ob.unit() == K.ob()
+    assert X.__rmatmul__(X) is NotImplemented
+    assert X.l == X.r == K.ob(per.l)
+    f = K.id(X)
+    assert hash(f) == hash(K.id(K.ob(per)))
+    assert f.l == K.id(X.l) and f.r == K.id(X.r)
+
+
+def test_functor():
+    from discopy.compact import Box, Diagram, Functor as F, Ty as T
+    from discopy.karoubi import Functor
+    a, b, c = T("a"), T("b"), T("c")
+    G = F({a: b}, {Box("f", a, a): Box("g", b, b)}, cod=Diagram)
+    H = F({b: c}, {Box("g", b, b): Box("h", c, c)}, cod=Diagram)
+    assert Functor(G) >> Functor(H) == Functor(G >> H) != Functor(G)
+    assert repr(Functor(G)) == f"karoubi.Functor({G!r})"
+    f = Karoubi(Diagram).lift(Box("f", a, a))
+    assert (Functor(G) >> Functor(H))(f) == Karoubi(Diagram).lift(
+        Box("h", c, c))
