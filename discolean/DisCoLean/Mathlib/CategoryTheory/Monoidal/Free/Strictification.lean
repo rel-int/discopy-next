@@ -1,8 +1,3 @@
-/-
-Copyright (c) 2026 nightmare6728. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: nightmare6728
--/
 module
 
 public import Mathlib.Algebra.FreeMonoid.Basic
