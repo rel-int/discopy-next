@@ -170,29 +170,63 @@ class Term:
 
 def apply(name, args, kwargs, sort) -> Term:
     """
-    The term of a method applied. A call with keywords is an operation of its
-    own, named after the method and its keywords in the order given, their
-    values its last arguments: ``f.feedback(mem=m)`` is ``feedbackMem f m``.
+    The term of a method applied. The keywords that the abstract method
+    requires, see :func:`required`, are arguments of the operation like any
+    other, in the order it declares them: ``f.feedback(dom=x, cod=y, mem=m)``
+    is ``feedback f x y m``. A call with any other keyword is an operation of
+    its own, named after the method and those keywords in the order given,
+    their values its last arguments: ``f.trace(mem=m)`` is ``traceMem f m``.
     A keyword that is true names the operation and is no argument of it,
     one that is false is left out.
 
     >>> f, x, m = Term("f"), Term("x", sort="Ob"), Term("m", sort="Ob")
-    >>> term = f.feedback(dom=x, mem=m)
+    >>> term = f.trace(mem=m, left=True)
     >>> print(term, ":", term.signature)
-    feedbackDomMem f x m : Hom → Ob → Ob → Hom
-    >>> term = f.feedback(mem=m, left=True)
+    traceMemLeft f m : Hom → Ob → Hom
+    >>> from discopy.abc import FeedbackCategory
+    >>> token = CLASS.set(FeedbackCategory)
+    >>> term = f.feedback(mem=m, dom=x, cod=x, left=True)
     >>> print(term, ":", term.signature)
-    feedbackMemLeft f m : Hom → Ob → Hom
+    feedbackLeft f x x m : Hom → Ob → Ob → Ob → Hom
+    >>> CLASS.reset(token)
     """
     args = (*args, *defaults(name, args, kwargs))
     flags = {key for key, value in kwargs.items() if isinstance(value, bool)}
     for key, value in kwargs.items():
         if key not in flags and not isinstance(value, Term):
             raise Unsupported(f"it calls {name} with {key}={value!r}")
+    given = [key for key in required(name) if key in kwargs]
+    values = [kwargs[key] for key in given] + [
+        value for key, value in kwargs.items()
+        if key not in flags and key not in given]
     name += "".join(key.title().replace("_", "") for key, value
-                    in kwargs.items() if key not in flags or value)
-    values = [value for key, value in kwargs.items() if key not in flags]
+                    in kwargs.items()
+                    if key not in given and (key not in flags or value))
     return Term(name, (*args, *values), sort, True)
+
+
+def required(name: str) -> tuple[str, ...]:
+    """
+    The keywords that the abstract method of that name requires in the class
+    being evaluated, see :data:`CLASS`, i.e. its keyword-only parameters
+    with no default: none when the class has no such abstract method.
+
+    >>> from discopy.abc import FeedbackCategory, TracedCategory
+    >>> token = CLASS.set(TracedCategory)
+    >>> assert required("feedback") == ("dom", "cod", "mem")
+    >>> assert required("trace") == () == required("delay")
+    >>> CLASS.reset(token)
+    """
+    for base in getattr(CLASS.get(), "__mro__", ()):
+        function = vars(base).get(name)
+        function = getattr(function, "__func__", function)
+        if getattr(function, "__isabstractmethod__", False):
+            return tuple(
+                parameter.name for parameter
+                in inspect.signature(function).parameters.values()
+                if parameter.kind == parameter.KEYWORD_ONLY
+                and parameter.default is parameter.empty)
+    return ()
 
 
 def defaults(name, args, kwargs) -> tuple:

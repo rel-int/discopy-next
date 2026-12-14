@@ -915,31 +915,33 @@ class FeedbackCategory[
     """
     @abstractmethod
     def feedback(
-            self, n: int | None = None, left: bool = False, *,
-            dom: C0 | None = None, cod: C0 | None = None,
-            mem: C0 | None = None) -> C1:
+            self, *, dom: C0, cod: C0, mem: C0, left: bool = False) -> C1:
         """
         The feedback operator on a morphism ``dom @ mem.delay() -> cod @ mem``
-        giving a morphism ``dom -> cod``, to be instantiated.
+        giving a morphism ``dom -> cod``, to be instantiated: the memory is
+        on the left when ``left``, a morphism
+        ``mem.delay() @ dom -> mem @ cod``.
 
-        The keyword form ``dom``, ``cod``, ``mem`` is primary and the
-        positional form ``n`` its fallback, the memory being the last ``n``
-        objects of the codomain, the first when ``left``: the two forms are
-        exclusive, see :meth:`split_memory`.
+        The domain, the codomain and the memory say which feedback it is:
+        the objects of a category need not have a length, so that the
+        boundary of the morphism alone does not say where its memory
+        starts. A category whose objects have one, e.g. the types of a
+        :class:`~discopy.feedback.Diagram`, may take the number of objects
+        to feed back as a shorthand, see :meth:`split_memory`.
 
         Parameters:
-            n : The number of objects to feed back.
-            left : Whether to feed back on the left rather than the right.
             dom : The domain of the feedback.
             cod : The codomain of the feedback.
             mem : The memory to feed back.
+            left : Whether to feed back on the left rather than the right.
         """
 
     @axiom
     def vanishing[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+            cls, unit: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
         """ Feeding back the unit does nothing. """
-        return cls.Equation(f.feedback(0), f)
+        return cls.Equation(f.feedback(dom=f.dom, cod=f.cod, mem=unit), f)
 
     @axiom
     def joining[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
@@ -1034,11 +1036,12 @@ class FeedbackCategory[
             dom: C0 | None = None, cod: C0 | None = None, mem: C0 | None = None
             ) -> tuple[C0, C0, C0]:
         """
-        The domain, codomain and memory of a feedback or a trace, read off
-        either form of :meth:`FeedbackCategory.feedback`: the memory is
-        ``mem``, or the objects of the codomain beside ``cod``, or the last
-        ``n`` objects of the codomain, the first when ``left``, one by
-        default; the domain and codomain default to what the memory leaves.
+        The domain, codomain and memory of a feedback or a trace in a
+        category whose objects have a length, where they may be left out:
+        the memory is ``mem``, or the objects of the codomain beside
+        ``cod``, or the last ``n`` objects of the codomain, the first when
+        ``left``, one by default; the domain and codomain default to what
+        the memory leaves. The count ``n`` and the keywords are exclusive.
         Each of them is cast into the type of the codomain, e.g. an integer
         into the :class:`Nat` of a :class:`~discopy.matrix.Matrix`.
 
