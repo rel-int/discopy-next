@@ -18,7 +18,7 @@
 >
 > — cubic-dev-ai, https://github.com/rel-int/discopy-next/pull/1101#discussion_r4916071929
 
-- [WIP] @T-01a2744a-2026-12-14 16:21 AGENTS.md: the ZW calculus is sound, universal and complete
+- [x] AGENTS.md: the ZW calculus is sound, universal and complete
 - [WIP] @T-01a2744a-2026-12-14 16:21 README: the rules are transcribed from Defs 5.3-5.9, with eq. (5.3) for frm/frm' and m mirrored, and no person has checked the transcription
 - [WIP] @T-01a2744a-2026-12-14 16:21 Soften the Statements/ZW.lean header, and say strict monoidal in the interchange docstring
 - [WIP] @T-01a2744a-2026-12-14 16:21 Reply on the Cap.lean thread: CI's lean job elaborates the proof
