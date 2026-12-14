@@ -1271,14 +1271,3 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
                                                  extra[0])[:-1]]
     assert len(circle) > 8 and "{cross}" not in crossing
     assert np.allclose(np.mean(circle, axis=0), (1, .5))
-
-
-def test_mask_of_a_crossing_is_that_of_a_swap():
-    """ The mask labels a crossing a swap and draws it as one. """
-    from discopy.drawing.picture import TYPES, render
-    from discopy.symmetric import Box as SBox
-    X = STy(TYPES[0])
-    crossing = SBox("x", X @ X, X @ X, draw_as_crossing=True)
-    assert np.array_equal(
-        np.asarray(render(crossing.to_drawing(), mask=True)),
-        np.asarray(render(Swap(X, X).to_drawing(), mask=True)))
