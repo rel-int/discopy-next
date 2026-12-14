@@ -33,6 +33,8 @@
 - [ ] the equivalence of the two, the coherence statement
 - [x] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
 - [x] the plan of the equivalence for every level, sent to T-01a26643 for Alexis
+- [ ] wait for `amp/discolean-architecture` to merge into `main` (Alexis's decision, option (ii)): no large change for step 2 before then; then merge `main` here and do the boxes below on its typed architecture, in order
 - [ ] compile `ob` and the length of a type in the generator: balanced, symmetric, rigid, pivotal, ribbon, compact, traced, Markov, hypergraph
-- [ ] one `Rewrite` with `amp/discolean-architecture`'s, and the rewrite-level equivalence proved once from an equivalence of categories
-- [ ] the levels in turn: monoidal; spacial, braided, balanced, symmetric; rigid, pivotal, ribbon, compact; traced; Markov, hypergraph
+- [ ] one `Rewrite` with `amp/discolean-architecture`'s: `Rewrite.layers S` as the diagrams of his `Monoidal.Layer`, his steps as its `Step` family
+- [ ] the rewrite-level equivalence proved once: an equivalence of categories from a free cat to diagrams, mapping steps to steps, gives equivalent rewrites, inverse up to equality of rewrites; the forward map into any cat stays general
+- [ ] the levels in turn, each instantiating it with its coherence: cat and monoidal (`Formal.coherence`); spacial, braided, balanced, symmetric (braid plumbing, Moore's presentation); rigid, pivotal, ribbon, compact (snakes); traced, from compact by the Int construction; Markov and hypergraph, new coherence against functions and cospans; closed, linear and feedback out unless asked
