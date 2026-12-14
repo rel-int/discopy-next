@@ -3194,6 +3194,10 @@ class Box(cat.Box, Diagram):
         :class:`~discopy.symmetric.Swap`.
     draw_as_braid : bool, optional
         Whether to draw the box as a a braid, e.g. :class:`braided.Braid`.
+    draw_as_crossing : bool, optional
+        Whether to draw a box on two wires as the wires of a swap with a
+        circle around where they meet, e.g. the crossing of the ZW calculus,
+        see :meth:`~discopy.drawing.backend.Backend.draw_crossing`.
     drawing_name : str, optional
         The name to use when drawing the box.
     tikzstyle_name : str, optional

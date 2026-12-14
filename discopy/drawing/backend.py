@@ -1479,12 +1479,40 @@ class Backend(ABC):
         for node in box_nodes:
             if getattr(node.box, "frame_corner", None) is not None:
                 self.draw_frame_corner(graph.positions, node, **params)
+            if node.box.draw_as_crossing:
+                self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
                     getattr(self, method)(graph.positions, node, **params)
                     break
+
+    def draw_crossing(self, positions, node, radius=.18, sides=32, **params):
+        """
+        Draw a circle around the point where the wires of a crossing meet,
+        as a polygon with no fill, so that every backend draws it. The
+        wires themselves are those of a swap, see
+        :attr:`~discopy.monoidal.Box.draw_as_crossing`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box, Id, Equation
+        >>> X = Ty("X")
+        >>> x = Box("x", X @ X, X @ X, draw_as_crossing=True)
+        >>> Equation(x >> x, Id(X @ X)).draw(
+        ...     doctest="docs/_static/drawing/crossing.svg")
+
+        .. image:: /_static/drawing/crossing.svg
+            :align: center
+        """
+        # pylint: disable=unused-argument  # draw_boxes passes params to all
+        centre = positions[node]
+        angles = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+        self.draw_polygon(
+            *zip(centre[0] + radius * np.cos(angles),
+                 centre[1] + radius * np.sin(angles)),
+            facecolor=TRANSPARENT, edgecolor="black")
 
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """

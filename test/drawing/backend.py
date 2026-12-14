@@ -1242,3 +1242,29 @@ def test_frame_has_the_corner_of_its_variant_cut():
     recorder = Recorder()
     W.draw(backend=recorder, asymmetry=.25, boundary_color="black")
     assert recorder.fills == ["black"]
+
+
+def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
+    """ A box drawn as a crossing has the wires of a swap and, around the
+    point where they meet, a closed curve with no fill: no frame, no label. """
+    from discopy.symmetric import Box as SBox
+    X = STy("x")
+
+    def tikz(diagram, name):
+        path = tmp_path / f"{name}.tikz"
+        diagram.draw(path=str(path), to_tikz=True)
+        text = path.read_text()
+        nodes = {name: (float(x), float(y)) for name, x, y in re.findall(
+            r"\\node \[\] \((\d+)\) at \(([-\d.]+), ([-\d.]+)\)", text)}
+        return text, nodes
+
+    swap, _ = tikz(Swap(X, X), "swap")
+    crossing, nodes = tikz(
+        SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
+    extra = [line for line in crossing.splitlines()
+             if line not in swap.splitlines() and line.startswith("\\draw")]
+    assert len(extra) == 1 and "fill={none}" in extra[0]
+    circle = [nodes[name] for name in re.findall(r"\((\d+)\.center\)",
+                                                 extra[0])[:-1]]
+    assert len(circle) > 8 and "{cross}" not in crossing
+    assert np.allclose(np.mean(circle, axis=0), (1, .5))
