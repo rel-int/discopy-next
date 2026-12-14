@@ -16,4 +16,4 @@
 - [x] ZWCompletenessDraft.lean, outside the library: the normal form and completeness from axioms
 - [x] Discharge the axioms of the draft, the semantics of the normal form first: all eight closures are theorems, `complete` is in `DisCoLean/ZW/Complete.lean` and the draft is deleted
 - [x] Changelog fragment, README and CONTRIBUTING for the new files
-- [WIP] @T-01a2744a-2026-12-14 16:04 Hand over to review: waits on @chalex-eth, the pull request stays a draft until then (deleting this file takes it out of draft)
+- [x] Hand over to review: waits on @chalex-eth, the pull request stays a draft until then (deleting this file takes it out of draft)
