@@ -684,12 +684,7 @@ class Braid(Structural, Diagram.Box):
     >>> print(Braid(X, Y).dagger())
     Braid(X, Y)[::-1]
     """
-    def __init__(self, x: monoidal.Ty, y: monoidal.Ty, is_dagger=False):
-        self.x, self.y = x, y
-        dom, cod = Braid.boundary(self, is_dagger)
-        Diagram.Box.__init__(
-            self, f"{type(self).__name__}({x}, {y})", dom, cod,
-            is_dagger=is_dagger, draw_as_braid=True)
+    draw_as_braid = True
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -705,9 +700,6 @@ class Braid(Structural, Diagram.Box):
 
         atoms = cls.atomic_strategy(types)
         return st.builds(cls, atoms, atoms, st.booleans())
-
-    def dagger(self):
-        return type(self)(self.x, self.y, not self.is_dagger)
 
 
 def hexagon(cls: type, factory: Callable

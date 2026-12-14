@@ -344,12 +344,6 @@ class Twist(Structural, Diagram.Box):
     """
     drawing_name = "Twist"
 
-    def __init__(self, x: monoidal.Ty, is_dagger=False):
-        self.x = x
-        dom, cod = Twist.boundary(self, is_dagger)
-        Diagram.Box.__init__(
-            self, f"{type(self).__name__}({x})", dom, cod, is_dagger=is_dagger)
-
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
@@ -363,9 +357,6 @@ class Twist(Structural, Diagram.Box):
         from hypothesis import strategies as st
 
         return st.builds(cls, cls.atomic_strategy(types), st.booleans())
-
-    def dagger(self):
-        return type(self)(self.x, not self.is_dagger)
 
 
 @Diagram.extend

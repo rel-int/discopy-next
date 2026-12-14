@@ -1547,8 +1547,10 @@ class Structural:
     """
     def __getnewargs__(self) -> tuple:
         """ The arguments of the constructor, which a pickle reads. """
-        return tuple(getattr(self, param.name) for param in parameters(
-            type(self)) if param.kind == param.POSITIONAL_OR_KEYWORD)
+        return tuple(
+            getattr(self, param.name, param.default)
+            for param in parameters(type(self))
+            if param.kind == param.POSITIONAL_OR_KEYWORD)
 
 
 @Arrow.factory

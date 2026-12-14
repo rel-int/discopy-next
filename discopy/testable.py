@@ -1966,7 +1966,10 @@ class Generator[**P, T](Factory[P, T]):
     * its ``serialised_attrs``, the same fields and the dagger when there is
       an inverse, unless the class declares more,
     * the ``boundary`` of a box, read off the sequent of the rule, see
-      :meth:`Rule.boundary`.
+      :meth:`Rule.boundary`,
+    * its constructor, :meth:`conclude`, which takes the premises and a
+      dagger when there is an inverse, its ``dagger`` and the ``upgrade`` of
+      the fields an older version wrote, see :meth:`upgrade`.
 
     Parameters:
         rule : The rule the generator concludes.
@@ -1992,6 +1995,24 @@ class Generator[**P, T](Factory[P, T]):
     def __set_name__(self, owner: type, name: str):
         super().__set_name__(owner, name)
         names = tuple(parameter.name for parameter in self.rule.parameters)
+        dagger = self.inverse is not None
+        generator = self.function
+
+        def build(box, is_dagger, **premises):
+            vars(box).update(premises)
+            dom, cod = vars(generator)["boundary"](box, is_dagger)
+            arguments = ", ".join(map(str, premises.values()))
+            generator.ar.Box.__init__(
+                box, f"{type(box).__name__}({arguments})", dom, cod,
+                is_dagger=is_dagger)
+        parameters = ", ".join(names + (("is_dagger=False", ) if dagger
+                                        else ()))
+        arguments = ", ".join(f"{name}={name}" for name in names)
+        scope: dict = {"build": build}
+        exec(f"def conclude(self, {parameters}):\n"  # noqa: S102
+             f"    build(self, {'is_dagger' if dagger else 'False'}, "
+             f"{arguments})", scope)
+        conclude = scope["conclude"]
         namespace = {
             "rule": Conclusion(self.rule, self.inverse),
             "premises": property(
@@ -2002,7 +2023,11 @@ class Generator[**P, T](Factory[P, T]):
                 getattr(type(box).ar, self.rule.name),
                 {name: getattr(box, name) for name in names}, is_dagger),
             "upgrade": classmethod(lambda cls, fields: Generator.upgrade(
-                cls, getattr(cls.ar, self.rule.name), fields))}
+                cls, getattr(cls.ar, self.rule.name), fields)),
+            "conclude": conclude, "__init__": conclude}
+        if dagger:
+            namespace["dagger"] = lambda box: type(box)(
+                **box.premises, is_dagger=not box.is_dagger)
         for key, value in namespace.items():
             if key not in vars(self.function):
                 setattr(self.function, key, value)

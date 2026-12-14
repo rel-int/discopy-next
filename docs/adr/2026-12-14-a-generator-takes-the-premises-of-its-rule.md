@@ -23,24 +23,26 @@ one class per rule whose constructor is the rule's signature.
   `Copy(x, n)`. This is the rule of
   [`2026-11-30-a-box-constructor-takes-its-fields.md`](2026-11-30-a-box-constructor-takes-its-fields.md)
   with the premises for fields.
-- **`testable.Generator` derives the rest from the rule**: the `rule` of the class, a
-  constant, its `premises`, its `serialised_attrs` and its `boundary`, read off the sequent of
-  the rule by `Rule.boundary`, which binds the variables of the sequent by unification and
-  checks that a variable of sort `Atom` is atomic. A class writes only what the rule does not
-  say, e.g. how it is drawn.
+- **`testable.Generator` derives the rest from the rule**: the constructor itself, the `rule`
+  of the class, a constant, its `premises`, its `serialised_attrs` and its `boundary`, read off
+  the sequent of the rule by `Rule.boundary`, which binds the variables of the sequent by
+  unification and checks that a variable of sort `Atom` is atomic. A class writes only what the
+  rule does not say, e.g. how it is drawn, `draw_as_braid = True`.
 - **A dagger concludes the inverse rule on the same class.** `@Diagram.factory(braiding,
   inverse_braiding)` names the rule the dagger of a box concludes: `Braid(x, y).dagger()` is
   `Braid(x, y, is_dagger=True)`, from `y @ x` to `x @ y`, the conclusion of
   `inverse_braiding(x, y)`, so that the premises of a box and of its dagger are the same. A
   dagger whose generator names no inverse concludes no rule and is a generator to a functor.
-- **A class whose fields changed reads its old ones.** `cat.Box.upgrade` takes the fields of a
-  tree or a pickle written by an older version to those the constructor takes now, and
-  `from_tree` and `__setstate__` read through it.
+- **A generator reads its old fields off its boundary.** `cat.Box.upgrade` takes the fields of
+  a tree or a pickle written by an older version to those the constructor takes now, and
+  `from_tree` and `__setstate__` read through it. A generator does so once for all, by
+  `Rule.match`, the converse of `Rule.boundary`: the premises are what the old boundary binds.
 
 ## Consequences
 
 - The printed names follow the constructors, `Cup(n)` rather than `Cup(n, n.r)`, and so do the
-  doctests and tests that print or build them. A cup of a codomain, e.g. `Tensor.Cup`, takes one
+  doctests and tests that print or build them. `Cup(x, y)` and `Cap(x, y)` still build, with a
+  `DeprecationWarning`, so that code outside the repo does not break silently. A cup of a codomain, e.g. `Tensor.Cup`, takes one
   type too, since `rigid.nesting` builds cups and caps from one.
 - A cup with the adjoint on the wrong side, which a pregroup diagram accepted as a box, is no
   conclusion of any rule: it is a swap followed by a cup, `Swap(n, n.l) >> Cup(n.l)`.

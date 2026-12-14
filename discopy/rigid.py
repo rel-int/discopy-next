@@ -167,6 +167,8 @@ from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
 
+from warnings import warn
+
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
@@ -926,12 +928,15 @@ class Cup(Structural, Box):
     .. image:: /_static/rigid/cup.svg
         :align: center
     """
-    def __init__(self, x: Ty):
+    draw_as_cup = True
+
+    def __init__(self, x: Ty, y: Ty | None = None):
+        if y is not None:
+            warn(f"{type(self).__name__}(x, y) is deprecated, the second type "
+                 f"follows from the first: use {type(self).__name__}(x).",
+                 DeprecationWarning, stacklevel=2)
         assert_isatomic(x, Ty)
-        self.x = x
-        dom, _ = Cup.boundary(self)
-        Box.__init__(self, f"Cup({x})", dom, self.ob(dom=x.dom, cod=x.dom),
-                     draw_as_cup=True)
+        self.conclude(x)
 
     @property
     def rule(self) -> Rule | None:
@@ -991,12 +996,7 @@ class Cap(Structural, Box):
     .. image:: /_static/rigid/cap.svg
         :align: center
     """
-    def __init__(self, x: Ty):
-        assert_isatomic(x, Ty)
-        self.x = x
-        _, cod = Cap.boundary(self)
-        Box.__init__(self, f"Cap({x})", self.ob(dom=x.dom, cod=x.dom), cod,
-                     draw_as_cap=True)
+    draw_as_cap, __init__ = True, Cup.__init__
 
     @property
     def rule(self) -> Rule | None:

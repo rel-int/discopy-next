@@ -1,4 +1,4 @@
-from pytest import importorskip, raises
+from pytest import importorskip, raises, warns
 
 from discopy import messages
 from discopy import monoidal
@@ -86,6 +86,18 @@ def test_the_empty_type_of_a_colour_is_its_own_adjoint():
             module.__name__.split(".")[-1]: module,
             "monoidal": monoidal}) == unit
     assert Ty.id(black) != Ty() and Ty.id(black).r != Ty()
+
+
+def test_two_argument_cup_and_cap_are_deprecated():
+    """ A cup or a cap takes the one type its rule does, the second follows
+    from it: the form that took both still builds the same box, with a
+    warning, and its boundary keeps the colour of the type. """
+    x = Ty(Wire("x", dom=Colour("a"), cod=Colour("b")))
+    with warns(DeprecationWarning, match="use Cup"):
+        assert Cup(x, x.r) == Cup(x)
+    with warns(DeprecationWarning, match="use Cap"):
+        assert Cap(x, x.l) == Cap(x)
+    assert Cup(x).cod == Cap(x).dom == Ty.id(Colour("a")) != Ty()
 
 
 def test_Ty_z():
