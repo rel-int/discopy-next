@@ -248,7 +248,7 @@ class Ob(Sortable, Serialisable["Ob"]):
             self, offset)(function)
 
     def __eq__(self, other):
-        return isinstance(other, type(self)) and self.name == other.name
+        return type(self) is type(other) and self.name == other.name
 
     def __hash__(self):
         return hash(repr(self))

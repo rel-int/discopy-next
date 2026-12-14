@@ -3,10 +3,10 @@ from itertools import product
 import numpy as np
 from pytest import raises
 
-from discopy import frobenius, monoidal, peirce
+from discopy import frobenius, monoidal, peirce, python
 from discopy.peirce.temporal import (
-    Box, Eventually, Forever, Greatest, Least, Model, Next, Ty, Until,
-    WeakUntil, lasso)
+    Box, Branching, Diagram, Eventually, Forever, Greatest, Least, Line,
+    Model, Next, SomeNext, Ty, Until, WeakUntil, lasso, occurrences)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -70,7 +70,7 @@ def until(p, q, nxt, weak):
 
 
 def test_loops_are_until_and_weak_until():
-    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     rng = np.random.default_rng(0)
     for prefix, cycle in product((0, 1, 2, 3), (1, 2, 3)):
         size, nxt = prefix + cycle, successor(prefix, cycle)
@@ -79,7 +79,7 @@ def test_loops_are_until_and_weak_until():
             M = Model(ob={"T": size}, ar={
                 "p": vp, "q": vq, "Next": lasso(prefix, cycle)})
             for kind, weak in ((Least, False), (Greatest, True)):
-                loop, expected = kind(q | (p & Next(Z))), until(
+                loop, expected = kind(lambda Z: q | (p & Next(Z))), until(
                     vp, vq, nxt, weak)
                 assert M(loop).array.reshape(-1).tolist() == expected
                 assert M(~loop).array.reshape(-1).tolist() == [
@@ -89,48 +89,79 @@ def test_loops_are_until_and_weak_until():
 def test_least_and_greatest_differ_when_q_never_comes():
     # The witness: p holds forever and q never, so p U q fails everywhere
     # and p W q holds everywhere.
-    p, q, Z = (Box(name, Ty(), Ty()) for name in "pqZ")
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     M = Model(ob={"T": 3}, ar={
         "p": [1, 1, 1], "q": [0, 0, 0], "Next": lasso(1, 2)})
-    body = q | (p & Next(Z))
-    assert M(Least(body)).array.tolist() == [False] * 3
-    assert M(Greatest(body)).array.tolist() == [True] * 3
+    assert M(Least(lambda Z: q | (p & Next(Z)))).array.tolist() == [False] * 3
+    assert M(Greatest(lambda Z: q | (p & Next(Z)))).array.tolist()\
+        == [True] * 3
 
 
-def test_nested_loops_bind_their_own_variable():
-    # νY. μZ. (p & Next(Y)) | Next(Z): p holds infinitely often.
-    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
-    inner = Least((p & Next(Y)) | Next(Z))
-    infinitely_often = Greatest(inner, variable="Y")
+def test_nested_loops_reach_the_outer_line():
+    # νY. μZ. (p & Next(Y)) | Next(Z): p holds infinitely often. The line of
+    # Y goes through the border of the inner loop.
+    p = Box("p", Ty(), Ty())
+    infinitely_often = Greatest(
+        lambda Y: Least(lambda Z: (p & Next(Y)) | Next(Z)))
     for values, expected in (([1, 0, 0], [0, 0, 0]), ([0, 0, 1], [1, 1, 1])):
         M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
         assert M(infinitely_often).array.astype(int).tolist() == expected
-    assert Least(Next(Z)) != Least(Next(Z), variable="Y")
-    assert Least(Least(Next(Z))).unfold() == Least(Next(Z))
-    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal}
+    inner, = infinitely_often.arg.boxes[-1:]
+    assert len(inner.dom) == 1 and isinstance(inner.dom.inside[0], Line)
+    print_form = "Greatest(lambda Z: Least(lambda Z1: ~(~(p >> Next(Z)) >> "\
+        "~Next(Z1))))"
+    assert str(infinitely_often) == print_form
+    assert eval(print_form, globals() | {"p": p}) == infinitely_often
+    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal,
+             "python": python}
     assert eval(repr(infinitely_often), names) == infinitely_often
+    # A loop that does not use its line unfolds to its body.
+    assert Least(lambda Z: Least(lambda Y: Next(Y))).unfold()\
+        == Least(lambda Y: Next(Y))
+
+
+def test_the_line_branches_as_a_line_of_identity():
+    p = Box("p", Ty(), Ty())
+    loop = Least(lambda Z: Next(Z) | (p & Next(Z)))
+
+    def spiders(diagram):
+        for box in diagram.boxes:
+            yield from (s for arg in box.args for s in spiders(arg))
+            if isinstance(box, Diagram.Spider):  # in either region
+                yield box
+    spiders = list(spiders(loop.arg))
+    assert [(len(s.dom), len(s.cod)) for s in spiders] == [(1, 2)]
+    assert len(list(occurrences(loop.arg))) == 2
+    # Two occurrences are the same loop: Next(Z) | (p & Next(Z)) == Next(Z).
+    for values in product((0, 1), repeat=3):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(loop) == M(Least(lambda Z: Next(Z)))
 
 
 def test_loops_are_guarded_and_positive():
-    p, Y, Z = (Box(name, Ty(), Ty()) for name in "pYZ")
+    p = Box("p", Ty(), Ty())
     for kind, body in product((Least, Greatest), (
-            Z, p | Z, ~~Z, ~Next(Z), Next(~Z) & p,
-            Next(Box("Z", x, x)) >> Box("g", x, Ty()))):
+            lambda Z: Z, lambda Z: p | Z, lambda Z: ~~Z, lambda Z: ~Next(Z),
+            lambda Z: Next(~Z) & p)):
         with raises(AxiomError):
             kind(body)
-        with raises(AxiomError):
-            kind(Next(Box("Next", Ty(), Ty())), variable="Next")
-    for body in (Next(Z), ~~Next(Z), Next(~~Z), p,
-                 Least(Next(Z | Y), variable="Y")):
+    for body in (lambda Z: Next(Z), lambda Z: ~~Next(Z),
+                 lambda Z: Next(~~Z), lambda Z: p,
+                 lambda Z: Least(lambda Y: Next(Z | Y))):
         Greatest(body)
+    # The body of a loop given as a diagram starts with its line.
+    with raises(AxiomError, match="starts with its line"):
+        Least(Next(p))
+    with raises(AxiomError, match="starts with its line"):
+        Least(Greatest(lambda Z: Next(Z)).arg)
 
 
 def test_the_dagger_of_a_loop_is_its_converse():
     y = Ty("y")
-    f, Z = Box("f", x, y), Box("Z", x, y)
+    f = Box("f", x, y)
     rng = np.random.default_rng(0)
     for kind in (Least, Greatest):
-        loop = kind(f | Next(Z))
+        loop = kind(lambda Z: f | Next(Z), x, y)
         M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
             "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
         assert (M(loop[::-1]).array.reshape(3, 3, 2)
@@ -138,13 +169,13 @@ def test_the_dagger_of_a_loop_is_its_converse():
 
 
 def test_forever_is_a_double_cut_around_a_least_loop():
-    p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
-    double_cut = ~Least(~(p & Next(~Z)))
+    p = Box("p", Ty(), Ty())
+    double_cut = ~Least(lambda Z: ~(p & Next(~Z)))
     assert Forever(p).dual() == double_cut
     # A control: without the cut on the variable, the loop is not monotone
     # in it and is refused.
     with raises(AxiomError):
-        Least(~(p & Next(Z)))
+        Least(lambda Z: ~(p & Next(Z)))
     for values in product((0, 1), repeat=3):
         M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
         # 0 -> 1 -> 2 -> 1: time points 1 and 2 see each other.
@@ -168,21 +199,114 @@ def test_derived_operators_nest():
 
 def test_the_dual_of_a_daggered_loop():
     y = Ty("y")
-    f, Z = Box("f", x, y), Box("Z", x, y)
+    f = Box("f", x, y)
     rng = np.random.default_rng(1)
     M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
         "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
     for kind in (Least, Greatest):
-        loop = kind(f | Next(Z))[::-1]
+        loop = kind(lambda Z: f | Next(Z), x, y)[::-1]
         assert loop.dual().dom == loop.dom and loop.dual().cod == loop.cod
         assert M(loop.dual()) == M(loop)
 
 
 def test_derived_operators_capture_no_box():
-    # An operand named Z is a box of its own, not the variable of the loop.
+    # An operand named Z is a box of its own: a loop binds no name.
     p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())
     M = Model(ob={"T": 2}, ar={"p": [0, 1], "Z": [1, 0], "Next": lasso(0, 2)})
     assert M(Eventually(Z)).array.tolist() == [True, True]
     assert M(Forever(Z)).array.tolist() == [False, False]
     assert M(Until(p, Z)).array.tolist() == [True, True]
     assert M(WeakUntil(Z, p)).array.tolist() == [True, True]
+    # Nor does the fixed point overwrite a relation of the model.
+    q = Box("Least 3", Ty(), Ty())
+    M = Model(ob={"T": 2}, ar={
+        "p": [0, 0], "Least 3": [1, 1], "Next": lasso(0, 2)})
+    assert M(Eventually(q)).array.tolist() == [True, True]
+
+
+def test_a_loop_reaches_its_line_through_a_converse():
+    # A predicate is its own converse, so F p is also μZ. p | Next(Z)†.
+    p = Box("p", Ty(), Ty())
+    for values in product((0, 1), repeat=3):
+        M = Model(ob={"T": 3}, ar={"p": values, "Next": lasso(1, 2)})
+        assert M(Least(lambda Z: p | Next(~~Z).dagger())) == M(Eventually(p))
+    # The converse of a relation is another relation: it is refused.
+    with raises(ValueError, match="converse of a variable"):
+        Least(lambda X: R | Next(R & X).dagger(), x, x)
+
+
+def paths(successor, t, length):
+    """ Every path of a successor relation from t, of a number of steps. """
+    if not length:
+        return [[t]]
+    return [[t] + rest for s, edge in enumerate(successor[t]) if edge
+            for rest in paths(successor, s, length - 1)]
+
+
+def test_ctl_operators_quantify_over_paths():
+    # Every path of length 2n reaches each lasso of a model of n time
+    # points, so ``A`` and ``E`` of ``p U q`` and ``p W q`` read on those
+    # prefixes are the loops, by walking every path by hand.
+    rng = np.random.default_rng(0)
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for size in (1, 2, 3, 4):
+        for _ in range(20):
+            successor = rng.random((size, size)) < .4
+            successor[np.arange(size), rng.integers(size, size=size)] = True
+            P, Q = (rng.random(size) < .5 for _ in "pq")
+            M = Branching(ob={"T": size}, ar={
+                "p": P, "q": Q, "Next": successor})
+
+            def holds(path, weak):
+                for t in path:
+                    if Q[t]:
+                        return True
+                    if not P[t]:
+                        return False
+                return weak
+            for (step, quantifier), weak in product(
+                    ((Next, all), (SomeNext, any)), (False, True)):
+                expected = [quantifier(holds(path, weak) for path in paths(
+                    successor, t, 2 * size)) for t in range(size)]
+                loop = (WeakUntil if weak else Until)(p, q, step=step)
+                assert M(loop).array.reshape(size).tolist() == expected, (
+                    loop, successor)
+
+
+def test_branching_breaks_the_laws_of_a_function():
+    # A committed witness: from 0, a future where p holds forever and one
+    # where q comes at once.
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    successor = [[0, 1, 1], [0, 1, 0], [0, 0, 1]]
+    M = Branching(ob={"T": 3}, ar={
+        "p": [1, 1, 0], "q": [0, 0, 1], "Next": successor})
+    assert M(Next(~q)).array.tolist() == [False, True, False]
+    assert M(~Next(q)).array.tolist() == [True, True, False]
+    assert M(Next(q | ~q)).array.tolist() == [True, True, True]
+    assert M(Next(q) | Next(~q)).array.tolist() == [False, True, True]
+    assert M(Eventually(q)).array.tolist() == [False, False, True]
+    assert M(Eventually(q, step=SomeNext)).array.tolist() == [
+        True, False, True]
+    assert M(WeakUntil(p, q)).array.tolist() == [True, True, True]
+    assert M(Until(p, q) | Forever(p)).array.tolist() == [False, True, True]
+    with raises(ValueError, match="a next to each point"):
+        Branching(ob={"T": 2}, ar={"Next": [[0, 1], [0, 0]]})
+
+
+def test_loops_draw_their_outline_in_their_colour():
+    p = Box("p", Ty(), Ty())
+
+    def outline(diagram):
+        """ The colours of the two sides of the outermost bubble. """
+        opening = diagram.to_drawing().boxes[0]
+        return [getattr(wire, "bubble_colour", "black")
+                for wire in opening.cod.inside[::len(opening.cod) - 1]]
+    assert outline(Next(p)) == ["black", "black"]
+    assert outline(Least(lambda Z: p | Next(Z))) == ["red", "red"]
+    assert outline(Greatest(lambda Z: p & Next(Z))) == ["blue", "blue"]
+    green = Least(lambda Z: p | Next(Z), bubble_colour="green")
+    assert outline(green) == outline(green.dagger()) == ["green", "green"]
+    assert "bubble_colour" not in repr(Least(lambda Z: p | Next(Z)))
+    names = globals() | {"p": p}
+    assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
+        == eval(str(green), names).bubble_colour == "green"

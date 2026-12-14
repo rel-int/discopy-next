@@ -50,6 +50,9 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "bubble_closing": lambda _: False,
     "frame_boundary": lambda _: False,
     "frame_colour": lambda _: "lightgrey",
+    # The colour of the closed line of a bubble, that of its class unless
+    # given, e.g. a least or a greatest loop of discopy.peirce.temporal.
+    "bubble_colour": lambda box: getattr(type(box), "bubble_colour", "black"),
     # Whether a reflection of the drawing, not the dagger of the diagram,
     # mirrors the drawings nested in a box.
     "draw_as_permutation": lambda _: False,
