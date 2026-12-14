@@ -10,6 +10,6 @@ hypergraph and a map do of the delay and the feedback, and `BalancedCategory.twi
 the inverse of a twist, as `braid_inverse` is that of a braid. A functor no longer reads a
 delayed box off its `ar_map`, nor a callable `ar_map` or `ob_map` a delayed box or wire: it
 delays the image of the box or wire, and a trace into a category with none raises a
-`TypeError` in place of an `AxiomError`. `hopf.Functor.__call__` is removed, and the branches
-of the feedback and closed functors for these boxes
+`TypeError` in place of an `AxiomError`. `hopf.Functor.__call__` no longer maps a braid or a
+twist, and the branches of the feedback and closed functors for these boxes are removed
 ([next#1099](https://github.com/rel-int/discopy-next/pull/1099)).

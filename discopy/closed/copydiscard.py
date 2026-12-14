@@ -547,7 +547,6 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
-    requires = ClosedMarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Unitype):

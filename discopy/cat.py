@@ -1821,21 +1821,26 @@ class Functor(Category[type, "Functor"]):
         :attr:`requires`: those of the functors above and the
         :attr:`~discopy.testable.Rule.level` of each rule of the domain, the
         most specific ones, so that a codomain concludes every rule the
-        functor maps. A class declares :code:`requires` itself only when the
-        rules of its domain do not say it:
+        functor maps. A class declares :code:`requires` itself, in its body
+        or in the mixin its factory is built with, only when the rules of its
+        domain do not say it:
 
-        - a level that adds axioms and no rule, e.g. a compact category
+        - a level that adds axioms and no rule, whose plumbing is a normal
+          form modulo those axioms, e.g. a compact category
         - a level whose structure concludes no rule yet, e.g. a linear one
         - a functor that is partial on purpose, e.g. a pregroup functor into
           a rigid category, which maps no swap
 
-        >>> from discopy import abc, braided, compact, frobenius
+        >>> from discopy import abc, braided, compact, frobenius, pivotal
         >>> assert braided.Functor.requires == (abc.BraidedCategory, )
+        >>> assert pivotal.Functor.requires == (abc.PivotalCategory, )
         >>> assert compact.Functor.requires == (abc.CompactCategory, )
         >>> assert frobenius.Functor.requires == (abc.HypergraphCategory, )
         """
-        if "requires" in vars(cls):
-            return tuplify(vars(cls)["requires"])
+        declared = next(
+            base for base in cls.__mro__ if "requires" in vars(base))
+        if declared is cls or not issubclass(declared, Functor):
+            return tuplify(vars(declared)["requires"])
         levels = tuple(dict.fromkeys((
             *(level for base in cls.__bases__ if issubclass(base, Functor)
               for level in base.requires),
@@ -1918,71 +1923,29 @@ class Functor(Category[type, "Functor"]):
         ).map(lambda ob_map: cls(ob_map, {}, dom=level, cod=level))
 
     @classmethod
-    def conclusions(cls, x: Ob) -> list[tuple[Rule, dict, Arrow]]:
-        """
-        The conclusion on a generating object ``x`` of each rule of the
-        level with one object for premises, e.g. the cup of a wire.
-
-        >>> from discopy import rigid
-        >>> x = rigid.Ty("x")
-        >>> for rule, premises, conclusion in rigid.Functor.conclusions(x):
-        ...     print(rule.name, premises, conclusion)
-        ax {'x': rigid.Ty(rigid.Wire('x'))} Id(x)
-        counit {'x': rigid.Ty(rigid.Wire('x'))} Cup(x)
-        unit {'x': rigid.Ty(rigid.Wire('x'))} Cap(x)
-        """
-        result = []
-        for rule in cls.dom.rules.values():
-            names = [name for name in rule.annotations() if name != "return"]
-            if len(names) == 1 and rule.applicable and not rule.broken\
-                    and rule.takes_object(*names):
-                result.append((rule, {names[0]: x}, rule(**{names[0]: x})))
-        return result
-
-    @classmethod
-    def relations(cls, x: Ob) -> list[tuple[Rule, dict, Box]]:
-        """
-        The equations of the level on a generating object ``x``: each rule
-        of one object whose conclusion on ``x`` is a box that concludes
-        another rule, e.g. the cup of a wire of a ZX diagram is a spider
-        with two legs. A free category has none.
-
-        >>> from discopy import frobenius
-        >>> from discopy.quantum import zx
-        >>> assert not frobenius.Functor.relations(frobenius.Ty("x"))
-        >>> for rule, premises, box in zx.Functor.relations(zx.Diagram.ob(1)):
-        ...     print(rule.name, premises, box, box.rule.name)
-        counit {'x': rigid.Nat(1)} Z(2, 0) spider
-        unit {'x': rigid.Nat(1)} Z(0, 2) spider
-        """
-        result = []
-        for rule, premises, conclusion in cls.conclusions(x):
-            box = next(iter(getattr(
-                conclusion, "boxes", conclusion.inside)), None)
-            if box == conclusion and not box.is_dagger\
-                    and box.rule not in (None, rule):
-                result.append((rule, premises, box))
-        return result
-
-    @classmethod
     def respects(cls, x: Ob, image: Ob) -> bool:
         """
         Whether a functor of the level into itself may send a generating
-        object ``x`` to ``image``, for two reasons.
+        object ``x`` to ``image``: the generators of a level satisfy
+        equations, which their images have to satisfy for the functor to
+        exist. Each rule of the level on one object, e.g. the cup of a wire,
+        gives two.
 
-        A functor is strict on objects, so the image satisfies the equations
-        that ``x`` does: the boundary of each of the :meth:`conclusions` on
+        A functor is strict on objects, so the boundary of the conclusion on
         ``x`` goes to that of the conclusion on the image, e.g. a constant
         wire of a dataflow diagram, which is its own tail, cannot go to a
         wire that is not.
 
-        A functor sends a box to one image, so when the box concludes two
-        rules, see :meth:`relations`, they have to agree on the image of the
-        object, e.g. a wire of a ZX diagram cannot go to two wires, whose
-        cup is nested and whose spider is not.
+        A functor sends a box to one image, so when the conclusion is a box
+        that concludes another rule, the two rules agree on the image, e.g.
+        the cup of a wire of a ZX diagram is a spider with two legs, so the
+        wire cannot go to two wires, whose cup is nested and whose spider is
+        not. A free category has no such box.
 
         >>> from discopy.quantum import zx
         >>> one, two = map(zx.Diagram.ob, (1, 2))
+        >>> cup, = zx.Diagram.counit(one).boxes
+        >>> assert cup == zx.Z(2, 0) and cup.rule == zx.Diagram.spider
         >>> assert zx.Functor.respects(one, one)
         >>> assert not zx.Functor.respects(one, two)
         >>> from discopy.dataflow import symmetric as dataflow
@@ -1993,15 +1956,21 @@ class Functor(Category[type, "Functor"]):
         """
         functor = cls({x: image}, {}, dom=cls.dom, cod=cls.dom)
 
-        def strict(rule, premises, conclusion):
-            target = rule.fold(functor, premises)
+        def respected(rule, name):
+            conclusion = rule(**{name: x})
+            target = rule.fold(functor, {name: x})
+            box = next(iter(getattr(
+                conclusion, "boxes", conclusion.inside)), None)
+            related = box == conclusion and not box.is_dagger\
+                and box.rule not in (None, rule)
             return (functor(conclusion.dom), functor(conclusion.cod))\
-                == (target.dom, target.cod)
+                == (target.dom, target.cod) and (
+                    not related or functor.cod.Equation(functor(box), target))
         return all(
-            strict(*conclusion) for conclusion in cls.conclusions(x)
-        ) and all(
-            functor.cod.Equation(functor(box), rule.fold(functor, premises))
-            for rule, premises, box in cls.relations(x))
+            respected(rule, *names) for rule in cls.dom.rules.values()
+            if rule.applicable and not rule.broken and len(names := [
+                name for name in rule.annotations() if name != "return"]
+            ) == 1 and rule.takes_object(*names))
 
     @classmethod
     def id(cls, dom: type | None = None) -> Self:

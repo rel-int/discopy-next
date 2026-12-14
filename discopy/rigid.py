@@ -172,7 +172,7 @@ from warnings import warn
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
-from discopy.testable import GENERATORS, Rule
+from discopy.testable import GENERATORS
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
@@ -938,22 +938,6 @@ class Cup(Structural, Box):
         assert_isatomic(x, Ty)
         self.conclude(x)
 
-    @property
-    def rule(self) -> Rule | None:
-        """
-        The counit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cup is then
-        sent to the cups on the image of its boundary.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> assert Cup(X).rule == Diagram.counit
-        >>> assert Cup(X).rule(Cup(X).premises["x"]) == Cup(X)
-        """
-        return None if self.x.l == self.x.r else self.ar.counit
-
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
@@ -997,22 +981,6 @@ class Cap(Structural, Box):
         :align: center
     """
     draw_as_cap, __init__ = True, Cup.__init__
-
-    @property
-    def rule(self) -> Rule | None:
-        """
-        The unit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cap is then
-        sent to the caps on the image of its boundary.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> assert Cap(X).rule == Diagram.unit
-        >>> assert Cap(X).rule(Cap(X).premises["x"]) == Cap(X)
-        """
-        return None if self.x.l == self.x.r else self.ar.unit
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -1074,10 +1042,6 @@ class Functor(closed.monoidal.Functor):
             return super().__call__(other)
         if isinstance(other, Wire):
             return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Cup) and other.rule is None:
-            return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Cap) and other.rule is None:
-            return self.cod.caps(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, Box):
             if not other.z:
                 return super().__call__(other)
