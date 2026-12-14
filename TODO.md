@@ -38,4 +38,5 @@
 - [ ] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite
 - [ ] Serialise Diagram and Rewrite to the JSON shape consumed by discolean/draw.py, including a closed #eval example
 - [ ] Restate proof-relevant rewriting in Statements, audit it, document it in discolean/README.md, and run the Lean differential checks
+- [WIP] @T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e-2026-12-14 15:07 The gluing of a level's plumbing: `absorb` and `expand` between the diagrams with structural boxes and those with plumbing, the presentation of the plumbing they need (`section`, `section_eval`, `section_mul`, `section_id`), and the steps of `Diagram S P` beyond interchange (naturality, merging plumbing) with the soundness of `expand` and the theorem `expand (absorb g) ≈ g`; instantiated for `Symmetric` with `Permutation`
 
