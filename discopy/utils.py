@@ -792,7 +792,8 @@ def from_tree(tree: dict):
     >>> assert from_tree(Ob("x").named("a").to_tree()).variable == "a"
     """
     result = resolve_factory(tree["factory"]).from_tree(tree)
-    if "variable" in tree:
+    if "variable" in tree\
+            and getattr(result, "variable", None) != tree["variable"]:
         result = result.named(tree["variable"])
     return result
 
