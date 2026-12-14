@@ -66,8 +66,8 @@ of the generators: the fold of the terms.
 - **The data respects the presentation.** A homomorphism out of a presented algebra exists only
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
-  a box that concludes two rules, see `Functor.relations`, goes to an object on which the two
-  agree in the codomain, see `Functor.respects`. ZX and photonic have the second kind: their cup is
+  a box that concludes two rules goes to an object on which the two agree in the codomain.
+  `Functor.respects` checks both. ZX and photonic have the second kind: their cup is
   a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
   of ZX diagrams sends a wire to two. The strategy draws only such data; a constructor cannot
   check an equation and does not try.
@@ -86,12 +86,13 @@ of the generators: the fold of the terms.
   axes at once.
 - **There is one class of functors per level and none is written.** `X.Functor` is built by
   its factory. What a level needs is in its rules and what a codomain means is in the codomain:
-  a functor into tensors is the fold into hypergraphs followed by one contraction.
-- **The codomain is checked once.** `requires` is derived, not declared: a functor requires
-  what the functors above it require and the abc that states each rule of its domain,
-  `Functor.levels`, and its constructor raises when the codomain is not one of each,
-  `Functor.admits`. The dagger is the one rule a codomain may lack, as `has_dagger` already
-  says.
+  a functor into tensors is the fold into hypergraphs followed by one contraction. This is the
+  target, not yet the state: see the consequences below for the classes that still have a body.
+- **The codomain is checked once, at construction.** A functor requires what the functors
+  above it require and the abc that states each rule of its domain, `Functor.levels`, and its
+  constructor raises a `TypeError` when the codomain is not one of each, `Functor.admits`. The
+  dagger is the one rule a codomain may lack, as `has_dagger` already says. A class declares
+  `requires` only for what its rules cannot say.
 - **Functors compose by their data**, with `(F >> G)(f) = G(F(f))` as a generated law.
 - The classes named `Functor` in `interaction`, `para`, `semicompact`, `enriched` and
   `kleisli` are constructions on categories, not homomorphisms out of a free one, and are
@@ -114,11 +115,27 @@ of the generators: the fold of the terms.
   `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
-- `requires` is derived from the rules and `Functor.below(cod)` is the first class of functors
-  along the method resolution order that admits `cod`, since 2026-12-14. Eleven classes still
-  declare `requires`, for three reasons, each a gap between the rules and the hierarchy:
-  - five levels add axioms and no rule, so that their rules cannot tell them from the level
-    below: `pivotal`, `ribbon`, `compact`, `biproduct` and `closed.copydiscard`;
+- **A functor raises at construction, which changes behaviour.** Before, the constructor
+  checked the one abc its class declared and a missing structure surfaced at the first box
+  that needed it, or not at all: a `feedback.symmetric.Functor` into `symmetric.Diagram` was
+  built, and sent a `Feedback` to a nameless box of args. Now the constructor refuses a
+  codomain that lacks a rule of the domain. The classes that became stricter, measured against
+  `main` on 2026-12-14, are the functors of two levels, which now require both: every
+  `feedback.X` and `traced.X` requires a trace beside `X`, `closed.symmetric` and
+  `linear.symmetric` a symmetry, `linear.copydiscard` a `LinearCategory`, the `dataflow`
+  functors a `DataflowCategory` and `neural.network` a `ComarkovCategory` and a trace. Code
+  that built such a functor to map diagrams that happen to use one level only gets a
+  `TypeError` and uses `Functor.below(cod)`, the functor of the highest level the codomain
+  has, which reads the other boxes off `ar_map`.
+- `Functor.below(cod)` is the first class of functors along the method resolution order that
+  admits `cod`. Ten classes still declare `requires`, for three reasons
+  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)):
+  - four levels add axioms and no rule, `pivotal`, `ribbon`, `compact` and `biproduct`, and
+    the declaration is needed: their plumbing, a matching, a tangle, a Brauer diagram and a
+    matrix, is a normal form modulo those axioms, so the fold is well defined only into a
+    model of them, e.g. not from biproduct diagrams into a hypergraph category, whose copy and
+    merge are no bialgebra. `closed.copydiscard` adds neither rule nor axiom and no longer
+    declares anything;
   - three levels have structure that concludes no rule yet: `linear.cat`, `linear.monoidal`
     and the algebras of `lambek.cfg`;
   - three functors are partial on purpose and state the smaller level they require:
@@ -126,20 +143,14 @@ of the generators: the fold of the terms.
     `lambek.modality` into a closed one.
 - A fourth partial functor is admitted by `Functor.admits` rather than by a declaration: the
   traces of a feedback level do not count against a codomain with feedback, e.g. streams,
-  which have no trace, and a trace met on the way raises. It is the one case checked box by
-  box.
-- "The codomain subclasses every abstract base class of the level" is stronger than the rules
-  and does not hold yet. Of the 433 pairs of a class of functors and a codomain that the
-  first 106 files of the unit suite and doctests construct, measured on 2026-12-14, 64 fail
-  it, and 51 of those lack nothing but `SymmetricFeedbackCategory`, with
-  `BalancedTracedCategory` for eight of them: no class but the free diagrams declares either,
-  neither streams, drawings and Python functions nor maps, hypergraphs and tensors, which are
-  all symmetric with feedback. Declaring them, and stating that a compact category is one, is
-  what lets the five levels of axioms be derived as well.
-- A functor into a codomain that lacks a rule of its domain raises at construction, where
-  some raised at the first box they could not map: a dataflow functor into Python functions,
-  a network functor into a category with no merge, a functor of two levels into a category
-  of one of them. `Functor.below(cod)` is the functor to use there.
+  which have no trace, and a trace met on the way raises. The cause is in the hierarchy:
+  `feedback.Diagram` is one level for feedback and trace.
+- "The codomain subclasses every abstract base class of the level" would derive all of
+  `requires` and does not hold yet. Of the 396 pairs of a class of functors and a codomain
+  that the unit suite and doctests construct, measured on 2026-12-14, 60 fail it, and 46 of
+  those lack nothing but `SymmetricFeedbackCategory` and `BalancedTracedCategory`: no class
+  but the free diagrams declares them, neither streams, drawings and Python functions nor
+  maps, hypergraphs and tensors, which are all symmetric with feedback.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and
   its last, that a functor class of two levels requires the abc of its first base, is replaced:
   it requires the rules of both.
@@ -157,9 +168,41 @@ of the generators: the fold of the terms.
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
   it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
   delay the identity, yet keep a delayed box, a wait and a feedback as they are. This replaces
-  the functor testing whether its codomain overrides `delay`.
-- A cup of a self-dual type concludes `counit` as any other, and a box may no longer set
-  `rule = None` to escape its rule.
+  the functor testing whether its codomain overrides `delay`. It is a special case of
+  `Functor.rule` that the hierarchy causes, a traced category being a feedback category
+  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
+- **A cup concludes `counit` on its left and a cap `unit`, whatever its type.** In a rigid
+  category `counit(a): a @ a.r -> 1` and `unit(a): 1 -> a @ a.l`, and `a.r.l == a == a.l.r`,
+  so every cup is the counit on its left and every cap the unit on its left. A pivotal level
+  adds an equation on objects, `a.l == a.r`, hence `a.r.r == a`: the cup `x.r @ x -> 1` is
+  `counit(x.r)`, a second instance of the one rule and not a second generator. A functor
+  preserves the counit on `a` when `F(a.r) == F(a).r`, and on both `x` and `x.r` only when
+  `F(x).r.r == F(x)`: the image of an object that is its own double adjoint is one, the
+  relation on objects stated above. Until 2026-12-14 a cup whose type had `x.l == x.r` set
+  `rule = None` and every rigid functor sent it to `cod.cups` of the images of its two
+  sides. That is the counit whenever the functor is strict, so the branch served one functor
+  that is not: the ribbon functor into `hopf.Intertwiner`, where a module is isomorphic to
+  its double dual by the pivotal element and equal to it only when `S² = 1`
+  ([#1165](https://github.com/rel-int/discopy-next/issues/1165)). `hopf.Functor` now keeps
+  that branch itself, the one `__call__` of a level that names a class of boxes, and no box
+  sets `rule = None` to escape its rule: a box with no rule is a generator, e.g. a spider
+  with a phase.
+- **A cup is a generator to a functor of a level below rigid**, whatever its codomain, e.g.
+  to a symmetric functor between two compact categories, which sends it to the box of the
+  same name on the image of its boundary, as on `main`. This is the level of a functor being
+  data of its own: a symmetric monoidal functor between compact categories sends a dual to a
+  dual, but nothing makes it send the chosen cup to the chosen cup. The default image of the
+  adjoint `x.r` is wrong there, on `main` too: it is `x`
+  ([#1166](https://github.com/rel-int/discopy-next/issues/1166)).
+- The oracle is two members of `cat.Functor`: `strategy`, which every category of the matrix
+  has, and `respects`, the predicate of "the data respects the presentation". The laws
+  themselves are `testable.Preservation`.
+- **It costs code before it saves any.** Against `main` on 2026-12-14, `discopy/` gains 253
+  lines of code and 817 of docstrings, a doctest being due for each new rule and method. Of
+  the 80 classes of functors, 30 override `__call__` where 37 did, in 422 lines where there
+  were 593, and 23 more methods named `rule` or `premises` say which rule a box concludes.
+  What it buys is that a functor is checked: 539 generated laws in the property matrix, a
+  codomain refused at construction, and one place, `Box.fold`, where a box meets a functor.
 - Functors as written are replaced over a few large branches and pull requests are opened once
   the whole is ready, as daydream6728 asked.
 
