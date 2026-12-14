@@ -273,6 +273,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    @property
+    def ob(self) -> Symbolic:
+        """
+        The objects of the category, whose unit is that of the category.
+
+        Example
+        -------
+        >>> from discopy.abc import MonoidalCategory
+        >>> print(Symbolic(MonoidalCategory).ob.unit())
+        unitOb
+        """
+        return Objects(self.cls)
+
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
@@ -285,6 +298,22 @@ class Symbolic:
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
+
+
+class Objects(Symbolic):
+    """
+    The objects of an abstract class as a symbol: their :meth:`unit` is the
+    unit of the category, as calling them is.
+
+    Example
+    -------
+    >>> from discopy.abc import MonoidalCategory
+    >>> objects = Objects(MonoidalCategory)
+    >>> assert objects.unit() == objects()
+    """
+    def unit(self) -> Term:
+        """ The unit of the objects, see :meth:`Symbolic.__call__`. """
+        return self()
 
 
 def render(value) -> str:
