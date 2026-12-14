@@ -53,6 +53,13 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
     X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
@@ -651,12 +658,16 @@ ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametr
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
-    "{lambek.pregroup,peirce.beta,tensor}.{Pack,Unpack} "
+    "{lambek.pregroup,peirce.beta,peirce.gamma,peirce.temporal,tensor}"
+    ".{Pack,Unpack} "
     "quantum.{circuit,zx}.{Pack,Unpack}":
         "its types have no products, which frobenius gets from closed",
-    "peirce.beta.{Head,FollowedBy}":
+    "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
+    "peirce.{gamma,temporal}.Modality":
+        "a modality is one of its subclasses, its mode",
     "{tensor,peirce.beta}.Trace":
         "its trace is made of cups and caps, see pivotal.Diagram.dual_trace",
     "quantum.{circuit,zx}.{Cup,Cap}":
@@ -704,6 +715,12 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
+    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
+    "peirce.temporal.{Next,Necessary,Possible}":
+        'c(c.ar.Box("f", x, y, data=v), data=v)',
+    "peirce.temporal.{Least,Greatest}":
+        'c(lambda Z: c.ar.Box("f", x, y, data=v), x, y, data=v)',
+    "peirce.temporal.Variable": 'c("f", x, y, nesting=1, data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -717,6 +734,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
+    "traced.cat.Box": 'c("f", x, y, data=v)',
+    "traced{,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
+    ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
     "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
     "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
@@ -887,7 +908,8 @@ def globs(patterns: str) -> list[str]:
 
 BROKEN = {
     "rebuild": {
-        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
+        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
+        "traced.*,linear.*,"
         "copydiscard,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
@@ -899,10 +921,11 @@ BROKEN = {
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
-        "feedback.closed.copydiscard,"
-        "feedback.copydiscard,linear.copydiscard,dataflow.copydiscard}"
-        ".{Copy,Discard,Cofunction} "
-        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
+        "feedback.closed.copydiscard,traced.closed.copydiscard,"
+        "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
+        "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
+        "{comarkov,feedback.comarkov,traced.comarkov}"
+        ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
         "peirce.alpha.{Erase,Insert}":
@@ -915,9 +938,12 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
-        "{feedback,dataflow.*,feedback.closed.*}.Wait "
-        "{neural.network,peirce.beta}.Wait "
+        "{feedback,feedback.*,traced,traced.*,dataflow.*,neural.network}"
+        ".Trace "
+        "{feedback,dataflow.*,feedback.closed.*,traced,traced.spacial,"
+        "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
+        "traced.biproduct,traced.closed.*}.Wait "
+        "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
         "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":

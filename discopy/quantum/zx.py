@@ -1211,11 +1211,12 @@ class Hypergraph(
         return result if self.scalar == ONE\
             else result @ Scalar(real if not number.imag else number)
 
-    @staticmethod
-    def reduce_phase(phase):
+    @classmethod
+    def reduce_phase(cls, phase):
         """
         A phase modulo a turn as an exact :class:`Fraction`, unless it is
-        symbolic or non-finite.
+        symbolic or non-finite: ZX phases form a group, so that the
+        spiders of this hypergraph carry them.
         """
         if getattr(phase, "free_symbols", None):
             return phase

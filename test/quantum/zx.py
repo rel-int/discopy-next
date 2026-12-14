@@ -777,3 +777,8 @@ def test_hypergraph_strategy_default_scalars():
     from hypothesis import find
     graph = find(Hypergraph.strategy(max_scalars=None), lambda g: True)
     assert isinstance(graph, Hypergraph)
+
+
+def test_is_phase_slides_through_the_z_spider():
+    assert Z(1, 1, .25).is_phase and (Z(1, 1, .25) >> Z(1, 1, .5)).is_phase
+    assert not X(1, 1, .25).is_phase and not H.is_phase

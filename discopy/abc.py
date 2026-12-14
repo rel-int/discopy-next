@@ -3625,6 +3625,31 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             typ : The type of the spiders.
         """
 
+    @property
+    def is_phase(self) -> bool:
+        """
+        Whether an arrow is a phase of the spider on its wire: an
+        endomorphism of one wire that slides through each leg of the
+        multiplication, ``merge >> f == f @ x >> merge == x @ f >> merge``,
+        compared by the :meth:`Equation` of its category, e.g. up to
+        hypergraphs for free diagrams and as arrays for tensors. Phases need
+        not be primitive, since they can be derived from the spider: they
+        are just the endomorphisms that commute through the legs.
+
+        >>> from discopy.quantum.zx import Z, H
+        >>> assert Z(1, 1, .25).is_phase and not H.is_phase
+        >>> from discopy.tensor import Dim, Tensor
+        >>> assert Tensor[complex]([1, 0, 0, 1j], Dim(2), Dim(2)).is_phase
+        >>> from discopy.frobenius import Box, Ty
+        >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
+        """
+        x, category = self.dom, self.ar
+        if self.cod != x or len(x) != 1:
+            return False
+        merge, wire = category.spiders(2, 1, x), category.id(x)
+        return bool(category.Equation(
+            self @ wire >> merge, merge >> self, wire @ self >> merge))
+
     @axiom
     def spider_fusion[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
