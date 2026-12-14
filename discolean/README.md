@@ -151,6 +151,16 @@ beyond those of a strict monoidal category: plumbing that tensors into a type
 is types (`Plumbing.eq_id_of_mul_eq_id`), so that a layer keeps its boxes when
 it is whiskered. The steps of a level are closed under whiskering
 (`Congruence.whisker`), which holds of the interchange law.
+[`Monoidal/Gluing.lean`](DisCoLean/Monoidal/Gluing.lean) presents the
+plumbing by structural generators, a `Gluing`: each evaluates to plumbing
+other than a type and plumbing is written as a word of generators, e.g. a
+permutation as adjacent swaps. `Gluing.absorb` sends a typed diagram whose
+generators are boxes to one whose generators are plumbing, a layer at a
+time, and `Gluing.expand` sends one back, a layer the tensor of its
+components. That they are inverse up to the steps of each side is owed: it
+needs a composition of plumbing, which `Plumbing` does not have, and the
+steps of `Diagram S P` beyond interchange, merging two layers of plumbing and
+sliding a box through one.
 
 These are owed, in `Normalisation.lean`:
 
@@ -237,8 +247,10 @@ owed:
   `symmetric.Permutation` with what `__init__` checks, its tensor and its
   codomain, proved to be plumbing in the sense of `Monoidal.Plumbing`, and
   `symmetric.Diagram` on it. That it is equivalent to the diagrams whose
-  swaps are boxes is not stated yet: it needs the steps symmetric diagrams
-  are compared up to. It rests on Moore's presentation of the symmetric group
+  swaps are boxes is not stated yet: it is a `Monoidal.Gluing` of
+  `Permutation` by `Swap`, not written, a transposition for each swap and a
+  word of adjacent swaps for each permutation, and it needs the steps
+  symmetric diagrams are compared up to. It rests on Moore's presentation of the symmetric group
   by adjacent transpositions, stated on Mathlib alone and admitted with its
   references in
   [`Mathlib/GroupTheory/Perm/Coxeter.lean`](DisCoLean/Mathlib/GroupTheory/Perm/Coxeter.lean):

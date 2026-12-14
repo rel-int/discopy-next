@@ -17,10 +17,11 @@ the sense of `Monoidal.Plumbing`, so that `Monoidal.Layer` and
 That a permutation absorbs the axioms of `abc.SymmetricCategory`, i.e. that
 these diagrams are equivalent to those of `Symmetric/Coherence.lean` whose
 swaps are boxes, rests on Moore's presentation of the symmetric group,
-`Equiv.Perm.exists_coxeterSystem`. It is not stated here yet: it needs the
-steps that symmetric diagrams are compared up to, the composition of two
-layers of plumbing and the naturality of a permutation, as
-`symmetric.Slide`.
+`Equiv.Perm.exists_coxeterSystem`. It is not stated here yet: it is a
+`Monoidal.Gluing` of permutations by swaps, a transposition for each swap and
+a word of adjacent swaps for each permutation, and it needs the steps that
+symmetric diagrams are compared up to, the composition of two layers of
+plumbing and the naturality of a permutation, as `symmetric.Slide`.
 -/
 
 namespace DisCoLean.Symmetric
