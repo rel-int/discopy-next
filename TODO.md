@@ -5,4 +5,4 @@
 - [x] Add a draw_as_crossing box drawing attribute: the box is drawn as the wires of a swap with a circle around the intersection, in every backend
 - [x] Show it in a doctest with a baseline image, and test the TikZ and Typst output
 - [x] Add a changelog fragment
-- [WIP] @T-01a2744a-2026-12-14 15:47 Run next-checks and open the pull request
+- [x] Run next-checks and open the pull request
