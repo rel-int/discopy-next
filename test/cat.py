@@ -53,6 +53,13 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
     X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
@@ -658,6 +665,7 @@ INAPPLICABLE = {
     "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
     "peirce.{gamma,temporal}.Modality":
         "a modality is one of its subclasses, its mode",
     "{tensor,peirce.beta}.Trace":
@@ -708,8 +716,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
     "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.Next":
+    "peirce.temporal.{Next,Necessary,Possible}":
         'c(c.ar.Box("f", x, y, data=v), data=v)',
+    "peirce.temporal.{Least,Greatest}":
+        'c(lambda Z: c.ar.Box("f", x, y, data=v), x, y, data=v)',
+    "peirce.temporal.Variable": 'c("f", x, y, nesting=1, data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
