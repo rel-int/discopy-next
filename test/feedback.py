@@ -147,12 +147,14 @@ def test_trace_foliation():
     assert below.foliation() == below and below.depth() == 2
 
 
-def test_traced_is_deprecated():
+def test_traced_is_feedback_with_identity_delay():
     from discopy import feedback, traced
-    with warns(DeprecationWarning):
-        assert traced.Diagram is feedback.Diagram
-    with warns(DeprecationWarning):
-        assert traced.Trace is feedback.Trace
+    X = traced.Ty("X")
+    f = traced.Box("f", X @ X, X @ X)
+    assert isinstance(f, feedback.Box) and isinstance(X, feedback.Ty)
+    assert f.delay() == f and X.delay() == X
+    assert f.feedback() == f.trace() == traced.Trace(f)
+    assert isinstance(f.trace(), feedback.Trace)
 
 
 def test_feedback_forms():
@@ -304,12 +306,11 @@ def test_delayed_dagger():
 
 
 def test_traced_wildcard_import():
-    import warnings
+    from discopy import traced
     namespace = {}
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        exec("from discopy.traced import *", namespace)
-    assert namespace["Box"] is Box and namespace["Trace"] is Trace
+    exec("from discopy.traced import *", namespace)
+    assert namespace["Box"] is traced.Box
+    assert namespace["Trace"] is traced.Trace
 
 
 def test_delayed_pivotal_diagrams():

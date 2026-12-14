@@ -1,6 +1,7 @@
 from pytest import raises
 
 from discopy.frobenius import *
+from discopy.utils import AxiomError
 
 
 def test_Functor_call():
@@ -431,7 +432,10 @@ def test_term_phase():
     X = Ty("X")
     fused = X.exists(lambda a: X.exists(
         lambda b: b << b.dagger() << a << a.dagger(), phase=.5), phase=.25)
-    assert Equation(fused.eval(), Spider(1, 1, X, .75))
+    with raises(AxiomError, match="no phases"):
+        fused.eval()
+    diagram = zx.Z(1, 1, .25) >> zx.Z(1, 1, .5) >> zx.H
+    assert Equation(diagram.to_term().eval(), zx.Z(1, 1, .75) >> zx.H)
     for diagram in (zx.Z(1, 1, .25) >> zx.H, zx.X(2, 1, .5)):
         term = diagram.to_term()
         assert isinstance(term.eval(), zx.Diagram)
