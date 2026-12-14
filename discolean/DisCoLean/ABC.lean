@@ -14,8 +14,7 @@ does not compile yet:
 - `LinearCategory`: it slices a symbol
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `BalancedCategory`: ob is not declared
-- `SymmetricCategory`: it extends BalancedCategory
+- `SymmetricCategory`: N is not an object
 - `PROP`: it extends SymmetricCategory
 - `RigCategory`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
@@ -25,7 +24,7 @@ does not compile yet:
 - `BiproductCategory`: it extends CartesianCategory, CocartesianCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
-- `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
+- `BalancedTracedCategory`: it extends SpacialTracedCategory
 - `SymmetricFeedbackCategory`: it extends SymmetricCategory
 - `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
 - `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
@@ -576,6 +575,38 @@ structure PROB.Laws (cat : PROB Hom) : Prop extends toPRO : PRO.Laws cat.toPRO, 
 
 /-- A functor of `PROB`: it preserves each of its operations. -/
 structure PROB.Functor (cat : PROB Hom) (cat' : PROB Hom') extends toPRO : PRO.Functor cat.toPRO cat'.toPRO, toBraidedCategory : BraidedCategory.Functor cat.toBraidedCategory cat'.toBraidedCategory where
+
+/-- `discopy.abc.BalancedCategory`: A balanced category is a `BraidedCategory` with a method `twist` for the natural automorphism `x -> x`. -/
+structure BalancedCategory (Ob : Type u) (Hom : Type v) extends BraidedCategory Ob Hom where
+  twist : Ob → Hom
+  twist_inverse : Ob → Hom
+  /-- `twisting`: The twist of an atom. -/
+  twisting : ∀ (X : Ob), dom (twist X) = X ∧ cod (twist X) = X
+  /-- `inverse_twisting`: The inverse of the twist of an atom. -/
+  inverse_twisting : ∀ (X : Ob), dom (twist_inverse X) = X ∧ cod (twist_inverse X) = X
+
+/-- Compatibility of the twist and braid. -/
+def BalancedCategory.balanced_twist (cat : BalancedCategory Ob Hom) : Prop :=
+  ∀ (X Y : Ob), cat.twist (cat.tensorOb X Y) = cat.comp (cat.comp (cat.braid X Y) (cat.tensor (cat.twist Y) (cat.twist X))) (cat.braid Y X)
+
+/-- Naturality of the twist. -/
+def BalancedCategory.twist_naturality (cat : BalancedCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.comp f (cat.twist (cat.cod f)) = cat.comp (cat.twist (cat.dom f)) f
+
+/-- The twist of the unit is the identity. -/
+def BalancedCategory.twist_unit (cat : BalancedCategory Ob Hom) : Prop :=
+  cat.twist cat.unitOb = cat.id cat.unitOb
+
+/-- The laws of `BalancedCategory`. -/
+structure BalancedCategory.Laws (cat : BalancedCategory Ob Hom) : Prop extends toBraidedCategory : BraidedCategory.Laws cat.toBraidedCategory where
+  balanced_twist : cat.balanced_twist
+  twist_naturality : cat.twist_naturality
+  twist_unit : cat.twist_unit
+
+/-- A functor of `BalancedCategory`: it preserves each of its operations. -/
+structure BalancedCategory.Functor (cat : BalancedCategory Ob Hom) (cat' : BalancedCategory Ob' Hom') extends toBraidedCategory : BraidedCategory.Functor cat.toBraidedCategory cat'.toBraidedCategory where
+  map_twist : ∀ (X : Ob), map (cat.twist X) = cat'.twist (ob X)
+  map_twist_inverse : ∀ (X : Ob), map (cat.twist_inverse X) = cat'.twist_inverse (ob X)
 
 /-- `discopy.rig.CMonCategory`: A [CMon-enriched category](https://ncatlab.org/nlab/show/CMon-enriched+category) is a category whose homs are commutative monoids, with the sum `+` of parallel arrows and the `zero` between any two objects as unit, such that composition is bilinear: it distributes over sums on either side and the zero absorbs it. -/
 structure CMonCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where

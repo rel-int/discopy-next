@@ -938,10 +938,10 @@ class FeedbackCategory[
 
     @axiom
     def vanishing[A: Obj[C0], B: Obj[C0]](
-            cls, unit: Var[C0, Unit[C0]], f: Hom[C1, A, B]
-    ) -> Equation[Hom[C1, A, B]]:
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Feeding back the unit does nothing. """
-        return cls.Equation(f.feedback(dom=f.dom, cod=f.cod, mem=unit), f)
+        return cls.Equation(
+            f.feedback(dom=f.dom, cod=f.cod, mem=cls.ob.unit()), f)
 
     @axiom
     def joining[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
