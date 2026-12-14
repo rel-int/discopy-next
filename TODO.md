@@ -20,5 +20,5 @@
 
 - [WIP] @T-01a2744a-2026-12-14 16:21 AGENTS.md: the ZW calculus is sound, universal and complete
 - [WIP] @T-01a2744a-2026-12-14 16:21 README: the rules are transcribed from Defs 5.3-5.9, with eq. (5.3) for frm/frm' and m mirrored, and no person has checked the transcription
-- [ ] Soften the Statements/ZW.lean header, and say strict monoidal in the interchange docstring
+- [WIP] @T-01a2744a-2026-12-14 16:21 Soften the Statements/ZW.lean header, and say strict monoidal in the interchange docstring
 - [ ] Reply on the Cap.lean thread: CI's lean job elaborates the proof
