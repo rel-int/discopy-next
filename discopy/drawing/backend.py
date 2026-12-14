@@ -1479,12 +1479,47 @@ class Backend(ABC):
         for node in box_nodes:
             if getattr(node.box, "frame_corner", None) is not None:
                 self.draw_frame_corner(graph.positions, node, **params)
+            if node.box.draw_as_crossing:
+                self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
                     getattr(self, method)(graph.positions, node, **params)
                     break
+
+    def draw_crossing(self, positions, node, radius=.18, **params):
+        """
+        Draw a circle around the point where the wires of a crossing meet, as
+        four cubic Bezier arcs stroked like its wires, see :meth:`foreground`
+        and :meth:`on_neutral_canvas`: white over a black region, and turned
+        white with the wires on a dark page. The wires themselves are those
+        of a swap, see :attr:`~discopy.monoidal.Box.draw_as_crossing`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box, Id, Equation
+        >>> X = Ty("X")
+        >>> x = Box("x", X @ X, X @ X, draw_as_crossing=True)
+        >>> Equation(x >> x, Id(X @ X)).draw(
+        ...     doctest="docs/_static/drawing/crossing.svg")
+
+        .. image:: /_static/drawing/crossing.svg
+            :align: center
+        """
+        # pylint: disable=unused-argument  # draw_boxes passes params to all
+        (i, j), box = positions[node], node.box
+        handle = radius * 4 * (sqrt(2) - 1) / 3  # the arc of a quarter circle
+        corners = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 0)]
+        color = self.foreground("black", box.dom, box.cod)
+        adaptive = self.on_neutral_canvas(box.dom, box.cod)
+        for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+            start = (i + radius * x0, j + radius * y0)
+            end = (i + radius * x1, j + radius * y1)
+            self.draw_bezier(
+                [start, (start[0] - handle * y0, start[1] + handle * x0),
+                 (end[0] + handle * y1, end[1] - handle * x1), end],
+                adaptive=adaptive, **self.stroke_params(color))
 
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
