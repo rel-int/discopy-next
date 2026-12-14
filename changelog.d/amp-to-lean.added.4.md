@@ -1,0 +1,1 @@
+`DisCoLean/Monoidal/Rewrite.lean`, rewrites as data: a Type-valued family `Rewrite` of the steps in context over the layer lists of `Diagram(S)`, with identity, composition, whiskering and dagger, a precategory, and `toEq` back to equality; `to_lean` compiles a step to a generator of it and a rewrite to a term, which Lean type-checks.

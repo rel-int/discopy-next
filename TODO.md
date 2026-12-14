@@ -21,8 +21,10 @@
 - [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
 - [x] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [ ] retarget to `main` once #1015 merges
-- [ ] `DisCoLean/Rewrite.lean`: `Rewrite Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level, every level a precategory
-- [ ] `to_lean` emits a step as a generator and a rewrite as a path term
+- [x] `DisCoLean/Monoidal/Rewrite.lean`: `Rewrite lv Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level with its context laws, the rewrites of layer lists a precategory with its laws
+- [ ] every level a precategory with its laws: `ABC`'s `whisker_unitality` takes cells that need not compose, which no total `seq` of identity rewrites satisfies one level up; state it on composable cells, then prove it by induction
+- [ ] rewrites of rewrites in `to_lean`, as terms of `Level.next`
+- [x] `to_lean` emits a step as a generator and a rewrite as a path term
 - [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws
 - [ ] the equivalence of the two, the coherence statement
 - [ ] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`

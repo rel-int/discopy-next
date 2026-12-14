@@ -16,19 +16,29 @@ def test_monoid_composition_is_its_tensor():
 
 
 def test_to_lean_rewrites_and_functors():
-    "Parallel steps chain by ``Eq.trans``, a functor states its images."
+    "Parallel steps compose one after the other, a functor states its images."
     from discopy.monoidal import Box, Diagram, Functor, Pulling, Rewrite, Ty
-    from discopy.rewrite import Layer
+    from discopy.rewrite import Layer, Step
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
     a, b = Pulling(f, g), Pulling(g, f)
     parallel = Rewrite(
         (Layer(a.hole @ b.hole), ), a.dom @ b.dom, a.cod @ b.cod)
-    context = {Diagram: "C", X: "X", f: "f", g: "g", a: "a", b: "b"}
-    assert parallel.to_lean(context).startswith(
-        "(Eq.trans (congrArg (fun (x : Hom) =>")
-    assert parallel.to_lean(context).count("congrArg") == 2
-    assert Rewrite.id(f).to_lean(context) == "(rfl : f = f)"
+    context = {Diagram: "C", X: "X", f: "f", g: "g", a: "a", b: "b",
+               "Signature": "S", "Step": "Step"}
+    *hypotheses, term = parallel.to_lean(context).splitlines()
+    assert hypotheses == ["variable (hf : S.dom f = [X] ∧ S.cod f = [X])",
+                          "variable (hg : S.dom g = [X] ∧ S.cod g = [X])"]
+    assert term.startswith("(Rewrite.comp (Rewrite.step")
+    assert "{ right := [X, X], post := [⟨[X, X, X], g, []⟩, " in term
+    assert "{ pre := [⟨[], g, [X, X, X]⟩, ⟨[X], f, [X, X]⟩], "\
+        "left := [X, X] } b" in term
+    assert Rewrite.id(f).to_lean(context).splitlines()[-1].startswith(
+        "(Rewrite.id")
+    s = Step("s", f, g)
+    assert (s >> s.dagger()).to_lean(context).endswith(
+        "(Rewrite.step (lv := Rewrite.layers S) {} s).dagger) : "
+        "Rewrite (Rewrite.layers S) Step [⟨[], f, []⟩] [⟨[], f, []⟩])")
     assert lean.to_lean(Diagram, {Diagram: "C"})\
         == "(C : DaggerMonoidalCategory Ob Hom)"
     F = Functor({X: X}, {f: g >> g})

@@ -3,9 +3,11 @@ The doc check of :func:`discopy.lean.to_lean`: every doctest of ``discopy/``
 that prints ``to_lean()`` with no context expects a whole Lean file, which
 the doctest itself checks against what ``to_lean`` returns, and which this
 test checks with Lean, so that the docs, the Python and ``DisCoLean/ABC.lean``
-cannot drift apart.
+cannot drift apart. A rewrite compiles to a term of
+``DisCoLean/Monoidal/Rewrite.lean``, any other object to one over
+``DisCoLean/ABC.lean``.
 
-It is skipped when ``DisCoLean.ABC`` is not built: run ``lake build`` in
+It is skipped when ``DisCoLean`` is not built: run ``lake build`` in
 ``discolean/``.
 """
 
@@ -20,7 +22,8 @@ import pytest
 import discopy
 
 ROOT = pathlib.Path(__file__).parent
-OLEAN = ROOT / ".lake" / "build" / "lib" / "lean" / "DisCoLean" / "ABC.olean"
+OLEAN = ROOT / ".lake" / "build" / "lib" / "lean" / "DisCoLean" / "Monoidal"\
+    / "Rewrite.olean"
 
 
 def examples() -> list[tuple[str, str]]:

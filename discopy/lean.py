@@ -803,7 +803,7 @@ KEYWORDS = {
     "Ob", "Hom", "Type", "Prop", "fun", "let", "have", "show", "from", "at",
     "by", "do", "then", "else", "if", "match", "with", "end", "where", "in",
     "def", "example", "theorem", "variable", "open", "import", "namespace",
-    "rfl", "congr", "congrArg"}
+    "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite"}
 """ The words a generated file does not give to a generator. """
 
 STRUCTURE: ContextVar[str] = ContextVar("STRUCTURE", default="cat")
@@ -1144,9 +1144,14 @@ class Scope:
             STRUCTURE.reset(token)
 
     def file(self, kind: str, term: str) -> str:
-        """ A Lean file of the declarations and of a term of a kind. """
-        return "\n".join(["import DisCoLean.ABC", "", "open DisCoLean.ABC",
-                          "", *self.variables(), "",
+        """ A Lean file of the declarations and of a term of a kind, over
+        ``DisCoLean.ABC`` or, for a rewrite, ``DisCoLean.Monoidal.Rewrite``.
+        """
+        module, namespace = ("Monoidal.Rewrite", "Monoidal")\
+            if "Signature" in self.declared else ("ABC", "ABC")
+        return "\n".join([f"import DisCoLean.{module}", "",
+                          f"open DisCoLean.{namespace}", "",
+                          *self.variables(), "",
                           f"example : {kind} := {term}", ""])
 
 
@@ -1195,78 +1200,168 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
 
 
+def signature(scope: Scope) -> tuple[str, str]:
+    """
+    The identifiers of the monoidal signature that rewrites are over and of
+    the family of their steps, declared unless the context has them under
+    the keys ``"Signature"`` and ``"Step"``, see :func:`to_lean`.
+
+    >>> scope = Scope({})
+    >>> print(*signature(scope))
+    S Step
+    >>> print(*scope.variables(), sep="\\n")
+    variable (S : Signature)
+    variable (Step : List (Layer S) → List (Layer S) → Type)
+    """
+    S = scope.name("Signature", "Signature", hint="S")
+    return S, scope.name(
+        "Step", f"List (Layer {S}) → List (Layer {S}) → Type", hint="Step")
+
+
+def wires(ty, scope: Scope) -> str:
+    """ The list of the generating objects of a type, each of sort
+    ``S.Ob``, see :func:`signature`. """
+    S, _ = signature(scope)
+    return f"[{', '.join(scope.name(x, f'{S}.Ob') for x in ty)}]"
+
+
+def split(layer) -> tuple:
+    """ The box of a layer of one box, and the wires on its left and on its
+    right. """
+    if len(layer.boxes_and_offsets) != 1:
+        raise Unsupported(f"{layer} is not one box with wires.")
+    (box, offset), = layer.boxes_and_offsets
+    if any(list(rewrite.Layer.holes(arg)) for arg in getattr(box, "args", ())):
+        raise Unsupported(f"{box} has a hole inside.")
+    return box, layer.dom[:offset], layer.dom[offset + len(box.dom):]
+
+
+def layer_list(layers, scope: Scope) -> str:
+    """
+    The layers of a diagram as a list, each a box with the wires on its left
+    and on its right, the model of :class:`~discopy.monoidal.Layer` in
+    ``DisCoLean/Monoidal/Diagram.lean``, each box declared of sort ``S.Box``
+    with its boundary as a hypothesis.
+
+    >>> from discopy.monoidal import Box, Ty
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> scope = Scope({X: "X", Y: "Y"})
+    >>> diagram = X @ Box("f", X, Y) >> Box("g", X @ Y, X)
+    >>> print(layer_list(diagram.inside, scope))
+    [⟨[X], f, []⟩, ⟨[], g, []⟩]
+    >>> print(scope.variables()[-1])
+    variable (hg : S.dom g = [X, Y] ∧ S.cod g = [X])
+    """
+    S, _ = signature(scope)
+    result = []
+    for layer in layers:
+        box, left, right = split(layer)
+        name = scope.name(box, f"{S}.Box")
+        scope.assume("h" + name.strip("«»"),
+                     f"{S}.dom {name} = {wires(box.dom, scope)} ∧ "
+                     f"{S}.cod {name} = {wires(box.cod, scope)}")
+        result.append(f"⟨{wires(left, scope)}, {name}, "
+                      f"{wires(right, scope)}⟩")
+    return f"[{', '.join(result)}]"
+
+
 def step_statement(step, scope: Scope) -> tuple[str, str]:
     """
-    The equation of a step and its proof, a hypothesis, or that of the step
-    it is the dagger of reversed.
+    A step as data: a generator of the family ``Step`` from the layers of
+    its domain to those of its codomain, see :func:`signature`, and the
+    dagger of a step as the dagger of the rewrite of that step.
 
-    >>> from discopy.monoidal import Box, Diagram, Ty
+    >>> from discopy.monoidal import Box, Ty
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g"})
+    >>> scope = Scope({X: "X", f: "f", g: "g"})
     >>> step = rewrite.Step("s", f, g)
+    >>> print(*step_statement(step, scope), sep=" := ")
+    Step [⟨[], f, []⟩] [⟨[], g, []⟩] := s
     >>> print(*step_statement(step.dagger(), scope), sep=" := ")
-    g = f := Eq.symm s
+    ... # doctest: +NORMALIZE_WHITESPACE
+    Rewrite (Rewrite.layers S) Step [⟨[], g, []⟩] [⟨[], f, []⟩]
+    := (Rewrite.step (lv := Rewrite.layers S) {} s).dagger
     """
-    base = step.dagger() if step.is_dagger else step
-    sides = " = ".join(scope.show(step.category, side)
-                       for side in (base.dom, base.cod))
-    name = scope.name(base, sides, hint=re.sub(r"\W.*", "", base.name))
-    lhs, rhs = (scope.show(step.category, side)
-                for side in (step.dom, step.cod))
-    return f"{lhs} = {rhs}", f"Eq.symm {name}" if step.is_dagger else name
+    if step.is_dagger:
+        return rewrite_statement(step, scope)
+    _, Step = signature(scope)
+    kind = f"{Step} {layer_list(step.dom.inside, scope)} "\
+           f"{layer_list(step.cod.inside, scope)}"
+    return kind, scope.name(step, kind, hint=re.sub(r"\W.*", "", step.name))
 
 
-def layer_statement(layer, scope: Scope, category: type) -> tuple[str, str]:
+def step_term(layer, j: int, scope: Scope) -> str:
     """
-    The equation of a layer of a rewrite and its proof: for each of its
-    steps in turn, the context as a function of the hole of that step, the
-    holes before it filled with the codomains of their steps and those after
-    with the domains, applied to the proof of the step, see
-    :func:`step_statement`, the proofs of the steps composed.
+    The rewrite of the ``j``-th step of a layer of a rewrite: the step in
+    its frame, the layers of the context before and after its hole, the
+    holes before it filled with the codomains of their steps and those
+    after with the domains, and the wires on either side of its hole.
 
-    >>> from discopy.monoidal import Box, Diagram, Pulling, Ty
+    >>> from discopy.monoidal import Box, Pulling, Ty
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> step = Pulling(f, g)
-    >>> scope = Scope({Diagram: "C", X: "X", f: "f", g: "g", step: "p"})
     >>> layer, = step.whisker(right=f @ X).inside
-    >>> print(layer_statement(layer, scope, Diagram)[1])
-    congrArg (fun (x : Hom) => C.comp x (C.whiskerRight f X)) p
+    >>> scope = Scope({X: "X", f: "f", g: "g", step: "p"})
+    >>> print(step_term(layer, 0, scope))
+    Rewrite.step (lv := Rewrite.layers S) { post := [⟨[], f, [X]⟩] } p
     """
-    steps, (cat_name, _, hom) = layer.steps, scope.structure(category)
-    compiler = scope.compiler(category)
+    steps, (S, _) = layer.steps, signature(scope)
+    before, after, k = [], [], 0
+    hole: tuple = ()
+    for inner in layer.context.inside:
+        box, left, right = split(inner)
+        if not isinstance(box.data, rewrite.Step):
+            (after if hole else before).append(inner)
+            continue
+        if k == j:
+            hole = left, right
+        else:
+            filled = steps[k].cod if k < j else steps[k].dom
+            (after if hole else before).extend(
+                (left @ filled @ right).inside)
+        k += 1
+    fields = [f"{key} := {value}" for key, value in [
+        ("pre", layer_list(before, scope)),
+        ("left", wires(hole[0], scope)), ("right", wires(hole[1], scope)),
+        ("post", layer_list(after, scope))] if value != "[]"]
+    frame = f"{{ {', '.join(fields)} }}" if fields else "{}"
+    step = steps[j]
+    name = step_statement(step.dagger() if step.is_dagger else step, scope)[1]
+    term = f"Rewrite.step (lv := Rewrite.layers {S}) {frame} {name}"
+    return f"({term}).dagger" if step.is_dagger else term
 
-    def side(image):
-        holes = iter(range(len(steps)))
 
-        def hole(box):
-            return image(next(holes)) if any(
-                getattr(box, "data", None) is step for step in steps)\
-                else None
-        token = STRUCTURE.set(cat_name)
-        try:
-            return str(scope.compiler(category, hole)(layer.context))
-        finally:
-            STRUCTURE.reset(token)
+def rewrite_statement(value, scope: Scope) -> tuple[str, str]:
+    """
+    A rewrite as data, a term of the family ``Rewrite`` of
+    ``DisCoLean/Monoidal/Rewrite.lean`` from the layers of its domain to
+    those of its codomain: each step of each layer in its frame, see
+    :func:`step_term`, composed with ``Rewrite.comp``, so that Lean checks
+    that each step starts where the one before it ends.
 
-    def filled(i, j):
-        step = steps[j]
-        return compiler(step.cod if j < i else step.dom)
-    proofs = []
-    for i, step in enumerate(steps):
-        name = scope.fresh("x")
-        body = side(lambda j, i=i, name=name: Expr(
-            name, *map(compiler, (steps[i].dom.dom, steps[i].dom.cod)))
-            if j == i else filled(i, j))
-        proofs.append(f"congrArg (fun ({name} : {hom}) => {body}) "
-                      f"{wrap(step_statement(step, scope)[1])}")
-    proof = proofs[0]
-    for other in proofs[1:]:
-        proof = f"Eq.trans ({proof}) ({other})"
-    lhs = side(lambda j: compiler(steps[j].dom))
-    rhs = side(lambda j: compiler(steps[j].cod))
-    return f"{lhs} = {rhs}", proof
+    >>> from discopy.monoidal import Box, Diagram, Rewrite, Ty
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> print(*rewrite_statement(Rewrite.id(f), Scope({X: "X", f: "f"})))
+    ... # doctest: +NORMALIZE_WHITESPACE
+    Rewrite (Rewrite.layers S) Step [⟨[], f, []⟩] [⟨[], f, []⟩]
+    Rewrite.id (lv := Rewrite.layers S) (Step := Step) [⟨[], f, []⟩]
+    """
+    if isinstance(value.category, type)\
+            and issubclass(value.category, rewrite.Rewrite):
+        raise Unsupported("rewrites of rewrites do not compile yet.")
+    S, Step = signature(scope)
+    dom, cod = (layer_list(side.inside, scope)
+                for side in (value.dom, value.cod))
+    terms = [step_term(layer, j, scope)
+             for layer in value.inside for j in range(len(layer.steps))]
+    term = terms[0] if terms else\
+        f"Rewrite.id (lv := Rewrite.layers {S}) (Step := {Step}) {dom}"
+    for other in terms[1:]:
+        term = f"Rewrite.comp ({term}) ({other})"
+    return f"Rewrite (Rewrite.layers {S}) {Step} {dom} {cod}", term
 
 
 def to_lean(value, context: dict | None = None) -> str:
@@ -1283,16 +1378,18 @@ def to_lean(value, context: dict | None = None) -> str:
     the term alone, after a ``variable`` for each generator missing from it.
 
     A law is the equivalence of its definition in ``DisCoLean/ABC.lean``
-    with its statement, a step the hypothesis that its sides are equal, and
-    a rewrite the equation of each of its layers, proved from the steps by
-    congruence: that the layers compose, i.e. that the codomain of one is
-    the domain of the next up to the laws of the structure, is not proved,
-    as the morphisms of ``ABC.lean`` are untyped.
+    with its statement. A step and a rewrite are data, not proofs: they are
+    over the layer lists of ``DisCoLean/Monoidal/Rewrite.lean``, a step a
+    generator of a family ``Step`` and a rewrite a term of ``Rewrite``,
+    whose type Lean checks, i.e. that each step starts where the one before
+    it ends, see :func:`rewrite_statement`.
 
     Parameters:
         value : The DisCoPy object.
         context : The objects already declared, by identifier, a category
-            by the identifier of its structure, see :class:`Scope`.
+            by the identifier of its structure, see :class:`Scope`, and the
+            signature and the family of steps of a rewrite under the keys
+            ``"Signature"`` and ``"Step"``, see :func:`signature`.
 
     Example
     -------
@@ -1313,29 +1410,31 @@ def to_lean(value, context: dict | None = None) -> str:
     example : Hom := cat.comp f g
     <BLANKLINE>
 
-    A rewrite is proved from its steps, each a hypothesis:
+    A rewrite is a term of the family of rewrites, its steps generators:
 
     >>> from discopy.monoidal import Pulling
     >>> X = Ty("X")
     >>> h, k = Box("h", X, X), Box("k", X, X)
     >>> print(Pulling(h, k).whisker(right=h @ X).to_lean())
     ... # doctest: +NORMALIZE_WHITESPACE
-    import DisCoLean.ABC
+    import DisCoLean.Monoidal.Rewrite
     <BLANKLINE>
-    open DisCoLean.ABC
+    open DisCoLean.Monoidal
     <BLANKLINE>
-    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
-    variable (X : Ob)
-    variable (h k : Hom)
-    variable (Pulling : cat.comp (cat.whiskerLeft h X) (cat.whiskerRight k X)
-        = cat.comp (cat.whiskerRight k X) (cat.whiskerLeft h X))
-    variable (hh : cat.dom h = X ∧ cat.cod h = X)
-    variable (hk : cat.dom k = X ∧ cat.cod k = X)
+    variable (S : Signature)
+    variable (Step : List (Layer S) → List (Layer S) → Type)
+    variable (h k : S.Box)
+    variable (X : S.Ob)
+    variable (Pulling : Step [⟨[X], h, []⟩, ⟨[], k, [X]⟩]
+                             [⟨[], k, [X]⟩, ⟨[X], h, []⟩])
+    variable (hh : S.dom h = [X] ∧ S.cod h = [X])
+    variable (hk : S.dom k = [X] ∧ S.cod k = [X])
     <BLANKLINE>
-    example : cat.comp (cat.comp (cat.whiskerLeft h X) (cat.whiskerRight k X))
-        (cat.whiskerRight h X) = cat.comp (cat.comp (cat.whiskerRight k X)
-        (cat.whiskerLeft h X)) (cat.whiskerRight h X) := congrArg
-        (fun (x : Hom) => cat.comp x (cat.whiskerRight h X)) Pulling
+    example : Rewrite (Rewrite.layers S) Step
+        [⟨[X], h, []⟩, ⟨[], k, [X]⟩, ⟨[], h, [X]⟩]
+        [⟨[], k, [X]⟩, ⟨[X], h, []⟩, ⟨[], h, [X]⟩]
+        := Rewrite.step (lv := Rewrite.layers S)
+           { post := [⟨[], h, [X]⟩] } Pulling
     <BLANKLINE>
 
     With a context, only what is missing from it is declared:
@@ -1373,13 +1472,7 @@ def statement(value, scope: Scope) -> tuple[str, str]:
     if isinstance(value, rewrite.Step):
         return step_statement(value, scope)
     if isinstance(value, rewrite.Rewrite):
-        if not value.inside:
-            side = scope.show(value.category, value.dom)
-            return f"{side} = {side}", "rfl"
-        kinds, proofs = zip(*(layer_statement(layer, scope, value.category)
-                              for layer in value.inside))
-        return " ∧ ".join(kinds), (proofs[0] if len(proofs) == 1
-                                   else f"⟨{', '.join(proofs)}⟩")
+        return rewrite_statement(value, scope)
     if isinstance(value, cat.Functor):
         return functor_statement(value, scope)
     if isinstance(value, type):
