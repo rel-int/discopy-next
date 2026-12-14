@@ -1519,7 +1519,7 @@ class Backend(ABC):
             self.draw_bezier(
                 [start, (start[0] - handle * y0, start[1] + handle * x0),
                  (end[0] + handle * y1, end[1] - handle * x1), end],
-                adaptive=adaptive, color=color)
+                adaptive=adaptive, **self.stroke_params(color))
 
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
