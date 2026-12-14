@@ -90,7 +90,7 @@ from operator import index
 from typing import ClassVar
 
 from discopy import (
-    comarkov, copydiscard, matrix, messages, monoidal, symmetric)
+    cat, comarkov, copydiscard, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
 from discopy.cat import category, kappa_calculus
@@ -556,7 +556,7 @@ class Matrix(monoidal.Plumbing, Diagram.Box):
                         dom[i:i + 1], cod[j:j + 1]))
         return rows
 
-    def unfold(self, functor: symmetric.Functor):
+    def unfold(self, functor: cat.Functor):
         """
         The :meth:`~discopy.abc.BiproductCategory.matrix` of the codomain
         of a ``functor`` on the image of each input and output.

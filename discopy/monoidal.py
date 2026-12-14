@@ -3774,7 +3774,33 @@ class Plumbing:
         return super().fold(functor)  # ty: ignore[unresolved-attribute]
 
     def unfold(self, functor: cat.Functor):
-        """ The image of the generators of the plumbing, merged. """
+        """
+        The image of the plumbing by a ``functor`` that preserves its
+        :attr:`level`, which :meth:`fold` has checked: that of its
+        generators, merged, unless the class overrides it with the method of
+        the codomain that builds the plumbing at once, e.g.
+        :meth:`~discopy.abc.ComarkovCategory.function`.
+
+        Parameters
+        ----------
+        functor : cat.Functor
+            A functor from the category of the plumbing whose codomain is a
+            category of the :attr:`level`.
+
+        Returns
+        -------
+        Diagram
+            A morphism of ``functor.cod``, from the image of the domain of
+            the plumbing to that of its codomain.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> X, Y = map(braided.Ty, "XY")
+        >>> word = braided.BraidWord(X @ X @ X, [1, 2])
+        >>> image = word.unfold(braided.Functor({X: Y}, {}))
+        >>> assert (image.dom, image.cod) == (Y @ Y @ Y, Y @ Y @ Y)
+        """
         generators = self.to_generators()  # ty: ignore[unresolved-attribute]
         result = functor(generators)
         return result.merge_layers() if isinstance(result, Diagram)\

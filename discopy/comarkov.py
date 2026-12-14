@@ -71,7 +71,8 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import symmetric, monoidal, cmap, hypergraph, messages
+from discopy import (
+    cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.cat import category, kappa_calculus
@@ -283,7 +284,7 @@ class Function(monoidal.Plumbing, Diagram.Box):
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
-    def unfold(self, functor: symmetric.Functor):
+    def unfold(self, functor: cat.Functor):
         """
         The :meth:`~discopy.abc.ComarkovCategory.function` of the codomain
         of a ``functor`` on the image of each output.

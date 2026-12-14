@@ -542,7 +542,7 @@ class Cofunction(monoidal.Plumbing, Structural, Box):
         Box.__init__(
             self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
 
-    def unfold(self, functor: symmetric.Functor):
+    def unfold(self, functor: cat.Functor):
         """
         The :meth:`~discopy.abc.MarkovCategory.cofunction` of the codomain
         of a ``functor`` on the image of each input.
