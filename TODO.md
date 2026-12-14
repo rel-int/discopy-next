@@ -25,6 +25,6 @@
 - [ ] every level a precategory with its laws: `ABC`'s `whisker_unitality` takes cells that need not compose, which no total `seq` of identity rewrites satisfies one level up; state it on composable cells, then prove it by induction
 - [ ] rewrites of rewrites in `to_lean`, as terms of `Level.next`
 - [x] `to_lean` emits a step as a generator and a rewrite as a path term
-- [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws
+- [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws: the map from layer lists exists for any `cat` by evaluation, the map back only for the free one, `(premonoidal S).toABC`
 - [ ] the equivalence of the two, the coherence statement
-- [ ] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
+- [x] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
