@@ -1220,14 +1220,26 @@ def signature(scope: Scope) -> tuple[str, str]:
 
 def wires(ty, scope: Scope) -> str:
     """ The list of the generating objects of a type, each of sort
-    ``S.Ob``, see :func:`signature`. """
+    ``S.Ob``, see :func:`signature`.
+
+    >>> from discopy.monoidal import Ty
+    >>> X = Ty("X")
+    >>> print(wires(X @ Ty("Y") @ X, Scope({X: "X"})))
+    [X, Y, X]
+    """
     S, _ = signature(scope)
     return f"[{', '.join(scope.name(x, f'{S}.Ob') for x in ty)}]"
 
 
 def split(layer) -> tuple:
     """ The box of a layer of one box, and the wires on its left and on its
-    right. """
+    right.
+
+    >>> from discopy.monoidal import Box, Ty
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> print(*split((X @ Box("f", X, Y) @ Y).inside[0]), sep=" | ")
+    f | X | Y
+    """
     if len(layer.boxes_and_offsets) != 1:
         raise Unsupported(f"{layer} is not one box with wires.")
     (box, offset), = layer.boxes_and_offsets
