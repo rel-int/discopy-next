@@ -198,10 +198,10 @@ of the generators: the fold of the terms.
   has, and `respects`, the predicate of "the data respects the presentation". The laws
   themselves are `testable.Preservation`.
 - **It costs code before it saves any.** Against `main` on 2026-12-14, `discopy/` gains 253
-  lines of code and 817 of docstrings, a doctest being due for each new rule and method. Of
+  lines of code and 820 of docstrings, a doctest being due for each new rule and method. Of
   the 80 classes of functors, 30 override `__call__` where 37 did, in 422 lines where there
   were 593, and 23 more methods named `rule` or `premises` say which rule a box concludes.
-  What it buys is that a functor is checked: 539 generated laws in the property matrix, a
+  What it buys is that a functor is checked: 724 generated laws in the property matrix, a
   codomain refused at construction, and one place, `Box.fold`, where a box meets a functor.
 - Functors as written are replaced over a few large branches and pull requests are opened once
   the whole is ready, as daydream6728 asked.
