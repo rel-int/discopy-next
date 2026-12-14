@@ -2054,7 +2054,8 @@ which to_drawing recomputes.
         return result
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
-               draw_as_square=False, frame_sides=False) -> Drawing:
+               draw_as_square=None, frame_sides=False,
+               colour="black") -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2065,12 +2066,16 @@ which to_drawing recomputes.
             width : The width of the bubble, its natural width by default.
             height : The height of the bubble, its natural height by default.
             draw_as_square : Whether to draw the closed line as a square
-                rather than a bubble.
+                rather than a bubble, by default when the wires coming in and
+                out are not as many as those of the drawing inside. A bubble
+                around more wires has the others start or end at its border,
+                e.g. the line of a :class:`~discopy.peirce.temporal.Loop`.
             frame_sides : Whether to draw the left and right sides with zero
                 width, as :meth:`slot` and :meth:`frame` do: the colours of
                 the regions they separate show the edge in their place. A
                 bubble drawn as a square has no such colours, so it keeps its
                 sides.
+            colour : The colour of the closed line, black by default.
 
         >>> from discopy.symmetric import *
         >>> A, B, C, D = map(Ty, "ABCD")
@@ -2088,12 +2093,16 @@ which to_drawing recomputes.
         left = Ty(Wire(name or "", dom.dom, arg_dom.dom))
         right = Ty(Wire("", arg_dom.cod, dom.cod))
         left.inside[0].always_draw_label = True
+        if colour != "black":
+            left.inside[0].bubble_colour = right.inside[0].bubble_colour\
+                = colour
         wires_can_go_straight = (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
         if frame_sides:
             left.inside[0].frame_boundary = right.inside[0].frame_boundary \
                 = True
-        if draw_as_square or not wires_can_go_straight:
+        if draw_as_square or draw_as_square is None\
+                and not wires_can_go_straight:
             top = Drawing.frame_opening(dom, arg_dom, left, right)
             bot = Drawing.frame_closing(arg_cod, cod, left, right)
         else:

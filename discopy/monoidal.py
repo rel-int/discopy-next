@@ -885,9 +885,11 @@ instead.
             .named(getattr(x, "variable", None))
             for x in self.inside))
         for new, old in zip(result.inside, self.inside):
-            for flag in ("frame_boundary", "always_draw_label"):
+            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
+            if hasattr(old, "bubble_colour"):
+                new.bubble_colour = old.bubble_colour
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
@@ -3515,9 +3517,8 @@ class Box(cat.Box, Diagram):
             if attr in vars(self) and given:
                 setattr(box, attr, getattr(self, attr))
         if self.args and box.args:
-            Box.bubble_drawing(
-                box, self.draw_as_frame, self.draw_as_square,
-                self.draw_vertically)
+            box.bubble_drawing(
+                self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return box
 
     def drawing_attributes(self) -> dict:
@@ -3719,6 +3720,8 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
             kwargs["draw_as_square"] = self.draw_as_square
+            kwargs["colour"] = vars(self).get(
+                "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,
