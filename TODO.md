@@ -24,3 +24,4 @@
 - [ ] Doctests, tests, notebooks and docs rewritten for the new constructors and names
 - [ ] An ADR and changelog fragments
 - [WIP] @T-01a27514-97b4-72c7-bcea-1055152cb0cd-2026-12-14 19:37 Review round, daydream6728 on 2026-12-14: "The branch has to end with less code than it started with. So far discopy/ is +606 −481 against its base, and it has added duplication of its own. Finish it with that as the measure." One generic upgrade in Generator in place of the per-class ones, old JSON and pickles still loading
+- [ ] Cup and Cap take their codomain from the rule's boundary and lose their hand-written __init__ and rule where the self-dual ruling of amp/functor-rules allows; a deprecated two-argument Cup(x, y) and Cap(x, y), callers in the repo migrated
