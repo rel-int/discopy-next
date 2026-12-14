@@ -621,11 +621,12 @@ class Functor(symmetric.Functor):
     >>> assert F(f.head) == F(f).head and F(f.tail) == F(f).tail
 
     >>> from discopy import python
-    >>> G = Functor(lambda _: int, lambda _: None, cod=python.Function)
-    >>> G(FollowedBy(x))
+    >>> Functor(lambda _: int, lambda _: None, cod=python.Function)
     Traceback (most recent call last):
     ...
-    TypeError: Expected a codomain of abc.DataflowCategory, got ...
+    TypeError: dataflow.symmetric.Functor requires a codomain of \
+abc.SymmetricCategory and abc.TracedCategory and abc.DataflowCategory, got \
+python.multiplicative.Function.
     """
     dom = cod = Diagram
 

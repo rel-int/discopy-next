@@ -1131,7 +1131,6 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     """
 
     dom = cod = Diagram
-    requires = HypergraphCategory
 
 
 def interleaving(cls: type, factory: Callable

@@ -3892,7 +3892,6 @@ class Functor(cat.Functor):
     """
 
     dom = cod = Diagram
-    requires = MonoidalCategory
 
     def __init__(
             self, ob_map=None, ar_map=None,

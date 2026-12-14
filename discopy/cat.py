@@ -154,6 +154,7 @@ from discopy.utils import (  # noqa: F401
     assert_isparallel,
     get_origin,
     identity,
+    tuplify,
 )
 
 if TYPE_CHECKING:
@@ -1768,7 +1769,7 @@ class Functor(Category[type, "Functor"]):
     ob = type[Category]
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
-    requires: type[Category] = Category
+    requires: tuple[type[Category], ...] = (Category, )
 
     ax = Category.ax.inapplicable(messages.ONE_LEVEL)
     cut = Category.cut.inapplicable(messages.ONE_LEVEL)
@@ -1789,9 +1790,63 @@ class Functor(Category[type, "Functor"]):
         """
         super().__init_subclass__(**kwargs)
         cls.ar = cls
+        cls.requires = cls.levels()
         for name in cls.dom.rules:
             if not hasattr(cls, f"preserves_{name}"):
                 setattr(cls, f"preserves_{name}", Preservation.of(name))
+
+    @classmethod
+    def levels(cls) -> tuple[type[Category], ...]:
+        """
+        The abstract base classes that a codomain subclasses, i.e.
+        :attr:`requires`: those of the functors above and the
+        :attr:`~discopy.testable.Rule.level` of each rule of the domain, the
+        most specific ones, so that a codomain concludes every rule the
+        functor maps. A class declares :code:`requires` itself only when the
+        rules of its domain do not say it:
+
+        - a level that adds axioms and no rule, e.g. a compact category
+        - a level whose structure concludes no rule yet, e.g. a linear one
+        - a functor that is partial on purpose, e.g. a pregroup functor into
+          a rigid category, which maps no swap
+
+        >>> from discopy import abc, braided, compact, frobenius
+        >>> assert braided.Functor.requires == (abc.BraidedCategory, )
+        >>> assert compact.Functor.requires == (abc.CompactCategory, )
+        >>> assert frobenius.Functor.requires == (abc.HypergraphCategory, )
+        """
+        if "requires" in vars(cls):
+            return tuplify(vars(cls)["requires"])
+        levels = tuple(dict.fromkeys((
+            *(level for base in cls.__bases__ if issubclass(base, Functor)
+              for level in base.requires),
+            *(rule.level for rule in cls.dom.rules.values()
+              if rule.applicable))))
+        return tuple(level for level in levels if not any(
+            other is not level and issubclass(other, level)
+            for other in levels))
+
+    @classmethod
+    def admits(cls, cod: type) -> bool:
+        """
+        Whether a category is a codomain of the functors of the level, i.e.
+        subclasses each of :attr:`requires`.
+
+        The traces of a feedback level do not count against a codomain with
+        feedback: the functor is partial there, and a trace met on the way
+        raises, e.g. into streams.
+
+        >>> from discopy import stream, symmetric
+        >>> from discopy.feedback import symmetric as feedback
+        >>> assert feedback.Functor.admits(stream.Stream)
+        >>> assert not feedback.Functor.admits(symmetric.Diagram)
+        >>> assert symmetric.Functor.admits(feedback.Diagram)
+        """
+        return isinstance(cod, type) and all(
+            issubclass(cod, level) or level is TracedCategory
+            and issubclass(cls.dom, FeedbackCategory)
+            and issubclass(cod, FeedbackCategory)
+            for level in cls.requires)
 
     @classmethod
     def strategy(cls, **_):
@@ -1991,9 +2046,10 @@ class Functor(Category[type, "Functor"]):
             ar_map: Mapping[Box, Arrow] | Callable[[Box], Arrow] | None = None,
             dom: type | None = None, cod: type | None = None):
         self.dom, self.cod = dom or type(self).dom, cod or type(self).cod
-        if not issubclass(self.cod, self.requires):
+        if not self.admits(self.cod):
             raise TypeError(messages.NOT_REQUIRED.format(
-                factory_name(type(self)), factory_name(self.requires),
+                factory_name(type(self)),
+                " and ".join(map(factory_name, self.requires)),
                 factory_name(self.cod)))
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
@@ -2132,14 +2188,11 @@ which JSON cannot hold.
     def below(cls, cod: type) -> type[Functor]:
         """
         The functor of the highest level, along the method resolution order,
-        whose domain has no rule that ``cod`` lacks: the plain functor that a
-        construction into a category of a lower level uses, e.g. a drawing,
-        a hypergraph or a map, whose ``ar_map`` maps the other generators as
-        boxes, e.g. an evaluation drawn as a box.
-
-        The traces of a feedback level do not count against a codomain with
-        feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        that :meth:`admits` ``cod``, i.e. whose domain has no rule that ``cod``
+        lacks: the plain functor that a construction into a category of a
+        lower level uses, e.g. a drawing, a hypergraph or a map, whose
+        ``ar_map`` maps the other generators as boxes, e.g. an evaluation
+        drawn as a box.
 
         Parameters:
             cod : The category to map into.
@@ -2155,18 +2208,8 @@ which JSON cannot hold.
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
-        def has(dom, level):
-            return issubclass(cod, level) or (
-                issubclass(level, TracedCategory)
-                and issubclass(dom, FeedbackCategory)
-                and issubclass(cod, FeedbackCategory))
         return next(functor for functor in cls.__mro__
-                    if issubclass(functor, Functor)
-                    and issubclass(cod, functor.requires) and all(
-                        has(functor.dom, getattr(functor.dom, name).level)
-                        for klass in getattr(functor.dom, "__mro__", ())
-                        for name, rule in vars(klass).items()
-                        if isinstance(rule, Rule)))
+                    if issubclass(functor, Functor) and functor.admits(cod))
 
     def __call__(self, other):
         """

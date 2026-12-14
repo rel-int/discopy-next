@@ -80,11 +80,12 @@ def test_functor_preserves_the_boundary_of_FollowedBy():
 def test_stream_boxes_raise_into_a_codomain_without_streams():
     X = Ty("X")
     f = Box("f", X, X)
-    F = Functor({X: int}, {f: lambda n: n + 1}, cod=python.Function)
+    ob_map, ar_map = {X: int}, {f: lambda n: n + 1}
+    with raises(TypeError, match="requires a codomain of .*abc.Dataflow"):
+        Functor(ob_map, ar_map, cod=python.Function)
+    F = Functor.below(python.Function)(ob_map, ar_map, cod=python.Function)
+    assert not isinstance(F, Functor)
     assert F(f.delay())(1) == F(f)(1) == 2
-    for term in (X.head, f.head, f.tail, FollowedBy(X), f.head.delay()):
-        with raises(TypeError, match="Expected a codomain of abc.Dataflow"):
-            F(term)
 
 
 def test_HeadOb_TailOb_dagger():
@@ -108,14 +109,12 @@ def test_mapping_or_callable_raises_into_a_codomain_without_streams():
     from discopy import symmetric
     X, Y = Ty("X"), symmetric.Ty("Y")
     f, g, fby = Box("f", X, X), symmetric.Box("g", Y, Y), FollowedBy(X)
-    terms = (X.head, X.head.delay(), f.head, f.tail.delay(), fby, fby[::-1])
-    for F in (Functor({X: Y, X.head: Y, X.head.delay(): Y},
-                      {f: g, f.head: g, f.tail.delay(): g, fby: g},
-                      cod=symmetric.Diagram),
-              Functor(lambda _: Y, lambda _: g, cod=symmetric.Diagram)):
-        for term in terms:
-            with raises(TypeError, match="got symmetric.Diagram, which cannot map"):
-                F(term)
+    for ob_map, ar_map in (
+            ({X: Y, X.head: Y, X.head.delay(): Y},
+             {f: g, f.head: g, f.tail.delay(): g, fby: g}),
+            (lambda _: Y, lambda _: g)):
+        with raises(TypeError, match="DataflowCategory, got symmetric"):
+            Functor(ob_map, ar_map, cod=symmetric.Diagram)
 
 
 def test_head_tail_and_followed_by_have_a_map():

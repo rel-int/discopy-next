@@ -149,11 +149,11 @@ def test_functor():
     x = Dims(2)
     layer, add = Box("layer", x, x), Box("add", x @ x, x)
     residual = Network.copy(x) >> layer @ x >> add
-    F = Functor(
+    F = Functor.below(python.Function)(
         ob_map={x: (list, )},
         ar_map={layer: lambda v: [2 * i for i in v],
                 add: lambda v, w: [i + j for i, j in zip(v, w)]},
-        cod=python.Function)
+        dom=Network, cod=python.Function)
     assert F(residual)([1, 2]) == [3, 6]
     assert F(x @ x) == python.Ty(list, list) and F(Dims()) == python.Ty()
     G = Functor(ob_map={x: x @ x},

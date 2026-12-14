@@ -779,7 +779,6 @@ class Functor(monoidal.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
-    requires = BraidedCategory
 
 
 Layer.plumbing = (monoidal.Ty, BraidWord)

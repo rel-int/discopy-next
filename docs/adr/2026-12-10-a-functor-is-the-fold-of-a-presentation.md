@@ -87,9 +87,11 @@ of the generators: the fold of the terms.
 - **There is one class of functors per level and none is written.** `X.Functor` is built by
   its factory. What a level needs is in its rules and what a codomain means is in the codomain:
   a functor into tensors is the fold into hypergraphs followed by one contraction.
-- **The codomain is checked once.** `requires` is not declared: a functor requires the abc of
-  its level, and its constructor raises when the codomain is not one. The dagger is the one
-  rule a codomain may lack, as `has_dagger` already says.
+- **The codomain is checked once.** `requires` is derived, not declared: a functor requires
+  what the functors above it require and the abc that states each rule of its domain,
+  `Functor.levels`, and its constructor raises when the codomain is not one of each,
+  `Functor.admits`. The dagger is the one rule a codomain may lack, as `has_dagger` already
+  says.
 - **Functors compose by their data**, with `(F >> G)(f) = G(F(f))` as a generated law.
 - The classes named `Functor` in `interaction`, `para`, `semicompact`, `enriched` and
   `kleisli` are constructions on categories, not homomorphisms out of a free one, and are
@@ -112,18 +114,32 @@ of the generators: the fold of the terms.
   `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
-- `requires` and `Functor.below` stay as written until the hierarchy lets them be derived. "The
-  codomain subclasses every abstract base class of the level" disagrees with `below` on 295 of
-  the 4,234 pairs of a class of functors and a category, measured on 2026-12-12, from four
-  causes: the levels whose structure concluded no rule, `dataflow`, fixed since
-  ([next#1144](https://github.com/rel-int/discopy-next/issues/1144)), and `linear`; the traced
-  categories that do not declare themselves feedback categories, e.g. a drawing, a map and a
-  Python function; `SpacialCategory`, which adds axioms and no rule, so that the rules of a category
-  cannot say whether it is one; and the functors that are partial on purpose, e.g. into
-  streams, which have feedback and no trace, a pregroup functor into a rigid category and a
-  channel functor into a compact one. The first two are fixed by rules and declarations, the
-  last is a ruling to make: such a functor either states the smaller level it requires, as
-  `requires` does today, or is checked box by box only.
+- `requires` is derived from the rules and `Functor.below(cod)` is the first class of functors
+  along the method resolution order that admits `cod`, since 2026-12-14. Eleven classes still
+  declare `requires`, for three reasons, each a gap between the rules and the hierarchy:
+  - five levels add axioms and no rule, so that their rules cannot tell them from the level
+    below: `pivotal`, `ribbon`, `compact`, `biproduct` and `closed.copydiscard`;
+  - three levels have structure that concludes no rule yet: `linear.cat`, `linear.monoidal`
+    and the algebras of `lambek.cfg`;
+  - three functors are partial on purpose and state the smaller level they require:
+    `lambek.pregroup` into a rigid category, `quantum.channel` into a compact one and
+    `lambek.modality` into a closed one.
+- A fourth partial functor is admitted by `Functor.admits` rather than by a declaration: the
+  traces of a feedback level do not count against a codomain with feedback, e.g. streams,
+  which have no trace, and a trace met on the way raises. It is the one case checked box by
+  box.
+- "The codomain subclasses every abstract base class of the level" is stronger than the rules
+  and does not hold yet. Of the 433 pairs of a class of functors and a codomain that the
+  first 106 files of the unit suite and doctests construct, measured on 2026-12-14, 64 fail
+  it, and 51 of those lack nothing but `SymmetricFeedbackCategory`, with
+  `BalancedTracedCategory` for eight of them: no class but the free diagrams declares either,
+  neither streams, drawings and Python functions nor maps, hypergraphs and tensors, which are
+  all symmetric with feedback. Declaring them, and stating that a compact category is one, is
+  what lets the five levels of axioms be derived as well.
+- A functor into a codomain that lacks a rule of its domain raises at construction, where
+  some raised at the first box they could not map: a dataflow functor into Python functions,
+  a network functor into a category with no merge, a functor of two levels into a category
+  of one of them. `Functor.below(cod)` is the functor to use there.
 - The second bullet of the 2026-12-04 record stands as a theorem rather than a declaration, and
   its last, that a functor class of two levels requires the abc of its first base, is replaced:
   it requires the rules of both.

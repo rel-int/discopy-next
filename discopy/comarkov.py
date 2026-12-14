@@ -574,7 +574,6 @@ class Functor(symmetric.Functor):
     >>> assert F(f @ g >> Merge(X))(21, 1) == 42
     """
     dom = cod = Diagram
-    requires = ComarkovCategory
 
 
 CMap = cmap.CMap[Diagram]

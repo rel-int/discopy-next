@@ -881,7 +881,6 @@ class Functor(symmetric.Functor):
     .. image:: /_static/copydiscard/bialgebra.svg
     """
     dom = cod = Diagram
-    requires = MarkovCategory
 
 
 Box.__init__.__signature__ = Signature((

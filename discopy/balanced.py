@@ -402,7 +402,6 @@ class Functor(braided.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
-    requires = BalancedCategory
 
 
 CMap = cmap.CMap[Diagram]

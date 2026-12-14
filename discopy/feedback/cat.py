@@ -342,7 +342,6 @@ class Functor(cat.Functor):
     >>> assert G(f.delay())(41) == 42
     """
     dom = cod = Arrow
-    requires = DelayCategory
 
     def __call__(self, other):
         if not isinstance(other, Ob) or not other.time_step:
