@@ -15,7 +15,7 @@ universe w u v w' u' v'
 
 /-- `discopy.abc.ColouredMonoid`: A coloured monoid is a category whose sequential composition `then` is given by a monoidal `tensor`, with the objects `C0` (its colours) as the boundaries of its morphisms. -/
 class ColouredMonoid (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
-  /-- The product rule: the tensor of two elements that meet at a colour, which is their composition `Category.cut`. -/
+  /-- The concatenation rule: the tensor of two elements that meet at a colour, which is their composition `Category.cut`. -/
   tensor {A B C : C0} (f : Hom C1 A B) (g : Hom C1 B C) : Hom C1 A C
   /-- Sequential composition is the monoid product. -/
   then_is_tensor {A B C : C0} (f : Hom C1 A B) (g : Hom C1 B C) :

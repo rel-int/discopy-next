@@ -493,15 +493,15 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         return cls.Equation(f.then(g), f.tensor(g))
 
     @rule
-    def product[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+    def concat[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
         """
-        The product rule: the tensor of two elements that meet at a colour,
-        which is their composition :meth:`Category.cut`.
+        The concatenation rule: the tensor of two elements that meet at a
+        colour, which is their composition :meth:`Category.cut`.
 
         >>> from discopy.monoidal import Ty
         >>> x, y = Ty("x"), Ty("y")
-        >>> assert Ty.product(x, y) == Ty.cut(x, y) == Ty("x", "y")
+        >>> assert Ty.concat(x, y) == Ty.cut(x, y) == Ty("x", "y")
         """
         return f.tensor(g)
 
