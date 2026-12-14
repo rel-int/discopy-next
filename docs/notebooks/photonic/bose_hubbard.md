@@ -146,7 +146,7 @@ expectation = circuit >> hamiltonian >> circuit.dagger()
 ## Optimisation
 
 ```python {.marimo}
-from discopy.photonic.core.backends import PermanentBackend
+from discopy.photonic.backends import PermanentBackend
 
 
 def to_float(x):

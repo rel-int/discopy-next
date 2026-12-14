@@ -444,7 +444,7 @@ class Mod2(ClassicalBox):
     def __init__(self):
         super().__init__(
             "ModInt",
-            zw.Mod2(),
+            control.Mod2(),
             mode,
             bit
         )

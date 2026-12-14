@@ -7,7 +7,7 @@ from discopy.photonic.channel import (
     bit, mode, qmode, qubit)
 from discopy import photonic
 from discopy.photonic import modes, qubits
-from discopy.photonic.core import diagram, zw, zx
+from discopy.photonic.core import control, diagram, zw, zx
 from discopy import tensor
 import numpy as np
 
@@ -106,7 +106,7 @@ def test_from_bosonic_op():
 
     for i in range(n):
         for j in range(n):
-            term = Diagram.from_bosonic_operator(
+            term = modes.from_bosonic_operator(
                 n_modes=n,
                 operators=[(i, False), (j, True)],
                 scalar=matrix[i][j]
@@ -125,7 +125,7 @@ def test_observables_agree_with_their_samples():
     from discopy.photonic.channel import Observable, Discard, Diagram, qmode, qubit
     from discopy.photonic import modes, qubits
     hom = modes.Create(1, 1) >> modes.BS
-    number = Observable(Diagram.from_bosonic_operator(
+    number = Observable(modes.from_bosonic_operator(
         2, ((0, False), (0, True))))
     counted = Observable(function=lambda n: n[0], dom=qmode @ qmode)
     assert np.isclose(number.expectation(hom), counted.expectation(hom))
@@ -159,7 +159,7 @@ def test_observable_errors():
 def test_bosonic_operator_indices_are_modes():
     for index in (-1, 2):
         with pytest.raises(ValueError, match="out of bounds"):
-            Diagram.from_bosonic_operator(2, [(index, True)])
+            modes.from_bosonic_operator(2, [(index, True)])
 
 
 def test_decomposition_is_for_zx_channels():
@@ -364,7 +364,6 @@ def test_from_callable_calls_a_channel_diagram():
 
 def test_readings_do_not_depend_on_foliation():
     from discopy.photonic import classical, qubits
-    from discopy.photonic.utils.misc import explode_channel
     state = modes.Create(0) @ modes.Create(1)
     step = (modes.Create(1) @ qmode @ qmode >> modes.BS @ qmode
             >> modes.NumberResolvingMeasurement(1) @ qmode @ qmode
@@ -377,7 +376,6 @@ def test_readings_do_not_depend_on_foliation():
     for reading, term in [
             (Diagram.dilate, state), (sample, state),
             (Diagram.get_kraus, qubits.Z(1, 1, .2) @ qubits.X(1, 1, .3)),
-            (explode_channel, zx.Z(1, 1, .2) @ zx.X(1, 1, .3)),
             (classical.BitControlledGate,
              modes.Phase(.3) @ modes.Phase(.4))]:
         assert reading(term.foliation()) == reading(term), reading
@@ -405,7 +403,7 @@ def test_semantic_attrs():
          zw.Create(1, 1, internal_states=([1, 0], [0, 1]))),
         (zw.Select(1, 1),
          zw.Select(1, 1, internal_states=([1, 0], [0, 1]))),
-        (diagram.DualRail(), diagram.DualRail(internal_state=[1, 0])),
+        (control.DualRail(), control.DualRail(internal_state=[1, 0])),
         (classical.BinaryMatrix([[1, 0], [0, 1]]),
          classical.BinaryMatrix([[0, 1], [1, 0]])),
     ]
@@ -552,7 +550,7 @@ def test_the_dagger_of_a_channel_is_an_involution(box):
 @pytest.mark.parametrize("box", [
     zw.W(2), zw.W(3, True), zw.Create(1, 2), zw.Select(1),
     zw.Select(1, 0, internal_states=([1, 0], )), zw.Endo(.5), zw.Add(2),
-    zw.Multiply(), zw.Divide(), zw.Mod2(), zw.ZBox(1, 2, [1, 2]),
+    zw.Multiply(), zw.Divide(), control.Mod2(), zw.ZBox(1, 2, [1, 2]),
     zw.ZBox(1, 1, [1, 2]).delay(), zx.X(2, 1).delay(),
     CQMap("f", diagram.Spider(1, 2, diagram.bit), bit, bit @ bit),
     photonic.classical.Not(), photonic.classical.Not().dagger(),
@@ -574,8 +572,8 @@ def test_zw_and_cq_maps_load_their_own_tree(box):
     photonic.classical.Not(), photonic.classical.Add(2), photonic.classical.Scalar(2),
     Scalar(2), Channel("f", zx.Z(1, 1, .25), qubit, qubit),
     zx.And(), zx.Or(), zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(.5j),
-    zw.Add(2), zw.Multiply(), zw.Divide(), zw.Mod2(), zw.ZBox(1, 2, [1, 2]),
-    diagram.Scalar(2), diagram.DualRail(), diagram.PhotonThresholdDetector()])
+    zw.Add(2), zw.Multiply(), zw.Divide(), control.Mod2(), zw.ZBox(1, 2, [1, 2]),
+    diagram.Scalar(2), control.DualRail(), control.PhotonThresholdDetector()])
 def test_delay_and_dagger_commute(box):
     """The dagger of a delayed box is the delay of its dagger, and the
     representation of a delayed channel reads back (next#666, #804)."""

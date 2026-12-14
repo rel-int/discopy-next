@@ -9,7 +9,8 @@ import pytest
 from discopy.photonic.channel import Channel, qmode, Measure
 from discopy.photonic.modes import BS
 from discopy.photonic.core.zw import Create
-from discopy.photonic.core.diagram import DualRail, Scalar
+from discopy.photonic.core.control import DualRail
+from discopy.photonic.core.diagram import Scalar
 from discopy.photonic.core.zx import Z, X
 
 
@@ -138,7 +139,7 @@ def test_encode_n_qubits() -> None:
 
 
 def test_photon_threshold_detector():
-    from discopy.photonic.core.diagram import PhotonThresholdDetector
+    from discopy.photonic.core.control import PhotonThresholdDetector
 
     d_1 = Create(1, internal_states=([1, 0])) >> PhotonThresholdDetector()
     d_2 = X(1, 0, 0.5) @ Scalar(0.5**0.5)

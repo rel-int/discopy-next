@@ -6,10 +6,11 @@ from sympy.abc import x, y
 from discopy import photonic
 from discopy.utils import AxiomError
 from discopy.photonic.core import control, diagram, zw, zx
+from discopy.photonic.core.control import (
+    DualRail, PhotonThresholdDetector, dual_rail)
 from discopy.photonic.core.diagram import (
-    Bit, Box, Diagram, DualRail, EmbeddingTensor, Mode, Permutation,
-    PhotonThresholdDetector, Scalar, Spider, Swap,
-    Ty, bit, dual_rail, embedding_tensor, mode)
+    Bit, Box, Diagram, EmbeddingTensor, Mode, Permutation, Scalar, Spider,
+    Swap, Ty, bit, embedding_tensor, mode)
 
 
 def test_equal_types_hash_equally():

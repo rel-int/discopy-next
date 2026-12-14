@@ -129,7 +129,7 @@ import numpy as np
 
 from discopy.photonic.channel import Diagram, Discard, Ty, bit, qmode, qubit
 from discopy.photonic.classical import Bit, BitControlledGate, Digit
-from discopy.photonic.core.backends import StateType
+from discopy.photonic.backends import StateType
 from discopy.photonic.modes import BBS, NumberResolvingMeasurement, Phase
 from discopy.photonic.qubits import Measure, X, Z
 from discopy.quantum.contextuality import Model, ascend

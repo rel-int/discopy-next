@@ -28,7 +28,7 @@ When creating a photon we can give an internal state of some dimension *d*, whic
 The amplitudes and probabilities for circuits with internal states are computed by *inflating* the diagram by *d*.
 
 ```python {.marimo}
-from discopy.photonic.core import diagram, zw
+from discopy.photonic.core import control, diagram, zw
 
 state1 = [1, 0]
 state2 = [0.5**0.5, 0.5**0.5]
@@ -39,7 +39,7 @@ zw.Create(1, internal_states=(state2, )).inflate(2).foliation().draw(figsize=(6,
 Similarly, every DualRail box with an internal state can be inflated.
 
 ```python {.marimo}
-diagram.DualRail(internal_state=state1).inflate(2).foliation().draw()
+control.DualRail(internal_state=state1).inflate(2).foliation().draw()
 ```
 
 ### HOM with indistinguishable photons

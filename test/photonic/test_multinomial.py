@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from discopy.photonic.utils.misc import multinomial
+from discopy.photonic.core.zw import multinomial
 
 
 def test_multinomial_does_not_overflow_on_numpy_integers():

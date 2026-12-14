@@ -413,7 +413,9 @@ Convert to `discopy.photonic` and check that the results agree.
 
 
 ```python
-photonic_diagram = Channel.from_perceval(p)
+from discopy.photonic.perceval import from_perceval
+
+photonic_diagram = from_perceval(p)
 
 bell_state = Z(0, 2) @ Scalar(0.5**0.5)
 transmit = Ket("+") >> Z(1, 1, 0.3)
@@ -423,7 +425,7 @@ input_state = transmit @ bell_state
 protocol = (
     input_state >>
     DualRail(3) >>
-    Channel.from_perceval(p)
+    from_perceval(p)
 )
 
 result_photonic = protocol.eval().prob_dist()

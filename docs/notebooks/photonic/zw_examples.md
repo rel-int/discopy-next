@@ -16,7 +16,7 @@ import numpy as np
 
 from discopy.photonic import modes
 from discopy.matrix import OptEinsum
-from discopy.photonic.core.backends import PermanentBackend
+from discopy.photonic.backends import PermanentBackend
 from discopy.photonic.perceval import PercevalBackend
 ```
 

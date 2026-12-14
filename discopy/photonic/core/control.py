@@ -2,7 +2,9 @@
 Overview
 --------
 
-Controlled gates with classical inputs for feed-forward control.
+Controlled gates with classical inputs for feed-forward control, and the
+boxes between modes and bits: the dual rail encoding, threshold detection and
+parity.
 
 This module implements classical control over quantum gates by defining boxes
 that apply actions conditionally based on classical values. This includes
@@ -19,6 +21,17 @@ Classes
     BitControlledBox
     ControlledPhaseShift
     Weight
+    DualRail
+    PhotonThresholdDetector
+    Mod2
+
+.. admonition:: Functions
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        dual_rail
 
 
 Examples
@@ -37,13 +50,15 @@ A bit-controlled gate can be composed as:
 >>> control.draw(doctest="docs/_static/photonic/binary_control.svg")
 """
 
+from copy import deepcopy
 from functools import partial
 from typing import Callable, List, Tuple, Iterable
 from discopy import tensor
 from discopy.frobenius import Dim
+from discopy.utils import factory_name
 import numpy as np
 
-from discopy.photonic.core import diagram, zw
+from discopy.photonic.core import diagram, zw, zx
 from discopy.photonic.core.truncation import (
     MAX_DIM, BasisTransition, is_diagram_LO, truncation_tensor)
 
@@ -67,7 +82,8 @@ class BitControlledBox(ControlBox):
     Example
     -------
     >>> from discopy.photonic.modes import Phase
-    >>> from discopy.photonic.core.diagram import PhotonThresholdDetector, mode
+    >>> from discopy.photonic.core.diagram import mode
+    >>> from discopy.photonic.core.control import PhotonThresholdDetector
     >>> from discopy.photonic.core.zw import Create, ZBox
     >>> action = Phase(0.1).get_kraus()
     >>> default = ZBox(1, 1, lambda x: 1)
@@ -124,9 +140,8 @@ class BitControlledBox(ControlBox):
         if not (is_diagram_LO(self.action_box)
                 and is_diagram_LO(self.default_box)):
             return super().photon_number_transform(dims_in, dims_out)
-        from discopy.photonic.core.zx import Z
-        return Z(1, 0) @ self.default_box if not self.is_dagger else \
-            Z(0, 1) @ self.default_box
+        return zx.Z(1, 0) @ self.default_box if not self.is_dagger else \
+            zx.Z(0, 1) @ self.default_box
 
     def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
 
@@ -511,3 +526,222 @@ class BinaryMatrixBox(ClassicalBox):
 
     def conjugate(self):
         return self
+
+
+class DualRail(diagram.Box):
+    """
+    A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
+
+    >>> assert DualRail().cod == diagram.mode @ diagram.mode
+    >>> assert DualRail().dagger().dagger() == DualRail()
+    """
+
+    serialised_attrs = (
+        "is_dagger", "internal_state", "dom", "cod", "time_step")
+    __str__ = diagram.unqualified_repr
+
+    def __init__(self,
+                 is_dagger=False,
+                 internal_state=None):
+        dom = diagram.mode ** 2 if is_dagger else diagram.bit
+        cod = diagram.bit if is_dagger else diagram.mode ** 2
+        super().__init__("2R", dom, cod)
+        self.internal_state = None if internal_state is None\
+            else np.asarray(internal_state).tolist()
+        self.is_dagger = is_dagger
+
+    def setoid(self):
+        """
+        The internal state of the photon is in no other component, so two
+        encodings in different states were equal.
+
+        >>> assert DualRail() != DualRail(internal_state=[1, 0])
+        >>> assert DualRail() == DualRail()
+        """
+        return super().setoid() + (diagram.hashable(self.internal_state), )
+
+    def photon_number_transform(self, dims_in, dims_out):
+        prev_layers = []
+        prev_layers.append(zx.Z(1, 0) if not self.is_dagger else zx.Z(0, 1))
+        prev_layers.append(zw.Create(1) if not self.is_dagger else zx.Z(1, 0))
+        box = deepcopy(self)
+        if not self.is_dagger:
+            box.dom = diagram.mode
+        prev_layers.append(box)
+        return prev_layers if not self.is_dagger else prev_layers[::-1]
+
+    def conjugate(self):
+        return self
+
+    def truncation_specification(
+        self,
+        inp: Tuple[int, ...] = None,
+        max_output_dims: Tuple[int, ...] = None
+    ) -> Iterable[BasisTransition]:
+        out = (1, 0) if inp[0] == 0 else (0, 1)
+        yield BasisTransition(
+            out=out,
+            amp=1.0
+        )
+
+    def determine_output_dimensions(self,
+                                    input_dims: list[int]) -> list[int]:
+        """Determine the output dimensions"""
+        if self.is_dagger:
+            return [2]
+        return [2, 2]
+
+    def inflate(self, d):
+        assert self.internal_state is not None, \
+            "Internal state must be provided"
+        assert len(self.internal_state) == d, \
+            "Internal state must be of len d"
+
+        dgrm = DualRail() >> diagram.Diagram.tensor(
+            *[
+                zw.W(d) >> diagram.Diagram.tensor(
+                    *[zw.Endo(d_i) for d_i in self.internal_state])
+                for _ in range(2)
+            ]
+        )
+        if self.is_dagger:
+            return dgrm.dagger()
+        return dgrm
+
+    def dagger(self) -> diagram.Diagram:
+        return DualRail(not self.is_dagger,
+                        internal_state=self.internal_state).delay(
+                            self.time_step or 0)
+
+
+class PhotonThresholdDetector(diagram.Box):
+    """
+    Photon-number non-resolving detector from mode to bit.
+    Detects whether one or more photons are present.
+
+    >>> from discopy.photonic.core.zw import Create
+    >>> array = (Create(2) >> PhotonThresholdDetector()).to_tensor().eval()
+    >>> assert np.allclose(array.array, [0, 1])
+    """
+
+    serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
+    __str__ = diagram.unqualified_repr
+
+    def __init__(self, is_dagger=False):
+        if is_dagger:
+            super().__init__("PTD dagger", diagram.bit, diagram.mode)
+        else:
+            super().__init__("PTD", diagram.mode, diagram.bit)
+        self.is_dagger = is_dagger
+
+    def photon_number_transform(self, dims_in, dims_out):
+        prev_layers = []
+        if self.is_dagger:
+            prev_layers.append(zx.Z(1, 0))
+            prev_layers.append(zw.Create(dims_out[0]-1))
+        else:
+            prev_layers.append(zw.Select(0))
+            prev_layers.append(zx.Z(0, 1))
+        return prev_layers
+
+    def truncation_specification(
+        self,
+        inp: Tuple[int, ...] = None,
+        max_output_dims: Tuple[int, ...] = None
+    ) -> Iterable[BasisTransition]:
+        yield BasisTransition(
+            out=(0,) if inp[0] == 0 else (1,),
+            amp=1.0
+        )
+
+    def determine_output_dimensions(self, input_dims):
+        if self.is_dagger:
+            return [MAX_DIM] * len(input_dims)
+        return [2] * len(input_dims)
+
+    def conjugate(self):
+        return self
+
+    def dagger(self):
+        return PhotonThresholdDetector(not self.is_dagger).delay(
+            self.time_step or 0)
+
+    def inflate(self, d):
+        dgrm = zw.Add(d) >> PhotonThresholdDetector()
+        if self.is_dagger:
+            return dgrm.dagger()
+        return dgrm
+
+
+def dual_rail(n, internal_states=None):
+    """
+    Encode n qubits into 2n modes via the dual-rail encoding.
+
+    >>> assert dual_rail(2) == DualRail() @ DualRail()
+    """
+
+    if internal_states is None:
+        d = DualRail()
+        for _ in range(n - 1):
+            d @= DualRail()
+    else:
+        d = DualRail(internal_state=internal_states[0])
+        for state in internal_states[1:]:
+            d @= DualRail(internal_state=state)
+    return d
+
+
+class Mod2(zw.ZWBox):
+    """
+    Reduces a classical mode to its parity (even/odd), i.e., modulo 2.
+
+    Example
+    -------
+    >>> m2 = Mod2()
+    >>> array = m2.to_tensor(input_dims=[5]).eval().array
+    >>> import numpy as np
+    >>> assert np.allclose([np.argmax(array[i]) for i in range(5)],
+    ...    [i % 2 for i in range(5)])
+    """
+
+    def __init__(self, is_dagger: bool = False):
+        dom = diagram.bit if is_dagger else diagram.mode
+        cod = diagram.mode if is_dagger else diagram.bit
+        super().__init__("Mod2", dom, cod)
+        self.is_dagger = is_dagger
+
+    def photon_number_transform(self, dims_in, dims_out):
+        prev_layers = []
+        if self.is_dagger:
+            prev_layers.append(zx.Z(1, 0))
+            prev_layers.append(zw.Create(dims_out[0] - 1))
+        else:
+            prev_layers.append(zw.Select(0))
+            prev_layers.append(zx.Z(0, 1))
+        return prev_layers
+
+    def truncation_specification(
+        self,
+        inp: Tuple[int, ...] = None,
+        max_output_dims: Tuple[int, ...] = None
+    ) -> Iterable[BasisTransition]:
+        yield BasisTransition(
+            out=(inp[0] % 2,), amp=1.0
+        )
+
+    def determine_output_dimensions(self, input_dims: List[int]) -> List[int]:
+        if self.is_dagger:
+            return [MAX_DIM]
+        return [2]
+
+    def conjugate(self):
+        return self
+
+    def dagger(self):
+        return Mod2(not self.is_dagger).delay(self.time_step or 0)
+
+    def __repr__(self):
+        dagger = "is_dagger=True" if self.is_dagger else ""
+        return f"{factory_name(type(self))}({dagger})"
+
+    __str__ = diagram.unqualified_repr

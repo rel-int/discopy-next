@@ -303,14 +303,17 @@ import numpy as np
 from discopy import quantum as quantum_discopy
 from discopy import symmetric
 from discopy.quantum import zx as quantum_zx
-from sympy import lambdify
-from discopy.photonic import channel
+from discopy.quantum.gates import Controlled, GATES, Ry
+from sympy import I, exp, lambdify, pi
+from discopy.photonic import channel, classical, modes
 from discopy.photonic.core import (
     diagram,
+    zw,
     zx
 )
 from discopy.photonic.channel import (
     bit,
+    qmode,
     qubit,
     Measure as MeasureChannel,
     Discard as DiscardChannel,
@@ -385,9 +388,6 @@ class Circuit(Diagram):
     @staticmethod
     def _discopy_gate_from_tket(tk_gate):
         """Convert a single unitary tket command to a discopy quantum gate."""
-        # pylint: disable=import-outside-toplevel
-        from discopy.quantum.gates import Controlled, GATES, Ry
-
         name = tk_gate.op.type.name
         phases = [param / 2 for param in tk_gate.op.params]
         if name == "CRy":
@@ -460,7 +460,6 @@ class Circuit(Diagram):
             result >>= perm >> left @ box @ right >> perm.dagger()
 
         if getattr(phase, "free_symbols", None):
-            from sympy import I, exp, pi
             result @= Scalar(exp(I * pi * phase))
         elif not np.isclose(float(phase) % 2, 0) and not np.isclose(
                 float(phase) % 2, 2):
@@ -578,9 +577,6 @@ class QubitChannel(Channel):
         >>> assert QubitChannel.from_discopy(gates.CX) == Z(1, 2) @ Id(1)\\
         ...     >> Id(1) @ X(2, 1) @ Scalar(2 ** .5)
         """
-        # pylint: disable=import-outside-toplevel
-        from discopy.photonic import classical
-
         if isinstance(discopy_circuit, quantum_discopy.Discard):
             q = quantum_discopy.circuit.qubit
             if all(i == q for i in discopy_circuit.dom):
@@ -711,11 +707,6 @@ class Z(Channel):
     def dual_rail(self):
         """Convert to dual-rail encoding."""
 
-        from discopy.photonic import (
-            modes,
-            qmode
-        )
-        from discopy.photonic.core import zw
         create = modes.Create(1)
         annil = modes.Select(1)
         comonoid = Channel("Split", zw.Split(2))
@@ -806,10 +797,6 @@ class X(Channel):
 
     def dual_rail(self):
         """Convert to dual-rail encoding."""
-        from discopy.photonic import (
-            modes
-        )
-
         root2 = modes.Scalar(2**0.5)
         unit = modes.Create(0)
         counit = modes.Select(0)
@@ -863,7 +850,6 @@ class H(Channel):
 
     def dual_rail(self):
         """Convert to dual-rail encoding."""
-        from discopy.photonic import modes
         return modes.HadamardBS()
 
     def dagger(self):
@@ -897,7 +883,6 @@ class Scalar(Channel):
 
     def dual_rail(self):
         """Convert to dual-rail encoding."""
-        from discopy.photonic import modes
         return modes.Scalar(self.data)
 
     def dagger(self):

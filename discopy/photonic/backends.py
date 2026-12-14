@@ -56,12 +56,14 @@ from collections import defaultdict
 from enum import Enum
 from discopy import tensor as discopy_tensor
 import numpy as np
-from discopy.photonic.channel import Diagram, Ty, mode, bit
+from discopy.frobenius import Diagram, Ty
 from discopy.photonic.core.path import Matrix
 
 
 ProbDist = dict[tuple[int, ...], float]
 Amps = dict[tuple[int, ...], complex]
+MEASURED = ("bit", "mode")
+""" The wires of a channel, by name, that have one axis in a result. """
 
 
 class StateType(Enum):
@@ -298,7 +300,7 @@ class EvalResult:
         """
 
         if self.output_types and not any(
-                t in {bit, mode} for t in self.output_types):
+                str(t) in MEASURED for t in self.output_types):
             raise ValueError(
                 "Output types must contain at least one 'bit' or 'mode'." +
                 "These will be treated as measured registers. " +
@@ -307,7 +309,8 @@ class EvalResult:
 
         values = self._convert_array_to_dict(self.tensor.array)
         mask_flat = [m for t in self.output_types
-                     for m in ([1] if t in {bit, mode} else [0, 0])]
+                     for m in ([1] if str(t) in MEASURED
+                               else [0, 0])]
 
         probs = defaultdict(float)
         all_measured = set()

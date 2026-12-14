@@ -531,14 +531,16 @@ result_perceval = p_1.probs()
 #### Convert to Optyx and simulate
 
 ```python {.marimo}
-photonic_diagram = Channel.from_perceval(p_1)
+from discopy.photonic.perceval import from_perceval
+
+photonic_diagram = from_perceval(p_1)
 ```
 
 ```python {.marimo}
 bell_state_2 = Z(0, 2) @ Scalar(0.5 ** 0.5)
 transmit = Ket('+') >> Z(1, 1, 0.3)
 _input_state = transmit @ bell_state_2
-protocol_1 = _input_state >> DualRail(3) >> Channel.from_perceval(p_1)
+protocol_1 = _input_state >> DualRail(3) >> from_perceval(p_1)
 ```
 
 ```python {.marimo}

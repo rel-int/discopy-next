@@ -25,6 +25,7 @@ Perceval.
     :toctree: ../_api
 
     channel
+    backends
     stateful
     fixpoint
     qubits
@@ -54,7 +55,7 @@ from discopy.photonic import channel
 from discopy.photonic.core import zw
 from discopy.photonic.core import zx
 from discopy.photonic.core import path
-from discopy.photonic.core import backends
+from discopy.photonic import backends
 from discopy.photonic.core import diagram
 from discopy.photonic.core import control
 from discopy.photonic import term

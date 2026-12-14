@@ -79,8 +79,8 @@ import numpy as np
 from discopy.linear import monoidal as bang
 from discopy.cat import category, kappa_calculus
 from discopy.photonic import channel, modes
-from discopy.photonic.core import diagram, zw
-from discopy.photonic.utils.misc import hashable
+from discopy.photonic.core import control, diagram, zw
+from discopy.photonic.core.diagram import hashable
 from discopy.utils import export
 
 
@@ -232,7 +232,7 @@ class Dereliction(bang.Dereliction, Box):
     """
     def to_channel(self) -> channel.Diagram:
         return channel.Channel(
-            "ε", diagram.DualRail(is_dagger=True),
+            "ε", control.DualRail(is_dagger=True),
             self.dom.to_channel(), self.cod.to_channel())
 
 
