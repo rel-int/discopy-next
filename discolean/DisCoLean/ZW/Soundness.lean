@@ -51,7 +51,7 @@ theorem Axiom.map_rhs {n m : ℕ} (v : Axiom n m) :
     (v.rhs ℤ).map (Int.castRingHom R) = v.rhs R := by cases v <;> rfl
 
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
+set_option maxHeartbeats 1000000 in
 /-- Every axiom with no label holds of the matrices over the integers: the
 kernel computes both. -/
 theorem Axiom.sound_int {n m : ℕ} (v : Axiom n m) : (v.lhs ℤ).eval = (v.rhs ℤ).eval := by

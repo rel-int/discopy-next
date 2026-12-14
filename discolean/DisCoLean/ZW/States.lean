@@ -7,7 +7,7 @@ The cup, `w₂`, `w₃` and `z₃` are each the state of a controlled state:
 `st_cup`, `st_w2`, `st_w3`, `st_z3`. A wire is the controlled state of `|1⟩`
 and the reset `discardZ ≫ unitW` that of `|0⟩` (`ctrl_id`, `ctrl_zero`), so
 `w` is their node (`ctrl_w`) and `w₂` its state, since `w₃` is `w` on a leg of
-`w₂` (`w2_w`) and the counit of `w` takes it back (`one_w`). The cup is the
+`w₂` (`w2_w`) and `w` on `|1⟩` is `w₂` (`one_w`). The cup is the
 node of the reset and a wire: through the fork, the copy of a leg of `w₂`, the
 other discarded (`cup_node`). `z₃` and `w₃` are nodes one wire up
 (`z3_node`, `w3_node`). With `closedUnder_of_St`, the states in normal form
@@ -170,8 +170,8 @@ theorem cup_discardZ_c : (cup ≫ (idn 1 ⊠ discardZ) ≫ c : Hom R 0 2) = cup 
     Category.assoc, id2, tensor_assoc (idn 1) (idn 1) discardZ, whiskerLeft_comp, unCoZR, tensor_id,
     Category.comp_id]
 
-/-- The copy of the second of two wires, the first discarded: the merge of the
-`|0⟩` branch of `|0⟩` and of the copy branch of a wire. -/
+/-- Copying the second of two wires, then discarding the first, is discarding
+the first, then copying the second. -/
 theorem cons_discardZ :
     ((idn 1 ⊠ c) ≫ (swap ⊠ idn 1) ≫ tensor (idn 1) (discardZ ⊠ idn 1) rfl (Nat.add_comm 1 1)
       : Hom R 2 2) = (discardZ ⊠ idn 1) ≫ c := by
