@@ -19,6 +19,7 @@ Summary
     Box
     Swap
     Slide
+    Swapping
     Sum
     Functor
     Equation
@@ -119,7 +120,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, braided, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory,
@@ -1202,6 +1203,54 @@ class Sampler(monoidal.Sampler):
 
 
 Diagram.TermBase = Diagram.ob.TermBase = TermBase
+
+
+class Swapping[category](braided.Braiding):
+    """
+    Two swaps pulled out of two parallel wires: the swap is its own inverse,
+    the braiding of :class:`~discopy.braided.Braiding` whose braid is the
+    swap, a step of the rewrites of the ``category``, :class:`Diagram` when
+    not given. Its dagger takes the pair back out.
+
+    Parameters:
+        x : The type that starts on the left.
+        y : The type that starts on the right.
+        is_dagger : Whether the step goes the other way, from the swaps to
+            the wires.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> step = Swapping(X, Y)
+    >>> print(step.dom, "|", step.cod)
+    Id(X @ Y) | Swap(X, Y) >> Swap(Y, X)
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    ...     doctest="docs/_static/symmetric/swapping.gif")
+
+    .. image:: /_static/symmetric/swapping.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "y", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a swapping is one.
+
+        >>> assert Swapping.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Symmetric diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: monoidal.Ty, y: monoidal.Ty, *, is_dagger=False):
+        braided.Braiding.__init__(self, x, y, is_dagger=is_dagger)
+
+    def dagger(self) -> Swapping:
+        return type(self)(self.x, self.y, is_dagger=not self.is_dagger)
 
 
 Bubble = Diagram.Box.from_args
