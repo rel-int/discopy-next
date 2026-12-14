@@ -1287,8 +1287,8 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         """
         The evaluation of a module against its dual. When ``right`` is the
         right dual of ``left``, or ``left`` the left dual of ``right`` —
-        read off the ``action`` of the two modules, so that the standard
-        :class:`.rigid.Functor` dispatch applies unchanged — this is the
+        read off the ``action`` of the two modules, the images of the two
+        sides of a cup by a :class:`Functor` — this is the
         *pivotal* evaluation, twisting the right leg by the inverse of the
         pivotal element; the pairing of a right dual against its module,
         or of a module against its left dual, is the plain one. Both
@@ -1463,5 +1463,27 @@ class Functor(ribbon.Functor):
     >>> matrix = F(ribbon.Braid(x, x)).eval(dtype=complex).array
     >>> assert np.allclose(matrix.reshape(4, 4), [[1, 0, 0, 0], [0, 0, -1, 0],
     ...                                           [0, 1, 0, 0], [0, 0, 0, 1]])
+
+    Note
+    ----
+    The functor is pivotal up to isomorphism, not strictly: a type of
+    :mod:`.ribbon` is its own double adjoint and a module is not when
+    :math:`S^2 \\neq 1`, only isomorphic to it by the pivotal element. So a
+    cup is not sent to the counit on the image of its left, which would pair
+    ``V.r`` with ``V.r.r``, but to the :meth:`~Intertwiner.cups` of the
+    images of its two sides, and a cap to the :meth:`~Intertwiner.caps`.
+
+    >>> H = Algebra.taft(3)
+    >>> V = Representation[H].regular()
+    >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
+    >>> assert F(ribbon.Cup(x.r, x)) == Intertwiner[H].cups(V.r, V)
+    >>> assert F(ribbon.Cup(x.r, x)) != Intertwiner[H].counit(V.r)
     """
     dom, cod = ribbon.Diagram, Intertwiner
+
+    def __call__(self, other):
+        if isinstance(other, ribbon.Cup):
+            return self.cod.cups(self(other.left), self(other.right))
+        if isinstance(other, ribbon.Cap):
+            return self.cod.caps(self(other.left), self(other.right))
+        return super().__call__(other)
