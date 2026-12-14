@@ -13,6 +13,9 @@
 > build both, and prove them equivalent. `to_lean` itself emits rewrites indexed by layer lists, as close as possible to DisCoPy's own `Diagram`, so start there as planned. Also define `Rewrite` over the `Hom`s of an abstract `cat` from `ABC.lean`, with the casts proved from the laws, and prove the two equivalent: a map each way between rewrites over layer lists and rewrites over `cat` (through the evaluation of layer lists into `cat`), inverse up to the relevant equality. That equivalence is the coherence statement.
 
 
+> Alexis's answers: 1. Yes, fix `whisker_unitality`: restate it on composable cells in Python's `discopy.abc` and regenerate `ABC.lean`. Coordinate with #1015's thread (T-32d3007d-85e4-4ede-ad22-b52bedf1cf7a) since it owns those laws, and add the change to the PR's table for Joseph. 2. The equivalence goes all the way through the architecture: prove it for every free category with extra structure, not just the free premonoidal one. That means each level of the hierarchy (monoidal, braided, symmetric, rigid, pivotal, balanced, ribbon, traced, compact, Markov, hypergraph and so on), each against its free `cat`. The forward map into any `cat` stays general. Braided and above don't compile in `ABC.lean` yet, so that has to be fixed along the way. Plan the order (which levels first, what's shared between them) and reply to thread T-01a26643-8f2d-7224-b7e1-6558e06c121d with the plan before the large changes.
+
+
 - [x] list what compiles to Lean today and what does not
 - [x] `lean.Expr`, the category of Lean terms, and the functor of `to_lean` defined on generators
 - [x] `to_lean(context=None)` on `cat.Ob`, `cat.Arrow`, `cat.Functor`, `testable.Axiom`; steps and rewrites through `cat.Arrow`
@@ -22,9 +25,14 @@
 - [x] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [ ] retarget to `main` once #1015 merges
 - [x] `DisCoLean/Monoidal/Rewrite.lean`: `Rewrite lv Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level with its context laws, the rewrites of layer lists a precategory with its laws
-- [ ] every level a precategory with its laws: `ABC`'s `whisker_unitality` takes cells that need not compose, which no total `seq` of identity rewrites satisfies one level up; state it on composable cells, then prove it by induction
+- [x] `whisker_unitality`: the Python law already presupposes composable cells; the untyped compile drops it, the typed one of `amp/discolean-architecture` states it on composable `Hom`s; in the PR's table for Joseph
+- [ ] every level a precategory with its laws, on the typed `Precategory`, by induction
 - [ ] rewrites of rewrites in `to_lean`, as terms of `Level.next`
 - [x] `to_lean` emits a step as a generator and a rewrite as a path term
 - [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws: the map from layer lists exists for any `cat` by evaluation, the map back only for the free one, `(premonoidal S).toABC`
 - [ ] the equivalence of the two, the coherence statement
 - [x] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
+- [x] the plan of the equivalence for every level, sent to T-01a26643 for Alexis
+- [ ] compile `ob` and the length of a type in the generator: balanced, symmetric, rigid, pivotal, ribbon, compact, traced, Markov, hypergraph
+- [ ] one `Rewrite` with `amp/discolean-architecture`'s, and the rewrite-level equivalence proved once from an equivalence of categories
+- [ ] the levels in turn: monoidal; spacial, braided, balanced, symmetric; rigid, pivotal, ribbon, compact; traced; Markov, hypergraph
