@@ -52,11 +52,11 @@ def test_TemperleyLieb_against_compact_hypergraphs():
         for kind, i, atom in steps:
             cod = result.cod
             if kind == "cup" and i + 1 < len(cod) and cod[i].r == cod[i + 1]:
-                cup = Cup(cod[i:i + 1], cod[i + 1:i + 2])
+                cup = Cup(cod[i:i + 1])
                 result >>= cod[:i] @ cup @ cod[i + 2:]
             elif kind == "cap" and i <= len(cod):
                 wire = (X, Y)[atom]
-                result >>= cod[:i] @ Cap(wire, wire.r) @ cod[i:]
+                result >>= cod[:i] @ Cap(wire) @ cod[i:]
         return result
 
     def to_compact(diagram):
@@ -79,23 +79,23 @@ def test_TemperleyLieb_against_compact_hypergraphs():
     assert fused > 50
     X = Ty("X")
     assert not compact.Equation(
-        to_compact(Cap(X, X.r) >> Cup(X, X.r)), to_compact(Id(Ty())))
+        to_compact(Cap(X) >> Cup(X)), to_compact(Id(Ty())))
 
 
 def test_TemperleyLieb_loops():
     X, Y = map(Ty, "XY")
-    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
-    nested = Cap(X, X.r) >> X @ loop(Y) @ X.r >> Cup(X, X.r)
+    loop = lambda w: Cap(w) >> Cup(w)
+    nested = Cap(X) >> X @ loop(Y) @ X.r >> Cup(X)
     assert nested.foliation() == TemperleyLieb(
         Ty(), Ty(), [], [(0, [(X, [(Y, [])])])])
     assert nested.foliation() != (loop(X) @ loop(Y)).foliation()
     assert (loop(X) @ loop(Y)).foliation() == (loop(Y) @ loop(X)).foliation()
     assert (X @ loop(Y)).foliation() != (loop(Y) @ X).foliation()
     assert loop(X).foliation() != loop(X.r).foliation()
-    above = Cup(X, X.r) @ loop(Y) >> Cap(X, X.r)
-    below = loop(Y) @ Cup(X, X.r) >> Cap(X, X.r)
+    above = Cup(X) @ loop(Y) >> Cap(X)
+    below = loop(Y) @ Cup(X) >> Cap(X)
     assert above.foliation() == below.foliation()
-    for diagram in (nested, above, X @ loop(Y) @ X.r >> Cup(X, X.r)):
+    for diagram in (nested, above, X @ loop(Y) @ X.r >> Cup(X)):
         value, = diagram.foliation().boxes
         assert value.to_generators().foliation() == value
         assert value[::-1] == value.to_generators()[::-1].foliation()

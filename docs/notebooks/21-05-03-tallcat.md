@@ -403,8 +403,8 @@ It is rigid if it is both left- and right-rigid.
 ```python {.marimo}
 from discopy import rigid
 x_1 = rigid.Ty('x')
-left_snake = x_1 @ rigid.Cap(x_1.r, x_1) >> rigid.Cup(x_1, x_1.r) @ x_1
-right_snake = rigid.Cap(x_1, x_1.l) @ x_1 >> x_1 @ rigid.Cup(x_1.l, x_1)
+left_snake = x_1 @ rigid.Cap(x_1.r) >> rigid.Cup(x_1) @ x_1
+right_snake = rigid.Cap(x_1) @ x_1 >> x_1 @ rigid.Cup(x_1.l)
 assert left_snake.normal_form() == rigid.Id(x_1) == right_snake.normal_form()
 Equation(left_snake, rigid.Id(x_1), right_snake)
 ```
@@ -424,7 +424,7 @@ from discopy.lambek import pregroup
 _s, _n = (pregroup.Ty('s'), pregroup.Ty('n'))
 _Alice, _Bob = (pregroup.Word('Alice', _n), pregroup.Word('Bob', _n))
 _loves = pregroup.Word('loves', _n.r @ _s @ _n.l)
-_sentence = _Alice @ _loves @ _Bob >> pregroup.Cup(_n, _n.r) @ _s @ pregroup.Cup(_n.l, _n)
+_sentence = _Alice @ _loves @ _Bob >> pregroup.Cup(_n) @ _s @ pregroup.Cup(_n.l)
 _sentence
 ```
 

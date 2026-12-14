@@ -624,7 +624,7 @@ class Cospan(monoidal.Plumbing, Box):
                 and not len(left) == len(right) == 1:
             factory = {(2, 0): cls.ar.Cup, (0, 2): cls.ar.Cap
                        }.get((len(left), len(right)))
-            return factory(apex, apex) if factory\
+            return factory(apex) if factory\
                 else cls.ar.Spider(len(left), len(right), apex)
         if len(left) == len(right) == len(apex)\
                 and sorted(left) == sorted(right) == list(range(len(apex))):
@@ -708,7 +708,7 @@ class Cospan(monoidal.Plumbing, Box):
 
         >>> X, Y = map(Ty, "XY")
         >>> print(Cospan(X @ Y, [0, 1, 0], [1, 1]).to_spiders())
-        Permutation(X @ Y @ X, [0, 2, 1]) >> Cup(X, X) @ Spider(1, 2, Y)
+        Permutation(X @ Y @ X, [0, 2, 1]) >> Cup(X) @ Spider(1, 2, Y)
         """
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
@@ -720,8 +720,8 @@ class Cospan(monoidal.Plumbing, Box):
         spiders = []
         for x, m, n in zip(points, ins, outs):
             spider = x if (m, n) == (1, 1)\
-                else self.Cup(x, x) if (m, n) == (2, 0)\
-                else self.Cap(x, x) if (m, n) == (0, 2)\
+                else self.Cup(x) if (m, n) == (2, 0)\
+                else self.Cap(x) if (m, n) == (0, 2)\
                 else self.Spider(m, n, x)
             if spiders and isinstance(spider, Ty)\
                     and isinstance(spiders[-1], Ty):
@@ -758,7 +758,7 @@ class Cospan(monoidal.Plumbing, Box):
 
         >>> X = Ty("X")
         >>> assert Spider(1, 2, X).fuse(Spider(2, 1, X)) == Id(X)
-        >>> assert Cap(X, X).fuse(Cup(X, X)) == Spider(0, 0, X)
+        >>> assert Cap(X).fuse(Cup(X)) == Spider(0, 0, X)
         """
         assert_iscomposable(self, other)
         cospan, points = self.legs.pushout(other.legs)
@@ -776,7 +776,7 @@ class Cospan(monoidal.Plumbing, Box):
         :meth:`~discopy.monoidal.Diagram.tensor`.
 
         >>> X, Y = map(Ty, "XY")
-        >>> assert Spider(1, 0, X).tensor(Y, Cup(X, X))\\
+        >>> assert Spider(1, 0, X).tensor(Y, Cup(X))\\
         ...     == Cospan(X @ Y @ X, [0, 1, 2, 2], [1])
         """
         if not self.ar.Layer.is_plumbing_box(self):
@@ -820,16 +820,15 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     with two legs in, deterministic but not affine.
 
     Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
+        x (Ty) : The atomic type.
     """
-    apex = property(lambda self: self.left)
+    apex = property(lambda self: self.x)
     legs = property(lambda self: finset.Cospan.cups(1, 1)
-                    if self.left == self.right else None)
+                    if self.x == self.x.r else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
-    def __init__(self, left, right):
-        super().__init__(left, right)
+    def __init__(self, x):
+        super().__init__(x)
         self.affine = False
 
     def __setstate__(self, state):
@@ -837,7 +836,7 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
         Load a cup with its flags, which a pickle from before them lacks.
 
         >>> X = Ty("X")
-        >>> cup, state = Cup(X, X.r), dict(Cup(X, X.r).__dict__)
+        >>> cup, state = Cup(X), dict(Cup(X).__dict__)
         >>> del state["affine"]
         >>> old = Cup.__new__(Cup)
         >>> old.__setstate__(state)
@@ -855,16 +854,15 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     with two legs out, neither deterministic nor affine.
 
     Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
+        x (Ty) : The atomic type.
     """
     apex = Cup.apex
     legs = property(lambda self: finset.Cospan.caps(1, 1)
-                    if self.left == self.right else None)
+                    if self.x == self.x.l else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
-    def __init__(self, left, right):
-        super().__init__(left, right)
+    def __init__(self, x):
+        super().__init__(x)
         self.deterministic = self.affine = False
 
     def __setstate__(self, state):

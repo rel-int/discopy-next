@@ -124,8 +124,8 @@ def test_Tensor_cups():
 def test_Tensor_cup_factory_nests_compound_dims():
     x = Dim(2, 3)
     nested = np.einsum("ad,bc->abcd", np.identity(2), np.identity(3))
-    assert np.all(Tensor.Cup(x, x.r).array == nested)
-    assert Tensor.Cup(x, x.r) == Tensor.cups(x, x.r)
+    assert np.all(Tensor.Cup(x).array == nested)
+    assert Tensor.Cup(x) == Tensor.cups(x, x.r)
     assert np.all(Tensor.caps(x, x.l).array == nested)
 
 
@@ -217,14 +217,14 @@ def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
     F = Functor({n: Dim(2, 3), s: Dim(1)}, {
         Alice: list(range(6)), loves: list(range(36)),
         Bob: list(range(6, 0, -1))}, dom=module.Diagram, dtype=int)
-    cup, cap = module.Cup(n, n.r), module.Cap(n, n.l)
+    cup, cap = module.Cup(n), module.Cap(n)
     pairing = Tensor[int].spiders(2, 0, F(n)) if n.r == n\
         else Tensor[int].cups(F(n), F(n.r))
     assert F(cup) == F(module.Id(n @ n.r) >> cup) == pairing
     assert F(cap) == F(cap >> module.Id(n @ n.l))
-    sentence = Alice @ loves @ Bob >> cup @ s @ module.Cup(n.l, n)
+    sentence = Alice @ loves @ Bob >> cup @ s @ module.Cup(n.l)
     assert F(sentence) == F(Alice) @ F(loves) @ F(Bob)\
-        >> F(cup) @ F(s) @ F(module.Cup(n.l, n))
+        >> F(cup) @ F(s) @ F(module.Cup(n.l))
 
 
 @pytest.mark.parametrize(
@@ -339,7 +339,7 @@ def test_symbolic_eval_is_functorial():
     assert F(f >> f) == F(f) >> F(f)
     n, s = compact.Ty("n"), compact.Box("s", compact.Ty(), compact.Ty())
     G = Functor({n: Dim(2)}, {s: [x]}, dom=compact.Diagram, dtype=sympy.Expr)
-    loop = compact.Cap(n, n.r) >> compact.Cup(n, n.r)
+    loop = compact.Cap(n) >> compact.Cup(n)
     assert G(loop @ s) == Tensor[sympy.Expr]([2 * x], Dim(1), Dim(1))
 
 
@@ -481,7 +481,7 @@ def test_Tensor_adjoint_eval():
     food = Box("food", Dim(1), Dim(2), [4, 5])
 
     diagram = alice @ eats @ food >>\
-        Cup(Dim(2), Dim(2)) @ Id(Dim(3)) @ Cup(Dim(2), Dim(2))
+        Cup(Dim(2)) @ Id(Dim(3)) @ Cup(Dim(2))
 
     tensor1 = diagram.eval()
     tensor2 = diagram.transpose_box(2).transpose_box(0, left=True).eval()
@@ -568,8 +568,8 @@ def cmap_diagrams():
         u >> u[::-1],
         g.trace(),
         Id(Dim(2)),
-        Cup(Dim(2), Dim(2)),
-        Cap(Dim(2), Dim(2)) >> Cup(Dim(2), Dim(2))]
+        Cup(Dim(2)),
+        Cap(Dim(2)) >> Cup(Dim(2))]
 
 
 def test_CMap_eval():
@@ -1057,7 +1057,7 @@ def test_Functor_tree():
     from discopy.lambek.pregroup import Cup, Functor as Pregroup, Ty, Word
     s, n = Ty("s"), Ty("n")
     Alice, loves = Word("Alice", n), Word("loves", n.r @ s)
-    sentence = Alice @ loves >> Cup(n, n.r) @ s
+    sentence = Alice @ loves >> Cup(n) @ s
     for F in (
             Pregroup({s: 1, n: 2}, {Alice: [1, 0], loves: [0, 1]},
                      cod=Tensor),
@@ -1180,7 +1180,7 @@ def test_Functor_contracts_a_cmap_past_the_operand_size():
 def test_Functor_contracts_another_hypergraph_through_its_diagram():
     x = compact.Ty("x")
     f = compact.Box("f", x, x)
-    diagram = f @ x.r >> compact.Cup(x, x.r)
+    diagram = f @ x.r >> compact.Cup(x)
     F = Functor({x: 2}, {f: [[0, 1], [1, 1]]}, dom=compact.Diagram, dtype=int)
     assert F(diagram.to_hypergraph()) == F(diagram)
 
@@ -1205,7 +1205,7 @@ def test_Functor_contract_takes_another_hypergraph_through_its_diagram():
     """ A hypergraph of compact cups nests a compound image as its diagram
     does, through contract as through the call. """
     y = compact.Ty("y")
-    cup = compact.Cup(y, y.r)
+    cup = compact.Cup(y)
     F = Functor({y: Dim(2, 3)}, {}, dom=compact.Diagram, dtype=int)
     graph = cup.to_hypergraph()
     assert F.contract(graph) == F(graph) == F(cup)

@@ -316,10 +316,10 @@ def test_traced_wildcard_import():
 def test_delayed_pivotal_diagrams():
     from discopy import pivotal
     X = pivotal.Ty("X")
-    cup, cap = pivotal.Cup(X, X.r), pivotal.Cap(X.r, X)
+    cup, cap = pivotal.Cup(X), pivotal.Cap(X.r)
     snake = X @ cap >> cup @ X
-    assert snake.delay() == X.d @ pivotal.Cap(X.r.d, X.d)\
-        >> pivotal.Cup(X.d, X.r.d) @ X.d
+    assert snake.delay() == X.d @ pivotal.Cap(X.r.d)\
+        >> pivotal.Cup(X.d) @ X.d
     assert cup.delay().dagger() == cup.dagger().delay()
     f = pivotal.Box("f", X, X @ X)
     for g in (f.delay().dagger(), f.delay().r, f.delay().l):
@@ -457,9 +457,8 @@ def test_structural_boxes_delay_through_their_arguments():
         assert box.delay(2).reset() == box.delay(2)
         assert pickle.loads(pickle.dumps(box)) == box
     Z = pivotal.Ty("Z")
-    for box in (pivotal.Cup(Z, Z.r), pivotal.Cap(Z.r, Z)):
-        assert box.delay() == type(box)(Z.d if box.left == Z else Z.r.d,
-                                        Z.r.d if box.left == Z else Z.d)
+    for box in (pivotal.Cup(Z), pivotal.Cap(Z.r)):
+        assert box.delay() == type(box)(box.x.d)
         assert pickle.loads(pickle.dumps(box)) == box
     W = frobenius.Ty("W")
     for is_dagger in (False, True):

@@ -126,8 +126,8 @@ boundary, see issue #520:
 >>> from discopy.compact import (
 ...     Cap, Ty as RTy, Box as RBox, Id as RId)
 >>> n, s = map(RTy, "ns")
->>> who = (Cap(n.r, n) >> RId(n.r) @ RBox("copy", n, n @ n)
-...        >> RId(n.r @ n) @ Cap(s, s.l) @ RId(n)
+>>> who = (Cap(n.r) >> RId(n.r) @ RBox("copy", n, n @ n)
+...        >> RId(n.r @ n) @ Cap(s) @ RId(n)
 ...        >> RId(n.r) @ RBox("update", n @ s, s) @ RId(s.l @ n))
 >>> who.draw(aspect="equal", doctest="docs/_static/drawing/who-ansatz.svg")
 
@@ -1098,7 +1098,7 @@ which to_drawing recomputes.
 
         >>> from discopy import rigid
         >>> Z = rigid.Ty("Z")
-        >>> snake = Z @ rigid.Cap(Z.r, Z) >> rigid.Cup(Z, Z.r) @ Z
+        >>> snake = Z @ rigid.Cap(Z.r) >> rigid.Cup(Z) @ Z
         >>> len(snake.to_drawing().strands())
         2
         """

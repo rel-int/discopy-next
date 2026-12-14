@@ -179,8 +179,8 @@ Wires can be bent using two special kinds of boxes: **cups** and **caps**, which
 from discopy.rigid import Ty, Id, Cup, Cap, Equation
 
 X = Ty("X")
-left_snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
-right_snake =  Cap(X, X.l) @ X >> X @ Cup(X.l, X)
+left_snake = X @ Cap(X.r) >> Cup(X) @ X
+right_snake =  Cap(X) @ X >> X @ Cup(X.l)
 assert left_snake.normal_form() == Id(X) == right_snake.normal_form()
 
 Equation(left_snake, Id(X), right_snake).draw(
@@ -199,7 +199,7 @@ S, N = Ty("S"), Ty("N")  # sentence and noun
 Alice, Bob = Word("Alice", N), Word("Bob", N)
 loves = Word("loves", N.r @ S @ N.l)
 
-sentence = Alice @ loves @ Bob >> Cup(N, N.r) @ S @ Cup(N.l, N)
+sentence = Alice @ loves @ Bob >> Cup(N) @ S @ Cup(N.l)
 sentence.foliation().draw(doctest="docs/_static/readme/alice-loves-bob.svg")
 ```
 
@@ -239,7 +239,7 @@ def wiring(word):
         return word
     if word.cod == N.r @ S @ N.l:  # word is a transitive verb
         box = Box(word.name, N @ N, S)
-        return Cap(N.r, N) @ Cap(N, N.l) >> N.r @ box @ N.l
+        return Cap(N.r) @ Cap(N) >> N.r @ box @ N.l
 
 W = pregroup.Functor(ob_map={S: S, N: N}, ar_map=wiring)
 

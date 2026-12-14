@@ -1204,7 +1204,7 @@ def test_foliation_up_to_interchangers():
     f, g, h = Box("f", X, Y), Box("g", Y, X), Box("h", X, X)
     A = rigid.Ty("A")
     k = rigid.Box("k", A, A)
-    snake = A @ rigid.Cap(A.r, A) >> rigid.Cup(A, A.r) @ A
+    snake = A @ rigid.Cap(A.r) >> rigid.Cup(A) @ A
     for diagram in [f @ g >> g @ f, f.bubble(name="N") @ h, snake, k @ snake]:
         foliated = diagram.foliation()
         assert foliated.boxes == diagram.boxes
@@ -1222,7 +1222,7 @@ def test_foliations_up_to_interchangers():
     X = Ty("X")
     f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X @ X, X)
     A = rigid.Ty("A")
-    snake = A @ rigid.Cap(A.r, A) >> rigid.Cup(A, A.r) @ A
+    snake = A @ rigid.Cap(A.r) >> rigid.Cup(A) @ A
     for diagram in [
             f @ g @ f >> h @ X >> f @ X >> h, f @ f @ f >> f @ f @ f,
             f.bubble(name="N") @ h, snake]:

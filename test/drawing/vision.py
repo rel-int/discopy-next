@@ -123,7 +123,7 @@ def test_from_picture_keeps_to_its_module():
     from discopy import frobenius
     from discopy.utils import AxiomError
     x = frobenius.Ty("a")
-    diagram = frobenius.Cup(x, x)
+    diagram = frobenius.Cup(x)
     image, mask = picture.render(diagram, 160), picture.render(
         diagram, 160, mask=True)
     classes = picture.coarsen(mask)

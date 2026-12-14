@@ -108,18 +108,18 @@ def picture(name):
         return eq(x @ m.Copy(y) >> f.curry() @ y @ y >> m.Eval(z << y) @ y,
                   x @ m.Copy(y) >> f @ y)
     if name == "rigid":
-        return eq(x @ m.Cap(x.r, x) >> m.Cup(x, x.r) @ x, m.Id(x))
+        return eq(x @ m.Cap(x.r) >> m.Cup(x) @ x, m.Id(x))
     if name == "pivotal":
         g = m.Box("f", x, y)
-        transpose = m.Cap(x.r, x) @ g.cod.r >> x.r @ g @ g.cod.r\
-            >> x.r @ m.Cup(g.cod, g.cod.r)
+        transpose = m.Cap(x.r) @ g.cod.r >> x.r @ g @ g.cod.r\
+            >> x.r @ m.Cup(g.cod)
         return eq(transpose, g.r)
     if name == "ribbon":
         return eq(*(d.to_ribbons() for d in (
-            m.Twist(x) @ x.r >> m.Cup(x, x.r),
-            x @ m.Twist(x.r) >> m.Cup(x, x.r))))
+            m.Twist(x) @ x.r >> m.Cup(x),
+            x @ m.Twist(x.r) >> m.Cup(x))))
     if name == "compact":
-        return eq(f @ x.r >> m.Cup(x, x.r), x @ f.r >> m.Cup(x, x.r))
+        return eq(f @ x.r >> m.Cup(x), x @ f.r >> m.Cup(x))
     if name == "frobenius":
         return eq(m.Spider(1, 2, x) @ x >> x @ m.Spider(2, 1, x),
                   m.Spider(2, 2, x))

@@ -200,8 +200,8 @@ def test_diagram_to_map_structure_and_errors():
         assert monoidal.CMap.from_diagram(perm).boxes == (perm, )
 
     cx = compact.Ty("X")
-    cup = compact.Cup(cx, cx.r)
-    cap = compact.Cap(cx.r, cx)
+    cup = compact.Cup(cx)
+    cap = compact.Cap(cx.r)
     assert symmetric.CMap.from_diagram(cup).boxes == (cup, )
     assert cup.to_map() == compact.CMap.cups(cx, cx.r)
     assert cap.to_map() == compact.CMap.caps(cx.r, cx)
@@ -339,8 +339,8 @@ def test_rigid_handedness():
     M = cmap.CMap[rigid.Diagram]
     x, y = map(rigid.Ty, "xy")
 
-    assert M.cups(x, x.r).to_diagram() == rigid.Cup(x, x.r)
-    assert M.caps(x.r, x).to_diagram() == rigid.Cap(x.r, x)
+    assert M.cups(x, x.r).to_diagram() == rigid.Cup(x)
+    assert M.caps(x.r, x).to_diagram() == rigid.Cap(x.r)
     with raises(AxiomError, match="pivotal"):
         M.cups(x.r, x)
     with raises(AxiomError, match="pivotal"):
@@ -350,9 +350,9 @@ def test_rigid_handedness():
 
     cx = compact.Ty("X")
     assert compact.CMap.cups(cx.r, cx).to_diagram()\
-        == compact.Cup(cx.r, cx)
+        == compact.Cup(cx.r)
     assert compact.CMap.caps(cx, cx.r).to_diagram()\
-        == compact.Cap(cx, cx.r)
+        == compact.Cap(cx)
 
 
 def test_cup_on_outputs_reads_them_left_to_right():
@@ -364,7 +364,7 @@ def test_cup_on_outputs_reads_them_left_to_right():
     M, H = cmap.CMap[rigid.Diagram], Hypergraph[rigid.Diagram]
     X, unit = rigid.Ty("X"), rigid.Ty()
     f, g = rigid.Box("f", unit, X @ X.r), rigid.Box("g", unit, X.r @ X)
-    cup = f >> rigid.Cup(X, X.r)
+    cup = f >> rigid.Cup(X)
     assert M(unit, unit, (f, ), (1, 0)).to_diagram() == cup
     assert (H.from_box(f) >> H.cups(X, X.r)).to_map().to_diagram() == cup
     with raises(AxiomError, match="pivotal"):
@@ -374,9 +374,9 @@ def test_cup_on_outputs_reads_them_left_to_right():
     X, unit = pivotal.Ty("X"), pivotal.Ty()
     f, g = pivotal.Box("f", unit, X @ X.r), pivotal.Box("g", unit, X.r @ X)
     assert M(unit, unit, (f, ), (1, 0)).to_diagram()\
-        == f >> pivotal.Cup(X, X.r)
+        == f >> pivotal.Cup(X)
     assert M(unit, unit, (g, ), (1, 0)).to_diagram()\
-        == g >> pivotal.Cup(X.r, X)
+        == g >> pivotal.Cup(X.r)
 
 
 def test_only_to_diagram_needs_the_structure():
@@ -901,7 +901,7 @@ def test_boxes_with_no_domain_decode_in_their_face():
     transpose = rigid.Box("f", x, y).transpose()
     assert transpose.to_map().to_diagram() == transpose
     X = pivotal.Ty("X")
-    for diagram in (pivotal.Cap(X, X.r) @ X, X @ pivotal.Cap(X, X.r)):
+    for diagram in (pivotal.Cap(X) @ X, X @ pivotal.Cap(X)):
         assert diagram.to_map().to_diagram() == diagram
     snake = compact.Box("f", compact.Ty("X"), compact.Ty("Y")).transpose(
         left=True)
@@ -931,8 +931,8 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
     for module in (rigid, pivotal):  # planar, so the caps are boxes
         x, y, z = map(module.Ty, "xyz")
         f = module.Box("f", x @ y, z)
-        assert f.to_map().curry(left=True).boxes == (module.Cap(y, y.l), f)
-        assert f.to_map().curry(left=False).boxes == (module.Cap(x.r, x), f)
+        assert f.to_map().curry(left=True).boxes == (module.Cap(y), f)
+        assert f.to_map().curry(left=False).boxes == (module.Cap(x.r), f)
         assert f.to_map().curry().uncurry() != f.to_map()
 
 
@@ -948,9 +948,9 @@ def test_from_glued_agrees_with_folding():
         f @ Diagram.id(X),
         Diagram.id(X) @ f,
         h >> Swap(Y, Y) >> g,
-        Diagram.id(X) @ Cap(X.r, X) >> Cup(X, X.r) @ Diagram.id(X),
-        Cap(X.r, X) >> Cup(X.r, X),
-        Box("k", X, Y @ Y.r) >> Cup(Y, Y.r),
+        Diagram.id(X) @ Cap(X.r) >> Cup(X) @ Diagram.id(X),
+        Cap(X.r) >> Cup(X.r),
+        Box("k", X, Y @ Y.r) >> Cup(Y),
     ]
     for diagram in diagrams:
         folded = M.functor(
@@ -988,14 +988,14 @@ def test_loops_are_a_multiset():
     assert a @ b == b @ a and hash(a @ b) == hash(b @ a)
     f, g = Box("f", X, X).to_map() @ a, Box("g", X, X).to_map() @ b
     assert (f >> g).dagger() == g.dagger() >> f.dagger()
-    nested = Cap(X.r, X) >> X.r @ Cap(Y.r, Y) @ X\
-        >> X.r @ Cup(Y.r, Y) @ X >> Cup(X.r, X)
+    nested = Cap(X.r) >> X.r @ Cap(Y.r) @ X\
+        >> X.r @ Cup(Y.r) @ X >> Cup(X.r)
     assert nested.to_map() == M.functor(
         ob_map=lambda typ: typ, ar_map=M.from_box,
         dom=Diagram, cod=M)(nested)
-    loop = Cap(X.r, X) >> Cup(X.r, X)
+    loop = Cap(X.r) >> Cup(X.r)
     h = Box("h", X, X)
-    two = h >> loop @ X >> h >> Cap(Y.r, Y) @ X >> Cup(Y.r, Y) @ X
+    two = h >> loop @ X >> h >> Cap(Y.r) @ X >> Cup(Y.r) @ X
     assert two.dagger().to_map() == two.to_map().dagger()
 
 

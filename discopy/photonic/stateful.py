@@ -71,7 +71,7 @@ class Diagram:
     trace = FeedbackCategory.keyword_form(trace)
 
     @classmethod
-    def Cup(cls, left, right):
+    def Cup(cls, x):
         """
         The cup of a type is its spider with two legs in, as in any
         frobenius category, and its cap the spider with two legs out:
@@ -82,22 +82,20 @@ class Diagram:
         >>> assert Diagram.cups(mode, mode) == Spider(2, 0, mode)
         >>> assert Diagram.caps(bit, bit) == Spider(0, 2, bit)
         """
-        left.assert_isadjoint(right)
-        return cls.Spider(2, 0, left)
+        return cls.Spider(2, 0, x)
 
     @classmethod
-    def Cap(cls, left, right):
+    def Cap(cls, x):
         """
         The cap of a type, the dagger of its cup.
 
         Example
         -------
         >>> from discopy.photonic.channel import Diagram, qmode
-        >>> cup = Diagram.Cup(qmode, qmode)
-        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
+        >>> cup = Diagram.Cup(qmode)
+        >>> assert Diagram.Cap(qmode) == cup.dagger()
         """
-        left.assert_isadjoint(right)
-        return cls.Spider(0, 2, left)
+        return cls.Spider(0, 2, x)
 
     def feedback(self, dom=None, cod=None, mem=None,
                  state=None, effect=None):

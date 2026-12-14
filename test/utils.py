@@ -554,7 +554,7 @@ print([hash(value) for value in (
     symmetric.Diagram.permutation((1, 0), symmetric.Ty('x', 'y')),
     copydiscard.Copy(copydiscard.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
     frobenius.Spider(1, 2, frobenius.Ty('x')),
-    rigid.Cup(rigid.Ty('x'), rigid.Ty('x').r),
+    rigid.Cup(rigid.Ty('x')),
     closed.monoidal.Ty('x') >> closed.monoidal.Ty('y'),
     closed.copydiscard.Ty('x') >> closed.copydiscard.Ty('y'), matrix.NumPy(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]),

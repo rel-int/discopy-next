@@ -6,7 +6,7 @@ from discopy.utils import AxiomError
 
 def test_Functor_call():
     X = Ty("X")
-    cup, cap = Cup(X, X.r), Cap(X.r, X)
+    cup, cap = Cup(X), Cap(X.r)
     box1, box2 = Box("box", X, X), Box("box", X @ X, X @ X)
     spider = Spider(0, 2, X)
     F = Functor(lambda x: x @ x, {box1: box2})
@@ -219,8 +219,8 @@ def test_Cospan():
     assert f.dom == X @ Y @ X and f.cod == Y @ Y and f.size == 2
     assert f.legs == finset.Cospan([0, 1, 0], [1, 1])
     assert Cospan(X, [0], [0, 0]) == Spider(1, 2, X)
-    assert Cospan(X, [0, 0], []) == Cup(X, X)
-    assert Cospan(X, [], [0, 0]) == Cap(X, X)
+    assert Cospan(X, [0, 0], []) == Cup(X)
+    assert Cospan(X, [], [0, 0]) == Cap(X)
     assert Cospan(X @ Y, [0, 1], [1, 0]) == Swap(X, Y)
     assert Cospan(Y @ X, [1, 0], [1, 0]) == Id(X @ Y)
     assert Cospan(Y @ X, [1, 1], [1]) == Cospan(X @ Y, [0, 0], [0])
@@ -237,11 +237,11 @@ def test_Cospan():
 
 def test_Cospan_fuse():
     X, Y = map(Ty, "XY")
-    snake = X @ Cap(X, X) >> Cup(X, X) @ X
+    snake = X @ Cap(X) >> Cup(X) @ X
     assert snake.foliation() == Id(X)
     frobenius_law = Spider(1, 2, X) @ X >> X @ Spider(2, 1, X)
     assert frobenius_law.foliation() == Spider(2, 2, X)
-    loop = Cap(X, X) >> Cup(X, X)
+    loop = Cap(X) >> Cup(X)
     assert loop.foliation() == Spider(0, 0, X) != Spider(0, 0, Y)
     f, g = Cospan(X @ Y, [0, 1, 0], [1, 1]), Cospan(Y @ X, [0, 0], [1, 1, 0])
     assert Equation((f >> g).foliation(), f >> g)
@@ -466,7 +466,7 @@ def test_term_of_a_subclass():
     assert isinstance(words.to_term().eval(), pregroup.Diagram)
     assert words.to_term().eval() == words
     loves = pregroup.Word("loves", n.r @ s @ n.l)
-    for diagram in (loves, pregroup.Cup(n, n.r)):
+    for diagram in (loves, pregroup.Cup(n)):
         with raises(ValueError, match="of the type of its spider"):
             diagram.to_term()
 

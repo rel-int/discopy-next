@@ -24,7 +24,7 @@ def test_eager_parse():
     Alice = Word("Alice", n)
     loves = Word("loves", n.r @ s @ n.l)
     Bob = Word("Bob", n)
-    grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
+    grammar = Cup(n) @ Id(s) @ Cup(n.l)
     assert eager_parse(Alice, loves, Bob) == grammar << Alice @ loves @ Bob
     who = Word("who", n.r @ n @ s.l @ n)
     assert eager_parse(Bob, who, loves, Alice, target=n).offsets ==\
@@ -40,7 +40,7 @@ def test_brute_force():
     Alice = Word("Alice", n)
     loves = Word("loves", n.r @ s @ n.l)
     Bob = Word("Bob", n)
-    grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
+    grammar = Cup(n) @ Id(s) @ Cup(n.l)
     gen = brute_force(Alice, loves, Bob)
     assert next(gen) == Alice @ loves @ Alice >> grammar
     assert next(gen) == Alice @ loves @ Bob >> grammar
@@ -55,7 +55,7 @@ def test_normal_form():
     n = Ty("n")
     w1, w2 = Word("a", n), Word("b", n)
     diagram = w1 @ w2 >>\
-        Id(n) @ Cap(n, n.l) @ Id(n) >> Id(n @ n) @ Cup(n.l, n)
+        Id(n) @ Cap(n) @ Id(n) >> Id(n @ n) @ Cup(n.l)
     expected_result = w1 @ w2
     assert expected_result == diagram.normal_form()\
         == (w2 >> w1 @ Id(n)).normal_form()
@@ -66,7 +66,7 @@ def test_normal_form():
 def test_normal_form_forwards_params():
     n = Ty("n")
     w1, w2, f = Word("a", n), Word("b", n), Box("f", n, n)
-    sentence = w1 @ w2 >> n @ Cap(n, n.l) @ n >> n @ n @ Cup(n.l, n)
+    sentence = w1 @ w2 >> n @ Cap(n) @ n >> n @ n @ Cup(n.l)
     calls = []
 
     def normalize(diagram, **params):
@@ -83,7 +83,7 @@ def test_from_tree():
     s, n = Ty("s"), Ty("n")
     Alice, Bob = Word("Alice", n), Word("Bob", n)
     loves = Word("loves", n.r @ s @ n.l)
-    sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
+    sentence = Alice @ loves @ Bob >> Cup(n) @ Id(s) @ Cup(n.l)
     assert sentence == from_tree(sentence.to_tree())
 
 
@@ -99,7 +99,7 @@ def test_to_hypergraph():
     s, n = Ty("s"), Ty("n")
     Alice, Bob = Word("Alice", n), Word("Bob", n)
     loves = Word("loves", n.r @ s @ n.l)
-    sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
+    sentence = Alice @ loves @ Bob >> Cup(n) @ Id(s) @ Cup(n.l)
     hypergraph = sentence.to_hypergraph()
     assert hypergraph.category == Diagram and hypergraph.ob == Ty
     round_trip = hypergraph.to_diagram()
@@ -112,7 +112,7 @@ def test_foliation_with_caps():
     from discopy.tensor import Tensor
     s, n = Ty("s"), Ty("n")
     loves = Box("loves", n @ n, s)
-    diagram = Cap(n.r, n) @ Cap(n, n.l) >> n.r @ loves @ n.l
+    diagram = Cap(n.r) @ Cap(n) >> n.r @ loves @ n.l
     foliated = diagram.foliation()
     assert foliated.boxes == diagram.boxes and len(foliated) == 2
     assert foliated.to_staircases() == diagram

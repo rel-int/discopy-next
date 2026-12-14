@@ -400,13 +400,13 @@ def test_braid_to_typst():
 @typst_and_compare("cup.typ")
 def test_cup_to_typst():
     n = RTy("n")
-    return Cup(n, n.r)
+    return Cup(n)
 
 
 @typst_and_compare("cap.typ")
 def test_cap_to_typst():
     n = RTy("n")
-    return Cap(n.r, n)
+    return Cap(n.r)
 
 
 @typst_and_compare("spider.typ")
@@ -419,7 +419,7 @@ def test_spider_to_typst():
 @typst_and_compare("snake_equation.typ")
 def test_snake_equation_to_typst():
     n = RTy("n")
-    return Id(n.r) >> Cap(n.r, n) @ Id(n.r) >> Id(n.r) @ Cup(n, n.r)
+    return Id(n.r) >> Cap(n.r) @ Id(n.r) >> Id(n.r) @ Cup(n)
 
 
 @typst_and_compare("zx_z_spider.typ")

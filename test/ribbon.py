@@ -88,12 +88,12 @@ def test_Kauffman(monkeypatch):
 
     class Polynomial(Diagram):
         def braid(x, y):
-            return (A @ x @ y) + (Cup(x, y) >> A.dagger() >> Cap(x, y))
+            return (A @ x @ y) + (Cup(x) >> A.dagger() >> Cap(x))
 
     Kauffman = Functor(ob_map={X: X}, ar_map={}, cod=Polynomial)
 
     assert Kauffman(Braid(X, X))\
-        == (A @ X @ X) + (Cup(X, X) >> A.dagger() >> Cap(X, X))
+        == (A @ X @ X) + (Cup(X) >> A.dagger() >> Cap(X))
 
 
 def test_rotate():
@@ -107,15 +107,15 @@ def test_rotate():
 def test_rotation_is_well_typed():
     X, Y = map(Ty, "XY")
     f = Box("f", X @ Y, X @ Y)
-    snake = Cap(X, X.r) @ X >> X @ Cup(X.r, X)
+    snake = Cap(X) @ X >> X @ Cup(X.r)
     for diagram in (f >> Braid(X, Y), snake, f >> Twist(X) @ Y,
                     f >> Twist(X)[::-1] @ Y):
         for rotated in (diagram.r, diagram.l,
                         diagram.to_ribbons().r, diagram.to_ribbons().l):
             assert Diagram(rotated.inside, rotated.dom, rotated.cod)\
                 == rotated
-    assert DualRailCup(X @ X, Y @ Y, is_dagger=True).r\
-        == DualRailCap(Y.r @ Y.r, X.r @ X.r, is_dagger=True)
+    assert DualRailCup(X @ X, is_dagger=True).r\
+        == DualRailCap((X @ X).r.r, is_dagger=True)
 
 
 def test_cup_joins_two_distinct_wires():
@@ -150,7 +150,7 @@ def test_dual_rail_to_tree():
     rail cup or cap could not be read back."""
     from discopy.utils import dumps, loads
     X = Ty("X")
-    diagram = Diagram.DualRail()(Cap(X, X.r) >> Cup(X, X.r))
+    diagram = Diagram.DualRail()(Cap(X) >> Cup(X))
     assert loads(dumps(diagram)) == diagram
     for box in (DualRailCup(X @ X, X.r @ X.r), DualRailCap(X @ X, X.r @ X.r)):
         for term in (box, box.dagger(), box.rotate()):
@@ -160,7 +160,7 @@ def test_dual_rail_to_tree():
 
 def test_dual_rail_delay():
     X = Ty("X")
-    for diagram in [Cup(X, X.r), Cap(X, X.l), Twist(X), Braid(X, X)]:
+    for diagram in [Cup(X), Cap(X), Twist(X), Braid(X, X)]:
         assert diagram.delay().to_ribbons() == diagram.to_ribbons().delay()
 
 
@@ -178,7 +178,7 @@ def test_feedback_to_ribbons_is_built_from_its_argument():
     assert (Trace(g) + Trace(g)).to_ribbons()\
         == Trace(g).to_ribbons() + Trace(g).to_ribbons()
     assert Trace(g).to_ribbons()\
-        == (X @ Cap(X, X.r) >> g @ X.r >> X @ Cup(X, X.r)).to_ribbons()
+        == (X @ Cap(X) >> g @ X.r >> X @ Cup(X)).to_ribbons()
     assert g.delay().to_ribbons() == rails.delay()
 
 
@@ -205,18 +205,19 @@ def test_Tangle_against_the_toric_code():
         for _ in range(n):
             cod = d.cod; k = rng.randrange(4)
             if k == 0 and len(cod) >= 2:
-                i = rng.randrange(len(cod) - 1); b = Braid(cod[i:i+1], cod[i+1:i+2], is_dagger=rng.random() < .5)
+                i = rng.randrange(len(cod) - 1); x, y = cod[i:i+1], cod[i+1:i+2]
+                b = Braid(y, x).dagger() if rng.random() < .5 else Braid(x, y)
                 d >>= cod[:i] @ b @ cod[i+2:]
             elif k == 1 and len(cod):
                 i = rng.randrange(len(cod)); t = Twist(cod[i:i+1]); t = t[::-1] if rng.random() < .5 else t
                 d >>= cod[:i] @ t @ cod[i+1:]
             elif k == 2 and len(cod) < 4:
                 i = rng.randrange(len(cod) + 1); w = X if rng.random() < .5 else X.r
-                d >>= cod[:i] @ Cap(w, w.r) @ cod[i:]
+                d >>= cod[:i] @ Cap(w) @ cod[i:]
             elif k == 3:
                 ok = [i for i in range(len(cod) - 1) if cod[i].r == cod[i+1]]
                 if ok:
-                    i = rng.choice(ok); d >>= cod[:i] @ Cup(cod[i:i+1], cod[i+1:i+2]) @ cod[i+2:]
+                    i = rng.choice(ok); d >>= cod[:i] @ Cup(cod[i:i+1]) @ cod[i+2:]
         return d
 
     shrunk = 0
@@ -239,7 +240,7 @@ def test_ribbon_layer_reads_braid_words_as_plumbing():
 
 def test_ribbon_cups_and_caps_are_not_matchings():
     X = Ty("X")
-    diagram = Cup(X, X.r) >> Cap(X, X.r)
+    diagram = Cup(X) >> Cap(X)
     tangle, = diagram.foliation().boxes
     assert isinstance(tangle, Tangle)
     assert Diagram.DualRail()(tangle)\
@@ -251,7 +252,7 @@ def test_ribbon_cups_and_caps_are_not_matchings():
 def test_Tangle_of_stacked_loops_is_a_fixed_point():
     from discopy.utils import dumps, loads
     X = Ty("X")
-    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
+    loop = lambda w: Cap(w) >> Cup(w)
     tangle = Tangle(loop(X.r) >> loop(X))
     assert Tangle(tangle.generators).generators == tangle.generators
     assert loads(dumps(tangle)) == tangle

@@ -11,7 +11,7 @@ from discopy.hopf import (
     Algebra, GroupAlgebra, Double, Representation, Intertwiner, Functor)
 
 
-circle = lambda x: ribbon.Cap(x, x.r) >> ribbon.Cup(x, x.r)
+circle = lambda x: ribbon.Cap(x) >> ribbon.Cup(x)
 unlink = lambda x: circle(x) @ circle(x)
 hopf_link = lambda x: (ribbon.Braid(x, x) >> ribbon.Braid(x, x)).trace(n=2)
 
@@ -605,8 +605,8 @@ def test_pivotal_pairings_are_intertwiners():
         return rep.action.eval(dtype=complex).array.reshape(n, d, d)
 
     for box, first, second in [
-            (ribbon.Cup(x, x.r), V, V.r), (ribbon.Cup(x.l, x), V.r, V),
-            (ribbon.Cap(x, x.r), V, V.r), (ribbon.Cap(x.l, x), V.r, V)]:
+            (ribbon.Cup(x), V, V.r), (ribbon.Cup(x.l), V.r, V),
+            (ribbon.Cap(x), V, V.r), (ribbon.Cap(x.l), V.r, V)]:
         image = F(box).eval(dtype=complex).array.reshape(d, d)
         if isinstance(box, ribbon.Cup):
             lhs = np.einsum("hpq,pio,qjw,ow->hij",
@@ -625,15 +625,15 @@ def test_left_dual_pairings_are_intertwiners():
     V = Representation[taft].regular()
     x = rigid.Ty("x")
     F = rigid.Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[taft])
-    for cup in [rigid.Cup(x.l, x), rigid.Cup(x, x.r)]:
+    for cup in [rigid.Cup(x.l), rigid.Cup(x)]:
         lhs = F(cup.dom).action >> F(cup).inside
         rhs = taft.counit @ F(cup).inside
         assert lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
-    for cap in [rigid.Cap(x, x.l), rigid.Cap(x.r, x)]:
+    for cap in [rigid.Cap(x), rigid.Cap(x.r)]:
         lhs = taft.ty @ F(cap).inside >> F(cap.cod).action
         rhs = taft.counit @ F(cap).inside
         assert lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
-    snake = rigid.Cap(x, x.l) @ x >> x @ rigid.Cup(x.l, x)
+    snake = rigid.Cap(x) @ x >> x @ rigid.Cup(x.l)
     assert F(snake).eval(dtype=complex).is_close(
         F(rigid.Id(x)).eval(dtype=complex))
 

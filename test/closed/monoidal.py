@@ -227,7 +227,7 @@ def test_to_rigid():
     X_, Y_ = rigid.Ty("X"), rigid.Ty("Y")
     f_ = rigid.Box("f", X_, Y_)
     assert Diagram.to_rigid(diagram)\
-        == rigid.Id(X_ @ Y_.l) @ f_ >> rigid.Id(X_) @ rigid.Cup(Y_.l, Y_)
+        == rigid.Id(X_ @ Y_.l) @ f_ >> rigid.Id(X_) @ rigid.Cup(Y_.l)
     assert Box("f", X, Y, data=42).to_rigid().data == 42
 
 
@@ -240,7 +240,7 @@ def test_to_rigid_evaluates_terms():
     f_ = rigid.Box("f", rigid.Ty(), Y_ @ X_.l)
     a_ = rigid.Box("a", rigid.Ty(), X_)
     assert f(a).eval().to_rigid()\
-        == f_ >> Y_ @ X_.l @ a_ >> Y_ @ rigid.Cup(X_.l, X_)
+        == f_ >> Y_ @ X_.l @ a_ >> Y_ @ rigid.Cup(X_.l)
 
 
 def test_alpha_eq():

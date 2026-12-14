@@ -987,10 +987,8 @@ class Hypergraph[category](
                 and isinstance(merge, cat.Box) else cls.from_diagram(merge)
         return cls.spiders(n, 1, typ)
 
-    Cup = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cup(left, right)))
-    Cap = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cap(left, right)))
+    Cup = classmethod(lambda cls, x: cls.from_box(cls.category.Cup(x)))
+    Cap = classmethod(lambda cls, x: cls.from_box(cls.category.Cap(x)))
 
     @staticmethod
     def assert_isadjoint(left, right):
@@ -1026,17 +1024,19 @@ class Hypergraph[category](
 
         >>> from discopy import rigid, compact
         >>> X = rigid.Ty("X")
-        >>> assert rigid.Cup(X, X.r).to_hypergraph().boxes == (
-        ...     rigid.Cup(X, X.r), )
+        >>> assert rigid.Cup(X).to_hypergraph().boxes == (
+        ...     rigid.Cup(X), )
         >>> X = compact.Ty("X")
-        >>> assert compact.Cup(X, X.r).to_hypergraph().boxes == ()
+        >>> assert compact.Cup(X).to_hypergraph().boxes == ()
         """
         if not issubclass(cls.category, RigidCategory):
             raise AxiomError(messages.NO_CUPS.format(
                 factory_name(cls.category)))
         if not issubclass(cls.category, CompactCategory):
-            return cls.Cup(left, right) if len(left) == 1\
-                else cls.from_diagram(cls.category.cups(left, right))
+            if len(left) != 1:
+                return cls.from_diagram(cls.category.cups(left, right))
+            left.assert_isadjoint(right)
+            return cls.Cup(left)
         cls.assert_isadjoint(left, right)
         dom_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
         return cls(
@@ -1045,23 +1045,25 @@ class Hypergraph[category](
     @classmethod
     def caps(cls, left, right):
         """
-        The caps of a type and its left adjoint, e.g. ``Cap(x, x.l)`` and
-        ``Cap(x.r, x)``, read the other way round from :meth:`cups` as
+        The caps of a type and its left adjoint, e.g. ``Cap(x)`` and
+        ``Cap(x.r)``, read the other way round from :meth:`cups` as
         :class:`~discopy.rigid.Cap` is from :class:`~discopy.rigid.Cup`: boxes
         over a rigid category that is not compact and wiring from compact
         categories on.
 
         >>> from discopy.rigid import Ty, Cap
         >>> X = Ty("X")
-        >>> assert Cap(X, X.l).to_hypergraph().boxes == (Cap(X, X.l), )
-        >>> assert Cap(X.r, X).to_hypergraph().boxes == (Cap(X.r, X), )
+        >>> assert Cap(X).to_hypergraph().boxes == (Cap(X), )
+        >>> assert Cap(X.r).to_hypergraph().boxes == (Cap(X.r), )
         """
         if not issubclass(cls.category, RigidCategory):
             raise AxiomError(messages.NO_CUPS.format(
                 factory_name(cls.category)))
         if not issubclass(cls.category, CompactCategory):
-            return cls.Cap(left, right) if len(left) == 1\
-                else cls.from_diagram(cls.category.caps(left, right))
+            if len(left) != 1:
+                return cls.from_diagram(cls.category.caps(left, right))
+            right.assert_isadjoint(left)
+            return cls.Cap(left)
         cls.assert_isadjoint(right, left)
         cod_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
         return cls(
@@ -1087,7 +1089,7 @@ class Hypergraph[category](
         >>> X, Y = rigid.Ty("X"), rigid.Ty("Y")
         >>> g = rigid.Box("g", X, Y)
         >>> assert g.to_hypergraph().l.boxes == (
-        ...     rigid.Cap(X, X.l), g, rigid.Cup(Y.l, Y))
+        ...     rigid.Cap(X), g, rigid.Cup(Y.l))
         """
         return self.transpose(left)
 
@@ -1285,7 +1287,7 @@ class Hypergraph[category](
         >>> f = Box("f", Ty(), X).to_hypergraph()
         >>> g = Box("g", X, Ty()).to_hypergraph()
         >>> print((f >> g).interchange(0, 1))
-        Cap(X, X) >> g @ X >> f @ X >> Cup(X, X)
+        Cap(X) >> g @ X >> f @ X >> Cup(X)
         """
         boxes, offsets = list(self.boxes), list(self.offsets)
         boxes[i], boxes[j] = boxes[j], boxes[i]
@@ -2579,18 +2581,18 @@ class Hypergraph[category](
 
         >>> # Simple case: cup and caps and trace form cycles
         >>> assert not (
-        ...     Cap(X, X) >> X @ f >> Cup(X, X)
+        ...     Cap(X) >> X @ f >> Cup(X)
         ... ).to_hypergraph().is_acyclic
         >>> assert not g.trace().to_hypergraph().is_acyclic
 
         >>> # Breaking causality but not acyclicity:
         >>> f_snake = (
-        ...     Cap(X, X) @ X >> X @ f @ X >> X @ Cup(X, X)
+        ...     Cap(X) @ X >> X @ f @ X >> X @ Cup(X)
         ... ).to_hypergraph()
         >>> assert not f_snake.is_causal and f_snake.is_acyclic
 
         >>> # Edge case: cyclic hypergraph without boxes
-        >>> assert not (Cap(X, X) >> Cup(X, X)).to_hypergraph().is_acyclic
+        >>> assert not (Cap(X) >> Cup(X)).to_hypergraph().is_acyclic
         """
         if self.scalar_spiders:
             return False
@@ -2988,11 +2990,11 @@ class Hypergraph[category](
         -------
         >>> from discopy.compact import Ty, Box, Cap
         >>> X = Ty("X")
-        >>> graph = (Cap(X.r, X) >> X.r @ Box("g", X, X)).to_hypergraph()
+        >>> graph = (Cap(X.r) >> X.r @ Box("g", X, X)).to_hypergraph()
         >>> [graph.ports[i].kind for i in graph.leg_order(0, 2)]
         ['output', 'dom']
         >>> print(graph.to_diagram())
-        Cap(X.r, X) >> X.r @ g
+        Cap(X.r) >> X.r @ g
         """
         if not issubclass(self.category, SymmetricCategory):
             return legs
@@ -3029,9 +3031,9 @@ class Hypergraph[category](
         >>> X = Ty("X")
         >>> h = Box("f", X, X).transpose().to_hypergraph().make_monogamous()
         >>> assert list(zip(h.boxes, h.box_wires)) == [
-        ...     (Cap(X, X),      ((),     (1, 2))),
+        ...     (Cap(X),      ((),     (1, 2))),
         ...     (Box("f", X, X), ((1,),   (3,)  )),
-        ...     (Cup(X, X),      ((0, 3), ()    ))]
+        ...     (Cup(X),      ((0, 3), ()    ))]
         """
         if not self.is_bijective:
             return self.make_bijective().make_monogamous()
@@ -3055,8 +3057,8 @@ class Hypergraph[category](
                     else self.category.Cap
                 legs = self.leg_order(source, target)
                 spiders = (fresh, fresh + 1)
-                insertions.append((depth, factory(
-                    *(self.ports[leg].obj for leg in legs)), spiders))
+                insertions.append((
+                    depth, factory(self.ports[legs[0]].obj), spiders))
                 rewiring.update(zip(legs, spiders))
                 spider_types.update(
                     dict.fromkeys(spiders, spider_types[spider]))
@@ -3151,7 +3153,7 @@ class Hypergraph[category](
         >>> X = Ty("X")
         >>> f = Box("f", X @ X, X @ X).to_hypergraph()
         >>> assert f.trace().make_causal().boxes\\
-        ...     == (Cap(X, X), f.boxes[0], Cup(X, X))
+        ...     == (Cap(X), f.boxes[0], Cup(X))
 
         >>> from discopy.frobenius import Hypergraph as H, Spider
         >>> assert H.spiders(2, 1, X).make_causal().boxes\\
@@ -3159,8 +3161,8 @@ class Hypergraph[category](
 
         >>> from discopy import compact
         >>> Y = compact.Ty("Y")
-        >>> assert compact.Cup(Y, Y.r).to_hypergraph().make_causal().boxes\\
-        ...     == (compact.Cup(Y, Y.r), )
+        >>> assert compact.Cup(Y).to_hypergraph().make_causal().boxes\\
+        ...     == (compact.Cup(Y), )
         """
         if self.is_left_monogamous:
             return self.trace_backward_wires()

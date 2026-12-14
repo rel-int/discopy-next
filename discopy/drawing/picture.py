@@ -150,7 +150,7 @@ def kind(box) -> str | None:
 
     >>> from discopy import compact
     >>> x = compact.Ty("x")
-    >>> kind(compact.Cup(x, x.r)), kind(compact.Box("f", x, x))
+    >>> kind(compact.Cup(x)), kind(compact.Box("f", x, x))
     ('cup', None)
     """
     from discopy import compact, frobenius, symmetric
@@ -215,7 +215,7 @@ def elementary(diagram):
     >>> from discopy.frobenius import Ty, Cospan
     >>> x, y = Ty("x"), Ty("y")
     >>> print(elementary(Cospan(x @ y, [0, 1, 0], [1, 1])))
-    x @ Swap(y, x) >> Cup(x, x) @ y >> Spider(1, 2, y)
+    x @ Swap(y, x) >> Cup(x) @ y >> Spider(1, 2, y)
     """
     from discopy import frobenius, symmetric
 
@@ -319,8 +319,8 @@ def structural_boxes(module: str) -> list:
     mod = load(module)
     x = mod.Ty("a")
     return [{"swap": lambda: mod.Swap(x, x),
-             "cup": lambda: mod.Cup(x, x.r),
-             "cap": lambda: mod.Cap(x, x.r),
+             "cup": lambda: mod.Cup(x),
+             "cap": lambda: mod.Cap(x),
              "spider": lambda: mod.Spider(1, 1, x)}[name]()
             for name in STRUCTURAL[module]]
 
@@ -1321,9 +1321,9 @@ def generator(mod, label: str, dom: list, cod: list):
     if label == "swap":
         return mod.Swap(*dom)
     if label == "cup":
-        return mod.Cup(*dom)
+        return mod.Cup(dom[0])
     if label == "cap":
-        return mod.Cap(*cod)
+        return mod.Cap(cod[0])
     legs = dom + cod
     if not legs or any(x != legs[0] for x in legs):
         raise ValueError("A spider with no legs or legs of many types.")

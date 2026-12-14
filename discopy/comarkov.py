@@ -75,13 +75,13 @@ from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
 from discopy.utils import (
     export,
-    AxiomError, assert_isatomic, assert_iscomposable, factory_key,
+    AxiomError, assert_iscomposable, factory_key,
     factory_name)
 
 
@@ -449,45 +449,44 @@ class Merge(Function):
         x : The type of wires to merge.
         n : The number of wires to merge, or the function ``[0] * n``
             when a :class:`Function` constructs it.
+
+    Example
+    -------
+    >>> merge = Merge(Ty("X"), 3)
+    >>> assert merge.premises == {"x": Ty("X"), "n": 3}
+    >>> assert merge.rule(**merge.premises) == merge
     """
     def __init__(self, x: monoidal.Ty, n: int = 2):
-        assert_isatomic(x, monoidal.Ty)
         n = len(n) if isinstance(n, Sized) else index(n)
         if n < 0:
             raise ValueError(f"A merge count is non-negative, got n={n}.")
+        self.x, self.n = x, n
         name = f"Merge({x}" + ("" if n == 2 else f", {n}") + ")"
+        dom, cod = Merge.boundary(self)
         Diagram.Box.__init__(
-            self, name, dom=x ** n, cod=x,
+            self, name, dom=dom, cod=cod,
             draw_as_spider=True, color="black", drawing_name="")
-
-    @property
-    def premises(self) -> dict:
-        """
-        The atom merged and the number of its copies, see :attr:`rule`.
-
-        Example
-        -------
-        >>> merge = Merge(Ty("X"), 3)
-        >>> assert merge.premises == {"x": Ty("X"), "n": 3}
-        >>> assert merge.rule(**merge.premises) == merge
-        """
-        return {"x": self.cod, "n": len(self.dom)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):
         n = len(n) if isinstance(n, Sized) else index(n)
         return super().__new__(cls) if n else\
             cls.Noise.__new__(cls.Noise, x)
 
-    def __getnewargs__(self):
+    def __setstate__(self, state):
         """
-        The arguments of :meth:`__new__`, which a pickle needs.
+        Load a merge pickled before it kept its fields, see
+        :class:`~discopy.testable.Generator`.
 
         >>> from pickle import dumps, loads
         >>> X = Ty("X")
         >>> assert loads(dumps(Merge(X))) == Merge(X)
         >>> assert loads(dumps(Noise(X))) == Noise(X)
         """
-        return self.cod, len(self.dom)
+        super().__setstate__(state)
+        if "x" not in state:
+            self.x, self.n = self.cod, len(self.dom)
+
+    __getnewargs__, __repr__ = Structural.__getnewargs__, cat.Box.__repr__
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -508,10 +507,6 @@ class Merge(Function):
 
     def to_drawing(self):
         return super(Function, self).to_drawing()
-
-    def __repr__(self):
-        return (
-            factory_name(type(self)) + f"({repr(self.cod)}, {len(self.dom)})")
 
     def __str__(self):
         return self.name

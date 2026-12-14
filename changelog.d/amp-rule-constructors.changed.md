@@ -1,0 +1,2 @@
+A generator takes the premises of its rule as its constructor, from which `testable.Generator` derives its `rule`, `premises`, `serialised_attrs` and boundary: `Cup(x)` and `Cap(x)` for `Cup(x, x.r)` and `Cap(x, x.l)`, `Braid(x, y, is_dagger)` whose dagger concludes `inverse_braiding(x, y)` on the same premises, `Twist(x)`, `Swap(x, y)`, and `Copy(x, n)` and `Merge(x, n)` that keep their fields; old trees and pickles still load, through `cat.Box.upgrade`
+([next#1099](https://github.com/rel-int/discopy-next/pull/1099)).

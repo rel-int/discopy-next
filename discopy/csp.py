@@ -537,7 +537,7 @@ def maze_diagram(grid: Sequence[str]) -> frobenius.Diagram:
                 (-1, 0), (0, -1), (1, 0), (0, 1)))
             boxes @= frobenius.Box(
                 char, BIT ** up, BIT ** (left + down + right))
-            plumbing @= (frobenius.Cup(BIT, BIT) if left else frobenius.Id())\
+            plumbing @= (frobenius.Cup(BIT) if left else frobenius.Id())\
                 @ BIT ** down
         diagram >>= (boxes >> plumbing).foliation()
     return diagram

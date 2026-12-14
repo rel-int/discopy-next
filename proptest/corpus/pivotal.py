@@ -12,9 +12,9 @@ def loops(module):
     """ Loops of ``module``, in the order: plain, reversed, nested, beside. """
     x, y = module.Ty("x"), module.Ty("y")
     cup, cap = module.Cup, module.Cap
-    loop = lambda w: cap(w, w.r) >> cup(w, w.r)
-    nested = cap(x, x.r) >> x @ loop(y) @ x.r >> cup(x, x.r)
-    beside = x @ loop(y) @ x.r >> cup(x, x.r) >> cap(x, x.r)
+    loop = lambda w: cap(w) >> cup(w)
+    nested = cap(x) >> x @ loop(y) @ x.r >> cup(x)
+    beside = x @ loop(y) @ x.r >> cup(x) >> cap(x)
     return loop(x), loop(x.r), nested, beside
 
 

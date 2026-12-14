@@ -69,8 +69,8 @@ def test_equations():
 
 def test_repr_and_str():
     X = Ty("X")
-    assert repr(Merge(X, 3)) == "comarkov.Merge(comarkov.Ty(monoidal.Wire('X')), 3)"
-    assert repr(Noise(X)) == "comarkov.Noise(comarkov.Ty(monoidal.Wire('X')), 0)"
+    assert repr(Merge(X, 3)) == "comarkov.Merge(comarkov.Ty(monoidal.Wire('X')), n=3)"
+    assert repr(Noise(X)) == "comarkov.Noise(comarkov.Ty(monoidal.Wire('X')))"
     assert str(Merge(X)) == "Merge(X)" and str(Noise(X)) == "Merge(X, 0)"
     for box in (Merge(X), Merge(X, 3), Noise(X)):
         assert eval(repr(box), dict(

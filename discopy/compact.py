@@ -11,8 +11,8 @@ evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
 >>> X, Y, Z = map(Ty, "XYZ")
 >>> f = Box("f", X @ Y, Z)
 >>> assert isinstance(f, closed.symmetric.Diagram)
->>> assert f.curry() == X @ Cap(Y, Y.l) >> f @ Y.l
->>> assert Diagram.ev(Z, Y) == Z @ Cup(Y.l, Y)
+>>> assert f.curry() == X @ Cap(Y) >> f @ Y.l
+>>> assert Diagram.ev(Z, Y) == Z @ Cup(Y.l)
 
 Summary
 -------
@@ -59,8 +59,8 @@ Yanking
 =======
 a.k.a. Reidemeister move 1
 
->>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
->>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
+>>> cap_yanking = Equation(Cap(X) >> Swap(X, X.r), Cap(X.r))
+>>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r), Cup(X))
 >>> assert cap_yanking and cup_yanking
 >>> Equation(cap_yanking, cup_yanking, symbol="", space=1).draw(
 ...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
@@ -72,7 +72,7 @@ Coherence
 =========
 
 >>> assert Equation(Diagram.caps(X @ Y, Y.r @ X.r),
-...     Cap(X, X.r) @ Cap(Y, Y.r) >> X @ Diagram.swap(X.r, Y @ Y.r))
+...     Cap(X) @ Cap(Y) >> X @ Diagram.swap(X.r, Y @ Y.r))
 """
 
 from __future__ import annotations
@@ -206,11 +206,11 @@ class Brauer(Diagram.TemperleyLieb):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> crossed = Cup(X, X.r) @ Y >> Cap(X, X.r) @ Y >> X @ Swap(X.r, Y)
+    >>> crossed = Cup(X) @ Y >> Cap(X) @ Y >> X @ Swap(X.r, Y)
     >>> assert crossed.foliation() == Brauer(
     ...     X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
     >>> assert (Swap(X, Y) >> Swap(Y, X)).foliation() == Id(X @ Y)
-    >>> loop = Cap(X.r, X) >> Swap(X.r, X) >> Cup(X, X.r)
+    >>> loop = Cap(X.r) >> Swap(X.r, X) >> Cup(X)
     >>> assert loop.foliation() == Brauer(Ty(), Ty(), [], [X])
 
     A Brauer diagram draws as a permutation, cups, caps and a permutation,
@@ -361,20 +361,20 @@ class Brauer(Diagram.TemperleyLieb):
         >>> X, Y = map(Ty, "XY")
         >>> brauer = Brauer(X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
         >>> print(brauer.to_generators())
-        Cup(X, X.r) @ Y @ Cap(X, X.r) >> Permutation(Y @ X @ X.r, [1, 0, 2])
+        Cup(X) @ Y @ Cap(X) >> Permutation(Y @ X @ X.r, [1, 0, 2])
 
         A planar one is the cups and caps of a matching, see
         :meth:`~discopy.pivotal.TemperleyLieb.to_generators`.
 
         >>> print(Brauer(X @ X.r @ Y, Y, [(0, 1), (2, 3)]).to_generators())
-        Cup(X, X.r) @ Y
+        Cup(X) @ Y
         """
         if self.loops:
             result = type(self)(self.dom, self.cod, self.pairs).to_generators()
             for label in self.loops:
                 cod = result.cod
-                result = result >> self.Cap(label, label.r) @ cod\
-                    >> self.Cup(label, label.r) @ cod
+                result = result >> self.Cap(label) @ cod\
+                    >> self.Cup(label) @ cod
             return result.merge_layers(fuse=False)
         if self.is_planar:
             return super().to_generators().merge_layers(fuse=False)
@@ -389,11 +389,11 @@ class Brauer(Diagram.TemperleyLieb):
         result = self.ar.from_permutation(top, dom)
         if cups:
             result = result >> self.id(dom[:0]).tensor(*(
-                self.Cup(dom[i:i + 1], dom[j:j + 1])
+                self.Cup(dom[i:i + 1])
                 for i, j in cups)) @ middle
         if caps:
             result = result >> middle @ self.id(dom[:0]).tensor(*(
-                self.Cap(cod[i:i + 1], cod[j:j + 1])
+                self.Cap(cod[i:i + 1])
                 for i, j in caps))
         inverse = [bottom.index(j) for j in range(len(cod))]
         result = result >> self.ar.from_permutation(inverse, result.cod)

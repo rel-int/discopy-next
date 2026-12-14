@@ -135,7 +135,7 @@ def test_Diagram_normal_form():
     diagram = f\
         .transpose(left=True).transpose(left=True).transpose().transpose()
     assert diagram.normal_form() == f
-    snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    snake = X @ Cap(X.r) >> Cup(X) @ X
     assert (f @ snake).foliation().normal_form() == f @ X
 
     Eckmann_Hilton = Box("s0", Ty(), Ty()) @ Box("s1", Ty(), Ty())
@@ -146,52 +146,43 @@ def test_Diagram_normal_form():
 
 def test_Cup_init():
     with raises(TypeError):
-        Cup("x", Ty("Y"))
-    with raises(TypeError):
-        Cup(Ty("X"), "y")
+        Cup("x")
     t = Ty("n", "s")
     with raises(ValueError) as err:
-        Cup(t, t.r)
+        Cup(t)
     with raises(ValueError) as err:
-        Cup(Ty(), Ty())
+        Cup(Ty())
 
 
 def test_Cap_init():
     with raises(TypeError):
-        Cap("x", Ty("Y"))
-    with raises(TypeError):
-        Cap(Ty("X"), "y")
+        Cap("x")
     t = Ty("n", "s")
     with raises(ValueError) as err:
-        Cap(t, t.l)
+        Cap(t)
     with raises(ValueError) as err:
-        Cap(Ty(), Ty())
+        Cap(Ty())
 
 
 def test_Cup_Cap_adjoint():
     n = Ty("n")
-    assert Cap(n, n.l).l == Cup(n.l.l, n.l)
-    assert Cap(n, n.l).r == Cup(n, n.r)
-    assert Cup(n, n.r).l == Cap(n, n.l)
-    assert Cup(n, n.r).r == Cap(n.r.r, n.r)
+    assert Cap(n).l == Cup(n.l.l)
+    assert Cap(n).r == Cup(n)
+    assert Cup(n).l == Cap(n)
+    assert Cup(n).r == Cap(n.r.r)
 
 
 def test_AxiomError():
     n, s = Ty("n"), Ty("s")
+    for left, right in [(n, n), (n, s), (n, n.l), (n, n.l.l)]:
+        with raises(AxiomError) as err:
+            Diagram.cups(left, right)
     with raises(AxiomError) as err:
-        Cup(n, n)
+        Diagram.caps(n, n.l.l)
     with raises(AxiomError) as err:
-        Cup(n, s)
+        Cup(n).dagger()
     with raises(AxiomError) as err:
-        Cup(n, n.l)
-    with raises(AxiomError) as err:
-        Cup(n, n.r).dagger()
-    with raises(AxiomError) as err:
-        Cap(n, n.l).dagger()
-    with raises(AxiomError) as err:
-        Cup(n, n.l.l)
-    with raises(AxiomError) as err:
-        Cap(n, n.l.l)
+        Cap(n).dagger()
 
 
 def test_id_adjoint():
@@ -237,7 +228,7 @@ def test_functor_factory():
 def test_to_rigid_is_the_identity_on_rigid_diagrams():
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y, data=7), Box("g", X.r, Y)
-    for diagram in (g, f.r, f.l, Cup(X, X.r) >> Cap(Y, Y.l)):
+    for diagram in (g, f.r, f.l, Cup(X) >> Cap(Y)):
         assert diagram.to_rigid() == diagram
     assert f.l.to_rigid().data == 7
 
@@ -245,7 +236,7 @@ def test_to_rigid_is_the_identity_on_rigid_diagrams():
 def test_Layer_merge_to_identity():
     X = Ty("X")
     with raises(AxiomError):  # a snake is no layer, see #599.
-        Layer(Cap(X, X.l), X).merge(Layer(X, Cup(X.l, X)))
+        Layer(Cap(X), X).merge(Layer(X, Cup(X.l)))
 
 
 def test_rotated_box_serialisation():
@@ -307,7 +298,7 @@ def test_str_transparency_of_a_rotated_box():
 def test_normalization_yanks_snakes():
     n = Ty("n")
     f = Box("f", n, n)
-    snake = n @ Cap(n.r, n) >> Cup(n, n.r) @ n
+    snake = n @ Cap(n.r) >> Cup(n) @ n
     rewrite = (f @ snake).foliation().normalization()
     assert type(rewrite) is Diagram.Rewrite
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()

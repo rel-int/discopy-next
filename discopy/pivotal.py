@@ -179,10 +179,10 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom, cod = (diagram.dom[1:], diagram.cod[1:]) if left\
             else (diagram.dom[:-1], diagram.cod[:-1])
         if left:
-            return cls.Cap(wire.r, wire) @ dom >> wire.r @ diagram\
-                >> cls.Cup(wire.r, wire) @ cod
-        return dom @ cls.Cap(wire, wire.r) >> diagram @ wire.r\
-            >> cod @ cls.Cup(wire, wire.r)
+            return cls.Cap(wire.r) @ dom >> wire.r @ diagram\
+                >> cls.Cup(wire.r) @ cod
+        return dom @ cls.Cap(wire) >> diagram @ wire.r\
+            >> cod @ cls.Cup(wire)
 
     def open_traces(self) -> Diagram:
         """
@@ -195,10 +195,10 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         -------
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", Y @ X, Y @ X)
-        >>> assert f.trace().open_traces() == Y @ Cap(X, X.r)\\
-        ...     >> f @ X.r >> Y @ Cup(X, X.r)
+        >>> assert f.trace().open_traces() == Y @ Cap(X)\\
+        ...     >> f @ X.r >> Y @ Cup(X)
         >>> assert f.trace(left=True).open_traces()\\
-        ...     == Cap(Y.r, Y) @ X >> Y.r @ f >> Cup(Y.r, Y) @ X
+        ...     == Cap(Y.r) @ X >> Y.r @ f >> Cup(Y.r) @ X
         """
         def image(box):
             if isinstance(box, Diagram.Sum):
@@ -345,13 +345,12 @@ class Cup(rigid.Cup, Box):
     A pivotal cup is a rigid cup of pivotal types.
 
     Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
+        x (Ty) : The atomic type.
     """
 
     def dagger(self) -> Cap:
-        """ The dagger of a pivotal cup. """
-        return self.Cap(self.left, self.right)
+        """ The dagger of a pivotal cup, the cap of the same type. """
+        return self.Cap(self.x)
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
@@ -361,13 +360,12 @@ class Cap(rigid.Cap, Box):
     A pivotal cap is a rigid cap of pivotal types.
 
     Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
+        x (Ty) : The atomic type.
     """
 
     def dagger(self) -> Cup:
-        """ The dagger of a pivotal cap. """
-        return self.Cup(self.left, self.right)
+        """ The dagger of a pivotal cap, the cup of the same type. """
+        return self.Cup(self.x)
 
 
 @Diagram.factory
@@ -385,7 +383,7 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     region of the strip, i.e. a face of the matching, and may hold loops
     of its own, so the loops of a region are a multiset of rooted trees.
     A loop is labelled by its type at its leftmost point read downwards,
-    e.g. ``x`` for ``Cap(x, x.r) >> Cup(x, x.r)`` and ``x.r`` for the same
+    e.g. ``x`` for ``Cap(x) >> Cup(x)`` and ``x.r`` for the same
     loop the other way round, which differ as the category is pivotal and
     not spherical. Each forest is in a canonical form, that of Aho,
     Hopcroft and Ullman, so two matchings are equal if and only if their
@@ -404,12 +402,12 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> snake = X @ Cap(X.r) >> Cup(X) @ X
     >>> assert snake.foliation() == Id(X)
-    >>> loop = Cap(X, X.r) >> Cup(X, X.r)
+    >>> loop = Cap(X) >> Cup(X)
     >>> assert loop.foliation() == TemperleyLieb(
     ...     Ty(), Ty(), [], [(0, [(X, [])])])
-    >>> cups = Cup(X, X.r) @ Y >> Y @ Cap(X, X.r)
+    >>> cups = Cup(X) @ Y >> Y @ Cap(X)
     >>> assert cups.foliation() == TemperleyLieb(
     ...     X @ X.r @ Y, Y @ X @ X.r, [(0, 1), (2, 3), (4, 5)])
 
@@ -699,7 +697,7 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
             layer : The layer.
 
         >>> X = Ty("X")
-        >>> assert TemperleyLieb.from_layer(Layer(X, Cup(X.r, X)))\\
+        >>> assert TemperleyLieb.from_layer(Layer(X, Cup(X.r)))\\
         ...     == TemperleyLieb(X @ X.r @ X, X, [(0, 3), (1, 2)])
         """
         parts = []
@@ -813,16 +811,15 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
 
         >>> X = Ty("X")
         >>> matching = TemperleyLieb(X @ X.r @ X, X, [(0, 3), (1, 2)])
-        >>> assert matching.to_generators() == X @ Cup(X.r, X)
+        >>> assert matching.to_generators() == X @ Cup(X.r)
         """
         def grow(result, at, forest):
             for label, children in forest:
                 cod = result.cod
-                result = result >> cod[:at] @ self.Cap(
-                    label, label.r) @ cod[at:]
+                result = result >> cod[:at] @ self.Cap(label) @ cod[at:]
                 result = grow(result, at + 1, children)
                 result = result >> cod[:at] @ self.Cup(
-                    label, label.r) @ cod[at:]
+                    label) @ cod[at:]
             return result
 
         def innermost(points, matched):
@@ -843,14 +840,14 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
         for i in innermost(list(range(n)), matched):
             cod = result.cod
             result = result >> cod[:i] @ self.Cup(
-                cod[i:i + 1], cod[i + 1:i + 2]) @ cod[i + 2:]
+                cod[i:i + 1]) @ cod[i + 2:]
         typ, steps = self.cod, []
         for i in innermost(list(range(n, n + len(self.cod))), matched):
             steps.append((i, typ[i:i + 1], typ[i + 1:i + 2]))
             typ = typ[:i] @ typ[i + 2:]
         for i, left, right in steps[::-1]:
             cod = result.cod
-            result = result >> cod[:i] @ self.Cap(left, right)\
+            result = result >> cod[:i] @ self.Cap(left)\
                 @ cod[i:]
         for face, forest in self.loops:
             if face > n:

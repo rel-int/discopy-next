@@ -1022,7 +1022,22 @@ cat.Ob('Y'), data=[42]),))
             self.name, self.data, self.is_dagger = (
                 state["_name"], state["_data"], state["_dagger"])
             del state["_name"], state["_data"], state["_dagger"]
-        super().__setstate__(state)
+        super().__setstate__(type(self).upgrade(state))
+
+    @classmethod
+    def upgrade(cls, fields: dict) -> dict:
+        """
+        The fields of a box as its constructor takes them, from those of a
+        tree or a pickle that an older version wrote, which
+        :meth:`from_tree` and :meth:`__setstate__` read through it. A class
+        whose constructor changed says here how its old fields read, e.g. a
+        cup that took both its types, see
+        :class:`~discopy.rigid.Cup`; any other reads them as they are.
+
+        >>> fields = {"name": "f", "dom": Ob("x"), "cod": Ob("y")}
+        >>> assert Box.upgrade(fields) == fields
+        """
+        return fields
 
     args: tuple[Arrow, ...] = ()
     method = "bubble"
@@ -1470,6 +1485,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
             key: utils.field_value(value)
             if key != "data" or is_arrow_tree(value) else value
             for key, value in tree.items() if key != "factory"}
+        fields = cls.upgrade(fields)
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
             fields["args"] = (fields.pop("arg"), )
@@ -1909,8 +1925,8 @@ class Functor(Category[type, "Functor"]):
         >>> for rule, premises, conclusion in rigid.Functor.conclusions(x):
         ...     print(rule.name, premises, conclusion)
         ax {'x': rigid.Ty(rigid.Wire('x'))} Id(x)
-        counit {'x': rigid.Ty(rigid.Wire('x'))} Cup(x, x.r)
-        unit {'x': rigid.Ty(rigid.Wire('x'))} Cap(x, x.l)
+        counit {'x': rigid.Ty(rigid.Wire('x'))} Cup(x)
+        unit {'x': rigid.Ty(rigid.Wire('x'))} Cap(x)
         """
         result = []
         for rule in cls.dom.rules.values():

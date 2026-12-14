@@ -118,7 +118,7 @@ def test_copy_serialisation():
     for box in (Copy(X), Copy(X, 3), Discard(X)):
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(X) >> Discard(X) @ X)) == Copy(X) >> Discard(X) @ X
-    assert repr(Copy(X, 3)) == "copydiscard.Copy(copydiscard.Ty(monoidal.Wire('X')), 3)"
+    assert repr(Copy(X, 3)) == "copydiscard.Copy(copydiscard.Ty(monoidal.Wire('X')), n=3)"
     merge = comarkov.Merge(comarkov.Ty("X"), 3)
     tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
@@ -339,7 +339,7 @@ def test_Box_flags_cooperate():
     assert not frobenius.Spider(1, 1, X, 0.5).is_deterministic
     with raises(TypeError):
         frobenius.Spider(1, 2, X, is_affine=False)
-    cup, cap = frobenius.Cup(X, X), frobenius.Cap(X, X)
+    cup, cap = frobenius.Cup(X), frobenius.Cap(X)
     assert cup.is_deterministic and not cup.is_affine
     assert not cap.is_deterministic and not cap.is_affine
     n, word = Grammatical("n"), Word("w", Grammatical("n"))

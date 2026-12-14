@@ -723,8 +723,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.temporal.Variable": 'c("f", x, y, nesting=1, data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
-    "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
-    "c(x, y, is_dagger=True)",
+    "braided.Braid balanced.DualRailBraid": "c(x, y, is_dagger=True)",
+    "ribbon.DualRailC{u,a}p": "c(x, is_dagger=True)",
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
@@ -758,8 +758,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "lambek.cfg.Id": "c(x)",
     "{copydiscard,markov}.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
-    "{rigid,frobenius}.Cup": "c(x, x.r)",
-    "{rigid,frobenius}.Cap": "c(x, x.l)",
+    "{rigid,frobenius}.C{u,a}p": "c(x)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',

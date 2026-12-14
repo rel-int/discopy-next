@@ -66,8 +66,7 @@ from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
-from discopy.testable import Rule
-from discopy.utils import export, factory_name, assert_isatomic
+from discopy.utils import export, factory_name
 
 
 @dataclass(frozen=True)
@@ -323,53 +322,33 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.factory(BalancedCategory.twisting)
+@Diagram.factory(BalancedCategory.twisting, BalancedCategory.inverse_twisting)
 class Twist(Structural, Diagram.Box):
     """
-    The twist on atomic type :code:`dom`.
+    The twist on an atomic type :code:`x`, its dagger the inverse twist.
 
     Parameters:
-        dom : the domain of the twist.
+        x : The type twisted.
         is_dagger (bool) : Whether this is the inverse twist.
 
     Important
     ---------
     :class:`Twist` is only defined for atomic types (i.e. of length 1).
     For complex types, use :meth:`Diagram.twist` instead.
+
+    Example
+    -------
+    >>> twist = Twist(Ty("X"))
+    >>> assert twist.rule == Diagram.twisting
+    >>> assert twist.dagger().rule == Diagram.inverse_twisting
     """
-    serialised_attrs = ("dom", "is_dagger")
-
-    @property
-    def rule(self) -> Rule:
-        """
-        The twisting of the category, its inverse for an inverse twist.
-
-        Example
-        -------
-        >>> twist = Twist(Ty("X"))
-        >>> assert twist.rule == Diagram.twisting
-        >>> assert twist.dagger().rule == Diagram.inverse_twisting
-        """
-        return self.ar.inverse_twisting if self.is_dagger\
-            else self.ar.twisting
-
-    @property
-    def premises(self) -> dict[str, monoidal.Ty]:
-        """
-        The atom the twist is the :attr:`rule` of.
-
-        Example
-        -------
-        >>> for twist in (Twist(Ty("X")), Twist(Ty("X")).dagger()):
-        ...     assert twist.rule(**twist.premises) == twist
-        """
-        return {"x": self.dom}
     drawing_name = "Twist"
 
-    def __init__(self, dom: monoidal.Ty, is_dagger=False):
-        assert_isatomic(dom, monoidal.Ty)
-        name = type(self).__name__ + f"({dom})"
-        Diagram.Box.__init__(self, name, dom, dom, is_dagger=is_dagger)
+    def __init__(self, x: monoidal.Ty, is_dagger=False):
+        self.x = x
+        dom, cod = Twist.boundary(self, is_dagger)
+        Diagram.Box.__init__(
+            self, f"{type(self).__name__}({x})", dom, cod, is_dagger=is_dagger)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -386,7 +365,18 @@ class Twist(Structural, Diagram.Box):
         return st.builds(cls, cls.atomic_strategy(types), st.booleans())
 
     def dagger(self):
-        return type(self)(self.dom, not self.is_dagger)
+        return type(self)(self.x, not self.is_dagger)
+
+    @classmethod
+    def upgrade(cls, fields: dict) -> dict:
+        """
+        The fields of a twist written when it took its domain ``dom``.
+
+        >>> X = Ty("X")
+        >>> old = {"dom": X, "is_dagger": True}
+        >>> assert Twist.construct(Twist.upgrade(old)) == Twist(X)[::-1]
+        """
+        return fields if "x" in fields else fields | {"x": fields["dom"]}
 
 
 @Diagram.extend

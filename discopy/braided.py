@@ -80,11 +80,10 @@ from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
-from discopy.testable import Rule
 from discopy.python import finset
 from discopy.utils import (
     export,
-    assert_isatomic, assert_iscomposable, AxiomError, BinaryBoxConstructor,
+    assert_iscomposable, AxiomError,
     classproperty, deprecated_alias, factory_key, factory_name, from_tree,
     Point)
 
@@ -660,67 +659,37 @@ class BraidWord(monoidal.Plumbing, Diagram.Box):
             other @ self.dom, [i + n if i > 0 else i - n for i in self.word])
 
 
-@Diagram.factory(BraidedCategory.braiding)
-class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
+@Diagram.factory(BraidedCategory.braiding, BraidedCategory.inverse_braiding)
+class Braid(Structural, Diagram.Box):
     """
-    The braiding of atomic types :code:`left` and :code:`right`.
+    The braiding of an atomic type :code:`x` over an atomic type :code:`y`,
+    from ``x @ y`` to ``y @ x``, its dagger the braid of :code:`x` under
+    :code:`y`, from ``y @ x`` back to ``x @ y``.
 
     Parameters:
-        left : The type on the top left and bottom right.
-        right : The type on the top right and bottom left.
-        is_dagger : Braiding over or under.
+        x : The type on the top left and bottom right.
+        y : The type on the top right and bottom left.
+        is_dagger : Whether the braid is under rather than over.
 
     Important
     ---------
     :class:`Braid` is only defined for atomic types (i.e. of length 1).
     For complex types, use :meth:`Diagram.braid` instead.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Braid(X, Y).dagger() == Braid(X, Y, is_dagger=True)
+    >>> assert Braid(X, Y).dagger().dom == Y @ X
+    >>> print(Braid(X, Y).dagger())
+    Braid(X, Y)[::-1]
     """
-    serialised_attrs = ("left", "right", "is_dagger")
-
-    def __init__(self, left: monoidal.Ty, right: monoidal.Ty, is_dagger=False):
-        assert_isatomic(left, monoidal.Ty)
-        assert_isatomic(right, monoidal.Ty)
-        name = type(self).__name__\
-            + (f"({right}, {left})" if is_dagger else f"({left}, {right})")
-        dom, cod = left @ right, right @ left
+    def __init__(self, x: monoidal.Ty, y: monoidal.Ty, is_dagger=False):
+        self.x, self.y = x, y
+        dom, cod = Braid.boundary(self, is_dagger)
         Diagram.Box.__init__(
-            self, name, dom, cod, is_dagger=is_dagger, draw_as_braid=True)
-        BinaryBoxConstructor.__init__(self, left, right)
-
-    @property
-    def rule(self) -> Rule:
-        """
-        The braiding of the category, its inverse for a braid under.
-
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> assert Braid(X, Y).rule == Diagram.braiding
-        >>> assert Braid(X, Y).dagger().rule == Diagram.inverse_braiding
-        """
-        return self.ar.inverse_braiding if self.is_dagger\
-            else self.ar.braiding
-
-    @property
-    def premises(self) -> dict[str, monoidal.Ty]:
-        """
-        The atoms the braid is the :attr:`rule` of, those of the braid it
-        is the inverse of for a braid under.
-
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> for braid in (Braid(X, Y), Braid(X, Y).dagger()):
-        ...     assert braid.rule(**braid.premises) == braid
-        """
-        x, y = (self.right, self.left) if self.is_dagger\
-            else (self.left, self.right)
-        return {"x": x, "y": y}
-
-    def __repr__(self):
-        str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + \
-            f"({repr(self.left)}, {repr(self.right)}{str_is_dagger})"
+            self, f"{type(self).__name__}({x}, {y})", dom, cod,
+            is_dagger=is_dagger, draw_as_braid=True)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -738,7 +707,26 @@ class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
         return st.builds(cls, atoms, atoms, st.booleans())
 
     def dagger(self):
-        return type(self)(self.right, self.left, not self.is_dagger)
+        return type(self)(self.x, self.y, not self.is_dagger)
+
+    @classmethod
+    def upgrade(cls, fields: dict) -> dict:
+        """
+        The fields of a braid written when it took the types on top,
+        ``left`` and ``right``, swapped for a braid under.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> old = {"left": Y, "right": X, "is_dagger": True}
+        >>> assert Braid.construct(Braid.upgrade(old)) == Braid(X, Y)[::-1]
+        """
+        if "left" not in fields:
+            return fields
+        fields = dict(fields)
+        left, right = fields.pop("left"), fields.pop("right")
+        x, y = (right, left) if fields.get("is_dagger") else (left, right)
+        name = {"name": f"{cls.__name__}({x}, {y})"} if "name" in fields\
+            else {}
+        return fields | {"x": x, "y": y} | name
 
 
 def hexagon(cls: type, factory: Callable

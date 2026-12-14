@@ -105,7 +105,7 @@ PX, PY = pivotal.Ty("X"), pivotal.Ty("Y")
 
 def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
     drawing = to_pivotal_drawing(
-        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
+        PX @ pivotal.Cap(PX.r) >> pivotal.Cup(PX) @ PX)
     curves = [(u, v) for u, v in drawing.edges if "wire" in (u.kind, v.kind)
               and drawing.positions[u] != drawing.positions[v]]
     drawing.draw(path=str(tmp_path / "out.tikz"), to_tikz=True)
@@ -115,7 +115,7 @@ def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
 
 def test_snake_is_pulled_straight():
     drawing = to_pivotal_drawing(
-        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
+        PX @ pivotal.Cap(PX.r) >> pivotal.Cup(PX) @ PX)
     xs = [p.x for p in drawing.positions.values()]
     assert max(xs) - min(xs) < .05
 
@@ -132,7 +132,7 @@ def test_words_turn_to_the_verb():
     from discopy.lambek.pregroup import Ty, Word, Cup
     S, N = map(Ty, "SN")
     sentence = Word("Alice", N) @ Word("loves", N.r @ S @ N.l)\
-        @ Word("Bob", N) >> Cup(N, N.r) @ S @ Cup(N.l, N)
+        @ Word("Bob", N) >> Cup(N) @ S @ Cup(N.l)
     planar = PlanarMap.from_drawing(to_drawing(sentence))
     z = planar.solve()
     assert planar.is_valid(z) and planar.energy(z) < planar.energy(
@@ -153,7 +153,7 @@ def test_crossing_wires_are_not_valid():
 
 def test_a_wire_crossing_itself_is_not_valid():
     snake = PlanarMap.from_drawing(to_drawing(
-        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX))
+        PX @ pivotal.Cap(PX.r) >> pivotal.Cup(PX) @ PX))
     z, points = snake.start.copy(), snake.offset("points")
     z[points: points + 2] = .3, .4
     assert not snake.is_valid(z)
@@ -198,4 +198,4 @@ def test_what_it_does_not_draw():
         PlanarMap.from_drawing(to_drawing(symmetric.Swap(A, A)))
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
-            pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))
+            pivotal.Cap(PX) >> pivotal.Cup(PX)))

@@ -257,9 +257,9 @@ def test_draw_regions_uncoloured_shapes():
     from discopy.frobenius import Spider, Ty as FTy
     x = Ty("x")
     shapes = [
-        Cup(x, x.r), Cap(x.r, x), Swap(x, x),
+        Cup(x), Cap(x.r), Swap(x, x),
         Box("f", x @ x, x @ x @ x), Spider(2, 1, FTy("x")),
-        Cap(x.r, x) >> Swap(x.r, x) >> Cup(x, x.r)]
+        Cap(x.r) >> Swap(x.r, x) >> Cup(x)]
     for shape in shapes:
         assert region_hexes(shape) == set()
 
@@ -269,8 +269,8 @@ def test_draw_coloured_cups_and_caps():
     x = Ty(Wire("x", dom=red, cod=green))
     # A cup and a cap each separate the two boundary regions, with the
     # names in discopy.config.COLORS resolved to their hexcodes.
-    assert region_hexes(Cup(x, x.r)) == {"#e8a5a5", "#d8f8d8"}
-    assert region_hexes(Cap(x.r, x)) == {"#e8a5a5", "#d8f8d8"}
+    assert region_hexes(Cup(x)) == {"#e8a5a5", "#d8f8d8"}
+    assert region_hexes(Cap(x.r)) == {"#e8a5a5", "#d8f8d8"}
 
 
 def test_draw_coloured_crossings_are_monochrome():
@@ -390,7 +390,7 @@ def test_draw_legend_figsize_and_space():
 def test_region_cells_example():
     """
     Concrete example clarifying ``Backend.region_cells``: a coloured cup
-    ``Cup(x, x.r)`` with ``x`` separating red from green, of width 2 and
+    ``Cup(x)`` with ``x`` separating red from green, of width 2 and
     height 1, decomposes into two height bands:
         * below the cup, from 0 to 0.5: a single red cell spanning the
           full width, since no separator crosses the band;
@@ -402,7 +402,7 @@ def test_region_cells_example():
     """
     red, green = map(monoidal.Colour, ("red", "green"))
     x = Ty(Wire("x", dom=red, cod=green))
-    drawing = Cup(x, x.r).to_drawing()
+    drawing = Cup(x).to_drawing()
     drawing.add_box_corners()
     left_leg = ((0.5, 1), (0.5, 0.5), (1, 0.5))
     right_leg = ((1.5, 1), (1.5, 0.5), (1, 0.5))
@@ -683,9 +683,9 @@ def test_who_ansatz_to_tikz():
     from discopy.lambek.pregroup import Ty, Cap, Word, Id, Box
     s, n = Ty("s"), Ty("n")
     who = Word("who", n.r @ n @ s.l @ n)
-    who_ansatz = Cap(n.r, n)\
+    who_ansatz = Cap(n.r)\
         >> Id(n.r) @ Box("copy", n, n @ n)\
-        >> Id(n.r @ n) @ Cap(s, s.l) @ Id(n)\
+        >> Id(n.r @ n) @ Cap(s) @ Id(n)\
         >> Id(n.r) @ Box("update", n @ s, n) @ Id(s.l @ n)
     return Equation(who, who_ansatz, symbol="$\\mapsto$")
 
@@ -1189,11 +1189,11 @@ def test_relayout_of_the_default_layout_draws_the_same():
     x, y = Ty("x"), Ty("y")
     s, n = PTy("s"), PTy("n")
     sentence = Word("Alice", n) @ Word("loves", n.r @ s @ n.l)\
-        @ Word("Bob", n) >> PCup(n, n.r) @ s @ PCup(n.l, n)
+        @ Word("Bob", n) >> PCup(n) @ s @ PCup(n.l)
     gallery = [
         Box("f", x, x @ y, height=2) >> Box("g", x @ y, x),
         Box("f", x, x).bubble(),
-        x @ Cap(x.r, x) >> Cup(x, x.r) @ x,
+        x @ Cap(x.r) >> Cup(x) @ x,
         symmetric.Permutation(symmetric.Ty("x", "y", "z"), [2, 0, 1]),
         Box("a_very_long_name", x, x, min_width=3) @ Box("g", y, y),
         sentence.foliation()]

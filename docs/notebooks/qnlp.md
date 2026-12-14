@@ -297,8 +297,8 @@ In order to draw a more meaningful equation, we need to draw diagrams, not array
 
 ```python {.marimo}
 from discopy.tensor import Cup, Cap, Id as tId
-left_snake = Cap(Dim(2), Dim(2)) @ tId(Dim(2)) >> tId(Dim(2)) @ Cup(Dim(2), Dim(2))
-right_snake = tId(Dim(2)) @ Cap(Dim(2), Dim(2)) >> Cup(Dim(2), Dim(2)) @ tId(Dim(2))
+left_snake = Cap(Dim(2)) @ tId(Dim(2)) >> tId(Dim(2)) @ Cup(Dim(2))
+right_snake = tId(Dim(2)) @ Cap(Dim(2)) >> Cup(Dim(2)) @ tId(Dim(2))
 Equation(left_snake, tId(Dim(2)), right_snake)
 ```
 
@@ -461,7 +461,7 @@ n, s = (pregroup.Ty('n'), pregroup.Ty('s'))
 Alice = Word('Alice', n)
 loves = Word('loves', n.r @ s @ n.l)
 Bob = Word('Bob', n)
-grammar = pregroup.Cup(n, n.r) @ s @ pregroup.Cup(n.l, n)
+grammar = pregroup.Cup(n) @ s @ pregroup.Cup(n.l)
 sentence = Alice @ loves @ Bob >> grammar
 sentence
 ```
@@ -523,7 +523,7 @@ rich, man = Word("rich", n @ n.l), Word("man", n)
 
 F.ar_map[rich], F.ar_map[man] = [1, 0, 0, 0], [1, 0]
 
-rich_man = rich @ man >> pregroup.Id(n) @ pregroup.Cup(n.l, n)
+rich_man = rich @ man >> pregroup.Id(n) @ pregroup.Cup(n.l)
 
 assert F(Bob) >> F(rich_man).dagger()  # i.e. Bob is a rich man.
 
@@ -540,8 +540,8 @@ Who = Word("Who", q @ s.l @ n)
 F.ob_map[q], F.ar_map[Who] = 2, [1, 0, 0, 1]
 
 question = Who @ loves @ Bob\
-    >> pregroup.Id(q @ s.l) @ pregroup.Cup(n, n.r) @ pregroup.Id(s) @ pregroup.Cup(n.l, n)\
-    >> pregroup.Id(q) @ pregroup.Cup(s.l, s) 
+    >> pregroup.Id(q @ s.l) @ pregroup.Cup(n) @ pregroup.Id(s) @ pregroup.Cup(n.l)\
+    >> pregroup.Id(q) @ pregroup.Cup(s.l) 
 
 answer = Alice
 

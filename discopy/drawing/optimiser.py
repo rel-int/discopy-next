@@ -104,7 +104,7 @@ layout one level down is a feasible point one level up.
 
 >>> from discopy.pivotal import Ty, Box, Cup, Cap
 >>> X = Ty("X")
->>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+>>> snake = X @ Cap(X.r) >> Cup(X) @ X
 >>> drawing = to_pivotal_drawing(snake)  # doctest: +EXTRA
 >>> drawing.draw(doctest="docs/_static/drawing/optimiser-snake.svg")
 

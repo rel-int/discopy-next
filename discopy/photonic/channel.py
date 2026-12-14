@@ -1388,8 +1388,8 @@ class Permutation(frobenius.Permutation, Channel):
 
 @Diagram.extend
 class Swap(Permutation, frobenius.Swap, Channel):
-    def __init__(self, left, right):
-        frobenius.Swap.__init__(self, left, right)
+    def __init__(self, x, y):
+        frobenius.Swap.__init__(self, x, y)
 
     dagger = frobenius.Swap.dagger
 

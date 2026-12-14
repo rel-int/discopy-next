@@ -53,7 +53,7 @@ Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
 wire separating a region ``a`` on its left from a region ``b`` on its
 right. Taking an adjoint reverses the direction of the wire, hence it
 swaps the two regions: ``G = F.r : b -> a``. The unit and counit of the
-adjunction, i.e. ``eta = Cap(G, F)`` and ``epsilon = Cup(F, G)``, then
+adjunction, i.e. ``eta = Cap(G)`` and ``epsilon = Cup(F)``, then
 satisfy the snake equations, one for ``F`` and one for ``G``, for any
 colours ``a`` and ``b``:
 
@@ -62,7 +62,7 @@ colours ``a`` and ``b``:
 >>> b = Colour("palegreen", label="Morphism")
 >>> F = Ty(Wire("F", dom=a, cod=b))
 >>> G = F.r
->>> eta, epsilon = Cap(G, F), Cup(F, G)
+>>> eta, epsilon = Cap(G), Cup(F)
 >>> left_snake = Id(F) @ eta >> epsilon @ Id(F)
 >>> right_snake = eta @ Id(G) >> Id(G) @ epsilon
 >>> assert left_snake.normal_form() == Id(F)
@@ -179,7 +179,6 @@ from discopy.utils import (
     assert_isatomic,
     assert_isinstance,
     AxiomError,
-    BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
     Point,
@@ -423,7 +422,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     -------
     >>> I, n, s = Ty(), Ty("n"), Ty("s")
     >>> Alice, jokes = Box("Alice", I, n), Box("jokes", I, n.r @ s)
-    >>> d = Alice >> Id(n) @ jokes >> Cup(n, n.r) @ Id(s)
+    >>> d = Alice >> Id(n) @ jokes >> Cup(n) @ Id(s)
     >>> d.draw(figsize=(3, 2),
     ...        doctest="docs/_static/rigid/diagram-example.svg")
 
@@ -507,7 +506,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", Ty(), X)
         >>> g = Box("g", Ty(), X.r @ Y)
-        >>> diagram = f @ g >> Cup(X, X.r) @ Y
+        >>> diagram = f @ g >> Cup(X) @ Y
         >>> Equation(diagram.l, diagram, diagram.r,
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/rotate.svg")
@@ -573,12 +572,12 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         -------
         >>> from discopy.rigid import *
         >>> n, s = Ty("n"), Ty("s")
-        >>> cup, cap = Cup(n, n.r), Cap(n.r, n)
+        >>> cup, cap = Cup(n), Cap(n.r)
         >>> f, g, h = Box("f", n, n), Box("g", s @ n, n), Box("h", n, n @ s)
         >>> diagram = g @ cap >> f[::-1] @ Id(n.r) @ f >> cup @ h
         >>> for d in diagram.normalize(): print(d)
-        g >> f[::-1] >> n @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n >> h
-        g >> f[::-1] >> n @ Cap(n.r, n) >> Cup(n, n.r) @ n >> f >> h
+        g >> f[::-1] >> n @ Cap(n.r) >> n @ n.r @ f >> Cup(n) @ n >> h
+        g >> f[::-1] >> n @ Cap(n.r) >> Cup(n) @ n >> f >> h
         g >> f[::-1] >> f >> h
 
         A diagram with more than one box in a layer is split into staircases
@@ -705,7 +704,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         Example
         -------
         >>> X = Ty("X")
-        >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+        >>> snake = X @ Cap(X.r) >> Cup(X) @ X
         >>> print(snake.rewrite_to(Id(X)))
         Unsnake(X)
         """
@@ -909,24 +908,30 @@ class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.factory(RigidCategory.counit)
-class Cup(Structural, BinaryBoxConstructor, Box):
+class Cup(Structural, Box):
     """
-    The counit of the adjunction for an atomic type.
+    The counit of the adjunction for an atomic type :code:`x`, from
+    ``x @ x.r`` to the unit.
 
     Parameters:
-        left : The atomic type.
-        right : Its right adjoint.
+        x : The atomic type on the left.
 
     Example
     -------
     >>> n = Ty("n")
-    >>> Cup(n, n.r).draw(figsize=(2,1), margins=(0.5, 0.05),\\
+    >>> assert Cup(n).dom == n @ n.r and Cup(n.l).dom == n.l @ n
+    >>> Cup(n).draw(figsize=(2,1), margins=(0.5, 0.05),\\
     ... doctest="docs/_static/rigid/cup.svg")
 
     .. image:: /_static/rigid/cup.svg
         :align: center
     """
-    serialised_attrs = ("left", "right")
+    def __init__(self, x: Ty):
+        assert_isatomic(x, Ty)
+        self.x = x
+        dom, _ = Cup.boundary(self)
+        Box.__init__(self, f"Cup({x})", dom, self.ob(dom=x.dom, cod=x.dom),
+                     draw_as_cup=True)
 
     @property
     def rule(self) -> Rule | None:
@@ -939,47 +944,44 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         Example
         -------
         >>> X = Ty("X")
-        >>> cup = Cup(X, X.r)
-        >>> assert cup.rule == Diagram.counit and cup.rule(X) == cup
+        >>> assert Cup(X).rule == Diagram.counit
+        >>> assert Cup(X).rule(Cup(X).premises["x"]) == Cup(X)
         """
-        return None if self.left.l == self.left.r else self.ar.counit
-
-    @property
-    def premises(self) -> dict[str, Ty]:
-        """
-        The atom on the left of the cup, see :attr:`rule`.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> assert Cup(X, X.r).premises == {"x": X}
-        """
-        return {"x": self.left}
-
-    def __init__(self, left: Ty, right: Ty):
-        assert_isatomic(left, Ty)
-        assert_isatomic(right, Ty)
-        left.assert_isadjoint(right)
-        name = f"Cup({left}, {right})"
-        dom, cod = left @ right, self.ob(dom=left.dom, cod=left.dom)
-        BinaryBoxConstructor.__init__(self, left, right)
-        Box.__init__(self, name, dom, cod, draw_as_cup=True)
+        return None if self.x.l == self.x.r else self.ar.counit
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
         """
-        Generate the cup of an atomic type and its right adjoint.
+        Generate the cup of an atomic type.
 
         Parameters:
             types : The strategy to draw the types from, see
                 :meth:`atomic_strategy`.
         """
-        return cls.atomic_strategy(types).map(lambda x: cls(x, x.r))
+        return cls.atomic_strategy(types).map(cls)
 
     def rotate(self, left=False):
-        return self.Cap(self.right.l, self.left.l) if left\
-            else self.Cap(self.right.r, self.left.r)
+        return self.Cap(self.x) if left else self.Cap(self.x.r.r)
+
+    @classmethod
+    def upgrade(cls, fields: dict) -> dict:
+        """
+        The fields of a cup written when it took both its types, ``left``
+        and ``right``, the second the right adjoint of the first.
+
+        >>> X = Ty("X")
+        >>> old = {"left": X, "right": X.r}
+        >>> assert Cup.construct(Cup.upgrade(old)) == Cup(X)
+        """
+        if "left" not in fields:
+            return fields
+        fields = dict(fields)
+        x = fields.pop("left")
+        del fields["right"]
+        name = {"name": f"{cls.__name__}({x})"} if "name" in fields\
+            else {}
+        return fields | {"x": x} | name
 
     def dagger(self):
         """
@@ -990,24 +992,30 @@ class Cup(Structural, BinaryBoxConstructor, Box):
 
 
 @Diagram.factory(RigidCategory.unit)
-class Cap(Structural, BinaryBoxConstructor, Box):
+class Cap(Structural, Box):
     """
-    The unit of the adjunction for an atomic type.
+    The unit of the adjunction for an atomic type :code:`x`, from the unit to
+    ``x @ x.l``.
 
     Parameters:
-        left : The atomic type.
-        right : Its left adjoint.
+        x : The atomic type on the left.
 
     Example
     -------
     >>> n = Ty("n")
-    >>> Cap(n, n.l).draw(figsize=(2,1), margins=(0.5, 0.05),\\
+    >>> assert Cap(n).cod == n @ n.l and Cap(n.r).cod == n.r @ n
+    >>> Cap(n).draw(figsize=(2,1), margins=(0.5, 0.05),\\
     ... doctest="docs/_static/rigid/cap.svg")
 
     .. image:: /_static/rigid/cap.svg
         :align: center
     """
-    serialised_attrs = ("left", "right")
+    def __init__(self, x: Ty):
+        assert_isatomic(x, Ty)
+        self.x = x
+        _, cod = Cap.boundary(self)
+        Box.__init__(self, f"Cap({x})", self.ob(dom=x.dom, cod=x.dom), cod,
+                     draw_as_cap=True)
 
     @property
     def rule(self) -> Rule | None:
@@ -1020,47 +1028,44 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         Example
         -------
         >>> X = Ty("X")
-        >>> cap = Cap(X, X.l)
-        >>> assert cap.rule == Diagram.unit and cap.rule(X) == cap
+        >>> assert Cap(X).rule == Diagram.unit
+        >>> assert Cap(X).rule(Cap(X).premises["x"]) == Cap(X)
         """
-        return None if self.left.l == self.left.r else self.ar.unit
-
-    @property
-    def premises(self) -> dict[str, Ty]:
-        """
-        The atom on the left of the cap, see :attr:`rule`.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> assert Cap(X, X.l).premises == {"x": X}
-        """
-        return {"x": self.left}
-
-    def __init__(self, left: Ty, right: Ty):
-        assert_isatomic(left, Ty)
-        assert_isatomic(right, Ty)
-        right.assert_isadjoint(left)
-        name = f"Cap({left}, {right})"
-        dom, cod = self.ob(dom=left.dom, cod=left.dom), left @ right
-        BinaryBoxConstructor.__init__(self, left, right)
-        Box.__init__(self, name, dom, cod, draw_as_cap=True)
+        return None if self.x.l == self.x.r else self.ar.unit
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
         """
-        Generate the cap of an atomic type and its left adjoint.
+        Generate the cap of an atomic type.
 
         Parameters:
             types : The strategy to draw the types from, see
                 :meth:`atomic_strategy`.
         """
-        return cls.atomic_strategy(types).map(lambda x: cls(x, x.l))
+        return cls.atomic_strategy(types).map(cls)
 
     def rotate(self, left=False):
-        return self.Cup(self.right.l, self.left.l) if left\
-            else self.Cup(self.right.r, self.left.r)
+        return self.Cup(self.x.l.l) if left else self.Cup(self.x)
+
+    @classmethod
+    def upgrade(cls, fields: dict) -> dict:
+        """
+        The fields of a cap written when it took both its types, ``left``
+        and ``right``, the second the left adjoint of the first.
+
+        >>> X = Ty("X")
+        >>> old = {"left": X, "right": X.l}
+        >>> assert Cap.construct(Cap.upgrade(old)) == Cap(X)
+        """
+        if "left" not in fields:
+            return fields
+        fields = dict(fields)
+        x = fields.pop("left")
+        del fields["right"]
+        name = {"name": f"{cls.__name__}({x})"} if "name" in fields\
+            else {}
+        return fields | {"x": x} | name
 
     def dagger(self):
         """
@@ -1089,9 +1094,9 @@ class Functor(closed.monoidal.Functor):
     >>> love_box = Box("loves", n @ n, s)
     >>> ob = {s: s, n: n}
     >>> ar = {Alice: Alice, Bob: Bob}
-    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
+    >>> ar.update({loves: Cap(n.r) @ Cap(n) >> n.r @ love_box @ n.l})
     >>> F = Functor(ob, ar)
-    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+    >>> sentence = Alice @ loves @ Bob >> Cup(n) @ s @ Cup(n.l)
     >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
 
     >>> Equation(sentence, F(sentence), symbol="$\\\\mapsto$").draw(
@@ -1143,11 +1148,17 @@ def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
     discopy.utils.AxiomError: X @ X and X.r are not adjoints.
     """
     def method(left: Ty, right: Ty) -> Diagram:
+        assert_isinstance(right, type(left))
         if len(left) != len(right):
             raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         if len(left) == 0:
             return cls.id(left[:0])
-        head, tail = factory(left[0], right[-1]), method(left[1:], right[:-1])
+        head, tail = factory(left[0]), method(left[1:], right[:-1])
+        if hasattr(left[0], "assert_isadjoint"):
+            pair = (left[0], right[-1]) if head.dom else (right[-1], left[0])
+            pair[0].assert_isadjoint(pair[1])
+        if (head.dom or head.cod) != left[0] @ right[-1]:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         if head.dom:  # We are nesting cups.
             return left[0] @ tail @ right[-1] >> head
         return head >> left[0] @ tail @ right[-1]
@@ -1188,11 +1199,11 @@ class Unsnake[category](rewrite.Step):
     >>> X = Ty("X")
     >>> step = Unsnake(X)
     >>> print(step.dom, "|", step.cod)
-    X @ Cap(X.r, X) >> Cup(X, X.r) @ X | Id(X)
+    X @ Cap(X.r) >> Cup(X) @ X | Id(X)
     >>> print(Unsnake(X, left=True).dom)
-    Cap(X, X.l) @ X >> X @ Cup(X.l, X)
+    Cap(X) @ X >> X @ Cup(X.l)
     >>> print(step.dagger(), "|", step.dagger().cod)
-    Unsnake(X)[::-1] | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    Unsnake(X)[::-1] | X @ Cap(X.r) >> Cup(X) @ X
 
     The snakes that :meth:`Diagram.normalize` yanks are unsnakes, between
     interchangers that move the boxes in the way, see
@@ -1200,9 +1211,9 @@ class Unsnake[category](rewrite.Step):
 
     >>> n = Ty("n")
     >>> f, g = Box("f", n, n), Box("g", n, n)
-    >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
+    >>> diagram = g @ Cap(n.r) >> n @ n.r @ f >> Cup(n) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
-    g >> n @ Cap(n.r, n) >> Interchange(f, Cup(n, n.r))
+    g >> n @ Cap(n.r) >> Interchange(f, Cup(n))
     g >> Unsnake(n) >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,
@@ -1311,7 +1322,7 @@ class Unsnake[category](rewrite.Step):
         Example
         -------
         >>> X, Y = map(Ty, "XY")
-        >>> diagram = Y @ X @ Cap(X.r, X) >> Y @ Cup(X, X.r) @ X
+        >>> diagram = Y @ X @ Cap(X.r) >> Y @ Cup(X) @ X
         >>> print(Unsnake.at(diagram, 0))
         Y @ Unsnake(X)
         >>> Unsnake.at(diagram >> diagram, 1)

@@ -115,29 +115,29 @@ class Diagram(tensor.Diagram[complex]):
         return tensor.Diagram.swap.__func__(Diagram, left, right)
 
     @staticmethod
-    def Cup(left, right):
+    def Cup(x):
         """
         The cup of a ZX diagram, a :class:`Z` spider.
 
         Example
         -------
         >>> x = Z(1, 1).dom
-        >>> assert Diagram.Cup(x, x) == Z(2, 0)
+        >>> assert Diagram.Cup(x) == Z(2, 0)
         """
-        del left, right
+        del x
         return Z(2, 0)
 
     @staticmethod
-    def Cap(left, right):
+    def Cap(x):
         """
         The cap of a ZX diagram, the dagger of its cup.
 
         Example
         -------
         >>> x = Z(1, 1).dom
-        >>> assert Diagram.Cap(x, x) == Z(0, 2) == Diagram.Cup(x, x).dagger()
+        >>> assert Diagram.Cap(x) == Z(0, 2) == Diagram.Cup(x).dagger()
         """
-        del left, right
+        del x
         return Z(0, 2)
 
     @staticmethod
@@ -1078,7 +1078,7 @@ class Hypergraph(
         return (Diagram, )
 
     @classmethod
-    def Cup(cls, left, right) -> hypergraph.Hypergraph:
+    def Cup(cls, x) -> hypergraph.Hypergraph:
         """
         The cup :code:`Z(2, 0)` as a box rather than a spider, for
         :meth:`to_diagram` to trace a wire it cuts open: as a spider,
@@ -1087,21 +1087,21 @@ class Hypergraph(
         Example
         -------
         >>> x = Z(1, 1).dom
-        >>> assert Hypergraph.Cup(x, x).to_diagram() == Z(2, 0)
+        >>> assert Hypergraph.Cup(x).to_diagram() == Z(2, 0)
         """
-        return super().from_box(Diagram.Cup(left, right))
+        return super().from_box(Diagram.Cup(x))
 
     @classmethod
-    def Cap(cls, left, right) -> hypergraph.Hypergraph:
+    def Cap(cls, x) -> hypergraph.Hypergraph:
         """
         The cap :code:`Z(0, 2)` as a box, see :meth:`Cup`.
 
         Example
         -------
         >>> x = Z(1, 1).dom
-        >>> assert Hypergraph.Cap(x, x).to_diagram() == Z(0, 2)
+        >>> assert Hypergraph.Cap(x).to_diagram() == Z(0, 2)
         """
-        return super().from_box(Diagram.Cap(left, right))
+        return super().from_box(Diagram.Cap(x))
 
     # pylint: disable=too-many-arguments,too-many-positional-arguments
     # pylint: disable=redefined-outer-name

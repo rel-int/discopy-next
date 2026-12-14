@@ -101,7 +101,7 @@ phi
 ```python {.marimo}
 from discopy import ribbon
 x_3 = ribbon.Ty('x')
-cup, cap, braid = (ribbon.Cup(x_3.r, x_3), ribbon.Cap(x_3.r, x_3), ribbon.Braid(x_3, x_3))
+cup, cap, braid = (ribbon.Cup(x_3.r), ribbon.Cap(x_3.r), ribbon.Braid(x_3, x_3))
 link = cap >> x_3.r @ cap @ x_3 >> braid.r @ braid >> x_3.r @ cup @ x_3 >> cup
 
 @category
@@ -110,7 +110,7 @@ class Kauffman(ribbon.Diagram):
 
 class Variable(ribbon.Box, Kauffman):
     pass
-Kauffman.braid = lambda x, y: Variable('A', 0, 0) @ x @ y + (Kauffman.Cup(x, y) >> Variable('A', 0, 0).dagger() >> Kauffman.Cap(x, y))
+Kauffman.braid = lambda x, y: Variable('A', 0, 0) @ x @ y + (Kauffman.Cup(x) >> Variable('A', 0, 0).dagger() >> Kauffman.Cap(x))
 K = ribbon.Functor(ob_map=lambda _: 1, ar_map={}, cod=Kauffman)
 ribbon.Equation(link, K(link), symbol='$\\mapsto$')
 ```
@@ -156,11 +156,11 @@ from discopy import frobenius
 fx, fy = frobenius.Ty('x'), frobenius.Ty('y')
 ff, fg = frobenius.Box('f', fx, fy), frobenius.Box('g', fy @ fy, fx)
 
-diagram_lhs = frobenius.Swap(fy, fx) >> fx @ frobenius.Cap(fx, fx) @ fy >> frobenius.Spider(2, 2, fx) @ ff @ fy >> fx @ fx @ fg\
-    >> fx @ frobenius.Cup(fx, fx) @ frobenius.Spider(0, 0, fx)
+diagram_lhs = frobenius.Swap(fy, fx) >> fx @ frobenius.Cap(fx) @ fy >> frobenius.Spider(2, 2, fx) @ ff @ fy >> fx @ fx @ fg\
+    >> fx @ frobenius.Cup(fx) @ frobenius.Spider(0, 0, fx)
 
-diagram_rhs = frobenius.Cap(fy, fy) @ fy @ fx >> fy @ fg @ fx >> fy @ frobenius.Spider(2, 2, fx) @ frobenius.Cap(fx, fx)\
-    >> fy @ ff @ fx @ frobenius.Cup(fx, fx) >> frobenius.Cup(fy, fy) @ fx
+diagram_rhs = frobenius.Cap(fy) @ fy @ fx >> fy @ fg @ fx >> fy @ frobenius.Spider(2, 2, fx) @ frobenius.Cap(fx)\
+    >> fy @ ff @ fx @ frobenius.Cup(fx) >> frobenius.Cup(fy) @ fx
 
 fa, fb, fc, fd = "abcd"
 hypergraph = frobenius.Hypergraph(

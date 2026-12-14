@@ -53,7 +53,7 @@ Examples
 >>> Alice = pregroup.Word("Alice", n)
 >>> loves = pregroup.Word("loves", n.r @ s @ n.l)
 >>> Bob = pregroup.Word("Bob", n)
->>> grammar = pregroup.Cup(n, n.r) @ s @ pregroup.Cup(n.l, n)
+>>> grammar = pregroup.Cup(n) @ s @ pregroup.Cup(n.l)
 >>> sentence = grammar << Alice @ loves @ Bob
 >>> ob = {s: Ty(), n: qubit}
 >>> ar = {Alice: Ket(0),

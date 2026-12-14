@@ -5,8 +5,8 @@ from discopy.compact import *
 
 def test_Cup_Cap_dagger():
     n = Ty("n")
-    assert Cap(n, n.l).dagger() == Cup(n, n.l)
-    assert Cup(n, n.l).dagger() == Cap(n, n.l)
+    assert Cap(n).dagger() == Cup(n)
+    assert Cup(n).dagger() == Cap(n)
 
 
 def test_Swap_is_a_ribbon_Braid():
@@ -16,7 +16,7 @@ def test_Swap_is_a_ribbon_Braid():
     swap = Swap(X, Y)
     assert isinstance(swap, ribbon.Braid)
     assert isinstance(symmetric.Swap(*map(symmetric.Ty, "xy")), balanced.Braid)
-    assert (swap.left, swap.right, swap.dom, swap.cod) == (X, Y, X @ Y, Y @ X)
+    assert (swap.x, swap.y, swap.dom, swap.cod) == (X, Y, X @ Y, Y @ X)
     assert swap.dagger() == Swap(Y, X) == Swap.from_tree(swap.dagger().to_tree())
 
 
@@ -28,8 +28,8 @@ def test_cup_chaining():
 
     diagram = (A @ V @ B).cup(1, 5).cup(0, 1).cup(1, 2)
     expected_boxes = [
-        A, V, B, Swap(P, n.r), Swap(P, s), Swap(P, n.l), Cup(P, P.r),
-        Cup(n, n.r), Cup(n.l, n)]
+        A, V, B, Swap(P, n.r), Swap(P, s), Swap(P, n.l), Cup(P),
+        Cup(n), Cup(n.l)]
     expected_offsets = [0, 2, 5, 1, 2, 3, 4, 0, 1]
     dom, boxes_and_offsets = Ty(), tuple(zip(expected_boxes, expected_offsets))
     expected_diagram = Diagram.decode(dom, boxes_and_offsets)
@@ -142,7 +142,7 @@ def test_Brauer_whiskered_stays_Brauer():
     cup = Brauer(A @ A.r, Ty(), [(0, 1)])
     assert isinstance(A @ cup, Brauer) and isinstance(cup @ A, Brauer)
     f = Box("f", A @ A @ A.r, A)
-    diagram = A @ Cap(A, A.r) >> A @ A @ Cap(A.r, A) @ A.r >> f @ A @ A.r
+    diagram = A @ Cap(A) >> A @ A @ Cap(A.r) @ A.r >> f @ A @ A.r
     assert Equation(diagram.foliation(), diagram)
 
 

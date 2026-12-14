@@ -331,7 +331,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
         >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
         >>> print((~~line).simplify())
-        ~(~(Cap(E, E) >> R))
+        ~(~(Cap(E) >> R))
         >>> assert (~~line).simplify().up_to() == (~~line).up_to()
         """
         colour = self.colour

@@ -66,7 +66,7 @@ def test_rectangles_follow_height_and_label():
 
 def test_wires_and_misalignment_as_drawn():
     from discopy.rigid import Ty as T, Cup
-    cup = Cup(T("x"), T("x").r).to_drawing()
+    cup = Cup(T("x")).to_drawing()
     assert len(wires(cup)) == 2 and features(cup)["wire_length"] > 0
     box = Box("f", X @ X, X).to_drawing()
     assert features(box)["misalignment"] == 0

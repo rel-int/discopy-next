@@ -15,6 +15,7 @@ WHISKER_BY_HIGHER = (
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
+DOES_NOT_UNIFY = "Expected an object of the form {}, got {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
 NO_FIXED_POINT = (

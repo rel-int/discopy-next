@@ -83,10 +83,10 @@ def test_Hypergraph_to_graph_attaches_an_adjoint_boundary_to_its_spider():
     from discopy import compact
     X = compact.Ty("X")
     f, g = compact.Box("f", X.r, X.r), compact.Box("g", X.r, X.r)
-    cap = compact.Cap(X, X.r)
+    cap = compact.Cap(X)
     assert (f @ g @ cap).to_hypergraph() != (g @ f @ cap).to_hypergraph()
-    cup = compact.Cup(X.r, X).to_hypergraph()
-    assert hash(cup) == hash(compact.Cup(X.r, X).to_hypergraph())
+    cup = compact.Cup(X.r).to_hypergraph()
+    assert hash(cup) == hash(compact.Cup(X.r).to_hypergraph())
     assert type(cup).from_graph(cup.to_graph()) == cup
 
 
@@ -232,7 +232,7 @@ def test_non_self_dual():
     X = compact.Ty("X")
     # A non-self-dual cap round-trips through its hypergraph, see issue #390.
     assert compact.Equation(
-        compact.Cap(X.r, X).to_hypergraph().to_diagram(), compact.Cap(X.r, X))
+        compact.Cap(X.r).to_hypergraph().to_diagram(), compact.Cap(X.r))
 
 
 def test_non_adjoint_wire():
@@ -245,7 +245,7 @@ def test_non_adjoint_wire():
     # Adjoint cups and caps, and self-dual frobenius caps, are fine.
     assert K.cups(X, X.r).wires == ((0, 0), (), ())
     assert K.caps(X.r, X).wires == ((), (), (0, 0))
-    assert Cap(Ty("X"), Ty("X")).to_hypergraph() == H.spiders(0, 2, Ty("X"))
+    assert Cap(Ty("X")).to_hypergraph() == H.spiders(0, 2, Ty("X"))
 
 
 def test_cups_and_caps_are_checked_in_port_order():
@@ -256,9 +256,9 @@ def test_cups_and_caps_are_checked_in_port_order():
     from discopy.hypergraph import Hypergraph
     X, K = rigid.Ty("X"), Hypergraph[rigid.Diagram]
     assert K(rigid.Ty(), X @ X.l, (), ((), (), (0, 0))).to_diagram()\
-        == rigid.Cap(X, X.l)
+        == rigid.Cap(X)
     assert K(X.l @ X, rigid.Ty(), (), ((0, 0), (), ())).to_diagram()\
-        == rigid.Cup(X.l, X)
+        == rigid.Cup(X.l)
     for dom, cod in [(rigid.Ty(), X.l @ X), (X @ X.l, rigid.Ty())]:
         with raises(AxiomError, match="X is not the left adjoint of X.l"):
             K(dom, cod, (), ((0, 0) if dom else (), (), (0, 0) if cod else ()))
@@ -339,7 +339,7 @@ def test_cups():
         == H.caps(X, X).make_monogamous()
     assert H.caps(X, X).make_monogamous().dagger()\
         == H.cups(X, X).make_monogamous()
-    assert H.caps(X, X).to_diagram() == Cap(X, X)
+    assert H.caps(X, X).to_diagram() == Cap(X)
 
 
 def test_Hypergraph_is_boundary_connected():
@@ -458,7 +458,7 @@ def test_Hypergraph_Nat():
     diagram = Box("f", Nat(1), Nat(2)) >> Spider(2, 1, Nat(1))
     assert diagram.to_hypergraph().to_diagram() == diagram
     assert H.spiders(1, 2, Nat(1)).to_diagram() == Spider(1, 2, Nat(1))
-    assert H.cups(Nat(1), Nat(1)).to_diagram() == Cup(Nat(1), Nat(1))
+    assert H.cups(Nat(1), Nat(1)).to_diagram() == Cup(Nat(1))
 
 
 def test_Hypergraph_to_diagram_offset():
@@ -474,15 +474,15 @@ def test_Hypergraph_cap_after_states():
     X, Y = map(Ty, "XY")
     f, g = Box("f", Ty(), X), Box("g", Y @ X, X)
     for diagram in [
-            X @ f >> Cap(X, X) @ X @ X,
-            X @ f >> X @ Cap(X, X) @ X, Y @ Cap(X, X) >> g @ X]:
+            X @ f >> Cap(X) @ X @ X,
+            X @ f >> X @ Cap(X) @ X, Y @ Cap(X) >> g @ X]:
         decoded = diagram.to_hypergraph().to_diagram()
         assert decoded in (diagram, diagram.foliation())
-    # f @ Cap(x, x) whiskers the cap into a cospan after f, as h @ Swap(x, x)
+    # f @ Cap(x) whiskers the cap into a cospan after f, as h @ Swap(x, x)
     # gives a permutation after h, and decodes to them side by side.
-    side_by_side = Diagram((Diagram.Layer(Ty(), f, Cap(X, X)), ),
+    side_by_side = Diagram((Diagram.Layer(Ty(), f, Cap(X)), ),
                            Ty(), X @ X @ X)
-    assert (f @ Cap(X, X)).to_hypergraph().to_diagram() == side_by_side
+    assert (f @ Cap(X)).to_hypergraph().to_diagram() == side_by_side
 
 
 def test_Hypergraph_make_causal_without_spiders():
@@ -490,7 +490,7 @@ def test_Hypergraph_make_causal_without_spiders():
     e.g. to compute the depth of a transpose. """
     from discopy import compact
     X = compact.Ty("X")
-    cup = compact.Cup(X, X.r)
+    cup = compact.Cup(X)
     assert cup.to_hypergraph().make_causal().boxes == (cup, )
     transpose = compact.Box("f", X, X).transpose().to_hypergraph()
     assert transpose.make_causal().is_causal
@@ -522,7 +522,7 @@ def test_Hypergraph_from_diagram_closed_loop():
     never referenced by :attr:`Hypergraph.dom_wires`, ``box_wires`` or
     ``cod_wires``, see issue #623. """
     X = Ty("X")
-    diagram = Cap(X, X) >> Cup(X, X)
+    diagram = Cap(X) >> Cup(X)
     hypergraph = diagram.to_hypergraph()
     assert hypergraph.n_spiders == 1 and hypergraph.scalar_spiders == [0]
     assert not hypergraph.is_acyclic
@@ -547,7 +547,7 @@ def test_Hypergraph_from_diagram_matches_naive_composition():
         chain,
         state >> split >> merge >> effect,
         Diagram.id(X) @ split >> f @ merge,
-        Cap(X, X) @ X >> X @ Cup(X, X),
+        Cap(X) @ X >> X @ Cup(X),
     ]
     for diagram in diagrams:
         assert diagram.to_hypergraph() == _naive_from_diagram(diagram)
@@ -613,9 +613,9 @@ def test_Hypergraph_cups_and_caps_adjoints():
     X, Y = rigid.Ty("X"), rigid.Ty("Y")
     R = Hypergraph[rigid.Diagram]
     for left, right in [(X.r, X), (X, X.l)]:
-        assert rigid.Cap(left, right).to_hypergraph() == R.caps(left, right)
+        assert rigid.Cap(left).to_hypergraph() == R.caps(left, right)
     for left, right in [(X, X.r), (X.l, X)]:
-        assert rigid.Cup(left, right).to_hypergraph() == R.cups(left, right)
+        assert rigid.Cup(left).to_hypergraph() == R.cups(left, right)
     for cups_or_caps, left, right in [
             (R.cups, X.r, X), (R.caps, X, X.r), (R.cups, X, X)]:
         with raises(AxiomError):
@@ -689,8 +689,8 @@ def test_planar_comparison():
     assert twist.to_hypergraph() != identity.to_hypergraph()
     assert not balanced.Diagram.Equation(twist, identity)
     X = rigid.Ty("X")
-    left = rigid.Cap(X, X.l) @ X >> X @ rigid.Cup(X.l, X)
-    right = X @ rigid.Cap(X.r, X) >> rigid.Cup(X, X.r) @ X
+    left = rigid.Cap(X) @ X >> X @ rigid.Cup(X.l)
+    right = X @ rigid.Cap(X.r) >> rigid.Cup(X) @ X
     assert left.to_hypergraph() != right.to_hypergraph()  # cups are boxes
     assert not rigid.Diagram.Equation(left, right)
     X, scalar = monoidal.Ty("X"), monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
@@ -706,15 +706,15 @@ def test_cups_and_caps_read_the_host_category():
             method(X, X)
     for module in (rigid, pivotal, ribbon):  # planar, so the cups are boxes
         X, Y = module.Ty("X"), module.Ty("Y")
-        cup, cap = module.Cup(X, X.r), module.Cap(X.r, X)
+        cup, cap = module.Cup(X), module.Cap(X.r)
         assert cup.to_hypergraph().boxes == (cup, )
         assert cap.to_hypergraph().boxes == (cap, )
         cups = module.Diagram.cups(X @ Y, (X @ Y).r)
         assert cups.to_hypergraph().boxes == tuple(cups.boxes)
         assert cups.to_hypergraph().to_diagram() == cups
     X = compact.Ty("X")
-    assert compact.Cup(X, X.r).to_hypergraph().boxes == ()
-    assert compact.Cap(X.r, X).to_hypergraph().boxes == ()
+    assert compact.Cup(X).to_hypergraph().boxes == ()
+    assert compact.Cap(X.r).to_hypergraph().boxes == ()
 
 
 def test_a_spider_needs_a_category_with_spiders():
@@ -761,8 +761,8 @@ def test_crossing_caps_below_symmetric_are_refused():
     X, Y, E = rigid.Ty("X"), rigid.Ty("Y"), rigid.Ty()
     R = Hypergraph[rigid.Diagram]
     nested = R(E, X @ Y @ Y.l @ X.l, (), ((), (), (0, 1, 1, 0)))
-    assert nested.to_diagram() == rigid.Cap(X, X.l) >> X @ rigid.Cap(
-        Y, Y.l) @ X.l
+    assert nested.to_diagram() == rigid.Cap(X) >> X @ rigid.Cap(
+        Y) @ X.l
     with raises(AxiomError, match="it is not planar"):
         R(E, X @ Y @ X.l @ Y.l, (), ((), (), (0, 1, 0, 1)))
 
@@ -1333,7 +1333,7 @@ def test_Hypergraph_make_monogamous_carries_leg_order():
         d.r @ a, b.r @ c.r @ d.r @ a @ a, (f, g),
         ((0, 1), (((2, ), (2, )), ((3, 4), (5, ))), (4, 3, 0, 1, 5)))
     assert graph.make_monogamous().boxes == (
-        f, compact.Cap(c.r, c), compact.Cap(b.r, b), g)
+        f, compact.Cap(c.r), compact.Cap(b.r), g)
 
 
 def test_Hypergraph_explicit_trace_of_n_wires_is_the_n_nested_ones():

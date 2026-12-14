@@ -655,7 +655,7 @@ class CMap[category](
         >>> from discopy.rigid import Ty, Diagram
         >>> X = Ty("X")
         >>> print(CMap[Diagram](Ty(), X @ X.l, (), (1, 0)).to_diagram())
-        Cap(X, X.l)
+        Cap(X)
         >>> CMap[Diagram](Ty(), X.l @ X, (), (1, 0))
         Traceback (most recent call last):
         ...
@@ -1308,10 +1308,8 @@ class CMap[category](
         return cls(
             dom, cod, (), edge, check=False)
 
-    Cup = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cup(left, right)))
-    Cap = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cap(left, right)))
+    Cup = classmethod(lambda cls, x: cls.from_box(cls.category.Cup(x)))
+    Cap = classmethod(lambda cls, x: cls.from_box(cls.category.Cap(x)))
 
     @classmethod
     def cups(cls, left: "Ty", right: "Ty") -> "CMap":
@@ -1323,12 +1321,12 @@ class CMap[category](
 
         >>> from discopy import rigid, compact
         >>> X = rigid.Ty("X")
-        >>> assert rigid.Cup(X, X.r).to_map().boxes == (rigid.Cup(X, X.r), )
+        >>> assert rigid.Cup(X).to_map().boxes == (rigid.Cup(X), )
         >>> X = compact.Ty("X")
-        >>> assert compact.Cup(X, X.r).to_map().boxes == ()
+        >>> assert compact.Cup(X).to_map().boxes == ()
         """
         if cls.is_planar_rigid():
-            return cls.Cup(left, right) if len(left) == 1\
+            return cls.Cup(left) if len(left) == 1 and left.r == right\
                 else cls.from_diagram(cls.category.cups(left, right))
         assert_isinstance(left, Pregroup)
         assert_isinstance(right, Pregroup)
@@ -1343,7 +1341,7 @@ class CMap[category](
     def caps(cls, left: "Ty", right: "Ty") -> "CMap":
         """ A cap between a type and its left adjoint, see :meth:`cups`. """
         if cls.is_planar_rigid():
-            return cls.Cap(left, right) if len(left) == 1\
+            return cls.Cap(left) if len(left) == 1 and left.l == right\
                 else cls.from_diagram(cls.category.caps(left, right))
         assert_isinstance(left, Pregroup)
         assert_isinstance(right, Pregroup)
@@ -1823,11 +1821,11 @@ class CMap[category](
 
         >>> from discopy.compact import Ty, Box, Cap
         >>> X = Ty("X")
-        >>> cmap = (Cap(X.r, X) >> X.r @ Box("g", X, X)).to_map()
+        >>> cmap = (Cap(X.r) >> X.r @ Box("g", X, X)).to_map()
         >>> [cmap.ports[i].kind for i in cmap.leg_order(0, 2)]
         [<PortKind.OUTPUT: 'output'>, <PortKind.DOM: 'dom'>]
         >>> print(cmap.to_diagram())
-        Cap(X.r, X) >> X.r @ g
+        Cap(X.r) >> X.r @ g
         """
         def logical(port):
             for box, ports in zip(self.boxes, self._box_port_indices):
@@ -1855,9 +1853,9 @@ class CMap[category](
         >>> from discopy.compact import Ty, Cup, Cap, CMap
         >>> X = Ty("X")
         >>> assert CMap.cups(X, X.r).make_monogamous()\\
-        ...     == CMap.from_box(Cup(X, X.r))
+        ...     == CMap.from_box(Cup(X))
         >>> assert CMap.caps(X.r, X).make_monogamous()\\
-        ...     == CMap.from_box(Cap(X.r, X))
+        ...     == CMap.from_box(Cap(X.r))
         """
         type(self).assert_isrigid()
         ports = self.ports
@@ -1866,14 +1864,14 @@ class CMap[category](
                     != ports[j].kind.is_positive:
                 continue
             i, j = self.leg_order(i, j)
-            source, target = ports[i].obj, ports[j].obj
+            source = ports[i].obj
             if ports[i].kind.is_positive:
-                box = self.category.Cup(source, target)
+                box = self.category.Cup(source)
                 boxes = self.boxes + (box, )
                 insert = self.n_ports - len(self.cod)
                 box_wires = [(insert, i), (insert + 1, j)]
             else:
-                box = self.category.Cap(source, target)
+                box = self.category.Cap(source)
                 boxes = (box, ) + self.boxes
                 insert = len(self.dom)
                 box_wires = [(insert + 1, i), (insert, j)]

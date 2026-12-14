@@ -358,8 +358,8 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     line = Spider(0, 1, E) >> Spider(1, 2, E) >> P
     diagram = line @ ~(line @ ~line)
     simplified = diagram.simplify()
-    assert str(simplified) == "Cap(E, E) >> P >> ~(Cap(E, E) >> P"\
-        " >> ~(Cap(E, E) >> P))"
+    assert str(simplified) == "Cap(E) >> P >> ~(Cap(E) >> P"\
+        " >> ~(Cap(E) >> P))"
     assert simplified.up_to() == diagram.up_to()
     named, = Cut(line.negative(), name="c", data=1).simplify().boxes
     assert (named.name, named.data) == ("c", 1)

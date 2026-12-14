@@ -138,14 +138,14 @@ def test_decode_joins_a_box_a_label_cuts():
 
 def test_decode_types_both_legs_of_an_unlabelled_cup():
     x = compact.Ty("a")
-    diagram = compact.Cup(x, x.r)
+    diagram = compact.Cup(x)
     mask = render(diagram, 96, mask=True, wire_labels=False)
     assert equal(read_true_mask(mask, None), diagram, "compact")
 
 
 def test_read_a_self_dual_cup_in_frobenius():
     x = frobenius.Ty("a")
-    diagram = frobenius.Cup(x, x)
+    diagram = frobenius.Cup(x)
     mask = render(diagram, 96, mask=True)
     assert scan(coarsen(mask)) == "compact"
     assert equal(read_true_mask(mask, None), diagram, "frobenius")
@@ -153,7 +153,7 @@ def test_read_a_self_dual_cup_in_frobenius():
 
 def test_decode_raises_on_a_primitive_outside_its_module():
     x = compact.Ty("a")
-    mask = render(compact.Cup(x, x.r), 96, mask=True)
+    mask = render(compact.Cup(x), 96, mask=True)
     with raises(ValueError):
         decode(mask, "symmetric")
 
@@ -166,7 +166,7 @@ def test_scan_ignores_scattered_pixels():
 
 def test_decode_raises_on_a_self_dual_cup_in_monoidal():
     x = frobenius.Ty("a")
-    mask = render(frobenius.Cup(x, x), 96, mask=True)
+    mask = render(frobenius.Cup(x), 96, mask=True)
     with raises(ValueError):
         decode(mask, "monoidal")
 
@@ -182,7 +182,7 @@ def test_crop_owns_its_pixels():
 def test_decode_least_moves_up_past_a_primitive():
     from discopy.drawing.picture import decode_least
     x = compact.Ty("a")
-    diagram = compact.Cup(x, x.r)
+    diagram = compact.Cup(x)
     mask = render(diagram, 96, mask=True)
     assert equal(decode_least(mask, "monoidal"), diagram, "compact")
 

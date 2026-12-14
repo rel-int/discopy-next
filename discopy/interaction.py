@@ -74,7 +74,7 @@ Example
 ...     = Word("Alice", n), Word("loves", n.r @ s @ n.l), Word("Bob", n)
 >>> who = Word("who", n.r @ n @ (n.r @ s).l)
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
-...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
+...     >> Cup(n) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l)
 
 >>> from discopy.frobenius import Ty as T, Diagram as D, Box, Swap
 >>> S, N = map(T, "SN")
@@ -574,8 +574,8 @@ class Ribbon[natural](
         >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
         >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
         >>> f_, g_ = Box("f", x0 @ y1, x1 @ y0), Box("g", y0 @ z1, y1 @ z0)
-        >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
-        >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
+        >>> caps = (x0 @ Cap(y1) @ Cap(y0.r) @ z1).foliation()
+        >>> cups = (x1 @ Cup(y0) @ Cup(y1.r) @ z0).foliation()
         >>> symmetric_feedback =\\
         ...     caps >> (f_ @ Swap(y1.r, y0.r) @ g_).foliation() >> cups
         >>> symmetric_feedback.draw(
@@ -2101,7 +2101,7 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     Example
     -------
     >>> A = compact.Ty("A")
-    >>> assert Net.cups(A, A.r).boxes == [Cup(A, A.r)]
+    >>> assert Net.cups(A, A.r).boxes == [Cup(A)]
     """
 
 
@@ -2113,7 +2113,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     Example
     -------
     >>> A = compact.Ty("A")
-    >>> assert Net.caps(A.r, A).boxes == [Cap(A.r, A)]
+    >>> assert Net.caps(A.r, A).boxes == [Cap(A.r)]
     """
 
 
@@ -2151,7 +2151,7 @@ class Brauer(compact.Brauer, Box):
     Example
     -------
     >>> X, Y = compact.Ty("X"), compact.Ty("Y")
-    >>> crossed = Cup(X, X.r) @ Y >> Cap(X, X.r) @ Y >> X @ Swap(X.r, Y)
+    >>> crossed = Cup(X) @ Y >> Cap(X) @ Y >> X @ Swap(X.r, Y)
     >>> brauer = crossed.foliation().inside[0][0]
     >>> assert isinstance(brauer, Brauer) and brauer == Brauer(
     ...     X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])

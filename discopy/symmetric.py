@@ -133,7 +133,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
 from discopy.python import finset
 from discopy.utils import (
     export,
-    AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    AxiomError, assert_iscomposable, assert_isinstance,
     classproperty, factory_key, factory_name, from_tree)
 
 
@@ -783,35 +783,35 @@ Layer.plumbing = (monoidal.Ty, Permutation)
 
 
 @Diagram.factory
-class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
-           Diagram.Box):
+class Swap(Permutation, balanced.Diagram.Braid, Diagram.Box):
     """
-    The permutation ``[1, 0]`` of two atomic types.
+    The permutation ``[1, 0]`` of two atomic types, the braid of a symmetric
+    category, its own inverse.
 
     Parameters:
-        left : The type on the top left and bottom right.
-        right : The type on the top right and bottom left.
+        x : The type on the top left and bottom right.
+        y : The type on the top right and bottom left.
 
     Important
     ---------
     :class:`Swap` is only defined for atomic types (i.e. of length 1).
     For complex types, use :meth:`Diagram.swap` instead.
     """
-    serialised_attrs = ("left", "right")
+    serialised_attrs = ("x", "y")
 
     def __setstate__(self, state):
         state.setdefault("perm", finset.Permutation([1, 0], 2))
         super().__setstate__(state)
 
-    def __init__(self, left, right):
-        if not isinstance(right, monoidal.Ty) and len(left) == 2:
+    def __init__(self, x, y):
+        if not isinstance(y, monoidal.Ty) and len(x) == 2:
             perm = finset.Permutation(
-                right if isinstance(right, Sequence) else self.perm, 2)
+                y if isinstance(y, Sequence) else self.perm, 2)
             if not perm.is_swap():
                 raise ValueError(messages.NOT_A_SWAP.format(list(perm)))
-            left, right = left[:1], left[1:]
+            x, y = x[:1], x[1:]
         self.perm = finset.Permutation([1, 0], 2)
-        balanced.Diagram.Braid.__init__(self, left, right)
+        balanced.Diagram.Braid.__init__(self, x, y)
         Diagram.Box.__init__(self, self.name, self.dom, self.cod,
                              draw_as_wires=True, draw_as_braid=False)
 
@@ -831,7 +831,7 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
         return st.builds(cls, atoms, atoms)
 
     def dagger(self):
-        return type(self)(self.right, self.left)
+        return type(self)(self.y, self.x)
 
     def to_swaps(self):
         return self
@@ -839,8 +839,7 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
     def to_drawing(self):
         return Diagram.Box.to_drawing(self)
 
-    def __repr__(self):
-        return balanced.Diagram.Braid.__repr__(self)
+    __repr__ = cat.Box.__repr__
 
     def __str__(self):
         return self.name

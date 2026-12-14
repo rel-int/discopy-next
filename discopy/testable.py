@@ -117,6 +117,7 @@ from typing import (
 from discopy import messages
 from discopy.utils import (
     AxiomError,
+    assert_isatomic,
     assert_isinstance,
     NamedGeneric,
     classproperty,
@@ -501,6 +502,43 @@ def substitute(annotation, scope: dict):
         return annotation
     args = tuple(substitute(arg, scope) for arg in args)
     return origin[args if len(args) > 1 else args[0]]
+
+
+def unify(pattern, value, scope: dict) -> None:
+    """
+    Bind in the scope the variables of an object expression that a
+    ``value`` determines: a variable is the value itself, and a tensor with
+    one part left open is the value with the parts it knows split off, by
+    their length. A closed expression must be the value, and any other is
+    left for another premise to bind.
+
+    Raises:
+        AxiomError : When a closed expression is not the value.
+
+    >>> from discopy.monoidal import Ty
+    >>> A, B = TypeVar("A"), TypeVar("B")
+    >>> scope = {B: Ty("z")}
+    >>> unify(Tensor[A, B], Ty("x", "y", "z"), scope)
+    >>> assert scope[A] == Ty("x", "y")
+    """
+    pattern = substitute(pattern, scope)
+    if isinstance(pattern, TypeVar):
+        scope[pattern] = value
+    elif not is_open(pattern):
+        if pattern != value:
+            raise AxiomError(messages.DOES_NOT_UNIFY.format(pattern, value))
+    elif get_origin(pattern) is Tensor:
+        parts = get_args(pattern)
+        widths = [None if is_open(part) else len(part) for part in parts]
+        if widths.count(None) != 1:
+            return
+        start, missing = 0, len(value) - sum(w or 0 for w in widths)
+        if missing < 0:
+            raise AxiomError(messages.DOES_NOT_UNIFY.format(pattern, value))
+        for part, width in zip(parts, widths):
+            width = missing if width is None else width
+            unify(part, value[start:start + width], scope)
+            start += width
 
 
 class Constructor:
@@ -1402,6 +1440,49 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         return getattr(functor.cod, self.name)(**{
             name: image(name, value) for name, value in premises.items()})
 
+    def boundary(self, **premises) -> tuple:
+        """
+        The domain and codomain of the conclusion of the rule on some
+        ``premises``, its sequent read in the scope they bind, see
+        :func:`unify`: an object ``Var[C0, X]`` binds ``X``, a number
+        ``Var[int, N]`` binds ``N`` and a morphism ``Hom[C1, A, B]`` binds the
+        variables of ``A`` and ``B`` its boundary determines. A
+        :class:`~discopy.testable.Generator` builds its boxes on it, so that
+        the boundary of a box is stated once, by its rule.
+
+        Raises:
+            AxiomError : When the premises do not meet the sequent, e.g. a
+                morphism whose boundary is not of the shape the rule asks.
+            ValueError : When a variable of sort ``Atom`` is not atomic.
+
+        >>> from discopy.braided import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y", "z")
+        >>> Diagram.braiding.boundary(x=x, y=x)
+        (braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')), \
+braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')))
+        >>> Diagram.braiding.boundary(x=x, y=y)
+        Traceback (most recent call last):
+        ...
+        ValueError: Expected braided.Ty of length 1, got length 2 instead.
+        """
+        annotations = self.annotations()
+        variables = inspect.unwrap(self.function).__type_params__
+        scope = {key: value for key, value in self.scope(
+            lambda *_: None).items() if key not in variables}
+        for name in sorted(premises, key=lambda name: get_origin(
+                annotations[name]) is Hom):
+            kind, value = annotations[name], premises[name]
+            if get_origin(kind) is Var:
+                unify(get_args(kind)[1], value, scope)
+            elif get_origin(kind) is Hom:
+                unify(get_args(kind)[1], value.dom, scope)
+                unify(get_args(kind)[2], value.cod, scope)
+        for variable in variables:
+            if get_origin(variable.__bound__) is Atom and variable in scope\
+                    and hasattr(scope[variable], "is_atomic"):
+                assert_isatomic(scope[variable])
+        return get_args(substitute(annotations["return"], scope))[1:]
+
     def takes_object(self, name: str) -> bool:
         """
         Whether the premise of that ``name`` is an object, ``Var[C0, X]``,
@@ -1615,10 +1696,9 @@ class Factory[**P, T](Declaration[P, T]):
     -------
     >>> from discopy import symmetric, copydiscard, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
-    >>> from discopy.utils import BinaryBoxConstructor
     >>> assert closed.copydiscard.Swap.__bases__ == (
     ...     copydiscard.Swap, closed.symmetric.Swap,
-    ...     closed.copydiscard.Permutation, BinaryBoxConstructor,
+    ...     closed.copydiscard.Permutation,
     ...     closed.copydiscard.Box, closed.copydiscard.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
@@ -1718,14 +1798,14 @@ class Factory[**P, T](Declaration[P, T]):
         """
         The bases of a box's root that are no category, nor a class of one,
         nor a base of ``level`` or of its parents, e.g. the
-        :class:`~discopy.utils.BinaryBoxConstructor` of a swap: the factory
-        at ``level`` lists them before its box, as the root does, so that a
-        swap puts its ``left`` and ``right`` before its box at every level,
-        and the braid of a level above linearises with it.
+        :class:`~discopy.cat.Structural` of a braid: the factory at ``level``
+        lists them before its box, as the root does, so that a braid reads
+        its arguments before its box at every level, and the braid of a
+        level above linearises with it.
 
-        >>> from discopy import closed, utils
-        >>> mro = closed.symmetric.Swap.__mro__
-        >>> assert mro.index(utils.BinaryBoxConstructor) < mro.index(
+        >>> from discopy import closed, cat
+        >>> mro = closed.symmetric.Diagram.Braid.__mro__
+        >>> assert mro.index(cat.Structural) < mro.index(
         ...     closed.symmetric.Box)
         """
         def before_box(root: type, base: type) -> bool:
@@ -1814,40 +1894,94 @@ class Factory[**P, T](Declaration[P, T]):
 @dataclass(repr=False)
 class Generator[**P, T](Factory[P, T]):
     """
-    A :class:`Factory` whose class is the conclusion of an inference rule with
-    no morphism among its premises, e.g. the braid of two atoms is
-    :meth:`~discopy.abc.BraidedCategory.braiding`. Every box it builds reads
-    the rule as its ``rule`` and the objects the rule takes as its
-    ``premises``, so that a functor sends it to the rule of its codomain on
-    the image of its premises, see :meth:`~discopy.cat.Functor.__call__`,
-    rather than each level matching the class of its boxes.
+    A :class:`Factory` whose class is the conclusion of an inference rule,
+    e.g. the braid of two atoms is
+    :meth:`~discopy.abc.BraidedCategory.braiding`: its constructor takes the
+    premises of the rule, by the names of the rule, and its boxes are their
+    conclusions. The generator derives from the signature of the rule what
+    the class would otherwise state again:
 
-    A class whose boxes conclude different rules, e.g. an evaluation on
-    the left or on the right, or one of them only when undecorated, e.g. a
-    spider with no phase, defines its own ``rule``, :obj:`None` for a box
-    that concludes none, which a functor then maps as any other box.
+    * its ``rule``, a constant of the class, and the ``inverse`` rule its
+      dagger concludes, if any, e.g. the braid under concludes
+      :meth:`~discopy.abc.BraidedCategory.inverse_braiding`,
+    * the ``premises`` of a box, its fields named after the parameters of
+      the rule, which a functor maps by their sorts, see :meth:`Rule.fold`,
+    * its ``serialised_attrs``, the same fields and the dagger when there is
+      an inverse, unless the class declares more,
+    * the ``boundary`` of a box, read off the sequent of the rule, see
+      :meth:`Rule.boundary`.
 
     Parameters:
         rule : The rule the generator concludes.
+        inverse : The rule the dagger of a box concludes, if any.
 
     Example
     -------
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid(x, y).rule.function is BraidedCategory.braiding.function
+    >>> assert Braid.rule.function is BraidedCategory.braiding.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
-    >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
+    >>> for braid in (Braid(x, y), Braid(x, y).dagger()):
+    ...     assert braid.rule(**braid.premises) == braid
+    >>> assert Braid(x, y).dagger().rule.name == "inverse_braiding"
+    >>> assert Braid.serialised_attrs == ("x", "y", "is_dagger")
     """
     rule: Rule = None  # ty: ignore[invalid-assignment]
+    inverse: Rule | None = None
 
     __hash__ = Declaration.__hash__
 
     def __set_name__(self, owner: type, name: str):
         super().__set_name__(owner, name)
-        if "rule" not in vars(self.function):
-            self.function.rule = classproperty(
-                lambda cls, rule=self.rule: rule.bind(cls.ar))
+        names = tuple(parameter.name for parameter in self.rule.parameters)
+        namespace = {
+            "rule": Conclusion(self.rule, self.inverse),
+            "premises": property(
+                lambda box: {name: getattr(box, name) for name in names}),
+            "serialised_attrs": names
+            + (("is_dagger", ) if self.inverse is not None else ()),
+            "boundary": lambda box, is_dagger=False: Generator.boundary(
+                getattr(type(box).ar, self.rule.name),
+                {name: getattr(box, name) for name in names}, is_dagger)}
+        for key, value in namespace.items():
+            if key not in vars(self.function):
+                setattr(self.function, key, value)
+
+    @staticmethod
+    def boundary(rule: Rule, premises: dict, is_dagger=False) -> tuple:
+        """
+        The domain and codomain of the conclusion of a ``rule`` on some
+        ``premises``, those of its dagger swapped.
+
+        >>> from discopy.braided import Braid, Ty
+        >>> x, y = Ty("x"), Ty("y")
+        >>> dom, cod = Braid(x, y).dagger().boundary(is_dagger=True)
+        >>> assert (dom, cod) == (y @ x, x @ y)
+        """
+        dom, cod = rule.boundary(**premises)
+        return (cod, dom) if is_dagger else (dom, cod)
+
+
+class Conclusion:
+    """
+    The rule a box of a :class:`Generator` concludes: its ``rule`` read on the
+    class, and on a box the ``inverse`` for a dagger, or :obj:`None` for a
+    dagger when the generator has no inverse, e.g. the dagger of a wait,
+    which a functor then maps as any other box. Either is bound to the
+    category of the class it is read on.
+
+    >>> from discopy.braided import Braid, Ty, Diagram
+    >>> assert Braid.rule == Diagram.braiding
+    >>> braid = Braid(Ty("x"), Ty("y"))
+    >>> assert braid.dagger().rule == Diagram.inverse_braiding
+    """
+    def __init__(self, rule: Rule, inverse: Rule | None = None):
+        self.rule, self.inverse = rule, inverse
+
+    def __get__(self, box, owner: type) -> Rule | None:
+        rule = self.rule if box is None or not box.is_dagger else self.inverse
+        return None if rule is None else getattr(owner.ar, rule.name)
 
 
 def factories(category: type) -> dict[str, Factory]:
@@ -1983,17 +2117,22 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
 
     @overload
     @classmethod
-    def factory[S: type](cls, root: Rule) -> Callable[[S], S]: ...
+    def factory[S: type](
+            cls, root: Rule, inverse: Rule | None = None
+    ) -> Callable[[S], S]: ...
 
     @classmethod
-    def factory[S: type](cls, root: S | Rule) -> S | Callable[[S], S]:
+    def factory[S: type](
+            cls, root: S | Rule, inverse: Rule | None = None
+    ) -> S | Callable[[S], S]:
         """
         Declare a class as a :class:`Factory` of ``cls`` named after it, e.g.
         ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
-        :class:`Generator` concluding it, e.g.
-        ``@Diagram.factory(BraidedCategory.braiding)`` above ``class Braid``,
-        which defines the ``premises`` of its boxes.
+        :class:`Generator` concluding it, and its dagger the ``inverse``
+        rule, e.g. ``@Diagram.factory(BraidedCategory.braiding,
+        BraidedCategory.inverse_braiding)`` above ``class Braid``, which
+        defines the ``premises`` of its boxes.
 
         Example
         -------
@@ -2002,7 +2141,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         >>> assert issubclass(symmetric.Diagram.Braid, braided.Braid)
         """
         if isinstance(root, Rule):
-            return lambda klass: cls.declare(Generator(klass, rule=root))
+            return lambda klass: cls.declare(
+                Generator(klass, rule=root, inverse=inverse))
         return cls.declare(Factory(root))
 
     @classmethod

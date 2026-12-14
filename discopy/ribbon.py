@@ -158,7 +158,7 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         for i in range(x, y - 1):
             braid = self.Braid(self.cod[i], self.cod[i + 1])
             self = self >> self.cod[:i] @ braid @ self.cod[i + 2:]
-        cup = self.Cup(self.cod[y - 1], self.cod[y])
+        cup = self.Cup(self.cod[y - 1])
         return self >> self.cod[:y - 1] @ cup @ self.cod[y + 1:]
 
     def to_ribbons(self, width: float | None = None, colour="gray"):
@@ -228,8 +228,8 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
     A ribbon braid is a balanced braid in a ribbon diagram.
 
     Parameters:
-        left (Ty) : The type on the top left and bottom right.
-        right (Ty) : The type on the top right and bottom left.
+        x (Ty) : The type on the top left and bottom right.
+        y (Ty) : The type on the top right and bottom left.
         is_dagger (bool) : Braiding over or under.
     """
 
@@ -244,7 +244,7 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         ...     assert braid.r.is_dagger == braid.is_dagger
         """
         del left
-        return type(self)(*self.cod.r, is_dagger=self.is_dagger)
+        return type(self)(self.x.r, self.y.r, self.is_dagger)
 
 
 @Diagram.extend
@@ -284,29 +284,28 @@ class DualRailCup(Structural, Diagram.Box):
 
     >>> X = Ty("X")
     >>> rails = Diagram.DualRail()
-    >>> assert rails(Cup(X, X.r)) == DualRailCup(rails(X), rails(X.r))
-    >>> assert rails(Cap(X, X.l)) == DualRailCap(rails(X), rails(X.l))
+    >>> assert rails(Cup(X)) == DualRailCup(rails(X))
+    >>> assert rails(Cap(X)) == DualRailCap(rails(X))
 
     Parameters:
-        left : The ribbon (doubled type) on the outside left.
-        right : The ribbon on the outside right.
+        x : The ribbon (doubled type) on the outside left, its adjoint on
+            the outside right.
     """
-    serialised_attrs = ("left", "right", "is_dagger")
+    serialised_attrs = ("x", "is_dagger")
     z = 0
 
-    def __init__(self, left, right, is_dagger=False):
-        self.left, self.right = left, right
-        name = type(self).__name__ + f"({left}, {right})"
+    def __init__(self, x, is_dagger=False):
+        self.x = x
         Diagram.Box.__init__(
-            self, name, left @ right, type(left)(),
+            self, f"{type(self).__name__}({x})", x @ x.r, type(x)(),
             is_dagger=is_dagger, draw_as_dual_rail_cup=True)
 
     def rotate(self, left=False):
-        return self.ar.DualRailCap(*(x.l if left else x.r for x in (
-            self.right, self.left)), self.is_dagger)
+        return self.ar.DualRailCap(
+            self.x if left else self.x.r.r, self.is_dagger)
 
     def dagger(self):
-        return self.ar.DualRailCap(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCap(self.x, not self.is_dagger)
 
 
 @Diagram.factory
@@ -315,22 +314,21 @@ class DualRailCap(Structural, Diagram.Box):
     A cap joining two ribbons in the dual rail encoding, see
     :class:`DualRailCup`.
     """
-    serialised_attrs = ("left", "right", "is_dagger")
+    serialised_attrs = ("x", "is_dagger")
     z = 0
 
-    def __init__(self, left, right, is_dagger=False):
-        self.left, self.right = left, right
-        name = type(self).__name__ + f"({left}, {right})"
+    def __init__(self, x, is_dagger=False):
+        self.x = x
         Diagram.Box.__init__(
-            self, name, type(left)(), left @ right,
+            self, f"{type(self).__name__}({x})", type(x)(), x @ x.l,
             is_dagger=is_dagger, draw_as_dual_rail_cap=True)
 
     def rotate(self, left=False):
-        return self.ar.DualRailCup(*(x.l if left else x.r for x in (
-            self.right, self.left)), self.is_dagger)
+        return self.ar.DualRailCup(
+            self.x.l.l if left else self.x, self.is_dagger)
 
     def dagger(self):
-        return self.ar.DualRailCup(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCup(self.x, not self.is_dagger)
 
 
 @Diagram.extend
@@ -339,13 +337,13 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
     Balanced twist in a ribbon category.
 
     Parameters:
-        dom (Ty) : The domain of the twist.
+        x (Ty) : The type twisted.
         is_dagger (bool) : Whether this is the inverse twist.
     """
 
     def rotate(self, left=False):
         del left
-        return type(self)(self.dom.r, self.is_dagger)
+        return type(self)(self.x.r, self.is_dagger)
 
 
 @Diagram.factory
@@ -388,10 +386,10 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> snake = X @ Cap(X.r) >> Cup(X) @ X
     >>> twists = Twist(X) >> Twist(X)[::-1]
     >>> assert (snake >> twists).foliation() == Id(X)
-    >>> loop = Cap(X, X.r) >> Twist(X) @ X.r >> Cup(X, X.r)
+    >>> loop = Cap(X) >> Twist(X) @ X.r >> Cup(X)
     >>> assert loop.foliation() == Tangle(loop)
     >>> left = Braid(X, Y) @ X >> Y @ Braid(X, X) >> Braid(Y, X) @ X
     >>> right = X @ Braid(Y, X) >> Braid(X, X) @ Y >> X @ Braid(X, Y)
@@ -399,7 +397,7 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
 
     A tangle draws as its generators.
 
-    >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
+    >>> Tangle(Cap(X) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
     ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
 
     .. image:: /_static/ribbon/tangle.svg
@@ -562,7 +560,7 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
 
         >>> from discopy.utils import dumps, loads
         >>> X = Ty("X")
-        >>> tangle = Tangle(Cap(X, X.r) >> Twist(X) @ X.r)
+        >>> tangle = Tangle(Cap(X) >> Twist(X) @ X.r)
         >>> assert loads(dumps(tangle)) == tangle
         """
         return dict(factory=factory_name(type(self)),

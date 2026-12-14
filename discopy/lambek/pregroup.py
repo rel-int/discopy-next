@@ -55,16 +55,19 @@ class Ty(rigid.Ty):
     Note
     ----
     In order to define more general DisCoCat diagrams, pregroup types accept
-    cups and caps with the adjoint on the wrong side, but still raise an
-    ``AxiomError`` for types that are not adjoints at all.
+    adjoints on the wrong side, but still raise an ``AxiomError`` for types
+    that are not adjoints at all. A cup is the counit of a type and its right
+    adjoint, so a cup with the adjoint on the wrong side is a swap followed
+    by a cup.
 
     Example
     -------
     >>> n = Ty("n")
     >>> n.assert_isadjoint(n.l)
     >>> n.assert_isadjoint(n.r)
-    >>> assert Cup(n, n.l).dom == n @ n.l
-    >>> Cup(n, n)
+    >>> wrong_side = Swap(n, n.l) >> Cup(n.l)
+    >>> assert wrong_side.dom == n @ n.l
+    >>> Diagram.cups(n, n)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: n and n are not adjoints.
@@ -100,10 +103,10 @@ class Diagram(frobenius.Diagram):
     >>> s, n = Ty("s"), Ty("n")
     >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
     >>> loves = Word("loves", n.r @ s @ n.l)
-    >>> grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
+    >>> grammar = Cup(n) @ Id(s) @ Cup(n.l)
     >>> sentence = grammar << Alice @ loves @ Bob
     >>> print(sentence[:4])
-    Alice >> n @ loves >> n @ n.r @ s @ n.l @ Bob >> Cup(n, n.r) @ s @ n.l @ n
+    Alice >> n @ loves >> n @ n.r @ s @ n.l @ Bob >> Cup(n) @ s @ n.l @ n
     >>> from discopy import tensor
     >>> ob = {s: 1, n: 2}
     >>> ar = {Alice: [1, 0], loves: [0, 1, 1, 0], Bob: [0, 1]}
@@ -130,7 +133,7 @@ class Diagram(frobenius.Diagram):
         >>> s, n = Ty("s"), Ty("n")
         >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
         >>> loves = Word("loves", n.r @ s @ n.l)
-        >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+        >>> sentence = Alice @ loves @ Bob >> Cup(n) @ s @ Cup(n.l)
         >>> assert sentence.foliation().normal_form() == sentence.normal_form()
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
@@ -208,8 +211,8 @@ class Swap(Diagram.Permutation, frobenius.Swap, Box):
     A pregroup swap is a frobenius swap in a pregroup diagram.
     """
     def rotate(self, left=False):
-        return (type(self)(self.left.l, self.right.l) if left else
-                type(self)(self.left.r, self.right.r))
+        return (type(self)(self.x.l, self.y.l) if left else
+                type(self)(self.x.r, self.y.r))
 
 
 @Diagram.extend
@@ -255,7 +258,7 @@ def eager_parse(*words, target=Ty("s")):
         for i in range(len(scan) - 1):
             if scan[i: i + 1].r != scan[i + 1: i + 2]:
                 continue
-            cup = Diagram.Cup(scan[i: i + 1], scan[i + 1: i + 2])
+            cup = Diagram.Cup(scan[i: i + 1])
             result = result >> Id(scan[: i]) @ cup @ Id(scan[i + 2:])
             scan, fail = result.cod, False
             break

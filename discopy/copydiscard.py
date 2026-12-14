@@ -103,7 +103,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
 from discopy.python import finset
 from discopy.utils import (
     export,
-    AxiomError, assert_isatomic, assert_iscomposable,
+    AxiomError, assert_iscomposable,
     factory_key, factory_name, from_tree)
 
 
@@ -720,32 +720,24 @@ class Copy(Cofunction):
         x : The type to copy.
         n : The number of copies, or the cofunction ``[0] * n`` when a
             :class:`Cofunction` constructs or rebuilds it.
-    """
-    serialised_attrs = ()
 
+    Example
+    -------
+    >>> copy = Copy(Ty("X"), 3)
+    >>> assert copy.premises == {"x": Ty("X"), "n": 3}
+    >>> assert copy.rule(**copy.premises) == copy
+    """
     def __init__(self, x: monoidal.Ty, n: int = 2):
-        assert_isatomic(x, monoidal.Ty)
         n = getattr(n, "inside", n)
         n = len(n) if isinstance(n, Sized) else index(n)
         if n < 0:
             raise ValueError(f"A copy count is non-negative, got n={n}.")
+        self.x, self.n = x, n
         name = f"Copy({x}" + ("" if n == 2 else f", {n}") + ")" if n\
             else f"Discard({x})"
-        Box.__init__(self, name, dom=x, cod=x ** n,
+        dom, cod = Copy.boundary(self)
+        Box.__init__(self, name, dom=dom, cod=cod,
                      draw_as_spider=True, color="black", drawing_name="")
-
-    @property
-    def premises(self) -> dict:
-        """
-        The atom copied and the number of its copies, see :attr:`rule`.
-
-        Example
-        -------
-        >>> copy = Copy(Ty("X"), 3)
-        >>> assert copy.premises == {"x": Ty("X"), "n": 3}
-        >>> assert copy.rule(**copy.premises) == copy
-        """
-        return {"x": self.dom, "n": len(self.cod)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):
         n = getattr(n, "inside", n)
@@ -753,16 +745,21 @@ class Copy(Cofunction):
         return super().__new__(cls) if n else\
             cls.Discard.__new__(cls.Discard, x)
 
-    def __getnewargs__(self):
+    def __setstate__(self, state):
         """
-        The arguments of :meth:`__new__`, which a pickle needs.
+        Load a copy pickled before it kept its fields, see
+        :class:`~discopy.testable.Generator`.
 
         >>> from pickle import dumps, loads
         >>> X = Ty("X")
         >>> assert loads(dumps(Copy(X))) == Copy(X)
         >>> assert loads(dumps(Discard(X))) == Discard(X)
         """
-        return self.dom, len(self.cod)
+        super().__setstate__(state)
+        if "x" not in state:
+            self.x, self.n = self.dom, len(self.cod)
+
+    __getnewargs__, __repr__ = Structural.__getnewargs__, cat.Box.__repr__
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -783,10 +780,6 @@ class Copy(Cofunction):
 
     def to_drawing(self):
         return super(Cofunction, self).to_drawing()
-
-    def __repr__(self):
-        return (
-            factory_name(type(self)) + f"({repr(self.dom)}, {len(self.cod)})")
 
     def __str__(self):
         return self.name

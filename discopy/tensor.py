@@ -296,7 +296,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         return type(self)(array, self.dom, self.cod)
 
     @classmethod
-    def Cup(cls, left: Dim, right: Dim) -> Tensor:
+    def Cup(cls, x: Dim) -> Tensor:
         """
         The cup of an atomic dimension, and of a compound one its
         :meth:`cups`, which pair the factors nested.
@@ -304,14 +304,12 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         Example
         -------
         >>> x = Dim(2, 3)
-        >>> assert Tensor.Cup(x, x.r) == Tensor.cups(x, x.r)
+        >>> assert Tensor.Cup(x) == Tensor.cups(x, x.r)
         """
-        assert_isinstance(left, Dim)
-        assert_isinstance(right, Dim)
-        if len(left) != 1:
-            return cls.cups(left, right)
-        left.assert_isadjoint(right)
-        return cls(cls.id(left).array, left @ right, Dim(1))
+        assert_isinstance(x, Dim)
+        if len(x) != 1:
+            return cls.cups(x, x.r)
+        return cls(cls.id(x).array, x @ x.r, Dim(1))
 
     @classmethod
     def cups(cls, left: Dim, right: Dim) -> Tensor:
@@ -545,7 +543,7 @@ class Functor(frobenius.Functor):
     >>> loves = rigid.Box("loves", rigid.Ty(), n.r @ s @ n.l)
     >>> Bob = rigid.Box("Bob", rigid.Ty(), n)
     >>> diagram = Alice @ loves @ Bob\\
-    ...     >> rigid.Cup(n, n.r) @ s @ rigid.Cup(n.l, n)
+    ...     >> rigid.Cup(n) @ s @ rigid.Cup(n.l)
 
     >>> F = Functor(
     ...     ob_map={s: 1, n: 2},
@@ -643,7 +641,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         >>> n = frobenius.Ty("n")
         >>> g = frobenius.Box("g", n, n)
         >>> F = Functor({n: Dim(2, 3)}, {g: list(range(36))}, dtype=int)
-        >>> cup = frobenius.Cup(n, n)
+        >>> cup = frobenius.Cup(n)
         >>> assert F(cup) == F(frobenius.Spider(2, 0, n))\\
         ...     == F(frobenius.Id(n @ n) >> cup)
         >>> assert F(g.r) == F(g.transpose()) != F(g).r
@@ -658,9 +656,9 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         if isinstance(other, Elementwise):
             return self(other.arg).map(other.func, self.dtype)
         if isinstance(other, (rigid.Cup, rigid.Cap))\
-                and other.left == other.right:
+                and other.x == other.x.r:
             legs = (2, 0) if isinstance(other, rigid.Cup) else (0, 2)
-            return self.cod.spiders(*legs, self(other.left))
+            return self.cod.spiders(*legs, self(other.x))
         if isinstance(other, rigid.Box) and other.z and any(
                 x.r == x for x in other.dom @ other.cod):
             return self.contract(cmap.CMap.from_diagram(other))
@@ -864,7 +862,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         >>> from discopy import compact
         >>> n = compact.Ty("n")
         >>> F = Functor({n: Dim(2, 3)}, {}, dom=compact.Diagram, dtype=int)
-        >>> cup = compact.Cup(n, n.r)
+        >>> cup = compact.Cup(n)
         >>> assert F(cup) == F(compact.Id(n @ n.r) >> cup)\\
         ...     == Tensor[int].cups(Dim(2, 3), Dim(3, 2))
         """

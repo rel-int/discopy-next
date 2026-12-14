@@ -76,8 +76,8 @@ def test_Functor():
         cod=Diagram)
     assert F(f) == Z(1, 1)
     assert F(frobenius.Swap(x, x)) == Diagram.permutation([1, 0]) == SWAP
-    assert F(frobenius.Cup(x.l, x)) == Z(2, 0)
-    assert F(frobenius.Cap(x.r, x)) == Z(0, 2)
+    assert F(frobenius.Cup(x.l)) == Z(2, 0)
+    assert F(frobenius.Cap(x.r)) == Z(0, 2)
     assert F(f + f) == Z(1, 1) + Z(1, 1)
 
 

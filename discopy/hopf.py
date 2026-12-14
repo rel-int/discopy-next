@@ -56,8 +56,8 @@ unlink.
 >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
 >>> braid = ribbon.Braid(x, x)
 >>> hopf_link = (braid >> braid).trace(n=2)
->>> unlink = (ribbon.Cap(x, x.r) >> ribbon.Cup(x, x.r)) @ (
-...     ribbon.Cap(x, x.r) >> ribbon.Cup(x, x.r))
+>>> unlink = (ribbon.Cap(x) >> ribbon.Cup(x)) @ (
+...     ribbon.Cap(x) >> ribbon.Cup(x))
 
 The functor gives the tensor network of each knot; contract it with ``.eval``:
 

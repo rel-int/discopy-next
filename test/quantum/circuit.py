@@ -346,7 +346,7 @@ def test_adjoint():
     n, s = map(rigid.Ty, "ns")
     Bob = rigid.Box("Bob", rigid.Ty(), n)
     eats = rigid.Box("eats", rigid.Ty(), n.r @ s)
-    diagram = Bob @ eats >> rigid.Cup(n, n.r) @ rigid.Id(s)
+    diagram = Bob @ eats >> rigid.Cup(n) @ rigid.Id(s)
 
     func_ob = {n: qubit, s: qubit}
     func_ar = {Bob: Ket(0), eats: Ket(1, 1)}

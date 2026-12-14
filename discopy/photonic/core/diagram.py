@@ -877,8 +877,8 @@ class Permutation(frobenius.Permutation, Box):
 class Swap(Permutation, frobenius.Swap, Box):
     """Swap in photonic diagram"""
 
-    def __init__(self, left, right):
-        frobenius.Swap.__init__(self, left, right)
+    def __init__(self, x, y):
+        frobenius.Swap.__init__(self, x, y)
 
     def conjugate(self):
         return self

@@ -43,10 +43,10 @@ def random_diagram(module, seed: int, n_layers: int = 8):
             diagram >>= module.Diagram.permutation(perm, cod)
         elif choice < .5 and cups:
             i = rng.choice(cups)
-            diagram >>= cod[:i] @ module.Cup(cod[i], cod[i + 1]) @ cod[i + 2:]
+            diagram >>= cod[:i] @ module.Cup(cod[i]) @ cod[i + 2:]
         elif choice < .6 and rigid:
             i, typ = rng.randint(0, len(cod)), rng.choice(types)
-            diagram >>= cod[:i] @ module.Cap(typ.r, typ) @ cod[i:]
+            diagram >>= cod[:i] @ module.Cap(typ.r) @ cod[i:]
         else:
             i = rng.randint(0, len(cod))
             j = rng.randint(i, min(len(cod), i + 2))
@@ -67,7 +67,7 @@ def bent_wires():
     f, e = Box("f", y @ x.r, y), Box("e", x @ y, y)
     s = Box("s", Ty(), x @ x.r)
     return [
-        Cap(x.r, x) >> x.r @ g, Cap(x, x.r) >> g @ x.r,
-        Cap(x.r, x) >> h @ x, Cap(x, x.r) >> x @ h,
-        y @ Cap(x.r, x) >> f @ x, Cap(x.r, x) @ y >> x.r @ e,
-        x.r @ k >> Cup(x.r, x), k @ x.r >> Cup(x, x.r), s >> Cup(x, x.r)]
+        Cap(x.r) >> x.r @ g, Cap(x) >> g @ x.r,
+        Cap(x.r) >> h @ x, Cap(x) >> x @ h,
+        y @ Cap(x.r) >> f @ x, Cap(x.r) @ y >> x.r @ e,
+        x.r @ k >> Cup(x.r), k @ x.r >> Cup(x), s >> Cup(x)]
