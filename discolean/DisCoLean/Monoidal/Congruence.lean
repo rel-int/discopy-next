@@ -8,9 +8,12 @@ import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Monoidal
 A level compares its diagrams up to local steps on consecutive layers, see
 `Cat.Congruence`. `monoidal` has one, the interchange law, as
 `monoidal.InterchangeEquation`: a layer `l ⊗ m` is `l` then `m`, and `m` then
-`l`. A level below adds its own steps and inherits the instance of this file:
-the laws of `abc.MonoidalCategory` are proved once, from the interchange step
-alone, for every level.
+`l`. A level whose plumbing is more than types has two more, which hold of
+types on the nose: two layers of plumbing merge into their composition,
+`Layer.Merge`, and a box slides through the plumbing under it, `Layer.Slide`,
+as `symmetric.Slide`. A level below adds its own axioms and inherits the
+instance of this file: the laws of `abc.MonoidalCategory` are proved once,
+from the interchange step alone, for every level.
 -/
 
 namespace DisCoLean.Monoidal
@@ -39,28 +42,113 @@ def Layer.Interchange.whisker {ls ls' : List (Layer S P)} (h : Interchange ls ls
     rw [← Layer.whisker_tensor] at e
     simpa [Layer.whisker_whisker, Layer.dom_whisker, Layer.cod_whisker, mul_assoc] using e
 
-/-- The steps a level compares its diagrams up to, the interchange law among
-them: the axioms its plumbing does not absorb. A step holds in any context,
-below and above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
-class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P] extends
-    Cat.Congruence (Layer S P) where
+/-- Plumbing as layers: one, or none when it is a type, as `Diagram.whisker`
+drops a layer with no box left. -/
+def Layer.ofPlumbing (p : P) : List (Layer S P) :=
+  if p = Plumbing.id (S := S) (Plumbing.dom (S := S) p) then [] else [⟨[.plumbing p]⟩]
+
+/-- A type is no layer. -/
+@[simp] theorem Layer.ofPlumbing_ty [DecidableEq S.Ob] (X : Ty S) :
+    ofPlumbing (S := S) (P := Ty S) X = [] := by
+  simp [ofPlumbing]
+
+/-- A layer of plumbing whiskered is a layer of plumbing. -/
+theorem Layer.whisker_plumbing (X : Ty S) (p : P) (Y : Ty S) :
+    Layer.whisker X ⟨[.plumbing p]⟩ Y =
+      ⟨normalise [.plumbing (Plumbing.id X * p * Plumbing.id Y)]⟩ := by
+  show Layer.mk (normalise [.plumbing (Plumbing.id X), .plumbing p, .plumbing (Plumbing.id Y)]) = _
+  rw [normalise_cons_mul, normalise_cons_mul]
+
+theorem Layer.map_whisker_ofPlumbing (X : Ty S) (p : P) (Y : Ty S) :
+    (ofPlumbing p).map (Layer.whisker X · Y) = ofPlumbing ((Plumbing.id X : P) * p * Plumbing.id Y) := by
+  unfold ofPlumbing
+  by_cases hp : p = Plumbing.id (S := S) (Plumbing.dom (S := S) p)
+  · have e : (Plumbing.id X : P) * p * Plumbing.id Y =
+        (Plumbing.id (X * Plumbing.dom (S := S) p * Y) : P) := by
+      conv_lhs => rw [hp]
+      rw [← map_mul (Plumbing.id (S := S) (P := P)), ← map_mul (Plumbing.id (S := S) (P := P))]
+    have e' : Plumbing.id (S := S) (Plumbing.dom (S := S) ((Plumbing.id X : P) * p * Plumbing.id Y)) =
+        (Plumbing.id (X * Plumbing.dom (S := S) p * Y) : P) := by
+      simp only [map_mul, Plumbing.dom_id (P := P)]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hp), ite_eq_left_of_eq_true _ _ (eq_true (e.trans e'.symm)),
+      List.map_nil]
+  · have hne : (Plumbing.id X : P) * p * Plumbing.id Y ≠
+        Plumbing.id (S := S) (Plumbing.dom (S := S) ((Plumbing.id X : P) * p * Plumbing.id Y)) :=
+      fun e => hp (Plumbing.eq_id_of_mul_eq_id (Plumbing.eq_id_of_mul_eq_id e).1).2
+    have h1 : (Plumbing.id X : P) * p * Plumbing.id Y ≠ 1 := fun e => hne (by rw [e, map_one, map_one])
+    simp only [hp, hne, ↓reduceIte, List.map_cons, List.map_nil, whisker_plumbing]
+    simp [normalise, h1, push]
+
+/-- Two consecutive layers of plumbing merge into their composition, the
+step `Permutation >> Permutation` normalises by: the composition of the
+plumbing of a level is what its diagrams forget. -/
+inductive Layer.Merge : List (Layer S P) → List (Layer S P) → Type
+  | merge (p q : P) (h : Plumbing.cod (S := S) p = Plumbing.dom (S := S) q) :
+      Merge (ofPlumbing p ++ ofPlumbing q) (ofPlumbing (Plumbing.comp p q h))
+
+/-- A merge whiskered is a merge, of the plumbing whiskered. -/
+def Layer.Merge.whisker {ls ls' : List (Layer S P)} (h : Merge ls ls') (X Y : Ty S) :
+    Merge (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
+  cases h with
+  | merge p q h =>
+    have e := Merge.merge (S := S) ((Plumbing.id X : P) * p * Plumbing.id Y)
+      ((Plumbing.id X : P) * q * Plumbing.id Y)
+      (by rw [map_mul, map_mul, map_mul, map_mul, Plumbing.cod_id (P := P),
+        Plumbing.cod_id (P := P), Plumbing.dom_id (P := P), Plumbing.dom_id (P := P), h])
+    rw [Plumbing.comp_whisker X Y h] at e
+    rw [List.map_append, map_whisker_ofPlumbing, map_whisker_ofPlumbing, map_whisker_ofPlumbing]
+    exact e
+
+/-- A box slides through the plumbing under it when that plumbing carries the
+codomain of the box as a block: `symmetric.Slide`, the naturality of the
+plumbing, `Plumbing.Natural`. -/
+inductive Layer.Slide [Plumbing.Natural S P] : List (Layer S P) → List (Layer S P) → Type
+  | slide (b : S.Box) {X Y X' Y' : Ty S} {q p : P}
+      (h : Plumbing.Natural.Slide X Y X' Y' (S.dom b) (S.cod b) q p) :
+      Slide (Layer.whisker X ⟨[.box b]⟩ Y :: ofPlumbing q)
+        (ofPlumbing p ++ [Layer.whisker X' ⟨[.box b]⟩ Y'])
+
+/-- A slide whiskered is a slide, through the plumbing whiskered. -/
+def Layer.Slide.whisker [Plumbing.Natural S P] {ls ls' : List (Layer S P)} (h : Slide ls ls')
+    (W V : Ty S) : Slide (ls.map (Layer.whisker W · V)) (ls'.map (Layer.whisker W · V)) := by
+  cases h with
+  | slide b h =>
+    have e := Slide.slide b (Plumbing.Natural.slide_whisker W V h)
+    rw [List.map_cons, List.map_append, map_whisker_ofPlumbing, map_whisker_ofPlumbing,
+      List.map_cons, List.map_nil, whisker_whisker, whisker_whisker]
+    exact e
+
+/-- The steps a level compares its diagrams up to: the interchange law, the
+merge of two layers of plumbing, the slide of a box through plumbing, and the
+axioms its plumbing does not absorb. A step holds in any context, below and
+above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
+class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [Plumbing.Natural S P]
+    [DecidableEq P] extends Cat.Congruence (Layer S P) where
   interchange {ls ls' : List (Layer S P)} : Layer.Interchange ls ls' → Generator ls ls'
+  merge {ls ls' : List (Layer S P)} : Layer.Merge ls ls' → Generator ls ls'
+  slide {ls ls' : List (Layer S P)} : Layer.Slide ls ls' → Generator ls ls'
   /-- A generator whiskered is a generator. -/
   whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Generator ls ls' →
     Generator (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
 
 /-- The steps of a level whose plumbing absorbs none of its axioms: the
-interchange law, and each axiom evaluated and whiskered. -/
-inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Type
+interchange law, the merge, the slide, and each axiom evaluated and whiskered. -/
+inductive Layer.Step [Plumbing.Natural S P] [Free.Axioms S] :
+    List (Layer S P) → List (Layer S P) → Type
   | interchange {ls ls' : List (Layer S P)} : Interchange ls ls' → Step ls ls'
+  | merge {ls ls' : List (Layer S P)} : Merge ls ls' → Step ls ls'
+  | slide {ls ls' : List (Layer S P)} : Slide ls ls' → Step ls ls'
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       Step (t.val.toDiagram.inside.map (Layer.whisker X · Y))
         (u.val.toDiagram.inside.map (Layer.whisker X · Y))
 
-def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
-    (X Y : Ty S) : Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
+def Layer.Step.whisker [Plumbing.Natural S P] [Free.Axioms S] {ls ls' : List (Layer S P)}
+    (h : Step ls ls') (X Y : Ty S) :
+    Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
   cases h with
   | interchange h => exact .interchange (h.whisker X Y)
+  | merge h => exact .merge (h.whisker X Y)
+  | slide h => exact .slide (h.whisker X Y)
   | ax X' Y' h =>
     have e : ∀ ms : List (Layer S P), (ms.map (Layer.whisker X' · Y')).map (Layer.whisker X · Y) =
         ms.map (Layer.whisker (X * X') · (Y' * Y)) := fun ms => by
@@ -71,15 +159,17 @@ def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls 
 /-- A level compares its diagrams up to interchange and its axioms: up to
 interchange alone for `monoidal`, which has none. -/
 @[reducible] def Congruence.ofAxioms (S : Signature) (P : Type) [Monoid P] [Plumbing S P]
-    [DecidableEq P] [Free.Axioms S] : Congruence S P where
+    [Plumbing.Natural S P] [DecidableEq P] [Free.Axioms S] : Congruence S P where
   Generator := Layer.Step
   interchange := .interchange
+  merge := .merge
+  slide := .slide
   whisker X Y h := h.whisker X Y
 
 instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S (Ty S)
 
 /-- Whiskering preserves an oriented step and its direction. -/
-def Congruence.whiskerStep [Congruence S P] {ls ls' : List (Layer S P)}
+def Congruence.whiskerStep [Plumbing.Natural S P] [Congruence S P] {ls ls' : List (Layer S P)}
     (X Y : Ty S) : Cat.Congruence.Step ls ls' →
       Cat.Congruence.Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
   | .forward s => .forward (Congruence.whisker X Y s)
@@ -87,7 +177,7 @@ def Congruence.whiskerStep [Congruence S P] {ls ls' : List (Layer S P)}
 
 namespace Diagram
 
-  variable [Congruence S P] {A B C D A' B' C' : Ty S}
+  variable [Plumbing.Natural S P] [Congruence S P] {A B C D A' B' C' : Ty S}
 
   /-! ### Bifunctoriality
 

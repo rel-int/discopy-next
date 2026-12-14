@@ -404,6 +404,17 @@ section coherence
           intro ms ms' s hl hr
           cases s with
           | interchange s => exact Layer.Interchange.quote s _
+          | merge s =>
+            cases s with
+            | merge p q h =>
+              simp only [Layer.ofPlumbing_ty, List.nil_append]
+              exact .refl _
+          | slide s =>
+            cases s with
+            | slide b h =>
+              obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+              simp only [Layer.ofPlumbing_ty, List.nil_append]
+              exact .refl _
           | @ax A B t u X' Y' h =>
             have hT := (Hom.whisker X' (t.toDiagram : Hom S (Ty S) A B) Y').property
             have hU := (Hom.whisker X' (u.toDiagram : Hom S (Ty S) A B) Y').property

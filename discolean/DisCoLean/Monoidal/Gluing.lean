@@ -17,10 +17,10 @@ of its components, a box kept and a plumbing replaced by its word. Neither
 composite is the identity on the nose: a word of several generators absorbs
 to as many layers of plumbing, and a layer of several boxes expands to as
 many layers. They are inverse up to the congruence of each side, which is
-what the gluing still owes: merging consecutive layers of plumbing into one
-needs a composition on `P` that `Plumbing` does not have yet, and reading a
-plumbing component back as a word needs the axioms of the level, e.g. the
-naturality of `Swap`.
+what the gluing still owes: consecutive layers of plumbing merge into their
+composition by `Layer.Merge`, and reading a plumbing component back as a word
+needs the axioms of the level, e.g. the naturality of `Swap`, which is
+`Layer.Slide` on the plumbing side.
 -/
 
 namespace DisCoLean.Monoidal

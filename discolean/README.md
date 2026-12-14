@@ -149,18 +149,22 @@ of them but `Normalisation.lean` have no `sorry`.
 The plumbing of a level is a monoid over the monoid of types with one law
 beyond those of a strict monoidal category: plumbing that tensors into a type
 is types (`Plumbing.eq_id_of_mul_eq_id`), so that a layer keeps its boxes when
-it is whiskered. The steps of a level are closed under whiskering
-(`Congruence.whisker`), which holds of the interchange law.
+it is whiskered. Plumbing composes on matching types (`Plumbing.comp`) and
+is natural in its wires (`Plumbing.Natural`): a box slides through the
+plumbing under it when that plumbing carries the codomain of the box as a
+block, `symmetric.Slide`. The steps of a level are the interchange law, the
+merge of two layers of plumbing into their composition (`Layer.Merge`) and
+the slide of a box through plumbing (`Layer.Slide`), each closed under
+whiskering (`Congruence.whisker`); of types, the merge and the slide hold on
+the nose.
 [`Monoidal/Gluing.lean`](DisCoLean/Monoidal/Gluing.lean) presents the
 plumbing by structural generators, a `Gluing`: each evaluates to plumbing
 other than a type and plumbing is written as a word of generators, e.g. a
 permutation as adjacent swaps. `Gluing.absorb` sends a typed diagram whose
 generators are boxes to one whose generators are plumbing, a layer at a
 time, and `Gluing.expand` sends one back, a layer the tensor of its
-components. That they are inverse up to the steps of each side is owed: it
-needs a composition of plumbing, which `Plumbing` does not have, and the
-steps of `Diagram S P` beyond interchange, merging two layers of plumbing and
-sliding a box through one.
+components. That they are inverse up to the steps of each side is owed, as
+is the instance of `Plumbing.Natural` for permutations.
 
 These are owed, in `Normalisation.lean`:
 

@@ -63,7 +63,8 @@ namespace Diagram
 
   attribute [local instance] Free.Axioms.none
 
-  variable {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P] [Congruence S P]
+  variable {P : Type} [Monoid P] [Plumbing S P] [Plumbing.Natural S P] [DecidableEq P]
+    [Congruence S P]
 
   /-- `monoidal.Diagram` is a `MonoidalCategory` of `discopy.abc` up to the
   steps of its level: the laws of a premonoidal category hold on the nose and

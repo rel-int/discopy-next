@@ -41,6 +41,28 @@ theorem filterMap_range_getElem? {α : Type} (l : List α) :
     rw [List.length_append, List.length_singleton, List.range_succ, List.filterMap_append, h, ih]
     simp
 
+/-- A list read at indices within it, at an index. -/
+theorem getElem?_filterMap_getElem? {α : Type} (l : List α) {is : List ℕ}
+    (h : ∀ i ∈ is, i < l.length) (j : ℕ) :
+    (is.filterMap (l[·]?))[j]? = is[j]?.bind (l[·]?) := by
+  induction is generalizing j with
+  | nil => rfl
+  | cons i is ih =>
+    have hi : i < l.length := h i (by simp)
+    rw [List.filterMap_cons_some (List.getElem?_eq_getElem hi)]
+    cases j with
+    | zero => simp [List.getElem?_eq_getElem hi]
+    | succ j => exact ih (fun i hi => h i (by simp [hi])) j
+
+/-- A list read at indices within it is as long as the indices. -/
+theorem length_filterMap_getElem? {α : Type} (l : List α) {is : List ℕ}
+    (h : ∀ i ∈ is, i < l.length) : (is.filterMap (l[·]?)).length = is.length := by
+  induction is with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.filterMap_cons_some (List.getElem?_eq_getElem (h i (by simp))), List.length_cons,
+      List.length_cons, ih fun i hi => h i (by simp [hi])]
+
 /-- `symmetric.Permutation(dom, perm)`, with what `Permutation.__init__`
 checks: `perm` is a permutation of the wires of `dom`. -/
 @[ext] structure Permutation (S : Monoidal.Signature) where
@@ -112,6 +134,77 @@ namespace Permutation
     rw [List.filterMap_append, h1, h2]
     rfl
 
+  /-- The codomain has as many wires as the domain. -/
+  theorem length_cod (p : Permutation S) : p.cod.length = p.perm.length :=
+    length_filterMap_getElem? _ fun _ hi => p.lt_of_mem hi
+
+  /-- The wires of `q` index those of `p`, when `q` follows `p`. -/
+  theorem lt_of_mem_of_cod_eq {p q : Permutation S} (h : p.cod = q.dom) {i : ℕ}
+      (hi : i ∈ q.perm) : i < p.perm.length := by
+    have := q.lt_of_mem hi
+    rw [← h] at this
+    exact lt_of_lt_of_eq this p.length_cod
+
+  /-- `Permutation.then`: wire `i` of the codomain of `q` is wire `q.perm[i]`
+  of its domain, the codomain of `p`, i.e. wire `p.perm[q.perm[i]]` of the
+  domain of `p`. -/
+  def comp (p q : Permutation S) (h : p.cod = q.dom) : Permutation S :=
+    ⟨p.dom, q.perm.filterMap (p.perm[·]?), by
+      have hq := q.valid.filterMap (p.perm[·]?)
+      rw [show q.dom.length = p.perm.length by rw [← h]; exact p.length_cod,
+        filterMap_range_getElem?] at hq
+      exact hq.trans p.valid⟩
+
+  theorem cod_comp (p q : Permutation S) (h : p.cod = q.dom) : (comp p q h).cod = q.cod := by
+    show ofList ((q.perm.filterMap (p.perm[·]?)).filterMap ((toList p.dom)[·]?)) =
+      ofList (q.perm.filterMap ((toList q.dom)[·]?))
+    rw [List.filterMap_filterMap, ← h]
+    exact congrArg ofList (List.filterMap_congr fun i _ =>
+      (getElem?_filterMap_getElem? (toList p.dom) (fun _ hi => p.lt_of_mem hi) i).symm)
+
+  theorem id_comp (p : Permutation S) (h : (id p.dom).cod = p.dom) : comp (id p.dom) p h = p := by
+    apply Permutation.ext
+    · rfl
+    show p.perm.filterMap ((List.range p.dom.length)[·]?) = p.perm
+    exact (List.filterMap_congr fun i hi => List.getElem?_range (p.lt_of_mem hi)).trans
+      List.filterMap_some
+
+  theorem comp_id (p : Permutation S) (h : p.cod = (id p.cod).dom) : comp p (id p.cod) h = p := by
+    apply Permutation.ext
+    · rfl
+    show (List.range p.cod.length).filterMap (p.perm[·]?) = p.perm
+    rw [p.length_cod, filterMap_range_getElem?]
+
+  theorem comp_assoc (p q r : Permutation S) (hpq : p.cod = q.dom) (hqr : q.cod = r.dom)
+      (h : (comp p q hpq).cod = r.dom) (h' : p.cod = (comp q r hqr).dom) :
+      comp (comp p q hpq) r h = comp p (comp q r hqr) h' := by
+    apply Permutation.ext
+    · rfl
+    show r.perm.filterMap ((q.perm.filterMap (p.perm[·]?))[·]?) =
+      (r.perm.filterMap (q.perm[·]?)).filterMap (p.perm[·]?)
+    rw [List.filterMap_filterMap]
+    exact List.filterMap_congr fun i _ =>
+      getElem?_filterMap_getElem? p.perm (fun _ hi => lt_of_mem_of_cod_eq hpq hi) i
+
+  /-- Composition and tensor interchange. -/
+  theorem comp_mul (p p' q q' : Permutation S) (h : p.cod = q.dom) (h' : p'.cod = q'.dom)
+      (hh : (p * p').cod = (q * q').dom) :
+      comp (p * p') (q * q') hh = comp p q h * comp p' q' h' := by
+    apply Permutation.ext
+    · rfl
+    have hl : q.dom.length = p.perm.length := by rw [← h]; exact p.length_cod
+    show (q.perm ++ q'.perm.map (q.dom.length + ·)).filterMap
+        ((p.perm ++ p'.perm.map (p.dom.length + ·))[·]?) =
+      q.perm.filterMap (p.perm[·]?) ++ (q'.perm.filterMap (p'.perm[·]?)).map (p.dom.length + ·)
+    rw [List.filterMap_append, List.filterMap_map, List.map_filterMap]
+    congr 1
+    · exact List.filterMap_congr fun i hi => List.getElem?_append_left (lt_of_mem_of_cod_eq h hi)
+    · refine List.filterMap_congr fun i _ => ?_
+      show (p.perm ++ p'.perm.map (p.dom.length + ·))[q.dom.length + i]? =
+        (p'.perm[i]?).map (p.dom.length + ·)
+      rw [hl, List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left,
+        List.getElem?_map]
+
   /-- `Layer.plumbing = (monoidal.Ty, Permutation)`: permutations are plumbing,
   and one that tensors into a type is types. -/
   instance : Plumbing S (Permutation S) where
@@ -133,6 +226,13 @@ namespace Permutation
       obtain ⟨h1, h2⟩ := List.append_inj hperm (by rw [p.length_perm, List.length_range])
       exact ⟨Permutation.ext rfl h1, Permutation.ext rfl
         ((List.map_inj_right fun _ _ => Nat.add_left_cancel).1 h2)⟩
+    comp := comp
+    dom_comp _ := rfl
+    cod_comp := cod_comp _ _
+    id_comp := id_comp
+    comp_id := comp_id
+    comp_assoc := comp_assoc _ _ _
+    comp_mul := comp_mul _ _ _ _
 
 end Permutation
 
