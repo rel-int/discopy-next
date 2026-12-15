@@ -3,4 +3,4 @@
 > <!-- metadata:{"confidence":9} -->
 > P2: `Functor.__call__` drops this new map when rebuilding a mapped bubble, so bubbles with unequal boundaries become squares after functor application. Preserve `arg_wire_map` among the forwarded drawing attributes.
 
-- [ ] Transport the explicit wire map when a functor sends a bubble to a bubble
+- [WIP] @T-8ee4caad-2026-12-15 20:29 Transport the explicit wire map when a functor sends a bubble to a bubble
