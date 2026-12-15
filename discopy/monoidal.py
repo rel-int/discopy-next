@@ -3449,7 +3449,7 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> assert g[::-1].arg_wire_map == ((0, ), (None, 0))
         >>> assert g[::-1][::-1].arg_wire_map == g.arg_wire_map
         """
-        result = super().dagger()
+        result = cast(Box, super().dagger())
         arg_wire_map = vars(self).get("arg_wire_map")
         if arg_wire_map is not None:
             result.arg_wire_map = arg_wire_map[::-1]
