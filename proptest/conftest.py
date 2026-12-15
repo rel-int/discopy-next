@@ -5,20 +5,21 @@ property suite, see the documentation of :mod:`discopy.testable` and of
 ``HYPOTHESIS_PROFILE``: ``dev`` by default, ``fast`` to develop with —
 one cell per declaration of a law plus every cell of any module named by
 ``PROPTEST_CHANGED_MODULES`` or ``--proptest-changed``, replaying the local
-example database with fifty examples a cell, which a pull request runs —
-``full`` for the small budget of ``main`` and ``explore`` for a large one to
-search with locally.
+example database with fifty examples a cell. ``full`` collects the matrix
+from which CI draws a plan. ``explore`` searches deeply locally.
 
 Under ``CI`` a registered profile inherits Hypothesis's ``ci`` defaults,
 ``derandomize=True`` and hence ``database=None``, so both are explicit.
 """
 
+import json
 import os
 import pathlib
 import re
 
 import pytest
-from hypothesis import HealthCheck, settings
+from hypothesis import (
+    HealthCheck, Phase, given, reproduce_failure, seed, settings, strategies)
 from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase,
     MultiplexedDatabase, ReadOnlyDatabase)
@@ -28,16 +29,17 @@ from hypothesis.database import (
 # pictures of diagrams.
 import discopy.photonic  # noqa: F401  # pylint: disable=unused-import
 import discopy.drawing.picture  # noqa: F401  # pylint: disable=unused-import
-from discopy.testable import Axiom, Rule, Testable
+from discopy.testable import Axiom, AxiomFailure, Rule, Testable
+from discopy.utils import Divergence
 
 from proptest.report import (
     DEFERRED, PASSED, SKIPPED, UNSETTLED, XFAILED, Cell, classify, dumps,
     loads, render)
+from proptest.search import coverage, plan
 
 LOCAL = DirectoryBasedExampleDatabase(".hypothesis/examples")
 """
-The database every run writes to: on CI it is downloaded from the
-previous run's artifact before the tests and uploaded after them.
+The local database. Seeded plans replay explicit examples instead.
 """
 
 COMMON = dict(
@@ -215,6 +217,11 @@ def pytest_configure(config):
         raw = os.environ.get("PROPTEST_CHANGED_MODULES")
     CHANGED.clear()
     CHANGED.update(parse_changed_modules(raw))
+    if path := config.getoption("--proptest-plan"):
+        if PROFILE != "full":
+            raise pytest.UsageError("A plan needs HYPOTHESIS_PROFILE=full")
+        if not config.option.collectonly:
+            config.pluginmanager.register(Search(pathlib.Path(path)), "search")
     if PROFILE == "shared":
         database = MultiplexedDatabase(LOCAL, ReadOnlyDatabase(artifact()))
         settings.register_profile(
@@ -238,7 +245,7 @@ the summary through the reports below rather than through this dictionary.
 
 
 @pytest.fixture
-def drawn(record_property):
+def drawn(request, record_property):
     """
     The distinct terms one cell draws, as a set the test adds to.
 
@@ -251,7 +258,9 @@ def drawn(record_property):
     terms = set()
     yield terms
     record_property(DISTINCT, len(terms))
-    record_property(BUDGET, settings().max_examples)
+    run = request.config.pluginmanager.get_plugin("search")
+    record_property(BUDGET, run.plan["examples"][request.node.nodeid]
+                    if run else settings().max_examples)
 
 
 DISTINCT, BUDGET = "proptest-distinct", "proptest-budget"
@@ -276,6 +285,8 @@ def cell_name(nodeid):
 def pytest_addoption(parser):
     """ Where to write this run's report, and which one to compare against. """
     group = parser.getgroup("proptest")
+    group.addoption("--proptest-plan", metavar="PATH",
+                    help="freeze on serial collection, otherwise run PATH")
     group.addoption(
         "--proptest-report", metavar="PATH", default=None,
         help="write this run's cell report to PATH, as JSON")
@@ -332,6 +343,8 @@ def pytest_terminal_summary(terminalreporter, config):
     and no cell there is nothing to say, which is a run of the suite's own
     unit tests alone.
     """
+    if hasattr(config, "workerinput"):
+        return
     cells = tuple(CELLS.values())
     baseline_path = config.getoption("--proptest-baseline")
     report_path = config.getoption("--proptest-report")
@@ -348,6 +361,13 @@ def pytest_terminal_summary(terminalreporter, config):
                 f"unreadable baseline {baseline_path}: {error}")
     omitted = (omitted_cells() if PROFILE == "fast" and cells
                and baseline else ())
+    if run := config.pluginmanager.get_plugin("search"):
+        if baseline is None:
+            baseline = tuple(Cell(cell_name(n), PASSED)
+                             for n in run.plan["seen"])
+        omitted = tuple(Cell(cell_name(n), status)
+                        for n, status in run.plan["inventory"].items()
+                        if status and n not in run.plan["seeds"])
     for line in render(cells, baseline, omitted=omitted):
         terminalreporter.write_line(line)
     if report_path is not None:
@@ -355,3 +375,166 @@ def pytest_terminal_summary(terminalreporter, config):
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(dumps(cells))
         terminalreporter.write_line(f"report written to {report_path}")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    path = config.getoption("--proptest-plan")
+    if not path:
+        return
+    inventory, changed = {}, set()
+    for item in items:
+        node = item.nodeid
+        inventory[node] = None
+        if CELL in item.keywords:
+            params = item.callspec.params
+            law = params.get("law") or params["rule"]
+            inventory[node] = static_cell(law).outcome
+            modules = category_modules(law.category)
+            modules |= {law.function.__module__}
+            if CHANGED & modules:
+                changed.add(node)
+    if len(inventory) != len(items):
+        raise pytest.UsageError("Duplicate property test ids")
+    if config.option.collectonly:
+        directory = pathlib.Path(path).parent
+        directory.mkdir(parents=True, exist_ok=True)
+        source = directory / "history.json"
+        history = json.loads(source.read_text()) if source.exists() else {}
+        # Before plans, main ran twenty examples from seed zero. The old
+        # database keyed inner functions, not their individual cells.
+        legacy = history.get("legacy", {})
+        regressions = {name for name, entry in legacy.items()
+                       if entry["outcome"] == XFAILED}
+        prior = {cell_name(n): n for n, status in inventory.items() if status}
+        if missing := regressions - prior.keys():
+            raise pytest.UsageError(f"Missing legacy failures: {missing}")
+        for name in regressions:
+            history["failures"].setdefault(prior[name], [])
+        frozen = plan(os.environ["SEARCH_ROOT"], inventory, changed, history,
+                      int(os.environ["SEARCH_SECONDS"]),
+                      int(os.environ["SEARCH_WORKERS"]))
+        frozen["legacy"] = sorted(prior[name] for name in regressions)
+        with open(path, "x") as file:
+            json.dump(frozen, file, sort_keys=True)
+        return
+    frozen = config.pluginmanager.get_plugin("search").plan
+    mandatory = {n for n, status in inventory.items()
+                 if status in (None, XFAILED)} | frozen["failures"].keys()
+    if frozen["inventory"] != inventory or mandatory - frozen["seeds"].keys():
+        raise pytest.UsageError("Collection differs from the saved plan")
+    items[:] = [item for item in items if item.nodeid in frozen["seeds"]]
+
+
+def blobs(error):
+    """Hypothesis attaches the final replay decorators to exception notes."""
+    pattern = r"@reproduce_failure\('([^']+)', b'([^']+)'\)"
+    for note in getattr(error, "__notes__", ()):
+        for version, blob in re.findall(pattern, note):
+            yield f"{version}:{blob}"
+    if isinstance(error, BaseExceptionGroup):
+        for child in error.exceptions:
+            yield from blobs(child)
+
+
+def replay(check, saved):
+    """Distinguish a fixed law from an example that no longer decodes."""
+    class Held(Exception):
+        pass
+
+    version, blob = saved.split(":", 1)
+
+    @reproduce_failure(version, blob.encode())
+    @given(data=strategies.data())
+    def example(data):
+        check(data)
+        raise Held
+
+    try:
+        example()
+    except Held:
+        pass
+
+
+@pytest.fixture
+def search(request, record_property):
+    run = request.config.pluginmanager.get_plugin("search")
+    node = request.node.nodeid
+
+    def execute(check, broken=False):
+        phases = (Phase.explicit, Phase.reuse, Phase.generate)\
+            if broken else tuple(Phase)
+        test = given(data=strategies.data())(check)
+        if not run:
+            return settings(phases=phases)(test)()
+        errors = []
+        for saved in run.plan["failures"].get(node, []):
+            try:
+                replay(check, saved)
+            except Exception as error:
+                errors.append(error)
+        if errors:
+            if len(errors) == 1 or all(
+                    isinstance(e, (AxiomFailure, Divergence)) for e in errors):
+                raise errors[0]
+            raise ExceptionGroup("Counterexamples", errors)
+        budget = run.plan["examples"][node]
+        test = settings(phases=phases, max_examples=budget)(test)
+        try:
+            if node in run.plan["legacy"]:
+                seed(0)(test)()
+            seed(run.plan["seeds"][node])(test)()
+        except Exception as error:
+            for saved in blobs(error):
+                record_property("counterexample", saved)
+            raise
+    return execute
+
+
+class Search:
+    """The controller settles a planned item only after its teardown."""
+
+    def __init__(self, path):
+        self.path = path
+        self.plan = json.loads(path.read_text())
+        self.calls, self.costs, self.outcomes = {}, {}, {}
+        self.failures = {n: set(v) for n, v in self.plan["failures"].items()}
+
+    def pytest_runtest_logreport(self, report):
+        node = report.nodeid
+        if report.when == "call":
+            self.calls[node] = classify(
+                report.outcome, hasattr(report, "wasxfail"))
+            scale = 20 / self.plan["examples"][node]
+            self.costs[node] = round(report.duration * scale, 4)
+            for key, saved in report.user_properties:
+                if key == "counterexample":
+                    self.failures.setdefault(node, set()).add(saved)
+        if report.when == "teardown" and report.passed and node in self.calls:
+            self.outcomes[node] = self.calls[node]
+
+    def pytest_sessionfinish(self, session):
+        if hasattr(session.config, "workerinput"):
+            return
+        missing = self.plan["seeds"].keys() - self.outcomes.keys()
+        for node in missing:
+            self.outcomes[node] = UNSETTLED
+            if self.plan["inventory"][node]:
+                name = cell_name(node)
+                CELLS[name] = Cell(name, UNSETTLED)
+        bad = [n for n, status in self.outcomes.items()
+               if status in (UNSETTLED, SKIPPED)]
+        if bad:
+            print(f"{len(bad)} unfinished or skipped: {sorted(bad)[:5]}")
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        summary = coverage(self.plan, self.outcomes)
+        print("Matrix coverage:", summary)
+        for key in ("removed", "stopped"):
+            for node in self.plan[key]:
+                print(f"{key}: {node}")
+        result = dict(
+            inventory=self.plan["inventory"], outcomes=self.outcomes,
+            costs=self.costs, coverage=summary,
+            failures={n: sorted(v) for n, v in self.failures.items()})
+        self.path.with_name("result.json").write_text(
+            json.dumps(result, sort_keys=True))

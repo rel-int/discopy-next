@@ -126,18 +126,19 @@ def proptest_job():
         return yaml.safe_load(file)["jobs"]["proptest"]
 
 
-def test_proptest_pull_request_replays_db_and_compares_baseline(proptest_job):
-    """Pull requests download both the example database and main's baseline
-    report, pass `--proptest-baseline`, and never overwrite either artifact."""
+def test_proptest_retry_uses_the_original_plan(proptest_job):
+    """A retry cannot refresh history or overwrite the first draw."""
     steps = {step.get("name"): step for step in proptest_job["steps"]}
-    assert "if" not in steps["Download the example database"]
-    assert "if" not in steps["Download the previous report"]
-    assert "--proptest-baseline=baseline/proptest-report.json" in (
+    for step in ("Read trusted main runs", "Freeze the plan before testing",
+                 "Archive the plan"):
+        assert steps[step]["if"] == "github.run_attempt == 1"
+    restore = steps["Restore this run's original plan"]
+    assert restore["if"] == "github.run_attempt != 1"
+    assert '"$GITHUB_RUN_ID" -n search-plan' in restore["run"]
+    assert steps["Archive the plan"]["with"]["name"] == "search-plan"
+    assert steps["Archive results even on failure"]["if"] == "always()"
+    assert "--proptest-plan=search/plan.json" in (
         steps["Run property tests"]["run"])
-    assert steps["Download the example database"]["with"]["branch"] == "main"
-    assert steps["Download the previous report"]["with"]["branch"] == "main"
-    for upload in ("Upload the report", "Upload the example database"):
-        assert "github.event_name != 'pull_request'" in steps[upload]["if"]
     checkout = proptest_job["steps"][0]
     assert checkout["with"]["fetch-depth"] == 0
 

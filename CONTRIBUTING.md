@@ -80,8 +80,8 @@ per core, as CI does, and `patch = ["subprocess"]` in `pyproject.toml` lets cove
 the workers, so `coverage combine` merges their data before the report; drop `-n auto` to
 debug a test serially. A test that takes four seconds or more is marked `slow`, and a pull
 request runs `-m "not slow"`. CI runs the slow tests, the notebooks and Python 3.12 and 3.13
-on `main`; a pull request is tested on 3.14 alone. The property matrix checks the laws of every
-category it enrols on every pull request, so a unit test does not repeat them.
+on `main`; a pull request is tested on 3.14 alone. The property matrix samples laws and
+categories. Put a regression that must run every time in a unit test or the corpus.
 
 Without the extras installed, run `uv run pytest --skip-extra` to skip what needs them.
 A test that needs an extra says so with `pytest.importorskip`. A doctest that needs one marks
@@ -191,27 +191,15 @@ search finds none, e.g. once the law is fixed, passes unexpectedly: pass
 `-rsxX` to list the skips, xfails and unexpected passes with their
 reasons, and `-x` to stop at the first genuine failure.
 
-`proptest/conftest.py` registers five Hypothesis profiles over the
-`.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `fast` for the fifty examples a cell a pull request runs with
-on the cells described below, `full` for the small budget `main` runs
-with, which CI runs under `--hypothesis-seed=0` so that it draws the same
-examples every
-time (the profile does not fix the seed itself: pass the flag locally too,
-and the database it replays still differs from CI's), and `explore` for
-a large one to search with locally: a thousand examples on every cell of
-the matrix is some 33 hours. A fifth, `shared`,
-is `dev` reading the example database that the CI of the repository named
-by `HYPOTHESIS_GITHUB_REPOSITORY` uploads as a workflow artifact, through a
-`GITHUB_TOKEN`, so a failure found on that CI replays on your machine before
-any search; it reaches GitHub only when selected. The variable defaults to
-`discopy/discopy`; this repo's CI sets it to `rel-int/discopy-next`, and a
-local run sets it the same way to replay what this repo's CI found:
+`HYPOTHESIS_PROFILE` selects `dev` (100 examples), `full` (20), `explore`
+(1,000) or `fast` (50, one cell per declaration plus the modules in
+`--proptest-changed`). Local runs use `.hypothesis/examples`. The `shared`
+profile also reads a legacy `hypothesis-example-db` artifact with `GITHUB_TOKEN`
+from `HYPOTHESIS_GITHUB_REPOSITORY` (default `discopy/discopy`). For this
+repository's CI use the saved plan below.
 
 ```shell
 HYPOTHESIS_PROFILE=explore uv run pytest proptest/ -n auto -p no:benchmark
-HYPOTHESIS_PROFILE=shared HYPOTHESIS_GITHUB_REPOSITORY=rel-int/discopy-next \
-    uv run pytest proptest/
 ```
 
 `Axiom.falsify` searches for a shrunk counterexample to a law on demand,
@@ -260,22 +248,40 @@ A test of the matrix carries `pytest.mark.cell`, which is what the report
 keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
-The `proptest` GitHub workflow runs this suite on every pull request under
-`fast`: one cell per declaration of a law, plus every cell of any category in
-a module the pull request diff touches, each at fifty examples. It
-replays `main`'s example database and compares both executed and deferred
-cells against `main`'s baseline.
-On `main` and on manual dispatch it runs the whole matrix at `full`'s twenty
-examples under `--hypothesis-seed=0`; every run has one worker per vCPU. So a
-law a pull request breaks only at an untouched level that inherits it fails
-on `main` after the merge. The workflow carries the report between runs of
-the whole matrix as an artifact, and on narrower terms than the example
-database: a baseline is a claim about what `main` checks rather than a pile
-of examples any completed run of `main` may add to, so it is taken from a
-**successful** run **of `main`** only. A pull request never uploads one. A
-dispatch on a feature branch that legitimately skips a cell cannot become the
-baseline that cell is missing from. A run that died mid-suite stays available
-to look at, but nothing is compared against it.
+### Replay a CI search
+
+The `proptest` check targets five minutes per pull request, ten per `main`
+push or dispatch and an hour nightly. It reserves time for collection and
+shrinking, then pays for the corpus, strategy checks, all other non-matrix
+tests, declared failures and saved counterexamples first, even over budget.
+It spends the remaining worker-seconds in five turns: law first, category
+first, new and changed cells, least recently checked, uniform. Each cell
+gets its own seed from the PR number, commit SHA or UTC date and its pytest
+id. The plan fixes the draw before workers start. A timeout fails the job.
+
+Only successful pushes and schedules on `main` supply timings and coverage.
+`result.json` reports live cells checked this time and in the union with
+the previous twelve main runs (failed runs contribute no coverage). The plan
+lists removed cells and newly skipped or broken declarations. A deferred
+cell remains in the inventory without an outcome. Even a green PR can miss
+a bug that the next search finds.
+
+Failed runs also contribute Hypothesis replay blobs. A PR reads its own
+previous failure as well, but never writes shared history. A new failure
+blocks the check. Keep a lasting regression in the corpus: replay blobs
+depend on the Hypothesis version and strategy, and artifacts expire.
+An undecodable example or missing replay target fails visibly.
+
+On the same checkout with CI's Python and locked dependencies, download
+the `search-plan` artifact. A GitHub retry does this automatically. The
+`search-result-<attempt>` artifact includes the shrunk examples by node id
+under `failures` in `result.json`. To repeat the search without any history:
+
+```shell
+gh run download "$RUN_ID" -n search-plan -D search
+PYTHONHASHSEED=0 OPENBLAS_NUM_THREADS=1 HYPOTHESIS_PROFILE=full \
+    uv run pytest proptest/ -n logical -p no:benchmark --proptest-plan=search/plan.json
+```
 
 ### The corpus
 
