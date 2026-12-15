@@ -23,9 +23,10 @@ def modules : List Lean.Name :=
   (`Premonoidal :: DisCoLean.lattice.map Prod.fst).mergeSort (·.toString ≤ ·.toString)
 
 /-- The modules admitted as a whole, each a `Doctrine.Module`: those with a
-bubble that `Monoidal.Free` has not, `Curry`, `Feedback` or `Bang`. -/
+bubble that no level has yet, `Curry` over swaps or copies, `Feedback` or
+`Bang`. -/
 def wholesale : List Lean.Name :=
-  [`Closed.Monoidal, `Closed.Symmetric, `Closed.CopyDiscard] ++
+  [`Closed.Symmetric, `Closed.CopyDiscard] ++
   [`Feedback.Closed, `Traced.Closed].flatMap
     (fun p => [`Monoidal, `Balanced, `Symmetric, `CopyDiscard].map (p ++ ·)) ++
   [`Feedback, `Traced].flatMap
@@ -42,7 +43,9 @@ def stages : List Lean.Name :=
 def admitted : List Lean.Name :=
   [`Cat.formal, `Cat.terms,
     `Premonoidal.formal, `Premonoidal.normalising, `Premonoidal.rewriting, `Premonoidal.terms,
-    `Monoidal.formal, `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms] ++
+    `Monoidal.formal, `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms,
+    `Closed.Monoidal.formal, `Closed.Monoidal.normalising, `Closed.Monoidal.rewriting,
+    `Closed.Monoidal.terms] ++
   ([`Spacial, `Braided, `Balanced, `Rigid, `Pivotal, `Ribbon].flatMap fun m =>
     [m ++ `normalising, m ++ `rewriting, m ++ `terms]) ++
   ([`Symmetric, `Compact, `CopyDiscard, `Markov, `Comarkov, `Biproduct, `Frobenius].flatMap
