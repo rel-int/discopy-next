@@ -1625,6 +1625,7 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
         waypoints : The number of waypoints on each wire of the box.
 
     Raises:
+        ValueError : When ``states`` is not positive.
         NotImplementedError : When the box slides through more than one
             wire, or the wire crosses the side of the box it meets by
             anything but one braid each way, all over or all under.
@@ -1641,6 +1642,8 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     .. image:: /_static/drawing/optimiser-pull.svg
         :align: center
     """
+    if states <= 0:
+        raise ValueError("The number of states must be positive.")
     crossings = step.dom.boxes[1:] if step.down else step.dom.boxes[:-1]
     side = step.box.cod if step.down else step.box.dom
     if len(step.wire) != 1 or not side or len(crossings) != len(side)\

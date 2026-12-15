@@ -137,6 +137,37 @@ def test_feedback_layers_read_braid_words_as_plumbing():
             == layer(module.BraidWord(X @ Y @ X, [1]))
 
 
+def test_crossing_without_optimiser(monkeypatch):
+    import sys
+    from discopy import ribbon
+    monkeypatch.setitem(sys.modules, "osqp", None)
+    X, Y, U = map(ribbon.Ty, "XYU")
+    step = Crossing(ribbon.Box("f", X, Y), U)
+    assert step.frame(.5) == step.dom.to_drawing().slide(
+        step.cod.to_drawing(), .5)
+
+
+def test_simulation_boundaries():
+    from discopy import ribbon
+    from discopy.drawing.optimiser import simulate
+    X, Y, U = map(ribbon.Ty, "XYU")
+    box = ribbon.Box("f", X, Y)
+    for states in (0, -1):
+        with raises(ValueError, match="positive"):
+            simulate(Crossing(box, U), states=states)
+    with raises(NotImplementedError):
+        simulate(Crossing(box, U @ U))
+
+
+def test_braid_rewrite_round_trip():
+    from discopy import braided, monoidal
+    unbraid = Unbraid(X, Y, inverse=True)
+    for step in (Crossing(f, Z, down=False), unbraid):
+        assert eval(repr(step)) == step
+        assert eval(repr(step.dagger())) == step.dagger()
+    assert unbraid.dagger().frame(.25) == unbraid.frame(.75)
+
+
 @mark.parametrize("dom, cod", [
     (1, 1), param(2, 3, marks=mark.slow)])
 @mark.parametrize("left, down", [

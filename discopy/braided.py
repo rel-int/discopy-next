@@ -74,6 +74,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
+from importlib.util import find_spec
 from typing import ClassVar
 
 from discopy import config, monoidal, messages, rewrite
@@ -874,7 +875,8 @@ class Crossing[category](rewrite.Step):
             self, t: float) -> Drawing:
         """
         A pivotal box with inputs and outputs crosses a single wire by
-        :attr:`simulation` with its category's braid. Otherwise the
+        :attr:`simulation` with its category's braid when the optimiser
+        is installed. Otherwise the
         crossings shrink into the box and grow out of its other side,
         see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
@@ -911,7 +913,8 @@ class Crossing[category](rewrite.Step):
         is_braid = getattr(self.box, "draw_as_braid", False)
         if not is_braid and self.braid is None and len(self.wire) == 1 \
                 and self.box.dom and self.box.cod \
-                and issubclass(self.box.ar, PivotalCategory):
+                and issubclass(self.box.ar, PivotalCategory) \
+                and find_spec("osqp") is not None:
             return self.simulation(t)
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
         if not is_braid:

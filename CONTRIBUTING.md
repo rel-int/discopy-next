@@ -588,9 +588,8 @@ that of a drawing:
 ```
 
 The example raises an error with the diff when the baked code differs from
-the `.py`: a change to how DisCoPy lays out, simulates or draws a rewrite
-changes it, unless it moves no point by a hundredth of a unit at any of the
-15 frames a second. It renders the gif from that code, at 15 frames a second and
+the `.py`. It compares point coordinates rounded to hundredths of a unit
+at each frame. It renders the gif from that code, at 15 frames a second and
 480p, only when the gif is missing or when it writes the `.py`: when the
 `.py` is missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is
 `True`. So to regenerate a gif, delete its `.py`, or set the flag, run the
