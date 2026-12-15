@@ -358,9 +358,9 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     :class:`MonoidalCategory`, the composite of two objects being their
     tensor, and the rewrites of one hom of a precategory.
 
-    >>> from discopy.monoidal import Box, Pulling, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> f = Pulling(s0, s1, left=True)
+    >>> f = Interchanging(s0, s1, left=True)
     >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
     >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
     """
@@ -746,7 +746,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return other.tensor(self)
 
     @axiom
-    def pulling[
+    def interchanging[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
@@ -809,7 +809,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         The tensor of two morphisms is the first whiskered by the domain of
         the second, then the second whiskered by the codomain of the first:
         with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`pulling` hold of :mod:`~discopy.monoidal`.
+        unlike :meth:`interchanging` hold of :mod:`~discopy.monoidal`.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 

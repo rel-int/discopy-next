@@ -11,12 +11,14 @@ its proof as a free function (`lemma`) next to helpers that composed lists of st
 order of their region (`compose`). The black region reverses the order. toumix ruled on the names and the
 structure in thread
 [T-01a259c7](https://ampcode.com/threads/T-01a259c7-75bb-76e5-ba42-d9b5ea876a46) on 2026-12-10,
-and named the laws after their steps on 2026-12-11, `Interchanging` becoming `Pulling`.
+and named the laws after their steps on 2026-12-11. On 2026-12-15 he
+[chose `Interchanging`](https://github.com/rel-int/discopy-next/pull/1015#issuecomment-7747515215)
+for the interchange of two boxes.
 
 ## Decision
 
 A step is a gerund and its law is named after it: the axiom method is the step's gerund in
-lower case, so the law `pulling` returns a `Pulling` step, `crossing` a `Crossing`, `copying` a
+lower case, so the law `interchanging` returns an `Interchanging` step, `crossing` a `Crossing`, `copying` a
 `Copying` and `double_cutting` a `DoubleCutting`. A step read backwards keeps its caption unless
 its reverse has a name of its own, as `Iterating` read backwards is captioned `Deiterating`. A rule that builds a generator takes no gerund, e.g.
 `atomic_braid` and `atomic_twist`, which leaves `braiding` and `twisting` to the laws: `twisting` is the naturality of the twist,

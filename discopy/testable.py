@@ -1190,9 +1190,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         >>> from discopy.monoidal import Box, Diagram, Ty
         >>> X = Ty("X")
         >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
-        >>> step = Diagram.pulling.instance(I, g, f, I)
+        >>> step = Diagram.interchanging.instance(I, g, f, I)
         >>> print(step.name, "|", step.dom, "|", step.cod)
-        pulling | X @ g >> f @ X | f @ X >> X @ g
+        interchanging | X @ g >> f @ X | f @ X >> X @ g
         """
         if self.category is None:
             raise TypeError(f"{self.name} is not bound to a class.")

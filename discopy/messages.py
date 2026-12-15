@@ -96,7 +96,7 @@ INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
-    "From symmetric categories on, pulling and the naturality of "
+    "From symmetric categories on, interchanging and the naturality of "
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."

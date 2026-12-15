@@ -283,14 +283,26 @@ def cell_name(nodeid):
 
 
 def replay_name(name):
-    """Translate pre-#1015 reports. The old Peirce sheet was white."""
+    """Translate reports from before and during #1015 by law and sheet."""
     category, _, law = name.rpartition(".")
     if category.startswith("peirce.") and category.endswith(".Diagram"):
-        category = category.removesuffix(".Diagram") + ".Assertion"
+        sheet = "Denial" if law == "insertion" else "Assertion"
+        category = category.removesuffix("Diagram") + sheet
     renamed = {
-        "bifunctoriality": "pulling", "braid_naturality": "crossing",
+        "bifunctoriality": "interchanging", "pulling": "interchanging",
+        "braid_naturality": "crossing", "swap_inverse": "swapping",
         "braid_then_inverse": "braiding", "inverse_then_braid": "braiding",
         "twist_naturality": "twisting", "pivotality": "pivoting",
+        "balanced_twist": "balancing", "snake_equations": "snaking",
+        "reidemeister_1_cap": "curling_cap", "reidemeister_1_cup": "curling_cup",
+        "copy_naturality": "copying", "discard_naturality": "discarding",
+        "spider_fusion": "fusing", "spider_specialness": "eye_popping",
+        "spider_commutativity": "leg_crossing",
+        "double_cut": "double_cutting", "double_negation": "double_cutting",
+        "erasure": "erasing", "insertion": "inserting", "iteration": "iterating",
+        "extension": "extending", "idempotence": "contraction",
+        "braiding": "atomic_braid", "inverse_braiding": "atomic_inverse_braid",
+        "twisting": "atomic_twist", "inverse_twisting": "atomic_inverse_twist",
         "sliding": "looping", "trace_dinaturality_left": "looping_left",
         "trace_dinaturality_right": "looping_right",
         "trace_naturality_left": "tightening_left",

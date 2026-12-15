@@ -400,7 +400,7 @@ class NamedGeneric:
 
     >>> from discopy import monoidal
     >>> assert issubclass(
-    ...     monoidal.Pulling[monoidal.Diagram], monoidal.Rewrite)
+    ...     monoidal.Interchanging[monoidal.Diagram], monoidal.Rewrite)
     """
     if TYPE_CHECKING:
         #: The names of the type parameters in DisCoPy, declared so that

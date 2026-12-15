@@ -29,6 +29,16 @@ def test_replay_after_law_renames():
         braid: ["left", "new", "right"], white: []}
 
 
+def test_replay_interchanging():
+    step = "test[monoidal.Diagram.interchanging]"
+    swap = "test[symmetric.Diagram.swapping]"
+    old = {"test[monoidal.Diagram.bifunctoriality]": ["first"],
+           "test[monoidal.Diagram.pulling]": ["second"],
+           "test[symmetric.Diagram.swap_inverse]": []}
+    assert replay_targets({step, swap}, old) == {
+        step: ["first", "second"], swap: []}
+
+
 def test_broad_change_has_a_budget_and_stable_streams():
     first = plan("pr:1", MATRIX, set(MATRIX), {}, 300, 1)
     reverse = dict(reversed(MATRIX.items()))

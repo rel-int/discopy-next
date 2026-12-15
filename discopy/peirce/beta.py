@@ -1001,7 +1001,7 @@ class Projecting(Inference):
         >>> d, e = Box("d", x, x), Box("e", x, x)
         >>> cell = Projecting(d, e).proof
         >>> print(*cell.cod.captions, sep=", ")
-        discard unit, Discarding, copy counitality, pulling, \
+        discard unit, Discarding, copy counitality, interchanging, \
 merge unitality
         >>> for step in (Projecting(d, e), Projecting(d, e).negative()):
         ...     assert (step.proof.cod.dom, step.proof.cod.cod)\\
@@ -1019,7 +1019,7 @@ merge unitality
         equations = [
             C.copy_counitality.instance(A)[0].whisker(
                 right=start @ A >> B @ e >> merge),
-            C.pulling.instance(C.id(), e, start, C.id(B)).dagger()
+            C.interchanging.instance(C.id(), e, start, C.id(B)).dagger()
             .whisker(right=merge),
             C.merge_unitality.instance(B)[0].whisker(left=e)]
         proof = reduce(operator.rshift, inequations + equations)\

@@ -816,7 +816,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
     "rewrite.{Inequation,Equation} monoidal.Equation":
     'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
-    "monoidal.Pulling":
+    "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
     "peirce.alpha.DoubleCutting":

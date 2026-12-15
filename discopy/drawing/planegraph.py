@@ -792,7 +792,7 @@ which to_drawing recomputes.
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`~discopy.monoidal.Pulling`: the two boxes move apart
+        :class:`~discopy.monoidal.Interchanging`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -805,7 +805,7 @@ which to_drawing recomputes.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
-                :class:`~discopy.monoidal.Pulling`.
+                :class:`~discopy.monoidal.Interchanging`.
 
         Raises:
             ValueError : When the drawings are not one move apart.

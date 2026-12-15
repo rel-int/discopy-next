@@ -663,7 +663,7 @@ memory m0 has no head: no step before it writes that memory.
         return self.singleton(now)
 
     looping = FeedbackCategory.looping.failing(messages.STREAM_SLIDING)
-    pulling = FeedbackCategory.pulling.modulo(up_to_memory)
+    interchanging = FeedbackCategory.interchanging.modulo(up_to_memory)
     scalar_sliding = SymmetricCategory.scalar_sliding.modulo(up_to_memory)
     crossing = SymmetricCategory.crossing.modulo(
         up_to_memory)
