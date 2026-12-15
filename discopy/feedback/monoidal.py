@@ -257,6 +257,12 @@ from discopy.utils import (
 
 
 def str_delayed(time_step: int | None):
+    """
+    The suffix of a delayed wire or box, abbreviated for small delays.
+
+    >>> str_delayed(2), str_delayed(4)
+    ('.d.d', '.delay(4)')
+    """
     if not time_step:
         return ""
     return time_step * ".d" if time_step <= 3 else f".delay({time_step})"
@@ -359,7 +365,12 @@ class Wire(monoidal.Wire):
 
 @category
 class Ty(monoidal.Ty):
-    """ A feedback type is a monoidal type with a `delay`. """
+    """
+    A feedback type is a monoidal type with a `delay`.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert (X @ Y).delay() == X.d @ Y.d
+    """
     Atom = Wire
 
     def delay(self, n_steps=1):
@@ -425,7 +436,13 @@ class Ty(monoidal.Ty):
 
 
 class Layer(monoidal.Layer):
-    """ A feedback layer is a monoidal layer with a `delay` method. """
+    """
+    A feedback layer is a monoidal layer with a `delay` method.
+
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert Layer(X, f).delay() == Layer(X.d, f.delay())
+    """
     def delay(self, n_steps=1):
         """ The delay of each box and type in the layer. """
         return type(self)(*(x.delay(n_steps) for x in self.boxes_or_types),
@@ -443,6 +460,11 @@ class Diagram(monoidal.Diagram, TracedCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> assert Diagram.id(X).delay() == Diagram.id(X.d)
     """
     ob = Ty
     Layer = Layer
