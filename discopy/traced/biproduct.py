@@ -160,8 +160,6 @@ Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
 
 Bubble = Diagram.Box.from_args
 
-export(__name__)
-
 
 def star(f, trace=_trace):
     """
@@ -196,3 +194,6 @@ def trace_from_star(f, star, n=1):
         return b >> star(d)
 
     return cartesian.trace_from_fix(f, solve, n)
+
+
+export(__name__)
