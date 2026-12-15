@@ -1739,8 +1739,8 @@ class Backend(ABC):
         swap of the wire with its delay, the wire crossing itself at a right
         angle then going round a circle and back, with no corner, in a unit
         square right of the wire.
-        It is the :class:`~discopy.feedback.Wait` of a type, which the big
-        loop of the feedback of the swap is equal to.
+        It is the :class:`~discopy.feedback.monoidal.Wait` of a type, equal
+        to the feedback of the swap.
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
         box, j = node.box, node.j

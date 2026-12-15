@@ -98,6 +98,7 @@ import inspect
 import numbers
 import textwrap
 import pickle
+import re
 import sys
 import types
 from abc import ABC, ABCMeta, abstractmethod
@@ -588,7 +589,7 @@ class Delay[Coarse, Object](Constructor):
     ``Coarse.id(M).delay().dom``, so that an object with no time step of
     its own, e.g. a natural number, is its own delay.
 
-    >>> from discopy.feedback import Ty, Diagram
+    >>> from discopy.feedback.monoidal import Ty, Diagram
     >>> assert Delay[Diagram, Ty("x")] == Ty("x").delay()
     """
     @staticmethod
@@ -1888,18 +1889,26 @@ class Factory[**P, T](Declaration[P, T]):
             *(getattr(level, parent) for parent in self.parents
               if parent == "Box"),
             *((level, ) if issubclass(self.function, self.category) else ()))))
-        references = " and ".join(
-            f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
         module = sys.modules.get(level.__module__)
         existing = vars(module).get(name) if module is not None else None
         qualname = f"{level.__qualname__}.{name}"\
             if existing is not None and existing is not extension else name
+        doc = extension.__doc__ if extension is not None else None
+        if not doc:
+            def reference(root):
+                origin = vars(root).get("__origin__", root)
+                path = f"{origin.__module__}.{origin.__qualname__}"
+                return f":class:`{factory_name(root)} <{path}>`"
+
+            description = inspect.cleandoc(self.function.__doc__ or name)
+            paragraph = description.split("\n\n", 1)[0].replace("\n", " ")
+            summary = re.split(r"\. +(?=[A-Z])", paragraph, maxsplit=1)[0]
+            summary = summary.rstrip(".")
+            references = ", ".join(map(reference, roots))
+            doc = f"{summary} (from {references})." if roots else summary + "."
         namespace = rebound | {
             "__module__": level.__module__, "__qualname__": qualname,
-            "__doc__": extension.__doc__ if extension is not None
-            and extension.__doc__ else
-            f"A {references} in a "
-            f":class:`~{level.__module__}.{level.__name__}`."}
+            "__doc__": doc}
         built = types.new_class(
             name, bases, exec_body=lambda body: body.update(namespace))
         if is_level(self.function):

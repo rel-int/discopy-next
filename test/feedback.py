@@ -1,6 +1,6 @@
 from pytest import raises, warns
 
-from discopy.feedback import *
+from discopy.feedback.monoidal import *
 from discopy.utils import AxiomError
 
 
@@ -64,8 +64,9 @@ def test_Feedback_to_tree():
 def test_trace_repr():
     from discopy import feedback
     trace = Box("f", "x", "x").trace()
-    assert repr(trace) == "feedback.Trace(feedback.Box('f', "\
-        "feedback.Ty(feedback.Wire('x')), feedback.Ty(feedback.Wire('x'))))"
+    X = "feedback.monoidal.Ty(feedback.monoidal.Wire('x'))"
+    assert repr(trace) == \
+        f"feedback.monoidal.Trace(feedback.monoidal.Box('f', {X}, {X}))"
     assert eval(repr(trace)) == trace
     assert repr(Box("f", "x", "x").trace(left=True)).endswith(", left=True)")
 
@@ -149,12 +150,13 @@ def test_trace_foliation():
 
 def test_traced_is_feedback_with_identity_delay():
     from discopy import feedback, traced
-    X = traced.Ty("X")
-    f = traced.Box("f", X @ X, X @ X)
-    assert isinstance(f, feedback.Box) and isinstance(X, feedback.Ty)
+    X = traced.monoidal.Ty("X")
+    f = traced.monoidal.Box("f", X @ X, X @ X)
+    assert isinstance(f, feedback.monoidal.Box)
+    assert isinstance(X, feedback.monoidal.Ty)
     assert f.delay() == f and X.delay() == X
-    assert f.feedback() == f.trace() == traced.Trace(f)
-    assert isinstance(f.trace(), feedback.Trace)
+    assert f.feedback() == f.trace() == traced.monoidal.Trace(f)
+    assert isinstance(f.trace(), feedback.monoidal.Trace)
 
 
 def test_feedback_forms():
@@ -305,12 +307,22 @@ def test_delayed_dagger():
     assert eval(repr(wire), {"feedback": feedback}).to_tree() == wire.to_tree()
 
 
-def test_traced_wildcard_import():
-    from discopy import traced
-    namespace = {}
-    exec("from discopy.traced import *", namespace)
-    assert namespace["Box"] is traced.Box
-    assert namespace["Trace"] is traced.Trace
+def test_monoidal_imports():
+    from discopy import feedback, traced
+    for package in feedback, traced:
+        namespace = {}
+        exec(f"from {package.__name__}.monoidal import *", namespace)
+        for name in ("Wire", "Ty", "Nat", "Diagram", "Box", "Trace"):
+            assert not hasattr(package, name)
+            assert namespace[name] is getattr(package.monoidal, name)
+            assert namespace[name].__module__ == package.monoidal.__name__
+        assert ("TraceTerm" in namespace) == (package is traced)
+        assert not hasattr(package, "TraceTerm")
+    for name in ("monoidal", "spacial", "balanced", "symmetric",
+                 "copydiscard", "comarkov", "biproduct"):
+        assert not hasattr(getattr(feedback, name), "TraceTerm")
+        level = getattr(traced, name)
+        assert level.TraceTerm is level.TermBase.TraceTerm
 
 
 def test_delayed_pivotal_diagrams():
@@ -476,11 +488,12 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     from discopy.feedback import (
         balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.utils import dumps, loads
-    modules = (feedback, balanced, symmetric, copydiscard, comarkov, biproduct,
-               pivotal,
+    modules = (feedback.monoidal, balanced, symmetric, copydiscard,
+               comarkov, biproduct, pivotal,
                ribbon, compact, frobenius, closed.monoidal, closed.balanced,
                closed.symmetric, closed.copydiscard)
     namespace = {module.__name__.split(".")[-1]: module for module in modules}
+    namespace["feedback"] = feedback
     for module in modules:
         X, Y = module.Ty("X"), module.Ty("Y")
         f, g = module.Box("f", X, Y), module.Box("g", X, Y)
@@ -734,7 +747,9 @@ def test_closed_markov_is_closed_symmetric():
 
 
 def test_TraceTerm():
-    from discopy.feedback import copydiscard
+    from discopy.traced import copydiscard
+    from discopy.traced.monoidal import (
+        Ty, Box, Constant, Variable, TraceTerm, Functor)
     X, U, V = map(Ty, "XUV")
     f = Box("f", X @ U @ V, X @ U @ V)
     a = Variable("a", X)
@@ -822,7 +837,7 @@ def test_fix_and_gfix():
     x = M.Ty('x')
     f, g = M.Constant(M.Box('f', x, x)), M.Constant(M.Box('g', x.d, x))
     traced, guarded = x.fix(lambda a: f(a)), x.gfix(lambda a: g(a))
-    assert isinstance(traced, M.TraceTerm) and traced.cod == x
+    assert isinstance(traced, M.Term) and traced.cod == x
     assert isinstance(guarded, M.FeedbackTerm) and guarded.cod == x
     assert str(traced) == "x.fix(lambda a: f(a))"
     assert str(guarded) == "x.gfix(lambda a: g(a))"

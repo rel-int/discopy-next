@@ -119,16 +119,29 @@ autodoc_inherit_docstrings = False
     discopy.monoidal.Diagram
     discopy.feedback.closed.monoidal.Diagram
     discopy.traced.closed.monoidal.Diagram
+    discopy.feedback.biproduct.Ty
+    discopy.traced.copydiscard.Ty
+    discopy.traced.comarkov.Ty
+    discopy.traced.biproduct.Ty
 
 .. autosummary::
     :template: trace_term.rst
     :toctree: api
 
-    discopy.traced.TraceTerm
+    discopy.traced.monoidal.TraceTerm
 """)
     out = tmp_path / "html"
     subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
                    check=True)
+    index = (out / "index.html").read_text()
+    row = next(row for row in index.split("</tr>")
+               if "discopy.traced.biproduct.Ty.html" in row)
+    assert "sequence of composable wires" in row
+    bases = "feedback.biproduct", "traced.copydiscard", "traced.comarkov"
+    for base in bases:
+        assert f'href="api/discopy.{base}.Ty.html#discopy.{base}.Ty"' in row
+        assert f">{base}.Ty<" in row
+
     api = out / "api"
     page = (api / "discopy.traced.closed.monoidal.Diagram.html").read_text()
     for owner, member in [("cat.FreeCategory", "id"), ("cat.Arrow", "ar"),
@@ -138,5 +151,7 @@ autodoc_inherit_docstrings = False
         assert page.count(f'href="discopy.{owner}.html#{target}"') == 1
         assert f'id="{target}"' in (api / f"discopy.{owner}.html").read_text()
     assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
-    trace = (api / "discopy.traced.TraceTerm.html").read_text()
-    assert trace.count('title="discopy.feedback.TraceTerm.binder"') == 1
+    trace = (api / "discopy.traced.monoidal.TraceTerm.html").read_text()
+    binder = "discopy.traced.monoidal.TraceTerm.binder"
+    assert trace.count(f'href="#{binder}" title="{binder}"') == 1
+    assert f'id="{binder}"' in trace

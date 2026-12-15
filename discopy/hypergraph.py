@@ -369,7 +369,7 @@ class Hypergraph[category](
         from discopy.lambek import abstract
         return tuple(category.Diagram for category in (
             symmetric, copydiscard, compact, frobenius, closed.symmetric,
-            closed.copydiscard, feedback, abstract))
+            closed.copydiscard, feedback.monoidal, abstract))
 
     MAX_ARITY = 3
     """ The largest number of ports :meth:`strategy` samples for a box. """
@@ -1110,9 +1110,9 @@ class Hypergraph[category](
         category has no duals, e.g. for symmetric diagrams, then the result is
         just one big trace box wrapped up as a hypergraph, whatever ``n``,
         since the trace of ``n`` wires of a diagram is its ``n`` one-wire
-        traces nested, see :meth:`~discopy.feedback.Diagram.feedback`. Nesting
-        them on the diagram converts the hypergraph once instead of once per
-        wire.
+        traces nested, see :meth:`~discopy.feedback.monoidal.Diagram.feedback`.
+        Nesting them on the diagram converts the hypergraph once instead of
+        once per wire.
 
         Over a pivotal category, e.g. for frobenius diagrams, the trace box is
         equal to a cap, the diagram and a cup, see
@@ -1203,8 +1203,8 @@ class Hypergraph[category](
         >>> X = symmetric.Ty("X")
         >>> f = symmetric.Box("f", X @ X, X @ X).to_hypergraph()
         >>> assert f.trace().cod == f.trace(left=True).cod == X
-        >>> Y = feedback.Ty("Y")
-        >>> g = feedback.Box("g", Y @ Y, Y @ Y)
+        >>> Y = feedback.monoidal.Ty("Y")
+        >>> g = feedback.monoidal.Box("g", Y @ Y, Y @ Y)
         >>> assert g.to_hypergraph().trace().boxes == (g.trace(), )
         """
         if n == 0:

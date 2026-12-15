@@ -147,17 +147,7 @@ def short_toctree_titles(_app, doctree):
             for title, ref in toctree["entries"]]
 
 
-def skip_nested_trace_term(app, what, name, obj, skip, options):
-    """Document the shared binder on traced.TraceTerm, not inside TermBase."""
-    if name == "TraceTerm":
-        from discopy import feedback
-        if obj is feedback.TraceTerm:
-            return True
-    return None
-
-
 def setup(app):
-    app.connect("autodoc-skip-member", skip_nested_trace_term)
     # Before the toctree collector, at the default priority 500, copies them.
     app.connect("doctree-read", short_toctree_titles, priority=400)
     # Run the marimo notebooks (docs/notebooks/*.md and

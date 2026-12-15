@@ -1064,7 +1064,7 @@ class FeedbackCategory[
         """
         The feedback of a memory on the left.
 
-        >>> from discopy.feedback import Ty, Box, Diagram
+        >>> from discopy.feedback.monoidal import Ty, Box, Diagram
         >>> X, Y, M = map(Ty, "XYM")
         >>> f = Box("f", M.d @ X, M @ Y)
         >>> assert Diagram.feedback_left(f, X, Y, M) == f.feedback(left=True)
@@ -1087,7 +1087,7 @@ class FeedbackCategory[
 
         Example
         -------
-        >>> from discopy.feedback import Ty, Box
+        >>> from discopy.feedback.monoidal import Ty, Box
         >>> x, y, m = map(Ty, "xym")
         >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
@@ -1425,8 +1425,8 @@ class TracedCategory[
     :meth:`yanking`, :meth:`BalancedTracedCategory.yanking` and
     :cite:t:`JoyalEtAl96`. The free diagrams of the :mod:`~discopy.feedback`
     package, whose wires carry a time step, are traced on their undelayed
-    wires, the :class:`~discopy.feedback.Trace` bubble being the feedback over
-    an undelayed memory.
+    wires, the :class:`~discopy.feedback.monoidal.Trace` bubble being the
+    feedback over an undelayed memory.
     """
     @abstractmethod
     def trace(self, n: int = 1, left: bool = False) -> C1:
