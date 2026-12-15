@@ -15,18 +15,18 @@ from discopy.drawing import Drawing
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
 
-HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
+HEAD = [("progressive", None), ("traced", "traced"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
-    ["cat", "feedback.cat", "closed.monoidal", "rigid"],
-    ["monoidal", "feedback.monoidal", "feedback.closed.monoidal", "pivotal"],
-    ["spacial", "feedback.spacial", None, None],
+    ["cat", "traced.cat", "closed.monoidal", "rigid"],
+    ["monoidal", "traced.monoidal", "traced.closed.monoidal", "pivotal"],
+    ["spacial", "traced.spacial", None, None],
     ["braided", None, None, None],
-    ["balanced", "feedback.balanced", None, "ribbon"],
-    ["symmetric", "feedback.symmetric", "closed.symmetric", "compact"],
-    ["copydiscard", "feedback.copydiscard", "closed.copydiscard", "frobenius"],
+    ["balanced", "traced.balanced", None, "ribbon"],
+    ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
+    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
     ["markov", None, None, None],
-    ["biproduct", "feedback.biproduct", None, None],
+    ["biproduct", "traced.biproduct", None, None],
 ]
 
 
@@ -36,11 +36,11 @@ def picture(name):
     since composing with the identity diagram draws nothing, and the left of
     ``balanced`` turns two ribbons over as one band, which the right braids
     and twists one by one. The picture is a law of the category, which its
-    module need not decide: ``feedback.biproduct`` unfolds a loop of copy
+    module need not decide: ``traced.biproduct`` unfolds a loop of copy
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "feedback.cat": "feedback.monoidal"
+        "cat": "monoidal", "traced.cat": "traced.monoidal"
     }.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
@@ -73,29 +73,28 @@ def picture(name):
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,
                   copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
-    if name == "feedback.cat":
-        f = m.Box("f", x, y)
-        return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
-    if name == "feedback.monoidal":
-        f = m.Box("f", x @ x.delay(), x @ x)
-        return eq(
-            (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
-    if name == "feedback.spacial":
+    if name == "traced.cat":
+        return eq(m.Wait(x), m.Id(x))
+    if name == "traced.monoidal":
+        f = m.Box("f", x @ x, x @ x)
+        return eq((f >> x @ g).trace(), (x @ g >> f).trace())
+    if name == "traced.spacial":
         return eq(f.trace(left=True), f.trace())
-    if name == "feedback.balanced":
+    if name == "traced.balanced":
         return eq(*(d.to_braided() for d in (
             m.Braid(x, x).trace(), m.Twist(x))))
-    if name == "feedback.symmetric":
-        return eq(m.Swap(x, x.delay()).feedback(), m.Wait(x))
-    if name == "feedback.copydiscard":
+    if name == "traced.symmetric":
+        return eq(m.Swap(x, x).trace(), m.Id(x))
+    if name == "traced.copydiscard":
         fix = (f >> m.Copy(x)).trace()
         return eq(fix, fix >> f)
-    if name == "feedback.biproduct":
+    if name == "traced.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
-    if name == "feedback.closed.monoidal":
+    if name == "traced.closed.monoidal":
         ev = m.Eval(x << y)
-        return eq(ev >> m.Wait(x), m.Wait(ev.dom) >> ev.delay())
+        f = m.Box("f", x @ x, x @ x)
+        return eq((ev @ x >> f).trace(), ev >> f.trace())
     if name.startswith("closed."):
         z = m.Ty("z")
         f = m.Box("f", x @ y, z)
