@@ -87,6 +87,25 @@ def test_line_of_identity_into_a_bubble():
     assert M(de_dicto).array.astype(int).tolist() == [1, 1]
 
 
+def test_simplify_carries_a_branch_into_every_bubble():
+    # Two lines of identity that branch into the cut of a belief cross the
+    # cut and the belief once each, then branch inside.
+    y, j = Ty("y"), Box("j", Ty(), A)
+    Q = Box("Q", x @ y @ y @ x, Ty())
+    diagram = j @ Spider(0, 1, x) @ Spider(0, 1, y)\
+        >> A @ Spider(1, 2, x) @ Spider(1, 2, y)\
+        >> A @ Diagram.permutation([0, 2, 3, 1], x @ x @ y @ y)\
+        >> ~Believe(Q)
+    simplified = diagram.simplify()
+    cut, = (box for box in simplified.boxes if box.args)
+    assert cut.dom == A @ x @ y and len(cut.arg.boxes[0].dom) == 3
+    q = np.zeros((2, 2, 2, 2, 2), dtype=bool)
+    q[0, 0, 1, 1, 0] = True
+    M = Model(ob={"W": 2, "A": 1, "x": 2, "y": 2}, ar={
+        "j": [[1], [1]], "Q": q, "Believe": [[[1, 0]], [[0, 1]]]})
+    assert M(diagram).array.tolist() == M(simplified).array.tolist()
+
+
 def test_modality():
     assert Believe(R) != Desire(R) and Possible(R) != Necessary(R) and Possible(R).name == "Possible"
     assert Believe(R).dom == A @ x and Necessary(R).dom == x
@@ -155,7 +174,7 @@ def test_desire_belief_possibility_frame():
 def test_strategy_draws_frames(M):
     B, D = np.array(M.ar["Believe"]), np.array(M.ar["Desire"])
     assert all(is_kd45(B[:, k]) for k in range(M.ob["A"]))
-    assert D.any(axis=2).all()
+    assert D.any(axis=2).all() and np.array(M.ar["Should"]).any(axis=2).all()
     assert M.believes_possible()
 
 
@@ -195,3 +214,42 @@ def test_tell_twice_cancels_out():
         t = rng.random((worlds, agents)) < .5
         M = Model(ob={"W": worlds, "A": agents, "x": 2}, ar={"a": r, "T": t})
         assert M(twice >> Tell(Tell(a))) == M(content)
+
+
+def test_trust_off_its_frame():
+    """
+    A trusted telling or request of ``a``, which holds only at the first
+    world, while the obligations of its hearer see both, is no obligation
+    of ``a``, until :func:`frame` adds the obligations to it; an untrusted
+    one never is, so its law holds anyway.
+    """
+    for trust in (1, 0):
+        ar = {"a": [[[1]], [[0]]], "Trusted": np.full((2, 2, 2), trust),
+              **dict.fromkeys(("Believe", "Desire", "Should"), np.ones((2, 2, 2))),
+              "Necessary": np.ones((2, 2)),
+              **dict.fromkeys(("Tell", "Request"), np.tile(
+                  np.array([1, 0], bool), (2, 2, 2, 1)))}
+        ob = {"W": 2, "A": 2, "x": 1}
+        assert bool(EventModel.trusted_telling(EventModel(ob, ar)))\
+            == bool(Model.trusted_request(Model(ob, ar))) == (not trust)
+        assert EventModel.trusted_telling(EventModel(ob, frame(ar)))
+        assert Model.trusted_request(Model(ob, frame(ar)))
+
+
+def test_ask_is_its_two_answers():
+    """
+    The two answers to ``Ask(p)`` go from the asker and the askee, as the
+    question does, and the guards' reading of :class:`Tell` takes exactly
+    one of them, while two events can both be told.
+    """
+    p = Box("p", Ty(), Ty())
+    yes, no = Ask(p).alternatives()
+    assert yes.dom == no.dom == Ask(p).dom == A @ A
+    for t, v in product((0, 1), repeat=2):
+        M = Model(ob={"W": 1, "A": 2}, ar={"p": [v], "T": [[t, 1 - t]]})
+        assert (M(yes).array ^ M(no).array).all()
+    M = EventModel(ob={"W": 1, "A": 2}, ar={
+        "p": [1], "Tell": np.zeros((1, 2, 2, 1), bool)})
+    assert M(yes).array.all() and M(no).array.all()
+    with raises(AxiomError):
+        Ask(p).to_beta()

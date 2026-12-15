@@ -32,8 +32,8 @@ from discopy.markov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import AxiomError, export
 
 
-def _normal_form(graph, dual=False):
-    """ Visit producers in boundary order, sharing equal applications. """
+def _normal_form(graph, dual=False, share=True):
+    """ Visit producers in boundary order, optionally sharing applications. """
     source, target = (graph.cod_wires, graph.dom_wires) if dual else (
         graph.dom_wires, graph.cod_wires)
     producers = {}
@@ -56,11 +56,11 @@ def _normal_form(graph, dual=False):
             stack.extend(reversed(missing))
             continue
         args = tuple(representative[i] for i in inputs)
-        if (box, args) not in shared:
-            shared[box, args] = outputs
+        if not share or (box, args) not in shared:
             boxes.append(box)
             wires.append((outputs, args) if dual else (args, outputs))
-        representative.update(zip(outputs, shared[box, args]))
+        images = shared.setdefault((box, args), outputs) if share else outputs
+        representative.update(zip(outputs, images))
     result = tuple(representative[i] for i in target)
     if dual:
         boxes.reverse()
