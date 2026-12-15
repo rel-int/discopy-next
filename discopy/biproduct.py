@@ -43,7 +43,7 @@ The plumbing of a biproduct diagram is a :class:`Matrix` of natural numbers:
 entry ``(i, j)`` counts the paths from input ``i`` to output ``j``. It is
 copies, then a permutation, then merges, so that a
 :class:`~discopy.copydiscard.Cofunction` is a matrix with one ``1`` in each
-column and a :class:`~discopy.comarkov.Function` one with one ``1`` in each
+column and a :class:`~discopy.mergenoise.Function` one with one ``1`` in each
 row. Composing plumbing multiplies its matrices, which
 :meth:`~discopy.monoidal.Diagram.foliation` does: a merge then a copy is the
 matrix of ones, the bialgebra law.
@@ -90,7 +90,7 @@ from operator import index
 from typing import ClassVar
 
 from discopy import (
-    comarkov, copydiscard, matrix, messages, monoidal, symmetric)
+    copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
 from discopy.cat import category, kappa_calculus
@@ -104,7 +104,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Layer(copydiscard.Layer, comarkov.Layer):
+class Layer(copydiscard.Layer, mergenoise.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
     a type when it is the identity and a :class:`Matrix` otherwise.
@@ -254,7 +254,7 @@ class Paths(Counter):
 
 
 @category
-class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
+class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     """
     A biproduct diagram is a Markov and a comarkov diagram, whose plumbing is
     a :class:`Matrix` of natural numbers.
@@ -988,7 +988,7 @@ class Noise(Merge):
 
 
 @Diagram.extend
-class Functor(copydiscard.Functor, comarkov.Functor):
+class Functor(copydiscard.Functor, mergenoise.Functor):
     """
     A biproduct functor is a Markov and a comarkov functor, which sends a
     :class:`Matrix` to the matrix of the images of its wires.

@@ -1,4 +1,4 @@
-from discopy import comarkov
+from discopy import comarkov, mergenoise
 from discopy.cocartesian import Box, Diagram, Equation, Merge, Noise, Swap, Ty
 
 X, Y = map(Ty, "XY")
@@ -11,7 +11,8 @@ def test_share_composite():
     assert separate.normal_form() == shared.normal_form() == shared
     assert Equation(separate, shared)
     noisy = Diagram.noise(X @ X) >> separate
-    assert not comarkov.Equation(noisy, Noise(Y))
+    assert not mergenoise.Equation(noisy, Noise(Y))
+    assert comarkov.Equation(noisy, Noise(Y))
     assert noisy.normal_form() == Noise(Y)
 
 

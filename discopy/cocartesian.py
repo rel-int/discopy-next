@@ -1,6 +1,6 @@
 """
 The free cocartesian category extends :mod:`~discopy.comarkov` by making
-both merging and noise natural. It is dual to :mod:`~discopy.cartesian`.
+merging natural too. It is dual to :mod:`~discopy.cartesian`.
 
 >>> from discopy.cocartesian import Ty, Box, Merge, Noise, Equation
 >>> X, Y = map(Ty, "XY")
@@ -87,6 +87,8 @@ class Equation(comarkov.Equation):
     """
     up_to = staticmethod(lambda d: _normal_form(d.to_hypergraph(), dual=True))
 
+
+Diagram.Function.register(Diagram.Permutation)
 
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]

@@ -19,6 +19,7 @@ from discopy import (
     compact,
     copydiscard,
     markov,
+    mergenoise,
     comarkov,
     cartesian,
     cocartesian,
