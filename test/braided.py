@@ -77,7 +77,7 @@ def test_slide_needs_a_wire():
     f = Box("f", Ty("X"), Ty("X"))
     for left in (True, False):
         with raises(AxiomError):
-            Slide.at(f, 0, left=left)
+            Crossing.at(f, 0, left=left)
 
 
 def test_BraidWord_against_the_Artin_action():
@@ -145,7 +145,7 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     importorskip("osqp")
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty(*"ABCDE"[:dom]), ribbon.Ty(*"FGH"[:cod]))
-    step = Pull(box, ribbon.Ty("U"), left=left, down=down)
+    step = Crossing(box, ribbon.Ty("U"), left=left, down=down)
     simulation = step.simulation
     assert all(simulation.planar.is_valid(simulation.state(t))
                for t in np.linspace(0, 1, 41))
@@ -167,11 +167,11 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
 
 
 def test_pull_movie_is_its_control_data():
-    """ The frames of Pull come from a simulation: every one of them is in
+    """ The frames of Crossing come from a simulation: every one of them is in
     its movie, checked against test/fixtures/manim. """
     importorskip("manim")
     importorskip("osqp")
     from fixtures.manim import assert_movie
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))
-    assert_movie(Pull(box, ribbon.Ty("U")), "pull", run_time=1)
+    assert_movie(Crossing(box, ribbon.Ty("U")), "pull", run_time=1)

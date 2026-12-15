@@ -23,7 +23,7 @@ the axioms of `discopy.abc` that `monoidal.Diagram` breaks strictly: `Interchang
 `bifunctoriality` with identities, `Slide` for `braid_naturality` with an identity. Each level
 has its own rewrites, e.g. `monoidal.Rewrite = Rewrite[monoidal.Diagram]`, its
 `Diagram.rewrite_factory`, and the steps of its axioms live in its module: `monoidal.Interchange`,
-`braided.Slide`. What tells two
+`braided.Crossing`. What tells two
 steps with the same boundary apart, e.g. the side an interchanger winds, is an argument of the
 step. A user's own 2-cells are subclasses of `Step`.
 

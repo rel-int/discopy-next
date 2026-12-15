@@ -820,9 +820,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
     "peirce.alpha.Insert":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
-    "braided.Slide":
-    'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
-    "braided.Pull":
+    "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
