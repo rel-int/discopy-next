@@ -16,3 +16,4 @@ import DisCoLean.Pivotal
 import DisCoLean.Ribbon
 import DisCoLean.Compact
 import DisCoLean.Statements
+import DisCoLean.ZW
