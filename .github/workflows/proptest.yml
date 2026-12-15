@@ -55,7 +55,10 @@ jobs:
       run: |
         mkdir search
         mv history.json search/
-        if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then export SEARCH_ROOT="night:$(date -u +%F)"; fi
+        if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+          SEARCH_ROOT="night:$(date -u +%F)"
+          export SEARCH_ROOT
+        fi
         SEARCH_WORKERS=$(nproc) uv run pytest proptest/ -p no:benchmark --collect-only -qq --proptest-plan=search/plan.json
     - name: Archive the plan
       if: github.run_attempt == 1
