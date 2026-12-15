@@ -31,6 +31,7 @@ sharing.
     para
     lens
     grothendieck
+    conway
     interaction
     semicompact
     egraph

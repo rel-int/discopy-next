@@ -30,14 +30,13 @@ from collections.abc import Callable
 from itertools import accumulate, product
 from typing import Self, get_origin
 
-from discopy import messages
+from discopy import conway, messages
 from discopy.abc import (
     CartesianCategory, ClosedMarkovCategory, ClosedMonoidalCategory,
     ClosedSymmetricCategory, ResiduatedMonoid, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
-    AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    category, fixed_point)
+    AxiomError, assert_isinstance, category, fixed_point, tuplify, untuplify)
 from discopy.python import finset, function
 
 
@@ -434,9 +433,9 @@ class Function(
         The multiplicative trace of a function ``f : A @ X -> B @ X`` over
         the last ``n`` types ``X``, i.e. the function sending ``a`` to the
         ``B`` part of ``f(a, x)`` at the fixed point ``x`` of ``x -> f(a, x)``
-        given by :meth:`fix`: the trace of a cartesian category with a
-        fixed-point operator, see `nLab
-        <https://ncatlab.org/nlab/show/traced+monoidal+category>`_.
+        given by :meth:`fix`, see :func:`~discopy.conway.trace_from_fix`.
+        Iteration from Python defaults need not satisfy the Conway laws
+        on arbitrary functions, even when it terminates.
 
         Parameters:
             n : The number of types to trace over.
@@ -454,10 +453,6 @@ class Function(
             return self
         if left:
             return self.left_trace(n)
-        assert_istraceable(self, n)
-        dom, cod, traced = self.dom[:-n], self.cod[:-n], self.dom[-n:]
-        fixed = (self >> self.discard(cod) @ traced).fix(n)
-        return self.copy(dom) >> dom @ fixed\
-            >> self >> cod @ self.discard(traced)
+        return conway.trace_from_fix(self, lambda f: f.fix(n), n)
 
     exp = over = under = staticmethod(lambda x, y: exp(x, y))
