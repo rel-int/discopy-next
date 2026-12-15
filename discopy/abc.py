@@ -1028,7 +1028,7 @@ class FeedbackCategory[
 
         Example
         -------
-        >>> from discopy.feedback import Ty, Box
+        >>> from discopy.feedback.monoidal import Ty, Box
         >>> x, y, m = map(Ty, "xym")
         >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
@@ -1298,8 +1298,8 @@ class TracedCategory[
     :meth:`yanking`, :meth:`BalancedTracedCategory.yanking` and
     :cite:t:`JoyalEtAl96`. The free diagrams of the :mod:`~discopy.feedback`
     package, whose wires carry a time step, are traced on their undelayed
-    wires, the :class:`~discopy.feedback.Trace` bubble being the feedback over
-    an undelayed memory.
+    wires, the :class:`~discopy.feedback.monoidal.Trace` bubble being the
+    feedback over an undelayed memory.
     """
     @abstractmethod
     def trace(self, n: int = 1, left: bool = False) -> C1:
@@ -3020,6 +3020,8 @@ class ComarkovCategory[
     ``n = 0``. It is the dual of a :class:`MarkovCategory`: a category is
     comarkov when its opposite is Markov. The laws of a commutative monoid
     and the coherence of the supply with the tensor are stated here.
+    The free category for these laws is :mod:`~discopy.mergenoise`.
+    :mod:`~discopy.comarkov` adds naturality of noise.
     """
     @classmethod
     @abstractmethod
@@ -3082,7 +3084,7 @@ class ComarkovCategory[
         """
         The function on the atomic objects of ``cod`` by :meth:`function`;
         a free category overrides it with a native box, see
-        :meth:`~discopy.comarkov.Diagram.from_function`.
+        :meth:`~discopy.mergenoise.Diagram.from_function`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
@@ -3115,6 +3117,13 @@ class ComarkovCategory[
         merge, noise, identity = cls.merge(x), cls.noise(x), cls.id(x)
         return cls.Equation(
             noise @ identity >> merge, identity, identity @ noise >> merge)
+
+    @axiom
+    def noise_coherence[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[X, Y]]]:
+        """ Noise on a tensor is the tensor of the noises. """
+        return cls.Equation(cls.noise(x @ y), cls.noise(x) @ cls.noise(y))
 
     @axiom
     def merge_coherence[X: Obj[C0], Y: Obj[C0]](

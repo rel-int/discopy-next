@@ -612,15 +612,15 @@ def test_Variable_casts_cod():
     with raises(TypeError):
         Variable("a", monoidal.Ty("x"))
     with raises(TypeError):
-        Variable("a", feedback.Ty("x"))
+        Variable("a", feedback.monoidal.Ty("x"))
     with raises(TypeError):
-        closed.copydiscard.Variable("a", feedback.Ty("x"))
+        closed.copydiscard.Variable("a", feedback.monoidal.Ty("x"))
     with raises(TypeError):
         closed.copydiscard.Variable("a", Ty("x"))
     with raises(TypeError):
-        abstract.Variable("a", feedback.Ty("x"))
+        abstract.Variable("a", feedback.monoidal.Ty("x"))
     with raises(TypeError):
-        categorial.Variable("a", feedback.Ty("x"))
+        categorial.Variable("a", feedback.monoidal.Ty("x"))
 
 
 def test_Nat_has_no_exponential():

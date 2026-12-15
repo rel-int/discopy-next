@@ -49,7 +49,7 @@ from typing import List
 import numpy as np
 from discopy import cat, symmetric
 from discopy.quantum import zx as quantum_zx
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.utils import factory_name
 from discopy.frobenius import Dim
 from discopy import tensor
@@ -281,6 +281,17 @@ def Id(n):
           else diagram.Diagram.id(diagram.Bit(n))
 
 
+def _hadamard_conjugate():
+    """
+    The conjugate of :code:`H`, a module function so that :code:`H` pickles,
+    which an instance attribute set to a lambda does not (next#1120).
+
+    >>> import pickle
+    >>> assert pickle.loads(pickle.dumps(H)) == H == H.conjugate()
+    """
+    return H
+
+
 H = ZXBox("H", 1, 1, is_dagger=None)
 H.draw_as_spider = False
 (H.drawing_name, H.tikzstyle_name,) = (
@@ -289,7 +300,7 @@ H.draw_as_spider = False
 )
 H.array = np.array([[1, 1], [1, -1]]) / 2**0.5
 H.color, H.shape = "yellow", "rectangle"
-H.conjugate = lambda: H
+H.conjugate = _hadamard_conjugate
 
 SWAP = diagram.Swap(diagram.bit, diagram.bit)
 

@@ -1479,12 +1479,47 @@ class Backend(ABC):
         for node in box_nodes:
             if getattr(node.box, "frame_corner", None) is not None:
                 self.draw_frame_corner(graph.positions, node, **params)
+            if node.box.draw_as_crossing:
+                self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
                     getattr(self, method)(graph.positions, node, **params)
                     break
+
+    def draw_crossing(self, positions, node, radius=.18, **params):
+        """
+        Draw a circle around the point where the wires of a crossing meet, as
+        four cubic Bezier arcs stroked like its wires, see :meth:`foreground`
+        and :meth:`on_neutral_canvas`: white over a black region, and turned
+        white with the wires on a dark page. The wires themselves are those
+        of a swap, see :attr:`~discopy.monoidal.Box.draw_as_crossing`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box, Id, Equation
+        >>> X = Ty("X")
+        >>> x = Box("x", X @ X, X @ X, draw_as_crossing=True)
+        >>> Equation(x >> x, Id(X @ X)).draw(
+        ...     doctest="docs/_static/drawing/crossing.svg")
+
+        .. image:: /_static/drawing/crossing.svg
+            :align: center
+        """
+        # pylint: disable=unused-argument  # draw_boxes passes params to all
+        (i, j), box = positions[node], node.box
+        handle = radius * 4 * (sqrt(2) - 1) / 3  # the arc of a quarter circle
+        corners = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 0)]
+        color = self.foreground("black", box.dom, box.cod)
+        adaptive = self.on_neutral_canvas(box.dom, box.cod)
+        for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+            start = (i + radius * x0, j + radius * y0)
+            end = (i + radius * x1, j + radius * y1)
+            self.draw_bezier(
+                [start, (start[0] - handle * y0, start[1] + handle * x0),
+                 (end[0] + handle * y1, end[1] - handle * x1), end],
+                adaptive=adaptive, **self.stroke_params(color))
 
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
@@ -1502,6 +1537,12 @@ class Backend(ABC):
         size = min([2 * asymmetry] + [
             .75 * abs(x - points[i][0]) for x in wires])
         corners, points = points, self.chop_corner(points, i, size)
+        # No region is painted under a box, so the corner cut off takes the
+        # colour of the region beside it, as on the separators of its sides.
+        region = getattr(box.dom.dom if i < 2 else box.dom.cod, "name", None)
+        if size and region is not None and box.shape != "triangle":
+            self.draw_polygon(corners[i], points[i], points[i + 1],
+                              facecolor=region, edgecolor=TRANSPARENT)
         if box.shape == "triangle":
             points = self.triangle_corners(positions, node)
         self.draw_polygon(*points, facecolor=box.color)
@@ -1704,8 +1745,8 @@ class Backend(ABC):
         swap of the wire with its delay, the wire crossing itself at a right
         angle then going round a circle and back, with no corner, in a unit
         square right of the wire.
-        It is the :class:`~discopy.feedback.Wait` of a type, which the big
-        loop of the feedback of the swap is equal to.
+        It is the :class:`~discopy.feedback.monoidal.Wait` of a type, equal
+        to the feedback of the swap.
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
         box, j = node.box, node.j
@@ -2401,34 +2442,24 @@ class TikZ(Backend):
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):
-        out = -90 if not bend_out or source[0] == target[0]\
-            else (180 if source[0] > target[0] else 0)
-        inp = 90 if not bend_in or source[0] == target[0]\
-            else (180 if source[0] < target[0] else 0)
-        looseness = 1
-        if not (source[0] == target[0] or source[1] == target[1]):
-            dx, dy = abs(source[0] - target[0]), abs(source[1] - target[1])
-            length = sqrt(dx * dx + dy * dy)
-            distance = min(dx, dy)
-            looseness = round(distance / length * 2.1, 4)
-        if looseness != 1:
-            style = ", ".join(  # ty: ignore[no-matching-overload]
-                [style] * bool(style) + [f"looseness={looseness}"])
+        """ Draw the curve of :func:`wire_bezier_points`, that of
+        :class:`Matplotlib`, which the fill of a region follows, see
+        :meth:`Backend.region_separators`. """
         if not (isinstance(color, str) and color == "black"):
             style = ", ".join(  # ty: ignore[no-matching-overload]
                 [style] * bool(style) + [f"color={self.format_color(color)}"])
-
-        cmd = (
-            "\\draw [in={}, out={}{}] "
-            "({}.center) to ({}.center);\n")
-        if source not in self.nodes:
-            self.add_node(*source)
-        if target not in self.nodes:
-            self.add_node(*target)
-        self.edgelayer.append(cmd.format(
-            inp, out,
-            f", {style}" if style is not None else "",
-            self.nodes[source], self.nodes[target]))
+        points = [source, *(wire_bezier_points(source, target, bend_out)
+                            or ()), target]
+        for point in points:
+            if tuple(point) not in self.nodes:
+                self.add_node(*point)
+        source_node, *controls, target_node = (
+            f"({self.nodes[tuple(point)]}.center)" for point in points)
+        path = " .. controls {} and {} .. ".format(*controls) if controls\
+            else " to "
+        self.edgelayer.append("\\draw {}{}{}{};\n".format(
+            f"[{style}] " if style is not None else "",
+            source_node, path, target_node))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
     def draw_bezier(self, points, adaptive=True, color="black"):
