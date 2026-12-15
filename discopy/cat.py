@@ -127,7 +127,7 @@ from inspect import Parameter, Signature, signature
 from itertools import count
 from types import FunctionType
 from typing import (
-    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, NamedTuple, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -1760,6 +1760,26 @@ class Recording(MappingOrCallable):
         return super().__getitem__(item)
 
 
+class Composite(NamedTuple):
+    """
+    The composite of two functors as a function on objects and boxes, equal
+    to another whenever their factors are, see :meth:`Functor.then`.
+
+    Parameters:
+        first : The functor applied first.
+        second : The functor applied to its image.
+
+    >>> X, Y = map(Ob, "XY")
+    >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
+    >>> assert Composite(F, G)(X) == X and Composite(F, G) == Composite(F, G)
+    """
+    first: Functor
+    second: Functor
+
+    def __call__(self, key):
+        return self.second(self.first(key))
+
+
 @Arrow.factory
 @category
 class Functor(Category[type, "Functor"]):
@@ -2155,7 +2175,8 @@ boxes that conclude no rule the functor preserves.
         ----
         An identity functor, see :meth:`id`, is dropped on either side so that
         composition is unital. Otherwise functors given by functions compare
-        as functions, e.g. their composition is associative only in action.
+        as functions, and a :class:`Composite` by its two factors, e.g.
+        composition is associative only in action.
 
         The composite sends each object and box to its image under ``other``
         of its image under ``self``, see
@@ -2163,7 +2184,7 @@ boxes that conclude no rule the functor preserves.
         dictionary, on the keys of ``self``, only when that of ``other`` is
         an empty one: a generator that ``self`` maps by :meth:`default` goes
         to one that ``other`` may map by a key of its own, so the composite
-        of two dictionaries is a function.
+        of two dictionaries is a :class:`Composite`.
 
         Example
         -------
@@ -2189,7 +2210,7 @@ boxes that conclude no rule the functor preserves.
              for key in mapping}
             if isinstance(mapping, Mapping)
             and isinstance(after, Mapping) and not after
-            else (lambda key: other(self(key)))
+            else Composite(self, other)
             for mapping, after in (
                 (self.ob_map.mapping, other.ob_map.mapping),
                 (self.ar_map.mapping, other.ar_map.mapping)))

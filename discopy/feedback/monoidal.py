@@ -685,6 +685,7 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
+        >>> from discopy.feedback import copydiscard
         >>> X = copydiscard.Ty("X")
         >>> assert copydiscard.Box("f", X, X).delay().delayed
         >>> copy = copydiscard.Copy

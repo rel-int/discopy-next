@@ -140,7 +140,9 @@ of the generators: the fold of the terms.
   ([#1183](https://github.com/rel-int/discopy-next/issues/1183)): the composite kept a
   dictionary on the keys of the first functor, so a generator the first maps by default never
   reached the second. Dictionaries with defaults are not closed under composition, so the maps
-  of a composite are functions unless those of the second functor are empty.
+  of a composite are functions unless those of the second functor are empty: a
+  `cat.Composite`, the pair of its factors, so that two composites of the same functors are
+  equal and `Int(F) >> Int(G) == Int(F >> G)` still holds as an equation.
 - The classes named `Functor` in `interaction`, `para`, `semicompact`, `enriched` and
   `kleisli` are constructions on categories, not homomorphisms out of a free one, and are
   outside this record.
@@ -160,7 +162,7 @@ of the generators: the fold of the terms.
   tensors or Python functions, which is the test that a codomain is a model, and none with a
   `delay_map`: a functor that is not strict preserves the wait, the delay and the feedback up
   to its isomorphism and not on the nose, so the three generated laws hold of the strict
-  functors the strategy draws and the square is shown by the doctest of `feedback.Functor`.
+  functors the strategy draws and the square is shown by the doctest of `feedback.monoidal.Functor`.
 - The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
   box of plumbing says how the functors of its level map it, which empties the `__call__` of
   `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
@@ -230,8 +232,8 @@ of the generators: the fold of the terms.
   ten seconds each ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
 - **The object constructors are still applied by hand**, in the `__call__` of
   `monoidal.Functor` for the tensor, `rigid.Functor` for the adjoints, `closed.monoidal.Functor`
-  for the exponentials and `feedback.Functor` for the delay. What changed is that none of them
-  reads a key that is not a generator, and the constructor checks it
+  for the exponentials and `feedback.monoidal.Functor` for the delay. What changed is that none
+  of them reads a key that is not a generator, and the constructor checks it
   ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
   it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
