@@ -298,7 +298,7 @@ A key axiom of traced monoidal categories which allows to simplify diagrams is t
 
 ![yanking](https://github.com/discopy/discopy/raw/main/docs/_static/traced/yanking.svg)
 
-If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.Ob.html#discopy.feedback.Ob.delay) operation and the feedback loops have a more restricted shape:
+If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.monoidal.Wire.html#discopy.feedback.monoidal.Wire.delay) operation and the feedback loops have a more restricted shape:
 
 ![feedback operator](https://github.com/discopy/discopy/raw/main/docs/_static/feedback/feedback-operator.svg)
 

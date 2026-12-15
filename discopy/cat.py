@@ -127,7 +127,7 @@ from inspect import Parameter, Signature, signature
 from itertools import count
 from types import FunctionType
 from typing import (
-    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, NamedTuple, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -896,7 +896,7 @@ def star_attr(cls: type) -> str | None:
     The name of the attribute a box spreads as the positional arguments of
     its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
 
-    >>> from discopy.feedback import Trace
+    >>> from discopy.feedback.monoidal import Trace
     >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
     """
     return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
@@ -967,7 +967,8 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
 @Arrow.factory
 class Box(Arrow):
     """
-    A box is an arrow with a :code:`name` and the tuple of just itself inside.
+    A box is a named arrow that can take other arrows as arguments.
+    Its :code:`inside` is the tuple containing just the box itself.
     It is an operation symbol of arity n: it takes n arrows :code:`args` and
     gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
     arity zero. A box with args whose :code:`method` is the bubble, also
@@ -1592,8 +1593,8 @@ class Structural:
     A box built from the arguments of its constructor rather than a name and
     a boundary, e.g. a swap, a cup or a controlled gate: each is the
     attribute of the same name, and its delay is built from their delays,
-    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
-    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    see :meth:`~discopy.feedback.monoidal.Box.delay`. A box whose arguments
+    are not its attributes, e.g. a copy of ``n`` wires, gives them
     with a :code:`__getnewargs__` of its own.
 
     Example
@@ -1776,6 +1777,26 @@ class Recording(MappingOrCallable):
     def __getitem__(self, item):
         self.read.append(item)
         return super().__getitem__(item)
+
+
+class Composite(NamedTuple):
+    """
+    The composite of two functors as a function on objects and boxes, equal
+    to another whenever their factors are, see :meth:`Functor.then`.
+
+    Parameters:
+        first : The functor applied first.
+        second : The functor applied to its image.
+
+    >>> X, Y = map(Ob, "XY")
+    >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
+    >>> assert Composite(F, G)(X) == X and Composite(F, G) == Composite(F, G)
+    """
+    first: Functor
+    second: Functor
+
+    def __call__(self, key):
+        return self.second(self.first(key))
 
 
 @Arrow.factory
@@ -2173,7 +2194,8 @@ boxes that conclude no rule the functor preserves.
         ----
         An identity functor, see :meth:`id`, is dropped on either side so that
         composition is unital. Otherwise functors given by functions compare
-        as functions, e.g. their composition is associative only in action.
+        as functions, and a :class:`Composite` by its two factors, e.g.
+        composition is associative only in action.
 
         The composite sends each object and box to its image under ``other``
         of its image under ``self``, see
@@ -2181,7 +2203,7 @@ boxes that conclude no rule the functor preserves.
         dictionary, on the keys of ``self``, only when that of ``other`` is
         an empty one: a generator that ``self`` maps by :meth:`default` goes
         to one that ``other`` may map by a key of its own, so the composite
-        of two dictionaries is a function.
+        of two dictionaries is a :class:`Composite`.
 
         Example
         -------
@@ -2207,7 +2229,7 @@ boxes that conclude no rule the functor preserves.
              for key in mapping}
             if isinstance(mapping, Mapping)
             and isinstance(after, Mapping) and not after
-            else (lambda key: other(self(key)))
+            else Composite(self, other)
             for mapping, after in (
                 (self.ob_map.mapping, other.ob_map.mapping),
                 (self.ar_map.mapping, other.ar_map.mapping)))
@@ -2365,7 +2387,7 @@ which JSON cannot hold.
         their images, see :meth:`~discopy.testable.Rule.fold`. A functor
         that preserves a rule up to a natural isomorphism overrides it,
         e.g. a feedback functor with a
-        :attr:`~discopy.feedback.Functor.delay_map`.
+        :attr:`~discopy.feedback.monoidal.Functor.delay_map`.
 
         Example
         -------
@@ -3210,7 +3232,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
         side, from :mod:`~discopy.feedback` up.
 
         >>> X = Ob("X")

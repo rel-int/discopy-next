@@ -51,6 +51,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
+from discopy.feedback.monoidal import str_delayed
 from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import category
 # pylint: disable-next=unused-import
@@ -83,12 +84,12 @@ class Exp(Wire, closed.copydiscard.Exp, symmetric.Exp):
 
     def __str__(self):
         return closed.copydiscard.Exp.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
         return closed.copydiscard.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -120,14 +121,14 @@ class Product(closed.copydiscard.Product, Wire):
 
     def __str__(self):
         return closed.copydiscard.Product.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         args = ", ".join(map(repr, self.factors)) + self.repr_time_step()
         return factory_name(type(self)) + f"({args.removeprefix(', ')})"
 
     def to_tree(self):
-        return feedback.Wire.to_tree(self) | {
+        return feedback.monoidal.Wire.to_tree(self) | {
             "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
@@ -169,7 +170,7 @@ class Unitype(closed.copydiscard.Unitype, Exp):
             self.exponent, time_step=self.time_step))
 
     def __str__(self):
-        return "U" + feedback.str_delayed(self.time_step)
+        return "U" + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
@@ -195,7 +196,7 @@ class Diagram(
     A closed feedback diagram is a closed diagram and a copy-discard feedback
     diagram.
     """
-    Trace: ClassVar[type["feedback.Trace"]]
+    Trace: ClassVar[type["feedback.monoidal.Trace"]]
     ob = Ty
 
     def to_drawing(self):
@@ -273,7 +274,7 @@ class Timed(Box):
             else super().premises
 
     def __str__(self):
-        return super().__str__() + feedback.str_delayed(self.time_step)
+        return super().__str__() + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -353,7 +354,7 @@ class Functor(  # ty: ignore[inconsistent-mro]
 
     def __call__(self, other):
         if isinstance(other, (Wire, Box)) and other.time_step:
-            return feedback.Functor.__call__(self, other)
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 

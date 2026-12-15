@@ -614,7 +614,7 @@ def test_Functor_then_unit():
     for H in (F, G):
         assert Functor.id() >> H == H == H >> Functor.id()
     assert Functor.id() == Functor.id() >> Functor.id()
-    assert G >> G != G >> G
+    assert G >> G == G >> G != G >> F
     alpha, beta = (Transformation.id(Functor.id()) for _ in range(2))
     assert (alpha >> beta)(X) == Arrow.id(X)
 
@@ -715,8 +715,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
     'cod=k)), t, data=v), name="b")',
-    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.{Next,Necessary,Possible}":
+    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell,"
+    "Should,May,Request,Ask} peirce.temporal.{Next,Necessary,Possible}":
         'c(c.ar.Box("f", x, y, data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
         'c(lambda Z: c.ar.Box("f", x, y, data=v), x, y, data=v)',
@@ -732,18 +732,18 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
-    "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "traced.cat.Box": 'c("f", x, y, data=v)',
-    "traced{,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
-    "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
-    "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
-    "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
+    "feedback.monoidal.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
+    "feedback.monoidal.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
+    "feedback.monoidal.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
     "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
     "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
-    "feedback.Wait feedback.cat.Wait": "c(x)",
+    "feedback.monoidal.Wait feedback.cat.Wait": "c(x)",
     "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "cartesian.Box": 'c("f", x, y, data=v)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
@@ -753,11 +753,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
     "feedback.{copydiscard,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "{copydiscard,markov}.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "{copydiscard,markov}.Copy mergenoise.Merge biproduct.{Copy,Merge}": "c(x, 3)",
     "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
-    "{copydiscard,markov}.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
+    "{copydiscard,markov}.Discard mergenoise.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "{copydiscard,markov}.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
+    "{copydiscard,markov}.Cofunction mergenoise.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.C{u,a}p": "c(x)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
@@ -910,7 +910,7 @@ BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
-        "copydiscard,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
+        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,frobenius,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
@@ -924,7 +924,7 @@ BROKEN = {
         "feedback.closed.copydiscard,traced.closed.copydiscard,"
         "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
         "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
-        "{comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
+        "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
@@ -938,9 +938,9 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,traced,traced.*,dataflow.*,neural.network}"
-        ".Trace "
-        "{feedback,dataflow.*,feedback.closed.*,traced,traced.spacial,"
+        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
+        "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
+        "traced.spacial,"
         "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
         "traced.biproduct,traced.closed.*}.Wait "
         "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
@@ -998,7 +998,7 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["feedback.symmetric", "feedback", "feedback.copydiscard",
+    "module", ["feedback.symmetric", "feedback.monoidal", "feedback.copydiscard",
                "frobenius"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
@@ -1157,7 +1157,7 @@ def test_term_errors():
 
 @pytest.mark.parametrize("level, structure", [
     ("spacial", lambda module, x, y: module.Id(x @ y)),
-    ("feedback", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.monoidal", lambda module, x, y: module.Id(x @ y)),
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
@@ -1190,7 +1190,7 @@ def test_terms_of_a_level(level, structure):
 
 
 @pytest.mark.parametrize("level", [
-    "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
+    "cat", "monoidal", "spacial", "braided", "feedback.monoidal", "balanced",
     "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
     "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",

@@ -1222,11 +1222,19 @@ class Constant(TermBase):
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
+
+        A composite functor sends it to the image of its image, a term
+        whenever both are, see :class:`~discopy.cat.Composite`.
+
+        >>> F = Functor({X: Y}, {X("c"): Y("d")})
+        >>> G = Functor({}, {Y("d"): Y("e")})
+        >>> assert (F >> G)(X("c")) == Y("e")
         """
-        if isinstance(functor.ar_map.mapping, Mapping)\
-                and self.box not in functor.ar_map.mapping:
+        mapping = functor.ar_map.mapping
+        if isinstance(mapping, Mapping) and self.box not in mapping:
             return functor(self.cod)(self.name)
-        image = functor.ar_map[self.box]
+        image = mapping(self) if isinstance(mapping, cat.Composite)\
+            else functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):

@@ -561,7 +561,7 @@ def test_Bubble_every_level():
         comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
-            spacial, feedback, braided, balanced, symmetric, copydiscard,
+            spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
             markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
@@ -1326,9 +1326,9 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, copydiscard,
+            monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
             markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.copydiscard, compact, frobenius, feedback, tensor,
+            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
             categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
@@ -1665,7 +1665,7 @@ def test_types_of_two_levels():
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
     assert isinstance(frobenius.Nat(2), copydiscard.Nat)
-    delayed = feedback.Ty("X")
+    delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
@@ -1676,7 +1676,7 @@ def test_types_of_two_levels():
             lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
             lambda: comarkov.Merge(copydiscard.Ty("X")),
             lambda: feedback.balanced.Ty("X") @ delayed,
-            lambda: feedback.Box("f", X, X)):
+            lambda: feedback.monoidal.Box("f", X, X)):
         with raises(TypeError, match="Expected a type of .*, got one of"):
             mixed()
     for mixed in (lambda: X @ Nat(1), lambda: Nat(1) @ X):
@@ -1774,10 +1774,10 @@ def test_locations_compound_boxes():
     bio = biproduct.Box("io", bx, bx, locations={"io"})
     bg = biproduct.Box("g", bx, bx)
     assert (bio + bg).locations == {"io"} and not (bio + bg).is_central
-    fx = feedback.Ty("X")
-    fh = feedback.Box("h", fx @ fx, fx @ fx, locations={"io"})
+    fx = feedback.monoidal.Ty("X")
+    fh = feedback.monoidal.Box("h", fx @ fx, fx @ fx, locations={"io"})
     assert fh.trace().locations == {"io"} and not fh.trace().is_central
-    ffb = feedback.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
+    ffb = feedback.monoidal.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
     assert ffb.feedback().locations == {"io"} and not ffb.feedback().is_central
     cx = closed.monoidal.Ty("X")
     ch = closed.monoidal.Box("h", cx @ cx, cx, locations={"io"})

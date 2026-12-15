@@ -86,11 +86,11 @@ Equation(spiral(8), spiral(8).dagger())
 
 ```python {.marimo}
 from discopy import feedback
-x_2 = feedback.Ty('x')
-add, root, one = (feedback.Box('+', x_2 @ x_2, x_2), feedback.Box('√', x_2, x_2), feedback.Box('1', feedback.Ty(), x_2))
-copy = feedback.Box('', x_2, x_2 @ x_2, draw_as_spider=True, color='black')
+x_2 = feedback.monoidal.Ty('x')
+add, root, one = (feedback.monoidal.Box('+', x_2 @ x_2, x_2), feedback.monoidal.Box('√', x_2, x_2), feedback.monoidal.Box('1', feedback.monoidal.Ty(), x_2))
+copy = feedback.monoidal.Box('', x_2, x_2 @ x_2, draw_as_spider=True, color='black')
 phi = (one @ x_2 >> add >> root >> copy).trace()
-F = feedback.Functor(ob_map={x_2: float}, ar_map={add: lambda x, y: x + y, root: lambda x: x ** 0.5, copy: lambda x: (x, x), one: lambda: 1.0}, cod=python.Function)
+F = feedback.monoidal.Functor(ob_map={x_2: float}, ar_map={add: lambda x, y: x + y, root: lambda x: x ** 0.5, copy: lambda x: (x, x), one: lambda: 1.0}, cod=python.Function)
 # The feedback loop starts from float(), i.e. zero, and stops at the fixed point.
 assert F(phi)() == 0.5 * (1 + 5 ** 0.5)
 phi

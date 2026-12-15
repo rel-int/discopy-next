@@ -37,7 +37,7 @@ from discopy.utils import export
 
 
 @category
-class Diagram(feedback.spacial.Diagram, traced.Diagram):
+class Diagram(feedback.spacial.Diagram, traced.monoidal.Diagram):
     """
     A spacial traced diagram is a spacial feedback diagram and a traced
     diagram.

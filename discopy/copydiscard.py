@@ -79,7 +79,7 @@ Note
 ----
 A copy-discard :class:`Equation` is checked by translation to hypergraph, where
 copy boxes become spiders, while ``==`` is equality on the nose. Copy boxes
-cannot be composed with the merge boxes of :mod:`~discopy.comarkov`: the two
+cannot be composed with the merge boxes of :mod:`~discopy.mergenoise`: the two
 meet only in :mod:`~discopy.frobenius`, where both are spiders and satisfy
 the Frobenius axioms.
 """
@@ -485,7 +485,7 @@ class Cofunction(monoidal.Plumbing, Structural, Box):
     of the free copy-discard category on one object, i.e. of the opposite of
     the category of finite sets and functions.
 
-    It is the formal reverse of :class:`~discopy.comarkov.Function` with the
+    It is the formal reverse of :class:`~discopy.mergenoise.Function` with the
     same arguments, which is its dagger in a category that is both. A
     :class:`Layer` stores it as plumbing rather than as a generator. A
     bijection constructs a :class:`Permutation`, a cofunction on one wire a
