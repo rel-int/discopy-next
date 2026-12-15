@@ -3,9 +3,10 @@
 """
 DisCoPy configuration, i.e. module-level settings.
 
-Only ``OVERRIDE_DOCTEST_IMAGES`` and ``MAX_EINSUM_INDICES`` are always read
-at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``, ``RIBBON_FOLD_DEPTH`` and
-``DUAL_RAIL_TWIST_TILT``, some uses of ``NUMPY_THRESHOLD`` and
+Only ``OVERRIDE_DOCTEST_IMAGES``, ``MAX_EINSUM_INDICES`` and ``BRAID_TILT``
+are always read at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``,
+``RIBBON_FOLD_DEPTH`` and ``DUAL_RAIL_TWIST_TILT``, some uses of
+``NUMPY_THRESHOLD`` and
 ``DRAWING_DEFAULT``, and the dicts, are bound when the modules that use them
 are imported: mutate the dicts in place
 rather than rebinding them, and change the backend with
@@ -23,6 +24,8 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
+* ``BRAID_TILT``: the maximum angle in radians through which a braid turns
+  as it slides through a wire, see :meth:`~discopy.braided.Slide.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.
@@ -64,9 +67,12 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "draw_as_dual_rail_twist": lambda _: False,
     "draw_as_dual_rail_cup": lambda _: False,
     "draw_as_dual_rail_cap": lambda _: False,
+    # A crossing other than the symmetry, e.g. the crossing x of the ZW
+    # calculus, drawn as the wires of a swap with a circle where they meet.
+    "draw_as_crossing": lambda _: False,
     "draw_as_wires": lambda box: any(getattr(box, a) for a in [
         "bubble_opening", "bubble_closing", "draw_as_braid",
-        "draw_as_cup", "draw_as_cap"]),
+        "draw_as_cup", "draw_as_cap", "draw_as_crossing"]),
     # A box whose wires cross over each other, drawn as its own smooth curves.
     "is_crossing": lambda box: box.draw_as_permutation
     or box.draw_as_braid or (
@@ -197,6 +203,8 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: caps the depth of the fold's half circle, so that a wide cup flattens into
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
+
+BRAID_TILT = .2
 
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the
