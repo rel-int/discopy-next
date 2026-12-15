@@ -3447,6 +3447,7 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> g = Box("f", X, X).bubble(
         ...     dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
         >>> assert g[::-1].arg_wire_map == ((0, ), (None, 0))
+        >>> assert not g[::-1].draw_as_square
         >>> assert g[::-1][::-1].arg_wire_map == g.arg_wire_map
         """
         result = cast(Box, super().dagger())
