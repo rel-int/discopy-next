@@ -52,14 +52,15 @@ from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import balanced
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire, Tuple, wait)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.utils import export
 
 
-class Layer(symmetric.Layer, feedback.Layer):
+class Layer(symmetric.Layer, feedback.monoidal.Layer):
     """ A symmetric feedback layer is a symmetric layer that delays. """
 
 
@@ -95,9 +96,9 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
-TermBase.extend(feedback.lifting(symmetric.Kappa))
+TermBase.extend(feedback.monoidal.lifting(symmetric.Kappa))
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args
