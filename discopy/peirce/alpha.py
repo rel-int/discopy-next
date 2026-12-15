@@ -137,7 +137,9 @@ from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.drawing import Drawing
 from discopy.tensor import Dim, Tensor
-from discopy.testable import Serialisable, Sortable
+from discopy.abc import BubbleCategory
+from discopy.testable import (
+    Constructor, Hom, Homs, Obj, Serialisable, Sortable, Var, rule)
 from discopy.utils import (
     export, AxiomError, category, classproperty, factory_key, factory_name,
     from_tree)
@@ -177,6 +179,51 @@ class Region:
         from hypothesis import strategies as st
 
         return st.just(white)
+
+
+class Negative[X](Constructor):
+    """
+    The negative of a type in a signature, the type with the colour of
+    every region swapped: ``Negative[A]`` is a type for a typechecker and
+    the type itself once the variables are sampled, see
+    :meth:`Diagram.negative_functor`.
+
+    >>> assert Negative[Ty()] == Ty.id(black)
+    >>> assert Negative[Negative[Ty()]] == Ty()
+    """
+    @staticmethod
+    def form(x):
+        return x.ar(*map(negative_wire, x.inside)) if x.inside\
+            else x.id(NEGATIVE[x.dom])
+
+
+class CutCategory[C0, C1: CutCategory](BubbleCategory[C0, C1]):
+    """
+    A category with cuts is a :class:`~discopy.abc.BubbleCategory` whose
+    bubble changes the colour of its region: a morphism from ``dom`` to
+    ``cod`` is the bubble of one from the :class:`Negative` of ``dom`` to
+    that of ``cod``.
+
+    >>> p = Box("p")
+    >>> cut = Diagram.bubbling(p, dom=Ty.id(black), cod=Ty.id(black))
+    >>> assert cut == Cut(p) and Diagram.bubbling.level is BubbleCategory
+    """
+    @rule
+    def bubbling[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, Negative[A], Negative[B]], dom: Var[C0, A],
+            cod: Var[C0, B], others: Homs[C1] = (), **label
+    ) -> Hom[C1, A, B]:
+        """ The cut rule: a bubble around a morphism of the other colour. """
+        return f.bubble(*others, dom=dom, cod=cod, **cls.label(**label))
+
+
+CutCategory.bubbling = CutCategory.bubbling.weaken(
+    fuel=0, within=CutCategory)
+"""
+The cut of a box or of an identity: the variables of the other rules are
+drawn in the colour of the page, so a derivation inside a cut would mix the
+two colours.
+"""
 
 
 @category
@@ -232,7 +279,7 @@ class Ty(monoidal.Ty):
 
 
 @category
-class Diagram(monoidal.Diagram):
+class Diagram(monoidal.Diagram, CutCategory):
     """
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`
     or :data:`black`, the dunders its connectives: ``&`` and ``|`` are ∧ and

@@ -278,6 +278,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         return self.rotate().dagger()
 
+    daggering = DaggerCategory.daggering
     dagger_involution = DaggerCategory.dagger_involution
     dagger_involution_rigid = DaggerCategory.dagger_involution.weaken(
         within=RigidCategory)

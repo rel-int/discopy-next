@@ -176,6 +176,7 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
     Laxator: ClassVar[type["Laxator"]]
 
     ob = Ty
+    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(

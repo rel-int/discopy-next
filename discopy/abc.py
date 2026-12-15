@@ -29,6 +29,7 @@ Summary
 
     Category
     DaggerCategory
+    BubbleCategory
     Precategory
     ColouredMonoid
     Monoid
@@ -96,9 +97,9 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
-    Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Then, Times, Under, Unit, Var, axiom, rule)
+    Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom,
+    Homs, L, Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor,
+    Testable, Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -269,14 +270,17 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
     def dagger(self) -> C1:
         """ The dagger of a morphism, to be instantiated. """
 
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @rule
+    def daggering[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, B, A]:
         """
-        Whether the morphisms of the category have a dagger, true unless
-        it depends on a parameter, as for
-        :class:`~discopy.interaction.Compact` over a category with none.
+        The dagger rule: the dagger of a morphism.
+
+        >>> from discopy.cat import Arrow, Box, Ob
+        >>> f = Box("f", Ob("x"), Ob("y"))
+        >>> assert Arrow.daggering(f) == f[::-1]
         """
-        return True
+        return f.dagger()
 
     @axiom
     def dagger_involution[A: Obj[C0], B: Obj[C0]](
@@ -291,6 +295,42 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
         """ The dagger reverses composition. """
         return cls.Equation(
             f.then(g).dagger(), g.dagger().then(f.dagger()))
+
+
+class BubbleCategory[C0, C1: BubbleCategory](Category[C0, C1]):
+    """
+    A category with bubbles is a :class:`Category` with a method
+    :code:`bubble` for a family of operators on its morphisms, each with a
+    label: it takes a morphism, and possibly some ``others``, to a morphism
+    from ``dom`` to ``cod``, with no law, e.g. the cut of an existential
+    graph, the function a tensor applies elementwise or a frame with a slot
+    for each morphism.
+
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, x)
+    >>> bubble = Arrow.bubbling(f, dom=y, cod=y, name="b")
+    >>> assert bubble == f.bubble(dom=y, cod=y, name="b")
+    """
+    @abstractmethod
+    def bubble(self, *others: C1, dom: C0 | None = None,
+               cod: C0 | None = None, **label) -> C1:
+        """ The bubble of a morphism, to be instantiated. """
+
+    @classmethod
+    def label(cls, **label) -> dict:
+        """
+        The part of the ``label`` of a bubble of another category that the
+        bubbles of this one have, all of it by default.
+        """
+        return label
+
+    @rule
+    def bubbling[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], dom: Var[C0, C], cod: Var[C0, D],
+            others: Homs[C1] = (), **label) -> Hom[C1, C, D]:
+        """ The bubble rule: an operator on morphisms with a label. """
+        return f.bubble(*others, dom=dom, cod=cod, **cls.label(**label))
 
 
 class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):

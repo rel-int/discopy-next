@@ -251,7 +251,7 @@ from discopy.utils import (
     export,
     deprecated_alias,
     category, factory_name, assert_isinstance, AxiomError, from_tree,
-    subclass,
+    subclass, unbiased, MappingOrCallable,
 )
 
 
@@ -1011,22 +1011,34 @@ class Feedforward(Box):
     mem: Ty
     left: bool
 
-    def fold(self, functor: monoidal.Functor):
+    @property
+    def rule(self) -> Rule:
         """
-        A functor that preserves feedback into a category with daggers sends
-        a feedforward to the dagger of the image of the feedback it is the
-        dagger of, any other reads it off its :code:`ar_map`.
+        The dagger of the category: a feedforward is the dagger of the
+        feedback of the dagger of its argument, see :attr:`premises`. Its
+        delay is the feedforward of its delayed argument, so it concludes
+        no other rule.
 
         >>> X, Y = map(Ty, "XY")
         >>> ff = Feedforward(Box("f", X @ X, X @ X.d))
-        >>> F = Functor({X: Y}, {})
-        >>> assert ff.fold(F) == F(ff.dagger()).dagger()
+        >>> assert ff.rule == Diagram.daggering
+        >>> assert ff.rule(**ff.premises) == ff
+        >>> assert Functor({X: Y}, {})(ff) == Feedforward(
+        ...     Box("f", Y @ Y, Y @ Y.d))
         """
-        cod = functor.cod
-        if self.rule is None and functor.preserves(FeedbackCategory)\
-                and issubclass(cod, DaggerCategory) and cod.has_dagger():
-            return functor(self.dagger()).dagger()
-        return super().fold(functor)
+        return self.ar.daggering
+
+    @property
+    def premises(self) -> dict:
+        """
+        The feedback that the feedforward is the dagger of.
+
+        >>> X = Ty("X")
+        >>> ff = Feedforward(Box("f", X @ X, X @ X.d))
+        >>> assert ff.premises == {"f": ff.dagger()}
+        >>> assert ff.delay().premises == {"f": ff.dagger().delay()}
+        """
+        return {"f": self.dagger()}
 
     # pylint: disable-next=super-init-not-called  # Feedback's calls them
     def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False):
@@ -1195,9 +1207,12 @@ class Wait(Structural, Box):
         -------
         >>> wait = Wait(Ty("X"))
         >>> assert wait.rule(**wait.premises) == wait
-        >>> assert wait.dagger().rule is None and Wait(Ty()).rule is None
+        >>> assert wait.dagger().rule == Diagram.daggering
+        >>> assert Wait(Ty()).rule is None
         """
-        return self.ar.waiting if self.arg and not self.is_dagger else None
+        if self.is_dagger:
+            return self.ar.daggering
+        return self.ar.waiting if self.arg else None
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1205,8 +1220,9 @@ class Wait(Structural, Box):
         The type waited on, see :attr:`rule`.
 
         >>> assert Wait(Ty("X")).premises == {"x": Ty("X")}
+        >>> assert Wait(Ty("X")).dagger().premises == {"f": Wait(Ty("X"))}
         """
-        return {"x": self.arg}
+        return {"f": self.dagger()} if self.is_dagger else {"x": self.arg}
 
     def __init__(self, arg: Ty, is_dagger: bool = False):
         self.arg = arg
@@ -1296,6 +1312,9 @@ class Functor(monoidal.Functor):
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) :
             The codomain, :code:`Diagram` by default.
+        delay_map (Mapping[monoidal.Ty, Diagram]) :
+            Map from a wire at time step zero to the component of the delay
+            isomorphism at it, the identity by default.
 
     Example
     -------
@@ -1307,6 +1326,37 @@ class Functor(monoidal.Functor):
     >>> assert F(f.delay()) == F(f).delay()
     >>> assert F(f.feedback()) == F(f).feedback()
     >>> assert F(f.feedback().dagger()) == F(f).feedback().dagger()
+
+    The functor above is strict: it sends the delay of a wire to the delay
+    of its image. In general a feedback functor comes with a natural
+    isomorphism from the delay of the codomain after the functor to the
+    functor after the delay of the domain, its :code:`delay_map`: for each
+    generating wire ``x``, a morphism of the codomain from
+    ``F(x).delay()`` to the image of ``x.delay()``, whose inverse is its
+    dagger and which is the identity when not given. The keys of
+    :code:`ob_map` are the wires at time step zero, and the image of a
+    delayed wire is read off the codomain of the isomorphism.
+
+    >>> from discopy.feedback import symmetric
+    >>> a, b, x = map(symmetric.Ty, "abx")
+    >>> swap = symmetric.Diagram.swap(a.d, b.d)
+    >>> G = symmetric.Functor({x: a @ b}, {}, delay_map={x: swap})
+    >>> assert G(x) == a @ b and G(x.d) == b.d @ a.d
+    >>> assert G(x.d.d) == b.d.d @ a.d.d
+
+    It preserves the wait, the delay and the feedback up to that
+    isomorphism: the image of a wait is the wait then the isomorphism, that
+    of a delayed box is conjugated by it and that of a feedback feeds back
+    through it.
+
+    >>> wait = symmetric.Diagram.wait
+    >>> assert G(wait(x)) == wait(a @ b) >> swap
+    >>> h = symmetric.Box("h", x, x)
+    >>> assert G(h.d) == swap[::-1] >> G(h).d >> swap
+    >>> k = symmetric.Box("k", x.d, x)
+    >>> unit = x[:0]
+    >>> fed_back = (swap >> G(k)).feedback(dom=unit, cod=unit, mem=a @ b)
+    >>> assert G(k.feedback(dom=unit, cod=unit, mem=x)) == fed_back
 
     Let's compute the golden ratio as the trace of a Python function, i.e.
     the nested radical iterated from ``float()``, see
@@ -1331,17 +1381,163 @@ class Functor(monoidal.Functor):
     """
     dom = cod = Diagram
 
+    def __init__(self, ob_map=None, ar_map=None, dom=None, cod=None,
+                 colour_map=None, delay_map=None):
+        super().__init__(
+            ob_map, ar_map, dom=dom, cod=cod, colour_map=colour_map)
+        self.delay_map = MappingOrCallable(delay_map or {})
+        mapping = self.delay_map.mapping
+        for key in mapping if isinstance(mapping, Mapping) else ():
+            expected = self.delayed(self(key))
+            if len(key) != 1 or key.inside[0].time_step\
+                    or mapping[key].dom != expected:
+                raise AxiomError(messages.NOT_A_DELAY_COMPONENT.format(
+                    mapping[key], key, expected))
+
+    def __eq__(self, other):
+        return super().__eq__(other) and self.delay_map == other.delay_map
+
+    def __repr__(self):
+        result = super().__repr__()
+        return result if not self.delay_map\
+            else f"{result[:-1]}, delay_map={self.delay_map!r})"
+
+    @unbiased
+    def then(self, other):
+        """
+        The composite of two feedback functors, whose isomorphism at ``x``
+        is that of ``other`` at the image of ``x`` then the image by
+        ``other`` of that of ``self``.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> gamma, delta = Box("gamma", Y.d, Z), Box("delta", Z.d, X)
+        >>> F = Functor({X: Y}, {}, delay_map={X: gamma})
+        >>> G = Functor({Y: Z}, {}, delay_map={Y: delta})
+        >>> assert (F >> G).transformation(X) == delta >> G(gamma)
+        >>> assert (F >> G)(X.d) == G(F(X.d))
+        """
+        assert_isinstance(other, Functor)
+        result = super().then(other)
+        if result is self or result is other or not (
+                self.delay_map or other.delay_map):
+            return result
+        result.delay_map = MappingOrCallable(
+            lambda x: other.transformation(self(x))
+            >> other(self.transformation(x)))
+        return result
+
+    def to_tree(self) -> dict:
+        """
+        Serialise a functor whose maps are dictionaries, its
+        :code:`delay_map` included, see :meth:`monoidal.Functor.to_tree`.
+
+        >>> from discopy.utils import dumps, loads
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y}, {}, delay_map={X: Box("g", Y.d, Y)})
+        >>> assert loads(dumps(F)) == F
+        """
+        tree, delay_map = super().to_tree(), self.delay_map.mapping
+        if not isinstance(delay_map, Mapping):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "A functor", "delay_map"))
+        return tree | ({"delay_map": [
+            [key.to_tree(), value.to_tree()]
+            for key, value in delay_map.items()]} if delay_map else {})
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Functor:
+        """
+        Decode a serialised functor with its :code:`delay_map`, see
+        :meth:`to_tree`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y}, {}, delay_map={X: Box("g", Y.d, Y)})
+        >>> assert Functor.from_tree(F.to_tree()) == F
+        """
+        functor = super().from_tree(tree)
+        functor.delay_map = MappingOrCallable({
+            from_tree(key): from_tree(value)
+            for key, value in tree.get("delay_map", [])})
+        return functor
+
+    @staticmethod
+    def delayed(x, n_steps: int = 1):
+        """
+        The delay of an object of a codomain, itself when it has no
+        delay, e.g. a Python type.
+
+        >>> X = Ty("X")
+        >>> assert Functor.delayed(X, 2) == X.d.d
+        >>> assert Functor.delayed(int) is int
+        """
+        return x.delay(n_steps) if hasattr(x, "delay") else x
+
+    def transformation(self, x: Ty):
+        """
+        The component at a type ``x`` of the natural isomorphism of the
+        functor, from ``F(x).delay()`` to ``F(x.delay())``: the tensor of
+        that of its wires, read off :code:`delay_map` for a wire at time
+        step zero and the identity for one it does not have and for a
+        delayed wire.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y}, {})
+        >>> assert F.transformation(X @ X.d) == Diagram.id(Y.d @ Y.d.d)
+        """
+        mapping = self.delay_map.mapping
+        result = self.cod.id(self(x[:0]))
+        for i, wire in enumerate(x.inside):
+            key = x[i:i + 1]
+            given = not wire.time_step and not (
+                isinstance(mapping, Mapping) and key not in mapping)
+            result = result @ (self.delay_map[key] if given else self.cod.id(
+                self.delayed(self(key))))
+        return result
+
+    def conclude(self, rule: Rule, premises: dict):
+        """
+        The image of the conclusion of a ``rule``, see
+        :meth:`~discopy.cat.Functor.conclude`: the wait, the delay and the
+        feedback are preserved up to the :meth:`transformation`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> gamma, f = Box("gamma", Y.d, Z), Box("f", X, X)
+        >>> F = Functor({X: Y}, {}, delay_map={X: gamma})
+        >>> wait = F.conclude(Diagram.waiting, {"x": X})
+        >>> assert wait == Diagram.wait(Y) >> gamma
+        >>> delayed = F.conclude(Diagram.delaying, {"f": f})
+        >>> assert delayed == gamma[::-1] >> F(f).d >> gamma
+        """
+        if not self.delay_map or rule.name not in (
+                "waiting", "delaying", "feedback_right", "feedback_left"):
+            return super().conclude(rule, premises)
+        if rule.name == "waiting":
+            return super().conclude(rule, premises) >> self.transformation(
+                premises["x"])
+        f = premises["f"]
+        if rule.name == "delaying":
+            return self.transformation(f.dom).dagger()\
+                >> super().conclude(rule, premises)\
+                >> self.transformation(f.cod)
+        dom, mem = self.cod.id(self(premises["dom"])), self.transformation(
+            premises["mem"])
+        through = mem @ dom if rule.name == "feedback_left" else dom @ mem
+        return getattr(self.cod, rule.name)(
+            f=through >> self(f), dom=self(premises["dom"]),
+            cod=self(premises["cod"]), mem=self(premises["mem"]))
+
     def __call__(self, other):
         if not isinstance(other, Wire) or not other.time_step:
             return super().__call__(other)
-        mapping, key = self.ob_map.mapping, self.dom.ob(other)
         delaying = getattr(self.cod, "delaying", None)
-        if isinstance(mapping, Mapping) and key in mapping or not (
-                isinstance(delaying, Rule) and delaying.applicable):
+        if not (isinstance(delaying, Rule) and delaying.applicable):
             return super().__call__(other)
-        result = self(other.reset())
-        return result.delay(other.time_step) if hasattr(result, "delay")\
-            else result
+        mapping, key = self.delay_map.mapping, self.dom.ob(other.reset())
+        if isinstance(mapping, Mapping) and key not in mapping:
+            return self.delayed(self(key), other.time_step)
+        return self.delayed(self.delay_map[key].cod, other.time_step - 1)
 
 
 CMap = cmap.CMap[Diagram]

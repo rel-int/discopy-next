@@ -169,7 +169,8 @@ from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
+    DaggerCategory, DaggerMonoidalCategory, MonoidalCategory, Pregroup,
+    RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
@@ -747,6 +748,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         return super().normal_form(**params)
 
+    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.RIGID_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(

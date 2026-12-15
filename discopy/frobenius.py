@@ -395,6 +395,7 @@ class Diagram(
         """
         return self.TermBase.from_diagram(self)
 
+    daggering = DaggerCategory.daggering
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality

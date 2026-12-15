@@ -227,7 +227,8 @@ class Box(cat.Box, Arrow):
         >>> f = Box("f", "X", "Y")
         >>> assert f.rule is None and f.d.rule(**f.d.premises) == f.d
         """
-        return self.ar.delaying if self.time_step else super().rule
+        rule = super().rule
+        return self.ar.delaying if rule is None and self.time_step else rule
 
     @property
     def premises(self) -> dict[str, Box]:
@@ -237,6 +238,8 @@ class Box(cat.Box, Arrow):
         >>> f = Box("f", "X", "Y")
         >>> assert f.delay(2).premises == {"f": f.d}
         """
+        if super().rule is not None:
+            return super().premises
         return {"f": self.delay(-1)}
 
     def delay(self, n_steps: int = 1) -> Box:
@@ -282,12 +285,13 @@ class Wait(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The waiting of the category, but for the dagger of a wait.
+        The waiting of the category, the dagger for the dagger of a wait.
 
         >>> wait = Wait(Ob("X"))
         >>> assert wait.rule(**wait.premises) == wait
+        >>> assert wait.dagger().rule == Arrow.daggering
         """
-        return None if self.is_dagger else self.ar.waiting
+        return self.ar.daggering if self.is_dagger else self.ar.waiting
 
     @property
     def premises(self) -> dict[str, Ob]:
@@ -296,7 +300,7 @@ class Wait(Box):
 
         >>> assert Wait(Ob("X")).premises == {"x": Ob("X")}
         """
-        return {"x": self.arg}
+        return {"f": self.dagger()} if self.is_dagger else {"x": self.arg}
 
     def __init__(self, arg: Ob, is_dagger: bool = False):
         self.arg = arg
