@@ -22,10 +22,10 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    # The whole matrix on main runs for about half an hour on 4 vCPUs, and a
-    # pull request touching a module most categories live in selects nearly
-    # all of it at fifty examples a cell, some 4,600 cells in 50 minutes.
-    timeout-minutes: 60
+    # At fifty examples per cell, #1015 reached 7,592 of 7,637 in 60 minutes.
+    # Revisit after profiling #1015 or by 2026-12-22, whichever comes first.
+    # Restore 60 once a PR selecting that many cells fits again.
+    timeout-minutes: 90
     env:
       # A pull request runs `fast`: one cell per declaration of a law, at the
       # enrolled category nearest the class declaring it, plus every cell of
