@@ -124,7 +124,7 @@ autodoc_inherit_docstrings = False
     :template: trace_term.rst
     :toctree: api
 
-    discopy.traced.TraceTerm
+    discopy.traced.monoidal.TraceTerm
 """)
     out = tmp_path / "html"
     subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
@@ -138,5 +138,7 @@ autodoc_inherit_docstrings = False
         assert page.count(f'href="discopy.{owner}.html#{target}"') == 1
         assert f'id="{target}"' in (api / f"discopy.{owner}.html").read_text()
     assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
-    trace = (api / "discopy.traced.TraceTerm.html").read_text()
-    assert trace.count('title="discopy.feedback.TraceTerm.binder"') == 1
+    trace = (api / "discopy.traced.monoidal.TraceTerm.html").read_text()
+    binder = "discopy.traced.monoidal.TraceTerm.binder"
+    assert trace.count(f'href="#{binder}" title="{binder}"') == 1
+    assert f'id="{binder}"' in trace

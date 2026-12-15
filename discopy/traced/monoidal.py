@@ -23,6 +23,12 @@ These diagrams are planar. Yanking gives the twist in
     Trace
     Sum
     Functor
+
+.. autosummary::
+    :template: trace_term.rst
+    :nosignatures:
+    :toctree:
+
     TraceTerm
 
 Example
