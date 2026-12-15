@@ -83,7 +83,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
-TermBase.extend(feedback.lifting(symmetric.Kappa))
+TermBase.extend(feedback.monoidal.lifting(symmetric.Kappa))
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
     | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
