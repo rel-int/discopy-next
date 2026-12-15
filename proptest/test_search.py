@@ -10,7 +10,7 @@ from hypothesis import given, seed, settings, strategies as st
 from hypothesis.errors import DidNotReproduce
 
 from proptest.conftest import Search, blobs, replay
-from proptest.history import main, read, trusted
+from proptest.history import completed, main, read, trusted
 from proptest.report import DEFERRED, PASSED, SKIPPED, UNSETTLED, XFAILED
 from proptest.search import coverage, history_of, plan, stream
 
@@ -144,3 +144,41 @@ def test_missing_legacy_report(tmp_path, monkeypatch):
     main()
     history = json.loads((tmp_path / "history.json").read_text())
     assert history == history_of([])
+
+
+def test_trusted_run_on_second_page(monkeypatch):
+    green = dict(event="push", conclusion="success", head_branch="main",
+                 head_repository={"full_name": "a/b"})
+
+    def api(path):
+        runs = [green] if "&page=2" in path else [{"event": "other"}] * 100
+        return json.dumps({"workflow_runs": runs})
+
+    monkeypatch.setattr("proptest.history.api", api)
+    assert next(r for r in completed("main") if trusted(r, "a/b")) == green
+
+
+def test_fork_history_matches_head_and_plan(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "a/b")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "fix")
+    monkeypatch.setenv("SEARCH_HEAD_REPO", "fork/b")
+    monkeypatch.setenv("SEARCH_ROOT", "pull_request:42")
+    runs = [dict(id=i, run_attempt=1, event="pull_request", pull_requests=[],
+                 conclusion="failure", head_branch="fix",
+                 head_repository={"full_name": repo})
+            for i, repo in enumerate(["other/b", "fork/b", "fork/b"], 1)]
+
+    def download(i, filename):
+        if filename == "plan.json":
+            return {"root": "pull_request:43" if i == 2 else "pull_request:42"}
+        return {"failures": {A: [str(i)]}}
+
+    monkeypatch.setattr("proptest.history.completed", lambda branch: runs)
+    monkeypatch.setattr("proptest.history.artifacts", lambda r: {
+        "search-plan": r["id"], "search-result-1": r["id"]})
+    monkeypatch.setattr("proptest.history.download", download)
+    main()
+    history = json.loads((tmp_path / "history.json").read_text())
+    assert history == history_of([]) | {"failures": {A: ["3"]}}

@@ -5,6 +5,7 @@ import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from itertools import count, islice
 from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
@@ -39,6 +40,11 @@ def download(identifier, filename):
 
 def read(run):
     available = artifacts(run)
+    if run.get("event") == "pull_request" and not run["pull_requests"]:
+        plan = available.get("search-plan")
+        root = os.environ["SEARCH_ROOT"]
+        if not plan or download(plan, "plan.json")["root"] != root:
+            return []
     latest = f"search-result-{run['run_attempt']}"
     attempts = []
     for name, identifier in available.items():
@@ -53,23 +59,39 @@ def read(run):
 
 def completed(branch):
     query = urlencode(dict(branch=branch, status="completed", per_page=100))
-    runs = api(f"workflows/proptest.yml/runs?{query}")
-    return json.loads(runs)["workflow_runs"]
+    for page in count(1):
+        data = api(f"workflows/proptest.yml/runs?{query}&page={page}")
+        runs = json.loads(data)["workflow_runs"]
+        yield from runs
+        if len(runs) < 100:
+            return
+
+
+def same_pr(run):
+    if run["event"] != "pull_request":
+        return False
+    if run["pull_requests"]:
+        number = int(os.environ["SEARCH_ROOT"].split(":")[1])
+        return any(p["number"] == number for p in run["pull_requests"])
+    # GitHub omits the association for forks. Also check the archived PR
+    # number in read(): a fork can reuse its branch for another request.
+    return (run["head_branch"] == os.environ["GITHUB_HEAD_REF"]
+            and (run["head_repository"] or {}).get("full_name")
+            == os.environ["SEARCH_HEAD_REPO"])
 
 
 def main():
     repo = os.environ["GITHUB_REPOSITORY"]
-    recent = [r for r in completed("main") if trusted(r, repo)][:12]
+    runs = (r for r in completed("main") if trusted(r, repo))
+    recent = list(islice(runs, 12))
     with ThreadPoolExecutor(4) as pool:
         results = [attempt for runs in pool.map(read, reversed(recent))
                    for attempt in runs]
     if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
-        number = int(os.environ["SEARCH_ROOT"].split(":")[1])
         for run in completed(os.environ["GITHUB_HEAD_REF"]):
             retried = run["run_attempt"] > 1
-            if (run["event"] == "pull_request"
+            if (same_pr(run)
                     and (run["conclusion"] == "failure" or retried)
-                    and number in {p["number"] for p in run["pull_requests"]}
                     and (prior := read(run))):
                 results.extend((False, result) for _, result in prior)
                 break

@@ -67,6 +67,7 @@ jobs:
       if: steps.restore.outputs.found != 'true'
       env:
         GH_TOKEN: ${{ github.token }}
+        SEARCH_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       run: uv run python -m proptest.history
     - name: Freeze the plan before testing
       if: steps.restore.outputs.found != 'true'
