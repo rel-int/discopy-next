@@ -119,6 +119,10 @@ autodoc_inherit_docstrings = False
     discopy.monoidal.Diagram
     discopy.feedback.closed.monoidal.Diagram
     discopy.traced.closed.monoidal.Diagram
+    discopy.feedback.biproduct.Ty
+    discopy.traced.copydiscard.Ty
+    discopy.traced.comarkov.Ty
+    discopy.traced.biproduct.Ty
 
 .. autosummary::
     :template: trace_term.rst
@@ -129,6 +133,15 @@ autodoc_inherit_docstrings = False
     out = tmp_path / "html"
     subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
                    check=True)
+    index = (out / "index.html").read_text()
+    row = next(row for row in index.split("</tr>")
+               if "discopy.traced.biproduct.Ty.html" in row)
+    assert "sequence of composable wires" in row
+    bases = "feedback.biproduct", "traced.copydiscard", "traced.comarkov"
+    for base in bases:
+        assert f'href="api/discopy.{base}.Ty.html#discopy.{base}.Ty"' in row
+        assert f">{base}.Ty<" in row
+
     api = out / "api"
     page = (api / "discopy.traced.closed.monoidal.Diagram.html").read_text()
     for owner, member in [("cat.FreeCategory", "id"), ("cat.Arrow", "ar"),
