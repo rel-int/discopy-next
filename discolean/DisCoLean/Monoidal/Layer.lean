@@ -5,11 +5,14 @@ import DisCoLean.Cat.Arrow
 # Layers
 
 `monoidal.Layer(*inside)` is a tensor of boxes and plumbing, written once for
-every level: its components are the boxes of the signature and the plumbing
-of the level. `Layer.normalise` is the canonical word that `Layer.__init__`
-stores, `Layer.valid` what it accepts, and `Layer.Typing` the judgement that
-a layer goes from a type to a type. A valid layer is a generator of the free
-category `Cat.Arrow` of diagrams.
+every level: its components are the boxes of the signature, the bubbles
+around a diagram, and the plumbing of the level. `Layer.normalise` is the
+canonical word that `Layer.__init__` stores, `Layer.valid` what it accepts,
+and `Layer.Typing` the judgement that a layer goes from a type to a type. A
+valid layer is a generator of the free category `Cat.Arrow` of diagrams.
+
+A bubble holds the words of the layers of its arg: a component holds layers,
+so that components and the boxes they hold are one nested inductive type.
 -/
 
 namespace DisCoLean.Monoidal
@@ -18,10 +21,20 @@ open CategoryTheory Extrinsic
 
 variable {S : Signature} {P : Type}
 
+mutual
+
 /-- A component of a layer, plumbing or a box: `Ty | Box` in `monoidal`. -/
 inductive Layer.Component (S : Signature) (P : Type)
   | plumbing (p : P)
+  | box (b : Layer.Box S P)
+
+/-- A box of a layer, `monoidal.Box`: a box of the signature, or a bubble
+around the words of the layers of its arg, a `monoidal.Box` with `args`. -/
+inductive Layer.Box (S : Signature) (P : Type)
   | box (b : S.Box)
+  | bubble (b : S.Bubble) (inside : List (List (Layer.Component S P)))
+
+end
 
 /-- `monoidal.Layer(*inside)`. -/
 structure Layer (S : Signature) (P : Type) where
@@ -29,26 +42,87 @@ structure Layer (S : Signature) (P : Type) where
 
 namespace Layer
 
-  instance [DecidableEq S.Box] [DecidableEq P] : DecidableEq (Component S P)
-    | .plumbing p, .plumbing q => decidable_of_iff (p = q) (by simp)
-    | .box b, .box c => decidable_of_iff (b = c) (by simp)
-    | .plumbing _, .box _ => isFalse (by simp)
-    | .box _, .plumbing _ => isFalse (by simp)
+  section decidable
 
-  instance [DecidableEq S.Box] [DecidableEq P] : DecidableEq (Layer S P) := fun l m =>
-    decidable_of_iff (l.inside = m.inside) (by cases l; cases m; simp)
+    variable [DecidableEq S.Box] [DecidableEq S.Bubble] [DecidableEq P]
+
+    mutual
+
+      /-- Components are compared as Python compares them, box by box. -/
+      def Component.decEq : (c d : Component S P) → Decidable (c = d)
+        | .plumbing p, .plumbing q => decidable_of_iff (p = q) (by simp)
+        | .box b, .box c =>
+          match Box.decEq b c with
+          | isTrue h => isTrue (h ▸ rfl)
+          | isFalse h => isFalse fun e => h (Component.box.inj e)
+        | .plumbing _, .box _ => isFalse nofun
+        | .box _, .plumbing _ => isFalse nofun
+
+      def Box.decEq : (b c : Box S P) → Decidable (b = c)
+        | .box b, .box c => decidable_of_iff (b = c) (by simp)
+        | .bubble b ls, .bubble c ms =>
+          if h : b = c then
+            match decEqWords ls ms with
+            | isTrue e => isTrue (h ▸ e ▸ rfl)
+            | isFalse e => isFalse fun e' => e (Box.bubble.inj e').2
+          else isFalse fun e => h (Box.bubble.inj e).1
+        | .box _, .bubble _ _ => isFalse nofun
+        | .bubble _ _, .box _ => isFalse nofun
+
+      def decEqWord : (cs ds : List (Component S P)) → Decidable (cs = ds)
+        | [], [] => isTrue rfl
+        | c :: cs, d :: ds =>
+          match Component.decEq c d, decEqWord cs ds with
+          | isTrue h, isTrue h' => isTrue (h ▸ h' ▸ rfl)
+          | isFalse h, _ => isFalse fun e => h (List.cons.inj e).1
+          | _, isFalse h' => isFalse fun e => h' (List.cons.inj e).2
+        | [], _ :: _ => isFalse nofun
+        | _ :: _, [] => isFalse nofun
+
+      def decEqWords : (ls ms : List (List (Component S P))) → Decidable (ls = ms)
+        | [], [] => isTrue rfl
+        | l :: ls, m :: ms =>
+          match decEqWord l m, decEqWords ls ms with
+          | isTrue h, isTrue h' => isTrue (h ▸ h' ▸ rfl)
+          | isFalse h, _ => isFalse fun e => h (List.cons.inj e).1
+          | _, isFalse h' => isFalse fun e => h' (List.cons.inj e).2
+        | [], _ :: _ => isFalse nofun
+        | _ :: _, [] => isFalse nofun
+
+    end
+
+    instance : DecidableEq (Component S P) := Component.decEq
+
+    instance : DecidableEq (Box S P) := Box.decEq
+
+    instance : DecidableEq (Layer S P) := fun l m =>
+      decidable_of_iff (l.inside = m.inside) (by cases l; cases m; simp)
+
+  end decidable
 
   variable [Monoid P] [Plumbing S P]
+
+  namespace Box
+
+    def dom : Box S P → Ty S
+      | .box b => S.dom b
+      | .bubble b _ => S.bubbleDom b
+
+    def cod : Box S P → Ty S
+      | .box b => S.cod b
+      | .bubble b _ => S.bubbleCod b
+
+  end Box
 
   namespace Component
 
     def dom : Component S P → Ty S
       | .plumbing p => Plumbing.dom (S := S) p
-      | .box b => S.dom b
+      | .box b => b.dom
 
     def cod : Component S P → Ty S
       | .plumbing p => Plumbing.cod (S := S) p
-      | .box b => S.cod b
+      | .box b => b.cod
 
     /-- A type, as a component. -/
     def ty (X : Ty S) : Component S P := .plumbing (Plumbing.id (S := S) X)
@@ -65,7 +139,7 @@ namespace Layer
     inductive Typing : Component S P → Ty S → Ty S → Prop
       | plumbing (p : P) :
           Typing (.plumbing p) (Plumbing.dom (S := S) p) (Plumbing.cod (S := S) p)
-      | box (b : S.Box) : Typing (.box b) (S.dom b) (S.cod b)
+      | box (b : Box S P) : Typing (.box b) b.dom b.cod
 
     theorem typing_iff {c : Component S P} {X Y : Ty S} :
         c.Typing X Y ↔ c.dom = X ∧ c.cod = Y := by
@@ -101,16 +175,87 @@ namespace Layer
   and no two consecutive plumbing. -/
   inductive Normal : List (Component S P) → Prop
     | nil : Normal []
-    | box (b : S.Box) {cs : List (Component S P)} : Normal cs → Normal (.box b :: cs)
+    | box (b : Box S P) {cs : List (Component S P)} : Normal cs → Normal (.box b :: cs)
     | plumbing {p : P} : p ≠ 1 → Normal [.plumbing p]
-    | plumbing_box {p : P} (b : S.Box) {cs : List (Component S P)} : p ≠ 1 → Normal cs →
+    | plumbing_box {p : P} (b : Box S P) {cs : List (Component S P)} : p ≠ 1 → Normal cs →
         Normal (.plumbing p :: .box b :: cs)
 
-  /-- What `Layer.__init__` accepts: a normalised word with a box. -/
-  def valid [DecidableEq P] (l : Layer S P) : Prop := normalise l.inside = l.inside ∧ l.boxes ≠ []
+  section wellFormed
 
-  instance [DecidableEq S.Box] [DecidableEq P] (l : Layer S P) : Decidable l.valid := by
-    unfold valid; infer_instance
+    variable [DecidableEq P]
+
+    mutual
+
+      /-- A component is well formed when each bubble in it holds a diagram
+      from the domain to the codomain of its arg. -/
+      def Component.WF : Component S P → Prop
+        | .plumbing _ => True
+        | .box b => b.WF
+
+      def Box.WF : Box S P → Prop
+        | .box _ => True
+        | .bubble b ls => Chain ls (S.argDom b) (S.argCod b)
+
+      /-- The words of the layers of a diagram from `X` to `Y`: each one is
+      a normalised word with a box, well formed, its domain the codomain of
+      the one before. -/
+      def Chain : List (List (Component S P)) → Ty S → Ty S → Prop
+        | [], X, Y => X = Y
+        | cs :: ls, X, Y => (normalise cs = cs ∧ boxes ⟨cs⟩ ≠ [] ∧ AllWF cs) ∧
+            dom ⟨cs⟩ = X ∧ Chain ls (cod ⟨cs⟩) Y
+
+      /-- Each component of a word is well formed. -/
+      def AllWF : List (Component S P) → Prop
+        | [] => True
+        | c :: cs => c.WF ∧ AllWF cs
+
+    end
+
+  end wellFormed
+
+  /-- What `Layer.__init__` accepts: a normalised word with a box, each of its
+  bubbles holding a diagram. -/
+  def valid [DecidableEq P] (l : Layer S P) : Prop :=
+    normalise l.inside = l.inside ∧ l.boxes ≠ [] ∧ AllWF l.inside
+
+  section decidable
+
+    variable [DecidableEq S.Box] [DecidableEq S.Bubble] [DecidableEq S.Ob] [DecidableEq P]
+
+    mutual
+
+      /-- Whether a component is well formed, checked bubble by bubble. -/
+      def Component.decWF : (c : Component S P) → Decidable c.WF
+        | .plumbing _ => isTrue (by simp [Component.WF])
+        | .box b => haveI := Box.decWF b; decidable_of_iff b.WF (by simp [Component.WF])
+
+      def Box.decWF : (b : Box S P) → Decidable b.WF
+        | .box _ => isTrue (by simp [Box.WF])
+        | .bubble b ls =>
+          haveI := decChain ls (S.argDom b) (S.argCod b)
+          decidable_of_iff (Chain ls (S.argDom b) (S.argCod b)) (by simp [Box.WF])
+
+      def decChain : (ls : List (List (Component S P))) → (X Y : Ty S) → Decidable (Chain ls X Y)
+        | [], X, Y => decidable_of_iff (X = Y) (by simp [Chain])
+        | cs :: ls, X, _ =>
+          haveI := decAllWF cs
+          haveI := decChain ls (cod ⟨cs⟩)
+          decidable_of_iff _ (by rw [Chain])
+
+      def decAllWF : (cs : List (Component S P)) → Decidable (AllWF cs)
+        | [] => isTrue (by simp [AllWF])
+        | c :: cs =>
+          haveI := Component.decWF c
+          haveI := decAllWF cs
+          decidable_of_iff _ (by rw [AllWF])
+
+    end
+
+    instance (l : Layer S P) : Decidable l.valid :=
+      haveI := decAllWF l.inside
+      decidable_of_iff _ (by rw [valid])
+
+  end decidable
 
   /-- `Layer.tensor`. -/
   def tensor [DecidableEq P] (l m : Layer S P) : Layer S P := ⟨normalise (l.inside ++ m.inside)⟩
@@ -118,6 +263,10 @@ namespace Layer
   /-- `X @ layer @ Y`. -/
   def whisker [DecidableEq P] (X : Ty S) (l : Layer S P) (Y : Ty S) : Layer S P :=
     ⟨normalise (.ty X :: l.inside ++ [.ty Y])⟩
+
+  /-- A bubble around some layers, alone in a layer. -/
+  def bubble (b : S.Bubble) (ls : List (Layer S P)) : Layer S P :=
+    ⟨[.box (.bubble b (ls.map Layer.inside))]⟩
 
   /-- A layer goes from the tensor of the domains of its components to that
   of their codomains. -/
@@ -192,6 +341,69 @@ namespace Layer
       normalise (normalise cs) = normalise cs :=
     (normal_normalise cs).normalise_eq
 
+  /-! ### `Layer.normalise` keeps the bubbles of a word well formed -/
+
+  theorem allWF_iff {cs : List (Component S P)} : AllWF cs ↔ ∀ c ∈ cs, c.WF := by
+    induction cs with
+    | nil => simp [AllWF]
+    | cons c cs ih => simp [AllWF, ih]
+
+  @[simp] theorem Component.wf_plumbing (p : P) : (Component.plumbing p : Component S P).WF := by
+    simp [Component.WF]
+
+  theorem allWF_append {as bs : List (Component S P)} :
+      AllWF (as ++ bs) ↔ AllWF as ∧ AllWF bs := by
+    simp only [allWF_iff, List.mem_append]
+    exact ⟨fun h => ⟨fun c hc => h c (.inl hc), fun c hc => h c (.inr hc)⟩,
+      fun h c hc => hc.elim (h.1 c) (h.2 c)⟩
+
+  theorem allWF_push {p : P} {ds : List (Component S P)} (h : AllWF ds) : AllWF (push p ds) := by
+    rw [allWF_iff] at h ⊢
+    match ds, h with
+    | [], _ => simp [push]
+    | .plumbing _ :: ds, h => simpa [push] using fun c hc => h c (List.mem_cons_of_mem _ hc)
+    | .box b :: ds, h => simpa [push] using h
+
+  theorem allWF_of_push {p : P} {ds : List (Component S P)} (h : AllWF (push p ds)) : AllWF ds := by
+    rw [allWF_iff] at h ⊢
+    match ds, h with
+    | [], _ => simp
+    | .plumbing _ :: ds, h => simpa [push] using fun c hc => h c (List.mem_cons_of_mem _ hc)
+    | .box b :: ds, h => simpa [push] using h
+
+  /-- A word is well formed when its normal form is: `normalise` drops and
+  tensors plumbing alone. -/
+  theorem allWF_of_normalise {cs : List (Component S P)} (h : AllWF (normalise cs)) : AllWF cs := by
+    induction cs with
+    | nil => exact h
+    | cons c cs ih =>
+      cases c with
+      | box b => exact ⟨h.1, ih h.2⟩
+      | plumbing p =>
+        refine ⟨by simp, ?_⟩
+        rw [normalise] at h
+        split at h
+        · exact ih h
+        · exact ih (allWF_of_push h)
+
+  /-- A layer is well formed when its whiskering is. -/
+  theorem allWF_of_whisker {l : Layer S P} {X Y : Ty S} (h : AllWF (l.whisker X Y).inside) :
+      AllWF l.inside :=
+    (allWF_append.1 (allWF_of_normalise h).2).1
+
+  /-- `normalise` keeps the components of a word that are not plumbing. -/
+  theorem allWF_normalise {cs : List (Component S P)} (h : AllWF cs) : AllWF (normalise cs) := by
+    induction cs with
+    | nil => exact h
+    | cons c cs ih =>
+      cases c with
+      | box b => exact ⟨h.1, ih h.2⟩
+      | plumbing p =>
+        rw [normalise]
+        split
+        · exact ih h.2
+        · exact allWF_push (ih h.2)
+
   omit [Plumbing S P] [DecidableEq P] in
   theorem prod_push {M : Type} [Monoid M] (F : Component S P → M)
       (mul : ∀ p q, F (.plumbing (p * q)) = F (.plumbing p) * F (.plumbing q)) (p : P)
@@ -240,9 +452,10 @@ namespace Layer
       simp [cod, Component.ty, Component.cod, Plumbing.cod_id, mul_assoc]
 
   /-- A whiskered layer that keeps a box is a layer. -/
-  theorem valid_whisker (X : Ty S) (l : Layer S P) (Y : Ty S) (h : (l.whisker X Y).boxes ≠ []) :
-      (l.whisker X Y).valid :=
-    ⟨normalise_normalise _, h⟩
+  theorem valid_whisker (X : Ty S) {l : Layer S P} (Y : Ty S) (hl : AllWF l.inside)
+      (h : (l.whisker X Y).boxes ≠ []) : (l.whisker X Y).valid :=
+    ⟨normalise_normalise _, h, allWF_normalise (allWF_append.2 ⟨⟨by simp [Component.ty], hl⟩,
+      ⟨by simp [Component.ty], trivial⟩⟩)⟩
 
   omit [Plumbing S P] in
   /-- Empty plumbing at the end of a word is dropped. -/
@@ -253,14 +466,20 @@ namespace Layer
     | cons c cs ih => cases c <;> simp [normalise, ih]
 
   /-- Whiskering by the empty type on both sides does nothing to a layer. -/
-  theorem whisker_one_one {l : Layer S P} (h : l.valid) : l.whisker 1 1 = l := by
+  theorem whisker_one_one {l : Layer S P} (h : normalise l.inside = l.inside) :
+      l.whisker 1 1 = l := by
     have e : (Component.ty (1 : Ty S) : Component S P) = .plumbing 1 := by
       rw [Component.ty, map_one]
     obtain ⟨cs⟩ := l
     show Layer.mk (normalise (Component.ty 1 :: cs ++ [Component.ty 1])) = ⟨cs⟩
     rw [e, List.cons_append, normalise]
     simp only [↓reduceIte]
-    rw [normalise_append_one, h.1]
+    rw [normalise_append_one, h]
+
+  /-- A bubble alone is whiskered by nothing. -/
+  theorem bubble_whisker_one_one (b : S.Bubble) (ls : List (Layer S P)) :
+      (bubble b ls).whisker 1 1 = bubble b ls :=
+    whisker_one_one rfl
 
   /-! ### Words up to `normalise`
 
@@ -534,16 +753,16 @@ namespace Layer
   /-- A layer goes from its domain to its codomain. -/
   theorem typing_self (l : Layer S P) : l.Typing l.dom l.cod := typing_iff.2 ⟨rfl, rfl⟩
 
-  /-- A word with a box is a layer, once normalised. -/
-  theorem typing_normalise {cs : List (Component S P)} (h : boxes ⟨cs⟩ ≠ []) :
+  /-- A well formed word with a box is a layer, once normalised. -/
+  theorem typing_normalise {cs : List (Component S P)} (h : boxes ⟨cs⟩ ≠ []) (hw : AllWF cs) :
       ExtrinsicQuiver.Typing (⟨normalise cs⟩ : Layer S P) (dom ⟨cs⟩) (cod ⟨cs⟩) :=
-    ⟨⟨normalise_normalise cs, boxes_normalise_ne_nil h⟩,
+    ⟨⟨normalise_normalise cs, boxes_normalise_ne_nil h, allWF_normalise hw⟩,
       typing_iff.2 ⟨dom_normalise cs, cod_normalise cs⟩⟩
 
   /-- The rule `whisker` on layers. -/
   theorem typing_whisker {l : Layer S P} {A B : Ty S} (h : ExtrinsicQuiver.Typing l A B)
       (X Y : Ty S) : ExtrinsicQuiver.Typing (l.whisker X Y) (X * A * Y) (X * B * Y) :=
-    ⟨valid_whisker X l Y (boxes_whisker_ne_nil h.1.2 X Y), h.2.whisker X Y⟩
+    ⟨valid_whisker X Y h.1.2.2 (boxes_whisker_ne_nil h.1.2.1 X Y), h.2.whisker X Y⟩
 
   theorem typing_whisker_right {l : Layer S P} {A B : Ty S} (h : ExtrinsicQuiver.Typing l A B)
       (Y : Ty S) : ExtrinsicQuiver.Typing (l.whisker 1 Y) (A * Y) (B * Y) := by
@@ -562,7 +781,8 @@ namespace Layer
       ExtrinsicQuiver.Typing (l.tensor m) (A * C) (B * D) := by
     obtain ⟨rfl, rfl⟩ := typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := typing_iff.1 hm.2
-    exact ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl.1.2 m⟩,
+    exact ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl.1.2.1 m,
+      allWF_normalise (allWF_append.2 ⟨hl.1.2.2, hm.1.2.2⟩)⟩,
       typing_iff.2 ⟨dom_tensor l m, cod_tensor l m⟩⟩
 
   /-- A layer has one type. -/
@@ -572,20 +792,26 @@ namespace Layer
     exact typing_iff.1 h'.2
 
   /-- The checks of `Layer.__init__`. -/
-  instance checker [DecidableEq S.Box] : Checker (Layer S P) where
+  instance checker [DecidableEq S.Box] [DecidableEq S.Bubble] [DecidableEq S.Ob] :
+      Checker (Layer S P) where
     dom := dom
     cod := cod
     check l := decide l.valid
     typing_iff := ⟨fun h => ⟨decide_eq_true h.1, typing_iff.1 h.2⟩,
       fun h => ⟨of_decide_eq_true h.1, typing_iff.2 h.2⟩⟩
 
-  /-- A box alone is a layer. -/
-  theorem typing_box (b : S.Box) :
-      ExtrinsicQuiver.Typing (⟨[.box b]⟩ : Layer S P) (S.dom b) (S.cod b) := by
-    refine ⟨⟨rfl, ?_⟩, ?_⟩
+  /-- A well formed box alone is a layer. -/
+  theorem typing_box' {b : Box S P} (h : b.WF) :
+      ExtrinsicQuiver.Typing (⟨[.box b]⟩ : Layer S P) b.dom b.cod := by
+    refine ⟨⟨rfl, ?_, ⟨h, trivial⟩⟩, ?_⟩
     · simp [boxes, Component.isBox]
     · have h : Typing (P := P) _ _ _ := Typing.cons (.box b) .nil
       rwa [mul_one, mul_one] at h
+
+  /-- A box alone is a layer. -/
+  theorem typing_box (b : S.Box) :
+      ExtrinsicQuiver.Typing (⟨[.box (.box b)]⟩ : Layer S P) (S.dom b) (S.cod b) :=
+    typing_box' (b := .box b) (by simp [Box.WF])
 
   /-- A typed layer: `testable.Hom`, on layers. -/
   abbrev Hom (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P]
@@ -596,7 +822,8 @@ namespace Layer
     variable {A B C D : Ty S}
 
     /-- A box alone, typed by the signature. -/
-    protected def box (b : S.Box) : Hom S P (S.dom b) (S.cod b) := ⟨⟨[.box b]⟩, typing_box b⟩
+    protected def box (b : S.Box) : Hom S P (S.dom b) (S.cod b) :=
+      ⟨⟨[.box (.box b)]⟩, typing_box b⟩
 
     /-- `X @ layer @ Y`, typed. -/
     protected def whisker (X : Ty S) (l : Hom S P A B) (Y : Ty S) :
@@ -615,7 +842,8 @@ namespace Layer
     protected def tensor (l : Hom S P A B) (m : Hom S P C D) : Hom S P (A * C) (B * D) :=
       ⟨l.val.tensor m.val, typing_tensor l.property m.property⟩
 
-    @[simp] theorem box_val (b : S.Box) : (Hom.box b : Hom S P _ _).val = ⟨[.box b]⟩ := rfl
+    @[simp] theorem box_val (b : S.Box) : (Hom.box b : Hom S P _ _).val = ⟨[.box (.box b)]⟩ :=
+      rfl
 
     @[simp] theorem whisker_val (X : Ty S) (l : Hom S P A B) (Y : Ty S) :
         (l.whisker X Y).val = l.val.whisker X Y := rfl

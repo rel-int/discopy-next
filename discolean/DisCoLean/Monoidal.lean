@@ -42,8 +42,10 @@ instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.monoidal := Leve
 /-- Coherence: `Level.coherent`, from its readback. -/
 instance coherent : Doctrine.Coherent Signature Doctrine.Theory.monoidal := Level.coherent
 
-/-- Coherence against Mathlib: `Formal.coherence`. -/
-instance formal : Doctrine.Formal Signature Doctrine.Theory.monoidal := Level.formal
+/-- Coherence against Mathlib: `Formal.coherence` for a signature with no
+bubble. Admitted, as a signature of `monoidal` may have bubbles, e.g.
+`monoidal.Bubble`, which Mathlib's free monoidal category does not have. -/
+instance formal : Doctrine.Formal Signature Doctrine.Theory.monoidal := sorry
 
 /-- The normal form: `Diagram.normalising`, whose soundness and
 completeness are admitted there. -/
@@ -51,6 +53,7 @@ instance normalising : Doctrine.Normalising Signature Doctrine.Theory.monoidal w
   normalising S _ :=
     letI := Level.decEqOb S
     letI := Level.decEqBox S
+    letI := Level.decEqBubble S
     Diagram.normalising (S := S)
 
 /-- The plumbing of `monoidal` is its types. -/

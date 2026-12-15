@@ -22,6 +22,9 @@ any `Free.Axioms S`. It factors through the strict terms of `Monoidal.Free`:
 The composite is `Monoidal.eval`, an equivalence by `Monoidal.free`, and
 `ofFree` is one by strictification, so `eval` is one.
 
+Mathlib's free monoidal category has generators and no bubble, so this file
+compares the levels whose signatures have none, `[IsEmpty S.Bubble]`.
+
 ## Main definitions
 
 * `Formal.lift`: the formal morphism of a typed term, `Functor.__call__` into
@@ -84,11 +87,14 @@ namespace Formal
 
   /-! ### Lifting a term to a formal morphism -/
 
+  variable [IsEmpty S.Bubble]
+
   /-- The functor of DisCoPy to the strictification of the free monoidal
   category on the signature: a box goes to its generator. -/
-  def liftFunctor (S : Signature) : Functor S (On.Strict (V S)) where
+  def liftFunctor (S : Signature) [IsEmpty S.Bubble] : Functor S (On.Strict (V S)) where
     ob := MonoidHom.id _
     ar b := On.Strict.homMk (On.of (.box b))
+    bubble b := isEmptyElim b
 
   /-- The formal morphism of a typed term, between the formal objects of its
   types: `Functor.__call__` inserts a `can` around each tensor. -/
@@ -128,23 +134,23 @@ namespace Formal
 
   /-- The axioms of a level, on formal morphisms: the lifts of their two
   sides. -/
-  inductive Ax (S : Signature) [Free.Axioms S] : HomRel (On (V S))
+  inductive Ax (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : HomRel (On (V S))
     | mk {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) :
         Ax S (lift t) (lift u)
 
   /-- The relation of a level on formal morphisms: its axioms, in any
   context. -/
-  abbrev rel (S : Signature) [Free.Axioms S] : HomRel (On (V S)) :=
+  abbrev rel (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : HomRel (On (V S)) :=
     CategoryTheory.HomRel.WhiskerClosure (Ax S)
 
   variable [Free.Axioms S]
 
   /-- `liftFunctor`, into the strictification up to the axioms of the level:
   the same raw arrows and operations, with a coarser relation. -/
-  def liftFunctorQuotient (S : Signature) [Free.Axioms S] :
+  def liftFunctorQuotient (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] :
       @Functor S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory :=
     @Functor.mk S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (MonoidHom.id _)
-      fun b => On.Strict.homMk (On.of (.box b))
+      (fun b => On.Strict.homMk (On.of (.box b))) fun b => isEmptyElim b
 
   /-- The image of a term does not depend on the relation, by induction on
   the typed term. -/
@@ -160,6 +166,7 @@ namespace Formal
     | tensor f g ihf ihg =>
       rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory, ihf, ihg, Functor.map_tensor]
       rfl
+    | bubble b => exact (IsEmpty.false b).elim
 
   /-- The functor respects the axioms of the level, which are relations of
   its free category by definition. -/
@@ -167,7 +174,7 @@ namespace Formal
       @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory
         (liftFunctorQuotient S) _ :=
     @Functor.Sound.of_ax _ _ _ _ (On.Strict.quotient (rel S)) _ (liftFunctorQuotient S)
-      fun {A B t u} h => by
+      (fun b _ _ _ => (IsEmpty.false b).elim) fun {A B t u} h => by
         rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
         exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
@@ -187,10 +194,12 @@ end Formal
 category on the signature, with formal objects, up to the axioms of the
 level in any context. For `monoidal`, which has no axiom of its own, it is
 the free monoidal category on the signature. -/
-abbrev Formal (S : Signature) [Free.Axioms S] : Type :=
+abbrev Formal (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : Type :=
   CategoryTheory.Quotient (Formal.rel S)
 
 namespace Formal
+
+  variable [IsEmpty S.Bubble]
 
   open CategoryTheory.FreeMonoidalCategory.On (can)
 
@@ -201,12 +210,12 @@ namespace Formal
 
   /-- The free monoidal category on the signature, up to the axioms of the
   level. -/
-  abbrev of (S : Signature) [Free.Axioms S] : On (V S) ⥤ Formal S :=
+  abbrev of (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : On (V S) ⥤ Formal S :=
     CategoryTheory.Quotient.functor (rel S)
 
   /-- The functor from the terms of the level: a type goes to its formal
   object and a term to its lift. -/
-  def ofFree (S : Signature) [Free.Axioms S] : Cat (Free S) ⥤ Formal S where
+  def ofFree (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : Cat (Free S) ⥤ Formal S where
     obj A := ⟨⟨ty A.as⟩⟩
     map {A B} := _root_.Quotient.lift
       (fun f : Free.Hom S A.as B.as => (of S).map (lift f)) fun _ _ h => lift_congr h
@@ -263,6 +272,8 @@ namespace Functor
   /-- It is a monoidal functor. -/
   instance : F.formal.Monoidal := inferInstanceAs (On.project F.wire F.gen).Monoidal
 
+  variable [IsEmpty S.Bubble]
+
   variable {F} in
   /-- On the lift of a term, the functor from the free monoidal category is
   `Functor.__call__`, up to the equalities of `projectObj_ty`: by induction
@@ -296,6 +307,7 @@ namespace Functor
         from On.project_map_tensorHom _ _ _ _, ← Cat.tensorHom_homMk]
       exact CategoryTheory.MonoidalCategory.heq_tensorHom (F.projectObj_ty A) (F.projectObj_ty C)
         (F.projectObj_ty B) (F.projectObj_ty D) ihf ihg
+    | bubble b => exact (IsEmpty.false b).elim
 
   variable [Free.Axioms S] {F}
 
@@ -336,6 +348,8 @@ end Functor
 /-! ### Coherence -/
 
 namespace Formal
+
+  variable [IsEmpty S.Bubble]
 
   open CategoryTheory.FreeMonoidalCategory.On (can)
 
@@ -413,12 +427,12 @@ namespace Formal
   /-- Evaluate a formal morphism as a diagram: the functor from the free
   category of the level that sends a box to itself, by its universal
   property. -/
-  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
+  def eval (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       Formal S ⥤ Cat (Diagram S (Ty S)) :=
     (evalFunctor S).toFormal evalFunctor_sound
 
   /-- Evaluating the lift of a term is evaluating the term. -/
-  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
+  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       ofFree S ⋙ eval S ≅ (Monoidal.eval S).toFunctor :=
     Functor.ofFreeCompToFormal evalFunctor_sound
 
@@ -431,12 +445,12 @@ namespace Formal
   /-- **Strictification, for any level**: the terms of the level on types,
   where the tensor is strictly associative and unital, are equivalent to its
   free category on formal objects. -/
-  theorem strictification (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
+  theorem strictification (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       (ofFree S).IsEquivalence where
 
   /-- **Coherence, for any level**: its free category in the style of Mathlib
   is equivalent to its diagrams up to interchange and its axioms. -/
-  theorem coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
+  theorem coherence (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       (eval S).IsEquivalence :=
     haveI := Monoidal.free S
     haveI := strictification S
@@ -454,12 +468,16 @@ namespace Level
 
   attribute [local instance] instAxioms signature decEqOb decEqBox doctrine diagrams
 
-  /-- **Coherence against Mathlib for a level**: `Formal.coherence`. -/
-  @[reducible] def formal : Doctrine.Formal σ Theory.monoidal where
-    Free S := Formal (toMonoidal S)
-    category _ := inferInstance
-    eval S _ := Formal.eval (toMonoidal S)
-    isEquivalence S _ := Formal.coherence (toMonoidal S)
+  /-- **Coherence against Mathlib for a level** whose signatures have no
+  bubble, as those of a level have none unless it adds them:
+  `Formal.coherence`. -/
+  @[reducible] def formal (h : ∀ S : σ, IsEmpty (toMonoidal S).Bubble := by
+      intro; exact inferInstanceAs (IsEmpty Empty)) :
+      Doctrine.Formal σ Theory.monoidal where
+    Free S := haveI := h S; Formal (toMonoidal S)
+    category S := haveI := h S; inferInstance
+    eval S _ := haveI := h S; Formal.eval (toMonoidal S)
+    isEquivalence S _ := haveI := h S; Formal.coherence (toMonoidal S)
 
 end Level
 

@@ -9,8 +9,9 @@ itself, has an inverse up to the relations: the diagrams of Python are the
 arrows of the free category. Every module states its coherence this way.
 
 Every module proves it the same way, too, and `Coherent.ofReadback` is that
-proof, once. Evaluation is the universal property, applied to the boxes as
-diagrams. Reading a diagram back is the fold of its layers, each read back as
+proof, once. Evaluation is the universal property, applied to the model of
+the signature in its diagrams: `Functor(ob=lambda x: x, ar=lambda f: f)`, a
+box to itself and a bubble to the bubble of its arg. Reading a diagram back is the fold of its layers, each read back as
 a term: `Cat.Arrow.Hom.fold`, the universal property of `cat.Arrow`. The
 three laws of the inverse are then
 
@@ -23,8 +24,8 @@ three laws of the inverse are then
   the diagram (`Readback.eval_fold`), when each layer is the evaluation of its
   own reading, which a module proves of its layers.
 
-What is left to a module is a `Readback`: how to read a layer back, and the
-three facts above about its terms, its steps and its layers.
+What is left to a module is a `Readback`: that model, how to read a layer
+back, and the three facts above about its terms, its steps and its layers.
 -/
 
 namespace DisCoLean.Doctrine
@@ -45,24 +46,33 @@ class Coherent (σ : Type 1) [Signature σ] (T : outParam Theory) [Doctrine σ T
   relations. -/
   inverse (S : σ) [Signature.Hashable S] : (eval S).toExtrinsicFunctor.Inverse
 
-/-- **What a module proves for coherence**: a layer read back as a term,
-that the boxes as diagrams respect the axioms, so that terms evaluate as
-diagrams, and the three facts that make reading back an inverse: an
+/-- **What a module proves for coherence**: the model of the signature in its
+diagrams, a box to itself, which respects the axioms, so that terms evaluate
+as diagrams; a layer read back as a term; and the three facts that make reading back an inverse: an
 evaluated term reads back as itself, each step reads back to related terms,
 and each layer is the evaluation of its reading. -/
 structure Readback (σ : Type 1) [Signature σ] (T : Theory) [Doctrine σ T] [Diagrams σ T] where
+  /-- The model of the signature in its diagrams: `Functor(ob=lambda x: x,
+  ar=lambda f: f)`, a box to itself and a bubble to the bubble of its arg. -/
+  model (S : σ) [Signature.Hashable S] : Doctrine.Model S (Diagrams.diagram S)
+  /-- It respects the axioms of the module. -/
+  sound (S : σ) [Signature.Hashable S] : Doctrine.Sound (model S)
+  /-- Its functor is the identity on types. -/
+  model_obj {S : σ} [Signature.Hashable S] (A : Doctrine.Ty S) :
+    (Doctrine.interpret (model S) (sound S)).toExtrinsicFunctor.obj A = A
+  /-- Its functor sends a box to itself. -/
+  model_box {S : σ} [Signature.Hashable S] (b : Signature.Box S) :
+    (Doctrine.interpret (model S) (sound S)).toExtrinsicFunctor.map (Doctrine.box b) ≍
+      Diagrams.box (T := T) b
   /-- A layer read back as a term, e.g. the tensor of its components. -/
   quote {S : σ} [Signature.Hashable S] {A B : Doctrine.Ty S} :
     Extrinsic.Hom (Diagrams.Layer S) A B → Doctrine.Free.Hom S A B
-  /-- The boxes as diagrams respect the axioms of the module. -/
-  sound (S : σ) [Signature.Hashable S] :
-    Doctrine.Sound (Doctrine.boxes (Diagrams.diagram S) (fun b => Diagrams.box (T := T) b))
   /-- An evaluated term reads back as itself: by induction on the term. -/
   quote_eval {S : σ} [Signature.Hashable S] {A B : Doctrine.Ty S}
     (t : Doctrine.Free.Hom S A B) :
     (Cat.Arrow.Hom.fold quote
       (((Doctrine.interpret _ (sound S)).toExtrinsicFunctor.map t).cast
-        (Doctrine.interpret_obj _ A) (Doctrine.interpret_obj _ B))).val ≈ t.val
+        (model_obj A) (model_obj B))).val ≈ t.val
   /-- A step reads back to related terms, e.g. an interchange to an instance
   of bifunctoriality. -/
   quote_step {S : σ} [Signature.Hashable S] {ls ls' : List (Diagrams.Layer S)}
@@ -82,12 +92,12 @@ namespace Readback
     (R : Readback σ T) (S : σ) [Signature.Hashable S]
 
   /-- Evaluate a term as a diagram: the universal property, applied to the
-  boxes as diagrams. -/
+  model of the signature in its diagrams. -/
   def eval : T.Functor (Doctrine.free S) (Diagrams.diagram S) :=
     Doctrine.interpret _ (R.sound S)
 
   theorem eval_obj (A : Doctrine.Ty S) : (R.eval S).toExtrinsicFunctor.obj A = A :=
-    Doctrine.interpret_obj _ A
+    R.model_obj A
 
   variable {S}
 
@@ -111,7 +121,7 @@ end Readback
 @[reducible] def Coherent.ofReadback {σ : Type 1} [Signature σ] {T : Theory} [Doctrine σ T] [Diagrams σ T]
     (R : Readback σ T) : Coherent σ T where
   eval S _ := R.eval S
-  eval_box {S} _ b := Doctrine.interpret_box (R.sound S) b
+  eval_box {S} _ b := R.model_box b
   inverse S _ :=
     { quote := fun g => R.quoteHom (g.cast (R.eval_obj S _) (R.eval_obj S _))
       quote_congr := fun h => Cat.Arrow.Hom.fold_rel R.quote_step h

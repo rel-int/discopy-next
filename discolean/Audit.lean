@@ -42,7 +42,7 @@ def stages : List Lean.Name :=
 def admitted : List Lean.Name :=
   [`Cat.formal, `Cat.terms,
     `Premonoidal.formal, `Premonoidal.normalising, `Premonoidal.rewriting, `Premonoidal.terms,
-    `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms] ++
+    `Monoidal.formal, `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms] ++
   ([`Spacial, `Braided, `Balanced, `Rigid, `Pivotal, `Ribbon].flatMap fun m =>
     [m ++ `normalising, m ++ `rewriting, m ++ `terms]) ++
   ([`Symmetric, `Compact, `CopyDiscard, `Markov, `Comarkov, `Biproduct, `Frobenius].flatMap

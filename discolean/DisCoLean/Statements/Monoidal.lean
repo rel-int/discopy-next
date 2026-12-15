@@ -304,17 +304,18 @@ theorem rel_typing {t u : Free S} (h : Free.Rel t u) (A B : Ty S) :
 Rules out: a relation that misses an axiom, e.g. bifunctoriality. -/
 @[reducible] def monoidalCategory : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
 
-/-- A functor of DisCoPy, a morphism of monoids on the types and an arrow for
-each box, extends to the free monoidal category and preserves the tensor.
+/-- A functor of DisCoPy, a morphism of monoids on the types, an arrow for
+each box and, for each bubble, a map on arrows that respects their relation,
+extends to the free monoidal category and preserves the tensor.
 Rules out: a functor that is not well defined on terms up to the axioms. -/
 theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
-    (F : Functor S Ar') :
+    (F : Functor S Ar') (hb : F.BubbleCongr) :
     ∃ G : ExtrinsicFunctor (Free S) Ar', (∀ X, G.obj X = F.ob X) ∧
       (∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val) ∧
       ∀ {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D),
         (G.map (ExtrinsicPremonoidalCategory.tensor f g)).val =
           (ExtrinsicPremonoidalCategory.tensor (G.map f) (G.map g)).val :=
-  ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl,
+  ⟨F.toExtrinsicFunctor (F.sound_none hb), fun _ => rfl,
     fun b => congrArg Subtype.val (Functor.map_box b),
     fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
@@ -347,10 +348,12 @@ theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
 
 /-- **Strictification**: the terms of the free monoidal category on types,
 where the tensor is strictly associative and unital, are equivalent to the
-free monoidal category of Mathlib on the signature, whose objects are formal.
+free monoidal category of Mathlib on the signature, whose objects are formal,
+for a signature with no bubble, which Mathlib's has none of.
 Rules out: a formal morphism that is no term up to associators and unitors,
 and two unrelated terms with the same formal morphism. -/
-theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
+theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob]
+    [IsEmpty S.Bubble] :
     (Formal.ofFree S).IsEquivalence :=
   Formal.strictification S
 

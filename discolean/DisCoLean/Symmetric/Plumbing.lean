@@ -137,7 +137,11 @@ end Permutation
 
 /-- The boxes of a symmetric signature, without its swaps: the generators of
 its diagrams, whose swaps are plumbing. -/
-def Signature.boxes (S : Signature) : Monoidal.Signature := ⟨S.Ob, S.Box, S.dom, S.cod⟩
+def Signature.boxes (S : Signature) : Monoidal.Signature where
+  Ob := S.Ob
+  Box := S.Box
+  dom := S.dom
+  cod := S.cod
 
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.boxes.Ob := h
 

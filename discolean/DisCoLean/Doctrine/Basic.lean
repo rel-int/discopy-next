@@ -37,24 +37,30 @@ namespace DisCoLean.Doctrine
 
 open CategoryTheory Extrinsic
 
-/-- The signatures of a module of DisCoPy: each one has wires and boxes. -/
+/-- The signatures of a module of DisCoPy: each one has wires, boxes and
+bubbles, none by default. -/
 class Signature (σ : Type 1) where
   /-- The wires of a signature, `cat.Ob`. -/
   Ob : σ → Type
   /-- The boxes of a signature, `cat.Box`. -/
   Box : σ → Type
+  /-- The bubbles of a signature, `cat.Bubble`: boxes of second order, which
+  send an arrow to an arrow. -/
+  Bubble : σ → Type := fun _ => Empty
 
-/-- A signature whose wires and boxes have decidable equality, as the objects
-and the boxes of Python are hashable: what the programs of a module need. -/
+/-- A signature whose wires, boxes and bubbles have decidable equality, as
+the objects and the boxes of Python are hashable: what the programs of a
+module need. -/
 class Signature.Hashable {σ : Type 1} [Signature σ] (S : σ) where
   decEqOb : DecidableEq (Signature.Ob S)
   decEqBox : DecidableEq (Signature.Box S)
+  decEqBubble : DecidableEq (Signature.Bubble S)
 
 /-- Any signature is hashable, classically: for a statement whose data
 structure does not compare wires or boxes, e.g. the arrows of `cat`. -/
 noncomputable def Signature.Hashable.classical {σ : Type 1} [Signature σ] (S : σ) :
     Signature.Hashable S :=
-  ⟨Classical.decEq _, Classical.decEq _⟩
+  ⟨Classical.decEq _, Classical.decEq _, Classical.decEq _⟩
 
 instance Signature.Hashable.instDecEqOb {σ : Type 1} [Signature σ] (S : σ) [Signature.Hashable S] :
     DecidableEq (Signature.Ob S) :=
@@ -63,6 +69,10 @@ instance Signature.Hashable.instDecEqOb {σ : Type 1} [Signature σ] (S : σ) [S
 instance Signature.Hashable.instDecEqBox {σ : Type 1} [Signature σ] (S : σ) [Signature.Hashable S] :
     DecidableEq (Signature.Box S) :=
   Signature.Hashable.decEqBox
+
+instance Signature.Hashable.instDecEqBubble {σ : Type 1} [Signature σ] (S : σ)
+    [Signature.Hashable S] : DecidableEq (Signature.Bubble S) :=
+  Signature.Hashable.decEqBubble
 
 end DisCoLean.Doctrine
 
@@ -110,18 +120,6 @@ class Doctrine (σ : Type 1) [Signature σ] (T : outParam Theory) where
   functor of `T` from the terms, `Functor.__call__`. -/
   interpret {S : σ} {Ob' Ar' : Type} {o : T.Obj Ob'} [ExtrinsicCategory Ob' Ar']
     {s : T.Struct o Ar'} (F : Model S s) : Sound F → T.Functor (free S) s
-  /-- The model on the types of the signature itself, a typed arrow for each
-  box: `Functor(ob=lambda x: x, ar=...)`. -/
-  boxes {S : σ} {Ar' : Type} [ExtrinsicCategory (Ty S) Ar'] (s : T.Struct (obj S) Ar')
-    (ar : ∀ b : Signature.Box S, Hom Ar' (dom b) (cod b)) : Model S s
-  /-- Its functor is the identity on types. -/
-  interpret_obj {S : σ} {Ar' : Type} [ExtrinsicCategory (Ty S) Ar'] {s : T.Struct (obj S) Ar'}
-    {ar : ∀ b : Signature.Box S, Hom Ar' (dom b) (cod b)} (h : Sound (boxes s ar)) (A : Ty S) :
-    (interpret (boxes s ar) h).toExtrinsicFunctor.obj A = A
-  /-- Its functor sends a box to its arrow. -/
-  interpret_box {S : σ} {Ar' : Type} [ExtrinsicCategory (Ty S) Ar'] {s : T.Struct (obj S) Ar'}
-    {ar : ∀ b : Signature.Box S, Hom Ar' (dom b) (cod b)} (h : Sound (boxes s ar))
-    (b : Signature.Box S) : (interpret (boxes s ar) h).toExtrinsicFunctor.map (box b) ≍ ar b
 
 namespace Doctrine
 

@@ -45,6 +45,9 @@ instance decEqBox (S : Signature) [Doctrine.Signature.Hashable S] :
     DecidableEq S.toMonoidal.Box :=
   Doctrine.Signature.Hashable.decEqBox (σ := Signature)
 
+instance decEqBubble (S : Signature) : DecidableEq S.toMonoidal.Bubble :=
+  inferInstanceAs (DecidableEq Empty)
+
 /-- The premonoidal category of a premonoidal structure. -/
 @[reducible] def cat {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicCategory Ob' Ar']
     (s : PremonoidalStructure Ob' Ar') : ExtrinsicPremonoidalCategory Ob' Ar' :=
@@ -79,10 +82,6 @@ instance doctrine : Doctrine Signature Theory.premonoidal where
   Sound := fun {_ _ _ o} [_] {s} F => @Monoidal.Functor.Sound _ _ _ o (@cat _ _ o _ s) F _
   interpret := fun {_ _ _ o} [_] {s} F hF =>
     ⟨@Monoidal.Functor.toExtrinsicFunctor _ _ _ o (@cat _ _ o _ s) F _ hF, @preserves _ _ _ o _ s F hF⟩
-  boxes := fun {_ _} [_] s ar => @Monoidal.Functor.mk _ _ _ _ (@cat _ _ _ _ s) (MonoidHom.id _) ar
-  interpret_obj _ _ := rfl
-  interpret_box := fun {_ _} [_] {s} _ _ b =>
-    heq_of_eq (@Monoidal.Functor.map_box _ _ _ _ (@cat _ _ _ _ s) _ b)
 
 /-- **The diagrams**: `Monoidal.Diagram` with types as plumbing, up to the
 split of a layer into its left part then its right part. -/
@@ -98,8 +97,11 @@ instance diagrams : Diagrams Signature Theory.premonoidal where
 `Monoidal/Coherence.lean`, a layer read back as the tensor of its
 components. -/
 def readback : Readback Signature Theory.premonoidal where
-  quote l := Monoidal.Layer.Hom.quote l
+  model S _ := Monoidal.evalFunctor S.toMonoidal
   sound _ _ := Monoidal.evalFunctor_sound
+  model_obj _ := rfl
+  model_box {S} _ b := heq_of_eq (Monoidal.Functor.map_box (F := Monoidal.evalFunctor S.toMonoidal) b)
+  quote l := Monoidal.Layer.Hom.quote l
   quote_eval := fun t => by
     refine Setoid.trans (equiv_of_eq (congrArg Subtype.val (Monoidal.Diagram.Hom.fold_eq _))) ?_
     show Monoidal.Free.Rel (Monoidal.Diagram.quote ((Monoidal.evalFunctor _).map t).val) t.val

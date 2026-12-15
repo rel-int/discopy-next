@@ -103,6 +103,16 @@ A level also gives the axioms it adds to those of `abc.MonoidalCategory`
 (`Monoidal.Free.Axioms`), and inherits the free category, the universal
 property and, where its plumbing is its types, the coherence theorem.
 
+A signature may also have bubbles, `monoidal.Bubble`, none by default: boxes
+of second order, each sending an arrow from `argDom b` to `argCod b` to one
+from `bubbleDom b` to `bubbleCod b`, e.g. `Curry` of `closed`. A term has the
+rule `bubble`, a functor sends a bubble to a map on arrows that respects their
+relation (`Functor.BubbleCongr`), as Python's sends it to `cod.bubble`, a layer
+holds a bubble around the layers of its arg (`Layer.Box.bubble`), and a step
+inside a bubble is a step (`Layer.Step.bubble`, `Layer.PythonStep.bubble`):
+coherence and `Interchange.rel_iff_python` hold with bubbles, by induction on
+the steps nested in them.
+
 ### The doctrine of a module
 
 What every module of DisCoPy proves is one hierarchy of classes in
@@ -396,9 +406,11 @@ the free category of a level in the style of Mathlib, `Formal S`: the free
 monoidal category on the signature, quotiented by the axioms of the level in
 any context. `Formal.coherence` is that `Formal.eval S : Formal S ⥤ Cat
 (Diagram S (Ty S))`, a box going to its diagram, is an equivalence of
-categories, proved for any `Free.Axioms S`, hence for `monoidal` and the
-eight levels above it at once, each a one-line `coherence` in its
-`Coherence.lean`. The proof factors through the strict terms:
+categories, proved for any `Free.Axioms S` on a signature with no bubble,
+which Mathlib's free monoidal category has none of, hence for the levels
+above `monoidal` at once, each a one-line `coherence` in its
+`Coherence.lean`; the `formal` stage of `monoidal`, whose signatures may have
+bubbles, is admitted. The proof factors through the strict terms:
 
 | step | statement | how |
 | --- | --- | --- |

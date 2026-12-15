@@ -43,32 +43,38 @@ namespace Layer
     · exact hc
     · exact absurd hb (by simp [Component.isBox, Component.ty, Plumbing.dom_id])
 
-  /-- A layer with a box, whiskered, is a layer. -/
-  theorem typing_whisker_of_boxes {l : Layer S P} (hl : l.boxes ≠ []) (X Y : Ty S) :
-      ExtrinsicQuiver.Typing (l.whisker X Y) (X * l.dom * Y) (X * l.cod * Y) :=
-    ⟨valid_whisker X l Y (boxes_whisker_ne_nil hl X Y),
+  /-- A well formed layer with a box, whiskered, is a layer. -/
+  theorem typing_whisker_of_boxes {l : Layer S P} (hl : l.boxes ≠ []) (hw : AllWF l.inside)
+      (X Y : Ty S) : ExtrinsicQuiver.Typing (l.whisker X Y) (X * l.dom * Y) (X * l.cod * Y) :=
+    ⟨valid_whisker X Y hw (boxes_whisker_ne_nil hl X Y),
       typing_iff.2 ⟨dom_whisker X l Y, cod_whisker X l Y⟩⟩
 
-  /-- Two layers with a box, side by side, are a layer. -/
-  theorem typing_tensor_of_boxes {l : Layer S P} (hl : l.boxes ≠ []) (m : Layer S P) :
+  /-- Two well formed layers with a box, side by side, are a layer. -/
+  theorem typing_tensor_of_boxes {l m : Layer S P} (hl : l.boxes ≠ []) (hw : AllWF l.inside)
+      (hw' : AllWF m.inside) :
       ExtrinsicQuiver.Typing (l.tensor m) (l.dom * m.dom) (l.cod * m.cod) :=
-    ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl m⟩,
+    ⟨⟨normalise_normalise _, boxes_tensor_ne_nil hl m, allWF_normalise (allWF_append.2 ⟨hw, hw'⟩)⟩,
       typing_iff.2 ⟨dom_tensor l m, cod_tensor l m⟩⟩
 
-  /-- A typed list of two layers whiskered has a box in each. -/
+  /-- A typed list of two layers whiskered has a box in each, each well
+  formed. -/
   theorem boxes_of_pair {l m : Layer S P} {X Y X' Y' : Ty S} {A B : Ty S}
       (h : Cat.Arrow.Typing (⟨[l.whisker X Y, m.whisker X' Y'], A, B⟩ : Cat.Arrow (Layer S P)) A B) :
-      l.boxes ≠ [] ∧ m.boxes ≠ [] := by
+      (l.boxes ≠ [] ∧ m.boxes ≠ []) ∧ AllWF l.inside ∧ AllWF m.inside := by
     cases h with
     | cons hl h =>
       cases h with
-      | cons hm _ => exact ⟨boxes_ne_nil_of_whisker hl.1.2, boxes_ne_nil_of_whisker hm.1.2⟩
+      | cons hm _ =>
+        exact ⟨⟨boxes_ne_nil_of_whisker hl.1.2.1, boxes_ne_nil_of_whisker hm.1.2.1⟩,
+          allWF_of_whisker hl.1.2.2, allWF_of_whisker hm.1.2.2⟩
 
-  /-- Two layers whiskered, typed in context, have a box each. -/
+  /-- Two layers whiskered, typed in context, have a box each, each well
+  formed. -/
   theorem boxes_of_context {l m : Layer S P} {X Y X' Y' A B : Ty S}
       {pre post : List (Layer S P)}
       (h : Cat.Arrow.Typing (⟨pre ++ [l.whisker X Y, m.whisker X' Y'] ++ post, A, B⟩ :
-        Cat.Arrow (Layer S P)) A B) : l.boxes ≠ [] ∧ m.boxes ≠ [] := by
+        Cat.Arrow (Layer S P)) A B) :
+      (l.boxes ≠ [] ∧ m.boxes ≠ []) ∧ AllWF l.inside ∧ AllWF m.inside := by
     obtain ⟨_, h, _⟩ := Cat.Arrow.Typing.split h
     obtain ⟨_, _, h⟩ := Cat.Arrow.Typing.split h
     exact boxes_of_pair h
@@ -96,8 +102,8 @@ inductive Merge : List (Layer S P) → List (Layer S P) → Type
       Merge [l.whisker 1 m.dom, m.whisker l.cod 1] [l.tensor m]
 
 /-- The steps of Python on the diagrams of a level: `Layer.merge`,
-`Interchange` at a level with the interchange law, and each axiom of the
-level evaluated and whiskered. -/
+`Interchange` at a level with the interchange law, each axiom of the level
+evaluated and whiskered, and each of these inside a bubble. -/
 inductive Layer.PythonStep [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Type
   | interchange {ls ls' : List (Layer S P)} : Free.Axioms.Interchange S →
       Monoidal.Interchange ls ls' → PythonStep ls ls'
@@ -105,30 +111,41 @@ inductive Layer.PythonStep [Free.Axioms S] : List (Layer S P) → List (Layer S 
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       PythonStep (t.val.toDiagram.inside.map (Layer.whisker X · Y))
         (u.val.toDiagram.inside.map (Layer.whisker X · Y))
+  | bubble (b : S.Bubble) (X Y : Ty S) (pre post : List (Layer S P)) {ls ls' : List (Layer S P)} :
+      PythonStep ls ls' → PythonStep [(Layer.bubble b (pre ++ ls ++ post)).whisker X Y]
+        [(Layer.bubble b (pre ++ ls' ++ post)).whisker X Y]
 
 namespace Interchange
 
   open Cat.Arrow (InContext Rel)
 
   /-- The layer and the two halves of a merge, typed alike. -/
-  theorem typing_halves {l m : Layer S P} (hl : l.boxes ≠ []) (hm : m.boxes ≠ []) :
+  theorem typing_halves {l m : Layer S P}
+      (h : (l.boxes ≠ [] ∧ m.boxes ≠ []) ∧ Layer.AllWF l.inside ∧ Layer.AllWF m.inside) :
       Cat.Arrow.Typing (⟨[l.whisker 1 m.dom, m.whisker l.cod 1], l.dom * m.dom,
         l.cod * m.cod⟩ : Cat.Arrow (Layer S P)) (l.dom * m.dom) (l.cod * m.cod) ∧
       Cat.Arrow.Typing (⟨[l.tensor m], l.dom * m.dom, l.cod * m.cod⟩ : Cat.Arrow (Layer S P))
         (l.dom * m.dom) (l.cod * m.cod) := by
-    have a := Layer.typing_whisker_of_boxes hl 1 m.dom
-    have b := Layer.typing_whisker_of_boxes hm l.cod 1
+    have a := Layer.typing_whisker_of_boxes h.1.1 h.2.1 1 m.dom
+    have b := Layer.typing_whisker_of_boxes h.1.2 h.2.2 l.cod 1
     simp only [one_mul, mul_one] at a b
-    exact ⟨.cons a (.cons b (.id _)), .cons (Layer.typing_tensor_of_boxes hl m) (.id _)⟩
+    exact ⟨.cons a (.cons b (.id _)), .cons (Layer.typing_tensor_of_boxes h.1.1 h.2.1 h.2.2) (.id _)⟩
 
   /-- The other two halves of a layer: the right part first. -/
-  theorem typing_halves_right {l m : Layer S P} (hl : l.boxes ≠ []) (hm : m.boxes ≠ []) :
+  theorem typing_halves_right {l m : Layer S P}
+      (h : (l.boxes ≠ [] ∧ m.boxes ≠ []) ∧ Layer.AllWF l.inside ∧ Layer.AllWF m.inside) :
       Cat.Arrow.Typing (⟨[m.whisker l.dom 1, l.whisker 1 m.cod], l.dom * m.dom,
         l.cod * m.cod⟩ : Cat.Arrow (Layer S P)) (l.dom * m.dom) (l.cod * m.cod) := by
-    have a := Layer.typing_whisker_of_boxes hm l.dom 1
-    have b := Layer.typing_whisker_of_boxes hl 1 m.cod
+    have a := Layer.typing_whisker_of_boxes h.1.2 h.2.2 l.dom 1
+    have b := Layer.typing_whisker_of_boxes h.1.1 h.2.1 1 m.cod
     simp only [one_mul, mul_one] at a b
     exact .cons a (.cons b (.id _))
+
+  /-- The pair of halves, the other way round. -/
+  theorem swap_halves {l m : Layer S P}
+      (h : (l.boxes ≠ [] ∧ m.boxes ≠ []) ∧ Layer.AllWF l.inside ∧ Layer.AllWF m.inside) :
+      (m.boxes ≠ [] ∧ l.boxes ≠ []) ∧ Layer.AllWF m.inside ∧ Layer.AllWF l.inside :=
+    ⟨⟨h.1.2, h.1.1⟩, h.2.2, h.2.1⟩
 
   /-- A list of layers inside a typed diagram, replaced by another of the same
   type, leaves it typed. -/
@@ -144,25 +161,56 @@ namespace Interchange
 
   local notation "Python" => Relation.EqvGen (InContext (Layer.PythonStep (S := S) (P := P)))
 
+  /-- **Steps inside a bubble are steps around it**, whatever the steps, in
+  any context: the bubble whiskered between the layers before and after it,
+  every arg it goes through typed by the signature. -/
+  theorem bubble_lift {Step Step' : List (Layer S P) → List (Layer S P) → Type} (b : S.Bubble)
+      (X Y : Ty S) (pre post : List (Layer S P)) {U V : Ty S}
+      (hs : ∀ {ls ls' : List (Layer S P)} (pre' post' : List (Layer S P)), Step ls ls' →
+        Step' [(Layer.bubble b (pre' ++ ls ++ post')).whisker X Y]
+          [(Layer.bubble b (pre' ++ ls' ++ post')).whisker X Y])
+      {f g : Cat.Arrow (Layer S P)} (h : Relation.EqvGen (InContext Step) f g)
+      (hf : Cat.Arrow.Typing f (S.argDom b) (S.argCod b))
+      (hc : Cat.Arrow.Typing ⟨pre ++ [(Layer.bubble b f.inside).whisker X Y] ++ post, U, V⟩ U V) :
+      Relation.EqvGen (InContext Step')
+        ⟨pre ++ [(Layer.bubble b f.inside).whisker X Y] ++ post, U, V⟩
+        ⟨pre ++ [(Layer.bubble b g.inside).whisker X Y] ++ post, U, V⟩ := by
+    have ht : ∀ {d : Cat.Arrow (Layer S P)}, Cat.Arrow.Typing d (S.argDom b) (S.argCod b) →
+        Cat.Arrow.Typing ⟨pre ++ [(Layer.bubble b d.inside).whisker X Y] ++ post, U, V⟩ U V :=
+      fun hd => replace (List.cons_ne_nil _ _) hc (Diagram.typing_bubble b X Y hf.self)
+        (Diagram.typing_bubble b X Y hd.self)
+    refine InContext.eqvGen_map
+      (fun d => ⟨pre ++ [(Layer.bubble b d.inside).whisker X Y] ++ post, U, V⟩)
+      (fun h hd => ?_) h hf
+    obtain ⟨s, hl, hr⟩ := h
+    obtain rfl := hd.dom_eq
+    obtain rfl := hd.cod_eq
+    exact .rel _ _ (.mk (hs _ _ s) (ht hl) (ht hr))
+
   /-- A step of Lean in context is steps of Python: a split is a merge undone,
-  and the split with the right part first a merge undone then a swap. -/
+  the split with the right part first a merge undone then a swap, and a step
+  inside a bubble the steps of Python inside it, by induction on the step. -/
   theorem python_of_step {pre ls ls' post : List (Layer S P)} {X Y : Ty S}
       (s : Layer.Step ls ls') (hl : Cat.Arrow.Typing ⟨pre ++ ls ++ post, X, Y⟩ X Y)
       (hr : Cat.Arrow.Typing ⟨pre ++ ls' ++ post, X, Y⟩ X Y) :
       Python ⟨pre ++ ls ++ post, X, Y⟩ ⟨pre ++ ls' ++ post, X, Y⟩ := by
-    cases s with
+    induction s generalizing pre post X Y with
     | interchange s =>
       cases s with
       | left l m =>
-        obtain ⟨hl', hm'⟩ := Layer.boxes_of_context hr
+        obtain ⟨⟨hl', hm'⟩, _⟩ := Layer.boxes_of_context hr
         exact .symm _ _ (.rel _ _ (.mk (.merge (.mk l m hl' hm')) hr hl))
       | right hi l m =>
-        obtain ⟨hm', hl'⟩ := Layer.boxes_of_context hr
-        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves hl' hm').2
-          (typing_halves hl' hm').1
-        exact .trans _ _ _ (.symm _ _ (.rel _ _ (.mk (.merge (.mk l m hl' hm')) hmid hl)))
-          (.rel _ _ (.mk (.interchange hi (.left l m hl' hm')) hmid hr))
+        have hw := Layer.boxes_of_context hr
+        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves (swap_halves hw)).2
+          (typing_halves (swap_halves hw)).1
+        exact .trans _ _ _ (.symm _ _ (.rel _ _ (.mk (.merge (.mk l m hw.1.2 hw.1.1)) hmid hl)))
+          (.rel _ _ (.mk (.interchange hi (.left l m hw.1.2 hw.1.1)) hmid hr))
     | ax X' Y' h => exact .rel _ _ (.mk (.ax X' Y' h) hl hr)
+    | bubble b X' Y' pre' post' _ ih =>
+      have hf := Diagram.typing_arg hl
+      exact bubble_lift b X' Y' pre post (fun _ _ s => .bubble b X' Y' _ _ s)
+        (ih hf (Diagram.typing_arg hr)) hf hl
 
   /-- A step of Python in context is steps of Lean: a merge is a split undone,
   and a swap a split undone then the split with the other part first. -/
@@ -170,23 +218,30 @@ namespace Interchange
       (s : Layer.PythonStep ls ls') (hl : Cat.Arrow.Typing ⟨pre ++ ls ++ post, X, Y⟩ X Y)
       (hr : Cat.Arrow.Typing ⟨pre ++ ls' ++ post, X, Y⟩ X Y) :
       Rel (⟨pre ++ ls ++ post, X, Y⟩ : Cat.Arrow (Layer S P)) ⟨pre ++ ls' ++ post, X, Y⟩ := by
-    cases s with
+    induction s generalizing pre post X Y with
     | merge s =>
       cases s with
       | mk l m _ _ => exact (Rel.step (.forward (Layer.Step.interchange (.left l m))) hr hl).symm
     | interchange hi s =>
       cases s with
-      | left t b ht hb =>
-        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves ht hb).1
-          (typing_halves ht hb).2
+      | left t b _ _ =>
+        have hw := Layer.boxes_of_context hl
+        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves hw).1 (typing_halves hw).2
         exact (Rel.step (.forward (Layer.Step.interchange (.left t b))) hmid hl).symm.trans
           (Rel.step (.forward (Layer.Step.interchange (.right hi t b))) hmid hr)
-      | right t b ht hb =>
-        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves_right hb ht)
-          (typing_halves hb ht).2
+      | right t b _ _ =>
+        have hw := swap_halves (Layer.boxes_of_context hl)
+        have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves_right hw)
+          (typing_halves hw).2
         exact (Rel.step (.forward (Layer.Step.interchange (.right hi b t))) hmid hl).symm.trans
           (Rel.step (.forward (Layer.Step.interchange (.left b t))) hmid hr)
     | ax X' Y' h => exact Rel.step (.forward (Layer.Step.ax X' Y' h)) hl hr
+    | bubble b X' Y' pre' post' _ ih =>
+      have hf := Diagram.typing_arg hl
+      refine bubble_lift b X' Y' pre post (fun _ _ s => ?_) (ih hf (Diagram.typing_arg hr)) hf hl
+      cases s with
+      | forward s => exact .forward (Layer.Step.bubble b X' Y' _ _ s)
+      | backward s => exact .backward (Layer.Step.bubble b X' Y' _ _ s)
 
   /-- **Python's steps generate the relation**: two diagrams are related
   exactly when interchangers, merges and the axioms of the level, in context

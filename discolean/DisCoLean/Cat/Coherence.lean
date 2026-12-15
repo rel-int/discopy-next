@@ -68,9 +68,6 @@ instance doctrine : Doctrine Signature Doctrine.Theory.category where
   Model := fun S {_ Ar'} {_} [_] _ => Functor S Ar'
   Sound _ := True
   interpret F _ := ⟨F.toExtrinsicFunctor, trivial⟩
-  boxes _ ar := Functor.mk _root_.id ar
-  interpret_obj _ _ := rfl
-  interpret_box _ b := heq_of_eq (Functor.map_box b)
 
 /-- The diagrams: `cat.Arrow` of boxes, with no step. -/
 instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.category where
@@ -85,8 +82,11 @@ instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.category where
 is the reading of its evaluation, there is no step, and a box is the
 evaluation of its reading. -/
 def readback : Doctrine.Readback Signature Doctrine.Theory.category where
-  quote := quote
+  model _ _ := Functor.mk _root_.id box
   sound _ := trivial
+  model_obj _ := rfl
+  model_box b := heq_of_eq (Functor.map_box b)
+  quote := quote
   quote_step s := Empty.elim s
   quote_eval t := quote_eval t
   eval_quote := by

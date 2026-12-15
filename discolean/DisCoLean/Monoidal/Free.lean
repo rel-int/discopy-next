@@ -32,6 +32,8 @@ inductive Free (S : Signature)
   | comp (f g : Free S)
   /-- The rule `mix`. -/
   | tensor (f g : Free S)
+  /-- A bubble around a term, its arg. -/
+  | bubble (b : S.Bubble) (f : Free S)
 
 namespace Free
 
@@ -40,12 +42,14 @@ namespace Free
     | .box b => S.dom b
     | .comp f _ => f.dom
     | .tensor f g => f.dom * g.dom
+    | .bubble b _ => S.bubbleDom b
 
   def cod : Free S → Ty S
     | .id X => X
     | .box b => S.cod b
     | .comp _ g => g.cod
     | .tensor f g => f.cod * g.cod
+    | .bubble b _ => S.bubbleCod b
 
   /-- The typing of each rule. -/
   inductive Typing : Free S → Ty S → Ty S → Prop
@@ -54,6 +58,8 @@ namespace Free
     | comp {f g : Free S} {A B C : Ty S} : Typing f A B → Typing g B C → Typing (.comp f g) A C
     | tensor {f g : Free S} {A B C D : Ty S} : Typing f A B → Typing g C D →
         Typing (.tensor f g) (A * C) (B * D)
+    | bubble (b : S.Bubble) {f : Free S} : Typing f (S.argDom b) (S.argCod b) →
+        Typing (.bubble b f) (S.bubbleDom b) (S.bubbleCod b)
 
   instance quiver : ExtrinsicQuiver (Ty S) (Free S) := ⟨Typing⟩
 
@@ -63,13 +69,13 @@ namespace Free
 
     theorem dom_eq (h : f.Typing A B) : f.dom = A := by
       induction h with
-      | id | box => rfl
+      | id | box | bubble => rfl
       | comp _ _ ih _ => exact ih
       | tensor _ _ ih ih' => rw [dom, ih, ih']
 
     theorem cod_eq (h : f.Typing A B) : f.cod = B := by
       induction h with
-      | id | box => rfl
+      | id | box | bubble => rfl
       | comp _ _ _ ih => exact ih
       | tensor _ _ ih ih' => rw [cod, ih, ih']
 
@@ -91,6 +97,10 @@ namespace Free
         exact ⟨hf.dom_eq ▸ hf.cod_eq ▸ hf, hg.dom_eq ▸ hg.cod_eq ▸ hg,
           by rw [hf.dom_eq, hg.dom_eq], by rw [hf.cod_eq, hg.cod_eq]⟩
 
+    theorem bubble_inv {b : S.Bubble} (h : (Free.bubble b f).Typing A B) :
+        f.Typing (S.argDom b) (S.argCod b) ∧ S.bubbleDom b = A ∧ S.bubbleCod b = B := by
+      cases h with | bubble _ hf => exact ⟨hf, rfl, rfl⟩
+
   end Typing
 
   /-- The checker of the judgement. -/
@@ -98,6 +108,7 @@ namespace Free
     | .id _ | .box _ => true
     | .comp f g => f.check && g.check && decide (f.cod = g.dom)
     | .tensor f g => f.check && g.check
+    | .bubble b f => f.check && decide (f.dom = S.argDom b) && decide (f.cod = S.argCod b)
 
   /-- The checker is sound and complete, each way by induction. -/
   theorem typing_iff [DecidableEq S.Ob] {f : Free S} {A B : Ty S} :
@@ -109,6 +120,7 @@ namespace Free
       | id | box => rfl
       | comp hf hg ih ih' => simp [check, ih, ih', hf.cod_eq, hg.dom_eq]
       | tensor _ _ ih ih' => simp [check, ih, ih']
+      | bubble _ hf ih => simp [check, ih, hf.dom_eq, hf.cod_eq]
     · rintro ⟨h, rfl, rfl⟩
       induction f with
       | id X => exact .id X
@@ -119,6 +131,9 @@ namespace Free
       | tensor f g ihf ihg =>
         simp only [check, Bool.and_eq_true] at h
         exact .tensor (ihf h.1) (ihg h.2)
+      | bubble b f ihf =>
+        simp only [check, Bool.and_eq_true, decide_eq_true_eq] at h
+        exact .bubble b (h.1.2 ▸ h.2 ▸ ihf h.1.1)
 
   instance checker [DecidableEq S.Ob] : Checker (Free S) := ⟨dom, cod, check, typing_iff⟩
 
@@ -151,6 +166,11 @@ namespace Free
     protected def tensor (f : Hom S A B) (g : Hom S C D) : Hom S (A * C) (B * D) :=
       ⟨.tensor f.val g.val, .tensor f.property g.property⟩
 
+    /-- A bubble around a typed term. -/
+    protected def bubble (b : S.Bubble) (f : Hom S (S.argDom b) (S.argCod b)) :
+        Hom S (S.bubbleDom b) (S.bubbleCod b) :=
+      ⟨.bubble b f.val, .bubble b f.property⟩
+
     @[simp] theorem id_val (A : Ty S) : (Hom.id A).val = Free.id A := rfl
 
     @[simp] theorem box_val (b : S.Box) : (Hom.box b).val = Free.box b := rfl
@@ -160,6 +180,9 @@ namespace Free
 
     @[simp] theorem tensor_val (f : Hom S A B) (g : Hom S C D) :
         (f.tensor g).val = Free.tensor f.val g.val := rfl
+
+    @[simp] theorem bubble_val (b : S.Bubble) (f : Hom S (S.argDom b) (S.argCod b)) :
+        (Hom.bubble b f).val = Free.bubble b f.val := rfl
 
     /-- **Induction on a typed term**, a case for each rule of
     `abc.MonoidalCategory`: the induction on its typing, with the typing
@@ -171,6 +194,8 @@ namespace Free
           motive f → motive g → motive (f.comp g))
         (tensor : ∀ {A B C D : Ty S} (f : Hom S A B) (g : Hom S C D),
           motive f → motive g → motive (f.tensor g))
+        (bubble : ∀ (b : S.Bubble) (f : Hom S (S.argDom b) (S.argCod b)),
+          motive f → motive (Hom.bubble b f))
         {A B : Ty S} (t : Hom S A B) : motive t := by
       obtain ⟨t, ht⟩ := t
       induction ht with
@@ -178,6 +203,7 @@ namespace Free
       | box b => exact box b
       | comp hf hg ihf ihg => exact comp ⟨_, hf⟩ ⟨_, hg⟩ ihf ihg
       | tensor hf hg ihf ihg => exact tensor ⟨_, hf⟩ ⟨_, hg⟩ ihf ihg
+      | bubble b hf ihf => exact bubble b ⟨_, hf⟩ ihf
 
   end Hom
 
@@ -210,7 +236,7 @@ namespace Free
 
   /-- A constructor for each axiom of `abc.PremonoidalCategory`, one for the
   interchange law of a level that has it, one for those of the level, one
-  for the congruence of each rule, and an equivalence. -/
+  for the congruence of each rule and of each bubble, and an equivalence. -/
   inductive Rel : Free S → Free S → Prop
     | refl (f : Free S) : Rel f f
     | symm {f g : Free S} : Rel f g → Rel g f
@@ -218,6 +244,8 @@ namespace Free
     | comp_congr {f f' g g' : Free S} : Rel f f' → Rel g g' → Rel (.comp f g) (.comp f' g')
     | tensor_congr {f f' g g' : Free S} : Rel f f' → Rel g g' →
         Rel (.tensor f g) (.tensor f' g')
+    /-- Related args have related bubbles. -/
+    | bubble_congr (b : S.Bubble) {f f' : Free S} : Rel f f' → Rel (.bubble b f) (.bubble b f')
     /-- The axiom `unitality`, on the left. -/
     | id_comp {f : Free S} {A B : Ty S} : Typing f A B → Rel (.comp (.id A) f) f
     /-- The axiom `unitality`, on the right. -/
@@ -271,6 +299,7 @@ namespace Free
     | comp_congr _ _ ih ih' => simp [check, dom, cod, ih.1, ih.2.1, ih.2.2, ih'.1, ih'.2.1, ih'.2.2]
     | tensor_congr _ _ ih ih' =>
       simp [check, dom, cod, ih.1, ih.2.1, ih.2.2, ih'.1, ih'.2.1, ih'.2.2]
+    | bubble_congr _ _ ih => simp [check, dom, cod, ih.1, ih.2.1, ih.2.2]
     | id_comp hf => simp [check, dom, cod, hf.dom_eq]
     | comp_id hf => simp [check, dom, cod, hf.cod_eq]
     | assoc =>
@@ -322,6 +351,9 @@ namespace Free
       (tensor_congr : ∀ {A B C D : Ty S} {f f' : Hom S A B} {g g' : Hom S C D}
         (h : Rel f.val f'.val) (h' : Rel g.val g'.val), motive f f' h → motive g g' h' →
         motive (f.tensor g) (f'.tensor g') (.tensor_congr h h'))
+      (bubble_congr : ∀ (b : S.Bubble) {f f' : Hom S (S.argDom b) (S.argCod b)}
+        (h : Rel f.val f'.val), motive f f' h →
+        motive (Hom.bubble b f) (Hom.bubble b f') (.bubble_congr b h))
       (id_comp : ∀ {A B : Ty S} (f : Hom S A B),
         motive ((Hom.id A).comp f) f (.id_comp f.property))
       (comp_id : ∀ {A B : Ty S} (f : Hom S A B),
@@ -372,6 +404,10 @@ namespace Free
       obtain ⟨hf, hg, rfl, rfl⟩ := ht.tensor_inv
       exact tensor_congr (f := ⟨_, hf⟩) (g := ⟨_, hg⟩) h h' (ih hf (h.typing_iff.1 hf))
         (ih' hg (h'.typing_iff.1 hg))
+    | bubble_congr b h ih =>
+      intro A B ht hu
+      obtain ⟨hf, rfl, rfl⟩ := ht.bubble_inv
+      exact bubble_congr b (f := ⟨_, hf⟩) h (ih hf (h.typing_iff.1 hf))
     | id_comp hf =>
       intro A B ht hu
       obtain ⟨rfl, rfl⟩ := hf.unique hu

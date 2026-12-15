@@ -7,7 +7,8 @@ import DisCoLean.Monoidal.Free
 `monoidal.Diagram(inside, dom, cod)` is a `cat.Arrow` whose boxes are layers,
 in Python as here: the identity, the composition, the typing judgement and its
 checker are those of `Cat.Arrow`. This file adds what `monoidal` adds, the
-boxes, whiskering and the tensor, and that they keep the judgement.
+boxes, the bubbles, whiskering and the tensor, and that they keep the
+judgement.
 -/
 
 namespace DisCoLean.Monoidal
@@ -30,7 +31,12 @@ namespace Diagram
     Cat.Arrow.comp f g composable
 
   /-- A box, as the diagram of one layer. -/
-  def box (b : S.Box) : Diagram S P := ⟨[⟨[.box b]⟩], S.dom b, S.cod b⟩
+  def box (b : S.Box) : Diagram S P := ⟨[⟨[.box (.box b)]⟩], S.dom b, S.cod b⟩
+
+  /-- A bubble around a diagram, `diagram.bubble()`, as the diagram of one
+  layer: the bubble holds the words of its layers. -/
+  def bubble (b : S.Bubble) (f : Diagram S P) : Diagram S P :=
+    ⟨[Layer.bubble b f.inside], S.bubbleDom b, S.bubbleCod b⟩
 
   /-- `X @ diagram @ Y`: each layer whiskered, and dropped when it has no box
   left, since the identity is the empty list of layers. -/
@@ -46,6 +52,25 @@ namespace Diagram
   /-- A typed diagram: `testable.Hom`, on diagrams. -/
   abbrev Hom (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P]
       (A B : Ty S) : Type := Cat.Arrow.Hom (Layer S P) A B
+
+  /-- The words a bubble holds are those of the layers of a typed diagram. -/
+  theorem chain_iff {ls : List (Layer S P)} {X Y : Ty S} :
+      Layer.Chain (ls.map Layer.inside) X Y ↔ Cat.Arrow.Typing ⟨ls, X, Y⟩ X Y := by
+    induction ls generalizing X with
+    | nil =>
+      refine ⟨fun h => ?_, fun h => ?_⟩
+      · have h : X = Y := by simpa [Layer.Chain] using h
+        subst h
+        exact .id X
+      · cases h
+        simp [Layer.Chain]
+    | cons l ls ih =>
+      simp only [List.map_cons, Layer.Chain]
+      refine ⟨fun ⟨hl, hd, h⟩ => .cons ⟨hl, Layer.typing_iff.2 ⟨hd, rfl⟩⟩ (ih.1 h), fun h => ?_⟩
+      cases h with
+      | cons hl h =>
+        obtain ⟨hd, rfl⟩ := Layer.typing_iff.1 hl.2
+        exact ⟨hl.1, hd, ih.2 h⟩
 
   /-- What comes after layers of a known type, in a typed diagram. -/
   theorem typing_post {pre ms post : List (Layer S P)} {D C X Y : Ty S} (hne : ms ≠ [])
@@ -66,6 +91,13 @@ namespace Diagram
     protected def box (b : S.Box) : Hom S P (S.dom b) (S.cod b) :=
       Cat.Arrow.Hom.box (Layer.Hom.box b)
 
+    /-- A bubble around a typed diagram, typed by the signature: the diagram
+    of one layer. -/
+    protected def bubble (b : S.Bubble) (f : Hom S P (S.argDom b) (S.argCod b)) :
+        Hom S P (S.bubbleDom b) (S.bubbleCod b) :=
+      Cat.Arrow.Hom.box ⟨Layer.bubble b f.val.inside,
+        Layer.typing_box' (by simpa [Layer.Box.WF] using chain_iff.2 f.property.self)⟩
+
     /-- The rule `whisker`, `X @ diagram @ Y`: a map of typed layers. -/
     protected def whisker (X : Ty S) (f : Hom S P A B) (Y : Ty S) :
         Hom S P (X * A * Y) (X * B * Y) :=
@@ -84,6 +116,9 @@ namespace Diagram
       (f.whisker_right C).comp (g.whisker_left B)
 
     @[simp] theorem box_val (b : S.Box) : (Hom.box b : Hom S P _ _).val = Diagram.box b := rfl
+
+    theorem bubble_val (b : S.Bubble) (f : Hom S P (S.argDom b) (S.argCod b)) :
+        (Hom.bubble b f).val = Diagram.bubble b f.val := rfl
 
     @[simp] theorem whisker_val (X : Ty S) (f : Hom S P A B) (Y : Ty S) :
         (f.whisker X Y).val = ⟨f.val.inside.map (Layer.whisker X · Y), X * A * Y, X * B * Y⟩ := rfl
@@ -110,7 +145,7 @@ namespace Diagram
         refine List.filter_eq_self.2 fun l hl => ?_
         obtain ⟨l', hl', rfl⟩ := List.mem_map.1 hl
         obtain ⟨U, V, hl''⟩ := Cat.Arrow.Typing.forall_mem hf.self l' hl'
-        simpa using Layer.boxes_whisker_ne_nil hl''.1.2 X Y
+        simpa using Layer.boxes_whisker_ne_nil hl''.1.2.1 X Y
       obtain rfl := hf.dom_eq
       obtain rfl := hf.cod_eq
       show Cat.Arrow.mk _ _ _ = Cat.Arrow.mk _ _ _
@@ -142,7 +177,7 @@ namespace Diagram
           congrArg Cat.Arrow.inside ih
         show (⟨(l.val :: f.val.inside).map (Layer.whisker 1 · 1), 1 * A * 1, 1 * C * 1⟩ :
           Diagram S P) = ⟨l.val :: f.val.inside, A, C⟩
-        rw [List.map_cons, Layer.whisker_one_one l.property.1, hi, one_mul, mul_one, one_mul,
+        rw [List.map_cons, Layer.whisker_one_one l.property.1.1, hi, one_mul, mul_one, one_mul,
           mul_one]
 
     theorem whisker_right_id (X Y : Ty S) :
@@ -225,6 +260,7 @@ namespace Free
     | .box b => Diagram.box b
     | .comp f g => ⟨f.toDiagram.inside ++ g.toDiagram.inside, f.toDiagram.dom, g.toDiagram.cod⟩
     | .tensor f g => Diagram.tensor f.toDiagram g.toDiagram
+    | .bubble b f => Diagram.bubble b f.toDiagram
 
   namespace Hom
 
@@ -244,7 +280,8 @@ namespace Free
         | tensor f g ihf ihg =>
           show Cat.Arrow.Typing (Diagram.tensor f.val.toDiagram g.val.toDiagram) _ _
           rw [Diagram.Hom.tensor_eq ⟨_, ihf⟩ ⟨_, ihg⟩]
-          exact (Diagram.Hom.tensor ⟨_, ihf⟩ ⟨_, ihg⟩).property⟩
+          exact (Diagram.Hom.tensor ⟨_, ihf⟩ ⟨_, ihg⟩).property
+        | bubble b f ihf => exact (Diagram.Hom.bubble b ⟨_, ihf⟩).property⟩
 
     @[simp] theorem toDiagram_val (t : Hom S A B) :
         (t.toDiagram : Diagram.Hom S P A B).val = t.val.toDiagram := rfl
@@ -254,6 +291,10 @@ namespace Free
 
     theorem toDiagram_box (b : S.Box) :
         (Hom.box b).toDiagram = (Diagram.Hom.box b : Diagram.Hom S P _ _) := rfl
+
+    theorem toDiagram_bubble (b : S.Bubble) (f : Hom S (S.argDom b) (S.argCod b)) :
+        (Hom.bubble b f).toDiagram = (Diagram.Hom.bubble b f.toDiagram : Diagram.Hom S P _ _) :=
+      rfl
 
     theorem toDiagram_comp (f : Hom S A B) (g : Hom S B C) :
         ((f.comp g).toDiagram : Diagram.Hom S P A C) = f.toDiagram.comp g.toDiagram :=

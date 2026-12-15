@@ -46,7 +46,8 @@ def Layer.Interchange.whisker {I : Prop} {ls ls' : List (Layer S P)} (h : Interc
 
 /-- The steps a level compares its diagrams up to, the splits of a layer
 among them: the axioms its plumbing does not absorb. A step holds in any
-context, below and above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
+context, below and above by `Cat.Arrow.Rel`, on both sides by `whisker`, and
+inside a bubble by `bubble`. -/
 class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P] extends
     Cat.Congruence (Layer S P) where
   /-- Whether the level has the interchange law: every level from `monoidal`
@@ -56,6 +57,11 @@ class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [Decidable
   /-- A generator whiskered is a generator. -/
   whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Generator ls ls' →
     Generator (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
+  /-- A generator inside a bubble, between the layers before and after it,
+  is a generator. -/
+  bubble (b : S.Bubble) (pre post : List (Layer S P)) {ls ls' : List (Layer S P)} :
+    Generator ls ls' →
+      Generator [Layer.bubble b (pre ++ ls ++ post)] [Layer.bubble b (pre ++ ls' ++ post)]
 
 /-- The steps of a level whose plumbing absorbs none of its axioms: the
 splits of a layer, and each axiom evaluated and whiskered. -/
@@ -65,6 +71,9 @@ inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) →
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       Step (t.val.toDiagram.inside.map (Layer.whisker X · Y))
         (u.val.toDiagram.inside.map (Layer.whisker X · Y))
+  | bubble (b : S.Bubble) (X Y : Ty S) (pre post : List (Layer S P)) {ls ls' : List (Layer S P)} :
+      Step ls ls' → Step [(Layer.bubble b (pre ++ ls ++ post)).whisker X Y]
+        [(Layer.bubble b (pre ++ ls' ++ post)).whisker X Y]
 
 def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls ls')
     (X Y : Ty S) : Step (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
@@ -76,6 +85,8 @@ def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls 
       simp [List.map_map, Function.comp_def, Layer.whisker_whisker]
     rw [e, e]
     exact .ax _ _ h
+  | bubble b X' Y' pre post s =>
+    simpa [Layer.whisker_whisker] using Step.bubble b (X * X') (Y' * Y) pre post s
 
 /-- A level compares its diagrams up to the splits of a layer and its
 axioms: up to the splits alone for `monoidal`, which has none. -/
@@ -85,6 +96,8 @@ axioms: up to the splits alone for `monoidal`, which has none. -/
   Interchange := Free.Axioms.Interchange S
   split := .interchange
   whisker X Y h := h.whisker X Y
+  bubble b pre post {_ _} s := by
+    simpa [Layer.bubble_whisker_one_one] using Layer.Step.bubble b 1 1 pre post s
 
 instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S (Ty S)
 
@@ -99,9 +112,54 @@ def Congruence.whiskerStep [Congruence S P] {ls ls' : List (Layer S P)}
   | .forward s => .forward (Congruence.whisker X Y s)
   | .backward s => .backward (Congruence.whisker X Y s)
 
+/-- A step inside a bubble is a step, in either direction. -/
+def Congruence.bubbleStep [Congruence S P] (b : S.Bubble) (pre post : List (Layer S P))
+    {ls ls' : List (Layer S P)} : Cat.Congruence.Step ls ls' →
+      Cat.Congruence.Step [Layer.bubble b (pre ++ ls ++ post)] [Layer.bubble b (pre ++ ls' ++ post)]
+  | .forward s => .forward (Congruence.bubble b pre post s)
+  | .backward s => .backward (Congruence.bubble b pre post s)
+
 namespace Diagram
 
   variable [Congruence S P] {A B C D A' B' C' : Ty S}
+
+  /-! ### Bubbles
+
+  Related diagrams have related bubbles: a step inside a bubble is a step. -/
+
+  /-- A bubble around related diagrams, on raw diagrams: by induction on the
+  relation, every diagram it goes through typed as the arg of the bubble. -/
+  theorem rel_bubble (b : S.Bubble) {f g : Diagram S P} (h : Cat.Arrow.Rel f g)
+      (hf : Cat.Arrow.Typing f (S.argDom b) (S.argCod b)) :
+      Cat.Arrow.Rel (Diagram.bubble b f) (Diagram.bubble b g) := by
+    refine Cat.Arrow.InContext.eqvGen_map (Diagram.bubble b) (fun h hf => ?_) h hf
+    obtain ⟨s, hl, hr⟩ := h
+    obtain rfl := hf.dom_eq
+    obtain rfl := hf.cod_eq
+    exact Cat.Arrow.Rel.step (pre := []) (post := []) (Congruence.bubbleStep b _ _ s)
+      (Hom.bubble b ⟨_, hl⟩).property (Hom.bubble b ⟨_, hr⟩).property
+
+  /-- A bubble around a typed diagram, whiskered, as a diagram of one layer. -/
+  theorem typing_bubble (b : S.Bubble) (X Y : Ty S) {as : List (Layer S P)}
+      (h : Cat.Arrow.Typing (⟨as, S.argDom b, S.argCod b⟩ : Diagram S P) (S.argDom b) (S.argCod b)) :
+      Cat.Arrow.Typing (⟨[(Layer.bubble b as).whisker X Y], X * S.bubbleDom b * Y,
+        X * S.bubbleCod b * Y⟩ : Diagram S P) (X * S.bubbleDom b * Y) (X * S.bubbleCod b * Y) :=
+    .cons (Layer.typing_whisker (Layer.typing_box' (b := .bubble b (as.map Layer.inside))
+      (by simpa [Layer.Box.WF] using Diagram.chain_iff.2 h)) X Y) (.id _)
+
+  /-- The arg of a bubble, whiskered in a typed diagram, is typed by the
+  signature. -/
+  theorem typing_arg {b : S.Bubble} {X Y A B : Ty S} {pre post as : List (Layer S P)}
+      (h : Cat.Arrow.Typing (⟨pre ++ [(Layer.bubble b as).whisker X Y] ++ post, A, B⟩ :
+        Diagram S P) A B) :
+      Cat.Arrow.Typing (⟨as, S.argDom b, S.argCod b⟩ : Diagram S P) (S.argDom b) (S.argCod b) := by
+    obtain ⟨_, _, hl⟩ := h.forall_mem ((Layer.bubble b as).whisker X Y) (by simp)
+    exact Diagram.chain_iff.1 (Layer.allWF_of_normalise hl.1.2.2).2.1
+
+  /-- Related diagrams have related bubbles. -/
+  theorem Hom.bubble_congr (b : S.Bubble) {f g : Hom S P (S.argDom b) (S.argCod b)} (h : f ≈ g) :
+      Hom.bubble b f ≈ Hom.bubble b g :=
+    rel_bubble b h f.property
 
   /-! ### Bifunctoriality
 

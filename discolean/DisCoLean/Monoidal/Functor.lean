@@ -5,7 +5,9 @@ import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Functor
 # Functors: the universal property of the free monoidal category
 
 `monoidal.Functor(ob, ar, cod)` is a morphism of monoids on the types, which
-Python gives on the wires, and an arrow of the codomain for each box. It
+Python gives on the wires, an arrow of the codomain for each box, and for
+each bubble a function on its arrows, which Python calls by the `method` of
+the bubble. It
 extends to the terms of the free monoidal category, by recursion, and related
 terms have related images, by induction on the relation, each axiom closed by
 the law of the same name in the codomain.
@@ -26,6 +28,9 @@ structure Functor (S : Signature) (Ar' : Type v) {Ob' : Type u} [Monoid Ob']
     [ExtrinsicPremonoidalCategory Ob' Ar'] where
   ob : Ty S →* Ob'
   ar : (b : S.Box) → Hom Ar' (ob (S.dom b)) (ob (S.cod b))
+  /-- The image of a bubble around an arrow, e.g. `cod.curry`. -/
+  bubble (b : S.Bubble) : Hom Ar' (ob (S.argDom b)) (ob (S.argCod b)) →
+    Hom Ar' (ob (S.bubbleDom b)) (ob (S.bubbleCod b))
 
 namespace Functor
 
@@ -41,6 +46,8 @@ namespace Functor
       (tensor (apply f h.tensor_inv.1) (apply g h.tensor_inv.2.1)).cast
         ((map_mul F.ob _ _).symm.trans (congrArg F.ob h.tensor_inv.2.2.1))
         ((map_mul F.ob _ _).symm.trans (congrArg F.ob h.tensor_inv.2.2.2))
+    | .bubble b f, _, _, h => (F.bubble b (apply f h.bubble_inv.1)).cast
+        (congrArg F.ob h.bubble_inv.2.1) (congrArg F.ob h.bubble_inv.2.2)
 
   variable {F} {A B C D : Ty S}
 
@@ -78,17 +85,37 @@ namespace Functor
     rw [map, Free.Hom.tensor, apply]
     rfl
 
+  @[simp] theorem map_bubble (b : S.Bubble) (f : Free.Hom S (S.argDom b) (S.argCod b)) :
+      F.map (Free.Hom.bubble b f) = F.bubble b (F.map f) := by
+    rw [map, Free.Hom.bubble, apply]
+    rfl
+
   @[simp] theorem map_cast {A' B' : Ty S} (f : Free.Hom S A B) (hA : A = A') (hB : B = B') :
       F.map (f.cast hA hB) = (F.map f).cast (congrArg F.ob hA) (congrArg F.ob hB) := by
     subst hA hB
     rfl
 
+  variable (F) in
+  /-- The image of each bubble sends related arrows to related arrows, as
+  that of each rule does. -/
+  def BubbleCongr : Prop :=
+    ∀ (b : S.Bubble) {f g : Hom Ar' (F.ob (S.argDom b)) (F.ob (S.argCod b))},
+      f ≈ g → F.bubble b f ≈ F.bubble b g
+
+  omit [ExtrinsicPremonoidalCategory Ob' Ar'] in
+  /-- A signature with no bubble has nothing for a functor to respect. -/
+  theorem bubbleCongr_of_isEmpty [ExtrinsicPremonoidalCategory Ob' Ar'] [IsEmpty S.Bubble]
+      (F : Functor S Ar') : F.BubbleCongr :=
+    fun b _ _ _ => (IsEmpty.false b).elim
+
   variable [Free.Axioms S]
 
   variable (F) in
-  /-- A functor respects the axioms of a level: the interchange law if the
-  level has it, and its own, the two sides of each having related images. -/
+  /-- A functor respects the axioms of a level: the congruence of its
+  bubbles, the interchange law if the level has it, and its own axioms, the
+  two sides of each having related images. -/
   structure Sound : Prop where
+    bubble_congr : F.BubbleCongr
     interchange : Free.Axioms.Interchange S → ∀ {A B C A' B' C' : Ty S} (f : Free.Hom S A B)
       (g : Free.Hom S B C) (h : Free.Hom S A' B') (k : Free.Hom S B' C'),
       F.map ((f.comp g).tensor (h.comp k)) ≈ F.map ((f.tensor h).comp (g.tensor k))
@@ -98,9 +125,10 @@ namespace Functor
   /-- Into a monoidal category a functor has the interchange law: it
   respects the axioms of a level if it respects its own. -/
   theorem Sound.of_ax {Ar' : Type v} [ExtrinsicMonoidalCategory Ob' Ar'] [Free.Axioms S]
-      {F : Functor S Ar'}
+      {F : Functor S Ar'} (hb : F.BubbleCongr)
       (h : ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax t u → F.map t ≈ F.map u) :
       F.Sound where
+    bubble_congr := hb
     interchange := fun _ {_ _ _ _ _ _} f g h k => by
       refine Subtype.equiv_iff.2 ?_
       simp only [map_tensor, map_comp, Hom.cast_val, comp_cast_val]
@@ -108,10 +136,11 @@ namespace Functor
     ax := h
 
   omit [Free.Axioms S] in
-  /-- `monoidal` has no axiom of its own for a functor to respect. -/
-  theorem sound_none {Ar' : Type v} [ExtrinsicMonoidalCategory Ob' Ar'] (F : Functor S Ar') :
-      @Sound S Ob' Ar' _ _ F Free.Axioms.none :=
-    @Sound.of_ax _ _ _ _ _ Free.Axioms.none F fun h => h.elim
+  /-- `monoidal` has no axiom of its own for a functor to respect: one that
+  respects its bubbles is sound. -/
+  theorem sound_none {Ar' : Type v} [ExtrinsicMonoidalCategory Ob' Ar'] (F : Functor S Ar')
+      (hb : F.BubbleCongr) : @Sound S Ob' Ar' _ _ F Free.Axioms.none :=
+    @Sound.of_ax _ _ _ _ _ Free.Axioms.none F hb fun h => h.elim
 
   /-- Related terms have related images: by induction on the relation between
   typed terms, each axiom closed by the law of the same name in the codomain. -/
@@ -126,6 +155,9 @@ namespace Functor
     | tensor_congr _ _ ih ih' =>
       rw [map_tensor, map_tensor]
       exact tensor_congr ih ih'
+    | bubble_congr b _ ih =>
+      rw [map_bubble, map_bubble]
+      exact hF.bubble_congr b ih
     | id_comp f =>
       rw [map_comp, map_id]
       exact ExtrinsicCategory.id_comp _

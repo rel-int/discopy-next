@@ -46,10 +46,12 @@ are `Free.Axioms.none`, which is never global. -/
 
   attribute [local instance] instAxioms
 
-  /-- The wires and the boxes of a level are those of its monoidal signature. -/
+  /-- The wires, the boxes and the bubbles of a level are those of its
+  monoidal signature. -/
   @[reducible] def signature : Doctrine.Signature σ where
     Ob S := (toMonoidal S).Ob
     Box S := (toMonoidal S).Box
+    Bubble S := (toMonoidal S).Bubble
 
   attribute [local instance] signature
 
@@ -61,7 +63,12 @@ are `Free.Axioms.none`, which is never global. -/
   @[reducible] def decEqBox (S : σ) [Signature.Hashable S] : DecidableEq (toMonoidal S).Box :=
     Signature.Hashable.decEqBox (σ := σ)
 
-  attribute [local instance] decEqOb decEqBox
+  /-- The bubbles of a hashable signature have decidable equality. -/
+  @[reducible] def decEqBubble (S : σ) [Signature.Hashable S] :
+      DecidableEq (toMonoidal S).Bubble :=
+    Signature.Hashable.decEqBubble (σ := σ)
+
+  attribute [local instance] decEqOb decEqBox decEqBubble
 
   /-- The premonoidal category of a monoidal structure. -/
   @[reducible] def cat {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicCategory Ob' Ar']
@@ -97,10 +104,6 @@ are `Free.Axioms.none`, which is never global. -/
     Sound := fun {_ _ _ o} [_] {s} F => @Functor.Sound _ _ _ o (@cat _ _ o _ s) F _
     interpret := fun {_ _ _ o} [_] {s} F hF =>
       ⟨@Functor.toExtrinsicFunctor _ _ _ o (@cat _ _ o _ s) F _ hF, @preserves _ _ _ _ _ o _ s F hF⟩
-    boxes := fun {_ _} [_] s ar => @Functor.mk _ _ _ _ (@cat _ _ _ _ s) (MonoidHom.id _) ar
-    interpret_obj _ _ := rfl
-    interpret_box := fun {_ _} [_] {s} _ _ b =>
-      heq_of_eq (@Functor.map_box _ _ _ _ (@cat _ _ _ _ s) _ b)
 
   attribute [local instance] doctrine
 
@@ -119,8 +122,11 @@ are `Free.Axioms.none`, which is never global. -/
   /-- **What a level proves for coherence**: a layer reads back as the
   tensor of its components, and `Monoidal/Coherence.lean` proves the rest. -/
   def readback : Readback σ Theory.monoidal where
-    quote l := Layer.Hom.quote l
+    model S _ := evalFunctor (toMonoidal S)
     sound _ _ := evalFunctor_sound
+    model_obj _ := rfl
+    model_box {S} _ b := heq_of_eq (Functor.map_box (F := evalFunctor (toMonoidal S)) b)
+    quote l := Layer.Hom.quote l
     quote_eval := fun t => by
       refine Setoid.trans (equiv_of_eq (congrArg Subtype.val (Diagram.Hom.fold_eq _))) ?_
       show Free.Rel (Diagram.quote ((evalFunctor _).map t).val) t.val
@@ -161,7 +167,7 @@ section coherence
   noncomputable def coherence : (Monoidal.eval S).Inverse :=
     letI := Level.signature (σ := Presentation)
     letI : Signature.Hashable (⟨S, inferInstance, Fact.out⟩ : Presentation) :=
-      ⟨‹DecidableEq S.Ob›, Classical.decEq _⟩
+      ⟨‹DecidableEq S.Ob›, Classical.decEq _, Classical.decEq _⟩
     letI := Level.doctrine (σ := Presentation)
     letI := Level.diagrams (σ := Presentation)
     let I := @Coherent.inverse _ _ _ _ _ (Level.coherent (σ := Presentation)) ⟨S, inferInstance, Fact.out⟩ _

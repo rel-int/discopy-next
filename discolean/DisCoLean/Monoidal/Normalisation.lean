@@ -76,9 +76,9 @@ namespace Diagram
       (List.range (f.length - 1)).flatMap fun k => [false, true].filterMap (f.swapAt? k ·)
     else [f.to_staircases]
 
-  variable [DecidableEq S.Box]
+  variable [DecidableEq S.Box] [DecidableEq S.Bubble]
 
-  omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+  omit [DecidableEq S.Ob] [DecidableEq S.Box] [DecidableEq S.Bubble] in
   /-- An orbit is at most the orders of the boxes times their offsets. -/
   def orbitBound (f : Diagram S P) : Nat :=
     let count := (f.inside.map (·.boxes_and_offsets.length)).sum
@@ -101,7 +101,7 @@ namespace Diagram
   orbit of the other. -/
   def InterchangeEquation (f g : Diagram S P) : Bool := decide (g.staircase ∈ orbit f)
 
-  omit [DecidableEq S.Box] in
+  omit [DecidableEq S.Box] [DecidableEq S.Bubble] in
   /-- Whether `normalize` interchanges layers `i` and `i + 1` of a staircase:
   right interchangers move a box left of the one above, left ones right. -/
   def moveAt? (left : Bool) (d : Diagram S P) (i : Nat) : Option (Diagram S P) :=
@@ -141,7 +141,7 @@ namespace Diagram
   itself when there is none. Python raises unless it is `normalisable`. -/
   def normal_form (f : Diagram S P) : Diagram S P := (f :: normalize false f).getLast (by simp)
 
-  omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+  omit [DecidableEq S.Ob] [DecidableEq S.Box] [DecidableEq S.Bubble] in
   /-- The connected component of each box, with `0` for the boundary: the
   wires of the domain start on it and those of the codomain end on it. -/
   def componentLabels (width : Nat) (boxes_and_offsets : List (Layer.Component S P × Nat)) :
@@ -158,7 +158,7 @@ namespace Diagram
       ((wires.take i.2).map f ++ List.replicate i.1.cod.length m ++
         (wires.drop (i.2 + i.1.dom.length)).map f, boxes.map f ++ [m], next + 1)
 
-  omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+  omit [DecidableEq S.Ob] [DecidableEq S.Box] [DecidableEq S.Bubble] in
   /-- Delpeuch and Vicary's boundary-connectedness (Definition 2.15): every
   box is connected to the boundary, or the diagram is connected, which with
   boxes on no wire of its domain means one component. -/
@@ -172,7 +172,7 @@ end Diagram
 
 namespace Diagram
 
-  variable [DecidableEq S.Ob] [DecidableEq S.Box]
+  variable [DecidableEq S.Ob] [DecidableEq S.Box] [DecidableEq S.Bubble]
 
   /-- The orbit decides the relation on typed diagrams: by induction on
   `Arrow.Rel` one way, a step of the theory being steps of the program, and
