@@ -39,19 +39,37 @@ jobs:
         HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       shell: bash
       run: |
+        if [[ "$GITHUB_EVENT_NAME" == push ]] && ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
+          echo '::warning::No common push base, sampling without a changed-module bias'
+          BASE_SHA=$HEAD_SHA
+        fi
         files="$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- discopy | paste -sd, -)"
         echo "PROPTEST_CHANGED_MODULES=$files" >> "$GITHUB_ENV"
     - uses: ./.github/actions/setup
       with:
         python-version: "3.14"
         groups: dev photonic
+    - name: Restore this run's original plan
+      id: restore
+      if: github.run_attempt != 1
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name')
+        if grep -qx search-plan <<< "$names"; then
+          gh run download "$GITHUB_RUN_ID" -n search-plan -D search
+          echo 'found=true' >> "$GITHUB_OUTPUT"
+        elif grep -q '^search-result-' <<< "$names"; then
+          echo '::error::Earlier results exist without their original plan'
+          exit 1
+        fi
     - name: Read trusted main runs
-      if: github.run_attempt == 1
+      if: steps.restore.outputs.found != 'true'
       env:
         GH_TOKEN: ${{ github.token }}
       run: uv run python -m proptest.history
     - name: Freeze the plan before testing
-      if: github.run_attempt == 1
+      if: steps.restore.outputs.found != 'true'
       run: |
         mkdir search
         mv history.json search/
@@ -61,17 +79,12 @@ jobs:
         fi
         SEARCH_WORKERS=$(nproc) uv run pytest proptest/ -p no:benchmark --collect-only -qq --proptest-plan=search/plan.json
     - name: Archive the plan
-      if: github.run_attempt == 1
+      if: steps.restore.outputs.found != 'true'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
         name: search-plan
         path: search/plan.json
         if-no-files-found: error
-    - name: Restore this run's original plan
-      if: github.run_attempt != 1
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: gh run download "$GITHUB_RUN_ID" -n search-plan -D search
     - name: Run property tests
       run: |
         timeout -s INT -k 45s "$((SEARCH_SECONDS * 4 / 3 + 60))" \

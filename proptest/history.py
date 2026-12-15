@@ -25,20 +25,28 @@ def api(path):
         "gh", "api", f"repos/{repo}/actions/{path}"])
 
 
-def read(run):
-    artifacts = json.loads(api(
+def artifacts(run):
+    entries = json.loads(api(
         f"runs/{run['id']}/artifacts?per_page=100"))["artifacts"]
+    return {a["name"]: a["id"] for a in entries if not a.get("expired")}
+
+
+def download(identifier, filename):
+    archive = api(f"artifacts/{identifier}/zip")
+    with ZipFile(BytesIO(archive)) as file:
+        return json.loads(file.read(filename))
+
+
+def read(run):
+    available = artifacts(run)
     latest = f"search-result-{run['run_attempt']}"
     attempts = []
-    for artifact in artifacts:
-        if artifact["name"].startswith("search-result-"):
-            archive = api(f"artifacts/{artifact['id']}/zip")
-            with ZipFile(BytesIO(archive)) as file:
-                result = json.loads(file.read("result.json"))
-            green = (artifact["name"] == latest
-                     and run["conclusion"] == "success")
+    for name, identifier in available.items():
+        if name.startswith("search-result-"):
+            result = download(identifier, "result.json")
+            green = name == latest and run["conclusion"] == "success"
             attempts.append((green, result))
-    if not any(a["name"] in (latest, "proptest-report") for a in artifacts):
+    if latest not in available and "proptest-report" not in available:
         print(f"::warning::Run {run['id']} has no search result")
     return attempts
 
@@ -68,13 +76,12 @@ def main():
     history = history_of(results)
     if not history["inventory"]:
         print("::warning::No green search baseline, using cold costs")
-        green = next((r for r in recent if r["conclusion"] == "success"), None)
-        if green:
-            subprocess.run(["gh", "run", "download", str(green["id"]),
-                            "-n", "proptest-report", "-D", "baseline"],
-                           check=True)
-            legacy = Path("baseline/proptest-report.json")
-            history["legacy"] = json.loads(legacy.read_text())
+        for run in recent:
+            if run["conclusion"] != "success":
+                continue
+            if legacy := artifacts(run).get("proptest-report"):
+                history["legacy"] = download(legacy, "proptest-report.json")
+                break
     Path("history.json").write_text(json.dumps(history, sort_keys=True))
 
 

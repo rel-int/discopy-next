@@ -10,7 +10,7 @@ from hypothesis import given, seed, settings, strategies as st
 from hypothesis.errors import DidNotReproduce
 
 from proptest.conftest import Search, blobs, replay
-from proptest.history import read, trusted
+from proptest.history import main, read, trusted
 from proptest.report import DEFERRED, PASSED, SKIPPED, UNSETTLED, XFAILED
 from proptest.search import coverage, history_of, plan, stream
 
@@ -130,3 +130,17 @@ def test_green_retry_keeps_failures_but_not_costs(monkeypatch):
     history = history_of(read(run))
     assert history["costs"] == {A: 2}
     assert history["failures"] == {A: ["example"]}
+
+
+def test_missing_legacy_report(tmp_path, monkeypatch):
+    run = dict(id=42, run_attempt=1, conclusion="success", event="push",
+               head_branch="main", head_repository={"full_name": "a/b"})
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "a/b")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setattr("proptest.history.completed", lambda branch: [run])
+    monkeypatch.setattr("proptest.history.api",
+                        lambda path: '{"artifacts":[]}')
+    main()
+    history = json.loads((tmp_path / "history.json").read_text())
+    assert history == history_of([])

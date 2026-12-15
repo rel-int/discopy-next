@@ -259,9 +259,9 @@ first, new and changed cells, least recently checked, uniform. Each cell
 gets its own seed from the PR number, commit SHA or UTC date and its pytest
 id. The plan fixes the draw before workers start. A timeout fails the job.
 
-Only successful pushes and schedules on `main` supply timings and coverage.
-`result.json` reports live cells checked this time and in the union with
-the previous twelve main runs (failed runs contribute no coverage). The plan
+`result.json` counts live cells checked even if the job later fails. It also
+reports their union with coverage from the previous twelve main runs. Only
+successful pushes and schedules on `main` update shared coverage and costs. The plan
 lists removed cells and newly skipped or broken declarations. A deferred
 cell remains in the inventory without an outcome. Even a green PR can miss
 a bug that the next search finds.
@@ -273,7 +273,8 @@ depend on the Hypothesis version and strategy, and artifacts expire.
 An undecodable example or missing replay target fails visibly.
 
 On the same checkout with CI's Python and locked dependencies, download
-the `search-plan` artifact. A GitHub retry does this automatically. The
+the `search-plan` artifact. A GitHub retry restores it automatically. If a
+run failed before archiving a plan, the retry creates the first plan. The
 `search-result-<attempt>` artifact includes the shrunk examples by node id
 under `failures` in `result.json`. To repeat the search without any history:
 

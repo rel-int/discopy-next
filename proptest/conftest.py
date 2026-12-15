@@ -414,7 +414,8 @@ def pytest_collection_modifyitems(config, items):
         frozen = plan(os.environ["SEARCH_ROOT"], inventory, changed, history,
                       int(os.environ["SEARCH_SECONDS"]),
                       int(os.environ["SEARCH_WORKERS"]))
-        frozen["legacy"] = sorted(prior[name] for name in regressions)
+        for name in regressions:
+            frozen["seeds"][prior[name]] = 0
         with open(path, "x") as file:
             json.dump(frozen, file, sort_keys=True)
         return
@@ -481,8 +482,6 @@ def search(request, record_property):
         budget = run.plan["examples"][node]
         test = settings(phases=phases, max_examples=budget)(test)
         try:
-            if node in run.plan["legacy"]:
-                seed(0)(test)()
             seed(run.plan["seeds"][node])(test)()
         except Exception as error:
             for saved in blobs(error):

@@ -131,16 +131,36 @@ def test_proptest_retry_uses_the_original_plan(proptest_job):
     steps = {step.get("name"): step for step in proptest_job["steps"]}
     for step in ("Read trusted main runs", "Freeze the plan before testing",
                  "Archive the plan"):
-        assert steps[step]["if"] == "github.run_attempt == 1"
+        assert steps[step]["if"] == "steps.restore.outputs.found != 'true'"
     restore = steps["Restore this run's original plan"]
+    assert restore["id"] == "restore"
     assert restore["if"] == "github.run_attempt != 1"
-    assert '"$GITHUB_RUN_ID" -n search-plan' in restore["run"]
+    assert '"$GITHUB_RUN_ID" -n search-plan -D search' in restore["run"]
     assert steps["Archive the plan"]["with"]["name"] == "search-plan"
     assert steps["Archive results even on failure"]["if"] == "always()"
     assert "--proptest-plan=search/plan.json" in (
         steps["Run property tests"]["run"])
     checkout = proptest_job["steps"][0]
     assert checkout["with"]["fetch-depth"] == 0
+
+
+@pytest.mark.parametrize("names, status", [
+    ("", 0), ("search-plan", 0), ("search-result-1", 1)])
+def test_proptest_restore(proptest_job, tmp_path, names, status):
+    script = next(step["run"] for step in proptest_job["steps"]
+                  if step.get("name") == "Restore this run's original plan")
+    output = tmp_path / "output"
+    stub = 'gh() { [[ $1 == api ]] && echo "$NAMES" || echo "$@"; }\n'
+    run = subprocess.run(
+        ["bash", "-ec", stub + script], capture_output=True, text=True,
+        env=dict(os.environ, GITHUB_OUTPUT=str(output), NAMES=names,
+                 GITHUB_RUN_ID="42", GITHUB_REPOSITORY="a/b"))
+    assert run.returncode == status
+    if names == "search-plan":
+        assert "run download 42 -n search-plan -D search" in run.stdout
+        assert output.read_text().strip() == "found=true"
+    else:
+        assert "download" not in run.stdout and not output.exists()
 
 
 def test_proptest_collect_changed_modules_step(proptest_job, tmp_path):
@@ -183,3 +203,8 @@ def test_proptest_collect_changed_modules_step(proptest_job, tmp_path):
         cwd=tmp_path, env=env, check=True)
     assert github_env.read_text().strip() == (
         "PROPTEST_CHANGED_MODULES=discopy/biproduct.py,discopy/cat.py")
+    github_env.write_text("")
+    env.update(GITHUB_EVENT_NAME="push", BASE_SHA="0" * 40)
+    subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]],
+                   cwd=tmp_path, env=env, check=True)
+    assert github_env.read_text().strip() == "PROPTEST_CHANGED_MODULES="
