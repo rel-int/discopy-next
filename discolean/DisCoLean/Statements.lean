@@ -13,3 +13,4 @@ import DisCoLean.Statements.Pivotal
 import DisCoLean.Statements.Ribbon
 import DisCoLean.Statements.Compact
 import DisCoLean.Statements.Interaction
+import DisCoLean.Statements.Doctrine

@@ -1,4 +1,5 @@
 import DisCoLean.ABC
+import DisCoLean.Doctrine
 import DisCoLean.Cat
 import DisCoLean.CMap
 import DisCoLean.EGraph

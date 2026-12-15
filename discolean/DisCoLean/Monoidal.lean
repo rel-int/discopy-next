@@ -13,3 +13,63 @@ import DisCoLean.Monoidal.Oracle
 import DisCoLean.Monoidal.Category
 import DisCoLean.Monoidal.Staircase
 import DisCoLean.Monoidal.Term
+import DisCoLean.Monoidal.Doctrine
+
+/-!
+# `discopy.monoidal`
+
+The doctrine of `discopy.monoidal`: every stage of `Doctrine.Complete`,
+proved in the files of `DisCoLean/Monoidal/` or admitted by name.
+-/
+
+namespace DisCoLean.Monoidal
+
+open CategoryTheory Extrinsic
+
+/-- `monoidal` is the level with no generator and no axiom of its own. -/
+instance level : Level Signature := ⟨id, fun _ => Free.Axioms.none⟩
+
+instance signature : Doctrine.Signature Signature := Level.signature
+
+/-- The theory: `Monoidal.Free` and `monoidal.Functor`. -/
+instance doctrine : Doctrine Signature Doctrine.Theory.monoidal := Level.doctrine
+
+/-- The diagrams: `Monoidal.Diagram` up to interchange. -/
+instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.monoidal := Level.diagrams
+
+/-- Coherence: `Monoidal.coherence`. -/
+instance coherent : Doctrine.Coherent Signature Doctrine.Theory.monoidal := Level.coherent
+
+/-- Coherence against Mathlib: `Formal.coherence`. -/
+instance formal : Doctrine.Formal Signature Doctrine.Theory.monoidal := Level.formal
+
+/-- The normal form: `Diagram.normalising`, whose soundness and
+completeness are admitted there. -/
+instance normalising : Doctrine.Normalising Signature Doctrine.Theory.monoidal where
+  normalising S _ :=
+    letI := Level.decEqOb S
+    letI := Level.decEqBox S
+    Diagram.normalising (S := S)
+
+/-- The plumbing of `monoidal` is its types. -/
+instance plumbed : Doctrine.Plumbed Signature Doctrine.Theory.monoidal := Doctrine.Plumbed.trivial
+
+/-- `Diagram.normalization`: the right interchangers that `normalize` takes,
+by induction on its steps. Admitted, with the soundness of
+`Diagram.normalising`. -/
+def normalization {S : Signature} [Doctrine.Signature.Hashable S]
+    (f : Doctrine.Diagrams.Diagram S) (_ : Normalising.Normalisable f) :
+    Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f) :=
+  sorry
+
+/-- The rewrites: the interchangers of `Monoidal.Congruence`. -/
+instance rewriting : Doctrine.Rewriting Signature Doctrine.Theory.monoidal :=
+  Doctrine.Rewriting.ofSteps normalization
+
+/-- The terms of `monoidal`, `monoidal.Term`: admitted until `Monoidal/Term.lean`
+is stated on `Monoidal.Diagram`. -/
+instance terms : Doctrine.Terms Signature Doctrine.Theory.monoidal := sorry
+
+example : Doctrine.Complete Signature Doctrine.Theory.monoidal := inferInstance
+
+end DisCoLean.Monoidal

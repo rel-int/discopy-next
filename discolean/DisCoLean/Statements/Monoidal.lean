@@ -277,7 +277,7 @@ end DisCoLean.Statements.Monoidal.Coherence
 rules of `abc.MonoidalCategory` up to its axioms. The data structure
 `Monoidal.Diagram` is `discopy.monoidal.Diagram`, an arrow of layers, and
 coherence relates the two: up to interchange, diagrams are the free monoidal
-category.
+category, `Statements.Doctrine.free`.
 -/
 
 namespace DisCoLean.Statements.Monoidal.Free
@@ -344,16 +344,6 @@ theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
     Diagram.Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) :=
   Diagram.Hom.tensor_comp f g h k
 
-/-- **Coherence of `discopy.monoidal`**: evaluating a term as a diagram is an
-equivalence of categories, from the free monoidal category to diagrams up to
-interchange, i.e. full, faithful and essentially surjective.
-Rules out: a diagram that is not the composite of its layers, a layer that is
-not the tensor of its components, and two terms with the same diagram up to
-interchange that the axioms of a monoidal category do not relate. -/
-theorem free (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
-    (eval S).toFunctor.IsEquivalence :=
-  _root_.DisCoLean.Monoidal.free S
-
 /-- **Strictification**: the terms of the free monoidal category on types,
 where the tensor is strictly associative and unital, are equivalent to the
 free monoidal category of Mathlib on the signature, whose objects are formal.
@@ -362,16 +352,5 @@ and two unrelated terms with the same formal morphism. -/
 theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
     (Formal.ofFree S).IsEquivalence :=
   Formal.strictification S
-
-/-- **Coherence of `discopy.monoidal`, against formal objects**: the free
-monoidal category of Mathlib on a signature is equivalent to its diagrams up
-to interchange, by the functor of its universal property that sends a box to
-itself.
-Rules out: a bracketing of a type with no diagram, and two formal morphisms
-with the same diagram up to interchange that the axioms of a monoidal
-category do not relate. -/
-theorem coherence (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
-    (Formal.eval S).IsEquivalence :=
-  Formal.coherence S
 
 end DisCoLean.Statements.Monoidal.Free

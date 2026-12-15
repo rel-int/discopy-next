@@ -6,7 +6,8 @@ import DisCoLean.Balanced
 `Balanced.Free` is the free balanced category as theory: the terms of the rules of
 `abc.MonoidalCategory` on the generators of the level, up to its axioms and
 those of `abc.BalancedCategory`. Its diagrams are monoidal diagrams on these generators,
-and coherence relates the two.
+and coherence relates the two: `Statements.Doctrine.free`, which holds of
+every module with the stages of `Doctrine.Complete`.
 -/
 
 namespace DisCoLean.Statements.Balanced
@@ -30,24 +31,5 @@ theorem balanced_twist (x : S.toMonoidal.Ob) (X : List S.toMonoidal.Ob) :
     twist (S := S.toMonoidal) (x :: X) = (Braided.braid_left x X).comp
       (((twist X).tensor (Balanced.Structure.twist x)).comp (Braided.braid X (of x))) :=
   rfl
-
-/-- **Coherence of `discopy.balanced`**: evaluating a term as a diagram is an
-equivalence of categories, from the free balanced category to diagrams up to
-interchange and the axioms of `abc.BalancedCategory`, i.e. full, faithful and
-essentially surjective.
-Rules out: a diagram that is no term, and two terms with related diagrams
-that the axioms do not relate. -/
-theorem free [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
-  _root_.DisCoLean.Balanced.free S
-
-/-- **Coherence of `discopy.balanced`, against formal objects**: the free
-balanced category in the style of Mathlib, i.e. the free monoidal category on
-the generators of the level with formal objects, up to its axioms in any
-context, is equivalent to diagrams up to interchange and those axioms.
-Rules out: a bracketing of a type with no diagram, and two formal morphisms
-with related diagrams that the axioms do not relate. -/
-theorem coherence [DecidableEq S.Ob] :
-    (Monoidal.Formal.eval S.toMonoidal).IsEquivalence :=
-  _root_.DisCoLean.Balanced.coherence S
 
 end DisCoLean.Statements.Balanced

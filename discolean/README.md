@@ -16,8 +16,8 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` and `ABC/` (generated, but `ABC/Objects.lean`), `Mathlib.lean` and
-`Oracle.lean` have no Python module.
+`ABC.lean` and `ABC/` (generated, but `ABC/Objects.lean`), `Mathlib.lean`,
+`Doctrine.lean` and `Doctrine/`, and `Oracle.lean` have no Python module.
 
 Names are DisCoPy's, whatever Lean's conventions, e.g. `to_staircases`,
 `normal_form`, `boxes_and_offsets`, `decode_layer` and `is_boundary_connected`,
@@ -102,6 +102,37 @@ them (`Monoidal.Congruence`), and inherits the laws of a monoidal category.
 A level also gives the axioms it adds to those of `abc.MonoidalCategory`
 (`Monoidal.Free.Axioms`), and inherits the free category, the universal
 property and, where its plumbing is its types, the coherence theorem.
+
+### The doctrine of a module
+
+What every module of DisCoPy proves is one hierarchy of classes in
+[`DisCoLean/Doctrine/`](DisCoLean/Doctrine/), each a stage that extends
+those before it, all indexed by the type `σ` of the module's signatures:
+
+| Stage | What it holds |
+| --- | --- |
+| `Theory` | the class of `discopy.abc` the module's categories belong to, e.g. `Theory.monoidal`: the structure of the objects, what a category of it adds as a mixin over an `ExtrinsicCategory`, what a functor preserves |
+| `Doctrine` | the types, the free category as terms, its checker, and the universal property: a model that respects the axioms is a functor |
+| `Diagrams` | Python's layers, their checker and steps, and the diagrams, `Cat.Arrow` of layers up to `Cat.Arrow.Rel` |
+| `Coherent` | `eval` and its inverse up to the relations: the diagrams are the free category |
+| `Formal` | the free category of Mathlib, equivalent to the diagrams |
+| `Normalising` | `Diagram.normal_form`, sound and complete where it normalises |
+| `Plumbed` | Python's plumbing, e.g. `Permutation`, and `expand` with `absorb` its inverse |
+| `Rewriting` | Python's step classes, which generate the relation, and `Diagram.normalization`; `rewrite.Rewrite` is `Cat.Rewrite` for every module |
+| `Terms` | `TermBase`, its typing, `eval`, `to_term`, the normal forms and Python's axioms: terms are the diagrams with one output |
+
+`Complete` holds when a module has them all; `Represents` and `Decides` are
+the other representations of its free category, e.g. the staircases, and the
+procedures that decide its relation, e.g. `InterchangeEquation`, as many as it
+has. `Statements/Doctrine.lean` states once the theorems every module then
+has, and `DisCoLean/X.lean` gives the instances of `X`, one per stage, named
+after it, e.g. `Braided.coherent`. A stage not proved yet is admitted by a
+`sorry` in its instance or in a named definition it uses; `Audit.lean` prints
+the table of which stages each module proves, and fails when a stage is
+missing, admitted without being listed there, or proved while still listed.
+The levels from `monoidal` on are a `Monoidal.Level`, a monoidal signature and
+axioms, and [`DisCoLean/Monoidal/Doctrine.lean`](DisCoLean/Monoidal/Doctrine.lean)
+builds their first stages once.
 
 ### `cat`: proved
 
@@ -424,7 +455,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
-| [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
+| [`DisCoLean/Doctrine/`](DisCoLean/Doctrine/) | the stages of a doctrine, from `Theory` to `Complete`, and their generic theorems |
+| [`DisCoLean/Monoidal/Doctrine.lean`](DisCoLean/Monoidal/Doctrine.lean) | `Monoidal.Level`, and the first stages of every level from `monoidal` on |
+| [`DisCoLean/Statements/Doctrine.lean`](DisCoLean/Statements/Doctrine.lean) | what every module with a doctrine proves, stated once |
+| [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited; then prints which stage of a doctrine each module proves or admits |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
 
