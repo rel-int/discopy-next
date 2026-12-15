@@ -568,12 +568,10 @@ overwriting any existing file.
 
 ### Animate with manim
 
-A gif made by manim, with `Rewrite.to_manim`, is not compared frame by frame:
-its scene is baked into pure manim code, see [`discopy.manim`](discopy/manim.py),
-the style and the points of every part of every frame, rounded to
-hundredths of a unit, with no import of DisCoPy. That code is the control
-data of the gif, committed beside it with the extension `.py`, as an SVG is
-that of a drawing:
+`Rewrite.to_manim` checks the scene code rather than the pixels of the gif.
+[`discopy.manim`](discopy/manim.py) records the style and points of each part
+of every frame as pure manim code that runs without DisCoPy. Commit that
+code beside the gif with the extension `.py`, as the baseline for the test:
 
 ```
 >>> from discopy.monoidal import Box, Interchange, Ty
