@@ -38,4 +38,4 @@
 > [P3] `result.json` still counts cells passed before a failed job, so “failed runs contribute no coverage” is inaccurate for the reported current coverage. Clarify that failed runs do not update shared coverage history.
 
 - [x] Handle missing plans and legacy history, keep one legacy budget and clarify coverage in review 6357458929
-- [WIP] @T-42267d0b-b85c-4cac-8a2c-2cd036cb7a37-2026-12-15 18:21 Review 6357493159: verify round-robin sampling and handle missing push bases
+- [x] Review 6357493159: verify round-robin sampling and handle missing push bases
