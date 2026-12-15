@@ -250,6 +250,8 @@ MARKOV_HAS_NO_DAGGER = (
     "category.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
+CARTESIAN_IS_DETERMINISTIC = (
+    "Every box of cartesian.Diagram is deterministic, copying being natural.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
@@ -422,6 +424,13 @@ NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_REQUIRED = "{} requires a codomain of {}, got {}."
+NOT_A_DELAY_COMPONENT = (
+    "{} is not the component of a delay isomorphism at {}: expected the key "
+    "to be a wire at time step zero and its domain to be {}.")
+DEAD_KEY = (
+    "{} is not a generator to {}, which never reads its image off {}: the "
+    "keys are the generating objects and the boxes that conclude no rule "
+    "the functor preserves.")
 NO_FUNCTOR_STRATEGY = (
     "No strategy implemented for {}: it is not the class of functors of a "
     "free category with named objects that generates its terms.")

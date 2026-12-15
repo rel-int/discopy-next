@@ -20,6 +20,8 @@ from discopy import (
     copydiscard,
     markov,
     comarkov,
+    cartesian,
+    cocartesian,
     biproduct,
     closed,
     frobenius,

@@ -2109,6 +2109,26 @@ instead.
         cod = Drawing
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
+    bubble_drawing_attrs = (
+        "drawing_name", "draw_as_frame", "draw_as_square", "draw_vertically")
+    """ How a bubble is drawn, part of its :meth:`label`. """
+
+    @classmethod
+    def label(cls, **label) -> dict:
+        """
+        The part of the ``label`` of a bubble of another category that the
+        bubbles of this one have: the :code:`serialised_attrs` of its boxes,
+        or of its :code:`Elementwise` when it has one, and how the bubble is
+        drawn.
+
+        >>> label = {"name": "b", "func": abs, "drawing_name": "box"}
+        >>> assert Diagram.label(**label) == {
+        ...     "name": "b", "drawing_name": "box"}
+        """
+        attrs = getattr(cls, "Elementwise", cls.Box).serialised_attrs
+        return {name: value for name, value in label.items()
+                if name in attrs + cls.bubble_drawing_attrs}
+
     def to_typst(self, **params):
         """
         Return a Typst Document AST for this diagram.
@@ -3380,40 +3400,20 @@ class Box(cat.Box, Diagram):
             else (self.Layer(self, normalise=False), )
         Diagram.__init__(self, inside, dom, cod)
 
-    def fold(self, functor: cat.Functor):
+    @property
+    def label(self) -> dict:
         """
-        A monoidal ``functor`` draws a box of ``args`` around them, when its
-        codomain is :class:`~discopy.drawing.Drawing`, and sends a bubble to
-        the bubble of a free codomain on the images of its ``args``, which
-        keeps the fields that codomain has, e.g. how it is drawn.
+        The label of a bubble, with how it is drawn, which a functor into a
+        free category keeps, see :meth:`Diagram.label`.
 
         >>> X, Y = Ty("X"), Ty("Y")
         >>> f, F = Box("f", X, X), Functor({X: Y}, {})
         >>> bubble = f.bubble(drawing_name="box")
-        >>> assert bubble.fold(F) == F(f).bubble(drawing_name="box")
-        >>> assert bubble.fold(F).drawing_name == "box"
+        >>> assert F(bubble) == F(f).bubble(drawing_name="box")
+        >>> assert F(bubble).drawing_name == "box"
         """
-        cod = functor.cod
-        if not self.args or not isinstance(functor, Functor)\
-                or functor.rule(self) is not None:
-            return super().fold(functor)
-        if cod is Drawing:
-            return self.to_drawing() if isinstance(
-                functor.ar_map.mapping, Mapping)\
-                and self not in functor.ar_map.mapping\
-                else functor.ar_map[self]
-        if self.method != "bubble" or not issubclass(cod, Diagram):
-            return super().fold(functor)
-        fields = self.fields()
-        kept = {
-            attr: fields[attr] for attr in self.serialised_attrs
-            if attr in getattr(cod, "Elementwise", cod.Box).serialised_attrs
-            and attr not in ("*", "*args", "args", "dom", "cod", "method")} | {
-            attr: getattr(self, attr) for attr in (
-                "drawing_name", "draw_as_frame", "draw_as_square",
-                "draw_vertically")}
-        return cod.bubble(*map(functor, self.args), dom=functor(self.dom),
-                          cod=functor(self.cod), **kept)
+        return super().label | {
+            attr: getattr(self, attr) for attr in self.ar.bubble_drawing_attrs}
 
     def bubble_drawing(
             self, draw_as_frame: bool | None, draw_as_square: bool | None,

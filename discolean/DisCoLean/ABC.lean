@@ -8,6 +8,7 @@ rules, axioms and abstract methods, untyped as in the Python, each rule its
 typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
+- `BubbleCategory`: label returns dict
 - `TracedCategory`: it takes the length of a symbol
 - `SpacialTracedCategory`: it extends TracedCategory
 - `ClosedMonoidalCategory`: it takes the length of a symbol
@@ -74,6 +75,8 @@ structure Category.Functor (cat : Category Ob Hom) (cat' : Category Ob' Hom') wh
 /-- `discopy.abc.DaggerCategory`: A [dagger category](https://ncatlab.org/nlab/show/dagger+category) is a `Category` with a method `dagger` for the identity-on-objects contravariant involution, i.e. such that `(f >> g).dagger() == g.dagger() >> f.dagger()` and `f.dagger().dagger() == f`. -/
 structure DaggerCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   dagger : Hom → Hom
+  /-- `daggering`: The dagger rule: the dagger of a morphism. -/
+  daggering : ∀ (A B : Ob) (f : Hom), dom f = A → cod f = B → dom (dagger f) = B ∧ cod (dagger f) = A
 
 /-- The dagger is involutive. -/
 def DaggerCategory.dagger_involution (cat : DaggerCategory Ob Hom) : Prop :=
@@ -90,7 +93,7 @@ structure DaggerCategory.Laws (cat : DaggerCategory Ob Hom) : Prop extends toCat
 
 /-- A functor of `DaggerCategory`: it preserves each of its operations. -/
 structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_dagger : ∀ (f : Hom), map (cat.dagger f) = cat'.dagger (map f)
+  map_dagger : ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.dagger f) = cat'.dagger (map f)
 
 /-- `discopy.abc.Precategory`: A precategory is a `Category` whose objects are the arrows of a category `C0`, the cells one dimension down, with a method `whisker` that composes a cell on the `left` and on the `right` of each of its arrows, with no interchange law: an `n`-precategory `ForestMimram22`, of which a sesquicategory `Street96` is the case `n = 2`. -/
 structure Precategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where

@@ -95,7 +95,8 @@ from typing import ClassVar, Self
 from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
+    SymmetricCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
 from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -167,6 +168,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     Cofunction: ClassVar[type["Cofunction"]]
     Layer = Layer
 
+    daggering = DaggerCategory.daggering.weaken(within=SymmetricCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.MARKOV_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(

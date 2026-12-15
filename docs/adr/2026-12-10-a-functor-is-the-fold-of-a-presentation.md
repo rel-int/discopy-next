@@ -46,23 +46,62 @@ of the generators: the fold of the terms.
   with `eval`. A box is the one case that reads a rule: it is the conclusion of one rule on
   premises it can give back, and `Rule.fold` maps them by their sorts in its sequent, an
   object, a morphism and each object of a tuple by the functor, a number or a permutation by
-  nothing. A box that concludes no rule is a generator, mapped by `ar_map`. So `args` and
-  `method` are a rule and its premises, a daggered box concludes `dagger` or the inverse rule of
-  its level, and no branch of `__call__` names a class: it has none.
+  nothing. A box that concludes no rule is a generator, mapped by `ar_map`. This is the one
+  dispatch of the fold, `Box.fold`: the rule when the functor preserves one, `Functor.rule`,
+  else `ar_map`. A daggered box concludes `daggering`, the rule of `DaggerCategory`, or the
+  inverse rule of its level, and a box of `args` concludes `bubbling`, the rule of
+  `BubbleCategory`, from its args, its boundary and its label.
 - **A functor preserves the rules both its ends have.** A box maps by its rule when the level
   of the functor and its codomain both have it, and as a generator when the level has not, or
   when the codomain declares that it has the rule only trivially. This is one
-  statement of three behaviours written separately today: a monoidal functor reads a braid off
-  `ar_map`, a functor into a category with no dagger reads a daggered box off `ar_map`, and
+  statement of three behaviours written separately before: a monoidal functor reads a braid
+  off `ar_map`, a functor into a category with no dagger reads a daggered box off `ar_map`, and
   `Functor.below` picks the class of functors of the highest level whose rules the codomain
   has.
+- **The dagger and the bubble are not required.** A free category of DisCoPy is a free
+  category with daggers and bubbles, and the category underlying it is free too, on the boxes,
+  their daggers and the bubbles: adding a dagger or a bubble adds generators, where adding a
+  trace does not. So `cat.Functor` requires a `Category` and no more, a level requires the
+  rules its domain adds to that, and a daggered box or a bubble into a codomain with no
+  dagger or no bubble is a generator, read off `ar_map`, e.g. into Python functions or a
+  drawing. `has_dagger` is gone: a category whose dagger depends on a parameter, the integer
+  diagrams over a category with none, declares `daggering` inapplicable. A free category where
+  only some morphisms have a dagger, e.g. a rigid, a closed or a copy-discard one, weakens the
+  rule to the level where all do, `daggering.weaken(within=MonoidalCategory)`, as it already
+  weakens the dagger laws; the strategy of terms and the preservation law read it. A category
+  whose bubble is partial restates the rule with the sequent it has: the cut of an existential
+  graph changes the colour of its region, so `peirce.alpha.CutCategory` concludes a morphism
+  from `A` to `B` from one between their negatives.
 - **The level of a functor is data of its own**, not read off its ends: the dual rail encoding
   goes from ribbon diagrams to ribbon diagrams and sends a braid to a box, so it is a monoidal
   functor between two categories that both have braids. `X.Functor` has the level `X`.
-- **A codomain that lacks a rule of the level is an error**, not a reason to read the box off
-  `ar_map`: `to_stream` maps with a function for `ar_map`, which would otherwise take an
-  undelayed trace for a box and give it a stream, where it has none. Lowering the level is
-  explicit, `Functor.below`.
+- **A codomain that lacks a rule the level requires is an error**, not a reason to read the
+  box off `ar_map`: `to_stream` maps with a function for `ar_map`, which would otherwise take
+  an undelayed trace for a box and give it a stream, where it has none. Lowering the level is
+  explicit, `Functor.below`. A box that concludes a rule the codomain lacks has no default
+  image either: a dictionary gives it or the functor raises.
+- **The keys of a functor are its generators.** A key of `ar_map` is a box that concludes no
+  rule the functor preserves, and a key of `ob_map` is a generating object: one wire with no
+  winding, time step or dagger, unless the functor is of a level that reads those as
+  generators too, e.g. a monoidal functor from rigid diagrams reads `x.r`. The image of any
+  other key was never read, so the constructor refuses it with a `ValueError`,
+  `Functor.check_keys`: a daggered box into a category with daggers, a delayed wire into a
+  category with a delay, a type of two wires. A box is checked by `Functor.rule` and an
+  object by mapping it and recording what the functor reads, which is right for every level
+  without a line written for any.
+- **A feedback functor comes with a natural isomorphism.** Between two categories with
+  delays `d` and `d'`, it is a monoidal functor `F` with `γ: d' F => F d`, natural, monoidal
+  and invertible, and it preserves the wait, the delay and the feedback up to it:
+  `F(wait(x)) = wait(F x) >> γ(x)`, `F(f.d) = γ(a)⁻¹ >> F(f).d >> γ(b)` for `f: a -> b`, i.e.
+  the naturality square, and `F(fbk(f)) = fbk((F(x) @ γ(m)) >> F(f))` for
+  `f: x @ m.d -> y @ m`. The direction is the one the feedback needs: `F(f)` takes `F(m.d)`
+  and the feedback of the codomain gives `F(m).d`. Invertible, because the delay of a box is
+  a rule and not a generator, so its image has to be determined. The data is `delay_map`, a
+  component `γ(x): F(x).d -> F(x.d)` for each generating wire, whose inverse is its dagger;
+  the image of a delayed wire is its codomain, `γ` is the identity on a wire that is already
+  delayed, and a functor with no `delay_map` is strict, `F(x.d) == F(x).d`. This is what a
+  key `x.d` of `ob_map` was reaching for, and it failed on the first delayed box: an image
+  for `x.d` alone gives no map from `F(x).d` to it.
 - **The data respects the presentation.** A homomorphism out of a presented algebra exists only
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
@@ -78,12 +117,14 @@ of the generators: the fold of the terms.
 - **Objects fold the same way.** The object expressions of a sequent are the
   `testable.Constructor`s, `Tensor`, `L`, `R`, `Delay`, `Over`, `Under`, `Bang`. A functor
   sends a generating object through `ob_map` and a constructor to itself in the codomain, so
-  `ob_map` only ever sees atoms.
+  `ob_map` only ever sees atoms. This is the target: the keys are checked, see above, and the
+  constructors are still applied by the `__call__` of each level, see the consequences.
 - **Plumbing concludes a rule.** A braid word, a matching, a tangle, a cospan, a function of
   copies and a matrix are the normal forms of the free category on no box, each the conclusion
   of a rule whose premises are its data, as a permutation already concludes `permuting`. The abc
   gives the rule by the generators, and a codomain may do better, e.g. a tensor permutes its
-  axes at once.
+  axes at once. This is the target too, and the one dispatch still beside `Box.fold`, see the
+  consequences.
 - **There is one class of functors per level and none is written.** `X.Functor` is built by
   its factory. What a level needs is in its rules and what a codomain means is in the codomain:
   a functor into tensors is the fold into hypergraphs followed by one contraction. This is the
@@ -91,9 +132,15 @@ of the generators: the fold of the terms.
 - **The codomain is checked once, at construction.** A functor requires what the functors
   above it require and the abc that states each rule of its domain, `Functor.levels`, and its
   constructor raises a `TypeError` when the codomain is not one of each, `Functor.admits`. The
-  dagger is the one rule a codomain may lack, as `has_dagger` already says. A class declares
+  dagger and the bubble are the rules a codomain may lack, as above. A class declares
   `requires` only for what its rules cannot say.
-- **Functors compose by their data**, with `(F >> G)(f) = G(F(f))` as a generated law.
+- **Functors compose by their data**, with `(F >> G)(f) = G(F(f))` as a generated law,
+  `testable.Composition`, which every class of functors that has a strategy states. On its
+  first run it refuted `Functor.then` as written on `main`
+  ([#1183](https://github.com/rel-int/discopy-next/issues/1183)): the composite kept a
+  dictionary on the keys of the first functor, so a generator the first maps by default never
+  reached the second. Dictionaries with defaults are not closed under composition, so the maps
+  of a composite are functions unless those of the second functor are empty.
 - The classes named `Functor` in `interaction`, `para`, `semicompact`, `enriched` and
   `kleisli` are constructions on categories, not homomorphisms out of a free one, and are
   outside this record.
@@ -107,9 +154,13 @@ of the generators: the fold of the terms.
   same name for each box. Two fixes made the laws hold as drawn on 2026-12-10: the strategy
   respects the presentation, as above, and a ZX spider with no phase concludes `spider`, where
   a functor sent it to a box of the same name.
-- The oracle is as strong as its strategy. It draws no functor into a concrete category, e.g.
-  tensors or Python functions, and no box whose image is a composite diagram: both are the
-  next laws to draw, the first being the test that a codomain is a model.
+- The oracle is as strong as its strategy. It draws a functor of a level into itself whose
+  image of a box is either the box of the same name or a composite of two, so that the laws
+  see an image that is not a generator. It draws no functor into a concrete category, e.g.
+  tensors or Python functions, which is the test that a codomain is a model, and none with a
+  `delay_map`: a functor that is not strict preserves the wait, the delay and the feedback up
+  to its isomorphism and not on the nose, so the three generated laws hold of the strict
+  functors the strategy draws and the square is shown by the doctest of `feedback.Functor`.
 - The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
   box of plumbing says how the functors of its level map it, which empties the `__call__` of
   `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
@@ -159,12 +210,29 @@ of the generators: the fold of the terms.
   by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
   followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
   `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
-  object alone. Still to come: the bang boxes of `linear` and the crossed compositions of
-  `lambek.categorial`, whose operations no abstract class states as rules, the rotations of a
-  rigid box, and the rule `dagger` of `DaggerCategory`, which every strategy of a dagger
-  category would then draw: it waits for a run of the whole property matrix.
-- A box of plumbing is a `monoidal.Plumbing`: a functor that preserves the rules of its level
-  maps its generators, by the one `Plumbing.fold`.
+  object alone. Since 2026-12-15 a daggered box concludes `daggering` and a bubble
+  `bubbling`, which every strategy of a free category now draws, so the laws of each are
+  checked on daggers and bubbles of terms, and `Box.fold` has no branch for either, nor for a
+  drawing: a drawing has no bubble rule, so a box of args is a generator to the functor that
+  draws, which is `Box.to_drawing`. A dictionary into drawings therefore has to give the
+  drawing of a bubble, where a special case drew it before. Still to come: the bang boxes of
+  `linear` and the crossed compositions of `lambek.categorial`, whose operations no abstract
+  class states as rules, and the rotations of a rigid box.
+- **Plumbing is the dispatch that is left.** A box of plumbing is a `monoidal.Plumbing`: a
+  functor that preserves the rules of its level maps its generators, by the one
+  `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.
+  The rule it would conclude is one for each of the eight levels with a normal form, with
+  the diagram of its generators as premise: the identity in an abstract category and the
+  merging of layers in a free one, which is what `Plumbing.unfold` computes. It is not
+  stated yet because of what it costs the property matrix, not the code: every class of
+  functors at or below a level states one preservation cell for each rule it inherits, so
+  eight rules add some 150 cells, and the three laws of this round already add 141, about
+  ten seconds each ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
+- **The object constructors are still applied by hand**, in the `__call__` of
+  `monoidal.Functor` for the tensor, `rigid.Functor` for the adjoints, `closed.monoidal.Functor`
+  for the exponentials and `feedback.Functor` for the delay. What changed is that none of them
+  reads a key that is not a generator, and the constructor checks it
+  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
   it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
   delay the identity, yet keep a delayed box, a wait and a feedback as they are. This replaces
@@ -198,10 +266,10 @@ of the generators: the fold of the terms.
   has, and `respects`, the predicate of "the data respects the presentation". The laws
   themselves are `testable.Preservation`.
 - **It costs code before it saves any.** Against `main` on 2026-12-14, `discopy/` gains 253
-  lines of code and 817 of docstrings, a doctest being due for each new rule and method. Of
+  lines of code and 820 of docstrings, a doctest being due for each new rule and method. Of
   the 80 classes of functors, 30 override `__call__` where 37 did, in 422 lines where there
   were 593, and 23 more methods named `rule` or `premises` say which rule a box concludes.
-  What it buys is that a functor is checked: 539 generated laws in the property matrix, a
+  What it buys is that a functor is checked: 724 generated laws in the property matrix, a
   codomain refused at construction, and one place, `Box.fold`, where a box meets a functor.
 - Functors as written are replaced over a few large branches and pull requests are opened once
   the whole is ready, as daydream6728 asked.

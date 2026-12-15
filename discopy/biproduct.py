@@ -280,6 +280,7 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
+    daggering = DaggerCategory.daggering
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality

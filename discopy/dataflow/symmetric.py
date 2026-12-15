@@ -467,8 +467,8 @@ class Head(Diagram.Box):
         >>> assert delayed.rule == Diagram.delaying
         >>> assert delayed.rule(**delayed.premises) == delayed
         """
-        return getattr(self.ar, f"{self.part}ing")\
-            if super().rule is None else super().rule
+        return self.ar.delaying if self.delayed\
+            else getattr(self.ar, f"{self.part}ing")
 
     @property
     def premises(self) -> dict:
@@ -479,7 +479,7 @@ class Head(Diagram.Box):
         >>> f = Box("f", x, x)
         >>> assert f.head.premises == {"f": f} == f.tail.premises
         """
-        return super().premises if self.time_step else {"f": self.arg}
+        return {"f": self.delay(-1) if self.delayed else self.arg}
 
     def __init__(self, arg, time_step=0):
         dom, cod = (

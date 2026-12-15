@@ -464,6 +464,7 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
+    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.CURRY_HAS_NO_DAGGER)
     dagger_involution_monoidal = DaggerCategory.dagger_involution.weaken(

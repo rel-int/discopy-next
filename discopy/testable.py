@@ -101,13 +101,13 @@ import pickle
 import sys
 import types
 from abc import ABC, ABCMeta, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
 from functools import (
-    cached_property, partial, partialmethod, reduce, wraps)
+    cache, cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
-from types import GenericAlias, NoneType, UnionType
+from types import GenericAlias, MappingProxyType, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
@@ -467,6 +467,14 @@ type Objs[Coarse, N] = Annotated[tuple[Coarse, ...], N]
 The premise standing for ``N`` atomic objects of type ``Coarse``, e.g.
 ``doms: Objs[C0, N]``, drawn as ``N`` generators of ``category.ob``. A
 typechecker reads it as a tuple of them.
+"""
+
+
+type Homs[Coarse] = Annotated[tuple[Coarse, ...], "morphisms"]
+"""
+The premise standing for some more morphisms of type ``Coarse`` with any
+boundary, e.g. ``others: Homs[C1] = ()`` for the other args of a bubble,
+none by default. A typechecker reads it as a tuple of them.
 """
 
 
@@ -998,33 +1006,53 @@ class Declaration[**P, T]:
     def parameters(self) -> tuple[inspect.Parameter, ...]:
         """
         The parameters whose arguments are generated: all but the first,
-        which is the category, and those with a default.
+        which is the category, those with a default and the keywords it
+        collects, e.g. the label of a bubble.
         """
         return tuple(
             parameter for parameter in tuple(
                 inspect.signature(self.function).parameters.values())[1:]
-            if parameter.default is inspect.Parameter.empty)
+            if parameter.default is inspect.Parameter.empty
+            and parameter.kind is not parameter.VAR_KEYWORD)
 
-    def annotations(self) -> dict[str, Any]:
+    def annotations(self) -> Mapping[str, Any]:
         """
         The annotations of the function read as objects, where ``from
         __future__ import annotations`` leaves strings: each is evaluated in
         the module of the function, with the type parameters of the class
-        stating it and then those of the function itself in scope.
+        stating it and then those of the function itself in scope. They are
+        evaluated once for each function and class, see :meth:`evaluate`: a
+        functor reads them for every box that concludes a rule.
         """
-        function = inspect.unwrap(self.function)
+        return self.evaluate(inspect.unwrap(self.function), self.category)
+
+    @staticmethod
+    @cache
+    def evaluate(function: Callable, category: type | None = None
+                 ) -> Mapping[str, Any]:
+        """
+        The annotations of a ``function`` stated by a class above a
+        ``category``, see :meth:`annotations`, read-only since every
+        declaration of the function shares them.
+
+        >>> from discopy.cat import Arrow
+        >>> cut = Arrow.cut
+        >>> kinds = Declaration.evaluate(cut.function, Arrow)
+        >>> assert kinds is cut.annotations() and list(kinds) == [
+        ...     "f", "g", "return"]
+        """
         owner = next((
-            klass for klass in (self.category or object).__mro__
+            klass for klass in (category or object).__mro__
             if (klass.__module__, f"{klass.__qualname__}.{function.__name__}")
             == (function.__module__, function.__qualname__)), None)
         names = {
             parameter.__name__: parameter for parameter in (
                 getattr(owner, "__type_params__", ())
                 + function.__type_params__)}
-        return {
+        return MappingProxyType({
             name: eval(annotation, function.__globals__, names)
             if isinstance(annotation, str) else annotation
-            for name, annotation in function.__annotations__.items()}
+            for name, annotation in function.__annotations__.items()})
 
     def scope(self, variable: Callable, given: dict | None = None) -> dict:
         """
@@ -1333,7 +1361,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'cut']
+    ['ax', 'bubbling', 'cut', 'daggering']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
     """
@@ -1442,8 +1470,10 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         The rule of the codomain of a ``functor`` on the image of the
         ``premises``, each mapped by its sort in the sequent: an object
         ``Var[C0, X]``, a morphism ``Hom[C1, A, B]`` and each of the objects
-        ``Objs[C0, N]`` by the functor, a number ``Var[int, N]`` or a
-        permutation ``Perm[N]`` by nothing. A functor is the map that sends
+        ``Objs[C0, N]`` or of the morphisms ``Homs[C1]`` by the functor, a
+        number ``Var[int, N]``, a permutation ``Perm[N]`` or a keyword the
+        rule collects, e.g. the label of a bubble, by nothing. A functor is
+        the map that sends
         the conclusion of every rule of its domain to this, see
         :class:`Preservation`.
 
@@ -1456,10 +1486,11 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         annotations = self.annotations()
 
         def image(name, value):
-            if get_origin(annotations[name]) is Objs:
+            sort = get_origin(annotations.get(name))
+            if sort in (Objs, Homs):
                 return tuple(map(functor, value))
-            return functor(value) if self.takes_object(name)\
-                or get_origin(annotations[name]) is Hom else value
+            return functor(value) if sort is Hom or sort is Var\
+                and self.takes_object(name) else value
         return getattr(functor.cod, self.name)(**{
             name: image(name, value) for name, value in premises.items()})
 
@@ -1620,8 +1651,9 @@ class Preservation[**P, T](Axiom[P, T]):
         @st.composite
         def sequents(draw):
             functor = draw(self.category.strategy(**params), label="functor")
-            variables, premises = draw(getattr(
-                functor.dom, self.rule).sequents(given), label=self.rule)
+            preserved = getattr(functor.dom, self.rule)
+            variables, premises = draw(preserved.sequents(
+                given, **preserved.params), label=self.rule)
             scope = {"functor": functor, "variables": variables}
             return scope, {"functor": functor} | premises
 
@@ -1652,6 +1684,70 @@ class Preservation[**P, T](Axiom[P, T]):
                 preserved.function).__type_params__}
         conclusion = preserved.output(preserved.scope(
             lambda name, sort: images[name], images))
+        return Equation[conclusion]  # ty: ignore[invalid-type-form]
+
+
+@dataclass(repr=False)
+class Composition[**P, T](Preservation[P, T]):
+    """
+    The law that the functors of a category compose by their data: the
+    image of a term by the composite of two functors is the image by the
+    second of its image by the first, an equation of the codomain. Its
+    arguments are two functors of the category, which its strategy draws
+    from a level into itself, and a term of that level.
+
+    Example
+    -------
+    >>> from discopy.cat import Ob, Box, Functor
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F, G = Functor({X: Y, Y: X}, {}), Functor({X: X, Y: X}, {})
+    >>> assert Functor.composition(F, G, f)
+    >>> assert (F >> G)(f) == G(F(f)) == Box("f", X, X)
+    """
+    rule: str = "cut"
+
+    __hash__ = Declaration.__hash__
+
+    @classmethod
+    def stated(cls) -> Self:
+        """
+        The law, named ``composition``.
+
+        >>> Composition.stated()
+        Composition(composition)
+        """
+        def composition(_category, functor, other, f):
+            """ Functors compose by their data. """
+            return other.cod.Equation(
+                functor.then(other)(f), other(functor(f)))
+        return cls(composition)
+
+    def sequents(
+            self, given: dict | None = None, **params
+    ) -> st.SearchStrategy[tuple]:
+        """ Generate two functors of the category and a term of their
+        domain, with all three as scope. """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def sequents(draw):
+            strategy = self.category.strategy(**params)
+            arguments = {
+                "functor": draw(strategy, label="functor"),
+                "other": draw(strategy, label="other")}
+            arguments["f"] = draw(
+                arguments["functor"].dom.strategy(), label="f")
+            return arguments, arguments
+
+        return sequents()
+
+    def output(self, scope: dict):
+        """ The type of the equation: the image of the boundary of the
+        term by both functors. """
+        image = scope["other"](scope["functor"](scope["f"]))
+        coarse, dom, cod = type(image), image.dom, image.cod
+        conclusion = Hom[coarse, dom, cod]  # ty: ignore[invalid-type-form]
         return Equation[conclusion]  # ty: ignore[invalid-type-form]
 
 

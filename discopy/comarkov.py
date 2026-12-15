@@ -74,7 +74,8 @@ from typing import ClassVar
 from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
+    SymmetricCategory)
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -122,6 +123,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
     map_agreement = monoidal.Diagram.map_agreement.failing(
         messages.MAP_HAS_NO_SPIDERS)
+    daggering = DaggerCategory.daggering.weaken(within=SymmetricCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.COMARKOV_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
