@@ -24,6 +24,8 @@ module with duals from ``pivotal`` down extends the level of
 ``feedback.closed`` with its structure. Forgetful functors between the
 categories go the other way. The table leaves out ``comarkov`` and
 ``feedback.comarkov``, which add merges where ``copydiscard`` adds copies,
+``cartesian``, which makes copying natural in ``markov``, and
+``cocartesian``, which makes merging and noise natural in ``comarkov``,
 ``linear``, which adds a bang, ``dataflow``, which adds the head, tail and
 followed-by of streams, and ``traced``, whose levels are those of
 ``feedback`` but its deprecated ``markov`` aliases, with the identity as delay,
@@ -49,7 +51,9 @@ draws the pictures and writes the table.
     symmetric
     copydiscard
     markov
+    cartesian
     comarkov
+    cocartesian
     biproduct
     closed
     linear
