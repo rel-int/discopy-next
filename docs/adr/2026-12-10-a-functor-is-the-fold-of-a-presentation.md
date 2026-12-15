@@ -71,7 +71,10 @@ of the generators: the fold of the terms.
   weakens the dagger laws; the strategy of terms and the preservation law read it. A category
   whose bubble is partial restates the rule with the sequent it has: the cut of an existential
   graph changes the colour of its region, so `peirce.alpha.CutCategory` concludes a morphism
-  from `A` to `B` from one between their negatives.
+  from `A` to `B` from one between their negatives. A rule is also what a strategy derives
+  terms by, so the terms a free category draws now include daggered boxes and bubbles, and
+  every law is checked on them; a consumer that handles neither, e.g. the layout by quadratic
+  programming, draws its terms `within=MonoidalCategory`.
 - **The level of a functor is data of its own**, not read off its ends: the dual rail encoding
   goes from ribbon diagrams to ribbon diagrams and sends a braid to a box, so it is a monoidal
   functor between two categories that both have braids. `X.Functor` has the level `X`.
