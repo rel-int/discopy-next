@@ -533,8 +533,8 @@ class List[Atom](Monoid["List"], TestableGeneric):
 @category
 class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     """
-    A type is a composable path of objects with :meth:`Ty.tensor`
-    as concatenation.
+    A type is a sequence of composable wires at the input or output of a
+    diagram. The tensor product :meth:`Ty.tensor` concatenates two sequences.
 
     Parameters:
         inside : The objects inside the type (or their names).
