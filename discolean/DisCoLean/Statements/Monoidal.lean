@@ -14,9 +14,9 @@ one broken implementation it rules out. `Audit.lean` covers this file, and
 
 namespace DisCoLean.Statements.Monoidal
 
-open _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Premonoidal
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 
 /-! ## Definitions: strict premonoidal categories -/
 
@@ -177,9 +177,9 @@ boxes of one output, for terms with no stack: `Open S Γ b` is `Γ ⊢ e : b`,
 nameless, a variable being where it stands in `Γ`. -/
 
 namespace DisCoLean.Statements.Monoidal.Term
-open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Premonoidal
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 
 variable {S : _root_.DisCoLean.Monoidal.Term.Signature} [DecidableEq S.Ob]
 
@@ -234,9 +234,9 @@ Mathlib, and Diagram(S) is an `ABC.PremonoidalCategory` on the nose.
 
 namespace DisCoLean.Statements.Monoidal.Coherence
 
-open _root_.DisCoLean.Monoidal.Staircase DisCoLean
+open _root_.DisCoLean.Premonoidal DisCoLean
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 open CategoryTheory.Extrinsic (Hom Cat)
 
 /-- A compiled category is a category of Mathlib, whose morphisms from `A`

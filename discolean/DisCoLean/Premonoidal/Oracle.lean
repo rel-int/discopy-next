@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import DisCoLean.Monoidal.Staircase.Functor
+import DisCoLean.Premonoidal.Functor
 
 /-!
 The model of diagrams as an oracle: a case names an operation and its
@@ -10,7 +10,9 @@ by its images of wires and boxes, `{"op": "functor", "ob": ..., "ar": ..., "f": 
 codomain.
 -/
 
-namespace DisCoLean.Monoidal.Staircase
+namespace DisCoLean.Premonoidal
+
+open Monoidal (StrictPremonoidal)
 open Lean
 
 /-- Wires are names and a box is a name, a domain and a codomain. -/
@@ -81,4 +83,4 @@ def answer (op : String) (case : Json) : Except String Json := do
       (fun box => (ar.lookup box).getD (Diagram.box box)) f
   | _ => throw s!"unknown operation {op}"
 
-end DisCoLean.Monoidal.Staircase
+end DisCoLean.Premonoidal

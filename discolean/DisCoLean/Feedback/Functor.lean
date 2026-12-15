@@ -1,5 +1,5 @@
 import DisCoLean.Feedback.Category
-import DisCoLean.Monoidal.Staircase.Functor
+import DisCoLean.Premonoidal.Functor
 
 /-!
 # Feedback functors
@@ -19,7 +19,7 @@ namespace StrictFeedback
 /-- A feedback functor: a strict monoidal functor that preserves the delay
 and the feedback. -/
 structure Functor (C : StrictFeedback.{u, v}) (D : StrictFeedback.{u', v'}) extends
-    Monoidal.Staircase.Functor C.toStrictPremonoidal D.toStrictPremonoidal where
+    Premonoidal.Functor C.toStrictPremonoidal D.toStrictPremonoidal where
   ob_delayOb : ∀ X, ob (C.delayOb X) = D.delayOb (ob X)
   map_delay : ∀ f, map (C.delay f) = D.delay (map f)
   map_feedback : ∀ X Y M f, C.dom f = C.tensor X (C.delayOb M) →

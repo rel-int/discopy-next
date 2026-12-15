@@ -17,8 +17,8 @@ proves a stage removes it.
 
 /-- The modules of DisCoPy with a doctrine, by the namespace of their file. -/
 def modules : List Lean.Name :=
-  [`Cat, `Monoidal, `Spacial, `Braided, `Balanced, `Symmetric, `Rigid, `Pivotal, `Ribbon,
-    `Compact]
+  [`Cat, `Premonoidal, `Monoidal, `Spacial, `Braided, `Balanced, `Symmetric, `Rigid, `Pivotal,
+    `Ribbon, `Compact]
 
 /-- The stages of `Doctrine.Complete`, by the name of their instance. -/
 def stages : List Lean.Name :=
@@ -27,6 +27,7 @@ def stages : List Lean.Name :=
 /-- The stages that are admitted, each `module.stage`. -/
 def admitted : List Lean.Name :=
   [`Cat.formal, `Cat.terms,
+    `Premonoidal.formal, `Premonoidal.normalising, `Premonoidal.rewriting, `Premonoidal.terms,
     `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms] ++
   ([`Spacial, `Braided, `Balanced, `Rigid, `Pivotal, `Ribbon].flatMap fun m =>
     [m ++ `normalising, m ++ `rewriting, m ++ `terms]) ++

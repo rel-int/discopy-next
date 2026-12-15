@@ -293,9 +293,9 @@ The categories of Mathlib these levels present are monoidal ones
 The files below are the proofs of `main`, on their own
 interfaces: `Cat.Category` and `Monoidal.StrictPremonoidal`, with a raw arrow
 field called `Hom`, total composition and separate boundary laws, used by the
-staircases of [`DisCoLean/Monoidal/Staircase/`](DisCoLean/Monoidal/Staircase/),
+staircases of [`DisCoLean/Premonoidal/`](DisCoLean/Premonoidal/),
 the terms of `Cat/Term.lean` and `Monoidal/Term.lean`, `Feedback/` and
-`CMap/`. `Staircase/Coherence.lean` makes staircases an
+`CMap/`. `Premonoidal/Coherence.lean` makes staircases an
 `ABC.PremonoidalCategory` with `=` as its relation, i.e. they have the laws
 of `abc.MonoidalCategory` but bifunctoriality on the nose.
 
@@ -429,10 +429,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Monoidal/Category.lean`](DisCoLean/Monoidal/Category.lean) | strict premonoidal categories |
 | [`DisCoLean/Monoidal/Diagram.lean`](DisCoLean/Monoidal/Diagram.lean) | the new plumbing-parameterised `Ty`, `Layer` and `Diagram` scaffold |
 | [`DisCoLean/Monoidal/Encoding.lean`](DisCoLean/Monoidal/Encoding.lean) | `Diagram.encode` and `decode`: the boxes_and_offsets of each layer, the staircases, and `toStaircase`, the encoding of a diagram on wires |
-| [`DisCoLean/Monoidal/Staircase/Diagram.lean`](DisCoLean/Monoidal/Staircase/Diagram.lean) | the encoding with one box per layer on wires: a domain and the boxes at their offsets that fit it, decoded to layers, proved strict premonoidal and not monoidal |
-| [`DisCoLean/Monoidal/Staircase/Functor.lean`](DisCoLean/Monoidal/Staircase/Functor.lean) | strict premonoidal functors, the functor out of Diagram(S) and its uniqueness |
-| [`DisCoLean/Monoidal/Staircase/Interchange.lean`](DisCoLean/Monoidal/Staircase/Interchange.lean) | interchangers, the diagrams one away (`Diagram.interchanges`), equality up to interchange, a congruence in which the interchange law holds |
-| [`DisCoLean/Monoidal/Staircase/Oracle.lean`](DisCoLean/Monoidal/Staircase/Oracle.lean) | diagrams read and written as `Diagram.encode` does, for the oracle |
+| [`DisCoLean/Premonoidal/Diagram.lean`](DisCoLean/Premonoidal/Diagram.lean) | the encoding with one box per layer on wires: a domain and the boxes at their offsets that fit it, decoded to layers, proved strict premonoidal and not monoidal |
+| [`DisCoLean/Premonoidal/Functor.lean`](DisCoLean/Premonoidal/Functor.lean) | strict premonoidal functors, the functor out of Diagram(S) and its uniqueness |
+| [`DisCoLean/Premonoidal/Interchange.lean`](DisCoLean/Premonoidal/Interchange.lean) | interchangers, the diagrams one away (`Diagram.interchanges`), equality up to interchange, a congruence in which the interchange law holds |
+| [`DisCoLean/Premonoidal/Oracle.lean`](DisCoLean/Premonoidal/Oracle.lean) | diagrams read and written as `Diagram.encode` does, for the oracle |
 | [`DisCoLean/Monoidal/Oracle.lean`](DisCoLean/Monoidal/Oracle.lean) | `Monoidal.Diagram` with several boxes per layer, read and written as `Diagram.encode` does, and its operations for the oracle: composition, tensor, whiskering, `to_staircases`, `interchange`, `normalize`, `normal_form` and equality up to interchange |
 | [`test_monoidal.py`](test_monoidal.py) | the differential test of diagrams against `monoidal.Diagram`, of staircases and of `Monoidal.Diagram` |
 | [`DisCoLean/Cat/Category.lean`](DisCoLean/Cat/Category.lean) | the legacy total-composition category interface |

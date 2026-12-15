@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Staircase.Diagram
+import DisCoLean.Premonoidal.Diagram
 import Mathlib.Logic.Relation
 
 /-!
@@ -22,7 +22,9 @@ steps, the relation is an equivalence and a congruence for composition and
 whiskering, and the interchange law holds up to it for any two diagrams.
 -/
 
-namespace DisCoLean.Monoidal.Staircase
+namespace DisCoLean.Premonoidal
+
+open Monoidal (StrictPremonoidal)
 
 variable {S : Signature}
 
@@ -381,7 +383,7 @@ namespace Diagram
   /-- Two diagrams are equal up to interchange: they have the same domain and
   interchangeable layers. -/
   def InterchangeEquation (f g : Diagram S) : Prop :=
-    f.dom = g.dom ∧ Staircase.InterchangeEquation f.inside g.inside
+    f.dom = g.dom ∧ Premonoidal.InterchangeEquation f.inside g.inside
 
   namespace InterchangeEquation
 
@@ -432,7 +434,7 @@ namespace Diagram
     refine ⟨by rw [dom_comp left, dom_comp right]; rfl, ?_⟩
     rw [inside_comp left, inside_comp right, inside_whiskerRight, inside_whiskerLeft,
       inside_whiskerLeft, inside_whiskerRight]
-    exact Staircase.InterchangeEquation.slides f.composable g.composable
+    exact Premonoidal.InterchangeEquation.slides f.composable g.composable
 
   variable [DecidableEq S.Ob] [DecidableEq S.Box]
 
@@ -476,4 +478,4 @@ namespace Diagram
 
 end Diagram
 
-end DisCoLean.Monoidal.Staircase
+end DisCoLean.Premonoidal

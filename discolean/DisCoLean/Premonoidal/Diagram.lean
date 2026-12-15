@@ -9,7 +9,9 @@ its left, the boxes_and_offsets fitting the domain. `inside` decodes them to lay
 `(left, box, right)`, as `Diagram.decode` does.
 -/
 
-namespace DisCoLean.Monoidal.Staircase
+namespace DisCoLean.Premonoidal
+
+open Monoidal (StrictPremonoidal)
 
 /-- The generating wires and boxes of a staircase, its types lists of wires. -/
 structure Signature where
@@ -372,4 +374,4 @@ theorem interchange_iff (f g : S.Box) :
 
 end Diagram
 
-end DisCoLean.Monoidal.Staircase
+end DisCoLean.Premonoidal

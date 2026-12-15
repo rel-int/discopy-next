@@ -1,5 +1,5 @@
 import DisCoLean.ABC
-import DisCoLean.Monoidal.Staircase.Functor
+import DisCoLean.Premonoidal.Functor
 
 /-!
 # Staircases are an `ABC.PremonoidalCategory`
@@ -7,7 +7,7 @@ import DisCoLean.Monoidal.Staircase.Functor
 `DisCoLean.ABC.PremonoidalCategory` is the theory of `monoidal.Diagram` on
 the nose: the laws of `abc.MonoidalCategory` but bifunctoriality, which the
 Python declares broken for `==`. `toABC` makes a strict premonoidal category,
-e.g. the staircases of `Staircase.Diagram`, a structure of it with `=` as
+e.g. the staircases of `Premonoidal.Diagram`, a structure of it with `=` as
 its relation, the tensor of two morphisms the first one first. Its objects
 are a monoid, i.e. a `ColouredMonoid` with one colour.
 -/
@@ -137,7 +137,7 @@ and the tensor of morphisms is `f ⋉ dom g` then `cod f ⋊ g`. -/
 
 end DisCoLean.Monoidal.StrictPremonoidal
 
-namespace DisCoLean.Monoidal.Staircase.Diagram
+namespace DisCoLean.Premonoidal.Diagram
 
 variable (S : Signature) [DecidableEq S.Ob]
 
@@ -146,4 +146,4 @@ variable (S : Signature) [DecidableEq S.Ob]
 abbrev monoidal : DisCoLean.ABC.PremonoidalCategory Unit (premonoidal S).Ob (premonoidal S).Hom :=
   (premonoidal S).toABC
 
-end DisCoLean.Monoidal.Staircase.Diagram
+end DisCoLean.Premonoidal.Diagram

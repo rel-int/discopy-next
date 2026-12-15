@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Staircase.Diagram
+import DisCoLean.Premonoidal.Diagram
 
 /-!
 # The terms of `discopy.monoidal`
@@ -27,7 +27,7 @@ The model mirrors `discopy/monoidal.py` as of `b66485d`.
 -/
 
 namespace DisCoLean.Monoidal.Term
-  open DisCoLean.Monoidal.Staircase
+  open DisCoLean.Premonoidal
   open DisCoLean.Monoidal (StrictPremonoidal)
 
 /-- A monoidal signature whose boxes have one output each. -/
@@ -38,7 +38,7 @@ structure Signature where
   cod : Box → Ob
 
 /-- The signature of the diagrams of the boxes, each of one output. -/
-abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Staircase.Signature :=
+abbrev Signature.diagrams (S : Signature) : DisCoLean.Premonoidal.Signature :=
   ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
 
 mutual

@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Staircase.Diagram
+import DisCoLean.Premonoidal.Diagram
 
 /-!
 # Diagram(S) is the free strict premonoidal category
@@ -7,7 +7,9 @@ A strict premonoidal functor out of Diagram(S) is given by where it sends
 the generating objects and the boxes, and by nothing else.
 -/
 
-namespace DisCoLean.Monoidal.Staircase
+namespace DisCoLean.Premonoidal
+
+open Monoidal (StrictPremonoidal)
 
 universe u v u' v'
 
@@ -249,4 +251,4 @@ theorem Functor.unique {S : Signature} [DecidableEq S.Ob]
       show F.ob l.left = G.ob l.left from obs l.left,
       show F.ob l.right = G.ob l.right from obs l.right, ih l.cod h.2]
 
-end DisCoLean.Monoidal.Staircase
+end DisCoLean.Premonoidal
