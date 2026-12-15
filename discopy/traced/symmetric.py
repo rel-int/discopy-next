@@ -90,4 +90,10 @@ Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
 Bubble = Diagram.Box.from_args
 
 
+def _trace(f, n):
+    if not hasattr(f, "trace"):
+        raise TypeError(f"Supply a trace for {f.ar}.")
+    return f.trace(n)
+
+
 export(__name__)
