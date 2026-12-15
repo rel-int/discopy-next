@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free comarkov traced category, i.e. comarkov diagrams with traces, the
-comarkov feedback diagrams of :mod:`~discopy.feedback.comarkov` whose delay
-is the identity, the dual of :mod:`~discopy.traced.copydiscard`.
+The free traced merge-noise category, dual to
+:mod:`~discopy.traced.copydiscard`. These are the diagrams of
+:mod:`~discopy.feedback.comarkov` with the identity as delay.
+As in :mod:`~discopy.mergenoise`, noise need not be natural.
 
 Summary
 -------
@@ -29,6 +30,7 @@ Example
 -------
 >>> X = Ty("X")
 >>> assert Merge(X).delay() == Merge(X)
+>>> assert not Equation(Noise(X) >> Box("f", X, X), Noise(X))
 >>> assert (Merge(X) >> Box("f", X, X)).trace().dom == X
 """
 
@@ -44,7 +46,7 @@ from discopy.utils import export
 
 class Layer(feedback.comarkov.Layer, symmetric.Layer):
     """
-    A comarkov traced layer, its own delay.
+    A merge-noise layer that is its own delay.
 
     Example
     -------
@@ -56,8 +58,7 @@ class Layer(feedback.comarkov.Layer, symmetric.Layer):
 @category
 class Diagram(feedback.comarkov.Diagram, symmetric.Diagram):
     """
-    A comarkov traced diagram is a comarkov feedback diagram and a symmetric
-    traced diagram.
+    A merge-noise diagram with a symmetric trace.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.

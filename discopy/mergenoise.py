@@ -130,6 +130,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
     map_agreement = monoidal.Diagram.map_agreement.failing(
         messages.MAP_HAS_NO_SPIDERS)
+    str_transparency = monoidal.Diagram.str_transparency.modulo(
+        monoidal.Diagram.to_hypergraph)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.COMARKOV_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(

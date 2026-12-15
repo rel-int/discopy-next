@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free merge-noise feedback category, i.e. :mod:`~discopy.mergenoise`
-diagrams with feedback,
-whose wires carry a time step, the dual of
-:mod:`~discopy.feedback.copydiscard`.
+The free merge-noise feedback category, dual to
+:mod:`~discopy.feedback.copydiscard`. Its wires carry a time step.
+As in :mod:`~discopy.mergenoise`, noise need not be natural.
 
 Summary
 -------
@@ -52,14 +51,13 @@ from discopy.utils import export
 
 
 class Layer(mergenoise.Layer, symmetric.Layer):
-    """ A comarkov feedback layer is a comarkov layer that delays. """
+    """ A merge-noise layer that delays. """
 
 
 @category
 class Diagram(mergenoise.Diagram, symmetric.Diagram):
     """
-    A comarkov feedback diagram is a merge-noise diagram and a symmetric
-    feedback diagram.
+    A merge-noise diagram with symmetric feedback.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.
