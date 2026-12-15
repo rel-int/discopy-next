@@ -86,8 +86,8 @@ def picture(name):
     if name == "traced.symmetric":
         return eq(m.Swap(x, x).trace(), m.Id(x))
     if name == "traced.copydiscard":
-        fix = (f >> m.Copy(x)).trace()
-        return eq(fix, fix >> f)
+        copies = m.Box("f", y, x @ y).trace() >> m.Copy(x)
+        return eq(copies >> m.Swap(x, x), copies)
     if name == "traced.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
