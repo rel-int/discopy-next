@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph
 from discopy.cat import category, kappa_calculus
-from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
+from discopy.mergenoise import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.traced import symmetric
 from discopy.utils import export

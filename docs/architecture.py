@@ -26,6 +26,10 @@ GRID = [
     ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
     ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
     ["markov", None, None, None],
+    ["cartesian", None, None, None],
+    ["mergenoise", "traced.comarkov", None, None],
+    ["comarkov", None, None, None],
+    ["cocartesian", None, None, None],
     ["biproduct", "traced.biproduct", None, None],
 ]
 
@@ -69,6 +73,14 @@ def picture(name):
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "markov":
         return eq(f >> m.Discard(x), m.Discard(x))
+    if name == "cartesian":
+        return eq(f >> m.Copy(x), m.Copy(x) >> f @ f)
+    if name == "mergenoise":
+        return eq(x @ m.Noise(x) >> m.Merge(x), m.Id(x))
+    if name == "comarkov":
+        return eq(m.Noise(x) >> f, m.Noise(x))
+    if name == "cocartesian":
+        return eq(m.Merge(x) >> f, f @ f >> m.Merge(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,
@@ -88,6 +100,9 @@ def picture(name):
     if name == "traced.copydiscard":
         copies = m.Box("f", y, x @ y).trace() >> m.Copy(x)
         return eq(copies >> m.Swap(x, x), copies)
+    if name == "traced.comarkov":
+        merge = m.Merge(x) >> m.Box("f", x @ y, y).trace()
+        return eq(m.Swap(x, x) >> merge, merge)
     if name == "traced.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))

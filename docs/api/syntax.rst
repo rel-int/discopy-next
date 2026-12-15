@@ -28,6 +28,7 @@ Peter Selinger, `A survey of graphical languages for monoidal categories
     copydiscard
     markov
     cartesian
+    mergenoise
     comarkov
     cocartesian
     biproduct

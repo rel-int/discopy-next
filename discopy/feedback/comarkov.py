@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free comarkov feedback category, i.e. comarkov diagrams with feedback,
+The free merge-noise feedback category, i.e. :mod:`~discopy.mergenoise`
+diagrams with feedback,
 whose wires carry a time step, the dual of
 :mod:`~discopy.feedback.copydiscard`.
 
@@ -39,9 +40,9 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, comarkov, hypergraph, monoidal
+from discopy import cmap, mergenoise, hypergraph, monoidal
 from discopy.cat import category, kappa_calculus
-from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
+from discopy.mergenoise import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
 # pylint: disable-next=unused-import
@@ -50,14 +51,14 @@ from discopy.feedback.monoidal import (  # noqa: F401
 from discopy.utils import export
 
 
-class Layer(comarkov.Layer, symmetric.Layer):
+class Layer(mergenoise.Layer, symmetric.Layer):
     """ A comarkov feedback layer is a comarkov layer that delays. """
 
 
 @category
-class Diagram(comarkov.Diagram, symmetric.Diagram):
+class Diagram(mergenoise.Diagram, symmetric.Diagram):
     """
-    A comarkov feedback diagram is a comarkov diagram and a symmetric
+    A comarkov feedback diagram is a merge-noise diagram and a symmetric
     feedback diagram.
 
     Parameters:
