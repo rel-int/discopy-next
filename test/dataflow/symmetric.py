@@ -132,6 +132,10 @@ def test_hypergraph_has_the_primitives():
         assert graph.boxes == (term, ) and graph.to_diagram() == term
     assert f.delay(2).to_hypergraph() == f.to_hypergraph().delay(2)
     assert Equation((f >> f).head, Head(f >> f >> Id(X)))
+    assert (f >> f).to_hypergraph().tail == (f >> f).tail.to_hypergraph()
+    inverse = FollowedBy(X)[::-1]
+    assert inverse.delay(2).reset() == inverse
+    assert X.head.delay(2).inside[0].reset() == X.head.inside[0]
 
 
 def test_up_to_streams_tells_apart_what_the_laws_identify():

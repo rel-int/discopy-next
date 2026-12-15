@@ -169,6 +169,22 @@ def test_sequents():
     assert bound.canonical()
 
 
+def test_functor_laws_draw_their_functors():
+    """ A preservation law draws a functor and the premises of its rule, the
+    composition law two functors and a term, and each holds as drawn. """
+    quiet = settings(max_examples=1, database=None, phases=(Phase.generate, ))
+    drawn = {}
+    for law in (braided.Functor.preserves_braiding,
+                braided.Functor.composition):
+        scope, arguments = find(law.sequents(), lambda _: True, settings=quiet)
+        assert isinstance(arguments["functor"], braided.Functor)
+        verdict = law(**arguments)
+        assert verdict and inhabits(verdict, law.output(scope))
+        drawn[law.name] = set(arguments)
+    assert drawn == {"preserves_braiding": {"functor", "x", "y"},
+                     "composition": {"functor", "other", "f"}}
+
+
 def test_formers():
     x, y = rigid.Ty("x"), rigid.Ty("y")
     assert Tensor[x, y] == x @ y and Unit[rigid.Ty] == rigid.Ty()

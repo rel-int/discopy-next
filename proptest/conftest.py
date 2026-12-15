@@ -20,6 +20,7 @@ import re
 import pytest
 from hypothesis import (
     HealthCheck, Phase, given, reproduce_failure, seed, settings, strategies)
+from hypothesis.errors import DidNotReproduce
 from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase,
     MultiplexedDatabase, ReadOnlyDatabase)
@@ -438,8 +439,11 @@ def blobs(error):
             yield from blobs(child)
 
 
-def replay(check, saved):
-    """Distinguish a fixed law from an example that no longer decodes."""
+def replay(check, saved, broken=False):
+    """
+    Distinguish a fixed law from an example that no longer decodes, e.g. once
+    a strategy draws other terms. A law declared broken searches anew then.
+    """
     class Held(Exception):
         pass
 
@@ -455,6 +459,9 @@ def replay(check, saved):
         example()
     except Held:
         pass
+    except DidNotReproduce:
+        if not broken:
+            raise
 
 
 @pytest.fixture
@@ -471,7 +478,7 @@ def search(request, record_property):
         errors = []
         for saved in run.plan["failures"].get(node, []):
             try:
-                replay(check, saved)
+                replay(check, saved, broken)
             except Exception as error:
                 errors.append(error)
         if errors:

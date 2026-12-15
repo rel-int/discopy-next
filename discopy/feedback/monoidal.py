@@ -1227,7 +1227,9 @@ class Wait(Structural, Box):
     def rule(self) -> Rule | None:
         """
         The waiting of the category, but for the dagger of a wait and for
-        the wait on the unit, which :meth:`Diagram.wait` makes the identity.
+        a wait that :meth:`Diagram.wait` does not build: it makes the wait
+        on the unit the identity, and so does a traced category on every
+        type.
 
         Example
         -------
@@ -1235,10 +1237,12 @@ class Wait(Structural, Box):
         >>> assert wait.rule(**wait.premises) == wait
         >>> assert wait.dagger().rule == Diagram.daggering
         >>> assert Wait(Ty()).rule is None
+        >>> from discopy.traced import monoidal as traced
+        >>> assert traced.Diagram.Wait(traced.Ty("X")).rule is None
         """
         if self.is_dagger:
             return self.ar.daggering
-        return self.ar.waiting if self.arg else None
+        return self.ar.waiting if self.ar.wait(self.arg) == self else None
 
     @property
     def premises(self) -> dict[str, Ty]:

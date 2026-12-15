@@ -285,13 +285,19 @@ class Wait(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The waiting of the category, the dagger for the dagger of a wait.
+        The waiting of the category, the dagger for the dagger of a wait,
+        and none for a wait that :meth:`Arrow.wait` does not build, e.g. in
+        a traced category, where it is the identity.
 
         >>> wait = Wait(Ob("X"))
         >>> assert wait.rule(**wait.premises) == wait
         >>> assert wait.dagger().rule == Arrow.daggering
+        >>> from discopy.traced import cat as traced
+        >>> assert traced.Wait(traced.Ob("X")).rule is None
         """
-        return self.ar.daggering if self.is_dagger else self.ar.waiting
+        if self.is_dagger:
+            return self.ar.daggering
+        return self.ar.waiting if self.ar.wait(self.arg) == self else None
 
     @property
     def premises(self) -> dict[str, Ob]:

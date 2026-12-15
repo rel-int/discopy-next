@@ -2054,7 +2054,8 @@ boxes that conclude no rule the functor preserves.
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
-        the level draws, e.g. ``x`` for ``x.r``, and for each box either
+        the level draws, e.g. ``x`` for ``x.r``, or the object drawn when it
+        names no atom, e.g. the one wire of a PRO, and for each box either
         that of the same name on the image of its boundary, see
         :meth:`default`, or a composite, a
         box on the image of its domain then that box, so that the image of
@@ -2094,7 +2095,7 @@ boxes that conclude no rule the functor preserves.
         types = level.ob.strategy()
         atoms = getattr(
             level.ob, "generator_strategy", level.ob.strategy
-        )().flatmap(lambda x: st.sampled_from(x.atoms()))
+        )().flatmap(lambda x: st.sampled_from(x.atoms() or [x]))
 
         def images(key):
             candidates = types.map(lambda x: x if x.r == x else x @ x.r)\

@@ -228,7 +228,8 @@ Diagram.Cofunction.register(Diagram.Permutation)
 
 Hypergraph = symmetric.Hypergraph[Diagram]
 for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
+        "daggering", "dagger_involution", "dagger_contravariance",
+        "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(
         messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER))
 Id = Diagram.id

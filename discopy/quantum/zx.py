@@ -808,6 +808,9 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
+Diagram.Functor.preserves_daggering\
+    = Diagram.Functor.preserves_daggering.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 
 
 def turn(phase) -> complex:

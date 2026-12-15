@@ -270,7 +270,9 @@ Failed runs also contribute Hypothesis replay blobs. A PR reads its own
 previous failure as well, but never writes shared history. A new failure
 blocks the check. Keep a lasting regression in the corpus: replay blobs
 depend on the Hypothesis version and strategy, and artifacts expire.
-An undecodable example or missing replay target fails visibly.
+An undecodable example or missing replay target fails visibly, but for a law
+declared broken, whose search finds a counterexample anew: a change to a
+strategy changes what a saved example decodes to.
 
 On the same checkout with CI's Python and locked dependencies, download
 the `search-plan` artifact. A GitHub retry restores it automatically. If a

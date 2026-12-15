@@ -496,6 +496,8 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     Layer = classproperty(lambda cls: Layer[cls.category])
     str_transparency = Serialisable.str_transparency.failing(
         "the string of a rewrite does not read back, see next#1047")
+    bubbling = abc.BubbleCategory.bubbling.inapplicable(
+        messages.REWRITE_BUBBLE_IS_DEEP_INFERENCE)
     Box = classproperty(lambda cls: Step[cls.category])
 
     @classmethod

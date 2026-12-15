@@ -239,6 +239,12 @@ RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
+DEFAULT_IMAGE_HAS_NO_DAGGER = (
+    "The default image of a generator with a dagger of its own, e.g. a "
+    "Hadamard, is a box with a formal one, see next#1187.")
+REWRITE_BUBBLE_IS_DEEP_INFERENCE = (
+    "The bubble of a rewrite goes from the bubble of its domain to that of "
+    "its codomain, not between two diagrams of one's choice.")
 NO_DELAY = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
