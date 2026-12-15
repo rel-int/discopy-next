@@ -71,10 +71,16 @@ of the generators: the fold of the terms.
   weakens the dagger laws; the strategy of terms and the preservation law read it. A category
   whose bubble is partial restates the rule with the sequent it has: the cut of an existential
   graph changes the colour of its region, so `peirce.alpha.CutCategory` concludes a morphism
-  from `A` to `B` from one between their negatives. A rule is also what a strategy derives
-  terms by, so the terms a free category draws now include daggered boxes and bubbles, and
-  every law is checked on them; a consumer that handles neither, e.g. the layout by quadratic
-  programming, draws its terms `within=MonoidalCategory`.
+  from `A` to `B` from one between their negatives, and a rewrite declares the rule
+  inapplicable: its bubble is deep inference, from the bubble of its domain to that of its
+  codomain, where the rule concludes a morphism between any two objects. A rule is also what
+  a strategy derives terms by, so the terms a free category draws now include daggered boxes
+  and bubbles, and every law is checked on them; a consumer that handles neither, e.g. the
+  layout by quadratic programming, draws its terms `within=MonoidalCategory`. The law that
+  functors preserve the dagger refuted the default image on ZX diagrams, on `main` too
+  ([#1187](https://github.com/rel-int/discopy-next/issues/1187)): a Hadamard is its own
+  dagger and its default image, a box of the same name, is not, so that cell is declared
+  failing until a default image keeps the class of its generator.
 - **The level of a functor is data of its own**, not read off its ends: the dual rail encoding
   goes from ribbon diagrams to ribbon diagrams and sends a braid to a box, so it is a monoidal
   functor between two categories that both have braids. `X.Functor` has the level `X`.

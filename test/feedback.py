@@ -713,6 +713,10 @@ def test_functor_maps_a_delayed_wire_by_its_delay_map():
     assert F(k.feedback(left=True, mem=X).dagger())\
         == F(k.feedback(left=True, mem=X)).dagger()
     assert loads(dumps(F)) == F and "delay_map" in repr(F)
+    by_function = Functor({X: Y}, {}, delay_map=lambda _: gamma)
+    assert by_function(X.d) == F(X.d)
+    with raises(TypeError, match="delay_map is a Python callable"):
+        by_function.to_tree()
     delta, epsilon = Box("delta", Z.d, X), Box("epsilon", X, X.d)
     G = Functor({Y: Z, Z: X.d}, {gamma: epsilon}, delay_map={Y: delta})
     assert (F >> G)(X.d) == G(F(X.d)) == X.d
