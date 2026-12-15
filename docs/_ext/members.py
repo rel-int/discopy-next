@@ -26,19 +26,21 @@ def record_bases(app, what, name, obj, options, lines):
         app.env.temp_data["documented_attributes"] = {
             line.removeprefix(".. attribute:: ") for line in lines
             if line.startswith(".. attribute:: ")}
-        app.env.temp_data.setdefault("class_bases", {})[name] = [name] + [
-            f"{base.__module__}.{base.__qualname__}" for base in obj.__mro__
-            if base is not obj]
+        if app.env.docname.rsplit("/", 1)[-1] == name:
+            app.env.temp_data["class_bases"] = [name] + [
+                f"{base.__module__}.{base.__qualname__}"
+                for base in obj.__mro__[1:]]
 
 
 def attach_bases(app, doctree):
-    bases = app.env.temp_data.get("class_bases", {})
+    """Only summarise the page's own class, e.g. traced.TraceTerm."""
+    bases = app.env.temp_data.get("class_bases")
+    if not bases:
+        return
     for desc in doctree.findall(addnodes.desc):
-        if desc["domain"] != "py" or desc["objtype"] not in (
-                "class", "exception"):
-            continue
-        path = "{module}.{fullname}".format(**desc[0].attributes)
-        desc["class_bases"] = bases.get(path, [])
+        if bases[0] in desc[0].get("ids", ()):
+            desc["class_bases"] = bases
+            return
 
 
 def index_members(app, env):
