@@ -13,6 +13,7 @@ import DisCoLean.Monoidal.Oracle
 import DisCoLean.Monoidal.Category
 import DisCoLean.Monoidal.Staircase
 import DisCoLean.Monoidal.Term
+import DisCoLean.Monoidal.Interchange
 import DisCoLean.Monoidal.Doctrine
 
 /-!
@@ -62,9 +63,9 @@ def normalization {S : Signature} [Doctrine.Signature.Hashable S]
     Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f) :=
   sorry
 
-/-- The rewrites: the interchangers of `Monoidal.Congruence`. -/
+/-- The rewrites: Python's `Interchange`, `Layer.merge` and the axioms. -/
 instance rewriting : Doctrine.Rewriting Signature Doctrine.Theory.monoidal :=
-  Doctrine.Rewriting.ofSteps normalization
+  Level.rewriting normalization
 
 /-- The terms of `monoidal`, `monoidal.Term`: admitted until `Monoidal/Term.lean`
 is stated on `Monoidal.Diagram`. -/

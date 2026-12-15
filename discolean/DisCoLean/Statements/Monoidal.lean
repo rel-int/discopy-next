@@ -354,3 +354,28 @@ theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S
   Formal.strictification S
 
 end DisCoLean.Statements.Monoidal.Free
+
+/-!
+# Python's steps generate the relation
+
+`monoidal.Interchange` swaps two layers and `Layer.merge` makes two layers
+one, where Lean's steps split one layer into two: either generates the
+relation of diagrams, with the axioms of the level.
+-/
+
+namespace DisCoLean.Statements.Monoidal.Interchange
+open _root_.DisCoLean.Monoidal
+
+variable {S : _root_.DisCoLean.Monoidal.Signature} [Free.Axioms S]
+
+/-- **Python's steps generate the relation**: two diagrams are related
+exactly when interchangers, merges and the axioms of the level, in context
+and either way, go from one to the other.
+Rules out: an interchanger that relates diagrams the interchange law does
+not, and a relation of diagrams that interchangers and merges miss. -/
+theorem rel_iff_python [DecidableEq S.Ob] {f g : Diagram S (Ty S)} :
+    Cat.Arrow.Rel f g ↔
+      Relation.EqvGen (Cat.Arrow.InContext (Layer.PythonStep (S := S) (P := Ty S))) f g :=
+  _root_.DisCoLean.Monoidal.Interchange.rel_iff_python
+
+end DisCoLean.Statements.Monoidal.Interchange

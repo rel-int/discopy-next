@@ -1,5 +1,6 @@
 import DisCoLean.Doctrine
 import DisCoLean.Monoidal.Formal
+import DisCoLean.Monoidal.Interchange
 
 /-!
 # The doctrine of a level from `monoidal` on
@@ -119,6 +120,17 @@ are `Free.Axioms.none`, which is never global. -/
     category _ := inferInstance
     eval S _ := Formal.eval (toMonoidal S)
     isEquivalence S _ := Formal.coherence (toMonoidal S)
+
+  /-- **The rewrites of a level**: Python's steps, `Interchange`,
+  `Layer.merge` and the axioms of the level, which generate its relation by
+  `Interchange.rel_iff_python`, given `Diagram.normalization`. -/
+  @[reducible] def rewriting [Doctrine.Normalising σ Theory.monoidal]
+      (normalization : ∀ {S : σ} [Signature.Hashable S] (f : Doctrine.Diagrams.Diagram S),
+        Normalising.Normalisable f → Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f)) :
+      Doctrine.Rewriting σ Theory.monoidal where
+    Step S _ := Layer.PythonStep (S := toMonoidal S) (P := Ty (toMonoidal S))
+    generates := Interchange.rel_iff_python
+    normalization := normalization
 
 end Level
 

@@ -49,10 +49,9 @@ def normalization {S : Signature} [Doctrine.Signature.Hashable S]
     Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f) :=
   sorry
 
-/-- The rewrites: the steps of `Monoidal.Congruence`, the interchangers and
-its axioms. -/
+/-- The rewrites: Python's `Interchange`, `Layer.merge` and the axioms. -/
 instance rewriting : Doctrine.Rewriting Signature Doctrine.Theory.monoidal :=
-  Doctrine.Rewriting.ofSteps normalization
+  Monoidal.Level.rewriting normalization
 
 /-- The terms of `symmetric`, `symmetric.Term`, linear: admitted until they are
 stated in Lean. -/

@@ -11,8 +11,11 @@ also checks that two diagrams are related without building any, e.g.
 `InterchangeEquation`: the two code paths agree when rewrites are sound and
 complete for the relation of `Diagrams`, which is a proposition.
 
-The rewrites of every module are built once, by `Cat.Rewrite`, from its layers
-and its steps: their operations and laws are definitions and theorems here.
+The relation of diagrams is the specification, `Cat.Arrow.Rel`: the
+equivalence one step in context generates. The rewrites of every module are
+built once, by `Cat.Rewrite`, from its layers and its steps, sound and
+complete for it by `Cat.Arrow.Rel.nonempty_iff`: their operations and laws
+are definitions and theorems here.
 What a module proves is that the step classes of Python generate its relation,
 e.g. the swap of `monoidal.Interchange`, and that `Diagram.normalization`
 rewrites a diagram into its normal form.
@@ -22,35 +25,7 @@ namespace DisCoLean.Doctrine
 
 open CategoryTheory Extrinsic
 
-/-- A step of a module in context between two diagrams of the same type:
-`pre ≫ ls ≫ post` to `pre ≫ ls' ≫ post`, for a step from `ls` to `ls'`. -/
-inductive InContext {Ob Layer : Type} [ExtrinsicQuiver Ob Layer]
-    (Step : List Layer → List Layer → Type) : Cat.Arrow (Ob := Ob) Layer → Cat.Arrow Layer → Prop
-  | mk {pre ls ls' post : List Layer} {X Y : Ob} : Step ls ls' →
-      Cat.Arrow.Typing ⟨pre ++ ls ++ post, X, Y⟩ X Y →
-      Cat.Arrow.Typing ⟨pre ++ ls' ++ post, X, Y⟩ X Y →
-      InContext Step ⟨pre ++ ls ++ post, X, Y⟩ ⟨pre ++ ls' ++ post, X, Y⟩
-
-/-- **The relation of arrows is the specification**: two arrows are related
-exactly when steps in context, either way, go from one to the other. -/
-theorem InContext.rel_iff {Ob Layer : Type} [ExtrinsicQuiver Ob Layer] [Cat.Congruence Layer]
-    {f g : Cat.Arrow (Ob := Ob) Layer} :
-    Cat.Arrow.Rel f g ↔ Relation.EqvGen (InContext Cat.Congruence.Step) f g := by
-  constructor
-  · rintro ⟨r⟩
-    induction r using Cat.Arrow.Hom.induction with
-    | id => exact .refl _
-    | cons c _ ih =>
-      obtain ⟨c, hc⟩ := c
-      cases hc with
-      | mk s hl hr => exact .trans _ _ _ (.rel _ _ (.mk s hl hr)) ih
-  · intro h
-    induction h with
-    | rel _ _ h => cases h with | mk s hl hr => exact .step s hl hr
-    | refl => exact .refl _
-    | symm _ _ _ ih => exact ih.symm
-    | trans _ _ _ _ _ ih ih' => exact ih.trans ih'
-
+open Cat.Arrow (InContext)
 
 /-- **Python's rewrites of a module of DisCoPy**: its step classes, which
 generate the relation of its diagrams, and `Diagram.normalization`. -/
@@ -99,10 +74,10 @@ namespace Rewriting
 
   /-- **Rewrites are sound and complete**: two diagrams are related exactly
   when Python can rewrite one into the other. -/
-  theorem equiv_iff_nonempty : f ≈ g ↔ Nonempty (Rewrite S f g) := Iff.rfl
+  theorem equiv_iff_nonempty : f ≈ g ↔ Nonempty (Rewrite S f g) := Cat.Arrow.Rel.nonempty_iff.symm
 
   /-- Rewrites are sound: a rewrite relates its ends. -/
-  theorem sound (r : Rewrite S f g) : f ≈ g := ⟨r⟩
+  theorem sound (r : Rewrite S f g) : f ≈ g := Cat.Arrow.Rel.of_rewrite r
 
   /-- `interchanges_to`, as Python builds it: from a diagram down to the
   normal form and back up to another with the same normal form. -/
@@ -118,7 +93,7 @@ diagrams, given `Diagram.normalization`. -/
         Normalising.Normalisable f → Rewrite S f (Normalising.normalForm f)) :
       Rewriting σ T where
     Step _ _ := Cat.Congruence.Step
-    generates := InContext.rel_iff
+    generates := Iff.rfl
     normalization := normalization
 
 end Rewriting

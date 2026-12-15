@@ -118,7 +118,7 @@ those before it, all indexed by the type `σ` of the module's signatures:
 | `Formal` | the free category of Mathlib, equivalent to the diagrams |
 | `Normalising` | `Diagram.normal_form`, sound and complete where it normalises |
 | `Plumbed` | Python's plumbing, e.g. `Permutation`, and `expand` with `absorb` its inverse |
-| `Rewriting` | Python's step classes, which generate the relation, and `Diagram.normalization`; `rewrite.Rewrite` is `Cat.Rewrite` for every module |
+| `Rewriting` | Python's step classes, which generate the relation, and `Diagram.normalization`; `rewrite.Rewrite` is `Cat.Rewrite` for every module, sound and complete for `Cat.Arrow.Rel`, the equivalence one step in context generates |
 | `Terms` | `TermBase`, its typing, `eval`, `to_term`, the normal forms and Python's axioms: terms are the diagrams with one output |
 
 `Complete` holds when a module has them all; `Represents` and `Decides` are
@@ -456,6 +456,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
 | [`DisCoLean/Doctrine/`](DisCoLean/Doctrine/) | the stages of a doctrine, from `Theory` to `Complete`, and their generic theorems |
+| [`DisCoLean/Monoidal/Interchange.lean`](DisCoLean/Monoidal/Interchange.lean) | Python's steps, `monoidal.Interchange` and `Layer.merge`, and that with the axioms they generate the relation of diagrams |
 | [`DisCoLean/Monoidal/Doctrine.lean`](DisCoLean/Monoidal/Doctrine.lean) | `Monoidal.Level`, and the first stages of every level from `monoidal` on |
 | [`DisCoLean/Statements/Doctrine.lean`](DisCoLean/Statements/Doctrine.lean) | what every module with a doctrine proves, stated once |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited; then prints which stage of a doctrine each module proves or admits |

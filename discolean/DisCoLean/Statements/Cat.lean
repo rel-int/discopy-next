@@ -125,4 +125,12 @@ theorem lift {Ob' Ar' : Type} [ExtrinsicCategory Ob' Ar'] (F : Functor S Ar') :
       ∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val :=
   ⟨F.toExtrinsicFunctor, rfl, fun b => congrArg Subtype.val (Functor.map_box b)⟩
 
+/-- **Rewrites are sound and complete**: two arrows are related, i.e. steps
+in context go from one to the other, exactly when some rewrite does.
+Rules out: a rewrite between unrelated arrows, and related arrows that no
+rewrite relates. -/
+theorem rewrite_iff {Ob Box : Type} [ExtrinsicQuiver Ob Box] [Congruence Box]
+    {f g : Arrow Box} : Nonempty (Rewrite.Hom Box f g) ↔ Arrow.Rel f g :=
+  Arrow.Rel.nonempty_iff
+
 end DisCoLean.Statements.Cat.Coherence
