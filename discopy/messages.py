@@ -468,3 +468,12 @@ CQ_HAS_NO_WIRES = (
 NAT_HAS_NO_EXP = (
     "{} has no exponential: a Nat is the free monoid on one generator, "
     "take the exponential of the types of a closed level instead.")
+
+NOT_IDEMPOTENT = "{} is not idempotent."
+NOT_SELF_ADJOINT = "{} is not its own dagger."
+NOT_ABSORBED = "{} is not absorbed by its domain and codomain."
+KAROUBI_COUNT = (
+    "{} is an idempotent, not a sequence of atoms to slice: only an "
+    "identity, i.e. an object of the category, splits into atoms.")
+NO_DAGGER_CATEGORY = "{} has no dagger."
+NOT_ENDO = "Expected an endomorphism, got {} instead."

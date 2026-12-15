@@ -37,6 +37,7 @@ from discopy import (
     dataflow,
     stream,
     para,
+    karoubi,
     lens,
     op,
     grothendieck,
