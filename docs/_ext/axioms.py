@@ -6,6 +6,7 @@ from sphinx.util import logging
 
 from discopy import abc, cat, monoidal
 from discopy.testable import Axiom, Equation
+from discopy.utils import AxiomError
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def illustrate(name, law, directory):
     """A failing law may return the exception raised building its terms."""
     try:
         equation = law.canonical()
-    except (AttributeError, TypeError, ValueError) as error:
+    except (AttributeError, AxiomError, TypeError, ValueError) as error:
         equation = error
     if equation is NotImplemented:
         return
