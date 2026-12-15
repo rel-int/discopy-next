@@ -57,6 +57,5 @@ which subclasses linear and feedback with extra methods for the reflexive object
 
 ## Status
 
-Accepted, 2026-11-25, carried out by [#737](https://github.com/rel-int/discopy-next/pull/737).
-Superseded for the location of the monoidal level by
-[Monoidal levels have their own modules](2026-12-15-monoidal-levels.md).
+Superseded by [Monoidal levels have their own modules](2026-12-15-monoidal-levels.md)
+for the location of the monoidal level only.

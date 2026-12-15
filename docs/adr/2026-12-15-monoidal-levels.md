@@ -11,7 +11,8 @@ the python imports faithfully”.
 ## Decision
 
 `feedback.monoidal` and `traced.monoidal` define the planar levels. The
-packages expose modules. Only traced levels expose `TraceTerm`.
+packages expose modules. Only traced levels expose the public name
+`TraceTerm`. At feedback levels, `U.trace` builds a private `_TraceTerm`.
 
 ## Consequences
 
