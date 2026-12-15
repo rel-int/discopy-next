@@ -76,7 +76,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import ClassVar
 
-from discopy import monoidal, messages, rewrite
+from discopy import config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
@@ -771,7 +771,6 @@ class Functor(monoidal.Functor):
 
 Layer.plumbing = (monoidal.Ty, BraidWord)
 Rewrite = rewrite.Rewrite[Diagram]
-TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
 class Crossing[category](rewrite.Equation):
@@ -855,10 +854,10 @@ class Crossing[category](rewrite.Equation):
         see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
         the braid moves in a straight line through the wire, turning by up to
-        ``TILT`` radians on the way, the wire keeps its curve and only moves
-        up or down, and the crossings of the wire with the legs of the braid
-        shrink into the braid's ports until the three strands meet at
-        ``t = .5``.
+        ``config.BRAID_TILT`` radians on the way. The wire keeps its curve
+        and only moves up or down. The crossings of the wire with the legs
+        of the braid shrink into the braid's ports until the three strands
+        meet at ``t = .5``.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -896,7 +895,7 @@ class Crossing[category](rewrite.Equation):
         centres = [d.positions[d.box_nodes[i]]
                    for d, i in zip((source, target), indices)]
         centre = between(centres[0], centres[1], t)
-        angle = TILT * math.sin(math.pi * t)
+        angle = config.BRAID_TILT * math.sin(math.pi * t)
 
         def turned(p):
             dx, dy = p.x - centres[k].x, p.y - centres[k].y

@@ -195,7 +195,7 @@ class Diagram(braided.Diagram, BalancedCategory):
             if width is None else width
         level, functor = cls.ar, monoidal.Functor
         if issubclass(level, FeedbackCategory):
-            from discopy.feedback import Functor as functor
+            from discopy.feedback.monoidal import Functor as functor
 
         def image(box) -> monoidal.Diagram:
             if hasattr(box, "to_generators"):

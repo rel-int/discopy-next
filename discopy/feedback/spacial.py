@@ -48,7 +48,8 @@ from __future__ import annotations
 from discopy import cmap, feedback, hypergraph, messages, spacial
 from discopy.abc import SpacialTracedCategory
 from discopy.cat import category, kappa_calculus
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire)
 from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -56,7 +57,8 @@ from discopy.utils import export
 
 
 @category
-class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
+class Diagram(spacial.Diagram, feedback.monoidal.Diagram,
+              SpacialTracedCategory):
     """
     A spacial feedback diagram is a spacial diagram and a feedback diagram.
 
@@ -81,7 +83,7 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

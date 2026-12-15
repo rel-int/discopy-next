@@ -33,7 +33,7 @@ def record_bases(app, what, name, obj, options, lines):
 
 
 def attach_bases(app, doctree):
-    """Only summarise the page's own class, e.g. traced.TraceTerm."""
+    """Only summarise the page's own class, e.g. traced.monoidal.TraceTerm."""
     bases = app.env.temp_data.get("class_bases")
     if not bases:
         return

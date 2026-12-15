@@ -44,7 +44,8 @@ from discopy.cat import category, kappa_calculus
 from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire, Tuple, wait)
 from discopy.utils import export
 
@@ -79,7 +80,7 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

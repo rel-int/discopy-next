@@ -545,7 +545,7 @@ def test_order_is_total_across_levels():
         red, monoidal.Colour("x"), monoidal.Wire("x"),
         monoidal.Wire("x").dagger(), monoidal.Wire("x", red, red),
         rigid.Wire("x", 2), rigid.Wire("x", 10),
-        feedback.Wire("x", time_step=1),
+        feedback.monoidal.Wire("x", time_step=1),
         x, monoidal.Ty("y"), x @ x, monoidal.Ty.id(red), rigid.Ty("x").r,
         tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
         copydiscard.Ty("x") ** copydiscard.Ty("y"), copydiscard.Unitype(),
@@ -645,7 +645,7 @@ def test_compare_computes_repr_only_on_order_key_tie():
 @mark.parametrize("module", (
     "braided", "balanced", "symmetric", "copydiscard", "markov", "comarkov",
     "biproduct",
-    "feedback", "feedback.biproduct", "rigid", "pivotal", "compact",
+    "feedback.monoidal", "feedback.biproduct", "rigid", "pivotal", "compact",
     "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module

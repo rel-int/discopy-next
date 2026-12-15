@@ -320,11 +320,11 @@ def test_tuple_valued_wire():
 
 
 def test_functor_casts_a_tuple_image():
-    x = feedback.Ty("x")
-    F = feedback.Functor(
+    x = feedback.monoidal.Ty("x")
+    F = feedback.monoidal.Functor(
         ob_map={x: (float, int)}, ar_map={}, cod=Function)
     assert F(x) == Ty(float, int) and len(F(x)) == 2
-    G = feedback.Functor(ob_map={x: (1, 1)}, ar_map={}, cod=zx.Diagram)
+    G = feedback.monoidal.Functor(ob_map={x: (1, 1)}, ar_map={}, cod=zx.Diagram)
     assert G(x) == zx.Nat(2)
 
 

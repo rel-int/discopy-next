@@ -49,7 +49,7 @@ from typing import List
 import numpy as np
 from discopy import cat, symmetric
 from discopy.quantum import zx as quantum_zx
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.utils import factory_name
 from discopy.frobenius import Dim
 from discopy import tensor

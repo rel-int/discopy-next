@@ -737,18 +737,18 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
-    "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "traced.cat.Box": 'c("f", x, y, data=v)',
-    "traced{,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
-    "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
-    "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
-    "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
+    "feedback.monoidal.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
+    "feedback.monoidal.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
+    "feedback.monoidal.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
     "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
     "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
-    "feedback.Wait feedback.cat.Wait": "c(x)",
+    "feedback.monoidal.Wait feedback.cat.Wait": "c(x)",
     "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "cartesian.Box": 'c("f", x, y, data=v)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
@@ -952,9 +952,9 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,traced,traced.*,dataflow.*,neural.network}"
-        ".Trace "
-        "{feedback,dataflow.*,feedback.closed.*,traced,traced.spacial,"
+        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
+        "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
+        "traced.spacial,"
         "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
         "traced.biproduct,traced.closed.*}.Wait "
         "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
@@ -1012,7 +1012,7 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["feedback.symmetric", "feedback", "feedback.copydiscard",
+    "module", ["feedback.symmetric", "feedback.monoidal", "feedback.copydiscard",
                "frobenius"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
@@ -1171,7 +1171,7 @@ def test_term_errors():
 
 @pytest.mark.parametrize("level, structure", [
     ("spacial", lambda module, x, y: module.Id(x @ y)),
-    ("feedback", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.monoidal", lambda module, x, y: module.Id(x @ y)),
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
@@ -1204,7 +1204,7 @@ def test_terms_of_a_level(level, structure):
 
 
 @pytest.mark.parametrize("level", [
-    "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
+    "cat", "monoidal", "spacial", "braided", "feedback.monoidal", "balanced",
     "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
     "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",

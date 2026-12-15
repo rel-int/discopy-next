@@ -21,14 +21,14 @@ Monoidal streams form a feedback category as follows:
 
 >>> from discopy import feedback
 >>> from discopy.monoidal import Equation
->>> X, Y, M = map(feedback.Ty, "XYM")
->>> f = feedback.Box("f", X @ M.delay(), Y @ M)
+>>> X, Y, M = map(feedback.monoidal.Ty, "XYM")
+>>> f = feedback.monoidal.Box("f", X @ M.delay(), Y @ M)
 >>> fb = f.feedback()
 
 >>> FX, FY, FM = [Ty.sequence(symmetric.Ty(name)) for name in "XYM"]
 >>> Ff = Stream.sequence("f", FX @ FM.delay(), FY @ FM)
 
->>> F = feedback.Functor(ob_map={X: FX, Y: FY, M: FM}, ar_map={f: Ff},
+>>> F = feedback.monoidal.Functor(ob_map={X: FX, Y: FY, M: FM}, ar_map={f: Ff},
 ...                      cod=Stream)
 
 >>> from discopy.drawing import side_by_side

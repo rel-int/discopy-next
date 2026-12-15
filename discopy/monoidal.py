@@ -1052,7 +1052,7 @@ instead.
     def delay(self, n_steps: int = 1) -> Self:
         """
         The identity: a type whose atoms are not wires has no time step, see
-        :class:`~discopy.feedback.Ty`.
+        :class:`~discopy.feedback.monoidal.Ty`.
 
         Parameters:
             n_steps : The number of time steps to delay.
@@ -4417,7 +4417,8 @@ class TermBase(cat.TermBase):
         variable of that name is live, as :meth:`~discopy.cat.Variable.fresh`
         does, and ``x0, x1, ...`` for a wire that carries none, or of
         several outputs from :mod:`~discopy.feedback` up, where terms side by
-        side are a :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
+        side are a :class:`~discopy.feedback.monoidal.Tuple`, see
+        :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
@@ -4477,10 +4478,10 @@ class TermBase(cat.TermBase):
         """
         The term a box applied to the variables on its inputs reads as in
         :meth:`from_diagram`: its constant applied to them, but for a
-        :class:`~discopy.feedback.Feedback`, which reads as the
-        :class:`~discopy.feedback.FeedbackTerm` of its argument, and a
-        :class:`~discopy.feedback.Trace`, as its
-        :class:`~discopy.feedback.TraceTerm`.
+        :class:`~discopy.feedback.monoidal.Feedback`, which reads as the
+        :class:`~discopy.feedback.monoidal.FeedbackTerm` of its argument, and a
+        :class:`~discopy.feedback.monoidal.Trace`, as its
+        :class:`~discopy.traced.monoidal.TraceTerm`.
 
         >>> X = Ty("X")
         >>> f, a = Box("f", X, Ty("Y")), Variable("a", X)
@@ -4584,10 +4585,11 @@ class Variable(TermBase, cat.Variable):
     level neither above nor below raises, and so does a kappa binding it:
 
     >>> from discopy import balanced, feedback
-    >>> balanced.Variable("a", feedback.Ty("X"))
+    >>> balanced.Variable("a", feedback.monoidal.Ty("X"))
     Traceback (most recent call last):
         ...
-    TypeError: Expected a type of balanced.Ty, got one of feedback.Ty instead.
+    TypeError: Expected a type of balanced.Ty, got one of \
+feedback.monoidal.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
