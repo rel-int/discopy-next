@@ -3,7 +3,7 @@ traced.monoidal
 
 .. currentmodule:: discopy.traced
 
-Import the monoidal diagrams with undelayed feedback from :mod:`discopy.traced`.
+Import the monoidal diagrams with undelayed feedback from :mod:`~discopy.traced`.
 
 .. autosummary::
     :template: class.rst

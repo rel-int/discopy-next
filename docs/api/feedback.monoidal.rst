@@ -3,7 +3,7 @@ feedback.monoidal
 
 .. currentmodule:: discopy.feedback
 
-Import the monoidal diagrams with delayed feedback from :mod:`discopy.feedback`.
+Import the monoidal diagrams with delayed feedback from :mod:`~discopy.feedback`.
 
 .. autosummary::
     :template: class.rst
