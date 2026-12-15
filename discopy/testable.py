@@ -101,13 +101,13 @@ import pickle
 import sys
 import types
 from abc import ABC, ABCMeta, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
 from functools import (
-    cached_property, partial, partialmethod, reduce, wraps)
+    cache, cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
-from types import GenericAlias, NoneType, UnionType
+from types import GenericAlias, MappingProxyType, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
@@ -944,26 +944,44 @@ class Declaration[**P, T]:
                 inspect.signature(self.function).parameters.values())[1:]
             if parameter.default is inspect.Parameter.empty)
 
-    def annotations(self) -> dict[str, Any]:
+    def annotations(self) -> Mapping[str, Any]:
         """
         The annotations of the function read as objects, where ``from
         __future__ import annotations`` leaves strings: each is evaluated in
         the module of the function, with the type parameters of the class
-        stating it and then those of the function itself in scope.
+        stating it and then those of the function itself in scope. They are
+        evaluated once for each function and class, see :meth:`evaluate`: a
+        functor reads them for every box that concludes a rule.
         """
-        function = inspect.unwrap(self.function)
+        return self.evaluate(inspect.unwrap(self.function), self.category)
+
+    @staticmethod
+    @cache
+    def evaluate(function: Callable, category: type | None = None
+                 ) -> Mapping[str, Any]:
+        """
+        The annotations of a ``function`` stated by a class above a
+        ``category``, see :meth:`annotations`, read-only since every
+        declaration of the function shares them.
+
+        >>> from discopy.cat import Arrow
+        >>> cut = Arrow.cut
+        >>> kinds = Declaration.evaluate(cut.function, Arrow)
+        >>> assert kinds is cut.annotations() and list(kinds) == [
+        ...     "f", "g", "return"]
+        """
         owner = next((
-            klass for klass in (self.category or object).__mro__
+            klass for klass in (category or object).__mro__
             if (klass.__module__, f"{klass.__qualname__}.{function.__name__}")
             == (function.__module__, function.__qualname__)), None)
         names = {
             parameter.__name__: parameter for parameter in (
                 getattr(owner, "__type_params__", ())
                 + function.__type_params__)}
-        return {
+        return MappingProxyType({
             name: eval(annotation, function.__globals__, names)
             if isinstance(annotation, str) else annotation
-            for name, annotation in function.__annotations__.items()}
+            for name, annotation in function.__annotations__.items()})
 
     def scope(self, variable: Callable, given: dict | None = None) -> dict:
         """

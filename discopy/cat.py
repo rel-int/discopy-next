@@ -2126,8 +2126,9 @@ which JSON cannot hold.
         >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
         >>> assert F.rule(braid) is None
         """
-        rule = None if box.rule is None\
-            else getattr(self.level, box.rule.name, None)
+        concluded = box.rule
+        rule = None if concluded is None\
+            else getattr(self.level, concluded.name, None)
         if not isinstance(rule, Rule) or not rule.applicable:
             return None
         target = getattr(self.cod, rule.name, None)
