@@ -543,6 +543,16 @@ got black inside white.
         wires = self.agents * [beta.Wire(A.inside[0].name, dom=arg.colour)]
         return self.ar.ob(*wires) if wires else self.ar.ob(dom=arg.colour)
 
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The agent wires end at the bubble, the others go straight through.
+
+        >>> R = Box("R", Ty("x"), Ty("x"))
+        >>> assert Believe(R).arg_wire_map == ((None, 0), (0, ))
+        >>> assert Believe(R)[::-1].arg_wire_map == ((0, ), (None, 0))
+        """
+        return self.aligned_wire_map()
+
     @property
     def arg(self) -> Diagram:
         """
