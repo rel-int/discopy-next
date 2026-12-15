@@ -19,7 +19,7 @@ HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
     ["cat", "feedback.cat", "closed.monoidal", "rigid"],
-    ["monoidal", "feedback.monoidal", "feedback.closed", "pivotal"],
+    ["monoidal", "feedback.monoidal", "feedback.closed.monoidal", "pivotal"],
     ["spacial", "feedback.spacial", None, None],
     ["braided", None, None, None],
     ["balanced", "feedback.balanced", None, "ribbon"],
@@ -40,8 +40,8 @@ def picture(name):
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "feedback.cat": "feedback.monoidal",
-        "feedback.closed": "feedback.closed.monoidal"}.get(name, name))
+        "cat": "monoidal", "feedback.cat": "feedback.monoidal"
+    }.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
@@ -93,7 +93,7 @@ def picture(name):
     if name == "feedback.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
-    if name == "feedback.closed":
+    if name == "feedback.closed.monoidal":
         ev = m.Eval(x << y)
         return eq(ev >> m.Wait(x), m.Wait(ev.dom) >> ev.delay())
     if name.startswith("closed."):
