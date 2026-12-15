@@ -14,7 +14,6 @@ its signature states is checked by ``test_rules.py``.
 """
 
 import pytest
-from hypothesis import given
 from hypothesis import strategies as st
 
 from discopy import (
@@ -55,8 +54,14 @@ SHAPES = {
 """ The shape of the hypergraphs each category generates. """
 
 
+def property_test(check):
+    def test(module, search):
+        search(lambda data: check(module, data))
+    return test
+
+
 @pytest.mark.parametrize("module", parameters(MODULES))
-@given(data=st.data())
+@property_test
 def test_boundaries(module, data):
     """ A diagram has the boundary it is asked for, in its own category. """
     dom = data.draw(module.Ty.strategy(), label="dom")
@@ -68,7 +73,7 @@ def test_boundaries(module, data):
 
 
 @pytest.mark.parametrize("module", parameters(SYMMETRIC + COPY_DISCARD))
-@given(data=st.data())
+@property_test
 def test_hypergraph_shape(module, data):
     """
     A hypergraph has the boundary it is asked for and the shape of its
@@ -88,7 +93,7 @@ def test_hypergraph_shape(module, data):
 
 
 @pytest.mark.parametrize("module", parameters(SYMMETRIC))
-@given(data=st.data())
+@property_test
 def test_cmap_shape(module, data):
     """ A map is monogamous unless its category has cups and caps. """
     cmap = data.draw(CMap[module.Diagram].strategy(), label="cmap")
