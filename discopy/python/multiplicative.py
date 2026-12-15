@@ -37,9 +37,8 @@ from discopy.abc import (
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    category)
+    category, fixed_point)
 from discopy.python import finset, function
-from discopy.python.function import fixed_point
 
 
 class Ty(function.Ty, ResiduatedMonoid):
@@ -397,7 +396,7 @@ class Function(
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
         ``t``, e.g. ``0`` for ``int``, see
-        :func:`~discopy.python.function.fixed_point`.
+        :func:`~discopy.utils.fixed_point`.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -412,7 +411,7 @@ class Function(
         Note
         ----
         A feedback whose iterates cycle raises
-        :class:`~discopy.python.function.Divergence`, and one whose iterates
+        :class:`~discopy.utils.Divergence`, and one whose iterates
         neither repeat nor stop does not terminate, as the function it would
         compute has no value.
         """

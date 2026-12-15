@@ -257,6 +257,8 @@ MARKOV_HAS_NO_DAGGER = (
     "category.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
+CARTESIAN_IS_DETERMINISTIC = (
+    "Every box of cartesian.Diagram is deterministic, copying being natural.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")

@@ -64,9 +64,12 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "draw_as_dual_rail_twist": lambda _: False,
     "draw_as_dual_rail_cup": lambda _: False,
     "draw_as_dual_rail_cap": lambda _: False,
+    # A crossing other than the symmetry, e.g. the crossing x of the ZW
+    # calculus, drawn as the wires of a swap with a circle where they meet.
+    "draw_as_crossing": lambda _: False,
     "draw_as_wires": lambda box: any(getattr(box, a) for a in [
         "bubble_opening", "bubble_closing", "draw_as_braid",
-        "draw_as_cup", "draw_as_cap"]),
+        "draw_as_cup", "draw_as_cap", "draw_as_crossing"]),
     # A box whose wires cross over each other, drawn as its own smooth curves.
     "is_crossing": lambda box: box.draw_as_permutation
     or box.draw_as_braid or (
