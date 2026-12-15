@@ -15,4 +15,4 @@
 > 3. docs/_ext/members.py:51 [cubic-dev-ai[bot]] thread-root-id=4931029107
 > [P2] The write-time summary depends on `app.class_members`, but `index_members` creates that state only in `env-updated` and never stores it in the environment. Make the index available to parallel writers through `env` with the required merge/version handling, or rebuild it from `app.env` in `summary`.
 
-- [ ] Verify summary anchors and parallel builds, and show only one summary per class page.
+- [WIP] @amp-6f0020a6-2026-12-15 14:31 Verify summary anchors and parallel builds, and show only one summary per class page.
