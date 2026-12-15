@@ -6,3 +6,4 @@ import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
 import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
+import DisCoLean.Statements.Karoubi

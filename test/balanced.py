@@ -190,8 +190,8 @@ def test_dual_rail_delay():
 
 
 def test_a_kappa_on_a_type_of_an_incomparable_level_raises():
-    A = feedback.Ty("A")
-    with raises(TypeError, match="feedback.Ty"):
+    A = feedback.monoidal.Ty("A")
+    with raises(TypeError, match="feedback.monoidal.Ty"):
         TermBase.generate(A, [1], [A], ["x"])
     t = TermBase.generate(Ty("A"), [1], [Ty("A")], ["x"])
     back = eval(str(t), TermBase.str_environment(t))
