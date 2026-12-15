@@ -50,6 +50,9 @@ Summary
         structure
         functor
         module
+        lean_module
+        free_categories
+        lattice
         generate
         write
 """
@@ -57,8 +60,10 @@ Summary
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import itertools
+import pkgutil
 import re
 import sys
 from collections.abc import Iterator
@@ -1349,6 +1354,97 @@ def module(cls: type) -> str:
         structure(cls), "", functor(cls), "", "end DisCoLean.ABC", ""])
 
 
+APPLICATIONS = (
+    "drawing", "lambek", "neural", "peirce", "photonic", "python", "quantum",
+    "tensor")
+"""
+The subpackages of DisCoPy that apply its free categories rather than add a
+level to them, left out of :func:`free_categories`.
+"""
+
+MODULE_NAMES = {"copydiscard": "CopyDiscard"}
+""" The Lean name of a part of a module's name that is not capitalised. """
+
+
+def lean_module(name: str) -> str:
+    """
+    The Lean namespace of a module of DisCoPy, each part of its name
+    capitalised.
+
+    Parameters:
+        name : The name of the module, without ``discopy.``.
+
+    >>> lean_module("feedback.closed.copydiscard")
+    'Feedback.Closed.CopyDiscard'
+    """
+    return ".".join(
+        MODULE_NAMES.get(part, part.capitalize()) for part in name.split("."))
+
+
+def free_categories(package=None) -> dict[str, type]:
+    """
+    The free category of each module of DisCoPy that defines one, i.e. its
+    subclass of :class:`~discopy.cat.Arrow` named ``Arrow`` or ``Diagram``,
+    by the name of the module without ``discopy.``, the
+    :data:`APPLICATIONS` left out.
+
+    Parameters:
+        package : The package to search, DisCoPy itself by default.
+
+    >>> free_categories()["closed.symmetric"]
+    <class 'discopy.closed.symmetric.Diagram'>
+    """
+    import discopy
+    from discopy import cat
+    package = package or discopy
+    result = {}
+    for info in pkgutil.iter_modules(package.__path__, package.__name__ + "."):
+        name = info.name.removeprefix("discopy.")
+        if name.split(".")[0] in APPLICATIONS:
+            continue
+        module = importlib.import_module(info.name)
+        for attr in ("Arrow", "Diagram"):
+            cls = vars(module).get(attr)
+            if isinstance(cls, type) and issubclass(cls, cat.Arrow)\
+                    and cls.__module__ == info.name:
+                result[name] = cls
+        if info.ispkg:
+            result.update(free_categories(module))
+    return dict(sorted(result.items()))
+
+
+def lattice() -> str:
+    """
+    The Lean file of the lattice of :func:`free_categories`: each module
+    with the modules of the free categories its own extends, as Python's
+    bases say, which ``Audit.lean`` fails unless each has a doctrine.
+
+    >>> print(*[line for line in lattice().splitlines() if "Markov," in line])
+      (`Markov, [`CopyDiscard]),
+    """
+    categories = free_categories()
+    modules = {cls: name for name, cls in categories.items()}
+    rows = [
+        f"  (`{lean_module(name)}, ["
+        + ", ".join(f"`{lean_module(modules[base])}" for base in cls.__bases__
+                    if base in modules) + "]),"
+        for name, cls in categories.items()]
+    return "\n".join([
+        "/-!", "# The lattice of the free categories of DisCoPy", "",
+        GENERATED, "",
+        "Each module of `discopy` that defines a free category, i.e. a",
+        "subclass of `cat.Arrow` named `Arrow` or `Diagram`, by its namespace",
+        "in `DisCoLean`, with the modules whose free categories its own",
+        "extends, as Python's bases say. `Audit.lean` fails unless each has",
+        "a doctrine.", "-/", "",
+        "namespace DisCoLean", "",
+        "/-- Each module of `discopy` with a free category, and its parents."
+        " -/",
+        "def lattice : List (Lean.Name × List Lean.Name) := [",
+        *rows[:-1], rows[-1][:-1] + "]", "",
+        "end DisCoLean", ""])
+
+
 def generate() -> dict[str, str]:
     """
     The Lean files of the classes of :mod:`~discopy.abc`, then of the
@@ -1356,7 +1452,8 @@ def generate() -> dict[str, str]:
     ``ABC/<Class>.lean`` for each class the compiler translates, see
     :func:`module`, and ``ABC.lean``, which imports
     them and lists the classes it does not translate with the reason, a
-    class whose base it does not translate included. Run ``python -m
+    class whose base it does not translate included, and ``Lattice.lean``,
+    see :func:`lattice`. Run ``python -m
     discopy.lean discolean/DisCoLean`` to write them, see :func:`write`.
 
     >>> list(generate())[:3]
@@ -1389,6 +1486,7 @@ def generate() -> dict[str, str]:
         "`Category K C0`, equal on the nose, and those of a monoidal category",
         "the arrows of a `ColouredMonoid K C0`. The classes not compiled yet:",
         "", *skipped, "-/", ""])
+    files["Lattice.lean"] = lattice()
     return files
 
 
@@ -1406,7 +1504,7 @@ def write(root: str) -> None:
     ...     print(*sorted(path.name for path in Path(root).iterdir()))
     ...     assert Path(root, "ABC", "Category.lean").read_text(
     ...         encoding="utf-8") == generate()["ABC/Category.lean"]
-    ABC ABC.lean
+    ABC ABC.lean Lattice.lean
     """
     files = generate()
     for path in Path(root, "ABC").glob("*.lean"):

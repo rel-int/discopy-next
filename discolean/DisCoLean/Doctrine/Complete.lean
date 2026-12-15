@@ -15,6 +15,9 @@ A module may also have any number of other representations of its free
 category, e.g. the staircases of `monoidal`, each a `Represents`, and of
 procedures that decide its relation, e.g. `InterchangeEquation`, each a
 `Decides`: one for each `up_to` and each `__bool__` of Python.
+
+A module whose free category the terms cannot state yet is a `Module`,
+every stage of it admitted at once.
 -/
 
 namespace DisCoLean.Doctrine
@@ -30,6 +33,22 @@ class Complete (σ : Type 1) [Signature σ] (T : outParam Theory) [Doctrine σ T
 
 instance {σ : Type 1} [Signature σ] {T : Theory} [Doctrine σ T] [Diagrams σ T] [Coherent σ T]
     [Formal σ T] [Normalising σ T] [Plumbed σ T] [Rewriting σ T] [Terms σ T] : Complete σ T := ⟨⟩
+
+/-- **A module admitted as a whole**: an instance of every stage, bundled,
+for a module whose free category `Monoidal.Free` cannot state yet, e.g. one
+with the bubble `Curry` of `closed` or the feedback of `feedback`. Such a
+module defines `module : Module σ T := sorry`, and `Audit.lean` reads every
+stage of it as admitted. -/
+structure Module (σ : Type 1) (T : Theory) where
+  [signature : Signature σ]
+  [doctrine : Doctrine σ T]
+  [diagrams : Diagrams σ T]
+  [coherent : Coherent σ T]
+  [formal : Formal σ T]
+  [normalising : Normalising σ T]
+  [plumbed : Plumbed σ T]
+  [rewriting : Rewriting σ T]
+  [terms : Terms σ T]
 
 /-- **Another representation** of the free category of a module, e.g. the
 staircases of `monoidal`: raw arrows, a category of `T` up to their relation,

@@ -46,11 +46,17 @@ def Signature.toMonoidal (S : Signature) : Monoidal.Signature where
 
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob := h
 
-/-- `SymmetricCategory.braid`, `braid_inverse` and `twist`. -/
-instance (S : Signature) : Balanced.Structure S.toMonoidal where
-  braid x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Swap x y))
-  braid_inverse x y := Free.Hom.box (S := S.toMonoidal) (.inr (.Swap y x))
+/-- `SymmetricCategory.braid`, `braid_inverse` and `twist`, from the swap of
+two wires: the braid is the swap, its inverse the swap back and the twist the
+identity. -/
+@[reducible] def balanced {S : Monoidal.Signature}
+    (swap : ∀ x y : S.Ob, Free.Hom S (of x * of y) (of y * of x)) : Balanced.Structure S where
+  braid := swap
+  braid_inverse x y := swap y x
   twist x := Free.Hom.id (of x)
   twist_inverse x := Free.Hom.id (of x)
+
+instance (S : Signature) : Balanced.Structure S.toMonoidal :=
+  balanced fun x y => Free.Hom.box (S := S.toMonoidal) (.inr (.Swap x y))
 
 end DisCoLean.Symmetric

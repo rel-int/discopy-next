@@ -16,6 +16,15 @@ structure Signature where
   dom : Box → FreeMonoid Ob
   cod : Box → FreeMonoid Ob
 
+/-- The generators of a level whose wires are built from objects by `W`,
+e.g. the closed types of `closed.Ty`, for a level admitted as a whole, see
+`Doctrine.Module`. -/
+structure Signature.Over (W : Type → Type) where
+  Ob : Type
+  Box : Type
+  dom : Box → FreeMonoid (W Ob)
+  cod : Box → FreeMonoid (W Ob)
+
 /-- `monoidal.Ty`: a list of wires. -/
 abbrev Ty (S : Signature) := FreeMonoid S.Ob
 

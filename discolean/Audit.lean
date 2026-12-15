@@ -1,5 +1,5 @@
 import Lean
-import DisCoLean.Statements
+import DisCoLean
 
 /-!
 Fail unless every theorem of `DisCoLean/Statements.lean` and of its submodules rests on nothing but `propext`,
@@ -7,18 +7,32 @@ Fail unless every theorem of `DisCoLean/Statements.lean` and of its submodules r
 `native_decide` an axiom of its own. Run it with `lake env lean Audit.lean`.
 
 Then print what each module of DisCoPy proves: a table of the stages of
-`Doctrine.Complete`, one row per module, each stage the instance of that name
-in its file, e.g. `DisCoLean.Braided.coherent`, marked `proved` or
-`admitted`, i.e. resting on `sorryAx`. Fail when a module has no instance of
-a stage, when a stage is admitted that `admitted` below does not list, and
-when one it lists is proved: the list only shrinks, and the change that
-proves a stage removes it.
+`Doctrine.Complete`, one row per module of `DisCoLean.lattice`, each stage the
+instance of that name in its file, e.g. `DisCoLean.Braided.coherent`, or the
+field of that name of its `Doctrine.Module`, e.g. `DisCoLean.Traced.module`,
+marked `proved` or `admitted`, i.e. resting on `sorryAx`. Fail when a module
+has no instance of a stage, when a stage is admitted that `admitted` below
+does not list, and when one it lists is proved: the lists only shrink, and
+the change that proves a stage removes it.
 -/
 
-/-- The modules of DisCoPy with a doctrine, by the namespace of their file. -/
+/-- The modules of DisCoPy with a doctrine, by the namespace of their file:
+those of the lattice of Python's free categories, and `Premonoidal`, which
+`monoidal` implements with `abc.MonoidalCategory`. -/
 def modules : List Lean.Name :=
-  [`Cat, `Premonoidal, `Monoidal, `Spacial, `Braided, `Balanced, `Symmetric, `Rigid, `Pivotal,
-    `Ribbon, `Compact]
+  (`Premonoidal :: DisCoLean.lattice.map Prod.fst).mergeSort (·.toString ≤ ·.toString)
+
+/-- The modules admitted as a whole, each a `Doctrine.Module`: those with a
+bubble that `Monoidal.Free` has not, `Curry`, `Feedback` or `Bang`. -/
+def wholesale : List Lean.Name :=
+  [`Closed.Monoidal, `Closed.Symmetric, `Closed.CopyDiscard] ++
+  [`Feedback.Closed, `Traced.Closed].flatMap
+    (fun p => [`Monoidal, `Balanced, `Symmetric, `CopyDiscard].map (p ++ ·)) ++
+  [`Feedback, `Traced].flatMap
+    (fun p => [`Balanced, `Spacial, `Symmetric, `CopyDiscard, `Comarkov, `Biproduct].map
+      (p ++ ·)) ++
+  [`Feedback, `Traced, `Feedback.Cat, `Traced.Cat, `Linear.Cat, `Linear.Monoidal,
+    `Linear.Symmetric, `Linear.CopyDiscard, `Dataflow.Symmetric, `Dataflow.CopyDiscard]
 
 /-- The stages of `Doctrine.Complete`, by the name of their instance. -/
 def stages : List Lean.Name :=
@@ -31,8 +45,8 @@ def admitted : List Lean.Name :=
     `Monoidal.normalising, `Monoidal.rewriting, `Monoidal.terms] ++
   ([`Spacial, `Braided, `Balanced, `Rigid, `Pivotal, `Ribbon].flatMap fun m =>
     [m ++ `normalising, m ++ `rewriting, m ++ `terms]) ++
-  ([`Symmetric, `Compact].flatMap fun m =>
-    [m ++ `normalising, m ++ `plumbed, m ++ `rewriting, m ++ `terms])
+  ([`Symmetric, `Compact, `CopyDiscard, `Markov, `Comarkov, `Biproduct, `Frobenius].flatMap
+    fun m => [m ++ `normalising, m ++ `plumbed, m ++ `rewriting, m ++ `terms])
 
 open Lean Elab Command in
 run_cmd do
@@ -54,9 +68,22 @@ run_cmd do
 open Lean Elab Command in
 run_cmd do
   let pad (s : String) (n : Nat) : String := s ++ "".pushn ' ' (n - s.length)
-  let mut rows := #[String.intercalate " | " ((["module"] ++ stages.map toString).map (pad · 11))]
+  let width := modules.foldl (fun n m => max n m.toString.length) 0
+  let mut rows := #[String.intercalate " | "
+    (pad "module" width :: stages.map fun stage => pad (toString stage) 11)]
   for m in modules do
-    let mut row := #[pad (toString m) 11]
+    let mut row := #[pad (toString m) width]
+    let whole := `DisCoLean ++ m ++ `module
+    if (← getEnv).contains whole then
+      unless wholesale.contains m do
+        throwError "{whole} admits {m} as a whole: list it in `wholesale`"
+      unless (← collectAxioms whole).contains ``sorryAx do
+        throwError "{whole} is proved: give {m} an instance of each stage"
+      let cells := stages.map fun _ => pad "admitted" 11
+      rows := rows.push (String.intercalate " | " (row.toList ++ cells))
+      continue
+    if wholesale.contains m then
+      throwError "{m} is listed in `wholesale` and has no {whole}: remove it"
     for stage in stages do
       let name := `DisCoLean ++ m ++ stage
       unless (← getEnv).contains name do

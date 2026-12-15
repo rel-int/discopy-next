@@ -11,7 +11,6 @@ import DisCoLean.Monoidal.Encoding
 import DisCoLean.Monoidal.Normalisation
 import DisCoLean.Monoidal.Oracle
 import DisCoLean.Monoidal.Category
-import DisCoLean.Premonoidal
 import DisCoLean.Monoidal.Term
 import DisCoLean.Monoidal.Interchange
 import DisCoLean.Monoidal.Doctrine
