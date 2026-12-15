@@ -7,7 +7,6 @@ import doctest
 from discopy import (
     testable,
     abc,
-    conway,
     cat,
     monoidal,
     spacial,

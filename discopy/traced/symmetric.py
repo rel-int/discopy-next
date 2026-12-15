@@ -91,3 +91,9 @@ Bubble = Diagram.Box.from_args
 
 
 export(__name__)
+
+
+def _trace(f, n):
+    if not hasattr(f, "trace"):
+        raise TypeError(f"Supply a trace for {f.ar}.")
+    return f.trace(n)

@@ -33,7 +33,6 @@ sharing.
     karoubi
     lens
     grothendieck
-    conway
     interaction
     semicompact
     egraph
