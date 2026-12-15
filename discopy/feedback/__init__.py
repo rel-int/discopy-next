@@ -10,8 +10,9 @@ A traced category is a feedback category whose delay is the identity: the
 wires of a feedback diagram carry a time step, and a :class:`Trace` is a
 :class:`Feedback` whose memory is not delayed.
 
-This package is the monoidal level, :mod:`~discopy.feedback.cat` the free
-category with a delay and no tensor, and its other submodules the levels of
+This package defines the monoidal level :doc:`/api/feedback.monoidal`,
+:mod:`~discopy.feedback.cat` the free category with a delay and no tensor,
+and its other submodules the levels of
 the hierarchy with feedback, each subclassing the ordinary module of the same
 name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
 :mod:`~discopy.feedback.symmetric` for the usual notion of trace,
@@ -23,6 +24,11 @@ categories, except :mod:`~discopy.pivotal` and the levels below it, whose
 wires still carry a time step. Note that these diagrams are planar, so that
 e.g. pivotal diagrams are traced in this sense. See :mod:`~discopy.stream` for
 the interpretation of streams, the main example of a feedback category.
+
+.. toctree::
+    :hidden:
+
+    monoidal </api/feedback.monoidal>
 
 .. autosummary::
     :template: module.rst
@@ -36,45 +42,6 @@ the interpretation of streams, the main example of a feedback category.
     comarkov
     biproduct
     closed
-
-Summary
--------
-
-.. autosummary::
-    :template: class.rst
-    :nosignatures:
-    :toctree:
-
-    Wire
-    Ty
-    Nat
-    Layer
-    Diagram
-    Box
-    Feedback
-    Feedforward
-    Trace
-    Wait
-    Sum
-    Functor
-    TermBase
-    Variable
-    Constant
-    Application
-    Kappa
-    Let
-    Tuple
-    TraceTerm
-    FeedbackTerm
-
-.. admonition:: Functions
-
-    .. autosummary::
-        :template: function.rst
-        :nosignatures:
-        :toctree:
-
-        wait
 
 Axioms
 ------
