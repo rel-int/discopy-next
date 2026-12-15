@@ -4,4 +4,4 @@
 > P3: The stated tolerance is inaccurate: points are compared after rounding to hundredths, so a move smaller than a hundredth can still change the baked code and fail the check. Reword to describe the rounding, not a movement threshold.
 > P3: This rename is incomplete: the ADR still describes `braided.Crossing` as `Slide` in two other places, even though `braided.Slide` no longer exists. Rename those remaining references so the decision record consistently points to the current API.
 
-- [ ] Check crossing dependencies and rename, validate simulation states, correct the docs and cover the boundary cases
+- [WIP] @T-8ee4caad-2026-12-15 20:12 Check crossing dependencies and rename, validate simulation states, correct the docs and cover the boundary cases
