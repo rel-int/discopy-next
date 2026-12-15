@@ -1,4 +1,5 @@
 import DisCoLean.Monoidal.Congruence
+import DisCoLean.Monoidal.Doctrine
 
 /-!
 # Python's steps: `monoidal.Interchange` and `Layer.merge`
@@ -210,5 +211,26 @@ namespace Interchange
       | trans _ _ _ _ _ ih ih' => exact ih.trans ih'
 
 end Interchange
+
+namespace Level
+
+  open Doctrine
+
+  variable {σ : Type 1} [Level σ]
+
+  attribute [local instance] instAxioms signature decEqOb decEqBox doctrine diagrams
+
+  /-- **The rewrites of a level**: Python's steps, `Interchange`,
+  `Layer.merge` and the axioms of the level, which generate its relation by
+  `Interchange.rel_iff_python`, given `Diagram.normalization`. -/
+  @[reducible] def rewriting [Doctrine.Normalising σ Theory.monoidal]
+      (normalization : ∀ {S : σ} [Signature.Hashable S] (f : Doctrine.Diagrams.Diagram S),
+        Normalising.Normalisable f → Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f)) :
+      Doctrine.Rewriting σ Theory.monoidal where
+    Step S _ := Layer.PythonStep (S := toMonoidal S) (P := Ty (toMonoidal S))
+    generates := Interchange.rel_iff_python
+    normalization := normalization
+
+end Level
 
 end DisCoLean.Monoidal

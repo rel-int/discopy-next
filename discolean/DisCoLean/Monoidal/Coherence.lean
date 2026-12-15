@@ -1,25 +1,22 @@
 import DisCoLean.Monoidal.Congruence
 import DisCoLean.Monoidal.Functor
+import DisCoLean.Cat.Fold
 
 /-!
-# Coherence: monoidal diagrams are the free monoidal category
+# Coherence: what monoidal diagrams prove of their layers
 
-`eval` is the functor from the free monoidal category to diagrams that sends a
-box to itself, and `quote` reads a diagram back: a layer is the tensor of its
-components and a diagram the composite of its layers. They are inverse up to
-the relations, so `eval` presents an equivalence of categories, as `Cat.free`.
+Coherence is `Doctrine.Coherent.ofReadback`, the argument every module
+shares; this file proves what is monoidal's own, for every level from
+`monoidal` on: a layer reads back as the tensor of its components and a
+diagram as the composite of its layers, and then
 
-Every statement is about typed terms and typed diagrams, `Free.Hom` and
-`Diagram.Hom`, and each proof is an induction that stays in them:
-
-* `Diagram.Hom.quote_congr`, on the relation between typed diagrams
-  (`Cat.Arrow.Rel.hom_induction`): an interchange read back is an instance of
-  bifunctoriality;
-* `quote_eval`, on a typed term (`Free.Hom.induction`): reading back sends the
-  composition and the tensor of diagrams to those of terms, up to the axioms;
-* `eval_quote`, on a typed diagram (`Cat.Arrow.Hom.induction`): a layer read
-  back as a tensor of its components evaluates to itself, a box at a time by
-  interchange.
+* `quote_eval`, by induction on a typed term (`Free.Hom.induction`): reading
+  back sends the composition and the tensor of diagrams to those of terms, up
+  to the axioms;
+* `Diagram.quote_step`, for each step: an interchange read back is an instance
+  of bifunctoriality, and an axiom of the level is itself, by `quote_eval`;
+* `Layer.eval_quote`, for each layer: read back as a tensor of its
+  components, it evaluates to itself, a box at a time by interchange.
 -/
 
 namespace DisCoLean.Monoidal
@@ -132,6 +129,13 @@ section coherence
       rw [e]
       rfl
 
+    /-- A diagram read back is the fold of its layers read back. -/
+    theorem fold_eq [DecidableEq S.Box] (f : Diagram.Hom S (Ty S) A B) :
+        Cat.Arrow.Hom.fold Layer.Hom.quote f = f.quote := by
+      induction f using Cat.Arrow.Hom.induction with
+      | id X => rfl
+      | cons l f ih => rw [Cat.Arrow.Hom.fold_cons, quote_cons, ih]; rfl
+
   end Diagram.Hom
 
   /-! ### Reading a layer back
@@ -231,39 +235,16 @@ section coherence
 
   namespace Diagram
 
-    omit [DecidableEq S.Ob] in
-    theorem quote_foldr_congr (ls : List (Layer S (Ty S))) {t u : Free S} (h : Free.Rel t u) :
-        Free.Rel (ls.foldr (.comp ·.quote ·) t) (ls.foldr (.comp ·.quote ·) u) := by
-      induction ls with
-      | nil => exact h
-      | cons l ls ih => exact .comp_congr (.refl _) ih
-
     namespace Hom
 
       variable {A B C D : Ty S}
 
-      /-- Reading a composite back gives the composite, up to associativity:
-      by induction on the first diagram. -/
+      /-- Reading a composite back gives the composite: `Cat.Arrow.Hom.fold_comp`. -/
       theorem quote_comp (f : Hom S (Ty S) A B) (g : Hom S (Ty S) B C) :
           Hom.quote (f.comp g) ≈ f.quote.comp g.quote := by
-        induction f using Cat.Arrow.Hom.induction with
-        | id X =>
-          rw [Cat.Arrow.Hom.id_comp]
-          exact .symm (.id_comp g.quote.property)
-        | cons l f ih =>
-          rw [Cat.Arrow.Hom.cons_comp, quote_cons, quote_cons]
-          exact .trans (.comp_congr (.refl _) (ih g)) (.symm (.assoc _ _ _))
-
-      /-- Layers then layers read back as the composite of their readings. -/
-      theorem quote_foldr (f : Hom S (Ty S) A B) (g : Hom S (Ty S) B C) :
-          Free.Rel (f.val.inside.foldr (.comp ·.quote ·)
-              (g.val.inside.foldr (.comp ·.quote ·) (.id C)))
-            (.comp (Diagram.quote f.val) (Diagram.quote g.val)) := by
-        have e : Free.Rel (Diagram.quote (f.comp g).val)
-            (.comp (Diagram.quote f.val) (Diagram.quote g.val)) := quote_comp f g
-        rwa [Cat.Arrow.Hom.comp_val, show Diagram.quote ⟨f.val.inside ++ g.val.inside, A, C⟩ =
-          f.val.inside.foldr (.comp ·.quote ·) (g.val.inside.foldr (.comp ·.quote ·) (.id C)) from
-          List.foldr_append ..] at e
+        classical
+        rw [← fold_eq, ← fold_eq, ← fold_eq]
+        exact Cat.Arrow.Hom.fold_comp f g
 
       omit [Free.Axioms S] in
       theorem whisker_cons (X : Ty S) (l : Layer.Hom S (Ty S) A B) (f : Hom S (Ty S) B C)
@@ -383,44 +364,32 @@ section coherence
           (.trans (quote_eval t) (.trans (.ax h) (.symm (quote_eval u)))) (.refl _)))
           (.symm (Hom.quote_whisker X u.toDiagram Y))
 
-    /-- Related diagrams read back as related terms: by induction on the
-    relation between typed diagrams, an interchange anywhere in a diagram
-    being `bifunctoriality` and an axiom of the level itself. -/
-    theorem Hom.quote_congr {f g : Hom S (Ty S) A B} (h : f ≈ g) : f.quote ≈ g.quote := by
-      induction h using Cat.Arrow.Rel.hom_induction with
-      | refl => exact Free.Rel.refl _
-      | trans _ _ ih ih' => exact .trans ih ih'
-      | @step pre ls ls' post X Y s hl hr =>
-        show Free.Rel ((pre ++ ls ++ post).foldr (.comp ·.quote ·) (.id Y))
-          ((pre ++ ls' ++ post).foldr (.comp ·.quote ·) (.id Y))
-        simp only [List.foldr_append]
-        refine quote_foldr_congr pre ?_
-        have forward : ∀ {ms ms' : List (Layer S (Ty S))}
-            (s : Cat.Congruence.Generator ms ms')
-            (hl : Cat.Arrow.Typing ⟨pre ++ ms ++ post, X, Y⟩ X Y)
-            (hr : Cat.Arrow.Typing ⟨pre ++ ms' ++ post, X, Y⟩ X Y),
-            Free.Rel (ms.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Y)))
-              (ms'.foldr (.comp ·.quote ·) (post.foldr (.comp ·.quote ·) (.id Y))) := by
-          intro ms ms' s hl hr
-          cases s with
-          | interchange s => exact Layer.Interchange.quote s _
-          | @ax A B t u X' Y' h =>
-            have hT := (Hom.whisker X' (t.toDiagram : Hom S (Ty S) A B) Y').property
-            have hU := (Hom.whisker X' (u.toDiagram : Hom S (Ty S) A B) Y').property
-            by_cases hn : (t.val.toDiagram : Diagram S (Ty S)).inside = [] ∧
-                (u.val.toDiagram : Diagram S (Ty S)).inside = []
-            · rw [hn.1, hn.2]
-              exact .refl _
-            · have hpost : Cat.Arrow.Typing ⟨post, X' * B * Y', Y⟩ (X' * B * Y') Y := by
-                by_cases h1 : (t.val.toDiagram : Diagram S (Ty S)).inside = []
-                · exact typing_post (by simpa using fun h2 => hn ⟨h1, h2⟩) hU hr
-                · exact typing_post (by simpa using h1) hT hl
-              exact (Hom.quote_foldr (Hom.whisker X' t.toDiagram Y') ⟨_, hpost⟩).trans <| .trans
-                (.comp_congr (quote_ax_whisker h X' Y') (.refl _))
-                (Hom.quote_foldr (Hom.whisker X' u.toDiagram Y') ⟨_, hpost⟩).symm
-        cases s with
-        | forward s => exact forward s hl hr
-        | backward s => exact (forward s hr hl).symm
+    /-- **A step reads back to related terms**: an interchange is an
+    instance of `bifunctoriality`, and an axiom of the level is itself, its
+    two sides whiskered. -/
+    theorem quote_step {ls ls' : List (Layer S (Ty S))} (s : Layer.Step ls ls') {U V : Ty S}
+        (h : Cat.Arrow.Typing (⟨ls, U, V⟩ : Diagram S (Ty S)) U V)
+        (h' : Cat.Arrow.Typing (⟨ls', U, V⟩ : Diagram S (Ty S)) U V) :
+        Hom.quote ⟨_, h⟩ ≈ Hom.quote ⟨_, h'⟩ := by
+      cases s with
+      | interchange s => exact Layer.Interchange.quote s (.id V)
+      | @ax A B t u X Y hax =>
+        have hT := (Hom.whisker X (t.toDiagram : Hom S (Ty S) A B) Y).property
+        have hU := (Hom.whisker X (u.toDiagram : Hom S (Ty S) A B) Y).property
+        by_cases hn : (t.val.toDiagram : Diagram S (Ty S)).inside = [] ∧
+            (u.val.toDiagram : Diagram S (Ty S)).inside = []
+        · have e : (t.val.toDiagram : Diagram S (Ty S)).inside.map (Layer.whisker X · Y) =
+              (u.val.toDiagram : Diagram S (Ty S)).inside.map (Layer.whisker X · Y) := by
+            rw [hn.1, hn.2]
+          exact Free.Rel.of_eq (congrArg (fun ls => Diagram.quote ⟨ls, U, V⟩) e)
+        · have hUV : U = X * A * Y ∧ V = X * B * Y := by
+            by_cases h1 : (t.val.toDiagram : Diagram S (Ty S)).inside = []
+            · exact Cat.Arrow.Typing.unique (fun h h' => Layer.typing_unique h h')
+                (by simpa using fun h2 => hn ⟨h1, h2⟩) h' hU
+            · exact Cat.Arrow.Typing.unique (fun h h' => Layer.typing_unique h h')
+                (by simpa using h1) h hT
+          obtain ⟨rfl, rfl⟩ := hUV
+          exact quote_ax_whisker hax X Y
 
   end Diagram
 
@@ -548,17 +517,15 @@ section coherence
 
   end Layer
 
-  /-- A diagram is related to the diagram of its reading, by induction on the
-  typed diagram: a layer at a time, as composition is a congruence. -/
-  theorem eval_quote {A B : Ty S} (f : Diagram.Hom S (Ty S) A B) : f.quote.toDiagram ≈ f := by
-    induction f using Cat.Arrow.Hom.induction with
-    | id X => exact Cat.Arrow.Rel.refl _
-    | cons l f ih =>
-      have r : Cat.Arrow.Rel (Layer.quote l.val).toDiagram (Layer.toDiagram l.val) :=
-        Layer.toDiagram_quote l.val.inside
-      rw [Layer.toDiagram_of_valid l.property.1, Layer.Hom.dom_eq l, Layer.Hom.cod_eq l] at r
-      rw [Diagram.Hom.quote_cons, Free.Hom.toDiagram_comp, Cat.Arrow.Hom.cons_eq]
-      exact Setoid.trans (Cat.Arrow.Hom.comp_congr_left r _) (Cat.Arrow.Hom.comp_congr_right _ ih)
+  /-- **A layer is the evaluation of its reading**: `Layer.toDiagram_quote`,
+  its normal form being itself. -/
+  theorem Layer.eval_quote {A B : Ty S} (l : Layer.Hom S (Ty S) A B) :
+      ((evalFunctor S).map l.quote).val ≈ (Cat.Arrow.Hom.box l : Diagram.Hom S (Ty S) A B).val := by
+    rw [Free.map_evalFunctor]
+    have r : Cat.Arrow.Rel (Layer.quote l.val).toDiagram (Layer.toDiagram l.val) :=
+      Layer.toDiagram_quote l.val.inside
+    rw [Layer.toDiagram_of_valid l.property.1, Layer.Hom.dom_eq l, Layer.Hom.cod_eq l] at r
+    exact r
 
   /-- The identity on boxes respects the axioms of the level, which are steps
   of its diagrams. -/
@@ -566,39 +533,6 @@ section coherence
     refine Subtype.equiv_iff.2 ?_
     rw [Free.map_evalFunctor, Free.map_evalFunctor]
     exact Diagram.rel_ax h
-
-  /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
-  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
-      ExtrinsicFunctor (Free S) (Diagram S (Ty S)) :=
-    (evalFunctor S).toExtrinsicFunctor evalFunctor_sound
-
-  /-- **Coherence for a level whose plumbing is its types**: evaluation has an
-  inverse up to the relations, those of `abc.MonoidalCategory` and the axioms
-  of the level on terms, the interchange law and the same axioms on diagrams. -/
-  def coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] : (eval S).Inverse where
-    quote f := Diagram.Hom.quote f
-    quote_congr h := Diagram.Hom.quote_congr h
-    quote_map f := by
-      show Free.Rel (Diagram.quote ((evalFunctor S).map f).val) f.val
-      rw [Free.map_evalFunctor]
-      exact quote_eval f
-    map_quote g := by
-      show Cat.Arrow.Rel ((evalFunctor S).map (Diagram.Hom.quote g)).val g.val
-      rw [Free.map_evalFunctor]
-      exact eval_quote g
-    obj_surjective A := ⟨A, rfl⟩
-
-  /-- Diagrams up to interchange and the axioms of a level are its free
-  category: `eval` is full, faithful and essentially surjective. For
-  `monoidal`, which has no axiom of its own, monoidal diagrams up to
-  interchange are the free monoidal category. -/
-  theorem free (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
-      (eval S).toFunctor.IsEquivalence :=
-    (coherence S).isEquivalence
-
-  /-- Both sides are monoidal categories of Mathlib. -/
-  example : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
-  example : MonoidalCategory (Extrinsic.Cat (Diagram S (Ty S))) := inferInstance
 
 end coherence
 

@@ -1,6 +1,5 @@
 import DisCoLean.Doctrine
-import DisCoLean.Monoidal.Formal
-import DisCoLean.Monoidal.Interchange
+import DisCoLean.Monoidal.Coherence
 
 /-!
 # The doctrine of a level from `monoidal` on
@@ -9,8 +8,8 @@ Every level of the hierarchy from `monoidal` on is the free monoidal category
 on a monoidal signature, its generators and those it adds, e.g. the swaps of
 `symmetric`, up to the axioms it adds, e.g. `swap_naturality`: a `Level`. Its
 terms are `Monoidal.Free`, its diagrams `Monoidal.Diagram` with types as
-plumbing, and coherence is `Monoidal.coherence`, proved once for all of them.
-This file builds the first stages of the doctrine of any level from those, so
+plumbing, and coherence is `Doctrine.Coherent.ofReadback` with what
+`Monoidal/Coherence.lean` proves, once for all of them. This file builds the first stages of the doctrine of any level from those, so
 that each level states only what is its own.
 
 The theory of every level is `Theory.monoidal` until `discopy.lean` compiles
@@ -91,6 +90,11 @@ are `Free.Axioms.none`, which is never global. -/
     interpret := fun {_ _ _ o} [_] {s} F hF =>
       ⟨@Functor.toExtrinsicFunctor _ _ _ o (@MonoidalStructure.toMonoidal _ _ o _ s) F _ hF,
         @preserves _ _ _ _ _ o _ s F hF⟩
+    boxes := fun {_ _} [_] s ar => @Functor.mk _ _ _ _ (@MonoidalStructure.toMonoidal _ _ _ _ s)
+      (MonoidHom.id _) ar
+    interpret_obj _ _ := rfl
+    interpret_box := fun {_ _} [_] {s} _ _ b =>
+      heq_of_eq (@Functor.map_box _ _ _ _ (@MonoidalStructure.toMonoidal _ _ _ _ s) _ b)
 
   attribute [local instance] doctrine
 
@@ -106,32 +110,70 @@ are `Free.Axioms.none`, which is never global. -/
 
   attribute [local instance] diagrams
 
-  /-- **Coherence for a level**: `Monoidal.coherence`. -/
-  @[reducible] def coherent : Coherent σ Theory.monoidal where
-    eval S _ := ⟨eval (toMonoidal S),
-      preserves (s := MonoidalStructure.of (C := Diagram.category (S := toMonoidal S)))
-        (evalFunctor (toMonoidal S)) evalFunctor_sound⟩
-    eval_box {S} _ b := heq_of_eq (Functor.map_box (F := evalFunctor (toMonoidal S)) b)
-    inverse S _ := coherence (toMonoidal S)
+  /-- **What a level proves for coherence**: a layer reads back as the
+  tensor of its components, and `Monoidal/Coherence.lean` proves the rest. -/
+  def readback : Readback σ Theory.monoidal where
+    quote l := Layer.Hom.quote l
+    sound _ _ := evalFunctor_sound
+    quote_eval := fun t => by
+      refine Setoid.trans (equiv_of_eq (congrArg Subtype.val (Diagram.Hom.fold_eq _))) ?_
+      show Free.Rel (Diagram.quote ((evalFunctor _).map t).val) t.val
+      rw [Free.map_evalFunctor]
+      exact quote_eval t
+    quote_step := fun {_} _ {_ _} s {_ _} h h' => by
+      refine Setoid.trans (equiv_of_eq (Diagram.Hom.fold_eq ⟨_, h⟩)) ?_
+      exact Setoid.trans (Diagram.quote_step s h h') (equiv_of_eq (Diagram.Hom.fold_eq ⟨_, h'⟩).symm)
+    eval_quote l := Layer.eval_quote l
 
-  /-- **Coherence against Mathlib for a level**: `Formal.coherence`. -/
-  @[reducible] def formal : Doctrine.Formal σ Theory.monoidal where
-    Free S := Formal (toMonoidal S)
-    category _ := inferInstance
-    eval S _ := Formal.eval (toMonoidal S)
-    isEquivalence S _ := Formal.coherence (toMonoidal S)
-
-  /-- **The rewrites of a level**: Python's steps, `Interchange`,
-  `Layer.merge` and the axioms of the level, which generate its relation by
-  `Interchange.rel_iff_python`, given `Diagram.normalization`. -/
-  @[reducible] def rewriting [Doctrine.Normalising σ Theory.monoidal]
-      (normalization : ∀ {S : σ} [Signature.Hashable S] (f : Doctrine.Diagrams.Diagram S),
-        Normalising.Normalisable f → Doctrine.Rewriting.Rewrite S f (Normalising.normalForm f)) :
-      Doctrine.Rewriting σ Theory.monoidal where
-    Step S _ := Layer.PythonStep (S := toMonoidal S) (P := Ty (toMonoidal S))
-    generates := Interchange.rel_iff_python
-    normalization := normalization
+  /-- **Coherence for a level**: `Doctrine.Coherent.ofReadback`. -/
+  @[reducible] def coherent : Coherent σ Theory.monoidal := .ofReadback readback
 
 end Level
+
+/-- A monoidal signature with axioms, e.g. those of a level: a level of its
+own, for a statement about one signature. -/
+structure Presentation where
+  toSignature : Signature
+  axioms : Free.Axioms toSignature
+
+instance : Level Presentation := ⟨Presentation.toSignature, Presentation.axioms⟩
+
+section coherence
+
+  variable (S : Signature) [DecidableEq S.Ob] [Free.Axioms S]
+
+  /-- Evaluate a term as a diagram: the functor that is the identity on boxes. -/
+  def eval : ExtrinsicFunctor (Free S) (Diagram S (Ty S)) :=
+    (evalFunctor S).toExtrinsicFunctor evalFunctor_sound
+
+  /-- **Coherence for a monoidal signature with axioms**: that of its level,
+  `Level.coherent`. Its boxes need no equality to compare: any will do. -/
+  noncomputable def coherence : (Monoidal.eval S).Inverse :=
+    letI := Level.signature (σ := Presentation)
+    letI : Signature.Hashable (⟨S, inferInstance⟩ : Presentation) :=
+      ⟨‹DecidableEq S.Ob›, Classical.decEq _⟩
+    letI := Level.doctrine (σ := Presentation)
+    letI := Level.diagrams (σ := Presentation)
+    let I := @Coherent.inverse _ _ _ _ _ (Level.coherent (σ := Presentation)) ⟨S, inferInstance⟩ _
+    { quote := fun g => I.quote g
+      quote_congr := fun h => I.quote_congr h
+      quote_map := fun f => I.quote_map f
+      map_quote := fun g => by
+        have h : Cat.Arrow.Rel _ g.val := I.map_quote g
+        exact h
+      obj_surjective := I.obj_surjective }
+
+  /-- Diagrams up to interchange and the axioms of a level are its free
+  category: `eval` is full, faithful and essentially surjective. For
+  `monoidal`, which has no axiom of its own, monoidal diagrams up to
+  interchange are the free monoidal category. -/
+  theorem free : (Monoidal.eval S).toFunctor.IsEquivalence := (coherence S).isEquivalence
+
+  /-- Both sides are monoidal categories of Mathlib. -/
+  example : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
+  example : MonoidalCategory (Extrinsic.Cat (Diagram S (Ty S))) := inferInstance
+
+
+end coherence
 
 end DisCoLean.Monoidal

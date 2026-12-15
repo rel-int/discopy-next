@@ -38,7 +38,7 @@ instance doctrine : Doctrine Signature Doctrine.Theory.monoidal := Level.doctrin
 /-- The diagrams: `Monoidal.Diagram` up to interchange. -/
 instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.monoidal := Level.diagrams
 
-/-- Coherence: `Monoidal.coherence`. -/
+/-- Coherence: `Level.coherent`, from its readback. -/
 instance coherent : Doctrine.Coherent Signature Doctrine.Theory.monoidal := Level.coherent
 
 /-- Coherence against Mathlib: `Formal.coherence`. -/

@@ -66,6 +66,11 @@ def Hom.cast (f : Hom Ar A B) (hA : A = A') (hB : B = B') : Hom Ar A' B' :=
 @[simp] theorem Hom.cast_val (f : Hom Ar A B) (hA : A = A') (hB : B = B') :
     (f.cast hA hB).val = f.val := rfl
 
+/-- A retyped arrow is the arrow, up to the equalities of objects. -/
+theorem Hom.cast_heq (f : Hom Ar A B) (hA : A = A') (hB : B = B') : f.cast hA hB ≍ f := by
+  subst hA hB
+  rfl
+
 end Extrinsic
 
 open Extrinsic

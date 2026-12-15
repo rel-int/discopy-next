@@ -21,44 +21,6 @@ namespace DisCoLean.Cat
 
 open CategoryTheory Extrinsic
 
-instance signature : Doctrine.Signature Signature where
-  Ob S := S.Ob
-  Box S := S.Box
-
-/-- The theory: `Cat.Free` and `cat.Functor`. -/
-instance doctrine : Doctrine Signature Doctrine.Theory.category where
-  Ty S := S.Ob
-  obj _ := ()
-  dom {S} b := S.dom b
-  cod {S} b := S.cod b
-  Free S := Free S
-  freeCategory _ := Free.category
-  free _ := ()
-  freeChecker S _ :=
-    letI : DecidableEq S.Ob := Doctrine.Signature.Hashable.decEqOb (σ := Signature) (S := S)
-    Free.checker
-  box b := Free.Hom.box b
-  Model := fun S {_ Ar'} {_} [_] _ => Functor S Ar'
-  Sound _ := True
-  interpret F _ := ⟨F.toExtrinsicFunctor, trivial⟩
-
-/-- The diagrams: `cat.Arrow` of boxes, with no step. -/
-instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.category where
-  Layer S _ := S.Box
-  layer _ _ := inferInstance
-  layerChecker _ _ := inferInstance
-  steps _ _ := inferInstance
-  diagram _ _ := ()
-  box b := box b
-
-/-- Coherence: `Cat.coherence`. -/
-instance coherent : Doctrine.Coherent Signature Doctrine.Theory.category where
-  eval S _ := ⟨eval S, trivial⟩
-  eval_box {S} _ b := by
-    show HEq ((Functor.mk (S := S) _root_.id box).map (Free.Hom.box b)) (box b)
-    exact heq_of_eq (Functor.map_box b)
-  inverse S _ := coherence S
-
 /-- The boxes of a signature, as a quiver of Mathlib on its objects. -/
 def Graph (S : Signature) : Type := S.Ob
 

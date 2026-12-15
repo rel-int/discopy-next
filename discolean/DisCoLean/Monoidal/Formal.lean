@@ -1,6 +1,6 @@
 import DisCoLean.Mathlib
 import DisCoLean.Mathlib.CategoryTheory.Monoidal.Free.Strictification
-import DisCoLean.Monoidal.Coherence
+import DisCoLean.Monoidal.Doctrine
 
 /-!
 # Diagrams and the free monoidal category of Mathlib
@@ -500,5 +500,22 @@ namespace Formal
     CategoryTheory.Functor.isEquivalence_of_comp_left (ofFree S) (eval S)
 
 end Formal
+
+namespace Level
+
+  open Doctrine
+
+  variable {σ : Type 1} [Level σ]
+
+  attribute [local instance] instAxioms signature decEqOb decEqBox doctrine diagrams
+
+  /-- **Coherence against Mathlib for a level**: `Formal.coherence`. -/
+  @[reducible] def formal : Doctrine.Formal σ Theory.monoidal where
+    Free S := Formal (toMonoidal S)
+    category _ := inferInstance
+    eval S _ := Formal.eval (toMonoidal S)
+    isEquivalence S _ := Formal.coherence (toMonoidal S)
+
+end Level
 
 end DisCoLean.Monoidal

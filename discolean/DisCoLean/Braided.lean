@@ -1,7 +1,8 @@
 import DisCoLean.Braided.Signature
 import DisCoLean.Braided.Free
-import DisCoLean.Braided.Coherence
 import DisCoLean.Monoidal.Doctrine
+import DisCoLean.Monoidal.Formal
+import DisCoLean.Monoidal.Interchange
 
 /-!
 # `discopy.braided`
@@ -27,7 +28,7 @@ instance doctrine : Doctrine Signature Doctrine.Theory.monoidal := Monoidal.Leve
 instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.monoidal :=
   Monoidal.Level.diagrams
 
-/-- Coherence: `Monoidal.coherence`. -/
+/-- Coherence: `Monoidal.Level.coherent`, from its readback. -/
 instance coherent : Doctrine.Coherent Signature Doctrine.Theory.monoidal :=
   Monoidal.Level.coherent
 

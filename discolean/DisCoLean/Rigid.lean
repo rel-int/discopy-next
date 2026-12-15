@@ -1,7 +1,8 @@
 import DisCoLean.Rigid.Signature
 import DisCoLean.Rigid.Free
-import DisCoLean.Rigid.Coherence
 import DisCoLean.Monoidal.Doctrine
+import DisCoLean.Monoidal.Formal
+import DisCoLean.Monoidal.Interchange
 
 /-!
 # `discopy.rigid`
@@ -27,7 +28,7 @@ instance doctrine : Doctrine Signature Doctrine.Theory.monoidal := Monoidal.Leve
 instance diagrams : Doctrine.Diagrams Signature Doctrine.Theory.monoidal :=
   Monoidal.Level.diagrams
 
-/-- Coherence: `Monoidal.coherence`. -/
+/-- Coherence: `Monoidal.Level.coherent`, from its readback. -/
 instance coherent : Doctrine.Coherent Signature Doctrine.Theory.monoidal :=
   Monoidal.Level.coherent
 

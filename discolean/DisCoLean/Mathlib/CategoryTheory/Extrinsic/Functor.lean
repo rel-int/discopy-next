@@ -44,6 +44,12 @@ namespace ExtrinsicFunctor
 
 variable [ExtrinsicCategory Ob Ar] [ExtrinsicCategory Ob' Ar'] (F : ExtrinsicFunctor Ar Ar')
 
+/-- A functor does not see how an arrow is typed. -/
+theorem map_cast_val {A B A' B' : Ob} (f : Hom Ar A B) (hA : A = A') (hB : B = B') :
+    (F.map (f.cast hA hB)).val = (F.map f).val := by
+  subst hA hB
+  rfl
+
 /-- The functor of Mathlib that `F` presents. -/
 def toFunctor : Cat Ar ⥤ Cat Ar' where
   obj A := ⟨F.obj A.as⟩
@@ -53,6 +59,24 @@ def toFunctor : Cat Ar ⥤ Cat Ar' where
 
 @[simp] theorem toFunctor_map_homMk {A B : Ob} (f : Hom Ar A B) :
     F.toFunctor.map (Cat.homMk f) = Cat.homMk (F.map f) := rfl
+
+/-- A functor that is the identity on objects sends a composite to the
+composite of arrows related to the images, on raw arrows. -/
+theorem map_comp_val {Ar₁ Ar₂ : Type v} [ExtrinsicCategory Ob Ar₁] [ExtrinsicCategory Ob Ar₂]
+    {F : ExtrinsicFunctor Ar₁ Ar₂} (hobj : ∀ A, F.obj A = A) {A B C : Ob}
+    {f : Hom Ar₁ A B} {g : Hom Ar₁ B C} {f' : Hom Ar₂ A B} {g' : Hom Ar₂ B C}
+    (hf : (F.map f).val ≈ f'.val) (hg : (F.map g).val ≈ g'.val) :
+    (F.map (ExtrinsicCategory.comp f g)).val ≈ (ExtrinsicCategory.comp f' g').val := by
+  refine Setoid.trans (F.map_comp f g) ?_
+  rw [← comp_cast_val (F.map f) (F.map g) (hobj A) (hobj B) (hobj C)]
+  exact ExtrinsicCategory.comp_congr hf hg
+
+/-- A functor that is the identity on objects keeps identities, on raw
+arrows. -/
+theorem map_id_val {Ar₁ Ar₂ : Type v} [ExtrinsicCategory Ob Ar₁] [ExtrinsicCategory Ob Ar₂]
+    {F : ExtrinsicFunctor Ar₁ Ar₂} (hobj : ∀ A, F.obj A = A) (A : Ob) :
+    (F.map (ExtrinsicCategory.id A)).val ≈ (ExtrinsicCategory.id A : Hom Ar₂ A A).val :=
+  Setoid.trans (F.map_id A) (equiv_of_eq (id_val_congr (hobj A)))
 
 /-- `F` reflects the relation: its functor is faithful. -/
 theorem faithful (h : ∀ {A B : Ob} {f g : Hom Ar A B}, F.map f ≈ F.map g → f ≈ g) :
