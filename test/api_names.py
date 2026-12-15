@@ -119,6 +119,10 @@ autodoc_inherit_docstrings = False
     discopy.monoidal.Diagram
     discopy.feedback.closed.monoidal.Diagram
     discopy.traced.closed.monoidal.Diagram
+    discopy.feedback.biproduct.Ty
+    discopy.traced.copydiscard.Ty
+    discopy.traced.comarkov.Ty
+    discopy.traced.biproduct.Ty
 
 .. autosummary::
     :template: trace_term.rst
@@ -140,3 +144,11 @@ autodoc_inherit_docstrings = False
     assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
     trace = (api / "discopy.traced.TraceTerm.html").read_text()
     assert trace.count('title="discopy.feedback.TraceTerm.binder"') == 1
+    index = (out / "index.html").read_text()
+    row = next(row for row in index.split("</tr>")
+               if "discopy.traced.biproduct.Ty.html" in row)
+    assert "sequence of composable wires" in row
+    bases = "feedback.biproduct", "traced.copydiscard", "traced.comarkov"
+    for base in bases:
+        assert f'href="api/discopy.{base}.Ty.html#discopy.{base}.Ty"' in row
+        assert f">{base}.Ty<" in row
