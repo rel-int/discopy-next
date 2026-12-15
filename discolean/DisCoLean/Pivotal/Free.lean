@@ -47,6 +47,6 @@ boxes, the cups and the caps, up to its axioms and those of
 `abc.PivotalCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := { Ax := Ax }
 
 end DisCoLean.Pivotal

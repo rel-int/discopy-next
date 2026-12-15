@@ -23,6 +23,6 @@ inductive Ax {S : Monoidal.Signature} : ∀ {A B : Ty S}, Free.Hom S A B → Fre
 axioms and `scalar_sliding`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := { Ax := Ax }
 
 end DisCoLean.Spacial

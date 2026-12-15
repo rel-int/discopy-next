@@ -3,11 +3,13 @@ import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Checker
 import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Monoidal
 
 /-!
-# The free monoidal category, as theory
+# The free premonoidal and monoidal categories, as theory
 
-The terms of the rules of `abc.MonoidalCategory` on the boxes of a signature,
-their typing judgement, and the relation its axioms generate, as `Cat.Free`
-for `abc.Category`. Terms satisfy the laws by construction. The data
+The terms of the rules of `abc.PremonoidalCategory` on the boxes of a
+signature, their typing judgement, and the relation its axioms generate, as
+`Cat.Free` for `abc.Category`, with the interchange law of
+`abc.MonoidalCategory` an axiom that a level has, every level from
+`monoidal` on, or not, `premonoidal`. Terms satisfy the laws by construction. The data
 structure of Python is `Monoidal.Diagram`, and `Monoidal.coherence` relates
 the two.
 
@@ -185,16 +187,30 @@ namespace Free
   monoidal category on its generators up to them. -/
   class Axioms (S : Signature) where
     Ax {A B : Ty S} : Hom S A B → Hom S A B → Type
+    /-- Whether the level has the interchange law,
+    `abc.MonoidalCategory.bifunctoriality`: every level from `monoidal` on,
+    not `premonoidal`. -/
+    Interchange : Prop := True
 
   /-- `monoidal` adds none. It is not a global instance, so that a level
   never falls back on it for want of an import: a file about `monoidal` alone
   opens it with `attribute [local instance]`. -/
-  @[reducible] def Axioms.none : Axioms S := ⟨fun _ _ => Empty⟩
+  @[reducible] def Axioms.none : Axioms S := { Ax := fun _ _ => Empty }
+
+  /-- `premonoidal` adds none, and has no interchange law. -/
+  @[reducible] def Axioms.premonoidal : Axioms S := { Ax := fun _ _ => Empty, Interchange := False }
+
+  /-- A level with the interchange law: a monoidal one. -/
+  abbrev Interchange (S : Signature) [Axioms S] : Prop := Fact (Axioms.Interchange S)
+
+  /-- `monoidal` has the interchange law. -/
+  instance interchange_none : @Interchange S Axioms.none := ⟨trivial⟩
 
   variable [Axioms S]
 
-  /-- A constructor for each axiom of `abc.MonoidalCategory`, one for those
-  of the level, one for the congruence of each rule, and an equivalence. -/
+  /-- A constructor for each axiom of `abc.PremonoidalCategory`, one for the
+  interchange law of a level that has it, one for those of the level, one
+  for the congruence of each rule, and an equivalence. -/
   inductive Rel : Free S → Free S → Prop
     | refl (f : Free S) : Rel f f
     | symm {f g : Free S} : Rel f g → Rel g f
@@ -210,9 +226,20 @@ namespace Free
     | assoc (f g h : Free S) : Rel (.comp (.comp f g) h) (.comp f (.comp g h))
     /-- The axiom `tensor_unitality`. -/
     | tensor_id (A B : Ty S) : Rel (.tensor (.id A) (.id B)) (.id (A * B))
-    /-- The axiom `bifunctoriality`, i.e. the interchange law. -/
-    | tensor_comp {f g h k : Free S} {A B C A' B' C' : Ty S} : Typing f A B → Typing g B C →
-        Typing h A' B' → Typing k B' C' →
+    /-- The axiom `left_whiskering`: whiskering on the left is a functor. -/
+    | left_whiskering (X : Ty S) {f g : Free S} {A B C : Ty S} : Typing f A B → Typing g B C →
+        Rel (.tensor (.id X) (.comp f g)) (.comp (.tensor (.id X) f) (.tensor (.id X) g))
+    /-- The axiom `right_whiskering`. -/
+    | right_whiskering {f g : Free S} {A B C : Ty S} : Typing f A B → Typing g B C → (X : Ty S) →
+        Rel (.tensor (.comp f g) (.id X)) (.comp (.tensor f (.id X)) (.tensor g (.id X)))
+    /-- The axiom `tensor_whiskering`: the tensor of two terms is the first
+    whiskered, then the second. -/
+    | tensor_whiskering {f g : Free S} {A B C D : Ty S} : Typing f A B → Typing g C D →
+        Rel (.tensor f g) (.comp (.tensor f (.id C)) (.tensor (.id B) g))
+    /-- The axiom `bifunctoriality` of `abc.MonoidalCategory`, i.e. the
+    interchange law, of a level that has it. -/
+    | bifunctoriality {f g h k : Free S} {A B C A' B' C' : Ty S} : Axioms.Interchange S →
+        Typing f A B → Typing g B C → Typing h A' B' → Typing k B' C' →
         Rel (.tensor (.comp f g) (.comp h k)) (.comp (.tensor f h) (.tensor g k))
     /-- The axiom `tensor_associativity`. -/
     | tensor_assoc (f g h : Free S) : Rel (.tensor (.tensor f g) h) (.tensor f (.tensor g h))
@@ -224,6 +251,12 @@ namespace Free
     | ax {A B : Ty S} {t u : Hom S A B} : Axioms.Ax t u → Rel t.val u.val
 
   theorem Rel.of_eq {t u : Free S} (h : t = u) : Rel t u := h ▸ .refl t
+
+  /-- The interchange law of a monoidal level. -/
+  theorem Rel.tensor_comp [Interchange S] {f g h k : Free S} {A B C A' B' C' : Ty S}
+      (hf : Typing f A B) (hg : Typing g B C) (hh : Typing h A' B') (hk : Typing k B' C') :
+      Rel (.tensor (.comp f g) (.comp h k)) (.comp (.tensor f h) (.tensor g k)) :=
+    .bifunctoriality Fact.out hf hg hh hk
 
   instance : Trans (Rel (S := S)) (Rel (S := S)) (Rel (S := S)) := ⟨Rel.trans⟩
 
@@ -245,7 +278,14 @@ namespace Free
       simp only [check]
       ac_rfl
     | tensor_id => simp [check, dom, cod]
-    | tensor_comp hf hg hh hk =>
+    | left_whiskering X hf hg =>
+      simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, hf.cod_eq, hg.dom_eq]
+    | right_whiskering hf hg X =>
+      simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, hf.cod_eq, hg.dom_eq]
+    | tensor_whiskering hf hg =>
+      simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, hf.cod_eq, hg.dom_eq,
+        hf.dom_eq, hg.cod_eq]
+    | bifunctoriality _ hf hg hh hk =>
       simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, (typing_iff.1 hh).1,
         (typing_iff.1 hk).1, hf.cod_eq, hg.dom_eq, hh.cod_eq, hk.dom_eq]
     | tensor_assoc => simp [check, dom, cod, mul_assoc, Bool.and_assoc]
@@ -290,10 +330,19 @@ namespace Free
         motive ((f.comp g).comp h) (f.comp (g.comp h)) (.assoc f.val g.val h.val))
       (tensor_id : ∀ A B : Ty S,
         motive ((Hom.id A).tensor (Hom.id B)) (Hom.id (A * B)) (.tensor_id A B))
-      (tensor_comp : ∀ {A B C A' B' C' : Ty S} (f : Hom S A B) (g : Hom S B C)
-        (h : Hom S A' B') (k : Hom S B' C'),
+      (left_whiskering : ∀ (X : Ty S) {A B C : Ty S} (f : Hom S A B) (g : Hom S B C),
+        motive ((Hom.id X).tensor (f.comp g)) (((Hom.id X).tensor f).comp ((Hom.id X).tensor g))
+          (.left_whiskering X f.property g.property))
+      (right_whiskering : ∀ {A B C : Ty S} (f : Hom S A B) (g : Hom S B C) (X : Ty S),
+        motive ((f.comp g).tensor (Hom.id X)) ((f.tensor (Hom.id X)).comp (g.tensor (Hom.id X)))
+          (.right_whiskering f.property g.property X))
+      (tensor_whiskering : ∀ {A B C D : Ty S} (f : Hom S A B) (g : Hom S C D),
+        motive (f.tensor g) ((f.tensor (Hom.id C)).comp ((Hom.id B).tensor g))
+          (.tensor_whiskering f.property g.property))
+      (bifunctoriality : ∀ (hi : Axioms.Interchange S) {A B C A' B' C' : Ty S} (f : Hom S A B)
+        (g : Hom S B C) (h : Hom S A' B') (k : Hom S B' C'),
         motive ((f.comp g).tensor (h.comp k)) ((f.tensor h).comp (g.tensor k))
-          (.tensor_comp f.property g.property h.property k.property))
+          (.bifunctoriality hi f.property g.property h.property k.property))
       (tensor_assoc : ∀ {A B C D E F : Ty S} (f : Hom S A B) (g : Hom S C D) (h : Hom S E F),
         motive ((f.tensor g).tensor h)
           ((f.tensor (g.tensor h)).cast (mul_assoc A C E).symm (mul_assoc B D F).symm)
@@ -340,10 +389,22 @@ namespace Free
       intro X Y ht hu
       cases hu
       exact tensor_id A B
-    | tensor_comp hf hg hh hk =>
+    | left_whiskering X hf hg =>
+      intro Y Z ht hu
+      obtain ⟨rfl, rfl⟩ := (Typing.tensor (.id X) (.comp hf hg)).unique ht
+      exact left_whiskering X ⟨_, hf⟩ ⟨_, hg⟩
+    | right_whiskering hf hg X =>
+      intro Y Z ht hu
+      obtain ⟨rfl, rfl⟩ := (Typing.tensor (.comp hf hg) (.id X)).unique ht
+      exact right_whiskering ⟨_, hf⟩ ⟨_, hg⟩ X
+    | tensor_whiskering hf hg =>
+      intro Y Z ht hu
+      obtain ⟨rfl, rfl⟩ := (Typing.tensor hf hg).unique ht
+      exact tensor_whiskering ⟨_, hf⟩ ⟨_, hg⟩
+    | bifunctoriality hi hf hg hh hk =>
       intro X Y ht hu
       obtain ⟨rfl, rfl⟩ := (Typing.comp (.tensor hf hh) (.tensor hg hk)).unique hu
-      exact tensor_comp ⟨_, hf⟩ ⟨_, hg⟩ ⟨_, hh⟩ ⟨_, hk⟩
+      exact bifunctoriality hi ⟨_, hf⟩ ⟨_, hg⟩ ⟨_, hh⟩ ⟨_, hk⟩
     | tensor_assoc f g h =>
       intro X Y ht hu
       obtain ⟨hfg, hh, rfl, rfl⟩ := ht.tensor_inv
@@ -357,7 +418,7 @@ namespace Free
       exact ax h
 
   /-- The laws hold by construction: each is a constructor of `Rel`. -/
-  instance category : ExtrinsicMonoidalCategory (Ty S) (Free S) where
+  instance premonoidal : ExtrinsicPremonoidalCategory (Ty S) (Free S) where
     toExtrinsicQuiver := quiver
     r := Rel
     iseqv := ⟨Rel.refl, Rel.symm, Rel.trans⟩
@@ -370,10 +431,17 @@ namespace Free
     tensor := Hom.tensor
     tensor_congr := Rel.tensor_congr
     tensor_id := Rel.tensor_id
-    tensor_comp f g h k := Rel.tensor_comp f.property g.property h.property k.property
+    left_whiskering X _ _ _ f g := Rel.left_whiskering X f.property g.property
+    right_whiskering f g X := Rel.right_whiskering f.property g.property X
+    tensor_whiskering f g := Rel.tensor_whiskering f.property g.property
     tensor_assoc f g h := Rel.tensor_assoc f.val g.val h.val
     one_tensor f := Rel.one_tensor f.val
     tensor_one f := Rel.tensor_one f.val
+
+  /-- A level with the interchange law: its terms are a monoidal category. -/
+  instance category [Interchange S] : ExtrinsicMonoidalCategory (Ty S) (Free S) where
+    toExtrinsicPremonoidalCategory := premonoidal
+    tensor_comp f g h k := Rel.tensor_comp f.property g.property h.property k.property
 
 end Free
 

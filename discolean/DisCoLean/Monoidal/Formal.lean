@@ -48,7 +48,7 @@ The composite is `Monoidal.eval`, an equivalence by `Monoidal.free`, and
 
 namespace DisCoLean.Monoidal
 
-open CategoryTheory (ExtrinsicCategory ExtrinsicMonoidalCategory FreeMonoidalCategory eqToHom
+open CategoryTheory (ExtrinsicCategory ExtrinsicPremonoidalCategory ExtrinsicMonoidalCategory FreeMonoidalCategory eqToHom
   eqToIso eqToHom_trans eqToHom_trans_assoc eqToHom_refl Category.assoc Category.id_comp
   Category.comp_id)
 open CategoryTheory.Extrinsic (Hom Cat)
@@ -66,67 +66,10 @@ namespace Diagram
   variable {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P] [Congruence S P]
 
   /-- `monoidal.Diagram` is a `MonoidalCategory` of `discopy.abc` up to the
-  steps of its level: the laws of a premonoidal category hold on the nose and
-  `bifunctoriality` is the interchange law. Its whiskering, that of the
-  `Precategory` on its types, is `MonoidalCategory.whisker`: the tensor with
-  an identity on either side. -/
-  instance monoidalCategory : ABC.MonoidalCategory Unit (Ty S) (Diagram S P) where
-    Typing := CategoryTheory.ExtrinsicQuiver.Typing
-    r := Setoid.r
-    iseqv := Setoid.iseqv
-    id := ExtrinsicCategory.id
-    comp := ExtrinsicCategory.comp
-    unitality f := ⟨ExtrinsicCategory.id_comp f, Setoid.symm (ExtrinsicCategory.comp_id f)⟩
-    associativity := ExtrinsicCategory.assoc
-    comp_congruence := ExtrinsicCategory.comp_congr
-    tensor f g := ExtrinsicMonoidalCategory.tensor f g
-    tensor_unitality X Y := ExtrinsicMonoidalCategory.tensor_id X.val Y.val
-    tensor_associativity := ExtrinsicMonoidalCategory.tensor_assoc
-    tensor_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
-      Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-    whiskerLeft f X := ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.id X.val) f
-    whiskerRight f X := ExtrinsicMonoidalCategory.tensor f (ExtrinsicCategory.id X.val)
-    left_whiskering X _ _ _ f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-          (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))) (Setoid.refl _))
-        (ExtrinsicMonoidalCategory.tensor_comp _ _ f g)
-    right_whiskering X f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _)
-          (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))))
-        (ExtrinsicMonoidalCategory.tensor_comp f g _ _)
-    whisker_associativity X _ _ Y f :=
-      ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val) f
-        (ExtrinsicCategory.id Y.val)
-    whisker_composition X Y _ _ f :=
-      Setoid.trans
-        (Setoid.symm (ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val)
-          (ExtrinsicCategory.id Y.val) f))
-        (ExtrinsicMonoidalCategory.tensor_congr
-          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val) (Setoid.refl f))
-    right_whisker_composition X Y f :=
-      Setoid.trans
-        (ExtrinsicMonoidalCategory.tensor_assoc f (ExtrinsicCategory.id X.val)
-          (ExtrinsicCategory.id Y.val))
-        (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl f)
-          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val))
-    whisker_unitality X A Y :=
-      Setoid.trans
-        (ExtrinsicMonoidalCategory.tensor_congr
-          (ExtrinsicMonoidalCategory.tensor_id X.val A.val) (Setoid.refl _))
-        (ExtrinsicMonoidalCategory.tensor_id (X.val * A.val) Y.val)
-    whisker_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
-      Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-    whiskerLeft_congruence hf := ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _) hf
-    whiskerRight_congruence hf := ExtrinsicMonoidalCategory.tensor_congr hf (Setoid.refl _)
-    object_composition _ _ := Setoid.refl _
-    left_whisker_is_tensor _ _ _ _ := Setoid.refl _
-    right_whisker_is_tensor _ _ := Setoid.refl _
-    tensor_whiskering f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-          (Setoid.symm (ExtrinsicCategory.comp_id f)) (Setoid.symm (ExtrinsicCategory.id_comp g)))
-        (ExtrinsicMonoidalCategory.tensor_comp f _ _ g)
-    tensor_congruence := ExtrinsicMonoidalCategory.tensor_congr
-    bifunctoriality f g h k := Setoid.symm (ExtrinsicMonoidalCategory.tensor_comp f h g k)
+  steps of a level with the interchange law: `Theory.monoidalABC`. -/
+  instance monoidalCategory [Fact (Congruence.Interchange S P)] :
+      ABC.MonoidalCategory Unit (Ty S) (Diagram S P) :=
+    Doctrine.Theory.monoidalABC (M := Doctrine.MonoidalStructure.of)
 
 end Diagram
 
@@ -199,39 +142,41 @@ namespace Formal
   /-- `liftFunctor`, into the strictification up to the axioms of the level:
   the same raw arrows and operations, with a coarser relation. -/
   def liftFunctorQuotient (S : Signature) [Free.Axioms S] :
-      @Functor S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)) :=
-    @Functor.mk S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)) (MonoidHom.id _)
+      @Functor S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory :=
+    @Functor.mk S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (MonoidHom.id _)
       fun b => On.Strict.homMk (On.of (.box b))
 
   /-- The image of a term does not depend on the relation, by induction on
   the typed term. -/
   theorem liftFunctorQuotient_map {A B : Ty S} (t : Free.Hom S A B) :
-      @Functor.map S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) A B t =
+      @Functor.map S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (liftFunctorQuotient S) A B t =
         (liftFunctor S).map t := by
     induction t using Free.Hom.induction with
     | id A => rfl
     | box b => rfl
     | comp f g ihf ihg =>
-      rw [@Functor.map_comp S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_comp]
+      rw [@Functor.map_comp S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory, ihf, ihg, Functor.map_comp]
       rfl
     | tensor f g ihf ihg =>
-      rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_tensor]
+      rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory, ihf, ihg, Functor.map_tensor]
       rfl
 
   /-- The functor respects the axioms of the level, which are relations of
   its free category by definition. -/
   theorem liftFunctorQuotient_sound :
-      @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) _ :=
-    fun {A B t u} h => by
-      rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
-      exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
+      @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory
+        (liftFunctorQuotient S) _ :=
+    @Functor.Sound.of_ax _ _ _ _ (On.Strict.quotient (rel S)) _ (liftFunctorQuotient S)
+      fun {A B t u} h => by
+        rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
+        exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
   /-- Related terms have the same lift in the free category of the level:
   `Functor.map_congr`, into the strictification up to the axioms. -/
   theorem lift_congr {A B : Ty S} {t u : Free.Hom S A B} (h : t ≈ u) :
       (CategoryTheory.Quotient.functor (rel S)).map (lift t) =
         (CategoryTheory.Quotient.functor (rel S)).map (lift u) := by
-    have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S)
+    have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (liftFunctorQuotient S)
       A B _ liftFunctorQuotient_sound t u h
     rw [liftFunctorQuotient_map, liftFunctorQuotient_map] at e
     exact On.Strict.toQuotient_eq_iff.1 e
@@ -363,7 +308,7 @@ namespace Functor
     | of h =>
       obtain @⟨_, _, t, u, h⟩ := h
       refine eq_of_heq ((formal_map_lift t).trans (HEq.trans ?_ (formal_map_lift u).symm))
-      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF h))
+      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF.ax h))
     | whiskerLeft X _ ih =>
       exact (On.project_map_whiskerLeft _ _ X _).trans
         ((congrArg _ ih).trans (On.project_map_whiskerLeft _ _ X _).symm)
@@ -468,30 +413,30 @@ namespace Formal
   /-- Evaluate a formal morphism as a diagram: the functor from the free
   category of the level that sends a box to itself, by its universal
   property. -/
-  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
       Formal S ⥤ Cat (Diagram S (Ty S)) :=
     (evalFunctor S).toFormal evalFunctor_sound
 
   /-- Evaluating the lift of a term is evaluating the term. -/
-  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
       ofFree S ⋙ eval S ≅ (Monoidal.eval S).toFunctor :=
     Functor.ofFreeCompToFormal evalFunctor_sound
 
   /-- Terms with the same lift are related: they evaluate to the same
   diagram, and `Monoidal.free` is faithful. -/
-  instance ofFree_faithful : (ofFree S).Faithful :=
+  instance ofFree_faithful [Free.Interchange S] : (ofFree S).Faithful :=
     haveI := (Monoidal.free S).faithful
     CategoryTheory.Functor.Faithful.of_comp_iso (ofFreeCompEval S)
 
   /-- **Strictification, for any level**: the terms of the level on types,
   where the tensor is strictly associative and unital, are equivalent to its
   free category on formal objects. -/
-  theorem strictification (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  theorem strictification (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
       (ofFree S).IsEquivalence where
 
   /-- **Coherence, for any level**: its free category in the style of Mathlib
   is equivalent to its diagrams up to interchange and its axioms. -/
-  theorem coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  theorem coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] [Free.Interchange S] :
       (eval S).IsEquivalence :=
     haveI := Monoidal.free S
     haveI := strictification S

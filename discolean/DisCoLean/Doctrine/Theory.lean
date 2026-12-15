@@ -2,6 +2,7 @@ import DisCoLean.Mathlib
 import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Functor
 import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Monoidal
 import DisCoLean.ABC.MonoidalCategory
+import DisCoLean.ABC.PremonoidalCategory
 
 /-!
 # The theory of a doctrine
@@ -24,8 +25,8 @@ generators and axioms.
 * `Theory`: a class of categories presented by raw arrows.
 * `Theory.Functor`: a functor of them, i.e. an `ExtrinsicFunctor` that
   preserves the structure.
-* `Theory.category`, `Theory.monoidal`: `abc.Category` and
-  `abc.MonoidalCategory`.
+* `Theory.category`, `Theory.premonoidal`, `Theory.monoidal`:
+  `abc.Category`, `abc.PremonoidalCategory` and `abc.MonoidalCategory`.
 -/
 
 namespace DisCoLean.Doctrine
@@ -69,23 +70,70 @@ structure Theory where
   `discopy.abc`. -/
   toABC {Ob : Type} {o : Obj Ob} {Ar : Type} [ExtrinsicCategory Ob Ar] (s : Struct o Ar) : ABC s
 
-/-- The tensor of a strict monoidal category, over a category presented by
-raw arrows: `ExtrinsicMonoidalCategory` as a mixin. -/
-class MonoidalStructure (Ob Ar : Type) [Monoid Ob] [ExtrinsicCategory Ob Ar] where
+/-- The tensor of a strict premonoidal category, over a category presented by
+raw arrows: `ExtrinsicPremonoidalCategory` as a mixin. -/
+class PremonoidalStructure (Ob Ar : Type) [Monoid Ob] [ExtrinsicCategory Ob Ar] where
   /-- The tensor of typed arrows. -/
   tensor {A B C D : Ob} : Hom Ar A B → Hom Ar C D → Hom Ar (A * C) (B * D)
   tensor_congr {A B C D : Ob} {f f' : Hom Ar A B} {g g' : Hom Ar C D} :
     f ≈ f' → g ≈ g' → tensor f g ≈ tensor f' g'
   tensor_id (A B : Ob) :
     tensor (ExtrinsicCategory.id A) (ExtrinsicCategory.id B) ≈ ExtrinsicCategory.id (A * B)
-  tensor_comp {A B C A' B' C' : Ob} (f : Hom Ar A B) (g : Hom Ar B C)
-      (h : Hom Ar A' B') (k : Hom Ar B' C') :
-    tensor (ExtrinsicCategory.comp f g) (ExtrinsicCategory.comp h k) ≈
-      ExtrinsicCategory.comp (tensor f h) (tensor g k)
+  left_whiskering (X : Ob) {A B C : Ob} (f : Hom Ar A B) (g : Hom Ar B C) :
+    tensor (ExtrinsicCategory.id X) (ExtrinsicCategory.comp f g) ≈
+      ExtrinsicCategory.comp (tensor (ExtrinsicCategory.id X) f) (tensor (ExtrinsicCategory.id X) g)
+  right_whiskering {A B C : Ob} (f : Hom Ar A B) (g : Hom Ar B C) (X : Ob) :
+    tensor (ExtrinsicCategory.comp f g) (ExtrinsicCategory.id X) ≈
+      ExtrinsicCategory.comp (tensor f (ExtrinsicCategory.id X)) (tensor g (ExtrinsicCategory.id X))
+  tensor_whiskering {A B C D : Ob} (f : Hom Ar A B) (g : Hom Ar C D) :
+    tensor f g ≈
+      ExtrinsicCategory.comp (tensor f (ExtrinsicCategory.id C)) (tensor (ExtrinsicCategory.id B) g)
   tensor_assoc {A B C D E F : Ob} (f : Hom Ar A B) (g : Hom Ar C D) (h : Hom Ar E F) :
     (tensor (tensor f g) h).val ≈ (tensor f (tensor g h)).val
   one_tensor {A B : Ob} (f : Hom Ar A B) : (tensor (ExtrinsicCategory.id 1) f).val ≈ f.val
   tensor_one {A B : Ob} (f : Hom Ar A B) : (tensor f (ExtrinsicCategory.id 1)).val ≈ f.val
+
+/-- The tensor of a strict monoidal category: a premonoidal one with the
+interchange law, `ExtrinsicMonoidalCategory` as a mixin. -/
+class MonoidalStructure (Ob Ar : Type) [Monoid Ob] [ExtrinsicCategory Ob Ar] extends
+    PremonoidalStructure Ob Ar where
+  tensor_comp {A B C A' B' C' : Ob} (f : Hom Ar A B) (g : Hom Ar B C)
+      (h : Hom Ar A' B') (k : Hom Ar B' C') :
+    tensor (ExtrinsicCategory.comp f g) (ExtrinsicCategory.comp h k) ≈
+      ExtrinsicCategory.comp (tensor f h) (tensor g k)
+
+namespace PremonoidalStructure
+
+  variable {Ob Ar : Type} [Monoid Ob]
+
+  /-- The tensor of an extrinsic premonoidal category, over its category. -/
+  @[reducible] def of [C : ExtrinsicPremonoidalCategory Ob Ar] :
+      @PremonoidalStructure Ob Ar _ C.toExtrinsicCategory where
+    tensor := ExtrinsicPremonoidalCategory.tensor
+    tensor_congr := ExtrinsicPremonoidalCategory.tensor_congr
+    tensor_id := ExtrinsicPremonoidalCategory.tensor_id
+    left_whiskering := ExtrinsicPremonoidalCategory.left_whiskering
+    right_whiskering := ExtrinsicPremonoidalCategory.right_whiskering
+    tensor_whiskering := ExtrinsicPremonoidalCategory.tensor_whiskering
+    tensor_assoc := ExtrinsicPremonoidalCategory.tensor_assoc
+    one_tensor := ExtrinsicPremonoidalCategory.one_tensor
+    tensor_one := ExtrinsicPremonoidalCategory.tensor_one
+
+  /-- A category with a tensor is an extrinsic premonoidal category. -/
+  @[reducible] def toPremonoidal [ExtrinsicCategory Ob Ar] [M : PremonoidalStructure Ob Ar] :
+      ExtrinsicPremonoidalCategory Ob Ar :=
+    { ‹ExtrinsicCategory Ob Ar› with
+      tensor := M.tensor
+      tensor_congr := M.tensor_congr
+      tensor_id := M.tensor_id
+      left_whiskering := M.left_whiskering
+      right_whiskering := M.right_whiskering
+      tensor_whiskering := M.tensor_whiskering
+      tensor_assoc := M.tensor_assoc
+      one_tensor := M.one_tensor
+      tensor_one := M.tensor_one }
+
+end PremonoidalStructure
 
 namespace MonoidalStructure
 
@@ -94,25 +142,14 @@ namespace MonoidalStructure
   /-- The tensor of an extrinsic monoidal category, over its category. -/
   @[reducible] def of [C : ExtrinsicMonoidalCategory Ob Ar] :
       @MonoidalStructure Ob Ar _ C.toExtrinsicCategory where
-    tensor := ExtrinsicMonoidalCategory.tensor
-    tensor_congr := ExtrinsicMonoidalCategory.tensor_congr
-    tensor_id := ExtrinsicMonoidalCategory.tensor_id
+    toPremonoidalStructure := PremonoidalStructure.of
     tensor_comp := ExtrinsicMonoidalCategory.tensor_comp
-    tensor_assoc := ExtrinsicMonoidalCategory.tensor_assoc
-    one_tensor := ExtrinsicMonoidalCategory.one_tensor
-    tensor_one := ExtrinsicMonoidalCategory.tensor_one
 
   /-- A category with a tensor is an extrinsic monoidal category. -/
   @[reducible] def toMonoidal [ExtrinsicCategory Ob Ar] [M : MonoidalStructure Ob Ar] :
       ExtrinsicMonoidalCategory Ob Ar :=
-    { ‹ExtrinsicCategory Ob Ar› with
-      tensor := M.tensor
-      tensor_congr := M.tensor_congr
-      tensor_id := M.tensor_id
-      tensor_comp := M.tensor_comp
-      tensor_assoc := M.tensor_assoc
-      one_tensor := M.one_tensor
-      tensor_one := M.tensor_one }
+    { PremonoidalStructure.toPremonoidal (M := M.toPremonoidalStructure) with
+      tensor_comp := M.tensor_comp }
 
 end MonoidalStructure
 
@@ -167,13 +204,13 @@ namespace Theory
       @ABC.OnTheNose Ob (ABC.ColouredMonoid.ofMonoid Ob).toSetoid :=
     @ABC.OnTheNose.mk Ob (ABC.ColouredMonoid.ofMonoid Ob).toSetoid id
 
-  /-- `abc.MonoidalCategory` from an extrinsic strict monoidal category, with
-  one colour: the same operations, whiskering the tensor with an identity on
-  either side, and its laws those of the extrinsic category. -/
-  @[reducible] def monoidalABC {Ob Ar : Type} [Monoid Ob] [ExtrinsicCategory Ob Ar]
-      [MonoidalStructure Ob Ar] :
-      @ABC.MonoidalCategory Unit Ob Ar (ABC.ColouredMonoid.ofMonoid Ob) (onTheNose Ob) :=
-    letI := MonoidalStructure.toMonoidal (Ob := Ob) (Ar := Ar)
+  /-- `abc.PremonoidalCategory` from an extrinsic strict premonoidal
+  category, with one colour: the same operations, whiskering the tensor with
+  an identity on either side, and its laws those of the extrinsic category. -/
+  @[reducible] def premonoidalABC {Ob Ar : Type} [Monoid Ob] [ExtrinsicCategory Ob Ar]
+      [PremonoidalStructure Ob Ar] :
+      @ABC.PremonoidalCategory Unit Ob Ar (ABC.ColouredMonoid.ofMonoid Ob) (onTheNose Ob) :=
+    letI := PremonoidalStructure.toPremonoidal (Ob := Ob) (Ar := Ar)
     letI := ABC.ColouredMonoid.ofMonoid Ob
     letI := onTheNose Ob
     { Typing := ExtrinsicQuiver.Typing
@@ -184,72 +221,87 @@ namespace Theory
       unitality := fun f => ⟨ExtrinsicCategory.id_comp f, Setoid.symm (ExtrinsicCategory.comp_id f)⟩
       associativity := ExtrinsicCategory.assoc
       comp_congruence := ExtrinsicCategory.comp_congr
-      tensor := fun f g => ExtrinsicMonoidalCategory.tensor f g
-      tensor_unitality := fun X Y => ExtrinsicMonoidalCategory.tensor_id X.val Y.val
-      tensor_associativity := ExtrinsicMonoidalCategory.tensor_assoc
-      tensor_unit := fun f => ⟨ExtrinsicMonoidalCategory.one_tensor f,
-        Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-      whiskerLeft := fun f X => ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.id X.val) f
-      whiskerRight := fun f X => ExtrinsicMonoidalCategory.tensor f (ExtrinsicCategory.id X.val)
-      left_whiskering := fun X _ _ _ f g =>
-        Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-            (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))) (Setoid.refl _))
-          (ExtrinsicMonoidalCategory.tensor_comp _ _ f g)
-      right_whiskering := fun X f g =>
-        Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _)
-            (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))))
-          (ExtrinsicMonoidalCategory.tensor_comp f g _ _)
+      tensor := fun f g => ExtrinsicPremonoidalCategory.tensor f g
+      tensor_unitality := fun X Y => ExtrinsicPremonoidalCategory.tensor_id X.val Y.val
+      tensor_associativity := ExtrinsicPremonoidalCategory.tensor_assoc
+      tensor_unit := fun f => ⟨ExtrinsicPremonoidalCategory.one_tensor f,
+        Setoid.symm (ExtrinsicPremonoidalCategory.tensor_one f)⟩
+      whiskerLeft := fun f X => ExtrinsicPremonoidalCategory.tensor (ExtrinsicCategory.id X.val) f
+      whiskerRight := fun f X => ExtrinsicPremonoidalCategory.tensor f (ExtrinsicCategory.id X.val)
+      left_whiskering := fun X _ _ _ f g => ExtrinsicPremonoidalCategory.left_whiskering X.val f g
+      right_whiskering := fun X f g => ExtrinsicPremonoidalCategory.right_whiskering f g X.val
       whisker_associativity := fun X _ _ Y f =>
-        ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val) f
+        ExtrinsicPremonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val) f
           (ExtrinsicCategory.id Y.val)
       whisker_composition := fun X Y _ _ f =>
         Setoid.trans
-          (Setoid.symm (ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val)
+          (Setoid.symm (ExtrinsicPremonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val)
             (ExtrinsicCategory.id Y.val) f))
-          (ExtrinsicMonoidalCategory.tensor_congr
-            (ExtrinsicMonoidalCategory.tensor_id X.val Y.val) (Setoid.refl f))
+          (ExtrinsicPremonoidalCategory.tensor_congr
+            (ExtrinsicPremonoidalCategory.tensor_id X.val Y.val) (Setoid.refl f))
       right_whisker_composition := fun X Y f =>
         Setoid.trans
-          (ExtrinsicMonoidalCategory.tensor_assoc f (ExtrinsicCategory.id X.val)
+          (ExtrinsicPremonoidalCategory.tensor_assoc f (ExtrinsicCategory.id X.val)
             (ExtrinsicCategory.id Y.val))
-          (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl f)
-            (ExtrinsicMonoidalCategory.tensor_id X.val Y.val))
+          (ExtrinsicPremonoidalCategory.tensor_congr (Setoid.refl f)
+            (ExtrinsicPremonoidalCategory.tensor_id X.val Y.val))
       whisker_unitality := fun X A Y =>
         Setoid.trans
-          (ExtrinsicMonoidalCategory.tensor_congr
-            (ExtrinsicMonoidalCategory.tensor_id X.val A.val) (Setoid.refl _))
-          (ExtrinsicMonoidalCategory.tensor_id (X.val * A.val) Y.val)
-      whisker_unit := fun f => ⟨ExtrinsicMonoidalCategory.one_tensor f,
-        Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-      whiskerLeft_congruence := fun hf => ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _) hf
-      whiskerRight_congruence := fun hf => ExtrinsicMonoidalCategory.tensor_congr hf (Setoid.refl _)
+          (ExtrinsicPremonoidalCategory.tensor_congr
+            (ExtrinsicPremonoidalCategory.tensor_id X.val A.val) (Setoid.refl _))
+          (ExtrinsicPremonoidalCategory.tensor_id (X.val * A.val) Y.val)
+      whisker_unit := fun f => ⟨ExtrinsicPremonoidalCategory.one_tensor f,
+        Setoid.symm (ExtrinsicPremonoidalCategory.tensor_one f)⟩
+      whiskerLeft_congruence := fun hf =>
+        ExtrinsicPremonoidalCategory.tensor_congr (Setoid.refl _) hf
+      whiskerRight_congruence := fun hf =>
+        ExtrinsicPremonoidalCategory.tensor_congr hf (Setoid.refl _)
       object_composition := fun _ _ => Setoid.refl _
       left_whisker_is_tensor := fun _ _ _ _ => Setoid.refl _
       right_whisker_is_tensor := fun _ _ => Setoid.refl _
-      tensor_whiskering := fun f g =>
-        Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-            (Setoid.symm (ExtrinsicCategory.comp_id f)) (Setoid.symm (ExtrinsicCategory.id_comp g)))
-          (ExtrinsicMonoidalCategory.tensor_comp f _ _ g)
-      tensor_congruence := ExtrinsicMonoidalCategory.tensor_congr
+      tensor_whiskering := ExtrinsicPremonoidalCategory.tensor_whiskering
+      tensor_congruence := ExtrinsicPremonoidalCategory.tensor_congr }
+
+  /-- `abc.MonoidalCategory` from an extrinsic strict monoidal category: the
+  premonoidal category, and the interchange law. -/
+  @[reducible] def monoidalABC {Ob Ar : Type} [Monoid Ob] [ExtrinsicCategory Ob Ar]
+      [M : MonoidalStructure Ob Ar] :
+      @ABC.MonoidalCategory Unit Ob Ar (ABC.ColouredMonoid.ofMonoid Ob) (onTheNose Ob) :=
+    letI := MonoidalStructure.toMonoidal (Ob := Ob) (Ar := Ar)
+    letI := ABC.ColouredMonoid.ofMonoid Ob
+    letI := onTheNose Ob
+    { premonoidalABC (Ob := Ob) (Ar := Ar) with
       bifunctoriality := fun f g h k =>
         Setoid.symm (ExtrinsicMonoidalCategory.tensor_comp f h g k) }
 
-  /-- A functor of monoidal categories preserves the tensor: of objects on
+  /-- A functor of premonoidal categories preserves the tensor: of objects on
   the nose and of arrows up to the relation. -/
-  def MonoidalPreserves {Ob Ar Ob' Ar' : Type} [Monoid Ob] [Monoid Ob']
-      [ExtrinsicCategory Ob Ar] [ExtrinsicCategory Ob' Ar'] [MonoidalStructure Ob Ar]
-      [MonoidalStructure Ob' Ar'] (F : ExtrinsicFunctor Ar Ar') : Prop :=
+  def PremonoidalPreserves {Ob Ar Ob' Ar' : Type} [Monoid Ob] [Monoid Ob']
+      [ExtrinsicCategory Ob Ar] [ExtrinsicCategory Ob' Ar'] [PremonoidalStructure Ob Ar]
+      [PremonoidalStructure Ob' Ar'] (F : ExtrinsicFunctor Ar Ar') : Prop :=
     F.obj 1 = 1 ∧ (∀ A B : Ob, F.obj (A * B) = F.obj A * F.obj B) ∧
       ∀ {A B C D : Ob} (f : Hom Ar A B) (g : Hom Ar C D),
-        (F.map (MonoidalStructure.tensor f g)).val ≈
-          (MonoidalStructure.tensor (F.map f) (F.map g)).val
+        (F.map (PremonoidalStructure.tensor f g)).val ≈
+          (PremonoidalStructure.tensor (F.map f) (F.map g)).val
 
-  /-- `abc.MonoidalCategory` with one colour: a monoid of types, and the
-  strict monoidal categories presented on it. -/
+  /-- `abc.PremonoidalCategory` with one colour: a monoid of types, and the
+  strict premonoidal categories presented on it. -/
+  def premonoidal : Theory where
+    Obj := Monoid
+    Struct := fun {Ob} o Ar [_] => @PremonoidalStructure Ob Ar o _
+    Preserves := fun {_ _ _ _ o o'} [_] [_] s s' F => @PremonoidalPreserves _ _ _ _ o o' _ _ s s' F
+    preserves_id := fun _ => ⟨rfl, fun _ _ => rfl, fun _ _ => Setoid.refl _⟩
+    ABC := fun {Ob o Ar} [_] _ =>
+      @ABC.PremonoidalCategory Unit Ob Ar (@ABC.ColouredMonoid.ofMonoid Ob o) (@onTheNose Ob o)
+    toABC := fun {_ o _} [_] s => @premonoidalABC _ _ o _ s
+
+  /-- `abc.MonoidalCategory` with one colour: the premonoidal categories with
+  the interchange law, whose functors preserve the tensor alike. -/
   def monoidal : Theory where
     Obj := Monoid
     Struct := fun {Ob} o Ar [_] => @MonoidalStructure Ob Ar o _
-    Preserves := fun {_ _ _ _ o o'} [_] [_] s s' F => @MonoidalPreserves _ _ _ _ o o' _ _ s s' F
+    Preserves := fun {_ _ _ _ o o'} [_] [_] s s' F =>
+      @PremonoidalPreserves _ _ _ _ o o' _ _ s.toPremonoidalStructure s'.toPremonoidalStructure F
     preserves_id := fun _ => ⟨rfl, fun _ _ => rfl, fun _ _ => Setoid.refl _⟩
     ABC := fun {Ob o Ar} [_] _ =>
       @ABC.MonoidalCategory Unit Ob Ar (@ABC.ColouredMonoid.ofMonoid Ob o) (@onTheNose Ob o)

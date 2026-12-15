@@ -17,7 +17,9 @@ namespace DisCoLean.Ribbon
 open CategoryTheory Extrinsic
 
 /-- `ribbon` adds the braids, the twists, the cups, the caps and their axioms to `monoidal`. -/
-instance level : Monoidal.Level Signature := ⟨Signature.toMonoidal, fun _ => inferInstance⟩
+instance level : Monoidal.Level Signature where
+  toMonoidal := Signature.toMonoidal
+  axioms _ := inferInstance
 
 instance signature : Doctrine.Signature Signature := Monoidal.Level.signature
 

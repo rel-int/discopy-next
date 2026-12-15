@@ -4,9 +4,9 @@ import DisCoLean.Monoidal.Doctrine
 /-!
 # Python's steps: `monoidal.Interchange` and `Layer.merge`
 
-The steps Lean compares monoidal diagrams up to, `Layer.Interchange`, split a
-layer into its left part then its right part, or its right part then its
-left. Python's step class, `monoidal.Interchange(top, bottom, left)`, swaps
+The steps Lean compares diagrams up to, `Layer.Interchange`, split a layer
+into its left part then its right part, or, at a level with the interchange
+law, its right part then its left. Python's step class, `monoidal.Interchange(top, bottom, left)`, swaps
 two consecutive layers instead, and two layers become one by
 `Layer.merge`, as `Diagram.foliation` does. Both generate the same relation
 of diagrams, `Cat.Arrow.Rel`, with the axioms of the level: a swap is a merge
@@ -95,10 +95,12 @@ inductive Merge : List (Layer S P) → List (Layer S P) → Type
   | mk (l m : Layer S P) : l.boxes ≠ [] → m.boxes ≠ [] →
       Merge [l.whisker 1 m.dom, m.whisker l.cod 1] [l.tensor m]
 
-/-- The steps of Python on monoidal diagrams of a level: `Interchange`,
-`Layer.merge`, and each axiom of the level evaluated and whiskered. -/
+/-- The steps of Python on the diagrams of a level: `Layer.merge`,
+`Interchange` at a level with the interchange law, and each axiom of the
+level evaluated and whiskered. -/
 inductive Layer.PythonStep [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Type
-  | interchange {ls ls' : List (Layer S P)} : Monoidal.Interchange ls ls' → PythonStep ls ls'
+  | interchange {ls ls' : List (Layer S P)} : Free.Axioms.Interchange S →
+      Monoidal.Interchange ls ls' → PythonStep ls ls'
   | merge {ls ls' : List (Layer S P)} : Monoidal.Merge ls ls' → PythonStep ls ls'
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       PythonStep (t.val.toDiagram.inside.map (Layer.whisker X · Y))
@@ -154,12 +156,12 @@ namespace Interchange
       | left l m =>
         obtain ⟨hl', hm'⟩ := Layer.boxes_of_context hr
         exact .symm _ _ (.rel _ _ (.mk (.merge (.mk l m hl' hm')) hr hl))
-      | right l m =>
+      | right hi l m =>
         obtain ⟨hm', hl'⟩ := Layer.boxes_of_context hr
         have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves hl' hm').2
           (typing_halves hl' hm').1
         exact .trans _ _ _ (.symm _ _ (.rel _ _ (.mk (.merge (.mk l m hl' hm')) hmid hl)))
-          (.rel _ _ (.mk (.interchange (.left l m hl' hm')) hmid hr))
+          (.rel _ _ (.mk (.interchange hi (.left l m hl' hm')) hmid hr))
     | ax X' Y' h => exact .rel _ _ (.mk (.ax X' Y' h) hl hr)
 
   /-- A step of Python in context is steps of Lean: a merge is a split undone,
@@ -172,17 +174,17 @@ namespace Interchange
     | merge s =>
       cases s with
       | mk l m _ _ => exact (Rel.step (.forward (Layer.Step.interchange (.left l m))) hr hl).symm
-    | interchange s =>
+    | interchange hi s =>
       cases s with
       | left t b ht hb =>
         have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves ht hb).1
           (typing_halves ht hb).2
         exact (Rel.step (.forward (Layer.Step.interchange (.left t b))) hmid hl).symm.trans
-          (Rel.step (.forward (Layer.Step.interchange (.right t b))) hmid hr)
+          (Rel.step (.forward (Layer.Step.interchange (.right hi t b))) hmid hr)
       | right t b ht hb =>
         have hmid := replace (List.cons_ne_nil _ _) hl (typing_halves_right hb ht)
           (typing_halves hb ht).2
-        exact (Rel.step (.forward (Layer.Step.interchange (.right b t))) hmid hl).symm.trans
+        exact (Rel.step (.forward (Layer.Step.interchange (.right hi b t))) hmid hl).symm.trans
           (Rel.step (.forward (Layer.Step.interchange (.left b t))) hmid hr)
     | ax X' Y' h => exact Rel.step (.forward (Layer.Step.ax X' Y' h)) hl hr
 

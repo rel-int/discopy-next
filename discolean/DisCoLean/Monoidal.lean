@@ -28,7 +28,9 @@ namespace DisCoLean.Monoidal
 open CategoryTheory Extrinsic
 
 /-- `monoidal` is the level with no generator and no axiom of its own. -/
-instance level : Level Signature := ⟨id, fun _ => Free.Axioms.none⟩
+instance level : Level Signature where
+  toMonoidal := id
+  axioms _ := Free.Axioms.none
 
 instance signature : Doctrine.Signature Signature := Level.signature
 

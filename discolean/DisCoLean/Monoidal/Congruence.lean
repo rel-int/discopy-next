@@ -6,11 +6,13 @@ import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Monoidal
 # Diagrams up to interchange
 
 A level compares its diagrams up to local steps on consecutive layers, see
-`Cat.Congruence`. `monoidal` has one, the interchange law, as
-`monoidal.InterchangeEquation`: a layer `l ⊗ m` is `l` then `m`, and `m` then
-`l`. A level below adds its own steps and inherits the instance of this file:
-the laws of `abc.MonoidalCategory` are proved once, from the interchange step
-alone, for every level.
+`Cat.Congruence`. A layer `l ⊗ m` is `l` then `m`: the diagrams of every
+level are premonoidal by construction, the tensor of two diagrams being the
+first whiskered then the second. A monoidal level adds the interchange law,
+as `monoidal.InterchangeEquation`: `l ⊗ m` is also `m` then `l`. A level
+below adds its own steps and inherits the instances of this file: the laws
+of `abc.PremonoidalCategory` and `abc.MonoidalCategory` are proved once, from
+these two steps alone, for every level.
 -/
 
 namespace DisCoLean.Monoidal
@@ -19,40 +21,47 @@ open CategoryTheory Extrinsic
 
 variable {S : Signature} {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P]
 
-/-- The interchange law, as directed generators on layers. -/
-inductive Layer.Interchange : List (Layer S P) → List (Layer S P) → Type
-  | left (l m : Layer S P) : Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1]
-  | right (l m : Layer S P) : Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod]
+/-- A layer split into its two parts, as directed generators on layers: the
+left part first, and the right part first when the level has the interchange
+law `I`. -/
+inductive Layer.Interchange (I : Prop) : List (Layer S P) → List (Layer S P) → Type
+  | left (l m : Layer S P) : Interchange I [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1]
+  | right (_ : I) (l m : Layer S P) :
+      Interchange I [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod]
 
 /-- An interchange whiskered is an interchange, of the left layer whiskered
 on the left and the right one on the right. -/
-def Layer.Interchange.whisker {ls ls' : List (Layer S P)} (h : Interchange ls ls')
+def Layer.Interchange.whisker {I : Prop} {ls ls' : List (Layer S P)} (h : Interchange I ls ls')
     (X Y : Ty S) :
-    Interchange (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
+    Interchange I (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y)) := by
   cases h with
   | left l m =>
-    have e := Interchange.left (l.whisker X 1) (m.whisker 1 Y)
+    have e := Interchange.left (I := I) (l.whisker X 1) (m.whisker 1 Y)
     rw [← Layer.whisker_tensor] at e
     simpa [Layer.whisker_whisker, Layer.dom_whisker, Layer.cod_whisker, mul_assoc] using e
-  | right l m =>
-    have e := Interchange.right (l.whisker X 1) (m.whisker 1 Y)
+  | right hi l m =>
+    have e := Interchange.right hi (l.whisker X 1) (m.whisker 1 Y)
     rw [← Layer.whisker_tensor] at e
     simpa [Layer.whisker_whisker, Layer.dom_whisker, Layer.cod_whisker, mul_assoc] using e
 
-/-- The steps a level compares its diagrams up to, the interchange law among
-them: the axioms its plumbing does not absorb. A step holds in any context,
-below and above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
+/-- The steps a level compares its diagrams up to, the splits of a layer
+among them: the axioms its plumbing does not absorb. A step holds in any
+context, below and above by `Cat.Arrow.Rel` and on both sides by `whisker`. -/
 class Congruence (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq P] extends
     Cat.Congruence (Layer S P) where
-  interchange {ls ls' : List (Layer S P)} : Layer.Interchange ls ls' → Generator ls ls'
+  /-- Whether the level has the interchange law: every level from `monoidal`
+  on, not `premonoidal`. -/
+  Interchange : Prop
+  split {ls ls' : List (Layer S P)} : Layer.Interchange Interchange ls ls' → Generator ls ls'
   /-- A generator whiskered is a generator. -/
   whisker {ls ls' : List (Layer S P)} (X Y : Ty S) : Generator ls ls' →
     Generator (ls.map (Layer.whisker X · Y)) (ls'.map (Layer.whisker X · Y))
 
 /-- The steps of a level whose plumbing absorbs none of its axioms: the
-interchange law, and each axiom evaluated and whiskered. -/
+splits of a layer, and each axiom evaluated and whiskered. -/
 inductive Layer.Step [Free.Axioms S] : List (Layer S P) → List (Layer S P) → Type
-  | interchange {ls ls' : List (Layer S P)} : Interchange ls ls' → Step ls ls'
+  | interchange {ls ls' : List (Layer S P)} :
+      Interchange (Free.Axioms.Interchange S) ls ls' → Step ls ls'
   | ax {A B : Ty S} {t u : Free.Hom S A B} (X Y : Ty S) : Free.Axioms.Ax t u →
       Step (t.val.toDiagram.inside.map (Layer.whisker X · Y))
         (u.val.toDiagram.inside.map (Layer.whisker X · Y))
@@ -68,15 +77,20 @@ def Layer.Step.whisker [Free.Axioms S] {ls ls' : List (Layer S P)} (h : Step ls 
     rw [e, e]
     exact .ax _ _ h
 
-/-- A level compares its diagrams up to interchange and its axioms: up to
-interchange alone for `monoidal`, which has none. -/
+/-- A level compares its diagrams up to the splits of a layer and its
+axioms: up to the splits alone for `monoidal`, which has none. -/
 @[reducible] def Congruence.ofAxioms (S : Signature) (P : Type) [Monoid P] [Plumbing S P]
     [DecidableEq P] [Free.Axioms S] : Congruence S P where
   Generator := Layer.Step
-  interchange := .interchange
+  Interchange := Free.Axioms.Interchange S
+  split := .interchange
   whisker X Y h := h.whisker X Y
 
 instance [DecidableEq S.Ob] [Free.Axioms S] : Congruence S (Ty S) := .ofAxioms S (Ty S)
+
+/-- The diagrams of a level with the interchange law have it. -/
+instance [DecidableEq S.Ob] [Free.Axioms S] [h : Free.Interchange S] :
+    Fact (Congruence.Interchange S (Ty S)) := h
 
 /-- Whiskering preserves an oriented step and its direction. -/
 def Congruence.whiskerStep [Congruence S P] {ls ls' : List (Layer S P)}
@@ -106,9 +120,13 @@ namespace Diagram
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
     exact Cat.Arrow.Rel.step (pre := []) (post := [])
-      (.forward (Congruence.interchange (.left l m))) ht h
+      (.forward (Congruence.split (.left l m))) ht h
 
-  /-- The tensor of two layers is the right one then the left one. -/
+  variable (hi : Congruence.Interchange S P)
+  include hi
+
+  /-- The tensor of two layers is the right one then the left one, at a
+  level with the interchange law. -/
   theorem rel_tensor_right (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
       Cat.Arrow.Hom.box (l.tensor m) ≈
         (Cat.Arrow.Hom.box (m.whisker_left A)).comp (Cat.Arrow.Hom.box (l.whisker_right D)) := by
@@ -120,13 +138,13 @@ namespace Diagram
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hl.2
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 hm.2
     exact Cat.Arrow.Rel.step (pre := []) (post := [])
-      (.forward (Congruence.interchange (.right l m))) ht h
+      (.forward (Congruence.split (.right hi l m))) ht h
 
   /-- Two layers side by side go in either order: the interchange law, twice. -/
   theorem rel_interchange (l : Layer.Hom S P A B) (m : Layer.Hom S P C D) :
       (Cat.Arrow.Hom.box (l.whisker_right C)).comp (Cat.Arrow.Hom.box (m.whisker_left B)) ≈
         (Cat.Arrow.Hom.box (m.whisker_left A)).comp (Cat.Arrow.Hom.box (l.whisker_right D)) :=
-    Setoid.trans (Setoid.symm (rel_tensor_left l m)) (rel_tensor_right l m)
+    Setoid.trans (Setoid.symm (rel_tensor_left l m)) (rel_tensor_right hi l m)
 
   /-- A layer goes past a diagram beside it, by induction on the diagram. -/
   theorem rel_exchange_layer (l : Layer.Hom S P A B) (g : Hom S P C D) :
@@ -149,7 +167,7 @@ namespace Diagram
             ((Hom.whisker_left A g).comp (Cat.Arrow.Hom.box (l.whisker_right D))) :=
         Cat.Arrow.Hom.ext rfl
       rw [e, e']
-      refine Setoid.trans (Cat.Arrow.Hom.comp_congr_left (rel_interchange l m) _) ?_
+      refine Setoid.trans (Cat.Arrow.Hom.comp_congr_left (rel_interchange hi l m) _) ?_
       rw [Cat.Arrow.Hom.comp_assoc]
       exact Cat.Arrow.Hom.comp_congr_right _ ih
 
@@ -174,7 +192,9 @@ namespace Diagram
       rw [e, e']
       refine Setoid.trans (Cat.Arrow.Hom.comp_congr_right _ ih) ?_
       rw [← Cat.Arrow.Hom.comp_assoc]
-      exact Cat.Arrow.Hom.comp_congr_left (rel_exchange_layer l g) _
+      exact Cat.Arrow.Hom.comp_congr_left (rel_exchange_layer hi l g) _
+
+  omit hi
 
   namespace Hom
 
@@ -196,9 +216,9 @@ namespace Diagram
       Setoid.trans (Cat.Arrow.Hom.comp_congr_left (whisker_right_congr h C) _)
         (Cat.Arrow.Hom.comp_congr_right _ (whisker_left_congr B h'))
 
-    /-- The axiom `bifunctoriality`, i.e. the interchange law: the two
-    diagrams in the middle go past each other. -/
-    theorem tensor_comp (f : Hom S P A B) (g : Hom S P B C) (h : Hom S P A' B')
+    /-- The axiom `bifunctoriality`, i.e. the interchange law, at a level
+    that has it: the two diagrams in the middle go past each other. -/
+    theorem tensor_comp (hi : Congruence.Interchange S P) (f : Hom S P A B) (g : Hom S P B C) (h : Hom S P A' B')
         (k : Hom S P B' C') :
         Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) := by
       have e : Hom.tensor (f.comp g) (h.comp k) = (f.whisker_right A').comp
@@ -208,25 +228,34 @@ namespace Diagram
           (((h.whisker_left B).comp (g.whisker_right B')).comp (k.whisker_left C)) :=
         Cat.Arrow.Hom.ext (by simp)
       rw [e, e']
-      exact Cat.Arrow.Hom.comp_congr_right _ (Cat.Arrow.Hom.comp_congr_left (rel_exchange g h) _)
+      exact Cat.Arrow.Hom.comp_congr_right _
+        (Cat.Arrow.Hom.comp_congr_left (rel_exchange hi g h) _)
 
   end Hom
 
-  /-- The laws of `abc.MonoidalCategory` up to the steps of the level. Those of
-  `abc.Category` are `Cat.Arrow.category`; `tensor_comp` is the interchange
-  law, and the others hold on the nose. -/
-  instance category : ExtrinsicMonoidalCategory (Ty S) (Diagram S P) where
+  /-- The laws of `abc.PremonoidalCategory` up to the steps of the level.
+  Those of `abc.Category` are `Cat.Arrow.category`, and the others hold on the
+  nose. -/
+  instance premonoidal : ExtrinsicPremonoidalCategory (Ty S) (Diagram S P) where
     toExtrinsicCategory := Cat.Arrow.category
     tensor := Hom.tensor
     tensor_congr := Hom.tensor_congr
     tensor_id A B := equiv_of_eq (Hom.tensor_id A B)
-    tensor_comp := Hom.tensor_comp
+    left_whiskering X _ _ _ f g := equiv_of_eq (Hom.left_whiskering X f g)
+    right_whiskering f g X := equiv_of_eq (Hom.right_whiskering f g X)
+    tensor_whiskering f g := equiv_of_eq (Hom.tensor_whiskering f g)
     tensor_assoc f g h := Cat.Arrow.Rel.of_eq (Hom.tensor_assoc f g h)
     one_tensor f := Cat.Arrow.Rel.of_eq (Hom.one_tensor f)
     tensor_one f := Cat.Arrow.Rel.of_eq (Hom.tensor_one f)
 
+  /-- The laws of `abc.MonoidalCategory`, at a level with the interchange law. -/
+  instance category [Fact (Congruence.Interchange S P)] :
+      ExtrinsicMonoidalCategory (Ty S) (Diagram S P) where
+    toExtrinsicPremonoidalCategory := premonoidal
+    tensor_comp := Hom.tensor_comp Fact.out
+
   @[simp] theorem tensor_def (f : Hom S P A B) (g : Hom S P C D) :
-      ExtrinsicMonoidalCategory.tensor f g = f.tensor g := rfl
+      ExtrinsicPremonoidalCategory.tensor f g = f.tensor g := rfl
 
 end Diagram
 

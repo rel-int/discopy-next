@@ -30,6 +30,8 @@ class Level (σ : Type 1) where
   toMonoidal : σ → Signature
   /-- The axioms the level adds, e.g. `Symmetric.Ax`. -/
   axioms (S : σ) : Free.Axioms (toMonoidal S)
+  /-- A level from `monoidal` on has the interchange law. -/
+  interchange (S : σ) : (axioms S).Interchange := by intros; trivial
 
 namespace Level
 
@@ -38,6 +40,9 @@ namespace Level
   /-- The axioms of a level, as an instance in this file only: `monoidal`'s
 are `Free.Axioms.none`, which is never global. -/
   @[reducible] def instAxioms (S : σ) : Free.Axioms (toMonoidal S) := axioms S
+
+  /-- The interchange law of a level, as an instance in this file only. -/
+  instance instInterchange (S : σ) : @Free.Interchange (toMonoidal S) (axioms S) := ⟨interchange S⟩
 
   attribute [local instance] instAxioms
 
@@ -58,14 +63,19 @@ are `Free.Axioms.none`, which is never global. -/
 
   attribute [local instance] decEqOb decEqBox
 
+  /-- The premonoidal category of a monoidal structure. -/
+  @[reducible] def cat {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicCategory Ob' Ar']
+      (s : MonoidalStructure Ob' Ar') : ExtrinsicPremonoidalCategory Ob' Ar' :=
+    s.toMonoidal.toExtrinsicPremonoidalCategory
+
   /-- A monoidal functor that respects the axioms of the level preserves the
   tensor: it sends the tensor of terms to the tensor of their images. -/
   theorem preserves {S : σ} {Ob' Ar' : Type} [o : Monoid Ob'] [ExtrinsicCategory Ob' Ar']
-      [s : MonoidalStructure Ob' Ar'] (F : @Functor (toMonoidal S) Ar' Ob' o s.toMonoidal)
-      (hF : @Functor.Sound _ _ _ _ s.toMonoidal F _) :
-      @Theory.MonoidalPreserves _ _ _ _ _ o _ _ (MonoidalStructure.of) s
-        (@Functor.toExtrinsicFunctor _ _ _ _ s.toMonoidal F _ hF) := by
-    let _ := s.toMonoidal
+      [s : MonoidalStructure Ob' Ar'] (F : @Functor (toMonoidal S) Ar' Ob' o (cat s))
+      (hF : @Functor.Sound _ _ _ _ (cat s) F _) :
+      @Theory.PremonoidalPreserves _ _ _ _ _ o _ _ PremonoidalStructure.of
+        s.toPremonoidalStructure (@Functor.toExtrinsicFunctor _ _ _ _ (cat s) F _ hF) := by
+    let _ := cat s
     refine ⟨map_one F.ob, map_mul F.ob, fun f g => ?_⟩
     show (F.map (Free.Hom.tensor f g)).val ≈ _
     rw [Functor.map_tensor, Hom.cast_val]
@@ -83,18 +93,14 @@ are `Free.Axioms.none`, which is never global. -/
     free S := MonoidalStructure.of (C := Free.category (S := toMonoidal S))
     freeChecker S _ := Free.checker (S := toMonoidal S)
     box b := Free.Hom.box b
-    Model := fun S {_ Ar'} {o} [_] s =>
-      @Functor (toMonoidal S) Ar' _ o (@MonoidalStructure.toMonoidal _ _ o _ s)
-    Sound := fun {_ _ _ o} [_] {s} F =>
-      @Functor.Sound _ _ _ o (@MonoidalStructure.toMonoidal _ _ o _ s) F _
+    Model := fun S {_ Ar'} {o} [_] s => @Functor (toMonoidal S) Ar' _ o (@cat _ _ o _ s)
+    Sound := fun {_ _ _ o} [_] {s} F => @Functor.Sound _ _ _ o (@cat _ _ o _ s) F _
     interpret := fun {_ _ _ o} [_] {s} F hF =>
-      ⟨@Functor.toExtrinsicFunctor _ _ _ o (@MonoidalStructure.toMonoidal _ _ o _ s) F _ hF,
-        @preserves _ _ _ _ _ o _ s F hF⟩
-    boxes := fun {_ _} [_] s ar => @Functor.mk _ _ _ _ (@MonoidalStructure.toMonoidal _ _ _ _ s)
-      (MonoidHom.id _) ar
+      ⟨@Functor.toExtrinsicFunctor _ _ _ o (@cat _ _ o _ s) F _ hF, @preserves _ _ _ _ _ o _ s F hF⟩
+    boxes := fun {_ _} [_] s ar => @Functor.mk _ _ _ _ (@cat _ _ _ _ s) (MonoidHom.id _) ar
     interpret_obj _ _ := rfl
     interpret_box := fun {_ _} [_] {s} _ _ b =>
-      heq_of_eq (@Functor.map_box _ _ _ _ (@MonoidalStructure.toMonoidal _ _ _ _ s) _ b)
+      heq_of_eq (@Functor.map_box _ _ _ _ (@cat _ _ _ _ s) _ b)
 
   attribute [local instance] doctrine
 
@@ -135,8 +141,10 @@ own, for a statement about one signature. -/
 structure Presentation where
   toSignature : Signature
   axioms : Free.Axioms toSignature
+  interchange : axioms.Interchange
 
-instance : Level Presentation := ⟨Presentation.toSignature, Presentation.axioms⟩
+instance : Level Presentation :=
+  ⟨Presentation.toSignature, Presentation.axioms, Presentation.interchange⟩
 
 section coherence
 
@@ -146,15 +154,17 @@ section coherence
   def eval : ExtrinsicFunctor (Free S) (Diagram S (Ty S)) :=
     (evalFunctor S).toExtrinsicFunctor evalFunctor_sound
 
+  variable [Free.Interchange S]
+
   /-- **Coherence for a monoidal signature with axioms**: that of its level,
   `Level.coherent`. Its boxes need no equality to compare: any will do. -/
   noncomputable def coherence : (Monoidal.eval S).Inverse :=
     letI := Level.signature (σ := Presentation)
-    letI : Signature.Hashable (⟨S, inferInstance⟩ : Presentation) :=
+    letI : Signature.Hashable (⟨S, inferInstance, Fact.out⟩ : Presentation) :=
       ⟨‹DecidableEq S.Ob›, Classical.decEq _⟩
     letI := Level.doctrine (σ := Presentation)
     letI := Level.diagrams (σ := Presentation)
-    let I := @Coherent.inverse _ _ _ _ _ (Level.coherent (σ := Presentation)) ⟨S, inferInstance⟩ _
+    let I := @Coherent.inverse _ _ _ _ _ (Level.coherent (σ := Presentation)) ⟨S, inferInstance, Fact.out⟩ _
     { quote := fun g => I.quote g
       quote_congr := fun h => I.quote_congr h
       quote_map := fun f => I.quote_map f

@@ -311,21 +311,21 @@ theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
     ∃ G : ExtrinsicFunctor (Free S) Ar', (∀ X, G.obj X = F.ob X) ∧
       (∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val) ∧
       ∀ {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D),
-        (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
-          (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
+        (G.map (ExtrinsicPremonoidalCategory.tensor f g)).val =
+          (ExtrinsicPremonoidalCategory.tensor (G.map f) (G.map g)).val :=
   ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl,
     fun b => congrArg Subtype.val (Functor.map_box b),
     fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
-/-- The two directed interchangers, as `monoidal.Interchange` states them on
-layers: their tensor is the left one then the right one, and the right one
-then the left one.
+/-- The two splits of a layer, as `monoidal.Interchange` states them on
+layers: its tensor is the left one then the right one, and, with the
+interchange law, the right one then the left one.
 Rules out: an interchange that forgets to whisker a layer by the boundary of
 the other. -/
 def interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
-    Layer.Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ×
-      Layer.Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
-  ⟨.left l m, .right l m⟩
+    Layer.Interchange True [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ×
+      Layer.Interchange True [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
+  ⟨.left l m, .right trivial l m⟩
 
 /-- The tensor of typed diagrams is associative on the nose.
 Rules out: a whiskering that does not normalise its layers. -/
@@ -342,7 +342,7 @@ theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
     (f : Diagram.Hom S (Ty S) A B) (g : Diagram.Hom S (Ty S) B C)
     (h : Diagram.Hom S (Ty S) A' B') (k : Diagram.Hom S (Ty S) B' C') :
     Diagram.Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) :=
-  Diagram.Hom.tensor_comp f g h k
+  Diagram.Hom.tensor_comp trivial f g h k
 
 /-- **Strictification**: the terms of the free monoidal category on types,
 where the tensor is strictly associative and unital, are equivalent to the

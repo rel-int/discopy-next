@@ -48,6 +48,6 @@ boxes, the cups, the caps, the braids and the twists, up to its axioms and
 those of `abc.RibbonCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := { Ax := Ax }
 
 end DisCoLean.Ribbon

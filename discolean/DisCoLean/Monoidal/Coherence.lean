@@ -197,8 +197,10 @@ section coherence
         Free.Rel (l.tensor m).quote (.tensor l.quote m.quote) :=
       .trans (quote_normalise _) (quote_append _ _)
 
-    /-- An interchange read back is an instance of `bifunctoriality`. -/
-    theorem Interchange.quote {ls ls' : List (Layer S (Ty S))} (h : Interchange ls ls')
+    /-- A split read back is an instance of `tensor_whiskering`, or of
+    `bifunctoriality` with the right part first. -/
+    theorem Interchange.quote {ls ls' : List (Layer S (Ty S))}
+        (h : Interchange (Free.Axioms.Interchange S) ls ls')
         (t : Free S) :
         Free.Rel (ls.foldr (.comp ·.quote ·) t) (ls'.foldr (.comp ·.quote ·) t) := by
       cases h with
@@ -208,14 +210,12 @@ section coherence
         have e : Free.Rel (l.tensor m).quote
             (.comp (l.whisker 1 m.dom).quote (m.whisker l.cod 1).quote) :=
           calc Free.Rel (l.tensor m).quote (.tensor l.quote m.quote) := quote_tensor l m
-            Free.Rel _ (.tensor (.comp l.quote (.id l.cod)) (.comp (.id m.dom) m.quote)) :=
-              .tensor_congr (.symm (.comp_id hl)) (.symm (.id_comp hm))
             Free.Rel _ (.comp (.tensor l.quote (.id m.dom)) (.tensor (.id l.cod) m.quote)) :=
-              .tensor_comp hl (.id _) (.id _) hm
+              .tensor_whiskering hl hm
             Free.Rel _ (.comp (l.whisker 1 m.dom).quote (m.whisker l.cod 1).quote) :=
               .comp_congr (.symm (quote_whisker_right l _)) (.symm (quote_whisker_left _ m))
         exact .trans (.comp_congr e (.refl t)) (.assoc _ _ _)
-      | right l m =>
+      | right hi l m =>
         have hl := (typing_self l).quote
         have hm := (typing_self m).quote
         have e : Free.Rel (l.tensor m).quote
@@ -224,7 +224,7 @@ section coherence
             Free.Rel _ (.tensor (.comp (.id l.dom) l.quote) (.comp m.quote (.id m.cod))) :=
               .tensor_congr (.symm (.id_comp hl)) (.symm (.comp_id hm))
             Free.Rel _ (.comp (.tensor (.id l.dom) m.quote) (.tensor l.quote (.id m.cod))) :=
-              .tensor_comp (.id _) hl hm (.id _)
+              .bifunctoriality hi (.id _) hl hm (.id _)
             Free.Rel _ (.comp (m.whisker l.dom 1).quote (l.whisker 1 m.cod).quote) :=
               .comp_congr (.symm (quote_whisker_left _ m)) (.symm (quote_whisker_right l _))
         exact .trans (.comp_congr e (.refl t)) (.assoc _ _ _)
@@ -253,7 +253,7 @@ section coherence
             Cat.Arrow.Hom.cons (l.whisker X Y) (f.whisker X Y) := rfl
 
       /-- Reading a whiskered diagram back whiskers its term: by induction on
-      the diagram, a layer at a time by `bifunctoriality`. The two sides have
+      the diagram, a layer at a time as whiskering is a functor. The two sides have
       equal types, by associativity of the tensor of types. -/
       theorem quote_whisker (X : Ty S) (f : Hom S (Ty S) A B) (Y : Ty S) :
           (f.whisker X Y).quote ≈ ((Free.Hom.id X).tensor (f.quote.tensor (Free.Hom.id Y))).cast
@@ -271,15 +271,12 @@ section coherence
                 (.comp (.tensor (.id X) (.tensor l.val.quote (.id Y)))
                   (.tensor (.id X) (.tensor (Diagram.quote f.val) (.id Y)))) :=
               .comp_congr (Layer.quote_whisker X l.val Y) ih
-            Free.Rel _ (.tensor (.comp (.id X) (.id X))
-                (.comp (.tensor l.val.quote (.id Y)) (.tensor (Diagram.quote f.val) (.id Y)))) :=
-              .symm (.tensor_comp (.id X) (.id X) (.tensor hQl (.id Y)) (.tensor hQf (.id Y)))
             Free.Rel _ (.tensor (.id X)
-                (.tensor (.comp l.val.quote (Diagram.quote f.val)) (.comp (.id Y) (.id Y)))) :=
-              .tensor_congr (.id_comp (.id X)) (.symm (.tensor_comp hQl hQf (.id Y) (.id Y)))
+                (.comp (.tensor l.val.quote (.id Y)) (.tensor (Diagram.quote f.val) (.id Y)))) :=
+              .symm (.left_whiskering X (.tensor hQl (.id Y)) (.tensor hQf (.id Y)))
             Free.Rel _ (.tensor (.id X)
                 (.tensor (.comp l.val.quote (Diagram.quote f.val)) (.id Y))) :=
-              .tensor_congr (.refl _) (.tensor_congr (.refl _) (.id_comp (.id Y)))
+              .tensor_congr (.refl _) (.symm (.right_whiskering hQl hQf Y))
 
       theorem quote_whisker_right (f : Hom S (Ty S) A B) (Y : Ty S) :
           (f.whisker_right Y).quote ≈ f.quote.tensor (Free.Hom.id Y) := by
@@ -300,13 +297,12 @@ section coherence
         exact .trans e (.tensor_congr (.refl _) (.tensor_one _))
 
       /-- Reading a tensor back gives the tensor: `f ⊗ g` is `f ⊗ C` then
-      `B ⊗ g`, by `bifunctoriality`. -/
+      `B ⊗ g`, by `tensor_whiskering`. -/
       theorem quote_tensor (f : Hom S (Ty S) A B) (g : Hom S (Ty S) C D) :
           (f.tensor g).quote ≈ f.quote.tensor g.quote :=
         Free.Rel.trans (quote_comp (f.whisker_right C) (g.whisker_left B)) <|
           .trans (.comp_congr (quote_whisker_right f C) (quote_whisker_left B g)) <|
-          .trans (.symm (.tensor_comp f.quote.property (.id B) (.id C) g.quote.property)) <|
-          .tensor_congr (.comp_id f.quote.property) (.id_comp g.quote.property)
+          .symm (.tensor_whiskering f.quote.property g.quote.property)
 
     end Hom
 
@@ -528,11 +524,16 @@ section coherence
     exact r
 
   /-- The identity on boxes respects the axioms of the level, which are steps
-  of its diagrams. -/
-  theorem evalFunctor_sound : (evalFunctor S).Sound := fun {_ _ t u} h => by
-    refine Subtype.equiv_iff.2 ?_
-    rw [Free.map_evalFunctor, Free.map_evalFunctor]
-    exact Diagram.rel_ax h
+  of its diagrams, and so the interchange law when the level has it. -/
+  theorem evalFunctor_sound : (evalFunctor S).Sound where
+    interchange hi _ _ _ _ _ _ f g h k := by
+      refine Subtype.equiv_iff.2 ?_
+      simp only [Functor.map_comp, Functor.map_tensor, Hom.cast_val, comp_cast_val]
+      exact Diagram.Hom.tensor_comp hi _ _ _ _
+    ax {_ _ t u} h := by
+      refine Subtype.equiv_iff.2 ?_
+      rw [Free.map_evalFunctor, Free.map_evalFunctor]
+      exact Diagram.rel_ax h
 
 end coherence
 

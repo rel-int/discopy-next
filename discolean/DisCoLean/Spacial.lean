@@ -17,7 +17,9 @@ namespace DisCoLean.Spacial
 open CategoryTheory Extrinsic
 
 /-- `spacial` adds the axiom `spacial` to `monoidal`. -/
-instance level : Monoidal.Level Signature := ⟨Signature.toMonoidal, fun _ => inferInstance⟩
+instance level : Monoidal.Level Signature where
+  toMonoidal := Signature.toMonoidal
+  axioms _ := inferInstance
 
 instance signature : Doctrine.Signature Signature := Monoidal.Level.signature
 

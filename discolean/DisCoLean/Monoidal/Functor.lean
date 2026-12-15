@@ -13,17 +13,17 @@ the law of the same name in the codomain.
 
 namespace DisCoLean.Monoidal
 
-open CategoryTheory Extrinsic ExtrinsicMonoidalCategory
+open CategoryTheory Extrinsic ExtrinsicPremonoidalCategory
 
 universe v u
 
 variable {S : Signature} {Ob' : Type u} {Ar' : Type v} [Monoid Ob']
-  [ExtrinsicMonoidalCategory Ob' Ar']
+  [ExtrinsicPremonoidalCategory Ob' Ar']
 
-/-- `monoidal.Functor(ob, ar, cod)`, into any monoidal category presented by
-raw arrows. -/
+/-- `monoidal.Functor(ob, ar, cod)`, into any premonoidal category presented
+by raw arrows. -/
 structure Functor (S : Signature) (Ar' : Type v) {Ob' : Type u} [Monoid Ob']
-    [ExtrinsicMonoidalCategory Ob' Ar'] where
+    [ExtrinsicPremonoidalCategory Ob' Ar'] where
   ob : Ty S →* Ob'
   ar : (b : S.Box) → Hom Ar' (ob (S.dom b)) (ob (S.cod b))
 
@@ -83,19 +83,35 @@ namespace Functor
     subst hA hB
     rfl
 
-  /-- `monoidal` has no axiom of its own for a functor to respect. -/
-  theorem sound_none (F : Functor S Ar') :
-      ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax (self := Free.Axioms.none) t u →
-        F.map t ≈ F.map u :=
-    fun h => h.elim
-
   variable [Free.Axioms S]
 
   variable (F) in
-  /-- A functor respects the axioms of a level: the two sides of each have
-  related images. -/
-  def Sound : Prop := ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax t u →
-    F.map t ≈ F.map u
+  /-- A functor respects the axioms of a level: the interchange law if the
+  level has it, and its own, the two sides of each having related images. -/
+  structure Sound : Prop where
+    interchange : Free.Axioms.Interchange S → ∀ {A B C A' B' C' : Ty S} (f : Free.Hom S A B)
+      (g : Free.Hom S B C) (h : Free.Hom S A' B') (k : Free.Hom S B' C'),
+      F.map ((f.comp g).tensor (h.comp k)) ≈ F.map ((f.tensor h).comp (g.tensor k))
+    ax {A B : Ty S} {t u : Free.Hom S A B} : Free.Axioms.Ax t u → F.map t ≈ F.map u
+
+  omit [Free.Axioms S] in
+  /-- Into a monoidal category a functor has the interchange law: it
+  respects the axioms of a level if it respects its own. -/
+  theorem Sound.of_ax {Ar' : Type v} [ExtrinsicMonoidalCategory Ob' Ar'] [Free.Axioms S]
+      {F : Functor S Ar'}
+      (h : ∀ {A B : Ty S} {t u : Free.Hom S A B}, Free.Axioms.Ax t u → F.map t ≈ F.map u) :
+      F.Sound where
+    interchange := fun _ {_ _ _ _ _ _} f g h k => by
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_comp, Hom.cast_val, comp_cast_val]
+      exact ExtrinsicMonoidalCategory.tensor_comp _ _ _ _
+    ax := h
+
+  omit [Free.Axioms S] in
+  /-- `monoidal` has no axiom of its own for a functor to respect. -/
+  theorem sound_none {Ar' : Type v} [ExtrinsicMonoidalCategory Ob' Ar'] (F : Functor S Ar') :
+      @Sound S Ob' Ar' _ _ F Free.Axioms.none :=
+    @Sound.of_ax _ _ _ _ _ Free.Axioms.none F fun h => h.elim
 
   /-- Related terms have related images: by induction on the relation between
   typed terms, each axiom closed by the law of the same name in the codomain. -/
@@ -124,10 +140,19 @@ namespace Functor
       simp only [map_tensor, map_id, Hom.cast_val]
       rw [id_val_congr (map_mul F.ob A B)]
       exact tensor_id _ _
-    | tensor_comp f g h k =>
+    | left_whiskering X f g =>
       refine Subtype.equiv_iff.2 ?_
-      simp only [map_tensor, map_comp, Hom.cast_val, comp_cast_val]
-      exact tensor_comp _ _ _ _
+      simp only [map_tensor, map_comp, map_id, Hom.cast_val, comp_cast_val]
+      exact left_whiskering _ _ _
+    | right_whiskering f g X =>
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_comp, map_id, Hom.cast_val, comp_cast_val]
+      exact right_whiskering _ _ _
+    | tensor_whiskering f g =>
+      refine Subtype.equiv_iff.2 ?_
+      simp only [map_tensor, map_comp, map_id, Hom.cast_val, comp_cast_val]
+      exact tensor_whiskering _ _
+    | bifunctoriality hi f g h k => exact hF.interchange hi f g h k
     | tensor_assoc f g h =>
       refine Subtype.equiv_iff.2 ?_
       simp only [map_tensor, map_cast, Hom.cast_val, tensor_cast_left_val, tensor_cast_right_val]
@@ -142,7 +167,7 @@ namespace Functor
       simp only [map_tensor, map_cast, map_id, Hom.cast_val]
       rw [tensor_id_val_congr _ (map_one F.ob)]
       exact tensor_one _
-    | ax h => exact hF h
+    | ax h => exact hF.ax h
 
   variable (F)
 

@@ -167,6 +167,24 @@ namespace Diagram
         Hom.whisker_left X (f.comp g) = (f.whisker_left X).comp (g.whisker_left X) :=
       Cat.Arrow.Hom.ext (by simp)
 
+    /-- Whiskering on the left is a functor, on the nose. -/
+    theorem left_whiskering (X : Ty S) (f : Hom S P A B) (g : Hom S P B C) :
+        Hom.tensor (Cat.Arrow.Hom.id X) (f.comp g) =
+          (Hom.tensor (Cat.Arrow.Hom.id X) f).comp (Hom.tensor (Cat.Arrow.Hom.id X) g) :=
+      Cat.Arrow.Hom.ext (by simp)
+
+    /-- Whiskering on the right is a functor, on the nose. -/
+    theorem right_whiskering (f : Hom S P A B) (g : Hom S P B C) (X : Ty S) :
+        Hom.tensor (f.comp g) (Cat.Arrow.Hom.id X) =
+          (Hom.tensor f (Cat.Arrow.Hom.id X)).comp (Hom.tensor g (Cat.Arrow.Hom.id X)) :=
+      Cat.Arrow.Hom.ext (by simp)
+
+    /-- The tensor of two diagrams is the first whiskered then the second, on
+    the nose: it is defined so. -/
+    theorem tensor_whiskering (f : Hom S P A B) (g : Hom S P C D) :
+        f.tensor g = (f.tensor (Cat.Arrow.Hom.id C)).comp (Hom.tensor (Cat.Arrow.Hom.id B) g) :=
+      Cat.Arrow.Hom.ext (by simp)
+
     theorem tensor_id (X Y : Ty S) :
         Hom.tensor (Cat.Arrow.Hom.id X : Hom S P X X) (Cat.Arrow.Hom.id Y) =
           Cat.Arrow.Hom.id (X * Y) :=
