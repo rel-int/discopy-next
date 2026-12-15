@@ -24,8 +24,8 @@ from discopy.cmap import CMap
 from discopy.hypergraph import Hypergraph
 from discopy.utils import factory_name
 
-PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
-          ribbon)
+PLANAR = (monoidal, braided, balanced, traced.monoidal, closed.monoidal,
+          rigid, pivotal, ribbon)
 """ The modules whose diagrams have no symmetry, compared syntactically. """
 
 SYMMETRIC = (symmetric, closed.symmetric, compact)
@@ -34,7 +34,7 @@ SYMMETRIC = (symmetric, closed.symmetric, compact)
 COPY_DISCARD = (copydiscard, markov, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
-MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback, )
+MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback.monoidal, )
 
 
 def parameters(modules):

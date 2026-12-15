@@ -30,6 +30,7 @@ from discopy import (
     interaction,
     semicompact,
     feedback,
+    traced,
     dataflow,
     stream,
     para,

@@ -16,10 +16,11 @@ second adds one: ``feedback.closed`` adds a delay and a trace to
 ``closed.monoidal``, and from ``pivotal`` down, the trace at delay zero is a
 cap and a cup. A module extends the one above it in its column, except where
 it skips one: ``braided`` and ``feedback.balanced`` skip ``spacial`` and
-``feedback.spacial``, ``feedback`` skips ``feedback.cat``,
+``feedback.spacial``, ``feedback.monoidal`` skips ``feedback.cat``,
 ``closed.symmetric`` and ``closed.copydiscard`` skip ``feedback.closed``, and
 ``biproduct`` skips ``markov``; ``biproduct`` also extends ``comarkov``,
-``feedback.closed`` extends ``feedback`` and ``closed.monoidal``, and each
+``feedback.closed.monoidal`` extends ``feedback.monoidal`` and
+``closed.monoidal``, and each
 module with duals from ``pivotal`` down extends the level of
 ``feedback.closed`` with its structure. Forgetful functors between the
 categories go the other way. The table leaves out ``comarkov`` and

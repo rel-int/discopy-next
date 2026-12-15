@@ -206,13 +206,13 @@ def test_diagram_to_map_structure_and_errors():
     assert cup.to_map() == compact.CMap.cups(cx, cx.r)
     assert cap.to_map() == compact.CMap.caps(cx.r, cx)
 
-    tx = feedback.Ty("X")
-    traced_box = feedback.Box("f", tx, tx)
+    tx = feedback.monoidal.Ty("X")
+    traced_box = feedback.monoidal.Box("f", tx, tx)
     # A planar trace is a box of the map, which a decoded map's trace is too.
-    assert feedback.Trace(traced_box).to_map().boxes == (
-        feedback.Trace(traced_box), )
+    assert feedback.monoidal.Trace(traced_box).to_map().boxes == (
+        feedback.monoidal.Trace(traced_box), )
     assert traced_box.to_map().trace().to_diagram()\
-        == feedback.Trace(traced_box)
+        == feedback.monoidal.Trace(traced_box)
 
     px, py = map(pivotal.Ty, "xy")
     pbox = pivotal.Box("f", px, py)
@@ -285,7 +285,7 @@ def test_diagram_to_map_structure_and_errors():
     t = monoidal.Box("t", monoidal.Ty(), monoidal.Ty())
     assert monoidal.CMap(
         monoidal.Ty(), monoidal.Ty(), (s, t), ()).to_diagram() == s >> t
-    for module in [closed.copydiscard, feedback, symmetric]:
+    for module in [closed.copydiscard, feedback.monoidal, symmetric]:
         X = module.Ty("X")
         f = module.Box("f", X, X)
         g = module.Box("g", X, X)
@@ -293,11 +293,11 @@ def test_diagram_to_map_structure_and_errors():
             module.Ty(), module.Ty(), (f, g), (3, 2, 1, 0))
         assert not cycle.is_acyclic
 
-    X = feedback.Ty("X")
+    X = feedback.monoidal.Ty("X")
     with raises(TypeError, match="Pregroup"):
-        feedback.CMap.cups(X, X)
+        feedback.monoidal.CMap.cups(X, X)
     with raises(TypeError, match="Pregroup"):
-        feedback.CMap.caps(X, X)
+        feedback.monoidal.CMap.caps(X, X)
     x, y = map(closed.copydiscard.Ty, "xy")
     assert closed.copydiscard.CMap.ev(y, x).boxes == (
         closed.copydiscard.CMap.category.ev(y, x), )
@@ -389,9 +389,9 @@ def test_only_to_diagram_needs_the_structure():
     with raises(AxiomError, match="has no traces"):
         cycle.to_diagram()
 
-    tx = feedback.Ty("X")
-    loop = feedback.CMap(
-        tx, tx, (feedback.Box("f", tx, tx), ), (3, 2, 1, 0))
+    tx = feedback.monoidal.Ty("X")
+    loop = feedback.monoidal.CMap(
+        tx, tx, (feedback.monoidal.Box("f", tx, tx), ), (3, 2, 1, 0))
     assert not loop.is_acyclic
 
     class Planar(symmetric.Diagram):
@@ -1346,7 +1346,7 @@ def test_CMap_explicit_trace_of_n_wires_is_the_n_nested_ones():
     them in one pass is the same map, not just the same morphism.
     """
     from discopy import feedback
-    for module in (feedback, compact):
+    for module in (feedback.monoidal, compact):
         X, A = module.Ty("X"), module.Ty("A")
         for n in (1, 2, 3):
             for left in (False, True):
@@ -1382,15 +1382,15 @@ def test_CMap_explicit_trace_converts_once(monkeypatch):
     ``trace`` and ``make_causal`` quadratic in them (#537).
     """
     from discopy import feedback
-    X = feedback.Ty("X")
-    cmap = feedback.Box("f", X ** 8, X ** 8).to_map()
-    to_diagram, calls = feedback.CMap.to_diagram, []
+    X = feedback.monoidal.Ty("X")
+    cmap = feedback.monoidal.Box("f", X ** 8, X ** 8).to_map()
+    to_diagram, calls = feedback.monoidal.CMap.to_diagram, []
 
     def counted(self, *args, **kwargs):
         calls.append(None)
         return to_diagram(self, *args, **kwargs)
 
-    monkeypatch.setattr(feedback.CMap, "to_diagram", counted)
+    monkeypatch.setattr(feedback.monoidal.CMap, "to_diagram", counted)
     result = cmap.trace(4)
     monkeypatch.undo()
     assert len(calls) == 1

@@ -579,7 +579,7 @@ class Delay[Coarse, Object](Constructor):
     ``Coarse.id(M).delay().dom``, so that an object with no time step of
     its own, e.g. a natural number, is its own delay.
 
-    >>> from discopy.feedback import Ty, Diagram
+    >>> from discopy.feedback.monoidal import Ty, Diagram
     >>> assert Delay[Diagram, Ty("x")] == Ty("x").delay()
     """
     @staticmethod

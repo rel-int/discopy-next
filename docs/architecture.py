@@ -19,7 +19,7 @@ HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
     ["cat", "feedback.cat", "closed.monoidal", "rigid"],
-    ["monoidal", "feedback", "feedback.closed", "pivotal"],
+    ["monoidal", "feedback.monoidal", "feedback.closed", "pivotal"],
     ["spacial", "feedback.spacial", None, None],
     ["braided", None, None, None],
     ["balanced", "feedback.balanced", None, "ribbon"],
@@ -40,7 +40,7 @@ def picture(name):
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "feedback.cat": "feedback",
+        "cat": "monoidal", "feedback.cat": "feedback.monoidal",
         "feedback.closed": "feedback.closed.monoidal"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
@@ -76,7 +76,7 @@ def picture(name):
     if name == "feedback.cat":
         f = m.Box("f", x, y)
         return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
-    if name == "feedback":
+    if name == "feedback.monoidal":
         f = m.Box("f", x @ x.delay(), x @ x)
         return eq(
             (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
