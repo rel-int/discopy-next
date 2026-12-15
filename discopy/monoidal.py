@@ -3418,6 +3418,11 @@ class Box(cat.Box, Diagram):
         >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
         >>> assert g.arg_wire_map == ((None, 0), (0, ))
         >>> assert not g.draw_as_square
+        >>> F = Functor({X: X, Y: Y}, {f: f})
+        >>> assert F(g).arg_wire_map == g.arg_wire_map
+        >>> assert not F(g).draw_as_square
+        >>> G = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
+        >>> assert G(g).arg_wire_map == ((0, 1), (0, 1))
         >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
 
         .. image:: /_static/monoidal/bubble-wire-map.svg
@@ -4066,6 +4071,20 @@ class Functor(cat.Functor):
                 attr: getattr(other, attr) for attr in (
                     "drawing_name", "draw_as_frame", "draw_as_square",
                     "draw_vertically")}
+            if other.arg_wire_map is not None:
+                def image(outside, inside, indices):
+                    widths = [len(self(X)) for X in inside]
+                    starts = list(itertools.accumulate(widths, initial=0))
+                    return tuple(
+                        starts[k] + i if k is not None and i < widths[k]
+                        else None
+                        for X, k in zip(outside, indices, strict=True)
+                        for i in range(len(self(X))))
+
+                dom, cod = other.arg_wire_map
+                kept["arg_wire_map"] = (
+                    image(other.dom, other.arg.dom, dom),
+                    image(other.cod, other.arg.cod, cod))
             return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
                                    cod=self(other.cod), **kept)
         return super().__call__(other)
