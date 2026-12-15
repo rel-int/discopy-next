@@ -745,6 +745,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
     "feedback.monoidal.Wait feedback.cat.Wait": "c(x)",
     "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "cartesian.Box": 'c("f", x, y, data=v)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
     "interaction.Feedforward":
@@ -920,11 +921,11 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
+        "{closed.copydiscard,copydiscard,markov,cartesian,lambek.abstract,peirce.beta,"
         "feedback.closed.copydiscard,traced.closed.copydiscard,"
         "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
         "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
-        "{comarkov,feedback.comarkov,traced.comarkov}"
+        "{comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",

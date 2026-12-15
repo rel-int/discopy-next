@@ -27,7 +27,9 @@ Peter Selinger, `A survey of graphical languages for monoidal categories
     symmetric
     copydiscard
     markov
+    cartesian
     comarkov
+    cocartesian
     biproduct
     closed
     linear
