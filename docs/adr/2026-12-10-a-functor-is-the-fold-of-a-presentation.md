@@ -73,7 +73,12 @@ of the generators: the fold of the terms.
   graph changes the colour of its region, so `peirce.alpha.CutCategory` concludes a morphism
   from `A` to `B` from one between their negatives, and a rewrite declares the rule
   inapplicable: its bubble is deep inference, from the bubble of its domain to that of its
-  codomain, where the rule concludes a morphism between any two objects. A rule is also what
+  codomain, where the rule concludes a morphism between any two objects. The label of a
+  bubble is mapped by nothing but for its wire map, which says which wire of the bubble goes
+  straight through as which wire inside
+  ([#1161](https://github.com/rel-int/discopy-next/pull/1161)): it is indexed by wires, so
+  `monoidal.Functor.conclude` transports it by the widths of their images, as a feedback
+  functor conjugates by its delay isomorphism there. A rule is also what
   a strategy derives terms by, so the terms a free category draws now include daggered boxes
   and bubbles, and every law is checked on them; a consumer that handles neither, e.g. the
   layout by quadratic programming, draws its terms `within=MonoidalCategory`. The law that
