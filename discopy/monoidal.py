@@ -3381,7 +3381,7 @@ class Box(cat.Box, Diagram):
         """
         self.draw_vertically = draw_vertically
         if len(self.args) == 1:
-            can_draw_as_bubble = self.wire_map is not None or (
+            can_draw_as_bubble = self.arg_wire_map is not None or (
                 len(self.dom), len(self.cod)) == (
                 len(self.arg.dom), len(self.arg.cod))
             self.draw_as_square = draw_as_square or not can_draw_as_bubble
@@ -3403,7 +3403,7 @@ class Box(cat.Box, Diagram):
         vars(self)["frame_colour"] = colour
 
     @property
-    def wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
+    def arg_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
         """
         For the wires coming in and out of a bubble, the index of the wire of
         its arg each one goes straight through as, or ``None`` for a wire
@@ -3415,8 +3415,9 @@ class Box(cat.Box, Diagram):
 
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X, X)
-        >>> g = f.bubble(dom=Y @ X, cod=X, wire_map=((None, 0), (0, )))
-        >>> assert g.wire_map == ((None, 0), (0, )) and not g.draw_as_square
+        >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> assert g.arg_wire_map == ((None, 0), (0, ))
+        >>> assert not g.draw_as_square
         >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
 
         .. image:: /_static/monoidal/bubble-wire-map.svg
@@ -3424,39 +3425,39 @@ class Box(cat.Box, Diagram):
 
         It has an entry for each wire coming in and coming out.
 
-        >>> f.bubble(dom=Y @ X, cod=X, wire_map=((0, ), (0, ))).draw()
+        >>> f.bubble(dom=Y @ X, cod=X, arg_wire_map=((0, ), (0, ))).draw()
         Traceback (most recent call last):
         ...
         ValueError: A wire map has an entry for each of the 2 wires coming \
 in and the 1 coming out, got ((0,), (0,)).
         """
         return vars(self).get(
-            "wire_map", BOX_DRAWING_ATTRIBUTES["wire_map"](self))
+            "arg_wire_map", BOX_DRAWING_ATTRIBUTES["arg_wire_map"](self))
 
-    @wire_map.setter
-    def wire_map(self, wire_map):
-        vars(self)["wire_map"] = wire_map
+    @arg_wire_map.setter
+    def arg_wire_map(self, arg_wire_map):
+        vars(self)["arg_wire_map"] = arg_wire_map
 
     def dagger(self) -> Box:
         """
-        The dagger of a box, its :attr:`wire_map` reversed when given, as the
-        wires coming out of the bubble now come in.
+        The dagger reverses :attr:`arg_wire_map` when given, as the wires
+        coming out of the bubble now come in.
 
         >>> X, Y = map(Ty, "XY")
         >>> g = Box("f", X, X).bubble(
-        ...     dom=Y @ X, cod=X, wire_map=((None, 0), (0, )))
-        >>> assert g[::-1].wire_map == ((0, ), (None, 0))
-        >>> assert g[::-1][::-1].wire_map == g.wire_map
+        ...     dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> assert g[::-1].arg_wire_map == ((0, ), (None, 0))
+        >>> assert g[::-1][::-1].arg_wire_map == g.arg_wire_map
         """
         result = super().dagger()
-        wire_map = vars(self).get("wire_map")
-        if wire_map is not None:
-            result.wire_map = wire_map[::-1]
+        arg_wire_map = vars(self).get("arg_wire_map")
+        if arg_wire_map is not None:
+            result.arg_wire_map = arg_wire_map[::-1]
         return result
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
         """
-        The :attr:`wire_map` of the box unless given, none by default.
+        The :attr:`arg_wire_map` of the box unless given, none by default.
 
         >>> f = Box("f", Ty("X"), Ty("X"))
         >>> assert f.bubble().default_wire_map() is None
@@ -3465,7 +3466,7 @@ in and the 1 coming out, got ((0,), (0,)).
     def aligned_wire_map(
             self, at_end: bool = True) -> tuple[tuple[int | None, ...], ...]:
         """
-        The :attr:`wire_map` of a bubble whose wires go straight through as
+        The :attr:`arg_wire_map` of a bubble whose wires go straight through as
         those of its arg aligned at their end, or at their start, the others
         ending at the bubble, e.g. the agent of a modality.
 
@@ -3763,7 +3764,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
             kwargs["draw_as_square"] = self.draw_as_square
-            kwargs["wire_map"] = self.wire_map
+            kwargs["arg_wire_map"] = self.arg_wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)

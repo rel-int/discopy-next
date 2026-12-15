@@ -416,7 +416,7 @@ cuts, got Least(lambda Z: ~Next(Z)).
 
         >>> x = Ty("x")
         >>> loop = Least(lambda Z: Box("p", x, x) >> Next(Z), dom=x, cod=x)
-        >>> assert loop.wire_map == ((1, ), (0, ))
+        >>> assert loop.arg_wire_map == ((1, ), (0, ))
         """
         return self.aligned_wire_map()
 

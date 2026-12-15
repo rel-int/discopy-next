@@ -626,10 +626,11 @@ class Curry(Diagram.Box):
 
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X @ Y, Z)
-        >>> assert f.curry().wire_map == ((0, ), (0, ))
-        >>> assert f.curry(left=False).wire_map == ((1, ), (0, ))
-        >>> assert Box("g", X, Y @ Z).curry().wire_map == ((), (None, ))
-        >>> assert Curry(Box("g", X, Y @ Z), n=0).wire_map == ((0, ), (0, 1))
+        >>> assert f.curry().arg_wire_map == ((0, ), (0, ))
+        >>> assert f.curry(left=False).arg_wire_map == ((1, ), (0, ))
+        >>> assert Box("g", X, Y @ Z).curry().arg_wire_map == ((), (None, ))
+        >>> g = Curry(Box("g", X, Y @ Z), n=0)
+        >>> assert g.arg_wire_map == ((0, ), (0, 1))
         """
         dom, cod = self.aligned_wire_map(at_end=not self.left)
         return dom, cod if len(self.cod) == len(self.arg.cod)\

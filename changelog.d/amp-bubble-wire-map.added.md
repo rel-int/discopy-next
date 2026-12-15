@@ -1,4 +1,4 @@
-`monoidal.Box.wire_map`, a drawing attribute that lists, for each wire coming
+`monoidal.Box.arg_wire_map`, a drawing attribute that lists, for each wire coming
 in and out of a bubble, the index of the arg's wire it goes straight through
 as, or `None` when it ends at the bubble. A modality of `peirce.gamma` keeps
 its wires straight beside its agent, a loop of `peirce.temporal` beside its
