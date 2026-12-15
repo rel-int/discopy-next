@@ -1,5 +1,5 @@
 """
-The free cartesian category extends :mod:`discopy.markov` by making copying
+The free cartesian category extends :mod:`~discopy.markov` by making copying
 natural too. Equality ``==`` still compares layers on the nose.
 
 >>> from discopy.cartesian import Ty, Box, Copy, Discard, Equation

@@ -1,6 +1,6 @@
 """
-The free cocartesian category extends :mod:`discopy.comarkov` by making
-both merging and noise natural. It is dual to :mod:`discopy.cartesian`.
+The free cocartesian category extends :mod:`~discopy.comarkov` by making
+both merging and noise natural. It is dual to :mod:`~discopy.cartesian`.
 
 >>> from discopy.cocartesian import Ty, Box, Merge, Noise, Equation
 >>> X, Y = map(Ty, "XY")
