@@ -168,7 +168,8 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
         -------
         >>> from discopy.ribbon import Ty, Box
         >>> from discopy.braided import Crossing
-        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(.5)
+        >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+        >>> frame = step.simulation(.5)  # doctest: +EXTRA
         >>> backend = Matplotlib()
         >>> backend.draw_drawing(frame.framed())
         >>> assert any(patch.get_linewidth() == 7 * backend.linewidth
@@ -206,7 +207,7 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
             self.draw_halo(points, adaptive=adaptive)
         for points, adaptive in beziers:
             self.draw_bezier(points, adaptive=adaptive)
-        super().draw_wires(rest, **params)
+        return super().draw_wires(rest, **params)
 
 
 def controls(source, target, start, end) -> tuple:
@@ -249,7 +250,8 @@ class Optimised(Drawing):
         -------
         >>> from discopy.ribbon import Ty, Box
         >>> from discopy.braided import Crossing
-        >>> frame = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")).frame(0)
+        >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+        >>> frame = step.simulation(0)  # doctest: +EXTRA
         >>> copy = frame.relabel_nodes()
         >>> assert isinstance(copy, Optimised) and copy.under is frame.under
         """
@@ -1634,7 +1636,11 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     -------
     >>> from discopy.ribbon import Ty, Box
     >>> from discopy.braided import Crossing
-    >>> simulation = simulate(Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+    >>> simulation = step.simulation  # doctest: +EXTRA
+    >>> start, end = simulation(0), simulation(1)
+    >>> box, = start.box_nodes
+    >>> assert start.positions[box].y > end.positions[box].y
     >>> print(len(simulation.path))
     49
     >>> simulation(.3).draw(doctest="docs/_static/drawing/optimiser-pull.svg")

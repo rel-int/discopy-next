@@ -818,7 +818,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
     "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
-    "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
+    "rigid.Snaking": 'c(R.Ty("x"), left=True)',
     "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
     "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
@@ -837,7 +837,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
     "braided.Crossing":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
-    "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Crossing": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
