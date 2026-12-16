@@ -170,8 +170,9 @@ def wordmark(ink, scale, paths, width):
 
 def save(name, svg):
     image = tostring(svg, encoding='utf-8')
-    Path(name + '.svg').write_bytes(image)
-    svg2png(bytestring=image, write_to=name + '.png')
+    output = Path(__file__).resolve().with_name(name)
+    output.with_suffix('.svg').write_bytes(image)
+    svg2png(bytestring=image, write_to=str(output.with_suffix('.png')))
 
 
 if __name__ == '__main__':
