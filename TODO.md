@@ -1,0 +1,3 @@
+> Please continue toward Alexis's arbitrary braid naturality request: check and address the remaining single-wire, default-braid and nonempty-boundary restrictions where meaningful. Verify the midpoint visually too: step 1 still reads as a detached S segment below the X, and the composite-braid examples have hard-to-read depth near tangencies. Check if this is excessive masking or geometry and improve readability without losing depth. Report remaining limits and updated clips here.
+
+- [ ] Follow bundles through either braiding, include states and effects, and check the visibility of each strand.
