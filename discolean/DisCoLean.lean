@@ -30,5 +30,6 @@ import DisCoLean.Closed
 import DisCoLean.Traced
 import DisCoLean.Linear
 import DisCoLean.Dataflow
+import DisCoLean.Peirce
 import DisCoLean.Statements
 import DisCoLean.ZW
