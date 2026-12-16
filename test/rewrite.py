@@ -201,6 +201,19 @@ def test_to_manim_moves_one_drawing_in_place():
     assert np.allclose(mobject.get_center(), centre)
 
 
+def test_manim_easing_cannot_overshoot_a_cancellation():
+    pytest.importorskip("manim")
+    from discopy.braided import Ty, Unbraid
+    step = Unbraid(Ty("X"), Ty("Y"))
+    move, = step.to_manim(easing="move").animation.animations
+    move.begin()
+    move.interpolate(1.)
+    wires = move.mobject.get_all_points()
+    move.rate_func = lambda t: np.nextafter(t, 2.)
+    move.interpolate(1.)
+    assert np.array_equal(move.mobject.get_all_points(), wires)
+
+
 def test_substitution_preserves_the_boundary(monkeypatch):
     pytest.importorskip("manim")
     from discopy.manim import Canvas
