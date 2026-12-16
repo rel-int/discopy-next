@@ -20,8 +20,9 @@ the law of `d`, `k` is in `l ⨾ d.op` under `q`, so in its own cut, and `q` is
 false.
 
 In a model the two laws say that no tuple differs from itself and that two
-tuples are equal or differ, Lemma 6.9 and (6.2) of Bonchi, Di Giorgio, Haydon
-and Sobociński (arXiv:2505.05306).
+tuples are equal or differ: they are the two inequalities (6.2), in the proof
+of Proposition 6.8 of Bonchi, Di Giorgio, Haydon and Sobociński
+(arXiv:2505.05306).
 -/
 
 namespace DisCoLean.Peirce.Beta
