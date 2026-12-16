@@ -1515,7 +1515,8 @@ which to_drawing recomputes.
     def align_box_cod(self, j=-1):
         """
         Align outputs with inputs of the same arity, except at a crossing:
-        its ports move independently during :meth:`.braided.Unbraid.frame`.
+        its ports move independently during
+        :meth:`~discopy.braided.DoubleBraiding.frame`.
         """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]

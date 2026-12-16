@@ -20,7 +20,7 @@ Summary
     BraidWord
     Braid
     Crossing
-    Unbraid
+    DoubleBraiding
     Sum
     Functor
     TermBase
@@ -181,8 +181,8 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         """
         The rewrite of one step from the diagram to ``other``: an
         interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
-        an :class:`Unbraid` when ``other`` is the diagram without a braid and
-        its inverse, as :meth:`simplify` removes them.
+        the dagger of :class:`DoubleBraiding` when :meth:`simplify` removes
+        a braid and its inverse.
 
         Parameters:
             other : The diagram to rewrite into.
@@ -193,14 +193,14 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> X, Y = map(Ty, "XY")
         >>> diagram = Braid(X, Y) >> Braid(X, Y)[::-1]
         >>> print(diagram.rewrite_to(diagram.simplify()))
-        Unbraid(X, Y)
+        DoubleBraiding(X, Y)[::-1]
         """
         if len(self) == len(other) + 2:
             i = next((i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that),
                 len(other))
             try:
-                step = Unbraid.at(self, i)
+                step = DoubleBraiding.at(self, i)
             except AxiomError:
                 step = None
             if step is not None and step.cod == other:
@@ -1098,9 +1098,9 @@ class Crossing[category](rewrite.Equation):
             left=diagram[:start], right=diagram[start + len(step.dom):])
 
 
-class Unbraid[category](rewrite.Step):
+class DoubleBraiding[category](rewrite.Step):
     """
-    A braid followed by its inverse pulled apart into parallel wires: the
+    Introduce a braid and its inverse on parallel wires: the
     instance of either side of ``braiding`` of
     :class:`~discopy.abc.BraidedCategory`, the second Reidemeister move, a
     step of the rewrites of the ``category``, :class:`Diagram` when not
@@ -1110,18 +1110,17 @@ class Unbraid[category](rewrite.Step):
         x : The type that starts on the left.
         y : The type that starts on the right.
         inverse : Whether the inverse comes first, from ``y @ x``.
-        is_dagger : Whether the step goes the other way, from the wires to
-            the braids.
+        is_dagger : Whether to cancel the pair instead.
 
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> step = Unbraid(X, Y)
+    >>> step = DoubleBraiding(X, Y)
     >>> print(step.dom, "|", step.cod)
-    Braid(X, Y) >> Braid(X, Y)[::-1] | Id(X @ Y)
-    >>> print(Unbraid(X, Y, inverse=True).dom)
+    Id(X @ Y) | Braid(X, Y) >> Braid(X, Y)[::-1]
+    >>> print(DoubleBraiding(X, Y, inverse=True).cod)
     Braid(X, Y)[::-1] >> Braid(X, Y)
-    >>> _ = Unbraid.at(Braid(X, Y) >> Braid(X, Y)[::-1], 0).to_gif(
+    >>> _ = step.dagger().to_gif(
     ...     tween=12, timestep=60, loop=True,
     ...     doctest="docs/_static/braided/unbraid.gif")
 
@@ -1133,9 +1132,9 @@ class Unbraid[category](rewrite.Step):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an unbraid is one.
+        The steps of the category, of which a double braiding is one.
 
-        >>> assert Unbraid.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert DoubleBraiding.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -1151,28 +1150,29 @@ class Unbraid[category](rewrite.Step):
         braids = braid[::-1] >> braid if inverse else braid >> braid[::-1]
         wires = self.category.id(braids.dom)
         rewrite.Step.__init__(
-            self, f"Unbraid({x}, {y}"
+            self, f"DoubleBraiding({x}, {y}"
             + (", inverse=True)" if inverse else ")"),
-            *((wires, braids) if is_dagger else (braids, wires)),
+            *((braids, wires) if is_dagger else (wires, braids)),
             is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        return f"braided.Unbraid({self.x!r}, {self.y!r}"\
+        return f"braided.DoubleBraiding({self.x!r}, {self.y!r}"\
             + (", inverse=True)" if self.inverse else ")")
 
-    def dagger(self) -> Unbraid:
+    def dagger(self) -> DoubleBraiding:
         return type(self)(self.x, self.y, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
     def frame(self, t: float) -> Drawing:
         """
-        The strands pull apart and shrink: each node of a strand, see
+        The strands cross twice. In the dagger they pull apart and shrink:
+        each node of a strand, see
         :meth:`~discopy.drawing.Drawing.strands`, moves in a straight line to
         the bottom of its wire and each crossing to the middle of its
         strands, while the height goes to zero, that of wires composed with
-        other drawings, as for :meth:`~discopy.rigid.Unsnake.frame`.
+        other drawings, as for :meth:`~discopy.rigid.Snaking.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1180,13 +1180,13 @@ class Unbraid[category](rewrite.Step):
         Example
         -------
         >>> X, Y = map(Ty, "XY")
-        >>> step = Unbraid(X, Y)
+        >>> step = DoubleBraiding(X, Y)
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> step.frame(.5).height
         1.0
         """
-        if self.is_dagger:
+        if not self.is_dagger:
             return self.dagger().frame(1 - t)
         braids, wires = self.dom.to_drawing(), self.cod.to_drawing()
         if t == 1:
@@ -1210,7 +1210,7 @@ class Unbraid[category](rewrite.Step):
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
         """
-        The unbraid of the braid at layer ``i`` and its inverse at layer
+        Cancel the braid at layer ``i`` and its inverse at layer
         ``i + 1`` of a diagram with one box in each layer, whiskered by the
         rest: the diagram without them is its codomain.
 
@@ -1225,12 +1225,12 @@ class Unbraid[category](rewrite.Step):
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> diagram = Z @ Braid(X, Y) >> Z @ Braid(X, Y)[::-1]
-        >>> print(Unbraid.at(diagram, 0))
-        Z @ Unbraid(X, Y)
-        >>> print(Unbraid.at(diagram[::-1] >> diagram, 1))
-        Z @ Braid(X, Y) >> Z @ Unbraid(X, Y, inverse=True) \
+        >>> print(DoubleBraiding.at(diagram, 0))
+        Z @ DoubleBraiding(X, Y)[::-1]
+        >>> print(DoubleBraiding.at(diagram[::-1] >> diagram, 1))
+        Z @ Braid(X, Y) >> Z @ DoubleBraiding(X, Y, inverse=True)[::-1] \
 >> Z @ Braid(X, Y)[::-1]
-        >>> Unbraid.at(Braid(X, Y) >> Braid(Y, X), 0)
+        >>> DoubleBraiding.at(Braid(X, Y) >> Braid(Y, X), 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 are not a braid and its \
@@ -1242,7 +1242,7 @@ inverse.
         if isinstance(first, Braid) and first[::-1] == second\
                 and diagram.offsets[i] == diagram.offsets[i + 1]:
             x, y = (first.cod if first.is_dagger else first.dom)
-            step = factory_(x, y, inverse=first.is_dagger)
+            step = factory_(x, y, inverse=first.is_dagger).dagger()
             offset, wires = diagram.offsets[i], diagram.inside[i].dom
             outside = wires[:offset], wires[offset + 2:]
             return step.whisker(left=outside[0], right=outside[1]).whisker(

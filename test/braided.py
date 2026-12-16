@@ -258,16 +258,17 @@ def test_simulation_boundaries():
 
 def test_braid_rewrite_round_trip():
     from discopy import braided, monoidal
-    unbraid = Unbraid(X, Y, inverse=True)
-    for step in (Crossing(f, Z, down=False), unbraid):
+    pair = DoubleBraiding(X, Y, inverse=True)
+    for step in (Crossing(f, Z, down=False), pair):
         assert eval(repr(step)) == step
         assert eval(repr(step.dagger())) == step.dagger()
-    assert unbraid.dagger().frame(.25) == unbraid.frame(.75)
+    assert pair.dagger().frame(.25) == pair.frame(.75)
 
 
 @mark.parametrize("inverse", [False, True])
-def test_unbraid_in_context(inverse):
-    step = Unbraid(X, Y, inverse=inverse)
+def test_double_braiding_in_context(inverse):
+    step = DoubleBraiding(X, Y, inverse=inverse).dagger()
+    assert step.dom.rewrite_to(step.cod) == step
     wires = Z @ step.dom.dom @ Z
     layer, = step.whisker(left=Z, right=Z).whisker(
         left=Box("g", Z, wires)).inside

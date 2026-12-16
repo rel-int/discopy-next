@@ -203,8 +203,8 @@ def test_to_manim_moves_one_drawing_in_place():
 
 def test_manim_easing_cannot_overshoot_a_cancellation():
     pytest.importorskip("manim")
-    from discopy.braided import Ty, Unbraid
-    step = Unbraid(Ty("X"), Ty("Y"))
+    from discopy.braided import DoubleBraiding, Ty
+    step = DoubleBraiding(Ty("X"), Ty("Y")).dagger()
     move, = step.to_manim(easing="move").animation.animations
     move.begin()
     move.interpolate(1.)

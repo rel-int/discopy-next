@@ -6,9 +6,9 @@ its own, e.g. `monoidal.Rewrite`, with `monoidal.Interchanging`
 (`interchanging` with identities, the side it winds an argument),
 `braided.Crossing` (`crossing`, a box through a braid, and the third
 Reidemeister move when the box is a braid, which turns slightly as it slides
-while the wire keeps its curve and only moves up or down), `braided.Unbraid`
-(`braiding`, the second Reidemeister move) and `rigid.Unsnake`
-(`snaking`, a snake straightened into a wire) as steps,
+while the wire keeps its curve and only moves up or down), `braided.DoubleBraiding`
+(`braiding`, the second Reidemeister move) and `rigid.Snaking`
+(`snaking`, a wire bent into a snake) as steps,
 `Diagram.rewrite_to` the step from a diagram to one a move away, whiskering
 and tensor. `Diagram.normalization` is the rewrite to the normal form, and
 `braided.Diagram.naturality` is the codomain of `Crossing.at`.
