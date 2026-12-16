@@ -39,6 +39,7 @@ from discopy import (
     para,
     karoubi,
     lens,
+    kraus,
     op,
     grothendieck,
     neural,
