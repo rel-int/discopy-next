@@ -868,7 +868,7 @@ class Cospan(
 
 
 for name in (
-        "snaking", "sliding_cap", "sliding_cup", "caps_coherence",
+        "snaking", "cap_sliding", "cup_sliding", "caps_coherence",
         "cups_coherence",
         "transpose_contravariance", "rotate_contravariance", "adjunction",
         "self_dual", "pivoting", "curling_cap", "curling_cup",

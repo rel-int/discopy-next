@@ -20,6 +20,9 @@ Summary
     Cup
     Cap
     Snaking
+    BendSliding
+    CupSliding
+    CapSliding
     Sum
     Functor
     Equation
@@ -160,6 +163,8 @@ out the two objects needed below as ``cat.Ob`` instances so that
 from __future__ import annotations
 
 import copy
+from abc import abstractmethod
+from functools import cached_property
 
 from networkx import node_connected_component
 
@@ -772,8 +777,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     currying_naturality_right = RigidCategory.currying_naturality_right\
         .failing(messages.NOT_BOUNDARY_CONNECTED)
     snaking = RigidCategory.snaking.modulo(normal_form)
-    sliding_cap = RigidCategory.sliding_cap.modulo(normal_form)
-    sliding_cup = RigidCategory.sliding_cup.modulo(normal_form)
+    cap_sliding = RigidCategory.cap_sliding.modulo(normal_form)
+    cup_sliding = RigidCategory.cup_sliding.modulo(normal_form)
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(
         messages.NOT_BOUNDARY_CONNECTED)
 
@@ -1338,6 +1343,119 @@ class Snaking[category](rewrite.Step):
                         left=outside[0], right=outside[1]).whisker(
                             left=diagram[:i], right=diagram[i + 2:])
         raise AxiomError(messages.NOT_A_SNAKE.format(i, i + 1))
+
+
+class BendSliding[category](rewrite.Equation):
+    """
+    Dinaturality of a bend, either :class:`CupSliding` or :class:`CapSliding`.
+    Its dagger reverses the step without taking the dagger of a cup or cap.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> step = CupSliding(f)
+    >>> assert isinstance(step, BendSliding) and isinstance(step, Equation)
+    >>> print(step.dagger())
+    CupSliding(f)[::-1]
+    """
+    serialised_attrs = ("f", "*", "is_dagger")
+    f: Diagram
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the diagram that slides. """
+        return (args[0] if args else kwargs["f"]).ar
+
+    def __repr__(self):
+        return f"rigid.{self.caption}({self.f!r})"\
+            + (".dagger()" if self.is_dagger else "")
+
+    def dagger(self) -> Self:
+        return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    @abstractmethod
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Insert a snake, then interchange its bend with ``diagram``. """
+
+    @cached_property
+    def motion(self) -> list[Callable[[float], Drawing]]:
+        """ The moves of the forward slide, read backwards for the dagger. """
+        return self.forward(self.cod if self.is_dagger else self.dom).moves()
+
+    def frame(self, t: float) -> Drawing:
+        """
+        Play the snake and interchangers in equal time intervals. With more
+        than one box in a layer the interchangers do not apply, so show the
+        two sides as for an ordinary equation.
+        """
+        if self.dom == self.cod or any(
+                len(layer.boxes) != 1 for layer in self.f.inside):
+            return super().frame(t)
+        time = (1 - t if self.is_dagger else t) * len(self.motion)
+        i = min(int(time), len(self.motion) - 1)
+        return self.motion[i](time - i)
+
+
+class CupSliding[category](BendSliding):
+    """
+    Slide ``f`` from the left leg of a cup to its right as its transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = CupSliding(f)
+    >>> assert step.dom == f @ Y.r >> Cup(Y, Y.r)
+    >>> assert step.cod == X @ f.transpose() >> Cup(X, X.r)
+    """
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        self.instantiate(self.category.cup_sliding, f,
+                         name=f"CupSliding({f})", is_dagger=is_dagger)
+
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Move the cups of the snake below the original diagram. """
+        snake = Snaking[self.category](self.f.dom) @ self.f.cod.r
+        result = snake.whisker(right=diagram)
+        n = len(self.f.dom)
+        for start in reversed(range(n, 2 * n)):
+            for i in range(start, start + len(diagram)):
+                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        return result
+
+
+class CapSliding[category](BendSliding):
+    """
+    Slide ``f`` from the right leg of a cap to its left as its transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = CapSliding(f)
+    >>> assert step.dom == Cap(X.r, X) >> X.r @ f
+    >>> assert step.cod == Cap(Y.r, Y) >> f.transpose() @ Y
+    """
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        self.instantiate(self.category.cap_sliding, f,
+                         name=f"CapSliding({f})", is_dagger=is_dagger)
+
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Move the caps of the snake above the original diagram. """
+        snake = self.f.dom.r @ Snaking[self.category](self.f.cod)
+        result = snake.whisker(left=diagram)
+        for end in range(len(self.f.cod)):
+            for i in reversed(range(end, end + len(diagram))):
+                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        return result
 
 
 Id = Diagram.id
