@@ -1457,7 +1457,9 @@ which to_drawing recomputes.
         y_max = self.height if y_max is None else y_max
 
         def shift(p):
-            if p.x > x if exclusive else p.x >= x:
+            if exclusive and p.x == x:
+                return 0
+            if p.x >= x:
                 return space
             if start is None or p.x <= start:
                 return 0

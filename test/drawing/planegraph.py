@@ -39,6 +39,14 @@ def tikz_and_compare(file, folder=TIKZ_FOLDER, **params):
     return decorator
 
 
+def test_make_space_exclusive_boundary():
+    X = monoidal.Ty("X")
+    f = Drawing.from_box(monoidal.Box("f", X @ X, X))
+    for exclusive, centre in [(True, 1), (False, 1.25)]:
+        g = f.make_space(.25, 1, exclusive=exclusive, start=0, copy=True)
+        assert {p.x for p in g.positions.values()} == {.625, centre, 1.75}
+
+
 def test_draw_baseline(tmp_path, monkeypatch):
     path = tmp_path / "box.svg"
     actual_path = tmp_path / "_box.svg"
