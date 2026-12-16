@@ -552,7 +552,7 @@ class Arrow(
     def __str__(self):
         """
         The string of an arrow, the image of the functor
-        :data:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
+        :func:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
         identity on its domain.
 
         >>> X, Y = Ob("X"), Ob("Y")
@@ -562,7 +562,7 @@ class Arrow(
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.text import TEXT
-        return str(TEXT(self))
+        return str(TEXT(self.ar)(self))
 
     def atoms(self) -> list:
         """
@@ -858,7 +858,7 @@ class Arrow(
     def to_tree(self) -> dict:
         """
         Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
-        ``factory`` and the image of the functor :data:`~discopy.tree.TREE`,
+        ``factory`` and the image of the functor :func:`~discopy.tree.TREE`,
         the tree of its domain, of its codomain and of each of its boxes.
 
         Example
@@ -884,9 +884,7 @@ class Arrow(
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.tree import TREE
-        tree = TREE(self)
-        return {"factory": factory_name(type(self)), "inside": list(
-            tree.inside), "dom": tree.dom, "cod": tree.cod}
+        return TREE(self.ar)(self).to_tree()
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -2113,20 +2111,6 @@ which JSON cannot hold.
 
 
 Arrow.Atom = Box
-
-
-class _LayerFunctor(Functor):
-    """ Map an arrow's layers as generators, even for a one-layer box.
-    Keep both boundaries: a step and its one-layer rewrite are equal but
-    need not have the same tree. """
-    def __init__(self, ob_map, ar_map, cod):
-        super().__init__(ob_map, ar_map, dom=Arrow, cod=cod)
-
-    def __call__(self, other):
-        if not isinstance(other, Arrow):
-            return self.ob_map[other]
-        return self.cod(tuple(self.ar_map[layer] for layer in other.inside),
-                        self.ob_map[other.dom], self.ob_map[other.cod])
 
 
 @category
