@@ -103,6 +103,23 @@ def test_associativity():
     assert lhs == rhs == frozenset({1, 2, 3})
 
 
+def test_maybe_reserves_none_for_failure():
+    Safe = multiplicative.Channel[Maybe]
+    X = Safe.ob(object)
+    discard = Safe.discard(X)
+    for f in (Channel[Maybe].id(object), discard, Safe.id(X) >> discard,
+              additive.Channel[Maybe].id((object, object))):
+        with raises(TypeError, match="None"):
+            f(None)
+    with raises(TypeError, match="None"):
+        Safe.id(X @ X)(False, None)
+    assert discard(False) == discard(()) == ()
+    assert Safe.id(X @ X)(False, ()) == (False, ())
+    assert Safe.unitality(discard)
+    assert multiplicative.Channel[Powerset].id(X)(None) == frozenset({None})
+    assert (None, ) in multiplicative.Function.arguments(X)
+
+
 def test_Channel_maybe():
     Safe = Channel[Maybe]
     assert Safe is Channel[Maybe]

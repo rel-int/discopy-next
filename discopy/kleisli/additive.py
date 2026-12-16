@@ -303,7 +303,8 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term(*args))
-                for args in Function.arguments(term.dom))))
+                for args in channel._arguments(
+                    cls.monad, Function, term.dom))))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **_):
@@ -323,10 +324,11 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
             target = draw(cls.ob.strategy()) if cod is None else cod
             outcomes = tuple(
                 pack_value(value, tag, target)
-                for value, tag in Function.arguments(target))
+                for value, tag in channel._arguments(
+                    cls.monad, Function, target))
             table = draw(st.fixed_dictionaries({
                 args: generate(outcomes)
-                for args in Function.arguments(source)}))
+                for args in channel._arguments(cls.monad, Function, source)}))
             return cls(
                 lambda obj, tag=0: table[obj, tag], source, target)
         return channels(generate)
@@ -357,6 +359,8 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         return cls(packed.id(pack(dom)), dom, dom)
 
     def __call__(self, obj, tag: int = 0):
+        if len(self.dom) > 1:
+            channel._check_input(type(self).monad, obj)
         return self.inside(pack_value(obj, tag, self.dom))
 
     def then(self, other: Channel) -> Channel:
