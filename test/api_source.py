@@ -8,6 +8,7 @@ import pytest
 ROOT = Path(__file__).parents[1]
 
 
+@pytest.mark.slow
 def test_source_button(tmp_path, monkeypatch):
     pytest.importorskip("sphinx_book_theme")
     from bs4 import BeautifulSoup
@@ -51,5 +52,6 @@ source_suffix = {{".rst": "restructuredtext", ".ipynb": "restructuredtext"}}
     path, line = link.split("#L")
     assert path == base + "discopy/cat.py"
     lines = (ROOT / "discopy/cat.py").read_text().splitlines()
-    assert "class Arrow(" in lines[int(line) - 1:int(line) + 1]
+    assert lines[int(line) - 1] == "@category"
+    assert lines[int(line)].startswith("class Arrow(")
     assert links("genindex") == links("search") == []
