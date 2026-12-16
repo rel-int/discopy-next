@@ -8,8 +8,12 @@
 
 > the silhouette doesn't look quite right because it cuts horizontally rather than following the shape of the twist
 
+> ok amazing let's go with black ribbon for now, can you make a snake equation with this? logo = twist = mirror image of the logo
+> also make a version with the logo and the wordmark next to it, what font should we use?
+
 - [x] Draw and verify the half-turn snake.
 - [ ] Decide whether to adopt the prototype.
 - [x] Check one outlined SVG on both backgrounds at logo and favicon sizes.
 - [x] Outline only the white face and check both backgrounds.
 - [x] Taper the silhouette along the fold and inspect it at multiple sizes.
+- [ ] Render the black mark, both snake studies and three wordmarks.
