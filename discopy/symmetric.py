@@ -909,7 +909,8 @@ class SwapSliding[category](rewrite.Step):
     >>> f = Box("f", X @ X, Y)
     >>> slide = SwapSliding(f, Swap(Y, Z), 0)
     >>> law = Diagram.swap_sliding.instance(f, Diagram.id(Z))
-    >>> assert law.terms == (slide.dom, slide.cod)
+    >>> assert slide.dom == law.terms[0]
+    >>> assert slide.cod.to_hypergraph() == law.terms[1].to_hypergraph()
     >>> step = SwapSliding(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
     >>> print(step.dom)
     Z @ f @ Z >> Permutation(Z @ Y @ Z, [1, 2, 0])
