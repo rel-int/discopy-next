@@ -23,7 +23,7 @@
 - [x] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
 - [x] The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
 - [x] Monoidal coherence as an equivalence of categories from the free monoidal category to `Cat (Diagram S)`, for one colour, deleting the extrinsic `Cat.Free`, `Monoidal.Free`, `Monoidal.Functor` and `ExtrinsicMonoidalCategory`, filed as #1210
-- [ ] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`
+- [x] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`, filed as #1211
 - [x] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited, filed as #1210
 - [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
 - [x] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly, filed as #1210
