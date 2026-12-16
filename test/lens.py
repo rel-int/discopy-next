@@ -38,10 +38,11 @@ def traced():
                   Box("f'", m @ y_, x_), m)
 
 
-def test_residual_sliding():
+def test_sliding():
     change = Box("h", m, n @ k)
     back = Box("g", n @ k @ y_, x_)
-    equation = Symmetric.residual_sliding((X, Y, f.forward, change, back))
+    data = lens.Sliding[Symmetric]((X, Y, f.forward, change, back))
+    equation = Symmetric.sliding(data)
     left, right = equation.terms
     assert left != right and equation
     assert left.residual == n @ k and right.residual == m

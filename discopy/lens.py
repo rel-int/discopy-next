@@ -132,7 +132,7 @@ class Sliding[category](TestableGeneric, tuple):
     >>> E, F = T("E"), T("F")
     >>> h = Box("h", E, F)
     >>> data = Sliding[Symmetric]((Ty(E, F), Ty(), Id(E), h, Id(F)))
-    >>> assert Symmetric.residual_sliding(data)
+    >>> assert Symmetric.sliding(data)
     """
     @classmethod
     def checked_params(cls):
@@ -238,7 +238,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
             lens.dom, lens.cod, quotient(cls.category, lens.comb())))
 
     @axiom
-    def residual_sliding(cls, data: Sliding[Self]) -> AbstractEquation:
+    def sliding(cls, data: Sliding[Self]) -> AbstractEquation:
         """
         Slide `h : E -> F` from the forward leg to the backward leg.
         This is :meth:`~discopy.para.Symmetric.recopar` on the forward
@@ -445,8 +445,9 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         The morphism `dom.positive @ cod.negative -> cod.positive @
         dom.negative` of the underlying category: the two legs side by side
         with the residual as the wire between them, no swap. It is
-        dinatural in the residual, see :meth:`residual_sliding`. It is
-        not a functor: composing combs needs a trace, see :meth:`to_int`.
+        dinatural in the residual, see :meth:`sliding`, so it is well-defined
+        on lenses. It is not a functor: composing combs needs a trace,
+        see :meth:`to_int`.
 
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
