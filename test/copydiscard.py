@@ -430,6 +430,28 @@ def test_term_copies_a_variable_used_twice():
             symmetric.Variable("a", sx), symmetric.Variable("a", sx))
 
 
+def test_term_discards_an_alias_under_its_binder():
+    X, Y = map(Ty, "XY")
+    f, c = Constant(Box("f", X, Y)), Constant(Box("c", Ty(), Y))
+    first = (X @ X)(lambda a, d: let(a, lambda b: f(d), 0))
+    only = X(lambda a: let(a, lambda b: c, 0))
+    assert first.canonical_form() == (X @ X)(lambda a, d: f(d))
+    assert only.canonical_form() == X(lambda a: c, offset=0)
+    assert TermBase.reading(first) and TermBase.reading(only)
+    assert first.body.canonical_form().freevars == first.body.freevars
+    assert only.body.canonical_form().freevars == only.body.freevars
+    d = Variable("d", X)
+    g = Constant(Box("g", X @ X, Y))
+    open_term = (X @ X)(lambda a, b: let(a, lambda c: g(d, b), 0))
+    assert open_term.canonical_form().context == open_term.context
+    k = Constant(Box("k", X, X))
+    nested = (X @ X)(lambda a, d: let(
+        k(d), lambda e: let(a, lambda b: g(e, e), 0)))
+    assert TermBase.reading(nested)
+    assert nested.canonical_form() == (X @ X)(
+        lambda a, d: let(k(d), lambda e: g(e, e)))
+
+
 def test_term_keeps_a_statement_copied_or_discarded():
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y), Box("g", Y @ Y, X)
@@ -445,6 +467,7 @@ def test_term_keeps_a_statement_copied_or_discarded():
     term = unused.to_term().normal_form()
     assert str(term) == (
         "(X @ X)(lambda x0, x1: let(f(x0), lambda x2: x1, offset=0))")
+    assert term.canonical_form() == term
     assert Equation(term.eval(), unused)
     assert not Equation(unused, Diagram.discard(X) @ X)
     assert eval(str(term), TermBase.str_environment(term)) == term
