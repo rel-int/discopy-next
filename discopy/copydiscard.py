@@ -1020,9 +1020,9 @@ class Kappa(TermBase, symmetric.Kappa):
 class Let:
     """
     The statement ``let x = c in e`` of a category with copies and
-    discards, see :class:`~discopy.monoidal.Let`, inlined only when it uses
-    its variable exactly once: a copy of the output of a box is no two
-    boxes, and a discard of it no box at all.
+    discards, see :class:`~discopy.monoidal.Let`. A variable may be
+    copied freely, but inlining a box requires exactly one use of its
+    output: copying the output must not duplicate the box.
 
     Parameters:
         func : The kappa of the variables over the body.
@@ -1038,12 +1038,12 @@ class Let:
     @staticmethod
     def contractible(func, arg):
         """
-        Whether a statement is a redex to contract: one of a symmetric
-        category that uses its variable exactly once, neither copying nor
-        discarding its expression.
+        Whether a symmetric redex binds a variable to another variable
+        or uses its expression exactly once.
         """
         return symmetric.TermBase.Let.contractible(func, arg)\
-            and func.body.count(func.head) == 1
+            and (isinstance(arg, cat.Variable)
+                 or func.body.count(func.head) == 1)
 
 
 @TermBase.extend
