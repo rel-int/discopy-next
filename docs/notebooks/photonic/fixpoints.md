@@ -22,7 +22,7 @@ takes them in turn:
 ```python {.marimo}
 import numpy as np
 
-from discopy.symmetric import Equation
+from discopy.drawing import side_by_side
 from discopy.photonic import modes
 from discopy.photonic.channel import Channel, Discard, bit, qmode
 from discopy.photonic.core import diagram
@@ -79,7 +79,7 @@ boundaries in, the `state` before the first tick and the `effect` after the
 last. That is what the loop becomes:
 
 ```python {.marimo}
-Equation(loop(.25), loop(.25).unroll(2), symbol=r"$\mapsto$").draw(
+side_by_side(loop(.25), loop(.25).unroll(2), symbol=r"$\mapsto$").draw(
     figsize=(11, 4))
 ```
 <!---->
@@ -215,7 +215,7 @@ readout = (modes.Create(*(1,) * M)
            @ Channel(r"$\rho_\star$", fixed, cod=qmode ** L,
                      env=diagram.Mode(1))
            >> U >> modes.NumberResolvingMeasurement(M) @ Discard(qmode ** L))
-Equation(sampler, readout, symbol=r"$\mapsto$").draw(figsize=(11, 3))
+side_by_side(sampler, readout, symbol=r"$\mapsto$").draw(figsize=(11, 3))
 ```
 
 ```python {.marimo}

@@ -58,7 +58,8 @@ crack_tensor_mix = crack @ mix
 crack_then_mix = crack >> mix
 
 from discopy.monoidal import Equation
-Equation(crack_tensor_mix, crack_then_mix, symbol=' and ')
+from discopy.drawing import side_by_side
+side_by_side(crack_tensor_mix, crack_then_mix, symbol=' and ')
 ```
 
 We can draw the `Id` (_identity_) for a type, i.e. just some parallel wires. Composing with an identity does nothing. Tensoring with `Id()` (_the empty diagram_) does nothing either.
@@ -138,8 +139,8 @@ open_crack2 = Functor(
 
 crack2_then_beat = crack2 @ Id(sugar) >> Id(white) @ beat
 
-Equation(crack2_then_beat, open_crack2(crack2_then_beat),
-         symbol='$\\mapsto$')
+side_by_side(crack2_then_beat, open_crack2(crack2_then_beat),
+             symbol='$\\mapsto$')
 ```
 
 Another example of a functor is the translation from English cooking to French cuisine.
@@ -547,7 +548,7 @@ answer = Alice
 
 assert F(question) == F(answer)
 
-Equation(question, answer)
+side_by_side(question, answer, symbol="=")
 ```
 
 **Exercise:** Draw your favorite sentence, define the meaning of each word then evaluate it as a tensor.
