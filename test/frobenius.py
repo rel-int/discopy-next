@@ -507,6 +507,10 @@ def test_spider_steps_are_the_laws_in_one_shape():
             X, 2, 3),
         EyePopping(X): Diagram.eye_popping.instance(X),
         LegCrossing(Spider(2, 1, X)): Diagram.leg_crossing.instance(X)}
+    for step, reverse in zip(steps, (Unfusing, EyeOpening, LegUncrossing)):
+        assert type(step.dagger()) is reverse[Diagram]
+        assert step.dagger().dagger() == step
+        assert step.dagger().caption == reverse.__name__
     for step, law in steps.items():
         for step, law in ((step, law), (step.dagger(), law.dagger())):
             assert step and step.terms == law.terms
