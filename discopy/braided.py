@@ -981,8 +981,11 @@ class Crossing[category](rewrite.Equation):
                 drawing.graph.nodes[wire]["handle"] = (
                     handle.x - positions[wire].x, handle.y - positions[wire].y)
                 point = drawing.positions[leg]
+                # Leave the outer port at its boundary abscissa as the
+                # leg starts to shrink, or a tiny horizontal hook appears.
+                offset = point.x - (origin.x if leg == legs[k] else end.x)
                 positions[leg] = end.shift(
-                    (point.x - origin.x) * (1 - blend) ** 2,
+                    offset * (1 - blend),
                     (point.y - origin.y) * (1 - blend) * scale)
                 axis = drawing.graph.nodes[neighbour].get("axis", Point(0, -1))
                 drawing.graph.nodes[leg]["axis"] = between(

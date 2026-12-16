@@ -1293,8 +1293,8 @@ class Backend(ABC):
                         else (right, left)
                     over_ports.update(over)
                     size = graph.graph.nodes[node]["span"]
-                    top.append(self._slide_curve(graph, *over, size))
-                    base.append(self._slide_curve(graph, *under, size))
+                    top.append(self._slide_curve(graph, *over, height=size))
+                    base.append(self._slide_curve(graph, *under, height=size))
                     continue
                 self.draw_braid(graph.positions, node, overs)
                 if getattr(node.box, "draw_as_braid", False):
