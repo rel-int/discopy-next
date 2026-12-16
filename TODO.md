@@ -35,7 +35,7 @@
 - [x] Make generating congruence steps proof-relevant and reversible: Cat.Congruence.Step, Monoidal.Layer.Interchange, Monoidal.Layer.Step and Free.Axioms.Ax live in Type
 - [x] Replace Cat.Arrow.Rel's inductive proof tree by Rewrite, a typed Cat.Arrow of one-hole steps, with Rel as Nonempty and its existing theorem API preserved
 - [x] Give Diagram-on-the-nose and Rewrite ABC instances, preserving the monoidal instance up to Rel with bifunctoriality witnessed by an interchanger, filed as #1212
-- [ ] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite
+- [x] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite, filed as #1212
 - [ ] Serialise Diagram and Rewrite to the JSON shape consumed by discolean/draw.py, including a closed #eval example
 - [ ] Restate proof-relevant rewriting in Statements, audit it, document it in discolean/README.md, and run the Lean differential checks
 - [x] The gluing of a level's plumbing: `absorb` and `expand` between the diagrams with structural boxes and those with plumbing, the presentation of the plumbing they need (`section`, `section_eval`, `section_mul`, `section_id`), and the steps of `Diagram S P` beyond interchange (naturality, merging plumbing) with the soundness of `expand` and the theorem `expand (absorb g) ≈ g`; instantiated for `Symmetric` with `Permutation`, filed as #1209
