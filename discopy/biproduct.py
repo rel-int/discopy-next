@@ -284,8 +284,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
-    hypergraph_section = monoidal.Diagram.hypergraph_section.failing(
-        messages.SCALAR_SPIDER)
+    hypergraph_section = monoidal.Diagram.hypergraph_section
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -319,8 +318,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The merge of ``n_legs_in`` copies of an atomic type then its copy
-        into ``n_legs_out``, i.e. the matrix of ones, which is how a
-        hypergraph reads the spiders it fuses copies and merges into.
+        into ``n_legs_out``, i.e. the matrix of ones.
 
         >>> X = Ty("X")
         >>> assert Diagram.Spider(0, 1, X) == Noise(X)
