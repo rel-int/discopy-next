@@ -55,16 +55,22 @@ def logo():
                        [(0, 0), (.47, .532), (.55, .7), (1, 0)]])
     group = SubElement(svg, 'g', transform='translate(50 50)')
     outer, inner = radius + width, radius - width
+    # Stroke only the open contours. Closing them would cross the twist.
+    outline = SubElement(group, 'g', fill='none', stroke='white', **{
+        'stroke-width': '4', 'stroke-linejoin': 'round',
+        'stroke-linecap': 'round'})
     # The lower face is the upper face rotated about the edge-on section.
     for colour, angle, boundary, bend in [(black, 0, end, upper),
                                           (orange, 180, start, lower)]:
         x = -abs(boundary.x - centre) * pitch
         y = -abs(bend.y - mid) * depth
         tip = 40 * abs(boundary.y - mid) / (drawing.height / 2)
-        SubElement(group, 'path', fill=colour, transform=f'rotate({angle})',
-                   d=f'M{x-width} {tip}V{y}a{outer} {outer} 0 0 1 {2*outer} 0'
-                     f'C{width} -7 6 -3 3 0H-3C-6 -3 {-width} -7 {-width} {y}'
-                     f'a{inner} {inner} 0 0 0 {-2*inner} 0V{tip}Z')
+        contour = (f'M-3 0C-6 -3 {-width} -7 {-width} {y}'
+                   f'a{inner} {inner} 0 0 0 {-2*inner} 0V{tip}H{x-width}V{y}'
+                   f'a{outer} {outer} 0 0 1 {2*outer} 0C{width} -7 6 -3 3 0')
+        turn = f'rotate({angle})'
+        SubElement(outline, 'path', transform=turn, d=contour)
+        SubElement(group, 'path', fill=colour, transform=turn, d=contour + 'Z')
     SubElement(group, 'path', fill='url(#shade)',
                d=f'M{-width} -14H{width}C{width} -7 6 -3 3 0'
                  f'C6 3 {width} 7 {width} 14H{-width}'
