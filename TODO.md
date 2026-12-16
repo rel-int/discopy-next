@@ -27,4 +27,4 @@
 >
 > P3: The module docstring calls `k` and `l` 'two maps', but `pair_comp_cups_eqv_dom` holds for arbitrary diagrams here and only the middle wire `w` in `conj_pair_cups_le_comp` needs `IsMap`. Say 'two diagrams' to match the code and the `IsMap` terminology.
 
-- [WIP] @T-8ee4caad-2026-12-16 11:14 Distinguish atoms from Lean constants and correct both diagram statements
+- [x] Distinguish atoms from Lean constants and correct both diagram statements
