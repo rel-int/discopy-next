@@ -51,4 +51,4 @@
 >
 > P3: This docstring sentence is ungrammatical and contradicts the file: it says there is no comonoid law on `n` wires, but `copies_discards` proves the counit law on `n` wires. Reword it to state that the counit law on `n` wires is included, and list `copies_discards` in the bullets.
 
-- [WIP] @T-8ee4caad-2026-12-16 10:56 Quote Lean syntax in formulae and reconcile the statements with the proved laws
+- [x] Quote Lean syntax in formulae and reconcile the statements with the proved laws
