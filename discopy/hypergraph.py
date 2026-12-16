@@ -248,6 +248,13 @@ class _DiagramKey:
         return hash(self.graph)
 
 
+class _BiproductPlumbing:
+    """ Construct merge boxes without declaring the comarkov laws. """
+    function = vars(ComarkovCategory)["function"]
+    from_function = vars(ComarkovCategory)["from_function"]
+    noise = vars(ComarkovCategory)["noise"]
+
+
 class Hypergraph[category](
         MonoidalCategory["Ty", "Hypergraph"], TestableGeneric,
         Serialisable):
@@ -380,7 +387,8 @@ class Hypergraph[category](
         the dagger of a copy, a spider, would be a merge. A Markov one keeps
         its merges as boxes, see :meth:`merge`, so that its hypergraphs are
         not comarkov either. This includes biproduct categories, where a
-        copy then a merge gives two paths, not one.
+        copy then a merge gives two paths, not one. Their hypergraphs
+        retain the operations that build merges as boxes.
 
         >>> from discopy import abc, frobenius, copydiscard, symmetric
         >>> assert issubclass(
@@ -411,6 +419,8 @@ class Hypergraph[category](
         if DaggerMonoidalCategory in mro and not one_sided\
                 and not issubclass(cls, DaggerMonoidalCategory):
             levels.append(DaggerMonoidalCategory)
+        if shared and BiproductCategory in mro:
+            levels.append(_BiproductPlumbing)
         return tuple(level for level in levels if not any(
             other is not level and issubclass(other, level)
             for other in levels))
@@ -957,10 +967,6 @@ class Hypergraph[category](
     @classmethod
     def copy(cls, typ, n=2) -> "Hypergraph":
         return cls.spiders(1, n, typ)
-
-    function = vars(ComarkovCategory)["function"]
-    from_function = vars(ComarkovCategory)["from_function"]
-    noise = vars(ComarkovCategory)["noise"]
 
     @classmethod
     def merge(cls, typ, n=2) -> "Hypergraph":
