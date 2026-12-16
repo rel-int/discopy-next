@@ -158,6 +158,7 @@ def test_bundle_slide(block, left):
 
 @mark.parametrize("left", [False, True])
 @mark.parametrize("block", [f, Braid(X, Y), Box("g", X @ Y, X @ Y @ Z),
+                            Box("h", X @ Y, X @ Y) >> Braid(X, Y),
                             Braid(X, Y) @ Z >> Y @ Braid(X, Z)])
 def test_naturality_slide(block, left):
     step = Crossing(block, A, left=left)
@@ -171,12 +172,22 @@ def test_naturality_slide(block, left):
                        (frame.box_dom_nodes, frame.box_cod_nodes))
     dx, dy = outputs - inputs
     slope = min(1 / len(block.cod), np.tan(np.pi / 6))
-    if isinstance(block.boxes[0], Braid):
+    if any(isinstance(box, Braid) for box in block.boxes):
         slope = np.tan(np.arctan(slope) / 2)
     assert np.isclose(dx / -dy, -slope if left else slope)
     for i in (0, -1):
         assert frame.positions[frame.dom_nodes[i]].x == \
             frame.positions[frame.cod_nodes[i]].x
+
+
+@mark.parametrize("left", [False, True])
+def test_tall_slide_stays_in_frame(left):
+    g = f >> f[::-1]
+    step = Crossing(g >> g >> g >> g, X, left=left)
+    for t in (.05, .25, .5, .75, .95):
+        frame = step.frame(t)
+        assert all(0 <= p.x <= frame.width and 0 <= p.y <= frame.height
+                   for p in frame.positions.values())
 
 
 @mark.parametrize("left", [False, True])

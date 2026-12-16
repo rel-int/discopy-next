@@ -865,6 +865,8 @@ class Crossing[category](rewrite.Equation):
         Slide a diagram through a bundle of wires. Its input-to-output axis
         turns towards the line joining its two centres. A moving crossing
         turns halfway to limit the sideways sweep of its diagonals.
+        The clearance to the nearest edge limits the turn so the frame
+        need not grow and shift the surrounding wires.
         Each passing wire settles into one curve above or below the
         diagram before the moving block reaches it, for the
         ordinary braiding or its inverse. For a moving braid this
@@ -919,10 +921,12 @@ class Crossing[category](rewrite.Equation):
         centre = between(centres[0], centres[1], t)
         dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
         turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0
-        angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) \
-            * math.copysign(turn, dx)
+        angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) * turn
         if any(box.draw_as_braid for box in block.boxes):
             angle /= 2
+        margin = min(t, 1 - t)
+        angle = math.copysign(min(angle, math.atan2(margin * abs(dx), h),
+                                  math.atan2(margin * dy, w)), dx)
         axis = Point(math.sin(angle), -math.cos(angle))
 
         def turned(p):
