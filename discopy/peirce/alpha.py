@@ -937,6 +937,13 @@ class Inference[category](rewrite.Inequation):
 
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+    rule = None
+    """ An inference concludes no rule, its converse neither: the converse
+    of an inference of Peirce's is an inference of its own, e.g. a
+    deiteration for an iteration, with a proof of its own, see
+    :attr:`beta.Iterating.proof <discopy.peirce.beta.Iterating.proof>`,
+    which a functor reads off ``ar_map``, not as the dagger of the image of
+    the inference. """
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

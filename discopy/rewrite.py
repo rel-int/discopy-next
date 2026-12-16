@@ -94,7 +94,7 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -1487,10 +1487,13 @@ class Functor(cat.Functor):
 
     Parameters:
         ob_map : The functor on the cells one dimension down, if any.
-        ar_map : The map from steps to rewrites between their images. A
-            dictionary sends the dagger of a step to the dagger of its
-            image, a function is called on each step as it is, e.g. on a
-            derived step whose dagger has a proof of its own.
+        ar_map : The map from steps to rewrites between their images,
+            read by :meth:`~discopy.cat.Box.fold` as for boxes: a step
+            that concludes a rule, e.g. the reverse of an equation
+            :meth:`~discopy.abc.DaggerCategory.daggering`, is sent to that
+            rule on the image of its premises, any other step is called on
+            as it is, e.g. the converse of an inference of Peirce's, which
+            has a proof of its own.
         dom : The rewrites the functor maps, those of the domain of
             ``ob_map`` by default.
         cod : The rewrites it maps them to, those of the codomain of
@@ -1537,9 +1540,7 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
         if isinstance(other, Layer):
             images = {}
             for step in other.steps:
-                image = self.image(step.dagger()).dagger()\
-                    if step.is_dagger and isinstance(
-                        self.ar_map.mapping, Mapping) else self.image(step)
+                image = step.fold(self)
                 expected = self(step.dom), self(step.cod)
                 if (image.dom, image.cod) != expected:
                     raise AxiomError(messages.NOT_AN_IMAGE.format(
