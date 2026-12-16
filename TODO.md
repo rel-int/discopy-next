@@ -1,3 +1,3 @@
 > Fix rel-int/discopy-next #1203 independently on main. The standalone ZX looping example stalls in NetworkX VF2 on unchanged main. Measure before and after, preserve exact equality semantics and the property law, test the reproducer and negative cases, and check the archived seed. Don’t assume this explains the separate exit 137 on #1201. Do the work yourself. Notify the #1201 owner T-f82e1c03-6afc-4b2e-b607-a6193b61de2a when the fix is available for verification and reply here with results or blockers.
 
-- [WIP] @T-c5a7a0a3-2026-12-16 11:34 Time the example, speed up exact matching and check negatives and the archived draw.
+- [x] Time the example, speed up exact matching and check negatives and the archived draw.
