@@ -115,7 +115,7 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    monoidal, copydiscard, comarkov, compact, pivotal, cmap,
+    monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
     hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
@@ -179,7 +179,7 @@ class Wire(compact.Wire):
 
 
 @category
-class Ty(compact.Ty, traced.Ty, comarkov.Ty):
+class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
     closed copy-discard feedback type, as a frobenius diagram is a compact
@@ -338,10 +338,10 @@ class Layer(compact.Layer):
 
 @category
 class Diagram(
-        compact.Diagram, traced.Diagram, comarkov.Diagram,
+        compact.Diagram, traced.Diagram, mergenoise.Diagram,
         HypergraphCategory):
     """
-    A frobenius diagram is a compact, Markov and comarkov diagram.
+    A frobenius diagram is a compact, copy-discard and merge-noise diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -510,9 +510,9 @@ class Diagram(
 
 
 @Diagram.extend
-class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
+class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
     """
-    A frobenius box is a compact, Markov and comarkov box in a frobenius
+    A frobenius box is a compact, copy-discard and merge-noise box in a
     diagram, its rotations keeping its flags as its dagger does, which hold
     of neither, as the transpose of a total function need not be one.
 
@@ -578,7 +578,7 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
+    It is the :class:`~discopy.mergenoise.Function` ``left`` into its apex
     then the :class:`~discopy.copydiscard.Cofunction` ``right`` out of it, i.e.
     its merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
@@ -586,7 +586,7 @@ class Cospan(Box):
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
     It is the plumbing of Frobenius diagrams alone, not a factory, and their
     functions, copies and discards are those of copy-discard diagrams, their
-    cofunctions, merges and noise those of comarkov ones: a level below,
+    cofunctions, merges and noise those of merge-noise ones: a level below,
     e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
     own spiders and permutations instead.
 
@@ -862,7 +862,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
 
 @Diagram.extend
 class Permutation(  # ty: ignore[inconsistent-mro]
-        compact.Permutation, traced.Permutation, comarkov.Permutation,
+        compact.Permutation, traced.Permutation, mergenoise.Permutation,
         Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
@@ -903,9 +903,9 @@ class Permutation(  # ty: ignore[inconsistent-mro]
 
 @Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
-           comarkov.Diagram.Swap, Box):
+           mergenoise.Diagram.Swap, Box):
     """
-    A frobenius swap is a compact, Markov and comarkov swap in a frobenius
+    A frobenius swap is a compact, copy-discard and merge-noise swap in a
     diagram.
 
     Parameters:
@@ -1118,7 +1118,7 @@ class Sum:
 
 
 @Diagram.extend
-class Functor(compact.Functor, traced.Functor, comarkov.Functor):
+class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1144,8 +1144,8 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
         if isinstance(other, copydiscard.Copy)\
                 or isinstance(other, Box) and other.args:
             return copydiscard.Functor.__call__(self, other)
-        if isinstance(other, comarkov.Merge):
-            return comarkov.Functor.__call__(self, other)
+        if isinstance(other, mergenoise.Merge):
+            return mergenoise.Functor.__call__(self, other)
         return compact.Functor.__call__(self, other)
 
 
@@ -1231,9 +1231,9 @@ Diagram.TermBase = Ty.TermBase = copydiscard.Diagram.TermBase
 # spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
 Diagram.Cofunction = copydiscard.Cofunction
-Diagram.Function = comarkov.Function
+Diagram.Function = mergenoise.Function
 Diagram.Copy, Diagram.Discard = copydiscard.Copy, copydiscard.Discard
-Diagram.Merge, Diagram.Noise = comarkov.Merge, comarkov.Noise
+Diagram.Merge, Diagram.Noise = mergenoise.Merge, mergenoise.Noise
 Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(

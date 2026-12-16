@@ -20,7 +20,7 @@ def test_Sum():
 def test_Box_is_traced():
     from discopy import feedback
     X = Ty("X")
-    assert isinstance(Box("f", X, X), feedback.Box)
+    assert isinstance(Box("f", X, X), feedback.monoidal.Box)
 
 
 def test_subs_keeps_winding_number_and_time_step():

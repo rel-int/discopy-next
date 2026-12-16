@@ -41,8 +41,8 @@ C 108 180 180 180 180 216
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-5">
-    <path d="M 108 0 
-Q 108 18 108 18 
+    <path d="M 126 0 
+Q 126 18 126 18 
 " clip-path="url(#pafddef305a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-7">
@@ -83,7 +83,7 @@ z
    </g>
    <g id="dark-fill-4">
     <!-- x -->
-    <g transform="translate(112.5 12.098437) scale(0.1 -0.1)">
+    <g transform="translate(130.5 12.098437) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-78" d="M 3513 3500 
 L 2247 1797 

@@ -2,8 +2,8 @@
 sesquicategory (`docs/adr/2026-11-25-rewrites-are-explicit-2-cells.md`): a
 `Rewrite[category]` is a sequence of `Layer`s, each a diagram of the
 `category` with a hole for each `Step` that happens at once, each level having
-its own, e.g. `monoidal.Rewrite`, with `monoidal.Pulling`
-(`pulling` with identities, the side it winds an argument),
+its own, e.g. `monoidal.Rewrite`, with `monoidal.Interchanging`
+(`interchanging` with identities, the side it winds an argument),
 `braided.Crossing` (`crossing`, a box through a braid, and the third
 Reidemeister move when the box is a braid, which turns slightly as it slides
 while the wire keeps its curve and only moves up or down), `braided.Unbraid`

@@ -99,9 +99,59 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | the diagrams of NPR, white and black, the cut `neg` and the mirror image `op`, and the identities, swaps, copies and discards of `n` wires |
+| [`DisCoLean/Peirce/Beta/Model.lean`](DisCoLean/Peirce/Beta/Model.lean) | models, possibly empty, and the relation a diagram reads as: a cut is the complement, the mirror image the converse |
+| [`DisCoLean/Peirce/Beta/NPR.lean`](DisCoLean/Peirce/Beta/NPR.lean) | Lean's NPR adds two laws missing from `discopy.peirce.beta.NPR` ([#1060](https://github.com/rel-int/discopy-next/issues/1060)): `converse_cup` and `converse_cap` define the converse of a box by bending its wires, so that a proposition derives its converse, `prop_converse`; the linear Frobenius laws are axioms on `n` wires, as the paper states them for every object, not derived from the laws of one wire ([#1100](https://github.com/rel-int/discopy-next/issues/1100)); `box_unit` and `converse_unit` are axioms of a box only, as the paper states them (Fig. 6); derivations, and `soundness` |
+| [`DisCoLean/Peirce/Beta/Derived.lean`](DisCoLean/Peirce/Beta/Derived.lean) | what the laws derive with no induction on the wires: the mirror image inside a cut is the linear adjoint on both sides, `linear_adjoint`, for every diagram by induction on it from the axioms of the generators, `residuation`, the mirror image is monotone, and a map, total and single-valued, goes through a cut |
+| [`DisCoLean/Peirce/Beta/Wires.lean`](DisCoLean/Peirce/Beta/Wires.lean) | the cartesian structure of `n` wires: copies, discards and swaps are maps, a map is a homomorphism of comonoids and a left adjoint, the conjunction is above every lower bound, and the counit law of `n` wires by induction from one |
+| [`DisCoLean/Peirce/Beta/Tuples.lean`](DisCoLean/Peirce/Beta/Tuples.lean) | the maps form a cartesian category: `n + 1` wires are the product of `n` wires and one, `copies_init_last`, a map to no wire is the discard, and a map into `n` wires is the tuple of its projections, `IsMap.ext` |
+| [`DisCoLean/Peirce/Beta/Products.lean`](DisCoLean/Peirce/Beta/Products.lean) | `n + m` wires are the product of `n` wires and `m`, `copies_fst_snd`, with the left counit law of `n` wires, `copies_snd`: a tensor is a pair, a map into `n + m` wires is the pair of its two parts, and the conjunction of two relations is their meet, `conj_le_left` and `conj_le_right` |
+| [`DisCoLean/Peirce/Beta/Guards.lean`](DisCoLean/Peirce/Beta/Guards.lean) | the two residuals of the white composition, `left_residual` and `right_residual`, and the guard of a predicate, its coreflexive: the greatest coreflexive of its domain, `le_guard`, idempotent, the guard of a conjunction the composite of the guards, `guard_conj`, and pulled back by a map, `IsMap.comp_guard` |
+| [`DisCoLean/Peirce/Beta/Equality.lean`](DisCoLean/Peirce/Beta/Equality.lean) | the cup of `n` wires is the equality of two tuples, from the Frobenius law of one wire: under it the two projections agree, `leibniz`, it is the greatest such predicate, `le_cups`, and it is symmetric, `twist_cups`; the merge is a projection guarded by the cup, `merges_eqv_guard`, and two maps agree under a predicate exactly when it is in their equality, `guard_comp_le_iff` |
+| [`DisCoLean/Peirce/Beta/Graphs.lean`](DisCoLean/Peirce/Beta/Graphs.lean) | the graph of a relation: a map is in a relation under a predicate exactly when the predicate is in their equality, `le_pair_cups_iff`, by the one fact of tensors the stack needs, `copies_fst_ids`; a relation below a map is the map guarded by its domain, `eqv_guard_dom_comp`, and a coreflexive is the guard of its domain, `eqv_guard_dom` |
+| [`DisCoLean/Peirce/Beta/Converse.lean`](DisCoLean/Peirce/Beta/Converse.lean) | the converse law of a diagram, with maps, `Converse d`: under a predicate of a context a tuple `l` is in the image of a tuple `k` by `d` exactly when `k` is in the image of `l` by `d.op`, and with cups, `Slides d`, as `Equation.converse_cup` states it for a box; the two are equivalent, a map, a box, a white composition and a white tensor have the law, and so has every diagram once a cut keeps it, `converse_of_neg` |
+| [`DisCoLean/Peirce/Beta/Cut.lean`](DisCoLean/Peirce/Beta/Cut.lean) | the cut case of the converse law: a map moves from before a cut to the other side by residuation, `IsMap.le_comp_neg_iff`, so that a cut keeps the law, `Converse.neg`, and every diagram has it, `converse_of_equality`, once equality is irreflexive, `Irreflexive`, and decided, `Decided`: a predicate under which a map is in its own cut is false, and a relation whose equality with a map is false is in the cut of the map |
+| [`DisCoLean/Peirce/Beta/Inequality.lean`](DisCoLean/Peirce/Beta/Inequality.lean) | the two laws of equality, `irreflexive` and `decided`, from the linear Frobenius law on `n` wires, so that every diagram has the converse law, `converse_law`, and slides around the cup, `slides_law`: a relation of `n` wires never relates a tuple to itself exactly when it is in the black identity, `pair_ids_cups_le_iff`, each half one inclusion of the law: `decided_ids` from the black merge to the black copy, `irreflexive_ids` from the black copy back to the black merge |
+| [`DisCoLean/Peirce/Beta/Negation.lean`](DisCoLean/Peirce/Beta/Negation.lean) | the cut is the complement: a relation is in the cut of another exactly when their equality is false, `le_neg_iff`, so that the predicates of a context are a Boolean algebra, two of them disjoint exactly when one is in the cut of the other, `conj_le_false_iff`; a map is in the cut of a relation exactly when it is not in the relation, `pair_neg_cups`; and a map before predicates, a substitution, keeps the conjunction and the false predicate, `IsMap.comp_conj` and `IsMap.comp_false` |
+| [`DisCoLean/Peirce/Beta/Renamings.lean`](DisCoLean/Peirce/Beta/Renamings.lean) | the renamings of the variables of a context, the maps the Henkin witnesses will be: `tuple n t`, the tuple of `n` maps to one wire, with `tuple_proj`, and `ren f`, the map that reads the variables a function `f : Fin n → Fin N` picks; renamings compose as their functions do, the other way round, `ren_comp`: `ren g ⨾ ren f ≋ ren (g ∘ f)`; the projections of a product, a pair of renamings, the identity and the copy are renamings, `fst_eqv_ren`, `snd_eqv_ren`, `pair_ren`, `ren_id` and `copies_eqv_ren` |
+| [`DisCoLean/Peirce/Beta/Tabulation.lean`](DisCoLean/Peirce/Beta/Tabulation.lean) | the graph of a relation, `graph d`, the predicate of the pairs it relates: a relation is recovered from its graph, `tabulation`, so that its domain is the graph with the last wires hidden, `exists_graph_eqv_dom`, the existential statement a Henkin theory gives witnesses for; the graph of a cut is the cut of the graph, `graph_neg`, that of a mirror image the graph with its sides exchanged, `graph_op`, that of a tensor a conjunction, `graph_tensor`, and a composition relates two maps exactly when some tuple stands between them, `pair_comp_cups_eqv_dom` and `conj_pair_cups_le_comp` |
+| [`DisCoLean/Peirce/Beta/Henkin.lean`](DisCoLean/Peirce/Beta/Henkin.lean) | a Henkin theory, `Henkin S`: a type of variables, empty for a theory with no element, and for each tuple of them an ultrafilter of predicates, compatible with renamings and with witnesses, the variables that complete a tuple, no constant being added to the signature; `T.Holds c x y`, the graph of `c` holding of `x` followed by `y`, reads a cut as a negation, `holds_neg`, a mirror image as an exchange, `holds_op`, a tensor as a conjunction, `holds_tensor`, a composition as an existential over tuples of variables, `holds_comp`, and a renaming as equalities, `holds_ren`, for the equality `T.Eq` of the theory, an equivalence that `Holds` respects, `holds_of_eq` |
+| [`DisCoLean/Peirce/Beta/TermModel.lean`](DisCoLean/Peirce/Beta/TermModel.lean) | the model of a Henkin theory, `T.model`, the Henkin interpretation of Definition 8.3 of the paper with variables for constants: the variables up to the equality of the theory, a box relating two lists of classes when it holds of variables in them; the truth lemma, `eval_iff`, Proposition 8.4: a diagram reads in the model as what holds in the theory, `T.model.eval c (T.cls x) (T.cls y) ↔ T.Holds c x y`, by induction on the diagram, the swap, the copy and the discard being renamings, `swap_eqv_ren`, `copy_eqv_ren` and `discard_eqv_ren` |
+| [`DisCoLean/Peirce/Beta/Countable.lean`](DisCoLean/Peirce/Beta/Countable.lean) | the diagrams of a countable signature are countable, which the Henkin construction needs to enumerate the predicates: a diagram is its shape, `Diagram.shape`, the tree of its constructors with no number of wires, `Diagram.shape_inj` |
+| [`DisCoLean/Peirce/Beta/Chain.lean`](DisCoLean/Peirce/Beta/Chain.lean) | the Henkin chain, Theorem 8.13 of the paper with variables for constants and an enumeration for Zorn's Lemma: a stage is a consistent predicate of a context of `N` variables, a step, `Stage.step`, gives a task fresh witnesses when they are consistent with the stage, so that the next stage has them or the stage says there is none, `Stage.step_spec`, by Frobenius reciprocity, `conj_fst_op_comp`; what holds along a chain that does every task again and again is a Henkin theory, `henkinOfChain`, with no variable when no witness is ever consistent; so every consistent predicate of a countable signature holds in a Henkin theory, `exists_henkin` |
+| [`DisCoLean/Peirce/Beta/Restriction.lean`](DisCoLean/Peirce/Beta/Restriction.lean) | a diagram is a diagram of its own boxes, of which there are finitely many: the signature `S.sub P` of the boxes that satisfy `P`, its inclusion `Diagram.incl`, what these boxes derive all the boxes do, `Derives.incl`, and a model of these boxes is a model of all of them, `Model.extend`, that reads a diagram as it did, `Model.eval_incl` |
+| [`DisCoLean/Peirce/Beta/Completeness.lean`](DisCoLean/Peirce/Beta/Completeness.lean) | **completeness**, `complete`: every semantic inclusion of diagrams is derivable. For a countable signature, `complete_of_countable`: if `d` does not derive `e`, the predicate of the tuples `d` relates and `e` does not is consistent, it holds in a Henkin theory, and the model of the theory relates two tuples by `d` and not by `e`, by the truth lemma. For any signature, completeness follows by restricting to the boxes of `d` and `e`, of which there are finitely many |
+| [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of Peirce's beta graphs, restated |
+| [`DisCoLean/ZW/Diagram.lean`](DisCoLean/ZW/Diagram.lean) | the generators and the diagrams of the qubit ZW calculus over a commutative ring |
+| [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean) | its rules: those of a PROP, 33 axioms with no label, 7 rules of the labels, and the congruence they generate |
+| [`DisCoLean/ZW/Semantics.lean`](DisCoLean/ZW/Semantics.lean) | the matrix of a diagram, indexed by bit strings |
+| [`DisCoLean/ZW/Soundness.lean`](DisCoLean/ZW/Soundness.lean) | equal diagrams have the same matrix |
+| [`DisCoLean/ZW/Calculus.lean`](DisCoLean/ZW/Calculus.lean) | derived rules: `w` is cocommutative for the swap, the swap satisfies Yang-Baxter and moves through a cap |
+| [`DisCoLean/ZW/NormalForm.lean`](DisCoLean/ZW/NormalForm.lean) | the normal form of a matrix, built from controlled states |
+| [`DisCoLean/ZW/Universality.lean`](DisCoLean/ZW/Universality.lean) | the matrix of the normal form of a matrix is this matrix |
+| [`DisCoLean/ZW/Hom.lean`](DisCoLean/ZW/Hom.lean) | the category of diagrams up to the rules, where an equation of the calculus is an equality that `rw` rewrites with ([`Attr.lean`](DisCoLean/ZW/Attr.lean) registers its simp set) |
+| [`DisCoLean/ZW/Rewriting.lean`](DisCoLean/ZW/Rewriting.lean) | towards the normal form: `m` is a commutative monoid and the transpose of `w`, `w` and `c` are coassociative, `c` copies `\|0⟩` and `\|1⟩`, the negation is its own transpose |
+| [`DisCoLean/ZW/Controlled.lean`](DisCoLean/ZW/Controlled.lean) | the controlled states as a predicate on morphisms, closed under a label; the normal form of the scalar one is the empty diagram |
+| [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
+| [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) | every diagram is a composite of layers; the calculus is complete when the states in normal form are closed under each generator at any position |
+| [`DisCoLean/ZW/Symmetry.lean`](DisCoLean/ZW/Symmetry.lean) | wire counts restated (`cast`), the swap of two blocks of wires, natural in both, and the merge commutative at any arity |
+| [`DisCoLean/ZW/Merge.lean`](DisCoLean/ZW/Merge.lean) | the merge is associative at any arity and splits over two blocks of wires (`merge_add`); the medial law of sums of controlled states |
+| [`DisCoLean/ZW/CopyW.lean`](DisCoLean/ZW/CopyW.lean) | a copy passes through `w` (`copyW`): the bialgebra rule `nat^m_c` with two inputs bent up and one output bent down |
+| [`DisCoLean/ZW/Sum.lean`](DisCoLean/ZW/Sum.lean) | the sum of two controlled states is a controlled state (`Ctrl.plus`) |
+| [`DisCoLean/ZW/Natural.lean`](DisCoLean/ZW/Natural.lean) | the morphisms the merge is natural in (`MergeHom`), the swap among them; a swap of the first two wires of a controlled state |
+| [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) | the states in normal form are closed under a swap and under a label at any position; a generator needs its closure on the first wires only |
+| [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | every controlled state is `Additive` on the legs of `w` (`Ctrl.additive`): `w` itself is (`pairW`), from `unx`, `nat^m_w` and `copyW` |
+| [`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean) | the tensor of two controlled states is one (`Ctrl.tensor`), so the states in normal form are closed under a generator that is one of them (`closedUnder_of_St`) |
+| [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) | the cup, `w₂`, `w₃` and `z₃` are states in normal form, so the states in normal form are closed under each at any position |
+| [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) | the cap is a negation, `m`, a negation and the counit of `w` (`cap_eq`), each going through the first node of a state in normal form, so the states in normal form are closed under a cap at any position |
+| [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) | `m` slides through a crossing (`natMX`), a crossing of two copies of a wire is a curl (`c_cross`); a crossing of the first two wires of a controlled state exchanges its middle branches and negates its last (`plus_cons_cons_cross`), so the states in normal form are closed under a crossing at any position |
+| [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) | the ZW calculus is complete (`complete`): the rules prove two diagrams equal exactly when they have the same matrix (`eqv_iff`), and every diagram rewrites to the normal form of its matrix (`eqv_nf`) |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
+| [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
+| [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
+| [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -327,6 +377,37 @@ No `sorry` stands in for what follows: it is not stated in Lean
   random terms, before and after reduction.
 - No differential test links these definitions to
   `discopy.interaction.Context`: the Python is tested, not proved.
+## The retracts of a reflexive object are cartesian closed
+
+[`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
+restates Scott's theorem: in a cartesian closed category `C`, an object `U`
+with `U ⟶[C] U` a retract of it has its idempotents form a cartesian closed
+category (`retracts_cartesianClosed'`), the full subcategory `Retracts U` of
+Mathlib's `Karoubi C` on the idempotents on `U`. The choices made:
+
+- The products are Church's pairs `λz. z x y` in `U`, coerced by the
+  idempotents, and the terminal object the constant idempotent on a point of
+  `U`, the abstraction `λx.λy.x`: the reflexive object is all the theorem
+  assumes, not that `U ⊗ U` is a retract of `U` too.
+- The Python counterpart is `karoubi.Retract`, Python's `object` with its
+  coercions, e.g. `bool` and `str`, as idempotents, and `karoubi.Typed`. No
+  theorem is about it: Python functions are not a category Lean can state,
+  and the property matrix checks the laws on sampled inputs instead.
+
+The same file restates that the Karoubi envelope `K`, from semicategories to
+categories, is the **right** adjoint of the functor `U` forgetting identities,
+`U ⊣ K`: a functor `C ⥤ K S` is a semifunctor `U C ⟶ S`, the idempotent on
+the image of `A` being the image of `𝟙 A` (`adjunction_bijective`), naturally
+in `C` and `S`, with both triangle identities (`triangles`). The choices made:
+
+- The left adjoint of `U` adjoins identities. The envelope is a left adjoint
+  only on categories, to the inclusion of the Cauchy complete ones and up to
+  equivalence, which is not stated.
+- `Cat` and `SemiCat` are not built as categories: the adjunction is the
+  natural bijection of homs and the triangle identities, as equalities of
+  functors and semifunctors. `K` sends a semicategory with objects in
+  `Type u` and morphisms in `Type v` to a category with objects in
+  `Type (max u v)`.
 
 ## Planar double-pushout rewriting is sound
 
@@ -352,6 +433,51 @@ rule gives a diagram whose map is the host's with the image replaced
 - One box per layer, no colours, as in the premonoidal model, and no
   scalars apart from boxes: loops and spacial components are not modelled.
 - There is no differential test against the Python.
+
+## The ZW calculus is sound and universal
+
+[`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) is about the
+qubit ZW calculus of Hadzihasanovic over a commutative ring `R`
+(arXiv:1709.08086, Chapter 5), which no module of DisCoPy implements:
+`discopy.photonic.core.zw` is the bosonic calculus. A diagram is a term on
+eight generators, typed by its numbers of wires, and its matrix has the bit
+strings of its outputs for rows and those of its inputs for columns. Proved,
+over every commutative ring: two diagrams the rules prove equal have the same
+matrix (`sound`), every matrix is that of its normal form (`universal`), two
+diagrams have the same matrix exactly when they have the same normal form
+(`nf_unique`), and two diagrams with the same matrix are equal by the rules
+(`complete`), so the rules prove two diagrams equal exactly when they have the
+same matrix (`eqv_iff`).
+
+- Completeness, Theorem 5.27 of the thesis, is proved in two steps.
+  [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) shows that
+  two diagrams with the same matrix are equal in the calculus when the states
+  in normal form are closed under each generator applied at any position
+  (`complete_of_closure`).
+  [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) proves the closure
+  under the swap and under a label, and
+  [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) under the cup, `w₂`,
+  `w₃` and `z₃`, from the tensor of two states in normal form
+  ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)), and
+  [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) under the cap, which is a
+  negation, `m`, a negation and the counit of `w`, and
+  [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) under the crossing,
+  which on the first two wires of a controlled state exchanges the two middle
+  branches and negates the last.
+  [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) puts the eight
+  closures together.
+- The rules are the finite ones of Definitions 4.29 and 5.3 to 5.9 as
+  transcribed in [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean), not the
+  spider schemes at the end of Section 5.2: equation (5.3) stands for `frm`
+  and `frm'`, as the thesis allows, and `m` is the mirror image of the
+  thesis's picture. Completeness holds for these rules; no person has yet
+  checked the transcription against the thesis figures.
+- The normal form is built by recursion on the wires from controlled states,
+  not from spiders of every arity.
+- An axiom with no label is checked by the kernel on the matrices over the
+  integers, and the map from the integers carries it to every ring.
+- The symmetry is natural in every diagram by a rule, not by one rule per
+  generator.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
