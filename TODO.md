@@ -6,5 +6,5 @@
 
 - [x] Test explicit cat.Functor mappings for layer grouping, boundaries and linear cost
 - [x] Check standalone Lean steps, higher rewrites and export identities
-- [WIP] @T-67b54f0f-2026-12-16 21:50 make json and text NamedGeneric of their category!
+- [x] make json and text NamedGeneric of their category!
 - [WIP] @T-67b54f0f-2026-12-16 21:54 same for Lean[C]
