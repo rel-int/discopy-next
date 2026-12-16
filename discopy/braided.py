@@ -785,7 +785,7 @@ class Crossing[category](rewrite.Equation):
 
     Parameters:
         box : The diagram that slides.
-        wire : The type of one wire it slides through.
+        wire : The bundle of wires it slides through.
         left : Whether the wire is on the left of the box, else right.
         down : Whether the box slides down, else up.
         braid : The braid, the :meth:`Diagram.braid` of the
@@ -871,9 +871,10 @@ class Crossing[category](rewrite.Equation):
     def frame(  # pylint: disable=too-many-locals  # Reidemeister III
             self, t: float) -> Drawing:
         """
-        Slide a diagram through one wire. Its input-to-output axis turns
-        towards the line joining its two centres. The wire straightens
-        into one curve, above or below the whole diagram. For a braid this
+        Slide a diagram through a bundle of wires. Its input-to-output axis
+        turns towards the line joining its two centres. Each passing wire
+        straightens into one curve above or below the diagram, for the
+        ordinary braiding or its inverse. For a moving braid this
         is the third Reidemeister move, the Yang-Baxter equation.
         See also :attr:`simulation` for a spring model of a single box.
 
@@ -904,50 +905,67 @@ class Crossing[category](rewrite.Equation):
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
         if t in (0, 1):
             return target if t else source
-        if len(self.wire) != 1 or not self.box.dom or not self.box.cod \
-                or not self.box.boxes or self.braid is not None:
-            return source.slide(target, t)
-        k, drawing = (0, source) if t < .5 else (1, target)
+        if self.dom == self.cod:
+            return source
+        if not self.box.dom and not self.box.cod:
+            return source.interpolate(target, t)
+        k = int(bool(self.box.dom) and (t >= .5 or not self.box.cod))
+        drawing = (source, target)[k]
         block = self.box.to_drawing()
+        n = len(drawing.boxes) - len(block.boxes)
+        start = n if k else 0
+        moving = range(start, start + len(block.boxes))
+        crossings = [p for p in drawing.box_nodes if p.j not in moving]
+        if n != len(self.wire) * len(self.box.dom if k else self.box.cod) \
+                or not all(p.box.draw_as_braid for p in crossings):
+            return source.slide(target, t)
         w, h = block.width / 2, block.height / 2
         centres = [Point(d.width - w if self.left != i else w,
                          h if i else d.height - h)
                    for i, d in enumerate((source, target))]
         centre = between(centres[0], centres[1], t)
         dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
+        turn = math.sin(math.pi * t) ** 2 \
+            if self.box.dom and self.box.cod else 0
         angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) \
-            * math.copysign(math.sin(math.pi * t) ** 2, dx)
+            * math.copysign(turn, dx)
         axis = Point(math.sin(angle), -math.cos(angle))
 
         def turned(p):
             x, y = p.x - centres[k].x, p.y - centres[k].y
+            x *= 1 - .25 * turn
             return centre.shift(-x * axis.y - y * axis.x,
                                 x * axis.x - y * axis.y)
 
-        n = len(drawing.boxes) - len(block.boxes)
-        start = n if k else 0
-        moving = range(start, start + len(block.boxes))
         drawing.add_box_corners()
         positions = {node: turned(p) for node, p in drawing.positions.items()
                      if node.data.get("j") in moving}
         for a, b in zip(source.dom_nodes + source.cod_nodes,
                         target.dom_nodes + target.cod_nodes):
             positions[a] = between(source.positions[a], target.positions[b], t)
+        u = min(1., 3 * abs(t - k))
+        blend = u * u * (3 - 2 * u)
         for node in drawing.box_dom_nodes + drawing.box_cod_nodes:
+            drawing.graph.nodes[node]["halo"] = 7 - 3.5 * blend
             if node.j in moving:
                 drawing.graph.nodes[node]["axis"] = axis
-        u = min(1., 3 * abs(t - k))
-        self._straighten(drawing, positions, moving, k, u * u * (3 - 2 * u))
+        self.turn_ports(drawing, positions, moving, blend)
+        self.straighten(drawing, positions, crossings, k, blend)
         result = drawing.relabel_nodes(positions=positions)
         result.height = positions[drawing.dom_nodes[0]].y
         result.width = source.width + t * (target.width - source.width)
         return result
 
-    def _straighten(self, drawing, positions, moving, k, blend):
-        first, last = (0, -1) if self.left else (-1, 0)
-        a = positions[drawing.dom_nodes[first]]
-        b = positions[drawing.cod_nodes[last]]
-        curve = [a, a.shift(y=-a.y / 3), b.shift(y=a.y / 3), b]
+    @staticmethod
+    def turn_ports(drawing, positions, moving, blend):
+        """
+        Shorten the tangents of moving crossings towards their chords.
+
+        >>> d = Braid(Ty('X'), Ty('Y')).to_drawing()
+        >>> Crossing.turn_ports(d, d.positions, [0], 1)
+        >>> span = d.graph.nodes[d.box_nodes[0]]['span']
+        >>> assert span == d.boxes[0].height / 2
+        """
         for j in moving:
             node = drawing.box_nodes[j]
             drawing.graph.nodes[node]["span"] = node.box.height * (
@@ -959,31 +977,66 @@ class Crossing[category](rewrite.Equation):
                 chord = Point(q.x - p.x, q.y - p.y)
                 for port in (start, stop):
                     data = drawing.graph.nodes[port]
-                    data["axis"] = between(data["axis"], chord, blend / 3)
-        crossings = [n for n in drawing.box_nodes if n.j not in moving]
-        count = len(crossings)
-        for i, box in enumerate(crossings):
-            part = bezier_subcurve(curve, i / count, (i + 1) / count)
-            drawing.graph.nodes[box]["passing"] = self.left
+                    data["axis"] = between(data.get("axis", Point(0, -1)),
+                                           chord, blend / 3)
+
+    def straighten(self, drawing, positions, crossings, k, blend):
+        """
+        Trace the passing wires and the ports they cross from the source
+        (``k=0``) or target (``k=1``) of the slide.
+
+        >>> X = Ty('X')
+        >>> step = Crossing(Box('f', X, X), X)
+        >>> d = step.dom.to_drawing()
+        >>> step.straighten(d, d.positions.copy(), d.box_nodes[1:], 0, 1)
+        >>> assert d.graph.nodes[d.box_nodes[1]]['passing']
+        """
+        strands, roots = drawing.strands(), {}
+        paths = {node.i: [] for node in drawing.dom_nodes}
+        for box in crossings[::-1] if k else crossings:
             right, left = Backend.crossing_wires(box)
             wires, legs = (left, right) if self.left else (right, left)
             neighbour, = (drawing.graph.successors(legs[1]) if k
                           else drawing.graph.predecessors(legs[0]))
+            root = roots[legs[1 - k]] = roots.get(neighbour, neighbour)
+            paths[strands[wires[0]]].append((box, wires, legs, root))
+        for node in drawing.cod_nodes:
+            if not (path := paths.get(strands.get(node))):
+                continue
+            a = positions[drawing.dom_nodes[strands[node]]]
+            b = positions[node]
+            curve = [a, a.shift(y=-a.y / 3), b.shift(y=a.y / 3), b]
+            self.strand(drawing, positions, path[::-1] if k else path,
+                        curve, k, blend)
+
+    def strand(self, drawing, positions, path, curve, k, blend):
+        """
+        Move each crossing on a path onto one piece of a cubic, retracting
+        its other leg to the port it connects to. See :meth:`straighten`.
+
+        >>> X = Ty('X')
+        >>> d = Crossing(Box('f', X, X), X).frame(.4)
+        >>> assert sum('handle' in d.graph.nodes[n] for n in d.graph) == 2
+        """
+        height = curve[0].y
+        for i, (box, wires, legs, neighbour) in enumerate(path):
+            part = bezier_subcurve(curve, i / len(path), (i + 1) / len(path))
+            drawing.graph.nodes[box]["passing"] = self.left
             origin, end = drawing.positions[neighbour], positions[neighbour]
-            scale = (a.y - end.y) / (drawing.height - origin.y) if k \
+            scale = (height - end.y) / (drawing.height - origin.y) if k \
                 else end.y / origin.y
             for wire, leg in zip(wires, legs):
                 p, q = (part if wire == wires[0] else part[::-1])[:2]
                 old = drawing.positions[wire]
-                positions[wire] = between(old, Point(*p), blend)
-                control = Point(old.x, drawing.positions[box].y)
+                ratio = height / drawing.height
+                positions[wire] = between(
+                    Point(old.x, old.y * ratio), Point(*p), blend)
+                control = Point(old.x, drawing.positions[box].y * ratio)
                 handle = between(control, Point(*q), blend)
                 drawing.graph.nodes[wire]["handle"] = (
                     handle.x - positions[wire].x, handle.y - positions[wire].y)
                 point = drawing.positions[leg]
-                # Leave the outer port at its boundary abscissa as the
-                # leg starts to shrink, or a tiny horizontal hook appears.
-                offset = point.x - (origin.x if leg == legs[k] else end.x)
+                offset = point.x - (origin.x if point.x == origin.x else end.x)
                 positions[leg] = end.shift(
                     offset * (1 - blend),
                     (point.y - origin.y) * (1 - blend) * scale)

@@ -1821,6 +1821,8 @@ which to_drawing recomputes.
 
         This is done by calling :meth:`make_space` to align the output wires of
         `self` and the input wires of `other` while keeping them straight.
+        A box with an explicit ``span`` between its port rows keeps its
+        port positions, since realigning them would undo its rotation.
 
         Parameters:
             other : The drawing to compose with.
@@ -1903,7 +1905,7 @@ which to_drawing recomputes.
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
             if "span" in other.graph.nodes[other.box_nodes[j]]:
-                continue  # Keep the rotated ports of a naturality slide.
+                continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
             else:

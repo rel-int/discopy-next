@@ -169,7 +169,7 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
         >>> from discopy.ribbon import Ty, Box
         >>> from discopy.braided import Crossing
         >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
-        >>> frame = step.simulation(.5)
+        >>> frame = step.simulation(.5)  # doctest: +EXTRA
         >>> backend = Matplotlib()
         >>> backend.draw_drawing(frame.framed())
         >>> assert any(patch.get_linewidth() == 7 * backend.linewidth
@@ -251,7 +251,7 @@ class Optimised(Drawing):
         >>> from discopy.ribbon import Ty, Box
         >>> from discopy.braided import Crossing
         >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
-        >>> frame = step.simulation(0)
+        >>> frame = step.simulation(0)  # doctest: +EXTRA
         >>> copy = frame.relabel_nodes()
         >>> assert isinstance(copy, Optimised) and copy.under is frame.under
         """

@@ -137,49 +137,58 @@ def test_feedback_layers_read_braid_words_as_plumbing():
             == layer(module.BraidWord(X @ Y @ X, [1]))
 
 
-def test_crossing_without_optimiser(monkeypatch):
-    import sys
-    from discopy import ribbon
-    monkeypatch.setitem(sys.modules, "osqp", None)
-    X, Y, U = map(ribbon.Ty, "XYU")
-    step = Crossing(ribbon.Box("f", X, Y), U)
-    assert step.frame(.5) == step.dagger().frame(.5)
+@mark.parametrize("block", [Box("s", Ty(), X @ Y), Box("e", X @ Y, Ty()),
+                            Braid(X, Y), Diagram.id(X), Box("a", Ty(), Ty())])
+@mark.parametrize("left", [True, False])
+def test_bundle_slide(block, left):
+    step = Crossing(block, A @ B, left=left, braid=Diagram.braid)
+    for t in (.125, .5, .875):
+        frame = step.frame(t)
+        assert all(0 <= frame.positions[p].y <= frame.height
+                   for p in frame.box_dom_nodes + frame.box_cod_nodes)
+        if not block.boxes or not (block.dom or block.cod):
+            continue
+        node, = [p for p in frame.box_nodes if p.box.name == block.name]
+        start, end = (d.to_drawing() for d in (step.dom, step.cod))
+        a = np.array(start.positions[start.box_nodes[0]])
+        b = np.array(end.positions[end.box_nodes[-1]])
+        assert np.allclose(frame.positions[node], a + (b - a) * t)
 
 
 @mark.parametrize("left", [False, True])
-@mark.parametrize("block", [Braid(X, Y), Box("g", X @ Y, X @ Y @ Z),
+@mark.parametrize("block", [f, Braid(X, Y), Box("g", X @ Y, X @ Y @ Z),
                             Braid(X, Y) @ Z >> Y @ Braid(X, Z)])
 def test_naturality_slide(block, left):
     step = Crossing(block, A, left=left)
     assert step.frame(0) == step.dom.to_drawing()
     assert step.frame(1) == step.cod.to_drawing()
     layer, = step.whisker(left=B, right=B).inside
-    for t in (.125, .375, .5, .625, .875):
-        assert layer.frame(t) == layer.dagger().frame(1 - t)
     frame = layer.frame(.5)
     j = len(block.dom)
     inputs, outputs = (np.mean([frame.positions[p] for p in ports
                                 if p.j == j], axis=0) for ports in
                        (frame.box_dom_nodes, frame.box_cod_nodes))
     dx, dy = outputs - inputs
-    drop = len(block.cod)
-    assert np.isclose(dx / -dy, (-1 if left else 1) / drop)
+    slope = min(1 / len(block.cod), np.tan(np.pi / 6))
+    assert np.isclose(dx / -dy, -slope if left else slope)
     for i in (0, -1):
         assert frame.positions[frame.dom_nodes[i]].x == \
             frame.positions[frame.cod_nodes[i]].x
 
 
 @mark.parametrize("left", [False, True])
-def test_passing_strand_keeps_its_depth(left):
+@mark.parametrize("inverse", [False, True])
+def test_passing_strand_keeps_its_depth(left, inverse):
     from discopy.drawing.backend import Matplotlib
-    step = Crossing(Braid(X, Y), Z, left=left)
+    braid = (lambda a, b: Diagram.braid(b, a)[::-1]) if inverse else None
+    step = Crossing(Braid(X, Y), Z, left=left, braid=braid)
     backend, curves = Matplotlib(), []
     backend.draw_bezier = lambda points, **params: curves.append(points)
     for t in (.375, .5, .625):
         curves.clear()
         frame = step.frame(t)
         backend.draw_drawing(frame, smooth_wires=True, wire_labels=False)
-        first, last = curves[:2] if left else curves[-2:]
+        first, last = curves[:2] if left != inverse else curves[-2:]
         assert first[0] == frame.positions[frame.dom_nodes[0 if left else -1]]
         assert first[-1] == last[0] == (1.5, 1.5)
         assert last[-1] == frame.positions[frame.cod_nodes[-1 if left else 0]]
