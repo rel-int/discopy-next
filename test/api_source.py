@@ -18,16 +18,19 @@ def test_source_button(tmp_path, monkeypatch):
     (tmp_path / "conf.py").write_text(f"""
 import sys
 sys.path.insert(0, {str(ROOT / 'docs' / '_ext')!r})
-extensions = ["source_links"]
+extensions = ["sphinx.ext.viewcode", "source_links"]
 html_theme = "sphinx_book_theme"
 source_suffix = {{".rst": "restructuredtext", ".ipynb": "restructuredtext"}}
 """)
-    for name in ["index.rst", "_api/discopy.cat.Arrow.rst",
-                 "_api/discopy.cat.category.rst", "_api/discopy.quantum.rst",
+    for name in ["index.rst", "_api/discopy.cat.category.rst",
+                 "_api/discopy.quantum.rst",
                  "notebooks/photonic/bose_hubbard.ipynb"]:
         page = tmp_path / name
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text(":orphan:\n\nTitle\n=====\n")
+    (tmp_path / "_api/discopy.cat.Arrow.rst").write_text(
+        ":orphan:\n\nArrow\n=====\n\n.. currentmodule:: discopy.cat\n\n"
+        ".. py:class:: Arrow\n")
     out = tmp_path / "html"
     subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
                    check=True)
@@ -55,3 +58,4 @@ source_suffix = {{".rst": "restructuredtext", ".ipynb": "restructuredtext"}}
     assert lines[int(line) - 1] == "@category"
     assert lines[int(line)].startswith("class Arrow(")
     assert links("genindex") == links("search") == []
+    assert links("_modules/discopy/cat") == []

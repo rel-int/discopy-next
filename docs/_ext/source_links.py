@@ -60,7 +60,7 @@ def implementation(name, modules):
     return path, f"#L{tag[1]}" if tag else ""
 
 
-def source_button(app, pagename, templatename, context, doctree):
+def source_button(app, pagename, _templatename, context, doctree):
     if doctree is None or not hasattr(app, "source_url"):
         return
     if pagename.startswith("_api/"):
