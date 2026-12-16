@@ -50,4 +50,4 @@
 >   evaluation_coevaluation' := p.evaluation_coevaluation'
 > ```
 
-- [WIP] @T-6d14f7fd-2026-12-16 16:00 Clarify regular turns, explicit dual pairings and reversal coherence in the reviewed Lean modules
+- [x] Clarify regular turns, explicit dual pairings and reversal coherence in the reviewed Lean modules
