@@ -1,0 +1,12 @@
+> P2: This says every NPR axiom is declared failing for a free diagram, but `beta.py` applies `Axiom.failing` only from `discard_counit` onward. Limit the statement to that subset, or explain the distinction between the structural laws and the laws marked failing.
+> P2: This dispatch drops the temporal subclass for `temporal.Necessary(p)` and `temporal.Possible(p)`, returning generated `Assertion.Necessary`/`Possible` instances instead. That breaks `isinstance` checks and any behavior added to the temporal subclasses; register these subclasses as region factories or fall back to `cls` when no region-specific factory exists.
+> P2: `twists(dom, 0)` invokes `atomic_inverse_twist` even though no twist is needed, causing zero-count twists to fail in categories where inverse twists are inapplicable. Return `result` immediately when `n` is zero before selecting the twist operation.
+> P2: Indexing a multi-term inequation drops the selected edge symbol. Pass `symbol=self.symbols[key]` so each extracted step preserves the chain's relation label.
+> P2: Serialization omits `symbols`, so an inequation using a custom symbol is reconstructed with the default relation and changes after a dump/load round trip. Include `symbols` in `serialised_attrs`.
+> P2: `dagger()` drops custom symbols, replacing them with the class default and breaking the documented involution for inequations with `symbols=`. Pass the reversed symbol tuple when constructing the dagger.
+> P2: Serialising a daggered `Equation` loses its rewrite direction: loading the tree treats the reversed terms as a forward equation. Preserve `is_dagger` in `to_tree` and restore it in `from_tree` so daggered steps retain their semantics.
+> P3: The migration list omits the `spider_` prefix from the old `spider_specialness` API, so users searching for that removed method will miss its mapping to `eye_popping`. Replace `specialness` with `spider_specialness`.
+> P3: `double_twisting` is the twist-cancellation axiom, not the ribbon drawing operation, so this makes `Ribbon`'s rendering documentation misleading. Restore “twisting ribbon” or describe a double-twisted ribbon in prose.
+> P3: This status is stale: the ADR records amendments through 2026-12-15 but presents the record as unchanged since 2026-12-10. Mark the later amendment so the ADR chronology remains reliable.
+
+- [ ] Preserve rewrite labels, direction and temporal types, correct zero twists and docs, and cover the laws missing from the 3.14 run.
