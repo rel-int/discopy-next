@@ -146,7 +146,7 @@ class Sliding[category](TestableGeneric, tuple):
         def slides(draw):
             C = cls.category.category
             A, B = draw(pairs(C).strategy()), draw(pairs(C).strategy())
-            E, F = draw(pairs(C).strategy())
+            E, F = draw(C.ob.strategy()), draw(C.ob.strategy())
             h = draw(C.strategy(dom=E, cod=F, **params))
             f = draw(C.strategy(dom=A.positive, cod=B.positive @ h.dom,
                                 **params))
@@ -445,9 +445,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         The morphism `dom.positive @ cod.negative -> cod.positive @
         dom.negative` of the underlying category: the two legs side by side
         with the residual as the wire between them, no swap. It is
-        dinatural in the residual, i.e. sliding a morphism across it is
-        interchange, so it is well-defined on lenses, but it is not a
-        functor: composing combs needs a trace, see :meth:`to_int`.
+        dinatural in the residual, see :meth:`residual_sliding`. It is
+        not a functor: composing combs needs a trace, see :meth:`to_int`.
 
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
