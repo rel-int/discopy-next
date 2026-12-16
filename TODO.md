@@ -79,4 +79,4 @@
 >
 > </details>
 
-- [ ] Validate packed Maybe inputs and align the shared sampling code and documentation
+- [WIP] @T-8ee4caad-2026-12-16 08:42 Validate packed Maybe inputs and align the shared sampling code and documentation
