@@ -39,13 +39,17 @@ Axioms
 >>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
 >>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
 
->>> Equation(f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1)).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
 ...     doctest="docs/_static/drawing/interchanger-1.svg")
 
 .. image:: /_static/drawing/interchanger-1.svg
     :align: center
 
->>> Equation(f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod).draw(
+>>> side_by_side(
+...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
+...     ).draw(
 ...     doctest="docs/_static/drawing/interchanger-2.svg")
 
 .. image:: /_static/drawing/interchanger-2.svg
@@ -481,17 +485,15 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     permutation_swaps = SymmetricCategory.permutation_swaps.failing(
         messages.DRAWING_PLUMBING)
-    swap_inverse = SymmetricCategory.swap_inverse.failing(
+    swapping = SymmetricCategory.swapping.failing(
         messages.DRAWING_PLUMBING)
-    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
-        messages.DRAWING_PLUMBING)
-    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+    braiding = SymmetricCategory.braiding.failing(
         messages.DRAWING_PLUMBING)
     hexagon_left = SymmetricCategory.hexagon_left.failing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
+    crossing = SymmetricCategory.crossing.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -848,7 +850,7 @@ which to_drawing recomputes.
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`~discopy.monoidal.Interchange`: the two boxes move apart
+        :class:`~discopy.monoidal.Interchanging`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -861,7 +863,7 @@ which to_drawing recomputes.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
-                :class:`~discopy.monoidal.Interchange`.
+                :class:`~discopy.monoidal.Interchanging`.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -1435,10 +1437,18 @@ which to_drawing recomputes.
         return Drawing(inside, dom, cod, boxes, x, y, _check=_check)
 
     def make_space(self, space, x,
-                   y_min=None, y_max=None, exclusive=False, copy=False):
+                   y_min=None, y_max=None, exclusive=False, copy=False,
+                   start=None):
         """
         Make some horizontal space after position x
         for all nodes between y_min and y_max (inclusive).
+
+        With a ``start`` left of ``x``, the nodes in between are stretched
+        rather than left behind: each moves by a share of ``space`` that
+        grows with its distance from ``start`` as a smootherstep, so that the
+        positions it makes are smooth functions of the positions it is
+        given, with every node kept on the same side of every other, see
+        :meth:`then`.
 
         Example
         -------
@@ -1453,8 +1463,18 @@ which to_drawing recomputes.
         """
         y_min = 0 if y_min is None else y_min
         y_max = self.height if y_max is None else y_max
+
+        def shift(p):
+            if exclusive and p.x == x:
+                return 0
+            if p.x >= x:
+                return space
+            if start is None or p.x <= start:
+                return 0
+            t = (p.x - start) / (x - start)
+            return space * t ** 3 * (10 - 15 * t + 6 * t ** 2)
         result = self.relabel_nodes(copy=copy, positions={
-            n: p.shift(x=((p.x > x if exclusive else p.x >= x) * space))
+            n: p.shift(x=shift(p))
             for n, p in self.positions.items() if y_min <= p.y <= y_max})
         result.width += space
         return result
@@ -1857,12 +1877,18 @@ which to_drawing recomputes.
         for i, (u, v) in enumerate(zip(self.cod_nodes, other.dom_nodes)):
             top = result.positions[tmp_cod[i]].x
             bot = result.positions[tmp_dom[i]].x
+            top_start, bot_start = (None, None) if not i else (
+                result.positions[tmp_cod[i - 1]].x,
+                result.positions[tmp_dom[i - 1]].x)
             if top > bot:
                 bot_width += top - bot
-                result.make_space(top - bot, (i > 0) * bot, 0, cut)
+                result.make_space(
+                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
-                result.make_space(bot - top, (i > 0) * top, cut, result.height)
+                result.make_space(
+                    bot - top, (i > 0) * top, cut, result.height,
+                    start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])

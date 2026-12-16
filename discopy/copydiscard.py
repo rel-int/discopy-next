@@ -62,7 +62,9 @@ Cocommutative comonoid
 >>> coassociativity = Equation(copy >> copy @ X, copy >> X @ copy)
 >>> cocommutativity = Equation(copy >> Swap(X, X), copy)
 >>> assert counitality and coassociativity and cocommutativity
->>> Equation(counitality, coassociativity, cocommutativity, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     counitality, coassociativity, cocommutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/comonoid.svg")
 
 .. image:: /_static/frobenius/comonoid.svg
@@ -544,7 +546,7 @@ class Cofunction(monoidal.Plumbing, Structural, Box):
         Box.__init__(
             self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
 
-    def unfold(self, functor: cat.Functor):
+    def fold_generators(self, functor: cat.Functor):
         """
         The :meth:`~discopy.abc.MarkovCategory.cofunction` of the codomain
         of a ``functor`` on the image of each input.
@@ -894,6 +896,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
     up_to = staticmethod(Diagram.to_hypergraph)

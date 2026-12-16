@@ -151,8 +151,10 @@ class Diagram(braided.Diagram, BalancedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    twist_naturality = BalancedCategory.twist_naturality.failing(
+    twisting = BalancedCategory.twisting.failing(
         messages.FREE_TWIST)
+    double_twisting = BalancedCategory.double_twisting.failing(
+        messages.FREE_TWIST_INVERSE)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
@@ -254,7 +256,8 @@ class Diagram(braided.Diagram, BalancedCategory):
         >>> X = Ty("X")
         >>> braided_twist = Diagram.twist(X).to_braided()
 
-        >>> Equation(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -323,7 +326,7 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.factory(BalancedCategory.twisting)
+@Diagram.factory(BalancedCategory.atomic_twist)
 class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.
@@ -347,11 +350,11 @@ class Twist(Structural, Diagram.Box):
         Example
         -------
         >>> twist = Twist(Ty("X"))
-        >>> assert twist.rule == Diagram.twisting
-        >>> assert twist.dagger().rule == Diagram.inverse_twisting
+        >>> assert twist.rule == Diagram.atomic_twist
+        >>> assert twist.dagger().rule == Diagram.atomic_inverse_twist
         """
-        return self.ar.inverse_twisting if self.is_dagger\
-            else self.ar.twisting
+        return self.ar.atomic_inverse_twist if self.is_dagger\
+            else self.ar.atomic_twist
 
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
@@ -409,6 +412,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 

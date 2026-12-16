@@ -45,7 +45,8 @@ Commutative monoid
 >>> associativity = Equation(merge @ X >> merge, X @ merge >> merge)
 >>> commutativity = Equation(Swap(X, X) >> merge, merge)
 >>> assert unitality and associativity and commutativity
->>> Equation(unitality, associativity, commutativity, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/monoid.svg")
 
 .. image:: /_static/frobenius/monoid.svg
@@ -297,7 +298,7 @@ class Function(monoidal.Plumbing, Diagram.Box):
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
-    def unfold(self, functor: cat.Functor):
+    def fold_generators(self, functor: cat.Functor):
         """
         The :meth:`~discopy.abc.ComarkovCategory.function` of the codomain
         of a ``functor`` on the image of each output.
@@ -606,6 +607,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     Compare merge-noise diagrams by their hypergraphs.

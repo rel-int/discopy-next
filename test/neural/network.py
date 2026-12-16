@@ -36,7 +36,8 @@ def test_dims():
     with raises(TypeError):
         Dims("x")
     with raises(ValueError):
-        Dims(0)
+        Dims(-1)
+    assert Dims(0) == Dims(Dim(0)) != Dims()
     with raises(TypeError):
         Dims(2) * Dim(2)
 

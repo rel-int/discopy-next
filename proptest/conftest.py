@@ -283,6 +283,44 @@ def cell_name(nodeid):
     return parameter[:-1] if bracket and parameter.endswith("]") else None
 
 
+def replay_name(name):
+    """Translate reports from before and during #1015 by law and sheet."""
+    category, _, law = name.rpartition(".")
+    if category.startswith("peirce.") and category.endswith(".Diagram"):
+        sheet = "Denial" if law == "insertion" else "Assertion"
+        category = category.removesuffix("Diagram") + sheet
+    renamed = {
+        "bifunctoriality": "interchanging", "pulling": "interchanging",
+        "braid_naturality": "crossing", "swap_inverse": "swapping",
+        "braid_then_inverse": "braiding", "inverse_then_braid": "braiding",
+        "twist_naturality": "twisting", "pivotality": "pivoting",
+        "balanced_twist": "balancing", "snake_equations": "snaking",
+        "reidemeister_1_cap": "curling_cap", "reidemeister_1_cup": "curling_cup",
+        "copy_naturality": "copying", "discard_naturality": "discarding",
+        "spider_fusion": "fusing", "spider_specialness": "eye_popping",
+        "spider_commutativity": "leg_crossing",
+        "double_cut": "double_cutting", "double_negation": "double_cutting",
+        "erasure": "erasing", "insertion": "inserting", "iteration": "iterating",
+        "extension": "extending", "idempotence": "contraction",
+        "braiding": "atomic_braid", "inverse_braiding": "atomic_inverse_braid",
+        "twisting": "atomic_twist", "inverse_twisting": "atomic_inverse_twist",
+        "sliding": "looping", "trace_dinaturality_left": "looping_left",
+        "trace_dinaturality_right": "looping_right",
+        "trace_naturality_left": "tightening_left",
+        "trace_naturality_right": "tightening_right"}
+    return f"{category}.{renamed.get(law, law)}"
+
+
+def replay_targets(inventory, failures):
+    """Keep both sets of counterexamples when two laws become one."""
+    result = {}
+    for node, examples in failures.items():
+        if node not in inventory and (name := cell_name(node)):
+            node = node.replace(f"[{name}]", f"[{replay_name(name)}]")
+        result[node] = sorted(set(result.get(node, [])) | set(examples))
+    return result
+
+
 def pytest_addoption(parser):
     """ Where to write this run's report, and which one to compare against. """
     group = parser.getgroup("proptest")
@@ -402,10 +440,12 @@ def pytest_collection_modifyitems(config, items):
         directory.mkdir(parents=True, exist_ok=True)
         source = directory / "history.json"
         history = json.loads(source.read_text()) if source.exists() else {}
+        history["failures"] = replay_targets(
+            inventory, history.get("failures", {}))
         # Before plans, main ran twenty examples from seed zero. The old
         # database keyed inner functions, not their individual cells.
         legacy = history.get("legacy", {})
-        regressions = {name for name, entry in legacy.items()
+        regressions = {replay_name(name) for name, entry in legacy.items()
                        if entry["outcome"] == XFAILED}
         prior = {cell_name(n): n for n, status in inventory.items() if status}
         if missing := regressions - prior.keys():

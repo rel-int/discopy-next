@@ -28,11 +28,13 @@ whose tensor evaluation gives all the relevant statistics of the circuit.
 A channel doubles into its Kraus map beside the conjugate, with the
 environment bent round and shared:
 
->>> from discopy.symmetric import Equation
 >>> from discopy.photonic import modes
->>> Equation(modes.PhotonLoss(.5), modes.PhotonLoss(.5).double(),
-...          symbol="$\\\\mapsto$").draw(
-...     figsize=(9, 3), doctest="docs/_static/photonic/doubling.png")
+>>> double = frobenius.Functor(lambda x: x.double(), lambda f: f.double(),
+...                            dom=Diagram, cod=diagram.Diagram)
+>>> loss = modes.PhotonLoss(.5)
+>>> diagram.Diagram.Equation(diagram.Diagram.FunctorBox(
+...     double, loss, name="double"), loss.double()
+...     ).draw(figsize=(10, 4), doctest="docs/_static/photonic/doubling.png")
 
 .. image:: /_static/photonic/doubling.png
     :align: center
@@ -60,7 +62,8 @@ the memory wire only — the inputs and outputs of each tick stay open:
 
 >>> assert (loop.state, loop.effect) == (modes.Create(0), Discard(qmode))
 >>> assert loop.one_step() == loop.arg
->>> Equation(loop, loop.unroll(2), symbol="$\\\\mapsto$").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(loop, loop.unroll(2), symbol="$\\\\mapsto$").draw(
 ...     figsize=(11, 4), doctest="docs/_static/photonic/unroll.png")
 
 .. image:: /_static/photonic/unroll.png
@@ -82,7 +85,7 @@ diagonalising the transfer matrix of one step:
 >>> settled = measured.at_time(8).eval().prob_dist()
 >>> fixed = measured.eigen_fix().prob_dist()
 >>> assert max(abs(settled[k] - v) for k, v in fixed.items()) < 1e-6
->>> Equation(loop.at_time(2), symbol="").draw(
+>>> side_by_side(loop.at_time(2), symbol="").draw(
 ...     figsize=(6, 3), doctest="docs/_static/photonic/at_time.png")
 
 .. image:: /_static/photonic/at_time.png

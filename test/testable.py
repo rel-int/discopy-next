@@ -16,7 +16,7 @@ from discopy.testable import (
     Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
-from discopy.monoidal import Ty
+from discopy.monoidal import Colour, Ty
 
 
 class ParityEquation(Equation):
@@ -174,14 +174,14 @@ def test_functor_laws_draw_their_functors():
     composition law two functors and a term, and each holds as drawn. """
     quiet = settings(max_examples=1, database=None, phases=(Phase.generate, ))
     drawn = {}
-    for law in (braided.Functor.preserves_braiding,
+    for law in (braided.Functor.preserves_atomic_braid,
                 braided.Functor.composition):
         scope, arguments = find(law.sequents(), lambda _: True, settings=quiet)
         assert isinstance(arguments["functor"], braided.Functor)
         verdict = law(**arguments)
         assert verdict and inhabits(verdict, law.output(scope))
         drawn[law.name] = set(arguments)
-    assert drawn == {"preserves_braiding": {"functor", "x", "y"},
+    assert drawn == {"preserves_atomic_braid": {"functor", "x", "y"},
                      "composition": {"functor", "other", "f"}}
 
 
@@ -217,7 +217,7 @@ def test_rules():
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
-    assert braided.Diagram.braiding.given(braided.Ty("x", "y")) == {}
+    assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
 
 
 def test_equation_symbols():
@@ -363,6 +363,8 @@ def test_canonical_instances():
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
+        if isinstance(getattr(category, "colour", None), Colour):
+            continue  # the types of a peirce region, of its colour, not "A"
         try:
             category.ob("A")
         except TypeError:
@@ -428,7 +430,8 @@ def test_axiom_of_an_inequation():
     assert isinstance(error.value.equation, Inequation)
     full = Matrix[bool]([1, 1, 1, 1], 2, 2)
     assert inhabits(law(f=full), law.output({Self: Matrix[bool]}))
-    assert not inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert not inhabits(law(f=full), Equation[Matrix[bool]])
     assert not inhabits(law(f=full), Inequation[Matrix[int]])
 
 

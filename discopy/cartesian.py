@@ -77,7 +77,7 @@ class Diagram(markov.Diagram, CartesianCategory):
 
     >>> X = Ty("X")
     >>> f = Box("f", X, X)
-    >>> assert Diagram.copy_naturality(f)
+    >>> assert Diagram.copying(f)
     """
     @classmethod
     def Equation(cls, *terms):

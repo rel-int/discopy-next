@@ -68,12 +68,14 @@ of the generators: the fold of the terms.
   diagrams over a category with none, declares `daggering` inapplicable. A free category where
   only some morphisms have a dagger, e.g. a rigid, a closed or a copy-discard one, weakens the
   rule to the level where all do, `daggering.weaken(within=MonoidalCategory)`, as it already
-  weakens the dagger laws; the strategy of terms and the preservation law read it. A category
-  whose bubble is partial restates the rule with the sequent it has: the cut of an existential
-  graph changes the colour of its region, so `peirce.alpha.CutCategory` concludes a morphism
-  from `A` to `B` from one between their negatives, and a rewrite declares the rule
-  inapplicable: its bubble is deep inference, from the bubble of its domain to that of its
-  codomain, where the rule concludes a morphism between any two objects. The label of a
+  weakens the dagger laws; the strategy of terms and the preservation law read it. A box
+  concludes the rule only when its args are arrows of its own category, the premise of the
+  rule: the cut of an existential graph holds a diagram of the other region, `Assertion` for a
+  cut of `Denial` and the other way round, so it is a generator of its region indexed by that
+  diagram, which a functor of one region sends where its `ar_map` does, and a region declares
+  the rule inapplicable, the bubble of its diagram being a cut in the other region. A rewrite
+  declares it inapplicable too: its bubble is deep inference, from the bubble of its domain to
+  that of its codomain, where the rule concludes a morphism between any two objects. The label of a
   bubble is mapped by nothing but for its wire map, which says which wire of the bubble goes
   straight through as which wire inside
   ([#1161](https://github.com/rel-int/discopy-next/pull/1161)): it is indexed by wires, so
@@ -239,8 +241,8 @@ of the generators: the fold of the terms.
   `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.
   The rule it would conclude is one for each of the eight levels with a normal form, with
   the diagram of its generators as premise: the identity in an abstract category and the
-  merging of layers in a free one, which is what `Plumbing.unfold` computes. It is not
-  stated yet because of what it costs the property matrix, not the code: every class of
+  merging of layers in a free one, which is what `Plumbing.fold_generators` computes. It is
+  not stated yet because of what it costs the property matrix, not the code: every class of
   functors at or below a level states one preservation cell for each rule it inherits, so
   eight rules add some 150 cells, and the three laws of this round already add 141, about
   ten seconds each ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
