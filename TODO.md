@@ -33,8 +33,8 @@
 - [x] the equivalence of the two, the coherence statement, filed as #1225
 - [x] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
 - [x] the plan of the equivalence for every level, sent to T-01a26643 for Alexis
-- [ ] wait for `amp/discolean-architecture` to merge into `main` (Alexis's decision, option (ii)): no large change for step 2 before then; then merge `main` here and do the boxes below on its typed architecture, in order
-  - it is draft #1163; its `Rewrite` is still changing in thread T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e, so combine with the merged version, not today's; and whether `abc.Precategory` keeps its two whiskering rules, which type `whisker` in `discopy.lean`, is Joseph's call: the typed `whisker_unitality` this plan relies on depends on it
+- [x] wait for `amp/discolean-architecture` to merge into `main` (Alexis's decision, option (ii)): no large change for step 2 before then; then merge `main` here and do the boxes below on its typed architecture, in order
+  - it is draft #1163; its `Rewrite` is still changing in thread T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e, so combine with the merged version, not today's; and whether `abc.Precategory` keeps its two whiskering rules, which type `whisker` in `discopy.lean`, is Joseph's call: the typed `whisker_unitality` this plan relies on depends on it, filed as #1225
 - [ ] compile `ob` and the length of a type in the generator: balanced, symmetric, rigid, pivotal, ribbon, compact, traced, Markov, hypergraph
 - [ ] one `Rewrite` with `amp/discolean-architecture`'s: `Rewrite.layers S` as the diagrams of his `Monoidal.Layer`, his steps as its `Step` family
 - [ ] the rewrite-level equivalence proved once: an equivalence of categories from a free cat to diagrams, mapping steps to steps, gives equivalent rewrites, inverse up to equality of rewrites; the forward map into any cat stays general
