@@ -22,7 +22,8 @@ its arrows by ``dom`` and ``cod`` and compares them by ``==``:
 - a class may specialise its objects, e.g. to ``Nat`` for
   :class:`~discopy.abc.PRO`, see :func:`ob_type`.
 
-Only definitions are compiled, never proofs: the Lean package
+Only definitions are compiled, with the hand-written proofs of the laws a
+class declares admissible, see :func:`admissible`: the Lean package
 ``discolean/`` gives the structures of the diagrams of DisCoPy and proves
 theorems about them, and checks every definition compiled here, see
 :func:`generate`.
@@ -186,21 +187,63 @@ class Term:
 
 def apply(name, args, kwargs, sort) -> Term:
     """
-    The term of a method applied. A call with keywords is an operation of its
-    own, named after the method and its keywords in the order given, their
-    values its last arguments: ``f.feedback(mem=m)`` is ``feedbackMem f m``.
+    The term of a method applied. The keywords that the abstract method
+    requires, see :func:`required`, are arguments of the operation like any
+    other, in the order it declares them: ``f.feedback(dom=x, cod=y, mem=m)``
+    is ``feedback f x y m``. A call with any other keyword is an operation of
+    its own, named after the method and those keywords in the order given,
+    their values its last arguments: ``f.trace(mem=m)`` is ``traceMem f m``.
+    A keyword that is true names the operation and is no argument of it,
+    one that is false is left out.
 
     >>> f, x, m = Term("f"), Term("x", sort="Ob"), Term("m", sort="Ob")
-    >>> term = f.feedback(dom=x, mem=m)
+    >>> term = f.trace(mem=m, left=True)
     >>> print(term, ":", term.signature)
-    feedbackDomMem f x m : Hom → Ob → Ob → Hom
+    traceMemLeft f m : Hom → Ob → Hom
+    >>> from discopy.abc import FeedbackCategory
+    >>> token = CLASS.set(FeedbackCategory)
+    >>> term = f.feedback(mem=m, dom=x, cod=x, left=True)
+    >>> print(term, ":", term.signature)
+    feedbackLeft f x x m : Hom → Ob → Ob → Ob → Hom
+    >>> CLASS.reset(token)
     """
     args = (*args, *defaults(name, args, kwargs))
+    flags = {key for key, value in kwargs.items() if isinstance(value, bool)}
     for key, value in kwargs.items():
-        if not isinstance(value, Term):
+        if key not in flags and not isinstance(value, Term):
             raise Unsupported(f"it calls {name} with {key}={value!r}")
-    name += "".join(key.title().replace("_", "") for key in kwargs)
-    return Term(name, (*args, *kwargs.values()), sort, True)
+    given = [key for key in required(name) if key in kwargs]
+    values = [kwargs[key] for key in given] + [
+        value for key, value in kwargs.items()
+        if key not in flags and key not in given]
+    name += "".join(key.title().replace("_", "") for key, value
+                    in kwargs.items()
+                    if key not in given and (key not in flags or value))
+    return Term(name, (*args, *values), sort, True)
+
+
+def required(name: str) -> tuple[str, ...]:
+    """
+    The keywords that the abstract method of that name requires in the class
+    being evaluated, see :data:`CLASS`, i.e. its keyword-only parameters
+    with no default: none when the class has no such abstract method.
+
+    >>> from discopy.abc import FeedbackCategory, TracedCategory
+    >>> token = CLASS.set(TracedCategory)
+    >>> assert required("feedback") == ("dom", "cod", "mem")
+    >>> assert required("trace") == () == required("delay")
+    >>> CLASS.reset(token)
+    """
+    for base in getattr(CLASS.get(), "__mro__", ()):
+        function = vars(base).get(name)
+        function = getattr(function, "__func__", function)
+        if getattr(function, "__isabstractmethod__", False):
+            return tuple(
+                parameter.name for parameter
+                in inspect.signature(function).parameters.values()
+                if parameter.kind == parameter.KEYWORD_ONLY
+                and parameter.default is parameter.empty)
+    return ()
 
 
 def defaults(name, args, kwargs) -> tuple:
@@ -251,6 +294,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    @property
+    def ob(self) -> Symbolic:
+        """
+        The objects of the category, whose unit is that of the category.
+
+        Example
+        -------
+        >>> from discopy.abc import MonoidalCategory
+        >>> print(Symbolic(MonoidalCategory).ob.unit())
+        unitOb
+        """
+        return Objects(self.cls)
+
     def tuple_equation(self, *terms):
         """
         The equation of tuples of terms, unchecked, Lean comparing tuples
@@ -278,6 +334,22 @@ class Symbolic:
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
+
+
+class Objects(Symbolic):
+    """
+    The objects of an abstract class as a symbol: their :meth:`unit` is the
+    unit of the category, as calling them is.
+
+    Example
+    -------
+    >>> from discopy.abc import MonoidalCategory
+    >>> objects = Objects(MonoidalCategory)
+    >>> assert objects.unit() == objects()
+    """
+    def unit(self) -> Term:
+        """ The unit of the objects, see :meth:`Symbolic.__call__`. """
+        return self()
 
 
 @dataclass
@@ -1191,6 +1263,49 @@ def law(cls: type, name: str, compiled: Compiled) -> str:
     return f"{name} {checker.binders(binders)} :\n    {statement}"
 
 
+PROOFS = {abc.MonoidalCategory: {
+    "tensor_whiskering": "by\n  intro _ _ _ _ _ _ _ f g\n"
+    "  exact Setoid.trans\n"
+    "    (tensor_congruence (unitality f).2 (Setoid.symm (unitality g).1))\n"
+    "    (Setoid.symm (interchanging f (id _) (id _) g))",
+    "left_whiskering": "by\n  intro _ _ _ X _ _ _ f g\n"
+    "  exact Setoid.trans (left_whisker_is_tensor X (comp f g))\n"
+    "    (Setoid.trans (tensor_congruence\n"
+    "      (Setoid.symm (unitality (id X.val)).1) (Setoid.refl _))\n"
+    "    (Setoid.trans (Setoid.symm\n"
+    "      (interchanging (id X.val) f (id X.val) g))\n"
+    "      (comp_congruence (Setoid.symm (left_whisker_is_tensor X f))\n"
+    "        (Setoid.symm (left_whisker_is_tensor X g)))))",
+    "right_whiskering": "by\n  intro _ _ _ _ _ _ X f g\n"
+    "  exact Setoid.trans (right_whisker_is_tensor X (comp f g))\n"
+    "    (Setoid.trans (tensor_congruence\n"
+    "      (Setoid.refl _) (Setoid.symm (unitality (id X.val)).1))\n"
+    "    (Setoid.trans (Setoid.symm\n"
+    "      (interchanging f (id X.val) g (id X.val)))\n"
+    "      (comp_congruence (Setoid.symm (right_whisker_is_tensor X f))\n"
+    "        (Setoid.symm (right_whisker_is_tensor X g)))))"}}
+""" The Lean proofs of the laws a class declares admissible, written by hand
+until they are compiled from :attr:`~discopy.testable.Axiom.proof`. """
+
+
+def admissible(cls: type) -> dict[str, str | None]:
+    """
+    The laws a class proves from its own, i.e. the inherited laws it declares
+    :meth:`~discopy.testable.Axiom.admissible`, with their Lean proofs: its
+    :func:`structure` gives them as defaults rather than fields, and leaves
+    out those with no Lean proof yet.
+
+    >>> print(*admissible(abc.MonoidalCategory))
+    tensor_whiskering left_whiskering right_whiskering
+    >>> assert not admissible(abc.PremonoidalCategory)
+    """
+    return {name: PROOFS.get(cls, {}).get(name)
+            for name, (decl, _) in declarations(cls).items()
+            if isinstance(decl, Axiom) and decl.proof is not None
+            and any(isinstance(vars(base).get(name), Axiom)
+                    for base in cls.__mro__[1:])}
+
+
 def structure(cls: type) -> str:
     """
     The Lean class of an abstract category on raw arrows ``C1``, typed
@@ -1211,7 +1326,7 @@ such that `(f >> g).dagger() == g.dagger() >> f.dagger()` and \
 `f.dagger().dagger() == f`. -/
     class DaggerCategory (C0 : outParam (Type u)) (C1 : Type v) \
 extends Category C0 C1 where
-      /-- The dagger of a morphism, to be instantiated. -/
+      /-- The dagger rule: the dagger of a morphism. -/
       dagger {A B : C0} (f : Hom C1 A B) : Hom C1 B A
       /-- The dagger is involutive. -/
       dagger_involution {A B : C0} (f : Hom C1 A B) :
@@ -1238,12 +1353,15 @@ extends Category C0 C1 where
         described = rules[0] if rules else vars(cls).get(
             python.get(operation, operation))
         fields.append((summary(described), signature(cls, operation)))
+    proved = admissible(cls)
     fields += [(summary(decl), law(cls, law_name, compiled))
                for law_name, (decl, compiled) in declared.items()
-               if isinstance(decl, Axiom)]
+               if isinstance(decl, Axiom) and law_name not in proved]
     fields += [(f"`{operation}` respects the equivalence of arrows.", text)
                for operation in own
                if (text := congruence(cls, operation)) is not None]
+    fields += [(summary(declared[law_name][0].proof), f"{law_name} := {proof}")
+               for law_name, proof in proved.items() if proof is not None]
     extends = ", ".join(
         f"{base.__name__} {type_arguments(base)}" for base in bases(cls))
     given = instances(cls).rsplit("[", 1)[0]

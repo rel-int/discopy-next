@@ -326,7 +326,7 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     have no dagger, so a daggered box is read off ar_map. """
     from discopy import monoidal, python
     D = Int(python.Function)
-    assert not D.has_dagger()
+    assert not D.daggering.applicable
     R = Ty[python.Function.ob]((float, ), (float, ))
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),

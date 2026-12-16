@@ -185,8 +185,8 @@ from discopy import (
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
-    TestableGeneric, Factory, Var, axiom)
+    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Rule,
+    Tensor, TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -1471,6 +1471,21 @@ disjoint locations, got shared locations: io.
             for x in self),
             normalise=False)
 
+    def fold(self, functor: Functor):
+        """
+        The image of the layer by a ``functor``: the tensor of the images of
+        its boxes and types, an identity for each type.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert Layer(X, f, X).fold(F) == Y @ F(f) @ Y
+        """
+        images = list(map(functor, self))
+        head = images[0] if len(images) == 1 else images[0] @ images[1]
+        return head.tensor(*(
+            image if isinstance(image, abc.MonoidalCategory)
+            else functor.cod.ar.id(image) for image in images[2:]))
+
     @property
     def is_generator(self):
         return len(self.boxes_or_types) == 1\
@@ -1763,14 +1778,13 @@ instead.
         premises, up to the laws of the category, see
         :class:`~discopy.testable.Generator`: it has the boundary the rule
         concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
-        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
-        inverse twist, and a box that concludes no rule is its own.
+        ``y @ x``, and a braid under concludes the inverse braiding. A box
+        that concludes no rule is its own, and so is one whose rule the
+        category declares inapplicable or broken.
         """
         rule = getattr(box, "rule", None)
-        if rule is None:
+        if rule is None or not rule.applicable or rule.broken:
             return cls.Equation(box, box)
-        if box.is_dagger:
-            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
         return cls.Equation(rule(**box.premises), box)
 
     @axiom
@@ -2127,6 +2141,27 @@ instead.
         dom = self.ar
         cod = Drawing
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
+
+    bubble_drawing_attrs = (
+        "drawing_name", "draw_as_frame", "draw_as_square", "draw_vertically")
+    """ How a bubble is drawn, part of its :meth:`label` with its
+    :attr:`~Box.arg_wire_map` when it has one. """
+
+    @classmethod
+    def label(cls, **label) -> dict:
+        """
+        The part of the ``label`` of a bubble of another category that the
+        bubbles of this one have: the :code:`serialised_attrs` of its boxes,
+        or of its :code:`Elementwise` when it has one, and how the bubble is
+        drawn.
+
+        >>> label = {"name": "b", "func": abs, "drawing_name": "box"}
+        >>> assert Diagram.label(**label) == {
+        ...     "name": "b", "drawing_name": "box"}
+        """
+        attrs = getattr(cls, "Elementwise", cls.Box).serialised_attrs
+        return {name: value for name, value in label.items() if name in (
+            *attrs, *cls.bubble_drawing_attrs, "arg_wire_map")}
 
     def to_typst(self, **params):
         """
@@ -3381,6 +3416,30 @@ class Box(cat.Box, Diagram):
             else (self.Layer(self, normalise=False), )
         Diagram.__init__(self, inside, dom, cod)
 
+    @property
+    def label(self) -> dict:
+        """
+        The label of a bubble, with how it is drawn, which a functor into a
+        free category keeps, see :meth:`Diagram.label`.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> bubble = f.bubble(drawing_name="box")
+        >>> assert F(bubble) == F(f).bubble(drawing_name="box")
+        >>> assert F(bubble).drawing_name == "box"
+
+        It has the :attr:`arg_wire_map` of the bubble when there is one, which
+        a functor transports, see :meth:`Functor.conclude`.
+
+        >>> assert "arg_wire_map" not in bubble.label
+        >>> through = f.bubble(dom=Y @ X, arg_wire_map=((None, 0), (0, )))
+        >>> assert through.label["arg_wire_map"] == ((None, 0), (0, ))
+        """
+        wire_map = self.arg_wire_map
+        return super().label | {
+            attr: getattr(self, attr) for attr in self.ar.bubble_drawing_attrs
+        } | ({} if wire_map is None else {"arg_wire_map": wire_map})
+
     def bubble_drawing(
             self, draw_as_frame: bool | None, draw_as_square: bool | None,
             draw_vertically: bool):
@@ -3804,6 +3863,75 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         return result
 
 
+class Plumbing:
+    """
+    A box of plumbing: a normal form of the morphisms of the free category
+    of a ``level`` on no box, e.g. a :class:`~discopy.braided.BraidWord`,
+    equal to the diagram of its generators, see ``to_generators``, by the
+    laws of that level.
+
+    A functor that preserves the rules of the ``level``, see
+    :meth:`~discopy.cat.Functor.preserves`, sends the plumbing to the image
+    of its generators, merged into the layers of a free codomain, where
+    they are one box of plumbing again. To any other the generators are
+    boxes like any other and so is the plumbing, read off :code:`ar_map`,
+    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    :class:`~discopy.copydiscard.Copy`, is mapped by its rule.
+
+    Example
+    -------
+    >>> from discopy import braided
+    >>> from discopy.braided import BraidWord
+    >>> X, Y = map(braided.Ty, "XY")
+    >>> word = BraidWord(X @ X @ X, [1, 2])
+    >>> F = braided.Functor({X: Y}, {})
+    >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
+    >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
+    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    """
+    level: ClassVar[type]
+    """ The abstract base class of the categories with the generators. """
+
+    def fold(self, functor: cat.Functor):
+        """ The image of the plumbing by a ``functor``, see above. """
+        if functor.rule(self) is None and functor.preserves(self.level):
+            return self.fold_generators(functor)
+        return super().fold(functor)  # ty: ignore[unresolved-attribute]
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The image of the plumbing by a ``functor`` that preserves its
+        :attr:`level`, which :meth:`fold` has checked: that of its
+        generators, merged, unless the class overrides it with the method of
+        the codomain that builds the plumbing at once, e.g.
+        :meth:`~discopy.abc.ComarkovCategory.function`.
+
+        Parameters
+        ----------
+        functor : cat.Functor
+            A functor from the category of the plumbing whose codomain is a
+            category of the :attr:`level`.
+
+        Returns
+        -------
+        Diagram
+            A morphism of ``functor.cod``, from the image of the domain of
+            the plumbing to that of its codomain.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> X, Y = map(braided.Ty, "XY")
+        >>> word = braided.BraidWord(X @ X @ X, [1, 2])
+        >>> image = word.fold_generators(braided.Functor({X: Y}, {}))
+        >>> assert (image.dom, image.cod) == (Y @ Y @ Y, Y @ Y @ Y)
+        """
+        generators = self.to_generators()  # ty: ignore[unresolved-attribute]
+        result = functor(generators)
+        return result.merge_layers() if isinstance(result, Diagram)\
+            else result
+
+
 @Diagram.extend
 class Sum(cat.Sum, Box):
     """
@@ -3914,7 +4042,6 @@ class Functor(cat.Functor):
     """
 
     dom = cod = Diagram
-    requires = MonoidalCategory
 
     def __init__(
             self, ob_map=None, ar_map=None,
@@ -4020,6 +4147,39 @@ class Functor(cat.Functor):
         return self.cod.ob(self.cod.ob.Box(
             wire.name, dom=self(wire.dom), cod=self(wire.cod)))
 
+    def conclude(self, rule: Rule, premises: dict):
+        """
+        The image of the conclusion of a ``rule``, see
+        :meth:`cat.Functor.conclude <discopy.cat.Functor.conclude>`, with
+        the :attr:`~Box.arg_wire_map` of a bubble transported: a wire that
+        goes straight through does so as each wire of its image, up to the
+        width of the image of the wire inside, and ends at the bubble beyond.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> F = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
+        >>> assert F.conclude(g.rule, g.premises) == F(g)
+        >>> assert F(g).arg_wire_map == ((0, 1), (0, 1))
+        """
+        wire_map = premises.get("arg_wire_map")
+        if wire_map is None:
+            return super().conclude(rule, premises)
+
+        def image(outside, inside, indices):
+            widths = [len(self(x)) for x in inside]
+            starts = list(itertools.accumulate(widths, initial=0))
+            return tuple(
+                starts[k] + i if k is not None and i < widths[k] else None
+                for x, k in zip(outside, indices, strict=True)
+                for i in range(len(self(x))))
+        f, (dom, cod) = premises["f"], wire_map
+        return super().conclude(rule, premises | {"arg_wire_map": (
+            image(premises["dom"], f.dom, dom),
+            image(premises["cod"], f.cod, cod))})
+
     def __call__(self, other):
         if other is None or isinstance(other, Colour):
             if not self.colour_map or (
@@ -4062,46 +4222,6 @@ class Functor(cat.Functor):
                     raise AxiomError(messages.NOT_GLOBULAR.format(
                         result.dom, result.cod, *expected))
             return result
-        if isinstance(other, Layer):
-            images = list(map(self, other))
-            head = images[0] if len(images) == 1 else images[0] @ images[1]
-            return head.tensor(*(
-                image if isinstance(image, abc.MonoidalCategory)
-                else self.cod.ar.id(image) for image in images[2:]))
-        if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing() if isinstance(
-                self.ar_map.mapping, Mapping)\
-                and other not in self.ar_map.mapping else self.ar_map[other]
-        if isinstance(other, Box) and other.args\
-                and not isinstance(other, cat.FunctorBox)\
-                and other.method == "bubble" and issubclass(self.cod, Diagram):
-            fields = other.fields()
-            kept = {
-                attr: fields[attr] for attr in other.serialised_attrs
-                if attr in getattr(
-                    self.cod, "Elementwise", self.cod.Box
-                ).serialised_attrs
-                and attr not in (
-                    "*", "*args", "args", "dom", "cod", "method")} | {
-                attr: getattr(other, attr) for attr in (
-                    "drawing_name", "draw_as_frame", "draw_as_square",
-                    "draw_vertically")}
-            if other.arg_wire_map is not None:
-                def image(outside, inside, indices):
-                    widths = [len(self(X)) for X in inside]
-                    starts = list(itertools.accumulate(widths, initial=0))
-                    return tuple(
-                        starts[k] + i if k is not None and i < widths[k]
-                        else None
-                        for X, k in zip(outside, indices, strict=True)
-                        for i in range(len(self(X))))
-
-                dom, cod = other.arg_wire_map
-                kept["arg_wire_map"] = (
-                    image(other.dom, other.arg.dom, dom),
-                    image(other.cod, other.arg.cod, cod))
-            return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
-                                   cod=self(other.cod), **kept)
         return super().__call__(other)
 
 

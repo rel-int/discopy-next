@@ -600,6 +600,18 @@ class Z(Spider):
     tikzstyle_name = "Z"
     color = "green"
 
+    @property
+    def rule(self):
+        """
+        The spider of the category, for a Z spider with no phase, which is
+        what :meth:`Diagram.spiders` builds, so that a functor sends it to
+        the spiders of its codomain.
+
+        >>> assert Z(1, 2).rule(**Z(1, 2).premises) == Z(1, 2)
+        >>> assert Z(1, 2, .5).rule is None
+        """
+        return None if self.phase else self.ar.spider
+
 
 class Y(Spider):
     """
@@ -796,6 +808,9 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
+Diagram.Functor.preserves_daggering\
+    = Diagram.Functor.preserves_daggering.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 
 
 def turn(phase) -> complex:

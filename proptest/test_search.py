@@ -103,9 +103,15 @@ def test_shrunk_blob_replays_without_search():
         replay(check, saved)
     assert values == [3]
     replay(lambda data: data.draw(st.integers(0, 100)), saved)
+
+    def undecodable(data):
+        data.draw(st.tuples(st.integers(), st.integers()))
+
     with pytest.raises(DidNotReproduce):
-        replay(lambda data: data.draw(st.tuples(st.integers(), st.integers())),
-               saved)
+        replay(undecodable, saved)
+    replay(undecodable, saved, broken=True)
+    with pytest.raises(AssertionError):
+        replay(check, saved, broken=True)
 
 
 def test_lost_worker_does_not_pay_debt(tmp_path, monkeypatch):

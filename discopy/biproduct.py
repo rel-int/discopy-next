@@ -90,7 +90,7 @@ from operator import index
 from typing import ClassVar
 
 from discopy import (
-    copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
+    cat, copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
 from discopy.cat import category, kappa_calculus
@@ -280,6 +280,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
+    daggering = DaggerCategory.daggering
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
@@ -456,7 +457,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
 
 
 @Diagram.factory
-class Matrix(Diagram.Box):
+class Matrix(monoidal.Plumbing, Diagram.Box):
     """
     A matrix of natural numbers as plumbing: ``array[i][j]`` is the number of
     paths from input ``i`` to output ``j``, which needs ``dom[i] == cod[j]``
@@ -489,6 +490,7 @@ class Matrix(Diagram.Box):
     .. image:: /_static/biproduct/matrix.svg
         :align: center
     """
+    level = BiproductCategory
     serialised_attrs = ("dom", "cod", "array")
 
     def __new__(cls, dom: monoidal.Ty | None = None,
@@ -541,6 +543,19 @@ class Matrix(Diagram.Box):
                     raise AxiomError(messages.ILL_TYPED_PATH.format(
                         dom[i:i + 1], cod[j:j + 1]))
         return rows
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The :meth:`~discopy.abc.BiproductCategory.matrix` of the codomain
+        of a ``functor`` on the image of each input and output.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y}, {})
+        >>> assert F(Matrix(X, X, [[2]])) == Matrix(Y, Y, [[2]])
+        """
+        return functor.cod.matrix(
+            self.rows, list(map(functor, self.dom)),
+            list(map(functor, self.cod)))
 
     def __getnewargs__(self):
         """
@@ -1002,13 +1017,6 @@ class Functor(copydiscard.Functor, mergenoise.Functor):
     """
     dom = cod = Diagram
     requires = BiproductCategory
-
-    def __call__(self, other):
-        if not isinstance(other, Matrix)\
-                or isinstance(other, symmetric.Permutation):
-            return super().__call__(other)
-        return self.cod.matrix(
-            other.rows, list(map(self, other.dom)), list(map(self, other.cod)))
 
 
 Id = Diagram.id

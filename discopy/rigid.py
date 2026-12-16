@@ -169,7 +169,8 @@ from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
+    DaggerCategory, DaggerMonoidalCategory, MonoidalCategory, Pregroup,
+    RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
@@ -749,6 +750,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         return super().normal_form(**params)
 
+    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.RIGID_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
@@ -933,12 +935,11 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The counit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cup is then
-        sent to the cups on the image of its boundary.
+        The counit of the category on the left of the cup, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cup of ``x.r`` and ``x`` is the counit on ``x.r``.
 
         Example
         -------
@@ -946,7 +947,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         >>> cup = Cup(X, X.r)
         >>> assert cup.rule == Diagram.counit and cup.rule(X) == cup
         """
-        return None if self.left.l == self.left.r else self.ar.counit
+        return self.ar.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1014,12 +1015,11 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The unit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cap is then
-        sent to the caps on the image of its boundary.
+        The unit of the category on the left of the cap, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cap of ``x.r`` and ``x`` is the unit on ``x.r``.
 
         Example
         -------
@@ -1027,7 +1027,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         >>> cap = Cap(X, X.l)
         >>> assert cap.rule == Diagram.unit and cap.rule(X) == cap
         """
-        return None if self.left.l == self.left.r else self.ar.unit
+        return self.ar.unit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1105,17 +1105,12 @@ class Functor(closed.monoidal.Functor):
         :align: center
     """
     dom = cod = Diagram
-    requires = RigidCategory
 
     def __call__(self, other):
         if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
             return super().__call__(other)
         if isinstance(other, Wire):
             return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Cup) and other.rule is None:
-            return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Cap) and other.rule is None:
-            return self.cod.caps(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, Box):
             if not other.z:
                 return super().__call__(other)

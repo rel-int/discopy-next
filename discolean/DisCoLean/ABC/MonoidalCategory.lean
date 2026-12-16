@@ -18,6 +18,32 @@ class MonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Ty
   /-- Bifunctoriality of the tensor, i.e. the interchange law. -/
   interchanging {a b c : K} {A B : Hom C0 a b} {C D : Hom C0 b c} {U : Hom C0 a b} {V : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) (h : Hom C1 B.val U.val) (k : Hom C1 D.val V.val) :
       (comp (tensor f g) (tensor h k)).val ≈ (tensor (comp f h) (comp g k)).val
+  /-- `f` is `f >> id B` and `g` is `id C >> g`, side by side, then `interchanging`. -/
+  tensor_whiskering := by
+    intro _ _ _ _ _ _ _ f g
+    exact Setoid.trans
+      (tensor_congruence (unitality f).2 (Setoid.symm (unitality g).1))
+      (Setoid.symm (interchanging f (id _) (id _) g))
+  /-- `id x` is `id x >> id x`, then `interchanging`, each side read back as a whiskering. -/
+  left_whiskering := by
+    intro _ _ _ X _ _ _ f g
+    exact Setoid.trans (left_whisker_is_tensor X (comp f g))
+      (Setoid.trans (tensor_congruence
+        (Setoid.symm (unitality (id X.val)).1) (Setoid.refl _))
+      (Setoid.trans (Setoid.symm
+        (interchanging (id X.val) f (id X.val) g))
+        (comp_congruence (Setoid.symm (left_whisker_is_tensor X f))
+          (Setoid.symm (left_whisker_is_tensor X g)))))
+  /-- `id x` is `id x >> id x`, then `interchanging`, each side read back as a whiskering. -/
+  right_whiskering := by
+    intro _ _ _ _ _ _ X f g
+    exact Setoid.trans (right_whisker_is_tensor X (comp f g))
+      (Setoid.trans (tensor_congruence
+        (Setoid.refl _) (Setoid.symm (unitality (id X.val)).1))
+      (Setoid.trans (Setoid.symm
+        (interchanging f (id X.val) g (id X.val)))
+        (comp_congruence (Setoid.symm (right_whisker_is_tensor X f))
+          (Setoid.symm (right_whisker_is_tensor X g)))))
 
 /-- A functor of `discopy.abc.MonoidalCategory`. -/
 structure MonoidalCategory.Functor (K : Type w) (C0 : Type u) (C1 : Type v) (K' : Type w') (C0' : Type u') (C1' : Type v') [ColouredMonoid K C0] [OnTheNose C0] [MonoidalCategory K C0 C1] [ColouredMonoid K' C0'] [OnTheNose C0'] [MonoidalCategory K' C0' C1'] extends toPremonoidalCategory : PremonoidalCategory.Functor K C0 C1 K' C0' C1'

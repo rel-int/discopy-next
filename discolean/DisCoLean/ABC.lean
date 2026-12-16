@@ -29,6 +29,7 @@ objects of a `Precategory` are themselves the arrows of a
 `Category K C0`, equal on the nose, and those of a monoidal category
 the arrows of a `ColouredMonoid K C0`. The classes not compiled yet:
 
+- `BubbleCategory`: label returns dict
 - `DelayCategory`: delaying concludes delay f 1
 - `FeedbackCategory`: it extends DelayCategory
 - `DataflowCategory`: it extends FeedbackCategory

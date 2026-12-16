@@ -127,8 +127,8 @@ from discopy.drawing.planegraph import Point, between
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
-    Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
-    Var, axiom, quotient)
+    Axiom, Equation, Equation as AbstractEquation, Rule, Testable,
+    TestableGeneric, Var, axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as traced
@@ -496,19 +496,21 @@ class Ribbon[natural](
         return factory(*map(from_tree, (
             tree["inside"], tree["dom"], tree["cod"])))
 
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @classproperty
+    def daggering(cls) -> Rule:  # pylint: disable=no-self-argument
         """
-        Whether the integer diagrams have a dagger: when the :attr:`natural`
-        category is a :class:`~discopy.abc.DaggerCategory`, so that a functor
-        into integer diagrams over e.g. :class:`~discopy.python.Function`
-        reads a daggered box off its :code:`ar_map`.
+        The dagger rule, inapplicable unless the :attr:`natural` category is
+        a :class:`~discopy.abc.DaggerCategory`, so that a functor into
+        integer diagrams over e.g. :class:`~discopy.python.Function` reads a
+        daggered box off its :code:`ar_map`.
 
         >>> from discopy import compact, python
-        >>> assert Compact[compact.Diagram].has_dagger()
-        >>> assert not Compact[python.Function].has_dagger()
+        >>> assert Compact[compact.Diagram].daggering.applicable
+        >>> assert not Compact[python.Function].daggering.applicable
         """
-        return issubclass(cls.natural, DaggerCategory)
+        rule = DaggerCategory.daggering
+        return (rule if issubclass(cls.natural, DaggerCategory)
+                else rule.inapplicable(messages.NO_DAGGER)).bind(cls)
 
     @classmethod
     def natural_braid(
@@ -1557,7 +1559,7 @@ for name in (
         "currying_eta_left", "currying_eta_right",
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "looping",
-        "strength", "feedback_right", "trace_left",
+        "strength", "feedback_right", "feedback_left", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))

@@ -1,0 +1,1 @@
+`cartesian.Diagram.Equation` and `cocartesian.Diagram.Equation` take a `name` and the other parameters of `Equation`, so that `Axiom.instance` builds the instances of their laws ([next#1219](https://github.com/rel-int/discopy-next/issues/1219)).

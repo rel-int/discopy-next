@@ -950,7 +950,7 @@ def Karoubi(category, dagger=False):
     if isinstance(category, cat.Functor):
         return Functor(category)
     if dagger and (not issubclass(category, DaggerCategory)
-                   or not category.has_dagger()):
+                   or not category.daggering.applicable):
         raise TypeError(messages.NO_DAGGER_CATEGORY.format(
             factory_name(category)))
     level = next(

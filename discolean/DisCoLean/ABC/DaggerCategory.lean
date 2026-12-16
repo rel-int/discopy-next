@@ -15,7 +15,7 @@ universe w u v w' u' v'
 
 /-- `discopy.abc.DaggerCategory`: A [dagger category](https://ncatlab.org/nlab/show/dagger+category) is a `Category` with a method `dagger` for the identity-on-objects contravariant involution, i.e. such that `(f >> g).dagger() == g.dagger() >> f.dagger()` and `f.dagger().dagger() == f`. -/
 class DaggerCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
-  /-- The dagger of a morphism, to be instantiated. -/
+  /-- The dagger rule: the dagger of a morphism. -/
   dagger {A B : C0} (f : Hom C1 A B) : Hom C1 B A
   /-- The dagger is involutive. -/
   dagger_involution {A B : C0} (f : Hom C1 A B) :
