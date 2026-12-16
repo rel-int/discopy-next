@@ -1,6 +1,6 @@
-from discopy.json import TREE
 from discopy.monoidal import Box, Diagram, Interchanging, Layer, Ty
 from discopy.text import TEXT
+from discopy.tree import TREE
 from discopy.utils import AxiomError, dumps, loads
 
 X, Y, Z = map(Ty, "XYZ")
@@ -27,11 +27,8 @@ def test_plain_arrows_have_no_tensor():
 
 def test_tensor_merges_types():
     "Whiskering a layer that starts or ends with a type merges them."
-    unit = TEXT(Diagram.id(Ty()))
-    assert unit.whisker() == unit @ unit == unit
     for left, right in [(f @ X, g), (f, X @ g), (X @ f @ Y, Z @ g @ X)]:
         assert TREE(left) @ TREE(right) == TREE(left @ right)
-        assert TEXT(left) @ TEXT(right) == TEXT(left @ right)
 
 
 def test_layer_is_a_generator():

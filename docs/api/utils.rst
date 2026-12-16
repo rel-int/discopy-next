@@ -15,7 +15,7 @@ i.e. serialisation, factories and configuration.
     testable
     lean
     text
-    json
+    tree
     manim
     utils
     config

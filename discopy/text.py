@@ -1,6 +1,6 @@
 """
 :meth:`~discopy.cat.Arrow.__str__` prints the image of an arrow under the
-functor :data:`TEXT` into :class:`Text`. Like :data:`~discopy.json.TREE`,
+functor :data:`TEXT` into :class:`Text`. Like :data:`~discopy.tree.TREE`,
 it acts on layers, whereas :func:`~discopy.lean.to_lean` acts on boxes.
 
 A layer is a generator rather than the tensor of its boxes, so that a layer
