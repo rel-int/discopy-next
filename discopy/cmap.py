@@ -2704,7 +2704,7 @@ cycles of this map.
         -------
         The spiral of :cite:t:`DelpeuchVicary22` is a path wound around its
         centre, a cap whose right leg ends in a counit, so that rewriting
-        from there unwinds it to nothing in ``2n + 1`` steps. Interchanging
+        from there unwinds it to nothing in ``2n + 1`` steps. Pulling
         its boxes until the pattern is in one piece would take a cubic
         number of steps instead, and the normal form of the spiral, where
         the counit is the last box, does not have it in one piece at all.
