@@ -13,11 +13,12 @@ def select_member(app, what, name, obj, skip, options):
         return None
     if name in app.env.temp_data.get("documented_attributes", ()):
         return True
-    if isinstance(obj, type) and options.inherited_members:
+    cutoff = options.get("inherited-members")
+    if isinstance(obj, type) and cutoff:
         # Autodoc copies annotations from bases onto subclasses. Look for
         # the binding itself before the inherited-members cutoff.
         for i, base in enumerate(app.env.temp_data.get("class_mro", ())):
-            if i and base.__name__ in options.inherited_members:
+            if i and base.__name__ in cutoff:
                 return True
             if name in vars(base):
                 break
