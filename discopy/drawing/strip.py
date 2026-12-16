@@ -1313,7 +1313,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
         curl : How the loop between the two passes of the strip through
             its braid turns into a twist, if it does: ``"flip"`` turns it
             over about the vertical through the braid, see :func:`flip`,
-            which uncrosses it, e.g. in :class:`~discopy.ribbon.Curling`.
+            which uncrosses it, e.g. in :class:`~discopy.ribbon.CupYanking`.
             A ribbon pulled straight is :func:`pull` instead.
         tension : The tension at the start and at the end.
         release : How long ``dom`` holds the strip, and ``cod``.
