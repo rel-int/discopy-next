@@ -3,10 +3,9 @@ import DisCoLean.Peirce.Beta.Inequality
 /-!
 # The cut is the complement
 
-A relation is in the cut of another exactly when their equality is false,
-`le_neg_iff`: `Decided S` for every relation in place of a map, with its
-converse. It is `pair_ids_cups_le_iff` once the second relation slides around
-the cup, `slides_law`.
+By `le_neg_iff`, `a ≲ b.neg` holds exactly when `pair a b ⨾ cups .white m`
+is below `(discards .white n).neg`. This follows from `pair_ids_cups_le_iff`
+by sliding the second relation around the cup, `slides_law`.
 
 So the predicates of a context are a Boolean algebra, Proposition 6.8 of
 Bonchi, Di Giorgio, Haydon and Sobociński (arXiv:2505.05306): the conjunction

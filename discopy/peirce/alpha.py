@@ -1317,14 +1317,16 @@ arguments: ``∧``, ``∨`` and ``→`` associate to the right, ``↔`` to none.
 
 LEAN_KEYWORDS = frozenset([
     "abbrev", "at", "attribute", "axiom", "break", "by", "calc", "catch",
-    "class", "continue", "def", "deriving", "do", "else", "end",
-    "example", "export", "extends", "finally", "for", "from", "fun",
-    "have", "if", "import", "in", "inductive", "infix", "infixl",
-    "infixr", "instance", "let", "local", "macro", "match", "mutual",
-    "namespace", "noncomputable", "notation", "obtain", "opaque", "open",
-    "partial", "postfix", "prefix", "private", "protected", "return",
+    "class", "continue", "decreasing_by", "def", "deriving", "do", "else",
+    "end", "example", "export", "extends", "finally", "for", "forall",
+    "from", "fun", "have", "if", "import", "in", "include", "inductive",
+    "infix", "infixl", "infixr", "instance", "let", "local", "macro",
+    "match", "mutual", "namespace", "noncomputable", "notation", "obtain",
+    "omit", "opaque", "open", "partial", "postfix", "prefix", "private",
+    "protected", "return",
     "scoped", "section", "set_option", "show", "structure", "suffices",
-    "syntax", "then", "theorem", "try", "universe", "unless", "unsafe",
+    "syntax", "termination_by", "then", "theorem", "try", "universe",
+    "unless", "unsafe",
     "variable", "where", "with", "Prop", "Sort", "Type"])
 """ The keywords of Lean, which a name is not, see :func:`lean_name`. """
 
@@ -1336,6 +1338,9 @@ def lean_name(name: str) -> str:
 
     >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
     mortal «first-order» «fun» «class»
+    >>> names = "include omit termination_by decreasing_by forall".split()
+    >>> print(*map(lean_name, names))
+    «include» «omit» «termination_by» «decreasing_by» «forall»
     """
     return name if name.isidentifier() and name not in LEAN_KEYWORDS\
         and "λ" not in name else f"«{name}»"

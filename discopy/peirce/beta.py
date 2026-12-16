@@ -212,6 +212,10 @@ one.
 Diagrams are a sound and complete axiomatisation of first-order logic
 ---------------------------------------------------------------------
 
+This theorem concerns NPR in Lean. Python's :data:`NPR` still lacks the
+two laws relating a box to its converse
+(`#1060 <https://github.com/rel-int/discopy-next/issues/1060>`_).
+
 The sentence compiles from its parse to a theorem of ``discolean/``, the
 Lean of DisCoPy: it is proved equivalent to completeness, which is proved.
 Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
@@ -264,7 +268,7 @@ y) ∧ Q y)) y_) ∧ y = y_)
 
 That proposition is ``Headline`` in ``discolean/DisCoLean/Statements/\
 Peirce.lean``, which defines each word: *diagrams* are the derivations of the
-laws of :data:`NPR`, *first-order logic* is inclusion in every model, the
+laws of NPR in Lean, *first-order logic* is inclusion in every model, the
 empty one included, *sound* and *complete* say that a calculus derives only
 and all of it, and an *axiomatisation* of a logic derives what it does.
 ``soundness`` proves that the derivations of NPR hold in every model,

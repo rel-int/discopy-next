@@ -22,8 +22,9 @@ witnesses of another exactly when some witnesses make both hold.
 
 What holds along a chain, `Chain`, at some stage, is a Henkin theory when the
 chain does every task again and again, `henkinOfChain`. Its variables are the
-numbers that are variables of some stage: there is none when no witness is
-ever consistent, and the theory then has the empty model, so that the trivial
+numbers that are variables of some stage. If no fresh witnesses are ever
+added, only the initial variables remain. When the initial context is also
+empty, the theory then has the empty model, so that the trivial
 theories of section 8.3 are not treated apart. A task with no fresh variable
 decides its predicate, `Chain.neg_of_not`, and one with some gives a
 statement of existence its witnesses, `Chain.ex`.

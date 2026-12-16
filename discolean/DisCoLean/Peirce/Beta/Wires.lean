@@ -5,10 +5,10 @@ import DisCoLean.Peirce.Beta.Derived
 
 The copies, discards and swaps of `n` wires, defined by induction in
 `Diagram.lean` as in Table 1 of Bonchi, Di Giorgio, Haydon and Sobociński,
-*The Calculus of Neo-Peircean Relations* (arXiv:2505.05306), are maps, and
-what follows of it with no law of a comonoid on `n` wires: the numbers below
-are those of the paper.
+*The Calculus of Neo-Peircean Relations* (arXiv:2505.05306), are maps.
+The numbers below refer to the paper.
 
+* `copies_discards`: the right counit law on `n` wires follows by induction.
 * `IsMap.copies`, `IsMap.discards`, `IsMap.swaps`: the structure of a
   cartesian bicategory on `n` wires is made of maps, Definition 4.1.(2).
 * `IsMap.comp_copies`, `IsMap.comp_discards`: a map is a homomorphism of

@@ -4,10 +4,11 @@ import DisCoLean.Peirce
 # What is proved of Peirce's beta graphs
 
 The diagrams of NPR, the calculus of neo-Peircean relations of Bonchi, Di
-Giorgio, Haydon and Sobociński (arXiv:2401.07055), read as relations in
-every model, the empty one included, and the derivations of the laws of
-`discopy.peirce.beta.NPR` hold in each: `soundness`. The readings are
-restated by `rfl`, and `Audit.lean` covers this file.
+Giorgio, Haydon and Sobociński (arXiv:2505.05306), read as relations in
+every model, the empty one included. Lean's NPR derives exactly the
+inclusions that hold in every model (`soundness` and `completeness`),
+proving the sentence parsed from `discopy.peirce.beta` (`headline`).
+`Audit.lean` covers this file.
 -/
 
 namespace DisCoLean.Statements.Peirce
@@ -480,7 +481,9 @@ def Headline (S : Signature) : Prop :=
     (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic
     y) ∧ Q y)) y_) ∧ y = y_)
 
-/-- The headline says completeness and no more: soundness proves the rest. -/
+/-- The headline says completeness and no more: soundness proves the rest.
+The adjectives are redundant: `ax` identifies an axiomatisation with the
+semantic calculus, so the forward proof uses neither adjective. -/
 theorem headline_iff_complete :
     Headline S ↔ ∀ {n m} (d e : Diagram S n m), d ≦ e → d ≲ e := by
   have ax : ∀ c : Calculus S, axiomatisation («of» fun Q => ∃ y : Calculus S,

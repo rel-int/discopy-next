@@ -4,7 +4,7 @@ import DisCoLean.Peirce.Beta.Wires
 # Maps into `n` wires are tuples
 
 The maps of NPR, `IsMap`, form a cartesian category (Proposition 4.4 of
-Bonchi, Di Giorgio, Haydon and Sobociński, arXiv:2401.07055): the product of
+Bonchi, Di Giorgio, Haydon and Sobociński, arXiv:2505.05306): the product of
 `n` wires and one wire is `n + 1` wires, with the projections `init` and
 `last`, and the pair of two maps is their tensor after a copy, `pair`.
 
