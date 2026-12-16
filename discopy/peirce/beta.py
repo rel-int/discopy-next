@@ -274,6 +274,23 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ob = Ty
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
+    def draw(self, **params):
+        """
+        Draw a beta diagram with the corner of every box cut, its bottom right
+        and that of its converse top right, i.e. the mirror image, as in
+        Table 1 of :cite:t:`BonchiEtAl24`, see
+        :meth:`~discopy.drawing.backend.Backend.chop_corner`.
+
+        >>> x = Ty("x")
+        >>> R = Box("R", x, x)
+        >>> (R >> R[::-1]).draw(
+        ...     doctest="docs/_static/peirce/converse.svg")
+
+        .. image:: /_static/peirce/converse.svg
+            :align: center
+        """
+        return frobenius.Diagram.draw(self, **{"asymmetry": .125, **params})
+
     @classmethod
     def Equation(cls, *terms: Diagram) -> testable.Equation:
         """
@@ -323,10 +340,12 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     def simplify(self) -> Diagram:
         """
         The diagram with the spiders of every region fused, its lines of
-        identity each one spider, the inside of each cut simplified first:
-        each region goes back and forth to its frobenius hypergraph, its
-        boxes and cuts carried as they are, then takes its colour back. A
-        line of identity with two ends is a cap or a cup.
+        identity each one spider, the inside of each bubble, i.e. each cut or
+        modality, simplified first: each region goes back and forth to its
+        frobenius hypergraph, its boxes and bubbles carried as they are, then
+        takes its colour back. A line of identity with two ends is a cap or a
+        cup, and one that branches into a bubble crosses it once, see
+        :meth:`Box.copy_inside`.
 
         >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
         >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
@@ -345,8 +364,9 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 box.name, uncolour(box.dom), uncolour(box.cod), data=box)
 
         def image(box):
-            if isinstance(box, Cut):
-                return opaque(box.rebuild(arg=box.arg.simplify()))
+            if box.args:
+                return opaque(box.rebuild(
+                    args=tuple(arg.simplify() for arg in box.args)))
             return uncolour(box)
         uncolour = frobenius.Functor(
             ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
@@ -363,7 +383,16 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 cod = region.cod
                 region >>= cod[:offset] @ image(box)\
                     @ cod[offset + len(box.dom):]
-        return recolour(region.simplify())
+        graph, boxes, box_wires = region.to_hypergraph(), [], []
+        for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
+            bubble, legs = box.data.copy_inside(legs)
+            boxes.append(opaque(bubble))
+            box_wires.append((legs, outputs))
+        return recolour(type(graph)(
+            graph.dom, graph.cod, tuple(boxes),
+            (graph.dom_wires, tuple(box_wires), graph.cod_wires),
+            spider_types=graph.spider_types,
+            offsets=graph.offsets).to_diagram())
 
     @classmethod
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
@@ -417,6 +446,44 @@ class Box(frobenius.Box, Diagram):
                  is_affine=False, **params):
         super().__init__(name, dom, cod, is_deterministic=is_deterministic,
                          is_affine=is_affine, **params)
+
+    def copy_inside(self, legs: tuple) -> tuple[Box, tuple]:
+        """
+        A bubble, e.g. a :class:`Cut`, with the inputs of its arg labelled
+        alike by ``legs`` merged into one and copied inside its arg, and the
+        labels of its new inputs: a line of identity that branches into a
+        bubble crosses it once and branches inside, see
+        :meth:`Diagram.simplify`. Any other box is left as it is.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> R = Box("R", x @ y @ x, unit)
+        >>> cut, legs = (~R).copy_inside(("a", "b", "a"))
+        >>> print(legs)
+        ('a', 'b')
+        >>> print(cut.arg)
+        Spider(1, 2, x) @ y >> Permutation(x @ x @ y, [0, 2, 1]) >> R
+        """
+        if len(self.args) != 1 or self.is_dagger:
+            return self, legs
+        arg, = self.args
+        offset = len(self.dom) - len(arg.dom)
+        inputs = legs[offset:]
+        labels = tuple(dict.fromkeys(inputs))
+        if len(labels) == len(inputs):
+            return self, legs
+        first = [inputs.index(label) for label in labels]
+        grouped = [k for label in labels
+                   for k, other in enumerate(inputs) if other == label]
+        copies = arg.id(arg.dom[:0]).tensor(*(
+            arg.spiders(1, inputs.count(inputs[k]), arg.dom[k:k + 1])
+            for k in first))
+        wiring = copies >> arg.permutation(
+            [grouped.index(k) for k in range(len(inputs))],
+            [arg.dom[k:k + 1] for k in grouped])
+        dom = self.dom[:offset].tensor(*(
+            self.dom[offset + k:offset + k + 1] for k in first))
+        inside = (wiring >> arg).simplify()
+        return self.rebuild(args=(inside, ), dom=dom), legs[:offset] + labels
 
 
 @Diagram.extend

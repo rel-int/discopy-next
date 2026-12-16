@@ -19,8 +19,7 @@ Summary
     Box
     BraidWord
     Braid
-    Slide
-    Pull
+    Crossing
     Unbraid
     Sum
     Functor
@@ -75,10 +74,11 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
+from importlib.util import find_spec
 from typing import ClassVar
 
-from discopy import monoidal, messages, rewrite
-from discopy.abc import BraidedCategory, SpacialCategory
+from discopy import config, monoidal, messages, rewrite
+from discopy.abc import BraidedCategory, PivotalCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
@@ -235,11 +235,11 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> assert bot_left.naturality(1, left=False, down=False) == top_right
 
         This is the codomain of the rewrite
-        :meth:`Slide.at`, which a gif draws as the box
+        :meth:`Crossing.at`, which a gif draws as the box
         sliding through the braids:
 
         >>> g, W = Box("g", X, Y @ Z, draw_as_spider=True), Ty("W")
-        >>> slide = Slide.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
+        >>> slide = Crossing.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
         >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/naturality.gif")
 
@@ -248,7 +248,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().naturality(i, left, down, braid)
-        return Slide.at(self, i, left=left, down=down, braid=braid).cod
+        return Crossing.at(self, i, left=left, down=down, braid=braid).cod
 
 
 @Diagram.factory
@@ -774,10 +774,9 @@ class Functor(monoidal.Functor):
 
 Layer.plumbing = (monoidal.Ty, BraidWord)
 Rewrite = rewrite.Rewrite[Diagram]
-TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Slide[category](rewrite.Step):
+class Crossing[category](rewrite.Step):
     """
     A box slides through the braid with a wire next to it: the instance of
     ``braid_naturality`` with an identity, see
@@ -796,11 +795,11 @@ class Slide[category](rewrite.Step):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X, Y)
-    >>> step = Slide(f, Z)
+    >>> step = Crossing(f, Z)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
+    >>> assert step.dagger() == Crossing(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
 
@@ -809,7 +808,7 @@ class Slide[category](rewrite.Step):
         """
         The steps of the category, of which a slide is one.
 
-        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -837,7 +836,7 @@ class Slide[category](rewrite.Step):
             dom = braid(wire, box.dom) >> box @ wire
             cod = wire @ box >> braid(wire, box.cod)
         rewrite.Step.__init__(
-            self, f"Slide({box}, {wire}{self.flags})", dom, cod)
+            self, f"Crossing({box}, {wire}{self.flags})", dom, cod)
 
     @property
     def flags(self) -> str:
@@ -847,23 +846,45 @@ class Slide[category](rewrite.Step):
 
     def __repr__(self):
         braid = "" if self.braid is None else f", braid={self.braid!r}"
-        return f"braided.Slide({self.box!r}, {self.wire!r}{self.flags}{braid})"
+        return f"braided.Crossing({self.box!r}, {self.wire!r}"\
+            + f"{self.flags}{braid})"
 
-    def dagger(self) -> Slide:
+    def dagger(self) -> Crossing:
         return type(self)(self.box, self.wire, left=not self.left,
                           down=not self.down, braid=self.braid)
+
+    @cached_property
+    def simulation(self) -> Callable[[float], Drawing]:
+        """
+        The spring simulation of a box crossing a fixed wire, see
+        :func:`~discopy.drawing.optimiser.simulate`.
+
+        >>> from discopy import ribbon
+        >>> X, Y, Z = map(ribbon.Ty, "XYZ")
+        >>> step = Crossing(ribbon.Box("f", X, Y), Z)
+        >>> start, end = step.frame(0), step.frame(1)  # doctest: +EXTRA
+        >>> box, = start.box_nodes
+        >>> print(start.positions[box].y > end.positions[box].y)
+        True
+        """
+        # pylint: disable-next=import-outside-toplevel  # it needs osqp
+        from discopy.drawing.optimiser import simulate
+        return simulate(self)
 
     def frame(  # pylint: disable=too-many-locals  # Reidemeister III
             self, t: float) -> Drawing:
         """
-        The crossings shrink into the box and grow out of its other side,
+        A pivotal box with inputs and outputs crosses a single wire by
+        :attr:`simulation` with its category's braid when the optimiser
+        is installed. Otherwise the
+        crossings shrink into the box and grow out of its other side,
         see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
         the braid moves in a straight line through the wire, turning by up to
-        ``TILT`` radians on the way, the wire keeps its curve and only moves
-        up or down, and the crossings of the wire with the legs of the braid
-        shrink into the braid's ports until the three strands meet at
-        ``t = .5``.
+        ``config.BRAID_TILT`` radians on the way. The wire keeps its curve
+        and only moves up or down. The crossings of the wire with the legs
+        of the braid shrink into the braid's ports until the three strands
+        meet at ``t = .5``.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -871,7 +892,7 @@ class Slide[category](rewrite.Step):
         Example
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> step = Slide(Braid(Y, Z), X)
+        >>> step = Crossing(Braid(Y, Z), X)
         >>> print(step.dom)
         X @ Braid(Y, Z) >> Braid(X, Z) @ Y >> Z @ Braid(X, Y)
         >>> print(step.cod)
@@ -889,8 +910,14 @@ class Slide[category](rewrite.Step):
         .. image:: /_static/braided/reidemeister-3.gif
             :align: center
         """
+        is_braid = getattr(self.box, "draw_as_braid", False)
+        if not is_braid and self.braid is None and len(self.wire) == 1 \
+                and self.box.dom and self.box.cod \
+                and issubclass(self.box.ar, PivotalCategory) \
+                and find_spec("osqp") is not None:
+            return self.simulation(t)
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
-        if not getattr(self.box, "draw_as_braid", False):
+        if not is_braid:
             return source.slide(target, t)
         k, drawing = (0, source) if t < .5 else (1, target)
         indices = (0, len(self.cod.inside) - 1) if self.down\
@@ -901,7 +928,7 @@ class Slide[category](rewrite.Step):
         centres = [d.positions[d.box_nodes[i]]
                    for d, i in zip((source, target), indices)]
         centre = between(centres[0], centres[1], t)
-        angle = TILT * math.sin(math.pi * t)
+        angle = config.BRAID_TILT * math.sin(math.pi * t)
 
         def turned(p):
             dx, dy = p.x - centres[k].x, p.y - centres[k].y
@@ -971,62 +998,6 @@ class Slide[category](rewrite.Step):
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
         return step.whisker(left=outside[0], right=outside[1]).whisker(
             left=diagram[:start], right=diagram[start + len(step.dom):])
-
-
-class Pull(Slide):
-    """
-    A slide whose animation is a physical simulation, see
-    :func:`~discopy.drawing.optimiser.simulate`: the wire it slides
-    through stays fixed and the box is pulled along by a spring, its wires
-    springs too, so that it turns and its wires bend as they would, every
-    frame a drawing isotopic to the last.
-
-    Parameters:
-        box : The box that slides.
-        wire : The type of the one wire it slides through.
-        left : Whether the wire is on the left of the box, else right.
-        down : Whether the box slides down, else up.
-        braid : The braid, the :meth:`Diagram.braid` of the
-            box's diagram by default.
-
-    Example
-    -------
-    >>> from discopy.ribbon import Ty, Box
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> step = Pull(Box("f", X, Y), Z)
-    >>> print(step, "|", step.dom, "|", step.cod)
-    Pull(f, Z) | Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> assert step.dagger() == Pull(Box("f", X, Y), Z, left=False, down=False)
-    >>> start, end = step.frame(0), step.frame(1)  # doctest: +EXTRA
-    >>> box, = start.box_nodes
-    >>> print(start.positions[box].y > end.positions[box].y)
-    True
-    """
-    def __init__(self, box: monoidal.Box, wire: monoidal.Ty, **kwargs):
-        super().__init__(box, wire, **kwargs)
-        self.name = "Pull" + self.name.removeprefix("Slide")
-
-    def __repr__(self):
-        return "braided.Pull" + super().__repr__().removeprefix(
-            "braided.Slide")
-
-    @cached_property
-    def simulation(self) -> Callable[[float], Drawing]:
-        """ The frame at each time, see
-        :func:`~discopy.drawing.optimiser.simulate`. """
-        # pylint: disable-next=import-outside-toplevel  # it needs osqp
-        from discopy.drawing.optimiser import simulate
-        return simulate(self)
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The equilibrium of the springs a fraction ``t`` of the way, see
-        :attr:`simulation`.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-        """
-        return self.simulation(t)
 
 
 class Unbraid[category](rewrite.Step):

@@ -709,6 +709,7 @@ class Box(frobenius.Box, Diagram):
             f"{self.__class__.__name__} does not support grad"
         )
 
+    # pylint: disable-next=unused-argument  # a gate with no symbol
     def lambdify(self, *symbols, **kwargs):
         # Non-symbolic gates can be returned directly
         return lambda *xs: self
@@ -981,8 +982,9 @@ class Feedback(stateful.Feedback, Box):
     back to its last `mem` inputs, one time step later.
 
     The delay is real but left unwritten: the memory of `arg` is not typed
-    with :meth:`~discopy.feedback.Wire.delay`, so `arg` goes from `dom @ mem`
-    to `cod @ mem` and the result from `dom` to `cod`. It is drawn as `arg`
+    with :meth:`~discopy.feedback.monoidal.Wire.delay`, so `arg` goes from
+    `dom @ mem` to `cod @ mem` and the result from `dom` to `cod`. It is
+    drawn as `arg`
     with a feedback loop and composes with any other diagram; its stream
     semantics is given by :meth:`Diagram.unroll`.
 

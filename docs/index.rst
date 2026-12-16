@@ -13,6 +13,7 @@ DisCoPy documentation
     :caption: Reference API
     :hidden:
 
+    api/utils
     api/syntax
     api/semantics
     api/drawing
@@ -21,7 +22,6 @@ DisCoPy documentation
     api/photonic
     api/quantum
     api/neural
-    api/utils
 
 .. toctree::
     :caption: What is a diagram?

@@ -34,9 +34,9 @@ from typing import Self
 from discopy import messages
 from discopy.abc import CocartesianCategory, TracedCategory
 from discopy.testable import Extensional, values
-from discopy.utils import assert_isinstance
+from discopy.utils import Divergence, assert_isinstance, fixed_point
 from discopy.python import finset, function
-from discopy.python.function import Divergence, Ty, fixed_point
+from discopy.python.function import Ty
 
 
 def pack_value(value, tag: int, ty: Ty):
@@ -119,7 +119,7 @@ class Function(
         """
         The outputs of a function on the :meth:`arguments` of its domain, in
         their order, each a value and its tag, or ``None`` when the function
-        diverges, see :class:`~discopy.python.function.Divergence`.
+        diverges, see :class:`~discopy.utils.Divergence`.
 
         >>> f = Function(lambda x: (x, 0) if x else (x, 1), bool, (bool, bool))
         >>> assert Function.graph(f) == ((False, 1), (True, 0))
@@ -295,7 +295,7 @@ class Function(
         >>> f.trace()(0)
         Traceback (most recent call last):
         ...
-        discopy.python.function.Divergence: No output from 0: the loop \
+        discopy.utils.Divergence: No output from 0: the loop \
 feeds 0 back forever.
         """
         if n == 0:

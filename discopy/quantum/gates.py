@@ -57,7 +57,7 @@ from collections.abc import Iterable, Sized
 from math import e, pi
 
 from discopy import messages
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
