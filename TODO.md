@@ -11,7 +11,7 @@
 - [x] Implement this contract through symmetric, and figure out a way to account for 2-categories and coloured regions. it should make use of the same idea that discopy uses, where object structure is categorified by default (over a single object for 1-categories) which can be used to represent coloured wires for 2-categories
 - [x] Rewrite `cat` and `monoidal` on the architecture of `Mathlib/CategoryTheory/Extrinsic/`, with the oracle
 - [x] Prove the laws of `Diagram.category` (`tensor_congr`, `tensor_comp`, `tensor_assoc`) and `Monoidal.coherence`, with no `sorry`
-- [ ] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`
+- [x] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`, filed as #1208
 - [x] The levels up to `compact` on the architecture, each with its signature, its axioms and its coherence proved for types as plumbing: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
 - [x] `symmetric.Permutation` as plumbing, and Moore's presentation of the symmetric group admitted on Mathlib alone
 - [ ] The steps of symmetric diagrams with permutations as plumbing, and that they are equivalent to those whose swaps are boxes, from Moore's presentation
