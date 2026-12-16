@@ -821,7 +821,10 @@ dimension: whisker the higher cell instead, e.g. with @.
             first = layer.frame(0)
             if last != first:
                 result.append(partial(last.interpolate, first))
-            result.append(partial(layer.frame, animated=True))
+            if any(hasattr(step, "animation_frame") for step in layer.steps):
+                result.append(partial(layer.frame, animated=True))
+            else:
+                result.append(layer.frame)
             last = layer.frame(1)
         if last != (cod := self.cod.to_drawing()):
             result.append(partial(last.interpolate, cod))
