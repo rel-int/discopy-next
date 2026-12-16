@@ -9,4 +9,4 @@
 > <!-- metadata:{"confidence":9} -->
 > P2: This regression test does not cover the documented viewcode behavior: a future source-link change could add a button to `_modules` pages while this test still passes. Enable `sphinx.ext.viewcode` and render a representative API page so its generated viewcode page is asserted to have no source button.
 
-- [WIP] @T-008c86f9-2026-12-16 16:58 Check the source button callback against Vulture and a generated viewcode page.
+- [x] Check the source button callback against Vulture and a generated viewcode page.
