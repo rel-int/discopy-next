@@ -26,7 +26,7 @@
 - [x] retarget to `main` once #1015 merges
 - [x] `DisCoLean/Monoidal/Rewrite.lean`: `Rewrite lv Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level with its context laws, the rewrites of layer lists a precategory with its laws
 - [x] `whisker_unitality`: the Python law already presupposes composable cells; the untyped compile drops it, the typed one of `amp/discolean-architecture` states it on composable `Hom`s; in the PR's table for Joseph
-- [ ] every level a precategory with its laws, on the typed `Precategory`, by induction
+- [x] every level a precategory with its laws, on the typed `Precategory`, by induction, filed as #1225
 - [ ] rewrites of rewrites in `to_lean`, as terms of `Level.next`
 - [x] `to_lean` emits a step as a generator and a rewrite as a path term
 - [ ] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws: the map from layer lists exists for any `cat` by evaluation, the map back only for the free one, `(premonoidal S).toABC`
