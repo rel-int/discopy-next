@@ -444,6 +444,12 @@ def test_term_discards_an_alias_under_its_binder():
     g = Constant(Box("g", X @ X, Y))
     open_term = (X @ X)(lambda a, b: let(a, lambda c: g(d, b), 0))
     assert open_term.canonical_form().context == open_term.context
+    k = Constant(Box("k", X, X))
+    nested = (X @ X)(lambda a, d: let(
+        k(d), lambda e: let(a, lambda b: g(e, e), 0)))
+    assert TermBase.reading(nested)
+    assert nested.canonical_form() == (X @ X)(
+        lambda a, d: let(k(d), lambda e: g(e, e)))
 
 
 def test_term_keeps_a_statement_copied_or_discarded():

@@ -1024,13 +1024,21 @@ class Kappa(TermBase, symmetric.Kappa):
         >>> term = (X @ X)(lambda a, b: let(a, lambda c: b, 0))
         >>> assert term.canonical_form() == (X @ X)(lambda a, b: b)
         """
-        body = self.body.canonical_form()
-        while isinstance(body, monoidal.Let) and body.arg in self.variables\
-                and body.func.head not in body.func.body.freevars\
-                and self.place(self.variables, body.func.body) in (
-                    None, self.offset):
-            body = body.func.body
-        return type(self)(self.variables, body, self.offset)
+        def strip(body):
+            if not isinstance(body, monoidal.Let):
+                return body
+            func = body.func
+            inner = strip(func.body)
+            if body.arg in self.variables and func.head not in inner.freevars:
+                return inner
+            if inner is func.body:
+                return body
+            return type(body)(self.bind(
+                func.variables, inner, func.offset), body.arg)
+
+        term = super().canonical_form()
+        result = self.bind(self.variables, strip(term.body), self.offset)
+        return result if result.context == self.context else term
 
 
 @TermBase.extend
