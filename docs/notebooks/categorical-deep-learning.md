@@ -89,7 +89,7 @@ Composition puts the parameters side by side (Figure 4):
 from discopy import para
 from discopy.feedback import copydiscard
 from discopy.feedback.copydiscard import Box, Diagram, Ty
-from discopy.monoidal import Equation
+from discopy.drawing import side_by_side
 
 Para = para.Para(Diagram)
 A, B, C, P, Q = map(Ty, "ABCPQ")
@@ -106,7 +106,7 @@ In a Markov category every object has one, so weight tying is a reparametrisatio
 cell = Para(A, A, Box("cell", A @ P, A), param=P)
 untied, tied = cell >> cell, (cell >> cell).reparam(Diagram.copy(P))
 assert untied.param == P @ P and tied.param == P
-Equation(untied.inside, tied.inside, symbol="$\\Rightarrow$")
+side_by_side(untied.inside, tied.inside, symbol="$\\Rightarrow$")
 ```
 
 ## Folds are functors
@@ -183,8 +183,9 @@ recursive = copydiscard.Functor(
     ar_map={leaf: Para(A, S, Box("leaf", A @ P, S), param=P),
             node: Para(S @ S, S, Box("node", S @ S @ P, S), param=P)},
     cod=Para)
-Equation(tree, recursive(tree).reparam(Diagram.copy(P, 5)).inside.simplify(),
-         symbol="$\\mapsto$")
+side_by_side(
+    tree, recursive(tree).reparam(Diagram.copy(P, 5)).inside.simplify(),
+    symbol="$\\mapsto$")
 ```
 
 ## Unfolds are feedback
@@ -283,7 +284,7 @@ output, update = Box("output", S.delay(), O), Box("update", I @ S.delay(), S)
 moore = (I @ Diagram.copy(S.delay()) >> I @ output @ S.delay()
          >> Diagram.swap(I, O) @ S.delay() >> O @ update
          ).feedback(dom=I, cod=O, mem=S)
-Equation(unfold, moore, symbol=",")
+side_by_side(unfold, moore, symbol=",")
 ```
 
 ## Equivariant layers are boxes
