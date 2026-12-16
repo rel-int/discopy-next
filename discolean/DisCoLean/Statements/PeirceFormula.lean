@@ -8,12 +8,12 @@ namespace DisCoLean.Statements.PeirceFormula
 
 open DisCoLean.Peirce
 
-theorem alpha_graph {P : Type} (g : Alpha.Graph P) : Alpha.toGraph g.read = g :=
-  Alpha.toGraph_read g
+theorem alpha_diagram {P : Type} (g : Alpha.Diagram P) : Alpha.toDiagram g.read = g :=
+  Alpha.toDiagram_read g
 
 theorem alpha_formula {P : Type} (v : P → Prop) (φ : Alpha.Formula P) :
-    (Alpha.toGraph φ).read.eval v ↔ φ.eval v :=
-  (Alpha.eval_read v _).trans (Alpha.eval_toGraph v φ)
+    (Alpha.toDiagram φ).read.eval v ↔ φ.eval v :=
+  (Alpha.eval_read v _).trans (Alpha.eval_toDiagram v φ)
 
 open Beta Beta.Diagram Beta.Sentences
 
