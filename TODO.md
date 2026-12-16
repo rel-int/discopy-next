@@ -20,7 +20,7 @@
 - [x] `lean.Expr`, the category of Lean terms, and the functor of `to_lean` defined on generators
 - [x] `to_lean(context=None)` on `cat.Ob`, `cat.Arrow`, `cat.Functor`, `testable.Axiom`; steps and rewrites through `cat.Arrow`
 - [x] `discolean/test_docs.py`, run by the `lean` workflow
-- [ ] the levels above monoidal (braided, symmetric, ...) once `discopy.lean` compiles their structures
+- [x] the levels above monoidal (braided, symmetric, ...) once `discopy.lean` compiles their structures, filed as #1225
 - [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
 - [x] `to_tree` as a functor into today's JSON, `loads` unchanged
 - [x] retarget to `main` once #1015 merges
