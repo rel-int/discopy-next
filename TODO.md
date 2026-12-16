@@ -1,3 +1,3 @@
 > Alexis still sees wobble in the latest Yang–Baxter slides. Please investigate the motion across the whole move, including the approach and exit, not just connectivity at the midpoint. Track lateral drift, curvature reversals, rotation and scale of the moving crossing, and the apparent motion of the strand that should stay still. Try stabilising that strand and moving the crossing as one rigid shape as far as possible. Fix the wobble in general Crossing, preserving endpoints and depth ordering. Reply here with before/after clips at normal and quarter speed for both moves and what you found.
 
-- [WIP] @T-641cfd2b-2026-12-16 19:46 Measure and stabilise the entire slide and compare both moves at both speeds.
+- [x] Measure and stabilise the entire slide and compare both moves at both speeds.
