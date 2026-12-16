@@ -36,7 +36,7 @@ Summary
     Term
     Unsupported
     Ty
-    Expr
+    Lean
     Scope
 
 .. admonition:: Functions
@@ -65,7 +65,7 @@ from functools import cache
 from typing import Any, Self, TypeVar, get_args, get_origin
 
 from discopy import abc, cat, monoidal, rewrite, rig
-from discopy.utils import factory_name
+from discopy.utils import NamedGeneric, assert_isparallel, factory_name
 from discopy.testable import (
     Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
     position, substitute)
@@ -837,7 +837,7 @@ def identifier(name: str) -> str:
 @dataclass(frozen=True)
 class Ty:
     """
-    An object of the category of Lean terms :class:`Expr`: the expressions
+    An object of the category of Lean terms :class:`Lean`: the expressions
     of the objects it is the tensor of, in the structure
     :data:`STRUCTURE`, ``cat`` unless set.
 
@@ -858,7 +858,7 @@ class Ty:
         return Ty(*self.inside, *(x for other in others for x in other.inside))
 
     def __matmul__(self, other):
-        return other.whisker(left=self) if isinstance(other, Expr)\
+        return other.whisker(left=self) if isinstance(other, Lean)\
             else self.tensor(other)
 
     def __str__(self):
@@ -872,11 +872,11 @@ class Ty:
 
 
 @dataclass(frozen=True)
-class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
+class Lean[category](NamedGeneric, abc.DaggerMonoidalCategory[Any, "Lean"]):
     """
     A morphism of the category of Lean terms: the expression of a term in
     the structure :data:`STRUCTURE`, with its domain and codomain. It is the
-    codomain of the functor :func:`compiler`, which :func:`to_lean` applies:
+    codomain of :meth:`Scope.compiler`, which :func:`to_lean` applies:
     composition is ``cat.comp``, the tensor ``cat.tensor``, whiskering
     ``cat.whiskerLeft`` and ``cat.whiskerRight``, the dagger ``cat.dagger``,
     and an identity is left out of a composition and of a tensor, the unit
@@ -889,8 +889,9 @@ class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
         is_identity : Whether it is an identity, left out when composed.
 
     >>> x, y = Ty("x"), Ty("y")
-    >>> f, g = Expr("f", x, y), Expr("g", y, x)
-    >>> print(Expr.id(x) >> f >> g, "|", x @ f @ y, "|", (f @ g).dagger())
+    >>> C = Lean[monoidal.Diagram]
+    >>> f, g = C("f", x, y), C("g", y, x)
+    >>> print(C.id(x) >> f >> g, "|", x @ f @ y, "|", (f @ g).dagger())
     cat.comp f g | cat.whiskerRight (cat.whiskerLeft f x) y \
 | cat.dagger (cat.tensor f g)
     """
@@ -904,22 +905,42 @@ class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
     def __str__(self):
         return self.expression
 
-    def apply(self, name: str, *args, dom: Ty, cod: Ty) -> Expr:
+    def apply(self, name: str, *args, dom: Ty, cod: Ty) -> Lean:
         """
         The term of an operation of the structure on this one and arguments.
 
-        >>> print(Expr("f", Ty("x"), Ty("x")).apply(
+        >>> print(Lean[cat.Arrow]("f", Ty("x"), Ty("x")).apply(
         ...     "delay", 1, dom=Ty("x"), cod=Ty("x")))
         cat.delay f 1
         """
-        return Expr(" ".join([f"{STRUCTURE.get()}.{name}", *(
+        return type(self)(" ".join([f"{STRUCTURE.get()}.{name}", *(
             wrap(str(arg)) for arg in (self, *args))]), dom, cod)
 
     @classmethod
-    def id(cls, dom: Ty) -> Expr:
+    def id(cls, dom: Ty) -> Lean:
         return cls(f"{STRUCTURE.get()}.id {wrap(str(dom))}", dom, dom, True)
 
-    def then(self, *others: Expr) -> Expr:
+    @classmethod
+    def zero(cls, dom: Ty, cod: Ty) -> Lean:
+        """ Only an additive Lean structure supplies ``zero`` and ``add``.
+
+        >>> C = Lean[rig.CMonCategory]
+        >>> print(C.zero(Ty("X"), Ty("Y")))
+        cat.zero X Y
+        """
+        if not issubclass(structure_of(cls.category), rig.CMonCategory):
+            raise Unsupported(f"{factory_name(cls.category)} has no Lean sum.")
+        return cls(f"{STRUCTURE.get()}.zero {wrap(str(dom))} {wrap(str(cod))}",
+                   dom, cod)
+
+    def __add__(self, other):
+        assert_isparallel(self, other)
+        if not issubclass(structure_of(self.category), rig.CMonCategory):
+            raise Unsupported(
+                f"{factory_name(self.category)} has no Lean sum.")
+        return self.apply("add", other, dom=self.dom, cod=self.cod)
+
+    def then(self, *others: Lean) -> Lean:
         result = self
         for other in others:
             result = other if result.is_identity else result\
@@ -927,7 +948,7 @@ class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
                     "comp", other, dom=result.dom, cod=other.cod)
         return result
 
-    def tensor(self, *others: Expr) -> Expr:
+    def tensor(self, *others: Lean) -> Lean:
         result = self
         for other in others:
             result = result.whisker(right=other.dom) if other.is_identity\
@@ -937,10 +958,10 @@ class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
         return result
 
     def whisker(self, *, left: Ty | None = None,
-                right: Ty | None = None) -> Expr:
+                right: Ty | None = None) -> Lean:
         result = self
         if result.is_identity:
-            return Expr.id((left or Ty()) @ result.dom @ (right or Ty()))
+            return self.id((left or Ty()) @ result.dom @ (right or Ty()))
         if left is not None and left.inside:
             result = result.apply("whiskerLeft", left, dom=left @ result.dom,
                                   cod=left @ result.cod)
@@ -954,7 +975,7 @@ class Expr(abc.DaggerMonoidalCategory[Any, "Expr"]):
         return self.whisker(right=other) if isinstance(other, Ty)\
             else self.tensor(other)
 
-    def dagger(self) -> Expr:
+    def dagger(self) -> Lean:
         return self.apply("dagger", dom=self.cod, cod=self.dom)
 
 
@@ -974,7 +995,7 @@ def structure_of(category: type) -> type:
 which does not compile.
     """
     found = [base for base in getattr(category, "__mro__", ())
-             if base.__module__ == abc.__name__
+             if (base.__module__ == abc.__name__ or base in RIGS)
              and issubclass(base, abc.Category)]
     for base in found:
         if base not in generated():
@@ -1102,7 +1123,7 @@ class Scope:
 
     def compiler(self, category: type, holes=None) -> Callable:
         """
-        The functor sending the arrows of a category to :class:`Expr`,
+        The functor sending the arrows of a category to :class:`Lean`,
         defined on its generators: an object or a box of the context is
         sent to its identifier, any other to one the scope declares, and a
         box for which ``holes`` returns an image, e.g. a hole of a rewrite,
@@ -1114,6 +1135,7 @@ class Scope:
             holes : A function from a box to its image or ``None``.
         """
         cat_name, ob, hom = self.structure(category)
+        target = Lean[category]  # ty: ignore[invalid-type-form]
 
         def ob_map(x):
             return Ty(self.name(x, ob))
@@ -1124,20 +1146,20 @@ class Scope:
                 return image
             dom, cod = functor(box.dom), functor(box.cod)
             if box in self.context:
-                return Expr(self.context[box], dom, cod)
+                return target(self.context[box], dom, cod)
             name = self.name(box, hom)
             self.assume("h" + name.strip("«»"), f"{cat_name}.dom {name} = "
                         f"{dom} ∧ {cat_name}.cod {name} = {cod}")
-            return Expr(name, dom, cod)
+            return target(name, dom, cod)
 
         functor = getattr(category, "Functor", cat.Functor)(
-            ob_map, ar_map, dom=category, cod=Expr)
+            ob_map, ar_map, dom=category, cod=target)
 
         def compiled(value):
             token = STRUCTURE.set(cat_name)
             try:
                 if value in self.context:
-                    return Expr(self.context[value], *map(
+                    return target(self.context[value], *map(
                         functor, (value.dom, value.cod)))\
                         if isinstance(value, cat.Arrow)\
                         else Ty(self.context[value])
@@ -1397,7 +1419,7 @@ def to_lean(value, context: dict | None = None) -> str:
     """
     The Lean term of a DisCoPy object, a category, a type, a box, a diagram,
     a functor, a law, a step or a rewrite, as the image of a functor into
-    :class:`Expr` defined on the generators, see :meth:`Scope.compiler`.
+    :class:`Lean` defined on the generators, see :meth:`Scope.compiler`.
 
     Without a ``context``, a Lean file checking the term: what it imports
     and opens, a ``variable`` for the structure the term is in, see

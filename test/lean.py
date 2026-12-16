@@ -80,4 +80,25 @@ def test_to_lean_names():
     "A taken name is primed, inside its guillemets."
     assert lean.Scope({0: "«f g»"}).fresh("f g") == "«f g'»"
     x, y = lean.Ty("x"), lean.Ty("y")
-    assert lean.Expr.id(x).whisker(left=y) == lean.Expr.id(y @ x)
+    from discopy.monoidal import Diagram
+    C = lean.Lean[Diagram]
+    assert C.id(x).whisker(left=y) == C.id(y @ x)
+
+
+def test_lean_sources_and_sums():
+    import pytest
+    from discopy import cat, monoidal, rig
+    for C in (cat.Arrow, monoidal.Diagram):
+        X = C.ob("X")
+        f = C.Box("f", X, X)
+        F = lean.Scope({C: "D"}).compiler(C)
+        assert type(F(f >> f)) is lean.Lean[C]
+        assert str(F(f >> f)) == "D.comp f f"
+        for value in (C.zero(X, X), f + f):
+            with pytest.raises(lean.Unsupported, match="no Lean sum"):
+                value.to_lean()
+    x, y = map(cat.Ob, "XY")
+    a, b = cat.Box("a", x, y), cat.Box("b", x, y)
+    F = lean.Scope({rig.CMonCategory: "D"}).compiler(rig.CMonCategory)
+    assert str(F(cat.Arrow.zero(x, y))) == "D.zero X Y"
+    assert str(F(a + b)) == "D.add (D.add (D.zero X Y) a) b"
