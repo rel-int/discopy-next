@@ -100,9 +100,9 @@ structure CompactSemicategory where
     (comp (whisk pos.unit (neg.cod f) u)
       (whisk (cod u).1 neg.unit (negHom (neg.whiskerRight f (cod u).2))))
   /-- The half-delay of the positive category, into the negative one. -/
-  posHalf : Monoidal.Staircase.Functor pos.toStrictPremonoidal neg.toStrictPremonoidal
+  posHalf : Premonoidal.Functor pos.toStrictPremonoidal neg.toStrictPremonoidal
   /-- The half-delay of the negative category, into the positive one. -/
-  negHalf : Monoidal.Staircase.Functor neg.toStrictPremonoidal pos.toStrictPremonoidal
+  negHalf : Premonoidal.Functor neg.toStrictPremonoidal pos.toStrictPremonoidal
   negHalf_posHalf_ob : ∀ X, negHalf.ob (posHalf.ob X) = pos.delayOb X
   negHalf_posHalf : ∀ f, negHalf.map (posHalf.map f) = pos.delay f
   posHalf_negHalf_ob : ∀ X, posHalf.ob (negHalf.ob X) = neg.delayOb X

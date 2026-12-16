@@ -9,14 +9,20 @@ Each module of this package is the level of :mod:`~discopy.feedback` of the
 same name with the delay the identity: its wires carry no time step, its
 :meth:`Diagram.feedback` is the :class:`Trace` and its wait the identity, so
 that the laws of :class:`~discopy.abc.FeedbackCategory` are those of a traced
-category. This package is the monoidal level, :mod:`~discopy.traced.cat` the
-free category with the identity delay, and its other submodules the levels of
+category. This package defines the monoidal level :doc:`/api/traced.monoidal`,
+:mod:`~discopy.traced.cat` the free category with the identity delay,
+and its other submodules the levels of
 the hierarchy with a trace: :mod:`~discopy.traced.spacial`,
 :mod:`~discopy.traced.balanced`, whose yanking gives the twist,
 :mod:`~discopy.traced.symmetric`, whose yanking gives the identity,
 :mod:`~discopy.traced.copydiscard`, :mod:`~discopy.traced.comarkov`,
 :mod:`~discopy.traced.biproduct` and the package
 :mod:`~discopy.traced.closed`.
+
+.. toctree::
+    :hidden:
+
+    monoidal </api/traced.monoidal>
 
 .. autosummary::
     :template: module.rst
@@ -30,23 +36,6 @@ the hierarchy with a trace: :mod:`~discopy.traced.spacial`,
     comarkov
     biproduct
     closed
-
-Summary
--------
-
-.. autosummary::
-    :template: class.rst
-    :nosignatures:
-    :toctree:
-
-    Wire
-    Ty
-    Layer
-    Diagram
-    Box
-    Trace
-    Sum
-    Functor
 
 Example
 -------

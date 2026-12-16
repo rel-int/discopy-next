@@ -1,4 +1,5 @@
 import DisCoLean.Monoidal
+import DisCoLean.Premonoidal
 import DisCoLean.Mathlib
 
 /-!
@@ -14,9 +15,9 @@ one broken implementation it rules out. `Audit.lean` covers this file, and
 
 namespace DisCoLean.Statements.Monoidal
 
-open _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Premonoidal
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 
 /-! ## Definitions: strict premonoidal categories -/
 
@@ -177,9 +178,9 @@ boxes of one output, for terms with no stack: `Open S Γ b` is `Γ ⊢ e : b`,
 nameless, a variable being where it stands in `Γ`. -/
 
 namespace DisCoLean.Statements.Monoidal.Term
-open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Premonoidal
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 
 variable {S : _root_.DisCoLean.Monoidal.Term.Signature} [DecidableEq S.Ob]
 
@@ -234,9 +235,9 @@ Mathlib, and Diagram(S) is an `ABC.PremonoidalCategory` on the nose.
 
 namespace DisCoLean.Statements.Monoidal.Coherence
 
-open _root_.DisCoLean.Monoidal.Staircase DisCoLean
+open _root_.DisCoLean.Premonoidal DisCoLean
 open _root_.DisCoLean.Monoidal (StrictPremonoidal)
-open _root_.DisCoLean.Monoidal.Staircase (Signature)
+open _root_.DisCoLean.Premonoidal (Signature)
 open CategoryTheory.Extrinsic (Hom Cat)
 
 /-- A compiled category is a category of Mathlib, whose morphisms from `A`
@@ -277,7 +278,7 @@ end DisCoLean.Statements.Monoidal.Coherence
 rules of `abc.MonoidalCategory` up to its axioms. The data structure
 `Monoidal.Diagram` is `discopy.monoidal.Diagram`, an arrow of layers, and
 coherence relates the two: up to interchange, diagrams are the free monoidal
-category.
+category, `Statements.Doctrine.free`.
 -/
 
 namespace DisCoLean.Statements.Monoidal.Free
@@ -303,29 +304,30 @@ theorem rel_typing {t u : Free S} (h : Free.Rel t u) (A B : Ty S) :
 Rules out: a relation that misses an axiom, e.g. bifunctoriality. -/
 @[reducible] def monoidalCategory : MonoidalCategory (Extrinsic.Cat (Free S)) := inferInstance
 
-/-- A functor of DisCoPy, a morphism of monoids on the types and an arrow for
-each box, extends to the free monoidal category and preserves the tensor.
+/-- A functor of DisCoPy, a morphism of monoids on the types, an arrow for
+each box and, for each bubble, a map on arrows that respects their relation,
+extends to the free monoidal category and preserves the tensor.
 Rules out: a functor that is not well defined on terms up to the axioms. -/
 theorem lift {Ob' Ar' : Type} [Monoid Ob'] [ExtrinsicMonoidalCategory Ob' Ar']
-    (F : Functor S Ar') :
+    (F : Functor S Ar') (hb : F.BubbleCongr) :
     ∃ G : ExtrinsicFunctor (Free S) Ar', (∀ X, G.obj X = F.ob X) ∧
       (∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val) ∧
       ∀ {A B C D : Ty S} (f : Hom (Free S) A B) (g : Hom (Free S) C D),
-        (G.map (ExtrinsicMonoidalCategory.tensor f g)).val =
-          (ExtrinsicMonoidalCategory.tensor (G.map f) (G.map g)).val :=
-  ⟨F.toExtrinsicFunctor F.sound_none, fun _ => rfl,
+        (G.map (ExtrinsicPremonoidalCategory.tensor f g)).val =
+          (ExtrinsicPremonoidalCategory.tensor (G.map f) (G.map g)).val :=
+  ⟨F.toExtrinsicFunctor (F.sound_none hb), fun _ => rfl,
     fun b => congrArg Subtype.val (Functor.map_box b),
     fun f g => congrArg Subtype.val (Functor.map_tensor f g)⟩
 
-/-- The two directed interchangers, as `monoidal.Interchange` states them on
-layers: their tensor is the left one then the right one, and the right one
-then the left one.
+/-- The two splits of a layer, as `monoidal.Interchange` states them on
+layers: its tensor is the left one then the right one, and, with the
+interchange law, the right one then the left one.
 Rules out: an interchange that forgets to whisker a layer by the boundary of
 the other. -/
 def interchange_def [DecidableEq S.Ob] (l m : Layer S (Ty S)) :
-    Layer.Interchange [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ×
-      Layer.Interchange [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
-  ⟨.left l m, .right l m⟩
+    Layer.Interchange True [l.tensor m] [l.whisker 1 m.dom, m.whisker l.cod 1] ×
+      Layer.Interchange True [l.tensor m] [m.whisker l.dom 1, l.whisker 1 m.cod] :=
+  ⟨.left l m, .right trivial l m⟩
 
 /-- The tensor of typed diagrams is associative on the nose.
 Rules out: a whiskering that does not normalise its layers. -/
@@ -342,36 +344,42 @@ theorem tensor_comp [DecidableEq S.Ob] {A B C A' B' C' : Ty S}
     (f : Diagram.Hom S (Ty S) A B) (g : Diagram.Hom S (Ty S) B C)
     (h : Diagram.Hom S (Ty S) A' B') (k : Diagram.Hom S (Ty S) B' C') :
     Diagram.Hom.tensor (f.comp g) (h.comp k) ≈ (f.tensor h).comp (g.tensor k) :=
-  Diagram.Hom.tensor_comp f g h k
-
-/-- **Coherence of `discopy.monoidal`**: evaluating a term as a diagram is an
-equivalence of categories, from the free monoidal category to diagrams up to
-interchange, i.e. full, faithful and essentially surjective.
-Rules out: a diagram that is not the composite of its layers, a layer that is
-not the tensor of its components, and two terms with the same diagram up to
-interchange that the axioms of a monoidal category do not relate. -/
-theorem free (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
-    (eval S).toFunctor.IsEquivalence :=
-  _root_.DisCoLean.Monoidal.free S
+  Diagram.Hom.tensor_comp trivial f g h k
 
 /-- **Strictification**: the terms of the free monoidal category on types,
 where the tensor is strictly associative and unital, are equivalent to the
-free monoidal category of Mathlib on the signature, whose objects are formal.
+free monoidal category of Mathlib on the signature, whose objects are formal,
+for a signature with no bubble, which Mathlib's has none of.
 Rules out: a formal morphism that is no term up to associators and unitors,
 and two unrelated terms with the same formal morphism. -/
-theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
+theorem strictification (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob]
+    [IsEmpty S.Bubble] :
     (Formal.ofFree S).IsEquivalence :=
   Formal.strictification S
 
-/-- **Coherence of `discopy.monoidal`, against formal objects**: the free
-monoidal category of Mathlib on a signature is equivalent to its diagrams up
-to interchange, by the functor of its universal property that sends a box to
-itself.
-Rules out: a bracketing of a type with no diagram, and two formal morphisms
-with the same diagram up to interchange that the axioms of a monoidal
-category do not relate. -/
-theorem coherence (S : _root_.DisCoLean.Monoidal.Signature) [DecidableEq S.Ob] :
-    (Formal.eval S).IsEquivalence :=
-  Formal.coherence S
-
 end DisCoLean.Statements.Monoidal.Free
+
+/-!
+# Python's steps generate the relation
+
+`monoidal.Interchange` swaps two layers and `Layer.merge` makes two layers
+one, where Lean's steps split one layer into two: either generates the
+relation of diagrams, with the axioms of the level.
+-/
+
+namespace DisCoLean.Statements.Monoidal.Interchange
+open _root_.DisCoLean.Monoidal
+
+variable {S : _root_.DisCoLean.Monoidal.Signature} [Free.Axioms S]
+
+/-- **Python's steps generate the relation**: two diagrams are related
+exactly when interchangers, merges and the axioms of the level, in context
+and either way, go from one to the other.
+Rules out: an interchanger that relates diagrams the interchange law does
+not, and a relation of diagrams that interchangers and merges miss. -/
+theorem rel_iff_python [DecidableEq S.Ob] {f g : Diagram S (Ty S)} :
+    Cat.Arrow.Rel f g ↔
+      Relation.EqvGen (Cat.Arrow.InContext (Layer.PythonStep (S := S) (P := Ty S))) f g :=
+  _root_.DisCoLean.Monoidal.Interchange.rel_iff_python
+
+end DisCoLean.Statements.Monoidal.Interchange

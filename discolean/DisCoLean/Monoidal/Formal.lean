@@ -1,6 +1,6 @@
 import DisCoLean.Mathlib
 import DisCoLean.Mathlib.CategoryTheory.Monoidal.Free.Strictification
-import DisCoLean.Monoidal.Coherence
+import DisCoLean.Monoidal.Doctrine
 
 /-!
 # Diagrams and the free monoidal category of Mathlib
@@ -21,6 +21,9 @@ any `Free.Axioms S`. It factors through the strict terms of `Monoidal.Free`:
 
 The composite is `Monoidal.eval`, an equivalence by `Monoidal.free`, and
 `ofFree` is one by strictification, so `eval` is one.
+
+Mathlib's free monoidal category has generators and no bubble, so this file
+compares the levels whose signatures have none, `[IsEmpty S.Bubble]`.
 
 ## Main definitions
 
@@ -48,7 +51,7 @@ The composite is `Monoidal.eval`, an equivalence by `Monoidal.free`, and
 
 namespace DisCoLean.Monoidal
 
-open CategoryTheory (ExtrinsicCategory ExtrinsicMonoidalCategory FreeMonoidalCategory eqToHom
+open CategoryTheory (ExtrinsicCategory ExtrinsicPremonoidalCategory ExtrinsicMonoidalCategory FreeMonoidalCategory eqToHom
   eqToIso eqToHom_trans eqToHom_trans_assoc eqToHom_refl Category.assoc Category.id_comp
   Category.comp_id)
 open CategoryTheory.Extrinsic (Hom Cat)
@@ -63,71 +66,13 @@ namespace Diagram
 
   attribute [local instance] Free.Axioms.none
 
-  variable {P : Type} [Monoid P] [Plumbing S P] [Plumbing.Natural S P] [DecidableEq P]
-    [Congruence S P]
+  variable {P : Type} [Monoid P] [Plumbing S P] [DecidableEq P] [Congruence S P]
 
   /-- `monoidal.Diagram` is a `MonoidalCategory` of `discopy.abc` up to the
-  steps of its level: the laws of a premonoidal category hold on the nose and
-  `bifunctoriality` is the interchange law. Its whiskering, that of the
-  `Precategory` on its types, is `MonoidalCategory.whisker`: the tensor with
-  an identity on either side. -/
-  instance monoidalCategory : ABC.MonoidalCategory Unit (Ty S) (Diagram S P) where
-    Typing := CategoryTheory.ExtrinsicQuiver.Typing
-    r := Setoid.r
-    iseqv := Setoid.iseqv
-    id := ExtrinsicCategory.id
-    comp := ExtrinsicCategory.comp
-    unitality f := ⟨ExtrinsicCategory.id_comp f, Setoid.symm (ExtrinsicCategory.comp_id f)⟩
-    associativity := ExtrinsicCategory.assoc
-    comp_congruence := ExtrinsicCategory.comp_congr
-    tensor f g := ExtrinsicMonoidalCategory.tensor f g
-    tensor_unitality X Y := ExtrinsicMonoidalCategory.tensor_id X.val Y.val
-    tensor_associativity := ExtrinsicMonoidalCategory.tensor_assoc
-    tensor_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
-      Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-    whiskerLeft f X := ExtrinsicMonoidalCategory.tensor (ExtrinsicCategory.id X.val) f
-    whiskerRight f X := ExtrinsicMonoidalCategory.tensor f (ExtrinsicCategory.id X.val)
-    left_whiskering X _ _ _ f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-          (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))) (Setoid.refl _))
-        (ExtrinsicMonoidalCategory.tensor_comp _ _ f g)
-    right_whiskering X f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _)
-          (Setoid.symm (ExtrinsicCategory.id_comp (ExtrinsicCategory.id X.val))))
-        (ExtrinsicMonoidalCategory.tensor_comp f g _ _)
-    whisker_associativity X _ _ Y f :=
-      ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val) f
-        (ExtrinsicCategory.id Y.val)
-    whisker_composition X Y _ _ f :=
-      Setoid.trans
-        (Setoid.symm (ExtrinsicMonoidalCategory.tensor_assoc (ExtrinsicCategory.id X.val)
-          (ExtrinsicCategory.id Y.val) f))
-        (ExtrinsicMonoidalCategory.tensor_congr
-          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val) (Setoid.refl f))
-    right_whisker_composition X Y f :=
-      Setoid.trans
-        (ExtrinsicMonoidalCategory.tensor_assoc f (ExtrinsicCategory.id X.val)
-          (ExtrinsicCategory.id Y.val))
-        (ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl f)
-          (ExtrinsicMonoidalCategory.tensor_id X.val Y.val))
-    whisker_unitality X A Y :=
-      Setoid.trans
-        (ExtrinsicMonoidalCategory.tensor_congr
-          (ExtrinsicMonoidalCategory.tensor_id X.val A.val) (Setoid.refl _))
-        (ExtrinsicMonoidalCategory.tensor_id (X.val * A.val) Y.val)
-    whisker_unit f := ⟨ExtrinsicMonoidalCategory.one_tensor f,
-      Setoid.symm (ExtrinsicMonoidalCategory.tensor_one f)⟩
-    whiskerLeft_congruence hf := ExtrinsicMonoidalCategory.tensor_congr (Setoid.refl _) hf
-    whiskerRight_congruence hf := ExtrinsicMonoidalCategory.tensor_congr hf (Setoid.refl _)
-    object_composition _ _ := Setoid.refl _
-    left_whisker_is_tensor _ _ _ _ := Setoid.refl _
-    right_whisker_is_tensor _ _ := Setoid.refl _
-    tensor_whiskering f g :=
-      Setoid.trans (ExtrinsicMonoidalCategory.tensor_congr
-          (Setoid.symm (ExtrinsicCategory.comp_id f)) (Setoid.symm (ExtrinsicCategory.id_comp g)))
-        (ExtrinsicMonoidalCategory.tensor_comp f _ _ g)
-    tensor_congruence := ExtrinsicMonoidalCategory.tensor_congr
-    bifunctoriality f g h k := Setoid.symm (ExtrinsicMonoidalCategory.tensor_comp f h g k)
+  steps of a level with the interchange law: `Theory.monoidalABC`. -/
+  instance monoidalCategory [Fact (Congruence.Interchange S P)] :
+      ABC.MonoidalCategory Unit (Ty S) (Diagram S P) :=
+    Doctrine.Theory.monoidalABC (M := Doctrine.MonoidalStructure.of)
 
 end Diagram
 
@@ -142,11 +87,14 @@ namespace Formal
 
   /-! ### Lifting a term to a formal morphism -/
 
+  variable [IsEmpty S.Bubble]
+
   /-- The functor of DisCoPy to the strictification of the free monoidal
   category on the signature: a box goes to its generator. -/
-  def liftFunctor (S : Signature) : Functor S (On.Strict (V S)) where
+  def liftFunctor (S : Signature) [IsEmpty S.Bubble] : Functor S (On.Strict (V S)) where
     ob := MonoidHom.id _
     ar b := On.Strict.homMk (On.of (.box b))
+    bubble b := isEmptyElim b
 
   /-- The formal morphism of a typed term, between the formal objects of its
   types: `Functor.__call__` inserts a `can` around each tensor. -/
@@ -186,53 +134,56 @@ namespace Formal
 
   /-- The axioms of a level, on formal morphisms: the lifts of their two
   sides. -/
-  inductive Ax (S : Signature) [Free.Axioms S] : HomRel (On (V S))
+  inductive Ax (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : HomRel (On (V S))
     | mk {A B : Ty S} {t u : Free.Hom S A B} (h : Free.Axioms.Ax t u) :
         Ax S (lift t) (lift u)
 
   /-- The relation of a level on formal morphisms: its axioms, in any
   context. -/
-  abbrev rel (S : Signature) [Free.Axioms S] : HomRel (On (V S)) :=
+  abbrev rel (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : HomRel (On (V S)) :=
     CategoryTheory.HomRel.WhiskerClosure (Ax S)
 
   variable [Free.Axioms S]
 
   /-- `liftFunctor`, into the strictification up to the axioms of the level:
   the same raw arrows and operations, with a coarser relation. -/
-  def liftFunctorQuotient (S : Signature) [Free.Axioms S] :
-      @Functor S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)) :=
-    @Functor.mk S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)) (MonoidHom.id _)
-      fun b => On.Strict.homMk (On.of (.box b))
+  def liftFunctorQuotient (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] :
+      @Functor S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory :=
+    @Functor.mk S (On.Strict (V S)) _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (MonoidHom.id _)
+      (fun b => On.Strict.homMk (On.of (.box b))) fun b => isEmptyElim b
 
   /-- The image of a term does not depend on the relation, by induction on
   the typed term. -/
   theorem liftFunctorQuotient_map {A B : Ty S} (t : Free.Hom S A B) :
-      @Functor.map S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) A B t =
+      @Functor.map S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (liftFunctorQuotient S) A B t =
         (liftFunctor S).map t := by
     induction t using Free.Hom.induction with
     | id A => rfl
     | box b => rfl
     | comp f g ihf ihg =>
-      rw [@Functor.map_comp S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_comp]
+      rw [@Functor.map_comp S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory, ihf, ihg, Functor.map_comp]
       rfl
     | tensor f g ihf ihg =>
-      rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)), ihf, ihg, Functor.map_tensor]
+      rw [@Functor.map_tensor S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory, ihf, ihg, Functor.map_tensor]
       rfl
+    | bubble b => exact (IsEmpty.false b).elim
 
   /-- The functor respects the axioms of the level, which are relations of
   its free category by definition. -/
   theorem liftFunctorQuotient_sound :
-      @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S) _ :=
-    fun {A B t u} h => by
-      rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
-      exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
+      @Functor.Sound S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory
+        (liftFunctorQuotient S) _ :=
+    @Functor.Sound.of_ax _ _ _ _ (On.Strict.quotient (rel S)) _ (liftFunctorQuotient S)
+      (fun b _ _ _ => (IsEmpty.false b).elim) fun {A B t u} h => by
+        rw [liftFunctorQuotient_map, liftFunctorQuotient_map]
+        exact On.Strict.toQuotient_eq_iff.2 (CategoryTheory.Quotient.sound _ (.of (.mk h)))
 
   /-- Related terms have the same lift in the free category of the level:
   `Functor.map_congr`, into the strictification up to the axioms. -/
   theorem lift_congr {A B : Ty S} {t u : Free.Hom S A B} (h : t ≈ u) :
       (CategoryTheory.Quotient.functor (rel S)).map (lift t) =
         (CategoryTheory.Quotient.functor (rel S)).map (lift u) := by
-    have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)) (liftFunctorQuotient S)
+    have e := @Functor.map_congr S _ _ _ (On.Strict.quotient (rel S)).toExtrinsicPremonoidalCategory (liftFunctorQuotient S)
       A B _ liftFunctorQuotient_sound t u h
     rw [liftFunctorQuotient_map, liftFunctorQuotient_map] at e
     exact On.Strict.toQuotient_eq_iff.1 e
@@ -243,10 +194,12 @@ end Formal
 category on the signature, with formal objects, up to the axioms of the
 level in any context. For `monoidal`, which has no axiom of its own, it is
 the free monoidal category on the signature. -/
-abbrev Formal (S : Signature) [Free.Axioms S] : Type :=
+abbrev Formal (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : Type :=
   CategoryTheory.Quotient (Formal.rel S)
 
 namespace Formal
+
+  variable [IsEmpty S.Bubble]
 
   open CategoryTheory.FreeMonoidalCategory.On (can)
 
@@ -257,12 +210,12 @@ namespace Formal
 
   /-- The free monoidal category on the signature, up to the axioms of the
   level. -/
-  abbrev of (S : Signature) [Free.Axioms S] : On (V S) ⥤ Formal S :=
+  abbrev of (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : On (V S) ⥤ Formal S :=
     CategoryTheory.Quotient.functor (rel S)
 
   /-- The functor from the terms of the level: a type goes to its formal
   object and a term to its lift. -/
-  def ofFree (S : Signature) [Free.Axioms S] : Cat (Free S) ⥤ Formal S where
+  def ofFree (S : Signature) [IsEmpty S.Bubble] [Free.Axioms S] : Cat (Free S) ⥤ Formal S where
     obj A := ⟨⟨ty A.as⟩⟩
     map {A B} := _root_.Quotient.lift
       (fun f : Free.Hom S A.as B.as => (of S).map (lift f)) fun _ _ h => lift_congr h
@@ -319,6 +272,8 @@ namespace Functor
   /-- It is a monoidal functor. -/
   instance : F.formal.Monoidal := inferInstanceAs (On.project F.wire F.gen).Monoidal
 
+  variable [IsEmpty S.Bubble]
+
   variable {F} in
   /-- On the lift of a term, the functor from the free monoidal category is
   `Functor.__call__`, up to the equalities of `projectObj_ty`: by induction
@@ -352,6 +307,7 @@ namespace Functor
         from On.project_map_tensorHom _ _ _ _, ← Cat.tensorHom_homMk]
       exact CategoryTheory.MonoidalCategory.heq_tensorHom (F.projectObj_ty A) (F.projectObj_ty C)
         (F.projectObj_ty B) (F.projectObj_ty D) ihf ihg
+    | bubble b => exact (IsEmpty.false b).elim
 
   variable [Free.Axioms S] {F}
 
@@ -364,7 +320,7 @@ namespace Functor
     | of h =>
       obtain @⟨_, _, t, u, h⟩ := h
       refine eq_of_heq ((formal_map_lift t).trans (HEq.trans ?_ (formal_map_lift u).symm))
-      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF h))
+      exact heq_of_eq (Cat.homMk_eq_iff.2 (hF.ax h))
     | whiskerLeft X _ ih =>
       exact (On.project_map_whiskerLeft _ _ X _).trans
         ((congrArg _ ih).trans (On.project_map_whiskerLeft _ _ X _).symm)
@@ -392,6 +348,8 @@ end Functor
 /-! ### Coherence -/
 
 namespace Formal
+
+  variable [IsEmpty S.Bubble]
 
   open CategoryTheory.FreeMonoidalCategory.On (can)
 
@@ -469,30 +427,30 @@ namespace Formal
   /-- Evaluate a formal morphism as a diagram: the functor from the free
   category of the level that sends a box to itself, by its universal
   property. -/
-  def eval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  def eval (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       Formal S ⥤ Cat (Diagram S (Ty S)) :=
     (evalFunctor S).toFormal evalFunctor_sound
 
   /-- Evaluating the lift of a term is evaluating the term. -/
-  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  def ofFreeCompEval (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       ofFree S ⋙ eval S ≅ (Monoidal.eval S).toFunctor :=
     Functor.ofFreeCompToFormal evalFunctor_sound
 
   /-- Terms with the same lift are related: they evaluate to the same
   diagram, and `Monoidal.free` is faithful. -/
-  instance ofFree_faithful : (ofFree S).Faithful :=
+  instance ofFree_faithful [Free.Interchange S] : (ofFree S).Faithful :=
     haveI := (Monoidal.free S).faithful
     CategoryTheory.Functor.Faithful.of_comp_iso (ofFreeCompEval S)
 
   /-- **Strictification, for any level**: the terms of the level on types,
   where the tensor is strictly associative and unital, are equivalent to its
   free category on formal objects. -/
-  theorem strictification (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  theorem strictification (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       (ofFree S).IsEquivalence where
 
   /-- **Coherence, for any level**: its free category in the style of Mathlib
   is equivalent to its diagrams up to interchange and its axioms. -/
-  theorem coherence (S : Signature) [DecidableEq S.Ob] [Free.Axioms S] :
+  theorem coherence (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] [Free.Axioms S] [Free.Interchange S] :
       (eval S).IsEquivalence :=
     haveI := Monoidal.free S
     haveI := strictification S
@@ -501,5 +459,26 @@ namespace Formal
     CategoryTheory.Functor.isEquivalence_of_comp_left (ofFree S) (eval S)
 
 end Formal
+
+namespace Level
+
+  open Doctrine
+
+  variable {σ : Type 1} [Level σ]
+
+  attribute [local instance] instAxioms signature decEqOb decEqBox doctrine diagrams
+
+  /-- **Coherence against Mathlib for a level** whose signatures have no
+  bubble, as those of a level have none unless it adds them:
+  `Formal.coherence`. -/
+  @[reducible] def formal (h : ∀ S : σ, IsEmpty (toMonoidal S).Bubble := by
+      intro; exact inferInstanceAs (IsEmpty Empty)) :
+      Doctrine.Formal σ Theory.monoidal where
+    Free S := haveI := h S; Formal (toMonoidal S)
+    category S := haveI := h S; inferInstance
+    eval S _ := haveI := h S; Formal.eval (toMonoidal S)
+    isEquivalence S _ := haveI := h S; Formal.coherence (toMonoidal S)
+
+end Level
 
 end DisCoLean.Monoidal

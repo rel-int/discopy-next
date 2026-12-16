@@ -15,15 +15,20 @@ operation and its arguments, as for staircases, e.g. `{"op": "interchange",
 namespace DisCoLean.Monoidal.Oracle
 open Lean
 
-/-- Wires are strings and a box is its name, its domain and its codomain. -/
-abbrev Named : Signature :=
-  ⟨String, String × List String × List String, (FreeMonoid.ofList ·.2.1),
-    (FreeMonoid.ofList ·.2.2)⟩
+/-- Wires are strings and a box is its name, its domain and its codomain;
+there is no bubble. -/
+abbrev Named : Signature where
+  Ob := String
+  Box := String × List String × List String
+  dom b := FreeMonoid.ofList b.2.1
+  cod b := FreeMonoid.ofList b.2.2
 
 instance : DecidableEq Named.Ob := inferInstanceAs (DecidableEq String)
 
 instance : DecidableEq Named.Box :=
   inferInstanceAs (DecidableEq (String × List String × List String))
+
+instance : DecidableEq Named.Bubble := inferInstanceAs (DecidableEq Empty)
 
 instance : DecidableEq (Ty Named) := inferInstanceAs (DecidableEq (List String))
 
@@ -34,8 +39,8 @@ abbrev NamedDiagram := Diagram Named (Ty Named)
 abbrev Item := Layer.Component Named (Ty Named) × Nat
 
 def parseBox (json : Json) : Except String Item := do
-  return (.box (← json.getObjValAs? String "name", ← json.getObjValAs? (List String) "dom",
-    ← json.getObjValAs? (List String) "cod"), ← json.getObjValAs? Nat "offset")
+  return (.box (.box (← json.getObjValAs? String "name", ← json.getObjValAs? (List String) "dom",
+    ← json.getObjValAs? (List String) "cod")), ← json.getObjValAs? Nat "offset")
 
 /-- `Diagram.decode`, a layer at a time, checking the codomain if given. -/
 def parse (json : Json) : Except String NamedDiagram := do
@@ -49,8 +54,9 @@ def parse (json : Json) : Except String NamedDiagram := do
   return diagram
 
 def encodeItem : Item → Json
-  | (.box b, offset) => Json.mkObj [("name", toJson b.1), ("dom", toJson b.2.1),
+  | (.box (.box b), offset) => Json.mkObj [("name", toJson b.1), ("dom", toJson b.2.1),
     ("cod", toJson b.2.2), ("offset", toJson offset)]
+  | (.box (.bubble b _), _) => nomatch b
   | (.plumbing X, offset) => Json.mkObj [("wires", toJson X.toList), ("offset", toJson offset)]
 
 /-- `Diagram.encode`, with the codomain. -/

@@ -163,6 +163,20 @@ namespace Arrow
           obtain ⟨Y, hl, hr⟩ := ih hbs
           exact ⟨Y, .cons hb hl, hr⟩
 
+    /-- A list of boxes inside a typed arrow, replaced by another of the same
+    type, leaves it typed: where boxes have one type, the list is not empty
+    and the arrow says where it starts and ends. -/
+    theorem replace
+        (hu : ∀ {b : Box} {U V U' V' : Ob}, ExtrinsicQuiver.Typing b U V →
+          ExtrinsicQuiver.Typing b U' V' → U = U' ∧ V = V')
+        {pre ls ls' post : List Box} {U V : Ob} (hne : ls ≠ [])
+        (h : Typing ⟨pre ++ ls ++ post, X, Y⟩ X Y) (hls : Typing ⟨ls, U, V⟩ U V)
+        (hls' : Typing ⟨ls', U, V⟩ U V) : Typing ⟨pre ++ ls' ++ post, X, Y⟩ X Y := by
+      obtain ⟨W, h, hpost⟩ := split h
+      obtain ⟨W', hpre, hmid⟩ := split h
+      obtain ⟨rfl, rfl⟩ := unique hu hne hmid hls
+      exact append (append hpre hls') hpost
+
     /-- The rule `cut`: typed arrows compose. -/
     theorem comp (hf : f.Typing A B) (hg : g.Typing B C) (h : f.cod = g.dom) :
         (f.comp g h).Typing A C := by

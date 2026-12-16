@@ -24,6 +24,6 @@ inductive Ax {S : Monoidal.Signature} [Balanced.Structure S] :
 boxes and the swaps, up to its axioms and those of `abc.SymmetricCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := { Ax := Ax }
 
 end DisCoLean.Symmetric

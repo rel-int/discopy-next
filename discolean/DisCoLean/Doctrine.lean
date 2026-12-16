@@ -1,0 +1,10 @@
+import DisCoLean.Doctrine.Theory
+import DisCoLean.Doctrine.Basic
+import DisCoLean.Doctrine.Diagrams
+import DisCoLean.Doctrine.Coherent
+import DisCoLean.Doctrine.Formal
+import DisCoLean.Doctrine.Normalising
+import DisCoLean.Doctrine.Plumbed
+import DisCoLean.Doctrine.Rewriting
+import DisCoLean.Doctrine.Terms
+import DisCoLean.Doctrine.Complete

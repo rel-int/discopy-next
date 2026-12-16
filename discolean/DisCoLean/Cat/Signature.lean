@@ -18,6 +18,15 @@ structure Signature where
   dom : Box → Ob
   cod : Box → Ob
 
+/-- The generators of a level whose objects are built from others by `W`,
+e.g. the delayed objects of `feedback.cat.Ob`, for a level admitted as a
+whole, see `Doctrine.Module`. -/
+structure Signature.Over (W : Type → Type) where
+  Ob : Type
+  Box : Type
+  dom : Box → W Ob
+  cod : Box → W Ob
+
 variable {S : Signature}
 
 /-- A box goes from its domain to its codomain. -/

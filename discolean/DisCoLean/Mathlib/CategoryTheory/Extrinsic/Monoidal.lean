@@ -8,8 +8,8 @@ public import DisCoLean.Mathlib.CategoryTheory.Extrinsic.Basic
 # Extrinsically typed strict monoidal categories
 
 The objects form a monoid, the tensor of typed arrows is typed by their
-products and the laws of a strict monoidal category hold up to the chosen
-relation. A law between arrows of the same boundary, e.g. the interchange
+products and the laws of a strict premonoidal category, and of a strict
+monoidal one with the interchange law, hold up to the chosen relation. A law between arrows of the same boundary, e.g. the interchange
 law, is stated on `Hom`s. A strict law is stated on raw arrows:
 `(f ⊗ g) ⊗ h ≈ f ⊗ (g ⊗ h)` needs no transport along `mul_assoc`, since both
 sides are raw arrows.
@@ -28,24 +28,51 @@ namespace CategoryTheory
 
 open Extrinsic
 
-/-- A strict monoidal category presented by raw arrows. -/
-class ExtrinsicMonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid Ob] extends
+/-- A strict premonoidal category presented by raw arrows: a tensor of typed
+arrows, typed by their products, where whiskering by an object is a functor
+and the tensor of two arrows is the first whiskered then the second. Two
+arrows side by side need not commute: `ExtrinsicMonoidalCategory` adds it. -/
+class ExtrinsicPremonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid Ob] extends
     ExtrinsicCategory Ob Ar where
   /-- The tensor of typed arrows. -/
   tensor {A B C D : Ob} : Hom Ar A B → Hom Ar C D → Hom Ar (A * C) (B * D)
   tensor_congr {A B C D : Ob} {f f' : Hom Ar A B} {g g' : Hom Ar C D} :
     f ≈ f' → g ≈ g' → tensor f g ≈ tensor f' g'
   tensor_id (A B : Ob) : tensor (id A) (id B) ≈ id (A * B)
-  /-- Bifunctoriality, i.e. the interchange law. -/
-  tensor_comp {A B C A' B' C' : Ob} (f : Hom Ar A B) (g : Hom Ar B C)
-      (h : Hom Ar A' B') (k : Hom Ar B' C') :
-    tensor (comp f g) (comp h k) ≈ comp (tensor f h) (tensor g k)
+  /-- Whiskering on the left is a functor. -/
+  left_whiskering (X : Ob) {A B C : Ob} (f : Hom Ar A B) (g : Hom Ar B C) :
+    tensor (id X) (comp f g) ≈ comp (tensor (id X) f) (tensor (id X) g)
+  /-- Whiskering on the right is a functor. -/
+  right_whiskering {A B C : Ob} (f : Hom Ar A B) (g : Hom Ar B C) (X : Ob) :
+    tensor (comp f g) (id X) ≈ comp (tensor f (id X)) (tensor g (id X))
+  /-- The tensor of two arrows is the first whiskered, then the second. -/
+  tensor_whiskering {A B C D : Ob} (f : Hom Ar A B) (g : Hom Ar C D) :
+    tensor f g ≈ comp (tensor f (id C)) (tensor (id B) g)
   /-- The strict laws change the boundary, by an equality of objects that is
   not `rfl`: they are stated on raw arrows, with no transport. -/
   tensor_assoc {A B C D E F : Ob} (f : Hom Ar A B) (g : Hom Ar C D) (h : Hom Ar E F) :
     (tensor (tensor f g) h).val ≈ (tensor f (tensor g h)).val
   one_tensor {A B : Ob} (f : Hom Ar A B) : (tensor (id 1) f).val ≈ f.val
   tensor_one {A B : Ob} (f : Hom Ar A B) : (tensor f (id 1)).val ≈ f.val
+
+/-- A strict monoidal category presented by raw arrows: a premonoidal one
+whose tensor is bifunctorial, from which whiskering is a functor. -/
+class ExtrinsicMonoidalCategory (Ob : outParam (Type u)) (Ar : Type v) [Monoid Ob] extends
+    ExtrinsicPremonoidalCategory Ob Ar where
+  /-- Bifunctoriality, i.e. the interchange law. -/
+  tensor_comp {A B C A' B' C' : Ob} (f : Hom Ar A B) (g : Hom Ar B C)
+      (h : Hom Ar A' B') (k : Hom Ar B' C') :
+    tensor (comp f g) (comp h k) ≈ comp (tensor f h) (tensor g k)
+  left_whiskering := fun X {_ _ _} f g => Setoid.trans
+    (tensor_congr (Setoid.symm (ExtrinsicCategory.id_comp (id X))) (Setoid.refl _))
+    (tensor_comp _ _ f g)
+  right_whiskering := fun {_ _ _} f g X => Setoid.trans
+    (tensor_congr (Setoid.refl _) (Setoid.symm (ExtrinsicCategory.id_comp (id X))))
+    (tensor_comp f g _ _)
+  tensor_whiskering := fun {_ _ _ _} f g => Setoid.trans
+    (tensor_congr (Setoid.symm (ExtrinsicCategory.comp_id f))
+      (Setoid.symm (ExtrinsicCategory.id_comp g)))
+    (tensor_comp f _ _ g)
 
 /-- The tensor of morphisms that are equal up to equalities of objects. -/
 theorem MonoidalCategory.heq_tensorHom {C : Type*} [Category* C] [MonoidalCategory C]
@@ -59,9 +86,9 @@ namespace Extrinsic
 
 section cast
 
-open ExtrinsicMonoidalCategory
+open ExtrinsicPremonoidalCategory
 
-variable {Ob : Type u} {Ar : Type v} [Monoid Ob] [ExtrinsicMonoidalCategory Ob Ar]
+variable {Ob : Type u} {Ar : Type v} [Monoid Ob] [ExtrinsicPremonoidalCategory Ob Ar]
   {A B C D A' B' C' D' : Ob}
 
 /-- The tensor does not see how its arguments are typed. -/
@@ -96,7 +123,7 @@ end Extrinsic
 
 namespace Extrinsic.Cat
 
-open MonoidalCategory ExtrinsicMonoidalCategory
+open MonoidalCategory ExtrinsicPremonoidalCategory ExtrinsicMonoidalCategory
 
 variable {Ob : Type u} {Ar : Type v} [Monoid Ob] [ExtrinsicMonoidalCategory Ob Ar]
 

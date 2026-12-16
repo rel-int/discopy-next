@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Staircase.Diagram
+import DisCoLean.Premonoidal.Diagram
 
 /-!
 # The map of a diagram, as the named wires its layers meet
@@ -19,9 +19,9 @@ kept by any renaming that keeps the types (`Runs.rename`).
 -/
 
 namespace DisCoLean.CMap
-open DisCoLean.Monoidal.Staircase
+open DisCoLean.Premonoidal
 open DisCoLean.Monoidal (StrictPremonoidal)
-open DisCoLean.Monoidal.Staircase (Signature)
+open DisCoLean.Premonoidal (Signature)
 
 variable {S : Signature}
 

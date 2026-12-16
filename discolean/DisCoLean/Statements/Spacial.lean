@@ -6,7 +6,8 @@ import DisCoLean.Spacial
 `Spacial.Free` is the free spacial category as theory: the terms of the rules of
 `abc.MonoidalCategory` on the generators of the level, up to its axioms and
 those of `abc.SpacialCategory`. Its diagrams are monoidal diagrams on these generators,
-and coherence relates the two.
+and coherence relates the two: `Statements.Doctrine.free`, which holds of
+every module with the stages of `Doctrine.Complete`.
 -/
 
 namespace DisCoLean.Statements.Spacial
@@ -33,24 +34,5 @@ terms would then have to rule out by a side condition. -/
 theorem ax_typing {A B : Ty S.toMonoidal} {t u : Monoidal.Free.Hom S.toMonoidal A B}
     (_ : Monoidal.Free.Axioms.Ax t u) : t.val.Typing A B ∧ u.val.Typing A B :=
   ⟨t.property, u.property⟩
-
-/-- **Coherence of `discopy.spacial`**: evaluating a term as a diagram is an
-equivalence of categories, from the free spacial category to diagrams up to
-interchange and the axioms of `abc.SpacialCategory`, i.e. full, faithful and
-essentially surjective.
-Rules out: a diagram that is no term, and two terms with related diagrams
-that the axioms do not relate. -/
-theorem free [DecidableEq S.Ob] : (eval S).toFunctor.IsEquivalence :=
-  _root_.DisCoLean.Spacial.free S
-
-/-- **Coherence of `discopy.spacial`, against formal objects**: the free
-spacial category in the style of Mathlib, i.e. the free monoidal category on
-the generators of the level with formal objects, up to its axioms in any
-context, is equivalent to diagrams up to interchange and those axioms.
-Rules out: a bracketing of a type with no diagram, and two formal morphisms
-with related diagrams that the axioms do not relate. -/
-theorem coherence [DecidableEq S.Ob] :
-    (Monoidal.Formal.eval S.toMonoidal).IsEquivalence :=
-  _root_.DisCoLean.Spacial.coherence S
 
 end DisCoLean.Statements.Spacial

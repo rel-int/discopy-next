@@ -53,6 +53,6 @@ inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
 boxes and the braids, up to its axioms and those of `abc.BraidedCategory`. -/
 abbrev Free (S : Signature) := Monoidal.Free S.toMonoidal
 
-instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := ⟨Ax⟩
+instance (S : Signature) : Monoidal.Free.Axioms S.toMonoidal := { Ax := Ax }
 
 end DisCoLean.Braided

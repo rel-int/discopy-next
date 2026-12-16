@@ -17,7 +17,11 @@ structure Signature where
   cod : Box → FreeMonoid Ob
 
 /-- The monoidal signature of the level: `spacial` adds no generator. -/
-def Signature.toMonoidal (S : Signature) : Monoidal.Signature := ⟨S.Ob, S.Box, S.dom, S.cod⟩
+def Signature.toMonoidal (S : Signature) : Monoidal.Signature where
+  Ob := S.Ob
+  Box := S.Box
+  dom := S.dom
+  cod := S.cod
 
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob := h
 

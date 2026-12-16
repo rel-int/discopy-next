@@ -40,10 +40,7 @@ instance (S : Signature) : Pivotal.Structure S.toMonoidal where
   r_r := Pivotal.Wire.r_r
 
 /-- `SymmetricCategory.braid`, `braid_inverse` and `twist`. -/
-instance (S : Signature) : Balanced.Structure S.toMonoidal where
-  braid x y := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Swap x y)))
-  braid_inverse x y := Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Swap y x)))
-  twist x := Monoidal.Free.Hom.id (of x)
-  twist_inverse x := Monoidal.Free.Hom.id (of x)
+instance (S : Signature) : Balanced.Structure S.toMonoidal :=
+  Symmetric.balanced fun x y => Monoidal.Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.Swap x y)))
 
 end DisCoLean.Compact

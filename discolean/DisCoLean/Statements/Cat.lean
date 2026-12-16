@@ -92,7 +92,8 @@ end DisCoLean.Statements.Cat
 
 `Cat.Arrow` is `discopy.cat.Arrow`, raw: a list of boxes, a domain and a
 codomain. `Cat.Free` is the free category as theory: the terms of the rules of
-`abc.Category` up to its axioms. Coherence relates the two.
+`abc.Category` up to its axioms. Coherence relates the two:
+`Statements.Doctrine.free`.
 -/
 
 namespace DisCoLean.Statements.Cat.Coherence
@@ -124,12 +125,12 @@ theorem lift {Ob' Ar' : Type} [ExtrinsicCategory Ob' Ar'] (F : Functor S Ar') :
       ∀ b, (G.map ⟨.box b, .box b⟩).val = (F.ar b).val :=
   ⟨F.toExtrinsicFunctor, rfl, fun b => congrArg Subtype.val (Functor.map_box b)⟩
 
-/-- **Coherence of `discopy.cat`**: evaluating a term as an arrow is an
-equivalence of categories, from the free category to arrows compared on the
-nose, i.e. full, faithful and essentially surjective.
-Rules out: an arrow that is not the composite of its boxes, and two terms
-with the same boxes that the axioms of a category do not relate. -/
-theorem free (S : _root_.DisCoLean.Cat.Signature) : (eval S).toFunctor.IsEquivalence :=
-  _root_.DisCoLean.Cat.free S
+/-- **Rewrites are sound and complete**: two arrows are related, i.e. steps
+in context go from one to the other, exactly when some rewrite does.
+Rules out: a rewrite between unrelated arrows, and related arrows that no
+rewrite relates. -/
+theorem rewrite_iff {Ob Box : Type} [ExtrinsicQuiver Ob Box] [Congruence Box]
+    {f g : Arrow Box} : Nonempty (Rewrite.Hom Box f g) ↔ Arrow.Rel f g :=
+  Arrow.Rel.nonempty_iff
 
 end DisCoLean.Statements.Cat.Coherence
