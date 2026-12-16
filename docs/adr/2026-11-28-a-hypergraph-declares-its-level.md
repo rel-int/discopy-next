@@ -49,8 +49,5 @@ which `Hypergraph.levels` and `CMap.levels` carry out.
 
 ## Status
 
-Accepted, 2026-11-28, and amended on 2026-12-03 by the ruling on next#514
-quoted above, before the change merged. Carried out by
-[next#783](https://github.com/rel-int/discopy-next/pull/783).
-The biproduct exception is superseded by
-[Biproduct merges stay boxes](2026-12-10-biproduct-merges-stay-boxes.md).
+Superseded by [`2026-12-10-biproduct-merges-stay-boxes.md`](2026-12-10-biproduct-merges-stay-boxes.md)
+for the biproduct exception only.

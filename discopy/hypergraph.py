@@ -959,6 +959,7 @@ class Hypergraph[category](
         return cls.spiders(1, n, typ)
 
     function = vars(ComarkovCategory)["function"]
+    from_function = vars(ComarkovCategory)["from_function"]
     noise = vars(ComarkovCategory)["noise"]
 
     @classmethod

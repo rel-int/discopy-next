@@ -75,6 +75,7 @@ def test_Functor_matrix_into_copies_and_merges():
         == H.copy(X, 3) >> X @ H.merge(X)
     assert (Discard(X) >> Noise(X)).to_hypergraph()\
         == H.discard(X) >> H.noise(X)
+    assert H.from_function([1, 1], X @ Y) == H.noise(X) @ H.merge(Y)
     assert H.merge(X).boxes == (Merge(X), )
     assert Equation((Copy(X) >> Merge(X)).simplify(), Matrix(X, X, [[2]]))
 
