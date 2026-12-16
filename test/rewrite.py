@@ -211,7 +211,7 @@ def test_manim_easing_cannot_overshoot_a_cancellation():
     wires = move.mobject.get_all_points()
     move.rate_func = lambda t: np.nextafter(t, 2.)
     move.interpolate(1.)
-    assert np.allclose(move.mobject.get_all_points(), wires)
+    assert np.array_equal(move.mobject.get_all_points(), wires)
 
 
 def test_substitution_preserves_the_boundary(monkeypatch):
