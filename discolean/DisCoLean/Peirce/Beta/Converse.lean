@@ -111,7 +111,7 @@ theorem Slides.box_converse (R : S.Box) : Slides (Diagram.converse .white R : Di
 
 /-! ## The white composition, with cups -/
 
-/-- A diagram beside the mirror image of another, one after the other. -/
+/-- Two diagrams side by side, applied one after the other. -/
 theorem tensor_eqv_comp {n m n' m'} (d : Diagram S n m) (e : Diagram S n' m') :
     d ⊗ e ≋ (d ⊗ ids .white n') ⨾ (ids .white m ⊗ e) :=
   ((Eqv.of_equation (.interchange ..)).trans (Eqv.tensor .white

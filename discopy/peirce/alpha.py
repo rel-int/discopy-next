@@ -1333,17 +1333,23 @@ LEAN_KEYWORDS = frozenset([
 
 def lean_name(name: str) -> str:
     """
-    A name as a Lean identifier: itself when it is one, in guillemets
-    otherwise.
+    A name as a Lean identifier. Quote syntax in guillemets and prefix
+    names of logical constants with ``atom:``: guillemets alone would
+    still refer to the same declaration. Double an existing prefix.
 
     >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
     mortal «first-order» «fun» «class»
     >>> names = "include omit termination_by decreasing_by forall".split()
     >>> print(*map(lean_name, names))
     «include» «omit» «termination_by» «decreasing_by» «forall»
+    >>> print(*map(lean_name, ["And", "Eq", "atom:Eq", "_", "café"]))
+    «atom:And» «atom:Eq» «atom:atom:Eq» «_» «café»
     """
-    return name if name.isidentifier() and name not in LEAN_KEYWORDS\
-        and "λ" not in name else f"«{name}»"
+    if name.startswith("atom:") or name in {
+            "True", "False", "And", "Or", "Not", "Iff", "Eq", "Exists"}:
+        return f"«atom:{name}»"
+    return name if name.isascii() and name.isidentifier() and name != "_"\
+        and name not in LEAN_KEYWORDS else f"«{name}»"
 
 
 def latex_name(name: str) -> str:
@@ -1572,6 +1578,8 @@ class Formula(Sortable, Serialisable):
         p ∧ «q-r» ∨ ¬p ∧ True
         >>> print(((p & q) & p).to_lean())
         (p ∧ «q-r») ∧ p
+        >>> print((Prop("True") & Top | Prop("False") & Bottom).to_lean())
+        «atom:True» ∧ True ∨ «atom:False» ∧ False
         """
         text, precedence = self.lean_and_precedence(ob or {})
         return f"({text})" if precedence < level else text

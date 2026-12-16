@@ -17,7 +17,7 @@ Henkin theory gives witnesses for, and the witnesses are the hidden wires.
 The graph of a cut is the cut of the graph, `graph_neg`; the graph of a
 mirror image is the graph with its two sides exchanged, `graph_op`; the graph
 of a tensor is the conjunction of two graphs, `graph_tensor`; and a
-composition relates two maps `k` and `l` exactly when some tuple is related
+composition relates two diagrams `k` and `l` exactly when some tuple is related
 to `k` by the first relation and to `l` by the mirror image of the second,
 `pair_comp_cups_eqv_dom`, as it does when a map stands between them,
 `conj_pair_cups_le_comp`.
