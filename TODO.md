@@ -9,4 +9,4 @@
 > P3: `double_twisting` is the twist-cancellation axiom, not the ribbon drawing operation, so this makes `Ribbon`'s rendering documentation misleading. Restore “twisting ribbon” or describe a double-twisted ribbon in prose.
 > P3: This status is stale: the ADR records amendments through 2026-12-15 but presents the record as unchanged since 2026-12-10. Mark the later amendment so the ADR chronology remains reliable.
 
-- [WIP] @T-f82e1c03-2026-12-16 08:23 Preserve rewrite labels, direction and temporal types, correct zero twists and docs, and cover the laws missing from the 3.14 run.
+- [x] Preserve rewrite labels, direction and temporal types, correct zero twists and docs, and cover the laws missing from the 3.14 run.
