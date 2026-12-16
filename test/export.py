@@ -18,6 +18,8 @@ def test_plain_arrows_have_no_tensor():
 
 def test_tensor_merges_types():
     "Whiskering a layer that starts or ends with a type merges them."
+    unit = TEXT(Diagram.id(Ty()))
+    assert unit.whisker() == unit @ unit == unit
     for left, right in [(f @ X, g), (f, X @ g), (X @ f @ Y, Z @ g @ X)]:
         assert TREE(left) @ TREE(right) == TREE(left @ right)
         assert TEXT(left) @ TEXT(right) == TEXT(left @ right)

@@ -36,6 +36,8 @@ def test_to_lean_rewrites_and_functors():
         "left := [X, X] } b" in term
     assert Rewrite.id(f).to_lean(context).splitlines()[-1].startswith(
         "(Rewrite.id")
+    assert Rewrite.id((f @ g).foliation()).to_lean(context)\
+        == Rewrite.id(f @ g).to_lean(context)
     s = Step("s", f, g)
     assert (s >> s.dagger()).to_lean(context).endswith(
         "(Rewrite.step (lv := Rewrite.layers S) {} s).dagger) : "
@@ -61,6 +63,10 @@ def test_to_lean_unsupported():
         Functor({}, {}, dom=monoidal.Diagram, cod=Arrow).to_lean()
     with pytest.raises(lean.Unsupported, match="not bound"):
         lean.to_lean(vars(abc.Category)["associativity"])
+    with pytest.raises(lean.Unsupported, match="inapplicable"):
+        abc.PivotalCategory.yanking.to_lean()
+    with pytest.raises(lean.Unsupported, match="cannot record wires"):
+        monoidal.Rewrite.id(monoidal.Id(monoidal.Ty("X"))).to_lean()
 
 
 def test_to_lean_names():

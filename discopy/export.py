@@ -83,8 +83,11 @@ class Label:
 
     def tensor(self, *others: Label) -> Label:
         """ The tensor of labels, their strings joined by ``@``. """
-        parts = [x.text for x in (self, *others) if not x.is_unit]
-        return Label(" @ ".join(parts)) if parts else self
+        labels = (self, *others)
+        parts = [x.text for x in labels if not x.is_unit]
+        if parts:
+            return Label(" @ ".join(parts))
+        return next((x for x in labels if x.text), self)
 
     __matmul__ = tensor
 

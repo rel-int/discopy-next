@@ -1200,6 +1200,9 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     category = law.category
     if category is None:
         raise Unsupported(f"{law.name} is not bound to a class.")
+    if not law.applicable:
+        raise Unsupported(f"{law.name} is inapplicable to "
+                          f"{category.__name__}.")
     cat_name, ob, hom = scope.structure(category)
     declaring = next(base for base in structure_of(category).__mro__
                      if law.name in vars(base))
@@ -1270,11 +1273,15 @@ def layer_list(layers, scope: Scope) -> str:
     >>> X, Y = Ty("X"), Ty("Y")
     >>> scope = Scope({X: "X", Y: "Y"})
     >>> diagram = X @ Box("f", X, Y) >> Box("g", X @ Y, X)
-    >>> print(layer_list(diagram.inside, scope))
+    >>> print(layer_list(diagram, scope))
     [⟨[X], f, []⟩, ⟨[], g, []⟩]
     >>> print(scope.variables()[-1])
     variable (hg : S.dom g = [X, Y] ∧ S.cod g = [X])
     """
+    if isinstance(layers, monoidal.Diagram):
+        if not layers.inside and layers.dom:
+            raise Unsupported("An empty layer list cannot record wires.")
+        layers = layers.to_staircases().inside
     S, _ = signature(scope)
     result = []
     for layer in layers:
@@ -1309,8 +1316,8 @@ def step_statement(step, scope: Scope) -> tuple[str, str]:
     if step.is_dagger:
         return rewrite_statement(step, scope)
     _, Step = signature(scope)
-    kind = f"{Step} {layer_list(step.dom.inside, scope)} "\
-           f"{layer_list(step.cod.inside, scope)}"
+    dom, cod = layer_list(step.dom, scope), layer_list(step.cod, scope)
+    kind = f"{Step} {dom} {cod}"
     return kind, scope.name(step, kind, hint=re.sub(r"\W.*", "", step.name))
 
 
@@ -1333,7 +1340,7 @@ def step_term(layer, j: int, scope: Scope) -> str:
     steps, (S, _) = layer.steps, signature(scope)
     before, after, k = [], [], 0
     hole: tuple = ()
-    for inner in layer.context.inside:
+    for inner in layer.context.to_staircases().inside:
         box, left, right = split(inner)
         if not isinstance(box.data, rewrite.Step):
             (after if hole else before).append(inner)
@@ -1343,7 +1350,7 @@ def step_term(layer, j: int, scope: Scope) -> str:
         else:
             filled = steps[k].cod if k < j else steps[k].dom
             (after if hole else before).extend(
-                (left @ filled @ right).inside)
+                (left @ filled @ right).to_staircases().inside)
         k += 1
     fields = [f"{key} := {value}" for key, value in [
         ("pre", layer_list(before, scope)),
@@ -1376,8 +1383,7 @@ def rewrite_statement(value, scope: Scope) -> tuple[str, str]:
             and issubclass(value.category, rewrite.Rewrite):
         raise Unsupported("rewrites of rewrites do not compile yet.")
     S, Step = signature(scope)
-    dom, cod = (layer_list(side.inside, scope)
-                for side in (value.dom, value.cod))
+    dom, cod = layer_list(value.dom, scope), layer_list(value.cod, scope)
     terms = [step_term(layer, j, scope)
              for layer in value.inside for j in range(len(layer.steps))]
     term = terms[0] if terms else\
@@ -1406,7 +1412,10 @@ def to_lean(value, context: dict | None = None) -> str:
     generator of a family ``Step`` and a rewrite a term of ``Rewrite``,
     whose type Lean checks, i.e. that each step starts where the one before
     it ends, see :func:`rewrite_statement`. Only steps and rewrites between
-    diagrams compile, not rewrites of rewrites.
+    diagrams compile, not rewrites of rewrites. Layers with several boxes
+    expand to staircases. A frame can surround a hole with layers and wires,
+    but cannot put it inside a box argument such as a bubble. An empty list
+    of layers can only represent the identity on the unit.
 
     Parameters:
         value : The DisCoPy object.
