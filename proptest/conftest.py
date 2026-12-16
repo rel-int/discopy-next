@@ -389,7 +389,12 @@ def pytest_terminal_summary(terminalreporter, config):
     report_path = config.getoption("--proptest-report")
     if not (cells or baseline_path or report_path):
         return
-    terminalreporter.section("what the matrix checked")
+    grouped = os.environ.get("GITHUB_ACTIONS") and config.getoption(
+        "--proptest-plan")
+    if grouped:
+        terminalreporter.write_line("::group::What the matrix checked")
+    else:
+        terminalreporter.section("what the matrix checked")
     baseline = None
     if baseline_path is not None:
         try:
@@ -409,6 +414,8 @@ def pytest_terminal_summary(terminalreporter, config):
                         if status and n not in run.plan["seeds"])
     for line in render(cells, baseline, omitted=omitted):
         terminalreporter.write_line(line)
+    if grouped:
+        terminalreporter.write_line("::endgroup::")
     if report_path is not None:
         destination = pathlib.Path(report_path)
         destination.parent.mkdir(parents=True, exist_ok=True)
