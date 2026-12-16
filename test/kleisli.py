@@ -113,6 +113,10 @@ def test_maybe_reserves_none_for_failure():
             f(None)
     with raises(TypeError, match="None"):
         Safe.id(X @ X)(False, None)
+    row = multiplicative.Row(False, None)
+    with raises(TypeError, match="None"):
+        Safe.id(X @ X)(row)
+    assert Safe.id(X)(row) == row
     assert discard(False) == discard(()) == ()
     assert Safe.id(X @ X)(False, ()) == (False, ())
     assert Safe.unitality(discard)
