@@ -225,7 +225,8 @@ class Channel[monad](Category, TestableGeneric):
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term.raw(*args))
-                for args in Function.arguments(term.dom))))
+                for args in channel._arguments(
+                    cls.monad, Function, term.dom))))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **_):
@@ -243,10 +244,11 @@ class Channel[monad](Category, TestableGeneric):
         def channels(draw, generate: Callable):
             source = draw(cls.ob.strategy()) if dom is None else dom
             target = draw(cls.ob.strategy()) if cod is None else cod
-            outcomes = tuple(map(pack_value, Function.arguments(target)))
+            outcomes = tuple(map(pack_value, channel._arguments(
+                cls.monad, Function, target)))
             table = draw(st.fixed_dictionaries({
                 args: generate(outcomes)
-                for args in Function.arguments(source)}))
+                for args in channel._arguments(cls.monad, Function, source)}))
             return cls(lambda *xs: table[xs], source, target)
         return channels(generate)
 
@@ -274,6 +276,8 @@ class Channel[monad](Category, TestableGeneric):
 
     def raw(self, *xs):
         """ Call ``self``, keeping the packed monadic type as is. """
+        if len(xs) > 1:
+            channel._check_input(type(self).monad, *xs)
         return self.inside(pack_value(xs))
 
     def __call__(self, *xs):
