@@ -863,8 +863,10 @@ class Crossing[category](rewrite.Equation):
             self, t: float) -> Drawing:
         """
         Slide a diagram through a bundle of wires. Its input-to-output axis
-        turns towards the line joining its two centres. Each passing wire
-        straightens into one curve above or below the diagram, for the
+        turns towards the line joining its two centres. A moving crossing
+        turns halfway to limit the sideways sweep of its diagonals.
+        Each passing wire settles into one curve above or below the
+        diagram before the moving block reaches it, for the
         ordinary braiding or its inverse. For a moving braid this
         is the third Reidemeister move, the Yang-Baxter equation.
         See also :attr:`simulation` for a spring model of a single box.
@@ -916,15 +918,15 @@ class Crossing[category](rewrite.Equation):
                    for i, d in enumerate((source, target))]
         centre = between(centres[0], centres[1], t)
         dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
-        turn = math.sin(math.pi * t) ** 2 \
-            if self.box.dom and self.box.cod else 0
+        turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0
         angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) \
             * math.copysign(turn, dx)
+        if any(box.draw_as_braid for box in block.boxes):
+            angle /= 2
         axis = Point(math.sin(angle), -math.cos(angle))
 
         def turned(p):
             x, y = p.x - centres[k].x, p.y - centres[k].y
-            x *= 1 - .25 * turn
             return centre.shift(-x * axis.y - y * axis.x,
                                 x * axis.x - y * axis.y)
 
@@ -938,6 +940,7 @@ class Crossing[category](rewrite.Equation):
         blend = u * u * (3 - 2 * u)
         for node in drawing.box_dom_nodes + drawing.box_cod_nodes:
             drawing.graph.nodes[node]["halo"] = 7 - 3.5 * blend
+            drawing.graph.nodes[node]["reach"] = 1 / (2 + blend)
             if node.j in moving:
                 drawing.graph.nodes[node]["axis"] = axis
         self.turn_ports(drawing, positions, moving, blend)
@@ -971,10 +974,9 @@ class Crossing[category](rewrite.Equation):
                     data = drawing.graph.nodes[port]
                     data["over"] = i == node.box.is_dagger
                     axis = data.get("axis", Point(0, -1))
-                    tangent = between(axis, chord, blend / 2)
-                    if tangent.x * chord.x < 0:
-                        tangent = Point(0, tangent.y)
-                    data["axis"] = tangent
+                    tangent = between(axis, chord, blend)
+                    data["axis"] = tangent if axis.x * chord.x > 0 else \
+                        Point(0, tangent.y)
 
     def straighten(self, drawing, positions, crossings, k, blend):
         """
@@ -1001,46 +1003,50 @@ class Crossing[category](rewrite.Equation):
                 continue
             a = positions[drawing.dom_nodes[strands[node]]]
             b = positions[node]
-            curve = [a, a.shift(y=-a.y / 3), b.shift(y=a.y / 3), b]
+            curve = Backend.braid_strand(a, b, a.y / 2)
             self.strand(drawing, positions, path[::-1] if k else path,
                         curve, k, blend)
 
     def strand(self, drawing, positions, path, curve, k, blend):
         """
         Move each crossing on a path onto one piece of a cubic, retracting
-        its other leg to the port it connects to. See :meth:`straighten`.
+        its other leg to the port it connects to. The passing strand stops
+        when the legs are halfway retracted. This updates ``positions`` and
+        the drawing's control points in place. See :meth:`straighten`.
 
         >>> X = Ty('X')
         >>> d = Crossing(Box('f', X, X), X).frame(.4)
         >>> assert sum('handle' in d.graph.nodes[n] for n in d.graph) == 2
         """
         height = curve[0].y
+        settle = 1 - max(0., 1 - math.sqrt(2 * blend)) ** 2
         for i, (box, wires, legs, neighbour) in enumerate(path):
             part = bezier_subcurve(curve, i / len(path), (i + 1) / len(path))
             drawing.graph.nodes[box]["passing"] = self.left
             origin, end = drawing.positions[neighbour], positions[neighbour]
             scale = (height - end.y) / (drawing.height - origin.y) if k \
                 else end.y / origin.y
+            root = drawing.graph.nodes[neighbour]
+            axis = root.get("axis", Point(0, -1))
+            tangent = between(Point(0, -1), axis, blend)
+            lateral = (1 - blend) ** 2 * (1 + blend if axis.x else 1 - blend)
             for wire, leg in zip(wires, legs):
                 p, q = (part if wire == wires[0] else part[::-1])[:2]
                 old = drawing.positions[wire]
                 ratio = height / drawing.height
                 positions[wire] = between(
-                    Point(old.x, old.y * ratio), Point(*p), blend)
+                    Point(old.x, old.y * ratio), Point(*p), settle)
                 control = Point(old.x, drawing.positions[box].y * ratio)
-                handle = between(control, Point(*q), blend)
+                handle = between(control, Point(*q), settle)
                 drawing.graph.nodes[wire]["handle"] = (
                     handle.x - positions[wire].x, handle.y - positions[wire].y)
                 point = drawing.positions[leg]
-                offset = point.x - (origin.x if point.x == origin.x else end.x)
-                root = drawing.graph.nodes[neighbour]
+                offset = 0 if point.x == origin.x else point.x - end.x
                 drawing.graph.nodes[leg]["over"] = root.get("over", False)
-                axis = root.get("axis", Point(0, -1))
-                tangent = between(Point(0, -1), axis, blend)
                 drawing.graph.nodes[leg]["axis"] = tangent
                 length = (origin.y - point.y) * (1 - blend) * scale
                 positions[leg] = end.shift(
-                    offset * (1 - blend) ** 2 + tangent.x * length,
+                    offset * lateral + tangent.x * length / 3,
                     tangent.y * length)
             positions[box] = between(drawing.positions[box], end, blend)
 

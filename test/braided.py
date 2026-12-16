@@ -1,4 +1,5 @@
 from discopy.braided import *
+from matplotlib.figure import Figure
 import numpy as np
 from pytest import importorskip, mark, param, raises
 from discopy.utils import AxiomError
@@ -170,6 +171,8 @@ def test_naturality_slide(block, left):
                        (frame.box_dom_nodes, frame.box_cod_nodes))
     dx, dy = outputs - inputs
     slope = min(1 / len(block.cod), np.tan(np.pi / 6))
+    if isinstance(block.boxes[0], Braid):
+        slope = np.tan(np.arctan(slope) / 2)
     assert np.isclose(dx / -dy, -slope if left else slope)
     for i in (0, -1):
         assert frame.positions[frame.dom_nodes[i]].x == \
@@ -182,38 +185,47 @@ def test_passing_strand_keeps_its_depth(left, inverse):
     from discopy.drawing.backend import Matplotlib
     braid = (lambda a, b: Diagram.braid(b, a)[::-1]) if inverse else None
     step = Crossing(Braid(X, Y), Z, left=left, braid=braid)
-    backend, curves = Matplotlib(), []
+    backend, curves = Matplotlib(axis=Figure().subplots()), []
     backend.draw_bezier = lambda points, **params: curves.append(points)
-    for t in (.375, .5, .625):
+    stationary = None
+    for t in (.2, .375, .5, .625, .8):
         curves.clear()
         frame = step.frame(t)
         backend.draw_drawing(frame, smooth_wires=True, wire_labels=False)
         first, last = curves[:2] if left != inverse else curves[-2:]
+        if stationary is None:
+            stationary = first, last
+        assert (first, last) == stationary
         assert first[0] == frame.positions[frame.dom_nodes[0 if left else -1]]
         assert first[-1] == last[0] == (1.5, 1.5)
         assert last[-1] == frame.positions[frame.cod_nodes[-1 if left else 0]]
         assert np.allclose(np.subtract(first[-1], first[-2]),
                            np.subtract(last[1], last[0]))
-    backend.axis.figure.clf()
 
 
 @mark.parametrize("left", [False, True])
 def test_moving_crossing_keeps_its_depth_and_direction(left):
     from discopy.drawing.backend import Matplotlib
     step = Crossing(Braid(X, Y), Z, left=left)
-    backend, layers = Matplotlib(), []
+    backend, layers = Matplotlib(axis=Figure().subplots()), []
     backend.draw_layer = lambda curves, **kw: layers.append(
         [points for points, _, _ in curves])
-    for t in (.35, .49, .5, .51, .65):
+    for t in (.05, .125, .25, .35, .49, .5, .51, .65, .75, .875, .95):
         layers.clear()
-        backend.draw_drawing(step.frame(t), smooth_wires=True,
-                             wire_labels=False)
+        frame = step.frame(t)
+        box = frame.box_nodes[0 if t < .5 else -1]
+        ports = frame.box_dom_nodes + frame.box_cod_nodes
+        offsets = [np.subtract(frame.positions[p], frame.positions[box])
+                   for p in ports if p.j == box.j]
+        assert np.allclose(np.linalg.norm(offsets, axis=1), np.sqrt(.5))
+        backend.draw_drawing(frame, smooth_wires=True, wire_labels=False)
         for layer in layers[1:3]:
-            start, middle, end = sorted(layer, key=lambda c: -c[0].y)
-            assert start[-1] == middle[0] and middle[-1] == end[0]
+            chain = sorted(layer, key=lambda c: -c[0].y)
+            assert all(a[-1] == b[0] for a, b in zip(chain, chain[1:]))
+            middle, = [c for c in chain if c[0].y > frame.positions[box].y
+                       > c[-1].y]
             dx = np.diff([p.x for p in middle])
             assert np.all(dx >= 0) or np.all(dx <= 0)
-    backend.axis.figure.clf()
 
 
 def test_simulation_boundaries():

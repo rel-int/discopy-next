@@ -921,6 +921,7 @@ class Backend(ABC):
         >>> backend = Matplotlib()
         >>> backend.draw_layer([([(0, 0), (0, 1), (1, 1), (1, 2)], None, 4)])
         >>> assert len(backend.axis.patches) == 2
+        >>> plt.close(backend.axis.figure)
         """
         if halo:
             for points, typ, factor in curves:
@@ -941,7 +942,8 @@ class Backend(ABC):
         >>> assert len(curve) == 4 and factor == 7
         """
         p, q = graph.positions[a], graph.positions[b]
-        length = (p.y - q.y if height is None else height) / 2
+        reach = min(graph.graph.nodes[n].get("reach", .5) for n in (a, b))
+        length = (p.y - q.y) * reach if height is None else height / 2
 
         def control(node, point, size):
             data = graph.graph.nodes[node]
