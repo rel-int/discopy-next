@@ -8,7 +8,7 @@ A relation is in the cut of another exactly when their equality is false,
 converse. It is `pair_ids_cups_le_iff` once the second relation slides around
 the cup, `slides_law`.
 
-So the predicates of a context are a Boolean algebra, Proposition 6.5 of
+So the predicates of a context are a Boolean algebra, Proposition 6.8 of
 Bonchi, Di Giorgio, Haydon and Sobociński (arXiv:2505.05306): the conjunction
 is the meet (`le_conj`, `conj_le_left`, `conj_le_right`), and the cut the
 complement, `conj_le_false_iff`: `p` and `q` are disjoint exactly when `p` is
