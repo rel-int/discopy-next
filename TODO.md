@@ -17,5 +17,5 @@
 
 - [x] testable: Axiom.admissible(proof) and Axiom.derivation(*args), the 3-cell from an instance of the law to the rewrite its proof builds, proof a field of Declaration
 - [x] abc: MonoidalCategory proves left_whiskering, right_whiskering and tensor_whiskering from interchanging and unitality, as ExtrinsicMonoidalCategory does in Lean
-- [ ] proptest: one derivation cell per admissible law, checked on every category
+- [x] proptest: one derivation cell per admissible law, checked on every category
 - [ ] Changelog fragment
