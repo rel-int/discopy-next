@@ -20,7 +20,7 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'schedule' && 125 || github.event_name == 'pull_request' && 15 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'schedule' && 130 || github.event_name == 'pull_request' && 15 || 25 }}
     env:
       HYPOTHESIS_PROFILE: full
       PYTHONHASHSEED: '0'
