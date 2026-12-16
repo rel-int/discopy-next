@@ -13,3 +13,4 @@
 - [x] the ribbons simulated as a strip in space, drawing.strip: Twisting, BoxTwisting, Yanking into the twist and Curling, each relaxed frame to frame, front and back shaded
 - [x] Yanking drawn as the ribbon pulled from both ends at once, getting shorter until its loop collapses into the twist; every ribbon a tenth of its width thick, its edge showing as it turns edge on, and moving at an even speed
 - [x] the ribbon timed by how much its picture changes, so Yanking's collapse plays slowly and Curling keeps its pace, on #1152's longer braids
+- [WIP] @T-610ad7a7-2026-12-16 21:34 Turn the R1 bend over in space with fixed material lengths along both rails and across every rung, and check the Manim loops
