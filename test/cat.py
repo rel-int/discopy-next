@@ -824,8 +824,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "traced.Tightening": 'c((T := sys.modules["discopy.traced"]).Box('
     '"f", T.Ty("m", "x"), T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), '
     'T.Ty("x")), T.Box("h", T.Ty("x"), T.Ty("x")), left=True)',
-    "ribbon.Curling":
-    'c(sys.modules["discopy.ribbon"].Ty("x"), cap=True, inverse=True)',
+    "ribbon.{CupYanking,CapYanking,LeftYanking,RightYanking}":
+    'c(sys.modules["discopy.ribbon"].Ty("x"), inverse=True)',
     "symmetric.Swapping": 'c((S := sys.modules["discopy.symmetric"])'
     '.Ty("x"), S.Ty("y"))',
     "traced.balanced.Yanking": 'c(sys.modules["discopy.traced.balanced"]'
