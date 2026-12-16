@@ -325,8 +325,7 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.factory(
-    BalancedCategory.atomic_twist, BalancedCategory.atomic_inverse_twist)
+@Diagram.factory(BalancedCategory.atomic_twist)
 class Twist(Structural, Diagram.Box):
     """
     The twist on an atomic type :code:`x`, its dagger the inverse twist.
@@ -344,7 +343,7 @@ class Twist(Structural, Diagram.Box):
     -------
     >>> twist = Twist(Ty("X"))
     >>> assert twist.rule == Diagram.atomic_twist
-    >>> assert twist.dagger().rule == Diagram.atomic_inverse_twist
+    >>> assert twist.dagger().rule == Diagram.daggering
     """
     drawing_name = "Twist"
 
@@ -352,15 +351,13 @@ class Twist(Structural, Diagram.Box):
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
         """
-        Generate the twist of an atomic type, or its inverse.
+        Generate the twist of an atomic type.
 
         Parameters:
             types : The strategy to draw the types from, see
                 :meth:`atomic_strategy`.
         """
-        from hypothesis import strategies as st
-
-        return st.builds(cls, cls.atomic_strategy(types), st.booleans())
+        return cls.atomic_strategy(types).map(cls)
 
 
 @Diagram.extend

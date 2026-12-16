@@ -478,7 +478,7 @@ class Merge(Function):
             raise ValueError(f"A merge count is non-negative, got n={n}.")
         self.x, self.n = x, n
         name = f"Merge({x}" + ("" if n == 2 else f", {n}") + ")"
-        dom, cod = Merge.boundary(self)
+        dom, cod = type(self).rule.boundary(x=x, n=n)
         Diagram.Box.__init__(
             self, name, dom=dom, cod=cod,
             draw_as_spider=True, color="black", drawing_name="")

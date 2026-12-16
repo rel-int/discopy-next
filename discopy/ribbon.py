@@ -246,7 +246,8 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         ...     assert braid.r.is_dagger == braid.is_dagger
         """
         del left
-        return type(self)(self.x.r, self.y.r, self.is_dagger)
+        rotated = type(self)(self.x.r, self.y.r)
+        return rotated.dagger() if self.is_dagger else rotated
 
 
 @Diagram.extend
@@ -345,7 +346,8 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
 
     def rotate(self, left=False):
         del left
-        return type(self)(self.x.r, self.is_dagger)
+        rotated = type(self)(self.x.r)
+        return rotated.dagger() if self.is_dagger else rotated
 
 
 @Diagram.factory

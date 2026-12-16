@@ -660,8 +660,7 @@ class BraidWord(monoidal.Plumbing, Diagram.Box):
             other @ self.dom, [i + n if i > 0 else i - n for i in self.word])
 
 
-@Diagram.factory(
-    BraidedCategory.atomic_braid, BraidedCategory.atomic_inverse_braid)
+@Diagram.factory(BraidedCategory.atomic_braid)
 class Braid(Structural, Diagram.Box):
     """
     The braiding of an atomic type :code:`x` over an atomic type :code:`y`,
@@ -681,7 +680,6 @@ class Braid(Structural, Diagram.Box):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> assert Braid(X, Y).dagger() == Braid(X, Y, is_dagger=True)
     >>> assert Braid(X, Y).dagger().dom == Y @ X
     >>> print(Braid(X, Y).dagger())
     Braid(X, Y)[::-1]
@@ -692,7 +690,7 @@ class Braid(Structural, Diagram.Box):
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
         """
-        Generate the braid of two atomic types, over or under.
+        Generate the braid of two atomic types.
 
         Parameters:
             types : The strategy to draw the types from, see
@@ -701,7 +699,7 @@ class Braid(Structural, Diagram.Box):
         from hypothesis import strategies as st
 
         atoms = cls.atomic_strategy(types)
-        return st.builds(cls, atoms, atoms, st.booleans())
+        return st.builds(cls, atoms, atoms)
 
 
 def hexagon(cls: type, factory: Callable

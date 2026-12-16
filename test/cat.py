@@ -728,9 +728,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
-    "braided.Braid balanced.DualRailBraid": "c(x, y, is_dagger=True)",
+    "braided.Braid": "c(x, y).dagger()",
+    "balanced.DualRailBraid": "c(x, y, is_dagger=True)",
     "ribbon.DualRailC{u,a}p": "c(x, is_dagger=True)",
-    "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
+    "balanced.Twist": "c(x).dagger()",
+    "balanced.DualRailTwist": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",

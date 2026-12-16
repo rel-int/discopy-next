@@ -758,7 +758,8 @@ class Box(monoidal.Box, Diagram):
         wires, e.g. a tensor box over dimensions, is its own delay, as its
         objects are; a structural box, one whose ``__getnewargs__`` gives the
         arguments it is built from, e.g. a swap, a copy or a controlled gate,
-        is built from their delays, those of its types and its diagrams; any
+        is built from their delays, those of its types and its diagrams, and
+        daggered if it is, the dagger being a term former on it; any
         other box from its delayed boundary, one more time step on, drawn as
         it is, e.g. a box with args, which stay as they are inside. A
         :class:`Sum` is the sum of the delays of its terms.
@@ -770,9 +771,11 @@ class Box(monoidal.Box, Diagram):
             return self
         arguments = getattr(self, "__getnewargs__", None)
         if arguments is not None:
-            return type(self)(*(
+            result = type(self)(*(
                 x.delay(n_steps) if isinstance(x, (Ty, Diagram)) else x
                 for x in arguments()))
+            return result.dagger() if self.is_dagger and not result.is_dagger\
+                else result
         box = self.rebuild(
             dom=self.dom.delay(n_steps), cod=self.cod.delay(n_steps),
             time_step=self.time_step + n_steps)

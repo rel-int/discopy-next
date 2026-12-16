@@ -28,11 +28,10 @@ one class per rule whose constructor is the rule's signature.
   the sequent of the rule by `Rule.boundary`, which binds the variables of the sequent by
   unification and checks that a variable of sort `Atom` is atomic. A class writes only what the
   rule does not say, e.g. how it is drawn, `draw_as_braid = True`.
-- **A dagger concludes the inverse rule on the same class.** `@Diagram.factory(atomic_braid,
-  atomic_inverse_braid)` names the rule the dagger of a box concludes: `Braid(x, y).dagger()` is
-  `Braid(x, y, is_dagger=True)`, from `y @ x` to `x @ y`, the conclusion of
-  `atomic_inverse_braid(x, y)`, so that the premises of a box and of its dagger are the same. A
-  dagger whose generator names no inverse concludes no rule and is a generator to a functor.
+- **The dagger is a term former.** A generated constructor takes no `is_dagger`:
+  `Braid(x, y).dagger()`, from `y @ x` to `x @ y`, is the dagger of any box and concludes
+  `daggering` on `Braid(x, y)`, as does the dagger of every generator, so no rule pairs a
+  generator with its inverse and no dagger is left concluding nothing.
 - **A generator reads its old fields off its boundary.** `cat.Box.upgrade` takes the fields of
   a tree or a pickle written by an older version to those the constructor takes now, and
   `from_tree` and `__setstate__` read through it. A generator does so once for all, by

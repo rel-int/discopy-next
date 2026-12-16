@@ -739,7 +739,7 @@ class Copy(Cofunction):
         self.x, self.n = x, n
         name = f"Copy({x}" + ("" if n == 2 else f", {n}") + ")" if n\
             else f"Discard({x})"
-        dom, cod = Copy.boundary(self)
+        dom, cod = type(self).rule.boundary(x=x, n=n)
         Box.__init__(self, name, dom=dom, cod=cod,
                      draw_as_spider=True, color="black", drawing_name="")
 

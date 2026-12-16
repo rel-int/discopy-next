@@ -462,7 +462,7 @@ def test_structural_boxes_delay_through_their_arguments():
                    lambda x, _: biproduct.Matrix(x @ x, x, [[2], [1]]),
                    lambda x, _: biproduct.Noise(x)),
             *cases(balanced,
-                   lambda x, y: balanced.Braid(x, y, is_dagger=True),
+                   lambda x, y: balanced.Braid(x, y).dagger(),
                    lambda x, _: balanced.Twist(x).dagger())):
         assert box.delay() == delayed and box.delay().time_step is None
         assert box.delay(2) == box.delay().delay()

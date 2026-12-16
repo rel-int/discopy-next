@@ -2186,22 +2186,21 @@ class Generator[**P, T](Factory[P, T]):
     their conclusions. The generator derives from the signature of the rule
     what the class would otherwise state again:
 
-    * its ``rule``, a constant of the class, and the ``inverse`` rule its
-      dagger concludes, if any, e.g. the braid under concludes
-      :meth:`~discopy.abc.BraidedCategory.atomic_inverse_braid`,
+    * its constructor, :meth:`conclude`, which takes the premises and builds
+      the box on the boundary of the rule, see :meth:`Rule.boundary`,
+    * its ``rule``, a constant of the class, see :class:`Conclusion`,
     * the ``premises`` of a box, its fields named after the parameters of
       the rule, which a functor maps by their sorts, see :meth:`Rule.fold`,
-    * its ``serialised_attrs``, the same fields and the dagger when there is
-      an inverse, unless the class declares more,
-    * the ``boundary`` of a box, read off the sequent of the rule, see
-      :meth:`Rule.boundary`,
-    * its constructor, :meth:`conclude`, which takes the premises and a
-      dagger when there is an inverse, its ``dagger`` and the ``upgrade`` of
-      the fields an older version wrote, see :meth:`upgrade`.
+    * its ``serialised_attrs``, the same fields and the dagger, unless the
+      class declares more, and the ``upgrade`` of the fields an older
+      version wrote, or of a dagger with no boundary, see :meth:`upgrade`,
+      which ``construct`` reads them through.
+
+    The dagger of a box is that of any box, which concludes
+    :meth:`~discopy.abc.DaggerCategory.daggering` on the box.
 
     Parameters:
         rule : The rule the generator concludes.
-        inverse : The rule the dagger of a box concludes, if any.
 
     Example
     -------
@@ -2212,67 +2211,42 @@ class Generator[**P, T](Factory[P, T]):
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> for braid in (Braid(x, y), Braid(x, y).dagger()):
     ...     assert braid.rule(**braid.premises) == braid
-    >>> assert Braid(x, y).dagger().rule.name == "atomic_inverse_braid"
+    >>> assert Braid(x, y).dagger().rule.name == "daggering"
     >>> assert Braid.serialised_attrs == ("x", "y", "is_dagger")
     """
     rule: Rule = None  # ty: ignore[invalid-assignment]
-    inverse: Rule | None = None
 
     __hash__ = Declaration.__hash__
 
     def __set_name__(self, owner: type, name: str):
         super().__set_name__(owner, name)
         names = tuple(parameter.name for parameter in self.rule.parameters)
-        dagger = self.inverse is not None
-        generator = self.function
+        generator, rule = self.function, self.rule
 
-        def build(box, is_dagger, **premises):
+        def build(box, **premises):
             vars(box).update(premises)
-            dom, cod = vars(generator)["boundary"](box, is_dagger)
+            dom, cod = getattr(type(box).ar, rule.name).boundary(**premises)
             arguments = ", ".join(map(str, premises.values()))
             generator.ar.Box.__init__(
-                box, f"{type(box).__name__}({arguments})", dom, cod,
-                is_dagger=is_dagger)
-        parameters = ", ".join(names + (("is_dagger=False", ) if dagger
-                                        else ()))
-        arguments = ", ".join(f"{name}={name}" for name in names)
+                box, f"{type(box).__name__}({arguments})", dom, cod)
         scope: dict = {"build": build}
-        exec(f"def conclude(self, {parameters}):\n"  # noqa: S102
-             f"    build(self, {'is_dagger' if dagger else 'False'}, "
-             f"{arguments})", scope)
-        conclude = scope["conclude"]
+        exec(f"def conclude(self, {', '.join(names)}):\n"  # noqa: S102
+             f"    build(self, {', '.join(f'{n}={n}' for n in names)})",
+             scope)
         namespace = {
-            "rule": Conclusion(self.rule, self.inverse),
+            "rule": Conclusion(rule, generator),
             "premises": property(
-                lambda box: {name: getattr(box, name) for name in names}),
-            "serialised_attrs": names
-            + (("is_dagger", ) if self.inverse is not None else ()),
-            "boundary": lambda box, is_dagger=False: Generator.boundary(
-                getattr(type(box).ar, self.rule.name),
-                {name: getattr(box, name) for name in names}, is_dagger),
+                lambda box: super(generator, box).premises if box.is_dagger
+                else {name: getattr(box, name) for name in names}),
+            "serialised_attrs": (*names, "is_dagger"),
             "upgrade": classmethod(lambda cls, fields: Generator.upgrade(
-                cls, getattr(cls.ar, self.rule.name), fields)),
-            "conclude": conclude, "__init__": conclude}
-        if dagger:
-            namespace["dagger"] = lambda box: type(box)(
-                **box.premises, is_dagger=not box.is_dagger)
+                cls, getattr(cls.ar, rule.name), fields)),
+            "construct": classmethod(lambda cls, fields: super(
+                generator, cls).construct(cls.upgrade(fields))),
+            "conclude": scope["conclude"], "__init__": scope["conclude"]}
         for key, value in namespace.items():
             if key not in vars(self.function):
                 setattr(self.function, key, value)
-
-    @staticmethod
-    def boundary(rule: Rule, premises: dict, is_dagger=False) -> tuple:
-        """
-        The domain and codomain of the conclusion of a ``rule`` on some
-        ``premises``, those of its dagger swapped.
-
-        >>> from discopy.braided import Braid, Ty
-        >>> x, y = Ty("x"), Ty("y")
-        >>> dom, cod = Braid(x, y).dagger().boundary(is_dagger=True)
-        >>> assert (dom, cod) == (y @ x, x @ y)
-        """
-        dom, cod = rule.boundary(**premises)
-        return (cod, dom) if is_dagger else (dom, cod)
 
     @staticmethod
     def upgrade(factory: type, rule: Rule, fields: dict) -> dict:
@@ -2283,7 +2257,8 @@ class Generator[**P, T](Factory[P, T]):
         :meth:`Rule.match`, the boundary being its ``dom`` and ``cod``, or
         else the objects among its fields, e.g. the ``left`` and ``right``
         of a cup, which were its domain, or of a cap, which were its
-        codomain.
+        codomain. A dagger with no boundary, as a tree writes it, gets that
+        of the rule swapped.
 
         >>> from discopy.rigid import Ty, Cup, Cap
         >>> x = Ty("x")
@@ -2292,41 +2267,43 @@ class Generator[**P, T](Factory[P, T]):
         >>> assert Cap.upgrade({"left": x, "right": x.l})["x"] == x
         """
         names = [parameter.name for parameter in rule.parameters]
-        if set(names) <= fields.keys():
-            return fields
-        upgraded = {key: value for key, value in fields.items() if key in (
-            "dom", "cod") or not isinstance(value, factory.ob)}
-        objects = [value for key, value in fields.items()
-                   if key not in upgraded]
-        old = objects[0].tensor(*objects[1:]) if objects else None
-        dom, cod = fields.get("dom", old), fields.get("cod", old)
-        premises = rule.match(dom, cod, fields.get("is_dagger", False))
-        if set(premises) != set(names):
-            return fields
-        name = {"name": factory(**premises).name} if "name" in fields\
-            else {}
-        return upgraded | premises | name
+        if not set(names) <= fields.keys():
+            upgraded = {key: value for key, value in fields.items() if key in (
+                "dom", "cod") or not isinstance(value, factory.ob)}
+            objects = [value for key, value in fields.items()
+                       if key not in upgraded]
+            old = objects[0].tensor(*objects[1:]) if objects else None
+            dom, cod = fields.get("dom", old), fields.get("cod", old)
+            premises = rule.match(dom, cod, fields.get("is_dagger", False))
+            if set(premises) != set(names):
+                return fields
+            name = {"name": factory(**premises).name} if "name" in fields\
+                else {}
+            fields = upgraded | premises | name
+        if fields.get("is_dagger") and "dom" not in fields:
+            cod, dom = rule.boundary(**{name: fields[name] for name in names})
+            fields = fields | {"dom": dom, "cod": cod}
+        return fields
 
 
 class Conclusion:
     """
-    The rule a box of a :class:`Generator` concludes: its ``rule`` read on the
-    class, and on a box the ``inverse`` for a dagger, or :obj:`None` for a
-    dagger when the generator has no inverse, e.g. the dagger of a wait,
-    which a functor then maps as any other box. Either is bound to the
-    category of the class it is read on.
+    The rule a box of a :class:`Generator` concludes: its ``rule``, bound to
+    the category of the class it is read on, but for a dagger, which
+    concludes :meth:`~discopy.abc.DaggerCategory.daggering` as any box does.
 
     >>> from discopy.braided import Braid, Ty, Diagram
     >>> assert Braid.rule == Diagram.atomic_braid
     >>> braid = Braid(Ty("x"), Ty("y"))
-    >>> assert braid.dagger().rule == Diagram.atomic_inverse_braid
+    >>> assert braid.dagger().rule == Diagram.daggering
     """
-    def __init__(self, rule: Rule, inverse: Rule | None = None):
-        self.rule, self.inverse = rule, inverse
+    def __init__(self, rule: Rule, generator: type):
+        self.rule, self.generator = rule, generator
 
     def __get__(self, box, owner: type) -> Rule | None:
-        rule = self.rule if box is None or not box.is_dagger else self.inverse
-        return None if rule is None else getattr(owner.ar, rule.name)
+        if box is not None and box.is_dagger:
+            return super(self.generator, box).rule
+        return getattr(owner.ar, self.rule.name)
 
 
 def type_params(cls: type) -> tuple[str, ...]:
@@ -2475,22 +2452,17 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
 
     @overload
     @classmethod
-    def factory[S: type](
-            cls, root: Rule, inverse: Rule | None = None
-    ) -> Callable[[S], S]: ...
+    def factory[S: type](cls, root: Rule) -> Callable[[S], S]: ...
 
     @classmethod
-    def factory[S: type](
-            cls, root: S | Rule, inverse: Rule | None = None
-    ) -> S | Callable[[S], S]:
+    def factory[S: type](cls, root: S | Rule) -> S | Callable[[S], S]:
         """
         Declare a class as a :class:`Factory` of ``cls`` named after it, e.g.
         ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
-        :class:`Generator` concluding it, and its dagger the ``inverse``
-        rule, e.g. ``@Diagram.factory(BraidedCategory.atomic_braid,
-        BraidedCategory.atomic_inverse_braid)`` above ``class Braid``, which
-        defines the ``premises`` of its boxes.
+        :class:`Generator` concluding it, e.g.
+        ``@Diagram.factory(BraidedCategory.atomic_braid)`` above
+        ``class Braid``, which defines the ``premises`` of its boxes.
 
         Example
         -------
@@ -2500,7 +2472,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         """
         if isinstance(root, Rule):
             return lambda klass: cls.declare(
-                Generator(klass, rule=root, inverse=inverse))
+                Generator(klass, rule=root))
         return cls.declare(Factory(root))
 
     @classmethod
