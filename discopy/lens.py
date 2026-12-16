@@ -72,13 +72,14 @@ It is well-behaved, i.e. it satisfies the three lens laws:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 from discopy import (
     comarkov, frobenius, interaction, copydiscard, messages, op, symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
+    Equation, Equation as AbstractEquation, TestableGeneric, axiom, quotient)
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_name, get_origin, unbiased)
@@ -115,6 +116,39 @@ class Ty(interaction.Ty):
 def pairs(category) -> type:
     """ The pairs of objects of a category, e.g. of lists of types. """
     return Ty[category.ob]
+
+
+class Sliding[category](TestableGeneric, tuple):
+    """
+    The premises of residual sliding: two boundaries and three maps.
+
+    >>> from discopy.symmetric import Ty as T, Box, Id
+    >>> E, F = T("E"), T("F")
+    >>> h = Box("h", E, F)
+    >>> data = Sliding[Symmetric]((Ty(E, F), Ty(), Id(E), h, Id(F)))
+    >>> assert Symmetric.residual_sliding(data)
+    """
+    @classmethod
+    def checked_params(cls):
+        return ()
+
+    @classmethod
+    def strategy(cls, **params):
+        from hypothesis import strategies as st
+
+        @st.composite
+        def slides(draw):
+            C = cls.category.category
+            A, B = draw(pairs(C).strategy()), draw(pairs(C).strategy())
+            E, F = draw(pairs(C).strategy())
+            h = draw(C.strategy(dom=E, cod=F, **params))
+            f = draw(C.strategy(dom=A.positive, cod=B.positive @ h.dom,
+                                **params))
+            g = draw(C.strategy(dom=h.cod @ B.negative, cod=A.negative,
+                                **params))
+            return cls((A, B, f, h, g))
+
+        return slides()
 
 
 @dataclass
@@ -196,6 +230,20 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         """
         return Equation(*terms, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.comb())))
+
+    @axiom
+    def residual_sliding(cls, data: Sliding[Self]) -> AbstractEquation:
+        """
+        Slide `h : E -> F` from the forward leg to the backward leg.
+        This is :meth:`~discopy.para.Symmetric.recopar` on the forward
+        leg or :meth:`~discopy.para.Symmetric.reparam` on the backward
+        leg, swapping the parameter to the right and back. Both sides
+        live in the ambient lenses even for a restricted subclass.
+        """
+        A, B, f, h, g = data
+        L = Symmetric[cls.category]  # ty: ignore[invalid-type-form]
+        return L.Equation(L(A, B, f >> B.positive @ h, g, h.cod),
+                          L(A, B, f, h @ B.negative >> g, h.dom))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **params):
