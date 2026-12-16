@@ -26,7 +26,7 @@
 - [ ] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`
 - [x] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited, filed as #1210
 - [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
-- [ ] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly
+- [x] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly, filed as #1210
 - [x] The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
 - [x] A typed eliminator `Rel.hom_induction` for `Cat.Arrow.Rel` and `Free.Rel`, and the laws of the extrinsic classes and `Normalising` restated on `Hom`s
 - [x] Retire the raw `Functor.apply_*` lemmas: `Formal.lift` and the reading back of `Coherence` on `Free.Hom`, through `Functor.map`
