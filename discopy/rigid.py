@@ -173,7 +173,7 @@ from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, MonoidalCategory, Pregroup,
     RigidCategory)
-from discopy.testable import GENERATORS, Rule
+from discopy.testable import GENERATORS
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
