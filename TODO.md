@@ -1,0 +1,3 @@
+> The user now asks to improve CI so it catches these failures. Extend the investigation to implement that CI coverage. Aim for a PR docs check that fails on the known bad revision and passes with the remedy, matching the relevant RTD environment and inputs. Prefer aligning the existing check over duplicating full builds. Preserve main’s notebook rendering and publishing and existing required check names. Show what actually triggers the failure, before/after evidence and remaining differences. Reply here with results.
+
+- [ ] Reproduce and fix the recursive autodoc traversal and match the PR docs build to Read the Docs.
