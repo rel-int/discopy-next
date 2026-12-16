@@ -1015,6 +1015,23 @@ class Kappa(TermBase, symmetric.Kappa):
         # pylint: disable=unused-argument  # a discarded variable is not used
         return len(set(variables)) == len(variables)
 
+    def canonical_form(self):
+        """
+        Discard a bound input directly when a statement ignores its alias.
+        The abstraction keeps the input and the position of its stack.
+
+        >>> X = Ty("X")
+        >>> term = (X @ X)(lambda a, b: let(a, lambda c: b, 0))
+        >>> assert term.canonical_form() == (X @ X)(lambda a, b: b)
+        """
+        body = self.body.canonical_form()
+        while isinstance(body, monoidal.Let) and body.arg in self.variables\
+                and body.func.head not in body.func.body.freevars\
+                and self.place(self.variables, body.func.body) in (
+                    None, self.offset):
+            body = body.func.body
+        return type(self)(self.variables, body, self.offset)
+
 
 @TermBase.extend
 class Let:
