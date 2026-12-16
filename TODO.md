@@ -45,7 +45,7 @@
 - [x] Python's `Interchange` and `Layer.merge` generating the relation of monoidal diagrams with the axioms of the level, `Interchange.rel_iff_python`, as the steps of `Rewriting` for every level from `monoidal` on
 - [x] The instances of `cat`, `monoidal` and the eight levels below it in each `DisCoLean/X.lean`, every admitted field a named theorem with its reference
 - [x] `Statements/Doctrine.lean`, the restatements of `X.free` and `X.coherence` deleted, and the table of `Audit.lean`
-- [ ] `Rewrite` as Python's: layers of several holes filled by steps, and its operations
+- [x] `Rewrite` as Python's: layers of several holes filled by steps, and its operations, filed as #1212
 - [ ] `Cat/Term.lean` and `Monoidal/Term.lean` on the new `Diagram`, as the `Terms` stage of `cat` and `monoidal`
 - [ ] Rewrites of rewrites, and `Free.Rewrite`, the derivations of terms as one-hole steps
 - [x] Coherence proved once, `Doctrine.Coherent.ofReadback`: reading back is the fold of the layers (`Cat.Arrow.Hom.fold`), evaluation the universal property on the boxes as diagrams, and a level proves a `Readback` (how a layer reads back, that an evaluated term reads back as itself, that each step reads back to related terms, that each layer is the evaluation of its reading); `cat` and every monoidal level build their coherence from it, the per-level `Coherence.lean` restatements removed
