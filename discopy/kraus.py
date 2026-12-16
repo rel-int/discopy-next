@@ -108,7 +108,8 @@ class Compact(Traced, lens.Compact):
     """
     Diagonal compact lenses when the dagger takes cups to caps.
 
-    >>> X = Compact.ob(compact.Ty("x"))
+    >>> X = Compact.Ty(compact.Ty("x"))
     >>> assert Compact.snaking(X)
     """
     category = compact.Diagram
+    Ty = classproperty(lambda cls: cls.ob)

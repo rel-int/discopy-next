@@ -69,6 +69,12 @@ def test_sliding_can_break_the_pairing():
 
 def test_compact_types():
     assert issubclass(kraus.Ty, lens.Compact.Ty)
+    K = kraus.Compact
+    A, B = map(K.category.ob, 'ab')
+    with raises(AxiomError):
+        K.Ty(A, B)
+    assert K.id(K.Ty(A)).dom == K.ob(A)
+    assert K[Tensor[complex]].Ty is kraus.Ty[Dim]
     for C, T in [(lens.Compact, lens.Compact.Ty), (kraus.Compact, kraus.Ty)]:
         factory = C[Tensor[complex]].ob
         assert factory is T[Dim]
