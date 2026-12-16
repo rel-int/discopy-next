@@ -32,6 +32,7 @@ sharing.
     para
     karoubi
     lens
+    kraus
     grothendieck
     interaction
     semicompact
