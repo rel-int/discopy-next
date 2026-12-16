@@ -1,2 +1,6 @@
-`discopy.peirce.gamma`, Peirce's gamma graphs: the bubbles `Believe` and `Desire`, each with an input wire for its agent, and `Necessary` and `Possible`. They are read in Rel over a set of worlds by Kripke semantics. The property matrix checks the laws of KD45 for belief and of KD for desire at each agent, the duality of possibility, and "who wants something believes it possible"
-([next#1123](https://github.com/rel-int/discopy-next/pull/1123)).
+`DisCoLean/Peirce/Gamma` proves soundness and completeness for
+constant-domain multimodal quantified K, including extensions with D, 4
+and 5. For countable signatures the theory of agents is complete for
+models satisfying its laws. `bridge_incomplete` shows why the bridge's
+frame condition alone does not give completeness
+([next#1206](https://github.com/rel-int/discopy-next/pull/1206)).
