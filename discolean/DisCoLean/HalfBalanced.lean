@@ -37,9 +37,6 @@ inductive Word (C : Type u) where
 
 namespace Word
 
-set_option backward.isDefEq.respectTransparency false
-set_option backward.defeqAttrib.useBackward true
-
 def rev : Word C → Word C
   | one => one
   | pos X => neg X
@@ -83,6 +80,7 @@ instance structWord : MonoidalCategoryStruct (Word C) where
   leftUnitor x := liftIso (λ_ x.eval)
   rightUnitor x := liftIso (ρ_ x.eval)
 
+set_option backward.isDefEq.respectTransparency false in
 def inducing : Monoidal.InducingFunctorData (U (C := C)) where
   μIso x y := Iso.refl _
   εIso := Iso.refl _
@@ -127,14 +125,17 @@ def R : Word C ⥤ Word C where
 
 def turn : 𝟭 (Word C) ≅ R b := NatIso.ofComponents (half b) (by intros; simp [R])
 
+set_option backward.isDefEq.respectTransparency false in
 theorem half_pair (x y : Word C) : half b (x ⊗ y) =
     β_ x y ≪≫ (half b y ⊗ᵢ half b x) := by change half b (pair x y) = _; rw [half]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem map_tensor {x y z w : Word C} (f : x ⟶ y) (g : z ⟶ w) :
     (R b).map (f ⊗ₘ g) = (R b).map g ⊗ₘ (R b).map f := by
   simp only [R, half_pair, Iso.trans_inv, Iso.trans_hom, tensorIso_hom, tensorIso_inv,
     assoc, braiding_naturality_assoc, Iso.inv_hom_id_assoc, tensorHom_comp_tensorHom]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem map_braid (x y : Word C) :
     (R b).map (β_ x y).hom = (β_ y.rev x.rev).hom := by
   simp [R, half_pair]
@@ -142,6 +143,7 @@ theorem map_braid (x y : Word C) :
 theorem map_half (x : Word C) : (R b).map (half b x).hom = (half b x.rev).hom := by
   simp [R]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem square (x : Word C) : (half b x).hom ≫ (half b x.rev).hom ≫ eqToHom (twice x) =
     ((balance b).twist x).hom := by
   induction x with
@@ -158,6 +160,7 @@ theorem square (x : Word C) : (half b x).hom ≫ (half b x.rev).hom ≫ eqToHom 
     simp only [Iso.trans_hom, tensorIso_hom, assoc, braiding_naturality_assoc,
       tensorHom_comp_tensorHom]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem involution : R b ⋙ R b = 𝟭 (Word C) := by
   refine Functor.ext (fun x => twice x) ?_
   intro x y f
@@ -168,6 +171,7 @@ theorem involution : R b ⋙ R b = 𝟭 (Word C) := by
   rw [square, (balance b).natural, ← square]
   simp
 
+set_option backward.isDefEq.respectTransparency false in
 theorem map_assoc (x y z : Word C) : (R b).map (α_ x y z).hom =
     (α_ z.rev y.rev x.rev).inv := by
   rw [← cancel_epi (half b ((x ⊗ y) ⊗ z)).hom]
@@ -183,15 +187,38 @@ theorem half_unit : half b (𝟙_ (Word C)) = Iso.refl (𝟙_ (Word C)) := by
   change half b one = Iso.refl one
   rw [half]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem map_left (x : Word C) : (R b).map (λ_ x).hom = (ρ_ x.rev).hom := by
   rw [← cancel_epi (half b (𝟙_ _ ⊗ x)).hom]
   simp only [R, Iso.hom_inv_id_assoc]
   simp [half_pair, half_unit]
 
+set_option backward.isDefEq.respectTransparency false in
 theorem map_right (x : Word C) : (R b).map (ρ_ x).hom = (λ_ x.rev).hom := by
   rw [← cancel_epi (half b (x ⊗ 𝟙_ _)).hom]
   simp only [R, Iso.hom_inv_id_assoc]
   simp [half_pair, half_unit]
+
+open MonoidalOpposite
+
+set_option backward.isDefEq.respectTransparency false in
+instance : (R b ⋙ mopFunctor (Word C)).Monoidal :=
+  Functor.CoreMonoidal.toMonoidal {
+    εIso := Iso.refl _
+    μIso := fun _ _ => Iso.refl _
+    μIso_hom_natural_left := by
+      intros; apply Quiver.Hom.unmop_inj; simp [← tensorHom_id, map_tensor]; rfl
+    μIso_hom_natural_right := by
+      intros; apply Quiver.Hom.unmop_inj; simp [← id_tensorHom, map_tensor]; rfl
+    associativity := by intros; apply Quiver.Hom.unmop_inj; simp [map_assoc]; rfl
+    left_unitality := by intros; apply Quiver.Hom.unmop_inj; simp [map_left]; rfl
+    right_unitality := by intros; apply Quiver.Hom.unmop_inj; simp [map_right]; rfl }
+
+instance : (R b ⋙ mopFunctor (Word C)).Braided where
+  braided x y := by
+    change 𝟙 _ ≫ ((R b).map (β_ x y).hom).mop = (β_ y.rev x.rev).hom.mop ≫ 𝟙 _
+    rw [map_braid, id_comp, comp_id]
+    rfl
 
 instance : (U (C := C)).IsEquivalence where
 noncomputable def equivalence : Word C ≌ C := U.asEquivalence
@@ -199,14 +226,12 @@ noncomputable def equivalence : Word C ≌ C := U.asEquivalence
 theorem preserves_twist (x : Word C) : U.map ((balance b).twist x).hom =
     (b.twist (U.obj x)).hom := rfl
 
-open ExactPairing
-
 @[instance_reducible]
 def pairing (x y : Word C) (p : ExactPairing x.eval y.eval) : ExactPairing x y where
-  coevaluation' := η_ x.eval y.eval
-  evaluation' := ε_ x.eval y.eval
-  coevaluation_evaluation' := coevaluation_evaluation x.eval y.eval
-  evaluation_coevaluation' := evaluation_coevaluation x.eval y.eval
+  coevaluation' := p.coevaluation'
+  evaluation' := p.evaluation'
+  coevaluation_evaluation' := p.coevaluation_evaluation'
+  evaluation_coevaluation' := p.evaluation_coevaluation'
 
 variable [RigidCategory C]
 

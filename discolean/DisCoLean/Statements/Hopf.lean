@@ -1,6 +1,6 @@
 import DisCoLean.Hopf
 
-/-! # The regular-module tests suffice for a half-ribbon element. -/
+/-! # A regular turn gives its half-ribbon element. -/
 
 open scoped TensorProduct
 open DisCoLean.Hopf Bialgebra

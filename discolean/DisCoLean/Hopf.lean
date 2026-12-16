@@ -113,15 +113,12 @@ theorem groupAlgebra (k G : Type*) [CommSemiring k] [Group G] :
     HalfRibbon (trivialRibbon (k := k) (H := MonoidAlgebra k G)) 1 := by
   simp [HalfRibbon, trivialRibbon, trivial, ← Algebra.TensorProduct.one_def]
 
-/-- What a fibre half-turn must do on the regular module. Naturality for
-right multiplications and for Δ, the tensor rule after removing the flip,
-and the square rule are tested only where needed. -/
+/-- A regular turn assumes the combined coproduct and tensor law at 1.
+Deriving this law from a compatible fibre identification is separate. -/
 structure RegularTurn (c : Ribbon r) where
   T : H ≃ₗ[k] H
-  tensor : H ⊗[k] H →ₗ[k] H ⊗[k] H
   right : ∀ a : H, T a = T 1 * a
-  delta : comulAlgHom k H (T 1) = tensor 1
-  braid : tensor 1 = TensorProduct.map T.toLinearMap T.toLinearMap (r.R : H ⊗[k] H)
+  delta : comulAlgHom k H (T 1) = TensorProduct.map T.toLinearMap T.toLinearMap (r.R : H ⊗[k] H)
   square : T (T 1) = (↑c.v⁻¹ : H)
 
 namespace RegularTurn
@@ -152,7 +149,7 @@ theorem reconstruct : HalfRibbon c s.element := by
   · exact congrArg Units.val (show s.element⁻¹ * s.element⁻¹ = c.v by
       rw [← mul_inv_rev, sq, inv_inv])
   · change _ * comulAlgHom k H (s.T 1) = _
-    rw [s.delta, s.braid, s.tensor_action, ← mul_assoc, tmul_mul_tmul]
+    rw [s.delta, s.tensor_action, ← mul_assoc, tmul_mul_tmul]
     change ((↑s.element⁻¹ * (s.element : H)) ⊗ₜ[k] (↑s.element⁻¹ * (s.element : H))) * _ = _
     simp [← Algebra.TensorProduct.one_def]
 

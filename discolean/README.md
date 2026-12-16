@@ -37,6 +37,8 @@ functor. Two turns compose to the twist, so its naturality gives **equality**
 of the squared functor with the identity. Reversal takes the associator to
 the inverse associator on reversed inputs (the direction forced by its
 endpoints), by the hexagons and Yang–Baxter. It exchanges the unitors.
+These laws make reversal a braided monoidal functor into Mathlib's
+`MonoidalOpposite`, with identity tensor and unit comparisons.
 
 For rigid inputs choose both duals as positive letters representing the
 corresponding duals of the evaluation. The pairings, hence the mates, are
@@ -72,10 +74,11 @@ descends along evaluation by naturality. Its tensor rule is `(T ⊗ T) R`,
 where R here denotes the universal R-matrix, and its square acts by `v⁻¹`.
 Taking `j` to be the inverse half-turn need not meet these requirements.
 
-The [checked implication](DisCoLean/Statements/Hopf.lean) starts at the
-regular-module tests `RegularTurn`: naturality at 1 for right multiplications
-and Δ, the tensor rule at `1 ⊗ 1`, and the square rule at 1. They imply
-`t = T_H(1)` is a unit with `R = (t⁻¹ ⊗ t⁻¹) Δ(t)` and `t⁻² = v`.
+The [algebraic lemma](DisCoLean/Statements/Hopf.lean) starts with a regular
+turn, a linear automorphism T satisfying `T(a) = T(1) a`,
+`Δ(T(1)) = (T ⊗ T) R` and `T(T(1)) = v⁻¹`. It proves that `t = T(1)` is a
+unit and rearranges the last two hypotheses to `R = (t⁻¹ ⊗ t⁻¹) Δ(t)` and
+`t⁻² = v`. This step uses no R-matrix or ribbon axioms.
 The descent, converse and topological completions remain outside the proof.
 [Snyder–Tingley, Theorem 5.17](https://arxiv.org/abs/0810.0084) exclude even
 a topological half-ribbon element for the usual ribbon element of quantum
