@@ -13,6 +13,14 @@ def select_member(app, what, name, obj, skip, options):
         return None
     if name in app.env.temp_data.get("documented_attributes", ()):
         return True
+    if isinstance(obj, type) and options.inherited_members:
+        # Autodoc copies annotations from bases onto subclasses. Look for
+        # the binding itself before the inherited-members cutoff.
+        for i, base in enumerate(app.env.temp_data.get("class_mro", ())):
+            if i and base.__name__ in options.inherited_members:
+                return True
+            if name in vars(base):
+                break
     if name == "ar" and isinstance(obj, type):
         from discopy.cat import Arrow
         if obj is not Arrow and vars(obj).get("ar") is obj:
@@ -23,6 +31,7 @@ def select_member(app, what, name, obj, skip, options):
 def record_bases(app, what, name, obj, options, lines):
     """Remember the MRO while autodoc has the class, including re-exports."""
     if what in ("class", "exception") and isinstance(obj, type):
+        app.env.temp_data["class_mro"] = obj.__mro__
         app.env.temp_data["documented_attributes"] = {
             line.removeprefix(".. attribute:: ") for line in lines
             if line.startswith(".. attribute:: ")}
