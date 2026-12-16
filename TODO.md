@@ -18,7 +18,7 @@
 - [x] The plumbing of the other levels, each with the theorem it admits: `BraidWord`, `TemperleyLieb`, `Tangle`, `Brauer`, filed as #1209
 - [x] The braided, symmetric and rigid categories of Mathlib that the levels present, filed as #1210
 - [x] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`, filed as #1209
-- [ ] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`
+- [x] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`, filed as #1213
 - [x] `abc.PremonoidalCategory`, the parent of `MonoidalCategory` that holds its laws but bifunctoriality, and a rule typing the tensor of a `ColouredMonoid`
 - [x] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
 - [x] The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
