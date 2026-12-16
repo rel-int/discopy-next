@@ -546,6 +546,16 @@ def test_drinker():
         doctest="docs/_static/peirce/drinker.gif")
 
 
+def test_default_image_of_a_cut_keeps_its_dagger():
+    """ A functor that does not name a cut sends it to the cut on the image
+    of its boundary, so the dagger of the cut, the cut of the dagger, is the
+    dagger of its image. """
+    a = Denial.Ty("a")
+    F = Denial.Functor({a: a}, {})
+    cut = Denial.Cut(Assertion.Box("f", a.negative(), a.negative()))
+    assert F(cut.dagger()) == F(cut).dagger()
+
+
 def test_headline_to_lean():
     """ discolean/DisCoLean/Statements/Peirce.lean defines as ``Headline``
     what the parse of the headline of beta prints. """
@@ -581,13 +591,3 @@ def test_headline_from_bobcat():
         "logic")
     formula, = Lexicon().readings(derivation.conjoin())
     assert formula.to_lean(ob={"E": "Calculus S"}).split() == printed.split()
-
-
-def test_default_image_of_a_cut_keeps_its_dagger():
-    """ A functor that does not name a cut sends it to the cut on the image
-    of its boundary, so the dagger of the cut, the cut of the dagger, is the
-    dagger of its image. """
-    a = Denial.Ty("a")
-    F = Denial.Functor({a: a}, {})
-    cut = Denial.Cut(Assertion.Box("f", a.negative(), a.negative()))
-    assert F(cut.dagger()) == F(cut).dagger()
