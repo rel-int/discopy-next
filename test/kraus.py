@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 
+import pickle
+
 from pytest import raises, mark
 
 from discopy import kraus, lens
 from discopy.tensor import Dim, Tensor
-from discopy.utils import AxiomError
+from discopy.utils import AxiomError, dumps, factory_name, loads, resolve_factory
 
 
 @mark.parametrize('K, L', [(kraus.Symmetric, lens.Symmetric),
@@ -57,12 +59,23 @@ def test_sliding_can_break_the_pairing():
     A, B, E, F = map(C.ob, 'abef')
     f, h = C.Box('f', A, B @ E), C.Box('h', E, F)
     k = K(K.ob(A), K.ob(B), f >> B @ h, residual=F)
-    slide = K.residual_sliding((k.dom, k.cod, f, h, k.backward))
+    slide = K.sliding((k.dom, k.cod, f, h, k.backward))
     left, right = slide.terms
     assert slide and left.forward == k.forward
     assert type(left) is type(right) is lens.Symmetric
     with raises(AxiomError):
         K(k.dom, k.cod, f, right.backward, E)
+
+
+def test_compact_types():
+    assert issubclass(kraus.Ty, lens.Compact.Ty)
+    for C, T in [(lens.Compact, lens.Compact.Ty), (kraus.Compact, kraus.Ty)]:
+        factory = C[Tensor[complex]].ob
+        assert factory is T[Dim]
+        assert resolve_factory(factory_name(factory)) is factory
+        X = factory(Dim(2), Dim(2))
+        for Y in (loads(dumps(X)), pickle.loads(pickle.dumps(X))):
+            assert type(Y) is factory and Y == X
 
 
 def test_complex_pair():

@@ -26,7 +26,7 @@ from discopy.feedback import symmetric as traced
 from discopy.utils import AxiomError, classproperty
 
 
-class Ty(lens.CompactTy):
+class Ty(lens.Compact.Ty):
     """
     A diagonal pair, with the same object on both legs.
 

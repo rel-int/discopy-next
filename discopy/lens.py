@@ -41,7 +41,6 @@ Summary
     Symmetric
     Traced
     Compact
-    CompactTy
     Markov
     Comarkov
     Prism
@@ -585,19 +584,6 @@ class Traced(Symmetric, TracedCategory):
     memory_size = interaction.Ribbon.memory_size
 
 
-class CompactTy(Ty):
-    """
-    Dualise both halves without exchanging them.
-
-    >>> from discopy.compact import Ty as T
-    >>> x, y = map(T, "xy")
-    >>> assert CompactTy(x, y).r == CompactTy(x.r, y.r)
-    """
-    natural = compact.Ty
-    l = r = property(lambda self: type(self)(
-        self.positive.r, self.negative.r))
-
-
 class Compact(Traced, CompactCategory):
     """
     Compact lenses lift a cup forward and a cap backward, and vice versa.
@@ -606,9 +592,26 @@ class Compact(Traced, CompactCategory):
     >>> X = Compact.ob(T("x"), T("y", "z"))
     >>> assert Compact.snaking(X)
     >>> assert Compact.id(X).curry((1, 2)).cod == X @ X.r
+
+    .. autosummary::
+
+        Ty
     """
     category: ClassVar[type] = compact.Diagram
-    ob = classproperty(lambda cls: CompactTy[cls.category.ob])
+
+    class Ty(Ty):
+        """
+        Dualise both halves without exchanging them.
+
+        >>> from discopy.compact import Ty as T
+        >>> x, y = map(T, "xy")
+        >>> assert Compact.Ty(x, y).r == Compact.Ty(x.r, y.r)
+        """
+        natural = compact.Ty
+        l = r = property(lambda self: type(self)(
+            self.positive.r, self.negative.r))
+
+    ob = classproperty(lambda cls: cls.Ty[cls.category.ob])
 
     @classmethod
     def cups(cls, left, right):
