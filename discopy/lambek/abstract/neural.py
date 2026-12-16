@@ -412,7 +412,7 @@ class Linker(nn.Module):
             (i, self.signature.atoms.index(atom), polarity, j)
             for i, ty, given in owners + [(len(owners), sequent.goal, False)]
             for j, (atom, polarity) in enumerate(
-                ports(ty, given))],  # ty: ignore[invalid-argument-type]
+                ports(ty, given))],
             device=states.device)
         states = torch.cat([states, states.mean(0, keepdim=True)])
         rows, atoms, polarities, indices = features.T
@@ -555,7 +555,7 @@ class Parser(nn.Module):
         >>> net = parser.search(
         ...     ["Alice", "loves", "Bob"], torch.zeros(3, 8), k=2, width=2)
         >>> net.sequent.goal
-        lambek.abstract.Ty(closed.markov.Wire('s'))
+        lambek.abstract.Ty(closed.copydiscard.Wire('s'))
         """
         mask = states.new_ones(1, len(states), dtype=torch.bool)
         beams = self.tagger.beam(states[None], mask, k=k, atoms=atoms)

@@ -82,13 +82,13 @@ edge to node: {tying(nodes, edges).max() + 1} weights
 ## Architectures are parametric maps
 
 In the 2-category $\mathbf{Para}$, a map $A \to B$ is a pair of a parameter object $P$ and a map $P \times A \to B$, drawn with $P$ as one more wire.
-[`discopy.para`](../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category with feedback of [`discopy.feedback.markov`](../_api/discopy.feedback.markov.html).
+[`discopy.para`](../_api/discopy.para.html) implements it over any symmetric category, here the free copy-discard category with feedback of [`discopy.feedback.copydiscard`](../_api/discopy.feedback.copydiscard.html).
 Composition puts the parameters side by side (Figure 4):
 
 ```python {.marimo}
 from discopy import para
-from discopy.feedback import markov
-from discopy.feedback.markov import Box, Diagram, Ty
+from discopy.feedback import copydiscard
+from discopy.feedback.copydiscard import Box, Diagram, Ty
 from discopy.monoidal import Equation
 
 Para = para.Para(Diagram)
@@ -137,7 +137,7 @@ The image of a list of three elements has four copies of the parameter, tied by 
 ```python {.marimo}
 initial = Para(Ty(), S, Box("initial", P, S), param=P)
 recurrent_cell = Para(A @ S, S, Box("cell", A @ S @ P, S), param=P)
-folding = markov.Functor(
+folding = copydiscard.Functor(
     ob_map={A: A, S: S}, ar_map={nil: initial, cons: recurrent_cell},
     cod=Para)
 assert folding(as_list(3)).param == P ** 4
@@ -150,7 +150,7 @@ The same functor into parametric Python functions computes: equations (1) and (2
 from discopy.python import Function, Ty as PythonTy
 
 Real = PythonTy(float)
-numeric = markov.Functor(
+numeric = copydiscard.Functor(
     ob_map={A: Real, S: Real},
     ar_map={
         nil: para.Para(Function)(
@@ -178,7 +178,7 @@ Drawings with many parameters read better after `simplify`, the same diagram up 
 ```python {.marimo}
 leaf, node = Box("Leaf", A, S), Box("Node", S @ S, S)
 tree = (leaf @ leaf >> node) @ leaf >> node
-recursive = markov.Functor(
+recursive = copydiscard.Functor(
     ob_map={A: A, S: S},
     ar_map={leaf: Para(A, S, Box("leaf", A @ P, S), param=P),
             node: Para(S @ S, S, Box("node", S @ S @ P, S), param=P)},
@@ -217,11 +217,12 @@ unrolled
 ```
 
 The time steps are boxes `mealy0`, `mealy1`, `mealy2`, so tying their weights is the same move as for folds: a functor sends every step to one parametric cell, the first one starting from an initial state, and one `copy` ties them all.
+The unrolled diagram has no feedback left: it lives in the category under the streams, so the functor is that category's.
 
 ```python {.marimo}
 step = Para(I @ S, O @ S, Box("step", I @ S @ P, O @ S), param=P)
 start = Para(Ty(), S, Box("start", P, S), param=P)
-in_time = symmetric.Functor(
+in_time = stream.Stream.category.Functor(
     ob_map=lambda x: Ty(str(x)[:-1]),
     ar_map=lambda box: I @ start >> step if box.name == "mealy0" else step,
     cod=Para)
@@ -231,11 +232,11 @@ in_time(unrolled).reparam(Diagram.copy(P, 4)).inside.simplify()
 
 That ties the weights of a finite prefix, chosen after unrolling.
 To tie them across every time step, the parameter becomes a constant stream: read once at time zero, then followed by its own copy.
-A wire with a head and a tail is a [dataflow](../_api/discopy.dataflow.html) wire, so the cell is drawn in `dataflow.markov`, with [`FollowedBy`](../_api/discopy.dataflow.markov.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
+A wire with a head and a tail is a [dataflow](../_api/discopy.dataflow.html) wire, so the cell is drawn in `dataflow.copydiscard`, with [`FollowedBy`](../_api/discopy.dataflow.copydiscard.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
 The cell reads it at every step like any other input:
 
 ```python {.marimo}
-from discopy.dataflow import markov as dataflow
+from discopy.dataflow import copydiscard as dataflow
 
 In, Out, State, Param = map(dataflow.Ty, "IOSP")
 always = (dataflow.FollowedBy(Param) >> dataflow.Diagram.copy(Param)).feedback(

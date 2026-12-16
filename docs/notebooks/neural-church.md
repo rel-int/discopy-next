@@ -54,7 +54,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from discopy import symmetric
-from discopy.closed.markov import (
+from discopy.closed.copydiscard import (
     Lambda, Application, Constant, Ty, Unitype, Variable)
 from discopy.python.finset import Permutation
 

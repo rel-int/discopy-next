@@ -399,11 +399,12 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
 
         Example
         -------
-        >>> from discopy import markov
-        >>> n = markov.Ty("n")
+        >>> from discopy import copydiscard
+        >>> n = copydiscard.Ty("n")
         >>> F = Functor(
-        ...     ob_map={n: Dim(2)}, ar_map={}, dom=markov.Diagram, dtype=int)
-        >>> assert F(markov.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
+        ...     ob_map={n: Dim(2)}, ar_map={}, dom=copydiscard.Diagram,
+        ...     dtype=int)
+        >>> assert F(copydiscard.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
         ...     == Tensor[int]([1, 0, 0, 0, 0, 0, 0, 1], Dim(2), Dim(2, 2))
         """
         return cls.spiders(1, n, x)
@@ -1276,7 +1277,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         and its hash is stable: the data labels a generator, it is not a
         number being compared. The winding number ``z`` is compared too, as
         in :meth:`rigid.Box.setoid <discopy.rigid.Box.setoid>`, and the time
-        step, as in :meth:`feedback.Box.setoid <discopy.feedback.Box.setoid>`.
+        step, as in :meth:`~discopy.feedback.monoidal.Box.setoid`.
         The ``dtype`` is compared by its :func:`~discopy.utils.factory_name`,
         a class object hashing as its address and a backend's descriptor,
         e.g. ``torch.float64``, being no class at all.
@@ -1376,7 +1377,7 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
                 f"{self} has a phase, which Tensor does not interpret.")
         return Tensor.spiders(
             len(self.dom), len(self.cod),
-            self.typ).array  # ty: ignore[invalid-argument-type]
+            self.typ).array
 
 
 def func_repr(func: Callable) -> str:

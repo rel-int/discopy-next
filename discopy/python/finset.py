@@ -7,7 +7,7 @@ A :class:`Function` sends input ``i`` to output ``inside[i]``: it is an arrow
 of the category of finite sets and functions, the free comarkov category on
 one object, where the merges and the noise are the functions onto one
 element. Its opposite :class:`Cofunction`, i.e. :class:`op.Markov[Function]
-<discopy.op.Markov>`, is the free Markov category on one object, whose
+<discopy.op.Markov>`, is the free copy-discard category on one object, whose
 copies and discards are the merges and the noise read backwards.
 
 Summary
@@ -350,11 +350,12 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     True
     """
     merge_associativity, merge_commutativity, merge_unitality, \
-        merge_coherence, multiplication = (
+        noise_coherence, merge_coherence, multiplication = (
             law.inapplicable(NO_MERGE) for law in (
                 ComarkovCategory.merge_associativity,
                 ComarkovCategory.merge_commutativity,
                 ComarkovCategory.merge_unitality,
+                ComarkovCategory.noise_coherence,
                 ComarkovCategory.merge_coherence,
                 ComarkovCategory.multiplication))
 
@@ -867,9 +868,10 @@ class Cospan(
 
 
 for name in (
-        "snake_equations", "caps_coherence", "cups_coherence",
+        "snaking", "sliding_cap", "sliding_cup", "caps_coherence",
+        "cups_coherence",
         "transpose_contravariance", "rotate_contravariance", "adjunction",
-        "self_dual", "pivotality", "reidemeister_1_cap", "reidemeister_1_cup",
+        "self_dual", "pivoting", "curling_cap", "curling_cup",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "counit", "unit",

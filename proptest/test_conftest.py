@@ -80,7 +80,7 @@ def test_fast_profile_replays_a_saved_counterexample(tmp_path):
     ("test/cat.py", None),
     ("proptest/conftest.py", None),
     ("README.md", None),
-    ("discopy/optyx/LICENSE", None),
+    ("discopy/photonic/LICENSE", None),
     ("discopy/py.typed", None),
     ("discopy.py", None),
     ("", None),

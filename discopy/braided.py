@@ -19,7 +19,7 @@ Summary
     Box
     BraidWord
     Braid
-    Sliding
+    Crossing
     Unbraid
     Sum
     Functor
@@ -76,7 +76,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import ClassVar
 
-from discopy import monoidal, messages, rewrite
+from discopy import config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
@@ -122,11 +122,9 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    braid_naturality = BraidedCategory.braid_naturality.failing(
+    crossing = BraidedCategory.crossing.failing(
         messages.NO_BRAID_GROUP)
-    braid_then_inverse = BraidedCategory.braid_then_inverse.failing(
-        messages.NO_BRAID_GROUP)
-    inverse_then_braid = BraidedCategory.inverse_then_braid.failing(
+    braiding = BraidedCategory.braiding.failing(
         messages.NO_BRAID_GROUP)
 
     Box: ClassVar[type["monoidal.Box"]]
@@ -234,11 +232,11 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> assert bot_left.naturality(1, left=False, down=False) == top_right
 
         This is the codomain of the rewrite
-        :meth:`Sliding.at`, which a gif draws as the box
+        :meth:`Crossing.at`, which a gif draws as the box
         sliding through the braids:
 
         >>> g, W = Box("g", X, Y @ Z, draw_as_spider=True), Ty("W")
-        >>> slide = Sliding.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
+        >>> slide = Crossing.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
         >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/naturality.gif")
 
@@ -247,7 +245,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().naturality(i, left, down, braid)
-        return Sliding.at(self, i, left=left, down=down, braid=braid).cod
+        return Crossing.at(self, i, left=left, down=down, braid=braid).cod
 
 
 @Diagram.factory
@@ -659,7 +657,7 @@ class BraidWord(Diagram.Box):
             other @ self.dom, [i + n if i > 0 else i - n for i in self.word])
 
 
-@Diagram.factory(BraidedCategory.braiding)
+@Diagram.factory(BraidedCategory.atomic_braid)
 class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
     """
     The braiding of atomic types :code:`left` and :code:`right`.
@@ -773,13 +771,12 @@ class Functor(monoidal.Functor):
 
 Layer.plumbing = (monoidal.Ty, BraidWord)
 Rewrite = rewrite.Rewrite[Diagram]
-TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Sliding[category](rewrite.Equation):
+class Crossing[category](rewrite.Equation):
     """
     A box slides through the braid with a wire next to it: the instance of
-    ``braid_naturality`` with an identity, see
+    ``crossing`` with an identity, see
     :class:`~discopy.rewrite.Equation` and :meth:`Diagram.naturality`,
     a step of the rewrites of the ``category``, that of ``box`` when not
     given, with the braid given if any instead of that of the category.
@@ -796,23 +793,24 @@ class Sliding[category](rewrite.Equation):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X, Y)
-    >>> step = Sliding(f, Z)
+    >>> step = Crossing(f, Z)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> assert step.terms == Diagram.braid_naturality.instance(
+    >>> assert step.terms == Diagram.crossing.instance(
     ...     Diagram.id(Z), f).terms
-    >>> assert step.dagger() == Sliding(f, Z, left=False, down=False)
+    >>> assert step.dagger() == Crossing(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
         The equations of the category, of which a slide is one.
 
-        >>> assert Sliding.levels(Diagram) == (Diagram.Equation[Diagram], )
+        >>> assert Crossing.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
         return (C.Equation[C], )
 
@@ -828,11 +826,11 @@ class Sliding[category](rewrite.Equation):
         self.braid = braid
         identity = box.ar.id(wire)
         f, g = (identity, box) if left == down else (box, identity)
-        terms = box.ar.braid_naturality.instance(f, g).terms if braid is None\
+        terms = box.ar.crossing.instance(f, g).terms if braid is None\
             else (f @ g >> braid(f.cod, g.cod), braid(f.dom, g.dom) >> g @ f)
         rewrite.Equation.__init__(
             self, *(terms if down else terms[::-1]),
-            name=f"Sliding({box}, {wire}{self.flags})")
+            name=f"Crossing({box}, {wire}{self.flags})")
 
     @property
     def flags(self) -> str:
@@ -842,10 +840,10 @@ class Sliding[category](rewrite.Equation):
 
     def __repr__(self):
         braid = "" if self.braid is None else f", braid={self.braid!r}"
-        return f"braided.Sliding({self.box!r}, {self.wire!r}"\
+        return f"braided.Crossing({self.box!r}, {self.wire!r}"\
             + f"{self.flags}{braid})"
 
-    def dagger(self) -> Sliding:
+    def dagger(self) -> Crossing:
         return type(self)(self.box, self.wire, left=not self.left,
                           down=not self.down, braid=self.braid)
 
@@ -856,10 +854,10 @@ class Sliding[category](rewrite.Equation):
         see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
         the braid moves in a straight line through the wire, turning by up to
-        ``TILT`` radians on the way, the wire keeps its curve and only moves
-        up or down, and the crossings of the wire with the legs of the braid
-        shrink into the braid's ports until the three strands meet at
-        ``t = .5``.
+        ``config.BRAID_TILT`` radians on the way. The wire keeps its curve
+        and only moves up or down. The crossings of the wire with the legs
+        of the braid shrink into the braid's ports until the three strands
+        meet at ``t = .5``.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -867,7 +865,7 @@ class Sliding[category](rewrite.Equation):
         Example
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> step = Sliding(Braid(Y, Z), X)
+        >>> step = Crossing(Braid(Y, Z), X)
         >>> print(step.dom)
         X @ Braid(Y, Z) >> Braid(X, Z) @ Y >> Z @ Braid(X, Y)
         >>> print(step.cod)
@@ -897,7 +895,7 @@ class Sliding[category](rewrite.Equation):
         centres = [d.positions[d.box_nodes[i]]
                    for d, i in zip((source, target), indices)]
         centre = between(centres[0], centres[1], t)
-        angle = TILT * math.sin(math.pi * t)
+        angle = config.BRAID_TILT * math.sin(math.pi * t)
 
         def turned(p):
             dx, dy = p.x - centres[k].x, p.y - centres[k].y
@@ -957,7 +955,7 @@ class Sliding[category](rewrite.Equation):
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
         wire = left_wires[-1:] if left else right_wires[:1]
         step = cls(
-            box, wire,  # ty: ignore[invalid-argument-type]
+            box, wire,
             left=left, down=down, braid=braid)
         start = i if down else i - len(step.dom) + 1
         outside = (left_wires[:-1], right_wires) if left\
@@ -965,14 +963,14 @@ class Sliding[category](rewrite.Equation):
         if start < 0 or diagram[start:start + len(step.dom)]\
                 != outside[0] @ step.dom @ outside[1]:
             raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
-        return step.whisker(
-            diagram[:start], diagram[start + len(step.dom):], *outside)
+        return step.whisker(left=outside[0], right=outside[1]).whisker(
+            left=diagram[:start], right=diagram[start + len(step.dom):])
 
 
 class Unbraid[category](rewrite.Step):
     """
     A braid followed by its inverse pulled apart into parallel wires: the
-    instance of ``braid_then_inverse``, or ``inverse_then_braid``, of
+    instance of either side of ``braiding`` of
     :class:`~discopy.abc.BraidedCategory`, the second Reidemeister move, a
     step of the rewrites of the ``category``, :class:`Diagram` when not
     given.
@@ -1116,7 +1114,8 @@ inverse.
             step = factory_(x, y, inverse=first.is_dagger)
             offset, wires = diagram.offsets[i], diagram.inside[i].dom
             outside = wires[:offset], wires[offset + 2:]
-            return step.whisker(diagram[:i], diagram[i + 2:], *outside)
+            return step.whisker(left=outside[0], right=outside[1]).whisker(
+                left=diagram[:i], right=diagram[i + 2:])
         raise AxiomError(messages.NOT_A_BRAID_PAIR.format(i, i + 1))
 
 

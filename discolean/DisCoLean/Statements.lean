@@ -5,3 +5,6 @@ import DisCoLean.Statements.CMap
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
 import DisCoLean.Statements.Peirce
+import DisCoLean.Statements.ZW
+import DisCoLean.Statements.Interaction
+import DisCoLean.Statements.Karoubi

@@ -18,10 +18,9 @@ Summary
     Diagram
     Box
     Swap
-    Sliding
+    Crossing
     Sum
     Functor
-    DualRail
     Equation
     TermBase
     Variable
@@ -125,9 +124,8 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory,
-    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
-    SymmetricCategory)
+    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    RigidCategory, SpacialCategory, SymmetricCategory)
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -250,17 +248,17 @@ producer and one consumer.
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
     # A hypergraph is faithful from symmetric categories on.
-    bifunctoriality = SymmetricCategory.bifunctoriality
+    interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
-    braid_naturality = SymmetricCategory.braid_naturality
-    braid_then_inverse = SymmetricCategory.braid_then_inverse
-    inverse_then_braid = SymmetricCategory.inverse_then_braid
-    inverse_braiding = SymmetricCategory.inverse_braiding
-    twist_naturality = BalancedCategory.twist_naturality
+    crossing = SymmetricCategory.crossing
+    braiding = SymmetricCategory.braiding
+    atomic_inverse_braid = SymmetricCategory.atomic_inverse_braid
+    twisting = BalancedCategory.twisting
+    double_twisting = BalancedCategory.double_twisting
 
     Box: ClassVar[type["balanced.Box"]]
     Functor: ClassVar[type["Functor"]]
@@ -336,6 +334,30 @@ producer and one consumer.
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
     @classmethod
+    def nat(cls, n: int) -> monoidal.Ty:
+        """
+        The default boundary of a permutation of ``n`` wires: the natural
+        number ``n`` of the level, when it is a type of the category. A
+        category whose objects say more than a number of wires, e.g. the
+        dimensions of :class:`tensor.Diagram`, needs the boundary given.
+
+        Example
+        -------
+        >>> assert Diagram.nat(2) == Ty.Nat(2)
+        >>> from discopy.tensor import Diagram as TensorDiagram
+        >>> TensorDiagram.nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: tensor.Diagram has no default boundary for a \
+permutation of 2 wires: give its types, the doms of permutation or the dom \
+of from_permutation.
+        """
+        if not issubclass(cls.ob.Nat, cls.ob):
+            raise TypeError(messages.PERMUTATION_NEEDS_DOM.format(
+                factory_name(cls), n))
+        return cls.ob.Nat(n)
+
+    @classmethod
     def permutation(
             cls, xs: Sequence[int],
             doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
@@ -350,7 +372,8 @@ producer and one consumer.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -360,7 +383,7 @@ producer and one consumer.
         >>> assert Diagram.permutation([0, 1], [X @ Y, Z]) == Id(X @ Y @ Z)
         """
 
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -392,7 +415,8 @@ producer and one consumer.
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
-                   default is :code:`Nat(len(xs))`.
+                   default is :code:`nat(len(xs))`,
+                   see :meth:`nat`.
 
         Example
         -------
@@ -400,7 +424,7 @@ producer and one consumer.
         >>> assert Equation(Diagram.swaps([1, 2, 0], [X, Y, Z]),
         ...                 Permutation(X @ Y @ Z, [1, 2, 0]))
         """
-        types = cls.ob.Nat(len(xs)) if doms is None else doms
+        types = cls.nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, monoidal.Nat)\
             else next(iter(types), None)
@@ -435,7 +459,8 @@ producer and one consumer.
             perm : A permutation, as a sequence of integers or a
                    :class:`finset.Permutation`.
             dom : A type of the same length as :code:`perm`,
-                  default is :code:`Nat(len(perm))`.
+                  default is :code:`nat(len(perm))`,
+                  see :meth:`nat`.
 
         Examples
         --------
@@ -443,7 +468,7 @@ producer and one consumer.
         >>> assert Diagram.from_permutation([1, 2, 0], X @ Y @ Z)\\
         ...     == Permutation(X @ Y @ Z, [1, 2, 0])
         """
-        dom = cls.ob.Nat(len(perm)) if dom is None else dom
+        dom = cls.nat(len(perm)) if dom is None else dom
         perm = finset.Permutation(perm, len(dom))
         if perm.is_identity:
             return cls.id(dom)
@@ -625,6 +650,24 @@ class Permutation(Structural, Diagram.Box):
         doms = self.dom if isinstance(self.dom, monoidal.Nat)\
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
+
+    def to_rails(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The dual rail braids of its swaps, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> rails = Diagram.DualRail()
+        >>> diagram = rails(Permutation(X @ Y @ Z, [1, 2, 0]))
+        >>> assert diagram == rails(Swap(X, Y) @ Z >> Y @ Swap(X, Z))
+        """
+        swaps, dom = self.to_swaps(), self.dom
+        if len(swaps) != 1:
+            return rails(swaps)
+        i = next(i for i, j in enumerate(self.perm) if i != j)
+        braid = rails.cod.DualRailBraid(
+            rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
+        return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
 
     @property
     def premises(self) -> dict:
@@ -830,28 +873,6 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a symmetric diagram to its dual rail encoding, i.e.
-    :class:`~discopy.balanced.DualRail` sending a :class:`Permutation` to the
-    dual rail braids of its swaps.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> diagram = (Swap(X, Y) @ Z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [balanced.DualRailBraid]
-    """
-    def __call__(self, other):
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
-
-
 CMap = cmap.CMap[Diagram]
 
 for level in (
@@ -860,12 +881,15 @@ for level in (
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
             setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+for name in ("curling_cap", "curling_cup"):
+    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+        messages.MAP_HAS_NO_ADJOINTS))
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
-class Sliding[category](rewrite.Step):
+class Crossing[category](rewrite.Step):
     """
     A box slides down through a permutation that keeps the wires of its
     codomain together, in order: the naturality of the symmetry, a step of
@@ -883,14 +907,14 @@ class Sliding[category](rewrite.Step):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X @ X, Y)
-    >>> step = Sliding(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
+    >>> step = Crossing(f, Permutation(Z @ Y @ Z, [1, 2, 0]), 1)
     >>> print(step.dom)
     Z @ f @ Z >> Permutation(Z @ Y @ Z, [1, 2, 0])
     >>> print(step.cod)
     Permutation(Z @ X @ X @ Z, [1, 2, 3, 0]) >> f @ Z @ Z
     >>> assert step.dagger().dom == step.cod
     >>> g = Box("g", X, Y @ Y)
-    >>> Sliding(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
+    >>> Crossing(g, Permutation(Y @ Y @ Z, [0, 2, 1]), 0)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
@@ -903,8 +927,8 @@ class Sliding[category](rewrite.Step):
         The steps of the category, of which a slide is one.
 
         >>> from discopy import rewrite
-        >>> assert Sliding.levels(Diagram) == (rewrite.Step[Diagram], )
-        >>> assert issubclass(Sliding[Diagram], rewrite.Step[Diagram])
+        >>> assert Crossing.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert issubclass(Crossing[Diagram], rewrite.Step[Diagram])
         """
         return (rewrite.Step[C], )
 
@@ -931,14 +955,14 @@ class Sliding[category](rewrite.Step):
             >> perm.cod[:j] @ box @ perm.cod[j + n:]
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(
-            self, f"Sliding({box}, {perm}, {i})", dom, cod,
+            self, f"Crossing({box}, {perm}, {i})", dom, cod,
             is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"symmetric.Sliding({self.box!r}, {self.perm!r}, {self.i}"\
+        return f"symmetric.Crossing({self.box!r}, {self.perm!r}, {self.i}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Sliding:
+    def dagger(self) -> Crossing:
         return type(self)(
             self.box, self.perm, self.i, is_dagger=not self.is_dagger)
 
@@ -971,8 +995,8 @@ class Sliding[category](rewrite.Step):
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X, Y)
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
-        >>> print(Sliding.at(diagram, 0))
-        Sliding(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> print(Crossing.at(diagram, 0))
+        Crossing(f, Swap(Y, Y), 0) >> Y @ f[::-1]
         """
         if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
             raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
@@ -983,8 +1007,8 @@ class Sliding[category](rewrite.Step):
                 box, perm, diagram.offsets[k] - offset))
         step = cls(box, perm, diagram.offsets[k] - offset)
         return step.whisker(
-            diagram[:k], diagram[k + 2:],
-            wires[:offset], wires[offset + len(perm.dom):])
+            left=wires[:offset], right=wires[offset + len(perm.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
 
 
 @Diagram.extend

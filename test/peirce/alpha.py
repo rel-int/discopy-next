@@ -218,7 +218,7 @@ def test_inferences_are_sound():
             assert entails(M, step), step
             assert entails(M, ~step), step
             side = p if step.dom.colour == white else p.negative()
-            assert entails(M, step.whisker(left=side, right=side)), step
+            assert entails(M, side @ step @ side), step
             if step.dom.colour == black:
                 assert entails(M, step.bubble()), step
             if not isinstance(step, (Erasing, Inserting)):
@@ -244,7 +244,7 @@ def test_erase_and_insert_by_region():
     assert Erasing(p).dagger().cod == p and Erasing(p).dagger().dagger() == Erasing(p)
     assert Inserting(p.negative()).dagger().dom == p.negative()
     assert Erasing(p).negative() == Inserting(p.negative())
-    assert (Erasing(q).whisker(left=p).dom, Erasing(q).whisker(left=p).cod)\
+    assert ((p @ Erasing(q)).dom, (p @ Erasing(q)).cod)\
         == (p @ q, p)
 
 
@@ -258,7 +258,7 @@ def test_reversible_inferences():
 
 
 def test_deep_inference():
-    step = DoubleCutting(q.negative()).whisker(left=p.negative()).bubble()
+    step = (p.negative() @ DoubleCutting(q.negative())).bubble()
     layer, = step.inside
     assert layer.steps == (DoubleCutting(q.negative()), )
     assert (step.dom, step.cod) == (~(p @ ~~q), ~(p @ q))
@@ -283,7 +283,7 @@ def test_eliminate_double_cuts():
 
 def test_modus_ponens_gif():
     proof = Iterating(p, ~q, is_dagger=True)\
-        >> DoubleCutting(q).whisker(left=p) >> Erasing(p).whisker(right=q)
+        >> p @ DoubleCutting(q) >> Erasing(p) @ q
     assert (proof.dom, proof.cod) == (p @ ~(p @ ~q), q)
     frames = proof.frames(2)
     assert frames[0] == proof.dom.to_drawing()

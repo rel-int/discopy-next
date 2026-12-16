@@ -6,11 +6,12 @@ discopy error messages.
 
 TYPE_ERROR = "Expected {}, got {} instead."
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
-NO_COMPOSITE = (
-    "{} composes with no functor but the identity, as its maps do not "
-    "determine it: apply them in turn instead, i.e. E(D(f)) rather than "
-    "(D >> E)(f).")
 NOT_PARALLEL = "Expected parallel arrows, got {} and {} instead."
+NOT_AN_IMAGE = (
+    "The image of {} goes from {} to {}, expected from {} to {}.")
+WHISKER_BY_HIGHER = (
+    "Cannot whisker {} by {}, a cell of higher dimension: whisker the "
+    "higher cell instead, e.g. with @.")
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
@@ -37,6 +38,13 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
+FREE_CURL = (
+    "A free cup or cap has no twist count yet: the free ribbon diagrams do "
+    "not identify a braid closed by a cup or a cap with the cup or the cap "
+    "and a twist, see rel-int/discopy-next#1133.")
+FREE_TWIST_INVERSE = (
+    "A free twist is a box: the free balanced diagrams do not cancel a "
+    "twist with its inverse.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
@@ -88,7 +96,7 @@ INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
-    "From symmetric categories on, bifunctoriality and the naturality of "
+    "From symmetric categories on, interchanging and the naturality of "
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
@@ -102,12 +110,19 @@ NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_A_LAMBDA_TERM = (
+    "Expected a variable, a constant, an application or an abstraction, "
+    "got {} instead.")
+NOT_ABSTRACT = (
+    "Expected the net of a term under the abstract algorithm, "
+    "got {} at {}.")
+NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
-NO_TREE = "{} has no tree yet."
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
+TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
@@ -150,7 +165,7 @@ COLOURED_QUOTIENT = (
 NO_VALUES = "{} has no sample of values, see testable.values."
 NO_DAGGER = "There is no dagger here, so the dagger laws do not apply."
 SWAP_INVOLUTION = (
-    "The inverse of a swap is the swap the other way, see swap_inverse.")
+    "The inverse of a swap is the swap the other way, see swapping.")
 PAIR_LENGTH = (
     "A pair of types has no single number of atoms for a trace or a curry "
     "to count.")
@@ -183,6 +198,9 @@ PRISM_BRAID_NATURALITY = (
 NO_SWAP = "{} is not symmetric, it has no swaps."
 NOT_BALANCED_TRACED = "{} is not a balanced traced category."
 NOT_SYMMETRIC_CATEGORY = "{} is not a symmetric category."
+NOT_INDEXING = "Expected a functor into cat.Functor, got {} instead."
+NO_INDEXING = (
+    "A Grothendieck category needs an indexing functor, use Grothendieck(F).")
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (
@@ -191,7 +209,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
@@ -236,11 +255,16 @@ FEEDBACK_HAS_NO_ROTATION = (
 MARKOV_HAS_NO_DAGGER = (
     "A copy or a discard has no dagger: a Markov category is not a dagger "
     "category.")
+MARKOV_IS_AFFINE = (
+    "Every box of {} is affine, discarding being natural: {} is not.")
+CARTESIAN_IS_DETERMINISTIC = (
+    "Every box of cartesian.Diagram is deterministic, copying being natural.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
-    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+    "A symmetric closed type has no terms yet, "
+    "see discopy.closed.copydiscard.")
 
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
@@ -254,6 +278,12 @@ STR_SPLITS_LAYERS = (
     "several layers, equal to it only up to interchange.")
 NO_TYPE_PARAMETER = (
     "{} has no type parameter to subscript, declare one as in class C[name].")
+PERMUTATION_NEEDS_DOM = (
+    "{} has no default boundary for a permutation of {} wires: give its "
+    "types, the doms of permutation or the dom of from_permutation.")
+SUBSCRIPTED_SUBCLASS = (
+    "{} subclasses a subscripted class, its type parameters are already "
+    "taken.")
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
@@ -299,18 +329,17 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-OPTYX_FEEDBACK = (
-    "An optyx feedback takes its memory undelayed and no number, so the wait "
-    "raises (next#803).")
-CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
+PHOTONIC_FEEDBACK = (
+    "A photonic feedback takes its memory undelayed and no number, so the "
+    "wait raises (next#803).")
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-OPTYX_STRING = (
+PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
-OPTYX_HYPERGRAPH_STRING = (
-    "The string of an optyx hypergraph is that of its diagram, which reads "
+PHOTONIC_HYPERGRAPH_STRING = (
+    "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
@@ -444,3 +473,15 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+NAT_HAS_NO_EXP = (
+    "{} has no exponential: a Nat is the free monoid on one generator, "
+    "take the exponential of the types of a closed level instead.")
+
+NOT_IDEMPOTENT = "{} is not idempotent."
+NOT_SELF_ADJOINT = "{} is not its own dagger."
+NOT_ABSORBED = "{} is not absorbed by its domain and codomain."
+KAROUBI_COUNT = (
+    "{} is an idempotent, not a sequence of atoms to slice: only an "
+    "identity, i.e. an object of the category, splits into atoms.")
+NO_DAGGER_CATEGORY = "{} has no dagger."
+NOT_ENDO = "Expected an endomorphism, got {} instead."

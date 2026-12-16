@@ -50,4 +50,4 @@ def test_types_make_no_terms():
     for arg in ("a", lambda v: v):
         with raises(NotImplementedError):
             X(arg)
-    assert isinstance(closed.markov.Ty("X")("a"), closed.markov.Constant)
+    assert isinstance(closed.copydiscard.Ty("X")("a"), closed.copydiscard.Constant)

@@ -36,8 +36,8 @@ def test_python_stream():
 
 def test_sequence_box_of_its_category():
     """ A stream builds the boxes of the category it is over. """
-    from discopy import markov, tensor
-    for category in (symmetric.Diagram, markov.Diagram):
+    from discopy import copydiscard, tensor
+    for category in (symmetric.Diagram, copydiscard.Diagram):
         x = Stream[category].ob.sequence("x")
         box = Stream[category].sequence("f", x, x).now
         assert type(box) is category.Box
@@ -124,9 +124,9 @@ def test_feedback_laws():
         assert getattr(FeedbackCategory, law).bind(Stream).modulo(up_to)(
             **arguments)
     sliding = dict(f=f, k=k, x=x, y=y)
-    assert not FeedbackCategory.sliding.bind(Stream).modulo(up_to)(**sliding)
+    assert not FeedbackCategory.looping.bind(Stream).modulo(up_to)(**sliding)
     with raises(AxiomFailure):
-        Stream.sliding(**sliding)
+        Stream.looping(**sliding)
 
 
 def test_no_tree():
@@ -183,7 +183,7 @@ def test_up_to_memory_over_functions():
     x = T(int)
     inc = S(python.Function(lambda n: n + 1, (int, ), (int, )), x, x)
     dbl = S(python.Function(lambda n: 2 * n, (int, ), (int, )), x, x)
-    assert S.bifunctoriality(inc, dbl, dbl, inc)
+    assert S.interchanging(inc, dbl, dbl, inc)
     assert up_to_memory(inc) == up_to_steps(inc)
 
 

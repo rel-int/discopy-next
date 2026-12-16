@@ -2,8 +2,10 @@
 The API docs show short names, and a longer one only where two short names
 would read the same: an autosummary entry is the name of its object in the
 current module, a page is titled with ``name``, the last part of its name,
-and a reference to a module or an object keeps its last part, or names as
-much of its path as tells it apart from another reference of its paragraph,
+except a module's, titled with its path after ``discopy``, e.g.
+``feedback.closed``, which the sidebar shows by its last part, and a
+reference to a module or an object keeps its last part, or names as much of
+its path as tells it apart from another reference of its paragraph,
 as the bases of a class do, e.g. those of ``ribbon.Diagram`` read
 ``pivotal.Diagram, balanced.Diagram``. ``objname`` is the full name of a
 module its package does not import, and Sphinx's default template titles a
@@ -12,6 +14,8 @@ page with ``fullname``, so a list that generates pages names its template.
 
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,6 +28,9 @@ SOURCES = sorted([
     *(ROOT / "docs" / "_templates").glob("*.rst"),
     ROOT / "docs" / "index.rst",
     *(ROOT / "discopy").rglob("*.py")])
+
+TITLES = {"module.rst":
+          '{{ fullname | replace("discopy.", "", 1) | escape | underline}}'}
 
 AUTOSUMMARY = re.compile(r"^( *)\.\. autosummary::\n((?:\1 +.*\n|\n)*)", re.M)
 REFERENCE = re.compile(
@@ -67,7 +74,8 @@ def test_short_names(path):
                 "discopy.") and match.group(4) != "~"] == []
     assert list(collisions(text)) == []
     if path.parent.name == "_templates":
-        assert text.startswith("{{ name | escape | underline}}")
+        assert text.startswith(TITLES.get(
+            path.name, "{{ name | escape | underline}}"))
 
 
 def bases(cls):
@@ -89,3 +97,61 @@ def test_bases():
         ":class:`balanced.Box <discopy.balanced.Box>`")
     assert bases(symmetric.Box)[1] is symmetric.Diagram
     assert bases(cat.Box) == list(cat.Box.__bases__)
+
+
+def test_member_links(tmp_path):
+    pytest.importorskip("sphinx")
+    docs = ROOT / "docs"
+    (tmp_path / "conf.py").write_text(f"""
+import sys
+sys.path.insert(0, {str(docs / '_ext')!r})
+extensions = ["sphinx.ext.autosummary", "sphinx.ext.napoleon", "members"]
+templates_path = [{str(docs / '_templates')!r}]
+autodoc_inherit_docstrings = False
+""")
+    (tmp_path / "index.rst").write_text("""
+.. autosummary::
+    :template: class.rst
+    :toctree: api
+
+    discopy.cat.FreeCategory
+    discopy.cat.Arrow
+    discopy.monoidal.Diagram
+    discopy.feedback.closed.monoidal.Diagram
+    discopy.traced.closed.monoidal.Diagram
+    discopy.feedback.biproduct.Ty
+    discopy.traced.copydiscard.Ty
+    discopy.traced.comarkov.Ty
+    discopy.traced.biproduct.Ty
+
+.. autosummary::
+    :template: trace_term.rst
+    :toctree: api
+
+    discopy.traced.monoidal.TraceTerm
+""")
+    out = tmp_path / "html"
+    subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
+                   check=True)
+    index = (out / "index.html").read_text()
+    row = next(row for row in index.split("</tr>")
+               if "discopy.traced.biproduct.Ty.html" in row)
+    assert "sequence of composable wires" in row
+    bases = "feedback.biproduct", "traced.copydiscard", "traced.comarkov"
+    for base in bases:
+        assert f'href="api/discopy.{base}.Ty.html#discopy.{base}.Ty"' in row
+        assert f">{base}.Ty<" in row
+
+    api = out / "api"
+    page = (api / "discopy.traced.closed.monoidal.Diagram.html").read_text()
+    for owner, member in [("cat.FreeCategory", "id"), ("cat.Arrow", "ar"),
+                          ("monoidal.Diagram", "boxes"),
+                          ("feedback.closed.monoidal.Diagram", "to_drawing")]:
+        target = f"discopy.{owner}.{member}"
+        assert page.count(f'href="discopy.{owner}.html#{target}"') == 1
+        assert f'id="{target}"' in (api / f"discopy.{owner}.html").read_text()
+    assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
+    trace = (api / "discopy.traced.monoidal.TraceTerm.html").read_text()
+    binder = "discopy.traced.monoidal.TraceTerm.binder"
+    assert trace.count(f'href="#{binder}" title="{binder}"') == 1
+    assert f'id="{binder}"' in trace

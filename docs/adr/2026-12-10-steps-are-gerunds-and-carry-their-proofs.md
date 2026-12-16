@@ -10,13 +10,30 @@ were some laws (`double_negation`), and a derived rule such as iteration in `pei
 its proof as a free function (`lemma`) next to helpers that composed lists of steps in the
 order of their region (`compose`). The black region reverses the order. toumix ruled on the names and the
 structure in thread
-[T-01a259c7](https://ampcode.com/threads/T-01a259c7-75bb-76e5-ba42-d9b5ea876a46) on 2026-12-10.
+[T-01a259c7](https://ampcode.com/threads/T-01a259c7-75bb-76e5-ba42-d9b5ea876a46) on 2026-12-10,
+and named the laws after their steps on 2026-12-11. On 2026-12-15 he
+[chose `Interchanging`](https://github.com/rel-int/discopy-next/pull/1015#issuecomment-7747515215)
+for the interchange of two boxes.
 
 ## Decision
 
-A law is a noun and a step a gerund: the law `braid_naturality` has the step `Sliding`,
-`bifunctoriality` has `Interchanging`, `copy_naturality` has `Copying`, `double_cut` has
-`DoubleCutting`, and a step read backwards is captioned by its opposite, e.g. `Deiterating`.
+A step is a gerund and its law is named after it: the axiom method is the step's gerund in
+lower case, so the law `interchanging` returns an `Interchanging` step, `crossing` a `Crossing`, `copying` a
+`Copying` and `double_cutting` a `DoubleCutting`.
+
+[Direction is structure](https://github.com/rel-int/discopy-next/pull/1015#issuecomment-7764961482).
+Use the same `Braid`, `Twist` and `Crossing` classes for both directions. A caption such as
+`Deiterating` describes `Iterating` read backwards, without introducing another step class.
+Reversing a rewrite exchanges its source and target without taking their daggers. For
+example, we can reverse a snake equation even though neither the rigid cup nor the rigid
+cap has a dagger. In a pivotal category the cup and cap are each other's daggers.
+
+A rule that builds a generator takes no gerund, e.g.
+`atomic_braid` and `atomic_twist`, which leaves `braiding` and `twisting` to the laws: `twisting` is the naturality of the twist,
+and `double_twisting` cancels `n` twists with `n` inverse twists. Where two
+sides cannot be one law, because their terms live in different homs, the law takes a suffix,
+e.g. `tightening_left` and `tightening_right`, `curling_cap` and `curling_cup`. A law with no step
+yet keeps its noun, e.g. `hexagon_left`, which holds on the nose.
 
 A derived step is a generating 2-cell like any other, with a `proof` property: the 3-cell, an
 `Equation` of the rewrites of its category, from the step to a rewrite of axioms and other
@@ -45,4 +62,4 @@ goes, domain first, and is sound as written, read with `<=` in a model; the `Ine
 
 ## Status
 
-Accepted, 2026-12-10, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
+Accepted, 2026-12-10, amended 2026-12-11, 2026-12-15 and 2026-12-16, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
