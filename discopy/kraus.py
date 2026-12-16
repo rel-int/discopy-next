@@ -21,7 +21,7 @@ does not supply spiders on Kraus maps.
     Compact
 """
 
-from discopy import compact, lens, symmetric
+from discopy import compact, lens
 from discopy.feedback import symmetric as traced
 from discopy.utils import AxiomError, classproperty
 
@@ -34,7 +34,7 @@ class Ty(lens.CompactTy):
     >>> X = Ty(T("x"))
     >>> assert (X @ X).negative == T("x", "x")
     """
-    natural = symmetric.Ty
+    natural = lens.Ty.natural
 
     def __init__(self, positive=None, negative=None):
         super().__init__(positive, positive if negative is None else negative)

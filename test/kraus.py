@@ -52,6 +52,19 @@ def test_trace(K, left):
         k.trace((1, 0), left=left)
 
 
+def test_sliding_can_break_the_pairing():
+    K, C = kraus.Symmetric, kraus.Symmetric.category
+    A, B, E, F = map(C.ob, 'abef')
+    f, h = C.Box('f', A, B @ E), C.Box('h', E, F)
+    k = K(K.ob(A), K.ob(B), f >> B @ h, residual=F)
+    slide = K.residual_sliding((k.dom, k.cod, f, h, k.backward))
+    left, right = slide.terms
+    assert slide and left.forward == k.forward
+    assert type(left) is type(right) is lens.Symmetric
+    with raises(AxiomError):
+        K(k.dom, k.cod, f, right.backward, E)
+
+
 def test_complex_pair():
     K = kraus.Compact[Tensor[complex]]
     A, B, E = Dim(2), Dim(3), Dim(2)

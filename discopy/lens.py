@@ -611,15 +611,18 @@ class Compact(Traced, CompactCategory):
 
     @classmethod
     def cups(cls, left, right):
+        """ Evaluate the positive halves and coevaluate the negative ones. """
         return cls.lift(cls.category.cups(left.positive, right.positive),
                         cls.category.caps(left.negative, right.negative))
 
     @classmethod
     def caps(cls, left, right):
+        """ Coevaluate the positive halves and evaluate the negative ones. """
         return cls.lift(cls.category.caps(left.positive, right.positive),
                         cls.category.cups(left.negative, right.negative))
 
     def curry(self, n=1, left=True):
+        """ Bend `n` inputs per half, or a pair of possibly unequal counts. """
         base, exponent = self.dom.split(n) if left\
             else self.dom.split(n, left=True)[::-1]
         if left:
@@ -627,6 +630,7 @@ class Compact(Traced, CompactCategory):
         return self.caps(exponent.r, exponent) @ base >> exponent.r @ self
 
     def base_and_exponent(self, n, left):
+        """ Read the exponent by dualising each half of the split pair. """
         base, dual = self.cod.split(n) if left\
             else self.cod.split(n, left=True)[::-1]
         return base, dual.r
