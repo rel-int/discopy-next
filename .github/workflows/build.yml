@@ -76,21 +76,18 @@ jobs:
         uv run --with vulture==2.16 vulture
   test:
     runs-on: ubuntu-24.04   # ubuntu-latest has served an image with no graphviz in its sources (#595)
-    # Backstop against a job that reports nothing for hours (#591), at ~2x
-    # the worst this job has taken rather than at it: 40 against the 20.3
-    # minutes of the slowest of the 90 test jobs of main's last 30 build
-    # runs. At 20 it had stopped being a backstop and become a budget the
-    # suite grows into, cutting 6 jobs over 5 runs of main in fifteen hours
-    # while 17 green ones finished at 19 minutes or more (next#509). When
-    # `Test notebooks` pushes the job past ~20 minutes of its own again,
-    # give the notebooks a job of their own rather than raising this.
+    # Backstop against a job that reports nothing for hours (#591), not a
+    # budget the suite grows into: at 20 it cut 6 jobs over 5 runs of main
+    # in fifteen hours (#509). The notebooks then ran here too and cut 10 of
+    # the 90 test jobs of main's last 30 build runs at 40 minutes, so they
+    # have a job of their own (#1169); without them the slowest of those 90
+    # took ~28 minutes, its Test step 26.
     timeout-minutes: 40
     strategy:
       # Without this, one version failing cancels the jobs of the others
       # and those versions go unmeasured. On main the matrix is three of
-      # them and `Test notebooks` runs nowhere else, so one red setup step
-      # left that step running on none of the three. A pull request's
-      # matrix is one version, where the setting decides nothing (#625).
+      # them. A pull request's matrix is one version, where the setting
+      # decides nothing (#625).
       fail-fast: false
       matrix:
         # A pull request tests the version CI lints on; main tests every one.
@@ -143,11 +140,31 @@ jobs:
           exit 1
         fi
         uv run coverage report --show-missing
+  test-notebooks:
+    # Execute every marimo notebook but those of UNEXECUTED in
+    # docs/export_notebooks.py and fail if any cell errors, on each commit
+    # of main: a pull request is checked by its merge commit.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04   # ubuntu-latest has served an image with no graphviz in its sources (#595)
+    # Backstop at ~2x the 16 minutes the slowest of its last 79 runs took,
+    # when it still ran in the test job (#1169).
+    timeout-minutes: 35
+    strategy:
+      # One version failing must not cancel the others, as in test (#625).
+      fail-fast: false
+      matrix:
+        python-version: [ "3.12", "3.13", "3.14" ]
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/setup
+      with:
+        python-version: ${{ matrix.python-version }}
+        groups: dev all
+        graphviz: 'true'
+        manim: 'true'
     - name: Test notebooks
-      # Execute every marimo notebook but those of UNEXECUTED in
-      # docs/export_notebooks.py and fail if any cell errors, on each
-      # commit of main: a pull request is checked by its merge commit.
-      if: github.event_name != 'pull_request'
       run:
         uv run python docs/export_notebooks.py --check --jobs 4
   docs:
