@@ -307,21 +307,17 @@ class Channel[category](
     caps are those of C, the quantum wires doubled by the conjugate of C, see
     :meth:`double`: a dagger compact category is enough for them.
 
-    Its classical structure, :meth:`copy`, :meth:`spiders`, :meth:`merge`,
-    :meth:`measure`, :meth:`encode` and :meth:`discard`, is made of the
-    spiders of C, which must then be a dagger hypergraph category, as tensors
-    are, and raises otherwise: a channel over tensors is a dagger
-    :class:`~discopy.abc.CompactCategory` and a
-    :class:`~discopy.abc.ComarkovCategory`. It is not Markov, hence not a
-    hypergraph category: discarding a copy of a quantum wire decoheres it,
-    see :meth:`copy`.
+    Quantum :meth:`discard` and :meth:`noise` need only cups and caps.
+    Their classical parts, copying, merging, measuring and encoding need
+    the spiders of a dagger hypergraph category. Even over tensors, the
+    quantum operations obey neither the Markov counit law nor its dual:
+    discarding a copy decoheres the wire, as does merging it with noise.
 
     Parameters:
         inside : The arrow of C from ``dom.double()`` to ``cod.double()``,
                  or what C is built from, e.g. an array for tensors.
         dom : The domain of the channel.
         cod : The codomain of the channel.
-        array : The ``inside`` of a channel over tensors, by its old name.
 
     Example
     -------
@@ -432,9 +428,7 @@ quantum.channel.Channel[frobenius.Diagram].
             lambda channel: channel.array.size <= max_entries)
 
     # pylint: disable-next=super-init-not-called  # the levels are abstract
-    def __init__(self, inside=None, dom: CQ | None = None,
-                 cod: CQ | None = None, *, array=None):
-        inside = array if inside is None else inside
+    def __init__(self, inside, dom: CQ, cod: CQ):
         assert_isinstance(dom, self.ob)
         assert_isinstance(cod, self.ob)
         if isinstance(inside, Category) and not isinstance(
@@ -813,14 +807,15 @@ quantum.channel.Channel[frobenius.Diagram].
     @classmethod
     def merge(cls, x: CQ, n: int = 2) -> Channel:
         """
-        The merge of ``n`` copies of ``x``, the spider with ``n`` legs in
-        and one out, whose unit for ``n = 0`` is the double of the quantum
-        spider rather than the dagger of :meth:`discard`.
+        The dagger of :meth:`copy`, with :meth:`noise` for no inputs.
 
         >>> bit = C(Dim(2))
         >>> assert Channel.merge(bit) == Channel.copy(bit).dagger()
         """
-        return cls.spiders(n, 1, x)
+        return cls.spiders(n, 1, x) if n else cls.noise(x)
+
+    merge_unitality = ComarkovCategory.merge_unitality.failing(
+        "Merging a quantum wire with noise decoheres it.")
 
     l = property(lambda self: self.transpose(left=True))
     r = property(lambda self: self.transpose(left=False))
@@ -927,16 +922,38 @@ quantum.channel.Channel[frobenius.Diagram].
     @classmethod
     def discard(cls, dom: CQ) -> Channel:
         """
-        Construct the channel that traces out the quantum part and takes
-        the marginal distribution over the classical part, the spiders of C
-        with no leg out.
+        Trace out the quantum wires with cups and marginalise the classical
+        wires with spiders. The conjugate wires enter the cups in reverse.
 
         Parameters:
             dom : The classical-quantum type to discard.
         """
-        spiders = cls.spider_category().spiders
-        return cls(spiders(1, 0, dom.classical) @ spiders(2, 0, dom.quantum),
-                   dom, cls.ob())
+        D, X = cls.category, dom.quantum
+        if issubclass(D, Tensor):
+            # In same-order axes the cups are the identity reshaped as an
+            # effect. Whiskering the reversal would square its size.
+            effect = D(D.id(X).array, X @ X, X[:0])
+        else:
+            effect = X @ cls.reverse(dom.conjugate) >> D.cups(X, X.r)
+        if dom.classical:
+            spiders = cls.spider_category().spiders
+            effect = spiders(1, 0, dom.classical) @ effect
+        return cls(effect, dom, cls.ob())
+
+    @classmethod
+    def noise(cls, x: CQ) -> Channel:
+        """
+        The dagger of :meth:`discard`, caps on the quantum wires and
+        uniform weights on the classical ones, without normalisation.
+
+        >>> from discopy import compact
+        >>> K, X = Channel[compact.Diagram], compact.Ty("X")
+        >>> assert K.noise(Q(X)).inside == compact.Diagram.caps(X, X.r)
+        >>> q = Q(Dim(2))
+        >>> assert Channel.noise(q) @ q >> Channel.merge(q) \\
+        ...     == Channel.measure(Dim(2)) >> Channel.encode(Dim(2))
+        """
+        return cls.discard(x).dagger()
 
 
 for law in (

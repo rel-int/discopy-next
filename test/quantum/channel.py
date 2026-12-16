@@ -58,6 +58,17 @@ def test_Channel_dtype_is_preserved():
     assert Channel[Tensor[float]].discard(Q(Dim(2))).dtype == float
 
 
+def test_Channel_discard():
+    from discopy import compact
+    K, X, Y = Channel[compact.Diagram], compact.Ty("X"), compact.Ty("Y")
+    effect = X @ Y @ compact.Swap(X.r, Y.r) >> compact.Diagram.cups(
+        X @ Y, (X @ Y).r)
+    assert K.discard(Q(X @ Y)).inside == effect
+    assert K.merge(Q(X @ Y), 0).inside == effect.dagger()
+    with raises(TypeError, match="no classical wires"):
+        K.noise(C(X) @ Q(Y))
+
+
 def test_Channel_tensor():
     left, right = Channel.measure(Dim(2)), Channel.id(C(Dim(3)) @ Q(Dim(2)))
     result = left @ right
@@ -156,6 +167,7 @@ def test_Channel_over_frobenius_evaluates_as_over_tensors():
     double = lambda t: T(
         t @ t.conjugate(diagrammatic=False), Q(t.dom), Q(t.cod))
     for free, concrete in [
+            (D.discard(C(x) @ Q(x @ y)), T.discard(C(Dim(2)) @ Q(Dim(2, 3)))),
             (D.double(f) @ D.encode(x), double(F(f)) @ T.encode(Dim(2))),
             (D.copy(D.ob(x, x)) >> D.swap(D.ob(x, x), D.ob(x, x)),
              T.copy(CQ(Dim(2), Dim(2))) >> T.swap(*2 * [CQ(Dim(2), Dim(2))])),
