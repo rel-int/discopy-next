@@ -1,2 +1,6 @@
-`discopy.drawing.strip`, a ribbon simulated as a strip in space: a surface of constant width and a tenth of it thick, its edge shown where it turns edge on, relaxed from one frame to the next by Levenberg–Marquardt, which stays flat but where it twists or crosses itself, never passes through itself, is drawn front and back shaded and moves at the speed its picture changes, so that a loop collapsing into a twist plays slowly enough to follow. `balanced.DualRailStep` animates `Twisting`, `BoxTwisting`, `traced.balanced.Yanking`, whose ribbon is pulled from both ends at once until its loop collapses into the twist, and `ribbon.Curling`, whose loop turns over into its twist, with it
+`balanced.DualRailStep` animates ribbons in space with `discopy.drawing.strip`.
+`Twisting`, `BoxTwisting` and `traced.balanced.Yanking` show both faces of
+the ribbon. In Reidemeister I the bend of a cup or cap turns over, taking
+half the twist on either side. Each link of both edges and every cross-section
+of the mesh keep their lengths as the bend takes up the slack
 ([next#1133](https://github.com/rel-int/discopy-next/pull/1133)).

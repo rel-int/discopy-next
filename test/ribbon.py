@@ -3,6 +3,32 @@ import pytest
 from discopy.ribbon import *
 
 
+@pytest.mark.parametrize("cap", [False, True])
+def test_turn_preserves_each_material_link(cap):
+    import numpy as np
+    from discopy.drawing.strip import Turn
+
+    X = Ty("X")
+    braid, twist = Braid(X, X.r), Twist(X)[::-1]
+    f = Cap(X, X.r) >> braid if cap else braid >> Cup(X.r, X)
+    g = Cap(X.r, X) >> X.r @ twist if cap else twist @ X.r >> Cup(X, X.r)
+    turn = Turn(f.to_braided().to_drawing(), g.to_braided().to_drawing(),
+                inverse=False)
+    for t in [0, .127, .5, .843, 1]:
+        strip = turn.drawing(t).boxes[0].strip
+        assert strip.colour is not None
+        offset = strip.director * strip.width / 2
+        rails = np.stack([strip.centre - offset, strip.centre + offset])
+        if t == 0:
+            pinned = rails[:, [0, -1]]
+        np.testing.assert_allclose(rails[:, [0, -1]], pinned, atol=1e-10)
+        for axis, length in [(0, .25), (1, 5.6 / 96)]:
+            lengths = np.linalg.norm(np.diff(rails, axis=axis), axis=2)
+            np.testing.assert_allclose(lengths, length, rtol=1e-9)
+    assert strip.facing[0] > 0 > strip.facing[len(strip.facing) // 2]
+    assert strip.facing[-1] > 0
+
+
 def test_to_ribbons_width():
     X = Ty("X")
 

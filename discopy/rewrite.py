@@ -284,7 +284,7 @@ class Layer[category](cat.Box, TestableGeneric):
             dom=factory_, cod=factory_ if functor is None else functor.cod
         )(self.context)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float, *, animated=False) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -292,6 +292,8 @@ class Layer[category](cat.Box, TestableGeneric):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            animated : Use the material pose rather than the canonical
+                layout at the ends of a ribbon move.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
@@ -304,6 +306,8 @@ class Layer[category](cat.Box, TestableGeneric):
 
         def ar_map(box):
             if isinstance(box.data, Step):
+                if animated and hasattr(box.data, "animation_frame"):
+                    return box.data.animation_frame(t)
                 return box.data.frame(t)
             if any(next(self.holes(arg), None) for arg in box.args):
                 return box.to_drawing([functor(arg) for arg in box.args])
@@ -795,8 +799,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         :meth:`Layer.frame`, and between two drawings of one diagram that are
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
-        :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain.
+        :meth:`~discopy.drawing.Drawing.interpolate`. Layout comparisons use
+        canonical drawings. Playback keeps a ribbon's material pose even at
+        the turnaround, rather than cutting to the schematic for one frame.
 
         Example
         -------
@@ -816,7 +821,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             first = layer.frame(0)
             if last != first:
                 result.append(partial(last.interpolate, first))
-            result.append(layer.frame)
+            result.append(partial(layer.frame, animated=True))
             last = layer.frame(1)
         if last != (cod := self.cod.to_drawing()):
             result.append(partial(last.interpolate, cod))
@@ -845,8 +850,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        return [self.dom.to_drawing()] + [
-            move(k / tween) for move in self.moves()
+        moves = self.moves()
+        return [moves[0](0) if moves else self.dom.to_drawing()] + [
+            move(k / tween) for move in moves
             for k in range(1, tween + 1)]
 
     def to_gif(self, tween: int = 1, **params):

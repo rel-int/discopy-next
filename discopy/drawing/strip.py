@@ -38,7 +38,7 @@ Summary
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import partial
+from functools import lru_cache
 from math import acos, ceil, pi
 
 import numpy as np
@@ -59,7 +59,6 @@ WEIGHTS = {
     "normal": 1e3,  # its director across its centre line
     "repel": 3e3,  # its pieces kept apart
     "anchor": 1e2,  # each node pulled to where the drawing has it
-    "guide": 1.5e3,  # a loop turned out of the page, see simulate
 }
 
 #: How far apart a strip keeps the pieces of its centre line that cross.
@@ -392,8 +391,7 @@ class Energy:
     themselves, while a rigid edge, that of a box, keeps its length, as does
     each piece between boxes. It bends, its director turns along it, and
     each leaves the page at a cost, see :data:`WEIGHTS`, while its pieces
-    are kept :data:`GAP` apart. Each node in ``handles`` is pulled to its
-    point by a spring, and ``anchors`` pull each node to a drawing.
+    are kept :data:`GAP` apart. The ``anchors`` pull each node to a drawing.
 
     Parameters:
         rest : The length of each edge, in proportion for a flexible one.
@@ -401,7 +399,6 @@ class Energy:
         free : Which coordinates of the centre line and of the director of
             each node may move, two arrays of shape ``(n, )``.
         tension : The pull along the strip.
-        handles : Triples of a node, a stiffness and a point.
         anchors : Triples of a weight and the targets of the centre line
             and of the angles of its director, see :func:`twist_angles`.
         weights : The weights of each term, see :data:`WEIGHTS`.
@@ -426,12 +423,12 @@ class Energy:
     >>> assert residual @ residual > 0
     """
     # pylint: disable-next=too-many-arguments
-    def __init__(self, rest, rigid, free, tension=0., handles=(),
+    def __init__(self, rest, rigid, free, tension=0.,
                  anchors=(), weights=None, width=DRAWING_DEFAULT[
                      "ribbon_width"]):
         self.rest, self.rigid, self.free = rest, rigid, free
         self.width = width
-        self.tension, self.handles, self.anchors = tension, handles, anchors
+        self.tension, self.anchors = tension, anchors
         self.weights = dict(WEIGHTS, **(weights or {}))
         n, columns = len(rigid), 0
         self.columns = [-np.ones((n, 3), int) for _ in (0, 1)]
@@ -571,11 +568,6 @@ class Energy:
               + [(cols_c[j, k], repel * normal_[:, k]) for k in range(3)]
               + [(cols_d[j, k], repel * sj * normal_[:, k])
                  for k in range(3)])
-        for node, stiffness, point in self.handles:
-            spring = np.sqrt(stiffness)
-            for k in range(3):
-                block(np.array([spring * (centre[node, k] - point[k])]),
-                      [(cols_c[[node], k], np.array([spring]))])
         for weight, target_c, target_angles in self.anchors:
             if not weight:
                 continue
@@ -761,6 +753,13 @@ class Strip:
         return (normal[:, 2] / np.maximum(np.linalg.norm(
             normal, axis=1), 1e-12))[::2]
 
+    def translation(self, positions, node):
+        """ Translation of the pinned port in its surrounding drawing. """
+        kind, i, offset = self.port
+        port = next(p for n, p in positions.items() if n.kind == kind
+                    and n.data.get("j") == node.j and n.data.get("i") == i)
+        return np.array(port) - np.array(offset)
+
     def draw(self, backend, positions: dict, node: Node, **params):
         """
         Draws the strip of the box ``node`` on a ``backend``, from where
@@ -778,10 +777,7 @@ class Strip:
         """
         from discopy.drawing.backend import bezier_subcurve
         centre, half = self.centre, self.width / 2
-        kind, i, offset = self.port
-        port = next(p for n, p in positions.items() if n.kind == kind
-                    and n.data.get("j") == node.j and n.data.get("i") == i)
-        page = np.array(port) - np.array(offset)
+        page = self.translation(positions, node)
         left = centre[:, :2] - half * self.director[:, :2] + page
         right = centre[:, :2] + half * self.director[:, :2] + page
         tangent = np.gradient(centre[:, :2], axis=0)
@@ -1018,6 +1014,50 @@ class Strip:
                               color=backend.readable_foreground(colour))
 
 
+class Mesh(Strip):
+    """
+    The faces of an inextensible strip. Draw straight material links rather
+    than splines through the vertices. Opaque faces hide the rail behind
+    them, so no gap needs to be cut in either face at a crossing.
+
+    >>> centre = np.array([[0., 1, 0], [0., 0, 0]])
+    >>> Mesh(centre, np.tile([1., 0, 0], (2, 1)), .25).facing.tolist()
+    [1.0]
+    """
+    def draw(self, backend, positions, node, **params):
+        from matplotlib.colors import to_hex, to_rgb
+
+        shift = self.translation(positions, node)
+        tangent = np.gradient(self.centre, axis=0)
+        normal = np.cross(tangent, self.director)
+        normal /= np.linalg.norm(normal, axis=1)[:, None]
+        half = self.width / 2
+        left, right = (self.centre + sign * half * self.director
+                       for sign in (-1, 1))
+        rise = half * self.thickness * normal
+        front = np.array(to_rgb(backend.resolve(self.colour)))
+        light = np.array([-.35, .35, .86])
+        panels = []
+        for a, b, shade in [(left + rise, right + rise, 1.),
+                            (right - rise, left - rise, .58),
+                            (left - rise, left + rise, .36),
+                            (right + rise, right - rise, .36)]:
+            faces = np.stack([a[:-1], a[1:], b[1:], b[:-1]], axis=1)
+            normals = np.cross(np.diff(a + b, axis=0),
+                               (b - a)[1:] + (b - a)[:-1])
+            normals /= np.linalg.norm(normals, axis=1)[:, None]
+            for face, direction in zip(faces, normals):
+                if direction[2] <= 0:
+                    continue
+                value = shade * (.62 + .38 * max(0, direction @ light))
+                red, green, blue = front * value
+                colour = to_hex((red, green, blue))
+                panels.append((face[:, 2].mean(), face, colour))
+        for _, face, colour in sorted(panels, key=lambda p: p[0]):
+            backend.draw_polygon(*(Point(*p) for p in face[:, :2] + shift),
+                                 facecolor=colour, edgecolor=colour)
+
+
 class Simulation:
     """
     The frames of a strip simulated from the dual rail drawing ``dom`` to
@@ -1048,6 +1088,8 @@ class Simulation:
     (5, True)
     >>> assert simulation(.5).box_nodes[0].box.draw_as_strip
     """
+    surface = Strip
+
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, dom, cod, states, boxes=(), ends=(), framed=None,
                  times=None):
@@ -1135,17 +1177,18 @@ class Simulation:
         at ``1``: its boundary moves from that of ``dom`` to that of ``cod``,
         its ends meet its wires and its box draws the strip.
         """
-        from discopy import monoidal
-        from discopy.drawing import Drawing
         if t in (0, 1):
             return self.cod if t else self.dom
+        return self.drawing(t, THICKNESS * smoothstep(min(t, 1 - t) / .1))
+
+    def drawing(self, t, thickness=THICKNESS):
+        """ Draw the material strip, including at either end of a move. """
+        from discopy import monoidal
+        from discopy.drawing import Drawing
         start, end = self.framed
         (drawing, framed), (drawn, other) = zip((self.dom, self.cod),
                                                 self.framed)
         centre, director = self.state(t)
-        # The drawings have no thickness, which the strip takes on and
-        # loses over the first and the last tenth of the way.
-        thickness = THICKNESS * smoothstep(min(t, 1 - t) / .1)
         t = float(np.interp(t, np.linspace(0, 1, len(self.states)),
                             self.times))
         # The frame is drawn framed as the drawings are, see
@@ -1155,8 +1198,7 @@ class Simulation:
             if node.kind in ("box_dom", "box_cod")), np.zeros(2))
             for drawing, framed in zip((self.dom, self.cod), self.framed)]
         shift = (1 - t) * shifts[0] + t * shifts[1]
-        ribbon = start.dom.inside[0].cod if start.dom else\
-            start.cod.inside[0].dom
+        ribbon = (start.dom or start.cod).inside[0].cod
         width = getattr(ribbon, "width", None)\
             or DRAWING_DEFAULT["ribbon_width"]
         box = monoidal.Box("strip", start.dom, start.cod)
@@ -1183,48 +1225,163 @@ class Simulation:
         positions[result.box_nodes[0]] = origin
         result = result.relabel_nodes(positions=positions)
         port = next(n for n in result.nodes if n.kind.startswith("box_"))
-        result.box_nodes[0].box.strip = Strip(
+        result.box_nodes[0].box.strip = self.surface(
             centre, director, width, getattr(ribbon, "name", None),
             self.boxes, (port.kind, port.i, positions[port] + shift),
             thickness)
-        result.box_nodes[0].box.framing = (Point(*shift), Point(*(
-            (1 - t) * (framed.width - drawing.width)
-            + t * (other.width - drawn.width) if k == 0 else
-            (1 - t) * (framed.height - drawing.height)
-            + t * (other.height - drawn.height) for k in (0, 1))))
+        if framed is not drawing or other is not drawn:
+            result.box_nodes[0].box.framing = (Point(*shift), Point(*(
+                (1 - t) * (framed.width - drawing.width)
+                + t * (other.width - drawn.width) if k == 0 else
+                (1 - t) * (framed.height - drawing.height)
+                + t * (other.height - drawn.height) for k in (0, 1))))
         result.width, result.height = size
         return result
 
 
-def flip(t: float, loop: list[int], centre: np.ndarray, pivot: np.ndarray,
-         sense: float) -> list:
+class Turn(Simulation):
     """
-    The handles that turn the ``loop`` of a strip, a curl closed by a cup or
-    a cap, over at time ``t``: half a turn about the vertical through the
-    ``pivot``, its braid, out of the page on the side ``sense``, which
-    swaps the two ends of the loop, so that the braid comes undone and the
-    strip takes a twist.
+    A half turn of the bend of a cup or cap. The two rails form a ladder
+    pinned at its first and last rungs. Each link on either rail has the
+    same fixed length. Rungs are rigid too, diagonals are springs: the
+    mesh can shear. As the crossing opens the bend hangs lower.
 
-    Parameters:
-        t : The time, from ``0`` to ``1``.
-        loop : The nodes of the curl, from its first crossing to its second.
-        centre : The centre line of the strip at the start.
-        pivot : The point of the braid.
-        sense : The way it turns, ``1`` or ``-1``.
-
-    Example
-    -------
-    >>> centre = np.array([[-1., 0, 0], [1., 0, 0]])
-    >>> [p.round(6) + 0. for *_, p in flip(.9, [0, 1], centre, np.zeros(3), 1)]
-    [array([1., 0., 0.]), array([-1.,  0.,  0.])]
+    >>> from discopy.ribbon import Braid, Cup, Twist, Ty
+    >>> X = Ty("X")
+    >>> f = Braid(X, X.r) >> Cup(X.r, X)
+    >>> g = Twist(X)[::-1] @ X.r >> Cup(X, X.r)
+    >>> turn = Turn(f.to_braided().to_drawing(), g.to_braided().to_drawing(),
+    ...             inverse=False)
+    >>> turn.drawing(1).boxes[0].strip.centre.shape
+    (97, 3)
     """
-    angle = sense * pi * smoothstep(t / .9)
-    stiffness = WEIGHTS["guide"] / len(loop) * (
-        1 - smoothstep((t - .88) / .1))
-    return [] if not stiffness else [
-        (i, stiffness, pivot + rotate(centre[i] - pivot,
-                                      np.array([0, 1., 0]), angle))
-        for i in loop]
+    surface = Mesh
+    links, length = 96, 5.6
+
+    def __init__(self, dom, cod, inverse):
+        start, end = dom.framed(), cod.framed()
+        kind = "dom" if start.dom else "cod"
+        ports = ribbon_ports(start)
+        left, right = (ports[kind, None, i] for i in range(2))
+        width = (start.dom or start.cod).inside[0].cod.width
+        self.width = width
+        self.origin = np.array([(left.x + right.x) / 2, left.y, 0.])
+        self.sign = np.array([1, 1 if start.dom else -1,
+                              -1 if inverse else 1])
+        self.sign[2] *= self.sign[1]
+        states = self.turns(width, (right.x - left.x) / 2)
+        super().__init__(start, end, states, ends=((kind, 0), (kind, 1)))
+
+    @classmethod
+    def guide(cls, t, width, radius):
+        """ Turn the semicircle about the vertical. Its two legs take
+        half the twist each, starting behind and in front of the braid. """
+        x, y, z = np.eye(3)
+        u = np.linspace(0, 1, 201)[:, None]
+        v = u ** 2 * (3 - 2 * u)
+        angle = pi * t
+        axis = np.cos(angle) * x - np.sin(angle) * z
+        lift = (1 - t) * np.sin(pi * u) ** 2
+        leg = -radius * (1 - v) * x + .48 * v * axis - .22 * lift * z
+        b = pi * u[1:-1]
+        bend = np.cos(b) * axis - np.sin(b) * y
+        height = 1.8
+        for _ in range(6):
+            points = np.vstack([leg - height * u * y, .48 * bend - height * y,
+                                (-leg - height * u * y)[::-1]])
+            lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
+            height += (cls.length - lengths.sum()) / 2
+        theta = angle * np.maximum(0, u - .65) * 2 + .28 * lift
+        across = np.cos(theta) * x - np.sin(theta) * z
+        tilt = .3 * angle * np.cos(b)
+        normal = np.sin(angle) * x + np.cos(angle) * z
+        arc_director = np.cos(tilt) * bend + np.sin(tilt) * normal
+        directors = np.vstack([across, arc_director, -across[::-1]])
+        tangent = np.gradient(points, axis=0)
+        tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+        directors -= tangent * (directors * tangent).sum(1)[:, None]
+        directors /= np.linalg.norm(directors, axis=1)[:, None]
+        directors[0], directors[-1] = x, -x
+        marks = np.r_[0, lengths.cumsum()]
+        samples = np.linspace(0, marks[-1], cls.links + 1)
+        grid = np.column_stack([
+            np.interp(samples, marks, values)
+            for values in np.hstack([points, directors]).T])
+        return cls.rails(grid[:, :3], grid[:, 3:], width)
+
+    @staticmethod
+    def rails(centre, director, width):
+        """ Interleave the two rails in material order. """
+        offset = width / 2 * director
+        return np.stack([centre - offset, centre + offset], 1).reshape(-1, 3)
+
+    @classmethod
+    def constrain(cls, points, width, guide=None):
+        """ Constrained Gauss-Newton with the four pinned corners omitted.
+        Follow the guide with a penalty on changes of curvature and shear,
+        then project onto the link and rung constraints alone. """
+        from scipy.sparse import bmat, coo_matrix, diags, eye
+        from scipy.sparse.linalg import spsolve
+
+        n = len(points)
+        link = cls.length / cls.links
+        edges = np.arange(n - 2)
+        rungs = np.arange(2, n - 2, 2)
+        rest = np.r_[np.full(n - 2, link), np.full(len(rungs), width)]
+        bend = diags([1., -2., 1.], [0, 6, 12], shape=(3*n - 12, 3*n),
+                     format="csc")[:, 6:-6]
+        metric = eye(3*n - 12) + 2500 * bend.T @ bend
+
+        def distances(i, j):
+            difference = points[j] - points[i]
+            length = np.linalg.norm(difference, axis=1)
+            unit = difference / length[:, None]
+            rows = np.arange(len(i)).repeat(6)
+            cols = 3 * np.c_[i, j][:, :, None] + np.arange(3)
+            jac = coo_matrix((np.c_[-unit, unit].ravel(),
+                              (rows, cols.ravel())), shape=(len(i), 3*n))
+            return length, jac.tocsc()[:, 6:-6]
+
+        stiffness = 800
+        steps = 25 if guide is not None else 0
+        for k in range(steps + 10):
+            lengths, J = distances(np.r_[edges, rungs],
+                                   np.r_[edges + 2, rungs + 1])
+            if k >= steps and np.max(abs(lengths - rest)) < 1e-12:
+                return points
+            diagonal, D = distances(edges, edges + np.where(edges % 2, 1, 3))
+            H = metric + stiffness * D.T @ D
+            force = np.zeros(H.shape[0])
+            if k < steps:
+                shear = diagonal - np.hypot(width, link)
+                force = .18 * (metric @ (guide - points)[2:-2].ravel()
+                               - stiffness * D.T @ shear)
+            system = bmat([[H, J.T], [J, None]], format="csc")
+            step = spsolve(system, np.r_[force, rest - lengths])
+            points[2:-2] += step[:len(force)].reshape(-1, 3)
+        raise ValueError("Ribbon length constraints did not converge.")
+
+    @classmethod
+    @lru_cache(maxsize=4)
+    def turns(cls, width, radius):
+        """ Relax from the previous pose so the bend stays on one branch. """
+        points = cls.guide(0, width, radius)
+        states = []
+        for _ in range(2):
+            cls.constrain(points, width, cls.guide(0, width, radius))
+        for t in np.linspace(0, 1, 61):
+            cls.constrain(points, width, cls.guide(t, width, radius))
+            left, right = points[::2], points[1::2]
+            states.append(((left + right) / 2, (right - left) / width))
+        return states
+
+    def state(self, t):
+        """ Project again after interpolation, at the actual play time. """
+        points = self.rails(*super().state(t), self.width)
+        self.constrain(points, self.width)
+        left, right = points[::2], points[1::2]
+        return (self.origin + self.sign * (left + right) / 2,
+                self.sign[1] * self.sign * (right - left) / self.width)
 
 
 def smoothstep(x: float) -> float:
@@ -1282,7 +1439,7 @@ def settle(state: tuple, target: tuple, weight: float) -> tuple:
 
 # pylint: disable-next=too-many-arguments,too-many-locals,too-many-statements
 def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
-             curl: str | None = None, tension: tuple = (.02, .02),
+             tension: tuple = (.02, .02),
              release: tuple = (.3, .3), settling: tuple = (.1, .2)
              ) -> Simulation:
     """
@@ -1310,11 +1467,6 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
             along it or ``None`` for its boxes, and the angle it turns, e.g.
             the middle of a ribbon turning a full circle, by four fifths of
             the way, so that the strip settles before ``cod`` holds it.
-        curl : How the loop between the two passes of the strip through
-            its braid turns into a twist, if it does: ``"flip"`` turns it
-            over about the vertical through the braid, see :func:`flip`,
-            which uncrosses it, e.g. in :class:`~discopy.ribbon.Curling`.
-            A ribbon pulled straight is :func:`pull` instead.
         tension : The tension at the start and at the end.
         release : How long ``dom`` holds the strip, and ``cod``.
         settling : How long the strip takes to settle from ``dom``, and
@@ -1340,7 +1492,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
     lengths = [piece_lengths(path) for path in paths]
     counts = [4 if k % 2 else max(4, ceil(max(a, b) / SPACING))
               for k, (a, b) in enumerate(zip(*lengths))]
-    (centre0, director0, marks0), (centre1, director1, _) = (
+    (centre0, director0, _), (centre1, director1, _) = (
         resample(path, counts) for path in paths)
     n, rigid, boxes, first = len(centre0), np.zeros(len(centre0), bool), [], 0
     for k, count in enumerate(counts):
@@ -1358,17 +1510,6 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
         i for first, last, *_ in boxes for i in range(first, last + 1)
     ] if spin[0] is None else [round(spin[0] * (n - 1))]
     turn = 0. if spin is None else spin[1]
-    guide = None
-    if curl == "flip":
-        crossing, lengths0 = paths[0].crossings[0][2], paths[0].lengths
-        hints = paths[0].points[:, 2]
-        second = paths[0].crossings[1]
-        over = np.sign(hints[(second[0] + second[1]) // 2]) or 1
-        first, second = ((a + b) // 2 for a, b, _ in paths[0].crossings[:2])
-        loop = list(range(*np.searchsorted(
-            marks0, [lengths0[first], lengths0[second]])))
-        guide = partial(flip, loop=loop, centre=centre0, pivot=np.array([
-            crossing.x, crossing.y, 0.]), sense=over)
     centre, director, result = centre0.copy(), director0.copy(), []
     for k in range(states + 1):
         t = k / states
@@ -1385,7 +1526,6 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
                                  - centre0[max(i - 1, 0)],
                                  turn * smoothstep(t / .8))
         director /= np.linalg.norm(director, axis=1)[:, None]
-        handles = guide(t) if guide else []
         weight = WEIGHTS["anchor"]
         held = (weight * max(0, 1 - t / release[0]) ** 3,
                 weight * max(0, 1 - (1 - t) / release[1]) ** 3)
@@ -1393,7 +1533,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
             (1 - t) * rest0 + t * rest1, rigid, free,
             tension=tension[0] * (tension[1] / tension[0]) ** smoothstep(
                 t / .7),
-            handles=handles, anchors=[
+            anchors=[
                 (held[0], centre0, angles0), (held[1], centre1, angles1)])
         centre, director = relax(energy, centre, director)
         target, weight = ((centre0, director0), 1 - t / settling[0])\

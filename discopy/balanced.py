@@ -829,10 +829,21 @@ class DualRailStep[category](rewrite.Step):
 
     def frame(self, t: float) -> Drawing:
         """
-        The frame of the step drawn with ribbons.
+        The frame of the step drawn with ribbons, with the canonical
+        layouts at the endpoints for composition with other steps.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+        """
+        if t in (0, 1):
+            return (self.cod if t else self.dom).to_drawing()
+        return self.animation_frame(t)
+
+    def animation_frame(self, t: float) -> Drawing:
+        """ Keep the material pose even at the turn of a step and its dagger.
+
+        >>> step = DualRailStep(Twisting(Ty("X")))
+        >>> assert step.animation_frame(0) == step.dom.to_drawing()
         """
         return self.forward.dual_rail_frame(
             1 - t if self.step.is_dagger else t)
