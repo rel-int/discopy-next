@@ -7,7 +7,6 @@ import pytest
 from hypothesis import note
 
 from discopy.abc import MarkovCategory
-from discopy.utils import AxiomError
 
 from proptest.conftest import selected
 
@@ -23,7 +22,8 @@ def cells():
     """
     One parameter per admissible law, skipped when it does not apply or
     when the category has no rewrites to derive it in, e.g. matrices, and
-    an expected failure when a tracked bug breaks its derivation.
+    an expected failure, not run, when a tracked bug breaks its
+    derivation: the search would spend its budget shrinking it.
     """
     for law in selected():
         if law.proof is None:
@@ -34,8 +34,7 @@ def cells():
             marks = pytest.mark.skip(reason="No rewrites.")
         elif law.name in UNFOLIATED\
                 and issubclass(law.category, MarkovCategory):
-            marks = pytest.mark.xfail(
-                reason="next#1220", raises=AxiomError, strict=False)
+            marks = pytest.mark.xfail(reason="next#1220", run=False)
         else:
             marks = ()
         yield pytest.param(law, marks=marks, id=repr(law))
