@@ -4,6 +4,8 @@ import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
+import DisCoLean.Statements.HalfBalanced
+import DisCoLean.Statements.Hopf
 import DisCoLean.Statements.Peirce
 import DisCoLean.Statements.Gamma
 import DisCoLean.Statements.ZW
