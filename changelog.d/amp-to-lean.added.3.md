@@ -1,1 +1,1 @@
-`to_tree` of an arrow is the image of the functor `export.TREE` into the category `export.Tree` of serialised layers. The JSON format and `loads` are unchanged ([next#1154](https://github.com/rel-int/discopy-next/pull/1154)).
+`to_tree` of an arrow is the image of the functor `discopy.json.TREE` into the category `Tree` of serialised layers. The JSON format and `loads` are unchanged ([next#1154](https://github.com/rel-int/discopy-next/pull/1154)).

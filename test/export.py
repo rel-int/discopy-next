@@ -1,9 +1,18 @@
-from discopy.export import TEXT, TREE
+from discopy.json import TREE
 from discopy.monoidal import Box, Diagram, Interchanging, Layer, Ty
-from discopy.utils import dumps, loads
+from discopy.text import TEXT
+from discopy.utils import AxiomError, dumps, loads
 
 X, Y, Z = map(Ty, "XYZ")
 f, g = Box("f", X, Y), Box("g", Z, X)
+
+
+def test_composition_checks_each_boundary():
+    import pytest
+    for F in (TEXT, TREE):
+        assert F(g).then(F(f)) == F(g >> f)
+        with pytest.raises(AxiomError):
+            F(g).then(F(f), F(f))
 
 
 def test_plain_arrows_have_no_tensor():

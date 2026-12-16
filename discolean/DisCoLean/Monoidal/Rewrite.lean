@@ -75,53 +75,53 @@ def Level.PlugAfter (lv : Level) : Prop := ∀ Y A, lv.plug (lv.after Y) A = lv.
 variable {lv : Level} {Step : lv.Cell → lv.Cell → Type}
 
 /-- A one-step layer: a step, or its dagger, in a context. -/
-structure Gen (lv : Level) (Step : lv.Cell → lv.Cell → Type) where
+structure Generator (lv : Level) (Step : lv.Cell → lv.Cell → Type) where
   ctx : lv.Ctx
   src : lv.Cell
   tgt : lv.Cell
   step : Step src tgt
   dagger : Bool := false
 
-namespace Gen
+namespace Generator
 
-def dom (g : Gen lv Step) : lv.Cell := lv.plug g.ctx (if g.dagger then g.tgt else g.src)
-def cod (g : Gen lv Step) : lv.Cell := lv.plug g.ctx (if g.dagger then g.src else g.tgt)
+def dom (g : Generator lv Step) : lv.Cell := lv.plug g.ctx (if g.dagger then g.tgt else g.src)
+def cod (g : Generator lv Step) : lv.Cell := lv.plug g.ctx (if g.dagger then g.src else g.tgt)
 
 /-- The layer in a context. -/
-def whisker (c : lv.Ctx) (g : Gen lv Step) : Gen lv Step := { g with ctx := lv.comp c g.ctx }
+def whisker (c : lv.Ctx) (g : Generator lv Step) : Generator lv Step := { g with ctx := lv.comp c g.ctx }
 
 /-- The layer with its step reversed. -/
-def flip (g : Gen lv Step) : Gen lv Step := { g with dagger := !g.dagger }
+def flip (g : Generator lv Step) : Generator lv Step := { g with dagger := !g.dagger }
 
-theorem dom_whisker (h : lv.Laws) (c : lv.Ctx) (g : Gen lv Step) :
+theorem dom_whisker (h : lv.Laws) (c : lv.Ctx) (g : Generator lv Step) :
     (g.whisker c).dom = lv.plug c g.dom := h.plug_comp _ _ _
 
-theorem cod_whisker (h : lv.Laws) (c : lv.Ctx) (g : Gen lv Step) :
+theorem cod_whisker (h : lv.Laws) (c : lv.Ctx) (g : Generator lv Step) :
     (g.whisker c).cod = lv.plug c g.cod := h.plug_comp _ _ _
 
-theorem whisker_whisker (h : lv.Laws) (c d : lv.Ctx) (g : Gen lv Step) :
+theorem whisker_whisker (h : lv.Laws) (c d : lv.Ctx) (g : Generator lv Step) :
     (g.whisker d).whisker c = g.whisker (lv.comp c d) := by simp [whisker, h.comp_assoc]
 
-theorem whisker_id (h : lv.Laws) (g : Gen lv Step) : g.whisker lv.id = g := by
+theorem whisker_id (h : lv.Laws) (g : Generator lv Step) : g.whisker lv.id = g := by
   simp [whisker, h.id_comp]
 
-theorem map_whisker_id (h : lv.Laws) (gs : List (Gen lv Step)) :
-    gs.map (Gen.whisker lv.id) = gs := by
+theorem map_whisker_id (h : lv.Laws) (gs : List (Generator lv Step)) :
+    gs.map (Generator.whisker lv.id) = gs := by
   induction gs with
   | nil => rfl
   | cons g gs ih => simp [whisker_id h, ih]
 
-end Gen
+end Generator
 
 /-- A path of one-step layers: the identity on a cell, or a first layer and
 the rest, so that composing with an identity is the identity on the nose. -/
 inductive Path (lv : Level) (Step : lv.Cell → lv.Cell → Type) where
   | nil (X : lv.Cell)
-  | cons (g : Gen lv Step) (gs : List (Gen lv Step))
+  | cons (g : Generator lv Step) (gs : List (Generator lv Step))
 
 namespace Path
 
-def layers : Path lv Step → List (Gen lv Step)
+def layers : Path lv Step → List (Generator lv Step)
   | nil _ => []
   | cons g gs => g :: gs
 
@@ -130,14 +130,14 @@ def dom : Path lv Step → lv.Cell
   | cons g _ => g.dom
 
 /-- The codomain of the last layer, from the cell `x` when there is none. -/
-def last (x : lv.Cell) (gs : List (Gen lv Step)) : lv.Cell := gs.foldl (fun _ g => g.cod) x
+def last (x : lv.Cell) (gs : List (Generator lv Step)) : lv.Cell := gs.foldl (fun _ g => g.cod) x
 
 def cod : Path lv Step → lv.Cell
   | nil X => X
   | cons g gs => last g.cod gs
 
 /-- The path of the layers, the identity on `X` when there is none. -/
-def ofList (X : lv.Cell) : List (Gen lv Step) → Path lv Step
+def ofList (X : lv.Cell) : List (Generator lv Step) → Path lv Step
   | [] => nil X
   | g :: gs => cons g gs
 
@@ -147,28 +147,28 @@ def comp : Path lv Step → Path lv Step → Path lv Step
 
 def whisker (c : lv.Ctx) : Path lv Step → Path lv Step
   | nil X => nil (lv.plug c X)
-  | cons g gs => cons (g.whisker c) (gs.map (Gen.whisker c))
+  | cons g gs => cons (g.whisker c) (gs.map (Generator.whisker c))
 
 /-- The path backwards, each step reversed. -/
 def dagger : Path lv Step → Path lv Step
   | nil X => nil X
-  | cons g gs => ofList g.cod ((g :: gs).reverse.map Gen.flip)
+  | cons g gs => ofList g.cod ((g :: gs).reverse.map Generator.flip)
 
-@[simp] theorem layers_ofList (X : lv.Cell) (gs : List (Gen lv Step)) :
+@[simp] theorem layers_ofList (X : lv.Cell) (gs : List (Generator lv Step)) :
     (ofList X gs).layers = gs := by cases gs <;> rfl
 
 @[simp] theorem layers_comp (p q : Path lv Step) : (p.comp q).layers = p.layers ++ q.layers := by
   cases p <;> rfl
 
 @[simp] theorem layers_whisker (c : lv.Ctx) (p : Path lv Step) :
-    (p.whisker c).layers = p.layers.map (Gen.whisker c) := by cases p <;> rfl
+    (p.whisker c).layers = p.layers.map (Generator.whisker c) := by cases p <;> rfl
 
 theorem ofList_layers (p : Path lv Step) : ofList p.dom p.layers = p := by cases p <;> rfl
 
-theorem ofList_ne (X Y : lv.Cell) {gs : List (Gen lv Step)} (h : gs ≠ []) :
+theorem ofList_ne (X Y : lv.Cell) {gs : List (Generator lv Step)} (h : gs ≠ []) :
     ofList (Step := Step) X gs = ofList Y gs := by cases gs <;> simp_all [ofList]
 
-theorem last_ne (x y : lv.Cell) {gs : List (Gen lv Step)} (h : gs ≠ []) :
+theorem last_ne (x y : lv.Cell) {gs : List (Generator lv Step)} (h : gs ≠ []) :
     last x gs = last y gs := by
   induction gs generalizing x y with
   | nil => contradiction
@@ -186,31 +186,31 @@ theorem whisker_comp (c : lv.Ctx) (p q : Path lv Step) :
 
 theorem whisker_whisker (h : lv.Laws) (c d : lv.Ctx) (p : Path lv Step) :
     (p.whisker d).whisker c = p.whisker (lv.comp c d) := by
-  cases p <;> simp [whisker, h.plug_comp, Gen.whisker_whisker h, Function.comp_def]
+  cases p <;> simp [whisker, h.plug_comp, Generator.whisker_whisker h, Function.comp_def]
 
 theorem whisker_id (h : lv.Laws) (p : Path lv Step) : p.whisker lv.id = p := by
-  cases p <;> simp [whisker, h.plug_id, Gen.whisker_id h, Gen.map_whisker_id h]
+  cases p <;> simp [whisker, h.plug_id, Generator.whisker_id h, Generator.map_whisker_id h]
 
 theorem whisker_eq (c d : lv.Ctx) (e : c = d) (p : Path lv Step) : p.whisker c = p.whisker d := by
   rw [e]
 
 theorem dom_whisker (h : lv.Laws) (c : lv.Ctx) (p : Path lv Step) :
     (p.whisker c).dom = lv.plug c p.dom := by
-  cases p <;> simp [whisker, dom, Gen.dom_whisker h]
+  cases p <;> simp [whisker, dom, Generator.dom_whisker h]
 
-theorem last_map (h : lv.Laws) (c : lv.Ctx) (x : lv.Cell) (gs : List (Gen lv Step)) :
-    last (lv.plug c x) (gs.map (Gen.whisker c)) = lv.plug c (last x gs) := by
+theorem last_map (h : lv.Laws) (c : lv.Ctx) (x : lv.Cell) (gs : List (Generator lv Step)) :
+    last (lv.plug c x) (gs.map (Generator.whisker c)) = lv.plug c (last x gs) := by
   induction gs generalizing x with
   | nil => rfl
-  | cons g gs ih => simpa [last, List.foldl, Gen.cod_whisker h] using ih g.cod
+  | cons g gs ih => simpa [last, List.foldl, Generator.cod_whisker h] using ih g.cod
 
 theorem cod_whisker (h : lv.Laws) (c : lv.Ctx) (p : Path lv Step) :
     (p.whisker c).cod = lv.plug c p.cod := by
   cases p with
   | nil => rfl
-  | cons g gs => simp [whisker, cod, Gen.cod_whisker h, last_map h]
+  | cons g gs => simp [whisker, cod, Generator.cod_whisker h, last_map h]
 
-theorem last_append (x : lv.Cell) (gs hs : List (Gen lv Step)) :
+theorem last_append (x : lv.Cell) (gs hs : List (Generator lv Step)) :
     last x (gs ++ hs) = last (last x gs) hs := by simp [last, List.foldl_append]
 
 theorem cod_comp {p q : Path lv Step} (e : p.cod = q.dom) : (p.comp q).cod = q.cod := by
@@ -276,17 +276,17 @@ theorem precategory_laws (lv : Level) (Step : lv.Cell → lv.Cell → Type) (h :
 /-- The contexts of a rewrite: the layers before it, the context of its
 cells and the layers after it. -/
 structure Context (lv : Level) (Step : lv.Cell → lv.Cell → Type) where
-  pre : List (Gen lv Step)
+  pre : List (Generator lv Step)
   ctx : lv.Ctx
-  post : List (Gen lv Step)
+  post : List (Generator lv Step)
 
 /-- The level of the rewrites of a level, whose steps are 3-cells. -/
 @[reducible] def Level.next (lv : Level) (Step : lv.Cell → lv.Cell → Type) : Level where
   Cell := Path lv Step
   Ctx := Context lv Step
   plug c r := Path.ofList (lv.plug c.ctx r.dom) (c.pre ++ (r.whisker c.ctx).layers ++ c.post)
-  comp c d := ⟨c.pre ++ d.pre.map (Gen.whisker c.ctx), lv.comp c.ctx d.ctx,
-    d.post.map (Gen.whisker c.ctx) ++ c.post⟩
+  comp c d := ⟨c.pre ++ d.pre.map (Generator.whisker c.ctx), lv.comp c.ctx d.ctx,
+    d.post.map (Generator.whisker c.ctx) ++ c.post⟩
   id := ⟨[], lv.id, []⟩
   before X := ⟨X.layers, lv.id, []⟩
   after Y := ⟨[], lv.id, Y.layers⟩
@@ -295,16 +295,16 @@ structure Context (lv : Level) (Step : lv.Cell → lv.Cell → Type) where
 
 theorem Level.next_laws (lv : Level) (Step : lv.Cell → lv.Cell → Type) (h : lv.Laws) :
     (lv.next Step).Laws := by
-  have wid := Gen.map_whisker_id (Step := Step) h
-  have wcomp : ∀ (c d : lv.Ctx) (gs : List (Gen lv Step)),
-      (gs.map (Gen.whisker d)).map (Gen.whisker c) = gs.map (Gen.whisker (lv.comp c d)) :=
-    fun c d gs => by simp [Gen.whisker_whisker h, Function.comp_def]
+  have wid := Generator.map_whisker_id (Step := Step) h
+  have wcomp : ∀ (c d : lv.Ctx) (gs : List (Generator lv Step)),
+      (gs.map (Generator.whisker d)).map (Generator.whisker c) = gs.map (Generator.whisker (lv.comp c d)) :=
+    fun c d gs => by simp [Generator.whisker_whisker h, Function.comp_def]
   constructor
   · intro c d r
     simp only [Level.next, Path.layers_whisker, Path.layers_ofList, List.map_append, wcomp]
-    by_cases e : c.pre ++ (d.pre.map (Gen.whisker c.ctx) ++
-        (r.layers.map (Gen.whisker (lv.comp c.ctx d.ctx)) ++
-          (d.post.map (Gen.whisker c.ctx) ++ c.post))) = []
+    by_cases e : c.pre ++ (d.pre.map (Generator.whisker c.ctx) ++
+        (r.layers.map (Generator.whisker (lv.comp c.ctx d.ctx)) ++
+          (d.post.map (Generator.whisker c.ctx) ++ c.post))) = []
     · simp only [List.append_eq_nil_iff, List.map_eq_nil_iff] at e
       obtain ⟨e1, e2, e3, e4, e5⟩ := e
       cases r with
@@ -312,7 +312,7 @@ theorem Level.next_laws (lv : Level) (Step : lv.Cell → lv.Cell → Type) (h : 
         simp_all [Path.ofList, Path.dom, h.plug_comp]
       | cons g gs => simp [Path.layers] at e3
     · rw [Path.ofList_ne _ (lv.plug c.ctx (Path.ofList (lv.plug d.ctx r.dom)
-          (d.pre ++ (r.layers.map (Gen.whisker d.ctx) ++ d.post))).dom)]
+          (d.pre ++ (r.layers.map (Generator.whisker d.ctx) ++ d.post))).dom)]
       · simp [List.append_assoc]
       · simpa [List.append_assoc] using e
   · intro r
@@ -336,7 +336,7 @@ theorem Level.next_laws (lv : Level) (Step : lv.Cell → lv.Cell → Type) (h : 
     simp [Level.next, h.id_comp, wid]
   · intro X A
     cases X <;> cases A <;> simp [Level.next, Path.layers, Path.comp, Path.ofList, Path.dom,
-      h.plug_id, wid, Path.whisker, Gen.whisker_id h]
+      h.plug_id, wid, Path.whisker, Generator.whisker_id h]
 
 /-! ## The base level: layer lists -/
 
@@ -405,33 +405,33 @@ end Layers
 /-! ## Typed rewrites, steps as generators, and truncation -/
 
 /-- The layers chain from `x`: each starts where the one before it ends. -/
-def chains : lv.Cell → List (Gen lv Step) → Prop
+def chains : lv.Cell → List (Generator lv Step) → Prop
   | _, [] => True
   | x, g :: gs => g.dom = x ∧ chains g.cod gs
 
-theorem chains_append (x : lv.Cell) (gs hs : List (Gen lv Step)) :
+theorem chains_append (x : lv.Cell) (gs hs : List (Generator lv Step)) :
     chains x (gs ++ hs) ↔ chains x gs ∧ chains (Path.last x gs) hs := by
   induction gs generalizing x with
   | nil => simp [chains, Path.last]
   | cons g gs ih => simp [chains, ih, Path.last, and_assoc]
 
-theorem chains_whisker (h : lv.Laws) (c : lv.Ctx) (x : lv.Cell) (gs : List (Gen lv Step))
-    (hc : chains x gs) : chains (lv.plug c x) (gs.map (Gen.whisker c)) := by
+theorem chains_whisker (h : lv.Laws) (c : lv.Ctx) (x : lv.Cell) (gs : List (Generator lv Step))
+    (hc : chains x gs) : chains (lv.plug c x) (gs.map (Generator.whisker c)) := by
   induction gs generalizing x with
   | nil => trivial
   | cons g gs ih =>
     obtain ⟨e, hc⟩ := hc
-    exact ⟨by rw [Gen.dom_whisker h, e], by rw [Gen.cod_whisker h]; exact ih _ hc⟩
+    exact ⟨by rw [Generator.dom_whisker h, e], by rw [Generator.cod_whisker h]; exact ih _ hc⟩
 
-theorem Gen.dom_flip (g : Gen lv Step) : g.flip.dom = g.cod := by
+theorem Generator.dom_flip (g : Generator lv Step) : g.flip.dom = g.cod := by
   cases g with | mk c x y s d => cases d <;> rfl
 
-theorem Gen.cod_flip (g : Gen lv Step) : g.flip.cod = g.dom := by
+theorem Generator.cod_flip (g : Generator lv Step) : g.flip.cod = g.dom := by
   cases g with | mk c x y s d => cases d <;> rfl
 
-theorem chains_dagger (x : lv.Cell) (gs : List (Gen lv Step)) (hc : chains x gs) :
-    chains (Path.last x gs) (gs.reverse.map Gen.flip) ∧
-      Path.last (Path.last x gs) (gs.reverse.map Gen.flip) = x := by
+theorem chains_dagger (x : lv.Cell) (gs : List (Generator lv Step)) (hc : chains x gs) :
+    chains (Path.last x gs) (gs.reverse.map Generator.flip) ∧
+      Path.last (Path.last x gs) (gs.reverse.map Generator.flip) = x := by
   induction gs generalizing x with
   | nil => exact ⟨trivial, rfl⟩
   | cons g gs ih =>
@@ -440,11 +440,11 @@ theorem chains_dagger (x : lv.Cell) (gs : List (Gen lv Step)) (hc : chains x gs)
     have hl : Path.last x (g :: gs) = Path.last g.cod gs := rfl
     rw [hl, List.reverse_cons, List.map_append]
     refine ⟨(chains_append _ _ _).2 ⟨h1, ?_⟩, ?_⟩
-    · show g.flip.dom = Path.last (Path.last g.cod gs) (gs.reverse.map Gen.flip) ∧ True
-      exact ⟨by rw [Gen.dom_flip, h2], trivial⟩
+    · show g.flip.dom = Path.last (Path.last g.cod gs) (gs.reverse.map Generator.flip) ∧ True
+      exact ⟨by rw [Generator.dom_flip, h2], trivial⟩
     · rw [Path.last_append, h2]
       show g.flip.cod = x
-      rw [Gen.cod_flip, e]
+      rw [Generator.cod_flip, e]
 
 end DisCoLean.Monoidal.Rewrite
 
@@ -456,7 +456,7 @@ open Rewrite
 lists of one-step layers that chain from `f` and end at `g`. Two rewrites
 with the same layers are equal, whatever proofs they carry. -/
 def Rewrite (lv : Level) (Step : lv.Cell → lv.Cell → Type) (f g : lv.Cell) : Type :=
-  { gs : List (Gen lv Step) // chains f gs ∧ Path.last f gs = g }
+  { gs : List (Generator lv Step) // chains f gs ∧ Path.last f gs = g }
 
 namespace Rewrite
 
@@ -479,12 +479,12 @@ def comp {f g k : lv.Cell} (r : Rewrite lv Step f g) (s : Rewrite lv Step g k) :
 /-- The rewrite in a context. -/
 def whisker (h : lv.Laws) (c : lv.Ctx) {f g : lv.Cell} (r : Rewrite lv Step f g) :
     Rewrite lv Step (lv.plug c f) (lv.plug c g) :=
-  ⟨r.1.map (Gen.whisker c), chains_whisker h c f r.1 r.2.1,
+  ⟨r.1.map (Generator.whisker c), chains_whisker h c f r.1 r.2.1,
     by rw [Path.last_map h, r.2.2]⟩
 
 /-- The rewrite backwards, each step reversed. -/
 def dagger {f g : lv.Cell} (r : Rewrite lv Step f g) : Rewrite lv Step g f :=
-  ⟨r.1.reverse.map Gen.flip, by have := (chains_dagger f r.1 r.2.1).1; rwa [r.2.2] at this,
+  ⟨r.1.reverse.map Generator.flip, by have := (chains_dagger f r.1 r.2.1).1; rwa [r.2.2] at this,
     by have := (chains_dagger f r.1 r.2.1).2; rwa [r.2.2] at this⟩
 
 /-- The rewrite as a path, an arrow of `precategory`. -/
@@ -503,7 +503,7 @@ theorem comp_id {f g : lv.Cell} (r : Rewrite lv Step f g) : r.comp (id g) = r :=
   ext (List.append_nil _)
 
 theorem dagger_dagger {f g : lv.Cell} (r : Rewrite lv Step f g) : r.dagger.dagger = r :=
-  ext (by simp [dagger, Gen.flip, List.map_reverse, Function.comp_def])
+  ext (by simp [dagger, Generator.flip, List.map_reverse, Function.comp_def])
 
 theorem dagger_comp {f g k : lv.Cell} (r : Rewrite lv Step f g) (s : Rewrite lv Step g k) :
     (r.comp s).dagger = s.dagger.comp r.dagger :=

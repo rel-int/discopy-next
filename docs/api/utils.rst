@@ -14,7 +14,8 @@ i.e. serialisation, factories and configuration.
 
     testable
     lean
-    export
+    text
+    json
     manim
     utils
     config
