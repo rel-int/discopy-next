@@ -2,6 +2,7 @@
 
 import pickle
 
+import numpy as np
 from pytest import raises, mark
 
 from discopy import kraus, lens
@@ -91,3 +92,14 @@ def test_complex_pair():
     k = K(K.ob(A), K.ob(B), f, residual=E)
     assert k.backward.array[1, 2, 0] == 5 - 1j
     assert K.snaking(K.ob(A @ B))
+
+    rng = np.random.default_rng(0)
+    f, g = [Tensor[complex](rng.normal(size=12) + 1j * rng.normal(size=12),
+                            X, Y @ E) for X, Y in [(A, B), (B, A)]]
+    k = K(K.ob(A), K.ob(B), f, residual=E)
+    l = K(K.ob(B), K.ob(A), g, residual=E)
+    composite = k >> l
+    assert composite.backward.is_close(Tensor[complex].id(E) @ l.backward
+                                       >> k.backward)
+    with raises(AxiomError):
+        K(k.dom, k.cod, f, k.backward + k.backward, E)

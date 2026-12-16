@@ -23,6 +23,7 @@ does not supply spiders on Kraus maps.
 
 from discopy import compact, lens
 from discopy.feedback import symmetric as traced
+from discopy.matrix import Array
 from discopy.utils import AxiomError, classproperty
 
 
@@ -55,6 +56,8 @@ class Symmetric(lens.Symmetric):
     A forward map `A -> B @ E` with residual `E` in a dagger symmetric
     category. Composition and tensor are those of lenses. The designated
     maps must admit a monoidal dagger taking swaps to inverse swaps.
+    For float and complex arrays, the backward leg need only be close to
+    the swapped dagger, which is always the leg stored.
 
     >>> from discopy.symmetric import Ty as T, Box, Diagram
     >>> A, B, E = map(T, "ABE")
@@ -69,8 +72,10 @@ class Symmetric(lens.Symmetric):
         if residual is None:
             residual = self.category.ob()
         paired = self.category.swap(residual, cod.positive) >> forward.dagger()
-        if backward is not None and not self.category.Equation(
-                backward, paired):
+        compare = self.category.Equation
+        if isinstance(paired, Array) and paired.dtype in (float, complex):
+            compare = Array.is_close
+        if backward is not None and not compare(backward, paired):
             raise AxiomError("Expected the swapped dagger as backward leg.")
         super().__init__(dom, cod, forward, paired, residual)
 
