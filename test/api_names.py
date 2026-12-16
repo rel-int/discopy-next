@@ -102,14 +102,39 @@ def test_bases():
 def test_member_links(tmp_path):
     pytest.importorskip("sphinx")
     docs = ROOT / "docs"
+    (tmp_path / "cycle.py").write_text("""
+class First: pass
+class Second: pass
+First.Second, Second.First = Second, First
+class Loop: pass
+Loop.Loop = Loop
+
+class Root:
+    First: type = First
+    Loop: type = Loop
+
+class Middle(Root):
+    class Inner: pass
+
+class Leaf(Middle):
+    # As when autodoc copies annotations from the bases.
+    First: type
+    Loop: type
+""")
     (tmp_path / "conf.py").write_text(f"""
 import sys
+sys.path.insert(0, {str(tmp_path)!r})
 sys.path.insert(0, {str(docs / '_ext')!r})
 extensions = ["sphinx.ext.autosummary", "sphinx.ext.napoleon", "members"]
 templates_path = [{str(docs / '_templates')!r}]
 autodoc_inherit_docstrings = False
 """)
     (tmp_path / "index.rst").write_text("""
+.. autoclass:: cycle.Leaf
+    :members:
+    :undoc-members:
+    :inherited-members: Root
+
 .. autosummary::
     :template: class.rst
     :toctree: api
@@ -134,6 +159,9 @@ autodoc_inherit_docstrings = False
     subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
                    check=True)
     index = (out / "index.html").read_text()
+    assert 'id="cycle.Leaf.Inner"' in index
+    assert 'id="cycle.Leaf.First"' not in index
+    assert 'id="cycle.Leaf.Loop"' not in index
     row = next(row for row in index.split("</tr>")
                if "discopy.traced.biproduct.Ty.html" in row)
     assert "sequence of composable wires" in row

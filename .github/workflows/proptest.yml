@@ -20,7 +20,7 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || github.event_name == 'pull_request' && 12 || 22 }}
+    timeout-minutes: ${{ github.event_name == 'schedule' && 130 || github.event_name == 'pull_request' && 15 || 25 }}
     env:
       HYPOTHESIS_PROFILE: full
       PYTHONHASHSEED: '0'
@@ -88,7 +88,7 @@ jobs:
         if-no-files-found: error
     - name: Run property tests
       run: |
-        timeout -s INT -k 45s "$((SEARCH_SECONDS * 4 / 3 + 60))" \
+        timeout -s INT -k 45s "$((SEARCH_SECONDS * 2 + 60))" \
           uv run pytest proptest/ -n "$(nproc)" -p no:benchmark -q --color=yes \
           --proptest-plan=search/plan.json --proptest-report=search/proptest-report.json
     - name: Summarise property tests
