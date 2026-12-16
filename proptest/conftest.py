@@ -316,8 +316,8 @@ def replay_targets(inventory, failures):
     """Keep both sets of counterexamples when two laws become one."""
     result = {}
     for node, examples in failures.items():
+        if node not in inventory and (name := cell_name(node)):
             if "test_rules.py::" in node:
-                node = node.replace(".twisting]", ".atomic_twist]")
                 node = node.replace(".twisting]", ".atomic_twist]")
             node = node.replace(f"[{name}]", f"[{replay_name(name)}]")
         result[node] = sorted(set(result.get(node, [])) | set(examples))
