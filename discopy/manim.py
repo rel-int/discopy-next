@@ -267,9 +267,9 @@ def bake(scene: manim.Scene, frame_rate: int = FRAME_RATE) -> Movie:
 
     Example
     -------
-    >>> from discopy.monoidal import Box, Interchange, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> X = Ty("X")
-    >>> rewrite = Interchange(Box("f", Ty(), X), Box("g", X, Ty()))
+    >>> rewrite = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
     >>> movie = bake(rewrite.to_manim(run_time=1))  # doctest: +EXTRA
     >>> print(len(movie.frames), movie.background_color)
     16 #FFFFFF

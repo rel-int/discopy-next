@@ -54,15 +54,6 @@ class Diagram(mergenoise.Diagram):
     >>> X = Ty("X")
     >>> assert Diagram.noise_naturality(Box("f", X, X))
     """
-    @classmethod
-    def Equation(cls, *terms):
-        """
-        Compare laws in the free comarkov category.
-
-        >>> assert Diagram.Equation(Id(), Box("s", Ty(), Ty()))
-        """
-        return Equation(*terms)
-
     @axiom
     def noise_naturality[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
             cls, f: Hom[Self, A, B]) -> AbstractEquation:
@@ -70,6 +61,7 @@ class Diagram(mergenoise.Diagram):
         return cls.Equation(cls.noise(f.dom) >> f, cls.noise(f.cod))
 
 
+@Diagram.extend
 class Equation(mergenoise.Equation):
     """
     Compare the hypergraphs reachable from the inputs, without sharing
