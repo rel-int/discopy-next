@@ -350,7 +350,7 @@ namespace Diagram
       Setoid.trans (Cat.Arrow.Hom.comp_congr_left (whisker_right_congr h C) _)
         (Cat.Arrow.Hom.comp_congr_right _ (whisker_left_congr B h'))
 
-    /-- The axiom `bifunctoriality`, i.e. the interchange law, at a level
+    /-- The axiom `interchanging`, i.e. the interchange law, at a level
     that has it: the two diagrams in the middle go past each other. -/
     theorem tensor_comp (hi : Congruence.Interchange S P) (f : Hom S P A B) (g : Hom S P B C) (h : Hom S P A' B')
         (k : Hom S P B' C') :

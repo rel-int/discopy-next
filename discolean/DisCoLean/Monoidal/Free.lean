@@ -214,7 +214,7 @@ namespace Free
   class Axioms (S : Signature) where
     Ax {A B : Ty S} : Hom S A B → Hom S A B → Type
     /-- Whether the level has the interchange law,
-    `abc.MonoidalCategory.bifunctoriality`: every level from `monoidal` on,
+    `abc.MonoidalCategory.interchanging`: every level from `monoidal` on,
     not `premonoidal`. -/
     Interchange : Prop := True
 
@@ -264,9 +264,9 @@ namespace Free
     whiskered, then the second. -/
     | tensor_whiskering {f g : Free S} {A B C D : Ty S} : Typing f A B → Typing g C D →
         Rel (.tensor f g) (.comp (.tensor f (.id C)) (.tensor (.id B) g))
-    /-- The axiom `bifunctoriality` of `abc.MonoidalCategory`, i.e. the
+    /-- The axiom `interchanging` of `abc.MonoidalCategory`, i.e. the
     interchange law, of a level that has it. -/
-    | bifunctoriality {f g h k : Free S} {A B C A' B' C' : Ty S} : Axioms.Interchange S →
+    | interchanging {f g h k : Free S} {A B C A' B' C' : Ty S} : Axioms.Interchange S →
         Typing f A B → Typing g B C → Typing h A' B' → Typing k B' C' →
         Rel (.tensor (.comp f g) (.comp h k)) (.comp (.tensor f h) (.tensor g k))
     /-- The axiom `tensor_associativity`. -/
@@ -284,7 +284,7 @@ namespace Free
   theorem Rel.tensor_comp [Interchange S] {f g h k : Free S} {A B C A' B' C' : Ty S}
       (hf : Typing f A B) (hg : Typing g B C) (hh : Typing h A' B') (hk : Typing k B' C') :
       Rel (.tensor (.comp f g) (.comp h k)) (.comp (.tensor f h) (.tensor g k)) :=
-    .bifunctoriality Fact.out hf hg hh hk
+    .interchanging Fact.out hf hg hh hk
 
   instance : Trans (Rel (S := S)) (Rel (S := S)) (Rel (S := S)) := ⟨Rel.trans⟩
 
@@ -314,7 +314,7 @@ namespace Free
     | tensor_whiskering hf hg =>
       simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, hf.cod_eq, hg.dom_eq,
         hf.dom_eq, hg.cod_eq]
-    | bifunctoriality _ hf hg hh hk =>
+    | interchanging _ hf hg hh hk =>
       simp [check, dom, cod, (typing_iff.1 hf).1, (typing_iff.1 hg).1, (typing_iff.1 hh).1,
         (typing_iff.1 hk).1, hf.cod_eq, hg.dom_eq, hh.cod_eq, hk.dom_eq]
     | tensor_assoc => simp [check, dom, cod, mul_assoc, Bool.and_assoc]
@@ -371,10 +371,10 @@ namespace Free
       (tensor_whiskering : ∀ {A B C D : Ty S} (f : Hom S A B) (g : Hom S C D),
         motive (f.tensor g) ((f.tensor (Hom.id C)).comp ((Hom.id B).tensor g))
           (.tensor_whiskering f.property g.property))
-      (bifunctoriality : ∀ (hi : Axioms.Interchange S) {A B C A' B' C' : Ty S} (f : Hom S A B)
+      (interchanging : ∀ (hi : Axioms.Interchange S) {A B C A' B' C' : Ty S} (f : Hom S A B)
         (g : Hom S B C) (h : Hom S A' B') (k : Hom S B' C'),
         motive ((f.comp g).tensor (h.comp k)) ((f.tensor h).comp (g.tensor k))
-          (.bifunctoriality hi f.property g.property h.property k.property))
+          (.interchanging hi f.property g.property h.property k.property))
       (tensor_assoc : ∀ {A B C D E F : Ty S} (f : Hom S A B) (g : Hom S C D) (h : Hom S E F),
         motive ((f.tensor g).tensor h)
           ((f.tensor (g.tensor h)).cast (mul_assoc A C E).symm (mul_assoc B D F).symm)
@@ -437,10 +437,10 @@ namespace Free
       intro Y Z ht hu
       obtain ⟨rfl, rfl⟩ := (Typing.tensor hf hg).unique ht
       exact tensor_whiskering ⟨_, hf⟩ ⟨_, hg⟩
-    | bifunctoriality hi hf hg hh hk =>
+    | interchanging hi hf hg hh hk =>
       intro X Y ht hu
       obtain ⟨rfl, rfl⟩ := (Typing.comp (.tensor hf hh) (.tensor hg hk)).unique hu
-      exact bifunctoriality hi ⟨_, hf⟩ ⟨_, hg⟩ ⟨_, hh⟩ ⟨_, hk⟩
+      exact interchanging hi ⟨_, hf⟩ ⟨_, hg⟩ ⟨_, hh⟩ ⟨_, hk⟩
     | tensor_assoc f g h =>
       intro X Y ht hu
       obtain ⟨hfg, hh, rfl, rfl⟩ := ht.tensor_inv

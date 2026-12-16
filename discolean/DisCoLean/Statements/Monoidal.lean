@@ -250,8 +250,8 @@ theorem toMathlib_hom {C0 : Type u} {C1 : Type v} [ABC.Category C0 C1] {A B : C0
 
 /-- A strict premonoidal category is an `ABC.PremonoidalCategory` with `=`
 as its relation, i.e. it has the laws of `abc.MonoidalCategory` but the
-bifunctoriality `monoidal.Diagram` declares broken, the tensor of morphisms
-being `f ⋉ dom g` then `cod f ⋊ g`.
+interchange law `interchanging`, which `monoidal.Diagram` declares broken,
+the tensor of morphisms being `f ⋉ dom g` then `cod f ⋊ g`.
 Rules out: a structure whose tensor is not the one of the staircases, or
 whose relation is coarser than equality. -/
 theorem monoidal (C : StrictPremonoidal) :

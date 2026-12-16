@@ -184,7 +184,7 @@ namespace Functor
       refine Subtype.equiv_iff.2 ?_
       simp only [map_tensor, map_comp, map_id, Hom.cast_val, comp_cast_val]
       exact tensor_whiskering _ _
-    | bifunctoriality hi f g h k => exact hF.interchange hi f g h k
+    | interchanging hi f g h k => exact hF.interchange hi f g h k
     | tensor_assoc f g h =>
       refine Subtype.equiv_iff.2 ?_
       simp only [map_tensor, map_cast, Hom.cast_val, tensor_cast_left_val, tensor_cast_right_val]

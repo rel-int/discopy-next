@@ -260,7 +260,7 @@ section coherence
       .trans (quote_normalise _) (quote_append _ _)
 
     /-- A split read back is an instance of `tensor_whiskering`, or of
-    `bifunctoriality` with the right part first. -/
+    `interchanging` with the right part first. -/
     theorem Interchange.quote {ls ls' : List (Layer S (Ty S))}
         (h : Interchange (Free.Axioms.Interchange S) ls ls') (hw : ∀ l ∈ ls, AllWF l.inside)
         (t : Free S) :
@@ -288,7 +288,7 @@ section coherence
             Free.Rel _ (.tensor (.comp (.id l.dom) l.quote) (.comp m.quote (.id m.cod))) :=
               .tensor_congr (.symm (.id_comp hl)) (.symm (.comp_id hm))
             Free.Rel _ (.comp (.tensor (.id l.dom) m.quote) (.tensor l.quote (.id m.cod))) :=
-              .bifunctoriality hi (.id _) hl hm (.id _)
+              .interchanging hi (.id _) hl hm (.id _)
             Free.Rel _ (.comp (m.whisker l.dom 1).quote (l.whisker 1 m.cod).quote) :=
               .comp_congr (.symm (quote_whisker_left _ m)) (.symm (quote_whisker_right l _))
         exact .trans (.comp_congr e (.refl t)) (.assoc _ _ _)
@@ -467,7 +467,7 @@ section coherence
       exact hs hls hls'
 
     /-- **A step reads back to related terms**: an interchange is an
-    instance of `bifunctoriality`, an axiom of the level is itself, its two
+    instance of `interchanging`, an axiom of the level is itself, its two
     sides whiskered, and a step inside a bubble reads back to related args,
     by induction on the step. -/
     theorem quote_step {ls ls' : List (Layer S (Ty S))} (s : Layer.Step ls ls') {U V : Ty S}
