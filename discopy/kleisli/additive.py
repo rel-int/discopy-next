@@ -290,6 +290,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.additive.Function.arguments`.
+        For ``Maybe`` the sample excludes ``None`` on each summand.
 
         Example
         -------

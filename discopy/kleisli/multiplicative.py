@@ -213,6 +213,7 @@ class Channel[monad](Category, TestableGeneric):
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.multiplicative.Function.arguments`, so that
         the unit and associativity of composition are those of the monad.
+        For ``Maybe`` the sample excludes ``None`` on each wire.
 
         Example
         -------
@@ -276,9 +277,11 @@ class Channel[monad](Category, TestableGeneric):
 
     def raw(self, *xs):
         """ Call ``self``, keeping the packed monadic type as is. """
-        if len(xs) > 1:
-            channel._check_input(type(self).monad, *xs)
-        return self.inside(pack_value(xs))
+        value = pack_value(xs)
+        if len(self.dom) > 1:
+            channel._check_input(type(self).monad, *unpack_value(
+                value, self.dom))
+        return self.inside(value)
 
     def __call__(self, *xs):
         monad, raw = type(self).monad, self.raw(*xs)
