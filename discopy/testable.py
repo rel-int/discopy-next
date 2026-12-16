@@ -915,7 +915,7 @@ class Declaration[**P, T]:
         an :class:`AxiomFailure` with the reason as message and what it
         evaluates to, e.g. an inequation of terms with no order, or the
         error raised when the implementation refuses to build it, e.g.
-        ``crossing =
+        ``braid_sliding =
         BraidedCategory.braid_sliding.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.

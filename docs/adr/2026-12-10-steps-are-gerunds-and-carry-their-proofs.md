@@ -30,9 +30,9 @@ cap has a dagger. In a pivotal category the cup and cap are each other's daggers
 
 A rule that builds a generator takes no gerund, e.g.
 `atomic_braid` and `atomic_twist`, which leaves `braiding` and `twist_sliding` to the laws.
-The law `twist_sliding` states naturality of the twist. It takes its name from the
-`balanced.TwistSliding` step in [#1235](https://github.com/rel-int/discopy-next/pull/1235),
-which implements the animation separately from the law. The law `double_twisting`
+The law `twist_sliding` states naturality of the twist. It reserves the name of
+`balanced.TwistSliding` in [#1235](https://github.com/rel-int/discopy-next/pull/1235).
+Until that pull request lands, the law has no dedicated step. The law `double_twisting`
 cancels `n` twists with `n` inverse twists. Where two
 sides cannot be one law, because their terms live in different homs, the law takes a suffix,
 e.g. `tightening_left` and `tightening_right`, `curling_cap` and `curling_cup`. A law with no step
