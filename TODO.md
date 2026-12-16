@@ -19,4 +19,4 @@
 - [x] Outline only the white face and check both backgrounds.
 - [x] Taper the silhouette along the fold and inspect it at multiple sizes.
 - [x] Render the black mark, both snake studies and three wordmarks.
-- [WIP] @T-8a1dbb66-916b-4692-9427-4b7e60822fce-2026-12-16 15:18 Use the same-handed equation on light and dark README backgrounds.
+- [x] Use the same-handed equation on light and dark README backgrounds.
