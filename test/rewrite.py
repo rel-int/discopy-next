@@ -327,6 +327,7 @@ def test_to_movie_of_a_substitution():
     rest, then the interchanges after it as one run: every frame, the
     outline fading in and out included, is checked against the movie in
     test/fixtures/manim. """
+    pytest.importorskip("manim")
     from fixtures.manim import assert_movie
     from discopy.monoidal import Box, Rewrite, Ty
     from discopy.rewrite import Layer, Step
