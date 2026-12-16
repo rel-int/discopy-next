@@ -16,7 +16,74 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean` and `Oracle.lean` have no Python module.
+
+## Every balanced braided category admits a half-balancing after equivalence
+
+[`HalfBalanced`](DisCoLean/HalfBalanced.lean) proves the laws of
+[Enriquez §2.1](https://arxiv.org/abs/1009.2652) for any Mathlib braided
+monoidal category with a natural invertible twist satisfying balancing.
+No strictness, symmetry, duals or square roots of individual twists are needed.
+The [statement](DisCoLean/Statements/HalfBalanced.lean) uses a concrete witness:
+parenthesised signed words, including a unit. Evaluation `U` forgets signs
+and tensors according to the brackets. Morphisms are exactly the maps between
+evaluations, and every object has a positive singleton over it. Thus `U` is
+a braided strong monoidal functor, an equivalence and twist-preserving.
+
+Reversal switches signs and reverses each pair. The half-turn is the identity
+on positive letters and the twist on negative ones. On a pair, braid first,
+then turn the two factors. Conjugation by these maps defines a covariant
+functor. Two turns compose to the twist, so its naturality gives **equality**
+of the squared functor with the identity. Reversal takes the associator to
+the inverse associator on reversed inputs (the direction forced by its
+endpoints), by the hexagons and Yang–Baxter. It exchanges the unitors.
+These laws make reversal a braided monoidal functor into Mathlib's
+`MonoidalOpposite`, with identity tensor and unit comparisons.
+
+For rigid inputs choose both duals as positive letters representing the
+corresponding duals of the evaluation. The pairings, hence the mates, are
+the original ones. If the twist commutes with right mates it still does so
+on words. This is the ribbon claim. Reversal is neither the dual functor
+nor required to preserve chosen duals strictly.
+
+## A fixed Hopf algebra needs extra fibre data
+
+[`Hopf`](DisCoLean/Hopf.lean) models part of [`discopy.hopf`](../discopy/hopf.py)
+over a commutative semiring. Mathlib 4.35 supplies `HopfAlgebra`, group algebras,
+tensor products and linear maps. [TauCeti at b1f62893](https://github.com/TauCetiProject/TauCeti/tree/b1f62893dc0edf54f08fcd82ee0a71ad9ed3fd70/TauCeti)
+has `BalancedCategory`, `RibbonCategory`, `RMatrix` and antipode identities,
+but uses Lean 4.37.0-rc2. We adapt its R-matrix fields and trivial example,
+use its right-mate convention and state balancing componentwise (naturality
+moves the twists past the double braid). Neither checkout supplied half-balancing.
+
+An R-matrix gives an intertwining braid on the regular tensor square. A
+**separate** ribbon unit satisfies the centrality, antipode and square tests
+of `is_ribbon` as well as the counit and coproduct laws. Its inverse acts
+naturally on modules and satisfies balancing on the regular tensor square.
+For group algebras the trivial R-matrix admits the half-ribbon element 1.
+There is no verification here of Python arrays, pivot search, doubles or the
+full rigid braided category of finite representations.
+
+**Fibre conjecture.** For finite-dimensional H over a field, let F be the
+usual forgetful functor composed with evaluation. Seek natural linear
+identifications `j_X : F(RX) ≅ F(X)` that cancel under double reversal and
+on a tensor are the ordinary flip followed by `j_X ⊗ j_Y`, with identity
+unit comparison. Conjecturally such identifications exist exactly for a
+half-ribbon element for the prescribed ribbon data. Then `T_X = j_X F(h_X)`
+descends along evaluation by naturality. Its tensor rule is `(T ⊗ T) R`,
+where R here denotes the universal R-matrix, and its square acts by `v⁻¹`.
+Taking `j` to be the inverse half-turn need not meet these requirements.
+
+The [algebraic lemma](DisCoLean/Statements/Hopf.lean) starts with a
+`Hopf.HalfTurn` on the left regular representation, a linear automorphism T
+satisfying `T(a) = T(1) a`,
+`Δ(T(1)) = (T ⊗ T) R` and `T(T(1)) = v⁻¹`. It proves that `t = T(1)` is a
+unit and rearranges the last two hypotheses to `R = (t⁻¹ ⊗ t⁻¹) Δ(t)` and
+`t⁻² = v`. This step uses no R-matrix or ribbon axioms.
+The descent, converse and topological completions remain outside the proof.
+[Snyder–Tingley, Theorem 5.17](https://arxiv.org/abs/0810.0084) exclude even
+a topological half-ribbon element for the usual ribbon element of quantum
+sl₂. That obstruction concerns the fixed fibre data, not the word category.
 
 ## The categories of `discopy.abc`
 
@@ -58,6 +125,10 @@ algorithms there is followed here, or the differential test says so.
 | --- | --- |
 | [`DisCoLean/ABC.lean`](DisCoLean/ABC.lean) | the categories of `discopy.abc`, generated by `python -m discopy.lean` |
 | [`DisCoLean/Mathlib.lean`](DisCoLean/Mathlib.lean) | a compiled category with its laws is a category of Mathlib |
+| [`DisCoLean/HalfBalanced.lean`](DisCoLean/HalfBalanced.lean) | signed words, reversal and the half-turn |
+| [`DisCoLean/Statements/HalfBalanced.lean`](DisCoLean/Statements/HalfBalanced.lean) | balanced and ribbon completion, restated |
+| [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
+| [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |
 | [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean) | the coherence of `monoidal`: Diagram(S) is the free model of its theory |
 | [`DisCoLean/Statements/Monoidal.lean`](DisCoLean/Statements/Monoidal.lean) | what is proved of the compiled categories, restated |
 | [`DisCoLean/Statements/EGraph.lean`](DisCoLean/Statements/EGraph.lean) | the definitions and the main theorems of the e-graph restated |
