@@ -248,7 +248,7 @@ producer and one consumer.
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
     # A hypergraph is faithful from symmetric categories on.
-    pulling = SymmetricCategory.pulling
+    interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality

@@ -97,6 +97,7 @@ import inspect
 import numbers
 import textwrap
 import pickle
+import re
 import sys
 import types
 from abc import ABC, ABCMeta, abstractmethod
@@ -125,6 +126,7 @@ from discopy.utils import (
     from_tree,
     is_level,
     loads,
+    tuplify,
 )
 
 if TYPE_CHECKING:
@@ -387,6 +389,7 @@ VALUES: dict[type, tuple] = {
     int: (0, 1, -1, 2),
     float: (0., 1.5, -1.),
     str: ("", "a", "ab"),
+    object: (None, False, 1, 1.5, "ab", (True, "a")),
 }
 """ The sample :func:`values` gives each base type. """
 
@@ -406,9 +409,40 @@ class Extensional[T](Equation[T]):
     """
     @staticmethod
     def up_to(term):
-        """ The graph of a term on the arguments of its domain. """
+        """
+        The graph of a term on the arguments of its domain, where an output
+        of type ``object`` that is callable is a function of the untyped
+        universe, compared by its own graph on the values of ``object``, or
+        by itself when it rejects one of them, e.g. ``len``, and one that is
+        a tuple by its entries, as the retracts of :mod:`~discopy.karoubi`
+        need.
+
+        >>> from discopy.python import Function
+        >>> curry = Function(lambda x: (x, lambda y: x), object, object)
+        >>> assert Extensional(curry, Function(
+        ...     lambda x: (x, lambda y: x), object, object))
+        >>> assert Extensional(*2 * [Function(lambda x: len, object, object)])
+        """
+        def observe(value, typ):
+            if typ is not object:
+                return value
+            if isinstance(value, tuple):
+                return tuple(observe(entry, object) for entry in value)
+            if not callable(value):
+                return value
+            try:
+                return tuple(observe(value(x), object) for x in values(object))
+            except (TypeError, ValueError):
+                return value
+
+        def outputs(args):
+            result = term(*args)
+            if object not in term.cod.inside:
+                return result
+            return tuple(map(observe, tuplify(result, len(term.cod)),
+                             term.cod.inside))
         return tuple(
-            (args, term(*args)) for args in type(term).arguments(term.dom))
+            (args, outputs(args)) for args in type(term).arguments(term.dom))
 
 
 def draw_morphisms(category, dom, cod, max_size: int) -> list:
@@ -604,7 +638,7 @@ class Delay[Coarse, Object](Constructor):
     ``Coarse.id(M).delay().dom``, so that an object with no time step of
     its own, e.g. a natural number, is its own delay.
 
-    >>> from discopy.feedback import Ty, Diagram
+    >>> from discopy.feedback.monoidal import Ty, Diagram
     >>> assert Delay[Diagram, Ty("x")] == Ty("x").delay()
     """
     @staticmethod
@@ -1209,9 +1243,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         >>> from discopy.monoidal import Box, Diagram, Ty
         >>> X = Ty("X")
         >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
-        >>> step = Diagram.pulling.instance(I, g, f, I)
+        >>> step = Diagram.interchanging.instance(I, g, f, I)
         >>> print(step.name, "|", step.dom, "|", step.cod)
-        pulling | X @ g >> f @ X | f @ X >> X @ g
+        interchanging | X @ g >> f @ X | f @ X >> X @ g
         """
         if self.category is None:
             raise TypeError(f"{self.name} is not bound to a class.")
@@ -1754,18 +1788,26 @@ class Factory[**P, T](Declaration[P, T]):
             *(getattr(level, parent) for parent in self.parents
               if parent == "Box"),
             *((level, ) if self.of_category else ()))))
-        references = " and ".join(
-            f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
         module = sys.modules.get(level.__module__)
         existing = vars(module).get(name) if module is not None else None
         qualname = f"{level.__qualname__}.{name}"\
             if existing is not None and existing is not extension else name
+        doc = extension.__doc__ if extension is not None else None
+        if not doc:
+            def reference(root):
+                origin = vars(root).get("__origin__", root)
+                path = f"{origin.__module__}.{origin.__qualname__}"
+                return f":class:`{factory_name(root)} <{path}>`"
+
+            description = inspect.cleandoc(self.function.__doc__ or name)
+            paragraph = description.split("\n\n", 1)[0].replace("\n", " ")
+            summary = re.split(r"\. +(?=[A-Z])", paragraph, maxsplit=1)[0]
+            summary = summary.rstrip(".")
+            references = ", ".join(map(reference, roots))
+            doc = f"{summary} (from {references})." if roots else summary + "."
         namespace = rebound | {
             "__module__": level.__module__, "__qualname__": qualname,
-            "__doc__": extension.__doc__ if extension is not None
-            and extension.__doc__ else
-            f"A {references} in a "
-            f":class:`~{level.__module__}.{level.__name__}`."}
+            "__doc__": doc}
         built = types.new_class(
             name, bases, exec_body=lambda body: body.update(namespace))
         if is_level(self.function):

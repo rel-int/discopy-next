@@ -433,6 +433,9 @@ def test_term_copies_a_variable_used_twice():
 def test_term_keeps_a_statement_copied_or_discarded():
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+    alias = Y(lambda a: let(a, lambda b: Constant(g)(b, b)))
+    assert alias.canonical_form() == Y(lambda a: Constant(g)(a, a))
+    assert TermBase.reading(alias) and TermBase.normal_form_soundness(alias)
     shared = f >> Diagram.copy(Y) >> g
     term = shared.to_term().normal_form()
     assert str(term) == "X(lambda x0: let(f(x0), lambda x1: g(x1, x1)))"

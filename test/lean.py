@@ -17,11 +17,12 @@ def test_monoid_composition_is_its_tensor():
 
 def test_to_lean_rewrites_and_functors():
     "Parallel steps compose one after the other, a functor states its images."
-    from discopy.monoidal import Box, Diagram, Functor, Pulling, Rewrite, Ty
+    from discopy.monoidal import (
+        Box, Diagram, Functor, Interchanging, Rewrite, Ty)
     from discopy.rewrite import Layer, Step
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
-    a, b = Pulling(f, g), Pulling(g, f)
+    a, b = Interchanging(f, g), Interchanging(g, f)
     parallel = Rewrite(
         (Layer(a.hole @ b.hole), ), a.dom @ b.dom, a.cod @ b.cod)
     context = {Diagram: "C", X: "X", f: "f", g: "g", a: "a", b: "b",

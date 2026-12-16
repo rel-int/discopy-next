@@ -86,11 +86,11 @@ Equation(spiral(8), spiral(8).dagger())
 
 ```python {.marimo}
 from discopy import feedback
-x_2 = feedback.Ty('x')
-add, root, one = (feedback.Box('+', x_2 @ x_2, x_2), feedback.Box('√', x_2, x_2), feedback.Box('1', feedback.Ty(), x_2))
-copy = feedback.Box('', x_2, x_2 @ x_2, draw_as_spider=True, color='black')
+x_2 = feedback.monoidal.Ty('x')
+add, root, one = (feedback.monoidal.Box('+', x_2 @ x_2, x_2), feedback.monoidal.Box('√', x_2, x_2), feedback.monoidal.Box('1', feedback.monoidal.Ty(), x_2))
+copy = feedback.monoidal.Box('', x_2, x_2 @ x_2, draw_as_spider=True, color='black')
 phi = (one @ x_2 >> add >> root >> copy).trace()
-F = feedback.Functor(ob_map={x_2: float}, ar_map={add: lambda x, y: x + y, root: lambda x: x ** 0.5, copy: lambda x: (x, x), one: lambda: 1.0}, cod=python.Function)
+F = feedback.monoidal.Functor(ob_map={x_2: float}, ar_map={add: lambda x, y: x + y, root: lambda x: x ** 0.5, copy: lambda x: (x, x), one: lambda: 1.0}, cod=python.Function)
 # The feedback loop starts from float(), i.e. zero, and stops at the fixed point.
 assert F(phi)() == 0.5 * (1 + 5 ** 0.5)
 phi
@@ -100,6 +100,7 @@ phi
 
 ```python {.marimo}
 from discopy import ribbon
+from discopy.drawing import side_by_side
 x_3 = ribbon.Ty('x')
 cup, cap, braid = (ribbon.Cup(x_3.r, x_3), ribbon.Cap(x_3.r, x_3), ribbon.Braid(x_3, x_3))
 link = cap >> x_3.r @ cap @ x_3 >> braid.r @ braid >> x_3.r @ cup @ x_3 >> cup
@@ -112,7 +113,7 @@ class Variable(ribbon.Box, Kauffman):
     pass
 Kauffman.braid = lambda x, y: Variable('A', 0, 0) @ x @ y + (Kauffman.Cup(x, y) >> Variable('A', 0, 0).dagger() >> Kauffman.Cap(x, y))
 K = ribbon.Functor(ob_map=lambda _: 1, ar_map={}, cod=Kauffman)
-ribbon.Equation(link, K(link), symbol='$\\mapsto$')
+side_by_side(link, K(link), symbol='$\\mapsto$')
 ```
 
 ## Checking the equality of two diagrams

@@ -358,9 +358,9 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     :class:`MonoidalCategory`, the composite of two objects being their
     tensor, and the rewrites of one hom of a precategory.
 
-    >>> from discopy.monoidal import Box, Pulling, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> f = Pulling(s0, s1, left=True)
+    >>> f = Interchanging(s0, s1, left=True)
     >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
     >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
     """
@@ -746,7 +746,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return other.tensor(self)
 
     @axiom
-    def pulling[
+    def interchanging[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
@@ -809,7 +809,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         The tensor of two morphisms is the first whiskered by the domain of
         the second, then the second whiskered by the codomain of the first:
         with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`pulling` hold of :mod:`~discopy.monoidal`.
+        unlike :meth:`interchanging` hold of :mod:`~discopy.monoidal`.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
@@ -1059,7 +1059,7 @@ class FeedbackCategory[
 
         Example
         -------
-        >>> from discopy.feedback import Ty, Box
+        >>> from discopy.feedback.monoidal import Ty, Box
         >>> x, y, m = map(Ty, "xym")
         >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
@@ -1329,8 +1329,8 @@ class TracedCategory[
     :meth:`yanking`, :meth:`BalancedTracedCategory.yanking` and
     :cite:t:`JoyalEtAl96`. The free diagrams of the :mod:`~discopy.feedback`
     package, whose wires carry a time step, are traced on their undelayed
-    wires, the :class:`~discopy.feedback.Trace` bubble being the feedback over
-    an undelayed memory.
+    wires, the :class:`~discopy.feedback.monoidal.Trace` bubble being the
+    feedback over an undelayed memory.
     """
     @abstractmethod
     def trace(self, n: int = 1, left: bool = False) -> C1:
@@ -2546,6 +2546,8 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         >>> assert Diagram.twists(x, 0) == Diagram.id(x)
         """
         n, result = index(n), cls.id(dom)
+        if not n:
+            return result
         twist = cls.twist(dom) if n > 0 else cls.atomic_inverse_twist(dom)
         for _ in range(abs(n)):
             result = result >> twist
@@ -3156,6 +3158,8 @@ class ComarkovCategory[
     ``n = 0``. It is the dual of a :class:`MarkovCategory`: a category is
     comarkov when its opposite is Markov. The laws of a commutative monoid
     and the coherence of the supply with the tensor are stated here.
+    The free category for these laws is :mod:`~discopy.mergenoise`.
+    :mod:`~discopy.comarkov` adds naturality of noise.
     """
     @classmethod
     @abstractmethod
@@ -3218,7 +3222,7 @@ class ComarkovCategory[
         """
         The function on the atomic objects of ``cod`` by :meth:`function`;
         a free category overrides it with a native box, see
-        :meth:`~discopy.comarkov.Diagram.from_function`.
+        :meth:`~discopy.mergenoise.Diagram.from_function`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
@@ -3251,6 +3255,13 @@ class ComarkovCategory[
         merge, noise, identity = cls.merge(x), cls.noise(x), cls.id(x)
         return cls.Equation(
             noise @ identity >> merge, identity, identity @ noise >> merge)
+
+    @axiom
+    def noise_coherence[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[X, Y]]]:
+        """ Noise on a tensor is the tensor of the noises. """
+        return cls.Equation(cls.noise(x @ y), cls.noise(x) @ cls.noise(y))
 
     @axiom
     def merge_coherence[X: Obj[C0], Y: Obj[C0]](

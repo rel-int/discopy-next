@@ -270,6 +270,7 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
+@Diagram.factory
 class Necessary(gamma.Necessary, Diagram.Modality):
     """
     :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
@@ -280,6 +281,7 @@ class Necessary(gamma.Necessary, Diagram.Modality):
     """
 
 
+@Diagram.factory
 class Possible(gamma.Possible, Necessary):
     """
     :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
@@ -485,6 +487,17 @@ cuts, got Least(lambda Z: ~Next(Z)).
         """
         vars(self).update(draw_as_frame=False, draw_as_square=False,
                           draw_vertically=draw_vertically)
+
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The line of a loop starts at the bubble, its other wires go straight
+        through.
+
+        >>> x = Ty("x")
+        >>> loop = Least(lambda Z: Box("p", x, x) >> Next(Z), dom=x, cod=x)
+        >>> assert loop.arg_wire_map == ((1, ), (0, ))
+        """
+        return self.aligned_wire_map()
 
     @property
     def agent(self) -> Ty:

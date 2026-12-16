@@ -50,7 +50,8 @@ from inspect import signature
 from discopy import cmap, feedback, hypergraph, copydiscard, messages, monoidal
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire, Tuple, wait)
 from discopy.copydiscard import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -70,11 +71,11 @@ class Ty(copydiscard.Ty, symmetric.Ty):
     >>> term = X(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
-    def fix(self, function: Callable) -> feedback.TraceTerm:
+    def fix(self, function: Callable) -> monoidal.TermBase:
         """
         The traced fixpoint ``x = e`` of a Python function from ``x : X``,
         the value itself, to ``e``, of Hasegawa and Conway: the
-        :class:`TraceTerm` whose body copies ``e``, once as its output and
+        trace whose body copies ``e``, once as its output and
         once fed back into ``x``. It has no stream, as no trace has one: a
         stream is defined by its guarded fixpoint, see :meth:`gfix`.
 
@@ -91,9 +92,10 @@ class Ty(copydiscard.Ty, symmetric.Ty):
         x.fix(lambda a: f(a))
         >>> assert term.eval() == (Box("f", x, x) >> Diagram.copy(x)).trace()
         """
-        return self.binder(function, self, self.TermBase.TraceTerm)
+        return self.binder(
+            function, self, feedback.monoidal.trace_binder(self.TermBase))
 
-    def gfix(self, function: Callable) -> feedback.FeedbackTerm:
+    def gfix(self, function: Callable) -> feedback.monoidal.FeedbackTerm:
         """
         The guarded fixpoint ``x = e`` of a Python function from ``x : X.d``,
         the previous values of the stream, to ``e``, its next value: the
@@ -131,7 +133,8 @@ that type, got X.
 
         >>> x = Ty("x")
         >>> f = Constant(Box("f", x, x))
-        >>> term = x.binder(lambda a: f(a), x, TraceTerm)
+        >>> binder = feedback.monoidal.trace_binder(TermBase)
+        >>> term = x.binder(lambda a: f(a), x, binder)
         >>> assert term == x.fix(lambda a: f(a))
         >>> (x @ x).gfix(lambda a: f(a))
         Traceback (most recent call last):
@@ -147,7 +150,7 @@ that type, got X.
         expression = terms.from_python(function(*variables))
         if expression.cod != self:
             raise ValueError(messages.NOT_FIXED.format(self, expression.cod))
-        return factory(variables, feedback.copy_twice(expression))
+        return factory(variables, feedback.monoidal.copy_twice(expression))
 
 
 class Layer(copydiscard.Layer, symmetric.Layer):
@@ -218,7 +221,7 @@ class Let:
     """
     A copy-discard feedback statement, see :class:`~discopy.copydiscard.Let`,
     whose variable is inlined only when it is not fed into a trace, see
-    :meth:`~discopy.feedback.Let.contractible`.
+    :meth:`~discopy.feedback.monoidal.Let.contractible`.
 
     >>> from discopy.monoidal import let
     >>> x, u = Ty("x"), Ty("u")
@@ -230,11 +233,11 @@ class Let:
     @staticmethod
     def contractible(func, arg):
         return copydiscard.Let.contractible(func, arg)\
-            and not feedback.traced(func.body, func.head)
+            and not feedback.monoidal.traced(func.body, func.head)
 
 
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm\
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm\
     | TermBase.FeedbackTerm
 
 

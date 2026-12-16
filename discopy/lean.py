@@ -1310,10 +1310,10 @@ def step_term(layer, j: int, scope: Scope) -> str:
     holes before it filled with the codomains of their steps and those
     after with the domains, and the wires on either side of its hole.
 
-    >>> from discopy.monoidal import Box, Pulling, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Pulling(f, g)
+    >>> step = Interchanging(f, g)
     >>> layer, = step.whisker(right=f @ X).inside
     >>> scope = Scope({X: "X", f: "f", g: "g", step: "p"})
     >>> print(step_term(layer, 0, scope))
@@ -1424,10 +1424,10 @@ def to_lean(value, context: dict | None = None) -> str:
 
     A rewrite is a term of the family of rewrites, its steps generators:
 
-    >>> from discopy.monoidal import Pulling
+    >>> from discopy.monoidal import Interchanging
     >>> X = Ty("X")
     >>> h, k = Box("h", X, X), Box("k", X, X)
-    >>> print(Pulling(h, k).whisker(right=h @ X).to_lean())
+    >>> print(Interchanging(h, k).whisker(right=h @ X).to_lean())
     ... # doctest: +NORMALIZE_WHITESPACE
     import DisCoLean.Monoidal.Rewrite
     <BLANKLINE>
@@ -1437,8 +1437,8 @@ def to_lean(value, context: dict | None = None) -> str:
     variable (Step : List (Layer S) → List (Layer S) → Type)
     variable (h k : S.Box)
     variable (X : S.Ob)
-    variable (Pulling : Step [⟨[X], h, []⟩, ⟨[], k, [X]⟩]
-                             [⟨[], k, [X]⟩, ⟨[X], h, []⟩])
+    variable (Interchanging : Step [⟨[X], h, []⟩, ⟨[], k, [X]⟩]
+                                   [⟨[], k, [X]⟩, ⟨[X], h, []⟩])
     variable (hh : S.dom h = [X] ∧ S.cod h = [X])
     variable (hk : S.dom k = [X] ∧ S.cod k = [X])
     <BLANKLINE>
@@ -1446,7 +1446,7 @@ def to_lean(value, context: dict | None = None) -> str:
         [⟨[X], h, []⟩, ⟨[], k, [X]⟩, ⟨[], h, [X]⟩]
         [⟨[], k, [X]⟩, ⟨[X], h, []⟩, ⟨[], h, [X]⟩]
         := Rewrite.step (lv := Rewrite.layers S)
-           { post := [⟨[], h, [X]⟩] } Pulling
+           { post := [⟨[], h, [X]⟩] } Interchanging
     <BLANKLINE>
 
     With a context, only what is missing from it is declared:

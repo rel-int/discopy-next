@@ -385,6 +385,8 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     assert simplified.up_to() == diagram.up_to()
     named, = Cut(line.negative(), name="c", data=1).simplify().boxes
     assert (named.name, named.data) == ("c", 1)
+    branch = Spider(0, 2, E) >> ~P
+    assert str(branch.simplify()) == "Spider(0, 1, E) >> ~(Spider(1, 2, E) >> P)"
 
 
 def test_spiders_cups_and_caps_read_back():
@@ -543,3 +545,39 @@ def test_drinker():
         foliation=True, figsize=(6, 6), timestep=1200,
         doctest="docs/_static/peirce/drinker.gif")
 
+
+def test_headline_to_lean():
+    """ discolean/DisCoLean/Statements/Peirce.lean defines as ``Headline``
+    what the parse of the headline of beta prints. """
+    import doctest
+    from pathlib import Path
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    lean = Path(__file__).parents[2] / "discolean" / "DisCoLean"\
+        / "Statements" / "Peirce.lean"
+    text = lean.read_text(encoding="utf-8")
+    _, statement = text.split("def Headline (S : Signature) : Prop :=\n")
+    statement, _ = statement.split("\n\n", 1)
+    assert printed.split() == statement.split()
+
+
+@mark.slow
+def test_headline_from_bobcat():
+    """ Bobcat's parse of the headline prints the statement of the docs. """
+    import doctest
+    from pytest import importorskip
+    importorskip("torch")
+    importorskip("transformers")
+    from discopy.lambek.bobcat import Parser
+    from discopy.montague import Lexicon
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    derivation = Parser.from_pretrained().derive(
+        "Diagrams are a sound and complete axiomatisation of first-order "
+        "logic")
+    formula, = Lexicon().readings(derivation.conjoin())
+    assert formula.to_lean(ob={"E": "Calculus S"}).split() == printed.split()

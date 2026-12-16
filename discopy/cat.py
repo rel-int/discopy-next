@@ -911,7 +911,7 @@ def star_attr(cls: type) -> str | None:
     The name of the attribute a box spreads as the positional arguments of
     its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
 
-    >>> from discopy.feedback import Trace
+    >>> from discopy.feedback.monoidal import Trace
     >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
     """
     return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
@@ -982,7 +982,8 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
 @Arrow.factory
 class Box(Arrow):
     """
-    A box is an arrow with a :code:`name` and the tuple of just itself inside.
+    A box is a named arrow that can take other arrows as arguments.
+    Its :code:`inside` is the tuple containing just the box itself.
     It is an operation symbol of arity n: it takes n arrows :code:`args` and
     gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
     arity zero. A box with args, also called a bubble, is sent by a
@@ -1520,8 +1521,8 @@ class Structural:
     A box built from the arguments of its constructor rather than a name and
     a boundary, e.g. a swap, a cup or a controlled gate: each is the
     attribute of the same name, and its delay is built from their delays,
-    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
-    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    see :meth:`~discopy.feedback.monoidal.Box.delay`. A box whose arguments
+    are not its attributes, e.g. a copy of ``n`` wires, gives them
     with a :code:`__getnewargs__` of its own.
 
     Example
@@ -2291,6 +2292,11 @@ class FunctorBox(Box):
     F[f] | Y -> X | f[::-1]
     >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
 
+    The image can itself contain a functor box:
+
+    >>> H = Functor({X: Y, Y: X}, {f: box})
+    >>> assert Equation(H[f], f[::-1]) and H[f].dagger().unfold() == f
+
     A functor sends it where its ``ar_map`` does, and nowhere by default:
 
     >>> G = Functor({X: X, Y: Y}, {box: f[::-1]})
@@ -2317,8 +2323,8 @@ class FunctorBox(Box):
         super().__init__(name, dom, cod, is_dagger=is_dagger, args=(arg, ))
 
     def unfold(self) -> Arrow:
-        """ The image ``F(f)`` of the arg, reversed if the box is. """
-        image = self.functor(self.arg.unfold())
+        """ The unfolded image of the unfolded arg, reversed if the box is. """
+        image = self.functor(self.arg.unfold()).unfold()
         return image.dagger() if self.is_dagger else image
 
     def rebuild(self, **changes) -> FunctorBox:
@@ -2810,7 +2816,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
         side, from :mod:`~discopy.feedback` up.
 
         >>> X = Ob("X")
@@ -3736,7 +3742,8 @@ which JSON cannot hold.
         return {"factory": factory_name(origin),
                 "terms": [term.to_tree() for term in self.terms],
                 "symbols": list(self.symbols)} | (
-                    {} if self.name is None else {"name": self.name})
+                    {} if self.name is None else {"name": self.name}) | (
+                    {"is_dagger": True} if self.is_dagger else {})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
@@ -3744,4 +3751,5 @@ which JSON cannot hold.
         for symbol in tree["symbols"]:
             assert_isinstance(symbol, str)
         return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
-                   name=tree.get("name"))
+                   name=tree.get("name"),
+                   is_dagger=tree.get("is_dagger", False))

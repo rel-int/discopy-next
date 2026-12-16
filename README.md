@@ -1,4 +1,4 @@
-<img alt="Snake equation" width="60%" src="https://github.com/discopy/discopy/raw/main/docs/_static/snake-equation.svg">
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rel-int/discopy-next/486b934191f3736c693bca92ac606a4b9b359777/docs/_static/ribbon/snake-on-black.svg"><img alt="Snake equation: both ribbon bends give the same half turn" width="60%" src="https://raw.githubusercontent.com/rel-int/discopy-next/486b934191f3736c693bca92ac606a4b9b359777/docs/_static/ribbon/snake-on-white.svg"></picture>
 
 # DisCoPy
 
@@ -300,7 +300,7 @@ A key axiom of traced monoidal categories which allows to simplify diagrams is t
 
 ![yanking](https://github.com/discopy/discopy/raw/main/docs/_static/traced/yanking.svg)
 
-If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.Ob.html#discopy.feedback.Ob.delay) operation and the feedback loops have a more restricted shape:
+If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.monoidal.Wire.html#discopy.feedback.monoidal.Wire.delay) operation and the feedback loops have a more restricted shape:
 
 ![feedback operator](https://github.com/discopy/discopy/raw/main/docs/_static/feedback/feedback-operator.svg)
 

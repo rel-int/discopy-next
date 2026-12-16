@@ -1,5 +1,5 @@
 from discopy.export import TEXT, TREE
-from discopy.monoidal import Box, Diagram, Layer, Pulling, Ty
+from discopy.monoidal import Box, Diagram, Interchanging, Layer, Ty
 from discopy.utils import dumps, loads
 
 X, Y, Z = map(Ty, "XYZ")
@@ -22,7 +22,7 @@ def test_layer_is_a_generator():
 
 def test_rewrite_starts_from_a_diagram():
     "The objects of a rewrite are diagrams, serialised as such."
-    step = Pulling(f, g)
+    step = Interchanging(f, g)
     rewrite = step.ar.id(step.dom)
     assert TREE(rewrite).dom == step.dom.to_tree()
     assert str(rewrite) == f"Id({step.dom})"
@@ -32,6 +32,6 @@ def test_boundary_of_a_rewrite_of_rewrites():
     "A 4-cell keeps the tree of its own codomain, a step, not a rewrite."
     from discopy.rewrite import Step
     s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    left = Pulling(s0, s1, left=True)
-    eh = Step("eh", left, Pulling(s0, s1))
+    left = Interchanging(s0, s1, left=True)
+    eh = Step("eh", left, Interchanging(s0, s1))
     assert TREE(eh >> eh.dagger()).cod == left.to_tree()
