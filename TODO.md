@@ -30,7 +30,7 @@
 - [x] rewrites of rewrites in `to_lean`, as terms of `Level.next`, filed as #1225
 - [x] `to_lean` emits a step as a generator and a rewrite as a path term
 - [x] `Rewrite` over the `Hom`s of an abstract `cat`, casts from the laws: the map from layer lists exists for any `cat` by evaluation, the map back only for the free one, `(premonoidal S).toABC`, filed as #1225
-- [ ] the equivalence of the two, the coherence statement
+- [x] the equivalence of the two, the coherence statement, filed as #1225
 - [x] the PR says how it meets `Formal.coherence` on `amp/discolean-architecture`
 - [x] the plan of the equivalence for every level, sent to T-01a26643 for Alexis
 - [ ] wait for `amp/discolean-architecture` to merge into `main` (Alexis's decision, option (ii)): no large change for step 2 before then; then merge `main` here and do the boxes below on its typed architecture, in order
