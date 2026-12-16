@@ -854,15 +854,6 @@ class Crossing[category](rewrite.Equation):
         """
         The spring simulation of a box crossing a fixed wire, see
         :func:`~discopy.drawing.optimiser.simulate`.
-
-        >>> from discopy import ribbon
-        >>> X, Y, Z = map(ribbon.Ty, "XYZ")
-        >>> step = Crossing(ribbon.Box("f", X, Y), Z)
-        >>> pull = step.simulation  # doctest: +EXTRA
-        >>> start, end = pull(0), pull(1)
-        >>> box, = start.box_nodes
-        >>> print(start.positions[box].y > end.positions[box].y)
-        True
         """
         # pylint: disable-next=import-outside-toplevel  # it needs osqp
         from discopy.drawing.optimiser import simulate

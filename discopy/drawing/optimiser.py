@@ -1636,7 +1636,11 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     -------
     >>> from discopy.ribbon import Ty, Box
     >>> from discopy.braided import Crossing
-    >>> simulation = simulate(Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+    >>> simulation = step.simulation  # doctest: +EXTRA
+    >>> start, end = simulation(0), simulation(1)
+    >>> box, = start.box_nodes
+    >>> assert start.positions[box].y > end.positions[box].y
     >>> print(len(simulation.path))
     49
     >>> simulation(.3).draw(doctest="docs/_static/drawing/optimiser-pull.svg")
