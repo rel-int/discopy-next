@@ -116,7 +116,7 @@ def test_deprecated_ob():
         braided, closed, compact, feedback, frobenius, pivotal, rigid)
     from discopy.lambek import pregroup
     from discopy.quantum import circuit
-    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback,
+    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback.monoidal,
                    circuit, pregroup, compact):
         with warns(DeprecationWarning):
             assert module.Ob is module.Wire
@@ -128,7 +128,7 @@ def test_wire_tree_roundtrip():
     from discopy import closed, braided, feedback, frobenius, pivotal, rigid
     from discopy.quantum import circuit
     for x in (rigid.Wire("x"), braided.Wire("x"), closed.monoidal.Wire("x"),
-              pivotal.Wire("x"), frobenius.Wire("x"), feedback.Wire("x"),
+              pivotal.Wire("x"), frobenius.Wire("x"), feedback.monoidal.Wire("x"),
               circuit.Digit(2)):
         assert from_tree(x.to_tree()) == x
     with warns(DeprecationWarning):
@@ -293,12 +293,21 @@ def test_types_shared_between_levels():
     their package (rel-int/discopy-next#679). Their pickles name the types of
     their level and load equal to the diagrams built now, but a tree names a
     type of another level, and types of two levels never mix (#838): it
-    raises, as does the tree of a hypergraph. """
+    raises, as does the tree of a hypergraph. Read the old module name of
+    the monoidal level of feedback in both formats. """
     import importlib
+
+    class Unpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            if module == "discopy.feedback":
+                module = "discopy.feedback.monoidal"
+            return super().find_class(module, name)
+
     with open("test/fixtures/shared_types.jsonl") as file:
-        *trees, graph = file.read().splitlines()
+        *trees, graph = re.sub(
+            r'feedback\.(?=[A-Z])', 'feedback.monoidal.', file.read()).splitlines()
     with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
-        pickles = pickle.load(file)
+        pickles = Unpickler(file).load()
     assert len(trees) == len(pickles) == 13
     for raw, (level, old) in zip(trees, pickles.items()):
         module = importlib.import_module(f"discopy.{level}")

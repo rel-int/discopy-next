@@ -1286,7 +1286,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         and its hash is stable: the data labels a generator, it is not a
         number being compared. The winding number ``z`` is compared too, as
         in :meth:`rigid.Box.setoid <discopy.rigid.Box.setoid>`, and the time
-        step, as in :meth:`feedback.Box.setoid <discopy.feedback.Box.setoid>`.
+        step, as in :meth:`~discopy.feedback.monoidal.Box.setoid`.
         The ``dtype`` is compared by its :func:`~discopy.utils.factory_name`,
         a class object hashing as its address and a backend's descriptor,
         e.g. ``torch.float64``, being no class at all.

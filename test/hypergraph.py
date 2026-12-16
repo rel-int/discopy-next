@@ -747,8 +747,8 @@ def test_a_scalar_below_symmetric_is_planar():
 def test_a_trace_below_symmetric_is_a_box():
     from discopy import feedback
     from discopy.utils import AxiomError
-    X, F = feedback.Ty("X"), Hypergraph[feedback.Diagram]
-    loop = feedback.Diagram.id(X).trace()
+    X, F = feedback.monoidal.Ty("X"), Hypergraph[feedback.monoidal.Diagram]
+    loop = feedback.monoidal.Diagram.id(X).trace()
     assert F.id(X).trace() == F.from_diagram(loop)
     assert F.from_diagram(loop).to_diagram() == loop
     with raises(AxiomError, match="it has a cycle and its traces are boxes"):
@@ -815,6 +815,12 @@ def test_trace_keeps_the_offsets():
     graph = diagram.to_hypergraph()
     assert graph.trace().offsets == graph.offsets == (None, 1, 2)
     assert graph.trace().to_diagram() == symmetric.Trace(diagram.foliation())
+
+
+def test_explicit_trace_keeps_the_phases():
+    from discopy.quantum.zx import Z
+    traced = Z(2, 2, .25).to_hypergraph().explicit_trace()
+    assert traced.to_diagram().to_hypergraph() == Z(1, 1, .25).to_hypergraph()
 
 
 def test_trace_takes_the_keyword_form():

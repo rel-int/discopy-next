@@ -103,10 +103,18 @@ NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_A_LAMBDA_TERM = (
+    "Expected a variable, a constant, an application or an abstraction, "
+    "got {} instead.")
+NOT_ABSTRACT = (
+    "Expected the net of a term under the abstract algorithm, "
+    "got {} at {}.")
+NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_TWEEN = "tween must be a positive integer, not {}."
+TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
@@ -193,7 +201,8 @@ NO_BRAID_GROUP = (
     "words with yet.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
-NO_PHASES = "{} is not a hypergraph category, its spiders have no phases."
+NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
+    "that slides through every leg of a spider, see is_phase."
 NOT_A_MORPHISM = "This wiring is no morphism of {}: {}."
 MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
@@ -240,6 +249,8 @@ MARKOV_HAS_NO_DAGGER = (
     "category.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
+CARTESIAN_IS_DETERMINISTIC = (
+    "Every box of cartesian.Diagram is deterministic, copying being natural.")
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
@@ -461,3 +472,15 @@ CQ_HAS_NO_WIRES = (
     "A CQ type is a classical and a quantum block, not a list of wires: a "
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
+NAT_HAS_NO_EXP = (
+    "{} has no exponential: a Nat is the free monoid on one generator, "
+    "take the exponential of the types of a closed level instead.")
+
+NOT_IDEMPOTENT = "{} is not idempotent."
+NOT_SELF_ADJOINT = "{} is not its own dagger."
+NOT_ABSORBED = "{} is not absorbed by its domain and codomain."
+KAROUBI_COUNT = (
+    "{} is an idempotent, not a sequence of atoms to slice: only an "
+    "identity, i.e. an object of the category, splits into atoms.")
+NO_DAGGER_CATEGORY = "{} has no dagger."
+NOT_ENDO = "Expected an endomorphism, got {} instead."

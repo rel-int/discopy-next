@@ -3,6 +3,9 @@ import DisCoLean.Cat
 import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
+import DisCoLean.Interaction
+import DisCoLean.Karoubi
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Statements
+import DisCoLean.ZW

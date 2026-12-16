@@ -99,6 +99,36 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
+| [`DisCoLean/ZW/Diagram.lean`](DisCoLean/ZW/Diagram.lean) | the generators and the diagrams of the qubit ZW calculus over a commutative ring |
+| [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean) | its rules: those of a PROP, 33 axioms with no label, 7 rules of the labels, and the congruence they generate |
+| [`DisCoLean/ZW/Semantics.lean`](DisCoLean/ZW/Semantics.lean) | the matrix of a diagram, indexed by bit strings |
+| [`DisCoLean/ZW/Soundness.lean`](DisCoLean/ZW/Soundness.lean) | equal diagrams have the same matrix |
+| [`DisCoLean/ZW/Calculus.lean`](DisCoLean/ZW/Calculus.lean) | derived rules: `w` is cocommutative for the swap, the swap satisfies Yang-Baxter and moves through a cap |
+| [`DisCoLean/ZW/NormalForm.lean`](DisCoLean/ZW/NormalForm.lean) | the normal form of a matrix, built from controlled states |
+| [`DisCoLean/ZW/Universality.lean`](DisCoLean/ZW/Universality.lean) | the matrix of the normal form of a matrix is this matrix |
+| [`DisCoLean/ZW/Hom.lean`](DisCoLean/ZW/Hom.lean) | the category of diagrams up to the rules, where an equation of the calculus is an equality that `rw` rewrites with ([`Attr.lean`](DisCoLean/ZW/Attr.lean) registers its simp set) |
+| [`DisCoLean/ZW/Rewriting.lean`](DisCoLean/ZW/Rewriting.lean) | towards the normal form: `m` is a commutative monoid and the transpose of `w`, `w` and `c` are coassociative, `c` copies `\|0⟩` and `\|1⟩`, the negation is its own transpose |
+| [`DisCoLean/ZW/Controlled.lean`](DisCoLean/ZW/Controlled.lean) | the controlled states as a predicate on morphisms, closed under a label; the normal form of the scalar one is the empty diagram |
+| [`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) | what is proved of the ZW calculus, restated |
+| [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) | every diagram is a composite of layers; the calculus is complete when the states in normal form are closed under each generator at any position |
+| [`DisCoLean/ZW/Symmetry.lean`](DisCoLean/ZW/Symmetry.lean) | wire counts restated (`cast`), the swap of two blocks of wires, natural in both, and the merge commutative at any arity |
+| [`DisCoLean/ZW/Merge.lean`](DisCoLean/ZW/Merge.lean) | the merge is associative at any arity and splits over two blocks of wires (`merge_add`); the medial law of sums of controlled states |
+| [`DisCoLean/ZW/CopyW.lean`](DisCoLean/ZW/CopyW.lean) | a copy passes through `w` (`copyW`): the bialgebra rule `nat^m_c` with two inputs bent up and one output bent down |
+| [`DisCoLean/ZW/Sum.lean`](DisCoLean/ZW/Sum.lean) | the sum of two controlled states is a controlled state (`Ctrl.plus`) |
+| [`DisCoLean/ZW/Natural.lean`](DisCoLean/ZW/Natural.lean) | the morphisms the merge is natural in (`MergeHom`), the swap among them; a swap of the first two wires of a controlled state |
+| [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) | the states in normal form are closed under a swap and under a label at any position; a generator needs its closure on the first wires only |
+| [`DisCoLean/ZW/Additive.lean`](DisCoLean/ZW/Additive.lean) | every controlled state is `Additive` on the legs of `w` (`Ctrl.additive`): `w` itself is (`pairW`), from `unx`, `nat^m_w` and `copyW` |
+| [`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean) | the tensor of two controlled states is one (`Ctrl.tensor`), so the states in normal form are closed under a generator that is one of them (`closedUnder_of_St`) |
+| [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) | the cup, `w₂`, `w₃` and `z₃` are states in normal form, so the states in normal form are closed under each at any position |
+| [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) | the cap is a negation, `m`, a negation and the counit of `w` (`cap_eq`), each going through the first node of a state in normal form, so the states in normal form are closed under a cap at any position |
+| [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) | `m` slides through a crossing (`natMX`), a crossing of two copies of a wire is a curl (`c_cross`); a crossing of the first two wires of a controlled state exchanges its middle branches and negates its last (`plus_cons_cons_cross`), so the states in normal form are closed under a crossing at any position |
+| [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) | the ZW calculus is complete (`complete`): the rules prove two diagrams equal exactly when they have the same matrix (`eqv_iff`), and every diagram rewrites to the normal form of its matrix (`eqv_nf`) |
+| [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
+| [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
+| [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
+| [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
+| [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
+| [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -278,6 +308,84 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
 
+## Lamping's rules keep the execution of an active pair
+
+[`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean)
+restates what is proved of `lamping`, the interaction system of Gonthier,
+Abadi and Lévy in [`discopy/interaction.py`](../discopy/interaction.py). A
+token carries a context, a stack of marks for each level. An agent pushes the
+context of a token that enters one of its auxiliary ports and pops that of one
+entering its principal port, where the token stops if the context cannot be
+popped. The execution of an active pair, `redex`, takes a token from an
+auxiliary port of one agent to an auxiliary port of the other. The files of
+`DisCoLean/Interaction/` import no Mathlib.
+
+- Two agents of the same shape and level let every token through by the port
+  it entered, with the context it had (`annihilation`). The beta rule is the
+  case of an abstraction and an application, which are of one shape.
+- Two agents of different levels send every token the way the net of their
+  copies does, each copy lifted by the other agent (`commutation`): one above
+  a croissant goes a level down, one above a bracket a level up, as
+  `discopy.interaction.LEVELS` says. This holds for any two shapes, erasers
+  included.
+- With no croissant and no bracket no level changes (`commutation_nodes`),
+  which is the abstract algorithm on fans indexed by their level, as in
+  elementary affine logic.
+- Two agents of the same level and of different shapes stop every token
+  (`stuck`): `lamping` has no rule for them, and none is needed.
+- An agent pushes back what it popped (`partial_bijection`).
+
+No `sorry` stands in for what follows: it is not stated in Lean
+([next#1117](https://github.com/rel-int/discopy-next/issues/1117)).
+
+- A context is a function from the levels to stacks, where the Python has a
+  tuple with every level beyond its last empty, and an agent is a shape and a
+  level: there is no net. That a rule which keeps the execution of a pair
+  keeps that of any net the pair is in is the functoriality of `Execution`
+  into the `Int` of partial functions, which the Python has by construction
+  and the Lean does not model.
+- `commuted`, the execution of the net two agents commute to, is written from
+  the wiring of `discopy.interaction.commute`: pop the copy of the second
+  agent, then push the copy of the first. It is a definition, not a theorem
+  about a net.
+- The readback of the sharing graph of a term is its beta normal form:
+  neither `Net.sharing` nor `readback` is modelled, and
+  `test_readback_is_the_normal_form` in `test/interaction.py` checks it on
+  random terms, before and after reduction.
+- No differential test links these definitions to
+  `discopy.interaction.Context`: the Python is tested, not proved.
+## The retracts of a reflexive object are cartesian closed
+
+[`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
+restates Scott's theorem: in a cartesian closed category `C`, an object `U`
+with `U ⟶[C] U` a retract of it has its idempotents form a cartesian closed
+category (`retracts_cartesianClosed'`), the full subcategory `Retracts U` of
+Mathlib's `Karoubi C` on the idempotents on `U`. The choices made:
+
+- The products are Church's pairs `λz. z x y` in `U`, coerced by the
+  idempotents, and the terminal object the constant idempotent on a point of
+  `U`, the abstraction `λx.λy.x`: the reflexive object is all the theorem
+  assumes, not that `U ⊗ U` is a retract of `U` too.
+- The Python counterpart is `karoubi.Retract`, Python's `object` with its
+  coercions, e.g. `bool` and `str`, as idempotents, and `karoubi.Typed`. No
+  theorem is about it: Python functions are not a category Lean can state,
+  and the property matrix checks the laws on sampled inputs instead.
+
+The same file restates that the Karoubi envelope `K`, from semicategories to
+categories, is the **right** adjoint of the functor `U` forgetting identities,
+`U ⊣ K`: a functor `C ⥤ K S` is a semifunctor `U C ⟶ S`, the idempotent on
+the image of `A` being the image of `𝟙 A` (`adjunction_bijective`), naturally
+in `C` and `S`, with both triangle identities (`triangles`). The choices made:
+
+- The left adjoint of `U` adjoins identities. The envelope is a left adjoint
+  only on categories, to the inclusion of the Cauchy complete ones and up to
+  equivalence, which is not stated.
+- `Cat` and `SemiCat` are not built as categories: the adjunction is the
+  natural bijection of homs and the triangle identities, as equalities of
+  functors and semifunctors. `K` sends a semicategory with objects in
+  `Type u` and morphisms in `Type v` to a category with objects in
+  `Type (max u v)`.
+
 ## Planar double-pushout rewriting is sound
 
 [`DisCoLean/Statements/CMap.lean`](DisCoLean/Statements/CMap.lean)
@@ -302,6 +410,51 @@ rule gives a diagram whose map is the host's with the image replaced
 - One box per layer, no colours, as in the premonoidal model, and no
   scalars apart from boxes: loops and spacial components are not modelled.
 - There is no differential test against the Python.
+
+## The ZW calculus is sound and universal
+
+[`DisCoLean/Statements/ZW.lean`](DisCoLean/Statements/ZW.lean) is about the
+qubit ZW calculus of Hadzihasanovic over a commutative ring `R`
+(arXiv:1709.08086, Chapter 5), which no module of DisCoPy implements:
+`discopy.photonic.core.zw` is the bosonic calculus. A diagram is a term on
+eight generators, typed by its numbers of wires, and its matrix has the bit
+strings of its outputs for rows and those of its inputs for columns. Proved,
+over every commutative ring: two diagrams the rules prove equal have the same
+matrix (`sound`), every matrix is that of its normal form (`universal`), two
+diagrams have the same matrix exactly when they have the same normal form
+(`nf_unique`), and two diagrams with the same matrix are equal by the rules
+(`complete`), so the rules prove two diagrams equal exactly when they have the
+same matrix (`eqv_iff`).
+
+- Completeness, Theorem 5.27 of the thesis, is proved in two steps.
+  [`DisCoLean/ZW/Completeness.lean`](DisCoLean/ZW/Completeness.lean) shows that
+  two diagrams with the same matrix are equal in the calculus when the states
+  in normal form are closed under each generator applied at any position
+  (`complete_of_closure`).
+  [`DisCoLean/ZW/Closure.lean`](DisCoLean/ZW/Closure.lean) proves the closure
+  under the swap and under a label, and
+  [`DisCoLean/ZW/States.lean`](DisCoLean/ZW/States.lean) under the cup, `w₂`,
+  `w₃` and `z₃`, from the tensor of two states in normal form
+  ([`DisCoLean/ZW/Tensor.lean`](DisCoLean/ZW/Tensor.lean)), and
+  [`DisCoLean/ZW/Cap.lean`](DisCoLean/ZW/Cap.lean) under the cap, which is a
+  negation, `m`, a negation and the counit of `w`, and
+  [`DisCoLean/ZW/Cross.lean`](DisCoLean/ZW/Cross.lean) under the crossing,
+  which on the first two wires of a controlled state exchanges the two middle
+  branches and negates the last.
+  [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) puts the eight
+  closures together.
+- The rules are the finite ones of Definitions 4.29 and 5.3 to 5.9 as
+  transcribed in [`DisCoLean/ZW/Rules.lean`](DisCoLean/ZW/Rules.lean), not the
+  spider schemes at the end of Section 5.2: equation (5.3) stands for `frm`
+  and `frm'`, as the thesis allows, and `m` is the mirror image of the
+  thesis's picture. Completeness holds for these rules; no person has yet
+  checked the transcription against the thesis figures.
+- The normal form is built by recursion on the wires from controlled states,
+  not from spiders of every arity.
+- An axiom with no label is checked by the kernel on the matrices over the
+  integers, and the map from the integers carries it to every ring.
+- The symmetry is natural in every diagram by a rule, not by one rule per
+  generator.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
