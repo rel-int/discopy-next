@@ -80,7 +80,7 @@ per core, as CI does, and `patch = ["subprocess"]` in `pyproject.toml` lets cove
 the workers, so `coverage combine` merges their data before the report; drop `-n auto` to
 debug a test serially. A test that takes four seconds or more is marked `slow`, and a pull
 request runs `-m "not slow"`. CI runs the slow tests, the notebooks and Python 3.12 and 3.13
-on `main`; a pull request is tested on 3.14 alone. The property matrix samples laws and
+on `main`; a pull request runs unit tests on 3.14 alone. The property matrix samples laws and
 categories. Put a regression that must run every time in a unit test or the corpus.
 
 Without the extras installed, run `uv run pytest --skip-extra` to skip what needs them.
@@ -91,8 +91,10 @@ docstring. A module whose import itself needs an extra goes in `UNIMPORTABLE` in
 `test/plugin.py`, and a package goes in `UNIMPORTABLE_PACKAGES`.
 
 CI also runs every marimo notebook in `docs/notebooks/` but those of `UNEXECUTED` below on
-each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build shows each notebook
-without running it, its outputs left out, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
+each commit of `main`, not on a pull request, and fails if a cell errors.
+The pull request preview uses the rendered notebooks from `main` when available,
+unless the pull request changes `docs/notebooks/`. In that case it shows the
+new sources without outputs, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
 (e.g. `qnlp` or `photonic/bose_hubbard`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
@@ -435,7 +437,8 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
+artifact, which you can download. The required check keeps its name `docs (3.14)`
+but uses Python 3.12 on pull requests to match Read the Docs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
