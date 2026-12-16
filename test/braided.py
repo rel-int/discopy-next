@@ -222,6 +222,11 @@ def test_moving_crossing_keeps_its_depth_and_direction(left):
         for layer in layers[1:3]:
             chain = sorted(layer, key=lambda c: -c[0].y)
             assert all(a[-1] == b[0] for a, b in zip(chain, chain[1:]))
+            if t <= .125 or t >= .875:
+                arm = chain[-1][::-1] if t < .5 else chain[0]
+                start, _, handle, join = arm
+                assert abs(join.x - start.x) < abs(join.y - start.y)
+                assert (join.x - handle.x) * (join.x - start.x) > 0
             middle, = [c for c in chain if c[0].y > frame.positions[box].y
                        > c[-1].y]
             dx = np.diff([p.x for p in middle])

@@ -24,8 +24,8 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
-* ``BRAID_TILT``: the maximum angle in radians through which a braid turns
-  as it slides through a wire, see :meth:`~discopy.braided.Crossing.frame`.
+* ``BRAID_TILT``: the maximum turn in radians of a sliding diagram, halved
+  if it contains a braid, see :meth:`~discopy.braided.Crossing.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.

@@ -1011,7 +1011,11 @@ class Crossing[category](rewrite.Equation):
         """
         Move each crossing on a path onto one piece of a cubic, retracting
         its other leg to the port it connects to. The passing strand stops
-        when the legs are halfway retracted. This updates ``positions`` and
+        when the legs are halfway retracted. The sideways offset shrinks
+        with the length, then flattens out at the port. A turning leg
+        follows the first third of its tangent to avoid overshooting, while
+        a vertical one bends into the join rather than doubling back.
+        This updates ``positions`` and
         the drawing's control points in place. See :meth:`straighten`.
 
         >>> X = Ty('X')
@@ -1029,7 +1033,7 @@ class Crossing[category](rewrite.Equation):
             root = drawing.graph.nodes[neighbour]
             axis = root.get("axis", Point(0, -1))
             tangent = between(Point(0, -1), axis, blend)
-            lateral = (1 - blend) ** 2 * (1 + blend if axis.x else 1 - blend)
+            lateral = (1 - blend) * (1 - blend ** 2)
             for wire, leg in zip(wires, legs):
                 p, q = (part if wire == wires[0] else part[::-1])[:2]
                 old = drawing.positions[wire]
@@ -1043,7 +1047,9 @@ class Crossing[category](rewrite.Equation):
                 point = drawing.positions[leg]
                 offset = 0 if point.x == origin.x else point.x - end.x
                 drawing.graph.nodes[leg]["over"] = root.get("over", False)
-                drawing.graph.nodes[leg]["axis"] = tangent
+                bend = 3 * blend * (1 - blend) * (-offset if k else offset)
+                drawing.graph.nodes[leg]["axis"] = tangent if axis.x else \
+                    Point(bend, -1)
                 length = (origin.y - point.y) * (1 - blend) * scale
                 positions[leg] = end.shift(
                     offset * lateral + tangent.x * length / 3,
