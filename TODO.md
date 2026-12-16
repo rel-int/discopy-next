@@ -6,4 +6,4 @@
 
 - [x] rename the Lean laws `spider_specialness`, `copy_naturality` and `discard_naturality` to `eye_popping`, `copying` and `discarding`, and `double_cut` to `double_cutting` where the Lean names the Python law, with no alias
 - [x] merge `amp/peirce-lean` (5853db5e2), then `main` once #1015 has squash-merged, and rerun the Lean build, the audit and the checks
-- [WIP] @T-8ee4caad-2026-12-16 09:40 open one pull request to `main` holding #1057 and #1061 to #1118, its description a short map of what it proves
+- [x] open one pull request to `main` holding #1057 and #1061 to #1118, its description a short map of what it proves
