@@ -5086,15 +5086,20 @@ f(a), got k.
     def eval_arg(self, functor):
         """
         The image of the expression, its outputs carrying the names of the
-        variables of the statement, see :meth:`Diagram.name_wires`.
+        variables of the statement, see :meth:`Diagram.name_wires`. A
+        variable introduces no output of its own: its wire takes its name
+        from the enclosing binder.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
         >>> term = let(f(Variable("a", x)), lambda b: b)
         >>> image = term.eval_arg(term.identity(None))
         >>> assert image.cod.inside[0].variable == "b"
+        >>> assert TermBase.reading(x(lambda a: let(a, lambda b: b)))
         """
         result = self.arg.eval(functor)
+        if isinstance(self.arg, cat.Variable):
+            return result
         if not isinstance(result, Diagram) or len(result.cod) != len(
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):
