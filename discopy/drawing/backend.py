@@ -1313,12 +1313,13 @@ class Backend(ABC):
                     (bottom if under else front).append(
                         self.slide_curve(graph, *wire))
                     if graph.positions[leg[0]] != graph.positions[leg[1]]:
-                        base.append(self.slide_curve(graph, *leg))
+                        layer = top if graph.graph.nodes[leg[0]]["over"] \
+                            else base
+                        layer.append(self.slide_curve(graph, *leg))
                     continue
                 if "axis" in graph.graph.nodes[right[0]]:
                     over, under = (left, right) if node.box.is_dagger \
                         else (right, left)
-                    over_ports.update(over)
                     size = graph.graph.nodes[node]["span"]
                     top.append(self.slide_curve(graph, *over, height=size))
                     base.append(self.slide_curve(graph, *under, height=size))
@@ -1352,8 +1353,8 @@ class Backend(ABC):
                     self.slide_curve(graph, source, target))
                 continue
             if any("axis" in graph.graph.nodes[n] for n in (source, target)):
-                layer = top if over_ports.intersection((source, target)) \
-                    else base
+                layer = top if any(graph.graph.nodes[n].get("over")
+                                   for n in (source, target)) else base
                 layer.append(self.slide_curve(graph, source, target))
                 continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"

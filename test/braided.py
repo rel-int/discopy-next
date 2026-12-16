@@ -197,6 +197,25 @@ def test_passing_strand_keeps_its_depth(left, inverse):
     backend.axis.figure.clf()
 
 
+@mark.parametrize("left", [False, True])
+def test_moving_crossing_keeps_its_depth_and_direction(left):
+    from discopy.drawing.backend import Matplotlib
+    step = Crossing(Braid(X, Y), Z, left=left)
+    backend, layers = Matplotlib(), []
+    backend.draw_layer = lambda curves, **kw: layers.append(
+        [points for points, _, _ in curves])
+    for t in (.35, .49, .5, .51, .65):
+        layers.clear()
+        backend.draw_drawing(step.frame(t), smooth_wires=True,
+                             wire_labels=False)
+        for layer in layers[1:3]:
+            start, middle, end = sorted(layer, key=lambda c: -c[0].y)
+            assert start[-1] == middle[0] and middle[-1] == end[0]
+            dx = np.diff([p.x for p in middle])
+            assert np.all(dx >= 0) or np.all(dx <= 0)
+    backend.axis.figure.clf()
+
+
 def test_simulation_boundaries():
     from discopy import ribbon
     from discopy.drawing.optimiser import simulate

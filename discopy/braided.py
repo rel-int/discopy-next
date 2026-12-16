@@ -950,7 +950,8 @@ class Crossing[category](rewrite.Equation):
     @staticmethod
     def turn_ports(drawing, positions, moving, blend):
         """
-        Shorten the tangents of moving crossings towards their chords.
+        Turn the tangents of moving crossings towards their chords. A
+        strand must not start by travelling away from its other port.
 
         >>> d = Braid(Ty('X'), Ty('Y')).to_drawing()
         >>> Crossing.turn_ports(d, d.positions, [0], 1)
@@ -963,13 +964,17 @@ class Crossing[category](rewrite.Equation):
                 1 - .5 * blend)
             if not node.box.draw_as_braid:
                 continue
-            for start, stop in Backend.crossing_wires(node):
+            for i, (start, stop) in enumerate(Backend.crossing_wires(node)):
                 p, q = positions[start], positions[stop]
                 chord = Point(q.x - p.x, q.y - p.y)
                 for port in (start, stop):
                     data = drawing.graph.nodes[port]
-                    data["axis"] = between(data.get("axis", Point(0, -1)),
-                                           chord, blend / 3)
+                    data["over"] = i == node.box.is_dagger
+                    axis = data.get("axis", Point(0, -1))
+                    tangent = between(axis, chord, blend / 2)
+                    if tangent.x * chord.x < 0:
+                        tangent = Point(0, tangent.y)
+                    data["axis"] = tangent
 
     def straighten(self, drawing, positions, crossings, k, blend):
         """
@@ -1028,12 +1033,15 @@ class Crossing[category](rewrite.Equation):
                     handle.x - positions[wire].x, handle.y - positions[wire].y)
                 point = drawing.positions[leg]
                 offset = point.x - (origin.x if point.x == origin.x else end.x)
+                root = drawing.graph.nodes[neighbour]
+                drawing.graph.nodes[leg]["over"] = root.get("over", False)
+                axis = root.get("axis", Point(0, -1))
+                tangent = between(Point(0, -1), axis, blend)
+                drawing.graph.nodes[leg]["axis"] = tangent
+                length = (origin.y - point.y) * (1 - blend) * scale
                 positions[leg] = end.shift(
-                    offset * (1 - blend),
-                    (point.y - origin.y) * (1 - blend) * scale)
-                axis = drawing.graph.nodes[neighbour].get("axis", Point(0, -1))
-                drawing.graph.nodes[leg]["axis"] = between(
-                    Point(0, -1), axis, blend)
+                    offset * (1 - blend) ** 2 + tangent.x * length,
+                    tangent.y * length)
             positions[box] = between(drawing.positions[box], end, blend)
 
     @classmethod
