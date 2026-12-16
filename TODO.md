@@ -4,7 +4,7 @@
 - [x] Diagram.interchange of two adjacent layers, as monoidal.Diagram.interchange, with its inverse and the relation it generates
 - [x] Interchange is a congruence and the interchange law holds up to it for any two diagrams
 - [x] The orbit of a diagram under interchangers, as InterchangeEquation.orbit, complete and decidable
-- [ ] A normal form: equal normal forms if and only if equal up to interchange
+- [x] A normal form: equal normal forms if and only if equal up to interchange, filed as #1208
 - [ ] Restate the main theorems in Statements, audit them, document in the README, add a changelog fragment
 - [x] Merge latest origin/main and adapt the DisCoLean architecture to the factory refactor, preserving the pushed prototype
 - [x] scaffold the hierarchy for diagrams up to symmetric
