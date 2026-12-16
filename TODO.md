@@ -47,7 +47,7 @@
 - [x] `Statements/Doctrine.lean`, the restatements of `X.free` and `X.coherence` deleted, and the table of `Audit.lean`
 - [x] `Rewrite` as Python's: layers of several holes filled by steps, and its operations, filed as #1212
 - [ ] `Cat/Term.lean` and `Monoidal/Term.lean` on the new `Diagram`, as the `Terms` stage of `cat` and `monoidal`
-- [ ] Rewrites of rewrites, and `Free.Rewrite`, the derivations of terms as one-hole steps
+- [x] Rewrites of rewrites, and `Free.Rewrite`, the derivations of terms as one-hole steps, filed as #1212
 - [x] Coherence proved once, `Doctrine.Coherent.ofReadback`: reading back is the fold of the layers (`Cat.Arrow.Hom.fold`), evaluation the universal property on the boxes as diagrams, and a level proves a `Readback` (how a layer reads back, that an evaluated term reads back as itself, that each step reads back to related terms, that each layer is the evaluation of its reading); `cat` and every monoidal level build their coherence from it, the per-level `Coherence.lean` restatements removed
 - [x] Premonoidal under monoidal, with one term language: the relation of `Monoidal.Free` premonoidal (whiskering functorial, `tensor_whiskering`), the interchange law `bifunctoriality` an axiom a level has or not (`Free.Axioms.Interchange`), `ExtrinsicPremonoidalCategory` under `ExtrinsicMonoidalCategory`, the right split of `Layer.Interchange` a step only with interchange, and `Theory.premonoidal` on `abc.PremonoidalCategory`
 - [x] `Premonoidal`, the level of `abc.PremonoidalCategory`: its doctrine on the monoidal signature with no axiom and no interchange, coherence from the same readback; `Monoidal/Staircase/` renamed `Premonoidal/`, the one-box encoding, its functor and oracle
