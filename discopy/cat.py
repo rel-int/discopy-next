@@ -2213,6 +2213,11 @@ class FunctorBox(Box):
     F[f] | Y -> X | f[::-1]
     >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
 
+    The image can itself contain a functor box:
+
+    >>> H = Functor({X: Y, Y: X}, {f: box})
+    >>> assert Equation(H[f], f[::-1]) and H[f].dagger().unfold() == f
+
     A functor sends it where its ``ar_map`` does, and nowhere by default:
 
     >>> G = Functor({X: X, Y: Y}, {box: f[::-1]})
@@ -2239,8 +2244,8 @@ class FunctorBox(Box):
         super().__init__(name, dom, cod, is_dagger=is_dagger, args=(arg, ))
 
     def unfold(self) -> Arrow:
-        """ The image ``F(f)`` of the arg, reversed if the box is. """
-        image = self.functor(self.arg.unfold())
+        """ The unfolded image of the unfolded arg, reversed if the box is. """
+        image = self.functor(self.arg.unfold()).unfold()
         return image.dagger() if self.is_dagger else image
 
     def rebuild(self, **changes) -> FunctorBox:
