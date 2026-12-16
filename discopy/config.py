@@ -31,6 +31,7 @@ rather than rebinding them, and change the backend with
   drawings, with ``darken`` for the back of a twisting ribbon.
 """
 
+from math import pi
 from typing import Any, Callable
 
 from discopy.utils import text_width
@@ -214,7 +215,7 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
 
-BRAID_TILT = .2
+BRAID_TILT = pi / 2
 
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the

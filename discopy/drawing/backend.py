@@ -442,6 +442,9 @@ def lerp(a, b, t):
 
 def bezier_subcurve(points, t0, t1):
     """ Restrict a cubic Bezier (4 control points) to the range [t0, t1]. """
+    if t0 == 1:
+        return [points[-1]] * 4
+
     def split(p, t):  # The two halves of a cubic Bezier split at ``t``.
         a, b, c = lerp(p[0], p[1], t), lerp(p[1], p[2], t), lerp(p[2], p[3], t)
         d, e = lerp(a, b, t), lerp(b, c, t)
@@ -905,9 +908,30 @@ class Backend(ABC):
     def draw_drawing(self, graph, **params):
         """ Draw the regions, wires, boxes and spiders of a drawing. """
         self.draw_regions(graph, **params)
-        self.draw_wires(graph, **params)
+        front = self.draw_wires(graph, **params)
         self.draw_boxes(graph, **params)
         self.draw_spiders(graph, **params)
+        if front:
+            self._draw_layer(front)
+
+    def _draw_layer(self, curves):
+        for points in curves:
+            self.draw_halo(points)
+        for points in curves:
+            self.draw_bezier(points)
+
+    @staticmethod
+    def _slide_curve(graph, a, b, height=None):
+        p, q = graph.positions[a], graph.positions[b]
+        length = (p.y - q.y if height is None else height) / 2
+
+        def control(node, point, size):
+            data = graph.graph.nodes[node]
+            if "handle" in data:
+                return point.shift(*data["handle"])
+            x, y = data.get("axis", (0, -1))
+            return point.shift(x * size, y * size)
+        return [p, control(a, p, length), control(b, q, -length), q]
 
     def draw_regions(self, graph, **params):
         """
@@ -1247,6 +1271,7 @@ class Backend(ABC):
         # and the legs of spiders are drawn last, each over a halo, see
         # :meth:`draw_halo`.
         overs = [] if params.get("smooth_wires") else None
+        bottom, base, top, front = [], [], [], []
         over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
@@ -1254,9 +1279,25 @@ class Backend(ABC):
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
             elif node.box.is_crossing:
+                right, left = self.crossing_wires(node)
+                if "passing" in graph.graph.nodes[node]:
+                    under = graph.graph.nodes[node]["passing"]
+                    wire, leg = (left, right) if under else (right, left)
+                    (bottom if under else front).append(
+                        self._slide_curve(graph, *wire))
+                    if graph.positions[leg[0]] != graph.positions[leg[1]]:
+                        base.append(self._slide_curve(graph, *leg))
+                    continue
+                if "axis" in graph.graph.nodes[right[0]]:
+                    over, under = (left, right) if node.box.is_dagger \
+                        else (right, left)
+                    over_ports.update(over)
+                    size = graph.graph.nodes[node]["span"]
+                    top.append(self._slide_curve(graph, *over, size))
+                    base.append(self._slide_curve(graph, *under, size))
+                    continue
                 self.draw_braid(graph.positions, node, overs)
                 if getattr(node.box, "draw_as_braid", False):
-                    right, left = self.crossing_wires(node)
                     over_ports.update(
                         left if node.box.is_dagger else right)
         for source, target in self.visible_edges(graph):
@@ -1275,6 +1316,11 @@ class Backend(ABC):
             if any(n.kind == "box" and n.box.is_crossing
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
+            if any("axis" in graph.graph.nodes[n] for n in (source, target)):
+                layer = top if over_ports.intersection((source, target)) \
+                    else base
+                layer.append(self._slide_curve(graph, source, target))
+                continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.wire_colour(typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
@@ -1324,6 +1370,11 @@ class Backend(ABC):
         for points, adaptive, color in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
+        for points in bottom:
+            self.draw_bezier(points)
+        self._draw_layer(base)
+        self._draw_layer(top)
+        return front
 
     def fill_fold(self, outer, inner, color):
         """
