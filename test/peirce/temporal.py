@@ -6,7 +6,8 @@ from pytest import raises
 from discopy import frobenius, monoidal, peirce, python
 from discopy.peirce.temporal import (
     Box, Branching, Diagram, Eventually, Forever, Greatest, Least, Line,
-    Model, Next, SomeNext, Ty, Until, WeakUntil, lasso, occurrences)
+    Model, Necessary, Next, Possible, SomeNext, Ty, Until, WeakUntil, lasso,
+    occurrences)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -17,6 +18,34 @@ def successor(prefix, cycle):
     """ The next time point of each, read off the lasso by hand. """
     size = prefix + cycle
     return [t + 1 if t + 1 < size else prefix for t in range(size)]
+
+
+def test_modalities_keep_their_type_in_both_regions():
+    for modality in Necessary, Possible:
+        for d in R, R.negative():
+            assert isinstance(modality(d), modality)
+            assert modality(d).region is d.region
+
+
+def test_fixed_points_on_a_lasso_with_a_strict_gap():
+    # The cycle never sees a, but b holds throughout it, so only the
+    # greatest fixed point of a | (b & Next(z)) contains the cycle.
+    M = Model(ob={"T": 3, "x": 1}, ar={
+        "Next": lasso(1, 2), "a": [1, 0, 0], "b": [0, 1, 1]})
+    gap = Model.least_below_greatest(M)
+    assert gap
+    least, greatest = gap.terms
+    assert least.array.reshape(-1).tolist() == [True, False, False]
+    assert greatest.array.all()
+    for law in (Model.least_unfolding, Model.greatest_unfolding,
+                Model.least_rolling, Model.greatest_rolling,
+                Model.least_diagonal, Model.greatest_diagonal,
+                Model.least_duality, Model.greatest_duality,
+                Model.until_standard, Model.weak_until_standard,
+                Model.until_expansion, Model.weak_until_expansion,
+                Model.weak_until_by_until, Model.until_by_weak_until,
+                Model.until_negation):
+        assert law(M), law
 
 
 def test_next_is_the_value_at_the_successor():

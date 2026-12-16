@@ -82,7 +82,7 @@ class Ribbon(Colour):
 
     Parameters:
         name : The colour filling the inside of the ribbon, ``"gray"`` by
-            default with the back of a double_twisting ribbon filled dark gray.
+            default with the back of a twisting ribbon filled dark gray.
         label : An optional label for the drawing legend.
         width : The gap between the two rails, defaults to the
             ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.

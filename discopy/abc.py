@@ -2546,6 +2546,8 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         >>> assert Diagram.twists(x, 0) == Diagram.id(x)
         """
         n, result = index(n), cls.id(dom)
+        if not n:
+            return result
         twist = cls.twist(dom) if n > 0 else cls.atomic_inverse_twist(dom)
         for _ in range(abs(n)):
             result = result >> twist

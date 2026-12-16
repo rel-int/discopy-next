@@ -270,6 +270,7 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
+@Diagram.factory
 class Necessary(gamma.Necessary, Diagram.Modality):
     """
     :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
@@ -280,6 +281,7 @@ class Necessary(gamma.Necessary, Diagram.Modality):
     """
 
 
+@Diagram.factory
 class Possible(gamma.Possible, Necessary):
     """
     :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a

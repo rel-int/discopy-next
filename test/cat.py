@@ -1083,6 +1083,8 @@ def test_Equation_tree():
     loaded = loads(dumps(equation))
     assert type(loaded) is type(equation) and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
+    backwards = loads(dumps(equation.dagger()))
+    assert backwards.is_dagger and backwards.dagger() == equation
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))
     with raises(TypeError, match="Expected str"):

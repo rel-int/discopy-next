@@ -1557,7 +1557,8 @@ h: X -> X @ X instead.
             key = range(len(self.terms) - 1)[key]
             a, b = self.terms[key:key + 2]
             return self.with_up_to(self.root(
-                a, b, name=self.name, is_dagger=self.is_dagger))
+                a, b, symbol=self.symbols[key], name=self.name,
+                is_dagger=self.is_dagger))
         return super().__getitem__(key)
 
     def frame(self, t: float) -> Drawing:
@@ -1580,8 +1581,11 @@ h: X -> X @ X instead.
             return (self.dom if t < .5 else self.cod).to_drawing()
 
     def dagger(self) -> Inequation:
+        reverse = {self.symbol: self.dagger_symbol,
+                   self.dagger_symbol: self.symbol}
         return self.with_up_to(type(self)(
-            *self.terms[::-1], name=self.name, is_dagger=not self.is_dagger))
+            *self.terms[::-1], name=self.name, is_dagger=not self.is_dagger,
+            symbols=tuple(reverse.get(s, s) for s in reversed(self.symbols))))
 
     def with_up_to(self, other: Inequation) -> Inequation:
         """ The ``other`` step compared up to what this one is. """

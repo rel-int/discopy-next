@@ -217,8 +217,8 @@ The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
 stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
 its first term to its second in :class:`Assertion` and the other way round in
 :class:`Denial`, so the black figures are the :class:`Denial` cells of the
-white laws. A free diagram is no model,
-so the matrix declares them failing, and :class:`Model` checks the
+white laws. On free diagrams the matrix declares the laws from
+``discard_counit`` onwards failing. :class:`Model` checks the
 canonical instance of each in both regions, in models drawn by their seed:
 
 >>> step = Denial.copying.canonical()

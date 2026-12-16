@@ -3658,7 +3658,8 @@ which JSON cannot hold.
         return {"factory": factory_name(origin),
                 "terms": [term.to_tree() for term in self.terms],
                 "symbols": list(self.symbols)} | (
-                    {} if self.name is None else {"name": self.name})
+                    {} if self.name is None else {"name": self.name}) | (
+                    {"is_dagger": True} if self.is_dagger else {})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
@@ -3666,4 +3667,5 @@ which JSON cannot hold.
         for symbol in tree["symbols"]:
             assert_isinstance(symbol, str)
         return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
-                   name=tree.get("name"))
+                   name=tree.get("name"),
+                   is_dagger=tree.get("is_dagger", False))

@@ -5,6 +5,17 @@ from pytest import raises
 from discopy.drawing import spiral
 
 
+def test_inequation_labels():
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.utils import dumps, loads
+    f, g, h = (Box(name, Ty(), Ty()) for name in "fgh")
+    chain = Diagram.Inequation(f, g, h, symbols=("<=", "~"))
+    assert chain[-1].symbols == ("~", )
+    backwards = loads(dumps(chain.dagger()))
+    assert backwards.symbols == ("~", ">=")
+    assert backwards.dagger() == chain
+
+
 def test_foliation_of_planar_matches():
     """ Folding the interchangers that reach a planar match keeps its steps
     and its boundary, each layer composes with the next, and it is shorter:
