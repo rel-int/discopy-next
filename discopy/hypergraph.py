@@ -379,8 +379,8 @@ class Hypergraph[category](
         category is Markov or comarkov and not a hypergraph category: there
         the dagger of a copy, a spider, would be a merge. A Markov one keeps
         its merges as boxes, see :meth:`merge`, so that its hypergraphs are
-        not comarkov either. A biproduct category keeps both as spiders,
-        which :mod:`~discopy.biproduct` reads as matrices of paths.
+        not comarkov either. This includes biproduct categories, where a
+        copy then a merge gives two paths, not one.
 
         >>> from discopy import abc, frobenius, copydiscard, symmetric
         >>> assert issubclass(
@@ -396,7 +396,7 @@ class Hypergraph[category](
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
-            and not (HypergraphCategory in mro or BiproductCategory in mro)
+            and HypergraphCategory not in mro
         shared = cls.keeps_merges_as_boxes(category)
         levels = [level for level in mro
                   if level.__module__ == "discopy.abc"
@@ -419,8 +419,8 @@ class Hypergraph[category](
     def keeps_merges_as_boxes(category) -> bool:
         """
         Whether a hypergraph over ``category`` keeps its merges as boxes,
-        i.e. whether it is a Markov category and neither a hypergraph nor a
-        biproduct category: a spider for both its copies and its merges
+        i.e. whether it is a Markov category but not a hypergraph
+        category: a spider for both its copies and its merges
         would satisfy the Frobenius law, so its spiders copy and discard.
 
         >>> from discopy import frobenius, copydiscard
@@ -428,8 +428,7 @@ class Hypergraph[category](
         >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
         """
         return isclass(category) and issubclass(category, MarkovCategory)\
-            and not issubclass(
-                category, (HypergraphCategory, BiproductCategory))
+            and not issubclass(category, HypergraphCategory)
 
     functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)
@@ -556,8 +555,7 @@ class Hypergraph[category](
         discopy.utils.AxiomError: This wiring is no morphism of ...
         """
         category = self.category
-        if not isclass(category) or issubclass(
-                category, (HypergraphCategory, BiproductCategory)):
+        if not isclass(category) or issubclass(category, HypergraphCategory):
             return
         symmetric = issubclass(category, SymmetricCategory)
         rigid = issubclass(category, RigidCategory)
@@ -959,6 +957,9 @@ class Hypergraph[category](
     @classmethod
     def copy(cls, typ, n=2) -> "Hypergraph":
         return cls.spiders(1, n, typ)
+
+    function = vars(ComarkovCategory)["function"]
+    noise = vars(ComarkovCategory)["noise"]
 
     @classmethod
     def merge(cls, typ, n=2) -> "Hypergraph":
@@ -3843,7 +3844,8 @@ class Hypergraph[category](
             return decoder.close(cod)
         decoder = Decoder(
             self.category, self.dom, self.dom_wires,
-            foliate=self.is_boundary_connected, fuse=True)
+            foliate=self.is_boundary_connected,
+            fuse=not issubclass(self.category, BiproductCategory))
         caps = getattr(self.category, "Cap", None)
         caps = caps if isclass(caps) else ()
 
