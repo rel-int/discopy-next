@@ -1940,7 +1940,8 @@ which to_drawing recomputes.
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """
-        Draw two diagrams side by side.
+        Draw two diagrams side by side. Bare wires of unit height follow
+        a shrinking diagram all the way to height zero.
 
         Example
         -------
@@ -1961,7 +1962,6 @@ which to_drawing recomputes.
             for n in other.nodes if "box" in n.kind}
         mapping.update({n: n.shift_i(len(self.dom)) for n in other.dom_nodes})
         mapping.update({n: n.shift_i(len(self.cod)) for n in other.cod_nodes})
-        # Bare wires follow a shrinking step all the way to height zero.
         height = max((d.height for d in (self, other)
                       if not (d.is_identity and d.height == 1)), default=1)
         if self.height != height:
