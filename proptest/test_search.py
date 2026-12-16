@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given, seed, settings, strategies as st
 from hypothesis.errors import DidNotReproduce
 
-from proptest.conftest import Search, blobs, replay
+from proptest.conftest import Search, blobs, replay, replay_targets
 from proptest.history import completed, main, read, trusted
 from proptest.report import DEFERRED, PASSED, SKIPPED, UNSETTLED, XFAILED
 from proptest.search import coverage, history_of, plan, stream
@@ -17,6 +17,26 @@ from proptest.search import coverage, history_of, plan, stream
 
 MATRIX = {f"test[C{i}.law{j}]": DEFERRED for i in range(30) for j in range(20)}
 A, B, C = list(MATRIX)[:3]
+
+
+def test_replay_after_law_renames():
+    braid = "test[balanced.Diagram.braiding]"
+    white = "test[peirce.beta.Assertion.looping]"
+    old = {"test[balanced.Diagram.braid_then_inverse]": ["left"],
+           "test[balanced.Diagram.inverse_then_braid]": ["right"],
+           "test[peirce.beta.Diagram.sliding]": [], braid: ["new"]}
+    assert replay_targets({braid, white}, old) == {
+        braid: ["left", "new", "right"], white: []}
+
+
+def test_replay_interchanging():
+    step = "test[monoidal.Diagram.interchanging]"
+    swap = "test[symmetric.Diagram.swapping]"
+    old = {"test[monoidal.Diagram.bifunctoriality]": ["first"],
+           "test[monoidal.Diagram.pulling]": ["second"],
+           "test[symmetric.Diagram.swap_inverse]": []}
+    assert replay_targets({step, swap}, old) == {
+        step: ["first", "second"], swap: []}
 
 
 def test_broad_change_has_a_budget_and_stable_streams():

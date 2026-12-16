@@ -25,7 +25,7 @@ rather than rebinding them, and change the backend with
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
 * ``BRAID_TILT``: the maximum angle in radians through which a braid turns
-  as it slides through a wire, see :meth:`~discopy.braided.Slide.frame`.
+  as it slides through a wire, see :meth:`~discopy.braided.Crossing.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.
@@ -169,6 +169,10 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # Gap in inches between the diagram and the legend.
     "legend_margin": 0.4,
     "ribbon_width": 0.25,
+    # The band above a drawing that holds its caption, in units of the
+    # drawing, and the font size of the caption, see drawing.to_gif.
+    "caption_space": 1,
+    "fontsize_caption": 14,
     "plt_tol": 20,
     "svg_tol": 1,
 }

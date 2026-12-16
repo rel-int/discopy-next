@@ -148,45 +148,57 @@ FUEL = 3
 """ How deep the rules nest in a term of a free category, by default. """
 
 
-class Equation[T]:
+class Inequation[T]:
     """
-    An equation is a list of ``terms`` to be compared up to a function
-    ``up_to``, the identity by default.  Casting it to ``bool`` checks
-    whether its terms are all equal up to that function.
+    An inequation is a list of ``terms`` in increasing order, compared up to
+    a function ``up_to``, the identity by default: casting it to ``bool``
+    checks that each term comes before the next in its :meth:`order`,
+    ``<=`` by default. An axiom states an inclusion by returning one, e.g.
+    between relations as Boolean matrices, and an equality by returning an
+    :class:`Equation`, the inequation whose order is ``==``.
 
     Parameters:
-        terms : The terms of the equation.
+        terms : The terms of the inequation.
         symbol : The symbol between each pair of terms, by default the
-            :attr:`symbol` of the class, ``"="``.
+            :attr:`symbol` of the class, ``"<="``.
         symbols : The symbols between each pair of consecutive terms, one
             fewer than the terms, overriding ``symbol``.
-        up_to : The function up to which ``bool(equation)`` compares its
+        up_to : The function up to which ``bool(inequation)`` compares its
             terms, overriding the subclass' :attr:`up_to` if given.
-        name : The name of the equation, ``None`` by default. A named
-            equation is a generating 2-cell between its terms, so the name
+        name : The name of the inequation, ``None`` by default. A named
+            inequation is a generating 2-cell between its terms, so the name
             counts in equality as the name of a box does.
 
     Example
     -------
-    The number of boxes inside an arrow is left unchanged by associativity,
-    so we can compare arrows up to the function that counts them modulo 2:
+    >>> from discopy.matrix import Matrix
+    >>> R, S = Matrix[bool]([1, 0, 0, 0], 2, 2), Matrix[bool].id(2)
+    >>> assert Inequation(R, S) and not Inequation(S, R)
+    >>> assert Inequation(R >> R, R, S) and not Inequation(R, S, R)
+    >>> assert Inequation(S, R).modulo(lambda matrix: matrix.array.any())
+    >>> Inequation(1, 2)
+    testable.Inequation(1, 2)
+    >>> print(Inequation(1, 2))
+    Inequation(1, 2)
 
-    >>> from discopy.cat import Ob, Box, Equation
-    >>> x = Ob("x")
-    >>> f, g = Box("f", x, x), Box("g", x, x)
-    >>> parity = lambda term: len(term.inside) % 2
-    >>> assert not Equation(f, f >> g >> g)
-    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    Terms with no order raise ``TypeError``, as ``<=`` does:
 
-    A name labels an equation without changing whether it holds:
-
-    >>> involution = Equation(f >> f, Box("id", x, x), name="involution")
-    >>> print(involution)
-    Equation(f >> f, id, name='involution')
-    >>> assert involution != Equation(*involution.terms)
+    >>> bool(Inequation(1j, 2j))
+    Traceback (most recent call last):
+    ...
+    TypeError: '<=' not supported between instances of 'complex' and 'complex'
     """
     up_to = None
-    symbol = "="
+    symbol = "<="
+
+    @staticmethod
+    def order(left, right) -> bool:
+        """
+        Whether ``left`` comes before ``right``, ``left <= right``.
+
+        >>> assert Inequation.order(1, 2) and not Inequation.order(2, 1)
+        """
+        return left <= right
 
     def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
                  name: str | None = None):
@@ -223,9 +235,10 @@ class Equation[T]:
     def __eq__(self, other):
         """
         Two equations are equal when they have the same type, terms,
-        symbols and name, and the same ``up_to``: a callable is the same
-        only if it is identical, as when both equations take it from their
-        type. Whether an equation holds is :meth:`__bool__`, not this.
+        symbols and name, and equal ``up_to``: a function is equal only to
+        itself, as when both equations take it from their type, a model of
+        :mod:`~discopy.peirce` to one that reads every name the same. Whether
+        an equation holds is :meth:`__bool__`, not this.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> x = Ob("x")
@@ -239,7 +252,7 @@ class Equation[T]:
         """
         return type(self) is type(other) and self.terms == other.terms\
             and self.symbols == other.symbols and self.name == other.name\
-            and self.up_to is other.up_to
+            and self.up_to == other.up_to
 
     def __hash__(self):
         """
@@ -247,7 +260,7 @@ class Equation[T]:
         equations have equal hashes: as for a tuple, an equation is
         hashable when its terms are.
 
-        >>> from discopy.cat import Ob, Equation
+        >>> from discopy.cat import Ob
         >>> assert hash(Equation(Ob("x"))) == hash(Equation(Ob("x")))
         >>> hash(Equation([1], [1]))
         Traceback (most recent call last):
@@ -262,61 +275,71 @@ class Equation[T]:
         The terms, then the symbols unless they are all the :attr:`symbol`
         of the class, then the name unless it is ``None``, so that
         an equation reads back from its representation, unless it was given
-        an ``up_to`` of its own, a callable with no representation.
+        an ``up_to`` of its own, a callable with no representation. A class
+        subscripted by the category of its terms, e.g. a
+        :class:`~discopy.cat.Equation`, is named without it, which its terms
+        say.
 
-        >>> from discopy.cat import Ob, Box, Equation
-        >>> Equation(Box("f", Ob("x"), Ob("x")))
+        >>> from discopy.cat import Ob, Box
+        >>> from discopy import cat
+        >>> cat.Equation(Box("f", Ob("x"), Ob("x")))
         cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
         >>> Equation(Ob("x"), Ob("y"), symbol="->", name="e")
-        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
+        testable.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
         """
         symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
             else (f"symbols={self.symbols!r}", )
         name = () if self.name is None else (f"name={self.name!r}", )
-        return factory_name(type(self))\
+        return factory_name(vars(type(self)).get("__origin__", type(self)))\
             + f"({', '.join((*map(repr, self.terms), *symbols, *name))})"
 
     def __str__(self):
         name = () if self.name is None else (f"name={self.name!r}", )
-        return f"{type(self).__name__}"\
+        return f"{vars(type(self)).get('__origin__', type(self)).__name__}"\
             f"({', '.join((*map(str, self.terms), *name))})"
 
     def __bool__(self):
         terms = self.terms if self.up_to is None\
             else list(map(self.up_to, self.terms))
-        return all(term == terms[0] for term in terms)
+        return all(map(self.order, terms, terms[1:]))
 
 
-class Inequation[T](Equation[T]):
+class Equation[T](Inequation[T]):
     """
-    An inequation is a list of ``terms`` in increasing order: casting it to
-    ``bool`` checks that each term is ``<=`` the next, up to ``up_to``. An
-    axiom states an inclusion by returning one, e.g. between relations as
-    Boolean matrices, and it is checked as an equation is.
+    An equation is an :class:`Inequation` in both directions, i.e. whose
+    :meth:`order` is ``==``: casting it to ``bool`` checks whether its terms
+    are all equal up to ``up_to``. It takes the parameters of an inequation,
+    its :attr:`symbol` being ``"="``.
 
-    >>> from discopy.matrix import Matrix
-    >>> R, S = Matrix[bool]([1, 0, 0, 0], 2, 2), Matrix[bool].id(2)
-    >>> assert Inequation(R, S) and not Inequation(S, R)
-    >>> assert Inequation(R >> R, R, S) and not Inequation(R, S, R)
-    >>> assert Inequation(S, R).modulo(lambda matrix: matrix.array.any())
-    >>> Inequation(1, 2)
-    testable.Inequation(1, 2)
-    >>> print(Inequation(1, 2))
-    Inequation(1, 2)
+    Example
+    -------
+    The number of boxes inside an arrow is left unchanged by associativity,
+    so we can compare arrows up to the function that counts them modulo 2:
 
-    Terms with no order raise ``TypeError``, as ``<=`` does:
+    >>> from discopy.cat import Ob, Box, Equation
+    >>> x = Ob("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> parity = lambda term: len(term.inside) % 2
+    >>> assert not Equation(f, f >> g >> g)
+    >>> assert Equation(f, f >> g >> g, up_to=parity)
 
-    >>> bool(Inequation(1j, 2j))
-    Traceback (most recent call last):
-    ...
-    TypeError: '<=' not supported between instances of 'complex' and 'complex'
+    A name labels an equation without changing whether it holds:
+
+    >>> involution = Equation(f >> f, Box("id", x, x), name="involution")
+    >>> print(involution)
+    Equation(f >> f, id, name='involution')
+    >>> assert involution != Equation(*involution.terms)
     """
-    symbol = "<="
+    symbol = "="
 
-    def __bool__(self):
-        terms = self.terms if self.up_to is None\
-            else list(map(self.up_to, self.terms))
-        return all(left <= right for left, right in zip(terms, terms[1:]))
+    @staticmethod
+    def order(left, right) -> bool:
+        """
+        Whether ``left`` and ``right`` are equal.
+
+        >>> assert Equation.order(1, 1) and not Equation.order(1, 2)
+        """
+        return left == right
 
 
 def quotient(category, term):
@@ -335,7 +358,9 @@ def quotient(category, term):
     >>> m = Matrix[int].id(2)
     >>> assert quotient(Matrix[int], m) is m
     """
-    up_to = category.Equation(term).up_to
+    equation = category.Equation
+    up_to = equation.up_to if isinstance(equation, type)\
+        else equation(term).up_to
     return term if up_to is None else up_to(term)
 
 
@@ -871,8 +896,8 @@ def inhabits(value, kind) -> bool:
     >>> assert inhabits(f, Hom[Diagram, x, y])
     >>> assert not inhabits(f, Hom[Diagram, y, x])
     >>> assert inhabits(Equation(f, f), Equation[Hom[Diagram, x, y]])
-    >>> assert inhabits(Inequation(1, 2), Inequation[int])
-    >>> assert not inhabits(Equation(1, 2), Inequation[int])
+    >>> assert inhabits(Equation(1, 2), Inequation[int])
+    >>> assert not inhabits(Inequation(1, 2), Equation[int])
     """
     origin, args = get_origin(kind), get_args(kind)
     if origin is Hom:
@@ -881,7 +906,7 @@ def inhabits(value, kind) -> bool:
             and bool(args[0].ob_equation(value.cod, args[2]))
     if origin is Var:
         return value == args[1]
-    if isinstance(origin, type) and issubclass(origin, Equation):
+    if isinstance(origin, type) and issubclass(origin, Inequation):
         return isinstance(value, origin) and all(
             inhabits(term, args[0]) for term in value.terms)
     if origin is tuple:
@@ -955,12 +980,13 @@ class Declaration[**P, T]:
     def failing(self, reason: str) -> Self:
         """
         The same declaration declared broken: calling it returns what it
-        evaluates to on the arguments when that is an :class:`Equation`
+        evaluates to on the arguments when that is an :class:`Inequation`
         which holds on them, or :obj:`NotImplemented`, and otherwise raises
         an :class:`AxiomFailure` with the reason as message and what it
-        evaluates to, or the error raised when the implementation refuses
-        to build it, e.g. ``braid_naturality =
-        BraidedCategory.braid_naturality.failing("A free braid is a box.")``.
+        evaluates to, e.g. an inequation of terms with no order, or the
+        error raised when the implementation refuses to build it, e.g.
+        ``crossing =
+        BraidedCategory.crossing.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.
         """
@@ -970,8 +996,12 @@ class Declaration[**P, T]:
                 evaluated = self.function(*args, **kwargs)
             except Exception as error:
                 raise AxiomFailure(reason, error) from error
-            if evaluated is NotImplemented\
-                    or isinstance(evaluated, Equation) and evaluated:
+            try:
+                holds = evaluated is NotImplemented\
+                    or isinstance(evaluated, Inequation) and bool(evaluated)
+            except TypeError:
+                holds = False
+            if holds:
                 return evaluated
             raise AxiomFailure(reason, evaluated)
         equation.__doc__ = reason
@@ -1277,6 +1307,35 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         """
         return self.arguments(**self.params)
 
+    def instance(self, *args, **kwargs):
+        """
+        The instance of the law at the arguments, whether or not the
+        category satisfies it: the equation of the function it was declared
+        with, before :meth:`failing` or :meth:`modulo` wrapped it, built by
+        the factory ``Equation`` of the category, or ``Inequation`` when it is
+        not an :class:`Equation`, a rewrite step from its first term to its
+        last, see :class:`~discopy.rewrite.Inequation`.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
+        >>> step = Diagram.interchanging.instance(I, g, f, I)
+        >>> print(step.name, "|", step.dom, "|", step.cod)
+        interchanging | X @ g >> f @ X | f @ X >> X @ g
+        """
+        if self.category is None:
+            raise TypeError(f"{self.name} is not bound to a class.")
+        equation = inspect.unwrap(self.function)(
+            self.category, *args, **kwargs)
+        if equation is NotImplemented:
+            raise TypeError(f"{self} does not apply, so has no instance.")
+        factory = self.category.Equation if isinstance(equation, Equation)\
+            else self.category.Inequation
+        result = factory(*equation.terms, name=self.name)
+        if equation.up_to is not None:
+            result.up_to = equation.up_to
+        return result
+
     def canonical(self) -> Equation:
         """
         The law as a schema: its equation with an object named after each
@@ -1326,7 +1385,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             equation = failure.equation
         except UnsatisfiedAssumption:
             return NotImplemented
-        if isinstance(equation, Equation) and equation.name is None:
+        if isinstance(equation, Inequation) and equation.name is None:
             equation = copy(equation)
             equation.name = self.name
         return equation  # ty: ignore[invalid-return-type]
@@ -1337,7 +1396,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         of :meth:`~discopy.monoidal.Equation.draw`.
 
         >>> from discopy import rigid
-        >>> rigid.Diagram.snake_equations.draw(
+        >>> rigid.Diagram.snaking.draw(
         ...     doctest="docs/_static/rigid/snake-equations-law.svg")
 
         .. image:: /_static/rigid/snake-equations-law.svg
@@ -1429,7 +1488,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.braided import Diagram
         >>> from discopy.abc import BraidedCategory
-        >>> assert Diagram.braiding.level is BraidedCategory
+        >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
                     if isinstance(vars(klass).get(self.name), Rule))
@@ -1442,7 +1501,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         :class:`Generator`, or :obj:`None` when the rule calls none.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
-        >>> BraidedCategory.braiding.operation
+        >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
@@ -1514,7 +1573,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         >>> from discopy.braided import Ty, Diagram, Functor
         >>> x, y, z = map(Ty, "xyz")
         >>> F = Functor({x: y @ z, y: x}, {})
-        >>> rule, premises = Diagram.braiding, {"x": x, "y": y}
+        >>> rule, premises = Diagram.atomic_braid, {"x": x, "y": y}
         >>> assert rule.fold(F, premises) == Diagram.braid(y @ z, x)
         """
         annotations = self.annotations()
@@ -1545,10 +1604,10 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.braided import Ty, Diagram
         >>> x, y = Ty("x"), Ty("y", "z")
-        >>> Diagram.braiding.boundary(x=x, y=x)
+        >>> Diagram.atomic_braid.boundary(x=x, y=x)
         (braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')), \
 braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')))
-        >>> Diagram.braiding.boundary(x=x, y=y)
+        >>> Diagram.atomic_braid.boundary(x=x, y=y)
         Traceback (most recent call last):
         ...
         ValueError: Expected braided.Ty of length 1, got length 2 instead.
@@ -1589,7 +1648,7 @@ braided.Ty(monoidal.Wire('x'), monoidal.Wire('x')))
         >>> assert Diagram.counit.match(x @ x.r, None) == {"x": x}
         >>> from discopy import braided
         >>> y = braided.Ty("x", "y")
-        >>> braid = braided.Diagram.braiding
+        >>> braid = braided.Diagram.atomic_braid
         >>> assert braid.match(y, y[::-1], True)["x"] == braided.Ty("y")
         """
         annotations, scope = self.annotations(), self.constants()
@@ -1643,7 +1702,7 @@ class Preservation[**P, T](Axiom[P, T]):
     >>> from discopy.braided import Ty, Diagram, Functor
     >>> x, y = map(Ty, "xy")
     >>> F = Functor({x: y, y: x @ x}, {})
-    >>> assert Functor.preserves_braiding(F, x=x, y=y)
+    >>> assert Functor.preserves_atomic_braid(F, x=x, y=y)
     """
     rule: str = None  # ty: ignore[invalid-assignment]
 
@@ -1916,7 +1975,17 @@ class Factory[**P, T](Declaration[P, T]):
 
         >>> from discopy import braided
         >>> assert braided.Ty.Nat.Nat is braided.Ty.Nat
+
+        A root parametrised by its ``category`` is subscripted by the level,
+        e.g. the instances of the laws of braided diagrams:
+
+        >>> from discopy import rewrite
+        >>> assert braided.Diagram.Inequation\\
+        ...     is rewrite.Inequation[braided.Diagram]
         """
+        if "category" in (param.__name__ for param in getattr(
+                self.function, "__type_params__", ())):
+            return self.function[level]  # ty: ignore[not-subscriptable]
         if level is self.category:
             return self.function
         if issubclass(level, self.function):
@@ -1934,11 +2003,30 @@ class Factory[**P, T](Declaration[P, T]):
                 break
         if vars(level).get("__is_named_generic__"):
             origin = getattr(level.__origin__, self.name)
+            if type_params(origin) != type_params(level.__origin__):
+                return origin
             try:
                 return origin[level.__values__]
             except TypeError:
                 return origin
         return self.build(level)
+
+    @cached_property
+    def of_category(self) -> bool:
+        """
+        Whether the root is an arrow of the category it is declared in,
+        e.g. a box, which a level builds as one of its own arrows, rather
+        than a cell of a higher ``dimension``, e.g. an
+        :class:`~discopy.cat.Equation`, a step of the rewrites of the
+        category, which a level inherits.
+
+        >>> from discopy import cat
+        >>> assert factories(cat.Arrow)["Box"].of_category
+        >>> assert not factories(cat.Arrow)["Equation"].of_category
+        """
+        return issubclass(self.function, self.category) and getattr(
+            self.function, "dimension", 1) == getattr(
+                self.category, "dimension", 1)
 
     @cached_property
     def parents(self) -> tuple[str, ...]:
@@ -1960,7 +2048,9 @@ class Factory[**P, T](Declaration[P, T]):
                     yield roots[base]
                 elif issubclass(base, self.category):
                     yield from walk(base)
-        return tuple(dict.fromkeys(walk(self.function)))
+        is_cell = issubclass(self.function, self.category)\
+            and not self.of_category
+        return () if is_cell else tuple(dict.fromkeys(walk(self.function)))
 
     @cached_property
     def lower(self) -> tuple[str, ...]:
@@ -2049,7 +2139,7 @@ class Factory[**P, T](Declaration[P, T]):
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
                 and not rebound and not is_level(self.function)\
-                and not issubclass(self.function, self.category):
+                and not self.of_category:
             return roots[0]
         name = (extension or self.function).__name__
         bases = tuple(dict.fromkeys((
@@ -2058,7 +2148,7 @@ class Factory[**P, T](Declaration[P, T]):
               if parent != "Box"), *lower, *self.mixins(level),
             *(getattr(level, parent) for parent in self.parents
               if parent == "Box"),
-            *((level, ) if issubclass(self.function, self.category) else ()))))
+            *((level, ) if self.of_category else ()))))
         module = sys.modules.get(level.__module__)
         existing = vars(module).get(name) if module is not None else None
         qualname = f"{level.__qualname__}.{name}"\
@@ -2091,14 +2181,14 @@ class Generator[**P, T](Factory[P, T]):
     """
     A :class:`Factory` whose class is the conclusion of an inference rule,
     e.g. the braid of two atoms is
-    :meth:`~discopy.abc.BraidedCategory.braiding`: its constructor takes the
-    premises of the rule, by the names of the rule, and its boxes are their
-    conclusions. The generator derives from the signature of the rule what
-    the class would otherwise state again:
+    :meth:`~discopy.abc.BraidedCategory.atomic_braid`: its constructor takes
+    the premises of the rule, by the names of the rule, and its boxes are
+    their conclusions. The generator derives from the signature of the rule
+    what the class would otherwise state again:
 
     * its ``rule``, a constant of the class, and the ``inverse`` rule its
       dagger concludes, if any, e.g. the braid under concludes
-      :meth:`~discopy.abc.BraidedCategory.inverse_braiding`,
+      :meth:`~discopy.abc.BraidedCategory.atomic_inverse_braid`,
     * the ``premises`` of a box, its fields named after the parameters of
       the rule, which a functor maps by their sorts, see :meth:`Rule.fold`,
     * its ``serialised_attrs``, the same fields and the dagger when there is
@@ -2118,11 +2208,11 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid.rule.function is BraidedCategory.atomic_braid.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> for braid in (Braid(x, y), Braid(x, y).dagger()):
     ...     assert braid.rule(**braid.premises) == braid
-    >>> assert Braid(x, y).dagger().rule.name == "inverse_braiding"
+    >>> assert Braid(x, y).dagger().rule.name == "atomic_inverse_braid"
     >>> assert Braid.serialised_attrs == ("x", "y", "is_dagger")
     """
     rule: Rule = None  # ty: ignore[invalid-assignment]
@@ -2227,9 +2317,9 @@ class Conclusion:
     category of the class it is read on.
 
     >>> from discopy.braided import Braid, Ty, Diagram
-    >>> assert Braid.rule == Diagram.braiding
+    >>> assert Braid.rule == Diagram.atomic_braid
     >>> braid = Braid(Ty("x"), Ty("y"))
-    >>> assert braid.dagger().rule == Diagram.inverse_braiding
+    >>> assert braid.dagger().rule == Diagram.atomic_inverse_braid
     """
     def __init__(self, rule: Rule, inverse: Rule | None = None):
         self.rule, self.inverse = rule, inverse
@@ -2237,6 +2327,19 @@ class Conclusion:
     def __get__(self, box, owner: type) -> Rule | None:
         rule = self.rule if box is None or not box.is_dagger else self.inverse
         return None if rule is None else getattr(owner.ar, rule.name)
+
+
+def type_params(cls: type) -> tuple[str, ...]:
+    """
+    The names of the type parameters of a class, those of the first class in
+    its method resolution order that has any, as a subscript reads them.
+
+    >>> from discopy import cat, tensor
+    >>> assert type_params(tensor.Box) == ("dtype", )
+    >>> assert type_params(cat.Equation) == ("category", )
+    """
+    return next((tuple(param.__name__ for param in klass.__type_params__)
+                 for klass in cls.__mro__ if klass.__type_params__), ())
 
 
 def factories(category: type) -> dict[str, Factory]:
@@ -2385,8 +2488,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
         :class:`Generator` concluding it, and its dagger the ``inverse``
-        rule, e.g. ``@Diagram.factory(BraidedCategory.braiding,
-        BraidedCategory.inverse_braiding)`` above ``class Braid``, which
+        rule, e.g. ``@Diagram.factory(BraidedCategory.atomic_braid,
+        BraidedCategory.atomic_inverse_braid)`` above ``class Braid``, which
         defines the ``premises`` of its boxes.
 
         Example

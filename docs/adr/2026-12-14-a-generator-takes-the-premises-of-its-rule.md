@@ -9,7 +9,7 @@ rule in `discopy.abc` from premises to conclusion, its constructor from argument
 `premises` property from box back to premises, with `serialised_attrs` and `__getnewargs__` as a
 fourth and fifth. The properties existed because the constructors did not take what the rules
 take: `Cup(left, right)` concludes `counit(x)`, `Braid(left, right, is_dagger)` concludes
-`braiding(x, y)` or, swapped, `inverse_braiding(x, y)`, and `Curry(arg, n, left)` concludes
+`atomic_braid(x, y)` or, swapped, `atomic_inverse_braid(x, y)`, and `Curry(arg, n, left)` concludes
 `curry_left(f, exponent)` or `curry_right`, with a count where the rule takes an object.
 
 daydream6728 asked on 2026-12-14, on `Curry.rule` and `Curry.premises`: "looks like glue code
@@ -28,10 +28,10 @@ one class per rule whose constructor is the rule's signature.
   the sequent of the rule by `Rule.boundary`, which binds the variables of the sequent by
   unification and checks that a variable of sort `Atom` is atomic. A class writes only what the
   rule does not say, e.g. how it is drawn, `draw_as_braid = True`.
-- **A dagger concludes the inverse rule on the same class.** `@Diagram.factory(braiding,
-  inverse_braiding)` names the rule the dagger of a box concludes: `Braid(x, y).dagger()` is
+- **A dagger concludes the inverse rule on the same class.** `@Diagram.factory(atomic_braid,
+  atomic_inverse_braid)` names the rule the dagger of a box concludes: `Braid(x, y).dagger()` is
   `Braid(x, y, is_dagger=True)`, from `y @ x` to `x @ y`, the conclusion of
-  `inverse_braiding(x, y)`, so that the premises of a box and of its dagger are the same. A
+  `atomic_inverse_braid(x, y)`, so that the premises of a box and of its dagger are the same. A
   dagger whose generator names no inverse concludes no rule and is a generator to a functor.
 - **A generator reads its old fields off its boundary.** `cat.Box.upgrade` takes the fields of
   a tree or a pickle written by an older version to those the constructor takes now, and

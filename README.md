@@ -123,8 +123,8 @@ f, g = Box("f", A, B), Box("g", C, D)
 left, right = f @ g.dom >> f.cod @ g, f.dom @ g >> f @ g.cod
 middle = Diagram(inside=(Layer(f, g), ), dom=A @ C, cod=B @ D)
 
-Equation(Equation(
-  left, middle, symbol="$\\rightarrow$"), right, symbol="$\\leftarrow$").draw()
+Equation(left, middle, right,
+         symbols=["$\\rightarrow$", "$\\leftarrow$"]).draw()
 ```
 
 ![](https://github.com/discopy/discopy/raw/main/docs/_static/readme/interchanger.svg)
@@ -287,7 +287,9 @@ ALB_trace = (A @ S @ B >> L).trace(left=True).trace(left=False).foliation()
 
 assert Equation(G(sentence).inside, ALB_trace)
 
-Equation(sentence.foliation(), ALB_trace, symbol="$\\mapsto$").draw()
+from discopy.drawing import side_by_side
+
+side_by_side(sentence.foliation(), ALB_trace, symbol="$\\mapsto$").draw()
 ```
 
 ![Alice loves traces](https://github.com/discopy/discopy/raw/main/docs/_static/int/alice-loves-traces.svg)

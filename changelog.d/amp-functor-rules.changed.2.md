@@ -1,5 +1,5 @@
 A box that a functor maps by its structure concludes a rule: a braid under and an inverse twist
-conclude `inverse_braiding` and `inverse_twisting`, a `Feedback` the new
+conclude `atomic_inverse_braid` and `atomic_inverse_twist`, a `Feedback` the new
 `FeedbackCategory.feedback_left` or `feedback_right`, which take the boundary of the feedback
 with its memory, a `Trace` `trace_left` or `trace_right` from the diagram inside a nest of
 traces and its whole memory, a `Wait` `waiting`, a `Curry` `curry_left` or `curry_right` and a
