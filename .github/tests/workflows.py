@@ -120,6 +120,20 @@ def test_a_push_to_main_measures_every_python_of_its_matrix(build_test):
     assert versions(build_test, pull_request("a")) == ["3.14"]
 
 
+def test_docs_preview_matches_read_the_docs(build_jobs):
+    with open(GITHUB.parent / ".readthedocs.yaml") as file:
+        python = yaml.safe_load(file)["build"]["tools"]["python"]
+    docs = build_jobs["docs"]
+    version = docs["env"]["UV_PYTHON"]
+    build = next(step for step in docs["steps"] if step.get("name") == "Build")
+    preview = build["env"]["READTHEDOCS"]
+    assert docs["name"] == "docs (3.14)"
+    assert evaluate(version, pull_request("a")) == python
+    assert evaluate(preview, pull_request("a")) == "True"
+    assert evaluate(version, push("a")) == "3.14"
+    assert evaluate(preview, push("a")) == ""
+
+
 @pytest.fixture
 def proptest_job():
     with open(GITHUB / "workflows" / "proptest.yml") as file:
