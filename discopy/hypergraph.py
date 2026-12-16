@@ -74,6 +74,8 @@ import matplotlib.pyplot as plt
 
 from networkx import (
     DiGraph as Graph,
+    set_node_attributes,
+    single_source_shortest_path_length,
     spring_layout,
     draw_networkx,
     has_path,
@@ -2043,6 +2045,14 @@ class Hypergraph[category](
         for graph in graphs:
             for _, data in graph.nodes(data=True):
                 data["box"] = self.box_setoid(data["box"])
+            # Isomorphisms fix the first input (or output for a state).
+            # Its distances distinguish otherwise identical legs for VF2.
+            if self.dom or self.cod:
+                kind = "input" if self.dom else "output"
+                root = next(v for v in graph if v.kind == kind and v.i == 0)
+                distances = single_source_shortest_path_length(
+                    graph.to_undirected(as_view=True), root)
+                set_node_attributes(graph, distances, "distance")
         return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
