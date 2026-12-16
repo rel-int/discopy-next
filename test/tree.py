@@ -27,6 +27,10 @@ def test_plain_arrows_have_no_tensor():
 
 def test_tensor_merges_types():
     "Whiskering a layer that starts or ends with a type merges them."
+    from discopy.monoidal import Nat
+    h = Box("h", Nat(1), Nat(2))
+    assert TREE(h @ Nat(2)) @ TREE(h) == TREE(h @ Nat(2) @ h)
+    assert TREE(Diagram.id(Nat(0))) @ TREE(h) == TREE(h)
     for left, right in [(f @ X, g), (f, X @ g), (X @ f @ Y, Z @ g @ X)]:
         assert TREE(left) @ TREE(right) == TREE(left @ right)
 

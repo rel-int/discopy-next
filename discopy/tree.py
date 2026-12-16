@@ -43,10 +43,16 @@ def merge(left: dict, right: dict) -> dict:
     >>> assert merge(X.to_tree(), Y.to_tree()) == (X @ Y).to_tree()
     >>> assert merge(Ty().to_tree(), X.to_tree()) == X.to_tree()
     """
-    if not left.get("inside"):
+    if not left:
         return right
-    if not right.get("inside"):
+    if not right:
         return left
+    if not left.get("inside", left.get("n")):
+        return right
+    if not right.get("inside", right.get("n")):
+        return left
+    if "n" in left and "n" in right:
+        return {"factory": left["factory"], "n": left["n"] + right["n"]}
     return {"factory": left["factory"],
             "inside": left["inside"] + right["inside"]}
 
@@ -105,7 +111,7 @@ class Tree(abc.MonoidalCategory[Any, "Tree"]):
                 raise TypeError("Only layer trees can be whiskered.")
             inside = list(layer["inside"])
             for side, index in ((left, 0), (right, -1)):
-                if not side.get("inside"):
+                if not side.get("inside", side.get("n")):
                     continue
                 if inside[index].get("factory") == side["factory"]:
                     inside[index] = merge(side, inside[index]) if index == 0\
