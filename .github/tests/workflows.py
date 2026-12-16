@@ -144,6 +144,30 @@ def test_proptest_retry_uses_the_original_plan(proptest_job):
     assert checkout["with"]["fetch-depth"] == 0
 
 
+def test_proptest_summary(proptest_job, tmp_path):
+    step = next(s for s in proptest_job["steps"]
+                if s.get("name") == "Summarise property tests")
+    assert step["if"] == "always()"
+    summary = tmp_path / "summary"
+    search = tmp_path / "search"
+    search.mkdir()
+    outcomes = {"known": "xfailed", "fixed": "xpassed", "holds": "passed",
+                "new<A>": "failed", "timeout": "unsettled"}
+    (search / "result.json").write_text(json.dumps({"outcomes": outcomes}))
+    run = subprocess.run(
+        ["python3", GITHUB.parent / step["run"].split()[1]], cwd=tmp_path,
+        env=dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)),
+        check=True, capture_output=True, text=True)
+    for text, fold, name in (
+            (summary.read_text(), "<details>", "new&lt;A&gt;"),
+            (run.stdout, "::group::", "new<A>")):
+        assert "holds" not in text
+        assert text.index("1 failed") < text.index("🔴 Unexpected failure")
+        assert text.index(name) < text.index("timeout") < text.index(fold)
+        assert text.index(fold) < text.index("🟠 Expected failure")
+        assert "known" in text and "Unexpected pass" in text
+
+
 @pytest.mark.parametrize("names, status", [
     ("", 0), ("search-plan", 0), ("search-result-1", 1)])
 def test_proptest_restore(proptest_job, tmp_path, names, status):
