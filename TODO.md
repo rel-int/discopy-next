@@ -8,4 +8,4 @@
 >
 > If the calculus forks in a way only toumix can decide (e.g. which laws are primitive), stop and ask one question with your recommendation. Reply when the laws are stated and sound, and when completeness for K, then for the full theory, is proved or blocked.
 
-- [WIP] @T-8ee4caad-2026-12-16 12:02 Integrate the four gamma proofs with the beta squash and verify their statements
+- [x] Integrate the four gamma proofs with the beta squash and verify their statements
