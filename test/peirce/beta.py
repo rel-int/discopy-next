@@ -545,3 +545,12 @@ def test_drinker():
         foliation=True, figsize=(6, 6), timestep=1200,
         doctest="docs/_static/peirce/drinker.gif")
 
+
+def test_default_image_of_a_cut_keeps_its_dagger():
+    """ A functor that does not name a cut sends it to the cut on the image
+    of its boundary, so the dagger of the cut, the cut of the dagger, is the
+    dagger of its image. """
+    a = Denial.Ty("a")
+    F = Denial.Functor({a: a}, {})
+    cut = Denial.Cut(Assertion.Box("f", a.negative(), a.negative()))
+    assert F(cut.dagger()) == F(cut).dagger()
