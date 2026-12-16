@@ -15,9 +15,9 @@ The construction is generic over a `Level`: cells, contexts with one hole
 and how to plug a cell into one. The rewrites of a level are a level of
 their own (`Level.next`), so that `Rewrite` of a rewrite of rewrites is a
 4-cell, and so on. `Level.Laws` are the laws of its contexts: they hold of
-the rewrites when they hold of the level, so that by induction every level
-of rewrites over layer lists is an `ABC.Precategory` with its laws
-(`precategory_laws`).
+the rewrites when they hold of the level. The `ABC.Precategory` laws
+also need `PlugAfter`, proved for the base level of layer lists
+(`layers_precategory_laws`), not for `Level.next`.
 
 The base level is the layer lists of `DisCoLean.Monoidal`, as close as the
 model gets to `discopy.monoidal.Diagram`: composition is `++` and a context

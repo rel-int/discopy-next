@@ -1,1 +1,1 @@
-`discopy.export`: `str` of an arrow is the image of the functor `export.TEXT`, defined on its layers, into the category `export.Text` of printed layers, whose tensor is that of diagrams; every arrow prints as before.
+`discopy.export`: `str` of an arrow is the image of the functor `export.TEXT` into the category `export.Text` of printed layers. Arrows print as before ([next#1154](https://github.com/rel-int/discopy-next/pull/1154)).

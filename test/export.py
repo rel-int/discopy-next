@@ -6,6 +6,16 @@ X, Y, Z = map(Ty, "XYZ")
 f, g = Box("f", X, Y), Box("g", Z, X)
 
 
+def test_plain_arrows_have_no_tensor():
+    import pytest
+    from discopy import cat
+    x = cat.Ob("x")
+    a = cat.Box("a", x, x)
+    assert TREE(a) >> TREE(a) == TREE(a >> a)
+    with pytest.raises(TypeError, match="layer trees"):
+        TREE(a) @ TREE(a)
+
+
 def test_tensor_merges_types():
     "Whiskering a layer that starts or ends with a type merges them."
     for left, right in [(f @ X, g), (f, X @ g), (X @ f @ Y, Z @ g @ X)]:

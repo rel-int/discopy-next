@@ -123,8 +123,8 @@ class Text(abc.MonoidalCategory[Any, "Text"]):
     def then(self, *others: Text) -> Text:
         if not others:
             return self
-        return Text(sum((other.inside for other in others), self.inside),
-                    self.dom, others[-1].cod)
+        layers = tuple(x for other in others for x in other.inside)
+        return Text(self.inside + layers, self.dom, others[-1].cod)
 
     def whisker(self, *, left: Label | None = None,
                 right: Label | None = None) -> Text:
@@ -174,7 +174,8 @@ class Tree(abc.MonoidalCategory[Any, "Tree"]):
     beside a type merged with it as :meth:`~discopy.monoidal.Layer.normalise`
     does. Plumbing that merges with a type, e.g. a
     :class:`~discopy.symmetric.Permutation`, is whiskered beside it, so the
-    tensor is that of diagrams where types are the only plumbing.
+    tensor is that of diagrams where types are the only plumbing. Plain
+    arrows of :mod:`~discopy.cat` compose but have no tensor.
 
     Parameters:
         inside : The tree of each layer.
@@ -200,8 +201,8 @@ class Tree(abc.MonoidalCategory[Any, "Tree"]):
     def then(self, *others: Tree) -> Tree:
         if not others:
             return self
-        return Tree(sum((other.inside for other in others), self.inside),
-                    self.dom, others[-1].cod)
+        layers = tuple(x for other in others for x in other.inside)
+        return Tree(self.inside + layers, self.dom, others[-1].cod)
 
     def whisker(self, *, left: dict | None = None,
                 right: dict | None = None) -> Tree:
@@ -209,6 +210,8 @@ class Tree(abc.MonoidalCategory[Any, "Tree"]):
         left, right = left or {}, right or {}
 
         def whiskered(layer):
+            if "inside" not in layer:
+                raise TypeError("Only layer trees can be whiskered.")
             inside = list(layer["inside"])
             for side, index in ((left, 0), (right, -1)):
                 if not side.get("inside"):

@@ -803,6 +803,17 @@ KEYWORDS = {
     "Ob", "Hom", "Type", "Prop", "fun", "let", "have", "show", "from", "at",
     "by", "do", "then", "else", "if", "match", "with", "end", "where", "in",
     "def", "example", "theorem", "variable", "open", "import", "namespace",
+    "_", "Sort", "axiom", "abbrev", "opaque", "structure", "class", "extends",
+    "instance", "inductive", "coinductive", "deriving", "mutual", "section",
+    "universe", "universes", "export", "prelude", "module", "public",
+    "private", "initialize", "builtin_initialize", "set_option", "finally",
+    "protected", "noncomputable", "partial", "unsafe", "local", "scoped",
+    "syntax", "macro", "macro_rules", "elab", "elab_rules", "notation",
+    "infix", "infixl", "infixr", "prefix", "postfix", "attribute",
+    "as", "hiding", "renaming", "using", "forall", "exists", "for", "return",
+    "unless", "while", "repeat", "break", "continue", "try", "catch",
+    "sorry", "admit", "nomatch", "calc", "suffices", "include", "omit",
+    "termination_by", "decreasing_by", "let_mut", "mut",
     "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite"}
 """ The words a generated file does not give to a generator. """
 
@@ -1394,7 +1405,8 @@ def to_lean(value, context: dict | None = None) -> str:
     over the layer lists of ``DisCoLean/Monoidal/Rewrite.lean``, a step a
     generator of a family ``Step`` and a rewrite a term of ``Rewrite``,
     whose type Lean checks, i.e. that each step starts where the one before
-    it ends, see :func:`rewrite_statement`.
+    it ends, see :func:`rewrite_statement`. Only steps and rewrites between
+    diagrams compile, not rewrites of rewrites.
 
     Parameters:
         value : The DisCoPy object.
@@ -1501,13 +1513,30 @@ def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
     A functor between two categories compiled to the same structure, with
     its image of each generator as a hypothesis.
 
-    >>> from discopy.monoidal import Diagram, Functor, Ty
+    >>> from discopy.monoidal import Box, Diagram, Functor, Ty
     >>> X = Ty("X")
     >>> scope = Scope({Diagram: "C", X: "X"})
     >>> print(functor_statement(Functor({X: X @ X}, {}), scope))
     ('DaggerMonoidalCategory.Functor C C', 'F')
     >>> print(scope.variables()[-1])
     variable (F_X : F.ob X = C.tensorOb X X)
+
+    >>> f = Box("f g", X, X)
+    >>> print(Functor({X: X}, {f: f >> f}).to_lean())
+    import DisCoLean.ABC
+    <BLANKLINE>
+    open DisCoLean.ABC
+    <BLANKLINE>
+    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
+    variable (F : DaggerMonoidalCategory.Functor cat cat)
+    variable (X : Ob)
+    variable («f g» : Hom)
+    variable (F_X : F.ob X = X)
+    variable («hf g» : cat.dom «f g» = X ∧ cat.cod «f g» = X)
+    variable («F_f g» : F.map («f g») = cat.comp («f g») («f g»))
+    <BLANKLINE>
+    example : DaggerMonoidalCategory.Functor cat cat := F
+    <BLANKLINE>
     """
     kind = structure_of(functor.dom)
     if structure_of(functor.cod) is not kind:
@@ -1520,14 +1549,13 @@ def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
     dom, cod = (scope.structure(c)[0] for c in (functor.dom, functor.cod))
     kind = f"{kind.__name__}.Functor {dom} {cod}"
     name = scope.name(functor, kind, hint="F")
-    for key in maps[0]:
-        scope.assume(f"{name}_{scope.show(functor.dom, key)}",
-                     f"{name}.ob {wrap(scope.show(functor.dom, key))} = "
-                     f"{scope.show(functor.cod, functor(key))}")
-    for key in maps[1]:
-        scope.assume(f"{name}_{scope.show(functor.dom, key)}",
-                     f"{name}.map {wrap(scope.show(functor.dom, key))} = "
-                     f"{scope.show(functor.cod, functor(key))}")
+    for projection, mapping in zip(("ob", "map"), maps):
+        for key in mapping:
+            term = scope.show(functor.dom, key)
+            hint = term.replace("«", "").replace("»", "")
+            image = scope.show(functor.cod, functor(key))
+            scope.assume(f"{name}_{hint}",
+                         f"{name}.{projection} {wrap(term)} = {image}")
     return kind, name
 
 

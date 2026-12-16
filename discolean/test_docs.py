@@ -44,14 +44,29 @@ def examples() -> list[tuple[str, str]]:
     return sorted(set(result))
 
 
+def exports():
+    """ Check whole files for the examples documented with a context. """
+    from discopy.cat import Arrow
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Step
+
+    X = Ty("structure")
+    f, g = Box("f", X, X), Box("g", X, X)
+    s = Step("s", f, g)
+    return [(name, value.to_lean()) for name, value in (
+        ("law", Arrow.unitality), ("type", X), ("box", f), ("step", s),
+        ("identity", Rewrite.id(f)), ("dagger", s >> s.dagger()))]
+
+
 EXAMPLES = examples()
+FILES = EXAMPLES + exports()
 
 
 def test_some_examples():
     assert EXAMPLES
 
 
-@pytest.mark.parametrize("name, file", EXAMPLES, ids=[n for n, _ in EXAMPLES])
+@pytest.mark.parametrize("name, file", FILES, ids=[n for n, _ in FILES])
 def test_lean_checks(name, file, tmp_path):
     if not OLEAN.exists():
         pytest.skip(f"{OLEAN} is not built: run `lake build` in discolean/")
@@ -59,5 +74,5 @@ def test_lean_checks(name, file, tmp_path):
     path.write_text(file)
     result = subprocess.run(
         ["lake", "env", "lean", str(path)], cwd=ROOT,
-        capture_output=True, text=True, check=False)
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     assert result.returncode == 0, f"{name}:\n{file}\n{result.stdout}"
