@@ -38,6 +38,22 @@ def traced():
                   Box("f'", m @ y_, x_), m)
 
 
+def test_sliding():
+    change = Box("h", m, n @ k)
+    back = Box("g", n @ k @ y_, x_)
+    data = lens.Sliding[Symmetric]((X, Y, f.forward, change, back))
+    equation = Symmetric.sliding(data)
+    left, right = equation.terms
+    assert left != right and equation
+    assert left.residual == n @ k and right.residual == m
+    forward = para.Symmetric(x, y, f.forward, copar=m)
+    backward = para.Symmetric(y_, x_, Diagram.swap(y_, n @ k) >> back,
+                              param=n @ k)
+    assert left.forward == forward.recopar(change).inside
+    assert Diagram.Equation(right.backward, Diagram.swap(m, y_)
+                            >> backward.reparam(change).inside)
+
+
 def test_ty():
     assert Ty[Nat](Nat(1), Nat(2)) @ Ty[Nat](Nat(3), Nat(4)) == Ty[Nat](
         Nat(4), Nat(6))
