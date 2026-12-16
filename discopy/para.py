@@ -253,7 +253,7 @@ class Symmetric[category](
         messages.PARA_REPARAM)
     scalar_sliding = SymmetricCategory.scalar_sliding.failing(
         messages.PARA_REPARAM)
-    crossing = SymmetricCategory.crossing.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.PARA_REPARAM)
 
     @classmethod

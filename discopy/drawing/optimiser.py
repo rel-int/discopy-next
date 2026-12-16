@@ -167,8 +167,8 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
         Example
         -------
         >>> from discopy.ribbon import Ty, Box
-        >>> from discopy.braided import Crossing
-        >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+        >>> from discopy.braided import BraidSliding
+        >>> step = BraidSliding(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
         >>> frame = step.simulation(.5)  # doctest: +EXTRA
         >>> backend = Matplotlib()
         >>> backend.draw_drawing(frame.framed())
@@ -249,8 +249,8 @@ class Optimised(Drawing):
         Example
         -------
         >>> from discopy.ribbon import Ty, Box
-        >>> from discopy.braided import Crossing
-        >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+        >>> from discopy.braided import BraidSliding
+        >>> step = BraidSliding(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
         >>> frame = step.simulation(0)  # doctest: +EXTRA
         >>> copy = frame.relabel_nodes()
         >>> assert isinstance(copy, Optimised) and copy.under is frame.under
@@ -1604,7 +1604,7 @@ TORSION = 2.
 def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     """
     The animation of a box sliding through a wire, the naturality of the
-    braid, see :class:`~discopy.braided.Crossing`, by physical simulation:
+    braid, see :class:`~discopy.braided.BraidSliding`, by physical simulation:
     the wire stays fixed, a straight line from one corner of the frame to
     the other, and the box is pulled along the other diagonal by a spring
     to a handle, its own wires as springs, see :class:`Pulled`, with its
@@ -1635,8 +1635,8 @@ def simulate(step, states: int = 48, waypoints: int = 1) -> Simulation:
     Example
     -------
     >>> from discopy.ribbon import Ty, Box
-    >>> from discopy.braided import Crossing
-    >>> step = Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
+    >>> from discopy.braided import BraidSliding
+    >>> step = BraidSliding(Box("f", Ty("X"), Ty("Y")), Ty("Z"))
     >>> simulation = step.simulation  # doctest: +EXTRA
     >>> start, end = simulation(0), simulation(1)
     >>> box, = start.box_nodes
@@ -1720,10 +1720,10 @@ class Simulation:
     Example
     -------
     >>> from discopy.ribbon import Ty, Box
-    >>> from discopy.braided import Crossing
-    >>> simulation = simulate(Crossing(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
-    >>> assert (simulation.state(0) == simulation.path[0]).all()
-    >>> assert simulation(1).under is simulation.fixed
+    >>> from discopy.braided import BraidSliding
+    >>> motion = simulate(BraidSliding(Box("f", Ty("X"), Ty("Y")), Ty("Z")))
+    >>> assert (motion.state(0) == motion.path[0]).all()
+    >>> assert motion(1).under is motion.fixed
     """
     planar: Pulled
     path: tuple[np.ndarray, ...]

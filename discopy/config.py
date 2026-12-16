@@ -25,7 +25,7 @@ rather than rebinding them, and change the backend with
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
 * ``BRAID_TILT``: the maximum turn in radians of a sliding diagram, halved
-  if it contains a braid, see :meth:`~discopy.braided.Crossing.frame`.
+  if it contains a braid, see :meth:`~discopy.braided.BraidSliding.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.

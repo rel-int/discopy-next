@@ -487,7 +487,7 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    crossing = SymmetricCategory.crossing.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:

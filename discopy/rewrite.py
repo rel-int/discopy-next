@@ -12,7 +12,7 @@ The objects of the category :class:`Rewrite` are diagrams and its arrows are
 sequences of :class:`Layer`, each a diagram with holes, its ``context``,
 where every hole is filled by a :class:`Step`, a generating 2-cell, e.g. an
 :class:`~discopy.monoidal.Interchanging` or a
-:class:`~discopy.braided.Crossing` of a box through a braid. Each step
+:class:`~discopy.braided.BraidSliding` of a box through a braid. Each step
 of a layer happens at once, so that a rewrite can rewrite in parallel.
 
 Rewrites form a precategory :cite:p:`ForestMimram22`, see
@@ -712,7 +712,7 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     of the hierarchy has its own, its :attr:`Diagram.Rewrite
     <discopy.monoidal.Diagram.Rewrite>`, with the steps of its
     axioms, e.g. :class:`~discopy.monoidal.Interchanging` from
-    :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Crossing` from
+    :mod:`~discopy.monoidal` up and :class:`~discopy.braided.BraidSliding` from
     :mod:`~discopy.braided` up.
 
     Parameters:
@@ -1034,7 +1034,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
         the drawing of the domain and the last ends at that of the codomain,
         unless a layer is drawn as a picture, e.g. by
-        :class:`~discopy.braided.Crossing`: there is no laxator between
+        :class:`~discopy.braided.BraidSliding`: there is no laxator between
         drawings of two kinds, and the picture plays alone.
 
         Parameters:
@@ -1568,7 +1568,7 @@ class Step[category](cat.Box, Rewrite):
     A step is drawn by :meth:`frame`. Its subclasses are the steps the axioms
     give, each in the module of its axiom with its own frames, e.g.
     :class:`~discopy.monoidal.Interchanging` and
-    :class:`~discopy.braided.Crossing`, and a user's own 2-cells. Such a
+    :class:`~discopy.braided.BraidSliding`, and a user's own 2-cells. Such a
     subclass takes the category from its arguments, see :meth:`category_of`.
 
     Parameters:

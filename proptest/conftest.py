@@ -290,9 +290,11 @@ def replay_name(name):
         category = category.removesuffix("Diagram") + sheet
     renamed = {
         "bifunctoriality": "interchanging", "pulling": "interchanging",
-        "braid_naturality": "crossing", "swap_inverse": "swapping",
+        "braid_naturality": "braid_sliding", "crossing": "braid_sliding",
+        "sliding_cup": "cup_sliding", "sliding_cap": "cap_sliding",
+        "swap_inverse": "swapping",
         "braid_then_inverse": "braiding", "inverse_then_braid": "braiding",
-        "twist_naturality": "twisting", "pivotality": "pivoting",
+        "twist_naturality": "twist_sliding", "pivotality": "pivoting",
         "balanced_twist": "balancing", "snake_equations": "snaking",
         "reidemeister_1_cap": "curling_cap", "reidemeister_1_cup": "curling_cup",
         "copy_naturality": "copying", "discard_naturality": "discarding",
@@ -302,7 +304,7 @@ def replay_name(name):
         "erasure": "erasing", "insertion": "inserting", "iteration": "iterating",
         "extension": "extending", "idempotence": "contraction",
         "braiding": "atomic_braid", "inverse_braiding": "atomic_inverse_braid",
-        "twisting": "atomic_twist", "inverse_twisting": "atomic_inverse_twist",
+        "twisting": "twist_sliding", "inverse_twisting": "atomic_inverse_twist",
         "sliding": "looping", "trace_dinaturality_left": "looping_left",
         "trace_dinaturality_right": "looping_right",
         "trace_naturality_left": "tightening_left",
@@ -315,6 +317,8 @@ def replay_targets(inventory, failures):
     result = {}
     for node, examples in failures.items():
         if node not in inventory and (name := cell_name(node)):
+            if "test_rules.py::" in node:
+                node = node.replace(".twisting]", ".atomic_twist]")
             node = node.replace(f"[{name}]", f"[{replay_name(name)}]")
         result[node] = sorted(set(result.get(node, [])) | set(examples))
     return result

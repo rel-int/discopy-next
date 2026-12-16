@@ -538,7 +538,7 @@ def BraidedCategory.hexagon_right (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (X Y Z : Ob), cat.braid (cat.tensorOb X Y) Z = cat.comp (cat.tensor (cat.id X) (cat.braid Y Z)) (cat.tensor (cat.braid X Z) (cat.id Y))
 
 /-- Naturality of the braid. -/
-def BraidedCategory.crossing (cat : BraidedCategory Ob Hom) : Prop :=
+def BraidedCategory.braid_sliding (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.comp (cat.tensor f g) (cat.braid (cat.cod f) (cat.cod g)) = cat.comp (cat.braid (cat.dom f) (cat.dom g)) (cat.tensor g f)
 
 /-- The laws of `BraidedCategory`. -/
@@ -546,7 +546,7 @@ structure BraidedCategory.Laws (cat : BraidedCategory Ob Hom) : Prop extends toS
   braiding : cat.braiding
   hexagon_left : cat.hexagon_left
   hexagon_right : cat.hexagon_right
-  crossing : cat.crossing
+  braid_sliding : cat.braid_sliding
 
 /-- A functor of `BraidedCategory`: it preserves each of its operations. -/
 structure BraidedCategory.Functor (cat : BraidedCategory Ob Hom) (cat' : BraidedCategory Ob' Hom') extends toSpacialCategory : SpacialCategory.Functor cat.toSpacialCategory cat'.toSpacialCategory where

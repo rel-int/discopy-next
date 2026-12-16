@@ -19,7 +19,7 @@ Summary
     Box
     BraidWord
     Braid
-    Crossing
+    BraidSliding
     DoubleBraiding
     Sum
     Functor
@@ -124,7 +124,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    crossing = BraidedCategory.crossing.failing(
+    braid_sliding = BraidedCategory.braid_sliding.failing(
         messages.NO_BRAID_GROUP)
     braiding = BraidedCategory.braiding.failing(
         messages.NO_BRAID_GROUP)
@@ -234,11 +234,11 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> assert bot_left.naturality(1, left=False, down=False) == top_right
 
         This is the codomain of the rewrite
-        :meth:`Crossing.at`, which a gif draws as the box
+        :meth:`BraidSliding.at`, which a gif draws as the box
         sliding through the braids:
 
         >>> g, W = Box("g", X, Y @ Z, draw_as_spider=True), Ty("W")
-        >>> slide = Crossing.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
+        >>> slide = BraidSliding.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
         >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/naturality.gif")
 
@@ -247,7 +247,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().naturality(i, left, down, braid)
-        return Crossing.at(self, i, left=left, down=down, braid=braid).cod
+        return BraidSliding.at(self, i, left=left, down=down, braid=braid).cod
 
 
 @Diagram.factory
@@ -775,10 +775,10 @@ Layer.plumbing = (monoidal.Ty, BraidWord)
 Rewrite = rewrite.Rewrite[Diagram]
 
 
-class Crossing[category](rewrite.Equation):
+class BraidSliding[category](rewrite.Equation):
     """
     A diagram slides through the braid with a wire next to it: the instance of
-    ``crossing`` with an identity, see
+    ``braid_sliding`` with an identity, see
     :class:`~discopy.rewrite.Equation` and :meth:`Diagram.naturality`,
     a step of the rewrites of the ``category``, that of ``box`` when not
     given, with the braid given if any instead of that of the category.
@@ -795,13 +795,13 @@ class Crossing[category](rewrite.Equation):
     -------
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> f = Box("f", X, Y)
-    >>> step = Crossing(f, Z)
+    >>> step = BraidSliding(f, Z)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> assert step.terms == Diagram.crossing.instance(
+    >>> assert step.terms == Diagram.braid_sliding.instance(
     ...     Diagram.id(Z), f).terms
-    >>> assert step.dagger() == Crossing(f, Z, left=False, down=False)
+    >>> assert step.dagger() == BraidSliding(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
@@ -812,7 +812,7 @@ class Crossing[category](rewrite.Equation):
         """
         The equations of the category, of which a slide is one.
 
-        >>> assert Crossing.levels(Diagram) == (Diagram.Equation[Diagram], )
+        >>> assert BraidSliding.levels(Diagram) == (Diagram.Equation[Diagram],)
         """
         return (C.Equation[C], )
 
@@ -828,11 +828,11 @@ class Crossing[category](rewrite.Equation):
         self.braid = braid
         identity = box.ar.id(wire)
         f, g = (identity, box) if left == down else (box, identity)
-        terms = box.ar.crossing.instance(f, g).terms if braid is None\
+        terms = box.ar.braid_sliding.instance(f, g).terms if braid is None\
             else (f @ g >> braid(f.cod, g.cod), braid(f.dom, g.dom) >> g @ f)
         rewrite.Equation.__init__(
             self, *(terms if down else terms[::-1]),
-            name=f"Crossing({box}, {wire}{self.flags})")
+            name=f"BraidSliding({box}, {wire}{self.flags})")
 
     @property
     def flags(self) -> str:
@@ -842,10 +842,10 @@ class Crossing[category](rewrite.Equation):
 
     def __repr__(self):
         braid = "" if self.braid is None else f", braid={self.braid!r}"
-        return f"braided.Crossing({self.box!r}, {self.wire!r}"\
+        return f"braided.BraidSliding({self.box!r}, {self.wire!r}"\
             + f"{self.flags}{braid})"
 
-    def dagger(self) -> Crossing:
+    def dagger(self) -> BraidSliding:
         return type(self)(self.box, self.wire, left=not self.left,
                           down=not self.down, braid=self.braid)
 
@@ -879,7 +879,7 @@ class Crossing[category](rewrite.Equation):
         Example
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> step = Crossing(Braid(Y, Z), X)
+        >>> step = BraidSliding(Braid(Y, Z), X)
         >>> print(step.dom)
         X @ Braid(Y, Z) >> Braid(X, Z) @ Y >> Z @ Braid(X, Y)
         >>> print(step.cod)
@@ -961,7 +961,7 @@ class Crossing[category](rewrite.Equation):
         strand must not start by travelling away from its other port.
 
         >>> d = Braid(Ty('X'), Ty('Y')).to_drawing()
-        >>> Crossing.turn_ports(d, d.positions, [0], 1)
+        >>> BraidSliding.turn_ports(d, d.positions, [0], 1)
         >>> span = d.graph.nodes[d.box_nodes[0]]['span']
         >>> assert span == d.boxes[0].height / 2
         """
@@ -988,7 +988,7 @@ class Crossing[category](rewrite.Equation):
         (``k=0``) or target (``k=1``) of the slide.
 
         >>> X = Ty('X')
-        >>> step = Crossing(Box('f', X, X), X)
+        >>> step = BraidSliding(Box('f', X, X), X)
         >>> d = step.dom.to_drawing()
         >>> step.straighten(d, d.positions.copy(), d.box_nodes[1:], 0, 1)
         >>> assert d.graph.nodes[d.box_nodes[1]]['passing']
@@ -1023,7 +1023,7 @@ class Crossing[category](rewrite.Equation):
         the drawing's control points in place. See :meth:`straighten`.
 
         >>> X = Ty('X')
-        >>> d = Crossing(Box('f', X, X), X).frame(.4)
+        >>> d = BraidSliding(Box('f', X, X), X).frame(.4)
         >>> assert sum('handle' in d.graph.nodes[n] for n in d.graph) == 2
         """
         height = curve[0].y

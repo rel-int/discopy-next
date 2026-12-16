@@ -819,6 +819,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Snaking": 'c(R.Ty("x"), left=True)',
+    "rigid.{CupSliding,CapSliding}":
+    'c(R.Box("f", R.Ty("x"), R.Ty("y"), data=v), is_dagger=True)',
     "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
     "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
@@ -835,10 +837,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.beta.{Iterating,Projecting}":
     'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
-    "braided.Crossing":
+    "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "symmetric.Crossing": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
     '1, 2, F.Ty("x")), F.Spider(2, 1, F.Ty("x")), 1, is_dagger=True)',
