@@ -23,7 +23,7 @@
 - [ ] the levels above monoidal (braided, symmetric, ...) once `discopy.lean` compiles their structures
 - [x] `str` as a functor, `export.TEXT` into `export.Text`, its layers as generators
 - [x] `to_tree` as a functor into today's JSON, `loads` unchanged
-- [WIP] @T-67b54f0f-2026-12-16 18:00 retarget to `main` once #1015 merges
+- [x] retarget to `main` once #1015 merges
 - [x] `DisCoLean/Monoidal/Rewrite.lean`: `Rewrite lv Step f g : Type` over layer lists, id, comp, whiskering, dagger, `toEq` and `Nonempty`, the next level with its context laws, the rewrites of layer lists a precategory with its laws
 - [x] `whisker_unitality`: the Python law already presupposes composable cells; the untyped compile drops it, the typed one of `amp/discolean-architecture` states it on composable `Hom`s; in the PR's table for Joseph
 - [ ] every level a precategory with its laws, on the typed `Precategory`, by induction
