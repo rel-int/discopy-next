@@ -524,6 +524,40 @@ def test_spider_steps_are_the_laws_in_one_shape():
         LegCrossing(Box("f", X @ X, X))
 
 
+def test_eye_popping_keeps_the_wire_connected(tmp_path):
+    import numpy as np
+    from PIL import Image
+    X = Ty("X")
+    for loop in (False, True):
+        step = EyePopping(X, loop=loop)
+        start = step.frame(0)
+        for t in (0, .25, .5, .75, .9375, 1):
+            frame = step.frame(t)
+            assert frame == step.dagger().frame(1 - t)
+            for node in start.dom_nodes + start.cod_nodes:
+                assert frame.positions[node] == start.positions[node]
+        # Even when the eye is smaller than a halo its wire spans every row.
+        path = str(tmp_path / "eye.png")
+        step.frame(.9375).draw(path=path, smooth_wires=True, wire_labels=False)
+        with Image.open(path) as image:
+            assert (np.asarray(image.convert("L")) < 230).any(axis=1).all()
+
+
+def test_leg_crossing_leaves_the_other_leg_in_place():
+    X = Ty("X")
+    for step in (LegCrossing(Spider(3, 1, X), 1),
+                 LegCrossing(Spider(1, 3, X), 0, out=True)):
+        frames = (step >> step.dagger()).frames(8)
+        assert frames == frames[::-1]
+        for frame in frames:
+            spider, = (n for n in frame.box_nodes if n.box.draw_as_spider)
+            legs = frame.box_cod_nodes if step.out else frame.box_dom_nodes
+            leg, = (n for n in legs if n.j == spider.j
+                    and n.i == (2 if step.out else 0))
+            offset = frame.positions[leg].y - frame.positions[spider].y
+            assert offset == (-.25 if step.out else .25)
+
+
 def test_spider_steps_move_continuously_inside_a_diagram():
     X = Ty("X")
 

@@ -1301,13 +1301,10 @@ class SpiderStep[category](rewrite.Equation):
         return None if law is None else self.ar.Equation(
             self, law, name=self.caption)
 
-    def place(self, node: Node, source: Drawing, target: Drawing
-              ) -> Point | tuple[Point, Point]:
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
         """
         Where a node of the drawing of the domain goes in that of the
-        codomain: the same node on the boundary, by default, or a pair of
-        points, the first a waypoint the node reaches half way and leaves
-        again, slowing down to it and speeding up from it.
+        codomain: the same node on the boundary by default.
 
         Parameters:
             node : The node of ``source``.
@@ -1319,14 +1316,11 @@ class SpiderStep[category](rewrite.Equation):
 
     def frame(self, t: float) -> Drawing:
         """
-        Every node moves in a straight line at constant speed from where it
-        is drawn in the domain to its :meth:`place` in the codomain, and the
-        drawing shrinks from the height and width of the one to those of the
-        other, tall enough for every node, so that each is drawn between its
-        inputs and outputs. A codomain of wires keeps the height of the
-        domain, so that it does not vanish inside a diagram as wires one
-        high do, see :meth:`~discopy.drawing.Drawing.then`: the wires
-        shorten after the step, see :meth:`~discopy.rewrite.Rewrite.moves`.
+        Every node moves in a straight line to its :meth:`place` in the
+        codomain, at constant speed for fusion, easing in and out for an
+        eye or a crossing. The wire left by an eye keeps both ends fixed
+        and occupies the space of the eye until the next layout move,
+        see :meth:`~discopy.rewrite.Rewrite.moves`.
         A spider stays where its node is, rather than between its legs as
         :meth:`~discopy.drawing.Drawing.add_box_corners` puts it, and the
         spiders fade out when the codomain has none. Each box is ``placed``,
@@ -1352,29 +1346,21 @@ class SpiderStep[category](rewrite.Equation):
             return self.dagger().frame(1 - t)
         source, target = self.dom.to_drawing(), self.cod.to_drawing()
         if target.is_identity:
-            target = target.stretch(source.height - target.height)
+            target = target.relabel_nodes(positions={
+                n: source.positions[n] for n in target.nodes})
+            target.width, target.height = source.width, source.height
         if t in (0, 1):
             return (source, target)[int(t)]
         start, end = source.framed(), target.framed()
 
-        def position(node):
-            place, p = self.place(node, start, end), start.positions[node]
-            if not isinstance(place[0], Point):
-                return between(p, place, t)
-            (via, place), u = place, min(2 * t, 2 - 2 * t)
-            return between(p if t < .5 else place, via, u * u * (3 - 2 * u))
-        positions = {node: position(node) for node in source.nodes}
-        inside = [p.y for n, p in positions.items()
-                  if n.kind not in ("dom", "cod")]
-        low = min(0, *inside)
-        height = max(start.height + t * (end.height - start.height),
-                     *inside) - low
-        positions = {n: Point(p.x, height if n.kind == "dom" else 0
-                              if n.kind == "cod" else p.y - low)
-                     for n, p in positions.items()}
+        if not isinstance(self, Fusing):
+            t = t * t * (3 - 2 * t)
+        positions = {
+            n: between(start.positions[n], self.place(n, start, end), t)
+            for n in source.nodes}
         result = source.relabel_nodes(positions=positions)
         result.width = start.width + t * (end.width - start.width)
-        result.height = height
+        result.height = start.height + t * (end.height - start.height)
         result.add_box_corners()
         result.relabel_nodes(copy=False, positions={
             node: positions[node] for node in result.box_nodes})
@@ -1384,7 +1370,11 @@ class SpiderStep[category](rewrite.Equation):
         for node in placed.values():
             node.box.placed = True
             if fade and node.box.draw_as_spider:
-                node.box.color = (0, 0, 0, 1 - t)
+                # A halo wider than the shrinking eye cuts its own wire.
+                node.box.fading = True
+                node.box.color = (0, 0, 0, 1 - t ** 3)
+            if isinstance(self, LegCrossing) and node.box.is_crossing:
+                node.box.absorption = t ** 4, self.out
         result = result.relabel_nodes(placed)
         result.boxes = tuple(node.box for node in result.box_nodes)
         return result
@@ -1597,15 +1587,21 @@ class EyePopping(SpiderStep):
     >>> assert EyePopping(X, loop=True).dom == Spider(2, 2, X).trace()
     >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
 
-    The eye shuts onto the wire between its two spiders, which fade into
-    it, or the loop shrinks into its spider:
+    The eye and the self-loop each shrink to a point on the wire. Compose
+    each step with its dagger to see it open again:
 
-    >>> rewrite = EyePopping(X) >> EyePopping(X, loop=True).dagger()
-    >>> _ = rewrite.to_gif(
+    >>> _ = (step >> step.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
     ...     doctest="docs/_static/frobenius/eye-popping.gif")
+    >>> loop = EyePopping(X, loop=True)
+    >>> _ = (loop >> loop.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/self-loop.gif")
 
     .. image:: /_static/frobenius/eye-popping.gif
+        :align: center
+
+    .. image:: /_static/frobenius/self-loop.gif
         :align: center
     """
     serialised_attrs = ("x", "loop", "*", "is_dagger")
@@ -1642,9 +1638,8 @@ class EyePopping(SpiderStep):
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
         """
-        The point of the wire level with the node, its height scaled to that
-        of the wire, for the spiders and the legs of the eye, and for the
-        self-loop that of its spider.
+        The eye contracts to the midpoint of the wire, as does the loop
+        together with its spider. Only the two boundary ends stay apart.
 
         Parameters:
             node : The node of ``source``.
@@ -1659,17 +1654,12 @@ class EyePopping(SpiderStep):
         >>> target = step.cod.to_drawing()
         >>> print(*(step.place(node, source, target)
         ...         for node in source.box_nodes))
-        Point(x=0.25, y=0.75) Point(x=0.25, y=0.25)
+        Point(x=0.25, y=0.5) Point(x=0.25, y=0.5)
         """
         if node.kind in ("dom", "cod"):
             return super().place(node, source, target)
-        if self.loop:
-            spider, = (n for n in source.box_nodes if n.box.draw_as_spider)
-            if node != spider and (
-                    node.j != spider.j or node.kind == "box" or node.i):
-                node = spider
-        return Point(target.positions[target.dom_nodes[0]].x,
-                     source.positions[node].y * target.height / source.height)
+        return between(target.positions[target.dom_nodes[0]],
+                       target.positions[target.cod_nodes[0]], .5)
 
 
 class LegCrossing(SpiderStep):
@@ -1703,13 +1693,19 @@ or it has a phase.
 
     The crossing slides into the spider, and its two wires become legs:
 
-    >>> rewrite = LegCrossing(Spider(3, 1, X), 1)\\
-    ...     >> LegCrossing(Spider(3, 1, X), 0).dagger()
-    >>> _ = rewrite.to_gif(
+    >>> inputs = LegCrossing(Spider(3, 1, X), 1)
+    >>> _ = (inputs >> inputs.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
     ...     doctest="docs/_static/frobenius/leg-crossing.gif")
+    >>> outputs = LegCrossing(Spider(1, 3, X), 0, out=True)
+    >>> _ = (outputs >> outputs.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/leg-crossing-outputs.gif")
 
     .. image:: /_static/frobenius/leg-crossing.gif
+        :align: center
+
+    .. image:: /_static/frobenius/leg-crossing-outputs.gif
         :align: center
     """
     serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
@@ -1746,17 +1742,11 @@ or it has a phase.
         law = self.category.leg_crossing.instance(spider.typ)
         return law.dagger() if self.is_dagger else law
 
-    def place(self, node: Node, source: Drawing, target: Drawing
-              ) -> Point | tuple[Point, Point]:
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
         """
-        The spider goes through the crossing, which it absorbs half way, and
-        so do the ends next to it of the two crossing wires, which then go
-        to the leg of the other wire, the swap going through it to the
-        height of the legs, flat. Any other end goes to the leg its wire
-        becomes, those next to the spider at its height half way so that no
-        leg bends back. The spider meets the crossing half way along its own
-        way and at the height the swap would be half way, so that the two
-        crossing wires come into it from different sides.
+        The two short wires from the swap to the spider contract to its
+        centre. The outer ports of the swap take their places on the spider,
+        and each other leg goes straight to its corresponding port.
 
         Parameters:
             node : The node of ``source``.
@@ -1770,36 +1760,22 @@ or it has a phase.
         >>> source = step.dom.to_drawing()
         >>> target = step.cod.to_drawing()
         >>> swap, spider = source.box_nodes
-        >>> print(*step.place(spider, source, target))
-        Point(x=1.0, y=1.125) Point(x=1.0, y=0.5)
+        >>> print(step.place(spider, source, target))
+        Point(x=1.0, y=0.5)
         """
         if node.kind not in ("box", "box_dom", "box_cod"):
             return super().place(node, source, target)
         centre, = (target.positions[n] for n in target.box_nodes)
-        legs = target.box_cod_nodes if self.out else target.box_dom_nodes
-        is_spider = source.boxes[node.j].draw_as_spider
-        swap, spider = sorted(source.box_nodes, key=lambda n: (
-            n.box.draw_as_spider, n.j))
-        flat = target.positions[legs[self.i]].y
-        crossing = Point(
-            between(source.positions[spider], centre, .5).x,
-            between(source.positions[swap], Point(0, flat), .5).y)
         if node.kind == "box":
-            return crossing, centre if is_spider else between(
-                target.positions[legs[self.i]],
-                target.positions[legs[self.i + 1]], .5)
-        near = (node.kind == "box_dom") == (is_spider != self.out)
-        if is_spider and not near:
-            far = target.box_dom_nodes if self.out else target.box_cod_nodes
-            return target.positions[far[node.i]]
-        k = node.i if is_spider else node.i + self.i - next(
-            k for k, j in enumerate(swap.box.perm) if k != j)
-        if k in (self.i, self.i + 1):
-            return crossing, target.positions[
-                legs[2 * self.i + 1 - k if near else k]]
-        leg = target.positions[legs[k]]
-        return leg if not near else (Point(between(
-            source.positions[node], leg, .5).x, crossing.y), leg)
+            return centre
+        out = node.kind == "box_cod"
+        legs = target.box_cod_nodes if out else target.box_dom_nodes
+        if source.boxes[node.j].draw_as_spider:
+            if out == self.out and node.i in (self.i, self.i + 1):
+                return centre
+            return target.positions[legs[node.i]]
+        return target.positions[legs[self.i + node.i]] if out == self.out \
+            else centre
 
 
 @Diagram.extend
