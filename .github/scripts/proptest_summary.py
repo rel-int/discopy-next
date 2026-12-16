@@ -43,7 +43,8 @@ def summarise(outcomes):
             lines.extend(['</details>', ''])
     lines.append('See **Run property tests** for tracebacks and '
                  '`search-result-*/result.json` → `failures` for replay data. '
-                 'Replay `search-plan/plan.json` as in CONTRIBUTING.md.')
+                 'Download `search-plan` into `search/` and replay '
+                 '`search/plan.json` as in CONTRIBUTING.md.')
     return '\n'.join(lines)
 
 

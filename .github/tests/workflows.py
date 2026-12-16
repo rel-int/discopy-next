@@ -158,6 +158,7 @@ def test_proptest_summary(proptest_job, tmp_path):
         ["python3", GITHUB.parent / step["run"].split()[1]], cwd=tmp_path,
         env=dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)),
         check=True, capture_output=True, text=True)
+    assert "`search/plan.json`" in summary.read_text()
     for text, fold, name in (
             (summary.read_text(), "<details>", "new&lt;A&gt;"),
             (run.stdout, "::group::", "new<A>")):
@@ -165,7 +166,10 @@ def test_proptest_summary(proptest_job, tmp_path):
         assert text.index("1 failed") < text.index("🔴 Unexpected failure")
         assert text.index(name) < text.index("timeout") < text.index(fold)
         assert text.index(fold) < text.index("🟠 Expected failure")
-        assert "known" in text and "Unexpected pass" in text
+        entries = {line.removeprefix("- ") for line in
+                   re.sub(r"</?code>", "", text).splitlines()}
+        assert "🟠 Expected failure: known" in entries
+        assert "🔵 Unexpected pass: fixed" in entries
 
 
 @pytest.mark.parametrize("names, status", [
