@@ -21,4 +21,4 @@
 >
 > P3: This change expands the audit scope, but the README still documents the old scope. Update the Audit entry so contributors know `DisCoLean.Monoidal.Rewrite` theorem axioms are checked.
 
-- [ ] Check representable rewrite contexts and law applicability, preserve printed units and document audit scope
+- [WIP] @T-67b54f0f-2026-12-16 18:24 Check representable rewrite contexts and law applicability, preserve printed units and document audit scope
