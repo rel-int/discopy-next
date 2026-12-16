@@ -6,7 +6,10 @@
 
 > also there's no need for the silhouette on the orange
 
+> the silhouette doesn't look quite right because it cuts horizontally rather than following the shape of the twist
+
 - [x] Draw and verify the half-turn snake.
 - [ ] Decide whether to adopt the prototype.
 - [x] Check one outlined SVG on both backgrounds at logo and favicon sizes.
 - [x] Outline only the white face and check both backgrounds.
+- [ ] Taper the silhouette along the fold and inspect it at multiple sizes.
