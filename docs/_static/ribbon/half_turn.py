@@ -55,28 +55,32 @@ def logo():
                        [(0, 0), (.18, .05), (.47, .42), (.55, .7), (1, 0)]])
     group = SubElement(svg, 'g', transform='translate(50 50)')
     outer, inner = radius + width, radius - width
-    # Trim the two stroke caps at the fold, leaving the left leg intact.
-    clip = SubElement(defs, 'clipPath', id='face')
-    SubElement(clip, 'path', d='M-50 -50H50V0H-17V50H-50Z')
     # The lower face is the upper face rotated about the edge-on section.
     for colour, angle, boundary, bend in [(white, 0, end, upper),
                                           (orange, 180, start, lower)]:
         x = -abs(boundary.x - centre) * pitch
         y = -abs(bend.y - mid) * depth
         tip = 40 * abs(boundary.y - mid) / (drawing.height / 2)
+        bend_path = (f'a{inner} {inner} 0 0 0 {-2*inner} 0V{tip}H{x-width}V{y}'
+                     f'a{outer} {outer} 0 0 1 {2*outer} 0')
         contour = (f'M-3 0C-6 -3 {-width} -7 {-width} {y}'
-                   f'a{inner} {inner} 0 0 0 {-2*inner} 0V{tip}H{x-width}V{y}'
-                   f'a{outer} {outer} 0 0 1 {2*outer} 0C{width} -7 6 -3 3 0')
+                   f'{bend_path}C{width} -7 6 -3 3 0Z')
         turn = f'rotate({angle})'
         if colour == white:
-            SubElement(group, 'path', d=contour, fill='none', stroke='black',
-                       **{'stroke-width': '4', 'stroke-linejoin': 'round',
-                          'stroke-linecap': 'round', 'clip-path': 'url(#face)'})
-        SubElement(group, 'path', fill=colour, transform=turn, d=contour + 'Z')
+            SubElement(group, 'path', d=f'M{-width} {y}{bend_path}',
+                       fill='none', stroke='black',
+                       **{'stroke-width': '4', 'stroke-linejoin': 'round'})
+        SubElement(group, 'path', fill=colour, transform=turn, d=contour)
     SubElement(group, 'path', fill='url(#shade)',
                d=f'M{-width} -14H{width}C{width} -7 6 -3 3 0'
                  f'C6 3 {width} 7 {width} 14H{-width}'
                  f'C{-width} 7 -6 3 -3 0C-6 -3 {-width} -7 {-width} -14Z')
+    # The far edge slips under the rim. The near edge follows it halfway.
+    SubElement(group, 'path', fill='black',
+               d='M10.5 -14C10.5 -7 7 -3 3 0C6 -3 8.5 -7 8.5 -14Z'
+                 'M-10.5 -14C-10.5 -6 -7 -2 -3.9 .6'
+                 'C-1.42 2.68 1.375 4.25 3.875 6.625'
+                 'L-1 0C-4 -4 -8.5 -8 -8.5 -14Z')
     SubElement(group, 'path', fill='url(#rim)',
                d=f'M{-width} -14C{-width} -8 -6 -4 -3 0C0 4 {width} 9 {width} 14'
                  f'C{width} 7 6 4 3 0C0 -4 {-width} -9 {-width} -14Z')
