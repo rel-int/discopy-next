@@ -39,6 +39,8 @@ def test_to_lean_rewrites_and_functors():
     assert Rewrite.id((f @ g).foliation()).to_lean(context)\
         == Rewrite.id(f @ g).to_lean(context)
     s = Step("s", f, g)
+    assert s.to_lean(context).splitlines()[-1]\
+        == "(s : Step [⟨[], f, []⟩] [⟨[], g, []⟩])"
     assert (s >> s.dagger()).to_lean(context).endswith(
         "(Rewrite.step (lv := Rewrite.layers S) {} s).dagger) : "
         "Rewrite (Rewrite.layers S) Step [⟨[], f, []⟩] [⟨[], f, []⟩])")
@@ -54,6 +56,7 @@ def test_to_lean_unsupported():
     import pytest
     from discopy import abc, monoidal, symmetric
     from discopy.cat import Arrow, Functor
+    from discopy.rewrite import Step
     X = symmetric.Ty("X")
     with pytest.raises(lean.Unsupported, match="SymmetricCategory"):
         symmetric.Box("f", X, X).to_lean()
@@ -67,6 +70,10 @@ def test_to_lean_unsupported():
         abc.PivotalCategory.yanking.to_lean()
     with pytest.raises(lean.Unsupported, match="cannot record wires"):
         monoidal.Rewrite.id(monoidal.Id(monoidal.Ty("X"))).to_lean()
+    f = monoidal.Box("f", monoidal.Ty(), monoidal.Ty())
+    s = Step("s", f, f)
+    with pytest.raises(lean.Unsupported, match="rewrites of rewrites"):
+        Step("t", s, s).ar.id(s).to_lean()
 
 
 def test_to_lean_names():

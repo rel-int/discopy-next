@@ -10,6 +10,8 @@ f, g = Box("f", X, Y), Box("g", Z, X)
 def test_composition_checks_each_boundary():
     import pytest
     for F in (TEXT, TREE):
+        assert F(Diagram.id(X)) == F.cod.id(F(X))
+        assert F(f).then() == F(f)
         assert F(g).then(F(f)) == F(g >> f)
         with pytest.raises(AxiomError):
             F(g).then(F(f), F(f))
