@@ -168,6 +168,25 @@ def test_braid_rewrite_round_trip():
     assert unbraid.dagger().frame(.25) == unbraid.frame(.75)
 
 
+@mark.parametrize("inverse", [False, True])
+def test_unbraid_in_context(inverse):
+    step = Unbraid(X, Y, inverse=inverse)
+    wires = Z @ step.dom.dom @ Z
+    layer, = step.whisker(left=Z, right=Z).whisker(
+        left=Box("g", Z, wires)).inside
+    for t in (.25, .5, .75, .99):
+        drawing = layer.frame(t)
+        assert drawing == layer.dagger().frame(1 - t)
+        inputs = drawing.nodes_of_kind("box_dom")
+        entry, middle = inputs[1:3], inputs[3:]
+        x, y = (drawing.positions[n].x for n in entry)
+        assert [drawing.positions[n].x for n in drawing.cod_nodes[1:3]]\
+            == [x, y]
+        a, b = (drawing.positions[n].x for n in middle)
+        assert (a < b, a == b) == (t < .5, t == .5)
+        assert drawing.height == 1 + 2 * (1 - t)
+
+
 @mark.parametrize("dom, cod", [
     (1, 1), param(2, 3, marks=mark.slow)])
 @mark.parametrize("left, down", [

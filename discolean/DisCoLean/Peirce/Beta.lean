@@ -20,3 +20,4 @@ import DisCoLean.Peirce.Beta.Countable
 import DisCoLean.Peirce.Beta.Chain
 import DisCoLean.Peirce.Beta.Restriction
 import DisCoLean.Peirce.Beta.Completeness
+import DisCoLean.Peirce.Beta.Saturation
