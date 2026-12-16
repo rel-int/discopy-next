@@ -41,7 +41,10 @@ source_suffix = {{".rst": "restructuredtext", ".ipynb": "restructuredtext"}}
     assert links("_api/discopy.quantum") == [
         base + "discopy/quantum/__init__.py"]
     category, = links("_api/discopy.cat.category")
-    assert category.startswith(base + "discopy/utils.py#L")
+    path, line = category.split("#L")
+    assert path == base + "discopy/utils.py"
+    lines = (ROOT / "discopy/utils.py").read_text().splitlines()
+    assert lines[int(line) - 1].startswith("def category(")
     assert links("notebooks/photonic/bose_hubbard") == [
         base + "docs/notebooks/photonic/bose_hubbard.md"]
     link, = links("_api/discopy.cat.Arrow")
