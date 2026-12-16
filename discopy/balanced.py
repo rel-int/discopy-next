@@ -31,6 +31,7 @@ Summary
     Let
     Equation
     Twisting
+    TwistSliding
 
 .. admonition:: Functions
 
@@ -630,7 +631,7 @@ class Twisting[category](rewrite.Step):
         return self.simulation(t)
 
 
-class BoxTwisting[category](rewrite.Step):
+class TwistSliding[category](rewrite.Step):
     """
     The twist pulled through a box: the instance of ``twist_naturality`` of
     :class:`~discopy.abc.BalancedCategory`, from ``f >> twist(f.cod)`` to
@@ -648,11 +649,11 @@ class BoxTwisting[category](rewrite.Step):
     -------
     >>> x, y = Ty("x"), Ty("y")
     >>> f = Box("f", x, y)
-    >>> step = BoxTwisting(f)
+    >>> step = TwistSliding(f)
     >>> print(step.dom, "|", step.cod)
     f >> Twist(y) | Twist(x) >> f
     >>> print(step.dagger(), "|", step.dagger().cod)
-    BoxTwisting(f)[::-1] | f >> Twist(y)
+    TwistSliding(f)[::-1] | f >> Twist(y)
     >>> _ = (DualRailStep(step) >> DualRailStep(step.dagger())).to_gif(
     ...     tween=16, timestep=60, loop=True,
     ...     doctest="docs/_static/balanced/box-twisting.gif")
@@ -667,7 +668,7 @@ class BoxTwisting[category](rewrite.Step):
         """
         The steps of the category, of which a box twisting is one.
 
-        >>> assert BoxTwisting.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert TwistSliding.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -680,15 +681,15 @@ class BoxTwisting[category](rewrite.Step):
         self.f, twist = f, self.category.twist
         dom, cod = f >> twist(f.cod), twist(f.dom) >> f
         rewrite.Step.__init__(
-            self, f"BoxTwisting({f})",
+            self, f"TwistSliding({f})",
             *((cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        return f"balanced.BoxTwisting({self.f!r})"
+        return f"balanced.TwistSliding({self.f!r})"
 
-    def dagger(self) -> BoxTwisting:
+    def dagger(self) -> TwistSliding:
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
     def frame(self, t: float) -> Drawing:
@@ -702,7 +703,7 @@ class BoxTwisting[category](rewrite.Step):
 
         Example
         -------
-        >>> step = BoxTwisting(Box("f", Ty("x"), Ty("y")))
+        >>> step = TwistSliding(Box("f", Ty("x"), Ty("y")))
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> assert step.dagger().frame(.25) == step.frame(.75)
@@ -763,7 +764,7 @@ class BoxTwisting[category](rewrite.Step):
 
         Example
         -------
-        >>> step = DualRailStep(BoxTwisting(Box("f", Ty("x"), Ty("y"))))
+        >>> step = DualRailStep(TwistSliding(Box("f", Ty("x"), Ty("y"))))
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         """
@@ -778,7 +779,7 @@ class DualRailStep[category](rewrite.Step):
     codomain, see :meth:`Diagram.to_braided`, its frames drawn with its
     wires as ribbons by its ``dual_rail_frame``: a twist turns the ribbon
     over, showing its back, e.g. in :class:`Twisting` and
-    :class:`BoxTwisting`. Its dagger is the dual rail of the dagger.
+    :class:`TwistSliding`. Its dagger is the dual rail of the dagger.
 
     Parameters:
         step : The step, of balanced or ribbon diagrams.

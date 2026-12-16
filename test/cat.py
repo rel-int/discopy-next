@@ -819,7 +819,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.balanced"].Ty("x"), inverse=True)',
     "balanced.DualRailStep": 'c(sys.modules["discopy.balanced"].Twisting('
     'sys.modules["discopy.balanced"].Ty("x")))',
-    "balanced.BoxTwisting": 'c((Ba := sys.modules["discopy.balanced"])'
+    "balanced.TwistSliding": 'c((Ba := sys.modules["discopy.balanced"])'
     '.Box("f", Ba.Ty("x"), Ba.Ty("y"), data=v))',
     "traced.Tightening": 'c((T := sys.modules["discopy.traced"]).Box('
     '"f", T.Ty("m", "x"), T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), '
