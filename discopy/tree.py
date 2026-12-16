@@ -32,9 +32,9 @@ from functools import cache
 from typing import Any
 
 from discopy import abc, cat
+from discopy.testable import TestableGeneric
 from discopy.text import compose, same_terms, summands
-from discopy.utils import (
-    NamedGeneric, assert_isparallel, factory_name, from_tree)
+from discopy.utils import assert_isparallel, factory_name, from_tree
 
 
 def merge(left: dict, right: dict) -> dict:
@@ -61,7 +61,7 @@ def merge(left: dict, right: dict) -> dict:
 
 
 @dataclass(frozen=True, eq=False)
-class Tree[category](NamedGeneric, abc.MonoidalCategory[Any, "Tree"]):
+class Tree[category](abc.MonoidalCategory[Any, "Tree"], TestableGeneric):
     """
     A morphism of the category of serialised arrows: the tree of each layer,
     from the tree of a type to that of a type. A box retains its own
@@ -98,6 +98,11 @@ class Tree[category](NamedGeneric, abc.MonoidalCategory[Any, "Tree"]):
     box: dict | None = field(default=None, compare=False)
 
     ob = dict
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None, layer trees are generated in the source category. """
+        return ()
 
     @classmethod
     def id(cls, dom: dict) -> Tree:

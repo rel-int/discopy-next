@@ -50,7 +50,8 @@ from itertools import product
 from typing import Any
 
 from discopy import abc, cat
-from discopy.utils import NamedGeneric, assert_iscomposable, assert_isparallel
+from discopy.testable import TestableGeneric
+from discopy.utils import assert_iscomposable, assert_isparallel
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,7 @@ def compose(f, *others):
 
 
 @dataclass(frozen=True, eq=False)
-class Text[category](NamedGeneric, abc.MonoidalCategory[Any, "Text"]):
+class Text[category](abc.MonoidalCategory[Any, "Text"], TestableGeneric):
     """
     A morphism of the category of printed arrows: the string of each layer,
     from a :class:`Label` to a :class:`Label`. Composition concatenates the
@@ -162,6 +163,11 @@ class Text[category](NamedGeneric, abc.MonoidalCategory[Any, "Text"]):
     terms: tuple[Text, ...] | None = None
 
     ob = Label
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None, printed layers are generated in the source category. """
+        return ()
 
     @classmethod
     def id(cls, dom: Label) -> Text:

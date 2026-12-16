@@ -65,9 +65,10 @@ from functools import cache
 from typing import Any, Self, TypeVar, get_args, get_origin
 
 from discopy import abc, cat, monoidal, rewrite, rig
-from discopy.utils import NamedGeneric, assert_isparallel, factory_name
+from discopy.utils import assert_isparallel, factory_name
 from discopy.testable import (
-    Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
+    Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule,
+    TestableGeneric, Var,
     position, substitute)
 
 LEAN_NAMES = {"then": "comp", "__add__": "add", "__neg__": "neg"}
@@ -872,7 +873,7 @@ class Ty:
 
 
 @dataclass(frozen=True)
-class Lean[category](NamedGeneric, abc.DaggerMonoidalCategory[Any, "Lean"]):
+class Lean[category](abc.DaggerMonoidalCategory[Any, "Lean"], TestableGeneric):
     """
     A morphism of the category of Lean terms: the expression of a term in
     the structure :data:`STRUCTURE`, with its domain and codomain. It is the
@@ -901,6 +902,11 @@ class Lean[category](NamedGeneric, abc.DaggerMonoidalCategory[Any, "Lean"]):
     is_identity: bool = False
 
     ob = Ty
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None, Lean checks the generated files in their own scopes. """
+        return ()
 
     def __str__(self):
         return self.expression
