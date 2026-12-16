@@ -604,13 +604,16 @@ got black inside white.
 
     def default_agent(self, arg: alpha.Diagram) -> Ty:
         """
-        The agent wire of a modality around ``arg`` by default: :data:`A` in
-        the region of ``arg``, or none.
+        The default agent wires in the region of ``arg``: one copy of
+        :data:`A` per agent, or the unit of that region for no agents.
 
         >>> p = Box("p", Ty(), Ty())
-        >>> assert Desire(p).default_agent(p) == A and not Possible(p).agent
+        >>> assert Desire(p).default_agent(p) == A
+        >>> q = p.negative()
+        >>> assert Possible(p).default_agent(q) == Denial.Ty()
+        >>> assert Tell(p).default_agent(arg=q) == Denial.Ty("A", "A")
         """
-        return self.ar.ob(*self.agents * names(A))
+        return arg.ar.ob(*self.agents * names(A))
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
         """

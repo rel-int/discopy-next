@@ -1094,6 +1094,8 @@ class Functor(stateful.Functor, frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
+    preserves_daggering = frobenius.Functor.preserves_daggering.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 
 
 @Diagram.factory
