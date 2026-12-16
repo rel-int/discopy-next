@@ -53,6 +53,9 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "bubble_opening": lambda _: False,
     "bubble_closing": lambda _: False,
     "frame_boundary": lambda _: False,
+    # Whether the drawing a box is in already puts its outputs where they
+    # go, e.g. a frame of a rewrite, so that composing it moves none.
+    "placed": lambda _: False,
     "frame_colour": lambda _: "lightgrey",
     # The colour of the closed line of a bubble, that of its class unless
     # given, e.g. a least or a greatest loop of discopy.peirce.temporal.

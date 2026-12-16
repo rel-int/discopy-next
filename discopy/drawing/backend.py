@@ -1395,6 +1395,7 @@ class Backend(ABC):
                 **self.stroke_params(color))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
+                    and not getattr(n.box, "fading", False)
                     for n in (source, target))
                     or not over_ports.isdisjoint((source, target))):
                 mid = (target_position[0], source_position[1]) if bend_out\
@@ -1529,6 +1530,18 @@ class Backend(ABC):
         _, middle = positions[node]
         adaptive = self.on_neutral_canvas(box.dom, box.cod)
         color = self.foreground("black", box.dom, box.cod)
+        if hasattr(box, "absorption"):
+            # The swap's outer strands become the curved legs of a spider.
+            t, out = box.absorption
+            for a, b in (left, right):
+                points = self.braid_strand(a, b, middle)
+                leg = wire_bezier_points(a, b, out)
+                if leg:
+                    points[1:3] = [Point(*lerp(p, q, t))
+                                   for p, q in zip(points[1:3], leg)]
+                self.draw_bezier(points, adaptive=adaptive,
+                                 **self.stroke_params(color))
+            return
         if not getattr(box, "draw_as_braid", False):
             self.draw_braid_strand(*left, middle, adaptive=adaptive,
                                    color=color)

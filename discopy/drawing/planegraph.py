@@ -1905,7 +1905,7 @@ which to_drawing recomputes.
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
-            if "span" in other.graph.nodes[other.box_nodes[j]]:
+            if box.placed or "span" in other.graph.nodes[other.box_nodes[j]]:
                 continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
