@@ -1351,6 +1351,16 @@ class SpiderStep[category](rewrite.Equation):
             target.width, target.height = source.width, source.height
         if t in (0, 1):
             return (source, target)[int(t)]
+        opacity = 1.
+        if isinstance(self, EyePopping):
+            if t >= .75:
+                u = 4 * (1 - t)
+                opacity = u * u * (3 - 2 * u)
+                # SVG rounds to six decimals. Manim reads no colour at zero.
+                if not round(opacity, 6):
+                    return target
+                source = self.category.Spider(1, 1, self.x).to_drawing()
+            t = min(1., t / .75)
         start, end = source.framed(), target.framed()
 
         if not isinstance(self, Fusing):
@@ -1364,15 +1374,14 @@ class SpiderStep[category](rewrite.Equation):
         result.add_box_corners()
         result.relabel_nodes(copy=False, positions={
             node: positions[node] for node in result.box_nodes})
-        fade = not any(box.draw_as_spider for box in target.boxes)
         placed = {node: Node("box", j=node.j, box=copy(node.box))
                   for node in result.box_nodes}
         for node in placed.values():
             node.box.placed = True
-            if fade and node.box.draw_as_spider:
+            if target.is_identity and node.box.draw_as_spider:
                 # A halo wider than the shrinking eye cuts its own wire.
                 node.box.fading = True
-                node.box.color = (0, 0, 0, 1 - t ** 3)
+                node.box.color = (0, 0, 0, opacity)
             if isinstance(self, LegCrossing) and node.box.is_crossing:
                 node.box.absorption = t ** 4, self.out
         result = result.relabel_nodes(placed)
@@ -1587,8 +1596,9 @@ class EyePopping(SpiderStep):
     >>> assert EyePopping(X, loop=True).dom == Spider(2, 2, X).trace()
     >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
 
-    The eye and the self-loop each shrink to a point on the wire. Compose
-    each step with its dagger to see it open again:
+    The eye and the self-loop each contract to a single solid spider on
+    the wire. Only in the last quarter does this stationary spider fade.
+    Compose each step with its dagger to see it open again:
 
     >>> _ = (step >> step.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,

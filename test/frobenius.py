@@ -531,16 +531,28 @@ def test_eye_popping_keeps_the_wire_connected(tmp_path):
     for loop in (False, True):
         step = EyePopping(X, loop=loop)
         start = step.frame(0)
-        for t in (0, .25, .5, .75, .9375, 1):
+        for t in (0, .25, .5, .734375, .75, .875, .9375, 1):
             frame = step.frame(t)
             assert frame == step.dagger().frame(1 - t)
             for node in start.dom_nodes + start.cod_nodes:
                 assert frame.positions[node] == start.positions[node]
-        # Even when the eye is smaller than a halo its wire spans every row.
+            if 0 < t <= .75:
+                assert all(b.color[3] == 1 for b in frame.boxes
+                           if b.draw_as_spider)
+            if .75 <= t < 1:
+                dot, = frame.box_nodes
+                assert dot.box.draw_as_spider
+                assert len(dot.box.dom) == len(dot.box.cod) == 1
+                assert frame.positions[dot] == (
+                    start.positions[start.dom_nodes[0]].x, start.height / 2)
+                if t > .75:
+                    assert 0 < dot.box.color[3] < 1
+        # The wire spans every row through both contraction and fading.
         path = str(tmp_path / "eye.png")
-        step.frame(.9375).draw(path=path, smooth_wires=True, wire_labels=False)
-        with Image.open(path) as image:
-            assert (np.asarray(image.convert("L")) < 230).any(axis=1).all()
+        for t in (.734375, .9375):
+            step.frame(t).draw(path=path, smooth_wires=True, wire_labels=False)
+            with Image.open(path) as image:
+                assert (np.asarray(image.convert("L")) < 230).any(axis=1).all()
 
 
 def test_leg_crossing_leaves_the_other_leg_in_place():
