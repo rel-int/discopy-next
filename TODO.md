@@ -14,3 +14,4 @@
 - [x] Yanking drawn as the ribbon pulled from both ends at once, getting shorter until its loop collapses into the twist; every ribbon a tenth of its width thick, its edge showing as it turns edge on, and moving at an even speed
 - [x] the ribbon timed by how much its picture changes, so Yanking's collapse plays slowly and Curling keeps its pace, on #1152's longer braids
 - [x] Turn the R1 bend over in space with fixed material lengths along both rails and across every rung, and check the Manim loops
+- [WIP] @T-610ad7a7-2026-12-16 21:53 Keep ordinary layer moves intact alongside the material poses, including the four wire moves on #1235
