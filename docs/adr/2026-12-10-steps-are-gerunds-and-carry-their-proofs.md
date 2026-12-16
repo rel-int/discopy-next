@@ -62,4 +62,4 @@ goes, domain first, and is sound as written, read with `<=` in a model; the `Ine
 
 ## Status
 
-Accepted 2026-12-10, amended 2026-12-11, 2026-12-15 and 2026-12-16, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
+Accepted, 2026-12-10, amended 2026-12-11, 2026-12-15 and 2026-12-16, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
