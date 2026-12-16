@@ -926,6 +926,12 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         ``f`` is ``f >> id B`` and ``g`` is ``id C >> g``, side by side, then
         :meth:`interchanging`.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("x"))
+        >>> proof = Diagram.tensor_whiskering.derivation(f, g).terms[1]
+        >>> print(*proof.captions, sep=", ")
+        unitality, unitality, interchanging
         """
         return cls.unitality.instance(f)[1]\
             @ cls.unitality.instance(g)[0].dagger()\
@@ -937,6 +943,13 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
         side read back as a whiskering.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
+        >>> f, g = Box("f", x, y), Box("g", y, z)
+        >>> cell = Diagram.left_whiskering.derivation(x, f, g)
+        >>> print(cell.terms[1].captions[2])
+        interchanging
         """
         return cls.left_whisker_is_tensor.instance(x, f >> g)\
             >> cls.unitality.instance(cls.id(x))[0].dagger() @ (f >> g)\
@@ -952,6 +965,13 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
         side read back as a whiskering.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
+        >>> f, g = Box("f", x, y), Box("g", y, z)
+        >>> cell = Diagram.right_whiskering.derivation(f, g, x)
+        >>> print(cell.terms[1].captions[2])
+        interchanging
         """
         return cls.right_whisker_is_tensor.instance(f >> g, x)\
             >> (f >> g) @ cls.unitality.instance(cls.id(x))[0].dagger()\
