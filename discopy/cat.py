@@ -2095,7 +2095,10 @@ boxes that conclude no rule the functor preserves.
         that of the same name on the image of its boundary, see
         :meth:`default`, or a composite, a
         box on the image of its domain then that box, so that the image of
-        a generator is not always one. Only the class of
+        a generator is not always one. A box of ``args`` keeps its default:
+        its dagger is another generator, e.g. the cut of the dagger, which
+        a composite would not send to the dagger of its image. Only the
+        class of
         functors of a free category that generates its own terms generates
         them, and only when its objects have names, so that an object the
         functor does not name has a default image, e.g. not a network, whose
@@ -2143,8 +2146,10 @@ boxes that conclude no rule the functor preserves.
 
             def image(box):
                 result = functor.default(box)
-                return type(result)(
-                    f"{result.name}_", result.dom, result.dom) >> result
+                if box.args:
+                    return result
+                return level.Box(
+                    f"{box.name}_", result.dom, result.dom) >> result
             if composite:
                 functor.ar_map = MappingOrCallable(image)
             return functor
@@ -2571,10 +2576,16 @@ which JSON cannot hold.
         no name, e.g.
         :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
 
+        A box of ``args`` that concludes no rule, i.e. one indexed by
+        arrows of another category, e.g. a :class:`~discopy.peirce.alpha.Cut`,
+        is rebuilt on the image of its boundary with the same args when it
+        is a box of the codomain, so that it keeps what it holds, e.g. the
+        dagger of a cut, the cut of the dagger.
+
         A box that concludes a rule of the :attr:`level` of the functor
-        has none either when the codomain lacks that rule, e.g. a daggered
-        box into a category with no dagger: the functor is partial there,
-        unless :code:`ar_map` gives its image.
+        has no default image when the codomain lacks that rule, e.g. a
+        daggered box into a category with no dagger: the functor is partial
+        there, unless :code:`ar_map` gives its image.
 
         Raises:
             KeyError : When the codomain has no generator to send it to.
@@ -2604,6 +2615,9 @@ which JSON cannot hold.
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
+            if generator.args and isinstance(generator, self.cod):
+                return generator.rebuild(
+                    dom=self(generator.dom), cod=self(generator.cod))
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
                 raise KeyError(generator)
