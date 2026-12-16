@@ -62,7 +62,9 @@ Cocommutative comonoid
 >>> coassociativity = Equation(copy >> copy @ X, copy >> X @ copy)
 >>> cocommutativity = Equation(copy >> Swap(X, X), copy)
 >>> assert counitality and coassociativity and cocommutativity
->>> Equation(counitality, coassociativity, cocommutativity, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     counitality, coassociativity, cocommutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/comonoid.svg")
 
 .. image:: /_static/frobenius/comonoid.svg
@@ -79,7 +81,7 @@ Note
 ----
 A copy-discard :class:`Equation` is checked by translation to hypergraph, where
 copy boxes become spiders, while ``==`` is equality on the nose. Copy boxes
-cannot be composed with the merge boxes of :mod:`~discopy.comarkov`: the two
+cannot be composed with the merge boxes of :mod:`~discopy.mergenoise`: the two
 meet only in :mod:`~discopy.frobenius`, where both are spiders and satisfy
 the Frobenius axioms.
 """
@@ -467,7 +469,7 @@ class Cofunction(Structural, Box):
     of the free copy-discard category on one object, i.e. of the opposite of
     the category of finite sets and functions.
 
-    It is the formal reverse of :class:`~discopy.comarkov.Function` with the
+    It is the formal reverse of :class:`~discopy.mergenoise.Function` with the
     same arguments, which is its dagger in a category that is both. A
     :class:`Layer` stores it as plumbing rather than as a generator. A
     bijection constructs a :class:`Permutation`, a cofunction on one wire a
@@ -874,6 +876,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
     up_to = staticmethod(Diagram.to_hypergraph)

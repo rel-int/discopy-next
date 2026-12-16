@@ -51,6 +51,7 @@ from matplotlib.testing.compare import compare_images
 from matplotlib.testing.exceptions import ImageComparisonFailure
 from matplotlib.patches import PathPatch, Patch
 from matplotlib.path import Path
+from matplotlib.transforms import blended_transform_factory
 from PIL import Image, ImageSequence
 
 from discopy import config
@@ -133,6 +134,11 @@ def draw(graph: Drawing, **params):
                 graph = graph.make_space(
                     space, graph.width, exclusive=True, copy=True)
                 width = graph.width
+    caption = params.get("caption")
+    if caption is not None:
+        bottom, top = params.get("ylim") or (0, height)
+        params["ylim"] = (bottom, top + DEFAULT["caption_space"])
+        height += DEFAULT["caption_space"]
     figsize = params.get("figsize", None if aspect == "auto" else (
         width or 1, height or 1))
     backend = params.get("backend") or (
@@ -153,6 +159,14 @@ def draw(graph: Drawing, **params):
         canvas = backend
         canvas.draw_boundary(graph, **params)
     canvas.draw_drawing(graph, **params)
+    if caption:
+        left, right = params.get("xlim") or (0, width)
+        top = params["ylim"][1]
+        backend.draw_text(
+            caption, (left + right) / 2, top - DEFAULT["caption_space"] / 2,
+            horizontalalignment="center", verticalalignment="center",
+            fontsize=params.get("fontsize_caption",
+                                DEFAULT["fontsize_caption"]), adaptive=True)
     if params.get("legend", False):
         backend.draw_legend(graph, **params)
 
@@ -1537,6 +1551,12 @@ class Backend(ABC):
         size = min([2 * asymmetry] + [
             .75 * abs(x - points[i][0]) for x in wires])
         corners, points = points, self.chop_corner(points, i, size)
+        # No region is painted under a box, so the corner cut off takes the
+        # colour of the region beside it, as on the separators of its sides.
+        region = getattr(box.dom.dom if i < 2 else box.dom.cod, "name", None)
+        if size and region is not None and box.shape != "triangle":
+            self.draw_polygon(corners[i], points[i], points[i + 1],
+                              facecolor=region, edgecolor=TRANSPARENT)
         if box.shape == "triangle":
             points = self.triangle_corners(positions, node)
         self.draw_polygon(*points, facecolor=box.color)
@@ -1739,8 +1759,8 @@ class Backend(ABC):
         swap of the wire with its delay, the wire crossing itself at a right
         angle then going round a circle and back, with no corner, in a unit
         square right of the wire.
-        It is the :class:`~discopy.feedback.Wait` of a type, which the big
-        loop of the feedback of the swap is equal to.
+        It is the :class:`~discopy.feedback.monoidal.Wait` of a type, equal
+        to the feedback of the swap.
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
         box, j = node.box, node.j
@@ -2436,34 +2456,24 @@ class TikZ(Backend):
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):
-        out = -90 if not bend_out or source[0] == target[0]\
-            else (180 if source[0] > target[0] else 0)
-        inp = 90 if not bend_in or source[0] == target[0]\
-            else (180 if source[0] < target[0] else 0)
-        looseness = 1
-        if not (source[0] == target[0] or source[1] == target[1]):
-            dx, dy = abs(source[0] - target[0]), abs(source[1] - target[1])
-            length = sqrt(dx * dx + dy * dy)
-            distance = min(dx, dy)
-            looseness = round(distance / length * 2.1, 4)
-        if looseness != 1:
-            style = ", ".join(  # ty: ignore[no-matching-overload]
-                [style] * bool(style) + [f"looseness={looseness}"])
+        """ Draw the curve of :func:`wire_bezier_points`, that of
+        :class:`Matplotlib`, which the fill of a region follows, see
+        :meth:`Backend.region_separators`. """
         if not (isinstance(color, str) and color == "black"):
             style = ", ".join(  # ty: ignore[no-matching-overload]
                 [style] * bool(style) + [f"color={self.format_color(color)}"])
-
-        cmd = (
-            "\\draw [in={}, out={}{}] "
-            "({}.center) to ({}.center);\n")
-        if source not in self.nodes:
-            self.add_node(*source)
-        if target not in self.nodes:
-            self.add_node(*target)
-        self.edgelayer.append(cmd.format(
-            inp, out,
-            f", {style}" if style is not None else "",
-            self.nodes[source], self.nodes[target]))
+        points = [source, *(wire_bezier_points(source, target, bend_out)
+                            or ()), target]
+        for point in points:
+            if tuple(point) not in self.nodes:
+                self.add_node(*point)
+        source_node, *controls, target_node = (
+            f"({self.nodes[tuple(point)]}.center)" for point in points)
+        path = " .. controls {} and {} .. ".format(*controls) if controls\
+            else " to "
+        self.edgelayer.append("\\draw {}{}{}{};\n".format(
+            f"[{style}] " if style is not None else "",
+            source_node, path, target_node))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
     def draw_bezier(self, points, adaptive=True, color="black"):
@@ -3090,9 +3100,16 @@ class Matplotlib(Backend):
             Patch(facecolor=self.resolve(colour.name),
                   edgecolor="none", label=colour.legend_label)
             for colour in colours.values()]
+        top = params["ylim"][1] - DEFAULT["caption_space"]\
+            if params.get("caption") is not None else None
+        below_caption = {} if top is None else {
+            "bbox_to_anchor": (1, top),
+            "bbox_transform": blended_transform_factory(
+                self.axis.transAxes, self.axis.transData)}
         self.axis.legend(
             handles=handles, loc=params.get("legend_loc", "upper right"),
-            fontsize=params.get("fontsize_types", params.get("fontsize")))
+            fontsize=params.get("fontsize_types", params.get("fontsize")),
+            **below_caption)
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):

@@ -1,3 +1,4 @@
+import DisCoLean.Feedback.Monoidal
 import DisCoLean.Feedback.Balanced
 import DisCoLean.Monoidal.Signature
 import DisCoLean.Feedback.Biproduct
@@ -28,10 +29,3 @@ the boxes of `monoidal` their delay and the bubble `Feedback`, which
 the proofs of a model of feedback, `StrictFeedback`, not migrated yet.
 -/
 
-namespace DisCoLean.Feedback
-
-/-- The doctrine of `feedback`: admitted until `Monoidal.Free` has the bubble
-`Feedback`. -/
-def module : Doctrine.Module (Monoidal.Signature.Over Wire) Doctrine.Theory.monoidal := sorry
-
-end DisCoLean.Feedback

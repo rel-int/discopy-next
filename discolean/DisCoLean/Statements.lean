@@ -15,3 +15,4 @@ import DisCoLean.Statements.Compact
 import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Doctrine
+import DisCoLean.Statements.Karoubi

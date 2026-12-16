@@ -1,7 +1,7 @@
 import DisCoLean.Frobenius.Signature
 import DisCoLean.Compact.Free
 import DisCoLean.CopyDiscard.Free
-import DisCoLean.Comarkov.Free
+import DisCoLean.Mergenoise.Free
 
 /-!
 # The free hypergraph category, as theory
@@ -20,14 +20,14 @@ open Monoidal (Free Ty)
 open FreeMonoid (of)
 
 variable {S : Monoidal.Signature} [Pivotal.Structure S] [Balanced.Structure S]
-  [CopyDiscard.Structure S] [Comarkov.Structure S] [Structure S]
+  [CopyDiscard.Structure S] [Mergenoise.Structure S] [Structure S]
 
 /-- A constructor for each axiom of `abc.HypergraphCategory`, between two
 typed terms of the same boundary, and one for each level it inherits. -/
 inductive Ax : ∀ {A B : Ty S}, Free.Hom S A B → Free.Hom S A B → Type
   | compact {A B : Ty S} {t u : Free.Hom S A B} : Compact.Ax t u → Ax t u
   | copydiscard {A B : Ty S} {t u : Free.Hom S A B} : CopyDiscard.Ax t u → Ax t u
-  | comarkov {A B : Ty S} {t u : Free.Hom S A B} : Comarkov.Ax t u → Ax t u
+  | mergenoise {A B : Ty S} {t u : Free.Hom S A B} : Mergenoise.Ax t u → Ax t u
   /-- The axiom `spider_fusion`. -/
   | spider_fusion (x : S.Ob) (m n : ℕ) :
       Ax ((Structure.spider m 1 x).comp (Structure.spider 1 n x)) (Structure.spider m n x)

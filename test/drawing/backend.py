@@ -57,8 +57,9 @@ def test_draw_discard_grounds_every_wire(tmp_path):
 
 def test_tikz_wire_separates_its_style_keys():
     tikz = TikZ()
-    tikz.draw_wire((0, 0), (1, 2), style="->")
-    assert "->, looseness=" in tikz.edgelayer[-1]
+    tikz.draw_wire((0, 0), (1, 2), style="->", color="red")
+    assert tikz.edgelayer[-1].startswith("\\draw [->, color=")
+    assert " .. controls " in tikz.edgelayer[-1]
 
 
 def test_tikz_twist_in_an_xcolor_name(tmp_path):
@@ -155,11 +156,11 @@ def test_tikz_spells_a_matplotlib_only_colour_by_its_rgb(
 def test_matplotlib_draws_an_unhashable_colour(colour):
     """ A colour matplotlib reads need not be hashable, e.g. a list or an
     array, see rel-int/discopy-next#482. """
-    from discopy.monoidal import Equation
+    from discopy.drawing import side_by_side
     from discopy.quantum.gates import Bra, Ket
     x, ket, bra, buffer = Ty("x"), Ket(0), Bra(1), BytesIO()
     ket.color = bra.color = colour
-    Equation(
+    side_by_side(
         Box("f", x, x, color=colour),
         Box("g", x, x, color=colour, draw_as_spider=True), ket, bra).draw(
         path=buffer, format="svg", show=False)

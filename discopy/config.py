@@ -3,9 +3,10 @@
 """
 DisCoPy configuration, i.e. module-level settings.
 
-Only ``OVERRIDE_DOCTEST_IMAGES`` and ``MAX_EINSUM_INDICES`` are always read
-at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``, ``RIBBON_FOLD_DEPTH`` and
-``DUAL_RAIL_TWIST_TILT``, some uses of ``NUMPY_THRESHOLD`` and
+Only ``OVERRIDE_DOCTEST_IMAGES``, ``MAX_EINSUM_INDICES`` and ``BRAID_TILT``
+are always read at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``,
+``RIBBON_FOLD_DEPTH`` and ``DUAL_RAIL_TWIST_TILT``, some uses of
+``NUMPY_THRESHOLD`` and
 ``DRAWING_DEFAULT``, and the dicts, are bound when the modules that use them
 are imported: mutate the dicts in place
 rather than rebinding them, and change the backend with
@@ -23,6 +24,8 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
+* ``BRAID_TILT``: the maximum angle in radians through which a braid turns
+  as it slides through a wire, see :meth:`~discopy.braided.Crossing.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.
@@ -53,6 +56,12 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # The colour of the closed line of a bubble, that of its class unless
     # given, e.g. a least or a greatest loop of discopy.peirce.temporal.
     "bubble_colour": lambda box: getattr(type(box), "bubble_colour", "black"),
+    # For the wires coming in and out of a bubble, the index of the wire of
+    # its arg each one goes straight through as, or None, e.g. the agent of
+    # a modality of discopy.peirce.gamma. None draws a bubble with as many
+    # wires inside as outside with all of them going straight.
+    "arg_wire_map": lambda box: getattr(
+        box, "default_wire_map", lambda: None)(),
     # Whether a reflection of the drawing, not the dagger of the diagram,
     # mirrors the drawings nested in a box.
     "draw_as_permutation": lambda _: False,
@@ -160,6 +169,10 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # Gap in inches between the diagram and the legend.
     "legend_margin": 0.4,
     "ribbon_width": 0.25,
+    # The band above a drawing that holds its caption, in units of the
+    # drawing, and the font size of the caption, see drawing.to_gif.
+    "caption_space": 1,
+    "fontsize_caption": 14,
     "plt_tol": 20,
     "svg_tol": 1,
 }
@@ -200,6 +213,8 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: caps the depth of the fold's half circle, so that a wide cup flattens into
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
+
+BRAID_TILT = .2
 
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the

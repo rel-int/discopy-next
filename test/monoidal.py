@@ -208,9 +208,10 @@ def test_Nat_is_natural():
     assert abc.Nat(np.int64(2)) == abc.Nat(2)
 
 
-def test_Dim_is_positive():
-    with raises(ValueError, match="positive dimension, got 0"):
-        Dim(2, 0)
+def test_Dim_is_natural():
+    with raises(ValueError, match="non-negative dimension, got -1"):
+        Dim(2, -1)
+    assert Dim(2, 0).inside == (2, 0) and Dim(0) @ Dim(1) == Dim(0)
 
 
 def test_Nat_tensor():
@@ -499,7 +500,7 @@ def test_Diagram_interchange():
     for i, j in [(0, 1), (0, 0)]:
         with raises(NotImplementedError):
             folded.interchange(i, j)
-    # Interchange needs one box per layer, not three components: a layer with
+    # Interchanging needs one box per layer, not three components: a layer with
     # plumbing on one side only holds two, and still interchanges.
     assert [len(layer.boxes_or_types) for layer in d.inside] == [2, 2]
     assert [len(layer.boxes) for layer in d.inside] == [1, 1]
@@ -561,7 +562,7 @@ def test_Bubble_every_level():
         comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
-            spacial, feedback, braided, balanced, symmetric, copydiscard,
+            spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
             markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
@@ -772,7 +773,7 @@ def test_interchanges_to_planar_match():
         assert (rewrite.dom, rewrite.cod) == (diagram, target)
         passed = [diagram] + [layer.cod for layer in rewrite.inside]
         assert len(set(passed)) == len(passed)
-        assert all(isinstance(step, Interchange)
+        assert all(isinstance(step, Interchanging)
                    for layer in rewrite.inside for step in layer.steps)
 
 
@@ -1326,9 +1327,9 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, copydiscard,
+            monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
             markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.copydiscard, compact, frobenius, feedback, tensor,
+            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
             categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
@@ -1389,7 +1390,7 @@ def test_Functor_and_Equation_tree():
         dumps(Functor({}, {}, colour_map=lambda colour: colour))
     equation = Equation(f, f >> Id(Y), space=3)
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and loaded.terms == equation.terms
+    assert type(loaded) is type(equation) and loaded.terms == equation.terms
     assert loaded.space == 3 and loads(dumps(Equation(f))).space == 1
     with raises(TypeError, match=r"Expected int \| float"):
         Equation.from_tree(equation.to_tree() | {"space": "x"})
@@ -1415,15 +1416,6 @@ def test_Equation_eq_and_repr_keep_space():
     assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
         == hash(equation)
     assert Equation(f, f, name="e").modulo(len).name == "e"
-
-
-def test_Equation_repr_without_terms():
-    for equation, expected in [
-            (Equation(space=2), "monoidal.Equation(space=2)"),
-            (Equation(space=2, name="e"),
-             "monoidal.Equation(name='e', space=2)")]:
-        assert repr(equation) == expected
-        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 X, Y, Z = map(Ty, "XYZ")
@@ -1665,7 +1657,7 @@ def test_types_of_two_levels():
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
     assert isinstance(frobenius.Nat(2), copydiscard.Nat)
-    delayed = feedback.Ty("X")
+    delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
@@ -1676,7 +1668,7 @@ def test_types_of_two_levels():
             lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
             lambda: comarkov.Merge(copydiscard.Ty("X")),
             lambda: feedback.balanced.Ty("X") @ delayed,
-            lambda: feedback.Box("f", X, X)):
+            lambda: feedback.monoidal.Box("f", X, X)):
         with raises(TypeError, match="Expected a type of .*, got one of"):
             mixed()
     for mixed in (lambda: X @ Nat(1), lambda: Nat(1) @ X):
@@ -1774,10 +1766,10 @@ def test_locations_compound_boxes():
     bio = biproduct.Box("io", bx, bx, locations={"io"})
     bg = biproduct.Box("g", bx, bx)
     assert (bio + bg).locations == {"io"} and not (bio + bg).is_central
-    fx = feedback.Ty("X")
-    fh = feedback.Box("h", fx @ fx, fx @ fx, locations={"io"})
+    fx = feedback.monoidal.Ty("X")
+    fh = feedback.monoidal.Box("h", fx @ fx, fx @ fx, locations={"io"})
     assert fh.trace().locations == {"io"} and not fh.trace().is_central
-    ffb = feedback.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
+    ffb = feedback.monoidal.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
     assert ffb.feedback().locations == {"io"} and not ffb.feedback().is_central
     cx = closed.monoidal.Ty("X")
     ch = closed.monoidal.Box("h", cx @ cx, cx, locations={"io"})

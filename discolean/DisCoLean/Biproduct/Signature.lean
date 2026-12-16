@@ -1,11 +1,11 @@
 import DisCoLean.CopyDiscard.Signature
-import DisCoLean.Comarkov.Signature
+import DisCoLean.Mergenoise.Signature
 
 /-!
 # Signatures of biproduct diagrams
 
 `discopy.biproduct` has the generators of `discopy.copydiscard` and those of
-`discopy.comarkov`: swaps, copies and merges, which its `Matrix` boxes
+`discopy.mergenoise`: swaps, copies and merges, which its `Matrix` boxes
 gather.
 -/
 
@@ -25,11 +25,11 @@ its merges. -/
 def Signature.toMonoidal (S : Signature) : Monoidal.Signature where
   Ob := S.Ob
   Box := S.Box ⊕ Symmetric.Structural S.Ob ⊕ CopyDiscard.Structural S.Ob ⊕
-    Comarkov.Structural S.Ob
+    Mergenoise.Structural S.Ob
   dom := Sum.elim S.dom (Sum.elim Symmetric.Structural.dom
-    (Sum.elim CopyDiscard.Structural.dom Comarkov.Structural.dom))
+    (Sum.elim CopyDiscard.Structural.dom Mergenoise.Structural.dom))
   cod := Sum.elim S.cod (Sum.elim Symmetric.Structural.cod
-    (Sum.elim CopyDiscard.Structural.cod Comarkov.Structural.cod))
+    (Sum.elim CopyDiscard.Structural.cod Mergenoise.Structural.cod))
 
 instance (S : Signature) [h : DecidableEq S.Ob] : DecidableEq S.toMonoidal.Ob := h
 
@@ -41,8 +41,8 @@ instance (S : Signature) : Balanced.Structure S.toMonoidal :=
 instance (S : Signature) : CopyDiscard.Structure S.toMonoidal where
   copy x n := Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inl (.Copy x n))))
 
-/-- The merges of `comarkov`. -/
-instance (S : Signature) : Comarkov.Structure S.toMonoidal where
+/-- The merges of `mergenoise`. -/
+instance (S : Signature) : Mergenoise.Structure S.toMonoidal where
   merge x n := Free.Hom.box (S := S.toMonoidal) (.inr (.inr (.inr (.Merge x n))))
 
 end DisCoLean.Biproduct

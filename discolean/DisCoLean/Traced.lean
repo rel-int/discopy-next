@@ -1,3 +1,4 @@
+import DisCoLean.Traced.Monoidal
 import DisCoLean.Traced.Balanced
 import DisCoLean.Traced.Biproduct
 import DisCoLean.Traced.Cat
@@ -19,10 +20,3 @@ identity and the feedback a trace. It has the bubble `Feedback`, which
 `Doctrine.Module`.
 -/
 
-namespace DisCoLean.Traced
-
-/-- The doctrine of `traced`: admitted until `Monoidal.Free` has the bubble
-`Feedback`, here a trace. -/
-def module : Doctrine.Module (Monoidal.Signature.Over id) Doctrine.Theory.monoidal := sorry
-
-end DisCoLean.Traced

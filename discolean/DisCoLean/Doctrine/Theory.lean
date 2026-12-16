@@ -271,7 +271,7 @@ namespace Theory
     letI := ABC.ColouredMonoid.ofMonoid Ob
     letI := onTheNose Ob
     { premonoidalABC (Ob := Ob) (Ar := Ar) with
-      bifunctoriality := fun f g h k =>
+      interchanging := fun f g h k =>
         Setoid.symm (ExtrinsicMonoidalCategory.tensor_comp f h g k) }
 
   /-- A functor of premonoidal categories preserves the tensor: of objects on

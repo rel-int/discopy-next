@@ -13,7 +13,7 @@ open CategoryTheory.Extrinsic (Hom)
 
 universe w u v w' u' v'
 
-/-- `discopy.abc.PremonoidalCategory`: A strict [premonoidal category](https://ncatlab.org/nlab/show/premonoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms, where whiskering an object on either side is a functor and the tensor of two morphisms is the first whiskered then the second: two morphisms side by side need not commute, which `MonoidalCategory.bifunctoriality` adds. -/
+/-- `discopy.abc.PremonoidalCategory`: A strict [premonoidal category](https://ncatlab.org/nlab/show/premonoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms, where whiskering an object on either side is a functor and the tensor of two morphisms is the first whiskered then the second: two morphisms side by side need not commute, which `MonoidalCategory.interchanging` adds. -/
 class PremonoidalCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Type v) [ColouredMonoid K C0] [OnTheNose C0] extends Precategory K C0 C1 where
   /-- The mix rule: the tensor of two morphisms. -/
   tensor {a b c : K} {A B : Hom C0 a b} {C D : Hom C0 b c} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) : Hom C1 (ColouredMonoid.tensor A C).val (ColouredMonoid.tensor B D).val

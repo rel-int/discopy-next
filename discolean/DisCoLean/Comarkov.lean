@@ -16,7 +16,7 @@ namespace DisCoLean.Comarkov
 
 open CategoryTheory Extrinsic
 
-/-- `comarkov` adds the merges and their axioms to `symmetric`. -/
+/-- `comarkov` adds the naturality of noise to `mergenoise`. -/
 instance level : Monoidal.Level Signature where
   toMonoidal := Signature.toMonoidal
   axioms _ := inferInstance
@@ -40,9 +40,8 @@ instance formal : Doctrine.Formal Signature Doctrine.Theory.monoidal := Monoidal
 /-- The normal form of `comarkov.Diagram`: admitted until it is stated in Lean. -/
 instance normalising : Doctrine.Normalising Signature Doctrine.Theory.monoidal := sorry
 
-/-- The plumbing of `comarkov`, `Function`, the merges, noises and permutations
-of a box, glued to its generators: admitted until its steps are stated in Lean.
--/
+/-- The plumbing of `comarkov`, that of `mergenoise`, `Function`, glued to its
+generators: admitted until its steps are stated in Lean. -/
 instance plumbed : Doctrine.Plumbed Signature Doctrine.Theory.monoidal := sorry
 
 /-- `Diagram.normalization`: admitted with the normal form. -/
@@ -55,7 +54,7 @@ def normalization {S : Signature} [Doctrine.Signature.Hashable S]
 instance rewriting : Doctrine.Rewriting Signature Doctrine.Theory.monoidal :=
   Monoidal.Level.rewriting normalization
 
-/-- The terms of `comarkov`, those of `symmetric`: admitted until they are stated in Lean. -/
+/-- The terms of `comarkov`, those of `mergenoise`: admitted until they are stated in Lean. -/
 instance terms : Doctrine.Terms Signature Doctrine.Theory.monoidal := sorry
 
 example : Doctrine.Complete Signature Doctrine.Theory.monoidal := inferInstance

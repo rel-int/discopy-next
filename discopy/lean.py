@@ -251,6 +251,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    def tuple_equation(self, *terms):
+        """
+        The equation of tuples of terms, unchecked, Lean comparing tuples
+        component by component.
+
+        Example
+        -------
+        >>> from discopy.abc import Category
+        >>> assert Symbolic(Category).tuple_equation((1, 2), (1, 2))\\
+        ...     == Equation((1, 2), (1, 2))
+        """
+        return Equation(*terms)
+
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
@@ -304,7 +317,7 @@ class Compiled:
     def operations(self) -> dict[str, str]:
         """ The signature of each operation the declaration applies. """
         result = {}
-        terms = self.output.terms if isinstance(self.output, Equation)\
+        terms = self.output.terms if isinstance(self.output, Inequation)\
             else (self.output, )
         boundaries = [side for _, *sides in self.arrows for side in sides]
         for term in flatten((*terms, *boundaries, self.result)):
@@ -412,9 +425,7 @@ def evaluate(cls: type, decl: Declaration) -> Compiled:
     output = decl.function(scope[Self], **arguments)
     if output is NotImplemented:
         return Compiled(output)
-    is_equation = isinstance(output, Equation)\
-        and not isinstance(output, Inequation)
-    if isinstance(decl, Axiom) and not is_equation:
+    if isinstance(decl, Axiom) and not isinstance(output, Equation):
         raise Unsupported(f"it evaluates to {output!r}")
     result = result_boundaries(substitute(decl.annotations()["return"], scope))
     return Compiled(output, tuple(objects), tuple(arrows), result)

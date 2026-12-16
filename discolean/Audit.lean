@@ -32,8 +32,9 @@ def wholesale : List Lean.Name :=
   [`Feedback, `Traced].flatMap
     (fun p => [`Balanced, `Spacial, `Symmetric, `CopyDiscard, `Comarkov, `Biproduct].map
       (p ++ ·)) ++
-  [`Feedback, `Traced, `Feedback.Cat, `Traced.Cat, `Linear.Cat, `Linear.Monoidal,
-    `Linear.Symmetric, `Linear.CopyDiscard, `Dataflow.Symmetric, `Dataflow.CopyDiscard]
+  [`Feedback.Monoidal, `Traced.Monoidal, `Feedback.Cat, `Traced.Cat, `Linear.Cat,
+    `Linear.Monoidal, `Linear.Symmetric, `Linear.CopyDiscard, `Dataflow.Symmetric,
+    `Dataflow.CopyDiscard]
 
 /-- The stages of `Doctrine.Complete`, by the name of their instance. -/
 def stages : List Lean.Name :=
@@ -48,7 +49,8 @@ def admitted : List Lean.Name :=
     `Closed.Monoidal.terms] ++
   ([`Spacial, `Braided, `Balanced, `Rigid, `Pivotal, `Ribbon].flatMap fun m =>
     [m ++ `normalising, m ++ `rewriting, m ++ `terms]) ++
-  ([`Symmetric, `Compact, `CopyDiscard, `Markov, `Comarkov, `Biproduct, `Frobenius].flatMap
+  ([`Symmetric, `Compact, `CopyDiscard, `Markov, `Cartesian, `Mergenoise, `Comarkov,
+    `Cocartesian, `Biproduct, `Frobenius].flatMap
     fun m => [m ++ `normalising, m ++ `plumbed, m ++ `rewriting, m ++ `terms])
 
 open Lean Elab Command in

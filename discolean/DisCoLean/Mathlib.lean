@@ -100,7 +100,7 @@ instance toMathlib : CategoryTheory.MonoidalCategory (Cat C1) :=
     (tensorHom_id := fun _ _ => rfl)
     (tensorHom_comp_tensorHom := by
       rintro _ _ _ _ _ _ ⟨f₁⟩ ⟨f₂⟩ ⟨g₁⟩ ⟨g₂⟩
-      exact homMk_eq_iff.2 (MonoidalCategory.bifunctoriality
+      exact homMk_eq_iff.2 (MonoidalCategory.interchanging
         (A := ob _) (B := ob _) (C := ob _) (D := ob _) (U := ob _) (V := ob _) f₁ f₂ g₁ g₂))
     (associator_naturality := by
       rintro _ _ _ _ _ _ ⟨f⟩ ⟨g⟩ ⟨h⟩

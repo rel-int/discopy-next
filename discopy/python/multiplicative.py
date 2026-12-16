@@ -35,9 +35,9 @@ from discopy.abc import (
     CartesianCategory, ClosedMarkovCategory, ClosedMonoidalCategory,
     ClosedSymmetricCategory, ResiduatedMonoid, TracedCategory)
 from discopy.testable import values
+from discopy.traced.cartesian import trace_from_fix
 from discopy.utils import (
-    AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    category, fixed_point)
+    AxiomError, assert_isinstance, category, fixed_point, tuplify, untuplify)
 from discopy.python import finset, function
 
 
@@ -146,7 +146,7 @@ class Function(
         messages.SEEDED_TRACE)
     tightening = TracedCategory.tightening.failing(
         messages.SEEDED_TRACE)
-    sliding = TracedCategory.sliding.failing(
+    looping = TracedCategory.looping.failing(
         messages.SEEDED_TRACE)
     delay_feedback = TracedCategory.delay_feedback.failing(
         messages.SEEDED_TRACE)
@@ -158,13 +158,13 @@ class Function(
         messages.SEEDED_TRACE)
     trace_superposing_right = TracedCategory.trace_superposing_right.failing(
         messages.SEEDED_TRACE)
-    trace_naturality_left = TracedCategory.trace_naturality_left.failing(
+    tightening_left = TracedCategory.tightening_left.failing(
         messages.SEEDED_TRACE)
-    trace_naturality_right = TracedCategory.trace_naturality_right.failing(
+    tightening_right = TracedCategory.tightening_right.failing(
         messages.SEEDED_TRACE)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+    looping_left = TracedCategory.looping_left.failing(
         messages.SEEDED_TRACE)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+    looping_right = TracedCategory.looping_right.failing(
         messages.SEEDED_TRACE)
 
     @classmethod
@@ -434,9 +434,10 @@ class Function(
         The multiplicative trace of a function ``f : A @ X -> B @ X`` over
         the last ``n`` types ``X``, i.e. the function sending ``a`` to the
         ``B`` part of ``f(a, x)`` at the fixed point ``x`` of ``x -> f(a, x)``
-        given by :meth:`fix`: the trace of a cartesian category with a
-        fixed-point operator, see `nLab
-        <https://ncatlab.org/nlab/show/traced+monoidal+category>`_.
+        given by :meth:`fix`, see
+        :func:`~discopy.traced.cartesian.trace_from_fix`.
+        Iteration from Python defaults need not satisfy the Conway laws
+        on arbitrary functions, even when it terminates.
 
         Parameters:
             n : The number of types to trace over.
@@ -454,10 +455,6 @@ class Function(
             return self
         if left:
             return self.left_trace(n)
-        assert_istraceable(self, n)
-        dom, cod, traced = self.dom[:-n], self.cod[:-n], self.dom[-n:]
-        fixed = (self >> self.discard(cod) @ traced).fix(n)
-        return self.copy(dom) >> dom @ fixed\
-            >> self >> cod @ self.discard(traced)
+        return trace_from_fix(self, lambda f: f.fix(n), n)
 
     exp = over = under = staticmethod(lambda x, y: exp(x, y))

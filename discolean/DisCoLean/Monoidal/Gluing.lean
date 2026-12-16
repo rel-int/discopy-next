@@ -33,7 +33,7 @@ variable {S : Signature} {P : Type} [Monoid P] [Plumbing S P]
 `symmetric.Signature.toMonoidal`, for `Swap`. -/
 @[reducible] def Signature.extend (S : Signature) (Structural : Type)
     (dom cod : Structural → Ty S) : Signature :=
-  ⟨S.Ob, S.Box ⊕ Structural, Sum.elim S.dom dom, Sum.elim S.cod cod⟩
+  { Ob := S.Ob, Box := S.Box ⊕ Structural, dom := Sum.elim S.dom dom, cod := Sum.elim S.cod cod }
 
 instance {Structural : Type} {dom cod : Structural → Ty S} [h : DecidableEq S.Ob] :
     DecidableEq (S.extend Structural dom cod).Ob := h
@@ -41,7 +41,8 @@ instance {Structural : Type} {dom cod : Structural → Ty S} [h : DecidableEq S.
 /-- A presentation of the plumbing `P` by structural generators: each one
 evaluates to plumbing other than a type, as a swap does, and plumbing is
 written as a word of generators between its domain and its codomain. -/
-structure Gluing (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq S.Ob] where
+structure Gluing (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [DecidableEq S.Ob]
+    [IsEmpty S.Bubble] where
   Structural : Type
   dom : Structural → Ty S
   cod : Structural → Ty S
@@ -58,7 +59,7 @@ structure Gluing (S : Signature) (P : Type) [Monoid P] [Plumbing S P] [Decidable
 
 namespace Gluing
 
-  variable [DecidableEq S.Ob] [DecidableEq P] (G : Gluing S P)
+  variable [DecidableEq S.Ob] [IsEmpty S.Bubble] [DecidableEq P] (G : Gluing S P)
 
   /-- The signature of the level: its boxes and its generators. -/
   @[reducible] def signature : Signature := S.extend G.Structural G.dom G.cod
@@ -67,35 +68,39 @@ namespace Gluing
   plumbing of its identity, a box itself and a generator its plumbing. -/
   def absorbComponent : Layer.Component G.signature (Ty G.signature) → Layer.Component S P
     | .plumbing X => .ty X
-    | .box (.inl b) => .box b
-    | .box (.inr s) => .plumbing (G.eval s)
+    | .box (.box (.inl b)) => .box (.box b)
+    | .box (.box (.inr s)) => .plumbing (G.eval s)
+    | .box (.bubble b _) => b.elim
 
   omit [DecidableEq P] in
   theorem dom_absorbComponent (c : Layer.Component G.signature (Ty G.signature)) :
       (G.absorbComponent c).dom = c.dom := by
-    rcases c with X | (b | s)
+    rcases c with X | ((b | s) | ⟨b, _⟩)
     · exact Plumbing.dom_id (S := S) (P := P) X
     · rfl
     · exact G.dom_eval s
+    · exact b.elim
 
   omit [DecidableEq P] in
   theorem cod_absorbComponent (c : Layer.Component G.signature (Ty G.signature)) :
       (G.absorbComponent c).cod = c.cod := by
-    rcases c with X | (b | s)
+    rcases c with X | ((b | s) | ⟨b, _⟩)
     · exact Plumbing.cod_id (S := S) (P := P) X
     · rfl
     · exact G.cod_eval s
+    · exact b.elim
 
   omit [DecidableEq P] in
   /-- A box absorbs to a box: a generator is not a type. -/
   theorem isBox_absorbComponent {c : Layer.Component G.signature (Ty G.signature)}
       (h : c.isBox) : (G.absorbComponent c).isBox := by
-    rcases c with X | (b | s)
+    rcases c with X | ((b | s) | ⟨b, _⟩)
     · exact (h rfl).elim
     · trivial
     · show G.eval s ≠ Plumbing.id (S := S) (Plumbing.dom (S := S) (G.eval s))
       rw [G.dom_eval]
       exact G.eval_ne_id s
+    · exact b.elim
 
   /-- A layer on `signature`, absorbed: its components, normalised. -/
   def absorbLayer (l : Layer G.signature (Ty G.signature)) : Layer S P :=
@@ -118,10 +123,17 @@ namespace Gluing
       (h : ExtrinsicQuiver.Typing l X Y) : ExtrinsicQuiver.Typing (G.absorbLayer l) X Y := by
     obtain ⟨rfl, rfl⟩ := Layer.typing_iff.1 h.2
     have hb : Layer.boxes (⟨l.inside.map G.absorbComponent⟩ : Layer S P) ≠ [] := by
-      obtain ⟨c, hc, hcb⟩ := Layer.boxes_ne_nil_iff.1 h.1.2
+      obtain ⟨c, hc, hcb⟩ := Layer.boxes_ne_nil_iff.1 h.1.2.1
       exact Layer.boxes_ne_nil_iff.2
         ⟨G.absorbComponent c, List.mem_map.2 ⟨c, hc, rfl⟩, G.isBox_absorbComponent hcb⟩
-    have ht := Layer.typing_normalise hb
+    have hw : Layer.AllWF (l.inside.map G.absorbComponent) := Layer.allWF_iff.2 fun c hc => by
+      obtain ⟨c, -, rfl⟩ := List.mem_map.1 hc
+      rcases c with X | ((b | s) | ⟨b, _⟩)
+      · simp [absorbComponent, Layer.Component.ty, Layer.Component.WF]
+      · simp [absorbComponent, Layer.Component.WF, Layer.Box.WF]
+      · simp [absorbComponent, Layer.Component.WF]
+      · exact b.elim
+    have ht := Layer.typing_normalise hb hw
     rwa [G.dom_map_absorbComponent, G.cod_map_absorbComponent] at ht
 
   /-- A typed diagram on `signature`, as one on `P`: a map of typed layers. -/
@@ -137,7 +149,8 @@ namespace Gluing
   def expandComponent : (c : Layer.Component S P) →
       Diagram.Hom G.signature (Ty G.signature) c.dom c.cod
     | .plumbing p => ⟨⟨G.word p, _, _⟩, G.word_typing p⟩
-    | .box b => Diagram.Hom.box (S := G.signature) (.inl b)
+    | .box (.box b) => Diagram.Hom.box (S := G.signature) (.inl b)
+    | .box (.bubble b _) => isEmptyElim b
 
   /-- A word of components as a typed diagram: the tensor of its components. -/
   def expandWord : (cs : List (Layer.Component S P)) → Diagram.Hom G.signature (Ty G.signature)
@@ -177,7 +190,7 @@ end Gluing
 
 /-- The plumbing of `monoidal` is its types, with no generator: a type is the
 empty word. -/
-def Gluing.ty (S : Signature) [DecidableEq S.Ob] : Gluing S (Ty S) where
+def Gluing.ty (S : Signature) [DecidableEq S.Ob] [IsEmpty S.Bubble] : Gluing S (Ty S) where
   Structural := Empty
   dom := Empty.elim
   cod := Empty.elim

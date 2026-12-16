@@ -5,6 +5,7 @@ import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.Interaction
+import DisCoLean.Karoubi
 import DisCoLean.Mathlib
 import DisCoLean.Lattice
 import DisCoLean.Premonoidal
@@ -19,7 +20,10 @@ import DisCoLean.Ribbon
 import DisCoLean.Compact
 import DisCoLean.CopyDiscard
 import DisCoLean.Markov
+import DisCoLean.Mergenoise
 import DisCoLean.Comarkov
+import DisCoLean.Cartesian
+import DisCoLean.Cocartesian
 import DisCoLean.Biproduct
 import DisCoLean.Frobenius
 import DisCoLean.Closed

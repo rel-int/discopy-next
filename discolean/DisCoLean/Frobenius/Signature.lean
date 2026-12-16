@@ -1,6 +1,6 @@
 import DisCoLean.Compact.Signature
 import DisCoLean.CopyDiscard.Signature
-import DisCoLean.Comarkov.Signature
+import DisCoLean.Mergenoise.Signature
 
 /-!
 # Signatures of Frobenius diagrams
@@ -79,7 +79,7 @@ instance (S : Signature) : CopyDiscard.Structure S.toMonoidal where
   copy x n := Structure.spider 1 n x
 
 /-- The merges, spiders with one leg out. -/
-instance (S : Signature) : Comarkov.Structure S.toMonoidal where
+instance (S : Signature) : Mergenoise.Structure S.toMonoidal where
   merge x n := Structure.spider n 1 x
 
 end DisCoLean.Frobenius

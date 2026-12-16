@@ -332,10 +332,13 @@ owed:
   languages for monoidal categories, 2010, and the references there: Joyal
   and Street 1993, Shum 1994, Kelly and Laplaza 1980).
 
-The levels of copies and merges, `copydiscard`, `markov`, `comarkov`,
-`biproduct` and `frobenius`, have the same shape. A level with several
-parents is their join, as its `Diagram` is that of its bases: `biproduct`
-has the generators of `copydiscard` and of `comarkov`, a constructor of its
+The levels of copies and merges, `copydiscard`, `markov`, `cartesian`,
+`mergenoise`, `comarkov`, `cocartesian`, `biproduct` and `frobenius`, have
+the same shape: `markov` and `cartesian` add to `copydiscard` the naturality
+of discarding then of copying, and `comarkov` and `cocartesian` add to
+`mergenoise` that of noise then of merging. A level with several parents is
+their join, as its `Diagram` is that of its bases: `biproduct` has the
+generators of `copydiscard` and of `mergenoise`, a constructor of its
 `Ax` for the axioms of each, and an instance of each parent's `Structure`;
 `frobenius` has the cups, the caps and the swaps of `compact` and its spiders,
 its copies and its merges the spiders with one leg in and one leg out.
@@ -537,6 +540,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
+| [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
+| [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
+| [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
 | [`DisCoLean/Doctrine/`](DisCoLean/Doctrine/) | the stages of a doctrine, from `Theory` to `Complete`, and their generic theorems |
 | [`DisCoLean/Monoidal/Interchange.lean`](DisCoLean/Monoidal/Interchange.lean) | Python's steps, `monoidal.Interchange` and `Layer.merge`, and that with the axioms they generate the relation of diagrams |
 | [`DisCoLean/Monoidal/Doctrine.lean`](DisCoLean/Monoidal/Doctrine.lean) | `Monoidal.Level`, and the first stages of every level from `monoidal` on |
@@ -768,6 +774,37 @@ No `sorry` stands in for what follows: it is not stated in Lean
   random terms, before and after reduction.
 - No differential test links these definitions to
   `discopy.interaction.Context`: the Python is tested, not proved.
+## The retracts of a reflexive object are cartesian closed
+
+[`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
+restates Scott's theorem: in a cartesian closed category `C`, an object `U`
+with `U ⟶[C] U` a retract of it has its idempotents form a cartesian closed
+category (`retracts_cartesianClosed'`), the full subcategory `Retracts U` of
+Mathlib's `Karoubi C` on the idempotents on `U`. The choices made:
+
+- The products are Church's pairs `λz. z x y` in `U`, coerced by the
+  idempotents, and the terminal object the constant idempotent on a point of
+  `U`, the abstraction `λx.λy.x`: the reflexive object is all the theorem
+  assumes, not that `U ⊗ U` is a retract of `U` too.
+- The Python counterpart is `karoubi.Retract`, Python's `object` with its
+  coercions, e.g. `bool` and `str`, as idempotents, and `karoubi.Typed`. No
+  theorem is about it: Python functions are not a category Lean can state,
+  and the property matrix checks the laws on sampled inputs instead.
+
+The same file restates that the Karoubi envelope `K`, from semicategories to
+categories, is the **right** adjoint of the functor `U` forgetting identities,
+`U ⊣ K`: a functor `C ⥤ K S` is a semifunctor `U C ⟶ S`, the idempotent on
+the image of `A` being the image of `𝟙 A` (`adjunction_bijective`), naturally
+in `C` and `S`, with both triangle identities (`triangles`). The choices made:
+
+- The left adjoint of `U` adjoins identities. The envelope is a left adjoint
+  only on categories, to the inclusion of the Cauchy complete ones and up to
+  equivalence, which is not stated.
+- `Cat` and `SemiCat` are not built as categories: the adjunction is the
+  natural bijection of homs and the triangle identities, as equalities of
+  functors and semifunctors. `K` sends a semicategory with objects in
+  `Type u` and morphisms in `Type v` to a category with objects in
+  `Type (max u v)`.
 
 ## Planar double-pushout rewriting is sound
 

@@ -16,7 +16,7 @@ from discopy.testable import (
     Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
-from discopy.monoidal import Ty
+from discopy.monoidal import Colour, Ty
 
 
 class ParityEquation(Equation):
@@ -201,7 +201,7 @@ def test_rules():
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
-    assert braided.Diagram.braiding.given(braided.Ty("x", "y")) == {}
+    assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
 
 
 def test_equation_symbols():
@@ -347,6 +347,8 @@ def test_canonical_instances():
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
+        if isinstance(getattr(category, "colour", None), Colour):
+            continue  # the types of a peirce region, of its colour, not "A"
         try:
             category.ob("A")
         except TypeError:
@@ -412,7 +414,8 @@ def test_axiom_of_an_inequation():
     assert isinstance(error.value.equation, Inequation)
     full = Matrix[bool]([1, 1, 1, 1], 2, 2)
     assert inhabits(law(f=full), law.output({Self: Matrix[bool]}))
-    assert not inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert not inhabits(law(f=full), Equation[Matrix[bool]])
     assert not inhabits(law(f=full), Inequation[Matrix[int]])
 
 
@@ -542,7 +545,7 @@ def test_order_is_total_across_levels():
         red, monoidal.Colour("x"), monoidal.Wire("x"),
         monoidal.Wire("x").dagger(), monoidal.Wire("x", red, red),
         rigid.Wire("x", 2), rigid.Wire("x", 10),
-        feedback.Wire("x", time_step=1),
+        feedback.monoidal.Wire("x", time_step=1),
         x, monoidal.Ty("y"), x @ x, monoidal.Ty.id(red), rigid.Ty("x").r,
         tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
         copydiscard.Ty("x") ** copydiscard.Ty("y"), copydiscard.Unitype(),
@@ -640,9 +643,9 @@ def test_compare_computes_repr_only_on_order_key_tie():
 
 
 @mark.parametrize("module", (
-    "braided", "balanced", "symmetric", "copydiscard", "markov", "comarkov",
-    "biproduct",
-    "feedback", "feedback.biproduct", "rigid", "pivotal", "compact",
+    "braided", "balanced", "symmetric", "copydiscard", "markov", "cartesian",
+    "mergenoise", "comarkov", "cocartesian", "biproduct",
+    "feedback.monoidal", "feedback.biproduct", "rigid", "pivotal", "compact",
     "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module

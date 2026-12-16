@@ -619,6 +619,23 @@ class Curry(Diagram.Box):
     def __str__(self):
         return self.name
 
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The wires a curry keeps go straight through, the curried ones end at
+        the bubble, as does the exponential unless it comes out of one wire.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().arg_wire_map == ((0, ), (0, ))
+        >>> assert f.curry(left=False).arg_wire_map == ((1, ), (0, ))
+        >>> assert Box("g", X, Y @ Z).curry().arg_wire_map == ((), (None, ))
+        >>> g = Curry(Box("g", X, Y @ Z), n=0)
+        >>> assert g.arg_wire_map == ((0, ), (0, 1))
+        """
+        dom, cod = self.aligned_wire_map(at_end=not self.left)
+        return dom, cod if len(self.cod) == len(self.arg.cod)\
+            or len(self.arg.cod) == 1 else len(self.cod) * (None, )
+
     def dagger(self):
         """
         A curry has no dagger, which would uncurry an exponential in the
@@ -809,12 +826,12 @@ class Normalising(Testable):
             cls, terms: Reducible[Self]) -> AbstractEquation:
         """ A normal form is its own normal form. """
         normal_form = terms[0].normal_form()
-        return Equation(normal_form.normal_form(), normal_form)
+        return AbstractEquation(normal_form.normal_form(), normal_form)
 
     @axiom
     def normal_form_typing(cls, terms: Reducible[Self]) -> AbstractEquation:
         """ Beta reduction preserves the type of a term. """
-        return Equation(terms[0].normal_form().cod, terms[0].cod)
+        return AbstractEquation(terms[0].normal_form().cod, terms[0].cod)
 
     @axiom
     def normal_form_confluence(
@@ -1752,13 +1769,14 @@ class Constraints:
         return self.prefix + self.suffix
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of biclosed diagrams. """
 
 
-class AlphaEquation(cat.AlphaEquation, Equation):
+class AlphaEquation(cat.AlphaEquation):
     """
-    An :class:`Equation` between terms which holds when they are
+    An equation between terms which holds when they are
     alpha-equivalent, see :meth:`~discopy.cat.AlphaEquivalence.alpha_eq`.
 
     Example

@@ -42,7 +42,7 @@ the arrows of a `ColouredMonoid K C0`. The classes not compiled yet:
 - `Pregroup`: it extends ResiduatedMonoid
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `BalancedCategory`: inverse_twisting concludes dagger (twist X)
+- `BalancedCategory`: N is not an object
 - `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
 - `RigCategory`: it extends SymmetricCategory

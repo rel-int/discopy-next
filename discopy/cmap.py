@@ -1521,8 +1521,8 @@ class CMap[category](
             n : The number of wires to trace.
             left : Whether to trace the leftmost rather than rightmost wires.
 
-        >>> from discopy import feedback
-        >>> f = feedback.Box("f", feedback.Ty("X"), feedback.Ty("X"))
+        >>> from discopy.feedback.monoidal import Box, Ty
+        >>> f = Box("f", Ty("X"), Ty("X"))
         >>> assert f.to_map().trace().boxes == (f.trace(), )
         """
         if n < 0:
@@ -1712,8 +1712,8 @@ class CMap[category](
         :meth:`Hypergraph.explicit_trace`.
 
         >>> from discopy import compact, feedback
-        >>> X = feedback.Ty("X")
-        >>> f = feedback.Box("f", X @ X @ X, X @ X @ X).to_map()
+        >>> X = feedback.monoidal.Ty("X")
+        >>> f = feedback.monoidal.Box("f", X @ X @ X, X @ X @ X).to_map()
         >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
         >>> Y = compact.Ty("Y")
         >>> g = compact.Box("g", Y @ Y @ Y, Y @ Y @ Y).to_map()
@@ -1860,7 +1860,7 @@ class CMap[category](
 
         Example
         -------
-        >>> from discopy.feedback import Ty, Box, Trace, CMap
+        >>> from discopy.feedback.monoidal import Ty, Box, Trace, CMap
         >>> f = Box("f", Ty("X"), Ty("X"))
         >>> assert f.to_map().trace().make_causal()\\
         ...     == CMap.from_box(Trace(f))
@@ -2704,7 +2704,7 @@ cycles of this map.
         -------
         The spiral of :cite:t:`DelpeuchVicary22` is a path wound around its
         centre, a cap whose right leg ends in a counit, so that rewriting
-        from there unwinds it to nothing in ``2n + 1`` steps. Interchanging
+        from there unwinds it to nothing in ``2n + 1`` steps. Pulling
         its boxes until the pattern is in one piece would take a cubic
         number of steps instead, and the normal form of the spiral, where
         the counit is the last box, does not have it in one piece at all.

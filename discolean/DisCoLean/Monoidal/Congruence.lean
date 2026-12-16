@@ -105,8 +105,8 @@ def Layer.Merge.whisker {ls ls' : List (Layer S P)} (h : Merge ls ls') (X Y : Ty
 codomain of the box as a block: `symmetric.Slide`, the naturality of the
 plumbing, `Plumbing.Natural`. -/
 inductive Layer.Slide [Plumbing.Natural S P] : List (Layer S P) → List (Layer S P) → Type
-  | slide (b : S.Box) {X Y X' Y' : Ty S} {q p : P}
-      (h : Plumbing.Natural.Slide X Y X' Y' (S.dom b) (S.cod b) q p) :
+  | slide (b : Layer.Box S P) {X Y X' Y' : Ty S} {q p : P}
+      (h : Plumbing.Natural.Slide X Y X' Y' b.dom b.cod q p) :
       Slide (Layer.whisker X ⟨[.box b]⟩ Y :: ofPlumbing q)
         (ofPlumbing p ++ [Layer.whisker X' ⟨[.box b]⟩ Y'])
 

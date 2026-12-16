@@ -83,11 +83,17 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
-TermBase.extend(feedback.lifting(symmetric.Kappa))
+TermBase.extend(feedback.monoidal.lifting(symmetric.Kappa))
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
     | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 Bubble = Diagram.Box.from_args
+
+
+def _trace(f, n):
+    if not hasattr(f, "trace"):
+        raise TypeError(f"Supply a trace for {f.ar}.")
+    return f.trace(n)
 
 
 export(__name__)

@@ -1828,6 +1828,7 @@ TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
 
 
+@Diagram.extend
 class Equation(copydiscard.Equation):
     """ The :class:`copydiscard.Equation` of closed diagrams. """
 

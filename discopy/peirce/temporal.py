@@ -145,9 +145,9 @@ from matplotlib.colors import to_hex
 from discopy import frobenius, symmetric
 from discopy.peirce import alpha, beta, gamma
 # pylint: disable-next=unused-import  # the region a string names
-from discopy.peirce.alpha import white  # noqa: F401
+from discopy.peirce.alpha import black, white  # noqa: F401
 from discopy.tensor import Tensor
-from discopy.testable import Equation, Inequation, axiom
+from discopy.testable import Equation, Inequation, axiom, factories
 from discopy.utils import AxiomError, category, classproperty, export
 
 TIME = "T"
@@ -171,7 +171,7 @@ class Diagram(gamma.Diagram):
         nested at most twice.
 
         >>> from hypothesis import find
-        >>> bubble = find(Diagram.generator_strategy(),
+        >>> bubble = find(Assertion.generator_strategy(),
         ...               lambda f: isinstance(f.boxes[0], Next))
         >>> assert bubble.colour == bubble.boxes[0].arg.colour
         """
@@ -197,7 +197,7 @@ class Diagram(gamma.Diagram):
 
 
 @Diagram.extend
-class Box(gamma.Box, Diagram):
+class Box(gamma.Diagram.Box, Diagram):
     """
     A temporal box is a relation symbol, whose relation depends on the time
     point.
@@ -207,6 +207,54 @@ class Box(gamma.Box, Diagram):
     """
 
 
+@category
+class Assertion(gamma.Assertion, Diagram):
+    """
+    The sheet of assertion of temporal graphs, see :class:`gamma.Assertion
+    <discopy.peirce.gamma.Assertion>`.
+
+    >>> assert Next(Box("p", Ty(), Ty())).region is Assertion
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the sheet of assertion, their wires white.
+
+        >>> assert Assertion.Ty("x").inside[0].dom == white
+        """
+        colour = white
+        Nat = Diagram.ob.Nat  # pylint: disable=no-member  # @category sets it
+
+    ob = Ty
+
+
+@category
+class Denial(gamma.Denial, Diagram):
+    """
+    The region inside an odd number of cuts of temporal graphs, see
+    :class:`gamma.Denial <discopy.peirce.gamma.Denial>`.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> assert Next(p).negative() == Denial.Next(p.negative())
+    """
+    @category
+    class Ty(Diagram.ob):
+        """
+        The types of the region inside an odd number of cuts, their wires
+        black.
+
+        >>> assert Denial.Ty("x").inside[0].dom == black
+        """
+        colour, region = black, alpha.BlackRegion
+
+    ob = Ty
+
+
+Diagram.Assertion, Diagram.Denial = Assertion, Denial
+Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
+
+
+@Diagram.factory
 # pylint: disable-next=too-few-public-methods  # a bubble, as gamma's
 class Next(Diagram.Modality):
     """
@@ -222,6 +270,7 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
+@Diagram.factory
 class Necessary(gamma.Necessary, Diagram.Modality):
     """
     :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
@@ -232,6 +281,7 @@ class Necessary(gamma.Necessary, Diagram.Modality):
     """
 
 
+@Diagram.factory
 class Possible(gamma.Possible, Necessary):
     """
     :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
@@ -262,6 +312,7 @@ class Line(beta.Wire):
             .get(self.name, "black")
 
 
+@Diagram.factory
 class Variable(Box):
     """
     The variable of a loop while its body is built, the argument of the
@@ -277,11 +328,24 @@ class Variable(Box):
     serialised_attrs = classproperty(
         lambda cls: cls.ar.Box.serialised_attrs + ("nesting", ))
 
+    def __new__(cls, name=None, dom=None, *args, **params):
+        """ The variable of the region of its domain, as a :class:`Loop`
+        is of its body, or of ``cls`` with a domain of neither region or none,
+        as :mod:`pickle` builds it.
+
+        >>> assert Variable("Z", Denial.Ty(), Denial.Ty()).region is Denial
+        """
+        del name, args, params
+        region = next((getattr(region, cls.__name__) for region in (
+            Assertion, Denial) if isinstance(dom, region.Ty)), cls)
+        return object.__new__(region if issubclass(region, cls) else cls)
+
     def __init__(self, name: str, dom, cod, nesting: int = 0, **params):
         self.nesting = nesting
         super().__init__(name, dom, cod, **params)
 
 
+@Diagram.factory
 class Occurrence(Box):
     """
     An occurrence of the variable of a loop, the end of its :class:`Line`:
@@ -357,9 +421,23 @@ cuts, got Least(lambda Z: ~Next(Z)).
         attr for attr in cls.ar.Box.serialised_attrs
         if attr not in ("name", "*", "args", "method")))
 
+    def __new__(cls, arg=None, *args, **params):
+        """ The loop of the region of its body, as a modality, see
+        :meth:`gamma.Modality.__new__ <discopy.peirce.gamma.Modality>`: when
+        ``arg`` is a function, that of the domain of its variable, of
+        :attr:`ar` by default. """
+        if arg is None or isinstance(arg, alpha.Diagram):
+            return super().__new__(cls, arg, *args, **params)
+        dom = args[0] if args else params.get("dom")
+        region = getattr(Denial if isinstance(dom, Denial.Ty) or dom is None
+                         and issubclass(cls.ar, Denial) else Assertion,
+                         cls.__name__)
+        return object.__new__(region) if issubclass(region, cls)\
+            else region(arg, *args, **params)
+
     def __init__(self, arg, dom=None, cod=None, **params):
         if not isinstance(arg, alpha.Diagram):
-            dom = Ty() if dom is None else dom
+            dom = self.ar.ob() if dom is None else dom
             cod, nesting = dom if cod is None else cod, NESTING.get() + 1
             token = NESTING.set(nesting)
             try:
@@ -379,7 +457,8 @@ cuts, got Least(lambda Z: ~Next(Z)).
             params.pop(key, None)
         params.setdefault("drawing_name", self.mode)
         # pylint: disable-next=non-parent-init-called  # no agent to check
-        gamma.Box.__init__(self, self.mode, dom, cod, args=(arg, ), **params)
+        gamma.Diagram.Box.__init__(
+            self, self.mode, dom, cod, args=(arg, ), **params)
         dom, cod = boundary_of(arg)
         for cuts, guarded, box in occurrences(arg):
             if (gamma.names(box.dom[1:]), gamma.names(box.cod)) != (
@@ -408,6 +487,17 @@ cuts, got Least(lambda Z: ~Next(Z)).
         """
         vars(self).update(draw_as_frame=False, draw_as_square=False,
                           draw_vertically=draw_vertically)
+
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The line of a loop starts at the bubble, its other wires go straight
+        through.
+
+        >>> x = Ty("x")
+        >>> loop = Least(lambda Z: Box("p", x, x) >> Next(Z), dom=x, cod=x)
+        >>> assert loop.arg_wire_map == ((1, ), (0, ))
+        """
+        return self.aligned_wire_map()
 
     @property
     def agent(self) -> Ty:
@@ -483,10 +573,13 @@ cuts, got Least(lambda Z: ~Next(Z)).
         >>> loop = Least(lambda Z: Next(Z))
         >>> assert loop.to_beta().boxes[0].data == loop
         """
-        return beta.Box(self.mode, world @ gamma.cast(self.dom),
-                        gamma.cast(self.cod), data=self)
+        return gamma.region(world.dom).Box(
+            self.mode, world @ gamma.cast(self.dom), gamma.cast(self.cod),
+            data=self)
 
 
+@Diagram.factory
+# pylint: disable-next=too-few-public-methods  # a loop, as Next
 class Least(Loop):
     """
     The least fixed point ``μZ. d``, a loop that holds only where unfolding
@@ -502,6 +595,8 @@ class Least(Loop):
     mode, bubble_colour = "Least", "red"
 
 
+@Diagram.factory
+# pylint: disable-next=too-few-public-methods  # a loop, as Next
 class Greatest(Loop):
     """
     The greatest fixed point ``νZ. d``, a loop that holds wherever no finite
@@ -573,7 +668,7 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     :class:`Occurrence` does its line.
 
     >>> x = Ty("x")
-    >>> follow(Diagram.swap(x, x).boxes[0], {0})
+    >>> follow(Assertion.swap(x, x).boxes[0], {0})
     ({1}, None)
     """
     if isinstance(box, frobenius.Spider):
@@ -582,7 +677,8 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
         return {list(box.perm).index(i) for i in inside}, None
     if isinstance(box, Occurrence) and inside == {0}:
         return set(), None
-    if isinstance(box, (alpha.Cut, gamma.Modality)) and not box.is_dagger\
+    if isinstance(box, (alpha.Diagram.Cut, gamma.Modality))\
+            and not box.is_dagger\
             and min(inside) + len(box.arg.dom) - len(box.dom) >= 0:
         return set(), len(box.arg.dom) - len(box.dom)
     raise AxiomError(
@@ -614,7 +710,7 @@ def occurrences(diagram: alpha.Diagram, line: frozenset = frozenset({0}),
             elif shift is not None:
                 yield from occurrences(
                     box.arg, frozenset(i + shift for i in inside),
-                    cuts + isinstance(box, alpha.Cut),
+                    cuts + isinstance(box, alpha.Diagram.Cut),
                     guarded or isinstance(box, Next))
         tracked = advance(tracked, box, offset, out)
 
@@ -626,8 +722,8 @@ def advance(tracked: set[int], box: alpha.Diagram, offset: int,
     outputs ``out`` of the box among them, see :func:`follow`.
 
     >>> x = Ty("x")
-    >>> assert advance({0, 2}, Diagram.spiders(1, 2, x).boxes[0], 0, {0, 1})\\
-    ...     == {0, 1, 3}
+    >>> spider = Assertion.spiders(1, 2, x).boxes[0]
+    >>> assert advance({0, 2}, spider, 0, {0, 1}) == {0, 1, 3}
     """
     return {i for i in tracked if i < offset} | {
         i + len(box.cod) - len(box.dom) for i in tracked
@@ -714,7 +810,7 @@ def bind(diagram: alpha.Diagram, nesting: int, mode: str) -> Diagram:
     >>> print(bind(Next(Z) & Next(Z), 1, "Least"))
     Spider(1, 2, Least) >> Least @ Next(Least) >> Next(Least)
     """
-    line = Ty(Line(mode, dom=diagram.colour))
+    line = diagram.ar.ob(Line(mode, dom=diagram.colour))
     uses = [i for i, box in enumerate(diagram.boxes) if free(box, nesting)]
     if not uses:
         return diagram.spiders(1, 0, line) @ diagram
@@ -754,7 +850,8 @@ def bound(box: alpha.Diagram, nesting: int, line: Ty) -> Diagram:
         raise ValueError(
             f"A loop has no converse of a variable with wires, got {box}.")
     if isinstance(box, Variable):
-        return Occurrence(line.inside[0].name, line @ box.dom, box.cod)
+        return box.ar.Occurrence(
+            line.inside[0].name, line @ box.dom, box.cod)
     if box.is_dagger and not isinstance(box, Loop):
         box = box.rebuild(
             arg=box.arg.dagger(), is_dagger=False, dom=box.dom, cod=box.cod)
@@ -879,8 +976,9 @@ a(s, i, j)))))
     return T(lambda t: X(lambda i: X(lambda j: body(t, i, j))))
 
 
-Ty, Spider = Diagram.ob, Diagram.Spider
-Id = Diagram.id
+Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
+    Assertion.Ty, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Swap, Assertion.id)
 
 x = Ty("x")
 """ The sort the laws are stated on. """
@@ -971,17 +1069,21 @@ class Model(beta.Model):
         >>> M.fixed_point(Greatest(lambda Z: p & Next(Z))).astype(int)\\
         ...     .tolist()
         [0, 0, 0]
+        >>> q = Box("q", Ty(), Ty())
+        >>> M = Model(ob={"T": 2}, ar={"Next": lasso(0, 2)}, seed=0)
+        >>> assert M(Least(lambda Z: q | Next(Z))).array.shape == (2, )
         """
         name = next(name for i in count(len(self.ar))
                     if (name := f"{loop.mode} {i}") not in self.ar)
-        value = Box(name, *boundary_of(loop.arg))
+        value = loop.arg.ar.Box(name, *boundary_of(loop.arg))
         body = substitute(loop.arg, value)
         body = body if loop.colour == white else body.negative()
         shape = [self.dim(TIME)] + [self.dim(name) for name in gamma.names(
             loop.dom) + gamma.names(loop.cod)]
         relation = numpy.full(shape, isinstance(loop, Greatest))
         while True:
-            model = type(self)(self.ob, self.ar | {value.name: relation})
+            model = type(self)(
+                self.ob, self.ar | {value.name: relation}, seed=self.seed)
             update = model(body).array.reshape(shape)
             if (update == relation).all():
                 return relation
@@ -1034,26 +1136,29 @@ class Model(beta.Model):
                  cycles: tuple[int, ...] = (1, 2, 3)):
         """
         Generate a lasso of a prefix in ``prefixes`` and a cycle in
-        ``cycles``, with the sort ``x`` of a size in ``sizes`` and the boxes
-        of the laws of beta relations of ``x`` at each time point.
+        ``cycles``, with the sort ``x`` of a size in ``sizes``, the boxes
+        ``a`` and ``b`` of the laws of temporal relations of ``x`` at each
+        time point and those of the laws of beta drawn by a seed.
 
         >>> from hypothesis import find
         >>> M = find(Model.strategy(sizes=(2, ), prefixes=(1, ), cycles=(2, )),
         ...          lambda _: True)
         >>> assert M.ob == {"T": 3, "x": 2} and M.ar["Next"] == lasso(1, 2)
-        >>> assert sorted(M.ar) == ["Next", "a", "b", "c", "d"]
+        >>> assert sorted(M.ar) == ["Next", "a", "b"]
         """
         from hypothesis import strategies as st
 
         def models(drawn):
-            n, prefix, cycle = drawn
+            n, prefix, cycle, seed = drawn
             size = (prefix + cycle) * n * n
             relation = st.lists(st.booleans(), min_size=size, max_size=size)
-            return st.fixed_dictionaries(dict.fromkeys("abcd", relation)).map(
+            return st.fixed_dictionaries(dict.fromkeys("ab", relation)).map(
                 lambda ar: cls(ob={TIME: prefix + cycle, "x": n},
-                               ar=ar | {"Next": lasso(prefix, cycle)}))
+                               ar=ar | {"Next": lasso(prefix, cycle)},
+                               seed=seed))
         return st.tuples(*map(st.sampled_from, (
-            sizes, prefixes, cycles))).flatmap(models)
+            sizes, prefixes, cycles)), st.integers(0, 2 ** 32 - 1)
+        ).flatmap(models)
 
     @axiom
     def next_negation(cls, model: Self) -> Equation[Tensor]:
@@ -1226,6 +1331,17 @@ class Model(beta.Model):
         return Equation(model(Forever(a)), model(Forever(a).dual()))
 
 
+for law in ("denial_identity", "denial_composition"):
+    setattr(Model, law, getattr(beta.Model, law).inapplicable(
+        "a law of the relations of x alone: a lasso reads every diagram "
+        "from the time point T too"))
+
+
+globals().update({
+    name: getattr(Assertion, name) for name in factories(Assertion)
+    if name not in globals() and isinstance(getattr(Assertion, name), type)})
+
+
 def closure(relation: list[list[bool]]) -> numpy.ndarray:
     """
     The reflexive-transitive closure of a relation from ``T`` to ``T``, the
@@ -1276,8 +1392,9 @@ class Branching(Model):
     weak_until_by_until = Model.weak_until_by_until.failing(
         "Each path can take its own disjunct of (p U q) | Forever(p).")
 
-    def __init__(self, ob: dict | None = None, ar: dict | None = None):
-        super().__init__(ob, ar)
+    def __init__(self, ob: dict | None = None, ar: dict | None = None,
+                 seed: int | None = None):
+        super().__init__(ob, ar, seed)
         if not all(map(any, numpy.asarray(self.ar["Next"]))):
             raise ValueError("A branching model has a next to each point.")
         self.ar["Necessary"] = closure(self.ar["Next"]).tolist()
@@ -1301,7 +1418,8 @@ class Branching(Model):
         """
         Generate a branching model of a number of time points in ``times``,
         a serial successor and its closure, with the sort ``x`` of a size in
-        ``sizes`` and the boxes of the laws.
+        ``sizes``, the boxes of the temporal laws and those of the laws of
+        beta drawn by a seed.
 
         >>> from hypothesis import find
         >>> M = find(Branching.strategy(), lambda M: M.dim("T") == 3)
@@ -1310,17 +1428,19 @@ class Branching(Model):
         from hypothesis import strategies as st
 
         def models(drawn):
-            n, size = drawn
+            n, size, seed = drawn
             relation = st.lists(
                 st.booleans(), min_size=size * n * n, max_size=size * n * n)
             row = st.lists(
                 st.booleans(), min_size=size, max_size=size).filter(any)
             successor = st.lists(row, min_size=size, max_size=size)
             return st.tuples(
-                st.fixed_dictionaries(dict.fromkeys("abcd", relation)),
+                st.fixed_dictionaries(dict.fromkeys("ab", relation)),
                 successor).map(lambda drawn: cls(
-                    ob={TIME: size, "x": n}, ar=drawn[0] | {"Next": drawn[1]}))
-        return st.tuples(*map(st.sampled_from, (sizes, times))).flatmap(models)
+                    ob={TIME: size, "x": n}, ar=drawn[0] | {"Next": drawn[1]},
+                    seed=seed))
+        return st.tuples(*map(st.sampled_from, (sizes, times)), st.integers(
+            0, 2 ** 32 - 1)).flatmap(models)
 
     @axiom
     def forever_necessary(cls, model: Self) -> Equation[Tensor]:

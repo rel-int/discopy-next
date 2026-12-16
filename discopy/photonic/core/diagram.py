@@ -982,8 +982,9 @@ class Feedback(stateful.Feedback, Box):
     back to its last `mem` inputs, one time step later.
 
     The delay is real but left unwritten: the memory of `arg` is not typed
-    with :meth:`~discopy.feedback.Wire.delay`, so `arg` goes from `dom @ mem`
-    to `cod @ mem` and the result from `dom` to `cod`. It is drawn as `arg`
+    with :meth:`~discopy.feedback.monoidal.Wire.delay`, so `arg` goes from
+    `dom @ mem` to `cod @ mem` and the result from `dom` to `cod`. It is
+    drawn as `arg`
     with a feedback loop and composes with any other diagram; its stream
     semantics is given by :meth:`Diagram.unroll`.
 
@@ -1012,13 +1013,14 @@ class Feedback(stateful.Feedback, Box):
     The feedback of `CNOT >> SWAP` unrolls to a ladder of CNOT gates,
     here with the plus state as initial state and an open output memory:
 
-    >>> from discopy.symmetric import Equation
+    >>> from discopy.drawing import side_by_side
     >>> from discopy.photonic.core.zx import Z, X
     >>> cnot = Z(1, 2) @ bit >> bit @ X(2, 1) @ Scalar(2 ** 0.5)
     >>> plus = Scalar(0.5 ** 0.5) @ Z(0, 1)
     >>> ladder = (cnot >> Diagram.swap(bit, bit)).feedback(state=plus)
-    >>> Equation(ladder, ladder.unroll(2).simplify(), symbol="$\\\\mapsto$"
-    ...     ).draw(doctest="docs/_static/photonic/cnot_ladder.svg")
+    >>> side_by_side(ladder, ladder.unroll(2).simplify(),
+    ...              symbol="$\\\\mapsto$").draw(
+    ...     doctest="docs/_static/photonic/cnot_ladder.svg")
 
     .. image:: /_static/photonic/cnot_ladder.svg
         :align: center

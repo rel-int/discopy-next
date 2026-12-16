@@ -19,12 +19,9 @@ class BraidedCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Typ
   braid {a : K} (X Y : Hom C0 a a) : Hom C1 (ColouredMonoid.tensor X Y).val (ColouredMonoid.tensor Y X).val
   /-- The inverse of the braid of two atoms. -/
   braid_inverse {a : K} (X Y : Hom C0 a a) : Hom C1 (ColouredMonoid.tensor Y X).val (ColouredMonoid.tensor X Y).val
-  /-- The braid followed by its inverse is the identity. -/
-  braid_then_inverse {a : K} (X Y : Hom C0 a a) :
-      (comp (braid X Y) (braid_inverse X Y)).val ≈ (id (ColouredMonoid.tensor X Y).val).val
-  /-- The inverse of the braid followed by it is the identity. -/
-  inverse_then_braid {a : K} (X Y : Hom C0 a a) :
-      (comp (braid_inverse X Y) (braid X Y)).val ≈ (id (ColouredMonoid.tensor Y X).val).val
+  /-- A braid and its inverse cancel in either order: the braid of `x` over `y` then its inverse, the identity, and the inverse of the braid of `y` over `x` then that braid. -/
+  braiding {a : K} (X Y : Hom C0 a a) :
+      (comp (braid X Y) (braid_inverse X Y)).val ≈ (id (ColouredMonoid.tensor X Y).val).val ∧ (id (ColouredMonoid.tensor X Y).val).val ≈ (comp (braid_inverse Y X) (braid Y X)).val
   /-- The left hexagon equation. -/
   hexagon_left {a : K} (X Y Z : Hom C0 a a) :
       (braid X (ColouredMonoid.tensor Y Z)).val ≈ (comp (tensor (braid X Y) (id Z.val)) ((tensor (id Y.val) (braid X Z)).cast (by simp) rfl)).val
@@ -32,7 +29,7 @@ class BraidedCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Typ
   hexagon_right {a : K} (X Y Z : Hom C0 a a) :
       (braid (ColouredMonoid.tensor X Y) Z).val ≈ (comp (tensor (id X.val) (braid Y Z)) ((tensor (braid X Z) (id Y.val)).cast (by simp) rfl)).val
   /-- Naturality of the braid. -/
-  braid_naturality {a : K} {A B C D : Hom C0 a a} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
+  crossing {a : K} {A B C D : Hom C0 a a} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
       (comp (tensor f g) (braid B D)).val ≈ (comp (braid A C) (tensor g f)).val
 
 /-- A functor of `discopy.abc.BraidedCategory`. -/
