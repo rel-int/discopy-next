@@ -1,3 +1,3 @@
 > The user questions the ad hoc exclusion in #1226. Replace it with a structural fix before merge. Prefer enforcing the intended inheritance boundary from actual definitions rather than Sphinx’s mutated annotations, or treating inherited factory references as links rather than nested class definitions. Keep it simple and preserve binder and legitimate nested docs. Test that the fix works independently of the factory name, including indirect cycles, and check the rendered output. Reply with the rule you chose and verification.
 
-- [WIP] @T-008c86f9-2026-12-16 18:23 Respect the inheritance boundary for class references and test cyclic and nested classes.
+- [x] Respect the inheritance boundary for class references and test cyclic and nested classes.
