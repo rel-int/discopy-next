@@ -75,6 +75,21 @@ def test_Functor_matrix_into_copies_and_merges():
         == H.copy(X, 3) >> X @ H.merge(X)
     assert (Discard(X) >> Noise(X)).to_hypergraph()\
         == H.discard(X) >> H.noise(X)
+    assert H.from_function([1, 1], X @ Y) == H.noise(X) @ H.merge(Y)
+    assert H.merge(X).boxes == (Merge(X), )
+    assert Equation((Copy(X) >> Merge(X)).simplify(), Matrix(X, X, [[2]]))
+
+
+def test_discard_after_merge():
+    from discopy.traced import biproduct as bp
+    A = bp.Ty("a")
+    h = bp.Box("h", A, A @ A)
+    merged = h >> bp.Merge(A) >> bp.Discard(A)
+    separate = h >> bp.Discard(A) @ bp.Discard(A)
+    assert bp.Equation(merged, separate)
+    assert merged.to_hypergraph() != separate.to_hypergraph()
+    assert bp.Diagram.hypergraph_section(merged)
+    assert bp.Diagram.hypergraph_section(separate)
 
 
 def test_TermBase_reads_a_copy_as_wiring():
