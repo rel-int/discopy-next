@@ -1,6 +1,6 @@
 import DisCoLean.Hopf
 
-/-! # A regular turn gives its half-ribbon element. -/
+/-! # A half-turn on the regular representation gives its half-ribbon element. -/
 
 open scoped TensorProduct
 open DisCoLean.Hopf Bialgebra
@@ -15,7 +15,7 @@ theorem regular (c : Ribbon r) (a : H) (z : H ⊗[k] H) :
       ((↑c.v⁻¹ : H) ⊗ₜ[k] (↑c.v⁻¹ : H)) * braid r (braid r z) :=
   ⟨intertwines r a z, balance c z⟩
 
-theorem reconstruction {c : Ribbon r} (s : RegularTurn c) :
+theorem reconstruction {c : Ribbon r} (s : HalfTurn c) :
     ∃ t : Hˣ, (t : H) = s.T 1 ∧ (↑t⁻¹ : H) * ↑t⁻¹ = c.v ∧
       ((↑t⁻¹ : H) ⊗ₜ[k] (↑t⁻¹ : H)) * comulAlgHom k H t = r.R :=
   ⟨s.element, rfl, s.reconstruct⟩

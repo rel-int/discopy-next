@@ -113,17 +113,18 @@ theorem groupAlgebra (k G : Type*) [CommSemiring k] [Group G] :
     HalfRibbon (trivialRibbon (k := k) (H := MonoidAlgebra k G)) 1 := by
   simp [HalfRibbon, trivialRibbon, trivial, ← Algebra.TensorProduct.one_def]
 
-/-- A regular turn assumes the combined coproduct and tensor law at 1.
+/-- A half-turn on the left regular representation of `H`, with the
+combined coproduct and tensor law at 1.
 Deriving this law from a compatible fibre identification is separate. -/
-structure RegularTurn (c : Ribbon r) where
+structure HalfTurn (c : Ribbon r) where
   T : H ≃ₗ[k] H
   right : ∀ a : H, T a = T 1 * a
   delta : comulAlgHom k H (T 1) = TensorProduct.map T.toLinearMap T.toLinearMap (r.R : H ⊗[k] H)
   square : T (T 1) = (↑c.v⁻¹ : H)
 
-namespace RegularTurn
+namespace HalfTurn
 
-variable {c} (s : RegularTurn c)
+variable {c} (s : HalfTurn c)
 
 def element : Hˣ where
   val := s.T 1
@@ -153,5 +154,5 @@ theorem reconstruct : HalfRibbon c s.element := by
     change ((↑s.element⁻¹ * (s.element : H)) ⊗ₜ[k] (↑s.element⁻¹ * (s.element : H))) * _ = _
     simp [← Algebra.TensorProduct.one_def]
 
-end RegularTurn
+end HalfTurn
 end DisCoLean.Hopf
