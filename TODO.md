@@ -14,7 +14,7 @@
 - [x] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`, filed as #1208
 - [x] The levels up to `compact` on the architecture, each with its signature, its axioms and its coherence proved for types as plumbing: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
 - [x] `symmetric.Permutation` as plumbing, and Moore's presentation of the symmetric group admitted on Mathlib alone
-- [ ] The steps of symmetric diagrams with permutations as plumbing, and that they are equivalent to those whose swaps are boxes, from Moore's presentation
+- [x] The steps of symmetric diagrams with permutations as plumbing, and that they are equivalent to those whose swaps are boxes, from Moore's presentation, filed as #1209
 - [ ] The plumbing of the other levels, each with the theorem it admits: `BraidWord`, `TemperleyLieb`, `Tangle`, `Brauer`
 - [ ] The braided, symmetric and rigid categories of Mathlib that the levels present
 - [ ] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`
