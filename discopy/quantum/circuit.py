@@ -22,7 +22,6 @@ Summary
     Swap
     Feedback
     Feedforward
-    Trace
     Wait
     Functor
 
