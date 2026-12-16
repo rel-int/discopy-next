@@ -201,6 +201,97 @@ def test_to_manim_moves_one_drawing_in_place():
     assert np.allclose(mobject.get_center(), centre)
 
 
+def test_substitution_preserves_the_boundary(monkeypatch):
+    pytest.importorskip("manim")
+    from discopy.manim import Canvas
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Layer, Step
+    X, Y = Ty("X"), Ty("Y")
+    step = Step("s", Box("f", X, Y), Box("g", X, X) >> Box("h", X, Y))
+    layer = Layer(Y @ step.hole @ X)
+    height, params = step.canvas([layer.frame(0), layer.frame(1)])
+    canvas = Canvas(height, **params)
+    frames, draw = [], canvas.draw
+
+    def record(drawing):
+        frames.append(drawing)
+        return draw(drawing)
+    monkeypatch.setattr(canvas, "draw", record)
+    move = layer.to_manim(canvas)
+    for t in (0, .25, .5, .75, 1):
+        move(t)
+        frame = frames[-1]
+        assert (frame.dom, frame.cod) == (Y @ X @ X, Y @ Y @ X)
+        for node in frame.dom_nodes + frame.cod_nodes:
+            assert frame.positions[node] == frames[0].positions[node]
+    for side, frame in enumerate((frames[0], frames[-1])):
+        expected = layer.frame(side)
+        expected = expected.stretch(canvas.height - expected.height)
+        for node, point in expected.positions.items():
+            assert frame.positions[node] == point
+
+
+def test_to_manim_substitutes_a_step_with_no_move():
+    """ A step with no move of its own is drawn by substitution: the context
+    is laid out around a blank hole as around the step's domain and its
+    codomain, so the move starts and ends where they are drawn, and the
+    outline is drawn around the hole only meanwhile. """
+    manim = pytest.importorskip("manim")
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X, Y = Ty("X"), Ty("Y")
+    f, a, b = Box("f", X, X), Box("a", Ty(), X @ X), Box("b", X @ X @ X, Ty())
+    step = Step("split", f, Box("g", X, X @ Y) >> Box("h", X @ Y, X))
+    layer = Layer(a @ X >> X @ step.hole @ X >> b)
+    assert layer.is_substitution and not Layer(a @ X).is_substitution
+    rewrite = Rewrite((layer, ), layer.dom, layer.cod)
+    animation, = rewrite.to_manim().animation.animations
+    mobject = animation.mobject
+    height = mobject.height
+    animation.begin()
+    for t, outlined in ((0, False), (.5, True), (1, False)):
+        animation.interpolate(t)
+        outline = mobject.submobjects[-1]
+        assert isinstance(outline, manim.DashedVMobject) == outlined
+        if outlined:  # around the hole, inside the drawing
+            assert np.all(outline.get_corner(manim.DL)
+                          >= mobject.get_corner(manim.DL))
+            assert np.all(outline.get_corner(manim.UR)
+                          <= mobject.get_corner(manim.UR))
+        assert np.isclose(mobject.height, height)
+    from discopy.manim import Canvas
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+    canvas = Canvas(stretch, **params)
+
+    def drawn(mobject):  # its parts but the outline
+        return [part for part in mobject
+                if not isinstance(part, manim.DashedVMobject)]
+
+    def b(move, t):
+        return [part.points for whole in drawn(move(t))
+                for part in whole.family_members_with_points()]
+    for easing, still in (("steady", False), ("rewrite", True)):
+        move = layer.to_manim(canvas, easing)
+        assert all(np.allclose(*pair) for pair in zip(
+            b(move, 0), b(move, .05))) == still
+    layer = Layer(step.hole @ X >> X @ f)
+    first = Rewrite((layer, ), layer.dom, layer.cod)
+    both = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
+    runs = both.to_manim().animation.animations
+    move = layer.to_manim(canvas)
+    with manim.tempconfig({"background_color": manim.WHITE}):
+        mobject = move(.25)
+    outline = mobject[-1]
+    assert outline.get_stroke_color().to_hex() == "#000000"
+    assert "#FFFFFF" not in {
+        part.get_stroke_color().to_hex()
+        for whole in drawn(mobject)
+        for part in whole.family_members_with_points()
+        if part.get_stroke_width()}
+    assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
+    assert len(both.to_manim(easing="steady").animation.animations) == 3
+
+
 def test_to_manim_renders_its_scene_to_path(tmp_path):
     """ With a path, the scene is rendered there in the format of its
     extension, playing each move then waiting a second, at the frame rate
@@ -229,3 +320,21 @@ def test_to_movie_is_its_control_data():
     m = Box("m", X @ X, X)
     rewrite = Interchanging(e, s, left=True).whisker(left=m)
     assert_movie(rewrite, "laxator-then-interchange", run_time=1)
+
+
+def test_to_movie_of_a_substitution():
+    """ A layer of substitutions plays as its own move, eased from rest to
+    rest, then the interchanges after it as one run: every frame, the
+    outline fading in and out included, is checked against the movie in
+    test/fixtures/manim. """
+    pytest.importorskip("manim")
+    from fixtures.manim import assert_movie
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X, Y = Ty("X"), Ty("Y")
+    f = Box("f", X, X)
+    step = Step("split", f, Box("g", X, X @ Y) >> Box("h", X @ Y, X))
+    layer = Layer(step.hole @ X >> X @ f)
+    first = Rewrite((layer, ), layer.dom, layer.cod)
+    rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
+    assert_movie(rewrite, "substitution-then-interchanges")
