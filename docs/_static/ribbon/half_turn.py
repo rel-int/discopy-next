@@ -14,28 +14,24 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 from cairosvg import svg2png
-from discopy.ribbon import Box, Cap, Cup, Twist, Ty
-from discopy.monoidal import Equation
+from discopy.ribbon import Box, Twist, Ty
 
 
 X, Y = Ty("X+"), Ty("X-")
 h, k = Box("h+", X, Y), Box("h-", Y, X)
-snake = Cap(X.r, X) @ Y.r >> X.r @ h @ Y.r >> X.r @ Cup(Y, Y.r)
 
 # Local relations on the two positive turns, not equations of free boxes.
 full_turn = {h >> k: Twist(X), k >> h: Twist(Y)}
 
 
-def other_snake(turn):
-    return (Y.r @ Cap(X, X.r) >> Y.r @ turn @ X.r >> Cup(Y.r, Y) @ X.r)
-
-
 # Both bends give the mate of h. Reflection instead gives the mate of
 # the negative turn from X to Y (the inverse of k in the local model).
-same_hand = other_snake(h)
-reflection = other_snake(k.dagger())
-equation = Equation(snake, h.r, same_hand)
-assert h.r == h.l and reflection.dom == h.r.dom and reflection.cod == h.r.cod
+snake = h.transpose()
+same_hand = h.transpose(left=True)
+reflection = k.dagger().transpose(left=True)
+assert snake == h.r.transpose_box(0)
+assert same_hand == h.r.transpose_box(0, left=True)
+assert reflection.dom == h.r.dom and reflection.cod == h.r.cod
 
 black, orange = '#191919', '#FF8C00'
 
@@ -49,8 +45,7 @@ def canvas(label, width=100):
     def gradient(name, stops):
         grad = SubElement(defs, 'linearGradient', id=name,
                           gradientUnits='userSpaceOnUse', x1='0', x2='0',
-                          y1=str(-depth * (upper.y - mid)),
-                          y2=str(depth * (mid - lower.y)))
+                          y1='-14', y2='14')
         for offset, colour, opacity in stops:
             SubElement(grad, 'stop', offset=str(offset), **{
                 'stop-color': colour, 'stop-opacity': str(opacity)})

@@ -16,4 +16,4 @@
 - [x] Check one outlined SVG on both backgrounds at logo and favicon sizes.
 - [x] Outline only the white face and check both backgrounds.
 - [x] Taper the silhouette along the fold and inspect it at multiple sizes.
-- [WIP] @T-8a1dbb66-916b-4692-9427-4b7e60822fce-2026-12-16 14:59 Render the black mark, both snake studies and three wordmarks.
+- [x] Render the black mark, both snake studies and three wordmarks.
