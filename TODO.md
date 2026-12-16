@@ -1,0 +1,5 @@
+> P2: This change removes `ComarkovCategory` from biproduct hypergraphs, so `Hypergraph[biproduct.Diagram].from_function(...)` disappears even though `function` and `noise` are explicitly restored here. Re-expose `from_function` as well to avoid breaking callers of the existing hypergraph API.
+> P3: Replace the existing `Accepted...` status with the canonical `Superseded by [`2026-12-10-biproduct-merges-stay-boxes.md`](...)` line. Appending this sentence leaves the ADR with both accepted and superseded statuses and violates the ADR status convention.
+
+- [ ] Keep from_function available on biproduct hypergraphs
+- [ ] Mark the biproduct exception superseded
