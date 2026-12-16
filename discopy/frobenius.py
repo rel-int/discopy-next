@@ -1275,22 +1275,7 @@ class SpiderStep[category](rewrite.Equation):
         return (args[0] if args else next(iter(kwargs.values()))).ar
 
     def dagger(self) -> SpiderStep:
-        for forward, backward in ((Fusing, Unfusing), (EyePopping, EyeOpening),
-                                  (LegCrossing, LegUncrossing)):
-            if isinstance(self, forward):
-                partner = forward if self.is_dagger else backward
-                return partner[self.category](**self.fields())
         return self.rebuild(is_dagger=not self.is_dagger)
-
-    @property
-    def caption(self) -> str:
-        """
-        The name of the directed step, without its category.
-
-        >>> print(EyePopping(Ty("X")).dagger().caption)
-        EyeOpening
-        """
-        return type(self).__name__.split("[")[0]
 
     def law(self) -> rewrite.Equation | None:
         """
@@ -1424,6 +1409,7 @@ class Fusing(SpiderStep):
         bottom : The spider below.
         i : The output of ``top`` where the inputs of ``bottom`` start,
             negative when ``bottom`` also takes wires on the left of ``top``.
+        is_dagger : Whether the spider splits instead.
 
     Example
     -------
@@ -1453,10 +1439,10 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
     .. image:: /_static/frobenius/fusing.gif
         :align: center
     """
-    serialised_attrs = ("top", "bottom", "i")
+    serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
 
-    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0):
-        is_dagger = isinstance(self, Unfusing)
+    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0,
+                 is_dagger=False):
         self.top, self.bottom, self.i = top, bottom, i
         n, m = len(top.cod), len(bottom.dom)
         if not all(isinstance(s, Spider) and s.phase is None
@@ -1473,8 +1459,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"frobenius.{self.caption}({self.top!r}, {self.bottom!r}, "\
-            f"{self.i})"
+        return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
         """
@@ -1588,16 +1574,6 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         return box, offset
 
 
-class Unfusing(Fusing):
-    """
-    Split one spider into the two joined by :class:`Fusing`.
-
-    >>> X = Ty("X")
-    >>> f, g = Spider(1, 2, X), Spider(2, 1, X)
-    >>> assert Unfusing(f, g, 1).dagger() == Fusing(f, g, 1)
-    """
-
-
 class EyePopping(SpiderStep):
     """
     Speciality, a step of the rewrites of the ``category``,
@@ -1609,6 +1585,7 @@ class EyePopping(SpiderStep):
     Parameters:
         x : The atomic type of the wire.
         loop : Whether the eye is one spider with a self-loop.
+        is_dagger : Whether the eye opens instead.
 
     Example
     -------
@@ -1631,7 +1608,7 @@ class EyePopping(SpiderStep):
     .. image:: /_static/frobenius/eye-popping.gif
         :align: center
     """
-    serialised_attrs = ("x", "loop")
+    serialised_attrs = ("x", "loop", "*", "is_dagger")
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1639,8 +1616,7 @@ class EyePopping(SpiderStep):
         del args, kwargs
         return Diagram
 
-    def __init__(self, x: Ty, loop=False):
-        is_dagger = isinstance(self, EyeOpening)
+    def __init__(self, x: Ty, loop=False, is_dagger=False):
         assert_isatomic(x)
         self.x, self.loop = x, loop
         spider = self.category.Spider
@@ -1653,8 +1629,9 @@ class EyePopping(SpiderStep):
             name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
 
     def __repr__(self):
-        return f"frobenius.{self.caption}({self.x!r}"\
-            + (", loop=True)" if self.loop else ")")
+        return f"frobenius.EyePopping({self.x!r}"\
+            + (", loop=True" if self.loop else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
         """ The instance of ``eye_popping``, without a loop. """
@@ -1695,15 +1672,6 @@ class EyePopping(SpiderStep):
                      source.positions[node].y * target.height / source.height)
 
 
-class EyeOpening(EyePopping):
-    """
-    Open an eye on a wire, the dagger of :class:`EyePopping`.
-
-    >>> X = Ty("X")
-    >>> assert EyeOpening(X, loop=True).dagger() == EyePopping(X, loop=True)
-    """
-
-
 class LegCrossing(SpiderStep):
     """
     Commutativity, a step of the rewrites of the ``category``, that of
@@ -1715,6 +1683,7 @@ class LegCrossing(SpiderStep):
         spider : The spider.
         i : The first of the two legs.
         out : Whether the legs are outputs, else inputs.
+        is_dagger : Whether the legs cross instead.
 
     Example
     -------
@@ -1743,10 +1712,10 @@ or it has a phase.
     .. image:: /_static/frobenius/leg-crossing.gif
         :align: center
     """
-    serialised_attrs = ("spider", "i", "out")
+    serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
 
-    def __init__(self, spider: Spider, i: int = 0, out=False):
-        is_dagger = isinstance(self, LegUncrossing)
+    def __init__(self, spider: Spider, i: int = 0, out=False,
+                 is_dagger=False):
         self.spider, self.i, self.out = spider, i, out
         legs = len(spider.cod if out else spider.dom)\
             if isinstance(spider, Spider) else 0
@@ -1762,8 +1731,9 @@ or it has a phase.
             + (", out=True)" if out else ")"))
 
     def __repr__(self):
-        return f"frobenius.{self.caption}({self.spider!r}, {self.i}"\
-            + (", out=True)" if self.out else ")")
+        return f"frobenius.LegCrossing({self.spider!r}, {self.i}"\
+            + (", out=True" if self.out else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
         """
@@ -1830,15 +1800,6 @@ or it has a phase.
         leg = target.positions[legs[k]]
         return leg if not near else (Point(between(
             source.positions[node], leg, .5).x, crossing.y), leg)
-
-
-class LegUncrossing(LegCrossing):
-    """
-    Restore the swap absorbed by :class:`LegCrossing`.
-
-    >>> f = Spider(3, 1, Ty("X"))
-    >>> assert LegUncrossing(f, 1).dagger() == LegCrossing(f, 1)
-    """
 
 
 @Diagram.extend
