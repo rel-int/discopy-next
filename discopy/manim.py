@@ -179,7 +179,8 @@ class Canvas:
         from manim import Mobject, UpdateFromAlphaFunc
 
         def update(mob, t):
-            frame = move(t)
+            # Smootherstep can round above one, giving a negative height.
+            frame = move(min(1., max(0., t)))
             frame = (frame if isinstance(frame, Mobject) else self.draw(
                 frame)).match_height(mob).move_to(mob)
             for part in mob.family_members_with_points():

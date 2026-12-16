@@ -1513,9 +1513,14 @@ which to_drawing recomputes.
                 self.positions[box_node] = Point(x, self.positions[box_node].y)
 
     def align_box_cod(self, j=-1):
-        """ Align outputs with inputs when they have equal number of wires. """
+        """
+        Align outputs with inputs of the same arity, except at a crossing:
+        its ports move independently during :meth:`.braided.Unbraid.frame`.
+        """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
+        if box.is_crossing:
+            return
         for i, (x_dom, x_cod) in enumerate(zip(box.dom, box.cod)):
             dom_node = Node("box_dom", i=i, j=j, x=x_dom)
             cod_node = Node("box_cod", i=i, j=j, x=x_cod)
@@ -1954,10 +1959,13 @@ which to_drawing recomputes.
             for n in other.nodes if "box" in n.kind}
         mapping.update({n: n.shift_i(len(self.dom)) for n in other.dom_nodes})
         mapping.update({n: n.shift_i(len(self.cod)) for n in other.cod_nodes})
-        if self.height < other.height:
-            self = self.stretch(other.height - self.height)
-        elif self.height > other.height:
-            other = other.stretch(self.height - other.height)
+        # Bare wires follow a shrinking step all the way to height zero.
+        height = max((d.height for d in (self, other)
+                      if not (d.is_identity and d.height == 1)), default=1)
+        if self.height != height:
+            self = self.stretch(height - self.height)
+        if other.height != height:
+            other = other.stretch(height - other.height)
         x_shift = self.width + (
             0.25 if self.right_is_whiskered or other.left_is_whiskered else 0)
         result = self.union(other.relabel_nodes(mapping, positions={
