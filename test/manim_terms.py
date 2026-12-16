@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from discopy.monoidal import Box, Interchange, Ty
+from discopy.monoidal import Box, Interchanging, Ty
 
 
 def test_movie_is_pure_manim_and_plays_its_scene(tmp_path):
@@ -14,7 +14,7 @@ def test_movie_is_pure_manim_and_plays_its_scene(tmp_path):
     X = Ty("X")
     e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
     m = Box("m", X @ X, X)
-    movie = Interchange(e, s, left=True).whisker(left=m).to_movie(run_time=1)
+    movie = Interchanging(e, s, left=True).whisker(left=m).to_movie(run_time=1)
     code = movie.code()
     assert "import discopy" not in code and "from discopy" not in code
     (tmp_path / "movie.py").write_text(code)

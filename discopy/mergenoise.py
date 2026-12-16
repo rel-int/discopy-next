@@ -45,7 +45,8 @@ Commutative monoid
 >>> associativity = Equation(merge @ X >> merge, X @ merge >> merge)
 >>> commutativity = Equation(Swap(X, X) >> merge, merge)
 >>> assert unitality and associativity and commutativity
->>> Equation(unitality, associativity, commutativity, symbol="").draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/monoid.svg")
 
 .. image:: /_static/frobenius/monoid.svg
@@ -596,6 +597,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     Compare merge-noise diagrams by their hypergraphs.

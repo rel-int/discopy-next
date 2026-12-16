@@ -1,1 +1,7 @@
-`Rewrite.to_manim` draws a layer whose steps all have no move of their own as a substitution: a dashed outline appears around its domain, which shrinks to the centre of its hole while the rest of the diagram moves, its codomain growing out of it, then the outline fades. By default the motion eases to rest before a substitution and from rest after it, each run of other moves between eased at once; `easing="steady"` eases the whole rewrite at once, the outline fading over the motion. `Canvas.move` takes a move that draws mobjects, as `Layer.to_manim(canvas, easing)` does. `Step.is_substitution`, `Layer.to_manim` and `Drawing.blank` are new, and `Step.frame` of such a step cuts from domain to codomain instead of raising (a layer that mixes them with other steps still cuts from one to the other half way) ([next#1132](https://github.com/rel-int/discopy-next/pull/1132)).
+`Step.is_substitution` and `Layer.is_substitution` identify steps and layers
+without a move of their own. `Layer.to_manim` shrinks the domain into a dashed
+outline and grows the codomain in its place, keeping the surrounding wires.
+`Rewrite.to_manim` eases to rest around each substitution by default;
+`easing="steady"` eases the whole rewrite at once. `Step.frame` cuts from
+domain to codomain halfway through a substitution instead of raising
+([next#1132](https://github.com/rel-int/discopy-next/pull/1132)).

@@ -39,13 +39,17 @@ Axioms
 >>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
 >>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
 
->>> Equation(f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1)).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
 ...     doctest="docs/_static/drawing/interchanger-1.svg")
 
 .. image:: /_static/drawing/interchanger-1.svg
     :align: center
 
->>> Equation(f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod).draw(
+>>> side_by_side(
+...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
+...     ).draw(
 ...     doctest="docs/_static/drawing/interchanger-2.svg")
 
 .. image:: /_static/drawing/interchanger-2.svg
@@ -475,17 +479,15 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     permutation_swaps = SymmetricCategory.permutation_swaps.failing(
         messages.DRAWING_PLUMBING)
-    swap_inverse = SymmetricCategory.swap_inverse.failing(
+    swapping = SymmetricCategory.swapping.failing(
         messages.DRAWING_PLUMBING)
-    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
-        messages.DRAWING_PLUMBING)
-    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+    braiding = SymmetricCategory.braiding.failing(
         messages.DRAWING_PLUMBING)
     hexagon_left = SymmetricCategory.hexagon_left.failing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
+    crossing = SymmetricCategory.crossing.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -842,7 +844,7 @@ which to_drawing recomputes.
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`~discopy.monoidal.Interchange`: the two boxes move apart
+        :class:`~discopy.monoidal.Interchanging`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -855,7 +857,7 @@ which to_drawing recomputes.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
-                :class:`~discopy.monoidal.Interchange`.
+                :class:`~discopy.monoidal.Interchanging`.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -1189,41 +1191,6 @@ which to_drawing recomputes.
                              default=0) + .5)
         self.height = source.height + t * (target.height - source.height)
         return self
-
-    def blank(self) -> Drawing:
-        """
-        The drawing of one box with nothing drawn, the size of this drawing
-        and with its wires ending where those of this one start, e.g. the
-        hole of a substitution, see :meth:`~discopy.rewrite.Layer.frame`: a
-        diagram drawn around it is laid out as around this drawing, which the
-        box keeps as its ``blanked``. The labels of its outputs are left out,
-        since this drawing draws them.
-
-        >>> from discopy.monoidal import Ty, Box
-        >>> X = Ty("X")
-        >>> f = (Box("g", X, X @ X) >> Box("h", X @ X, X)).to_drawing()
-        >>> blank = f.blank()
-        >>> assert (blank.width, blank.height) == (f.width, f.height)
-        >>> assert blank.box.blanked is f
-        >>> assert not any(blank.box_nodes[0] in edge for edge in blank.edges)
-        >>> assert (X @ blank).dom_nodes[1] in (X @ blank).positions
-        """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.monoidal import Box
-        result = Drawing.from_box(
-            Box("", self.dom, self.cod, draw_as_wires=True))
-        result.box.blanked = self
-        for wire in result.box.cod.inside:
-            wire.skip_label = True
-        ends = {node: self.positions[Node(
-            "dom" if "dom" in node.kind else "cod", i=node.i, x=node.x)]
-            for node in result.nodes if node.kind != "box"}
-        result = result.relabel_nodes(positions=ends | {
-            result.box_nodes[0]: Point(self.width / 2, self.height / 2)})
-        result.graph.remove_edges_from([
-            edge for edge in result.edges if result.box_nodes[0] in edge])
-        result.width, result.height = self.width, self.height
-        return result
 
     def centre(self, j: int) -> Point:
         """

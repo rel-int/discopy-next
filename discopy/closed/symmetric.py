@@ -160,6 +160,7 @@ Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of symmetric closed diagrams. """
 

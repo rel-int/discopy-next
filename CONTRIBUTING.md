@@ -574,10 +574,10 @@ of every frame as pure manim code that runs without DisCoPy. Commit that
 code beside the gif with the extension `.py`, as the baseline for the test:
 
 ```
->>> from discopy.monoidal import Box, Interchange, Ty
+>>> from discopy.monoidal import Box, Interchanging, Ty
 >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> loop = Interchange(s0, s1, left=True)\
-...     >> Interchange(s1, s0, left=True)
+>>> loop = Interchanging(s0, s1, left=True)\
+...     >> Interchanging(s1, s0, left=True)
 >>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
 ...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
 
