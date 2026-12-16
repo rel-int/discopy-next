@@ -28,19 +28,24 @@ def summarise(outcomes):
         folded = status in ('xfailed', 'xpassed')
         if folded:
             print(f'::group::{title}')
-            lines.extend([f'<details><summary>{title}</summary>', ''])
+        entries = []
         for node in nodes:
             print(f'{colour} {label}: {node}')
+            if remaining < 0:
+                continue
             line = f'- {colour} {label}: <code>{escape(node)}</code>'
             remaining -= len(line.encode()) + 1
             if remaining >= 0:
-                lines.append(line)
-        if remaining < 0:
-            lines.append('See the step log for the full list.')
-        lines.append('')
+                entries.append(line)
         if folded:
             print('::endgroup::')
-            lines.extend(['</details>', ''])
+        if folded and entries:
+            lines.extend([f'<details><summary>{title}</summary>', '',
+                          *entries, '', '</details>', ''])
+        else:
+            lines.extend([f'### {title}', '', *entries, ''])
+    if remaining < 0:
+        lines.extend(['See the step log for the full list.', ''])
     lines.append('See **Run property tests** for tracebacks and '
                  '`search-result-*/result.json` → `failures` for replay data. '
                  'Download `search-plan` into `search/` and replay '
