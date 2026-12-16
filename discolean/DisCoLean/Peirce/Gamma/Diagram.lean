@@ -28,7 +28,7 @@ colour of a bubble and leaves the diagram inside as it is, so that possibility
 is the cut of the necessity of the cut, `possibility_duality` in the Python,
 by definition.
 
-The Python is that of rel-int/discopy-next#1123, which is not on `main` yet:
+The Python is `discopy/peirce/gamma.py`, from rel-int/discopy-next#1123:
 the files of `Gamma/` follow it and name what they model in it.
 -/
 
