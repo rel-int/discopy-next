@@ -18,7 +18,7 @@ negation a cut, a disjunction `~(~p & ~q)` and an implication the scroll
 Reading a white graph and compiling it back gives the same graph, and both
 translations keep the truth value in every valuation.
 
-The model mirrors `discopy/peirce/alpha.py` as of `fd66a5b27`.
+The model mirrors `discopy/peirce/alpha.py` as of `695105f96`.
 -/
 
 namespace DisCoLean.Peirce.Alpha

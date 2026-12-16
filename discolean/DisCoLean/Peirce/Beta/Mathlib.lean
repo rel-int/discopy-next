@@ -143,8 +143,8 @@ theorem realize_ofBounded_toBounded (M : Model S) {n : ℕ} (φ : Formula S n)
 
 open Diagram
 
-/-- Consequence in every structure, including the empty one, is exactly
-derivability between the two predicates in NPR. -/
+/-- Consequence in every structure with carrier `A : Type`, including the
+empty one, is exactly derivability between the two predicates in NPR. -/
 theorem consequence_iff {n} (p q : (language S).BoundedFormula Empty n) :
     (∀ (A : Type) [(language S).Structure A] (x : Fin n → A),
       p.Realize Empty.elim x → q.Realize Empty.elim x) ↔

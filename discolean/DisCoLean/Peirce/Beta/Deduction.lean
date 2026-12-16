@@ -17,6 +17,8 @@ open Diagram
 
 variable {S : Signature} {n m : ℕ} {T : Set (Diagram S 0 0)}
 
+/-- NPR derives the inclusion with finitely many closed assumptions from `T`
+beside its left side. -/
 def Under (T : Set (Diagram S 0 0)) (d e : Diagram S n m) : Prop :=
   ∃ l : List (Diagram S 0 0), {p | p ∈ l} ⊆ T ∧ d ⊗ l.foldr conj (unit .white) ≲ e
 
@@ -74,6 +76,7 @@ theorem deduction (p : Diagram S 0 0) (d e : Diagram S n m) :
       apply h M (fun q hq => hm q (List.mem_cons_of_mem _ hq)) xs ys hx hy
       exact (eval_beside M _ _ _ _ hx hy).2 ⟨hd, hm p (by simp)⟩
 
+/-- Under the assumptions in `T`, truth entails falsity. -/
 def Contradictory (T : Set (Diagram S 0 0)) := Under T (unit .white) (unit .black)
 
 theorem refutation (p : Diagram S 0 0) :

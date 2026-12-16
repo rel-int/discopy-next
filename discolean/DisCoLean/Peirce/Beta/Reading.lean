@@ -20,14 +20,17 @@ theorem exists_ofFn {n} (xs : List α) (h : xs.length = n) :
 
 namespace Formula
 
+/-- White keeps the formula, black negates it. -/
 def paint {n} : Colour → Formula S n → Formula S n
   | .white, p => p
   | .black, p => not p
 
+/-- Conjunction in white, disjunction in black. -/
 def join {n} : Colour → Formula S n → Formula S n → Formula S n
   | .white, p, q => and p q
   | .black, p, q => or p q
 
+/-- Bind the last `k` variables existentially in white, universally in black. -/
 def quantify {n} (k : ℕ) : Colour → Formula S (n + k) → Formula S n
   | .white, p => exs k p
   | .black, p => not (exs k (not p))
@@ -36,6 +39,8 @@ end Formula
 
 namespace Diagram
 
+/-- Read `n + m` variables, inputs first. Black composition reads as
+`∀ z, d(x, z) ∨ e(z, y)` over the middle wires `z`. -/
 def toFormula : {n m : ℕ} → Diagram S n m → Formula S (n + m)
   | _, _, unit c | _, _, discard c | _, _, start c => .paint c .top
   | _, _, wire c => .paint c (.eq 0 1)
