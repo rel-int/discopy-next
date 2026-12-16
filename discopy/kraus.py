@@ -21,6 +21,8 @@ does not supply spiders on Kraus maps.
     Compact
 """
 
+import numpy as np
+
 from discopy import compact, lens
 from discopy.feedback import symmetric as traced
 from discopy.matrix import Array
@@ -72,11 +74,16 @@ class Symmetric(lens.Symmetric):
         if residual is None:
             residual = self.category.ob()
         paired = self.category.swap(residual, cod.positive) >> forward.dagger()
-        compare = self.category.Equation
-        if isinstance(paired, Array) and paired.dtype in (float, complex):
-            compare = Array.is_close
-        if backward is not None and not compare(backward, paired):
-            raise AxiomError("Expected the swapped dagger as backward leg.")
+        if backward is not None:
+            if isinstance(paired, Array) and np.issubdtype(
+                    paired.dtype, np.inexact):
+                tol = max(1e-8, np.finfo(paired.dtype).resolution)
+                matches = paired.is_close(backward, rtol=tol, atol=tol)
+            else:
+                matches = self.category.Equation(backward, paired)
+            if not matches:
+                raise AxiomError(
+                    "Expected the swapped dagger as backward leg.")
         super().__init__(dom, cod, forward, paired, residual)
 
     @classmethod

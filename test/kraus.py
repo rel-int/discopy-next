@@ -85,21 +85,24 @@ def test_compact_types():
             assert type(Y) is factory and Y == X
 
 
-def test_complex_pair():
-    K = kraus.Compact[Tensor[complex]]
+@mark.parametrize('dtype', [complex, np.complex64])
+def test_complex_pair(dtype):
+    T = Tensor[dtype]
+    K = kraus.Compact[T]
     A, B, E = Dim(2), Dim(3), Dim(2)
-    f = Tensor[complex]([i + 1j for i in range(12)], A, B @ E)
+    f = T([i + 1j for i in range(12)], A, B @ E)
     k = K(K.ob(A), K.ob(B), f, residual=E)
     assert k.backward.array[1, 2, 0] == 5 - 1j
     assert K.snaking(K.ob(A @ B))
 
     rng = np.random.default_rng(0)
-    f, g = [Tensor[complex](rng.normal(size=12) + 1j * rng.normal(size=12),
-                            X, Y @ E) for X, Y in [(A, B), (B, A)]]
+    f, g = [T(rng.normal(size=12) + 1j * rng.normal(size=12), X, Y @ E)
+            for X, Y in [(A, B), (B, A)]]
     k = K(K.ob(A), K.ob(B), f, residual=E)
     l = K(K.ob(B), K.ob(A), g, residual=E)
     composite = k >> l
-    assert composite.backward.is_close(Tensor[complex].id(E) @ l.backward
-                                       >> k.backward)
+    expected = T.id(E) @ l.backward >> k.backward
+    np.testing.assert_allclose(composite.backward.array, expected.array,
+                               rtol=1e-6, atol=1e-6)
     with raises(AxiomError):
         K(k.dom, k.cod, f, k.backward + k.backward, E)
