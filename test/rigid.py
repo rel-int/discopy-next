@@ -176,6 +176,21 @@ def test_Cup_Cap_adjoint():
     assert Cup(n, n.r).r == Cap(n.r.r, n.r)
 
 
+def test_reversing_a_snake_needs_no_dagger_on_its_boxes():
+    from discopy import pivotal
+    X = Ty("X")
+    step = Diagram.snaking.instance(X)[0]
+    snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    with raises(AxiomError):
+        snake.dagger()
+    assert step.dagger().terms == (Id(X), snake)
+    assert step.dagger().dagger() == step
+
+    Y = pivotal.Ty("Y")
+    cup, cap = pivotal.Cup(Y, Y.r), pivotal.Cap(Y, Y.r)
+    assert cup.dagger() == cap and cap.dagger() == cup
+
+
 def test_AxiomError():
     n, s = Ty("n"), Ty("s")
     with raises(AxiomError) as err:

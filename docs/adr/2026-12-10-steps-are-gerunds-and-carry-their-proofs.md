@@ -19,8 +19,16 @@ for the interchange of two boxes.
 
 A step is a gerund and its law is named after it: the axiom method is the step's gerund in
 lower case, so the law `interchanging` returns an `Interchanging` step, `crossing` a `Crossing`, `copying` a
-`Copying` and `double_cutting` a `DoubleCutting`. A step read backwards keeps its caption unless
-its reverse has a name of its own, as `Iterating` read backwards is captioned `Deiterating`. A rule that builds a generator takes no gerund, e.g.
+`Copying` and `double_cutting` a `DoubleCutting`.
+
+[Direction is structure](https://github.com/rel-int/discopy-next/pull/1015#issuecomment-7764961482).
+Use the same `Braid`, `Twist` and `Crossing` classes for both directions. A caption such as
+`Deiterating` describes `Iterating` read backwards, without introducing another step class.
+Reversing a rewrite exchanges its source and target without taking their daggers. For
+example, we can reverse a snake equation even though neither the rigid cup nor the rigid
+cap has a dagger. In a pivotal category the cup and cap are each other's daggers.
+
+A rule that builds a generator takes no gerund, e.g.
 `atomic_braid` and `atomic_twist`, which leaves `braiding` and `twisting` to the laws: `twisting` is the naturality of the twist,
 and `double_twisting` cancels `n` twists with `n` inverse twists. Where two
 sides cannot be one law, because their terms live in different homs, the law takes a suffix,
@@ -54,4 +62,4 @@ goes, domain first, and is sound as written, read with `<=` in a model; the `Ine
 
 ## Status
 
-Accepted 2026-12-10, amended 2026-12-11 and 2026-12-15, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
+Accepted 2026-12-10, amended 2026-12-11, 2026-12-15 and 2026-12-16, carried out by [#1015](https://github.com/rel-int/discopy-next/pull/1015).
