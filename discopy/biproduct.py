@@ -402,8 +402,14 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
         -------
         >>> X = Ty("X")
         >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+
+        A box class builds the matrix of its category:
+
+        >>> f = Box("f", X @ X, X @ X)
+        >>> assert Box.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+        >>> assert Equation(f.merge(X @ X), Diagram.merge(X @ X))
         """
-        if cls.Matrix.ar is cls:
+        if cls.Matrix.ar is cls.ar:
             return cls.Matrix(dom, cod, array)
         return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                               [cod[j:j + 1] for j in range(len(cod))])
