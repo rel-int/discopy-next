@@ -19,7 +19,7 @@ Summary
     Box
     Cup
     Cap
-    Unsnake
+    Snaking
     Sum
     Functor
     Equation
@@ -697,8 +697,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         The rewrite of one step from the diagram to ``other``: an
         interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
-        an :class:`Unsnake` when ``other`` is the diagram without a cap and
-        the cup under it.
+        the dagger of :class:`Snaking` when ``other`` is the diagram without
+        a cap and the cup under it.
 
         Parameters:
             other : The diagram to rewrite into.
@@ -709,14 +709,14 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> X = Ty("X")
         >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
         >>> print(snake.rewrite_to(Id(X)))
-        Unsnake(X)
+        Snaking(X)[::-1]
         """
         if len(self) == len(other) + 2:
             i = next((i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that),
                 len(other))
             try:
-                step = Unsnake.at(self, i)
+                step = Snaking.at(self, i)
             except AxiomError:
                 step = None
             if step is not None and step.cod == other:
@@ -1174,33 +1174,31 @@ closed.monoidal.Diagram.to_rigid = to_rigid
 Rewrite = rewrite.Rewrite[Diagram]
 
 
-class Unsnake[category](rewrite.Step):
+class Snaking[category](rewrite.Step):
     """
-    A snake yanked into a wire: the instance of ``snaking`` of
-    :class:`~discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
-    identity, a step of the rewrites of the ``category``, :class:`Diagram`
-    when not given.
+    Bend a wire into a snake, an instance of ``snaking`` of
+    :class:`~discopy.abc.RigidCategory`. The step belongs to the rewrites
+    of the ``category``, :class:`Diagram` when not given.
 
     Parameters:
         x : The type of the wire.
         left : Whether the snake bends through the left adjoint ``x.l``,
             else through the right adjoint ``x.r``.
-        is_dagger : Whether the step goes the other way, from the wire to
-            the snake.
+        is_dagger : Whether to straighten the snake instead.
 
     Example
     -------
     >>> X = Ty("X")
-    >>> step = Unsnake(X)
+    >>> step = Snaking(X)
     >>> print(step.dom, "|", step.cod)
-    X @ Cap(X.r, X) >> Cup(X, X.r) @ X | Id(X)
-    >>> print(Unsnake(X, left=True).dom)
+    Id(X) | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> print(Snaking(X, left=True).cod)
     Cap(X, X.l) @ X >> X @ Cup(X.l, X)
     >>> print(step.dagger(), "|", step.dagger().cod)
-    Unsnake(X)[::-1] | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    Snaking(X)[::-1] | Id(X)
 
-    The snakes that :meth:`Diagram.normalize` yanks are unsnakes, between
-    interchangers that move the boxes in the way, see
+    :meth:`Diagram.normalize` yanks snakes with the dagger of this step,
+    between interchangers that move the boxes in the way, see
     :meth:`Diagram.rewrite_to`:
 
     >>> n = Ty("n")
@@ -1208,7 +1206,7 @@ class Unsnake[category](rewrite.Step):
     >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
     g >> n @ Cap(n.r, n) >> Interchanging(f, Cup(n, n.r))
-    g >> Unsnake(n) >> f
+    g >> Snaking(n)[::-1] >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,
     ...     doctest="docs/_static/rigid/unsnake.gif")
@@ -1221,9 +1219,9 @@ class Unsnake[category](rewrite.Step):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an unsnake is one.
+        The steps of the category, of which snaking is one.
 
-        >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Snaking.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -1242,23 +1240,23 @@ class Unsnake[category](rewrite.Step):
                 >> self.category.cups(x, x.r) @ x
         wire = self.category.id(x)
         rewrite.Step.__init__(
-            self, f"Unsnake({x}" + (", left=True)" if left else ")"),
-            *((wire, snake) if is_dagger else (snake, wire)),
+            self, f"Snaking({x}" + (", left=True)" if left else ")"),
+            *((snake, wire) if is_dagger else (wire, snake)),
             is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        return f"rigid.Unsnake({self.x!r}"\
+        return f"rigid.Snaking({self.x!r}"\
             + (", left=True)" if self.left else ")")
 
-    def dagger(self) -> Unsnake:
+    def dagger(self) -> Snaking:
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
     def frame(self, t: float) -> Drawing:
         """
-        The snake straightens and shrinks: each node of a strand moves in
+        The wire bends into a snake. In the dagger each node moves in
         a straight line to the bottom of its wire, and the height to zero,
         that of a wire composed with other drawings, see
         :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
@@ -1271,9 +1269,9 @@ class Unsnake[category](rewrite.Step):
         Example
         -------
         >>> X = Ty("X")
-        >>> step = Unsnake(X)
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == Id(X).to_drawing()
+        >>> step = Snaking(X)
+        >>> assert step.frame(0) == Id(X).to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
         >>> middle = step.frame(.5)
         >>> sorted(p.x for node, p in middle.positions.items()
         ...        if node.kind in ("dom", "cod"))
@@ -1281,7 +1279,7 @@ class Unsnake[category](rewrite.Step):
         >>> middle.height
         1.0
         """
-        if self.is_dagger:
+        if not self.is_dagger:
             return self.dagger().frame(1 - t)
         snake, wire = self.dom.to_drawing(), self.cod.to_drawing()
         if t == 1:
@@ -1302,7 +1300,7 @@ class Unsnake[category](rewrite.Step):
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
         """
-        The unsnake of the cap at layer ``i`` and the cup at layer
+        Cancel the cap at layer ``i`` and the cup at layer
         ``i + 1`` of a diagram with one box in each layer, whiskered by the
         rest: the diagram without them is its codomain.
 
@@ -1317,9 +1315,9 @@ class Unsnake[category](rewrite.Step):
         -------
         >>> X, Y = map(Ty, "XY")
         >>> diagram = Y @ X @ Cap(X.r, X) >> Y @ Cup(X, X.r) @ X
-        >>> print(Unsnake.at(diagram, 0))
-        Y @ Unsnake(X)
-        >>> Unsnake.at(diagram >> diagram, 1)
+        >>> print(Snaking.at(diagram, 0))
+        Y @ Snaking(X)[::-1]
+        >>> Snaking.at(diagram >> diagram, 1)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 1 and 2 are not a snake.
@@ -1333,7 +1331,7 @@ class Unsnake[category](rewrite.Step):
             start = offset if left else offset - 1
             if start >= 0:
                 step = factory_(cap.cod[:1] if left else cap.cod[1:],
-                                left=left)
+                                left=left).dagger()
                 outside = wires[:start], wires[start + 1:]
                 if diagram[i:i + 2] == outside[0] @ step.dom @ outside[1]:
                     return step.whisker(

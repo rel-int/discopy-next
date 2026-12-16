@@ -323,6 +323,9 @@ def test_normalization_yanks_snakes():
     n = Ty("n")
     f = Box("f", n, n)
     snake = n @ Cap(n.r, n) >> Cup(n, n.r) @ n
+    assert snake.normalization() == Snaking(n).dagger()
+    left = Cap(n, n.l) @ n >> n @ Cup(n.l, n)
+    assert left.normalization() == Snaking(n, left=True).dagger()
     rewrite = (f @ snake).foliation().normalization()
     assert type(rewrite) is Diagram.Rewrite
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()

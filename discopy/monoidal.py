@@ -3132,7 +3132,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         """
         The rewrite of one step from the diagram to ``other``, one move
         apart: here an interchanger, see :meth:`Interchanging.at`, and from
-        :mod:`~discopy.rigid` up an unsnake too, see
+        :mod:`~discopy.rigid` up the dagger of :class:`~discopy.rigid.Snaking`
+        too, see
         :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
         Parameters:
