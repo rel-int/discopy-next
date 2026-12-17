@@ -1,3 +1,3 @@
 > Alexis supersedes then_at: keep only Rewrite.then and add a keyword-only `at` taking a list of integer coordinates, e.g. `r = r.then(D, at=[1, 2])`. Replace the new then_at method rather than keeping an alias. Preserve existing then and >> behaviour when at is omitted, and keep the coordinate interface extensible to higher dimensions. Update tests, docs, examples and the synchronized ST film including its footer. Confirm the same 11-step proof and native motion, and reply with the updated GIF, HD MP4 and source.
 
-- [ ] Compose in context with then(..., at=[layer, offset]) and regenerate the film
+- [WIP] @T-e61eb9ff-2026-12-17 11:41 Compose in context with then(..., at=[layer, offset]) and regenerate the film
