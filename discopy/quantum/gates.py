@@ -159,7 +159,8 @@ class Discard(Structural, SelfConjugate):
         if isinstance(dom, int):
             dom = qubit ** dom
         super().__init__(
-            f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
+            f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
+            is_deterministic=True, is_affine=True)
         self.n_qubits = len(dom)
 
     def __repr__(self):
@@ -244,7 +245,8 @@ class Measure(SelfConjugate):
             name = name\
                 .replace("()", "(1)").replace(")", ", override_bits=True)")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=True, is_affine=True)
         self.destructive, self.override_bits = destructive, override_bits
         self.n_qubits = n_qubits
         self.draw_as_measures = True
@@ -318,7 +320,9 @@ class Encode(SelfConjugate):
             .replace("destructive", "constructive")\
             .replace("override_bits", "reset_bits")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=not reset_bits,
+                         is_affine=constructive and not reset_bits)
         self.constructive, self.reset_bits = constructive, reset_bits
         self.n_bits = n_bits
 
@@ -379,11 +383,12 @@ class QuantumGate(Box):
     is_classical = False
 
     def __init__(self, name: str, dom: Ty, cod: Ty, data=None, *,
-                 is_deterministic=True, **params):
+                 is_deterministic=True, is_affine=True, **params):
         if isinstance(data, Sized) and getattr(data, "ndim", None) != 0:
             data = [_gate_entry(value) for value in _ravel(data)]
         super().__init__(name, dom, cod, data,
-                         is_deterministic=is_deterministic, **params)
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def __setstate__(self, state):
         if "_array" in state and state["_array"] is not None:
@@ -1011,7 +1016,8 @@ class Rotation(Parametrized, QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
-                              time_step=time_step, is_deterministic=True)
+                              time_step=time_step, is_deterministic=True,
+                              is_affine=True)
 
     @property
     def phase(self):

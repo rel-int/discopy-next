@@ -296,6 +296,7 @@ class Pack(Timed, closed.copydiscard.Pack):
 
     def __init__(self, typ: Ty, time_step: int = 0):
         Timed.__init__(self, typ, time_step=time_step)
+        self.deterministic = self.affine = True
 
     def __getnewargs__(self):
         """ The product type at time step zero, which a delay reads. """

@@ -535,12 +535,8 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
 
     def __init__(self, *args, is_deterministic=False, is_affine=False,
                  **params):
-        if isinstance(self, (traced.Pack, traced.Unpack)):
-            # Product isomorphisms take only their type and preserve both laws.
-            super().__init__(*args, **params)
-            return
-        super().__init__(*args, is_deterministic=is_deterministic,
-                         is_affine=is_affine, **params)
+        super().__init__(*args, **params)
+        self.deterministic, self.affine = is_deterministic, is_affine
 
     @property
     def is_deterministic(self) -> bool:

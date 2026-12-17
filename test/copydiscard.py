@@ -327,6 +327,8 @@ def test_Box_flags_cooperate():
     from discopy.lambek.pregroup import Ty as Grammatical, Word
     from discopy.utils import dumps, loads
     X, d = frobenius.Ty("X"), tensor.Dim(2)
+    pack = frobenius.Diagram.Pack(X * X)
+    assert pack.is_cartesian and pack.dagger().is_cartesian
     f = frobenius.Box("f", X, X, is_deterministic=True, is_affine=True)
     flagged = frobenius.Box("f", X, X, is_deterministic=True)
     assert loads(dumps(flagged)) == flagged != f
