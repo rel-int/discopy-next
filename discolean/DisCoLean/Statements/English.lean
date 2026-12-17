@@ -11,7 +11,9 @@ prints a statement about a `StrictMonoidal` this model does not have, and
 -/
 
 namespace DisCoLean.Statements.English
-open _root_.DisCoLean.Monoidal DisCoLean.Statements.Monoidal
+open _root_.DisCoLean.Premonoidal DisCoLean.Statements.Monoidal
+open _root_.DisCoLean.Monoidal (StrictPremonoidal)
+open _root_.DisCoLean.Premonoidal (Signature)
 
 /-- DisCoPy diagrams are the arrows of the free premonoidal category. -/
 theorem diagrams_are_arrows {S : Signature} [DecidableEq S.Ob] :

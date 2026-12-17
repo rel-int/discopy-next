@@ -36,6 +36,7 @@ Summary
     Groupoid
     Group
     Nat
+    PremonoidalCategory
     MonoidalCategory
     DaggerMonoidalCategory
     SpacialCategory
@@ -372,7 +373,7 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     ``right`` of each of its arrows, with no interchange law: an
     :math:`n`-precategory :cite:p:`ForestMimram22`, of which a
     sesquicategory :cite:p:`Street96` is the case :math:`n = 2`. Its arrows
-    are the :math:`n`-cells. A :class:`MonoidalCategory` is one with a
+    are the :math:`n`-cells. A :class:`PremonoidalCategory` is one with a
     single 0-cell, its types the 1-cells and its morphisms the 2-cells, and
     its rewrites are again one, e.g. ``Rewrite[Rewrite[Diagram]]``, whose
     :meth:`~Category.Equation` gives an :math:`(n + 1)`-cell between them,
@@ -392,11 +393,12 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
     The laws are stated on objects with no boundaries of their own: a
     cell whiskered by ``x`` is assumed to compose with it, so the property
     matrix draws the objects of a law in one hom, see
-    :class:`~discopy.rewrite.Parallel`, and :mod:`~discopy.lean` compiles
-    the precategories with a single 0-cell, whose objects compose with any
-    other, with no composability hypotheses: that is exact for a
-    :class:`MonoidalCategory`, the composite of two objects being their
-    tensor, and the rewrites of one hom of a precategory.
+    :class:`~discopy.rewrite.Parallel`. :mod:`~discopy.lean` gives each
+    object its boundaries, as an arrow of the category ``C0`` between two
+    cells one dimension further down, and reads the composability of a law
+    off the rules :meth:`whisker_left` and :meth:`whisker_right`: with a
+    single 0-cell that is a :class:`PremonoidalCategory`, the composite of
+    two objects being their tensor.
 
     >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
@@ -476,6 +478,32 @@ class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
         identity, on each side. """
         return cls.Equation(f.whisker(left=unit), f, f.whisker(right=unit))
 
+    @rule
+    def whisker_left[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Hom[C1, Then[X, A], Then[X, B]]:
+        """
+        Whiskering on the left: an arrow after a cell one dimension down.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, f = Ty("x"), Box("f", Ty("a"), Ty("b"))
+        >>> assert Diagram.whisker_left(x, f) == x @ f
+        """
+        return f.whisker(left=x)
+
+    @rule
+    def whisker_right[A: Obj[C0], B: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X]
+    ) -> Hom[C1, Then[A, X], Then[B, X]]:
+        """
+        Whiskering on the right: an arrow before a cell one dimension down.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, f = Ty("x"), Box("f", Ty("a"), Ty("b"))
+        >>> assert Diagram.whisker_right(f, x) == f @ x
+        """
+        return f.whisker(right=x)
+
 
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     """
@@ -534,6 +562,19 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     ) -> Equation[Hom[C1, A, C]]:
         """ Sequential composition is the monoid product. """
         return cls.Equation(f.then(g), f.tensor(g))
+
+    @rule
+    def concat[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
+        """
+        The concatenation rule: the tensor of two elements that meet at a
+        colour, which is their composition :meth:`Category.cut`.
+
+        >>> from discopy.monoidal import Ty
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Ty.concat(x, y) == Ty.cut(x, y) == Ty("x", "y")
+        """
+        return f.tensor(g)
 
     @classmethod
     def cast(cls, atoms) -> Self:
@@ -707,17 +748,30 @@ Nat.canonical = Nat(2)
 instance, the least that is neither the unit nor a single wire. """
 
 
-class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
+class PremonoidalCategory[C0: ColouredMonoid, C1: PremonoidalCategory](
         Precategory[C0, C1]):
     """
-    A monoidal category is a :class:`Category` with a method :code:`tensor` for
-    both its objects and its morphisms.
+    A strict `premonoidal category
+    <https://ncatlab.org/nlab/show/premonoidal+category>`_ is a
+    :class:`Category` with a method :code:`tensor` for both its objects and
+    its morphisms, where whiskering an object on either side is a functor
+    and the tensor of two morphisms is the first whiskered then the second:
+    two morphisms side by side need not commute, which
+    :meth:`MonoidalCategory.interchanging` adds.
 
     It is a :class:`Precategory` over its objects, the composition of two
     objects being their tensor: whiskering by an object is the tensor with
     its identity, see :meth:`left_whisker_is_tensor` and
     :meth:`right_whisker_is_tensor`, for which this base class also
     implements syntactic sugar :code:`@`.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Ty, Box
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Box("f", x, y), Box("g", y, x)
+    >>> assert isinstance(f, PremonoidalCategory)
+    >>> assert f @ g == f @ y >> y @ g != x @ g >> f @ x
 
     A ``trace`` defined in a subclass, in the positional form
     ``trace(n, left)``, takes the keyword form ``trace(dom=, cod=, mem=)``
@@ -766,7 +820,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         for other in (left, right):
             if isinstance(other, Precategory)\
-                    and not isinstance(other, MonoidalCategory):
+                    and not isinstance(other, PremonoidalCategory):
                 raise TypeError(
                     messages.WHISKER_BY_HIGHER.format(self, other))
         result = self if left is None else self.id(left).tensor(self)
@@ -774,27 +828,16 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
 
     def __matmul__(self, other):
         if isinstance(other, Precategory)\
-                and not isinstance(other, MonoidalCategory):
+                and not isinstance(other, PremonoidalCategory):
             return NotImplemented  # A cell one dimension up tensors itself.
-        if not isinstance(other, MonoidalCategory):
+        if not isinstance(other, PremonoidalCategory):
             other = self.id(other)
         return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        if not isinstance(other, MonoidalCategory):
+        if not isinstance(other, PremonoidalCategory):
             other = self.id(other)
         return other.tensor(self)
-
-    @axiom
-    def interchanging[
-            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
-            V: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
-            k: Hom[C1, D, V]
-    ) -> Equation[Hom[C1, Tensor[A, C], Tensor[U, V]]]:
-        """ Bifunctoriality of the tensor, i.e. the interchange law. """
-        return cls.Equation(
-            f @ g >> h @ k, (f >> h) @ (g >> k))
 
     @axiom
     def tensor_unitality[X: Obj[C0], Y: Obj[C0]](
@@ -847,28 +890,66 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     ) -> Equation[Hom[C1, Tensor[A, C], Tensor[B, D]]]:
         """
         The tensor of two morphisms is the first whiskered by the domain of
-        the second, then the second whiskered by the codomain of the first:
-        with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`interchanging` hold of :mod:`~discopy.monoidal`.
+        the second, then the second whiskered by the codomain of the first.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
-    @tensor_whiskering.admissible
-    def tensor_whiskering(cls, f, g):  # pylint: disable=function-redefined
+    @rule
+    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
+        """ The mix rule: the tensor of two morphisms. """
+        return f.tensor(g)
+
+
+class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
+        PremonoidalCategory[C0, C1]):
+    """
+    A monoidal category is a :class:`PremonoidalCategory` whose tensor is a
+    functor of two arguments, i.e. where two morphisms side by side commute:
+    the interchange law, which holds of :mod:`~discopy.monoidal` up to
+    :meth:`~discopy.monoidal.Diagram.interchange` and not on the nose.
+    """
+    @axiom
+    def interchanging[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
+            k: Hom[C1, D, V]
+    ) -> Equation[Hom[C1, Tensor[A, C], Tensor[U, V]]]:
+        """ Bifunctoriality of the tensor, i.e. the interchange law. """
+        return cls.Equation(
+            f @ g >> h @ k, (f >> h) @ (g >> k))
+
+    @PremonoidalCategory.tensor_whiskering.admissible
+    def tensor_whiskering(cls, f, g):
         """
         ``f`` is ``f >> id B`` and ``g`` is ``id C >> g``, side by side, then
         :meth:`interchanging`.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("x"))
+        >>> proof = Diagram.tensor_whiskering.derivation(f, g).terms[1]
+        >>> print(*proof.captions, sep=", ")
+        unitality, unitality, interchanging
         """
         return cls.unitality.instance(f)[1]\
             @ cls.unitality.instance(g)[0].dagger()\
             >> cls.interchanging.instance(
                 f, cls.id(g.dom), cls.id(f.cod), g).dagger()
 
-    @Precategory.left_whiskering.admissible
+    @PremonoidalCategory.left_whiskering.admissible
     def left_whiskering(cls, x, f, g):
         """
         ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
         side read back as a whiskering.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
+        >>> f, g = Box("f", x, y), Box("g", y, z)
+        >>> cell = Diagram.left_whiskering.derivation(x, f, g)
+        >>> print(cell.terms[1].captions[2])
+        interchanging
         """
         return cls.left_whisker_is_tensor.instance(x, f >> g)\
             >> cls.unitality.instance(cls.id(x))[0].dagger() @ (f >> g)\
@@ -879,11 +960,18 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
             >> cls.left_whisker_is_tensor.instance(x, g).dagger().whisker(
                 left=f.whisker(left=x))
 
-    @Precategory.right_whiskering.admissible
+    @PremonoidalCategory.right_whiskering.admissible
     def right_whiskering(cls, f, g, x):
         """
         ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
         side read back as a whiskering.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
+        >>> f, g = Box("f", x, y), Box("g", y, z)
+        >>> cell = Diagram.right_whiskering.derivation(f, g, x)
+        >>> print(cell.terms[1].captions[2])
+        interchanging
         """
         return cls.right_whisker_is_tensor.instance(f >> g, x)\
             >> (f >> g) @ cls.unitality.instance(cls.id(x))[0].dagger()\
@@ -893,13 +981,6 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
                 right=g @ x)\
             >> cls.right_whisker_is_tensor.instance(g, x).dagger().whisker(
                 left=f.whisker(right=x))
-
-    @rule
-    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
-        """ The mix rule: the tensor of two morphisms. """
-        return f.tensor(g)
 
 
 class DaggerMonoidalCategory[C0: ColouredMonoid, C1: DaggerMonoidalCategory](

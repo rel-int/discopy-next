@@ -1,21 +1,55 @@
-> daydream6728, 2026-12-16:
->
-> complete the code in this answer to https://ampcode.com/threads/T-01a1f9e8-19e0-7228-b518-f72bd9780e3c?at=m:M-035Fbm6eG05WExXEb8p0Hw:
->
-> bifunctoriality only follows from whiskering with interchanging. In python there is a mechanism to mark an axiom as admissible, e.g. `bifunctoriality.admissible(reason="follows from whiskering and interchange")`. if instead of a string, you provide a method constructing the proof that it indeed is admissible:
-> ```
-> class MonoidalCategory[C0: ColouredMonoid, C1: "MonoidalCategory"](PremonoicalCategory[C0, C1]):
->     @PremonoidalCategory.bifunctoriality.admissible
->     Def bifunctoriality(self, ….) -> :
-> ```
->
-> do it the way it's done in lean
->
-> Q3: yes [an admissible law's derivation and a derived step's `.proof` are one notion, the 3-cell from an instance to a rewrite of other laws]
-> Q4: base yourself on amp/functor-rules (or one of toumix's branch?) with whom you will coordinate, then, send instructions to https://ampcode.com/threads/T-1bbc7c83-6b1e-4c31-b292-ffd36ddba52e to update the lean PR with the changes from this session (set PR target)
-> Q6: all preserves cell, like #1099 does
+> for now, aside from ABC and rewriting, only premonoidal diagrams are formalised in lean, start a thread to formalize all the other free diagrams (starting small, let's say with monoidal). discolean's file and type structure should match that of discopy. the diagram implementations themselves should be completely constructive (no prop, no quotient, only subtypes and results about normalization), loosely matching the python code (abstracting away idiosyncracies and QoL features) while keeping its theoretical essence. suggest a good revised scaffolding of discolean, and start working on the encoding of monoidal diagrams, and comparison up to interchange.
 
-- [x] testable: Axiom.admissible(proof) and Axiom.derivation(*args), the 3-cell from an instance of the law to the rewrite its proof builds, proof a field of Declaration
-- [x] abc: MonoidalCategory proves left_whiskering, right_whiskering and tensor_whiskering from interchanging and unitality, as ExtrinsicMonoidalCategory does in Lean
-- [x] proptest: one derivation cell per admissible law, checked on every category
-- [x] Changelog fragment
+- [x] Propose a revised scaffolding of discolean mirroring discopy's modules and types, and agree it before moving any file
+- [x] Diagram.interchange of two adjacent layers, as monoidal.Diagram.interchange, with its inverse and the relation it generates
+- [x] Interchange is a congruence and the interchange law holds up to it for any two diagrams
+- [x] The orbit of a diagram under interchangers, as InterchangeEquation.orbit, complete and decidable
+- [x] A normal form: equal normal forms if and only if equal up to interchange, filed as #1208
+- [ ] Restate the main theorems in Statements, audit them, document in the README, add a changelog fragment
+- [x] Merge latest origin/main and adapt the DisCoLean architecture to the factory refactor, preserving the pushed prototype
+- [x] scaffold the hierarchy for diagrams up to symmetric
+- [x] Implement this contract through symmetric, and figure out a way to account for 2-categories and coloured regions. it should make use of the same idea that discopy uses, where object structure is categorified by default (over a single object for 1-categories) which can be used to represent coloured wires for 2-categories
+- [x] Rewrite `cat` and `monoidal` on the architecture of `Mathlib/CategoryTheory/Extrinsic/`, with the oracle
+- [x] Prove the laws of `Diagram.category` (`tensor_congr`, `tensor_comp`, `tensor_assoc`) and `Monoidal.coherence`, with no `sorry`
+- [x] Prove that the programs of `Monoidal/Normalisation.lean` compute the relation: `interchangeEquation_iff`, `normalising`, filed as #1208
+- [x] The levels up to `compact` on the architecture, each with its signature, its axioms and its coherence proved for types as plumbing: `spacial`, `braided`, `balanced`, `symmetric`, `rigid`, `pivotal`, `ribbon`, `compact`
+- [x] `symmetric.Permutation` as plumbing, and Moore's presentation of the symmetric group admitted on Mathlib alone
+- [x] The steps of symmetric diagrams with permutations as plumbing, and that they are equivalent to those whose swaps are boxes, from Moore's presentation, filed as #1209
+- [x] The plumbing of the other levels, each with the theorem it admits: `BraidWord`, `TemperleyLieb`, `Tangle`, `Brauer`, filed as #1209
+- [x] The braided, symmetric and rigid categories of Mathlib that the levels present, filed as #1210
+- [x] `symmetric` on the architecture: permutations as plumbing, its steps, `ExtrinsicSymmetricCategory`, filed as #1209
+- [x] `feedback` on the architecture, then the staircases, the terms and `ABC.lean` of `main`, filed as #1213
+- [x] `abc.PremonoidalCategory`, the parent of `MonoidalCategory` that holds its laws but bifunctoriality, and a rule typing the tensor of a `ColouredMonoid`
+- [x] `discopy.lean` prints one file per class under `DisCoLean/ABC/`: the extrinsic class with its laws as fields up to its `Setoid`, its objects a generated `ColouredMonoid`
+- [x] The free monoidal category on generators in `DisCoLean/Mathlib/`, as Mathlib's `FreeMonoidalCategory` with one more constructor, and its `project`
+- [x] Monoidal coherence as an equivalence of categories from the free monoidal category to `Cat (Diagram S)`, for one colour, deleting the extrinsic `Cat.Free`, `Monoidal.Free`, `Monoidal.Functor` and `ExtrinsicMonoidalCategory`, filed as #1210
+- [x] `abc`: abstract `braid_inverse` and `twist_inverse` with a dagger mixin, and the laws of `Pregroup`, filed as #1211
+- [x] The levels up to `compact` on the generated classes: each Mathlib-style class Mathlib lacks, its free category, the bridge and the coherence statement, the hard theorems admitted and cited, filed as #1210
+- [x] Prove `Formal.eval_full_faithful`, the strictification of formal objects, so that `Formal.coherence` has no `sorry`; then delete `Monoidal.Free`, `Monoidal.Functor`, `Cat.Free` and `ExtrinsicMonoidalCategory`
+- [x] Decide whether `Monoidal.Free` and `Monoidal.Functor` stay: `Formal.coherence` factors through them, so deleting them means reproving `Monoidal.free` on formal morphisms directly, filed as #1210
+- [x] The axioms of a level as a relation on `Hom`s of the same boundary, `Ax : Hom S A B → Hom S A B → Prop`, with typed generators and no `Ax.typing`
+- [x] A typed eliminator `Rel.hom_induction` for `Cat.Arrow.Rel` and `Free.Rel`, and the laws of the extrinsic classes and `Normalising` restated on `Hom`s
+- [x] Retire the raw `Functor.apply_*` lemmas: `Formal.lift` and the reading back of `Coherence` on `Free.Hom`, through `Functor.map`
+- [x] Move the remaining lemmas onto `Hom`s: the diagram tensor and whisker lemmas, the reading back of `Coherence`, `Arrow.Rel.context`
+- [x] Merge main's `abc.Precategory`: `PremonoidalCategory` extends it, the rules `whisker_left` and `whisker_right` type whiskering, `discopy.lean` compiles it over the category of its objects and the rigs of `discopy.rig`
+- [x] Make generating congruence steps proof-relevant and reversible: Cat.Congruence.Step, Monoidal.Layer.Interchange, Monoidal.Layer.Step and Free.Axioms.Ax live in Type
+- [x] Replace Cat.Arrow.Rel's inductive proof tree by Rewrite, a typed Cat.Arrow of one-hole steps, with Rel as Nonempty and its existing theorem API preserved
+- [x] Give Diagram-on-the-nose and Rewrite ABC instances, preserving the monoidal instance up to Rel with bifunctoriality witnessed by an interchanger, filed as #1212
+- [x] Iterate Rewrite through a congruence on its boxes and exhibit the two interchangers of two scalars as a concrete higher rewrite, filed as #1212
+- [x] Serialise Diagram and Rewrite to the JSON shape consumed by discolean/draw.py, including a closed #eval example, filed as #1212
+- [x] Restate proof-relevant rewriting in Statements, audit it, document it in discolean/README.md, and run the Lean differential checks, filed as #1212
+- [x] The gluing of a level's plumbing: `absorb` and `expand` between the diagrams with structural boxes and those with plumbing, the presentation of the plumbing they need (`section`, `section_eval`, `section_mul`, `section_id`), and the steps of `Diagram S P` beyond interchange (naturality, merging plumbing) with the soundness of `expand` and the theorem `expand (absorb g) ≈ g`; instantiated for `Symmetric` with `Permutation`, filed as #1209
+- [x] `Doctrine`: one class per level of what a module of DisCoPy proves, so that every level states the same obligations and admits by name what it has not proved yet. `class Doctrine (σ : Type 1)` over a class `Signature σ` (wires, boxes, their boundaries, decidable wires) and a theory `T`, the generated `ABC` class of the level or its nearest generated ancestor, which fixes its operations and its objects. Its stages are classes of their own, each on the ones before, so that an admitted stage taints only what uses it, and `Doctrine.Complete` bundles them: the theory (`Free S` a `T`, its universal property), the diagrams (`Layer S`, typed and checked, steps as data, `Diagram S := Cat.Arrow (Layer S)` a `T` up to the closure of one step in context, in `Prop`), coherence, the formal category of Mathlib, the normal form, Python's own plumbing glued by `absorb` and `expand`, rewrites as Python's (layers of several holes, `Precategory` on the nose, `dagger`, `whisker`, `tensor`, `commute`, `merge`, `foliation`, `Functor`, sound and complete against the relation, the steps of the level and `normalization`) and terms (`Γ ⊢ b`, `eval`, `to_term`, normal forms, Python's axioms, the equivalence with one-output diagrams). `Represents` and `Decides` are optional, one per representation and per `up_to` of Python. A field is an obligation, the rest generic theorems; `Statements/Doctrine.lean` restates them once and `Audit.lean` tabulates what each level admits
+- [x] `Signature σ`, the stage classes, `Complete`, `Represents`, `Decides`, with their generic theorems, in `DisCoLean/Doctrine/`
+- [x] `Cat.Arrow.Rel` as the specification, the closure of one step in context, and `Nonempty Rewrite ↔ Rel` its soundness and completeness
+- [x] Python's `Interchange` and `Layer.merge` generating the relation of monoidal diagrams with the axioms of the level, `Interchange.rel_iff_python`, as the steps of `Rewriting` for every level from `monoidal` on
+- [x] The instances of `cat`, `monoidal` and the eight levels below it in each `DisCoLean/X.lean`, every admitted field a named theorem with its reference
+- [x] `Statements/Doctrine.lean`, the restatements of `X.free` and `X.coherence` deleted, and the table of `Audit.lean`
+- [x] `Rewrite` as Python's: layers of several holes filled by steps, and its operations, filed as #1212
+- [x] `Cat/Term.lean` and `Monoidal/Term.lean` on the new `Diagram`, as the `Terms` stage of `cat` and `monoidal`, filed as #1213
+- [x] Rewrites of rewrites, and `Free.Rewrite`, the derivations of terms as one-hole steps, filed as #1212
+- [x] Coherence proved once, `Doctrine.Coherent.ofReadback`: reading back is the fold of the layers (`Cat.Arrow.Hom.fold`), evaluation the universal property on the boxes as diagrams, and a level proves a `Readback` (how a layer reads back, that an evaluated term reads back as itself, that each step reads back to related terms, that each layer is the evaluation of its reading); `cat` and every monoidal level build their coherence from it, the per-level `Coherence.lean` restatements removed
+- [x] Premonoidal under monoidal, with one term language: the relation of `Monoidal.Free` premonoidal (whiskering functorial, `tensor_whiskering`), the interchange law `bifunctoriality` an axiom a level has or not (`Free.Axioms.Interchange`), `ExtrinsicPremonoidalCategory` under `ExtrinsicMonoidalCategory`, the right split of `Layer.Interchange` a step only with interchange, and `Theory.premonoidal` on `abc.PremonoidalCategory`
+- [x] `Premonoidal`, the level of `abc.PremonoidalCategory`: its doctrine on the monoidal signature with no axiom and no interchange, coherence from the same readback; `Monoidal/Staircase/` renamed `Premonoidal/`, the one-box encoding, its functor and oracle
+- [x] The lattice of Python's modules: `DisCoLean/Lattice.lean`, generated by `discopy.lean` from the bases of each free category, `Audit.lean` driven by it; `copydiscard`, `markov`, `comarkov`, `biproduct` and `frobenius` as levels with their axioms and coherence proved, a join having an `Ax` constructor and a `Structure` instance per parent; the 33 modules with a bubble (`closed`, `feedback`, `traced`, `dataflow`, `linear`) each a `Doctrine.Module` admitted as a whole, over wires with their type constructors
+- [x] Bubbles in `Monoidal.Free` and `Monoidal.Diagram`, `Curry`, `Feedback` and `Bang`, so that the modules admitted as a whole get their stages, filed as #1213

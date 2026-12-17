@@ -1,89 +1,102 @@
 import Lean.Data.Json
-import DisCoLean.Monoidal.Functor
+import DisCoLean.Monoidal.Normalisation
 
 /-!
-The model of diagrams as an oracle: a case names an operation and its
-arguments, `{"op": "then", "f": ..., "g": ...}`, or a functor into diagrams
-by its images of wires and boxes, `{"op": "functor", "ob": ..., "ar": ..., "f": ...}`, a diagram is written as
-`Diagram.encode` writes it, `{"dom": ["x"], "boxes": [{"name": "f",
-"dom": ["x"], "cod": ["y"], "offset": 0}]}`, and so is the answer, with its
-codomain.
+`Monoidal.Diagram` as an oracle, on wires named by strings. A diagram is
+written as `Diagram.encode` writes it, its layers each the list of its boxes
+with their offsets, `{"dom": ["x", "y"], "layers": [[{"name": "f", "dom":
+["x"], "cod": ["y"], "offset": 0}, {"name": "g", "dom": [], "cod": ["z"],
+"offset": 1}]]}`, and so is the answer, with its codomain. A case names an
+operation and its arguments, as for staircases, e.g. `{"op": "interchange",
+"f": ..., "i": 0, "j": 1, "left": false}`. Where Python raises the answer is
+`null`.
 -/
 
-namespace DisCoLean.Monoidal
+namespace DisCoLean.Monoidal.Oracle
 open Lean
 
-/-- Wires are names and a box is a name, a domain and a codomain. -/
-abbrev Named : Signature :=
-  ⟨String, String × List String × List String, (·.2.1), (·.2.2)⟩
+/-- Wires are strings and a box is its name, its domain and its codomain;
+there is no bubble. -/
+abbrev Named : Signature where
+  Ob := String
+  Box := String × List String × List String
+  dom b := FreeMonoid.ofList b.2.1
+  cod b := FreeMonoid.ofList b.2.2
 
 instance : DecidableEq Named.Ob := inferInstanceAs (DecidableEq String)
 
-instance decidableComposable {S : Signature} [DecidableEq S.Ob] :
-    (X : List S.Ob) → (ls : List (Layer S)) → Decidable (Composable X ls)
-  | _, [] => isTrue trivial
-  | _, l :: ls => @instDecidableAnd _ _ _ (decidableComposable l.cod ls)
+instance : DecidableEq Named.Box :=
+  inferInstanceAs (DecidableEq (String × List String × List String))
 
-/-- `Diagram.decode`: each box goes at its offset on the codomain so far. -/
-def decode (dom : List String) (boxes : List (Named.Box × Nat)) :
-    Except String (Diagram Named) :=
-  let step (so_far : List String × List (Layer Named)) (next : Named.Box × Nat) :=
-    let layer : Layer Named := ⟨so_far.1.take next.2, next.1,
-      so_far.1.drop (next.2 + (Named.dom next.1).length)⟩
-    (layer.cod, so_far.2 ++ [layer])
-  let layers := (boxes.foldl step (dom, [])).2
-  if h : Composable dom layers then .ok ⟨dom, layers, h⟩
-  else .error "the boxes do not compose"
+instance : DecidableEq Named.Bubble := inferInstanceAs (DecidableEq Empty)
 
-def parse (json : Json) : Except String (Diagram Named) := do
+instance : DecidableEq (Ty Named) := inferInstanceAs (DecidableEq (List String))
+
+instance : Plumbing Named (Ty Named) := Plumbing.ty Named
+
+abbrev NamedDiagram := Diagram Named (Ty Named)
+
+abbrev Item := Layer.Component Named (Ty Named) × Nat
+
+def parseBox (json : Json) : Except String Item := do
+  return (.box (.box (← json.getObjValAs? String "name", ← json.getObjValAs? (List String) "dom",
+    ← json.getObjValAs? (List String) "cod")), ← json.getObjValAs? Nat "offset")
+
+/-- `Diagram.decode`, a layer at a time, checking the codomain if given. -/
+def parse (json : Json) : Except String NamedDiagram := do
   let dom ← json.getObjValAs? (List String) "dom"
-  let boxes ← (← json.getObjValAs? (List Json) "boxes").mapM fun box => do
-    return ((← box.getObjValAs? String "name",
-      ← box.getObjValAs? (List String) "dom",
-      ← box.getObjValAs? (List String) "cod"),
-      ← box.getObjValAs? Nat "offset")
-  let diagram ← decode dom boxes
+  let layers ← (← json.getObjValAs? (List Json) "layers").mapM fun layer => do
+    (← layer.getArr?).toList.mapM parseBox
+  let some diagram := Diagram.decode (P := Ty Named) (FreeMonoid.ofList dom) layers
+    | throw "the layers do not make a diagram"
   if let .ok cod := json.getObjValAs? (List String) "cod" then
-    if diagram.cod ≠ cod then throw "the codomain is not the one given"
+    if diagram.cod.toList ≠ cod then throw "the codomain is not the one given"
   return diagram
 
+def encodeItem : Item → Json
+  | (.box (.box b), offset) => Json.mkObj [("name", toJson b.1), ("dom", toJson b.2.1),
+    ("cod", toJson b.2.2), ("offset", toJson offset)]
+  | (.box (.bubble b _), _) => nomatch b
+  | (.plumbing X, offset) => Json.mkObj [("wires", toJson X.toList), ("offset", toJson offset)]
+
 /-- `Diagram.encode`, with the codomain. -/
-def encode (f : Diagram Named) : Json :=
-  Json.mkObj [("dom", toJson (f.dom : List String)), ("cod", toJson (f.cod : List String)),
-    ("boxes", toJson <| f.inside.map fun layer => Json.mkObj [
-      ("name", toJson layer.box.1), ("dom", toJson layer.box.2.1),
-      ("cod", toJson layer.box.2.2), ("offset", toJson layer.left.length)])]
+def encode (f : NamedDiagram) : Json :=
+  Json.mkObj [("dom", toJson f.dom.toList), ("cod", toJson f.cod.toList),
+    ("layers", Json.arr (f.inside.toArray.map fun l =>
+      Json.arr (l.boxes_and_offsets.toArray.map encodeItem)))]
+
+def encode? : Option NamedDiagram → Json
+  | some f => encode f
+  | none => Json.null
 
 def answer (op : String) (case : Json) : Except String Json := do
   let f ← parse (← case.getObjVal? "f")
+  let left := (case.getObjValAs? Bool "left").toOption.getD false
   match op with
+  | "encode" => return encode f
   | "then" =>
     let g ← parse (← case.getObjVal? "g")
-    if f.cod = g.dom then return encode (f.comp g)
+    if h : f.cod = g.dom then return encode (f.comp g h)
     throw "the diagrams do not compose"
   | "tensor" => return encode (f.tensor (← parse (← case.getObjVal? "g")))
   | "whisker_left" =>
-    return encode (Diagram.whiskerLeft (← case.getObjValAs? (List String) "ob") f)
+    let X : Ty Named := FreeMonoid.ofList (← case.getObjValAs? (List String) "ob")
+    return encode (Diagram.whisker X f 1)
   | "whisker_right" =>
-    return encode (f.whiskerRight (← case.getObjValAs? (List String) "ob"))
-  | "functor" =>
-    let ob ← (← case.getObjValAs? (List Json) "ob").mapM fun wire => do
-      return (← wire.getObjValAs? String "name", ← wire.getObjValAs? (List String) "ob")
-    let ar ← (← case.getObjValAs? (List Json) "ar").mapM fun box => do
-      return ((← box.getObjValAs? String "name",
-        ← box.getObjValAs? (List String) "dom",
-        ← box.getObjValAs? (List String) "cod"), ← parse (← box.getObjVal? "ar"))
-    let image (X : List String) : Except String (List String) :=
-      X.flatMapM fun x => (ob.lookup x).elim (throw s!"no image for the wire {x}") pure
-    discard <| image f.dom
-    for layer in f.inside do
-      let some g := ar.lookup layer.box | throw s!"no image for the box {layer.box.1}"
-      if g.dom ≠ (← image layer.box.2.1) ∨ g.cod ≠ (← image layer.box.2.2) then
-        throw s!"the image of the box {layer.box.1} has the wrong domain or codomain"
-      discard <| image (layer.left ++ layer.right)
-    return encode <| Lift.map (Diagram.premonoidal Named)
-      (fun x => (ob.lookup x).getD [x])
-      (fun box => (ar.lookup box).getD (Diagram.box box)) f
+    let X : Ty Named := FreeMonoid.ofList (← case.getObjValAs? (List String) "ob")
+    return encode (Diagram.whisker 1 f X)
+  | "to_staircases" => return encode f.to_staircases
+  | "interchange" =>
+    let i ← case.getObjValAs? Nat "i"
+    let j ← case.getObjValAs? Nat "j"
+    if i < f.length ∧ j < f.length then return encode? (f.interchange? i j left)
+    return Json.null
+  | "normalize" => return Json.arr ((f.normalize left).toArray.map encode)
+  | "normal_form" =>
+    return if Diagram.normalisable f then encode f.normal_form else Json.null
+  | "equal" =>
+    let g ← parse (← case.getObjVal? "g")
+    return toJson (Diagram.InterchangeEquation f g)
   | _ => throw s!"unknown operation {op}"
 
-end DisCoLean.Monoidal
+end DisCoLean.Monoidal.Oracle

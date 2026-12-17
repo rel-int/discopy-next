@@ -184,6 +184,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    concat = Pregroup.concat.inapplicable(messages.PAIR_TYPES)
 
     @classmethod
     def strategy(cls):
