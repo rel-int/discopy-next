@@ -228,7 +228,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
     @unbiased
     @rule(name="cut")
     @abstractmethod
-    def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](  # pylint: disable=E0213
+    def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
             f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
         """
         The cut rule: the composition of two morphisms. Its rule is ``cut``
@@ -690,8 +690,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     @unbiased
     @rule(name="mix")
     @abstractmethod
-    def tensor[  # pylint: disable=E0213
-            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+    def tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             f: Hom[C1, A, B], g: Hom[C1, C, D]
     ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """
