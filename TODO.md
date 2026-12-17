@@ -15,3 +15,4 @@
 - [x] the ribbon timed by how much its picture changes, so Yanking's collapse plays slowly and Curling keeps its pace, on #1152's longer braids
 - [x] Turn the R1 bend over in space with fixed material lengths along both rails and across every rung, and check the Manim loops
 - [x] Keep ordinary layer moves intact alongside the material poses, including the four wire moves on #1235
+- [WIP] @T-610ad7a7-2026-12-17 08:04 Flatten the final R1 bend into concentric semicircles with one half-twist on each leg, preserving both edge lengths and width
