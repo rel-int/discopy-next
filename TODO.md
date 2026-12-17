@@ -8,7 +8,7 @@
 >
 > Add tests in `proptest/test_search.py`. Once it lands, have #1099 and #1163 merge it in. Reply to this thread (T-01a28372-da08-779f-9367-393f2c3c5c02) when it's ready for review or if you get blocked.
 
-- [ ] Drop the saved counterexamples of a skipped or gone cell with a warning (#1190)
+- [x] Drop the saved counterexamples of a skipped or gone cell with a warning (#1190)
 - [ ] Count mandatory cells against the budget: always replay saved counterexamples, give declared failures with nothing saved a capped share, and charge a cell with no cost the mean of its kind
 - [ ] Retire blobs that no longer decode, in place of the #1184 workaround
 - [ ] Tests in proptest/test_search.py, CONTRIBUTING.md and a changelog fragment
