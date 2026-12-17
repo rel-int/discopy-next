@@ -12,7 +12,7 @@ proof = run_path(str(source))['proof']
 lines = source.read_text().splitlines()
 start = next(i for i, line in enumerate(lines) if line.startswith('M, p ='))
 code = lines[start:lines.index('proof = r') + 2]
-calls = [i for i, line in enumerate(code) if line.startswith('r = r.then_at(')]
+calls = [i for i, line in enumerate(code) if line.startswith('r = r.then(')]
 assert len(calls) == len(proof.inside) == len(proof.moves())
 fps, seconds = 30, 1.6
 
@@ -23,7 +23,7 @@ def panel(index):
     ink, green = '#172538', '#00675e'
     title = ImageFont.truetype('DejaVuSans-Bold.ttf', 43)
     key = ImageFont.truetype('DejaVuSans.ttf', 26)
-    mono = ImageFont.truetype('DejaVuSansMono.ttf', 35)
+    mono = ImageFont.truetype('DejaVuSansMono.ttf', 34)
     note = ImageFont.truetype('DejaVuSans.ttf', 28)
     done = index == len(calls)
     row = len(code) - 1 if done else calls[index]
@@ -50,8 +50,8 @@ def panel(index):
             draw.rectangle((34, y, 41, y + 46), green)
         draw.text((54, y), line, green if i == row else ink, mono)
     draw.line((54, 978, 1230, 978), '#cad7dc', 2)
-    draw.text((54, 996), 'then_at(step, layer, offset)   ·   Count layers '
-              'down and wires across, starting at 0.', ink, note)
+    draw.text((54, 996), 'then(step, at=[layer, offset])   ·   Count layers '
+              'down and wires across from 0.', ink, note)
     return image
 
 

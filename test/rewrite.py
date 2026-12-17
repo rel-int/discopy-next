@@ -5,7 +5,7 @@ from pytest import raises
 from discopy.drawing import spiral
 
 
-def test_then_at():
+def test_then_in_context():
     from discopy.monoidal import Box, Id, Rewrite, Ty
     from discopy.rewrite import Step
     X, Y = map(Ty, "XY")
@@ -13,38 +13,43 @@ def test_then_at():
     split = Box("split", Y, Y @ X @ Y)
     replace = Step("replace", f, g)
     start = Rewrite.id(split >> Y @ f @ Y >> split[::-1])
-    r = start.then_at(replace, 1, 1)
+    r = start.then(replace, at=[1, 1])
     assert r == (Y @ replace @ Y).whisker(left=split, right=split[::-1])
-    assert r.then_at(replace[::-1], 1, 1) == r >> r[::-1]
+    assert r.then(replace[::-1], at=[1, 1]) == r >> r[::-1]
+    assert start.then() == start
+    assert start.then(r, r[::-1]) == start >> r >> r[::-1]
     insert = Step("insert", Id(X), f)
-    assert Rewrite.id(g).then_at(insert, 1, 0).cod == g >> f
+    assert Rewrite.id(g).then(insert, at=[1, 0]).cod == g >> f
     scalar = Box("s", Ty(), Ty())
-    assert Rewrite.id(g).then_at(Step("add", Id(), scalar), 1, 1).cod \
+    assert Rewrite.id(g).then(Step("add", Id(), scalar), at=[1, 1]).cod \
         == g >> X @ scalar
 
 
-def test_then_at_invalid():
+def test_then_invalid_context():
     from discopy.monoidal import Box, Rewrite, Ty
     from discopy.rewrite import Step
     from discopy.utils import AxiomError
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, X), Box("g", X, X)
     r, step = Rewrite.id(f @ Y), Step("replace", f, g)
-    for coordinates in ((), (0,), (0, 0, 0)):
+    for steps in ((), (step, step[::-1])):
+        with raises(ValueError, match="exactly one rewrite"):
+            r.then(*steps, at=[0, 0])
+    for coordinates in ([], [0], [0, 0, 0]):
         with raises(NotImplementedError, match="two coordinates"):
-            r.then_at(step, *coordinates)
-    for coordinates in ((-1, 0), (1, 0), (0, -1), (0, 2)):
+            r.then(step, at=coordinates)
+    for coordinates in ([-1, 0], [1, 0], [0, -1], [0, 2]):
         with raises(IndexError):
-            r.then_at(step, *coordinates)
-    for coordinates in ((0., 0), (0, True)):
+            r.then(step, at=coordinates)
+    for coordinates in ([0., 0], [0, True], (0, 0)):
         with raises(TypeError):
-            r.then_at(step, *coordinates)
+            r.then(step, at=coordinates)
     with raises(AxiomError):
-        r.then_at(step, 0, 1)
+        r.then(step, at=[0, 1])
     with raises(AxiomError):
-        r.then_at(step[::-1], 0, 0)
+        r.then(step[::-1], at=[0, 0])
     with raises(NotImplementedError):
-        Step("higher", r, r).then_at(Step("higher", r, r), 0, 0)
+        Step("higher", r, r).then(Step("higher", r, r), at=[0, 0])
 
 
 def test_contract_connected_dots():
@@ -126,8 +131,8 @@ def test_marked_crossings():
     assert step == plain and hash(step) == hash(plain)
     assert step.frame(.5) != plain.frame(.5)
     assert from_tree(step.to_tree()).draw_as_braid_sliding
-    r = Rewrite.id(Y @ lhs @ X).then_at(step, 0, 1)
-    both = r.then_at(step[::-1], 0, 1)
+    r = Rewrite.id(Y @ lhs @ X).then(step, at=[0, 1])
+    both = r.then(step[::-1], at=[0, 1])
     assert both.dom == both.cod == Y @ lhs @ X
     assert all(s.draw_as_braid_sliding
                for layer in both.inside for s in layer.steps)

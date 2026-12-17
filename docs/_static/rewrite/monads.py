@@ -27,17 +27,17 @@ M, p = S @ T, S @ L @ T >> s @ t
 lhs, rhs = p @ M >> p, M @ p >> p
 r = Rewrite.id(lhs)
 
-r = r.then_at(Interchanging(s, t, left=True), 1, 0)
-r = r.then_at(Interchanging(s, L, left=True), 2, 0)
-r = r.then_at(D, 1, 2)
-r = r.then_at(Interchanging(t, s @ S), 3, 0)
-r = r.then_at(Interchanging(t, s), 4, 0)
-r = r.then_at(A, 3, 0)
-r = r.then_at(B, 5, 1)
-r = r.then_at(Interchanging(s @ T, t, left=True), 4, 0)
-r = r.then_at(Interchanging(L, L, left=True), 0, 1)
-r = r.then_at(E[::-1], 1, 1)
-r = r.then_at(Interchanging(L, t, left=True), 2, 1)
+r = r.then(Interchanging(s, t, left=True), at=[1, 0])
+r = r.then(Interchanging(s, L, left=True), at=[2, 0])
+r = r.then(D, at=[1, 2])
+r = r.then(Interchanging(t, s @ S), at=[3, 0])
+r = r.then(Interchanging(t, s), at=[4, 0])
+r = r.then(A, at=[3, 0])
+r = r.then(B, at=[5, 1])
+r = r.then(Interchanging(s @ T, t, left=True), at=[4, 0])
+r = r.then(Interchanging(L, L, left=True), at=[0, 1])
+r = r.then(E[::-1], at=[1, 1])
+r = r.then(Interchanging(L, t, left=True), at=[2, 1])
 
 proof = r
 assert (proof.dom, proof.cod) == (lhs, rhs)

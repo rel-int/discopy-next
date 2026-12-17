@@ -901,17 +901,19 @@ dimension: whisker the higher cell instead, e.g. with @.
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
-    def then_at(self, step: Rewrite, *coordinates: int) -> Rewrite:
+    def then(self, *others, at: list[int] | None = None):
         """
-        Append ``step`` in the context at ``(layer, offset)`` of ``self.cod``.
-        The source of the step must fill consecutive layers exactly, up to
-        the wires on either side. Both indices start at zero.
+        Compose rewrites in sequence, as with ``>>``. With ``at``, append
+        one rewrite in the context of ``self.cod``. Its source must fill
+        consecutive layers exactly, up to the wires on either side.
 
         Parameters:
-            step : The rewrite to append.
-            coordinates : The first layer and the number of wires to its left.
+            others : The rewrites to append.
+            at : A list of zero-based coordinates. For diagrams these are
+                the first layer and the number of wires to its left.
 
         Raises:
+            ValueError : When ``at`` is given without exactly one rewrite.
             NotImplementedError : For other dimensions or coordinate counts.
             IndexError : When the source extends outside the diagram.
             AxiomError : When the source does not match at those coordinates.
@@ -922,15 +924,21 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> r = Rewrite.id(f @ X >> X @ f)
-        >>> print(r.then_at(Step("replace", f, g), 1, 1).cod)
+        >>> print(r.then(Step("replace", f, g), at=[1, 1]).cod)
         f @ X >> X @ g
         """
-        if len(coordinates) != 2 or isinstance(self.cod, Rewrite):
+        if at is None:
+            return super().then(*others)
+        if len(others) != 1:
+            raise ValueError(messages.ONE_LOCAL_REWRITE)
+        step, = others
+        assert_isinstance(at, list)
+        if len(at) != 2 or isinstance(self.cod, Rewrite):
             raise NotImplementedError(messages.REWRITE_COORDINATES)
         assert_isinstance(step, Rewrite)
         assert_isinstance(step.dom, self.category)
-        layer, offset = coordinates
-        for index in coordinates:
+        layer, offset = at
+        for index in at:
             assert_ismember(index, int)
         stop = layer + len(step.dom)
         if layer < 0 or stop > len(self.cod):
@@ -943,7 +951,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 len(above.cod) - width + 1, offset))
         local = step.whisker(left=above.cod[:offset],
                              right=above.cod[offset + width:])
-        return self >> local.whisker(left=above, right=self.cod[stop:])
+        return super().then(local.whisker(left=above, right=self.cod[stop:]))
 
     def bubble(self, **params) -> Rewrite:
         """
