@@ -1922,6 +1922,8 @@ def rule(function=None, *, method=None):
     With ``@rule(method=then)`` the signature alone states the rule.
     Dispatch by name on the first premise for an instance method, or on
     the category for a classmethod. The operation keeps its own signature.
+    ``@abstractmethod`` lets type checkers accept the empty body. The
+    decorator supplies the rule, so subclasses implement only the operation.
 
     >>> from discopy.abc import Category
     >>> from discopy.cat import Arrow, Ob

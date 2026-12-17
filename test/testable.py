@@ -226,6 +226,10 @@ def test_rule_dispatch():
     assert Word.cut.applicable and f.then(g, f) == (f, (g, f))
     with raises(TypeError):
         Word.cut(f, g, f)
+    with raises(TypeError):
+        testable.rule()
+    with raises(TypeError):
+        testable.rule(Word.then, method=Word.tensor)
 
 
 def test_equation_symbols():
