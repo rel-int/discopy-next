@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from hypothesis.errors import NoSuchExample
 from pytest import mark, raises, warns
 
-from discopy import braided, cat, monoidal, rigid, testable
+from discopy import braided, cat, interaction, monoidal, rigid, testable
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
 from discopy.testable import (
     L, R, Atom, Axiom, AxiomFailure, Equation, Equivalence, Hom, Obj, Over,
@@ -202,6 +202,30 @@ def test_rules():
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
     assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
+
+
+def test_rule_dispatch():
+    class Word(monoidal.Box):
+        def then(self, *others):
+            return self, others
+
+        def tensor(self, *others):
+            return others, self
+
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Word("f", X, Y), monoidal.Box("g", Y, X)
+    rules = monoidal.Diagram.rules
+    assert rules["ax"](x=X) == monoidal.Id(X)
+    assert rules["cut"](g=g, f=f) == (f, (g, ))
+    assert rules["mix"](f, g=g) == ((g, ), f)
+    assert rules["ax"].operation == "id"
+    assert rules["cut"].operation is rules["mix"].operation is None
+    assert not interaction.Ty.rules["ax"].applicable
+    assert interaction.Ty.ax.operation is None
+    assert interaction.Ty.cut() is NotImplemented
+    assert Word.cut.applicable and f.then(g, f) == (f, (g, f))
+    with raises(TypeError):
+        Word.cut(f, g, f)
 
 
 def test_equation_symbols():

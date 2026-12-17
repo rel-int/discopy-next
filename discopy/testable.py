@@ -1372,17 +1372,20 @@ class Rule[**P, T](Declaration[P, T], classmethod):
     quantifies over, forwarding to the method that implements the operation,
     e.g. the cut ``def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](cls, f:
     Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]`` composes. Its return
-    annotation ``Hom[C1, dom, cod]`` is the
-    boundary of its conclusion, read by :meth:`strategy`, and never
-    evaluated.
+    annotation ``Hom[C1, dom, cod]`` gives the boundary of its conclusion.
+    For a signature declared with :func:`rule` on a method, ``method``
+    holds the original descriptor. The rule looks it up by name at each
+    call so that subclasses need only implement the operation.
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
     ['ax', 'cut']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
+    >>> assert Arrow.cut.method.__name__ == "then"
     """
 
+    method: classmethod | Callable | None = field(default=None, kw_only=True)
     __hash__ = Declaration.__hash__
 
     @cached_property
@@ -1430,6 +1433,12 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         >>> RigidCategory.counit.operation
         'cups'
         """
+        if not self.applicable:
+            return None
+        if isinstance(self.method, classmethod):
+            return self.method.__func__.__name__
+        if self.method is not None:
+            return None
         function = inspect.unwrap(self.function)
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
         first = next(iter(tree.body[0].args.args), None)
@@ -1895,13 +1904,49 @@ def axiom[**P, T](
     return Axiom(equation)
 
 
+@overload
 def rule[**P, T](
-        function: Callable[Concatenate[Any, P], T]) -> Rule[P, T]:
+        function: Callable[Concatenate[Any, P], T]) -> Rule[P, T]: ...
+
+
+@overload
+def rule[**P, T](*, method: classmethod | Callable) -> Callable[
+        [Callable[Concatenate[Any, P], T]], Rule[P, T]]: ...
+
+
+def rule(function=None, *, method=None):
     """
     Decorate an operation as an inference rule: a classmethod of its
     category, implicitly, from its premises to its conclusion.
+
+    With ``@rule(method=then)`` the signature alone states the rule.
+    Dispatch by name on the first premise for an instance method, or on
+    the category for a classmethod. The operation keeps its own signature.
+
+    >>> from discopy.abc import Category
+    >>> from discopy.cat import Arrow, Ob
+    >>> f = Arrow.ax(x=Ob("x"))
+    >>> assert Category.cut(g=f, f=f) == f.then(f)
     """
-    return Rule(function)
+    if (function is None) == (method is None):
+        raise TypeError("Expected either a rule function or a method.")
+    if function is not None:
+        return Rule(function)
+
+    def decorate(sequent):
+        signature = inspect.signature(sequent)
+        offset = 0 if isinstance(method, classmethod) else 1
+
+        @wraps(sequent, updated=())
+        def dispatch(*args, **kwargs):
+            bound = signature.bind(*args, **kwargs)
+            receiver, *premises = bound.args[offset:]
+            operation = getattr(receiver, method.__name__)
+            return operation(*premises, **bound.kwargs)
+
+        return Rule(dispatch, method=method)
+
+    return decorate
 
 
 # B024: strategy is optional, see the docstring

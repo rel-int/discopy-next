@@ -218,20 +218,31 @@ class Category[C0, C1: Category](Testable[C1], ABC):
     @abstractmethod
     def id(cls, dom: C0) -> C1:
         """
-        Identity morphism on an object :code:`dom: C0`, to be instantiated.
+        Identity morphism on an object :code:`dom: C0`, typed by :meth:`ax`.
 
         Parameters:
             dom (C0) : The domain of an identity is also its codomain.
         """
 
+    @rule(method=id)
+    @abstractmethod
+    def ax[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+        """ The axiom rule: the identity on an object. """
+
     @abstractmethod
     def then(self, *others: C1) -> C1:
         """
-        Sequential composition of `n >= 1` morphisms, to be instantiated.
+        Sequential composition of `n >= 1` morphisms, typed by :meth:`cut`.
 
         Parameters:
-            other : The other morphism to compose sequentially.
+            others : The other morphisms to compose sequentially.
         """
+
+    @rule(method=then)
+    @abstractmethod
+    def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
+        """ The cut rule: the composition of two morphisms. """
 
     def is_composable(self, other: C1) -> bool:
         """
@@ -270,17 +281,6 @@ class Category[C0, C1: Category](Testable[C1], ABC):
 
     __rshift__ = __llshift__ = lambda self, other: self.then(other)
     __lshift__ = __lrshift__ = lambda self, other: other.then(self)
-
-    @rule
-    def ax[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The axiom rule: the identity on an object. """
-        return cls.id(x)
-
-    @rule
-    def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
-        """ The cut rule: the composition of two morphisms. """
-        return f.then(g)
 
 
 class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
@@ -695,8 +695,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     @abstractmethod
     def tensor(self, *others: C1) -> C1:
         """
-        Parallel composition with ``n >= 0`` other morphisms, to be
-        instantiated.
+        Parallel composition with ``n >= 0`` other morphisms, typed by
+        :meth:`mix`.
 
         Parameters:
             others : The other morphisms to compose in parallel.
@@ -707,6 +707,13 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("z"))
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
+
+    @rule(method=tensor)
+    @abstractmethod
+    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
+        """ The mix rule: the tensor of two morphisms. """
 
     def whisker(self, *, left: C0 | None = None,
                 right: C0 | None = None) -> C1:
@@ -812,13 +819,6 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         unlike :meth:`interchanging` hold of :mod:`~discopy.monoidal`.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
-
-    @rule
-    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
-        """ The mix rule: the tensor of two morphisms. """
-        return f.tensor(g)
 
 
 class DaggerMonoidalCategory[C0: ColouredMonoid, C1: DaggerMonoidalCategory](
