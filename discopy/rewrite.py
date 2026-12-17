@@ -1740,8 +1740,8 @@ h: X -> X @ X instead.
     def is_substitution(self) -> bool:
         """
         Whether the step has no move of its own to draw: its class does not
-        define :meth:`frame` and its diagrams are not one interchanger or
-        one slide apart, see :meth:`~discopy.drawing.Drawing.interpolate`,
+        define :meth:`frame` and its diagrams admit no interchanger, slide
+        or contraction, see :meth:`~discopy.drawing.Drawing.interpolate`,
         so it substitutes its domain by its codomain, see
         :meth:`Layer.to_manim`.
 
@@ -1763,8 +1763,8 @@ h: X -> X @ X instead.
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate` when they are one
-        interchanger or one slide apart, else the drawing of ``dom`` for the
+        :meth:`~discopy.drawing.Drawing.interpolate` when they admit an
+        interchanger, slide or contraction, else the drawing of ``dom`` for the
         first half of the way and of ``cod`` for the second, see
         :attr:`is_substitution`.
 
@@ -1777,6 +1777,17 @@ h: X -> X @ X instead.
         >>> step = Step("s", f, g >> f)
         >>> assert step.frame(.4) == f.to_drawing()
         >>> assert step.frame(.5) == (g >> f).to_drawing()
+
+        Draw multiplication as an unlabelled dot. Halfway through
+        associativity its two dots meet in a trident. The
+        :download:`monad movies </_static/rewrite/monads.py>` use this
+        and slides through directed crossings to animate associativity
+        of a composite monad with :meth:`Rewrite.to_manim`.
+
+        >>> m = Box("m", X @ X, X, draw_as_spider=True, drawing_name="")
+        >>> a = Step("associate", m @ X >> m, X @ m >> m)
+        >>> trident, = a.frame(.5).boxes
+        >>> assert (trident.dom, trident.cod) == (X ** 3, X)
         """
         if self.is_substitution:
             return (self.dom if t < .5 else self.cod).to_drawing()

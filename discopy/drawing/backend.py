@@ -1543,10 +1543,10 @@ class Backend(ABC):
                                  **self.stroke_params(color))
             return
         if not getattr(box, "draw_as_braid", False):
-            self.draw_braid_strand(*left, middle, adaptive=adaptive,
-                                   color=color)
-            self.draw_braid_strand(*right, middle, adaptive=adaptive,
-                                   color=color)
+            for strand, typ in zip((left, right), box.dom):
+                self.draw_braid_strand(
+                    *strand, middle, adaptive=adaptive,
+                    color=getattr(typ.inside[0], "bubble_colour", color))
             return
         # Keep the shadow roughly the same height, e.g. for a double braid,
         # by widening the (relative) gap when the braid is short.

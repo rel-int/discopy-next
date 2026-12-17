@@ -740,6 +740,8 @@ which to_drawing recomputes.
                 Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
                 for a, x in enumerate([left, right])
                 for b, y in enumerate([-half, half])})
+            if box.draw_as_spider and box.placed:
+                continue
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
@@ -850,7 +852,12 @@ which to_drawing recomputes.
         pushed apart are still feasible drawings of their diagrams, see
         :meth:`is_feasible`, e.g. a state that goes from under an effect to
         the left of it moves left. When the drawings are not an
-        interchanger apart, this is :meth:`slide`.
+        interchanger apart, this is :meth:`slide`, or a contraction for
+        connected diagrams of unlabelled dots of the same colour. Their
+        internal wires contract to a point, keeping the external legs in
+        order, then expand to the other diagram. A single straight wire
+        counts as a dot with one input and one output that fades away.
+        This draws a given equation, it does not assert spider fusion.
 
         Parameters:
             other : The drawing to move to.
@@ -891,7 +898,24 @@ which to_drawing recomputes.
                     (mapping[a], mapping[b]) for a, b in other.edges}:
                 break
         else:
-            return self.slide(other, t)
+            dots = self.boxes + other.boxes
+            if not (dots and self.is_parallel(other) and all(
+                    b.draw_as_spider and not b.drawing_name
+                    and b.shape == "circle" and isinstance(b.color, str)
+                    and b.color == dots[0].color and b.color != TRANSPARENT
+                    for b in dots) and all(
+                    d.graph and nx.is_weakly_connected(d.graph)
+                    for d in (self, other))):
+                return self.slide(other, t)
+            if self.is_identity:
+                return other._contract(self, 1 - t)
+            if other.is_identity:
+                return self._contract(other, t)
+            from discopy.monoidal import Box
+            dot = Box("", self.dom, self.cod, draw_as_spider=True,
+                      color=dots[0].color).to_drawing()
+            side = self if t < .5 else other
+            return side._contract(dot, 1 - (2 * t - 1) ** 2)
         if t == 1:
             return other
         start = dict(self.positions)
@@ -923,6 +947,43 @@ which to_drawing recomputes.
         return self.relabel_nodes(positions={
             node: between(stops[phase][node], stops[phase + 1][node], s)
             for node in source}).resized(self, other, t)
+
+    def _placed(self, nodes, positions):
+        """Keep moving vertices in place when composing the frame."""
+        placed = {n: Node("box", j=n.j, box=copy(n.box)) for n in nodes}
+        for node in placed.values():
+            node.box.placed = True
+        result = self.relabel_nodes(placed, positions)
+        result.boxes = tuple(n.box for n in result.box_nodes)
+        return result
+
+    def _contract(self, target, t):
+        if t in (0, 1):
+            return target if t else self
+        start, end = self.framed(), target.framed()
+        if end.is_identity:
+            end = end.stretch(-end.height)
+        centre = Point(end.width / 2, end.height / 2) if end.is_identity\
+            else end.positions[end.box_nodes[0]]
+        places = {n: end.positions[n] for n in end.dom_nodes + end.cod_nodes}
+        if not end.is_identity:
+            for u, v in self.edges():
+                if u.kind == "dom":
+                    places[v] = end.positions[end.box_dom_nodes[u.i]]
+                if v.kind == "cod":
+                    places[u] = end.positions[end.box_cod_nodes[v.i]]
+        positions = {n: between(start.positions[n], places.get(n, centre), t)
+                     for n in self.nodes}
+        result = self._placed(self.box_nodes, positions)
+        for box in result.boxes:
+            # A halo on a leg would cut the contracting internal edge.
+            box.fading = True
+            if end.is_identity:
+                box.color = backend.to_rgba(
+                    backend.Backend.resolve(box.color), 1 - t)
+        result.width = self.width + t * (end.width - self.width)
+        result.height = self.height + t * (end.height - self.height)
+        return result
 
     def slide(  # pylint: disable=too-many-locals  # its matching
             self, other: Drawing, t: float) -> Drawing:
@@ -1120,7 +1181,8 @@ which to_drawing recomputes.
                     shrink ** 2 * (p.x - start[node].x),
                     shrink * (p.y - start[node].y))
             return between(p, fixed[node], 1 - shrink ** 2)
-        return drawing.relabel_nodes(positions={
+        placed = [sliding] if sliding.box.draw_as_spider and 0 < t < 1 else []
+        return drawing._placed(placed, {
             node: position(node, p)
             for node, p in drawing.positions.items()}).resized(self, other, t)
 
