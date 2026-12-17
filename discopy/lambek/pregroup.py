@@ -123,11 +123,25 @@ class Diagram(frobenius.Diagram):
 
     @classmethod
     def wait(cls, dom: Ty) -> "Diagram":
-        """ A pregroup type has no delay, so there is no wait on it. """
+        """
+        A pregroup type has no delay, so there is no wait on it.
+
+        >>> Diagram.wait(Ty("n"))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
         raise AxiomError(messages.NO_DELAY)
 
     def delay(self, n_steps=1) -> "Diagram":
-        """ A pregroup type has no delay, so a diagram has none. """
+        """
+        A pregroup type has no delay, so a diagram has none.
+
+        >>> Word("Alice", Ty("n")).delay()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
         raise AxiomError(messages.NO_DELAY)
 
     def normal_form(self, **params):
