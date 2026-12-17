@@ -124,8 +124,9 @@ of the generators: the fold of the terms.
   a box that concludes two rules goes to an object on which the two agree in the codomain.
   `Functor.respects` checks both. ZX and photonic have the second kind: their cup is
   a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
-  of ZX diagrams sends a wire to two. A rule the functor is declared not to preserve is not
-  checked, which is how frobenius takes the other side, below. The strategy draws only such
+  of ZX diagrams sends a wire to two. A rule the functor is declared to preserve only on
+  some functors, or not at all, is not checked, which is how frobenius takes the other side,
+  below. The strategy draws only such
   data; a constructor cannot check an equation and does not try.
 - **The cup of a frobenius wire is its spider, and the spider wins.** In a hypergraph
   category every object `X` carries a special commutative Frobenius algebra, that of `X @ Y`
@@ -137,7 +138,10 @@ of the generators: the fold of the terms.
   to several then sends its cup to their spider, interleaved, and preserves the Frobenius
   structure, the tensor with it, but not the counit and unit on that wire, nor evaluation
   and currying, which a compact category builds from them: `frobenius.BENT_RULES` lists the
-  six, whose preservation `frobenius.Functor` declares failing. Before,
+  six, whose preservation `frobenius.Functor` states on the functors that send each wire to
+  at most one, `Functor.strategy(wires=1)`. It does not declare them failing: a broken law
+  is searched until a counterexample is found and shrunk, and 42 such cells, six on each of
+  frobenius and the peirce functors below it, overran the matrix's budget. Before,
   the cup went to the nested cup and the spider to the interleaved one, so a functor sent one
   morphism to two, and `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a
   cospan whose generator was the cup

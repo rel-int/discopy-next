@@ -2121,7 +2121,7 @@ boxes that conclude no rule the functor preserves.
             for level in cls.requires)
 
     @classmethod
-    def strategy(cls, **_):
+    def strategy(cls, *, wires: int | None = None):
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
@@ -2145,6 +2145,11 @@ boxes that conclude no rule the functor preserves.
         a palindrome: the adjoint of a type reverses it, and a functor
         preserves adjoints. A box that concludes two rules goes to one
         conclusion, see :meth:`respects`.
+
+        Parameters:
+            wires : The most wires the image of a generating object has, e.g.
+                one for the functors that preserve the counit of a frobenius
+                wire, see :data:`~discopy.frobenius.BENT_RULES`.
 
         >>> from hypothesis import find
         >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
@@ -2174,7 +2179,8 @@ boxes that conclude no rule the functor preserves.
         def images(key):
             candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
                 if getattr(key, "r", None) == key else types
-            return candidates.filter(lambda x: cls.respects(key, x))
+            return candidates.filter(lambda x: cls.respects(key, x) and (
+                wires is None or len(x) <= wires))
 
         def build(ob_map, composite):
             functor = cls(ob_map, {}, dom=level, cod=level)
@@ -2213,8 +2219,8 @@ boxes that conclude no rule the functor preserves.
         the cup of a wire of a ZX diagram is a spider with two legs, so the
         wire cannot go to two wires, whose cup is nested and whose spider is
         not. A free category has no such box. A rule the functor is declared
-        not to preserve is not checked, e.g. the cup of a wire of a frobenius
-        diagram, which is its spider, see next#1248.
+        to preserve only on some functors is not checked, e.g. the counit of a
+        frobenius wire, whose cup is its spider, see next#1248.
 
         >>> from discopy.quantum import zx
         >>> one, two = map(zx.Diagram.ob, (1, 2))
@@ -2240,11 +2246,14 @@ boxes that conclude no rule the functor preserves.
             return (functor(conclusion.dom), functor(conclusion.cod))\
                 == (target.dom, target.cod) and (
                     not related or functor.cod.Equation(functor(box), target))
+
+        def asserted(rule):
+            law = getattr(cls, f"preserves_{rule.name}", None)
+            return rule.applicable and not rule.broken and (
+                law is None or not law.broken and not law.params)
         return all(
             respected(rule, *names) for rule in cls.dom.rules.values()
-            if rule.applicable and not rule.broken and not getattr(getattr(
-                cls, f"preserves_{rule.name}", None), "broken", False)
-            and len(names := [
+            if asserted(rule) and len(names := [
                 name for name in rule.annotations() if name != "return"]
             ) == 1 and rule.takes_object(*names))
 

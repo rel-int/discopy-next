@@ -827,8 +827,11 @@ BENT_RULES = ("counit", "unit", "ev_left", "ev_right", "curry_left",
               "curry_right")
 """
 The rules of a compact category built from its cups and caps, which a
-functor that sends a frobenius wire to several does not preserve, see
-:attr:`Cup.rule`.
+functor that sends a frobenius wire to several does not preserve: the cup of
+the wire is its spider, which it sends to their spider, interleaved, and not
+to their cup, nested, see :attr:`Cup.rule` and next#1248. The functors of
+frobenius diagrams preserve them on the functors that send each wire to at
+most one.
 """
 
 
@@ -1224,8 +1227,7 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
 
 for name in BENT_RULES:
     setattr(Functor, f"preserves_{name}", getattr(
-        compact.Functor, f"preserves_{name}").failing(
-            messages.CUP_IS_A_SPIDER))
+        compact.Functor, f"preserves_{name}").weaken(wires=1))
 del name
 
 
