@@ -2570,7 +2570,7 @@ which JSON cannot hold.
             if issubclass(self.dom, Functor):
                 return self.ob_map[other] if isinstance(other, type)\
                     else self.ar_map[other]
-            if isinstance(other, self.dom):
+            if isinstance(other, self.dom) and not isinstance(other, Sum):
                 return self.ar_map[other]
             ob = getattr(self.dom, "ob", None)
             if ob is not None and isinstance(other, get_origin(ob)):
