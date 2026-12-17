@@ -124,8 +124,24 @@ of the generators: the fold of the terms.
   a box that concludes two rules goes to an object on which the two agree in the codomain.
   `Functor.respects` checks both. ZX and photonic have the second kind: their cup is
   a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
-  of ZX diagrams sends a wire to two. The strategy draws only such data; a constructor cannot
-  check an equation and does not try.
+  of ZX diagrams sends a wire to two. A rule the functor is declared not to preserve is not
+  checked, which is how frobenius takes the other side, below. The strategy draws only such
+  data; a constructor cannot check an equation and does not try.
+- **The cup of a frobenius wire is its spider, and the spider wins.** In a hypergraph
+  category every object `X` carries a special commutative Frobenius algebra, that of `X @ Y`
+  being the interleaving of those of `X` and `Y`, and the cup of `X` is its spider with two
+  legs in, `μ ; ε`. The rigid counit of `X @ Y` is the other duality, nested, from
+  `X @ Y @ Y @ X`, and the two differ by a swap. A frobenius wire is its own adjoint, so its
+  cup is both: `Spider(2, 0, x)` builds `Cup(x, x)`, as `Cospan` did, and `Cup(x, x)` concludes
+  `spider`, the counit only on a wire that is not its own adjoint. A functor that sends a wire
+  to several then sends its cup to their spider, interleaved, and preserves the Frobenius
+  structure, the tensor with it, but not the counit and unit on that wire:
+  `frobenius.Functor.preserves_counit` and `preserves_unit` are declared failing. Before,
+  the cup went to the nested cup and the spider to the interleaved one, so a functor sent one
+  morphism to two, and `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a
+  cospan whose generator was the cup
+  ([#1248](https://github.com/rel-int/discopy-next/issues/1248)). ZX and photonic keep the
+  other side: they declare the counit preserved, so they still refuse such functors.
 - **Parsing is a law of the domain**, stated before any functor: for every term,
   `rule(**premises)` gives the term back. With it the fold satisfies every preservation law
   whose rule is a constructor by construction, and the others as far as the codomain is a
@@ -257,7 +273,8 @@ of the generators: the fold of the terms.
   the functor testing whether its codomain overrides `delay`. It is a special case of
   `Functor.rule` that the hierarchy causes, a traced category being a feedback category
   ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
-- **A cup concludes `counit` on its left and a cap `unit`, whatever its type.** In a rigid
+- **A cup concludes `counit` on its left and a cap `unit`, whatever its type**, but for the
+  cup of a frobenius wire, which is its spider, above. In a rigid
   category `counit(a): a @ a.r -> 1` and `unit(a): 1 -> a @ a.l`, and `a.r.l == a == a.l.r`,
   so every cup is the counit on its left and every cap the unit on its left. A pivotal level
   adds an equation on objects, `a.l == a.r`, hence `a.r.r == a`: the cup `x.r @ x -> 1` is

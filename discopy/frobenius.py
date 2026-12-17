@@ -838,6 +838,38 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The spider of the category on a wire that is its own adjoint, the
+        counit (or the unit for a cap) otherwise: the cup of a wire of a
+        hypergraph category is its spider with two legs, so a functor that
+        sends the wire to several sends the cup to their spider,
+        interleaved, and not to their cup, nested, see next#1248.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert Cup(X, X).rule == Diagram.spider
+        >>> assert Cup(X, X).rule(**Cup(X, X).premises) == Cup(X, X)
+        >>> assert Spider(0, 2, X) == Cap(X, X)
+        """
+        if self.left == self.right:
+            return self.ar.spider
+        return self.ar.counit if self.dom else self.ar.unit
+
+    @property
+    def premises(self) -> dict:
+        """
+        The wire of the cup and its legs, see :attr:`rule`.
+
+        >>> X = Ty("X")
+        >>> assert Cap(X, X).premises == {"x": X, "m": 0, "n": 2}
+        """
+        if self.left != self.right:
+            return {"x": self.left}
+        return {"x": self.left, "m": len(self.dom), "n": len(self.cod)}
+
     def __init__(self, left, right):
         super().__init__(left, right)
         self.affine = False
@@ -872,6 +904,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     legs = property(lambda self: finset.Cospan.caps(1, 1)
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+    rule, premises = Cup.rule, Cup.premises
 
     def __init__(self, left, right):
         super().__init__(left, right)
@@ -1008,6 +1041,19 @@ class Spider(Box):
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()
+
+    def __new__(cls, *args, **params):
+        n_legs_in, n_legs_out, typ, data = (args + (None, ) * 4)[:4]
+        data = params.get("data", data)
+        legs = None if typ is None else (index(n_legs_in), index(n_legs_out))
+        bend = {(2, 0): "Cup", (0, 2): "Cap"}.get(legs)
+        factory = bend and getattr(cls.ar, bend, None)
+        if cls is cls.ar.Spider and data is None and isinstance(factory, type)\
+                and issubclass(factory, (Cup, Cap)) and typ.r == typ:
+            return factory(typ, typ)
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
+        return super().__new__(cls)
 
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  is_dagger=False, **params):
@@ -1165,10 +1211,10 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
 
     dom = cod = Diagram
-
-
-Functor.preserves_mix = Functor.preserves_mix.failing(
-    messages.SPIDER_IS_A_CUP_TOO)
+    preserves_counit = compact.Functor.preserves_counit.failing(
+        messages.CUP_IS_A_SPIDER)
+    preserves_unit = compact.Functor.preserves_unit.failing(
+        messages.CUP_IS_A_SPIDER)
 
 
 def interleaving(cls: type, factory: Callable

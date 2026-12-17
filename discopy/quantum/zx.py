@@ -812,7 +812,8 @@ Id = Diagram.id
 Diagram.Functor.preserves_daggering\
     = Diagram.Functor.preserves_daggering.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-Diagram.Functor.preserves_mix = Preservation.of("mix")
+Diagram.Functor.preserves_counit = Preservation.of("counit")
+Diagram.Functor.preserves_unit = Preservation.of("unit")
 
 
 def turn(phase) -> complex:

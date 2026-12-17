@@ -2212,7 +2212,9 @@ boxes that conclude no rule the functor preserves.
         that concludes another rule, the two rules agree on the image, e.g.
         the cup of a wire of a ZX diagram is a spider with two legs, so the
         wire cannot go to two wires, whose cup is nested and whose spider is
-        not. A free category has no such box.
+        not. A free category has no such box. A rule the functor is declared
+        not to preserve is not checked, e.g. the cup of a wire of a frobenius
+        diagram, which is its spider, see next#1248.
 
         >>> from discopy.quantum import zx
         >>> one, two = map(zx.Diagram.ob, (1, 2))
@@ -2240,7 +2242,9 @@ boxes that conclude no rule the functor preserves.
                     not related or functor.cod.Equation(functor(box), target))
         return all(
             respected(rule, *names) for rule in cls.dom.rules.values()
-            if rule.applicable and not rule.broken and len(names := [
+            if rule.applicable and not rule.broken and not getattr(getattr(
+                cls, f"preserves_{rule.name}", None), "broken", False)
+            and len(names := [
                 name for name in rule.annotations() if name != "return"]
             ) == 1 and rule.takes_object(*names))
 

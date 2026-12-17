@@ -1097,7 +1097,8 @@ class Functor(stateful.Functor, frobenius.Functor):
     dom = cod = Diagram
     preserves_daggering = frobenius.Functor.preserves_daggering.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-    preserves_mix = Preservation.of("mix")
+    preserves_counit, preserves_unit = map(
+        Preservation.of, ("counit", "unit"))
 
 
 @Diagram.factory

@@ -1698,7 +1698,8 @@ class Functor(stateful.Functor, frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
-    preserves_mix = Preservation.of("mix")
+    preserves_counit, preserves_unit = map(
+        Preservation.of, ("counit", "unit"))
 
 
 @Diagram.factory
