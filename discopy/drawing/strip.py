@@ -1242,8 +1242,8 @@ class Simulation:
 class Turn(Simulation):
     """
     A half turn of the bend of a cup or cap. The two rails form a ladder
-    pinned at its first and last rungs. Each link on either rail has the
-    same fixed length. Rungs are rigid too, diagonals are springs: the
+    pinned at its first and last rungs. Each link retains its length in
+    the final pose. Rungs are rigid too, diagonals are springs: the
     mesh can shear. As the crossing opens the bend hangs lower.
 
     >>> from discopy.ribbon import Braid, Cup, Twist, Ty
@@ -1269,7 +1269,7 @@ class Turn(Simulation):
         self.sign = np.array([1, 1 if start.dom else -1,
                               -1 if inverse else 1])
         self.sign[2] *= self.sign[1]
-        states = self.turns(width, (right.x - left.x) / 2)
+        states, self.rest = self.turns(width, (right.x - left.x) / 2)
         super().__init__(start, end, states, ends=((kind, 0), (kind, 1)))
 
     @classmethod
@@ -1316,7 +1316,39 @@ class Turn(Simulation):
         return np.stack([centre - offset, centre + offset], 1).reshape(-1, 3)
 
     @classmethod
-    def constrain(cls, points, width, guide=None):
+    def flat(cls, width, radius):
+        """ The inner rail saves half a circumference difference per leg.
+        Bow each half-twist in depth to spend exactly that much extra
+        material on the inner rail, leaving the bend in the plane. """
+        from scipy.optimize import root
+
+        x, y, z = np.eye(3)
+        u = np.linspace(0, 1, 31)[:, None]
+        theta = pi * np.clip((u - .3) / .4, 0, 1)
+        across = np.cos(theta) * x - np.sin(theta) * z
+        b = np.linspace(0, pi, 37)[1:-1, None]
+        bend = -np.cos(b) * x - np.sin(b) * y
+        directors = np.vstack([across, bend, -across[::-1]])
+
+        def pose(height, depth):
+            leg = -radius * x + depth * np.sin(theta) * z
+            centre = np.vstack([leg - height * u * y,
+                                radius * bend - height * y,
+                                (-leg - height * u * y)[::-1]])
+            return cls.rails(centre, directors, width)
+
+        def residual(pair):
+            points = pose(*pair)
+            links = np.linalg.norm(points[2:] - points[:-2], axis=1)
+            return links.reshape(-1, 2).sum(0) - cls.length
+
+        solution = root(residual, [1.4, .35], tol=1e-12)
+        if not solution.success:
+            raise ValueError("Cannot balance the two ribbon edges.")
+        return pose(*solution.x)
+
+    @staticmethod
+    def constrain(points, width, links, guide=None, stiffness=800):
         """ Constrained Gauss-Newton with the four pinned corners omitted.
         Follow the guide with a penalty on changes of curvature and shear,
         then project onto the link and rung constraints alone. """
@@ -1324,10 +1356,9 @@ class Turn(Simulation):
         from scipy.sparse.linalg import spsolve
 
         n = len(points)
-        link = cls.length / cls.links
         edges = np.arange(n - 2)
         rungs = np.arange(2, n - 2, 2)
-        rest = np.r_[np.full(n - 2, link), np.full(len(rungs), width)]
+        rest = np.r_[links, np.full(len(rungs), width)]
         bend = diags([1., -2., 1.], [0, 6, 12], shape=(3*n - 12, 3*n),
                      format="csc")[:, 6:-6]
         metric = eye(3*n - 12) + 2500 * bend.T @ bend
@@ -1342,7 +1373,6 @@ class Turn(Simulation):
                               (rows, cols.ravel())), shape=(len(i), 3*n))
             return length, jac.tocsc()[:, 6:-6]
 
-        stiffness = 800
         steps = 25 if guide is not None else 0
         for k in range(steps + 10):
             lengths, J = distances(np.r_[edges, rungs],
@@ -1353,7 +1383,7 @@ class Turn(Simulation):
             H = metric + stiffness * D.T @ D
             force = np.zeros(H.shape[0])
             if k < steps:
-                shear = diagonal - np.hypot(width, link)
+                shear = diagonal - np.hypot(width, links)
                 force = .18 * (metric @ (guide - points)[2:-2].ravel()
                                - stiffness * D.T @ shear)
             system = bmat([[H, J.T], [J, None]], format="csc")
@@ -1365,20 +1395,24 @@ class Turn(Simulation):
     @lru_cache(maxsize=4)
     def turns(cls, width, radius):
         """ Relax from the previous pose so the bend stays on one branch. """
-        points = cls.guide(0, width, radius)
+        end = cls.flat(width, radius)
+        links = np.linalg.norm(end[2:] - end[:-2], axis=1)
+        points = end.copy()
         states = []
-        for _ in range(2):
-            cls.constrain(points, width, cls.guide(0, width, radius))
-        for t in np.linspace(0, 1, 61):
-            cls.constrain(points, width, cls.guide(t, width, radius))
+        for t in np.linspace(1, 0, 61):
+            if t < 1:
+                guide = cls.guide(t, width, radius)
+                weight = smoothstep((1 - t) / .45)
+                target = end + weight * (guide - end)
+                cls.constrain(points, width, links, target, 800 * weight ** 2)
             left, right = points[::2], points[1::2]
             states.append(((left + right) / 2, (right - left) / width))
-        return states
+        return states[::-1], links
 
     def state(self, t):
         """ Project again after interpolation, at the actual play time. """
         points = self.rails(*super().state(t), self.width)
-        self.constrain(points, self.width)
+        self.constrain(points, self.width, self.rest)
         left, right = points[::2], points[1::2]
         return (self.origin + self.sign * (left + right) / 2,
                 self.sign[1] * self.sign * (right - left) / self.width)

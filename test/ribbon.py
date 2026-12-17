@@ -19,12 +19,22 @@ def test_turn_preserves_each_material_link(cap):
         assert strip.colour is not None
         offset = strip.director * strip.width / 2
         rails = np.stack([strip.centre - offset, strip.centre + offset])
+        links = np.linalg.norm(np.diff(rails, axis=1), axis=2)
         if t == 0:
             pinned = rails[:, [0, -1]]
+            rest = links
         np.testing.assert_allclose(rails[:, [0, -1]], pinned, atol=1e-10)
-        for axis, length in [(0, .25), (1, 5.6 / 96)]:
-            lengths = np.linalg.norm(np.diff(rails, axis=axis), axis=2)
-            np.testing.assert_allclose(lengths, length, rtol=1e-9)
+        np.testing.assert_allclose(links, rest, rtol=1e-9)
+        np.testing.assert_allclose(links.sum(axis=1), 5.6, rtol=1e-9)
+        widths = np.linalg.norm(rails[1] - rails[0], axis=1)
+        np.testing.assert_allclose(widths, .25, rtol=1e-9)
+    bend = rails[:, 30:67]
+    np.testing.assert_allclose(bend[:, :, 2], 0, atol=1e-10)
+    centre = bend[:, [0, -1]].mean(axis=(0, 1))
+    radii = np.linalg.norm(bend - centre, axis=2)
+    inner, outer = np.sort(radii, axis=0)
+    np.testing.assert_allclose(inner, .5)
+    np.testing.assert_allclose(outer, .75)
     assert strip.facing[0] > 0 > strip.facing[len(strip.facing) // 2]
     assert strip.facing[-1] > 0
 
