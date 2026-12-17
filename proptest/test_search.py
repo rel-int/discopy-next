@@ -54,13 +54,48 @@ def test_broad_change_has_a_budget_and_stable_streams():
     assert len(slower["seeds"]) < len(first["seeds"])
 
 
-def test_mandatory_even_over_budget():
+def test_saved_counterexamples_replay_even_over_budget():
     inventory = MATRIX | {"corpus": None, B: XFAILED, C: SKIPPED}
     history = {"failures": {A: ["example"]}, "costs": {A: 1000}}
     frozen = plan("pr:1", inventory, set(), history, 300, 1)
-    assert set(frozen["seeds"]) == {"corpus", A, B}
-    with pytest.raises(ValueError, match="Cannot replay"):
-        plan("pr:1", inventory | {A: SKIPPED}, set(), history, 300, 1)
+    assert set(frozen["seeds"]) == {"corpus", A}
+
+
+def test_skipped_or_gone_counterexamples_are_dropped():
+    history = {"failures": {A: ["a"], B: ["b"], "test[gone.law]": ["c"]}}
+    frozen = plan("pr:1", MATRIX | {A: SKIPPED}, set(), history, 300, 1)
+    assert frozen["dropped"] == [A, "test[gone.law]"]
+    assert frozen["failures"] == {B: ["b"]}
+    assert A not in frozen["seeds"] and B in frozen["seeds"]
+
+
+def test_declared_failures_share_the_budget():
+    broken = {f"test[D{i}.law]": XFAILED for i in range(1000)}
+    replays = dict(list(broken.items())[:10])
+    history = {"failures": dict.fromkeys(replays, ["blob"])}
+    frozen = plan("pr:1", MATRIX | broken, set(), history, 300, 1)
+    searched = broken.keys() - replays.keys()
+    drawn = frozen["seeds"].keys()
+    assert replays.keys() <= drawn and 0 < len(searched & drawn) < 100
+    assert len(MATRIX.keys() & drawn) > len(searched & drawn)
+    assert frozen["estimated"] <= frozen["budget"]
+
+
+def test_unknown_cost_is_the_mean_of_its_kind():
+    assert plan("pr:1", {C: DEFERRED}, set(), {}, 300, 1)["estimated"] == 1.7
+    history = {"inventory": {A: DEFERRED, B: DEFERRED, "x": XFAILED},
+               "costs": {A: 4, B: 6, "x": 100}}
+    frozen = plan("pr:1", {C: DEFERRED}, set(), history, 300, 1)
+    assert frozen["estimated"] == 5
+
+
+def test_retired_blobs_leave_the_history():
+    run = dict(inventory=MATRIX, outcomes={}, costs={})
+    history = history_of([
+        (False, run | {"failures": {A: ["x", "y"], B: ["z"]}}),
+        (True, run | {"failures": {}, "retired": {A: ["x"]}}),
+        (False, run | {"failures": {}, "retired": {B: ["z"]}})])
+    assert history["failures"] == {A: ["y"]}
 
 
 def test_expensive_cell_stays_in_the_draw():
@@ -103,15 +138,9 @@ def test_shrunk_blob_replays_without_search():
         replay(check, saved)
     assert values == [3]
     replay(lambda data: data.draw(st.integers(0, 100)), saved)
-
-    def undecodable(data):
-        data.draw(st.tuples(st.integers(), st.integers()))
-
     with pytest.raises(DidNotReproduce):
-        replay(undecodable, saved)
-    replay(undecodable, saved, broken=True)
-    with pytest.raises(AssertionError):
-        replay(check, saved, broken=True)
+        replay(lambda data: data.draw(st.tuples(st.integers(), st.integers())),
+               saved)
 
 
 def test_lost_worker_does_not_pay_debt(tmp_path, monkeypatch):
@@ -127,6 +156,24 @@ def test_lost_worker_does_not_pay_debt(tmp_path, monkeypatch):
     run.pytest_sessionfinish(session)
     assert session.exitstatus != 0
     assert run.outcomes == {A: UNSETTLED, "corpus": UNSETTLED}
+
+
+def test_retired_blob_is_reported_not_carried(tmp_path, monkeypatch):
+    monkeypatch.setattr("proptest.conftest.CELLS", {})
+    path = tmp_path / "plan.json"
+    history = {"failures": {A: ["old", "kept"]}}
+    path.write_text(json.dumps(
+        plan("push:sha", {A: DEFERRED}, set(), history, 300, 1)))
+    run = Search(path)
+    run.pytest_runtest_logreport(SimpleNamespace(
+        nodeid=A, when="call", outcome=PASSED, duration=.1,
+        user_properties=[("retired", "old")]))
+    run.pytest_runtest_logreport(SimpleNamespace(
+        nodeid=A, when="teardown", passed=True))
+    run.pytest_sessionfinish(SimpleNamespace(config=SimpleNamespace()))
+    result = json.loads(path.with_name("result.json").read_text())
+    assert result["failures"] == {A: ["kept"]}
+    assert result["retired"] == {A: ["old"]}
 
 
 def test_only_main_push_and_schedule_feed_shared_history():
