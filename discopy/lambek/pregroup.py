@@ -126,6 +126,8 @@ class Diagram(frobenius.Diagram):
         """
         A pregroup type has no delay, so there is no wait on it.
 
+        Example
+        -------
         >>> Diagram.wait(Ty("n"))
         Traceback (most recent call last):
         ...
@@ -137,6 +139,8 @@ class Diagram(frobenius.Diagram):
         """
         A pregroup type has no delay, so a diagram has none.
 
+        Example
+        -------
         >>> Word("Alice", Ty("n")).delay()
         Traceback (most recent call last):
         ...
