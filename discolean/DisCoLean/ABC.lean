@@ -201,7 +201,7 @@ structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob H
   mix : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
 
 /-- Bifunctoriality of the tensor, i.e. the interchange law. -/
-def MonoidalCategory.pulling (cat : MonoidalCategory Ob Hom) : Prop :=
+def MonoidalCategory.interchanging (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D U V : Ob) (f g h k : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.dom h = B → cat.cod h = U → cat.dom k = D → cat.cod k = V → cat.comp (cat.tensor f g) (cat.tensor h k) = cat.tensor (cat.comp f h) (cat.comp g k)
 
 /-- Preservation of identities by tensor. -/
@@ -228,13 +228,13 @@ def MonoidalCategory.left_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Pr
 def MonoidalCategory.right_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B X : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.whiskerRight f X = cat.tensor f (cat.id X)
 
-/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `pulling` hold of `discopy.monoidal`. -/
+/-- The tensor of two morphisms is the first whiskered by the domain of the second, then the second whiskered by the codomain of the first: with the laws above, those of a strict premonoidal category, which unlike `interchanging` hold of `discopy.monoidal`. -/
 def MonoidalCategory.tensor_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.tensor f g = cat.comp (cat.tensor f (cat.id (cat.dom g))) (cat.tensor (cat.id (cat.cod f)) g)
 
 /-- The laws of `MonoidalCategory`. -/
 structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends toPrecategory : Precategory.Laws cat.toPrecategory where
-  pulling : cat.pulling
+  interchanging : cat.interchanging
   tensor_unitality : cat.tensor_unitality
   tensor_associativity : cat.tensor_associativity
   tensor_unit : cat.tensor_unit
@@ -538,7 +538,7 @@ def BraidedCategory.hexagon_right (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (X Y Z : Ob), cat.braid (cat.tensorOb X Y) Z = cat.comp (cat.tensor (cat.id X) (cat.braid Y Z)) (cat.tensor (cat.braid X Z) (cat.id Y))
 
 /-- Naturality of the braid. -/
-def BraidedCategory.crossing (cat : BraidedCategory Ob Hom) : Prop :=
+def BraidedCategory.braid_sliding (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.comp (cat.tensor f g) (cat.braid (cat.cod f) (cat.cod g)) = cat.comp (cat.braid (cat.dom f) (cat.dom g)) (cat.tensor g f)
 
 /-- The laws of `BraidedCategory`. -/
@@ -546,7 +546,7 @@ structure BraidedCategory.Laws (cat : BraidedCategory Ob Hom) : Prop extends toS
   braiding : cat.braiding
   hexagon_left : cat.hexagon_left
   hexagon_right : cat.hexagon_right
-  crossing : cat.crossing
+  braid_sliding : cat.braid_sliding
 
 /-- A functor of `BraidedCategory`: it preserves each of its operations. -/
 structure BraidedCategory.Functor (cat : BraidedCategory Ob Hom) (cat' : BraidedCategory Ob' Hom') extends toSpacialCategory : SpacialCategory.Functor cat.toSpacialCategory cat'.toSpacialCategory where

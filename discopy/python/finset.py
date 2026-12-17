@@ -350,11 +350,12 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     True
     """
     merge_associativity, merge_commutativity, merge_unitality, \
-        merge_coherence, multiplication = (
+        noise_coherence, merge_coherence, multiplication = (
             law.inapplicable(NO_MERGE) for law in (
                 ComarkovCategory.merge_associativity,
                 ComarkovCategory.merge_commutativity,
                 ComarkovCategory.merge_unitality,
+                ComarkovCategory.noise_coherence,
                 ComarkovCategory.merge_coherence,
                 ComarkovCategory.multiplication))
 
@@ -867,7 +868,7 @@ class Cospan(
 
 
 for name in (
-        "snaking", "sliding_cap", "sliding_cup", "caps_coherence",
+        "snaking", "cap_sliding", "cup_sliding", "caps_coherence",
         "cups_coherence",
         "transpose_contravariance", "rotate_contravariance", "adjunction",
         "self_dual", "pivoting", "curling_cap", "curling_cup",

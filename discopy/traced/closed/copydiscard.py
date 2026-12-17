@@ -153,6 +153,7 @@ class Untimed:
     >>> X, Y = map(Ty, "XY")
     >>> assert Eval(X << Y).delay() == Eval(X << Y)
     """
+    # pylint: disable-next=unused-argument  # every delay is the identity
     def delay(self, n_steps=1):
         """ A box built from arguments, its own delay. """
         return self

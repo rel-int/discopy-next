@@ -35,11 +35,10 @@ from discopy.abc import (
     CartesianCategory, ClosedMarkovCategory, ClosedMonoidalCategory,
     ClosedSymmetricCategory, ResiduatedMonoid, TracedCategory)
 from discopy.testable import values
+from discopy.traced.cartesian import trace_from_fix
 from discopy.utils import (
-    AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    category)
+    AxiomError, assert_isinstance, category, fixed_point, tuplify, untuplify)
 from discopy.python import finset, function
-from discopy.python.function import fixed_point
 
 
 class Ty(function.Ty, ResiduatedMonoid):
@@ -397,7 +396,7 @@ class Function(
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
         ``t``, e.g. ``0`` for ``int``, see
-        :func:`~discopy.python.function.fixed_point`.
+        :func:`~discopy.utils.fixed_point`.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -412,7 +411,7 @@ class Function(
         Note
         ----
         A feedback whose iterates cycle raises
-        :class:`~discopy.python.function.Divergence`, and one whose iterates
+        :class:`~discopy.utils.Divergence`, and one whose iterates
         neither repeat nor stop does not terminate, as the function it would
         compute has no value.
         """
@@ -435,9 +434,10 @@ class Function(
         The multiplicative trace of a function ``f : A @ X -> B @ X`` over
         the last ``n`` types ``X``, i.e. the function sending ``a`` to the
         ``B`` part of ``f(a, x)`` at the fixed point ``x`` of ``x -> f(a, x)``
-        given by :meth:`fix`: the trace of a cartesian category with a
-        fixed-point operator, see `nLab
-        <https://ncatlab.org/nlab/show/traced+monoidal+category>`_.
+        given by :meth:`fix`, see
+        :func:`~discopy.traced.cartesian.trace_from_fix`.
+        Iteration from Python defaults need not satisfy the Conway laws
+        on arbitrary functions, even when it terminates.
 
         Parameters:
             n : The number of types to trace over.
@@ -455,10 +455,6 @@ class Function(
             return self
         if left:
             return self.left_trace(n)
-        assert_istraceable(self, n)
-        dom, cod, traced = self.dom[:-n], self.cod[:-n], self.dom[-n:]
-        fixed = (self >> self.discard(cod) @ traced).fix(n)
-        return self.copy(dom) >> dom @ fixed\
-            >> self >> cod @ self.discard(traced)
+        return trace_from_fix(self, lambda f: f.fix(n), n)
 
     exp = over = under = staticmethod(lambda x, y: exp(x, y))

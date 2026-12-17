@@ -2008,10 +2008,10 @@ abstraction, got closed.copydiscard.Tuple instead.
 >> Permutation(A @ A @ A @ A, [0, 2, 1, 3]) >> γ @ A @ A >> A @ γ
         >>> for step in reduction.inside: print(*step.steps)
         Interaction(γ, δ)
-        Pulling(ε, ε, left=True)
+        Interchanging(ε, ε, left=True)
         Interaction(ε, δ)
-        Pulling(ε, ε)
-        Pulling(ε, ε)
+        Interchanging(ε, ε)
+        Interchanging(ε, ε)
         Interaction(ε, δ)
         """
         result = self.Rewrite.id(self)
@@ -3928,8 +3928,8 @@ class Interaction[category](rewrite.Step):
         The rewrite of a net with one box in each layer that brings agent
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
-        :class:`~discopy.monoidal.Pulling` and
-        :class:`~discopy.symmetric.Crossing`, then makes them interact.
+        :class:`~discopy.monoidal.Interchanging` and
+        :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -3952,8 +3952,8 @@ class Interaction[category](rewrite.Step):
         >>> net = epsilon @ gamma >> Net.swap(A, A) >> A @ delta[::-1]
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
-        Pulling(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
+        γ >> SwapSliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -3967,10 +3967,10 @@ class Interaction[category](rewrite.Step):
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                result >>= monoidal.Pulling.at(diagram, i)
+                result >>= monoidal.Interchanging.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Crossing.at(diagram, i)
+                result >>= symmetric.SwapSliding.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:

@@ -183,7 +183,7 @@ def test_up_to_memory_over_functions():
     x = T(int)
     inc = S(python.Function(lambda n: n + 1, (int, ), (int, )), x, x)
     dbl = S(python.Function(lambda n: 2 * n, (int, ), (int, )), x, x)
-    assert S.pulling(inc, dbl, dbl, inc)
+    assert S.interchanging(inc, dbl, dbl, inc)
     assert up_to_memory(inc) == up_to_steps(inc)
 
 

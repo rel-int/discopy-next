@@ -162,23 +162,27 @@ class Canvas:
     def move(self, mobject: manim.Mobject, move, **params) -> manim.Animation:
         """
         The animation of a ``move``, a function from time to drawings, see
-        :meth:`~discopy.rewrite.Rewrite.moves`, on the ``mobject``: each
-        frame is the drawing at its time, drawn on the canvas with the
-        height and the centre of the mobject, whose parts it replaces, since
-        manim's renderer draws the parts a mobject had when the animation
-        began.
+        :meth:`~discopy.rewrite.Rewrite.moves`, or to mobjects already drawn
+        on the canvas, see :meth:`~discopy.rewrite.Layer.to_manim`, on the
+        ``mobject``: each frame is the drawing at its time, drawn on the
+        canvas, with the height and the centre of the mobject, whose parts it
+        replaces, since manim's renderer draws the parts a mobject had when
+        the animation began.
 
         Parameters:
             mobject : The mobject, e.g. that of the first drawing.
-            move : The function from time, from ``0`` to ``1``, to drawings.
+            move : The function from time, from ``0`` to ``1``, to drawings
+                or mobjects.
             params : Passed to manim's ``UpdateFromAlphaFunc``, e.g.
                 ``run_time`` and ``rate_func``.
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
-        from manim import UpdateFromAlphaFunc
+        from manim import Mobject, UpdateFromAlphaFunc
 
         def update(mob, t):
-            frame = self.draw(move(t)).match_height(mob).move_to(mob)
+            frame = move(min(1., max(0., t)))
+            frame = (frame if isinstance(frame, Mobject) else self.draw(
+                frame)).match_height(mob).move_to(mob)
             for part in mob.family_members_with_points():
                 part.clear_points()
             mob.submobjects = frame.submobjects
@@ -275,9 +279,9 @@ def bake(scene: manim.Scene, frame_rate: int = FRAME_RATE) -> Movie:
 
     Example
     -------
-    >>> from discopy.monoidal import Box, Pulling, Ty
+    >>> from discopy.monoidal import Box, Interchanging, Ty
     >>> X = Ty("X")
-    >>> rewrite = Pulling(Box("f", Ty(), X), Box("g", X, Ty()))
+    >>> rewrite = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
     >>> movie = bake(rewrite.to_manim(run_time=1))  # doctest: +EXTRA
     >>> print(len(movie.frames), movie.background_color)
     16 #FFFFFF

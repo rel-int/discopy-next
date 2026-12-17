@@ -22,7 +22,6 @@ Summary
     Swap
     Feedback
     Feedforward
-    Trace
     Wait
     Functor
 
@@ -1054,6 +1053,7 @@ class Box(tensor.Box[complex], Circuit):
                 # so that writing to the array leaves the box unchanged
                 return array.copy() if np.__name__ == "numpy" else array
 
+    # pylint: disable-next=unused-argument  # the signature every grad shares
     def grad(self, var, **params):
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)

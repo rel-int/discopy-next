@@ -70,7 +70,8 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, monoidal, rigid, feedback
+from discopy import cat, cmap, feedback, messages, monoidal, rigid
+from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
@@ -80,7 +81,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Wire(feedback.Wire, rigid.Wire):
+class Wire(feedback.monoidal.Wire, rigid.Wire):
     """
     A pivotal object is a rigid object where left and right adjoints coincide,
     and a feedback object with a time step.
@@ -138,7 +139,7 @@ class Ty(rigid.Ty, planar.Ty):
     Atom = Wire
 
 
-class Layer(rigid.Layer, feedback.Layer):
+class Layer(rigid.Layer, feedback.monoidal.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 
 
@@ -164,7 +165,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
     def to_drawing(self):
         return rigid.Diagram.to_drawing(
-            self, functor=feedback.Functor)
+            self, functor=feedback.monoidal.Functor)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:
@@ -323,8 +324,8 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
 
     def __str__(self):
         if self.args and not self.z:
-            return feedback.Box.__str__(self)
-        return rigid.Box.__str__(self) + feedback.str_delayed(self.time_step)
+            return feedback.monoidal.Box.__str__(self)
+        return rigid.Box.__str__(self) + str_delayed(self.time_step)
 
     def rotate(self, left=False):
         del left
