@@ -1,5 +1,5 @@
 """Moves from https://stringdiagram.com/2026/10/17/monads-the-movies/"""
-from discopy.monoidal import Box, Id, Ty
+from discopy.monoidal import Box, Id, Interchanging, Rewrite, Ty
 from discopy.rewrite import Step
 
 S, T = Ty('S'), Ty('T')
@@ -22,17 +22,22 @@ D = Step('Slide μT', t @ S >> L, T @ L >> L @ T >> S @ t)
 E = Step('Slide μS', T @ s >> L, L @ S >> S @ L >> s @ T)
 
 M, p = S @ T, S @ L @ T >> s @ t
-a, b = S @ L @ T @ M, M @ S @ L @ T
-sort = a >> S @ S @ T @ L @ T >> S @ S @ L @ T @ T
-expand = (S @ S @ D @ T).whisker(left=a, right=s @ S @ T @ T >> s @ t)
-red = (A @ T ** 3).whisker(left=sort, right=S @ B.dom)
-cyan = (S @ B).whisker(left=sort >> A.cod @ T ** 3)
-collect = (S @ E[::-1] @ T @ T).whisker(left=b, right=S @ S @ T @ t >> s @ t)
 lhs, rhs = p @ M >> p, M @ p >> p
-proof = lhs.interchanges_to(expand.dom) >> expand
-for move in (red, cyan, collect):
-    proof = proof >> proof.cod.interchanges_to(move.dom) >> move
-proof = proof >> proof.cod.interchanges_to(rhs)
+r = Rewrite.id(lhs)
+
+r = r.then_at(Interchanging(s, t, left=True), 1, 0)
+r = r.then_at(Interchanging(s, L, left=True), 2, 0)
+r = r.then_at(D, 1, 2)
+r = r.then_at(Interchanging(t, s @ S), 3, 0)
+r = r.then_at(Interchanging(t, s), 4, 0)
+r = r.then_at(A, 3, 0)
+r = r.then_at(B, 5, 1)
+r = r.then_at(Interchanging(s @ T, t, left=True), 4, 0)
+r = r.then_at(Interchanging(L, L, left=True), 0, 1)
+r = r.then_at(E[::-1], 1, 1)
+r = r.then_at(Interchanging(L, t, left=True), 2, 1)
+
+proof = r
 assert (proof.dom, proof.cod) == (lhs, rhs)
 
 monad = (left >> right[::-1]) @ A

@@ -312,6 +312,8 @@ NOT_AN_INVOLUTION = \
 NOT_PLUGGABLE = "Cannot plug {} into a map with codomain {}: expected a box "\
                 "with one input and two outputs, and a map with one output."
 NOT_AN_INDEX = "Expected an index in range({}), got {} instead."
+REWRITE_COORDINATES = (
+    "Only diagram rewrites at two coordinates (layer, offset) are supported.")
 WRONG_NUMBER_OF_WIRES = "Expected {} wires for {}, got {} instead."
 WRONG_NUMBER_OF_BOUNDARIES = \
     "Expected one boundary of wires for each of {} boxes, got {} instead."

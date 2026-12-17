@@ -5,6 +5,48 @@ from pytest import raises
 from discopy.drawing import spiral
 
 
+def test_then_at():
+    from discopy.monoidal import Box, Id, Rewrite, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, X), Box("g", X, X)
+    split = Box("split", Y, Y @ X @ Y)
+    replace = Step("replace", f, g)
+    start = Rewrite.id(split >> Y @ f @ Y >> split[::-1])
+    r = start.then_at(replace, 1, 1)
+    assert r == (Y @ replace @ Y).whisker(left=split, right=split[::-1])
+    assert r.then_at(replace[::-1], 1, 1) == r >> r[::-1]
+    insert = Step("insert", Id(X), f)
+    assert Rewrite.id(g).then_at(insert, 1, 0).cod == g >> f
+    scalar = Box("s", Ty(), Ty())
+    assert Rewrite.id(g).then_at(Step("add", Id(), scalar), 1, 1).cod \
+        == g >> X @ scalar
+
+
+def test_then_at_invalid():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, X), Box("g", X, X)
+    r, step = Rewrite.id(f @ Y), Step("replace", f, g)
+    for coordinates in ((), (0,), (0, 0, 0)):
+        with raises(NotImplementedError, match="two coordinates"):
+            r.then_at(step, *coordinates)
+    for coordinates in ((-1, 0), (1, 0), (0, -1), (0, 2)):
+        with raises(IndexError):
+            r.then_at(step, *coordinates)
+    for coordinates in ((0., 0), (0, True)):
+        with raises(TypeError):
+            r.then_at(step, *coordinates)
+    with raises(AxiomError):
+        r.then_at(step, 0, 1)
+    with raises(AxiomError):
+        r.then_at(step[::-1], 0, 0)
+    with raises(NotImplementedError):
+        Step("higher", r, r).then_at(Step("higher", r, r), 0, 0)
+
+
 def test_contract_connected_dots():
     from discopy.monoidal import Box, Id, Ty
     from discopy.rewrite import Step
@@ -117,6 +159,7 @@ def test_monad_movies():
         assert frames[-1] == movie.cod.to_drawing()
     proof, p, M = demo["proof"], demo["p"], demo["M"]
     assert (proof.dom, proof.cod) == (p @ M >> p, M @ p >> p)
+    assert len(proof.inside) == len(proof.moves()) == 11
     assert [step.name for layer in proof.inside for step in layer.steps
             if not isinstance(step, Interchanging)] == [
                 "Slide μT", "Associate S", "Associate T", "Slide μS"]
