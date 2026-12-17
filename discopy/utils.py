@@ -1453,7 +1453,7 @@ def unbiased(binary_method):
 
     >>> from discopy.cat import Arrow, Box, Ob
     >>> f = Box("f", Ob("x"), Ob("x"))
-    >>> assert Arrow.cut(f, f, f) == f.then(f, f)
+    >>> assert Arrow.rules["cut"](f, f, f) == f.then(f, f)
     """
     from discopy.testable import Rule
 

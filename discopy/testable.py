@@ -1370,19 +1370,18 @@ class Rule[**P, T](Declaration[P, T], classmethod):
     An inference rule of a category: a :class:`Declaration` whose function
     concludes a morphism from its premises, the objects and morphisms it
     quantifies over, forwarding to the method that implements the operation,
-    e.g. the cut ``def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](cls, f:
-    Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]`` composes. Its return
-    annotation ``Hom[C1, dom, cod]`` gives the boundary of its conclusion.
-    For a signature declared with :func:`rule` on a method, ``method``
-    holds the original descriptor. The rule looks it up by name at each
-    call so that subclasses need only implement the operation.
+    e.g. the braiding ``atomic_braid``. Its return annotation ``Hom[C1, dom,
+    cod]`` gives the boundary of its conclusion. A rule declared on the
+    operation it types, see :func:`rule`, is named apart from it, e.g. the
+    cut on ``then``: ``method`` is that operation, which a category
+    implements while :attr:`~Testable.rules` keeps the rule under its name.
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
     ['ax', 'cut']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
-    >>> assert Arrow.cut(f, g) == f >> g
-    >>> assert Arrow.cut.method.__name__ == "then"
+    >>> assert Arrow.rules["cut"](f, g) == f >> g
+    >>> assert Arrow.rules["cut"].method.__name__ == "then"
     """
 
     method: classmethod | Callable | None = field(default=None, kw_only=True)
@@ -1395,9 +1394,9 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         for a side that is not a variable.
 
         >>> from discopy.abc import MonoidalCategory
-        >>> MonoidalCategory.cut.conclusion
+        >>> MonoidalCategory.rules["cut"].conclusion
         ('A', 'C')
-        >>> MonoidalCategory.mix.conclusion
+        >>> MonoidalCategory.rules["mix"].conclusion
         (None, None)
         """
         function = inspect.unwrap(self.function)
@@ -1418,7 +1417,8 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
-                    if isinstance(vars(klass).get(self.name), Rule))
+                    if any(isinstance(value, Rule) and value.name == self.name
+                           for value in vars(klass).values()))
 
     @cached_property
     def operation(self) -> str | None:
@@ -1469,7 +1469,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.abc import Category
         >>> from discopy.cat import Ob
-        >>> Category.cut.given(Ob("x"), Ob("y"))
+        >>> Category.rules["cut"].given(Ob("x"), Ob("y"))
         {'A': cat.Ob('x'), 'C': cat.Ob('y')}
         """
         variables = {
@@ -1910,43 +1910,53 @@ def rule[**P, T](
 
 
 @overload
-def rule[**P, T](*, method: classmethod | Callable) -> Callable[
+def rule[**P, T](*, name: str) -> Callable[
         [Callable[Concatenate[Any, P], T]], Rule[P, T]]: ...
 
 
-def rule(function=None, *, method=None):
+def rule(function=None, *, name=None):
     """
     Decorate an operation as an inference rule: a classmethod of its
     category, implicitly, from its premises to its conclusion.
 
-    With ``@rule(method=then)`` the signature alone states the rule.
-    Dispatch by name on the first premise for an instance method, or on
-    the category for a classmethod. The operation keeps its own signature.
-    ``@abstractmethod`` lets type checkers accept the empty body. The
-    decorator supplies the rule, so subclasses implement only the operation.
+    With ``@rule(name="cut")`` above an abstract operation, e.g. ``then``,
+    its signature is the rule: the parameters are the premises, the first
+    one the receiver of an instance method, and calling the rule calls the
+    operation of that receiver, or of the category for a classmethod. The
+    operation keeps its name, so that a category implements it as usual,
+    and the rule is :attr:`~Testable.rules` ``[name]``. ``@abstractmethod``
+    under it marks the operation abstract and lets type checkers accept
+    the empty body.
 
     >>> from discopy.abc import Category
     >>> from discopy.cat import Arrow, Ob
-    >>> f = Arrow.ax(x=Ob("x"))
-    >>> assert Category.cut(g=f, f=f) == f.then(f)
+    >>> f = Arrow.rules["ax"](x=Ob("x"))
+    >>> assert Category.rules["cut"](g=f, f=f) == f.then(f)
     """
-    if (function is None) == (method is None):
-        raise TypeError("Expected either a rule function or a method.")
+    if (function is None) == (name is None):
+        raise TypeError("Expected either a rule function or a name.")
     if function is not None:
         return Rule(function)
 
-    def decorate(sequent):
+    def decorate(method):
+        sequent = getattr(method, "__func__", method)
         signature = inspect.signature(sequent)
-        offset = 0 if isinstance(method, classmethod) else 1
+        is_classmethod = isinstance(method, classmethod)
 
-        @wraps(sequent, updated=())
-        def dispatch(*args, **kwargs):
-            bound = signature.bind(*args, **kwargs)
-            receiver, *premises = bound.args[offset:]
-            operation = getattr(receiver, method.__name__)
-            return operation(*premises, **bound.kwargs)
+        @wraps(sequent)
+        def dispatch(cls, *args, **kwargs):
+            receiver, *premises = signature.bind(
+                *(cls, *args) if is_classmethod else args, **kwargs).args
+            return getattr(receiver, sequent.__name__)(*premises)
 
-        return Rule(dispatch, method=method)
+        parameters = list(signature.parameters.values())
+        if not is_classmethod:
+            parameters.insert(0, inspect.Parameter(
+                "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
+        new_signature = signature.replace(parameters=parameters)
+        dispatch.__signature__ = new_signature
+        return Rule(dispatch, name=name,  # ty: ignore[invalid-argument-type]
+                    method=method)
 
     return decorate
 
@@ -2031,10 +2041,12 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         altogether, rather than restating it. Each declaration is named after
         the attribute it is stored under, so that a law weakened beside its
         failing declaration, e.g. ``dagger_involution_monoidal``, is a
-        cell of its own in the matrix.
+        cell of its own in the matrix, except a rule, named after itself, so
+        that implementing the operation it is declared on, e.g. ``then`` for
+        ``cut``, keeps it.
         """
         visible = {
-            name: value
+            value.name if isinstance(value, Rule) else name: value
             for base in reversed(cls.__mro__)
             for name, value in base.__dict__.items()}
         return {name: replace(value.bind(cls), name=name)
@@ -2222,7 +2234,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         declares it anew and is the nearest to that.
 
         >>> from discopy.abc import Category
-        >>> for law in (Category.unitality, Category.cut):
+        >>> for law in (Category.unitality, Category.rules["cut"]):
         ...     assert len([cell for cell in Testable.axiom_matrix(
         ...         True, type(law)) if cell.function is law.function]) == 1
         """
@@ -2235,7 +2247,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         for law in cells:
             distance, declaring = next(
                 (i, base) for i, base in enumerate(law.category.__mro__)
-                if law.name in vars(base))
+                if law.name in vars(base) or any(
+                    isinstance(value, Rule) and value.name == law.name
+                    for value in vars(base).values()))
             key = (declaring, law.name)
             if key not in nearest or distance < nearest[key][0]:
                 nearest[key] = (distance, law)

@@ -258,10 +258,12 @@ class Symbolic:
             raise AttributeError(name)
         if not hasattr(self.cls, name):
             raise Unsupported(f"{name} is not declared")
-        returns = inspect.signature(
-            getattr(self.cls, name)).return_annotation
-        sort = {"C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
-            getattr(returns, "__name__", returns))
+        value = getattr(self.cls, name)
+        returns = value.annotations()["return"] if isinstance(value, Rule)\
+            else inspect.signature(value).return_annotation
+        sort = "Hom" if get_origin(returns) is Hom else {
+            "C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
+                getattr(returns, "__name__", returns))
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
@@ -428,7 +430,8 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
             if isinstance(value, kind):
                 compiled = declaration(cls, value)
                 if compiled.output is not NotImplemented:
-                    result[name] = (value, compiled)
+                    result[value.name if kind is Rule else name] = (
+                        value, compiled)
     return result
 
 
@@ -547,8 +550,9 @@ def operations(cls: type) -> dict[str, str]:
     found = [item for _, compiled in declarations(cls).values()
              for item in compiled.operations().items()]
     found += [method(cls, name) for name, value in vars(cls).items()
-              if getattr(getattr(value, "__func__", value),
-                         "__isabstractmethod__", False)
+              if not isinstance(value, Rule)
+              and getattr(getattr(value, "__func__", value),
+                          "__isabstractmethod__", False)
               and not takes_keywords(
                   getattr(value, "fget", None) or getattr(cls, name))]
     for name, signature in found:

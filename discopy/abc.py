@@ -214,36 +214,30 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """
         return Equation(*objects)
 
+    @rule(name="ax")
     @classmethod
     @abstractmethod
-    def id(cls, dom: C0) -> C1:
+    def id[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
-        Identity morphism on an object :code:`dom: C0`, typed by :meth:`ax`.
+        The axiom rule: the identity on an object. Its rule is ``ax``.
 
         Parameters:
-            dom (C0) : The domain of an identity is also its codomain.
-        """
-
-    @rule(method=id)
-    @abstractmethod
-    def ax[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The axiom rule: the identity on an object. """
-
-    @abstractmethod
-    def then(self, *others: C1) -> C1:
-        """
-        Sequential composition of `n >= 1` morphisms, typed by :meth:`cut`.
-
-        Parameters:
-            others : The other morphisms to compose sequentially.
+            x : The domain of the identity, also its codomain.
         """
 
     @unbiased
-    @rule(method=then)
+    @rule(name="cut")
     @abstractmethod
-    def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
-        """ The cut rule: the composition of two morphisms. """
+    def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](  # pylint: disable=E0213
+            f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
+        """
+        The cut rule: the composition of two morphisms. Its rule is ``cut``
+        and it is unbiased: an implementation takes ``n >= 1`` morphisms.
+
+        Parameters:
+            f : The first morphism.
+            g : The morphism composed after it.
+        """
 
     def is_composable(self, other: C1) -> bool:
         """
@@ -693,14 +687,20 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         if "trace" in vars(cls):
             cls.trace = FeedbackCategory.keyword_form(vars(cls)["trace"])
 
+    @unbiased
+    @rule(name="mix")
     @abstractmethod
-    def tensor(self, *others: C1) -> C1:
+    def tensor[  # pylint: disable=E0213
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """
-        Parallel composition with ``n >= 0`` other morphisms, typed by
-        :meth:`mix`.
+        The mix rule: the tensor of two morphisms. Its rule is ``mix`` and it
+        is unbiased: an implementation takes ``n >= 0`` other morphisms.
 
         Parameters:
-            others : The other morphisms to compose in parallel.
+            f : The morphism on the left.
+            g : The morphism on the right.
 
         Example
         -------
@@ -708,14 +708,6 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("z"))
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
-
-    @unbiased
-    @rule(method=tensor)
-    @abstractmethod
-    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
-        """ The mix rule: the tensor of two morphisms. """
 
     def whisker(self, *, left: C0 | None = None,
                 right: C0 | None = None) -> C1:
@@ -738,7 +730,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
                     and not isinstance(other, MonoidalCategory):
                 raise TypeError(
                     messages.WHISKER_BY_HIGHER.format(self, other))
-        result = self if left is None else self.id(left).tensor(self)
+        result: C1 = self if left is None\
+            else self.id(left).tensor(self)  # ty: ignore[invalid-assignment]
         return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):

@@ -197,10 +197,13 @@ def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
     assert sorted(Arrow.rules) == ["ax", "cut"]
-    assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
-    assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
-    assert monoidal.Diagram.mix.conclusion == (None, None)
-    assert Arrow.ax.given(x, y) == {"X": y}
+    ax, cut = Arrow.rules["ax"], Arrow.rules["cut"]
+    assert cut(f, f[::-1]) == f >> f[::-1] and ax(x) == Arrow.id(x)
+    assert cut.is_recursive and not ax.is_recursive
+    assert monoidal.Diagram.rules["mix"].conclusion == (None, None)
+    assert ax.given(x, y) == {"X": y}
+    assert not any(hasattr(Category, name) for name in ("ax", "cut", "mix"))
+    assert not hasattr(MonoidalCategory, "mix")
     assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
 
 
@@ -221,13 +224,13 @@ def test_rule_dispatch():
     assert rules["ax"].operation == "id"
     assert rules["cut"].operation is rules["mix"].operation is None
     assert not interaction.Ty.rules["ax"].applicable
-    assert interaction.Ty.ax.operation is None
-    assert interaction.Ty.cut() is NotImplemented
-    assert Word.cut.applicable and f.then(g, f) == (f, (g, f))
+    assert interaction.Ty.rules["ax"].operation is None
+    assert interaction.Ty.rules["cut"]() is NotImplemented
+    assert Word.rules["cut"].applicable and f.then(g, f) == (f, (g, f))
     with raises(TypeError):
         testable.rule()
     with raises(TypeError):
-        testable.rule(Word.then, method=Word.tensor)
+        testable.rule(Word.then, name="cut")
 
 
 def test_unbiased_rules():
