@@ -198,6 +198,11 @@ class Box(frobenius.Box, Diagram):
     """
     A pregroup box is a frobenius box in a pregroup diagram.
     """
+    def __init__(self, *args, is_deterministic=True, is_affine=True,
+                 **params):
+        super().__init__(*args, is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
+
     def rotate(self, left=False):
         return self.flagged(rigid.Box.rotate(self, left))
 

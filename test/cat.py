@@ -770,6 +770,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
+    "frobenius.Box": 'c("f", x, y, data=v, is_affine=True).r',
     "frobenius.Spider": "c(1, 2, x, data=v)",
     "frobenius.Cospan": "c(x @ y, [0, 0, 1], [1])",
     "linear.{cat,monoidal}.Bang": "c(box(c, x, y, v))",

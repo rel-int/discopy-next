@@ -378,10 +378,12 @@ class QuantumGate(Box):
     is_mixed = False
     is_classical = False
 
-    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, **params):
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, *,
+                 is_deterministic=True, **params):
         if isinstance(data, Sized) and getattr(data, "ndim", None) != 0:
             data = [_gate_entry(value) for value in _ravel(data)]
-        super().__init__(name, dom, cod, data, **params)
+        super().__init__(name, dom, cod, data,
+                         is_deterministic=is_deterministic, **params)
 
     def __setstate__(self, state):
         if "_array" in state and state["_array"] is not None:
@@ -479,7 +481,8 @@ class Copy(ClassicalGate):
     def __init__(self, time_step=0):
         dom = bit.delay(time_step)
         super().__init__("Copy", dom, dom ** 2, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step)
+                         time_step=time_step, is_deterministic=True,
+                         is_affine=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -519,7 +522,7 @@ class Match(ClassicalGate):
     def __init__(self, time_step=0):
         cod = bit.delay(time_step)
         super().__init__("Match", cod ** 2, cod, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step, is_affine=False)
+                         time_step=time_step, is_deterministic=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -1008,7 +1011,7 @@ class Rotation(Parametrized, QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
-                              time_step=time_step)
+                              time_step=time_step, is_deterministic=True)
 
     @property
     def phase(self):
