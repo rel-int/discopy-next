@@ -1622,6 +1622,9 @@ class Step[category](cat.Box, Rewrite):
         cod : The diagram it rewrites into.
         data : Extra data in the step, default is ``None``.
         is_dagger : Whether the step is reversed.
+        draw_as_braid_sliding : Draw a dot passing through a directed
+            crossing by braid naturality when the two diagrams match it.
+            This drawing attribute does not enter equality.
 
     Example
     -------
@@ -1659,7 +1662,9 @@ h: X -> X @ X instead.
 
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, name: str, dom: monoidal.Diagram,  # cat.Box's
-                 cod: monoidal.Diagram, data=None, is_dagger=False):
+                 cod: monoidal.Diagram, data=None, is_dagger=False, *,
+                 draw_as_braid_sliding: bool = False):
+        self.draw_as_braid_sliding = draw_as_braid_sliding
         cat.Box.__init__(  # its objects are diagrams, not cat.Ob
             self, name, dom, cod,  # ty: ignore[invalid-argument-type]
             data, is_dagger)
@@ -1827,41 +1832,56 @@ h: X -> X @ X instead.
         associativity its two dots meet in a trident. The
         :download:`monad movies </_static/rewrite/monads.py>` use this
         and slides through directed crossings to animate associativity
-        of a composite monad with :meth:`Rewrite.to_manim`. When both
-        diagrams match a :class:`~discopy.braided.BraidSliding` built
-        from the given crossing, use its motion. This neither replaces
-        the crossing by a braid nor assumes an inverse.
+        of a composite monad with :meth:`Rewrite.to_manim`. Set
+        ``draw_as_braid_sliding=True`` to use the motion of a
+        :class:`~discopy.braided.BraidSliding` built from the given
+        crossing. This neither replaces it by a braid nor assumes an inverse.
 
         >>> m = Box("m", X @ X, X, draw_as_spider=True, drawing_name="")
         >>> a = Step("associate", m @ X >> m, X @ m >> m)
         >>> trident, = a.frame(.5).boxes
         >>> assert (trident.dom, trident.cod) == (X ** 3, X)
         """
+        if self.draw_as_braid_sliding:
+            if (slide := self.as_braid_sliding()) is not None:
+                return slide.frame(t)
+            if (slide := self.dagger().as_braid_sliding()) is not None:
+                return slide.frame(1 - t)
         if self.is_substitution:
             return (self.dom if t < .5 else self.cod).to_drawing()
+        return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+
+    def as_braid_sliding(self):
+        """
+        A downward slide with the same endpoints and crossing, if any.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", Ty(), X, draw_as_spider=True)
+        >>> c = Box("c", X @ Y, Y @ X, draw_as_wires=True)
+        >>> step = Step("slide", f @ Y >> c, Y @ f, draw_as_braid_sliding=True)
+        >>> assert step.as_braid_sliding().dom == step.dom
+        """
         # pylint: disable-next=import-outside-toplevel  # braided imports Step
         from discopy.braided import BraidSliding, hexagon
-        for source, target, time in ((self.dom, self.cod, t),
-                                     (self.cod, self.dom, 1 - t)):
-            if len(source.boxes) < 2 or not target.boxes:
-                continue
-            dot, cross = source.boxes[:2]
-            if not (getattr(dot, "draw_as_spider", False) and dot.cod
-                    and getattr(cross, "draw_as_wires", False)
-                    and target.boxes[-1] == dot
-                    and len(source.dom) == len(dot.dom) + 1):
-                continue
-            left = bool(source.offsets[0])
-            X, Y = dot.cod[0], source.dom[0 if left else -1]
-            pair = (Y, X) if left else (X, Y)
-            if tuple(cross.dom) != pair or tuple(cross.cod) != pair[::-1] \
-                    or any(x != X for x in (*dot.dom, *dot.cod)):
-                continue
-            braid = hexagon(dot.ar, lambda x, y, box=cross: box)
-            slide = BraidSliding(dot, Y, left=left, braid=braid)
-            if (slide.dom, slide.cod) == (source, target):
-                return slide.frame(time)
-        return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        if len(self.dom.boxes) < 2 or not self.cod.boxes:
+            return None
+        dot, cross = self.dom.boxes[:2]
+        if not (getattr(dot, "draw_as_spider", False) and dot.cod
+                and getattr(cross, "draw_as_wires", False)
+                and self.cod.boxes[-1] == dot
+                and len(self.dom.dom) == len(dot.dom) + 1):
+            return None
+        left = bool(self.dom.offsets[0])
+        X, Y = dot.cod[0], self.dom.dom[0 if left else -1]
+        pair = (Y, X) if left else (X, Y)
+        if tuple(cross.dom) != pair or tuple(cross.cod) != pair[::-1] \
+                or any(x != X for x in (*dot.dom, *dot.cod)):
+            return None
+        braid = hexagon(dot.ar, lambda x, y: cross)
+        slide = BraidSliding(dot, Y, left=left, braid=braid)
+        return slide if slide.dom == self.dom and slide.cod == self.cod \
+            else None
 
     @property
     def caption(self) -> str:

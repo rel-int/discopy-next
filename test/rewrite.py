@@ -101,7 +101,8 @@ def test_directed_slide_in_context():
     X, Y, Z = map(Ty, "XYZ")
     f = Box("f", X @ X, X, draw_as_spider=True)
     cross = Box("c", X @ Y, Y @ X, draw_as_wires=True)
-    step = Step("slide", f @ Y >> cross, X @ cross >> cross @ X >> Y @ f)
+    step = Step("slide", f @ Y >> cross, X @ cross >> cross @ X >> Y @ f,
+                draw_as_braid_sliding=True)
     before = Box("a", Z, Z @ step.dom.dom @ Z)
     move, = (Z @ step @ Z).whisker(left=before).moves()
     a, b = move(.5 - 1e-6), move(.5 + 1e-6)
@@ -111,14 +112,27 @@ def test_directed_slide_in_context():
 
 
 def test_marked_crossings():
-    from discopy.monoidal import Box, Interchanging, Ty
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
     from discopy.rewrite import Step
+    from discopy.utils import from_tree
     X, Y = map(Ty, "XY")
     style = dict(draw_as_spider=True, spider_size=24)
     f = Box("join", X @ X, X, drawing_name="J", color="green", **style)
     c = Box("exchange", X @ Y, Y @ X, draw_as_wires=True,
             drawing_name="C", color="purple", **style)
-    step = Step("slide", f @ Y >> c, X @ c >> c @ X >> Y @ f)
+    lhs, rhs = f @ Y >> c, X @ c >> c @ X >> Y @ f
+    plain = Step("slide", lhs, rhs)
+    step = Step("slide", lhs, rhs, draw_as_braid_sliding=True)
+    assert step == plain and hash(step) == hash(plain)
+    assert step.frame(.5) != plain.frame(.5)
+    assert from_tree(step.to_tree()).draw_as_braid_sliding
+    r = Rewrite.id(Y @ lhs @ X).then_at(step, 0, 1)
+    both = r.then_at(step[::-1], 0, 1)
+    assert both.dom == both.cod == Y @ lhs @ X
+    assert all(s.draw_as_braid_sliding
+               for layer in both.inside for s in layer.steps)
+    forward, backward = both.moves()
+    assert forward(.25) == backward(.75)
 
     def labels(d):
         svg = d.to_svg(wire_labels=False, smooth_wires=False)

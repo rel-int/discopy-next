@@ -16,10 +16,12 @@ left = Step('Left unit', e @ S >> s, Id(S))
 right = Step('Right unit', S @ e >> s, Id(S))
 A = Step('Associate S', s @ S >> s, S @ s >> s)
 B = Step('Associate T', t @ T >> t, T @ t >> t)
-U = Step('Slide ηT', f @ S >> L, S @ f)
-V = Step('Slide ηS', T @ e >> L, e @ T)
-D = Step('Slide μT', t @ S >> L, T @ L >> L @ T >> S @ t)
-E = Step('Slide μS', T @ s >> L, L @ S >> S @ L >> s @ T)
+U = Step('Slide ηT', f @ S >> L, S @ f, draw_as_braid_sliding=True)
+V = Step('Slide ηS', T @ e >> L, e @ T, draw_as_braid_sliding=True)
+D = Step('Slide μT', t @ S >> L, T @ L >> L @ T >> S @ t,
+         draw_as_braid_sliding=True)
+E = Step('Slide μS', T @ s >> L, L @ S >> S @ L >> s @ T,
+         draw_as_braid_sliding=True)
 
 M, p = S @ T, S @ L @ T >> s @ t
 lhs, rhs = p @ M >> p, M @ p >> p
