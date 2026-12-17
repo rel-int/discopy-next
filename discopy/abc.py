@@ -2383,7 +2383,7 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
         return cls.Equation(snake_r, cls.id(x), snake_l)
 
     @axiom
-    def sliding_cap[A: Obj[C0], B: Obj[C0]](
+    def cap_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Equation[Hom[C1, Unit[C0], Tensor[R[A], B]]]:
         """ A box slides round a cap, into its transpose on the other leg. """
@@ -2392,7 +2392,7 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
             cls.caps(f.cod.r, f.cod) >> f.transpose() @ f.cod)
 
     @axiom
-    def sliding_cup[A: Obj[C0], B: Obj[C0]](
+    def cup_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Equation[Hom[C1, Tensor[A, R[B]], Unit[C0]]]:
         """ A box slides round a cup, into its transpose on the other leg. """
@@ -2568,7 +2568,7 @@ class BraidedCategory[
             cls.braid(x @ y, z), x @ cls.braid(y, z) >> cls.braid(x, z) @ y)
 
     @axiom
-    def crossing[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+    def braid_sliding[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
     ) -> Equation[Hom[C1, Tensor[A, C], Tensor[D, B]]]:
         """ Naturality of the braid. """
@@ -2658,7 +2658,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             >> cls.braid(y, x))
 
     @axiom
-    def twisting[A: Obj[C0], B: Obj[C0]](
+    def twist_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Naturality of the twist. """
         return cls.Equation(
@@ -2743,6 +2743,9 @@ class SymmetricCategory[
     own inverse called :code:`swap` for the symmetry :code:`x @ y -> y @ x`.
     It is a :class:`BalancedCategory` whose twist is the identity.
     """
+    swap_sliding = classproperty(lambda cls: cls.braid_sliding)
+    """ Naturality of the swap is the same law as braid sliding. """
+
     @classmethod
     def twist(cls, dom: C0) -> C1:
         """
