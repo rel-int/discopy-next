@@ -182,7 +182,7 @@ class Ty[base](Monoid, TestableGeneric):
         return (cls.base, )
 
     @classmethod
-    def Equation(cls, *terms: Ty) -> testable.Equation:
+    def Equation(cls, *terms: Ty, **params) -> testable.Equation:
         """
         The equation of a law of the monoid of stream types, compared up to
         :data:`STEPS` steps, see :func:`up_to_steps`, as
@@ -191,7 +191,7 @@ class Ty[base](Monoid, TestableGeneric):
         >>> X = Ty.sequence("X")
         >>> assert Ty.Equation(X @ Ty(), X) and not Ty.Equation(X, X @ X)
         """
-        return testable.Equation(*terms, up_to=up_to_steps)
+        return testable.Equation(*terms, **params, up_to=up_to_steps)
 
     def __init__(
             self, now: base | None = None,
@@ -699,7 +699,7 @@ memory m0 has no head: no step before it writes that memory.
         return testable.Equation(*objects, up_to=steps)
 
     @classmethod
-    def Equation(cls, *terms: Stream) -> testable.Equation:
+    def Equation(cls, *terms: Stream, **params) -> testable.Equation:
         """
         The equation of a law, compared up to :data:`STEPS` steps of each
         term, see :func:`up_to_steps`: `==` on a stream is intensional, so
@@ -711,7 +711,7 @@ memory m0 has no head: no step before it writes that memory.
         >>> assert Stream.Equation(f @ Stream.id(), f)
         >>> assert not Stream.Equation(f, Stream.id(X))
         """
-        return testable.Equation(*terms, up_to=up_to_steps)
+        return testable.Equation(*terms, **params, up_to=up_to_steps)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # the three it implements

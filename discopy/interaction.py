@@ -424,7 +424,7 @@ class Ribbon[natural](
     cod: Ty
 
     @classmethod
-    def Equation(cls, *terms: Ribbon) -> AbstractEquation:
+    def Equation(cls, *terms: Ribbon, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
@@ -437,7 +437,7 @@ class Ribbon[natural](
         >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
         >>> assert not Ribbon[D].Equation(f, f >> f)
         """
-        return Equation(*terms, up_to=lambda diagram: (
+        return Equation(*terms, **params, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))
 
     @classmethod
@@ -1183,13 +1183,13 @@ class Semicompact[natural](MonoidalCategory, TestableGeneric):
     memory: natural.ob = None  # ty: ignore[invalid-assignment]
 
     @classmethod
-    def Equation(cls, *terms: Semicompact) -> AbstractEquation:
+    def Equation(cls, *terms: Semicompact, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the :attr:`natural`
         category, whatever their residual and their memory.
         """
-        return Equation(*terms, up_to=lambda term: (
+        return Equation(*terms, **params, up_to=lambda term: (
             term.dom, term.cod, quotient(cls.natural, term.comb())))
 
     def __post_init__(self):

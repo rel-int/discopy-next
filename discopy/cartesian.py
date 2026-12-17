@@ -80,13 +80,13 @@ class Diagram(markov.Diagram, CartesianCategory):
     >>> assert Diagram.copying(f)
     """
     @classmethod
-    def Equation(cls, *terms):
+    def Equation(cls, *terms, **params):
         """
         Compare laws in the free cartesian category.
 
         >>> assert Diagram.Equation(Id(), Id())
         """
-        return Equation(*terms)
+        return Equation(*terms, **params)
 
     def normal_form(self, normalize=None, **params):
         """
