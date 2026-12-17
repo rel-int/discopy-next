@@ -814,6 +814,7 @@ Diagram.Functor.preserves_daggering\
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 for name in frobenius.BENT_RULES:
     setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 def turn(phase) -> complex:

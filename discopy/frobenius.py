@@ -1220,10 +1220,13 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
 
     dom = cod = Diagram
-    (preserves_counit, preserves_unit, preserves_ev_left, preserves_ev_right,
-     preserves_curry_left, preserves_curry_right) = (
-        getattr(compact.Functor, f"preserves_{name}").failing(
-            messages.CUP_IS_A_SPIDER) for name in BENT_RULES)
+
+
+for name in BENT_RULES:
+    setattr(Functor, f"preserves_{name}", getattr(
+        compact.Functor, f"preserves_{name}").failing(
+            messages.CUP_IS_A_SPIDER))
+del name
 
 
 def interleaving(cls: type, factory: Callable
