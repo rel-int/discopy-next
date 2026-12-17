@@ -258,7 +258,7 @@ class Network(copydiscard.Diagram, comarkov.Diagram):
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_involution_traced = dagger_contravariance_traced = None
     dagger_monoidality_symmetric = None
-    sliding = FeedbackCategory.sliding
+    looping = FeedbackCategory.looping
     strength = FeedbackCategory.strength
     tightening = FeedbackCategory.tightening
     merge_associativity = ComarkovCategory.merge_associativity.failing(
