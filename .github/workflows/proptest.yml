@@ -20,7 +20,7 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || github.event_name == 'pull_request' && 12 || 22 }}
+    timeout-minutes: ${{ github.event_name == 'schedule' && 130 || github.event_name == 'pull_request' && 15 || 25 }}
     env:
       HYPOTHESIS_PROFILE: full
       PYTHONHASHSEED: '0'
@@ -88,9 +88,13 @@ jobs:
         if-no-files-found: error
     - name: Run property tests
       run: |
-        timeout -s INT -k 45s "$((SEARCH_SECONDS * 4 / 3 + 60))" \
-          uv run pytest proptest/ -n "$(nproc)" -p no:benchmark -v \
+        timeout -s INT -k 45s "$((SEARCH_SECONDS * 2 + 60))" \
+          uv run pytest proptest/ -n "$(nproc)" -p no:benchmark -q --color=yes \
           --proptest-plan=search/plan.json --proptest-report=search/proptest-report.json
+    - name: Summarise property tests
+      if: always()
+      continue-on-error: true
+      run: python3 .github/scripts/proptest_summary.py
     - name: Archive results even on failure
       if: always()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
