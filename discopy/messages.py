@@ -63,6 +63,9 @@ STREAM_HEAD_PARTIAL = (
     "The head of a stream is partial: a stream whose first step reads a "
     "memory has none, nor one that writes a memory its category cannot "
     "discard, see Stream.head.")
+NO_DELAY = (
+    "A pregroup type has no delay: a pregroup grammar has no time steps, "
+    "see rel-int/discopy-next#1053.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
