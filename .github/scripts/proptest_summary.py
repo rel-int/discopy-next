@@ -7,7 +7,7 @@ from html import escape
 from pathlib import Path
 
 
-def summarise(outcomes):
+def summarise(outcomes, retired=None):
     groups = defaultdict(list)
     for node, status in sorted(outcomes.items()):
         groups[status].append(node)
@@ -44,6 +44,18 @@ def summarise(outcomes):
                           *entries, '', '</details>', ''])
         else:
             lines.extend([f'### {title}', '', *entries, ''])
+    if retired:
+        title = f'🟡 Retired replay blob ({sum(map(len, retired.values()))})'
+        lines.extend([f'### {title}', '', 'These counterexamples no longer '
+                      'decode and were searched for anew: check that a '
+                      'strategy change meant it.', ''])
+        for node, saved in sorted(retired.items()):
+            print(f'🟡 Retired: {node} {" ".join(saved)}')
+            line = f'- 🟡 Retired: <code>{escape(node)}</code>'
+            remaining -= len(line.encode()) + 1
+            if remaining >= 0:
+                lines.append(line)
+        lines.append('')
     if remaining < 0:
         lines.extend(['See the step log for the full list.', ''])
     lines.append('See **Run property tests** for tracebacks and '
@@ -60,6 +72,7 @@ if __name__ == '__main__':
         summary = '🔴 Property test results unavailable. Check the run log.'
         print(summary)
     else:
-        summary = summarise(result['outcomes'])
+        summary = summarise(
+            result['outcomes'], result.get('retired'))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as file:
         print(summary, file=file)
