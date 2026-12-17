@@ -16,4 +16,4 @@
 - [x] Turn the R1 bend over in space with fixed material lengths along both rails and across every rung, and check the Manim loops
 - [x] Keep ordinary layer moves intact alongside the material poses, including the four wire moves on #1235
 - [x] Flatten the final R1 bend into concentric semicircles with one half-twist on each leg, preserving both edge lengths and width
-- [WIP] @T-610ad7a7-2026-12-17 08:38 Draw ribbon diagrams and entire rewrites with implicit dual rails, retaining plain wires and explicit encodings
+- [x] Draw ribbon diagrams and entire rewrites with implicit dual rails, retaining plain wires and explicit encodings
