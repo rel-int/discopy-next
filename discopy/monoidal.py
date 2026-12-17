@@ -4087,10 +4087,11 @@ class Equation(cat.Equation, RichDisplay):
         assert_isinstance(equation.space, (int, float))
         return equation
 
-    def to_drawing(self):
-        result = self.terms[0].to_drawing()
+    def to_drawing(self, *, dual_rail=True):
+        result = drawing.layout(self.terms[0], dual_rail)
         for symbol, term in zip(self.symbols, self.terms[1:]):
-            result = result.add(term.to_drawing(), symbol, self.space)
+            result = result.add(drawing.layout(term, dual_rail),
+                                symbol, self.space)
         return result
 
     def draw(self, path=None, **params):
@@ -4101,7 +4102,7 @@ class Equation(cat.Equation, RichDisplay):
             path : Where to save the drawing.
             params : Passed to :meth:`Diagram.draw`.
         """
-        return self.to_drawing().draw(path=path, **params)
+        return drawing.draw(self, path=path, **params)
 
 
 Diagram.draw = drawing.draw

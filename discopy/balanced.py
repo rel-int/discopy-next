@@ -164,7 +164,7 @@ class Diagram(braided.Diagram, BalancedCategory):
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
-            cls, width: float | None = None, colour="gray"
+            cls, width: float | None = None, colour="gray", *, drawing=False
     ) -> monoidal.Functor:
         """
         The dual rail encoding of the category, a functor to itself doubling
@@ -187,6 +187,8 @@ class Diagram(braided.Diagram, BalancedCategory):
                 :data:`~discopy.config.DRAWING_DEFAULT`.
             colour : The name of the colour filling the inside of each ribbon
                 (or a function from object to colour name).
+            drawing : Keep existing rails and animate rewrite holes when
+                preparing a diagram for display.
 
         Example
         -------
@@ -204,7 +206,22 @@ class Diagram(braided.Diagram, BalancedCategory):
         if issubclass(level, FeedbackCategory):
             from discopy.feedback import Functor as functor
 
+        def encoded(x):
+            return isinstance(x.dom, Ribbon) or isinstance(x.cod, Ribbon)
+
+        def on_wire(x):
+            if drawing and encoded(x):
+                return x
+            return level.ob(*double_rail(x, width, colour).inside)
+
         def image(box) -> monoidal.Diagram:
+            if drawing and isinstance(box.data, rewrite.Step):
+                if isinstance(box.data, DualRailStep):
+                    return box
+                return DualRailStep(box.data).hole
+            if drawing and (box.dom or box.cod) and all(
+                    encoded(x) for side in (box.dom, box.cod) for x in side):
+                return box
             if hasattr(box, "to_generators"):
                 return rails(box.to_generators())
             if hasattr(box, "to_rails"):
@@ -217,9 +234,7 @@ class Diagram(braided.Diagram, BalancedCategory):
                         for x in fields))
             return level.Box(box.name, rails(box.dom), rails(box.cod),
                              is_dagger=box.is_dagger)
-        rails = functor(
-            ob_map=lambda x: level.ob(*double_rail(x, width, colour).inside),
-            ar_map=image, dom=level, cod=level)
+        rails = functor(ob_map=on_wire, ar_map=image, dom=level, cod=level)
         return rails
 
     @classmethod
@@ -778,7 +793,8 @@ class DualRailStep[category](rewrite.Step):
     codomain, see :meth:`Diagram.to_braided`, its frames drawn with its
     wires as ribbons by its ``dual_rail_frame``: a twist turns the ribbon
     over, showing its back, e.g. in :class:`Twisting` and
-    :class:`BoxTwisting`. Its dagger is the dual rail of the dagger.
+    :class:`BoxTwisting`. Other steps carry their pairs of ports along
+    the paths of the original ports. Its dagger is the dual rail of the dagger.
 
     Parameters:
         step : The step, of balanced or ribbon diagrams.
@@ -845,8 +861,28 @@ class DualRailStep[category](rewrite.Step):
         >>> step = DualRailStep(Twisting(Ty("X")))
         >>> assert step.animation_frame(0) == step.dom.to_drawing()
         """
-        return self.forward.dual_rail_frame(
-            1 - t if self.step.is_dagger else t)
+        material = getattr(self.forward, "dual_rail_frame", None)
+        if material is not None:
+            return material(1 - t if self.step.is_dagger else t)
+        if t in (0, 1):
+            return self.frame(t)
+        frame = self.step.frame(t)
+        side = self.dom if frame.boxes == self.step.dom.to_drawing().boxes\
+            else self.cod
+        rails = side.to_drawing()
+        width = config.DRAWING_DEFAULT["ribbon_width"]
+        positions = {(n.kind, *n.index): p for n, p in frame.positions.items()}
+
+        def position(node):
+            j, i = node.index
+            point = positions[node.kind, j, i // 2]
+            offset = 0 if i < 0 else width * (i % 2 - .5)
+            return Point(point.x * (1 + width) + offset, point.y)
+
+        result = rails.relabel_nodes(positions={
+            node: position(node) for node in rails.nodes})
+        result.height, result.width = frame.height, frame.width * (1 + width)
+        return result
 
 
 TermBase = kappa_calculus(Diagram)

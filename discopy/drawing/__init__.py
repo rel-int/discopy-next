@@ -45,6 +45,21 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def layout(diagram, dual_rail=True):
+    """ Draw ribbon diagrams as pairs of wires at the display boundary.
+
+    >>> from discopy.ribbon import Id, Ty
+    >>> f = Id(Ty('X'))
+    >>> assert len(layout(f).dom) == 2 and len(layout(f, False).dom) == 1
+    """
+    from discopy import monoidal, ribbon
+    if isinstance(diagram, monoidal.Equation):
+        return diagram.to_drawing(dual_rail=dual_rail)
+    if dual_rail and getattr(diagram, "ar", None) is ribbon.Diagram:
+        diagram = diagram.DualRail(drawing=True)(diagram.open_traces())
+    return diagram.to_drawing()
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
@@ -52,6 +67,9 @@ def draw(diagram, **params):
 
     Parameters
     ----------
+    dual_rail : bool, optional
+        Draw ribbon diagrams with two rails per wire, by default. Set to
+        ``False`` for a knot drawn with single wires.
     textpad : pair of floats, optional
         Padding between text and wires, default is :code:`(2**-4, 2**-4)`.
     wire_labels : bool, optional
@@ -101,7 +119,7 @@ def draw(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().draw(**params)
+    return layout(diagram, params.pop("dual_rail", True)).draw(**params)
 
 
 def from_picture(jpeg, config: dict):
@@ -145,7 +163,7 @@ def to_typst(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().to_typst(**params)
+    return layout(diagram, params.pop("dual_rail", True)).to_typst(**params)
 
 
 def to_gif(diagram, *diagrams, **params):  # pragma: no cover
@@ -185,7 +203,8 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     loop = params.get("loop", False)
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    dual_rail = params.pop("dual_rail", True)
+    steps, frames = [layout(d, dual_rail) for d in (diagram, ) + diagrams], []
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))

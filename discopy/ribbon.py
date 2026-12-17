@@ -44,7 +44,8 @@ the trace of the braid is unitary.
 >>> twist_l = Braid(X, X).trace(left=True)
 >>> twist_r = Braid(X, X).trace(left=False)
 >>> eq = Equation(twist_l >> twist_l[::-1], Id(X), twist_r >> twist_r[::-1])
->>> eq.draw(margins=(.2, 0), doctest="docs/_static/ribbon/twist-untwist.svg")
+>>> eq.draw(dual_rail=False, margins=(.2, 0),
+...         doctest="docs/_static/ribbon/twist-untwist.svg")
 
 .. image:: /_static/ribbon/twist-untwist.svg
     :align: center
@@ -54,8 +55,7 @@ the twist is the trace of the braid :cite:`Selinger10`.
 This is made explicit by drawing wires as ribbons,
 i.e. two parallel wires with the twist drawn as the double braid.
 
->>> ribbon_twist = Diagram.twist(X).to_ribbons()
->>> eq = Equation(ribbon_twist, twist_l.to_ribbons())
+>>> eq = Equation(Diagram.twist(X), twist_l)
 >>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
 ...     doctest="docs/_static/balanced/ribbon_twist.svg")
 
@@ -66,13 +66,16 @@ Strict ribbon categories have diagrams with knots, i.e. ribbons where the two
 parallel wires coincide and the twist is the identity.
 
 >>> eq_strict = Equation(twist_l, Id(X), twist_r)
->>> eq_strict.draw(margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
+>>> eq_strict.draw(dual_rail=False, margins=(.2, .1),
+...                doctest="docs/_static/ribbon/strict.svg")
 
 .. image:: /_static/ribbon/strict.svg
     :align: center
 
 Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps, are
-drawn in the dual rail encoding by :meth:`Diagram.to_ribbons`. Every object is
+drawn as ribbons by default. Pass ``dual_rail=False`` to ``draw``, ``to_gif``
+or ``to_manim`` for single wires, or use :meth:`Diagram.to_ribbons` to
+choose a colour or width. Only the drawing changes. Every object is
 doubled into a coloured ribbon, a braid becomes two ribbons crossing (the one
 going under is shadowed), a twist becomes a ribbon turning over and a cup or
 cap becomes a ribbon folding back.
@@ -86,7 +89,7 @@ cap becomes a ribbon folding back.
 ...     >> Z @ g
 ...     >> Braid(Z, X) @ Y
 ...     >> X @ Braid(Z, Y)).trace(left=False)
->>> diagram.to_ribbons().draw(
+>>> diagram.draw(
 ...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
 
 .. image:: /_static/ribbon/dual_rail.svg
@@ -406,7 +409,8 @@ class Tangle(Diagram.Box):
     A tangle draws as its generators.
 
     >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
-    ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
+    ...     wire_labels=False, figsize=(2, 3),
+    ...     doctest="docs/_static/ribbon/tangle.svg")
 
     .. image:: /_static/ribbon/tangle.svg
         :align: center
@@ -686,7 +690,7 @@ class Curling[category](rewrite.Step):
 
     >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
     Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
-    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    >>> _ = step.to_gif(dual_rail=False, tween=12, timestep=60, loop=True,
     ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
 
     .. image:: /_static/ribbon/curling.gif
@@ -840,9 +844,7 @@ class Curling[category](rewrite.Step):
 
         Example
         -------
-        >>> step = balanced.DualRailStep(Curling(Ty("X")))
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> step = Curling(Ty("X"))
         >>> _ = (step >> step.dagger()).to_gif(
         ...     tween=12, timestep=60, loop=True,
         ...     doctest="docs/_static/ribbon/curling-ribbon.gif")

@@ -1,3 +1,5 @@
+Ribbon diagrams and rewrites draw two rails per wire by default, including
+in GIFs and Manim. Pass `dual_rail=False` for single wires.
 `balanced.DualRailStep` animates ribbons in space with `discopy.drawing.strip`.
 `Twisting`, `BoxTwisting` and `traced.balanced.Yanking` show both faces of
 the ribbon. In Reidemeister I the bend of a cup or cap turns over and lies

@@ -3,6 +3,43 @@ import pytest
 from discopy.ribbon import *
 
 
+def test_ribbon_display():
+    from discopy.drawing import layout
+
+    X = Ty("X")
+    twist = Twist(X)
+    red = twist.to_ribbons(width=.4, colour="red")
+    assert layout(twist) == twist.to_ribbons().to_drawing()
+    assert layout(twist, False) == twist.to_drawing()
+    assert layout(red) == red.to_drawing()
+    assert layout(X @ red) == (Id(X).to_ribbons() @ red).to_drawing()
+    assert layout(Braid(X, X).trace()) == Braid(X, X).trace().to_ribbons()\
+        .to_drawing()
+    assert twist.dom == twist.cod == X
+
+
+def test_ribbon_rewrite_display():
+    from discopy import balanced, braided
+
+    X, Y = map(Ty, "XY")
+    step = Curling(X)
+    s = Id(Y) @ step @ Id(X)
+    loop = s >> s.dagger()
+    frames = loop.frames(2)
+    assert len(frames) == 5
+    assert all((len(f.dom), len(f.cod)) == (8, 4) for f in frames)
+    assert all(f.boxes[0].strip.colour for f in frames)
+    assert all((len(f.dom), len(f.cod)) == (4, 2)
+               for f in loop.frames(2, dual_rail=False))
+    explicit = Id(Y) @ balanced.DualRailStep(step) @ Id(X)
+    assert [f.dom for f in explicit.frames(2)] == [f.dom for f in frames[:3]]
+    assert loop.dom == loop.cod == Y @ step.dom @ X
+    assert Diagram.Rewrite.id(loop.dom).frames()[0].dom == frames[0].dom
+    unbraid = braided.Unbraid[Diagram](X, X.r)
+    middle = (Id(Y) @ unbraid @ Id(X)).frames(2)[1]
+    assert len(middle.dom) == 8 and middle.boxes[0].draw_as_dual_rail_braid
+
+
 @pytest.mark.parametrize("cap", [False, True])
 def test_turn_preserves_each_material_link(cap):
     import numpy as np

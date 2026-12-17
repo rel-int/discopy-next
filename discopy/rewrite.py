@@ -99,7 +99,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages
-from discopy.drawing import Drawing, to_gif
+from discopy.drawing import Drawing, layout, to_gif
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -792,7 +792,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
-    def moves(self) -> list[Callable[[float], Drawing]]:
+    def moves(self, *, dual_rail=True) -> list[Callable[[float], Drawing]]:
         """
         The moves of the animation of the rewrite, each a function from time,
         from ``0`` to ``1``, to drawings: the frame of each layer, see
@@ -802,6 +802,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         :meth:`~discopy.drawing.Drawing.interpolate`. Layout comparisons use
         canonical drawings. Playback keeps a ribbon's material pose even at
         the turnaround, rather than cutting to the schematic for one frame.
+        Pass ``dual_rail=False`` to keep ribbon diagrams as plain wires.
 
         Example
         -------
@@ -816,8 +817,15 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert layer(1) == rewrite.cod.to_drawing()
         >>> assert Rewrite.id(m).moves() == []
         """
-        result, last = [], self.dom.to_drawing()
-        for layer in self.inside:
+        from discopy import ribbon
+        if dual_rail and self.category is ribbon.Diagram:
+            rails = self.category.DualRail(drawing=True)
+            layers = (Layer(rails(layer.context)) for layer in self.inside)
+            dom, cod = rails(self.dom), rails(self.cod)
+        else:
+            layers, dom, cod = self.inside, self.dom, self.cod
+        result, last = [], dom.to_drawing()
+        for layer in layers:
             first = layer.frame(0)
             if last != first:
                 result.append(partial(last.interpolate, first))
@@ -826,11 +834,11 @@ dimension: whisker the higher cell instead, e.g. with @.
             else:
                 result.append(layer.frame)
             last = layer.frame(1)
-        if last != (cod := self.cod.to_drawing()):
-            result.append(partial(last.interpolate, cod))
+        if last != (end := cod.to_drawing()):
+            result.append(partial(last.interpolate, end))
         return result
 
-    def frames(self, tween: int = 1) -> list[Drawing]:
+    def frames(self, tween: int = 1, *, dual_rail=True) -> list[Drawing]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the drawing of the
@@ -838,6 +846,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
 
         Example
         -------
@@ -853,8 +862,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        moves = self.moves()
-        return [moves[0](0) if moves else self.dom.to_drawing()] + [
+        moves = self.moves(dual_rail=dual_rail)
+        return [moves[0](0) if moves else layout(self.dom, dual_rail)] + [
             move(k / tween) for move in moves
             for k in range(1, tween + 1)]
 
@@ -868,9 +877,10 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
-            params : Passed to :func:`~discopy.drawing.to_gif`.
+            params : Pass ``dual_rail=False`` for plain wires. The rest go
+                to :func:`~discopy.drawing.to_gif`.
         """
-        frames = self.frames(tween)
+        frames = self.frames(tween, dual_rail=params.pop("dual_rail", True))
         params.setdefault("smooth_wires", tween > 1)
         height, params = self.canvas(frames, **params)
         return to_gif(*(frame.stretch(height - frame.height)
@@ -936,7 +946,8 @@ dimension: whisker the higher cell instead, e.g. with @.
             run_time : The seconds of each move.
             tween : The number of frames of each move that size the canvas.
             path : Where to render the scene, if anywhere.
-            params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
+            params : Pass ``dual_rail=False`` for plain wires. The rest go
+                to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
         -------
@@ -965,9 +976,11 @@ dimension: whisker the higher cell instead, e.g. with @.
         from tempfile import TemporaryDirectory
         from manim import (
             config, tempconfig, Scene, Succession, UpdateFromAlphaFunc)
-        moves = self.moves() or [lambda _: self.dom.to_drawing()]
+        dual_rail = params.pop("dual_rail", True)
+        frames = self.frames(tween, dual_rail=dual_rail)
+        moves = self.moves(dual_rail=dual_rail) or [lambda _: frames[0]]
         params.setdefault("smooth_wires", True)
-        height, params = self.canvas(self.frames(tween), **params)
+        height, params = self.canvas(frames, **params)
 
         def draw(drawing):
             return drawing.stretch(height - drawing.height).to_manim(**params)

@@ -1816,21 +1816,17 @@ class RichDisplay:
     def to_svg(self, **params) -> str:
         """ Draw as a standalone SVG string. """
         from io import StringIO
+        from discopy.drawing import draw
         buffer = StringIO()
-        params.setdefault("left_to_right", getattr(
-            type(self), "draw_left_to_right", False))
-        self.to_drawing().draw(
-            path=buffer, format="svg", show=False, **params)
+        draw(self, path=buffer, format="svg", show=False, **params)
         return buffer.getvalue()
 
     def to_png(self, **params) -> bytes:
         """ Draw as PNG bytes. """
         from io import BytesIO
+        from discopy.drawing import draw
         buffer = BytesIO()
-        params.setdefault("left_to_right", getattr(
-            type(self), "draw_left_to_right", False))
-        self.to_drawing().draw(
-            path=buffer, format="png", show=False, **params)
+        draw(self, path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
 
     def to_manim(self, **params) -> "manim.SVGMobject":
