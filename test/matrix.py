@@ -93,9 +93,9 @@ def test_trace_over_a_field_satisfies_the_traced_laws():
     laws = {name: getattr(TracedCategory, name).function for name in (
         "yanking", "trace_vanishing", "trace_iteration_left",
         "trace_iteration_right", "trace_superposing_left",
-        "trace_superposing_right", "trace_naturality_left",
-        "trace_naturality_right", "trace_dinaturality_left",
-        "trace_dinaturality_right")}
+        "trace_superposing_right", "tightening_left",
+        "tightening_right", "looping_left",
+        "looping_right")}
     assert holds(laws["yanking"](M, Nat(1)))
     for _ in range(20):
         a, b, m, s, t = (int(x) for x in rng.integers(0, 3, 5))
@@ -106,11 +106,11 @@ def test_trace_over_a_field_satisfies_the_traced_laws():
             f = matrix(1 + a, 1 + b)
             assert holds(laws[f"trace_superposing_{side}"](M, f, Nat(s)))
             f, g = matrix(1 + s + b, 1 + s + a), matrix(a, b)
-            assert holds(laws[f"trace_naturality_{side}"](M, Nat(1 + s), f, g))
+            assert holds(laws[f"tightening_{side}"](M, Nat(1 + s), f, g))
             f, g = matrix(1 + s + a, 1 + t + b), matrix(1 + t, 1 + s)
             if side == "right":
                 f = matrix(a + 1 + s, b + 1 + t)
-            assert holds(laws[f"trace_dinaturality_{side}"](M, f, g))
+            assert holds(laws[f"looping_{side}"](M, f, g))
 
 
 def test_bad_composition():

@@ -128,6 +128,20 @@ def test_a_push_to_main_measures_every_python_of_its_matrix(
     assert evaluate(runs, push("a")) == "True"
 
 
+def test_docs_preview_matches_read_the_docs(build_jobs):
+    with open(GITHUB.parent / ".readthedocs.yaml") as file:
+        python = yaml.safe_load(file)["build"]["tools"]["python"]
+    docs = build_jobs["docs"]
+    version = docs["env"]["UV_PYTHON"]
+    build = next(step for step in docs["steps"] if step.get("name") == "Build")
+    preview = build["env"]["READTHEDOCS"]
+    assert docs["name"] == "docs (3.14)"
+    assert evaluate(version, pull_request("a")) == python
+    assert evaluate(preview, pull_request("a")) == "True"
+    assert evaluate(version, push("a")) == "3.14"
+    assert evaluate(preview, push("a")) == ""
+
+
 @pytest.fixture
 def proptest_job():
     with open(GITHUB / "workflows" / "proptest.yml") as file:
@@ -150,6 +164,34 @@ def test_proptest_retry_uses_the_original_plan(proptest_job):
         steps["Run property tests"]["run"])
     checkout = proptest_job["steps"][0]
     assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_proptest_summary(proptest_job, tmp_path):
+    step = next(s for s in proptest_job["steps"]
+                if s.get("name") == "Summarise property tests")
+    assert step["if"] == "always()"
+    summary = tmp_path / "summary"
+    search = tmp_path / "search"
+    search.mkdir()
+    outcomes = {"known": "xfailed", "fixed": "xpassed", "holds": "passed",
+                "new<A>": "failed", "timeout": "unsettled"}
+    (search / "result.json").write_text(json.dumps({"outcomes": outcomes}))
+    run = subprocess.run(
+        ["python3", GITHUB.parent / step["run"].split()[1]], cwd=tmp_path,
+        env=dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)),
+        check=True, capture_output=True, text=True)
+    assert "`search/plan.json`" in summary.read_text()
+    for text, fold, name in (
+            (summary.read_text(), "<details>", "new&lt;A&gt;"),
+            (run.stdout, "::group::", "new<A>")):
+        assert "holds" not in text
+        assert text.index("1 failed") < text.index("🔴 Unexpected failure")
+        assert text.index(name) < text.index("timeout") < text.index(fold)
+        assert text.index(fold) < text.index("🟠 Expected failure")
+        entries = {line.removeprefix("- ") for line in
+                   re.sub(r"</?code>", "", text).splitlines()}
+        assert "🟠 Expected failure: known" in entries
+        assert "🔵 Unexpected pass: fixed" in entries
 
 
 @pytest.mark.parametrize("names, status", [

@@ -1600,6 +1600,7 @@ class Diff:
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(frobenius.Equation):
     """ The :class:`frobenius.Equation` of tensor diagrams. """
 

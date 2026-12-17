@@ -21,6 +21,20 @@ from discopy.quantum.gates import (
 from discopy.utils import from_tree
 
 
+def test_gate_copy_and_discard_laws():
+    assert Discard().is_cartesian and CX.is_affine
+    assert Measure().is_cartesian and Encode().is_cartesian
+    assert not H.is_deterministic
+    assert not Encode(reset_bits=True).is_deterministic
+    for gate in (CX, H, Ket(0), Rz(.3), CRz(.3), Measure(), Encode(),
+                 Measure(destructive=False), Measure(override_bits=True),
+                 Bra(0), MixedState(), Encode(constructive=False),
+                 Encode(reset_bits=True)):
+        discarded = (gate >> Discard(gate.cod)).eval(mixed=True)
+        expected = Discard(gate.dom).eval(mixed=True)
+        assert gate.is_affine == numpy.allclose(discarded.array, expected.array)
+
+
 def test_Encode_types():
     assert Encode().dom == bit and Encode().cod == qubit
     for destructive in (True, False):

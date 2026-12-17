@@ -59,7 +59,7 @@ This notebook builds up the picture one component at a time:
 from collections import Counter
 
 import numpy as np
-from discopy.symmetric import Equation
+from discopy.drawing import side_by_side
 from discopy.photonic import classical, modes, qubits
 from discopy.photonic.core import control
 from discopy.photonic.channel import (
@@ -323,7 +323,7 @@ environment wire bent around and shared:
 
 ```python {.marimo}
 loss = modes.PhotonLoss(0.9)
-Equation(loss, loss.double(), symbol="$\\mapsto$").draw(figsize=(9, 3))
+side_by_side(loss, loss.double(), symbol="$\\mapsto$").draw(figsize=(9, 3))
 ```
 
 Once a diagram contains a discarded environment, `.eval()` returns
@@ -515,7 +515,7 @@ The loop has **stream semantics**: `unroll(n)` lays out `n + 1` time
 steps side by side, the memory wire threading each step to the next:
 
 ```python {.marimo}
-Equation(loop, loop.unroll(2), symbol="$\\mapsto$").draw(figsize=(11, 4))
+side_by_side(loop, loop.unroll(2), symbol="$\\mapsto$").draw(figsize=(11, 4))
 ```
 
 `at_time(t)` runs the loop for `t` steps and keeps the last output.

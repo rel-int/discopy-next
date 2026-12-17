@@ -44,9 +44,9 @@ Axioms
 
 >>> x = Ty("x")
 >>> f = Box("f", x, x)
->>> discard_naturality = Equation(f >> Discard(x), Discard(x))
->>> assert discard_naturality
->>> discard_naturality.draw(doctest="docs/_static/markov/discard.svg")
+>>> discarding = Equation(f >> Discard(x), Discard(x))
+>>> assert discarding
+>>> discarding.draw(doctest="docs/_static/markov/discard.svg")
 
 .. image:: /_static/markov/discard.svg
     :align: center
@@ -88,18 +88,6 @@ class Diagram(copydiscard.Diagram):
     >>> assert not copydiscard.Equation(
     ...     Copy(x) >> f @ x >> Discard(y) @ x, Id(x))
     """
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> AbstractEquation:
-        """
-        The equation of a law, compared in the free Markov category, i.e. by
-        the hypergraphs of the terms with their discarded boxes removed.
-
-        >>> x = Ty("x")
-        >>> f = Box("f", Ty(), x)
-        >>> assert Diagram.Equation(f >> Discard(x), Id())
-        """
-        return Equation(*terms)
-
     def remove_discarded(self) -> Diagram:
         """
         The normal form of a diagram under the naturality of discarding:
@@ -143,7 +131,7 @@ class Diagram(copydiscard.Diagram):
                  if spider in spiders})
 
     @axiom
-    def discard_naturality[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
+    def discarding[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
             cls, f: Hom[Self, A, B]) -> AbstractEquation:
         """ Discarding the output is discarding the input. """
         return cls.Equation(f >> cls.discard(f.cod), cls.discard(f.dom))
@@ -201,6 +189,7 @@ discarding being natural: condition is not.
         super().__init__(*args, **params)
 
 
+@Diagram.extend
 class Equation(copydiscard.Equation):
     """
     The equation of Markov diagrams, compared by the hypergraphs of their
@@ -209,6 +198,7 @@ class Equation(copydiscard.Equation):
     >>> x = Ty("x")
     >>> f = Box("f", x, x)
     >>> assert Equation(Copy(x) >> f @ x >> Discard(x) @ x, Id(x))
+    >>> assert Diagram.Equation(Box("s", Ty(), x) >> Discard(x), Id())
     """
     up_to = staticmethod(
         lambda diagram: diagram.remove_discarded().to_hypergraph())
