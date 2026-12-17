@@ -55,37 +55,74 @@ def sample(nodes, changed, history, rng):
         yield node
 
 
+COLD = {None: .2, "replay": .1, XFAILED: 2.5, DEFERRED: 1.7}
+""" Costs per twenty examples with no history, measured on main: an off-matrix
+test, the replay of a saved counterexample, the search of a declared failure
+with nothing to replay, and a live cell. """
+
+BROKEN_SHARE = .2
+""" The share of what the mandatory cells leave that searches laws declared
+broken and saved nothing, so that a fixed one is noticed in a few runs. """
+
+
+def kind(node, inventory, failures):
+    return "replay" if node in failures else inventory[node]
+
+
+def costs(inventory, failures, history):
+    """Known costs, else the mean of their kind in history, else cold."""
+    known = history.get("costs", {})
+    previous = history.get("inventory", {})
+    totals = defaultdict(list)
+    for node, value in sorted(known.items()):
+        if node in previous:
+            totals[kind(node, previous, failures)].append(value)
+    means = {k: sum(v) / len(v) for k, v in totals.items()}
+    return {n: max(.01, known.get(n, means.get(
+        kind(n, inventory, failures), COLD[kind(n, inventory, failures)])))
+        for n, status in inventory.items() if status != SKIPPED}
+
+
 def plan(root, inventory, changed, history, seconds, workers):
     """Inventory maps node ids to static outcomes, or None off matrix."""
     examples = 50 if seconds >= 3600 else 20
-    failures = history.get("failures", {})
-    missing = {n for n in failures if inventory.get(n, SKIPPED) == SKIPPED}
-    if missing:
-        raise ValueError(f"Cannot replay counterexamples: {sorted(missing)}")
-    mandatory = {n for n, status in inventory.items()
-                 if status in (None, XFAILED) or n in failures}
-    candidates = {n for n, status in inventory.items()
-                  if status != SKIPPED and n not in mandatory}
+    saved = history.get("failures", {})
+    dropped = sorted(n for n in saved if inventory.get(n, SKIPPED) == SKIPPED)
+    for node in dropped:
+        print(f"::warning::Dropped the saved counterexamples of {node}, "
+              "which is skipped or gone")
+    failures = {n: v for n, v in saved.items() if n not in dropped}
     if DEFERRED not in inventory.values():
         raise ValueError("No live cells: check collection and profile")
-
-    def cost(node):
-        default = {None: .2, XFAILED: .3}.get(inventory[node], 1.)
-        estimate = history.get("costs", {}).get(node, default)
-        return max(.01, estimate)
+    mandatory = {n for n, status in inventory.items()
+                 if status is None or n in failures}
+    broken = {n for n, status in inventory.items()
+              if status == XFAILED and n not in mandatory}
+    candidates = {n for n, status in inventory.items()
+                  if status == DEFERRED and n not in mandatory}
+    cost = costs(inventory, failures, history)
 
     # Leave room for setup, collection, worker imbalance and shrinking.
     budget = (seconds - 45) * workers * .85
-    spent = sum(cost(n) for n in sorted(mandatory))
+    spent = sum(cost[n] for n in sorted(mandatory))
+    if spent > budget:
+        print("::warning::Mandatory checks exceed the search budget")
     draws = dict.fromkeys(mandatory, 20)
     # A slow cell gets a shorter search, not a permanent veto on entry.
-    allowance = (budget - spent) / 5
-    for node in sample(candidates, changed, history, Random(root)):
-        count = min(examples, max(1, int(20 * allowance / cost(node))))
-        charge = cost(node) * count / 20
-        if spent + charge <= budget:
-            draws[node] = count
-            spent += charge
+    allowance = max(0, budget - spent) / 5
+    rng = Random(root)
+
+    def fill(nodes, limit):
+        nonlocal spent
+        for node in sample(nodes, changed, history, rng):
+            count = min(examples, max(1, int(20 * allowance / cost[node])))
+            charge = cost[node] * count / 20
+            if spent + charge <= limit:
+                draws[node] = count
+                spent += charge
+
+    fill(broken, spent + max(0, budget - spent) * BROKEN_SHARE)
+    fill(candidates, budget)
     sampled = len(draws) - len(mandatory)
     if not sampled:
         print("WARNING: mandatory checks exhaust the search budget")
@@ -98,7 +135,7 @@ def plan(root, inventory, changed, history, seconds, workers):
                      if status in (SKIPPED, XFAILED)
                      and previous.get(n) == DEFERRED)
     return dict(root=root, inventory=inventory, failures=failures,
-                removed=removed, stopped=stopped,
+                dropped=dropped, removed=removed, stopped=stopped,
                 seen=sorted(history.get("seen", {})),
                 estimated=round(spent, 3), budget=budget,
                 seeds={n: stream(root, n) for n in sorted(draws)},
@@ -122,6 +159,10 @@ def history_of(runs):
     for index, (success, run) in enumerate(runs, 1):
         for node, blobs in run["failures"].items():
             failures[node] = sorted(set(failures.get(node, [])) | set(blobs))
+        # A blob that no longer decodes leaves the history for good.
+        for node, blobs in run.get("retired", {}).items():
+            if left := sorted(set(failures.pop(node, [])) - set(blobs)):
+                failures[node] = left
         if not success:
             continue
         inventory = run["inventory"]
