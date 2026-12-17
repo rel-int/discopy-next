@@ -711,8 +711,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         :class:`Unpack`.
         """
         functor = functor or self.functor
-        result = self.eval(
-            functor, context)  # ty: ignore[too-many-positional-arguments]
+        result = self.eval(functor, context)
         if not self.cod.is_product:
             return result
         return result >> functor(functor.dom.Unpack(

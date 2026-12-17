@@ -96,6 +96,8 @@ LAYERS_DO_NOT_MONOID = (
     "A layer tensors as a monoid but does not compose: compose diagrams.")
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
+LOCATION_COLLISION = "Location images must be disjoint, got overlap: {}."
+LOCATION_BOUND = "The image of {} uses locations outside location_map: {}."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
