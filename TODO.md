@@ -10,5 +10,5 @@
 
 - [x] Drop the saved counterexamples of a skipped or gone cell with a warning (#1190)
 - [x] Count mandatory cells against the budget: always replay saved counterexamples, give declared failures with nothing saved a capped share, and charge a cell with no cost the mean of its kind
-- [ ] Retire blobs that no longer decode, in place of the #1184 workaround
+- [x] Retire blobs that no longer decode, in place of the #1184 workaround
 - [ ] Tests in proptest/test_search.py, CONTRIBUTING.md and a changelog fragment
