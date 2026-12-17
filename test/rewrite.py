@@ -68,6 +68,43 @@ def test_directed_slide_in_context():
     assert step.dagger().frame(.25) == step.frame(.75)
 
 
+def test_directed_slide_tangents():
+    from runpy import run_path
+    from discopy.drawing.backend import Backend
+    demo = run_path("docs/_static/rewrite/monads.py")
+    for name in "UVDE":
+        step = demo[name]
+        d = step.frame(.5)
+        dot, = (n for n in d.box_nodes if n.box.draw_as_spider)
+        assert all(n.box == demo["L"] for n in d.box_nodes if n != dot)
+        strands = d.strands()
+        wire, = (n for n in d.cod_nodes if n in strands)
+        a = np.array(d.positions[d.dom_nodes[strands[wire]]])
+        b = np.array(d.positions[wire])
+        assert d.positions[dot] == pytest.approx((a + b) / 2)
+        tangent = (b - a) * [2, 1]
+        for u, v in d.edges:
+            if dot not in (u, v):
+                continue
+            curve, _, halo = Backend.slide_curve(d, u, v)
+            leg = np.subtract(curve[1 if u == dot else 2], d.positions[dot])
+            assert not halo and np.linalg.norm(leg) > 0
+            assert np.isclose(leg @ tangent, 0)
+
+
+def test_slide_boundaries_move_together():
+    from runpy import run_path
+    move, = run_path("docs/_static/rewrite/monads.py")["slides"].moves()
+
+    def inputs(t):
+        d = move(t)
+        d.validate_attributes()
+        return np.array([d.positions[n] for n in d.dom_nodes])
+
+    for t in (0, .49, .5, .51, .9, 1 - 1e-7):
+        assert np.allclose(inputs(t), inputs(t + 1e-7), atol=1e-6)
+
+
 def test_monad_movies():
     from runpy import run_path
     from discopy.monoidal import Interchanging

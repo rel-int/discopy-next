@@ -925,7 +925,8 @@ class Backend(ABC):
         """
         if halo:
             for points, typ, factor in curves:
-                self.draw_halo(points, self.on_neutral_canvas(typ), factor)
+                if factor:
+                    self.draw_halo(points, self.on_neutral_canvas(typ), factor)
         for points, typ, _ in curves:
             self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
                              **self.stroke_params(self.wire_colour(typ)))
@@ -950,10 +951,21 @@ class Backend(ABC):
             if "handle" in data and a.kind == "box_dom":
                 return point.shift(*data["handle"])
             x, y = data.get("axis", (0, -1))
+            if "turn" in data:
+                size = max(-.5, min(.5, size))
             return point.shift(x * size, y * size)
         if a.kind == "box" or b.kind == "box":
-            bend = Point(q.x, p.y) if a.kind == "box" else Point(p.x, q.y)
+            port, dot = (b, p) if a.kind == "box" else (a, q)
+            end = graph.positions[port]
+            data = graph.graph.nodes[port]
+            x, y = data.get("axis", (0, -1))
+            length = (dot.x - end.x) * x + (dot.y - end.y) * y
+            bend = end.shift(length * x, length * y)
             points = Backend.cubic([p, bend, q])
+            if "turn" in data:
+                i = 1 if a.kind == "box" else 2
+                normal = dot.shift(-length * x / 2, -length * y / 2)
+                points[i] = Point(*lerp(points[i], normal, data["turn"]))
         else:
             points = [p, control(a, p, length), control(b, q, -length), q]
         typ = getattr(a, "x", None) or b.x

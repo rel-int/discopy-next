@@ -1,1 +1,1 @@
-`Rewrite.to_manim` and `Rewrite.to_gif` contract connected diagrams of unlabelled dots through their common vertex, including a branch disappearing into a wire ([next#1244](https://github.com/rel-int/discopy-next/pull/1244)).
+`Rewrite.to_manim` and `Rewrite.to_gif` contract connected diagrams of unlabelled dots through their common vertex, including a branch disappearing into a wire. A dot sliding through a directed crossing turns its legs perpendicular to the passing wire without masking it ([next#1244](https://github.com/rel-int/discopy-next/pull/1244)).

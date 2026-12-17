@@ -1782,7 +1782,10 @@ h: X -> X @ X instead.
         associativity its two dots meet in a trident. The
         :download:`monad movies </_static/rewrite/monads.py>` use this
         and slides through directed crossings to animate associativity
-        of a composite monad with :meth:`Rewrite.to_manim`.
+        of a composite monad with :meth:`Rewrite.to_manim`. When both
+        diagrams match a :class:`~discopy.braided.BraidSliding` built
+        from the given crossing, use its motion. This neither replaces
+        the crossing by a braid nor assumes an inverse.
 
         >>> m = Box("m", X @ X, X, draw_as_spider=True, drawing_name="")
         >>> a = Step("associate", m @ X >> m, X @ m >> m)
@@ -1791,6 +1794,28 @@ h: X -> X @ X instead.
         """
         if self.is_substitution:
             return (self.dom if t < .5 else self.cod).to_drawing()
+        # pylint: disable-next=import-outside-toplevel  # braided imports Step
+        from discopy.braided import BraidSliding, hexagon
+        for source, target, time in ((self.dom, self.cod, t),
+                                     (self.cod, self.dom, 1 - t)):
+            if len(source.boxes) < 2 or not target.boxes:
+                continue
+            dot, cross = source.boxes[:2]
+            if not (getattr(dot, "draw_as_spider", False) and dot.cod
+                    and getattr(cross, "draw_as_wires", False)
+                    and target.boxes[-1] == dot
+                    and len(source.dom) == len(dot.dom) + 1):
+                continue
+            left = bool(source.offsets[0])
+            X, Y = dot.cod[0], source.dom[0 if left else -1]
+            pair = (Y, X) if left else (X, Y)
+            if tuple(cross.dom) != pair or tuple(cross.cod) != pair[::-1] \
+                    or any(x != X for x in (*dot.dom, *dot.cod)):
+                continue
+            braid = hexagon(dot.ar, lambda x, y, box=cross: box)
+            slide = BraidSliding(dot, Y, left=left, braid=braid)
+            if (slide.dom, slide.cod) == (source, target):
+                return slide.frame(time)
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
 
     @property

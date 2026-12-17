@@ -1960,8 +1960,10 @@ which to_drawing recomputes.
 
         tmp_cod = [Node("tmp_cod", i=i) for i, n in enumerate(self.cod_nodes)]
         mapping = dict(zip(self.cod_nodes, tmp_cod))
-        positions = {
-            n: p.shift(y=other.height + 1) for n, p in self.positions.items()}
+        # Add the same offset to the inputs and the height: even one ulp
+        # above the height leaves an input out of make_space.
+        offset = other.height + 1
+        positions = {n: p.shift(y=offset) for n, p in self.positions.items()}
 
         tmp_dom = [Node("tmp_dom", i=i) for i, n in enumerate(other.dom_nodes)]
         other_mapping = dict(zip(other.dom_nodes, tmp_dom))
@@ -1971,7 +1973,7 @@ which to_drawing recomputes.
 
         result = self.relabel_nodes(mapping, positions, _check=False).union(
                 other.relabel_nodes(other_mapping), dom, cod, _check=False)
-        result.height = self.height + other.height + 1
+        result.height = self.height + offset
 
         cut, top_width, bot_width = other.height + 0.5, self.width, other.width
         if draw_step_by_step:
@@ -2000,8 +2002,8 @@ which to_drawing recomputes.
         result.graph.remove_nodes_from(tmp_dom + tmp_cod)
         [result.positions.pop(n) for n in tmp_dom + tmp_cod]
         result.relabel_nodes(copy=False, positions={
-            n: p.shift(y=-1)
-            for n, p in result.positions.items() if p.y > other.height})
+            n: Point(result.positions[n].x, p.y + other.height)
+            for n, p in self.positions.items() if n.kind != "cod"})
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
