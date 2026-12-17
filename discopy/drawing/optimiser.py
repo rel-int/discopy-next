@@ -457,11 +457,13 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         The open program of the drawing of one box: a variable for each
         wire at the boundary, for each port and for each side of the box,
         which is at least as wide as drawn, its ports at least as far apart
-        and a quarter from its sides, its node at its centre. Each port has a
-        waypoint, from which its wire bends to the boundary in a margin: a
-        drawing with a port on the boundary, e.g. of a swap or a cup, is
-        padded with a margin above and below. A drawing with no box is an
-        identity.
+        and a quarter from its sides, its node at its centre and its corners
+        on its sides, so that its drawing is the box the program solves for
+        rather than one :meth:`Drawing.add_box_corners` centres on its
+        ports. Each port has a waypoint, from which its wire bends to the
+        boundary in a margin: a drawing with a port on the boundary, e.g. of
+        a swap or a cup, is padded with a margin above and below. A drawing
+        with no box is an identity.
 
         Parameters:
             drawing : The drawing of a box, e.g. :meth:`Drawing.from_box`.
@@ -498,6 +500,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         nodes.append((drawing.box_nodes[0], (
             ((side, .5), (other_side, .5)),
             drawing.positions[drawing.box_nodes[0]].y + pad)))
+        nodes += [(Node(f"box-corner-{a}{b}", j=0), (((edge, 1.), ), y + pad))
+                  for a, edge in enumerate([side, other_side])
+                  for b, y in enumerate([low.y, high.y])]
         nodes += [(port, (((variable, 1.), ), min(max(
             drawing.positions[port].y + pad, MARGIN), height - MARGIN)))
             for port, variable in ports.items()]
