@@ -167,7 +167,8 @@ def test_proptest_summary(proptest_job, tmp_path):
     search.mkdir()
     outcomes = {"known": "xfailed", "fixed": "xpassed", "holds": "passed",
                 "new<A>": "failed", "timeout": "unsettled"}
-    (search / "result.json").write_text(json.dumps({"outcomes": outcomes}))
+    (search / "result.json").write_text(json.dumps(
+        {"outcomes": outcomes, "retired": {"strategy<B>": ["6.0:AA=="]}}))
     run = subprocess.run(
         ["python3", GITHUB.parent / step["run"].split()[1]], cwd=tmp_path,
         env=dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)),
@@ -184,6 +185,9 @@ def test_proptest_summary(proptest_job, tmp_path):
                    re.sub(r"</?code>", "", text).splitlines()}
         assert "🟠 Expected failure: known" in entries
         assert "🔵 Unexpected pass: fixed" in entries
+    assert "🟡 Retired: <code>strategy&lt;B&gt;</code>" in (
+        summary.read_text())
+    assert "🟡 Retired: strategy<B> 6.0:AA==" in run.stdout
 
 
 @pytest.mark.parametrize("names, status", [

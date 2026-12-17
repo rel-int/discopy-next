@@ -83,6 +83,9 @@ def test_declared_failures_share_the_budget():
 
 def test_unknown_cost_is_the_mean_of_its_kind():
     assert plan("pr:1", {C: DEFERRED}, set(), {}, 300, 1)["estimated"] == 1.7
+    legacy = {C: XFAILED, A: DEFERRED}
+    searched = plan("pr:1", legacy, set(), {"failures": {C: []}}, 300, 1)
+    assert searched["estimated"] == 2.5 + 1.7
     history = {"inventory": {A: DEFERRED, B: DEFERRED, "x": XFAILED},
                "costs": {A: 4, B: 6, "x": 100}}
     frozen = plan("pr:1", {C: DEFERRED}, set(), history, 300, 1)
@@ -141,6 +144,8 @@ def test_shrunk_blob_replays_without_search():
     with pytest.raises(DidNotReproduce):
         replay(lambda data: data.draw(st.tuples(st.integers(), st.integers())),
                saved)
+    with pytest.raises(DidNotReproduce):
+        replay(check, "6.0.0:" + saved.split(":", 1)[1])
 
 
 def test_lost_worker_does_not_pay_debt(tmp_path, monkeypatch):

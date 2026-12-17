@@ -17,6 +17,7 @@ import os
 import pathlib
 import re
 
+import hypothesis
 import pytest
 from hypothesis import (
     HealthCheck, Phase, given, reproduce_failure, seed, settings, strategies)
@@ -487,11 +488,16 @@ def blobs(error):
 
 
 def replay(check, saved):
-    """Distinguish a fixed law from an example that no longer decodes."""
+    """
+    Distinguish a fixed law from an example that no longer decodes, e.g.
+    once a strategy changes or Hypothesis is upgraded.
+    """
     class Held(Exception):
         pass
 
     version, blob = saved.split(":", 1)
+    if version != hypothesis.__version__:
+        raise DidNotReproduce(f"{saved} was saved by Hypothesis {version}")
 
     @reproduce_failure(version, blob.encode())
     @given(data=strategies.data())

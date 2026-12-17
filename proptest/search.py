@@ -66,7 +66,7 @@ broken and saved nothing, so that a fixed one is noticed in a few runs. """
 
 
 def kind(node, inventory, failures):
-    return "replay" if node in failures else inventory[node]
+    return "replay" if failures.get(node) else inventory[node]
 
 
 def costs(inventory, failures, history):
