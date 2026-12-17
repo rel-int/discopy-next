@@ -348,6 +348,10 @@ scroll.draw(figsize=(3.5, 7.5), doctest="docs/_static/peirce/forall.svg")
 
 ![Every P is Q](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/forall.svg)
 
+The drinker's paradox, "in a bar that is not empty someone is such that if they drink then everybody drinks", proved from the blank sheet in 18 steps, each sound in every model of 0 to 3 elements:
+
+![The drinker's paradox](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/drinker.gif)
+
 ## References
 
 If you use DisCoPy in the context of an academic publication, we suggest you cite:
