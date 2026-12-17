@@ -281,6 +281,14 @@ def uncolour_state(state: dict) -> dict:
     return state
 
 
+#: The drawing flags a wire may carry besides its
+#: ``WIRE_DRAWING_ATTRIBUTES`` and ``COLOUR_DRAWING_ATTRIBUTES``, all unset by
+#: default, see :meth:`Ty.to_drawing` and ``Backend.draw_wire_label``.
+_WIRE_DRAWING_FLAGS = (
+    "frame_boundary", "always_draw_label", "skip_label", "reposition_label",
+    "bubble_colour")
+
+
 class Wire(cat.Ob):
     """
     A generating 1-cell with a colour on either side.
@@ -298,12 +306,48 @@ class Wire(cat.Ob):
     serialised_attrs = ("name", "dom", "cod", "is_dagger")
 
     def __init__(self, name: str, dom: Colour | None = None,
-                 cod: Colour | None = None, is_dagger: bool = False):
+                 cod: Colour | None = None, is_dagger: bool = False,
+                 **drawing):
         assert_isinstance(dom, (Colour, type(None)))
         assert_isinstance(cod, (Colour, type(None)))
         self.is_dagger = is_dagger
         self.dom, self.cod = dom, cod
         super().__init__(name)
+        for attr, value in drawing.items():
+            if attr not in _WIRE_DRAWING_FLAGS + tuple(
+                    WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES):
+                raise TypeError(
+                    f"Wire got an unexpected keyword argument {attr!r}")
+            setattr(self, attr, value)
+
+    def drawing_attributes(self) -> dict:
+        """
+        The drawing attributes the wire carries that differ from their
+        default, e.g. that it is the side of a frame: they belong to the
+        wire of a drawing, so its :meth:`__repr__` carries them, while
+        equality ignores them.
+
+        >>> X = Wire("X", frame_boundary=True)
+        >>> X.drawing_attributes()
+        {'frame_boundary': True}
+        >>> from discopy import monoidal
+        >>> assert eval(repr(X)).frame_boundary and eval(repr(X)) == Wire("X")
+        """
+        result = {}
+        for attr in _WIRE_DRAWING_FLAGS:
+            if vars(self).get(attr, False) is not False:
+                result[attr] = vars(self)[attr]
+        for attr, default in (
+                WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES).items():
+            if attr not in vars(self):
+                continue
+            try:
+                expected = default(self)
+            except TypeError:  # e.g. the width of a symbolic name
+                expected = None
+            if not same(expected, vars(self)[attr]):
+                result[attr] = vars(self)[attr]
+        return result
 
     def __setstate__(self, state):
         uncolour_state(state)
@@ -350,7 +394,11 @@ class Wire(cat.Ob):
         colours = "" if self.dom is None and self.cod is None\
             else f", dom={self.dom!r}, cod={self.cod!r}"
         dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.name!r}{colours}{dagger})"
+        drawing = "".join(
+            f", {attr}={field_repr(value)}"
+            for attr, value in self.drawing_attributes().items())
+        return f"{factory_name(type(self))}("\
+               f"{self.name!r}{colours}{dagger}{drawing})"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")

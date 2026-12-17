@@ -530,6 +530,16 @@ which to_drawing recomputes.
         self.boxes, self.width, self.height = boxes, width, height
         if _check:
             self.validate_attributes()
+            # The repr of a box leaves out its drawing attributes at their
+            # default, which a box read back from it is given here, as by
+            # from_box, so that eval(repr(drawing)) draws as the drawing:
+            # each of its nodes, its edges and its positions holds a copy.
+            for box in (*boxes, *(node.box for nodes in (
+                    self.nodes, self.positions, *self.edges) for node in nodes
+                    if node.kind == "box")):
+                for attr, default in BOX_DRAWING_ATTRIBUTES.items():
+                    if not hasattr(box, attr):
+                        setattr(box, attr, default(box))
 
     def validate_attributes(self):
         """

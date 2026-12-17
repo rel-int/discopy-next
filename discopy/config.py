@@ -107,6 +107,10 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # Framed drawings drawn left to right inside the box, one after the
     # other, right of its label.
     "nested": lambda _: None,
+    # For the top and bottom edges of a frame, the corner cut off as for a
+    # box, see Backend.draw_box, and the label drawn in the corner opposite.
+    "frame_corner": lambda _: None,
+    "frame_name": lambda _: None,
     "no_label": lambda box: any([
         box.draw_as_wires, box.draw_as_spider, box.draw_as_brakets,
         box.draw_as_controlled, box.draw_as_discards, box.draw_as_measures,
