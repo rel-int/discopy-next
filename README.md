@@ -76,78 +76,74 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
 ```python
-from discopy.utils import category
-from discopy.symmetric import Ty, Diagram
+from discopy.feedback.symmetric import Ty, Box, Swap
 
-@category
-class Ingredient(Ty):
-  "The objects of the category of recipes."
+egg, white, yolk = Ty("egg"), Ty("white"), Ty("yolk")
+crack = Box("crack", egg, white @ yolk)
+merge = lambda X: Box("merge", X @ X, X)
 
-@category
-class Recipe(Diagram):
-  "The symmetric category of recipes, its boxes and swaps built by DisCoPy."
-  ob = Ingredient
-
-egg, white, yolk = Ingredient("egg"), Ingredient("white"), Ingredient("yolk")
-crack = Recipe.Box("crack", egg, white @ yolk)
-merge = lambda X: Recipe.Box("merge", X @ X, X)
-
-# DisCoPy allows string diagrams to be defined as Python functions
-
-@Recipe.from_callable(egg @ egg, white @ yolk)
-def crack_two_eggs(x, y):
-    (a, b), (c, d) = crack(x), crack(y)
-    return (merge(white)(a, c), merge(yolk)(b, d))
-
-# ... or in point-free style using parallel (@) and sequential (>>) composition
-
-assert crack_two_eggs == (crack @ crack
-  >> white @ Recipe.Swap(yolk, white) @ yolk
-  >> merge(white) @ merge(yolk)).foliation()
+crack_two_eggs = (crack @ crack
+    >> white @ Swap(yolk, white) @ yolk
+    >> merge(white) @ merge(yolk))
 
 crack_two_eggs.draw(doctest="docs/_static/readme/crack-eggs.svg")
 ```
 
-![crack_two_eggs.draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/crack-eggs.svg)
+![Two cracks, a swap and two merges in five layers](docs/_static/readme/crack-eggs.svg)
 
-By default, DisCoPy diagrams are made of layers with exactly one box in between some (possibly empty) list of wires on its left- and right-hand side.
-We can get more general diagrams by specifying the list of layers `inside` manually:
+Why five layers? `crack @ crack` cracks the left egg first, then the right.
+The two cracks use different wires, so we can do them in either order or in one layer.
+This is **interchange**. DisCoPy stores the two orders as different sequences of layers.
+Their `foliation()` groups the independent boxes `f` and `g` into the same `Layer(f, g)`.
 
 ```python
 from discopy.monoidal import Equation
-from discopy.symmetric import Box, Layer
+from discopy.feedback.symmetric import Diagram, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
 
 left, right = f @ g.dom >> f.cod @ g, f.dom @ g >> f @ g.cod
 middle = Diagram(inside=(Layer(f, g), ), dom=A @ C, cod=B @ D)
+assert left != right and left.foliation() == middle == right.foliation()
 
 Equation(left, middle, right,
-         symbols=["$\\rightarrow$", "$\\leftarrow$"]).draw()
+         symbols=["$\\rightarrow$", "$\\leftarrow$"]).draw(
+    doctest="docs/_static/readme/interchanger.svg")
 ```
 
-![](https://github.com/discopy/discopy/raw/main/docs/_static/readme/interchanger.svg)
+![The two orders of f and g both fold into a single layer](docs/_static/readme/interchanger.svg)
 
-or by calling the method `Diagram.foliation` which will minimize the length of the diagram:
+We can also write the recipe as a `feedback.symmetric.Term`. The decorator `@(egg @ egg)` binds the two inputs.
+`Tuple.of` pairs the two cracks, so we can use all four outputs together.
+`let` names the white and yolk of each egg, and the order of the arguments to `merge` tells DisCoPy where to swap the wires.
 
 ```python
+from discopy.feedback.symmetric import Constant, Tuple
+from discopy.monoidal import let
 
+split = Constant(crack)
+whites, yolks = Constant(merge(white)), Constant(merge(yolk))
+
+@(egg @ egg)
+def recipe(x, y):
+    return let(Tuple.of(split(x), split(y)),
+               lambda w1, y1, w2, y2: (whites(w1, w2), yolks(y1, y2)))
+```
+
+`foliation()` puts the two cracks in one layer and the two merges in another.
+The swap stays between them. Both ways of writing the recipe give the same three layers:
+
+```python
 crack_two_eggs_at_once = crack_two_eggs.foliation()
-
-empty = Ingredient()
-
-assert crack_two_eggs_at_once == Recipe(
-  dom=egg @ egg, cod=white @ yolk, inside=(
-    Layer(crack, crack),
-    Layer(white, Recipe.Swap(yolk, white), yolk),
-    Layer(merge(white), merge(yolk))))
+assert recipe.eval().foliation() == crack_two_eggs_at_once
+assert len(crack_two_eggs) == 5 and len(crack_two_eggs_at_once) == 3
 
 crack_two_eggs_at_once.draw(
   doctest="docs/_static/readme/crack-two-eggs-at-once.svg")
 ```
 
-![crack_two_eggs_at_once.draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/crack-two-eggs-at-once.svg)
+![Both eggs cracked together, then a swap, then both merges together](docs/_static/readme/crack-two-eggs-at-once.svg)
 
 ## Theory: functors, terms, maps and hypergraphs
 
