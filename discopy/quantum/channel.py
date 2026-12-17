@@ -643,10 +643,10 @@ class Channel(
 
 for law in (
         "trace_vanishing", "trace_superposing_left", "trace_superposing_right",
-        "trace_naturality_left", "trace_naturality_right",
-        "trace_dinaturality_left", "trace_dinaturality_right",
+        "tightening_left", "tightening_right",
+        "looping_left", "looping_right",
         "trace_iteration_left", "trace_iteration_right", "trace_duals",
-        "vanishing", "joining", "strength", "tightening", "sliding",
+        "vanishing", "joining", "strength", "tightening", "looping",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "trace_left",

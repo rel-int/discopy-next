@@ -20,6 +20,13 @@ def test_Hypergraph_init():
         H(X, Y, (), ((0,), (), (0,)))
 
 
+def test_Hypergraph_without_merges():
+    from discopy import copydiscard, symmetric
+    for category in (symmetric.Diagram, copydiscard.Diagram):
+        for name in ("noise", "function", "from_function"):
+            assert not hasattr(Hypergraph[category], name)
+
+
 def test_Hypergraph_scalar_spiders_take_labels_of_any_type():
     X, Y = map(Ty, "XY")
     graph = H(Ty(), Ty(), (), ((), (), ()), {"a": X, 0: Y})
@@ -211,7 +218,8 @@ def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
     f, g = diagram.Box("f", x, x @ x), diagram.Box("g", x @ x, x)
     assert diagram.Diagram.Equation((f >> g).r, g.r >> f.r)
     assert diagram.Diagram.Equation((f >> g).l, g.l >> f.l)
-    assert not diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
+    with raises(AxiomError):
+        diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
 
 
 def test_Box():

@@ -60,6 +60,7 @@ _Proof:_
 
 ```python {.marimo}
 from discopy.monoidal import Ty, Box, Equation
+from discopy.drawing import side_by_side
 
 x, y, z = Ty(*"xyz")
 f, g = Box('f', x, y), Box('g', y, z)
@@ -79,7 +80,7 @@ assert (a @ b).interchange(0, 1).interchange(0, 1) == a @ b
 
 A, B = a.to_drawing(), b.to_drawing()
 
-Equation(A @ B, A >> B, B @ A, B >> A)
+side_by_side(A @ B, A >> B, B @ A, B >> A, symbol="=")
 ```
 
 **Definition:** A monoidal category is enriched in commutative monoids (com.mon. enriched) if every homset is a commutative monoid such that composition and tensor are monoid homomorphisms.
@@ -128,7 +129,7 @@ In terms of diagrams, the dagger is the vertical reflexion.
 We may draw asymmetric boxes to distinguish a generator from its dagger.
 
 ```python {.marimo}
-Equation(f, f[::-1], symbol="$\mapsto$")
+side_by_side(f, f[::-1], symbol="$\\mapsto$")
 ```
 
 ```python {.marimo}
@@ -218,9 +219,9 @@ inverse_bottom = Braid(X2, X1)[::-1] >> f2 @ f1
 assert inverse_top.naturality(1, braid=inverse).naturality(
     0, left=False, braid=inverse).normal_form() == inverse_bottom.normal_form()
 
-braided.Equation(
+side_by_side(
     braided.Equation(braid_top, braid_bottom),
-    braided.Equation(inverse_top, inverse_bottom), symbol="")
+    braided.Equation(inverse_top, inverse_bottom))
 ```
 
 ```python {.marimo}
@@ -229,7 +230,7 @@ right_hexagon = X1 @ Braid(X2, X3) >> Braid(X1, X3) @ X2
 assert left_hexagon == braided.Diagram.braid(X1, X2 @ X3)
 assert right_hexagon == braided.Diagram.braid(X1 @ X2, X3)
 
-braided.Equation(left_hexagon, right_hexagon, symbol="")
+side_by_side(left_hexagon, right_hexagon)
 ```
 
 **Definition:** A braided monoidal category is symmetric if

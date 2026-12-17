@@ -284,8 +284,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
-    hypergraph_section = monoidal.Diagram.hypergraph_section.failing(
-        messages.SCALAR_SPIDER)
+    hypergraph_section = monoidal.Diagram.hypergraph_section
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -319,8 +318,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The merge of ``n_legs_in`` copies of an atomic type then its copy
-        into ``n_legs_out``, i.e. the matrix of ones, which is how a
-        hypergraph reads the spiders it fuses copies and merges into.
+        into ``n_legs_out``, i.e. the matrix of ones.
 
         >>> X = Ty("X")
         >>> assert Diagram.Spider(0, 1, X) == Noise(X)
@@ -333,17 +331,6 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
         return cls.from_matrix(
             [[1] * n_legs_out] * n_legs_in, typ ** n_legs_in,
             typ ** n_legs_out)
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> symmetric.Equation:
-        """
-        The equation of a law, compared by the :class:`Paths` of its terms.
-
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X)
-        >>> assert Diagram.Equation(f >> Discard(X), Discard(X))
-        """
-        return Equation(*terms)
 
     @classmethod
     def matrix(cls, array, doms, cods) -> Diagram:
@@ -1033,6 +1020,7 @@ class Functor(copydiscard.Functor, mergenoise.Functor):
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     The :class:`symmetric.Equation` of biproduct diagrams, compared by their

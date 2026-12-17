@@ -38,6 +38,13 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
+FREE_CURL = (
+    "A free cup or cap has no twist count yet: the free ribbon diagrams do "
+    "not identify a braid closed by a cup or a cap with the cup or the cap "
+    "and a twist, see rel-int/discopy-next#1133.")
+FREE_TWIST_INVERSE = (
+    "A free twist is a box: the free balanced diagrams do not cancel a "
+    "twist with its inverse.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
@@ -89,12 +96,16 @@ INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
 SYMMETRIC_INTERCHANGE = (
-    "From symmetric categories on, bifunctoriality and the naturality of "
+    "From symmetric categories on, interchanging and the naturality of "
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NO_PERMUTATION_TO_SLIDE = (
     "Box {} has no permutation {} to slide through at wire {}.")
+NOT_FUSING = (
+    "Spiders {} and {} do not fuse at wire {}: they need one type, no "
+    "phase and a wire between them.")
+NOT_CROSSING = "{} has no legs {} and {} to cross, or it has a phase."
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
@@ -113,7 +124,9 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
 TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
@@ -157,7 +170,7 @@ COLOURED_QUOTIENT = (
 NO_VALUES = "{} has no sample of values, see testable.values."
 NO_DAGGER = "There is no dagger here, so the dagger laws do not apply."
 SWAP_INVOLUTION = (
-    "The inverse of a swap is the swap the other way, see swap_inverse.")
+    "The inverse of a swap is the swap the other way, see swapping.")
 PAIR_LENGTH = (
     "A pair of types has no single number of atoms for a trace or a curry "
     "to count.")
@@ -400,6 +413,9 @@ OPTIMISED_DAGGER = (
     "An optimised drawing has no dagger: lay out the dagger of the diagram.")
 PLANAR_NOT_PIVOTAL = (
     "A pivotal layout draws boxes, cups and caps, not swaps or spiders.")
+SIMULATE_ONE_WIRE = (
+    "A box slides through one wire at a time, which crosses each of its "
+    "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
@@ -452,9 +468,6 @@ NOT_FIXED = (
 MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
 NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
 ILL_TYPED_PATH = "There is no path from {} to {}."
-SCALAR_SPIDER = (
-    "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
-    "which a biproduct category identifies with the identity of the unit.")
 OPAQUE_TRACE = (
     "A trace is a box of the paths normal form of a biproduct diagram: "
     "deciding its laws needs the rational series of the paths around its "
