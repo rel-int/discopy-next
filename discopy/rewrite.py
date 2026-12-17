@@ -1975,6 +1975,8 @@ h: X -> X @ X instead.
         The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
         else of the domain for the first half of the way and of the
         codomain for the second, when they are no one move apart.
+        A contraction to a wire keeps the original space until the
+        laxator in :meth:`Rewrite.moves` closes it.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1982,7 +1984,8 @@ h: X -> X @ X instead.
         >>> from discopy.markov import Diagram, Ty
         >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
         >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.frame(1).is_identity
+        >>> assert step.frames(2)[-1] == step.cod.to_drawing()
         """
         try:
             return super().frame(t)

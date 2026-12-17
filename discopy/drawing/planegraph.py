@@ -908,14 +908,14 @@ which to_drawing recomputes.
                     for d in (self, other))):
                 return self.slide(other, t)
             if self.is_identity:
-                return other._contract(self, 1 - t)
+                return other.contract(self, 1 - t)
             if other.is_identity:
-                return self._contract(other, t)
-            from discopy.monoidal import Box
-            dot = Box("", self.dom, self.cod, draw_as_spider=True,
-                      color=dots[0].color).to_drawing()
+                return self.contract(other, t)
+            dot = Drawing.from_box(type(dots[0])(
+                "", self.dom, self.cod, draw_as_spider=True,
+                color=dots[0].color))
             side = self if t < .5 else other
-            return side._contract(dot, 1 - (2 * t - 1) ** 2)
+            return side.contract(dot, 1 - (2 * t - 1) ** 2)
         if t == 1:
             return other
         start = dict(self.positions)
@@ -948,21 +948,59 @@ which to_drawing recomputes.
             node: between(stops[phase][node], stops[phase + 1][node], s)
             for node in source}).resized(self, other, t)
 
-    def _placed(self, nodes, positions):
-        """Keep moving vertices in place when composing the frame."""
+    def place(self, nodes, positions=None) -> Drawing:
+        """
+        Copy a drawing, fixing moving vertices in place under composition.
+
+        Parameters
+        ----------
+        nodes : iterable of Node
+            The box nodes whose boxes to copy and mark as placed.
+        positions : dict, optional
+            New positions for any nodes of the drawing.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Ty
+        >>> d = Box("f", Ty("X"), Ty("Y")).to_drawing()
+        >>> assert d.place(d.box_nodes).box.placed and not d.box.placed
+        """
         placed = {n: Node("box", j=n.j, box=copy(n.box)) for n in nodes}
         for node in placed.values():
             node.box.placed = True
-        result = self.relabel_nodes(placed, positions)
+        result = self.relabel_nodes(placed, positions or {})
         result.boxes = tuple(n.box for n in result.box_nodes)
         return result
 
-    def _contract(self, target, t):
+    def contract(self, target: Drawing, t: float) -> Drawing:
+        """
+        Contract the internal wires of a connected drawing of dots.
+
+        Parameters
+        ----------
+        target : Drawing
+            One dot with the same boundary or a straight wire. The wire
+            keeps the size of the source while its dots fade away.
+        t : float
+            Fraction of the contraction, from zero to one.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Id, Ty
+        >>> X = Ty("X")
+        >>> f = Box("", X, X, draw_as_spider=True)
+        >>> d = (f >> f).to_drawing()
+        >>> wire = d.contract(Id(X).to_drawing(), 1)
+        >>> assert wire.is_identity and wire.height == d.height
+        """
+        if target.is_identity:
+            target = target.relabel_nodes(positions={
+                n: Point(self.width / 2, self.positions[n].y)
+                for n in target.nodes})
+            target.width, target.height = self.width, self.height
         if t in (0, 1):
             return target if t else self
         start, end = self.framed(), target.framed()
-        if end.is_identity:
-            end = end.stretch(-end.height)
         centre = Point(end.width / 2, end.height / 2) if end.is_identity\
             else end.positions[end.box_nodes[0]]
         places = {n: end.positions[n] for n in end.dom_nodes + end.cod_nodes}
@@ -974,7 +1012,7 @@ which to_drawing recomputes.
                     places[u] = end.positions[end.box_cod_nodes[v.i]]
         positions = {n: between(start.positions[n], places.get(n, centre), t)
                      for n in self.nodes}
-        result = self._placed(self.box_nodes, positions)
+        result = self.place(self.box_nodes, positions)
         for box in result.boxes:
             # A halo on a leg would cut the contracting internal edge.
             box.fading = True
@@ -1182,7 +1220,7 @@ which to_drawing recomputes.
                     shrink * (p.y - start[node].y))
             return between(p, fixed[node], 1 - shrink ** 2)
         placed = [sliding] if sliding.box.draw_as_spider and 0 < t < 1 else []
-        return drawing._placed(placed, {
+        return drawing.place(placed, {
             node: position(node, p)
             for node, p in drawing.positions.items()}).resized(self, other, t)
 

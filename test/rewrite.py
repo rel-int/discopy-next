@@ -40,12 +40,17 @@ def test_contract_to_wire():
     split, drop = Box("f", X, X @ Y, **dot), Box("g", Y, Ty(), **dot)
     step = Step("counit", split >> X @ drop, Id(X))
     assert not step.is_substitution
-    assert step.frame(1) == Id(X).to_drawing()
+    assert step.frame(1).is_identity
+    assert step.frames(2)[-1] == Id(X).to_drawing()
     assert step.frame(.25) == step.dagger().frame(.75)
     assert all(box.color[-1] == .75 for box in step.frame(.25).boxes)
+    for t in (.25, .5, .75):
+        step.frame(t).validate_attributes()
     whole = step.whisker(right=split)
-    move, = whole.moves()
+    move, laxator = whole.moves()
     assert move(1 - 1e-6).height == pytest.approx(move(1).height, abs=1e-5)
+    assert move(1) == laxator(0)
+    assert laxator(1) == split.to_drawing()
 
 
 def test_directed_slide_in_context():
