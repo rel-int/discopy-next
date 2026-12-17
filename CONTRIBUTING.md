@@ -255,8 +255,11 @@ reading, and those are parametrised too.
 The `proptest` check targets five minutes per pull request, ten per `main`
 push or dispatch and an hour nightly. It reserves time for collection and
 shrinking, then pays for the corpus, strategy checks, all other non-matrix
-tests, declared failures and saved counterexamples first, even over budget.
-It spends the remaining worker-seconds in five turns: law first, category
+tests and saved counterexamples first, which warns when they exceed the
+budget. A fifth of what is left searches laws declared broken that saved
+no counterexample, so that a fixed law shows up as an unexpected pass within
+a few runs. A cell with no cost on record is charged the mean of its kind in
+history. The plan spends the remaining worker-seconds in five turns: law first, category
 first, new and changed cells, least recently checked, uniform. Each cell
 gets its own seed from the PR number, commit SHA or UTC date and its pytest
 id. The plan fixes the draw before workers start. A timeout fails the job:
@@ -274,7 +277,11 @@ Failed runs also contribute Hypothesis replay blobs. A PR reads its own
 previous failure as well, but never writes shared history. A new failure
 blocks the check. Keep a lasting regression in the corpus: replay blobs
 depend on the Hypothesis version and strategy, and artifacts expire.
-An undecodable example or missing replay target fails visibly.
+The plan drops, with a warning, the saved counterexamples of a cell that is
+now skipped or gone. A blob that no longer decodes, e.g. once a pull request
+changes a strategy, is retired: the run warns, searches the cell as usual
+and lists the blob under `retired` in `result.json`, which takes it out of
+the history of later runs.
 
 On the same checkout with CI's Python and locked dependencies, download
 the `search-plan` artifact. A GitHub retry restores it automatically. If a
