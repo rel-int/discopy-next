@@ -979,6 +979,56 @@ class BraidSliding[category](rewrite.Equation):
         result = drawing.relabel_nodes(positions=positions)
         result.height = positions[drawing.dom_nodes[0]].y
         result.width = source.width + t * (target.width - source.width)
+        if directed and any(n.box.draw_as_spider for n in crossings):
+            result = self.mark_crossings(result, crossings, k)
+        return result
+
+    def mark_crossings(self, drawing, crossings, k):
+        """
+        Place marked crossings where each leg meets the passing strand.
+        As the ports retract, this can be on the wire beyond either port.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X, Y = map(Ty, 'XY')
+        >>> f = Box('f', X, X, draw_as_spider=True)
+        >>> c = Box('c', X @ Y, Y @ X, draw_as_spider=True,
+        ...         draw_as_wires=True, spider_size=20)
+        >>> step = BraidSliding(f, Y, left=False, braid=lambda x, y: c)
+        >>> assert step.frame(.5).boxes[0].spider_size == 0
+        """
+        import numpy as np
+        from discopy.drawing.picture import intersections
+
+        ts = np.linspace(0, 1, 25)[:, None]
+        weights = np.hstack(((1 - ts) ** 3, 3 * ts * (1 - ts) ** 2,
+                             3 * ts ** 2 * (1 - ts), ts ** 3))
+
+        def extend(nodes):
+            return [next(drawing.graph.predecessors(nodes[0])), *nodes,
+                    next(drawing.graph.successors(nodes[-1]))]
+
+        def sample(nodes):
+            return np.vstack([weights @ Backend.slide_curve(drawing, a, b)[0]
+                              for a, b in zip(nodes, nodes[1:])])
+
+        pairs = [Backend.crossing_wires(n) for n in crossings]
+        strand = [p for pair in pairs for p in pair[int(self.left)]]
+        passing = sample(extend(strand))
+        result = drawing.place(crossings)
+        dot = drawing.box_nodes[-1 if k else 0]
+        centre = drawing.positions[dot]
+        for node, pair in zip(crossings, pairs):
+            leg = extend(pair[int(not self.left)])
+            points = sample(leg + [dot] if k else [dot] + leg)
+            hits = intersections(passing, points)
+            point = Point(*map(float, hits[0][0])) if hits else centre
+            mark = result.box_nodes[node.j]
+            result.positions[mark] = point
+            if mark.box.spider_size is not None:
+                clearance = 144 * math.dist(centre, point) - (
+                    dot.box.spider_size or 0)
+                mark.box.spider_size = max(0, min(mark.box.spider_size,
+                                                  clearance))
         return result
 
     @staticmethod

@@ -853,7 +853,8 @@ which to_drawing recomputes.
         :meth:`is_feasible`, e.g. a state that goes from under an effect to
         the left of it moves left. When the drawings are not an
         interchanger apart, this is :meth:`slide`, or a contraction for
-        connected diagrams of unlabelled dots of the same colour. Their
+        connected diagrams of like-labelled dots of the same colour, or
+        dots contracting to an identity wire. Their
         internal wires contract to a point, keeping the external legs in
         order, then expand to the other diagram. A single straight wire
         counts as a dot with one input and one output that fades away.
@@ -900,7 +901,9 @@ which to_drawing recomputes.
         else:
             dots = self.boxes + other.boxes
             if not (dots and self.is_parallel(other) and all(
-                    b.draw_as_spider and not b.drawing_name
+                    b.draw_as_spider and not b.is_crossing
+                    and (self.is_identity or other.is_identity
+                         or b.drawing_name == dots[0].drawing_name)
                     and b.shape == "circle" and isinstance(b.color, str)
                     and b.color == dots[0].color and b.color != TRANSPARENT
                     for b in dots) and all(
@@ -913,6 +916,8 @@ which to_drawing recomputes.
                 return self.contract(other, t)
             dot = Drawing.from_box(type(dots[0])(
                 "", self.dom, self.cod, draw_as_spider=True,
+                drawing_name=dots[0].drawing_name,
+                spider_size=dots[0].spider_size,
                 color=dots[0].color))
             side = self if t < .5 else other
             return side.contract(dot, 1 - (2 * t - 1) ** 2)
@@ -1013,9 +1018,11 @@ which to_drawing recomputes.
         positions = {n: between(start.positions[n], places.get(n, centre), t)
                      for n in self.nodes}
         result = self.place(self.box_nodes, positions)
-        for box in result.boxes:
+        for i, box in enumerate(result.boxes):
             # A halo on a leg would cut the contracting internal edge.
             box.fading = True
+            if box.spider_size and (i or end.is_identity):
+                box.spider_size *= 1 - t
             if end.is_identity:
                 box.color = backend.to_rgba(
                     backend.Backend.resolve(box.color), 1 - t)

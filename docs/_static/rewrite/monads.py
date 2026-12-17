@@ -5,12 +5,12 @@ from discopy.rewrite import Step
 S, T = Ty('S'), Ty('T')
 S.inside[0].bubble_colour = coral = '#ca452e'
 T.inside[0].bubble_colour = blue = '#007eaa'
-dot = dict(draw_as_spider=True, drawing_name='')
-e = Box('ηS', Ty(), S, color=coral, **dot)
-f = Box('ηT', Ty(), T, color=blue, **dot)
-s = Box('μS', S @ S, S, color=coral, **dot)
-t = Box('μT', T @ T, T, color=blue, **dot)
-L = Box('λ', T @ S, S @ T, draw_as_wires=True)
+dot = dict(draw_as_spider=True, spider_size=32)
+e = Box('ηS', Ty(), S, color=coral, drawing_name='η', **dot)
+f = Box('ηT', Ty(), T, color=blue, drawing_name='η', **dot)
+s = Box('μS', S @ S, S, color=coral, drawing_name='μ', **dot)
+t = Box('μT', T @ T, T, color=blue, drawing_name='μ', **dot)
+L = Box('λ', T @ S, S @ T, draw_as_wires=True, color='#343052', **dot)
 
 left = Step('Left unit', e @ S >> s, Id(S))
 right = Step('Right unit', S @ e >> s, Id(S))

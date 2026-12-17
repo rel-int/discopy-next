@@ -110,6 +110,29 @@ def test_directed_slide_in_context():
     assert step.dagger().frame(.25) == step.frame(.75)
 
 
+def test_marked_crossings():
+    from discopy.monoidal import Box, Interchanging, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    style = dict(draw_as_spider=True, spider_size=24)
+    f = Box("join", X @ X, X, drawing_name="J", color="green", **style)
+    c = Box("exchange", X @ Y, Y @ X, draw_as_wires=True,
+            drawing_name="C", color="purple", **style)
+    step = Step("slide", f @ Y >> c, X @ c >> c @ X >> Y @ f)
+
+    def labels(d):
+        svg = d.to_svg(wire_labels=False, smooth_wires=False)
+        return [svg.count(f"<!-- {key} -->") for key in "JC"]
+
+    assert labels(step.frame(.15)) == [1, 1]
+    assert labels(step.frame(.5)) == [1, 0]
+    assert labels(step.frame(.85)) == [1, 2]
+    assert labels(Interchanging(f, c, left=True).frame(.5)) == [1, 1]
+    assert labels(Step("associate", f @ X >> f, X @ f >> f).frame(.5)) \
+        == [1, 0]
+    assert c.spider_size == f.spider_size == 24
+
+
 def test_directed_slide_tangents():
     from runpy import run_path
     from discopy.drawing.backend import Backend
@@ -117,7 +140,7 @@ def test_directed_slide_tangents():
     for name in "UVDE":
         step = demo[name]
         d = step.frame(.5)
-        dot, = (n for n in d.box_nodes if n.box.draw_as_spider)
+        dot, = (n for n in d.box_nodes if not n.box.is_crossing)
         assert all(n.box == demo["L"] for n in d.box_nodes if n != dot)
         strands = d.strands()
         wire, = (n for n in d.cod_nodes if n in strands)

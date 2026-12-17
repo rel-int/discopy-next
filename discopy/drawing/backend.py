@@ -3308,18 +3308,21 @@ class Matplotlib(Backend):
         groups = {}
         for node in nodes:
             color = self.spider_color(node.box)
+            if node.box.spider_size is not None and node.box.spider_size < 1:
+                continue
             groups.setdefault(
-                (node.box.shape, isinstance(color, str)
+                (node.box.shape, node.box.spider_size, isinstance(color, str)
                  and color == "black"
                  and self.on_neutral_canvas(node.box.dom, node.box.cod)),
                 []).append(node)
-        for (shape, adaptive), group in groups.items():
+        for (shape, size, adaptive), group in groups.items():
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
                 node_color=[self.resolve(self.spider_color(node.box))
                             for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
-                node_size=300 * params.get("nodesize", 1)
+                node_size=size ** 2 if size else 300 * params.get(
+                    "nodesize", 1)
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:
@@ -3327,10 +3330,13 @@ class Matplotlib(Backend):
                     label_color = self.foreground(
                         "black", node.box.dom, node.box.cod)\
                         if transparent else "black"
+                    if size and not transparent:
+                        label_color = self.readable_foreground(node.box.color)
                     self.draw_text(
                         node.box.drawing_name, *graph.positions[node],
                         ha="center", va="center",
-                        fontsize=DEFAULT["fontsize_spiders"],
+                        fontsize=.75 * size if size else DEFAULT[
+                            "fontsize_spiders"],
                         color=label_color,
                         adaptive=transparent and self.on_neutral_canvas(
                             node.box.dom, node.box.cod))
