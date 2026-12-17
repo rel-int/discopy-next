@@ -100,7 +100,7 @@ from discopy.testable import (
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
     Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
-    AxiomError, NamedGeneric, classproperty, factory_name)
+    AxiomError, NamedGeneric, classproperty, factory_name, unbiased)
 
 # pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
 # as an undefined name; ruff's F821 checks undefined names here instead.
@@ -238,6 +238,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
             others : The other morphisms to compose sequentially.
         """
 
+    @unbiased
     @rule(method=then)
     @abstractmethod
     def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
@@ -708,6 +709,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
+    @unbiased
     @rule(method=tensor)
     @abstractmethod
     def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](

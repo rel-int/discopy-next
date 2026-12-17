@@ -225,11 +225,23 @@ def test_rule_dispatch():
     assert interaction.Ty.cut() is NotImplemented
     assert Word.cut.applicable and f.then(g, f) == (f, (g, f))
     with raises(TypeError):
-        Word.cut(f, g, f)
-    with raises(TypeError):
         testable.rule()
     with raises(TypeError):
         testable.rule(Word.then, method=Word.tensor)
+
+
+def test_unbiased_rules():
+    X, Y, Z = map(Ty, "XYZ")
+    f, g, h = (monoidal.Box(name, A, B) for name, A, B in
+               [("f", X, Y), ("g", Y, Z), ("h", Z, X)])
+    for name, expected in [("cut", f.then(g, h)), ("mix", f.tensor(g, h))]:
+        rule = monoidal.Diagram.rules[name]
+        assert [p.name for p in rule.parameters] == ["f", "g"]
+        assert rule(f) is f and rule(f, g, h) == expected
+        with raises(TypeError):
+            rule()
+        with raises(TypeError):
+            rule(f, g, g=h)
 
 
 def test_equation_symbols():
