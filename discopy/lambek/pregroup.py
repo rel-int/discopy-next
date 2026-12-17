@@ -36,7 +36,7 @@ Summary
 from typing import ClassVar
 
 from discopy import rigid, frobenius, messages
-from discopy.abc import RigidCategory
+from discopy.abc import RigidCategory, DelayCategory, FeedbackCategory
 from discopy.testable import no_strategy
 from discopy.cat import category
 from discopy.utils import export, AxiomError, deprecated_alias
@@ -116,6 +116,10 @@ class Diagram(frobenius.Diagram):
     Cap: ClassVar[type["frobenius.Cap"]]
     Spider: ClassVar[type["Spider"]]
     ob = Ty
+    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
+    feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY)
 
     def normal_form(self, **params):
         """

@@ -125,3 +125,12 @@ def test_Bubble_winding():
     word = Box("w", n, s)
     assert word.bubble().l.l.z == -2 and word.bubble().l.l.r.r == word.bubble()
     assert word.bubble().l.l != word.bubble(dom=n.l.l, cod=s.l.l)
+
+
+def test_no_delay():
+    from discopy import frobenius
+    rules = Diagram.rules
+    for name in ("waiting", "delaying", "feedback_right"):
+        assert not rules[name].applicable, name
+        assert rules[name]() is NotImplemented
+    assert frobenius.Diagram.rules["waiting"].applicable
