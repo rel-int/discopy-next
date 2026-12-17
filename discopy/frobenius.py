@@ -823,6 +823,15 @@ class Cospan(monoidal.Plumbing, Box):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
 
+BENT_RULES = ("counit", "unit", "ev_left", "ev_right", "curry_left",
+              "curry_right")
+"""
+The rules of a compact category built from its cups and caps, which a
+functor that sends a frobenius wire to several does not preserve, see
+:attr:`Cup.rule`.
+"""
+
+
 @Diagram.extend
 class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
@@ -1211,10 +1220,10 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
 
     dom = cod = Diagram
-    preserves_counit = compact.Functor.preserves_counit.failing(
-        messages.CUP_IS_A_SPIDER)
-    preserves_unit = compact.Functor.preserves_unit.failing(
-        messages.CUP_IS_A_SPIDER)
+    (preserves_counit, preserves_unit, preserves_ev_left, preserves_ev_right,
+     preserves_curry_left, preserves_curry_right) = (
+        getattr(compact.Functor, f"preserves_{name}").failing(
+            messages.CUP_IS_A_SPIDER) for name in BENT_RULES)
 
 
 def interleaving(cls: type, factory: Callable

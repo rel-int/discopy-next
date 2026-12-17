@@ -1097,8 +1097,9 @@ class Functor(stateful.Functor, frobenius.Functor):
     dom = cod = Diagram
     preserves_daggering = frobenius.Functor.preserves_daggering.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-    preserves_counit, preserves_unit = map(
-        Preservation.of, ("counit", "unit"))
+    (preserves_counit, preserves_unit, preserves_ev_left, preserves_ev_right,
+     preserves_curry_left, preserves_curry_right) = map(
+        Preservation.of, frobenius.BENT_RULES)
 
 
 @Diagram.factory

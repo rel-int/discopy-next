@@ -135,13 +135,14 @@ of the generators: the fold of the terms.
   cup is both: `Spider(2, 0, x)` builds `Cup(x, x)`, as `Cospan` did, and `Cup(x, x)` concludes
   `spider`, the counit only on a wire that is not its own adjoint. A functor that sends a wire
   to several then sends its cup to their spider, interleaved, and preserves the Frobenius
-  structure, the tensor with it, but not the counit and unit on that wire:
-  `frobenius.Functor.preserves_counit` and `preserves_unit` are declared failing. Before,
+  structure, the tensor with it, but not the counit and unit on that wire, nor evaluation
+  and currying, which a compact category builds from them: `frobenius.BENT_RULES` lists the
+  six, whose preservation `frobenius.Functor` declares failing. Before,
   the cup went to the nested cup and the spider to the interleaved one, so a functor sent one
   morphism to two, and `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a
   cospan whose generator was the cup
   ([#1248](https://github.com/rel-int/discopy-next/issues/1248)). ZX and photonic keep the
-  other side: they declare the counit preserved, so they still refuse such functors.
+  other side: they declare the six preserved, so they still refuse such functors.
 - **Parsing is a law of the domain**, stated before any functor: for every term,
   `rule(**premises)` gives the term back. With it the fold satisfies every preservation law
   whose rule is a constructor by construction, and the others as far as the codomain is a
