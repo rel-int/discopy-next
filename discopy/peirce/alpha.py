@@ -414,7 +414,7 @@ class Diagram(monoidal.Diagram):
                 box.fields(**changes))
         functor = source.Functor(
             lambda typ: typ.negative(), ar_map, dom=source, cod=target,
-            colour_map=NEGATIVE)
+            colour_map=NEGATIVE, location_map=lambda x: {x})
         return functor
 
     def negative(self) -> Diagram:
@@ -1241,7 +1241,7 @@ class Model:
 
         functor = dom.Functor(
             ob_map, ar_map, dom=dom, cod=Tensor[bool],
-            colour_map=lambda _: None)
+            colour_map=lambda _: None, location_map=lambda _: set())
         return functor
 
     def generator(self, name: str) -> numpy.random.Generator:
