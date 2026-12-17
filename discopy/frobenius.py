@@ -524,12 +524,19 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
     Example
     -------
     >>> X = Ty("X")
-    >>> f = Box("f", X, X, is_affine=False)
+    >>> f = Box("f", X, X)
+    >>> assert not f.is_deterministic and not f.is_affine
     >>> assert f.r[::-1][::-1] == f.r and f.r.l == f
-    >>> assert Box("g", X, X).is_cartesian and not Box("g", X, X).r.is_affine
+    >>> g = Box("g", X, X, is_deterministic=True, is_affine=True)
+    >>> assert g.is_cartesian and not g.r.is_affine
     """
     serialised_attrs = pivotal.Box.serialised_attrs + (
         "is_deterministic", "is_affine")
+
+    def __init__(self, *args, is_deterministic=False, is_affine=False,
+                 **params):
+        super().__init__(*args, **params)
+        self.deterministic, self.affine = is_deterministic, is_affine
 
     @property
     def is_deterministic(self) -> bool:
