@@ -212,6 +212,7 @@ from discopy import (
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
+from discopy.testable import Preservation
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
@@ -1096,6 +1097,7 @@ class Functor(stateful.Functor, frobenius.Functor):
     dom = cod = Diagram
     preserves_daggering = frobenius.Functor.preserves_daggering.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+    preserves_mix = Preservation.of("mix")
 
 
 @Diagram.factory

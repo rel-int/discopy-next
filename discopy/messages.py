@@ -257,6 +257,10 @@ TRACE_HAS_NO_ROTATION = (
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
     "Hadamard, is a box with a formal one, see next#1187.")
+SPIDER_IS_A_CUP_TOO = (
+    "A spider with two legs in is also a cup, which a functor sending a "
+    "wire to several maps nested where it maps the spider interleaved, "
+    "see next#1248.")
 REWRITE_BUBBLE_IS_DEEP_INFERENCE = (
     "The bubble of a rewrite goes from the bubble of its domain to that of "
     "its codomain, not between two diagrams of one's choice.")

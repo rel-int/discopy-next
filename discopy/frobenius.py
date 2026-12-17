@@ -1167,6 +1167,10 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     dom = cod = Diagram
 
 
+Functor.preserves_mix = Functor.preserves_mix.failing(
+    messages.SPIDER_IS_A_CUP_TOO)
+
+
 def interleaving(cls: type, factory: Callable
                  ) -> Callable[..., Diagram]:
     """

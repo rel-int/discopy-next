@@ -61,6 +61,7 @@ from typing import ClassVar, NamedTuple
 from discopy import (
     frobenius, hypergraph, messages, rigid, tensor, quantum)
 from discopy.cat import category
+from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -811,6 +812,7 @@ Id = Diagram.id
 Diagram.Functor.preserves_daggering\
     = Diagram.Functor.preserves_daggering.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+Diagram.Functor.preserves_mix = Preservation.of("mix")
 
 
 def turn(phase) -> complex:
