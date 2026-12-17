@@ -121,6 +121,15 @@ class Diagram(frobenius.Diagram):
     feedback_right = FeedbackCategory.feedback_right.inapplicable(
         messages.NO_DELAY)
 
+    @classmethod
+    def wait(cls, dom: Ty) -> "Diagram":
+        """ A pregroup type has no delay, so there is no wait on it. """
+        raise AxiomError(messages.NO_DELAY)
+
+    def delay(self, n_steps=1) -> "Diagram":
+        """ A pregroup type has no delay, so a diagram has none. """
+        raise AxiomError(messages.NO_DELAY)
+
     def normal_form(self, **params):
         """
         Applies normal form to a pregroup diagram of the form
@@ -209,6 +218,8 @@ class Box(frobenius.Box, Diagram):
 
     def rotate(self, left=False):
         return self.flagged(rigid.Box.rotate(self, left))
+
+    delay = Diagram.delay
 
 
 @Diagram.extend

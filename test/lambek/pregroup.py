@@ -134,3 +134,8 @@ def test_no_delay():
         assert not rules[name].applicable, name
         assert rules[name]() is NotImplemented
     assert frobenius.Diagram.rules["waiting"].applicable
+    n = Ty("n")
+    for call in (lambda: Diagram.wait(n), lambda: Diagram.id(n).delay(),
+                 lambda: Word("w", n).delay()):
+        with raises(AxiomError, match="no delay"):
+            call()
