@@ -92,7 +92,8 @@ first and then the others by name.
   otherwise, as `Diagram.from_callable` does while it runs.
 - The classes that subclass `frobenius.Diagram` inherit the terms: a term keeps the types of its
   variables and evaluates in the category of its boxes, e.g. `tensor.Diagram`. A term with no box
-  evaluates in `frobenius.Diagram`, a failure included. A spider with a phase, as those of
+  evaluates in `frobenius.Diagram`, a failure included. Under a functor, a term evaluates in the
+  domain of the functor, then maps. A spider with a phase, as those of
   `quantum.zx`, is bound with it, `x.exists(lambda a: ..., phase=p)` (toumix, 2026-12-02). A
   hypergraph whose spider joins a wire to its adjoint, as a cup of `lambek.pregroup` does, has no
   term, since a variable has one type: pregroup diagrams get their terms from abstract categorial
@@ -110,7 +111,13 @@ first and then the others by name.
 - A `Star` has no diagram, and a `Choice` evaluates to the formal sum of its branches. Failure, the
   empty choice, has every type.
 - The levels from `compact` down to `symmetric` are restrictions of how a variable is pushed and
-  popped. They are not built yet.
+  popped: the terms of a level are those that evaluate in it, whose `Hypergraph` refuses the rest
+  through the abstract base classes the level subclasses, with no table of levels. A kappa term of
+  `symmetric` or below compiles to the term of its diagram, which evaluates back to it in its
+  category, the law `symmetric.TermBase.relational_compilation`
+  ([#1261](https://github.com/rel-int/discopy-next/issues/1261)). `compact` waits on self-dual
+  types ([#1262](https://github.com/rel-int/discopy-next/issues/1262)): a variable has one type,
+  so a cup of `X` and `X` is refused as not adjoint.
 
 ## Status
 
