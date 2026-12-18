@@ -324,7 +324,7 @@ ALB.unroll(2).now.foliation().draw()
 
 ## Example: Existential graphs
 
-[`discopy.peirce`](https://docs.discopy.org/en/main/api/peirce.html) implements Peirce's existential graphs as two-coloured string diagrams, following Bonchi et al., [Diagrammatic Algebra of First Order Logic (2024)](https://arxiv.org/abs/2401.07055): the white region is a `Tensor` of `bool`, the black region its negation, and a **cut** is where the colour changes.
+[`discopy.peirce`](https://discopy-next.readthedocs.io/en/latest/api/peirce.html) implements Peirce's existential graphs as two-coloured string diagrams, following Bonchi et al., [Diagrammatic Algebra of First Order Logic (2024)](https://arxiv.org/abs/2401.07055): the white region is a `Tensor` of `bool`, the black region its negation, and a **cut** is where the colour changes.
 
 - `peirce.alpha` is propositional logic, with Peirce's rules of inference (double cut, erasure, insertion, iteration) as rewrites
 - `peirce.beta` is first- and higher-order logic, with lines of identity as spiders: a formula compiles to a diagram and a diagram reads back as a formula
