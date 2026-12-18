@@ -1016,7 +1016,7 @@ class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to
     hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing,
-    and their sums as multisets, see :func:`~discopy.cat.termwise`.
+    and their sums as multisets, see :func:`~discopy.rewrite.termwise`.
 
     Example
     -------

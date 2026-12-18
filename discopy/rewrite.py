@@ -55,6 +55,15 @@ Summary
     Equation
     Functor
 
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        termwise
+
 Example
 -------
 Two interchangers take one scalar round the other: the side each one goes
@@ -94,7 +103,8 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections import Counter
+from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -1992,6 +2002,36 @@ h: X -> X @ X instead.
         return other
 
 
+def termwise(up_to: Callable[[cat.Arrow], Hashable]
+             ) -> Callable[[cat.Arrow], Hashable]:
+    """
+    Lift a quotient of arrows to their formal sums: a sum of one term goes to
+    the image of that term, any other to the multiset of the images of its
+    terms, so that sums compare up to the order of their terms, e.g. as
+    hypergraphs, which cannot encode one.
+
+    Parameters:
+        up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
+
+    Example
+    -------
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> up_to = termwise(lambda arrow: arrow)
+    >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
+    >>> assert up_to(f + g) != up_to(f + f)
+    >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    """
+    def quotient(arrow: cat.Arrow) -> Hashable:
+        if not isinstance(arrow, cat.Sum):
+            return up_to(arrow)
+        if len(arrow.terms) == 1:
+            return quotient(arrow.terms[0])
+        return frozenset(Counter(map(quotient, arrow.terms)).items())
+    return quotient
+
+
 class Equation[category](testable.Equation, Inequation):
     """
     An equation of diagrams of the ``category``, its terms parallel: the
@@ -2032,6 +2072,7 @@ class Equation[category](testable.Equation, Inequation):
     >>> assert (eh.dom, eh.cod) == (left, right) and not eh
     """
     dagger_symbol = "="
+    up_to = staticmethod(termwise(lambda arrow: arrow))
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
