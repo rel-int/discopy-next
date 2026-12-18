@@ -6,5 +6,5 @@ Following the drawing spec of @user_01M7T5GQRECSPJCKP791K3757G, quoted on rel-in
 - [x] doctest with drawing baseline, test of unit edges and right angles, changelog fragment
 - [WIP] @T-aba5d40d-2026-12-18 15:01 decide: regular polygons, or equal lengths only with the angles left to an optimiser
 - [WIP] @T-aba5d40d-2026-12-18 15:02 decide: whether the outside region is coloured
-- [ ] overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
+- [WIP] @T-aba5d40d-2026-12-18 15:02 overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
 - [ ] bio#78: compile with the trace and call `to_polygons` instead of its own layout
