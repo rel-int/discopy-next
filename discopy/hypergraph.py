@@ -3735,7 +3735,7 @@ class Hypergraph[category](
             raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
         functor = factory.functor.below(factory)(
             ob_map=lambda typ: typ, ar_map=factory.from_box,
-            dom=category, cod=factory)
+            dom=category, cod=factory, location_map=lambda x: {x})
         trace = getattr(category, "Trace", ())
         if not isclass(trace):
             trace = ()

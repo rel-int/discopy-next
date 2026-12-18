@@ -684,6 +684,50 @@ def test_locations():
         symmetric.Diagram.strategy(locations=True)
 
 
+def test_Functor_location_map():
+    X = Ty("X")
+    f, g = (Box(x, X, X, locations={x}) for x in "fg")
+    pure = Box("pure", X, X)
+    io = Box("io", X, X, locations={"io"})
+    with raises(AxiomError, match="io"):
+        Functor(location_map={"f": {"io", "out"}, "g": {"io"}})
+    with raises(KeyError, match="f"):
+        Functor({}, {f: pure})(f)
+    with raises(AxiomError, match="io"):
+        Functor({}, {pure: pure >> io})(pure)
+    with raises(AxiomError, match="io"):
+        Functor({}, {f: io}, location_map={"f": set()})(f)
+    F = Functor({}, {f: io, g: pure}, location_map={
+        "f": {"io", "out"}, "g": set(), "h": set()})
+    assert F(f @ g) == io @ pure
+    assert loads(dumps(F)) == F == eval(repr(F))
+    G = Functor({}, {io: g}, location_map={"io": {"g"}, "out": set()})
+    assert (F >> G)(f) == g and (F >> G).location_map["f"] == {"g"}
+    assert (Functor.id() >> F)(f) == io
+    both = Box("both", X, X, locations={"f", "g"})
+    image = Box("image", X, X, locations={"out", "mem"})
+    H = Functor({}, {both: image}, location_map={
+        "f": {"in", "out"}, "g": {"mem"}})
+    assert H(both) == image
+
+
+def test_Functor_callable_locations():
+    X = Ty("X")
+    f, g = (Box(x, X, X, locations={x}) for x in "fg")
+    io = Box("io", X, X, locations={"io"})
+    seen = []
+    F = Functor({}, lambda _: io,
+                location_map=lambda x: seen.append(x) or {x, "io"})
+    assert not seen
+    assert F(f >> f) == io >> io and seen == ["f"]
+    with raises(AxiomError, match="io"):
+        F(g)
+    with raises(AxiomError, match="io"):
+        F(g)
+    with raises(AxiomError, match="io"):
+        Functor({}, lambda _: io, location_map=lambda x: {x})(f)
+
+
 def test_bubble_locations():
     X = Ty("X")
     io, mem, pure = Box("io", X, X, locations={"io"}),\
@@ -697,8 +741,9 @@ def test_bubble_locations():
     assert bubble.to_tree()["locations"] == ["mem"]
     assert eval(repr(bubble), {"monoidal": monoidal}) == bubble
     assert bubble.rebuild(args=(pure, )).locations == {"mem"}
-    F = Functor(lambda x: x, {io: pure})
-    assert F(io.bubble()).is_central and F(bubble).locations == {"mem"}
+    F = Functor(lambda x: x, {io: pure},
+                location_map={"io": set(), "mem": {"ram"}})
+    assert F(io.bubble()).is_central and F(bubble).locations == {"ram"}
     assert (io + pure).locations == {"io"} and (pure + pure).is_central
 
 
@@ -1751,7 +1796,8 @@ def test_locations_compound_boxes():
     assert from_tree(bub.to_tree()) == bub
     assert eval(repr(bub), vars(monoidal) | {"monoidal": monoidal}) == bub
     assert bub.dagger().dagger() == bub
-    assert Functor({X: X}, {io: pure})(bub).locations == frozenset()
+    F = Functor({X: X}, {io: pure}, location_map={"io": set()})
+    assert F(bub).locations == frozenset()
     bub_mem = io.bubble(locations={"mem"})
     assert bub_mem.locations == {"io", "mem"}
     assert from_tree(bub_mem.to_tree()) == bub_mem
