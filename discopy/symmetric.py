@@ -116,6 +116,9 @@ Both sides foliate to the same single permutation.
 
 from __future__ import annotations
 
+import functools
+import operator
+
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Self
@@ -498,6 +501,112 @@ of from_permutation.
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
         return self.to_hypergraph().to_diagram()
+
+    def to_permutation(self) -> Permutation:
+        """
+        The one permutation a diagram of permutations alone composes to,
+        each layer of it widened to one permutation, see :meth:`tensor`.
+
+        >>> X = Ty("X")
+        >>> diagram = Swap(X, X) @ X >> X @ Swap(X, X)
+        >>> assert diagram.to_permutation() == Permutation(X ** 3, [1, 2, 0])
+        >>> assert Id(X).to_permutation() == Permutation(X, [0])
+        """
+        perm = list(range(len(self.dom)))
+        for layer in self.inside:
+            box = functools.reduce(operator.matmul, layer.boxes_or_types)
+            perm = [perm[k] for k in box.perm]
+        return self.ar.Permutation(self.dom, perm)
+
+    def passing(self, i: int, j: int) -> tuple[rewrite.Rewrite, bool] | None:
+        """
+        As :meth:`monoidal.Diagram.passing <discopy.monoidal.Diagram.passing>`,
+        with the permutations between the two boxes: one of them slides
+        through, see :class:`SwapSliding`, or when neither can, the
+        permutations are split, see :meth:`split`. The boxes do not pass
+        each other yet.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step, passed = (f @ X >> Swap(X, X) >> X @ g).passing(0, 2)
+        >>> print(step)
+        SwapSliding(f, Swap(X, X), 0) >> X @ g
+        >>> assert not passed
+        """
+        if j == i + 1:
+            return super().passing(i, j)
+        for k, down in ((i, True), (j, False)):
+            try:
+                return SwapSliding.at(self, k, down=down), False
+            except AxiomError:
+                continue
+        split = self.split(i, j)
+        return None if split is None else (split, False)
+
+    def split(self, i: int, j: int) -> rewrite.Rewrite | None:
+        """
+        The rewrite that brings the box at layer ``j`` right under the box
+        at layer ``i`` of a diagram with one box in each layer, when there
+        are only permutations between them and neither slides through them,
+        their wires on either side not being together: the permutations are
+        fused and written again as two, one that keeps the outputs of box
+        ``i`` together and one the inputs of box ``j``, i.e. a double swap
+        inserted, see :class:`~discopy.rewrite.Substitution`, then the boxes
+        slide through them, see :class:`SwapSliding`.
+        None if the boxes share a wire.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Ty())
+        >>> diagram = f @ X ** 4 >> Permutation(X ** 6, [0, 2, 1, 4, 3, 5])\\
+        ...     >> X ** 3 @ g @ X
+        >>> rewrite = diagram.split(0, 2)
+        >>> for layer in rewrite.inside:  # doctest: +NORMALIZE_WHITESPACE
+        ...     print(*layer.steps)
+        Substitution()
+        SwapSliding(f,
+            Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
+        SwapSliding(g,
+            Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
+        >>> print(rewrite.cod[1:3])
+        f @ X @ X @ X @ X >> X @ X @ X @ g @ X
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        >>> shared = f @ X >> Permutation(X ** 3, [0, 2, 1]) >> g @ X
+        >>> assert shared.split(0, 2) is None
+        """
+        dom, perm = self[i + 1:j].dom, list(
+            self[i + 1:j].to_permutation().perm)
+        upper = list(range(self.offsets[i], self.offsets[i] + len(
+            self.boxes[i].cod)))
+        lower = perm[self.offsets[j]:self.offsets[j] + len(self.boxes[j].dom)]
+        if set(upper) & set(lower):
+            return None
+        rest = [w for w in perm if w not in upper]
+        k = sum(w not in upper for w in perm[:min(
+            (perm.index(w) for w in upper), default=0)])
+        middle = rest[:k] + upper + rest[k:]
+        first = self.ar.Permutation(dom, middle)
+        second = self.ar.Permutation(
+            first.cod, [middle.index(w) for w in perm])
+        result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
+            left=self[:i + 1], right=self[j:])
+        if len(first):
+            result >>= SwapSliding.at(result.cod, i)
+        if len(second):
+            result >>= SwapSliding.at(
+                result.cod, i + 1 + len(first) + len(second), down=False)
+        return result
 
     def depth(self):
         """

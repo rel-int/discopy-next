@@ -3061,72 +3061,6 @@ let(e(x2), lambda: h(x1), offset=1)))
             result = result >> step
         return result
 
-    def split(self, i: int, j: int) -> rewrite.Rewrite | None:
-        """
-        The rewrite that brings the box at layer ``j`` right under the box
-        at layer ``i`` of a diagram with one box in each layer, when there
-        are only permutations between them and neither slides through them,
-        their wires on either side not being together: the permutations are
-        fused and written again as two, one that keeps the outputs of box
-        ``i`` together and one the inputs of box ``j``, i.e. a double swap
-        inserted, see :class:`~discopy.rewrite.Substitution`, then the boxes
-        slide through them, see :class:`~discopy.symmetric.SwapSliding`.
-        None if the boxes share a wire.
-
-        Parameters:
-            i : The upper box.
-            j : The lower box.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Box, Permutation
-        >>> X = Ty("X")
-        >>> f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Ty())
-        >>> diagram = f @ X ** 4 >> Permutation(X ** 6, [0, 2, 1, 4, 3, 5])\\
-        ...     >> X ** 3 @ g @ X
-        >>> rewrite = diagram.split(0, 2)
-        >>> for layer in rewrite.inside:  # doctest: +NORMALIZE_WHITESPACE
-        ...     print(*layer.steps)
-        Substitution()
-        SwapSliding(f,
-            Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
-        SwapSliding(g,
-            Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
-        >>> print(rewrite.cod[1:3])
-        f @ X @ X @ X @ X >> X @ X @ X @ g @ X
-        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
-        >>> shared = f @ X >> Permutation(X ** 3, [0, 2, 1]) >> g @ X
-        >>> assert shared.split(0, 2) is None
-        """
-        from discopy.symmetric import SwapSliding  # only plumbing splits
-        dom, perm = self.inside[i + 1].dom, list(range(len(
-            self.inside[i + 1].dom)))
-        for k in range(i + 1, j):
-            box, offset = self.boxes[k], self.offsets[k]
-            perm = [perm[t] for t in list(range(offset)) + [
-                offset + x for x in box.perm] + list(range(
-                    offset + len(box.perm), len(perm)))]
-        upper = list(range(self.offsets[i], self.offsets[i] + len(
-            self.boxes[i].cod)))
-        lower = perm[self.offsets[j]:self.offsets[j] + len(self.boxes[j].dom)]
-        if set(upper) & set(lower):
-            return None
-        rest = [w for w in perm if w not in upper]
-        k = sum(w not in upper for w in perm[:min(
-            (perm.index(w) for w in upper), default=0)])
-        middle = rest[:k] + upper + rest[k:]
-        first = self.ar.Permutation(dom, middle)
-        second = self.ar.Permutation(
-            first.cod, [middle.index(w) for w in perm])
-        result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
-            left=self[:i + 1], right=self[j:])
-        if len(first):
-            result >>= SwapSliding.at(result.cod, i)
-        if len(second):
-            result >>= SwapSliding.at(
-                result.cod, i + 1 + len(first) + len(second), down=False)
-        return result
-
     def successors(self) -> list[list[int | None]]:
         """
         For each box of a diagram with one box in each layer and each of its
@@ -3159,6 +3093,61 @@ let(e(x2), lambda: h(x1), offset=1)))
                 result[m].append(k)
         return result
 
+    def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
+        """
+        The boxes of a diagram with one box in each layer that a path from
+        one of ``boxes`` reaches, those included, down through the outputs
+        of each box, see :meth:`successors`, or up through its inputs.
+
+        Parameters:
+            boxes : The indices of the boxes to start from.
+            up : Whether to go up through the inputs instead.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X, X)
+        >>> diagram = f @ X >> X @ h >> g @ X
+        >>> assert diagram.reaches([0]) == {0, 2}
+        >>> assert diagram.reaches([2], up=True) == {0, 2}
+        """
+        below = [{k for k in wires if k is not None}
+                 for wires in self.successors()]
+        edges = [{m for m, ks in enumerate(below) if k in ks}
+                 for k in range(len(self))] if up else below
+        seen, todo = set(boxes), list(boxes)
+        while todo:
+            todo += [k for k in edges[todo.pop()] if k not in seen]
+            seen |= set(todo)
+        return seen
+
+    def passing(self, i: int, j: int) -> tuple[rewrite.Rewrite, bool] | None:
+        """
+        A rewrite by exact moves that brings box ``i`` and box ``j`` of a
+        diagram with one box in each layer, with only plumbing between them,
+        closer to passing each other, with whether they passed, or None if
+        there is none: the interchanger of two boxes in consecutive layers,
+        see :class:`Interchanging`.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step, passed = (f @ X >> X @ g).passing(0, 1)
+        >>> assert passed and step.cod == X @ g >> f @ X
+        >>> assert (f >> g).passing(0, 1) is None
+        """
+        if j != i + 1:
+            return None
+        try:
+            return Interchanging.at(self, i), True
+        except AxiomError:
+            return None
+
     def gather(self, boxes: Iterable[int]
                ) -> tuple[rewrite.Rewrite, int, int]:
         """
@@ -3179,14 +3168,13 @@ let(e(x2), lambda: h(x1), offset=1)))
             The rewrite, and the first layer of the block in its codomain
             and the one after its last.
 
-        A permutation is plumbing, which the boxes slide through (see
-        :class:`~discopy.symmetric.SwapSliding`) and which may stay in the
-        block.
+        A box passes another by :meth:`passing`, e.g. through a permutation
+        in a symmetric diagram, which may stay in the block.
 
         Raises:
-            AxiomError : When a layer has more than one box, or a box can
-                slide through no permutation between it and the one it must
-                pass.
+            AxiomError : When ``boxes`` is empty or not of the diagram, a
+                layer has more than one box, or two boxes cannot pass each
+                other.
 
         Example
         -------
@@ -3199,24 +3187,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert rewrite.cod[start:stop] == f @ X >> g @ X
         >>> _, start, stop = (f >> h >> g).gather([0, 2])
         >>> assert (start, stop) == (0, 3)
+        >>> diagram.gather([3])
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Expected some indices of boxes of \
+f @ X >> X @ h >> g @ X, got [3].
         """
+        boxes = set(boxes)
+        if not boxes or not boxes <= set(range(len(self))):
+            raise AxiomError(messages.NOT_BOXES.format(self, sorted(boxes)))
         if any(len(layer.boxes) != 1 for layer in self.inside):
             raise AxiomError(messages.NOT_ONE_BOX_EACH.format(self))
         through = [hasattr(box, "perm") for box in self.boxes]
-        below = [{k for k in wires if k is not None}
-                 for wires in self.successors()]
-        above = [{m for m in range(len(self)) if k in below[m]}
-                 for k in range(len(self))]
-
-        def reach(start, edges):
-            seen, todo = set(start), list(start)
-            while todo:
-                todo += [k for k in edges[todo.pop()] if k not in seen]
-                seen |= set(todo)
-            return seen
-        boxes = set(boxes)
-        hull = reach(boxes, below) & reach(boxes, above)
-        down, up = reach(hull, below), reach(hull, above)
+        hull = self.reaches(boxes) & self.reaches(boxes, up=True)
+        down, up = self.reaches(hull), self.reaches(hull, up=True)
         free = {m for m in range(len(self))
                 if not through[m] and m not in up | down}
         rank = {m: 1 if m in hull else 0 if m in up or m in free and m < max(
@@ -3231,28 +3215,8 @@ let(e(x2), lambda: h(x1), offset=1)))
             if pair is None:
                 break
             i, j = pair
-            from discopy.symmetric import SwapSliding  # only plumbing slides
-            moves = [(Interchanging.at, i, {})] if j == i + 1 else [
-                (SwapSliding.at, i, {"down": True}),
-                (SwapSliding.at, j, {"down": False})]
-            for move, k, params in moves:
-                try:
-                    result >>= move(result.cod, k, **params)
-                except AxiomError:
-                    continue
-                other = k - 1 if params.get("down") is False else k + 1
-                order[k], order[other] = order[other], order[k]
-                break
-            else:
-                split = result.cod.split(i, j) if j > i + 1 else None
-                if split is not None:
-                    result >>= split
-                    end = j + 1 + len(split.cod) - len(split.dom)
-                    order[i:j + 1] = [
-                        None if hasattr(box, "perm") else order[
-                            i if box == self.boxes[order[i]] else j]
-                        for box in result.cod.boxes[i:end]]
-                    continue
+            move = result.cod.passing(i, j)
+            if move is None:
                 stuck = next((m for m in (order[j], order[i]) if m in free),
                              None)
                 if stuck is None:
@@ -3260,6 +3224,13 @@ let(e(x2), lambda: h(x1), offset=1)))
                         self.boxes[order[i]], self.boxes[order[j]]))
                 free.remove(stuck)
                 rank[stuck] = 2 - rank[stuck]
+                continue
+            step, passed = move
+            result >>= step
+            ends = [order[j], order[i]] if passed else [order[i], order[j]]
+            end = j + 1 + len(step.cod) - len(step.dom)
+            order[i:j + 1] = [None if hasattr(box, "perm") else ends.pop(0)
+                              for box in result.cod.boxes[i:end]]
         positions = [i for i, m in enumerate(order) if m in hull]
         return result, min(positions), max(positions) + 1
 

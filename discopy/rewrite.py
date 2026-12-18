@@ -1820,7 +1820,8 @@ class Substitution[category](Step):
     >>> from discopy.symmetric import Box, Swap, Ty
     >>> X = Ty("X")
     >>> f, g = Box("f", X @ X, X), Box("g", X, X)
-    >>> step = Substitution(Swap(X, X) >> f >> g, f >> g, ((1, 0), (2, 1)))
+    >>> step = Substitution(
+    ...     Swap(X, X) >> Swap(X, X) >> f >> g, f >> g, ((2, 0), (3, 1)))
     >>> print(step, "|", step.dagger())
     Substitution() | Substitution()
     >>> print(Substitution(f >> g, f >> g @ X[:0], ((0, 0), )))
@@ -1828,6 +1829,15 @@ class Substitution[category](Step):
     >>> assert step.dagger().dagger() == step
     >>> assert step.frame(0) == step.dom.to_drawing()
     >>> assert step.frame(1) == step.cod.to_drawing()
+
+    A step that substitutes no box is checked to be an equation of
+    hypergraphs, e.g. permutations fused or split:
+
+    >>> Substitution(Swap(X, X), Swap(X, X).id(X @ X))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Swap(X, X) and Id(X @ X) substitute no box but \
+differ as hypergraphs: not an exact move.
     """
     serialised_attrs = ("dom", "cod", "kept")
 
@@ -1848,6 +1858,13 @@ class Substitution[category](Step):
         names = ", ".join(
             str(box) for j, box in enumerate(dom.boxes)
             if j not in kept_boxes and not isinstance(box, cat.Structural))
+        substituted = [
+            box for boxes, kept in ((dom.boxes, kept_boxes), (
+                cod.boxes, {k for _, k in self.kept}))
+            for j, box in enumerate(boxes)
+            if j not in kept and not isinstance(box, cat.Structural)]
+        if not substituted and dom.to_hypergraph() != cod.to_hypergraph():
+            raise AxiomError(messages.NOT_EXACT.format(dom, cod))
         Step.__init__(
             self, f"Substitution({names})", dom, cod, data=self.kept)
 

@@ -4102,21 +4102,13 @@ pass each other.
                 net.boxes[cap], net.boxes[cup]))
         cap, cup = start, stop - 1
         if cup > cap + 2:
-            dom, perm = d.inside[cap + 1].dom, list(range(len(
-                d.inside[cap + 1].dom)))
-            for k in range(cap + 1, cup):
-                offset, box = d.offsets[k], d.boxes[k]
-                perm = [perm[t] for t in list(range(offset)) + [
-                    offset + x for x in box.perm] + list(range(
-                        offset + len(box.perm), len(perm)))]
-            result >>= Substitution(d[cap + 1:cup], d.ar.Permutation(
-                dom, perm)).whisker(left=d[:cap + 1], right=d[cup:])
+            result >>= Substitution(
+                d[cap + 1:cup], d[cap + 1:cup].to_permutation()).whisker(
+                    left=d[:cap + 1], right=d[cup:])
             d, cup = result.cod, cap + 2
         if cup == cap + 2:
-            offset, box = d.offsets[cap + 1], d.boxes[cap + 1]
             dom = d.inside[cap + 1].dom
-            xs = list(range(offset)) + [offset + x for x in box.perm]\
-                + list(range(offset + len(box.perm), len(dom)))
+            xs = list(d[cap + 1:cup].to_permutation().perm)
             o, q = d.offsets[cap], d.offsets[cup]
             legs = (xs[q], xs[q + 1])
             inner = next((leg for leg in legs if leg in (o, o + 1)), None)
@@ -4174,17 +4166,8 @@ pass each other.
         f >> x @ Cap(x.r, x) @ x >> Cup(x, x.r) @ x @ x >> g
         >>> assert Interaction.bend(f >> g, 1, 0) is None
         """
-        successors = net.successors()
-
-        def reaches(k):
-            seen, todo = {k}, [k]
-            while todo:
-                todo += [n for n in successors[todo.pop()]
-                         if n is not None and n not in seen]
-                seen |= set(todo)
-            return i in seen
-        n = next((n for n, k in enumerate(successors[j])
-                  if k is not None and reaches(k)), None)
+        n = next((n for n, k in enumerate(net.successors()[j])
+                  if k is not None and i in net.reaches([k])), None)
         if n is None:
             return None
         wires, port = net.inside[j].cod, net.offsets[j] + n
