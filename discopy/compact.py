@@ -151,8 +151,9 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         """
         The layers of a diagram with one box in each layer that a wire passes
         from output ``port`` of box ``i``, or from its input ``port`` up if
-        not ``down``, through permutations, cups and caps: the last one is
-        the box at its other end.
+        not ``down``, through permutations, cups, caps and the structural
+        boxes of one wire, e.g. twists: the last one is the box at its other
+        end.
 
         Parameters:
             i : The index of the box.
@@ -191,13 +192,14 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
                     self.boxes[start], start))
             result.append(i := k)
             port -= offset
-            if not isinstance(box, Structural):
-                return result
-            if isinstance(box, symmetric.Permutation):
+            if isinstance(box, (rigid.Cup, rigid.Cap)):
+                port, down = offset + 1 - port, not down
+            elif isinstance(box, symmetric.Permutation):
                 port = offset + (list(box.perm).index(port) if down
                                  else box.perm[port])
-            else:  # a cup or a cap, where the wire turns round
-                port, down = offset + 1 - port, not down
+            elif not isinstance(box, Structural) or len(box.dom) != 1\
+                    or len(box.cod) != 1:
+                return result
 
     def unsnake(self, cap: int, cup: int) -> rewrite.Rewrite:
         """
