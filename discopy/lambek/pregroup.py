@@ -54,11 +54,12 @@ class Ty(rigid.Ty):
 
     Note
     ----
-    In order to define more general DisCoCat diagrams, pregroup types accept
-    adjoints on the wrong side, but still raise an ``AxiomError`` for types
-    that are not adjoints at all. A cup is the counit of a type and its right
-    adjoint, so a cup with the adjoint on the wrong side is a swap followed
-    by a cup.
+    Pregroup types accept adjoints on either side, but still raise an
+    ``AxiomError`` for types that are not adjoints at all. A cup is the
+    counit of a type and its right adjoint, so there is no cup with the
+    adjoint on the wrong side: ``n @ n.l -> 1`` is no reduction of a
+    pregroup, and as a pregroup diagram is symmetric it is a swap then a
+    cup, which crosses the wires a reduction keeps planar.
 
     Example
     -------
@@ -67,6 +68,10 @@ class Ty(rigid.Ty):
     >>> n.assert_isadjoint(n.r)
     >>> wrong_side = Swap(n, n.l) >> Cup(n.l)
     >>> assert wrong_side.dom == n @ n.l
+    >>> Diagram.cups(n, n.l)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: n and n.l are not adjoints.
     >>> Diagram.cups(n, n)
     Traceback (most recent call last):
     ...

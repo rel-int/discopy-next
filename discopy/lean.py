@@ -493,12 +493,14 @@ def group(binders: list[tuple[str, str]]) -> str:
 def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
     """
     The rules then the axioms a class states itself, evaluated on symbols,
-    leaving out the axioms it declares inapplicable.
+    leaving out the axioms it declares inapplicable and those of a base it
+    proves admissible, see :meth:`~discopy.testable.Axiom.admissible`.
     """
     result = {}
     for kind in (Rule, Axiom):
         for name, value in vars(cls).items():
-            if isinstance(value, kind):
+            if isinstance(value, kind) and (value.proof is None or not any(
+                    name in vars(base) for base in cls.__mro__[1:])):
                 compiled = declaration(cls, value)
                 if compiled.output is not NotImplemented:
                     result[name] = (value, compiled)

@@ -3691,6 +3691,16 @@ class BalancedTracedCategory[
     :cite:t:`JoyalEtAl96`. It is a :class:`SpacialTracedCategory`: a left
     trace is a right trace braided round the other wires, see
     :cite:t:`Selinger10`.
+
+    There is no braided traced category here. One would have a left and a
+    right trace with nothing relating them but axiom (5.4) of
+    :cite:t:`Selinger10`, §5.5, that the left trace of a braid undoes the
+    right trace of its inverse, and its diagrams are coherent only up to
+    regular isotopy, not up to isotopy. By Remark 5.18 there, a braided
+    category with a right trace whose trace of an inverse braid is the
+    inverse of the trace of the braid is already balanced traced, and this
+    is where the left trace becomes admissible from the right one and the
+    braid.
     """
     @axiom
     def yanking[X: Atom[C0]](
