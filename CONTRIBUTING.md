@@ -45,14 +45,16 @@ set in `[tool.uv]`; `uv sync --no-dev` installs the bare package. Add more group
 - `tensor`: the contraction engines opt_einsum, quimb and cotengra
 - `quantum`: quantum computing dependencies
 - `lambek`: natural language processing libraries, PyTorch included for the neural parser
-- `optyx`: the dependencies of `discopy.optyx` (photonics, ZX, tensor contraction)
+- `photonic`: the dependencies of `discopy.photonic` (photonics, ZX, tensor contraction)
 - `notebooks`: marimo, IPython and a Jupyter kernel to run the notebooks, with anywidget to show diagrams as widgets
+- `manim`: [manim](https://www.manim.community), to animate a rewrite with `Rewrite.to_manim`,
+  which builds against the cairo and pango headers (`apt install libcairo2-dev libpango1.0-dev`)
 - `docs`: for generating the documentation
 - `all`: every group above, which CI's test job installs
 
-Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `optyx`, `notebooks` and `docs`
+Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `photonic`, `notebooks`, `manim` and `docs`
 are also optional dependencies (`pip install -e '.[quantum]'`). There is no `dev` or `all`
-extra: the `test` extra bundles `quantum`, `lambek`, `optyx` and `notebooks` with the test
+extra: the `test` extra bundles `quantum`, `lambek`, `photonic` and `notebooks` with the test
 tools, without egglog, ruff, ty or pytest-benchmark.
 
 ## Run the unit tests
@@ -78,8 +80,8 @@ per core, as CI does, and `patch = ["subprocess"]` in `pyproject.toml` lets cove
 the workers, so `coverage combine` merges their data before the report; drop `-n auto` to
 debug a test serially. A test that takes four seconds or more is marked `slow`, and a pull
 request runs `-m "not slow"`. CI runs the slow tests, the notebooks and Python 3.12 and 3.13
-on `main`; a pull request is tested on 3.14 alone. The property matrix checks the laws of every
-category it enrols on every pull request, so a unit test does not repeat them.
+on `main`; a pull request runs unit tests on 3.14 alone. The property matrix samples laws and
+categories. Put a regression that must run every time in a unit test or the corpus.
 
 Without the extras installed, run `uv run pytest --skip-extra` to skip what needs them.
 A test that needs an extra says so with `pytest.importorskip`. A doctest that needs one marks
@@ -89,15 +91,17 @@ docstring. A module whose import itself needs an extra goes in `UNIMPORTABLE` in
 `test/plugin.py`, and a package goes in `UNIMPORTABLE_PACKAGES`.
 
 CI also runs every marimo notebook in `docs/notebooks/` but those of `UNEXECUTED` below on
-each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build shows each notebook
-without running it, its outputs left out, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
+each commit of `main`, not on a pull request, and fails if a cell errors.
+The pull request preview uses the rendered notebooks from `main` when available,
+unless the pull request changes `docs/notebooks/`. In that case it shows the
+new sources without outputs, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
-(e.g. `qnlp` or `optyx/bose_hubbard`) to check only those (a name that matches no notebook
+(e.g. `qnlp` or `photonic/bose_hubbard`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
 A notebook that a tracked bug breaks is listed in `KNOWN_BROKEN` in that script with its issue,
 and `--check` expects it to fail: it fails when such a notebook executes, so the entry is
-removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old optyx
-README `optyx/readme_example`, runs only when named: neither `--check` nor the docs build runs
+removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old Optyx
+README `photonic/readme_example`, runs only when named: neither `--check` nor the docs build runs
 it, and its page shows its cells without outputs. Each notebook runs from its own directory on the `discopy`
 of the script's own tree, so a git worktree checks its own code, not the main checkout's
 editable install.
@@ -150,12 +154,12 @@ A change under `.github/` is checked by [actionlint](https://github.com/rhysd/ac
 ## Run the property tests
 
 The Hypothesis property matrix lives in `proptest/`, outside
-pytest's default `testpaths`. It checks the categories of `discopy.optyx`
-too, which `proptest/conftest.py` imports, so it needs the `optyx` group.
+pytest's default `testpaths`. It checks the categories of `discopy.photonic`
+too, which `proptest/conftest.py` imports, so it needs the `photonic` group.
 Run them explicitly:
 
 ```shell
-uv sync --group optyx
+uv sync --group photonic
 uv run pytest proptest/ -n auto -p no:benchmark -v
 ```
 
@@ -189,25 +193,15 @@ search finds none, e.g. once the law is fixed, passes unexpectedly: pass
 `-rsxX` to list the skips, xfails and unexpected passes with their
 reasons, and `-x` to stop at the first genuine failure.
 
-`proptest/conftest.py` registers four Hypothesis profiles over the
-`.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget `main` runs with, which CI
-runs under `--hypothesis-seed=0` so that it draws the same examples every
-time (the profile does not fix the seed itself: pass the flag locally too,
-and the database it replays still differs from CI's), and `explore` for
-a large one to search with locally: a thousand examples on every cell of
-the matrix is some 33 hours. A fourth, `shared`,
-is `dev` reading the example database that the CI of the repository named
-by `HYPOTHESIS_GITHUB_REPOSITORY` uploads as a workflow artifact, through a
-`GITHUB_TOKEN`, so a failure found on that CI replays on your machine before
-any search; it reaches GitHub only when selected. The variable defaults to
-`discopy/discopy`; this repo's CI sets it to `rel-int/discopy-next`, and a
-local run sets it the same way to replay what this repo's CI found:
+`HYPOTHESIS_PROFILE` selects `dev` (100 examples), `full` (20), `explore`
+(1,000) or `fast` (50, one cell per declaration plus the modules in
+`--proptest-changed`). Local runs use `.hypothesis/examples`. The `shared`
+profile also reads a legacy `hypothesis-example-db` artifact with `GITHUB_TOKEN`
+from `HYPOTHESIS_GITHUB_REPOSITORY` (default `discopy/discopy`). For this
+repository's CI use the saved plan below.
 
 ```shell
 HYPOTHESIS_PROFILE=explore uv run pytest proptest/ -n auto -p no:benchmark
-HYPOTHESIS_PROFILE=shared HYPOTHESIS_GITHUB_REPOSITORY=rel-int/discopy-next \
-    uv run pytest proptest/
 ```
 
 `Axiom.falsify` searches for a shrunk counterexample to a law on demand,
@@ -227,7 +221,7 @@ gate:
 - **the cells that cannot fail**, i.e. those that drew fewer distinct terms
   than the budget allowed. `matrix.Matrix[int].copy_counitality`
   quantifies over one object and `abc.Nat.strategy` samples the numbers up
-  to three, so it draws four terms under `pr`'s twenty examples and the
+  to three, so it draws four terms under `full`'s twenty examples and the
   same four under `explore`'s thousand: it is green about copying zero to
   three wires and says nothing about the law at four. A finite support is
   not a bug — knowing which cells have one is what stops a passing cell
@@ -256,19 +250,50 @@ A test of the matrix carries `pytest.mark.cell`, which is what the report
 keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
-The `proptest` GitHub workflow runs this suite on every pull request under
-`fast`, one cell per declaration of a law, and on `main` and on manual
-dispatch the whole matrix at `pr`'s twenty examples under
-`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
-breaks only at a level that inherits it fails on `main` after the merge. It
-carries the report between runs of the whole matrix as an artifact, and on
-narrower terms than the example database:
-a baseline is a claim about what `main` checks rather than a pile of examples
-any run may add to, so it is taken from a **successful** run **of `main`**
-only. A pull request never uploads one, a dispatch on a feature branch that
-legitimately skips a cell cannot become the baseline that cell is missing
-from, and a run that died mid-suite stays available to look at without being
-compared against.
+### Replay a CI search
+
+The `proptest` check targets five minutes per pull request, ten per `main`
+push or dispatch and an hour nightly. It reserves time for collection and
+shrinking, then pays for the corpus, strategy checks, all other non-matrix
+tests and saved counterexamples first, which warns when they exceed the
+budget. A fifth of what is left searches laws declared broken that saved
+no counterexample, so that a fixed law shows up as an unexpected pass within
+a few runs. A cell with no cost on record is charged the mean of its kind in
+history. The plan spends the remaining worker-seconds in five turns: law first, category
+first, new and changed cells, least recently checked, uniform. Each cell
+gets its own seed from the PR number, commit SHA or UTC date and its pytest
+id. The plan fixes the draw before workers start. A timeout fails the job:
+it allows twice the budget plus a minute, since some GitHub runners are 1.8
+times slower than the ones whose costs the plan reads.
+
+`result.json` counts live cells checked even if the job later fails. It also
+reports their union with coverage from the previous twelve main runs. Only
+successful pushes and schedules on `main` update shared coverage and costs. The plan
+lists removed cells and newly skipped or broken declarations. A deferred
+cell remains in the inventory without an outcome. Even a green PR can miss
+a bug that the next search finds.
+
+Failed runs also contribute Hypothesis replay blobs. A PR reads its own
+previous failure as well, but never writes shared history. A new failure
+blocks the check. Keep a lasting regression in the corpus: replay blobs
+depend on the Hypothesis version and strategy, and artifacts expire.
+The plan drops, with a warning, the saved counterexamples of a cell that is
+now skipped or gone. A blob that no longer decodes, e.g. once a pull request
+changes a strategy, is retired: the run warns, searches the cell as usual
+and lists the blob under `retired` in `result.json`, which takes it out of
+the history of later runs.
+
+On the same checkout with CI's Python and locked dependencies, download
+the `search-plan` artifact. A GitHub retry restores it automatically. If a
+run failed before archiving a plan, the retry creates the first plan. The
+`search-result-<attempt>` artifact includes the shrunk examples by node id
+under `failures` in `result.json`. To repeat the search without any history:
+
+```shell
+gh run download "$RUN_ID" -n search-plan -D search
+PYTHONHASHSEED=0 OPENBLAS_NUM_THREADS=1 HYPOTHESIS_PROFILE=full \
+    uv run pytest proptest/ -n logical -p no:benchmark --proptest-plan=search/plan.json
+```
 
 ### The corpus
 
@@ -376,7 +401,7 @@ package built on [Mathlib](https://github.com/leanprover-community/mathlib4),
 its library `DisCoLean` holding the categories of `discopy.abc` compiled to
 Lean, a model of `egraph.partition`, the pure `EGraph` (`merge`, `add`,
 `rebuild`) and the `Builder`, one of the diagrams of `monoidal.Diagram`, and
-one of the terms of `cat` and `monoidal`, with theorems proved on each, see its [README](discolean/README.md). It needs
+one of the terms of `cat` and `monoidal`, and the qubit ZW calculus over a commutative ring, with theorems proved on each, see its [README](discolean/README.md). It needs
 the Lean of `discolean/lean-toolchain`, which is that of the Mathlib it
 requires, and lives outside the Python package, outside the wheel and outside
 `testpaths`, so run it explicitly:
@@ -421,7 +446,8 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
+artifact, which you can download. The required check keeps its name `docs (3.14)`
+but uses Python 3.12 on pull requests to match Read the Docs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
@@ -551,6 +577,44 @@ which case `doctest=` behaves like `path=` and just overrides the images.
 Commit the regenerated images just like any other test change, otherwise
 the CI won't pass. A plain `draw(path=...)` just saves the drawing,
 overwriting any existing file.
+
+### Animate with manim
+
+`Rewrite.to_manim` checks the scene code rather than the pixels of the gif.
+[`discopy.manim`](discopy/manim.py) records the style and points of each part
+of every frame as pure manim code that runs without DisCoPy. Commit that
+code beside the gif with the extension `.py`, as the baseline for the test:
+
+```
+>>> from discopy.monoidal import Box, Interchanging, Ty
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+>>> loop = Interchanging(s0, s1, left=True)\
+...     >> Interchanging(s1, s0, left=True)
+>>> scene = loop.to_manim(run_time=2,  # doctest: +EXTRA
+...     doctest="docs/_static/rewrite/eckmann-hilton-manim.gif")
+
+.. image:: /_static/rewrite/eckmann-hilton-manim.gif
+    :align: center
+```
+
+The example raises an error with the diff when the baked code differs from
+the `.py`. It compares point coordinates rounded to hundredths of a unit
+at each frame. It renders the gif from that code, at 15 frames a second and
+480p, only when the gif is missing or when it writes the `.py`: when the
+`.py` is missing, or when `discopy.config.OVERRIDE_DOCTEST_IMAGES` is
+`True`. So to regenerate a gif, delete its `.py`, or set the flag, run the
+doctest and commit both files. manim is pinned in `pyproject.toml`, so that
+the same code renders the same gif; a change to manim's version or to the
+gif encoder leaves the code as it was, and is followed by setting the flag.
+The check needs manim, which CI's test job installs, and the example is
+skipped by `--skip-extra`.
+
+A test checks the movie of a step with `assert_movie` of
+`test/fixtures/manim.py` against `test/fixtures/manim/<name>.py`, which
+holds every frame, so that what DisCoPy draws between the ends of a move,
+e.g. a simulation, is checked too. To regenerate it, delete it, or set
+`discopy.config.OVERRIDE_DOCTEST_IMAGES = True`, run the test and commit the
+`.py`.
 
 ## Request features
 

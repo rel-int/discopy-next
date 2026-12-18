@@ -42,8 +42,8 @@ Plumbing
 The plumbing of a biproduct diagram is a :class:`Matrix` of natural numbers:
 entry ``(i, j)`` counts the paths from input ``i`` to output ``j``. It is
 copies, then a permutation, then merges, so that a
-:class:`~discopy.markov.Cofunction` is a matrix with one ``1`` in each
-column and a :class:`~discopy.comarkov.Function` one with one ``1`` in each
+:class:`~discopy.copydiscard.Cofunction` is a matrix with one ``1`` in each
+column and a :class:`~discopy.mergenoise.Function` one with one ``1`` in each
 row. Composing plumbing multiplies its matrices, which
 :meth:`~discopy.monoidal.Diagram.foliation` does: a merge then a copy is the
 matrix of ones, the bialgebra law.
@@ -85,10 +85,12 @@ each input to each output.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from operator import index
 from typing import ClassVar
 
-from discopy import comarkov, markov, matrix, messages, monoidal, symmetric
+from discopy import (
+    copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
 from discopy.cat import category, kappa_calculus
@@ -102,7 +104,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Layer(markov.Layer, comarkov.Layer):
+class Layer(copydiscard.Layer, mergenoise.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
     a type when it is the identity and a :class:`Matrix` otherwise.
@@ -118,6 +120,50 @@ class Layer(markov.Layer, comarkov.Layer):
     >>> assert Layer(Copy(X), Y, f, Merge(Y)).boxes_or_types == (
     ...     Matrix(X @ Y, X @ X @ Y, [[1, 1, 0], [0, 0, 1]]), f, Merge(Y))
     """
+
+
+class _BoxKey:
+    """
+    Hashable key wrapping a box whose ``data`` is unhashable, reading its
+    attributes as the box's.
+
+    >>> f = Box("f", Ty("X"), Ty("X"), data=[1])
+    >>> key = _box_key(f)
+    >>> assert key == f and key.name == "f" and key.data == [1]
+    >>> assert repr(key) == f"_BoxKey({f!r})"
+    """
+    __slots__ = ("box", )
+
+    def __init__(self, box):
+        self.box = box
+
+    def __getattr__(self, attr):
+        if attr == "box":  # unset, e.g. while unpickling
+            raise AttributeError(attr)
+        return getattr(self.box, attr)
+
+    def __eq__(self, other):
+        return self.box == (other.box if isinstance(other, _BoxKey) else other)
+
+    def __hash__(self):
+        return hash((
+            factory_key(type(self.box)), self.box.name, self.box.dom,
+            self.box.cod, self.box.is_dagger, self.box.method))
+
+    def dagger(self):
+        """ The key of the daggered box, for :meth:`Paths.conjugate`. """
+        return _box_key(self.box.dagger())
+
+    def __repr__(self):
+        return f"_BoxKey({self.box!r})"
+
+
+def _box_key(box):
+    try:
+        hash(box)
+    except TypeError:
+        return _BoxKey(box)
+    return box
 
 
 class Paths(Counter):
@@ -147,28 +193,50 @@ class Paths(Counter):
         """
         A formal sum of paths, ``n`` times the empty path for ``n``.
 
-        >>> assert Paths.cast(2) == Paths({(): 2}) and Paths.cast(0) == {}
+        >>> assert Paths.cast(2) == Paths({(): 2}) and Paths.cast(0) == Paths()
         """
-        return other if isinstance(other, Paths)\
-            else cls({(): index(other)} if other else {})
+        if isinstance(other, cls):
+            return other
+        if isinstance(other, bool):
+            raise TypeError(messages.TYPE_ERROR.format("Paths or int", other))
+        n = index(other)
+        if n < 0:
+            raise ValueError(messages.NEGATIVE_PATHS.format(n))
+        return cls({(): n} if n else {})
 
     def __eq__(self, other):
-        return Counter.__eq__(self, Paths.cast(other))
+        try:
+            other = Paths.cast(other)
+        except (TypeError, ValueError):
+            return NotImplemented
+        return Counter.__eq__(self, other)
 
     def __add__(self, other):
-        return Paths(Counter.__add__(self, Paths.cast(other)))
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
+        return Paths(Counter.__add__(self, other))
 
     __radd__ = __add__
 
     def __mul__(self, other):
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
         result = Paths()
         for path, m in self.items():
-            for other_path, n in Paths.cast(other).items():
+            for other_path, n in other.items():
                 result[path + other_path] += m * n
         return result
 
     def __rmul__(self, other):
-        return Paths.cast(other) * self
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
+        return other * self
 
     def conjugate(self) -> Paths:
         """
@@ -186,7 +254,7 @@ class Paths(Counter):
 
 
 @category
-class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
+class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     """
     A biproduct diagram is a Markov and a comarkov diagram, whose plumbing is
     a :class:`Matrix` of natural numbers.
@@ -216,8 +284,7 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     dagger_contravariance = DaggerCategory.dagger_contravariance
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
-    hypergraph_section = monoidal.Diagram.hypergraph_section.failing(
-        messages.SCALAR_SPIDER)
+    hypergraph_section = monoidal.Diagram.hypergraph_section
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -251,8 +318,7 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The merge of ``n_legs_in`` copies of an atomic type then its copy
-        into ``n_legs_out``, i.e. the matrix of ones, which is how a
-        hypergraph reads the spiders it fuses copies and merges into.
+        into ``n_legs_out``, i.e. the matrix of ones.
 
         >>> X = Ty("X")
         >>> assert Diagram.Spider(0, 1, X) == Noise(X)
@@ -267,15 +333,44 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
             typ ** n_legs_out)
 
     @classmethod
-    def Equation(cls, *terms: Diagram) -> symmetric.Equation:
+    def matrix(cls, array, doms, cods) -> Diagram:
         """
-        The equation of a law, compared by the :class:`Paths` of its terms.
+        The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
+        ``cods[j]``, one block each: the matrix on their wires by
+        :meth:`from_matrix`, with ``array[i][j]`` times the identity as the
+        block from ``doms[i]`` to ``cods[j]``, so a native :class:`Matrix`
+        box when the category has one.
 
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X)
-        >>> assert Diagram.Equation(f >> Discard(X), Discard(X))
+        Parameters:
+            array : The number of paths from each input to each output.
+            doms : The types of the inputs.
+            cods : The types of the outputs.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.matrix([[1, 2]], [X @ Y], [X @ Y, X @ Y])\\
+        ...     == Matrix(X @ Y, X @ Y @ X @ Y, [[1, 0, 2, 0], [0, 1, 0, 2]])
+
+        The blocks are checked as :meth:`Matrix.check` checks wires, even
+        those with no wire:
+
+        >>> Diagram.matrix([[1, 1]], [X], [X])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected 1 rows of 1 entries, got [[1, 1]] instead.
+        >>> Diagram.matrix([[-1]], [Ty()], [Ty()])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got -1 instead.
         """
-        return Equation(*terms)
+        doms, cods = list(doms), list(cods)
+        rows = Matrix.check(doms, cods, array)
+        ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
+        outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
+        return cls.from_matrix(
+            [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
+            cls.ob().tensor(*doms), cls.ob().tensor(*cods))
 
     @classmethod
     def from_matrix(cls, array, dom: monoidal.Ty, cod: monoidal.Ty
@@ -294,10 +389,17 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         -------
         >>> X = Ty("X")
         >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+
+        A box class builds the matrix of its category:
+
+        >>> f = Box("f", X @ X, X @ X)
+        >>> assert Box.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+        >>> assert Equation(f.merge(X @ X), Diagram.merge(X @ X))
         """
-        if cls.Matrix.ar is cls:
+        if cls.Matrix.ar is cls.ar:
             return cls.Matrix(dom, cod, array)
-        return super().from_matrix(array, dom, cod)
+        return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
+                              [cod[j:j + 1] for j in range(len(cod))])
 
     @classmethod
     def from_cofunction(cls, cofunc, dom: monoidal.Ty) -> Diagram:
@@ -352,10 +454,11 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         cod = matrix.Matrix[Paths]
         with matrix.backend("numpy"):
-            return self.dom, self.cod, Functor(len, lambda box: cod(
-                [Paths({((box, i, j), ): 1}) for i in range(len(box.dom))
-                 for j in range(len(box.cod))], len(box.dom), len(box.cod)),
-                cod=cod)(self)
+            result = Functor(len, lambda box: cod(
+                [Paths({((_box_key(box), i, j), ): 1})
+                 for i in range(len(box.dom)) for j in range(len(box.cod))],
+                len(box.dom), len(box.cod)), cod=cod)(self)
+            return self.dom, self.cod, result.map(Paths.cast, dtype=Paths)
 
 
 @Diagram.factory
@@ -416,9 +519,13 @@ class Matrix(Diagram.Box):
         Diagram.Box.__init__(self, f"Matrix({rows})", dom, cod)
 
     @staticmethod
-    def check(dom: monoidal.Ty, cod: monoidal.Ty, array) -> list[list[int]]:
+    def check(dom: monoidal.Ty | Sequence[monoidal.Ty],
+              cod: monoidal.Ty | Sequence[monoidal.Ty],
+              array) -> list[list[int]]:
         """
-        The rows of a matrix of paths from ``dom`` to ``cod``, checked.
+        The rows of a matrix of paths from ``dom`` to ``cod``, checked: from
+        each wire to each wire, or from each block to each block, see
+        :meth:`Diagram.matrix`.
 
         >>> X, Y = map(Ty, "XY")
         >>> Matrix(X, Y, [[1]])
@@ -450,6 +557,37 @@ class Matrix(Diagram.Box):
         >>> assert loads(dumps(Matrix(X, X, [[2]]))) == Matrix(X, X, [[2]])
         """
         return self.dom, self.cod, self.rows
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate a matrix of paths between types of at most three wires,
+        other than a permutation, copy or merge, which construct their own
+        box.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Matrix.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        atoms = st.lists(cls.atomic_strategy(types), max_size=3).map(
+            lambda xs: cls.ob().tensor(*xs))
+
+        @st.composite
+        def matrices(draw):
+            dom, cod = draw(atoms), draw(atoms)
+            rows = [
+                [draw(st.integers(0, 2)) if dom[i:i + 1] == cod[j:j + 1]
+                 else 0 for j in range(len(cod))]
+                for i in range(len(dom))]
+            return cls(dom, cod, rows)
+
+        return matrices().filter(lambda m: type(m) is cls)
 
     @property
     def rows(self) -> list[list[int]]:
@@ -669,6 +807,24 @@ class Copy(Matrix):
         """
         return self.dom, len(self.cod)
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate two or three copies of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Copy.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        return st.builds(
+            cls, cls.atomic_strategy(types), st.sampled_from((2, 3)))
+
     array = property(lambda self: matrix.Matrix[int](
         [[1] * len(self.cod)], 1, len(self.cod)))
 
@@ -700,6 +856,21 @@ class Discard(Copy):
         super().__init__(x, n, array)
         if self.cod:
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.cod)))
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the discard of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Discard.strategy(), st.SearchStrategy)
+        """
+        return cls.atomic_strategy(types).map(cls)
 
 
 @Diagram.extend
@@ -748,6 +919,24 @@ class Merge(Matrix):
         """
         return self.cod, len(self.dom)
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the merge of two or three copies of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Merge.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        return st.builds(
+            cls, cls.atomic_strategy(types), st.sampled_from((2, 3)))
+
     array = property(lambda self: matrix.Matrix[int](
         [[1]] * len(self.dom), len(self.dom), 1))
     to_drawing, __str__ = Copy.to_drawing, Copy.__str__
@@ -775,9 +964,24 @@ class Noise(Merge):
         if self.dom:
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.dom)))
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the noise on an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Noise.strategy(), st.SearchStrategy)
+        """
+        return cls.atomic_strategy(types).map(cls)
+
 
 @Diagram.extend
-class Functor(markov.Functor, comarkov.Functor):
+class Functor(copydiscard.Functor, mergenoise.Functor):
     """
     A biproduct functor is a Markov and a comarkov functor, which sends a
     :class:`Matrix` to the matrix of the images of its wires.
@@ -809,21 +1013,14 @@ class Functor(markov.Functor, comarkov.Functor):
         if not isinstance(other, Matrix)\
                 or isinstance(other, symmetric.Permutation):
             return super().__call__(other)
-        doms, cods = list(map(self, other.dom)), list(map(self, other.cod))
-        if hasattr(self.cod.ar, "Matrix"):
-            ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
-            outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
-            rows = other.rows
-            return self.cod.ar.from_matrix(
-                [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
-                self(other.dom), self(other.cod))
-        return BiproductCategory.matrix.__func__(
-            self.cod.ar, other.rows, doms, cods)
+        return self.cod.matrix(
+            other.rows, list(map(self, other.dom)), list(map(self, other.cod)))
 
 
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     The :class:`symmetric.Equation` of biproduct diagrams, compared by their
@@ -844,7 +1041,7 @@ def rewire(cls, box: Diagram.Box, arguments: list) -> list:
     """
     A matrix with one path into each output, i.e. the matrix of a
     cofunction, see :meth:`Diagram.from_cofunction`, is read as its inputs,
-    copied and discarded, as a cofunction is in :mod:`~discopy.markov`.
+    copied and discarded, as a cofunction is in :mod:`~discopy.copydiscard`.
 
     >>> X = Ty("X")
     >>> term = (Copy(X) >> Box("f", X @ X, X)).to_term()
@@ -855,7 +1052,7 @@ def rewire(cls, box: Diagram.Box, arguments: list) -> list:
         columns = [[row[j] for row in box.rows] for j in range(len(box.cod))]
         if all(sum(column) == 1 for column in columns):  # natural numbers
             return [arguments[column.index(1)] for column in columns]
-    return markov.TermBase.rewire.__func__(cls, box, arguments)
+    return copydiscard.TermBase.rewire.__func__(cls, box, arguments)
 
 
 TermBase.rewire = classmethod(rewire)

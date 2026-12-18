@@ -14,27 +14,26 @@ its signature states is checked by ``test_rules.py``.
 """
 
 import pytest
-from hypothesis import given
 from hypothesis import strategies as st
 
 from discopy import (
-    balanced, braided, closed, compact, feedback, frobenius, markov,
-    monoidal, pivotal, ribbon, rigid, symmetric, traced)
+    balanced, braided, closed, compact, feedback, frobenius, copydiscard,
+    markov, monoidal, pivotal, ribbon, rigid, symmetric, traced)
 from discopy.cmap import CMap
 from discopy.hypergraph import Hypergraph
 from discopy.utils import factory_name
 
-PLANAR = (monoidal, braided, balanced, traced, closed.monoidal, rigid, pivotal,
-          ribbon)
+PLANAR = (monoidal, braided, balanced, traced.monoidal, closed.monoidal,
+          rigid, pivotal, ribbon)
 """ The modules whose diagrams have no symmetry, compared syntactically. """
 
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-MARKOV = (markov, closed.markov, frobenius)
+COPY_DISCARD = (copydiscard, markov, closed.copydiscard, frobenius)
 """ The modules whose diagrams are generated through a hypergraph. """
 
-MODULES = PLANAR + SYMMETRIC + MARKOV + (feedback, )
+MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback.monoidal, )
 
 
 def parameters(modules):
@@ -46,16 +45,23 @@ def parameters(modules):
 SHAPES = {
     symmetric: lambda graph: graph.is_monogamous,
     compact: lambda graph: graph.is_bijective,
+    copydiscard: lambda graph: graph.is_left_monogamous,
     markov: lambda graph: graph.is_left_monogamous,
     closed.symmetric: lambda graph: graph.is_monogamous,
-    closed.markov: lambda graph: graph.is_left_monogamous,
+    closed.copydiscard: lambda graph: graph.is_left_monogamous,
     frobenius: lambda graph: True,
 }
 """ The shape of the hypergraphs each category generates. """
 
 
+def property_test(check):
+    def test(module, search):
+        search(lambda data: check(module, data))
+    return test
+
+
 @pytest.mark.parametrize("module", parameters(MODULES))
-@given(data=st.data())
+@property_test
 def test_boundaries(module, data):
     """ A diagram has the boundary it is asked for, in its own category. """
     dom = data.draw(module.Ty.strategy(), label="dom")
@@ -66,8 +72,8 @@ def test_boundaries(module, data):
     assert (diagram.dom, diagram.cod) == (dom, cod)
 
 
-@pytest.mark.parametrize("module", parameters(SYMMETRIC + MARKOV))
-@given(data=st.data())
+@pytest.mark.parametrize("module", parameters(SYMMETRIC + COPY_DISCARD))
+@property_test
 def test_hypergraph_shape(module, data):
     """
     A hypergraph has the boundary it is asked for and the shape of its
@@ -82,12 +88,12 @@ def test_hypergraph_shape(module, data):
     assert (graph.dom, graph.cod) == (dom, cod)
     assert SHAPES[module](graph)
     if acyclic and module in (
-            symmetric, closed.symmetric, markov, closed.markov):
+            symmetric, closed.symmetric, copydiscard, closed.copydiscard):
         assert graph.is_acyclic
 
 
 @pytest.mark.parametrize("module", parameters(SYMMETRIC))
-@given(data=st.data())
+@property_test
 def test_cmap_shape(module, data):
     """ A map is monogamous unless its category has cups and caps. """
     cmap = data.draw(CMap[module.Diagram].strategy(), label="cmap")

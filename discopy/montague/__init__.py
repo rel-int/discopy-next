@@ -3,7 +3,7 @@
 """
 Montague semantics: a :class:`Lexicon` from the abstract vocabulary of a
 categorial grammar to the formulas of higher-order logic,
-:class:`~discopy.peirce.formula.Formula`, i.e. a functor of free closed
+:class:`~discopy.peirce.beta.Formula`, i.e. a functor of free closed
 categories, after Montague's `The proper treatment of quantification in
 ordinary English (1973) <https://doi.org/10.1007/978-94-010-2506-5_10>`_ and
 de Groote's abstract categorial grammars, see
@@ -56,7 +56,7 @@ Thetis loves a mortal
 ---------------------
 
 A noun phrase is a :data:`Quantifier`, a set of sets of individuals, a noun a
-:data:`Predicate` and a sentence a :data:`~discopy.peirce.formula.Prop`. A
+:data:`Predicate` and a sentence a :data:`~discopy.peirce.beta.Prop`. A
 lexicon sends each word of a parse to a formula of the image of its type and
 gives the normal form of the image of the parse, here of the derivation of
 the ACT 2019 tutorial, which a CCG parser such as
@@ -99,7 +99,7 @@ each rule:
     :align: center
 
 The formula compiles to a beta graph, :meth:`Formula.to_diagram
-<discopy.peirce.formula.Formula.to_diagram>`, and both evaluate in a model
+<discopy.peirce.beta.Formula.to_diagram>`, and both evaluate in a model
 to the same truth value, here with Thetis the first of two individuals, who
 loves the second, mortal:
 
@@ -155,8 +155,8 @@ from typing import Callable
 
 from discopy import monoidal
 from discopy.lambek import abstract, categorial
-from discopy.peirce.formula import (
-    Diagram, Eq, Exists, Forall, Formula, Prop, Sort)
+from discopy.peirce.beta import (
+    Eq, Exists, Forall, Formula, Prop, Sort, Syntax)
 
 E = Sort("E")
 """ The sort of individuals, Montague's ``e``. """
@@ -355,7 +355,7 @@ S(lambda x: O(lambda y: Eq(x, y)))))
 
 def negation(typ: Sort = Prop) -> Formula | None:
     """
-    Negation of a sort that ends in :data:`~discopy.peirce.formula.Prop`,
+    Negation of a sort that ends in :data:`~discopy.peirce.beta.Prop`,
     pointwise, or ``None`` for any other sort.
 
     >>> print(negation(Prop))
@@ -373,7 +373,7 @@ def negation(typ: Sort = Prop) -> Formula | None:
 def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
     """
     Generalised coordination of a sort that ends in
-    :data:`~discopy.peirce.formula.Prop`, ``"and"`` or ``"or"`` pointwise,
+    :data:`~discopy.peirce.beta.Prop`, ``"and"`` or ``"or"`` pointwise,
     or ``None`` for any other sort.
 
     >>> print(coordinator("or"))
@@ -660,7 +660,7 @@ OB_MAP = {abstract.Ty(name): typ for names, typ in [
     ("S s", Prop), ("N n", Predicate), ("NP np PP pp p", Quantifier)]
     for name in names.split()}
 """ The semantic type of each atom of CCGbank and of the Lambek examples: a
-sentence is a :data:`~discopy.peirce.formula.Prop`, a noun a
+sentence is a :data:`~discopy.peirce.beta.Prop`, a noun a
 :data:`Predicate`, a noun phrase a :data:`Quantifier`, and so is a
 prepositional phrase, the noun phrase it marks. """
 
@@ -705,7 +705,7 @@ class Lexicon(abstract.Lexicon):
     >>> print(Lexicon()(sleeps(every(big(man)))))
     E.forall(lambda x: big(x) & man(x) <= sleeps(x))
     """
-    cod = Diagram
+    cod = Syntax
 
     def __init__(  # pylint: disable=too-many-arguments
             self, ob_map: dict | None = None, ar_map: dict | None = None,
@@ -716,7 +716,7 @@ class Lexicon(abstract.Lexicon):
         self.english = english(reading) if closed_class else {}
         ob_map = OB_MAP | {abstract.Ty(key) if isinstance(key, str) else key:
                            value for key, value in (ob_map or {}).items()}
-        super().__init__(ob_map=ob_map, ar_map=self.meaning, cod=Diagram)
+        super().__init__(ob_map=ob_map, ar_map=self.meaning, cod=Syntax)
 
     def __repr__(self):
         return f"montague.Lexicon(ob_map={self.ob_map!r}, "\
@@ -932,35 +932,36 @@ class Tree:
         from discopy.drawing.backend import (
             doctest_or_path, matplotlib_context, plt, savefig)
         from discopy.utils import text_width
-        widths = [max(text_width(line, fontsize) for line in leaf.label.split(
-            "\n")) + .3 for leaf in self.leaves]
         xs, ys, depth = {}, {}, {}
-
-        def place(tree, start=0., level=0):
-            if not tree.children:
-                width = widths[sum(not t.children for t in done)]
-                xs[id(tree)], end = start + width / 2, start + width
-            else:
-                end = start
-                for child in tree.children:
-                    end = place(child, end, level + 1)
-                xs[id(tree)] = sum(
-                    xs[id(c)] for c in tree.children) / len(tree.children)
-            depth[id(tree)] = level
-            done.append(tree)
-            return end
-        done: list[Tree] = []
-        total = place(self)
-        levels = max(depth.values()) + 1
 
         def walk(tree):
             yield tree
             for child in tree.children:
                 yield from walk(child)
+
+        def place(tree, start=0., level=0):
+            depth[id(tree)], end = level, start
+            for child in tree.children:
+                end = place(child, end, level + 1)
+            xs[id(tree)] = sum(xs[id(child)] + shifts[id(child)]
+                               for child in tree.children) / len(
+                tree.children) if tree.children else start
+            half = (max(text_width(line, fontsize)
+                        for line in tree.label.split("\n")) + .3) / 2
+            shifts[id(tree)] = max(0., start + half - xs[id(tree)])
+            return max(end, xs[id(tree)] + half) + shifts[id(tree)]
+
+        def settle(tree, shift=0.):
+            shift += shifts[id(tree)]
+            xs[id(tree)] += shift
+            for child in tree.children:
+                settle(child, shift)
+        shifts: dict[int, float] = {}
+        total = place(self)
+        settle(self)
+        levels = max(depth.values()) + 1
         with matplotlib_context():
-            figure, axis = plt.subplots(figsize=(
-                max(total, text_width(self.label, fontsize)),
-                levels * height))
+            figure, axis = plt.subplots(figsize=(total, levels * height))
             figure.subplots_adjust(left=0, right=1, bottom=0, top=1)
             for tree in walk(self):
                 ys[id(tree)] = (levels - depth[id(tree)] - .5) * height

@@ -16,7 +16,7 @@ from discopy import symmetric
 from discopy.egraph import (
     EGraph, History, Join, Markov, distribute, partition)
 from discopy.hypergraph import Hypergraph
-from discopy.markov import Ty, Box, Copy, Diagram, Functor, Swap
+from discopy.copydiscard import Ty, Box, Copy, Diagram, Functor, Swap
 from discopy.tensor import Dim, Tensor
 from discopy.utils import AxiomError, dumps, loads
 from fixtures.pyproject import GROUPS, installs
@@ -61,7 +61,10 @@ def test_effects_are_kept():
 
 def test_rewrite_refusals():
     graph = Markov.from_diagram(sample >> f)
-    merge = Hypergraph[Diagram](x @ x, x, (), ((0, 0), (), (0, )))
+    with raises(AxiomError, match="each spider needs one producer"):
+        Hypergraph[Diagram](x @ x, x, (), ((0, 0), (), (0, )))
+    merge = Hypergraph[Diagram](
+        x @ x, x, (), ((0, 0), (), (0, )), _scan=False)
     cyclic = Markov.from_diagram(f).merge(0, 1)
     with raises(AxiomError):
         cyclic.rewrite((0, ), (), (1, ), Box("c", Ty(), x).to_hypergraph())
@@ -341,11 +344,13 @@ def test_equal_up_to_renaming_spiders():
 
 
 def test_sharing_and_classes_are_checked():
-    two_producers = Hypergraph[Diagram](x @ x, x, (), ((0, 0), (), (0, )))
-    loop = Hypergraph[Diagram](Ty(), Ty(), (f, ), ((), (((0, ), (0, )), ), ()))
-    for graph in (two_producers, loop):
+    for match, wires in [
+            ("one producer", (x @ x, x, (), ((0, 0), (), (0, )))),
+            ("no trace", (Ty(), Ty(), (f, ), ((), (((0, ), (0, )), ), ())))]:
+        with raises(AxiomError, match=match):
+            Hypergraph[Diagram](*wires)
         with raises(AxiomError, match="sharing"):
-            Markov(graph)
+            Markov(Hypergraph[Diagram](*wires, _scan=False))
     k = Box("k", x, Ty("y"))
     for graph, classes in [(f.to_hypergraph(), (0, )),
                            (k.to_hypergraph(), (0, 0))]:
@@ -359,7 +364,7 @@ def test_to_tree():
     graph = Markov.from_diagram(Copy(x) >> f @ sample).merge(1, 2)
     tree = graph.to_tree()
     assert (tree["factory"], tree["category"]) == (
-        "egraph.EGraph", "markov.Diagram")
+        "egraph.EGraph", "copydiscard.Diagram")
     assert Markov.from_tree(tree) == graph
     assert Markov.serialisation(term=graph)\
         and Markov.repr_transparency(term=graph)

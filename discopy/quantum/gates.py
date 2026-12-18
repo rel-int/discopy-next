@@ -57,7 +57,7 @@ from collections.abc import Iterable, Sized
 from math import e, pi
 
 from discopy import messages
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
@@ -101,11 +101,20 @@ def format_number(data, exact=False):
 class SelfConjugate(Box):
     """
     A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires.
+    order of the wires: the wires of one kind are interchangeable, so only a
+    boundary that is no palindrome is reversed.
+
+    >>> box = Measure(override_bits=True)
+    >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
+    >>> assert box.rotate().eval() == box.eval().transpose()
     """
     def rotate(self, left=False):
         del left
-        return self.dagger()
+        if self.dom == self.dom[::-1] and self.cod == self.cod[::-1]:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
 
 
 class AntiConjugate(Box):
@@ -150,7 +159,8 @@ class Discard(Structural, SelfConjugate):
         if isinstance(dom, int):
             dom = qubit ** dom
         super().__init__(
-            f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
+            f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
+            is_deterministic=True, is_affine=True)
         self.n_qubits = len(dom)
 
     def __repr__(self):
@@ -235,7 +245,8 @@ class Measure(SelfConjugate):
             name = name\
                 .replace("()", "(1)").replace(")", ", override_bits=True)")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=True, is_affine=True)
         self.destructive, self.override_bits = destructive, override_bits
         self.n_qubits = n_qubits
         self.draw_as_measures = True
@@ -309,7 +320,9 @@ class Encode(SelfConjugate):
             .replace("destructive", "constructive")\
             .replace("override_bits", "reset_bits")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=not reset_bits,
+                         is_affine=constructive and not reset_bits)
         self.constructive, self.reset_bits = constructive, reset_bits
         self.n_bits = n_bits
 
@@ -369,10 +382,13 @@ class QuantumGate(Box):
     is_mixed = False
     is_classical = False
 
-    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, **params):
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, *,
+                 is_deterministic=True, is_affine=True, **params):
         if isinstance(data, Sized) and getattr(data, "ndim", None) != 0:
             data = [_gate_entry(value) for value in _ravel(data)]
-        super().__init__(name, dom, cod, data, **params)
+        super().__init__(name, dom, cod, data,
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def __setstate__(self, state):
         if "_array" in state and state["_array"] is not None:
@@ -445,6 +461,23 @@ class ClassicalGate(SelfConjugate):
     is_mixed = False
     is_classical = True
 
+    def rotate(self, left=False):
+        """
+        The rotation of a classical gate, whose array is arbitrary, reverses
+        any boundary of more than one wire, a palindrome included.
+
+        >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
+        ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
+        >>> assert g.rotate().eval(mixed=True)\\
+        ...     == g.eval(mixed=True).transpose()
+        """
+        del left
+        if len(self.dom) <= 1 and len(self.cod) <= 1:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
+
 
 class Copy(ClassicalGate):
     """ Takes a bit, returns two copies of it. """
@@ -453,9 +486,12 @@ class Copy(ClassicalGate):
     def __init__(self, time_step=0):
         dom = bit.delay(time_step)
         super().__init__("Copy", dom, dom ** 2, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step)
+                         time_step=time_step, is_deterministic=True,
+                         is_affine=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
+
+    rotate = SelfConjugate.rotate
 
     def delay(self, n_steps=1):
         """
@@ -491,11 +527,11 @@ class Match(ClassicalGate):
     def __init__(self, time_step=0):
         cod = bit.delay(time_step)
         super().__init__("Match", cod ** 2, cod, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step, is_affine=False)
+                         time_step=time_step, is_deterministic=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __str__ = Copy.delay, Copy.__str__
+    delay, rotate, __str__ = Copy.delay, Copy.rotate, Copy.__str__
 
     def dagger(self):
         return Copy(self.time_step)
@@ -734,6 +770,31 @@ class Controlled(Structural, QuantumGate):
 
     time_step = property(lambda self: self.controlled.time_step)
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a controlled gate, those of the gate it controls:
+        it has none of its own, so that it is given by the gate it controls
+        and its distance, see :meth:`setoid`.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, locations={"io"})
+        >>> assert Controlled(U).locations == {"io"} and not CX.locations
+        >>> CX.locations = {"io"}
+        Traceback (most recent call last):
+        ...
+        ValueError: A controlled gate has the locations of the gate it \
+controls, set them there.
+        """
+        return self.controlled.locations
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        if locations:
+            raise ValueError(
+                "A controlled gate has the locations of the gate it "
+                "controls, set them there.")
+
     def with_distance(self, distance) -> "Controlled":
         """
         The same controlled gate with the control at a given ``distance``.
@@ -955,7 +1016,8 @@ class Rotation(Parametrized, QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
-                              time_step=time_step)
+                              time_step=time_step, is_deterministic=True,
+                              is_affine=True)
 
     @property
     def phase(self):
@@ -1265,13 +1327,13 @@ class Sqrt(Scalar):
     def is_self_adjoint(self):
         """ Whether the root is real, i.e. the dagger is the identity. """
         return not self.free_symbols and not complex(
-            self.data ** .5).imag  # ty: ignore[unsupported-operator]
+            self.data ** .5).imag
 
     @property
     def array(self):
         with backend() as np:
             root = np.array(
-                self.data ** .5)  # ty: ignore[unsupported-operator]
+                self.data ** .5)
             return root.conjugate() if self.is_dagger else root
 
     def dagger(self):
@@ -1285,7 +1347,7 @@ class Sqrt(Scalar):
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> assert sqrt(phi).grad(phi, mixed=False) == scalar(.5 * phi ** -.5)
         """
-        root = Scalar(self.data ** .5,  # ty: ignore[unsupported-operator]
+        root = Scalar(self.data ** .5,
                       time_step=self.time_step)
         gradient = root.grad(var, **params)
         return gradient.dagger() if self.is_dagger else gradient

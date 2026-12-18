@@ -198,7 +198,7 @@ class Box(cat.Box, Arrow):
         """
         The box with some ``args``, its boundary that of its args delayed
         ``time_step`` times unless given, as in
-        :meth:`~discopy.feedback.Box.from_args`.
+        :meth:`~discopy.feedback.monoidal.Box.from_args`.
 
         Example
         -------
@@ -302,7 +302,7 @@ class Functor(cat.Functor):
     requires = DelayCategory
 
     def __call__(self, other):
-        if isinstance(other, Wait) and hasattr(self.cod, "wait") and (
+        if isinstance(other, Wait) and (
                 not other.is_dagger or issubclass(self.cod, DaggerCategory)
                 and self.cod.has_dagger()) and (
                 self(other.dom) == self(other.cod) or getattr(

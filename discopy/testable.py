@@ -22,7 +22,7 @@ that holds up to a quotient or on a subspace :meth:`Axiom.modulo` and
 :meth:`Axiom.weaken`.
 
 A :class:`Testable` category generates its own objects and arrows, and
-:meth:`Testable.matrix` lists every law of every such category. A
+:meth:`Testable.axiom_matrix` lists every law of every such category. A
 :class:`Serialisable` type states the laws of writing a term down and
 reading it back: from its representation, its string, its pickle, its deep
 copy and its tree, and a :class:`Sortable` one is totally ordered by its
@@ -64,6 +64,7 @@ Summary
     Over
     Under
     Repeat
+    Then
     Testable
     Sortable
     Serialisable
@@ -85,6 +86,7 @@ Summary
         substitute
         is_open
         position
+        draw_morphisms
 """
 
 from __future__ import annotations
@@ -92,15 +94,18 @@ from __future__ import annotations
 import ast
 import builtins
 import inspect
+import numbers
 import textwrap
 import pickle
+import re
 import sys
 import types
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
-from functools import cached_property, partialmethod, reduce, wraps
+from functools import (
+    cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
@@ -121,6 +126,7 @@ from discopy.utils import (
     from_tree,
     is_level,
     loads,
+    tuplify,
 )
 
 if TYPE_CHECKING:
@@ -140,23 +146,168 @@ FUEL = 3
 """ How deep the rules nest in a term of a free category, by default. """
 
 
-class Equation[T]:
+class Inequation[T]:
     """
-    An equation is a list of ``terms`` to be compared up to a function
-    ``up_to``, the identity by default.  Casting it to ``bool`` checks
-    whether its terms are all equal up to that function.
+    An inequation is a list of ``terms`` in increasing order, compared up to
+    a function ``up_to``, the identity by default: casting it to ``bool``
+    checks that each term comes before the next in its :meth:`order`,
+    ``<=`` by default. An axiom states an inclusion by returning one, e.g.
+    between relations as Boolean matrices, and an equality by returning an
+    :class:`Equation`, the inequation whose order is ``==``.
 
     Parameters:
-        terms : The terms of the equation.
+        terms : The terms of the inequation.
         symbol : The symbol between each pair of terms, by default the
-            :attr:`symbol` of the class, ``"="``.
+            :attr:`symbol` of the class, ``"<="``.
         symbols : The symbols between each pair of consecutive terms, one
             fewer than the terms, overriding ``symbol``.
-        up_to : The function up to which ``bool(equation)`` compares its
+        up_to : The function up to which ``bool(inequation)`` compares its
             terms, overriding the subclass' :attr:`up_to` if given.
-        name : The name of the equation, ``None`` by default. A named
-            equation is a generating 2-cell between its terms, so the name
+        name : The name of the inequation, ``None`` by default. A named
+            inequation is a generating 2-cell between its terms, so the name
             counts in equality as the name of a box does.
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix
+    >>> R, S = Matrix[bool]([1, 0, 0, 0], 2, 2), Matrix[bool].id(2)
+    >>> assert Inequation(R, S) and not Inequation(S, R)
+    >>> assert Inequation(R >> R, R, S) and not Inequation(R, S, R)
+    >>> assert Inequation(S, R).modulo(lambda matrix: matrix.array.any())
+    >>> Inequation(1, 2)
+    testable.Inequation(1, 2)
+    >>> print(Inequation(1, 2))
+    Inequation(1, 2)
+
+    Terms with no order raise ``TypeError``, as ``<=`` does:
+
+    >>> bool(Inequation(1j, 2j))
+    Traceback (most recent call last):
+    ...
+    TypeError: '<=' not supported between instances of 'complex' and 'complex'
+    """
+    up_to = None
+    symbol = "<="
+
+    @staticmethod
+    def order(left, right) -> bool:
+        """
+        Whether ``left`` comes before ``right``, ``left <= right``.
+
+        >>> assert Inequation.order(1, 2) and not Inequation.order(2, 1)
+        """
+        return left <= right
+
+    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
+                 name: str | None = None):
+        if name is not None:
+            assert_isinstance(name, str)
+        self.terms, self.name = terms, name
+        gaps = max(len(terms) - 1, 0)
+        symbol = self.symbol if symbol is None else symbol
+        self.symbols = gaps * (symbol, ) if symbols is None\
+            else tuple(symbols)
+        if len(self.symbols) != gaps:
+            raise ValueError(
+                f"Expected {gaps} symbols between {len(terms)} terms, "
+                f"got {len(self.symbols)}.")
+        if up_to is not None:
+            self.up_to = up_to
+
+    def modulo(self, up_to: Callable) -> Self:
+        """
+        The same equation compared up to the given function, rebinding
+        :attr:`up_to`, whose name the attribute already takes.
+
+        >>> from discopy.cat import Ob, Box, Equation
+        >>> x = Ob("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
+        >>> assert Equation(f >> g, g >> f).modulo(lambda _: True)
+        """
+        result = copy(self)
+        vars(result).pop("up_to", None)
+        if up_to is not None:
+            result.up_to = up_to
+        return result
+
+    def __eq__(self, other):
+        """
+        Two equations are equal when they have the same type, terms,
+        symbols and name, and equal ``up_to``: a function is equal only to
+        itself, as when both equations take it from their type, a model of
+        :mod:`~discopy.peirce` to one that reads every name the same. Whether
+        an equation holds is :meth:`__bool__`, not this.
+
+        >>> from discopy.cat import Ob, Box, Equation
+        >>> x = Ob("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
+        >>> assert Equation(f, g) == Equation(f, g) != Equation(g, f)
+        >>> assert Equation(f, g) != Equation(f, g, symbol="->")
+        >>> assert Equation(f, g, name="e") != Equation(f, g, name="d")
+        >>> assert Equation(f, g).modulo(len) == Equation(f, g).modulo(len)
+        >>> assert Equation(f, g).modulo(lambda term: term)\\
+        ...     != Equation(f, g).modulo(lambda term: term)
+        """
+        return type(self) is type(other) and self.terms == other.terms\
+            and self.symbols == other.symbols and self.name == other.name\
+            and self.up_to == other.up_to
+
+    def __hash__(self):
+        """
+        The hash of the type, terms, symbols and name, so that equal
+        equations have equal hashes: as for a tuple, an equation is
+        hashable when its terms are.
+
+        >>> from discopy.cat import Ob
+        >>> assert hash(Equation(Ob("x"))) == hash(Equation(Ob("x")))
+        >>> hash(Equation([1], [1]))
+        Traceback (most recent call last):
+        ...
+        TypeError: unhashable type: 'list'
+        """
+        return hash((
+            factory_key(type(self)), self.terms, self.symbols, self.name))
+
+    def __repr__(self):
+        """
+        The terms, then the symbols unless they are all the :attr:`symbol`
+        of the class, then the name unless it is ``None``, so that
+        an equation reads back from its representation, unless it was given
+        an ``up_to`` of its own, a callable with no representation. A class
+        subscripted by the category of its terms, e.g. a
+        :class:`~discopy.cat.Equation`, is named without it, which its terms
+        say.
+
+        >>> from discopy.cat import Ob, Box
+        >>> from discopy import cat
+        >>> cat.Equation(Box("f", Ob("x"), Ob("x")))
+        cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
+        >>> Equation(Ob("x"), Ob("y"), symbol="->", name="e")
+        testable.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
+        """
+        symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
+            else (f"symbols={self.symbols!r}", )
+        name = () if self.name is None else (f"name={self.name!r}", )
+        return factory_name(vars(type(self)).get("__origin__", type(self)))\
+            + f"({', '.join((*map(repr, self.terms), *symbols, *name))})"
+
+    def __str__(self):
+        name = () if self.name is None else (f"name={self.name!r}", )
+        return f"{vars(type(self)).get('__origin__', type(self)).__name__}"\
+            f"({', '.join((*map(str, self.terms), *name))})"
+
+    def __bool__(self):
+        terms = self.terms if self.up_to is None\
+            else list(map(self.up_to, self.terms))
+        return all(map(self.order, terms, terms[1:]))
+
+
+class Equation[T](Inequation[T]):
+    """
+    An equation is an :class:`Inequation` in both directions, i.e. whose
+    :meth:`order` is ``==``: casting it to ``bool`` checks whether its terms
+    are all equal up to ``up_to``. It takes the parameters of an inequation,
+    its :attr:`symbol` being ``"="``.
 
     Example
     -------
@@ -177,138 +328,16 @@ class Equation[T]:
     Equation(f >> f, id, name='involution')
     >>> assert involution != Equation(*involution.terms)
     """
-    up_to = None
     symbol = "="
 
-    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
-                 name: str | None = None):
-        if name is not None:
-            assert_isinstance(name, str)
-        self.terms, self.name = terms, name
-        gaps = max(len(terms) - 1, 0)
-        symbol = self.symbol if symbol is None else symbol
-        self.symbols = gaps * (symbol, ) if symbols is None\
-            else tuple(symbols)
-        if len(self.symbols) != gaps:
-            raise ValueError(
-                f"Expected {gaps} symbols between {len(terms)} terms, "
-                f"got {len(self.symbols)}.")
-        if up_to is not None:
-            self.up_to = up_to
-
-    def modulo(self, up_to: Callable) -> Equation[T]:
+    @staticmethod
+    def order(left, right) -> bool:
         """
-        The same equation compared up to the given function, rebinding
-        :attr:`up_to`, whose name the attribute already takes.
+        Whether ``left`` and ``right`` are equal.
 
-        >>> from discopy.cat import Ob, Box, Equation
-        >>> x = Ob("x")
-        >>> f, g = Box("f", x, x), Box("g", x, x)
-        >>> assert Equation(f >> g, g >> f).modulo(lambda _: True)
+        >>> assert Equation.order(1, 1) and not Equation.order(1, 2)
         """
-        result = copy(self)
-        vars(result).pop("up_to", None)
-        if up_to is not None:
-            result.up_to = up_to
-        return result
-
-    def __eq__(self, other):
-        """
-        Two equations are equal when they have the same type, terms,
-        symbols and name, and the same ``up_to``: a callable is the same
-        only if it is identical, as when both equations take it from their
-        type. Whether an equation holds is :meth:`__bool__`, not this.
-
-        >>> from discopy.cat import Ob, Box, Equation
-        >>> x = Ob("x")
-        >>> f, g = Box("f", x, x), Box("g", x, x)
-        >>> assert Equation(f, g) == Equation(f, g) != Equation(g, f)
-        >>> assert Equation(f, g) != Equation(f, g, symbol="->")
-        >>> assert Equation(f, g, name="e") != Equation(f, g, name="d")
-        >>> assert Equation(f, g).modulo(len) == Equation(f, g).modulo(len)
-        >>> assert Equation(f, g).modulo(lambda term: term)\\
-        ...     != Equation(f, g).modulo(lambda term: term)
-        """
-        return type(self) is type(other) and self.terms == other.terms\
-            and self.symbols == other.symbols and self.name == other.name\
-            and self.up_to is other.up_to
-
-    def __hash__(self):
-        """
-        The hash of the type, terms, symbols and name, so that equal
-        equations have equal hashes: as for a tuple, an equation is
-        hashable when its terms are.
-
-        >>> from discopy.cat import Ob, Equation
-        >>> assert hash(Equation(Ob("x"))) == hash(Equation(Ob("x")))
-        >>> hash(Equation([1], [1]))
-        Traceback (most recent call last):
-        ...
-        TypeError: unhashable type: 'list'
-        """
-        return hash((
-            factory_key(type(self)), self.terms, self.symbols, self.name))
-
-    def __repr__(self):
-        """
-        The terms, then the symbols unless they are all the :attr:`symbol`
-        of the class, then the name unless it is ``None``, so that
-        an equation reads back from its representation, unless it was given
-        an ``up_to`` of its own, a callable with no representation.
-
-        >>> from discopy.cat import Ob, Box, Equation
-        >>> Equation(Box("f", Ob("x"), Ob("x")))
-        cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
-        >>> Equation(Ob("x"), Ob("y"), symbol="->", name="e")
-        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
-        """
-        symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
-            else (f"symbols={self.symbols!r}", )
-        name = () if self.name is None else (f"name={self.name!r}", )
-        return factory_name(type(self))\
-            + f"({', '.join((*map(repr, self.terms), *symbols, *name))})"
-
-    def __str__(self):
-        name = () if self.name is None else (f"name={self.name!r}", )
-        return f"{type(self).__name__}"\
-            f"({', '.join((*map(str, self.terms), *name))})"
-
-    def __bool__(self):
-        terms = self.terms if self.up_to is None\
-            else list(map(self.up_to, self.terms))
-        return all(term == terms[0] for term in terms)
-
-
-class Inequation[T](Equation[T]):
-    """
-    An inequation is a list of ``terms`` in increasing order: casting it to
-    ``bool`` checks that each term is ``<=`` the next, up to ``up_to``. An
-    axiom states an inclusion by returning one, e.g. between relations as
-    Boolean matrices, and it is checked as an equation is.
-
-    >>> from discopy.matrix import Matrix
-    >>> R, S = Matrix[bool]([1, 0, 0, 0], 2, 2), Matrix[bool].id(2)
-    >>> assert Inequation(R, S) and not Inequation(S, R)
-    >>> assert Inequation(R >> R, R, S) and not Inequation(R, S, R)
-    >>> assert Inequation(S, R).modulo(lambda matrix: matrix.array.any())
-    >>> Inequation(1, 2)
-    testable.Inequation(1, 2)
-    >>> print(Inequation(1, 2))
-    Inequation(1, 2)
-
-    Terms with no order raise ``TypeError``, as ``<=`` does:
-
-    >>> bool(Inequation(1j, 2j))
-    Traceback (most recent call last):
-    ...
-    TypeError: '<=' not supported between instances of 'complex' and 'complex'
-    """
-    symbol = "<="
-
-    def __bool__(self):
-        terms = self.terms if self.up_to is None\
-            else list(map(self.up_to, self.terms))
-        return all(left <= right for left, right in zip(terms, terms[1:]))
+        return left == right
 
 
 def quotient(category, term):
@@ -327,7 +356,9 @@ def quotient(category, term):
     >>> m = Matrix[int].id(2)
     >>> assert quotient(Matrix[int], m) is m
     """
-    up_to = category.Equation(term).up_to
+    equation = category.Equation
+    up_to = equation.up_to if isinstance(equation, type)\
+        else equation(term).up_to
     return term if up_to is None else up_to(term)
 
 
@@ -358,6 +389,7 @@ VALUES: dict[type, tuple] = {
     int: (0, 1, -1, 2),
     float: (0., 1.5, -1.),
     str: ("", "a", "ab"),
+    object: (None, False, 1, 1.5, "ab", (True, "a")),
 }
 """ The sample :func:`values` gives each base type. """
 
@@ -377,9 +409,66 @@ class Extensional[T](Equation[T]):
     """
     @staticmethod
     def up_to(term):
-        """ The graph of a term on the arguments of its domain. """
+        """
+        The graph of a term on the arguments of its domain, where an output
+        of type ``object`` that is callable is a function of the untyped
+        universe, compared by its own graph on the values of ``object``, or
+        by itself when it rejects one of them, e.g. ``len``, and one that is
+        a tuple by its entries, as the retracts of :mod:`~discopy.karoubi`
+        need.
+
+        >>> from discopy.python import Function
+        >>> curry = Function(lambda x: (x, lambda y: x), object, object)
+        >>> assert Extensional(curry, Function(
+        ...     lambda x: (x, lambda y: x), object, object))
+        >>> assert Extensional(*2 * [Function(lambda x: len, object, object)])
+        """
+        def observe(value, typ):
+            if typ is not object:
+                return value
+            if isinstance(value, tuple):
+                return tuple(observe(entry, object) for entry in value)
+            if not callable(value):
+                return value
+            try:
+                return tuple(observe(value(x), object) for x in values(object))
+            except (TypeError, ValueError):
+                return value
+
+        def outputs(args):
+            result = term(*args)
+            if object not in term.cod.inside:
+                return result
+            return tuple(map(observe, tuplify(result, len(term.cod)),
+                             term.cod.inside))
         return tuple(
-            (args, term(*args)) for args in type(term).arguments(term.dom))
+            (args, outputs(args)) for args in type(term).arguments(term.dom))
+
+
+def draw_morphisms(category, dom, cod, max_size: int) -> list:
+    """
+    Between one and ``max_size`` morphisms from ``dom`` to ``cod`` drawn from
+    the strategy of a category, in the run of Hypothesis that calls it, else
+    the smallest list the strategy finds, the same every time, see
+    :meth:`Axiom.extensionally`.
+
+    >>> from discopy.python import Function
+    >>> f, = draw_morphisms(Function, bool, bool, 3)
+    >>> assert (f.dom, f.cod) == (Function.ob(bool), Function.ob(bool))
+    """
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis import find, settings, strategies as st
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis.control import current_build_context
+    # pylint: disable-next=import-outside-toplevel  # off the package
+    from hypothesis.errors import InvalidArgument
+    strategy = st.lists(category.strategy(dom=dom, cod=cod),
+                        min_size=1, max_size=max_size)
+    try:
+        return current_build_context().data.draw(strategy)
+    except InvalidArgument:
+        return find(strategy, lambda _: True, settings=settings(
+            database=None, derandomize=True))
 
 
 class AxiomFailure(AxiomError):
@@ -549,7 +638,7 @@ class Delay[Coarse, Object](Constructor):
     ``Coarse.id(M).delay().dom``, so that an object with no time step of
     its own, e.g. a natural number, is its own delay.
 
-    >>> from discopy.feedback import Ty, Diagram
+    >>> from discopy.feedback.monoidal import Ty, Diagram
     >>> assert Delay[Diagram, Ty("x")] == Ty("x").delay()
     """
     @staticmethod
@@ -625,19 +714,39 @@ class Reflexive[Coarse](Constructor):
 
 
 class Over[Base, Exponent](Constructor):
-    """ The exponential on the left in a signature, ``base << exponent``. """
+    """
+    The exponential on the left in a signature, ``base << exponent``, called
+    by its name :meth:`~discopy.abc.ResiduatedMonoid.over`: in a monoid
+    with no exponential, ``<<`` is composition, see
+    :class:`~discopy.abc.Monoid`.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Over[Ty("x"), Ty("y")] == Ty("x") << Ty("y")
+    >>> from discopy.monoidal import List
+    >>> Over[List[int](1), List[int](2)]
+    Traceback (most recent call last):
+     ...
+    AttributeError: 'List[int]' object has no attribute 'over'
+    """
     @staticmethod
     def form(*args):
         base, exponent = args
-        return base << exponent
+        return base.over(exponent)
 
 
 class Under[Exponent, Base](Constructor):
-    """ The exponential on the right in a signature, ``exponent >> base``. """
+    """
+    The exponential on the right in a signature, ``exponent >> base``,
+    called by its name :meth:`~discopy.abc.ResiduatedMonoid.under`, as
+    :class:`Over` is.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Under[Ty("x"), Ty("y")] == Ty("x") >> Ty("y")
+    """
     @staticmethod
     def form(*args):
         exponent, base = args
-        return exponent >> base
+        return base.under(exponent)
 
 
 class Repeat[Object, N](Constructor):
@@ -651,6 +760,23 @@ class Repeat[Object, N](Constructor):
     def form(*args):
         obj, n = args
         return obj ** n
+
+
+class Then[*Objects](Constructor):
+    """
+    The composite of objects in a signature, when the objects are themselves
+    arrows, as the objects of a :class:`~discopy.abc.Precategory` are the
+    cells one dimension down: ``Then[A, B]`` is the object ``A.then(B)``,
+    which is ``A >> B`` but for the types of a closed category, where
+    ``>>`` is the exponential.
+
+    >>> from discopy.monoidal import Box, Ty
+    >>> f, g = Box("f", Ty("x"), Ty("x")), Box("g", Ty("x"), Ty("x"))
+    >>> assert Then[f, g] == f >> g
+    """
+    @staticmethod
+    def form(*objects):
+        return reduce(lambda left, right: left.then(right), objects)
 
 
 def position(variable: TypeVar, category: type) -> int | None:
@@ -700,8 +826,8 @@ def inhabits(value, kind) -> bool:
     >>> assert inhabits(f, Hom[Diagram, x, y])
     >>> assert not inhabits(f, Hom[Diagram, y, x])
     >>> assert inhabits(Equation(f, f), Equation[Hom[Diagram, x, y]])
-    >>> assert inhabits(Inequation(1, 2), Inequation[int])
-    >>> assert not inhabits(Equation(1, 2), Inequation[int])
+    >>> assert inhabits(Equation(1, 2), Inequation[int])
+    >>> assert not inhabits(Inequation(1, 2), Equation[int])
     """
     origin, args = get_origin(kind), get_args(kind)
     if origin is Hom:
@@ -710,7 +836,7 @@ def inhabits(value, kind) -> bool:
             and bool(args[0].ob_equation(value.cod, args[2]))
     if origin is Var:
         return value == args[1]
-    if isinstance(origin, type) and issubclass(origin, Equation):
+    if isinstance(origin, type) and issubclass(origin, Inequation):
         return isinstance(value, origin) and all(
             inhabits(term, args[0]) for term in value.terms)
     if origin is tuple:
@@ -784,12 +910,13 @@ class Declaration[**P, T]:
     def failing(self, reason: str) -> Self:
         """
         The same declaration declared broken: calling it returns what it
-        evaluates to on the arguments when that is an :class:`Equation`
+        evaluates to on the arguments when that is an :class:`Inequation`
         which holds on them, or :obj:`NotImplemented`, and otherwise raises
         an :class:`AxiomFailure` with the reason as message and what it
-        evaluates to, or the error raised when the implementation refuses
-        to build it, e.g. ``braid_naturality =
-        BraidedCategory.braid_naturality.failing("A free braid is a box.")``.
+        evaluates to, e.g. an inequation of terms with no order, or the
+        error raised when the implementation refuses to build it, e.g.
+        ``braid_sliding =
+        BraidedCategory.braid_sliding.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.
         """
@@ -799,8 +926,12 @@ class Declaration[**P, T]:
                 evaluated = self.function(*args, **kwargs)
             except Exception as error:
                 raise AxiomFailure(reason, error) from error
-            if evaluated is NotImplemented\
-                    or isinstance(evaluated, Equation) and evaluated:
+            try:
+                holds = evaluated is NotImplemented\
+                    or isinstance(evaluated, Inequation) and bool(evaluated)
+            except TypeError:
+                holds = False
+            if holds:
                 return evaluated
             raise AxiomFailure(reason, evaluated)
         equation.__doc__ = reason
@@ -1026,6 +1157,41 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             return self.function(*args, **kwargs).modulo(up_to)
         return replace(self, function=equation)
 
+    def extensionally(self, max_size=3) -> Axiom[P, T]:
+        """
+        The same law with its equation compared by the graph of each term,
+        ``category.graph(term, sample)``, as :meth:`modulo` compares up to a
+        function, where a function among the arguments of a term is a
+        morphism of the category: ``sample(dom, cod)`` is a few morphisms
+        from ``dom`` to ``cod`` drawn from the strategy of the category,
+        the same for every term of the equation, so that its sides are
+        called on the same functions. Drawn in a run of Hypothesis, e.g. a
+        cell of the property matrix or :meth:`falsify`, they shrink with
+        the other arguments; outside of one, the sample is the smallest the
+        strategy finds, the same every time.
+
+        Parameters:
+            max_size : The number of morphisms ``sample`` draws at most.
+
+        >>> from discopy.python import Function, Ty, exp
+        >>> eta = Function.currying_eta_left
+        >>> X = Ty(bool)
+        >>> assert eta(X, X)
+        >>> assert exp(X, X) == eta(X, X).terms[0].dom
+        """
+        @wraps(self.function)
+        def equation(category, *args, **kwargs):
+            samples = {}
+
+            def sample(dom, cod):
+                if (dom, cod) not in samples:
+                    samples[dom, cod] = draw_morphisms(
+                        category, dom, cod, max_size)
+                return samples[dom, cod]
+            return self.function(category, *args, **kwargs).modulo(
+                lambda term: category.graph(term, sample))
+        return replace(self, function=equation)
+
     def weaken(self, **params) -> Axiom[P, T]:
         """
         The same law quantified over the morphisms the strategy of the
@@ -1044,6 +1210,55 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         :meth:`weaken` declared, see :meth:`Declaration.arguments`.
         """
         return self.arguments(**self.params)
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean statement of the law, bound to a category: that its
+        definition in ``DisCoLean/ABC.lean`` is the statement compiled from
+        it, proved by ``Iff.rfl``, see :func:`~discopy.lean.to_lean`.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        >>> from discopy.cat import Arrow
+        >>> print(Arrow.unitality.to_lean({Arrow: "C"}))
+        ... # doctest: +NORMALIZE_WHITESPACE
+        (Iff.rfl : C.unitality ↔ ∀ (A B : Ob) (f : Hom), C.dom f = A →
+        C.cod f = B → C.comp (C.id (C.dom f)) f = f ∧
+        f = C.comp f (C.id (C.cod f)))
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
+    def instance(self, *args, **kwargs):
+        """
+        The instance of the law at the arguments, whether or not the
+        category satisfies it: the equation of the function it was declared
+        with, before :meth:`failing` or :meth:`modulo` wrapped it, built by
+        the factory ``Equation`` of the category, or ``Inequation`` when it is
+        not an :class:`Equation`, a rewrite step from its first term to its
+        last, see :class:`~discopy.rewrite.Inequation`.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g, I = Box("f", X, X), Box("g", X, X), Diagram.id(X)
+        >>> step = Diagram.interchanging.instance(I, g, f, I)
+        >>> print(step.name, "|", step.dom, "|", step.cod)
+        interchanging | X @ g >> f @ X | f @ X >> X @ g
+        """
+        if self.category is None:
+            raise TypeError(f"{self.name} is not bound to a class.")
+        equation = inspect.unwrap(self.function)(
+            self.category, *args, **kwargs)
+        if equation is NotImplemented:
+            raise TypeError(f"{self} does not apply, so has no instance.")
+        factory = self.category.Equation if isinstance(equation, Equation)\
+            else self.category.Inequation
+        result = factory(*equation.terms, name=self.name)
+        if equation.up_to is not None:
+            result.up_to = equation.up_to
+        return result
 
     def canonical(self) -> Equation:
         """
@@ -1094,7 +1309,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             equation = failure.equation
         except UnsatisfiedAssumption:
             return NotImplemented
-        if isinstance(equation, Equation) and equation.name is None:
+        if isinstance(equation, Inequation) and equation.name is None:
             equation = copy(equation)
             equation.name = self.name
         return equation  # ty: ignore[invalid-return-type]
@@ -1105,7 +1320,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         of :meth:`~discopy.monoidal.Equation.draw`.
 
         >>> from discopy import rigid
-        >>> rigid.Diagram.snake_equations.draw(
+        >>> rigid.Diagram.snaking.draw(
         ...     doctest="docs/_static/rigid/snake-equations-law.svg")
 
         .. image:: /_static/rigid/snake-equations-law.svg
@@ -1197,7 +1412,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.braided import Diagram
         >>> from discopy.abc import BraidedCategory
-        >>> assert Diagram.braiding.level is BraidedCategory
+        >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
                     if isinstance(vars(klass).get(self.name), Rule))
@@ -1210,7 +1425,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         :class:`Generator`, or :obj:`None` when the rule calls none.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
-        >>> BraidedCategory.braiding.operation
+        >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
@@ -1351,9 +1566,9 @@ class Factory[**P, T](Declaration[P, T]):
     level below, the factory is the subclass of the factory of each base of the
     level, of the factories of the level that the root subclasses, and of the
     level itself when the root subclasses its category, so that
-    ``closed.markov.Swap`` subclasses ``markov.Swap``,
-    ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
-    ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
+    ``closed.copydiscard.Swap`` subclasses ``copydiscard.Swap``,
+    ``closed.symmetric.Swap``, ``closed.copydiscard.Permutation``,
+    ``closed.copydiscard.Box`` and ``closed.copydiscard.Diagram``. A class
     attribute assigned by hand wins, :meth:`Testable.extend` adds a class
     of its own to the bases of a level and a subscript of a generic level, e.g.
     ``tensor.Diagram[complex]``, subscripts the factory of its origin.
@@ -1364,12 +1579,13 @@ class Factory[**P, T](Declaration[P, T]):
 
     Example
     -------
-    >>> from discopy import symmetric, markov, closed
+    >>> from discopy import symmetric, copydiscard, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
     >>> from discopy.utils import BinaryBoxConstructor
-    >>> assert closed.markov.Swap.__bases__ == (
-    ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
-    ...     BinaryBoxConstructor, closed.markov.Box, closed.markov.Diagram)
+    >>> assert closed.copydiscard.Swap.__bases__ == (
+    ...     copydiscard.Swap, closed.symmetric.Swap,
+    ...     closed.copydiscard.Permutation, BinaryBoxConstructor,
+    ...     closed.copydiscard.Box, closed.copydiscard.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
 
@@ -1399,7 +1615,17 @@ class Factory[**P, T](Declaration[P, T]):
 
         >>> from discopy import braided
         >>> assert braided.Ty.Nat.Nat is braided.Ty.Nat
+
+        A root parametrised by its ``category`` is subscripted by the level,
+        e.g. the instances of the laws of braided diagrams:
+
+        >>> from discopy import rewrite
+        >>> assert braided.Diagram.Inequation\\
+        ...     is rewrite.Inequation[braided.Diagram]
         """
+        if "category" in (param.__name__ for param in getattr(
+                self.function, "__type_params__", ())):
+            return self.function[level]  # ty: ignore[not-subscriptable]
         if level is self.category:
             return self.function
         if issubclass(level, self.function):
@@ -1417,6 +1643,8 @@ class Factory[**P, T](Declaration[P, T]):
                 break
         if vars(level).get("__is_named_generic__"):
             origin = getattr(level.__origin__, self.name)
+            if type_params(origin) != type_params(level.__origin__):
+                return origin
             try:
                 return origin[level.__values__]
             except TypeError:
@@ -1424,12 +1652,29 @@ class Factory[**P, T](Declaration[P, T]):
         return self.build(level)
 
     @cached_property
+    def of_category(self) -> bool:
+        """
+        Whether the root is an arrow of the category it is declared in,
+        e.g. a box, which a level builds as one of its own arrows, rather
+        than a cell of a higher ``dimension``, e.g. an
+        :class:`~discopy.cat.Equation`, a step of the rewrites of the
+        category, which a level inherits.
+
+        >>> from discopy import cat
+        >>> assert factories(cat.Arrow)["Box"].of_category
+        >>> assert not factories(cat.Arrow)["Equation"].of_category
+        """
+        return issubclass(self.function, self.category) and getattr(
+            self.function, "dimension", 1) == getattr(
+                self.category, "dimension", 1)
+
+    @cached_property
     def parents(self) -> tuple[str, ...]:
         """
         The names of the factories of the category that the root subclasses
         directly or through bases that are not factories, e.g. the box of
         :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
-        e.g. the wire of a :class:`~discopy.closed.markov.Product`.
+        e.g. the wire of a :class:`~discopy.closed.copydiscard.Product`.
         """
         roots = {
             getattr(self.category, name): name for name in (
@@ -1443,7 +1688,9 @@ class Factory[**P, T](Declaration[P, T]):
                     yield roots[base]
                 elif issubclass(base, self.category):
                     yield from walk(base)
-        return tuple(dict.fromkeys(walk(self.function)))
+        is_cell = issubclass(self.function, self.category)\
+            and not self.of_category
+        return () if is_cell else tuple(dict.fromkeys(walk(self.function)))
 
     @cached_property
     def lower(self) -> tuple[str, ...]:
@@ -1531,7 +1778,7 @@ class Factory[**P, T](Declaration[P, T]):
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
                 and not rebound and not is_level(self.function)\
-                and not issubclass(self.function, self.category):
+                and not self.of_category:
             return roots[0]
         name = (extension or self.function).__name__
         bases = tuple(dict.fromkeys((
@@ -1540,15 +1787,27 @@ class Factory[**P, T](Declaration[P, T]):
               if parent != "Box"), *lower, *self.mixins(level),
             *(getattr(level, parent) for parent in self.parents
               if parent == "Box"),
-            *((level, ) if issubclass(self.function, self.category) else ()))))
-        references = " and ".join(
-            f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
+            *((level, ) if self.of_category else ()))))
+        module = sys.modules.get(level.__module__)
+        existing = vars(module).get(name) if module is not None else None
+        qualname = f"{level.__qualname__}.{name}"\
+            if existing is not None and existing is not extension else name
+        doc = extension.__doc__ if extension is not None else None
+        if not doc:
+            def reference(root):
+                origin = vars(root).get("__origin__", root)
+                path = f"{origin.__module__}.{origin.__qualname__}"
+                return f":class:`{factory_name(root)} <{path}>`"
+
+            description = inspect.cleandoc(self.function.__doc__ or name)
+            paragraph = description.split("\n\n", 1)[0].replace("\n", " ")
+            summary = re.split(r"\. +(?=[A-Z])", paragraph, maxsplit=1)[0]
+            summary = summary.rstrip(".")
+            references = ", ".join(map(reference, roots))
+            doc = f"{summary} (from {references})." if roots else summary + "."
         namespace = rebound | {
-            "__module__": level.__module__, "__qualname__": name,
-            "__doc__": extension.__doc__ if extension is not None
-            and extension.__doc__ else
-            f"A {references} in a "
-            f":class:`~{level.__module__}.{level.__name__}`."}
+            "__module__": level.__module__, "__qualname__": qualname,
+            "__doc__": doc}
         built = types.new_class(
             name, bases, exec_body=lambda body: body.update(namespace))
         if is_level(self.function):
@@ -1561,8 +1820,8 @@ class Generator[**P, T](Factory[P, T]):
     """
     A :class:`Factory` whose class is the conclusion of an inference rule with
     no morphism among its premises, e.g. the braid of two atoms is
-    :meth:`~discopy.abc.BraidedCategory.braiding`. Every box it builds reads
-    the rule as its ``rule`` and the objects the rule takes as its
+    :meth:`~discopy.abc.BraidedCategory.atomic_braid`. Every box it builds
+    reads the rule as its ``rule`` and the objects the rule takes as its
     ``premises``, so that a functor sends it to the rule of its codomain on
     the image of its premises, see :meth:`~discopy.cat.Functor.__call__`,
     rather than each level matching the class of its boxes.
@@ -1580,7 +1839,7 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid.rule.function is BraidedCategory.atomic_braid.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
     """
@@ -1593,6 +1852,19 @@ class Generator[**P, T](Factory[P, T]):
         if "rule" not in vars(self.function):
             self.function.rule = classproperty(
                 lambda cls, rule=self.rule: rule.bind(cls.ar))
+
+
+def type_params(cls: type) -> tuple[str, ...]:
+    """
+    The names of the type parameters of a class, those of the first class in
+    its method resolution order that has any, as a subscript reads them.
+
+    >>> from discopy import cat, tensor
+    >>> assert type_params(tensor.Box) == ("dtype", )
+    >>> assert type_params(cat.Equation) == ("category", )
+    """
+    return next((tuple(param.__name__ for param in klass.__type_params__)
+                 for klass in cls.__mro__ if klass.__type_params__), ())
 
 
 def factories(category: type) -> dict[str, Factory]:
@@ -1737,8 +2009,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
         :class:`Generator` concluding it, e.g.
-        ``@Diagram.factory(BraidedCategory.braiding)`` above ``class Braid``,
-        which defines the ``premises`` of its boxes.
+        ``@Diagram.factory(BraidedCategory.atomic_braid)`` above
+        ``class Braid``, which defines the ``premises`` of its boxes.
 
         Example
         -------
@@ -1881,6 +2153,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         checked = {
             generic[param] for generic in TestableGeneric.subclasses()[1:]
             if "__is_named_generic__" not in vars(generic)
+            and not is_subscripted(generic)
             for param in generic.checked_params()}
         return tuple(sorted((
             testable for testable in cls.subclasses()
@@ -1891,8 +2164,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod
-    def matrix(cls, once: bool = False,
-               kind: type[Declaration] = Axiom) -> list[Declaration]:
+    def axiom_matrix(cls, once: bool = False,
+                     kind: type[Declaration] = Axiom) -> list[Declaration]:
         """
         Every law of every :meth:`enrolled` category, or every declaration
         of another ``kind``, e.g. its rules, bound to it, or only ``once``
@@ -1903,8 +2176,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
 
         >>> from discopy.abc import Category
         >>> for law in (Category.unitality, Category.cut):
-        ...     assert len([cell for cell in Testable.matrix(True, type(law))
-        ...                 if cell.function is law.function]) == 1
+        ...     assert len([cell for cell in Testable.axiom_matrix(
+        ...         True, type(law)) if cell.function is law.function]) == 1
         """
         cells = [
             law for testable in cls.enrolled()
@@ -1933,28 +2206,46 @@ matrix until it implements its own.
 """
 
 
-def attribute_key(value) -> tuple:
+def attribute_key(value, _active: frozenset = frozenset()) -> tuple:
     """
     The key an attribute is compared by in :meth:`Sortable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
-    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
-    lexicographically, and anything else by its ``repr``.
+    strings, terms with :code:`serialised_attrs`, tuples, sets and frozensets
+    (sorted by element key), dicts (sorted by item key), shortest first then
+    lexicographically, and anything else by its ``repr``. A real number is
+    ranked by its value, whatever its type, and so is a complex one with no
+    imaginary part; a container met again inside itself is keyed by its
+    ``repr``, the ids of those being read held in ``_active``.
 
     >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
     >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
     >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    >>> assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
+    >>> assert attribute_key({"a": 1, "b": 2})\\
+    ...     == attribute_key({"b": 2, "a": 1})
     """
     if value is None:
         return (0, )
-    if isinstance(value, (int, float)) and value == value:
+    if isinstance(value, numbers.Complex) and not isinstance(
+            value, numbers.Real) and value.imag == 0:
+        value = value.real
+    if isinstance(value, numbers.Real) and value == value:
         return (1, value)
     if isinstance(value, str):
         return (2, value)
     if isinstance(value, Sortable) and hasattr(value, "serialised_attrs"):
         return (3, value.order_key())
-    if isinstance(value, tuple):
-        return (4, len(value), tuple(map(attribute_key, value)))
-    return (5, repr(value))
+    if isinstance(value, (tuple, frozenset, set, dict)):
+        if id(value) in _active:
+            return (7, repr(value))
+        key = partial(attribute_key, _active=_active | {id(value)})
+        if isinstance(value, tuple):
+            return (4, len(value), tuple(map(key, value)))
+        if isinstance(value, (frozenset, set)):
+            return (5, len(value), tuple(sorted(map(key, value))))
+        return (6, len(value), tuple(sorted(
+            (key(k), key(v)) for k, v in value.items())))
+    return (7, repr(value))
 
 
 class Sortable:
@@ -1984,7 +2275,7 @@ class Sortable:
         >>> from discopy.cat import Box, Ob
         >>> print(*Box("f", Ob("x"), Ob("y"), data=[1]).order_key())
         cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
-(1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
+(1, False) (7, '[1]') (4, 0, ()) (2, 'bubble')
         """
         return (factory_name(type(self)), *(
             attribute_key(getattr(self, attr.lstrip("*")))
@@ -2038,8 +2329,10 @@ class Sortable:
         if not all(hasattr(term, "serialised_attrs") and isinstance(
                 term, Sortable) for term in (self, other)):
             return NotImplemented
-        return relation(
-            (self.order_key(), repr(self)), (other.order_key(), repr(other)))
+        left, right = self.order_key(), other.order_key()
+        if left != right:
+            return relation(left, right)
+        return relation(repr(self), repr(other))
 
     __lt__ = partialmethod(compare, relation=lt)
     __le__ = partialmethod(compare, relation=le)

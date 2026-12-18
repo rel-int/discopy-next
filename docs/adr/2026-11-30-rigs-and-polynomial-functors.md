@@ -23,7 +23,10 @@ lattice enrichment, not CMon-enrichment, which is what Sum is currently. this is
 another day". daydream6728 then ruled that a rig category is given by its two monoidal
 categories, each with a single product, combined a posteriori, and that their sharing is stated
 by type annotations, and that the module of scalars is `discopy.scalar`, defining "the
-strongest implemented algebraic structures for each scalar type". A sum of arrows had crept
+strongest implemented algebraic structures for each scalar type". toumix ruled on 2026-12-10
+that `discopy.scalar` is `discopy.rig` and its class `Scalar` is `Rig`, and that `Rig` and `Ring`
+are not abstract classes: they move out of `abc` with `CMonCategory`, which serves them alone,
+so that `discopy.rig.Rig` is the one class of rigs. A sum of arrows had crept
 into the plan, because a one-object CMon-enriched category and a discrete rig category are both
 a rig; daydream6728 asked to tell enrichment and bimonoidal structure apart, with an `oplus`
 method, and toumix proposed "the pipe symbol | as oplus and keep + for enrichment, the two are
@@ -33,11 +36,14 @@ copy >> (f | g) >> merge". The plan is
 
 ## Decision
 
-- `abc` gains `CMonCategory`, whose homs are commutative monoids under the existing `+` and
-  `zero`. `Rig` is its one-object case, as `Group` is the one-object `Groupoid`:
-  `Rig(CMonCategory, Monoid)`, and `Ring(Rig)` adds negatives. There is no Ab-enriched class
-  of many objects: the name reads as an abelian category, and no category here needs
-  negatives yet (toumix, 2026-11-30).
+- `discopy.rig` defines `CMonCategory`, whose homs are commutative monoids under the existing
+  `+` and `zero`. `Rig` is its one-object case, as `abc.Group` is the one-object
+  `abc.Groupoid`: `Rig(CMonCategory, abc.Monoid)`, and `Ring(Rig)` adds negatives. There is no
+  Ab-enriched class of many objects: the name reads as an abelian category, and no category
+  here needs negatives yet (toumix, 2026-11-30). `Rig` and `Ring` are concrete, an element
+  wrapping a Python value with the operations its class gives, and every rig of scalars
+  subclasses one of them: there is no abstract `abc.Rig` beside them (toumix, 2026-12-10).
+  `discopy.lean` compiles the three after the classes of `abc`.
 - A rig category is a symmetric category whose tensor `@` is the sum ⊕, also written `|`, with
   a second product `otimes` that distributes over it (daydream6728, 2026-12-02, superseding the
   two primitive views ruled on 2026-11-30):
@@ -103,10 +109,10 @@ copy >> (f | g) >> merge". The plan is
   another name, e.g. `hopf.Representation.direct_sum`, becomes it when its class is made a rig
   category, in the merges below. `quantum.channel.CQ.__add__`, an alias of the
   tensor of objects written `+`, is removed.
-- `discopy.scalar` gives each scalar type the strongest structure of `abc` it implements: the
-  booleans under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s,
-  the integers and complex numbers are `Ring`s, and floats are one up to rounding, which the laws
-  avoid by drawing small integers. A field is not a class of `abc`, so no
+- `discopy.rig` gives each scalar type the strongest structure it implements: the booleans
+  under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s, the
+  integers and complex numbers are `Ring`s, and floats are one up to rounding, which the laws
+  avoid by drawing small integers. A field is not a class of DisCoPy, so no
   scalar is one until it is.
 - Polynomial and analytic functors are a later phase, kept out of the pull request that brings
   in `RigCategory` (daydream6728, 2026-12-02) and written then to the theory rather than to the
@@ -186,6 +192,6 @@ Beyond the merges:
 
 ## Status
 
-Accepted, 2026-11-30, revised 2026-12-02.
+Accepted, 2026-11-30, revised 2026-12-02 and 2026-12-10.
 [next#815](https://github.com/rel-int/discopy-next/pull/815) carries out its first slice,
 `CMonCategory`, the scalars and `RigCategory` on finite sets; the later ones are the steps of the plan's roadmap, one per merge above.

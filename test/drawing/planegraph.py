@@ -39,6 +39,14 @@ def tikz_and_compare(file, folder=TIKZ_FOLDER, **params):
     return decorator
 
 
+def test_make_space_exclusive_boundary():
+    X = monoidal.Ty("X")
+    f = Drawing.from_box(monoidal.Box("f", X @ X, X))
+    for exclusive, centre in [(True, 1), (False, 1.25)]:
+        g = f.make_space(.25, 1, exclusive=exclusive, start=0, copy=True)
+        assert {p.x for p in g.positions.values()} == {.625, centre, 1.75}
+
+
 def test_draw_baseline(tmp_path, monkeypatch):
     path = tmp_path / "box.svg"
     actual_path = tmp_path / "_box.svg"
@@ -53,7 +61,7 @@ def test_draw_baseline(tmp_path, monkeypatch):
         box.draw(doctest=path, show=False)
     assert actual_path.exists()
 
-    # Deleting a failing baseline regenerates it on the next draw.
+    # Discarding a failing baseline regenerates it on the next draw.
     path.unlink()
     box.draw(doctest=path, show=False)
     assert path.exists()
@@ -134,6 +142,31 @@ def test_coloured_wires_keep_static_colours(tmp_path):
     path = tmp_path / "box.svg"
     monoidal.Box("f", x, x).draw(path=path, show=False)
     assert 'id="dark-' not in path.read_text()
+
+
+def test_coloured_spiders_keep_static_colours():
+    from discopy import frobenius
+    from discopy.peirce import alpha, beta
+    assert 'id="dark-fill-' in frobenius.Spider(
+        0, 1, frobenius.Ty("X")).to_svg()
+    x = beta.Ty("X")
+    assert 'id="dark-' not in beta.Spider(0, 1, x).to_svg()
+    assert 'id="dark-' not in monoidal.Box(
+        "=", monoidal.Ty.id(alpha.white), monoidal.Ty.id(alpha.white),
+        draw_as_spider=True, color=config.TRANSPARENT).to_svg()
+    dark_label_svg = monoidal.Box(
+        "=", monoidal.Ty.id(alpha.black), monoidal.Ty.id(alpha.black),
+        draw_as_spider=True, color=config.TRANSPARENT).to_svg()
+    assert 'id="dark-' not in dark_label_svg
+    assert 'style="fill: #ffffff"' in dark_label_svg.split('id="text_1"')[1]
+    white_dot_svg = monoidal.Box(
+        "p", monoidal.Ty.id(alpha.black), monoidal.Ty.id(alpha.black),
+        draw_as_spider=True, color="black").to_svg()
+    assert 'style="fill: #ffffff"' not in white_dot_svg.split(
+        'id="text_1"')[1]
+    assert backend.Backend.spider_color(beta.Spider(0, 0, x)) == "black"
+    assert backend.Backend.spider_color(
+        beta.Spider(0, 0, x).negative()) == "white"
 
 
 def test_transparent_spiders_are_unfilled(tmp_path):
@@ -904,6 +937,28 @@ def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
         assert len(rails(colour)) == 2 * (1 + 3 * 2)
 
 
+def test_twist_of_mixed_opaque_and_transparent_ribbons_breaks_behind(tmp_path):
+    # When any ribbon is transparent, tilt is zero and all ribbons pinch at
+    # one crossing, so an opaque ribbon behind a transparent one must still
+    # break its rails rather than drawing unbroken across it.
+    from discopy.balanced import DualRailTwist, Ty, double_rail
+
+    def rails(left, right):
+        path = tmp_path / "mixed.tikz"
+        DualRailTwist(left @ right).draw(
+            path=str(path), to_tikz=True, wire_labels=False)
+        return [line for line in path.read_text().splitlines()
+                if "controls" in line and "fill" not in line]
+
+    opaque = double_rail(Ty("x"), colour="gray")
+    unfilled = [double_rail(Ty("y"), colour=colour)
+                for colour in (config.TRANSPARENT, "#abcdef00", "#abcdef80")]\
+        + [Ty("y", "y")]
+    for other in unfilled:
+        assert len(rails(opaque, other)) == 2 * (1 + 3 * 2)
+        assert len(rails(other, opaque)) == 2 * (1 + 3 * 2)
+
+
 def test_darken():
     # A darker shade of a colour keeps each RGB channel smaller, and the
     # darker shades filling the back of a twisting ribbon are precomputed
@@ -998,9 +1053,9 @@ def test_Drawing_dagger_laws():
     assert Drawing.dagger_monoidality.broken
     a, x, y = monoidal.Ty("a"), monoidal.Ty("x"), monoidal.Ty("y")
     wide = "a box with a long name"
-    f = (monoidal.Box(wide, a, a) @ a >> a @ monoidal.Box(wide, a, a))\
-        .to_drawing()
-    g = monoidal.Box(wide, a @ a, a).to_drawing()
+    f = (monoidal.Box(wide, monoidal.Ty(), a)
+         >> monoidal.Box(wide, monoidal.Ty(), a) @ a).to_drawing()
+    g = (monoidal.Box("g", a, a @ a) @ a).to_drawing()
     with raises(AxiomFailure):
         Drawing.dagger_contravariance(f, g)
     h, k = monoidal.Box("h", x, y).to_drawing(), monoidal.Box(
@@ -1313,6 +1368,18 @@ def test_a_drawing_reads_back_from_its_repr():
         assert repr(eval(repr(drawing))) == repr(drawing)
 
 
+def test_a_drawing_reads_back_its_boxes_drawing_attributes():
+    x = monoidal.Ty("x")
+    swap = Swap(Ty("x"), Ty("y"))
+    for diagram in [monoidal.Box("f", x, x).bubble(), swap,
+                    monoidal.Box("g", x, x, color="red")]:
+        drawing = diagram.to_drawing()
+        back = eval(repr(drawing))
+        back.validate_attributes()
+        assert [box.drawing_attributes() for box in back.boxes]\
+            == [box.drawing_attributes() for box in drawing.boxes]
+
+
 def test_a_coloured_drawing_reads_back_from_its_repr():
     red, green = map(monoidal.Colour, ("red", "green"))
     x, y = (monoidal.Ty(monoidal.Wire("x", *colours))
@@ -1393,7 +1460,7 @@ def test_slide_a_state_or_an_effect_through_a_braid():
                 braided.Box("e", x, braided.Ty())):
         for left in (True, False):
             for down in (True, False):
-                step = braided.Slide(box, z, left=left, down=down)
+                step = braided.BraidSliding(box, z, left=left, down=down)
                 a, b = step.dom.to_drawing(), step.cod.to_drawing()
                 assert a.slide(b, 0) == a and a.slide(b, 1) == b
                 middle = a.slide(b, .5)
@@ -1404,7 +1471,7 @@ def test_slide_a_state_or_an_effect_through_a_braid():
                            for node, p in middle.positions.items()
                            if node.data.get("j") not in (None, j))
     u, v = braided.Ty("u"), braided.Ty("v")
-    step = braided.Slide(braided.Box("s", braided.Ty(), x), z)
+    step = braided.BraidSliding(braided.Box("s", braided.Ty(), x), z)
     loop = braided.Braid(u, v) >> braided.Braid(u, v)[::-1]
     a, b = (step.dom @ loop).to_drawing(), (step.cod @ u @ v).to_drawing()
     with raises(ValueError):

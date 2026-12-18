@@ -9,4 +9,5 @@ peirce
 
     alpha
     beta
-    formula
+    gamma
+    temporal

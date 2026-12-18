@@ -399,11 +399,12 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
 
         Example
         -------
-        >>> from discopy import markov
-        >>> n = markov.Ty("n")
+        >>> from discopy import copydiscard
+        >>> n = copydiscard.Ty("n")
         >>> F = Functor(
-        ...     ob_map={n: Dim(2)}, ar_map={}, dom=markov.Diagram, dtype=int)
-        >>> assert F(markov.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
+        ...     ob_map={n: Dim(2)}, ar_map={}, dom=copydiscard.Diagram,
+        ...     dtype=int)
+        >>> assert F(copydiscard.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
         ...     == Tensor[int]([1, 0, 0, 0, 0, 0, 0, 1], Dim(2), Dim(2, 2))
         """
         return cls.spiders(1, n, x)
@@ -932,6 +933,68 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             values if isinstance(values, TypeVar) else Tensor[values].dtype)
 
     @classmethod
+    def braid(cls, left: monoidal.Ty, right: monoidal.Ty) -> Diagram:
+        """
+        The braid of ``left`` and ``right``, in the subscripted class.
+
+        Example
+        -------
+        >>> x = Dim(2)
+        >>> braid = Diagram[complex].braid(x, x)
+        >>> assert type(braid) is Diagram[complex]
+        >>> assert braid.eval().dtype is complex
+        """
+        result = super().braid(left, right)
+        return result if isinstance(result, cls)\
+            else cls(result.inside, result.dom, result.cod)
+
+    @classmethod
+    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: frobenius.Ty,
+                phases=None) -> Diagram:
+        """
+        The spiders on ``typ``, in the subscripted class.
+
+        Example
+        -------
+        >>> spider = Diagram[complex].spiders(1, 2, Dim(2))
+        >>> assert type(spider) is Diagram[complex]
+        >>> assert spider.eval().dtype is complex
+        """
+        result = super().spiders(n_legs_in, n_legs_out, typ, phases)
+        return result if isinstance(result, cls)\
+            else cls(result.inside, result.dom, result.cod)
+
+    @classmethod
+    def copy(cls, x: monoidal.Ty, n=2) -> Diagram:
+        """
+        The copy of ``x`` into ``n`` wires, in the subscripted class.
+
+        Example
+        -------
+        >>> copy = Diagram[complex].copy(Dim(2))
+        >>> assert type(copy) is Diagram[complex]
+        >>> assert copy.eval().dtype is complex
+        """
+        result = super().copy(x, n)
+        return result if isinstance(result, cls)\
+            else cls(result.inside, result.dom, result.cod)
+
+    @classmethod
+    def merge(cls, x: monoidal.Ty, n=2) -> Diagram:
+        """
+        The merge of ``n`` wires into ``x``, in the subscripted class.
+
+        Example
+        -------
+        >>> merge = Diagram[complex].merge(Dim(2))
+        >>> assert type(merge) is Diagram[complex]
+        >>> assert merge.eval().dtype is complex
+        """
+        result = super().merge(x, n)
+        return result if isinstance(result, cls)\
+            else cls(result.inside, result.dom, result.cod)
+
+    @classmethod
     def dim(cls, typ: monoidal.Ty) -> Dim:
         """
         The dimension of a type, i.e. its image under :meth:`eval`: the
@@ -985,12 +1048,17 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         dtype = dtype or getattr(self, "dtype", None)\
             or getattr(C, "dtype", None)
         boxes = list(self.boxes) if dtype is None else []
+        dtypes = []
         for box in boxes:
+            if box.dtype is not None:
+                dtypes.append(box.dtype)
             inside = box.terms if isinstance(box, Diagram.Sum)\
                 else box.args
-            boxes += [b for diagram in inside for b in diagram.boxes]
-        typed = [Matrix[box.dtype].zero(0, 0)
-                 for box in boxes if box.dtype is not None]
+            for diagram in inside:
+                if getattr(diagram, "dtype", None) is not None:
+                    dtypes.append(diagram.dtype)
+                boxes += list(diagram.boxes)
+        typed = [Matrix[dt].zero(0, 0) for dt in dtypes]
         if typed:
             dtype = typed[0].promote(*typed[1:]).dtype
         dtype = dtype or float
@@ -1071,7 +1139,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
                     continue
                 else:
                     node = tn.CopyNode(
-                        sum(dims), box.typ.inside[0],
+                        sum(dims), self.dim(box.typ).inside[0],
                         dtype=dtype)  # ty: ignore[invalid-argument-type]
             else:
                 array = box.eval(dtype=dtype).array
@@ -1209,7 +1277,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         and its hash is stable: the data labels a generator, it is not a
         number being compared. The winding number ``z`` is compared too, as
         in :meth:`rigid.Box.setoid <discopy.rigid.Box.setoid>`, and the time
-        step, as in :meth:`feedback.Box.setoid <discopy.feedback.Box.setoid>`.
+        step, as in :meth:`~discopy.feedback.monoidal.Box.setoid`.
         The ``dtype`` is compared by its :func:`~discopy.utils.factory_name`,
         a class object hashing as its address and a backend's descriptor,
         e.g. ``torch.float64``, being no class at all.
@@ -1309,7 +1377,7 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
                 f"{self} has a phase, which Tensor does not interpret.")
         return Tensor.spiders(
             len(self.dom), len(self.cod),
-            self.typ).array  # ty: ignore[invalid-argument-type]
+            self.typ).array
 
 
 def func_repr(func: Callable) -> str:
@@ -1532,6 +1600,7 @@ class Diff:
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(frobenius.Equation):
     """ The :class:`frobenius.Equation` of tensor diagrams. """
 

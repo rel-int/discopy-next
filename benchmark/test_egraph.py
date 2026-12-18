@@ -35,7 +35,7 @@ from typing import NamedTuple
 
 from discopy.egraph import Builder, EGraph, Markov
 from discopy.hypergraph import Hypergraph
-from discopy.markov import Box, Diagram, Swap, Ty
+from discopy.copydiscard import Box, Diagram, Swap, Ty
 from benchmark.config import case, sizes
 
 case = partial(case, suite="egraph")
@@ -224,7 +224,7 @@ def test_freeze_largest(n):
     return build(load("largest", n)).freeze
 
 
-@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, 25)))
+@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, )))
 def test_pure_random(n):
     return partial(fold, load("random", n))
 
