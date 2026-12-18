@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="216pt" height="288pt" viewBox="0 0 216 288" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
+ <defs><style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ <clipPath id="pad45738eb0">
+   <rect x="0" y="0" width="216" height="288" />
+  </clipPath>
+ <path id="DejaVuSans-6e" d="M 3513 2113  L 3513 0  L 2938 0  L 2938 2094  Q 2938 2591 2744 2837  Q 2550 3084 2163 3084  Q 1697 3084 1428 2787  Q 1159 2491 1159 1978  L 1159 0  L 581 0  L 581 3500  L 1159 3500  L 1159 2956  Q 1366 3272 1645 3428  Q 1925 3584 2291 3584  Q 2894 3584 3203 3211  Q 3513 2838 3513 2113  z " transform="scale(0.015625)" />
+     <path id="DejaVuSans-2e" d="M 684 794  L 1344 794  L 1344 0  L 684 0  L 684 794  z " transform="scale(0.015625)" />
+      <path id="DejaVuSans-72" d="M 2631 2963  Q 2534 3019 2420 3045  Q 2306 3072 2169 3072  Q 1681 3072 1420 2755  Q 1159 2438 1159 1844  L 1159 0  L 581 0  L 581 3500  L 1159 3500  L 1159 2956  Q 1341 3275 1631 3429  Q 1922 3584 2338 3584  Q 2397 3584 2469 3576  Q 2541 3569 2628 3553  L 2631 2963  z " transform="scale(0.015625)" />
+     <path id="DejaVuSans-67" d="M 2906 1791  Q 2906 2416 2648 2759  Q 2391 3103 1925 3103  Q 1463 3103 1205 2759  Q 947 2416 947 1791  Q 947 1169 1205 825  Q 1463 481 1925 481  Q 2391 481 2648 825  Q 2906 1169 2906 1791  z M 3481 434  Q 3481 -459 3084 -895  Q 2688 -1331 1869 -1331  Q 1566 -1331 1297 -1286  Q 1028 -1241 775 -1147  L 775 -588  Q 1028 -725 1275 -790  Q 1522 -856 1778 -856  Q 2344 -856 2625 -561  Q 2906 -266 2906 331  L 2906 616  Q 2728 306 2450 153  Q 2172 0 1784 0  Q 1141 0 747 490  Q 353 981 353 1791  Q 353 2603 747 3093  Q 1141 3584 1784 3584  Q 2172 3584 2450 3431  Q 2728 3278 2906 2969  L 2906 3500  L 3481 3500  L 3481 434  z " transform="scale(0.015625)" />
+     <path id="DejaVuSans-66" d="M 2375 4863  L 2375 4384  L 1825 4384  Q 1516 4384 1395 4259  Q 1275 4134 1275 3809  L 1275 3500  L 2222 3500  L 2222 3053  L 1275 3053  L 1275 0  L 697 0  L 697 3053  L 147 3053  L 147 3500  L 697 3500  L 697 3744  Q 697 4328 969 4595  Q 1241 4863 1831 4863  L 2375 4863  z " transform="scale(0.015625)" />
+     </defs><g id="patch_1-0">
+   <path d="M 0 288  L 216 288  L 216 0  L 0 0  L 0 288  z " style="fill: none" />
+  </g>
+  <g visibility="visible"><g id="patch_2-0">
+    <path d="M 0 288  L 216 288  L 216 0  L 0 0  L 0 288  z " clip-path="url(#pad45738eb0)" style="fill: none" />
+   </g>
+   <g id="dark-stroke-2-0">
+    <path d="M 36 0  C 36 9 36 9 36 18  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <animate attributeName="visibility" values="visible;hidden;visible" keyTimes="0;0.25;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g id="dark-stroke-4-0" visibility="visible">
+    <path d="M 36 54  C 36 135 36 135 36 216  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 54 C 36 135 36 135 36 216;M 36 54 C 36 130.5 36 130.5 36 207;M 36 54 C 36 126 36 126 36 198;M 36 54 C 36 121.5 36 121.5 36 189;M 36 54 C 36 117 36 117 36 180;M 36 54 C 36 112.5 36 112.5 36 171;M 36 54 C 36 108 36 108 36 162;M 36 54 C 36 103.5 36 103.5 36 153;M 36 54 C 36 103.5 36 103.5 36 153" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   <animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.25" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="dark-stroke-4-4" visibility="hidden">
+    <path d="M 36 54  C 36 103.5 36 103.5 36 153  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 54 C 36 103.5 36 103.5 36 153;M 36 54 C 36 103.5 36 103.5 36 153;M 36 54 C 36 108 36 108 36 162;M 36 54 C 36 112.5 36 112.5 36 171;M 36 54 C 36 117 36 117 36 180;M 36 54 C 36 121.5 36 121.5 36 189;M 36 54 C 36 126 36 126 36 198;M 36 54 C 36 130.5 36 130.5 36 207" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   <animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g visibility="visible"><g id="dark-stroke-5-0">
+    <path d="M 144 108  Q 108 108 108 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <g id="dark-stroke-6-0">
+    <path d="M 144 108  Q 180 108 180 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <animate attributeName="visibility" values="visible;hidden;visible" keyTimes="0;0.25;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="visible"><g id="dark-stroke-8-0">
+    <path d="M 108 144  C 108 180 108 180 108 216  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 108 144 C 108 180 108 180 108 216;M 108 144 C 108 175.5 108 175.5 108 207;M 108 144 C 108 171 108 171 108 198;M 108 144 C 108 166.5 108 166.5 108 189;M 108 144 C 108 162 108 162 108 180;M 108 144 C 108 157.5 108 157.5 108 171;M 108 144 C 108 153 108 153 108 162;M 108 144 C 108 148.5 108 148.5 108 153;M 108 144 C 108 148.5 108 148.5 108 153" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-10-0">
+    <path d="M 180 144  C 180 153 180 153 180 162  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 144 C 180 153 180 153 180 162;M 180 144 C 180 157.5 180 157.5 180 171;M 180 144 C 180 162 180 162 180 180;M 180 144 C 180 166.5 180 166.5 180 189;M 180 144 C 180 171 180 171 180 198;M 180 144 C 180 175.5 180 175.5 180 207;M 180 144 C 180 180 180 180 180 216;M 180 144 C 180 184.5 180 184.5 180 225;M 180 144 C 180 184.5 180 184.5 180 225" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-12-0">
+    <path d="M 180 198  C 180 243 180 243 180 288  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 198 C 180 243 180 243 180 288;M 180 207 C 180 247.5 180 247.5 180 288;M 180 216 C 180 252 180 252 180 288;M 180 225 C 180 256.5 180 256.5 180 288;M 180 234 C 180 261 180 261 180 288;M 180 243 C 180 265.5 180 265.5 180 288;M 180 252 C 180 270 180 270 180 288;M 180 261 C 180 274.5 180 274.5 180 288;M 180 261 C 180 274.5 180 274.5 180 288" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-13-0">
+    <path d="M 36 216  Q 36 252 72 252  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 216 Q 36 252 72 252;M 36 207 Q 36 243 72 243;M 36 198 Q 36 234 72 234;M 36 189 Q 36 225 72 225;M 36 180 Q 36 216 72 216;M 36 171 Q 36 207 72 207;M 36 162 Q 36 198 72 198;M 36 153 Q 36 189 72 189;M 36 153 Q 36 189 72 189" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-14-0">
+    <path d="M 108 216  Q 108 252 72 252  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 108 216 Q 108 252 72 252;M 108 207 Q 108 243 72 243;M 108 198 Q 108 234 72 234;M 108 189 Q 108 225 72 225;M 108 180 Q 108 216 72 216;M 108 171 Q 108 207 72 207;M 108 162 Q 108 198 72 198;M 108 153 Q 108 189 72 189;M 108 153 Q 108 189 72 189" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.25" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="hidden"><g id="dark-stroke-8-4">
+    <path d="M 108 144  C 108 148.5 108 148.5 108 153  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 108 144 C 108 148.5 108 148.5 108 153;M 108 144 C 108 148.5 108 148.5 108 153;M 108 144 C 108 153 108 153 108 162;M 108 144 C 108 157.5 108 157.5 108 171;M 108 144 C 108 162 108 162 108 180;M 108 144 C 108 166.5 108 166.5 108 189;M 108 144 C 108 171 108 171 108 198;M 108 144 C 108 175.5 108 175.5 108 207" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-10-4">
+    <path d="M 180 144  C 180 184.5 180 184.5 180 225  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 144 C 180 184.5 180 184.5 180 225;M 180 144 C 180 184.5 180 184.5 180 225;M 180 144 C 180 180 180 180 180 216;M 180 144 C 180 175.5 180 175.5 180 207;M 180 144 C 180 171 180 171 180 198;M 180 144 C 180 166.5 180 166.5 180 189;M 180 144 C 180 162 180 162 180 180;M 180 144 C 180 157.5 180 157.5 180 171" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-11-4">
+    <path d="M 36 153  Q 36 189 72 189  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 153 Q 36 189 72 189;M 36 153 Q 36 189 72 189;M 36 162 Q 36 198 72 198;M 36 171 Q 36 207 72 207;M 36 180 Q 36 216 72 216;M 36 189 Q 36 225 72 225;M 36 198 Q 36 234 72 234;M 36 207 Q 36 243 72 243" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-12-4">
+    <path d="M 108 153  Q 108 189 72 189  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 108 153 Q 108 189 72 189;M 108 153 Q 108 189 72 189;M 108 162 Q 108 198 72 198;M 108 171 Q 108 207 72 207;M 108 180 Q 108 216 72 216;M 108 189 Q 108 225 72 225;M 108 198 Q 108 234 72 234;M 108 207 Q 108 243 72 243" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-14-4">
+    <path d="M 180 261  C 180 274.5 180 274.5 180 288  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 261 C 180 274.5 180 274.5 180 288;M 180 261 C 180 274.5 180 274.5 180 288;M 180 252 C 180 270 180 270 180 288;M 180 243 C 180 265.5 180 265.5 180 288;M 180 234 C 180 261 180 261 180 288;M 180 225 C 180 256.5 180 256.5 180 288;M 180 216 C 180 252 180 252 180 288;M 180 207 C 180 247.5 180 247.5 180 288" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g id="patch_3-0" visibility="visible">
+    <path d="M 18 54  L 18 18  L 54 18  L 54 54  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   <animate attributeName="visibility" values="visible;hidden;visible" keyTimes="0;0.25;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="patch_4-0" visibility="visible">
+    <path d="M 162 198  L 162 162  L 198 162  L 198 198  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 162 198 L 162 162 L 198 162 L 198 198 z;M 162 207 L 162 171 L 198 171 L 198 207 z;M 162 216 L 162 180 L 198 180 L 198 216 z;M 162 225 L 162 189 L 198 189 L 198 225 z;M 162 234 L 162 198 L 198 198 L 198 234 z;M 162 243 L 162 207 L 198 207 L 198 243 z;M 162 252 L 162 216 L 198 216 L 198 252 z;M 162 261 L 162 225 L 198 225 L 198 261 z;M 162 261 L 162 225 L 198 225 L 198 261 z" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   <animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.25" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g visibility="hidden"><g id="patch_2-1">
+    <path d="M 0 288  L 216 288  L 216 0  L 0 0  L 0 288  z " clip-path="url(#pad45738eb0)" style="fill: none"><animate attributeName="d" values="M 0 288 L 216 288 L 216 0 L 0 0 L 0 288 z;M 0 288 L 216 288 L 216 0 L 0 0 L 0 288 z;M 0 288 L 198 288 L 198 0 L 0 0 L 0 288 z;M 0 288 L 180 288 L 180 0 L 0 0 L 0 288 z;M 0 288 L 162 288 L 162 0 L 0 0 L 0 288 z;M 0 288 L 144 288 L 144 0 L 0 0 L 0 288 z;M 0 288 L 126 288 L 126 0 L 0 0 L 0 288 z;M 0 288 L 108 288 L 108 0 L 0 0 L 0 288 z;M 0 288 L 90 288 L 90 0 L 0 0 L 0 288 z;M 0 288 L 90 288 L 90 0 L 0 0 L 0 288 z" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-2-1">
+    <path d="M 36 0  C 36 9 36 9 36 18  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 0 C 36 9 36 9 36 18;M 36 0 C 36 9 36 9 36 18;M 36 0 C 36 13.5 36 13.5 36 27;M 36 0 C 36 18 36 18 36 36;M 36 0 C 36 22.5 36 22.5 36 45;M 36 0 C 36 27 36 27 36 54;M 36 0 C 36 31.5 36 31.5 36 63;M 36 0 C 36 36 36 36 36 72;M 36 0 C 36 40.5 36 40.5 36 81;M 36 0 C 36 40.5 36 40.5 36 81" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-4-1">
+    <path d="M 36 54  C 36 99 36 99 36 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 54 C 36 99 36 99 36 144;M 36 54 C 36 99 36 99 36 144;M 36 63 C 36 103.5 36 103.5 36 144;M 36 72 C 36 108 36 108 36 144;M 36 81 C 36 112.5 36 112.5 36 144;M 36 90 C 36 117 36 117 36 144;M 36 99 C 36 121.5 36 121.5 36 144;M 36 108 C 36 126 36 126 36 144;M 36 117 C 36 130.5 36 130.5 36 144;M 36 117 C 36 130.5 36 130.5 36 144" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-5-1">
+    <path d="M 144 108  Q 108 108 108 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 144 108 Q 108 108 108 144;M 144 108 Q 108 108 108 144;M 130.5 112.5 Q 99 112.5 99 144;M 117 117 Q 90 117 90 144;M 103.5 121.5 Q 81 121.5 81 144;M 90 126 Q 72 126 72 144;M 76.5 130.5 Q 63 130.5 63 144;M 63 135 Q 54 135 54 144;M 49.5 139.5 Q 45 139.5 45 144;M 49.5 139.5 Q 45 139.5 45 144" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-6-1">
+    <path d="M 144 108  Q 180 108 180 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 144 108 Q 180 108 180 144;M 144 108 Q 180 108 180 144;M 130.5 112.5 Q 162 112.5 162 144;M 117 117 Q 144 117 144 144;M 103.5 121.5 Q 126 121.5 126 144;M 90 126 Q 108 126 108 144;M 76.5 130.5 Q 90 130.5 90 144;M 63 135 Q 72 135 72 144;M 49.5 139.5 Q 54 139.5 54 144;M 49.5 139.5 Q 54 139.5 54 144" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-9-1">
+    <path d="M 180 144  C 180 189 180 189 180 234  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 144 C 180 189 180 189 180 234;M 180 144 C 180 189 180 189 180 234;M 162 144 C 162 184.5 162 184.5 162 225;M 144 144 C 144 180 144 180 144 216;M 126 144 C 126 175.5 126 175.5 126 207;M 108 144 C 108 171 108 171 108 198;M 90 144 C 90 166.5 90 166.5 90 189;M 72 144 C 72 162 72 162 72 180;M 54 144 C 54 157.5 54 157.5 54 171;M 54 144 C 54 157.5 54 157.5 54 171" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-10-1">
+    <path d="M 36 144  Q 36 180 72 180  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 144 Q 36 180 72 180;M 36 144 Q 36 180 72 180;M 36 144 Q 36 175.5 67.5 175.5;M 36 144 Q 36 171 63 171;M 36 144 Q 36 166.5 58.5 166.5;M 36 144 Q 36 162 54 162;M 36 144 Q 36 157.5 49.5 157.5;M 36 144 Q 36 153 45 153;M 36 144 Q 36 148.5 40.5 148.5;M 36 144 Q 36 148.5 40.5 148.5" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-11-1">
+    <path d="M 108 144  Q 108 180 72 180  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 108 144 Q 108 180 72 180;M 108 144 Q 108 180 72 180;M 99 144 Q 99 175.5 67.5 175.5;M 90 144 Q 90 171 63 171;M 81 144 Q 81 166.5 58.5 166.5;M 72 144 Q 72 162 54 162;M 63 144 Q 63 157.5 49.5 157.5;M 54 144 Q 54 153 45 153;M 45 144 Q 45 148.5 40.5 148.5;M 45 144 Q 45 148.5 40.5 148.5" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-13-1">
+    <path d="M 180 270  C 180 279 180 279 180 288  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 180 270 C 180 279 180 279 180 288;M 180 270 C 180 279 180 279 180 288;M 162 261 C 162 274.5 162 274.5 162 288;M 144 252 C 144 270 144 270 144 288;M 126 243 C 126 265.5 126 265.5 126 288;M 108 234 C 108 261 108 261 108 288;M 90 225 C 90 256.5 90 256.5 90 288;M 72 216 C 72 252 72 252 72 288;M 54 207 C 54 247.5 54 247.5 54 288;M 54 207 C 54 247.5 54 247.5 54 288" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="patch_3-1">
+    <path d="M 18 54  L 18 18  L 54 18  L 54 54  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 18 54 L 18 18 L 54 18 L 54 54 z;M 18 54 L 18 18 L 54 18 L 54 54 z;M 18 63 L 18 27 L 54 27 L 54 63 z;M 18 72 L 18 36 L 54 36 L 54 72 z;M 18 81 L 18 45 L 54 45 L 54 81 z;M 18 90 L 18 54 L 54 54 L 54 90 z;M 18 99 L 18 63 L 54 63 L 54 99 z;M 18 108 L 18 72 L 54 72 L 54 108 z;M 18 117 L 18 81 L 54 81 L 54 117 z;M 18 117 L 18 81 L 54 81 L 54 117 z" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="patch_4-1">
+    <path d="M 162 270  L 162 234  L 198 234  L 198 270  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 162 270 L 162 234 L 198 234 L 198 270 z;M 162 270 L 162 234 L 198 234 L 198 270 z;M 144 261 L 144 225 L 180 225 L 180 261 z;M 126 252 L 126 216 L 162 216 L 162 252 z;M 108 243 L 108 207 L 144 207 L 144 243 z;M 90 234 L 90 198 L 126 198 L 126 234 z;M 72 225 L 72 189 L 108 189 L 108 225 z;M 54 216 L 54 180 L 90 180 L 90 216 z;M 36 207 L 36 171 L 72 171 L 72 207 z;M 36 207 L 36 171 L 72 171 L 72 207 z" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.5" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="hidden"><g id="patch_2-2">
+    <path d="M 0 288  L 72 288  L 72 0  L 0 0  L 0 288  z " clip-path="url(#pad45738eb0)" style="fill: none" />
+   </g>
+   <g id="dark-stroke-2-2">
+    <path d="M 36 0  C 36 45 36 45 36 90  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <g id="dark-stroke-4-2">
+    <path d="M 36 126  C 36 144 36 144 36 162  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <g id="dark-stroke-6-2">
+    <path d="M 36 198  C 36 243 36 243 36 288  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <g id="patch_3-2">
+    <path d="M 18 126  L 18 90  L 54 90  L 54 126  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <g id="patch_4-2">
+    <path d="M 18 198  L 18 162  L 54 162  L 54 198  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.5;0.53125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="hidden"><g id="patch_2-3">
+    <path d="M 0 288  L 90 288  L 90 0  L 0 0  L 0 288  z " clip-path="url(#pad45738eb0)" style="fill: none"><animate attributeName="d" values="M 0 288 L 90 288 L 90 0 L 0 0 L 0 288 z;M 0 288 L 90 288 L 90 0 L 0 0 L 0 288 z;M 0 288 L 108 288 L 108 0 L 0 0 L 0 288 z;M 0 288 L 126 288 L 126 0 L 0 0 L 0 288 z;M 0 288 L 144 288 L 144 0 L 0 0 L 0 288 z;M 0 288 L 162 288 L 162 0 L 0 0 L 0 288 z;M 0 288 L 180 288 L 180 0 L 0 0 L 0 288 z;M 0 288 L 198 288 L 198 0 L 0 0 L 0 288 z;M 0 288 L 216 288 L 216 0 L 0 0 L 0 288 z;M 0 288 L 216 288 L 216 0 L 0 0 L 0 288 z" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-2-3">
+    <path d="M 36 0  C 36 40.5 36 40.5 36 81  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 0 C 36 40.5 36 40.5 36 81;M 36 0 C 36 40.5 36 40.5 36 81;M 36 0 C 36 36 36 36 36 72;M 36 0 C 36 31.5 36 31.5 36 63;M 36 0 C 36 27 36 27 36 54;M 36 0 C 36 22.5 36 22.5 36 45;M 36 0 C 36 18 36 18 36 36;M 36 0 C 36 13.5 36 13.5 36 27;M 36 0 C 36 9 36 9 36 18;M 36 0 C 36 9 36 9 36 18" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-4-3">
+    <path d="M 36 117  C 36 130.5 36 130.5 36 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 117 C 36 130.5 36 130.5 36 144;M 36 117 C 36 130.5 36 130.5 36 144;M 36 108 C 36 126 36 126 36 144;M 36 99 C 36 121.5 36 121.5 36 144;M 36 90 C 36 117 36 117 36 144;M 36 81 C 36 112.5 36 112.5 36 144;M 36 72 C 36 108 36 108 36 144;M 36 63 C 36 103.5 36 103.5 36 144;M 36 54 C 36 99 36 99 36 144;M 36 54 C 36 99 36 99 36 144" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-5-3">
+    <path d="M 49.5 139.5  Q 45 139.5 45 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 49.5 139.5 Q 45 139.5 45 144;M 49.5 139.5 Q 45 139.5 45 144;M 63 135 Q 54 135 54 144;M 76.5 130.5 Q 63 130.5 63 144;M 90 126 Q 72 126 72 144;M 103.5 121.5 Q 81 121.5 81 144;M 117 117 Q 90 117 90 144;M 130.5 112.5 Q 99 112.5 99 144;M 144 108 Q 108 108 108 144;M 144 108 Q 108 108 108 144" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-6-3">
+    <path d="M 49.5 139.5  Q 54 139.5 54 144  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 49.5 139.5 Q 54 139.5 54 144;M 49.5 139.5 Q 54 139.5 54 144;M 63 135 Q 72 135 72 144;M 76.5 130.5 Q 90 130.5 90 144;M 90 126 Q 108 126 108 144;M 103.5 121.5 Q 126 121.5 126 144;M 117 117 Q 144 117 144 144;M 130.5 112.5 Q 162 112.5 162 144;M 144 108 Q 180 108 180 144;M 144 108 Q 180 108 180 144" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-9-3">
+    <path d="M 54 144  C 54 157.5 54 157.5 54 171  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 54 144 C 54 157.5 54 157.5 54 171;M 54 144 C 54 157.5 54 157.5 54 171;M 72 144 C 72 162 72 162 72 180;M 90 144 C 90 166.5 90 166.5 90 189;M 108 144 C 108 171 108 171 108 198;M 126 144 C 126 175.5 126 175.5 126 207;M 144 144 C 144 180 144 180 144 216;M 162 144 C 162 184.5 162 184.5 162 225;M 180 144 C 180 189 180 189 180 234;M 180 144 C 180 189 180 189 180 234" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-10-3">
+    <path d="M 36 144  Q 36 148.5 40.5 148.5  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 144 Q 36 148.5 40.5 148.5;M 36 144 Q 36 148.5 40.5 148.5;M 36 144 Q 36 153 45 153;M 36 144 Q 36 157.5 49.5 157.5;M 36 144 Q 36 162 54 162;M 36 144 Q 36 166.5 58.5 166.5;M 36 144 Q 36 171 63 171;M 36 144 Q 36 175.5 67.5 175.5;M 36 144 Q 36 180 72 180;M 36 144 Q 36 180 72 180" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-11-3">
+    <path d="M 45 144  Q 45 148.5 40.5 148.5  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 45 144 Q 45 148.5 40.5 148.5;M 45 144 Q 45 148.5 40.5 148.5;M 54 144 Q 54 153 45 153;M 63 144 Q 63 157.5 49.5 157.5;M 72 144 Q 72 162 54 162;M 81 144 Q 81 166.5 58.5 166.5;M 90 144 Q 90 171 63 171;M 99 144 Q 99 175.5 67.5 175.5;M 108 144 Q 108 180 72 180;M 108 144 Q 108 180 72 180" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="dark-stroke-13-3">
+    <path d="M 54 207  C 54 247.5 54 247.5 54 288  " clip-path="url(#pad45738eb0)" style="fill: none; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 54 207 C 54 247.5 54 247.5 54 288;M 54 207 C 54 247.5 54 247.5 54 288;M 72 216 C 72 252 72 252 72 288;M 90 225 C 90 256.5 90 256.5 90 288;M 108 234 C 108 261 108 261 108 288;M 126 243 C 126 265.5 126 265.5 126 288;M 144 252 C 144 270 144 270 144 288;M 162 261 C 162 274.5 162 274.5 162 288;M 180 270 C 180 279 180 279 180 288;M 180 270 C 180 279 180 279 180 288" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="patch_3-3">
+    <path d="M 18 117  L 18 81  L 54 81  L 54 117  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 18 117 L 18 81 L 54 81 L 54 117 z;M 18 117 L 18 81 L 54 81 L 54 117 z;M 18 108 L 18 72 L 54 72 L 54 108 z;M 18 99 L 18 63 L 54 63 L 54 99 z;M 18 90 L 18 54 L 54 54 L 54 90 z;M 18 81 L 18 45 L 54 45 L 54 81 z;M 18 72 L 18 36 L 54 36 L 54 72 z;M 18 63 L 18 27 L 54 27 L 54 63 z;M 18 54 L 18 18 L 54 18 L 54 54 z;M 18 54 L 18 18 L 54 18 L 54 54 z" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <g id="patch_4-3">
+    <path d="M 36 207  L 36 171  L 72 171  L 72 207  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 36 207 L 36 171 L 72 171 L 72 207 z;M 36 207 L 36 171 L 72 171 L 72 207 z;M 54 216 L 54 180 L 90 180 L 90 216 z;M 72 225 L 72 189 L 108 189 L 108 225 z;M 90 234 L 90 198 L 126 198 L 126 234 z;M 108 243 L 108 207 L 144 207 L 144 243 z;M 126 252 L 126 216 L 162 216 L 162 252 z;M 144 261 L 144 225 L 180 225 L 180 261 z;M 162 270 L 162 234 L 198 234 L 198 270 z;M 162 270 L 162 234 L 198 234 L 198 270 z" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /></path>
+   </g>
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.53125;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g id="patch_4-4" visibility="hidden">
+    <path d="M 162 261  L 162 225  L 198 225  L 198 261  z " clip-path="url(#pad45738eb0)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"><animate attributeName="d" values="M 162 261 L 162 225 L 198 225 L 198 261 z;M 162 261 L 162 225 L 198 225 L 198 261 z;M 162 252 L 162 216 L 198 216 L 198 252 z;M 162 243 L 162 207 L 198 207 L 198 243 z;M 162 234 L 162 198 L 198 198 L 198 234 z;M 162 225 L 162 189 L 198 189 L 198 225 z;M 162 216 L 162 180 L 198 180 L 198 216 z;M 162 207 L 162 171 L 198 171 L 198 207 z" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /></path>
+   <animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="dark-fill-1-0">
+    
+    <g transform="translate(40.5 12.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g>
+   <g visibility="visible"><g id="dark-fill-3-0">
+    
+    <g transform="translate(40.5 66.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g>
+   <g id="dark-fill-7-0">
+    
+    <g transform="translate(112.5 138.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+     <use xlink:href="#DejaVuSans-2e" transform="translate(63.38 0)" />
+     <use xlink:href="#DejaVuSans-72" transform="translate(95.17 0)" />
+    </g>
+   </g>
+   <g id="dark-fill-9-0">
+    
+    <g transform="translate(184.5 138.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g>
+   <animate attributeName="visibility" values="visible;hidden;visible" keyTimes="0;0.25;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g id="dark-fill-11-0" visibility="visible">
+    
+    <g transform="translate(184.5 210.1)"><animateTransform attributeName="transform" type="translate" values="184.5 210.1;184.5 219.1;184.5 228.1;184.5 237.1;184.5 246.1;184.5 255.1;184.5 264.1;184.5 273.1;184.5 273.1" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g><animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.25" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="dark-fill-13-4" visibility="hidden">
+    
+    <g transform="translate(184.5 273.1)"><animateTransform attributeName="transform" type="translate" values="184.5 273.1;184.5 273.1;184.5 264.1;184.5 255.1;184.5 246.1;184.5 237.1;184.5 228.1;184.5 219.1" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g><animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="text_1-0" visibility="visible">
+    
+    <g transform="translate(32.83 38.76) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-67" />
+    </g>
+   <animate attributeName="visibility" values="visible;hidden;visible" keyTimes="0;0.25;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+   <g id="text_2-0" visibility="visible">
+    
+    <g transform="translate(178.24 182.76)"><animateTransform attributeName="transform" type="translate" values="178.24 182.76;178.24 191.76;178.24 200.76;178.24 209.76;178.24 218.76;178.24 227.76;178.24 236.76;178.24 245.76;178.24 245.76" keyTimes="0;0.03125;0.0625;0.09375;0.125;0.15625;0.1875;0.21875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-66" />
+    </g>
+   </g><animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.25" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+  <g visibility="hidden"><g id="dark-fill-3-1">
+    
+    <g transform="translate(40.5 66.1)"><animateTransform attributeName="transform" type="translate" values="40.5 66.1;40.5 66.1;40.5 75.1;40.5 84.1;40.5 93.1;40.5 102.1;40.5 111.1;40.5 120.1;40.5 129.1;40.5 129.1" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="dark-fill-7-1">
+    
+    <g transform="translate(112.5 138.1)"><animateTransform attributeName="transform" type="translate" values="112.5 138.1;112.5 138.1;103.5 138.1;94.5 138.1;85.5 138.1;76.5 138.1;67.5 138.1;58.5 138.1;49.5 138.1;49.5 138.1" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+     <use xlink:href="#DejaVuSans-2e" transform="translate(63.38 0)" />
+     <use xlink:href="#DejaVuSans-72" transform="translate(95.17 0)" />
+    </g>
+   </g></g>
+   <g id="dark-fill-8-1">
+    
+    <g transform="translate(184.5 138.1)"><animateTransform attributeName="transform" type="translate" values="184.5 138.1;184.5 138.1;166.5 138.1;148.5 138.1;130.5 138.1;112.5 138.1;94.5 138.1;76.5 138.1;58.5 138.1;58.5 138.1" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="dark-fill-12-1">
+    
+    <g transform="translate(184.5 282.1)"><animateTransform attributeName="transform" type="translate" values="184.5 282.1;184.5 282.1;166.5 273.1;148.5 264.1;130.5 255.1;112.5 246.1;94.5 237.1;76.5 228.1;58.5 219.1;58.5 219.1" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="text_1-1">
+    
+    <g transform="translate(32.83 38.76)"><animateTransform attributeName="transform" type="translate" values="32.83 38.76;32.83 38.76;32.83 47.76;32.83 56.76;32.83 65.76;32.83 74.76;32.83 83.76;32.83 92.76;32.83 101.76;32.83 101.76" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-67" />
+    </g>
+   </g></g>
+   <g id="text_2-1">
+    
+    <g transform="translate(178.24 254.76)"><animateTransform attributeName="transform" type="translate" values="178.24 254.76;178.24 254.76;160.24 245.76;142.24 236.76;124.24 227.76;106.24 218.76;88.24 209.76;70.24 200.76;52.24 191.76;52.24 191.76" keyTimes="0;0.25;0.28125;0.3125;0.34375;0.375;0.40625;0.4375;0.46875;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-66" />
+    </g>
+   </g></g>
+  <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.5" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="hidden"><g id="dark-fill-3-2">
+    
+    <g transform="translate(40.5 138.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g>
+   <g id="dark-fill-5-2">
+    
+    <g transform="translate(40.5 210.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g>
+   <g id="text_1-2">
+    
+    <g transform="translate(32.83 110.76) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-67" />
+    </g>
+   </g>
+   <g id="text_2-2">
+    
+    <g transform="translate(34.24 182.76) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-66" />
+    </g>
+   </g>
+  <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.5;0.53125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g visibility="hidden"><g id="dark-fill-3-3">
+    
+    <g transform="translate(40.5 129.1)"><animateTransform attributeName="transform" type="translate" values="40.5 129.1;40.5 129.1;40.5 120.1;40.5 111.1;40.5 102.1;40.5 93.1;40.5 84.1;40.5 75.1;40.5 66.1;40.5 66.1" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="dark-fill-7-3">
+    
+    <g transform="translate(49.5 138.1)"><animateTransform attributeName="transform" type="translate" values="49.5 138.1;49.5 138.1;58.5 138.1;67.5 138.1;76.5 138.1;85.5 138.1;94.5 138.1;103.5 138.1;112.5 138.1;112.5 138.1" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+     <use xlink:href="#DejaVuSans-2e" transform="translate(63.38 0)" />
+     <use xlink:href="#DejaVuSans-72" transform="translate(95.17 0)" />
+    </g>
+   </g></g>
+   <g id="dark-fill-8-3">
+    
+    <g transform="translate(58.5 138.1)"><animateTransform attributeName="transform" type="translate" values="58.5 138.1;58.5 138.1;76.5 138.1;94.5 138.1;112.5 138.1;130.5 138.1;148.5 138.1;166.5 138.1;184.5 138.1;184.5 138.1" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="dark-fill-12-3">
+    
+    <g transform="translate(58.5 219.1)"><animateTransform attributeName="transform" type="translate" values="58.5 219.1;58.5 219.1;76.5 228.1;94.5 237.1;112.5 246.1;130.5 255.1;148.5 264.1;166.5 273.1;184.5 282.1;184.5 282.1" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-6e" />
+    </g>
+   </g></g>
+   <g id="text_1-3">
+    
+    <g transform="translate(32.83 101.76)"><animateTransform attributeName="transform" type="translate" values="32.83 101.76;32.83 101.76;32.83 92.76;32.83 83.76;32.83 74.76;32.83 65.76;32.83 56.76;32.83 47.76;32.83 38.76;32.83 38.76" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-67" />
+    </g>
+   </g></g>
+   <g id="text_2-3">
+    
+    <g transform="translate(52.24 191.76)"><animateTransform attributeName="transform" type="translate" values="52.24 191.76;52.24 191.76;70.24 200.76;88.24 209.76;106.24 218.76;124.24 227.76;142.24 236.76;160.24 245.76;178.24 254.76;178.24 254.76" keyTimes="0;0.53125;0.5625;0.59375;0.625;0.65625;0.6875;0.71875;0.75;1" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-66" />
+    </g>
+   </g></g>
+  <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.53125;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g><g id="text_2-4" visibility="hidden">
+    
+    <g transform="translate(178.24 245.76)"><animateTransform attributeName="transform" type="translate" values="178.24 245.76;178.24 245.76;178.24 236.76;178.24 227.76;178.24 218.76;178.24 209.76;178.24 200.76;178.24 191.76" keyTimes="0;0.78125;0.8125;0.84375;0.875;0.90625;0.9375;0.96875" dur="2560ms" repeatCount="indefinite" /><g transform="scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-66" />
+    </g>
+   </g><animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.78125" calcMode="discrete" dur="2560ms" repeatCount="indefinite" /></g>
+  </svg>

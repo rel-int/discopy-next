@@ -125,10 +125,10 @@ p & q
 ...     M = Model(ar={"p": P, "q": Q})
 ...     for layer in proof.inside:
 ...         assert M(layer.dom).array <= M(layer.cod).array
->>> _ = proof.to_gif(
-...     timestep=800, doctest="docs/_static/peirce/modus-ponens.gif")
+>>> proof.draw(
+...     timestep=800, doctest="docs/_static/peirce/modus-ponens.svg")
 
-.. image:: /_static/peirce/modus-ponens.gif
+.. image:: /_static/peirce/modus-ponens.svg
     :align: center
 
 A step happens inside a cut as it does outside, see

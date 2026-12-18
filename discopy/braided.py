@@ -234,15 +234,15 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> assert bot_left.naturality(1, left=False, down=False) == top_right
 
         This is the codomain of the rewrite
-        :meth:`BraidSliding.at`, which a gif draws as the box
+        :meth:`BraidSliding.at`, which an animation draws as the box
         sliding through the braids:
 
         >>> g, W = Box("g", X, Y @ Z, draw_as_spider=True), Ty("W")
         >>> slide = BraidSliding.at(W @ g >> Diagram.braid(W, Y @ Z), 0)
-        >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
-        ...     doctest="docs/_static/braided/naturality.gif")
+        >>> slide.draw(tween=12, timestep=80, loop=True,
+        ...     doctest="docs/_static/braided/naturality.svg")
 
-        .. image:: /_static/braided/naturality.gif
+        .. image:: /_static/braided/naturality.svg
             :align: center
         """
         if any(len(layer.boxes) > 1 for layer in self.inside):
@@ -889,10 +889,10 @@ class BraidSliding[category](rewrite.Equation):
         >>> middle = step.frame(.5)
         >>> print(middle.positions[middle.box_nodes[-1]])
         Point(x=1.5, y=1.5)
-        >>> _ = step.to_gif(tween=12, timestep=80, loop=True,
-        ...     doctest="docs/_static/braided/reidemeister-3.gif")
+        >>> Rewrite.draw(step, tween=12, timestep=80, loop=True,
+        ...     doctest="docs/_static/braided/reidemeister-3.svg")
 
-        .. image:: /_static/braided/reidemeister-3.gif
+        .. image:: /_static/braided/reidemeister-3.svg
             :align: center
         """
         if not self.down:
@@ -1120,11 +1120,11 @@ class DoubleBraiding[category](rewrite.Step):
     Id(X @ Y) | Braid(X, Y) >> Braid(X, Y)[::-1]
     >>> print(DoubleBraiding(X, Y, inverse=True).cod)
     Braid(X, Y)[::-1] >> Braid(X, Y)
-    >>> _ = step.dagger().to_gif(
+    >>> step.dagger().draw(
     ...     tween=12, timestep=60, loop=True,
-    ...     doctest="docs/_static/braided/unbraid.gif")
+    ...     doctest="docs/_static/braided/unbraid.svg")
 
-    .. image:: /_static/braided/unbraid.gif
+    .. image:: /_static/braided/unbraid.svg
         :align: center
     """
     serialised_attrs = ("x", "y", "*", "inverse", "is_dagger")

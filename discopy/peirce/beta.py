@@ -185,10 +185,10 @@ Spider(1, 2, x) >> Erasing(R) @ x >> x @ S >> Spider(2, 1, x)
 ...         assert M(proof.cod) == M(S)
 ...         for layer in proof.inside:
 ...             assert (M(layer.dom).array <= M(layer.cod).array).all()
->>> _ = proof.to_gif(timestep=800,
-...     doctest="docs/_static/peirce/relational-modus-ponens.gif")
+>>> proof.draw(timestep=800,
+...     doctest="docs/_static/peirce/relational-modus-ponens.svg")
 
-.. image:: /_static/peirce/relational-modus-ponens.gif
+.. image:: /_static/peirce/relational-modus-ponens.svg
     :align: center
 
 A double cut is eliminated wherever it is, e.g. inside the cut of a
@@ -206,7 +206,7 @@ from the blank sheet in 18 steps, by excluded middle: each step is sound in
 every model of 0 to 3 elements, and the drinker alone is false in the empty
 one.
 
-.. image:: /_static/peirce/drinker.gif
+.. image:: /_static/peirce/drinker.svg
     :align: center
 
 Diagrams are a sound and complete axiomatisation of first-order logic

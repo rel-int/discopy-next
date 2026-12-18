@@ -34,7 +34,7 @@ a cell one dimension up, an :class:`Equation`, which the laws of
 :class:`~discopy.abc.Precategory` return.
 
 Drawing a rewrite is a pseudofunctor into animations, see
-:meth:`Rewrite.to_gif`: the frame of a layer at time ``t`` is the drawing of
+:meth:`Rewrite.draw`: the frame of a layer at time ``t`` is the drawing of
 its context with each hole drawn by the frame of its step at time ``t``, see
 :meth:`Step.frame`. The last frame of a layer and the first of the next are
 both drawings of the same diagram, laid out around different holes, so they
@@ -68,10 +68,10 @@ same domain and codomain.
 Interchanging(s0, s1, left=True) >> Interchanging(s1, s0, left=True)
 >>> assert loop.dom == s0 >> s1 == loop.cod
 >>> assert Interchanging(s0, s1).dom == Interchanging(s0, s1, left=True).dom
->>> _ = loop.to_gif(tween=12, timestep=60, loop=True,
-...     doctest="docs/_static/rewrite/eckmann-hilton.gif")
+>>> loop.draw(tween=12, timestep=60, loop=True,
+...     doctest="docs/_static/rewrite/eckmann-hilton.svg")
 
-.. image:: /_static/rewrite/eckmann-hilton.gif
+.. image:: /_static/rewrite/eckmann-hilton.svg
     :align: center
 
 The steps that normalise a diagram are a rewrite, and so is the way from one
@@ -85,10 +85,10 @@ diagram to another through their normal form:
 >>> for layer in rewrite.inside: print(layer)
 Interchanging(f, g, left=True) >> X @ h
 X @ g >> Interchanging(f, h, left=True)
->>> _ = rewrite.to_gif(tween=8, timestep=80, loop=True,
-...     doctest="docs/_static/rewrite/planar-isotopy.gif")
+>>> rewrite.draw(tween=8, timestep=80, loop=True,
+...     doctest="docs/_static/rewrite/planar-isotopy.svg")
 
-.. image:: /_static/rewrite/planar-isotopy.gif
+.. image:: /_static/rewrite/planar-isotopy.svg
     :align: center
 """
 
@@ -100,7 +100,7 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import Drawing, Node, Point, to_gif
+from discopy.drawing import Drawing, Node, Point, animate
 from discopy.drawing.planegraph import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
@@ -917,10 +917,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> inside = Interchanging(f, g).bubble()
         >>> assert inside.dom == Interchanging(f, g).dom.bubble()
         >>> assert inside.cod == Interchanging(f, g).cod.bubble()
-        >>> _ = inside.to_gif(tween=8, timestep=80, loop=True,
-        ...     doctest="docs/_static/rewrite/bubble.gif")
+        >>> inside.draw(tween=8, timestep=80, loop=True,
+        ...     doctest="docs/_static/rewrite/bubble.svg")
 
-        .. image:: /_static/rewrite/bubble.gif
+        .. image:: /_static/rewrite/bubble.svg
             :align: center
         """
         dom, cod = self.dom.bubble(**params), self.cod.bubble(**params)
@@ -987,7 +987,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         nothing to the layers it rewrites, see :meth:`Layer.commute`, and
         into the earliest of them, see :meth:`Layer.merge`. It is equal to
         the rewrite up to the interchange law, has the same steps, and its
-        animation is shorter, see :meth:`to_gif`.
+        animation is shorter, see :meth:`draw`.
 
         Example
         -------
@@ -1120,14 +1120,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         return [", ".join(step.caption for step in layer.steps)
                 for layer in self.inside]
 
-    def to_gif(self, tween: int = 1, captions=None, foliation=False,
-               **params):
+    def draw(self, tween: int = 1, captions=None, foliation=False,
+             loop=False, **params):
         """
-        Animate the rewrite, its :meth:`frames`, see
-        :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
-        where it starts. Every frame is stretched to the height of the
-        tallest, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
-        boundary wires reach the top and the bottom of the gif.
+        Animate the rewrite, its :meth:`frames`, as an svg, or as a gif on a
+        white background when the ``path`` ends with ``.gif``, see
+        :func:`~discopy.drawing.animate`. Every frame is stretched to the
+        height of the tallest, see :meth:`~discopy.drawing.Drawing.stretch`,
+        so that its boundary wires reach the top and the bottom.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -1136,18 +1136,52 @@ dimension: whisker the higher cell instead, e.g. with @.
                 at the end if given.
             foliation : Whether to draw the foliation of each diagram, as
                 short as it can be, see :meth:`frames`.
-            params : Passed to :func:`~discopy.drawing.to_gif`.
+            loop : Whether to loop, playing the rewrite then its
+                :meth:`dagger` back to the domain, each layer with its
+                caption again, unless it already ends where it starts.
+            params : Passed to :func:`~discopy.drawing.animate`, e.g. the
+                ``path`` to save it to, else it is returned to be shown.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> step = Interchanging(Box("f", X, X), Box("g", X, X))
+        >>> Rewrite.draw(step, tween=8, timestep=60, loop=True,
+        ...     captions=["f, g", "Interchanging", "g, f"],
+        ...     doctest="docs/_static/rewrite/interchanging-loop.svg")
+
+        .. image:: /_static/rewrite/interchanging-loop.svg
+            :align: center
+
+        A step that is an equation, e.g. an interchanger, draws as one, see
+        :meth:`~discopy.monoidal.Equation.draw`, so this calls ``draw`` of
+        :class:`Rewrite` on it. The same as a gif on white, e.g. to post it
+        where an svg does not show:
+
+        >>> Rewrite.draw(step, tween=8, timestep=60, loop=True,
+        ...     doctest="docs/_static/rewrite/interchanging-loop.gif")
         """
+        back = self.dagger() if loop and self.dom != self.cod else None
         if captions is None:
             frames = self.frames(tween, foliation)
+            if back is not None:
+                frames += back.frames(tween, foliation)[1:]
         else:
-            frames, captions = self.captioned_frames(
-                list(captions), tween, foliation)
-            params["captions"] = captions
+            captions = list(captions)
+            frames, params["captions"] = self.captioned_frames(
+                captions, tween, foliation)
+            if back is not None:
+                more, more_captions = back.captioned_frames(
+                    captions[-1:] + captions[len(self.inside):0:-1],
+                    tween, foliation)
+                frames += more[1:]
+                params["captions"] += more_captions[1:]
+        params["loop"] = loop
         params.setdefault("smooth_wires", tween > 1)
         height, params = self.canvas(frames, **params)
-        return to_gif(*(frame.stretch(height - frame.height)
-                        for frame in frames), **params)
+        return animate(*(frame.stretch(height - frame.height)
+                         for frame in frames), **params)
 
     def captioned_frames(self, captions: list, tween: int = 1,
                          foliation: bool = False
@@ -1296,7 +1330,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         scene of one's own, whose background should then be
         ``background_color``, which the frames are drawn for, or pass
         ``background_color=None`` to draw them for manim's. The scene is
-        white by default, as are the drawings of :meth:`to_gif`: on a dark
+        white by default, as are the gifs of :meth:`draw`: on a dark
         background a stroke of a fixed colour, e.g. the black rails of a
         ribbon, would disappear.
 
@@ -1786,7 +1820,7 @@ h: X -> X @ X instead.
     def caption(self) -> str:
         """
         The name of the step in a frame of an animation, see
-        :meth:`Rewrite.to_gif`: its name, without its arguments, words apart.
+        :meth:`Rewrite.draw`: its name, without its arguments, words apart.
 
         >>> from discopy.monoidal import Box, Diagram, Interchanging, Ty
         >>> X = Ty("X")

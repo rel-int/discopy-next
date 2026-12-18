@@ -71,7 +71,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 Two interchangers take one scalar round the other, see
 :class:`~discopy.monoidal.Interchanging`:
 
-.. image:: /_static/rewrite/eckmann-hilton.gif
+.. image:: /_static/rewrite/eckmann-hilton.svg
     :align: center
 
 Terms
@@ -4260,7 +4260,6 @@ space=2)
 
 
 Diagram.draw = drawing.draw
-Diagram.to_gif = drawing.to_gif
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]

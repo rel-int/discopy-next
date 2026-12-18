@@ -3200,7 +3200,7 @@ class Rewriter(hypergraph.Rewriter):
         reduced by the rule of the linear lambda calculus, where an
         abstraction ``λ`` meets an application ``@``, its body becomes the
         result and its variable the argument: each of its two interactions
-        is a step that :meth:`~discopy.rewrite.Rewrite.to_gif` plays.
+        is a step that :meth:`~discopy.rewrite.Rewrite.draw` plays.
 
         >>> from discopy import frobenius
         >>> x = compact.Ty(frobenius.Wire("x"))
@@ -3220,10 +3220,10 @@ class Rewriter(hypergraph.Rewriter):
         Substitution(λ, @[::-1])
         >>> assert reduction.cod == c
         >>> assert reduction.cod.to_hypergraph() == rewriter.to_hypergraph()
-        >>> _ = reduction.to_gif(tween=8, timestep=60, loop=True,
-        ...     doctest="docs/_static/int/rewriter-reduction.gif")
+        >>> reduction.draw(tween=8, timestep=60, loop=True,
+        ...     doctest="docs/_static/int/rewriter-reduction.svg")
 
-        .. image:: /_static/int/rewriter-reduction.gif
+        .. image:: /_static/int/rewriter-reduction.svg
             :align: center
         """
         replay = type(self)(self.graph)

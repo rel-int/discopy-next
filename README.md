@@ -228,6 +228,7 @@ assert F(sentence)
 
 **Diagram-valued functors** can fill each box with a complex diagram.
 The result can then be simplified using `diagram.normalize()` to remove the snakes, this is called [autonomisation](https://arxiv.org/abs/1411.3827).
+Its `normalization()` is the rewrite that does it, which `draw` animates, forward then back with `loop=True`.
 
 ```python
 from discopy.lambek.pregroup import Cap, Box
@@ -241,13 +242,12 @@ def wiring(word):
 
 W = pregroup.Functor(ob_map={S: S, N: N}, ar_map=wiring)
 
-rewrite_steps = W(sentence).normalize()
-sentence.to_gif(
-  *rewrite_steps, doctest="docs/_static/readme/autonomisation.gif",
-  timestep=1000, figsize=(4, 4))
+W(sentence).normalization().draw(
+  tween=8, timestep=80, loop=True,
+  doctest="docs/_static/readme/autonomisation.svg")
 ```
 
-![sentence.to_gif(*rewrite_steps)](https://github.com/discopy/discopy/raw/main/docs/_static/readme/autonomisation.gif)
+![The snakes of Alice loves Bob straighten out, then bend back](https://raw.githubusercontent.com/rel-int/discopy-next/HEAD/docs/_static/readme/autonomisation.svg)
 
 ## A geometry of chatbot interaction
 

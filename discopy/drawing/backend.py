@@ -198,7 +198,7 @@ GEOMETRY_ATTRIBUTES = {
     "x", "y", "dx", "dy", "x1", "y1", "x2", "y2",
     "cx", "cy", "r", "rx", "ry", "fx", "fy", "fr",
     "refX", "refY", "width", "height", "markerWidth", "markerHeight",
-    "pathLength",
+    "pathLength", "values",
 }
 
 

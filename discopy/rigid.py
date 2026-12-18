@@ -1212,11 +1212,11 @@ class Snaking[category](rewrite.Step):
     >>> for layer in diagram.normalization().inside: print(layer)
     g >> n @ Cap(n.r, n) >> Interchanging(f, Cup(n, n.r))
     g >> Snaking(n)[::-1] >> f
-    >>> _ = diagram.normalization().to_gif(
+    >>> diagram.normalization().draw(
     ...     tween=8, timestep=80, loop=True,
-    ...     doctest="docs/_static/rigid/unsnake.gif")
+    ...     doctest="docs/_static/rigid/unsnake.svg")
 
-    .. image:: /_static/rigid/unsnake.gif
+    .. image:: /_static/rigid/unsnake.svg
         :align: center
     """
     serialised_attrs = ("x", "*", "left", "is_dagger")

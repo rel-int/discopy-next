@@ -837,7 +837,7 @@ which to_drawing recomputes.
         swapped.
 
         When the plane graphs are equal, e.g. two drawings of one diagram,
-        this is a laxator of :meth:`~discopy.rewrite.Rewrite.to_gif`: every
+        this is a laxator of :meth:`~discopy.rewrite.Rewrite.draw`: every
         node moves vertically, then horizontally. Along each half which side
         of a straight wire a node is on is linear in ``t``, so a box that is
         on the same side at both ends never crosses it, which moving both
@@ -1829,7 +1829,7 @@ which to_drawing recomputes.
             other : The drawing to compose with.
             draw_step_by_step : Whether to return the list of drawings that
                 connect one wire at a time, e.g. for
-                :func:`~discopy.drawing.to_gif`, rather than the composite,
+                :func:`~discopy.drawing.animate`, rather than the composite,
                 for one ``other`` only.
 
         Example
@@ -1842,13 +1842,13 @@ which to_drawing recomputes.
         >>> v = Drawing.from_box(Box("v", X ** 7, Ty()))
 
         >>> top, bottom = u >> g @ f, g @ f @ f >> v
-        >>> Diagram.to_gif(  # doctest: +EXTRA
+        >>> from discopy.drawing import animate
+        >>> animate(
         ...     *top.then(bottom, draw_step_by_step=True), loop=True,
         ...     wire_labels=False, draw_box_labels=False,
-        ...     doctest="docs/_static/drawing/composition.gif")
-        <IPython.core.display.HTML object>
+        ...     doctest="docs/_static/drawing/composition.svg")
 
-        .. image:: /_static/drawing/composition.gif
+        .. image:: /_static/drawing/composition.svg
             :align: center
         """
         assert_iscomposable(self, other)

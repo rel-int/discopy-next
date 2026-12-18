@@ -539,11 +539,11 @@ def test_drinker():
             assert all(M(layer.dom) <= M(layer.cod) for layer in proof.inside)
             assert M(proof.cod).array
     assert not Model(ob={"X": 0}, ar={"D": []})(drinker.to_diagram()).array
-    proof.to_gif(
+    proof.draw(
         captions=[f"$\\vdash {theorem.to_latex()}$", *proof.captions,
                   f"${theorem.to_latex()}$"],
         foliation=True, figsize=(6, 6), timestep=1200,
-        doctest="docs/_static/peirce/drinker.gif")
+        doctest="docs/_static/peirce/drinker.svg")
 
 
 def test_headline_to_lean():

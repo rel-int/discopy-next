@@ -608,11 +608,11 @@ mo.vstack([
     for i in range(1, 4)])
 ```
 
-We can iterate through the normalisation steps using the method `normalize` and visualise them as an animated picture using the method `to_gif`, e.g.
+The steps of the normalisation are a rewrite, `normalization`, which its method `draw` animates, e.g.
 
 ```python {.marimo}
-rewrite_steps = spiral(4).normalize()
-Diagram.to_gif(*rewrite_steps, wire_labels=False, figsize=(4, 4), loop=True)
+spiral(4).normalization().draw(
+    timestep=200, loop=True, wire_labels=False, figsize=(4, 4))
 ```
 
 For functors into concrete categories, see the [QNLP tutorial](qnlp.html); for snakes, braids and spiders, see [Examples](examples.html) and the API of [discopy.rigid](../_api/discopy.rigid.html), [discopy.braided](../_api/discopy.braided.html) and [discopy.frobenius](../_api/discopy.frobenius.html).

@@ -9,6 +9,7 @@ interactive anywidget widgets in notebooks.
 """
 
 import os
+import re
 from base64 import b64encode
 from PIL import Image
 from tempfile import TemporaryDirectory
@@ -186,50 +187,70 @@ def to_typst(diagram, **params):
     return diagram.to_drawing().to_typst(**params)
 
 
-def to_gif(diagram, *diagrams, **params):  # pragma: no cover
+def animate(*drawings, **params):
     """
-    Builds a gif with the normalisation steps.
+    Animate the ``drawings``, one frame each, as an animated svg, or as a gif
+    when the ``path`` ends with ``.gif``, see
+    :meth:`~discopy.rewrite.Rewrite.draw` for the animation of a rewrite.
 
-    The gif is embedded in the :code:`<img>` tag that gets returned, so that
-    it displays wherever the notebook gets rendered rather than only
-    relative to the working directory.
+    The svg is drawn on a transparent background and turns its black strokes
+    white on a dark page, as :meth:`Diagram.draw` does, and it moves each
+    element smoothly between the frames that differ only in where things
+    are, see :func:`animated_svg`. The gif is drawn on white, e.g. to post
+    it where an svg does not show.
 
     Parameters
     ----------
-    diagrams : :class:`Diagram`, optional
-        Sequence of diagrams to draw, or of drawings.
-    path : str
-        Where to save the image, if :code:`None` the gif is only embedded.
+    drawings : list[Drawing]
+        The drawings, or diagrams, of each frame.
+    path : str, optional
+        Where to save the animation, if :code:`None` it is returned as an
+        :code:`<img>` tag that shows wherever the notebook gets rendered.
     timestep : int, optional
         Time step in milliseconds, default is :code:`500`.
     tween : int, optional
-        Frames per step, default is :code:`1`: from each diagram to the next
+        Frames per step, default is :code:`1`: from each drawing to the next
         the drawing moves by :meth:`Drawing.interpolate`, guessing the move,
         and raises :code:`ValueError` when two consecutive diagrams are not
         one move apart. A rewrite says its moves instead, see
-        :meth:`~discopy.rewrite.Rewrite.to_gif`. The wires between two ports
+        :meth:`~discopy.rewrite.Rewrite.draw`. The wires between two ports
         are then drawn vertical at both ends, i.e. with
         :code:`smooth_wires=True`.
     loop : bool, optional
         Whether to loop, default is :code:`False`, going back to the first
-        diagram by playing the gif backwards unless it ends where it starts,
-        e.g. the loop of an Eckmann-Hilton argument.
+        drawing by playing the frames backwards unless they end where they
+        start, e.g. the loop of an Eckmann-Hilton argument.
     captions : list[str], optional
-        The caption above each diagram, drawn above its frames too when
+        The caption above each drawing, drawn above its frames too when
         :code:`tween > 1`, in a band of every frame, see
         :data:`discopy.config.DRAWING_DEFAULT`.
     caption : str, optional
-        The caption of every diagram, when no :code:`captions` are given.
+        The caption of every drawing, when no :code:`captions` are given.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
+
+    Returns
+    -------
+    image : IPython.display.HTML | str | None
+        The animation in an :code:`<img>` tag when there is no ``path``.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> image = animate(f, f >> g, f >> g >> f, timestep=200)
+    >>> assert 'src="data:image/svg+xml;base64,' in str(getattr(
+    ...     image, "data", image))
     """
     path, compare = backend.doctest_or_path(
         params.pop("path", None), params.pop("doctest", None))
-    timestep = params.get("timestep", 500)
-    loop = params.get("loop", False)
+    timestep = params.pop("timestep", 500)
+    loop = params.pop("loop", False)
+    is_gif = path is not None and os.fspath(path).lower().endswith(".gif")
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    steps = [d.to_drawing() for d in drawings]
     caption, captions = params.pop("caption", None), params.pop(
         "captions", None)
     captions = [caption] * len(steps) if captions is None else list(captions)
@@ -241,7 +262,7 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
-        type(diagram), "draw_left_to_right", False))
+        type(drawings[0]), "draw_left_to_right", False))
     if "figsize" not in params:
         attrs = ("width", "height")
         params["figsize"] = tuple(
@@ -257,38 +278,263 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
             width, height = height, width
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
+    if loop and len(steps) > 1 and steps[-1] == steps[0]:
+        steps, captions = steps[:-1], captions[:-1]
+    elif loop:
+        steps, captions = steps + steps[-2:0:-1], captions + captions[-2:0:-1]
     with TemporaryDirectory() as directory:
-        for i, (_diagram, caption) in enumerate(zip(steps, captions)):
-            tmp_path = os.path.join(directory, f"{i}.png")
-            _diagram.draw(
+        frames = []
+        for i, (step, caption) in enumerate(zip(steps, captions)):
+            tmp_path = os.path.join(
+                directory, f"{i}.{'png' if is_gif else 'svg'}")
+            step.draw(
                 path=tmp_path, **dict(params, show=False, caption=caption))
-            frames.append(Image.open(tmp_path))
-        if loop and diagrams and diagrams[-1] == diagram:
-            frames = frames[:-1]
-        elif loop:
-            frames = frames + frames[::-1]
+            if is_gif:
+                frames.append(Image.open(tmp_path))
+            else:
+                with open(tmp_path, encoding="utf-8") as file:
+                    frames.append(file.read())
 
         def save(actual_path):
-            frames[0].save(
-                actual_path, format="GIF", append_images=frames[1:],
-                save_all=True, duration=timestep,
-                **{"loop": 0} if loop else {})
+            if is_gif:
+                frames[0].save(
+                    actual_path, format="GIF", append_images=frames[1:],
+                    save_all=True, duration=timestep,
+                    **{"loop": 0} if loop else {})
+            else:
+                with open(actual_path, "w", encoding="utf-8") as file:
+                    file.write(animated_svg(frames, timestep, loop))
 
-        path = path or os.path.join(directory, "tmp.gif")
-        if compare:
+        if path is None:
+            path = os.path.join(directory, "animation.svg")
+            save(path)
+            with open(path, "rb") as file:
+                source = b64encode(file.read()).decode()
+        elif compare:
             backend.save_and_compare(
                 path, save, tol=params.get("tol", backend.DEFAULT["plt_tol"]))
+            return None
         else:
             save(path)
-        with open(path, "rb") as file:
-            source = b64encode(file.read()).decode()
+            return None
     image = ('<img alt="animated diagram" '
-             f'src="data:image/gif;base64,{source}">')
+             f'src="data:image/svg+xml;base64,{source}">')
     try:
         from IPython.display import HTML
         return HTML(image)
     except ImportError:
         return image
+
+
+SVG_NAMESPACES = {
+    "": "http://www.w3.org/2000/svg", "xlink": "http://www.w3.org/1999/xlink"}
+TRANSLATE = re.compile(r"translate\(([^ )]+) ([^ )]+)\)(.*)")
+REFERENCE = re.compile(r"#([^)\s\"']+)")
+ID = re.compile(r' id="[^"]*"')
+CONTAINER = re.compile(r"(figure|axes)_\d+")
+
+
+def animated_svg(frames: list[str], timestep: int = 500,
+                 loop: bool = False) -> str:
+    """
+    One svg that shows each of the svg ``frames`` for ``timestep``
+    milliseconds, with SMIL animations so that it plays wherever an svg is
+    shown as an image, e.g. on GitHub.
+
+    Consecutive frames whose elements differ only in where they are, i.e.
+    in the numbers of their paths and the translation of their groups, are a
+    run, drawn once: each such element moves smoothly from one frame to the
+    next with an :code:`<animate>`. Each element of a run, e.g. a wire, is
+    written once for all the runs where it is the same, shown in those and
+    hidden in the others, in an order that paints each frame as its own svg
+    does. The definitions the frames share, e.g. the glyphs of their labels,
+    are written once. Coordinates are rounded to hundredths of a point, so
+    that the file does not depend on the last digits of a float. Without
+    animations, the svg shows its first frame.
+
+    Parameters
+    ----------
+    frames : list[str]
+        The svg of each frame, all of the same size, e.g. drawn by
+        :meth:`Diagram.draw`.
+    timestep : int
+        How long each frame is shown, in milliseconds.
+    loop : bool
+        Whether to start again after the last frame, else stay on it.
+
+    Example
+    -------
+    A point moves right, then a circle replaces it:
+
+    >>> svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'.format
+    >>> frames = [svg(f'<path d="M {x} 0"/>') for x in (0, 1)]
+    >>> frames.append(svg('<circle r="1"/>'))
+    >>> print(animated_svg(frames, timestep=100))
+    ... # doctest: +NORMALIZE_WHITESPACE
+    <svg xmlns="http://www.w3.org/2000/svg"><path d="M 0 0" \
+visibility="visible"><animate attributeName="d" values="M 0 0;M 1 0;M 1 0" \
+keyTimes="0;0.333333;1" dur="300ms" fill="freeze" /><animate \
+attributeName="visibility" values="visible;hidden" keyTimes="0;0.666667" \
+calcMode="discrete" dur="300ms" fill="freeze" /></path><circle r="1" \
+visibility="hidden"><animate attributeName="visibility" \
+values="hidden;visible" keyTimes="0;0.666667" calcMode="discrete" \
+dur="300ms" fill="freeze" /></circle></svg>
+    """
+    from difflib import SequenceMatcher
+    from itertools import groupby
+    from xml.etree import ElementTree
+    for prefix, uri in SVG_NAMESPACES.items():
+        ElementTree.register_namespace(prefix, uri)
+    svg, n = f"{{{SVG_NAMESPACES['']}}}", len(frames)
+    timing = {"dur": f"{n * timestep}ms"}
+    timing.update(repeatCount="indefinite") if loop else timing.update(
+        fill="freeze")
+
+    def time(k):
+        return f"{k / n:.6f}".rstrip("0").rstrip(".")
+
+    def rounded(number):
+        number = number if isinstance(number, str) else number[0]
+        result = f"{float(number):.2f}".rstrip("0").rstrip(".")
+        return "0" if result == "-0" else result
+
+    def artists(body):
+        for element in body:
+            if CONTAINER.fullmatch(element.get("id", ""))\
+                    and set(element.attrib) == {"id"}:
+                yield from artists(element)
+            else:
+                yield element
+
+    def shape(body):
+        result = []
+        for element in (e for part in body for e in part.iter()):
+            attributes = dict(element.attrib)
+            if "d" in attributes:
+                attributes["d"] = backend.NUMBER.sub("#", attributes["d"])
+            match = TRANSLATE.fullmatch(attributes.get("transform", ""))
+            if match:
+                attributes["transform"] = match[3]
+            result.append((element.tag, sorted(attributes.items()),
+                           (element.text or "").strip()))
+        return result
+
+    def held(values, run):
+        return values[:1] * bool(run[0]) + values + values[-1:] * (
+            run[-1] != n - 1)
+
+    def morph(run, bodies):
+        parents = {child: parent for part in bodies[0]
+                   for parent in part.iter() for child in parent}
+        times = ";".join(map(time, ([0] if run[0] else []) + run + (
+            [n] if run[-1] != n - 1 else [])))
+        for same in zip(*[[e for part in body for e in part.iter()]
+                          for body in bodies]):
+            element = same[0]
+            values = [" ".join(e.get("d", "").split()) for e in same]
+            if len(set(values)) > 1:
+                ElementTree.SubElement(
+                    element, svg + "animate", attributeName="d",
+                    values=";".join(held(values, run)), keyTimes=times,
+                    **timing)
+            values = [e.get("transform") for e in same]
+            if len(set(values)) > 1:
+                values = [TRANSLATE.sub(r"\1 \2", value or "")
+                          for value in values]
+                wrapper = ElementTree.Element(
+                    svg + "g", transform=f"translate({values[0]})")
+                ElementTree.SubElement(
+                    wrapper, svg + "animateTransform",
+                    attributeName="transform", type="translate",
+                    values=";".join(held(values, run)), keyTimes=times,
+                    **timing)
+                element.set("transform", TRANSLATE.sub(
+                    r"\3", element.get("transform", "")).strip())
+                parent = parents.get(element)
+                container = parent if parent is not None else bodies[0]
+                container.insert(list(container).index(element), wrapper)
+                container.remove(element)
+                wrapper.append(element)
+
+    roots = [ElementTree.fromstring(text) for text in frames]
+    result = ElementTree.Element(roots[0].tag, roots[0].attrib)
+    styles, defs, bodies = [], {}, []
+    for k, root in enumerate(roots):
+        renames = {}
+        for child in [c for c in root if c.tag == svg + "style"]:
+            if child.text not in [style.text for style in styles]:
+                styles.append(child)
+        for parent in list(root.iter()):
+            for child in [c for c in parent if c.tag == svg + "defs"]:
+                parent.remove(child)
+                for element in child:
+                    key = element.get("id") or ElementTree.tostring(element)
+                    if key in defs and ElementTree.tostring(
+                            defs[key]) != ElementTree.tostring(element):
+                        key = renames[key] = f"{key}-{k}"
+                        element.set("id", key)
+                    defs.setdefault(key, element)
+        body = [c for c in root if c.tag != svg + "style"]
+        for element in (e for part in body for e in part.iter()):
+            for name, value in element.attrib.items():
+                if name != "id" and REFERENCE.search(value):
+                    element.set(name, REFERENCE.sub(
+                        lambda m: "#" + renames.get(m[1], m[1]), value))
+            if "d" in element.attrib:
+                element.set("d", backend.NUMBER.sub(rounded, element.get("d")))
+            match = TRANSLATE.fullmatch(element.get("transform", ""))
+            if match:
+                element.set("transform", "translate({} {}){}".format(
+                    *(rounded(x) for x in match.group(1, 2)), match[3]))
+        bodies.append(body)
+    result.extend(styles)
+    if defs:
+        ElementTree.SubElement(result, svg + "defs").extend(defs.values())
+    shapes, runs = list(map(shape, bodies)), []
+    for k in range(n):
+        if runs and shapes[k] == shapes[runs[-1][0]]:
+            runs[-1].append(k)
+        else:
+            runs.append([k])
+    merged, shown, elements = [], {}, {}
+    for r, run in enumerate(runs):
+        morph(run, [bodies[k] for k in run])
+        keys, seen = [], {}
+        for element in artists(bodies[run[0]]):
+            if "id" in element.attrib:
+                element.set("id", f"{element.get('id')}-{r}")
+            text = ID.sub("", ElementTree.tostring(
+                element, encoding="unicode"))
+            key = (text, seen.setdefault(text, 0))
+            seen[text] += 1
+            keys.append(key)
+            elements.setdefault(key, element)
+            shown.setdefault(key, []).append(r)
+        merged = [key for tag, i1, i2, j1, j2 in SequenceMatcher(
+            None, merged, keys, autojunk=False).get_opcodes()
+            for key in (keys[j1:j2] if tag == "insert"
+                        else merged[i1:i2] + keys[j1:j2] * (tag == "replace"))]
+    for shown_in, keys in groupby(merged, key=lambda key: shown[key]):
+        group = [elements[key] for key in keys]
+        times = [t for r in shown_in for t in (runs[r][0], runs[r][-1] + 1)]
+        times = [t for t in times if times.count(t) == 1]
+        if times == [0, n]:
+            result.extend(group)
+            continue
+        target = group[0] if len(group) == 1 else ElementTree.Element(
+            svg + "g")
+        result.append(target)
+        target.extend(group[len(group) == 1:])
+        values = ["visible", "hidden"] * n
+        values = values if times[0] == 0 else values[1:]
+        times = [t for t in ([0] if times[0] else []) + times if t < n]
+        target.set("visibility", values[0])
+        ElementTree.SubElement(
+            target, svg + "animate", attributeName="visibility",
+            values=";".join(values[:len(times)]),
+            keyTimes=";".join(map(time, times)), calcMode="discrete",
+            **timing)
+    return ElementTree.tostring(result, encoding="unicode")
 
 
 def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:

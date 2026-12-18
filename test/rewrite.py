@@ -351,3 +351,54 @@ def test_to_movie_of_a_substitution():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     assert_movie(rewrite, "substitution-then-interchanges")
+
+
+def test_draw_loop_plays_the_dagger_back_to_the_start(tmp_path):
+    from PIL import Image, ImageSequence
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    X = Ty("X")
+    step = Interchanging(Box("f", X, X), Box("g", X, X))
+    Rewrite.draw(step, tween=2, loop=True, path=tmp_path / "loop.gif")
+    with Image.open(tmp_path / "loop.gif") as gif:
+        assert gif.info["loop"] == 0
+        frames = [np.asarray(frame.convert("RGBA"))
+                  for frame in ImageSequence.Iterator(gif)]
+    # The domain, the step at 1/2 and 1, its dagger at 1/2: the dagger at 1
+    # is the domain again, which the loop starts with, so it is left out.
+    assert len(frames) == 4
+    assert frames[0][0, 0, 3] == 255 and min(frames[0][0, 0, :3]) >= 250
+
+
+def test_draw_svg_loops_with_one_style_and_unique_ids(tmp_path):
+    from xml.etree import ElementTree
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    X = Ty("X")
+    step = Interchanging(Box("f", X, X), Box("g", X, X))
+    for name in ("first.svg", "second.svg"):
+        Rewrite.draw(step, tween=4, loop=True, captions=["f, g", "swap"],
+                     path=tmp_path / name)
+    text = (tmp_path / "first.svg").read_text()
+    assert text == (tmp_path / "second.svg").read_text()
+    assert text.count("prefers-color-scheme") == 1
+    root = ElementTree.fromstring(text)
+    ids = [element.get("id") for element in root.iter() if element.get("id")]
+    assert len(ids) == len(set(ids))
+    animations = [element for element in root.iter()
+                  if element.tag.endswith(("animate", "animateTransform"))]
+    assert any(a.get("attributeName") == "d" for a in animations)
+    assert all(a.get("repeatCount") == "indefinite" for a in animations)
+
+
+def test_animated_svg_paints_each_frame_in_its_own_order():
+    from discopy.drawing import animated_svg
+
+    def svg(*elements):
+        return ('<svg xmlns="http://www.w3.org/2000/svg">'
+                + "".join(elements) + "</svg>")
+
+    under, between, over = '<path d="M 0 0"/>', '<rect/>', '<circle/>'
+    result = animated_svg([svg(under, over), svg(under, between, over)])
+    tags = [element.split()[0].strip("</>") for element in result.split("<")
+            if element and not element.startswith(("/", "svg", "animate"))]
+    assert tags == ["path", "rect", "circle"]
+    assert result.count('visibility="hidden"') == 1
