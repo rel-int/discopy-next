@@ -20,10 +20,8 @@ the left, and are compared up to `eqv`. Among them:
   and dinatural: a morphism slides around either, through a half-delay.
 - The feedback of `pos` and that of `neg` are the loop of a cap and a cup.
 
-No identity is asked on a mixed object and there is no snake equation: the
-snake of a cap and a cup goes from an object to its delay. The terms a
-feedback category generates nevertheless have identities, see
-`DisCoLean.Feedback.Identity`.
+There is no identity on a mixed object and no snake equation, hence a
+semicategory: the snake of a cap and a cup goes from an object to its delay.
 Both half-delays preserve the feedback, `posHalf_feedback` and
 `negHalf_feedback`: with either composite the delay, which makes them preserve
 it too, they are feedback functors, `posHalfFunctor` and `negHalfFunctor`.
