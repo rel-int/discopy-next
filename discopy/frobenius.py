@@ -387,11 +387,12 @@ class Diagram(
     Plumbing = None
 
     trace_duals = PivotalCategory.trace_duals.modulo(
-        lambda diagram: diagram.to_hypergraph())
+        lambda diagram: diagram.Equation.up_to(diagram))
     """
-    The trace is a cap, the morphism and a cup, up to the hypergraph: a
-    trace opens one wire at a time, nested, and the caps of its memory
-    interleave, see :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
+    The trace is a cap, the morphism and a cup, up to the equations of the
+    category: a trace opens one wire at a time, nested, and the caps of its
+    memory interleave, see
+    :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
     """
 
     def converse(self) -> Diagram:
