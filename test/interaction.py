@@ -1055,11 +1055,11 @@ def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     net = y @ x @ Net.caps(x.r, x) >> Net.swap(y, x) @ x.r @ x\
         >> x @ Net.swap(y, x.r) @ x >> Net.swap(x, x.r) @ y @ x\
         >> Net.cups(x.r, x) @ y @ x
-    reduction = Interaction.unsnake(net, 0, 4)
+    reduction = net.unsnake(0, 4)
     steps = [type(step).__name__.split("[")[0]
              for layer in reduction.inside for step in layer.steps]
     assert steps == ["Substitution", "Substitution", "SwapSliding",
-                     "SwapSliding", "Untwist", "Snaking"]
+                     "SwapSliding", "Twisting", "Snaking"]
     assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)
 
 
@@ -1115,6 +1115,6 @@ def test_barbara_premises_reduce_by_exact_moves(
              for layer in reduction.inside for step in layer.steps]
     assert steps.count("Interaction") == interactions
     assert set(steps) <= {"Interaction", "Interchanging", "SwapSliding",
-                          "Substitution", "Snaking", "Untwist"}
+                          "Substitution", "Snaking", "Twisting"}
     assert reduction.cod.to_hypergraph()\
         == lambda_tree(normal_form).to_hypergraph()

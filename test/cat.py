@@ -841,7 +841,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "compact.Untwist": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
+    "compact.Twisting": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
     'K.Ty("x").r, cap=True)',
     "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
