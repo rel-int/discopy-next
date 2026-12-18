@@ -1482,6 +1482,10 @@ class Functor(ribbon.Functor):
     dom, cod = ribbon.Diagram, Intertwiner
 
     def __call__(self, other):
+        if isinstance(other, ribbon.Braid) and other.is_dagger:
+            return self.cod.braid_inverse(self(other.x), self(other.y))
+        if isinstance(other, ribbon.Twist) and other.is_dagger:
+            return self.cod.twist_inverse(self(other.x))
         if isinstance(other, ribbon.Cup):
             return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
         if isinstance(other, ribbon.Cap):
