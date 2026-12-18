@@ -2223,6 +2223,16 @@ cycles of this map.
             walks : The corners of each face, see :meth:`walks`.
             cut : The wires that cross the cut, from left to right.
             outputs : The outputs of the state.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
+        >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
+        >>> rotation, turn = CMap.turns(vertices, list(dom), cod)
+        >>> CMap.gaps(turn, *CMap.walks(rotation), list(dom), vertices[0][1])
+        [1]
         """
         start, top = (outputs[0], 0), (-1, 0)
         walk = walks[face[start]]
@@ -2290,6 +2300,17 @@ cycles of this map.
             cod : The wires of the codomain.
             before : Vertices that must be swept before each vertex, e.g.
                 from shared :attr:`~discopy.monoidal.Diagram.locations`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
+        >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
+        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod)
+        [(0, 1)]
+        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod, {0: {1}})
+        []
         """
         position, faces = {wire: i for i, wire in enumerate(cut)}, None
         for vertex, (inputs, outputs) in vertices.items():
