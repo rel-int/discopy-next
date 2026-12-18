@@ -490,7 +490,8 @@ quantum.channel.Channel[frobenius.Diagram].
         ...     frobenius.Box("f", frobenius.Ty("x"), frobenius.Ty("y")))
         >>> assert loads(dumps(f)) == f
         """
-        return {"factory": factory_name(type(self)), "version": 2,
+        return {"factory": factory_name(type(self)),
+                "convention": "diagrammatic",
                 "inside": self.inside.to_tree(),
                 "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
 
@@ -499,7 +500,8 @@ quantum.channel.Channel[frobenius.Diagram].
         """
         Decode a serialised channel.
 
-        A tree without ``"version": 2`` was written before the
+        A tree without ``"convention": "diagrammatic"`` was written before
+        the
         conjugate wires were mirrored, either with an ``"array"`` or with an
         ``"inside"``, the conjugate wires in the same order as the quantum
         ones. It is converted: each conjugate block is reversed, so every
@@ -508,15 +510,15 @@ quantum.channel.Channel[frobenius.Diagram].
         >>> import numpy as np
         >>> old = np.arange(16).reshape(2, 2, 2, 2)
         >>> tree = Channel(old, CQ(), Q(Dim(2, 2))).to_tree()
-        >>> tree.pop("version")
-        2
+        >>> tree.pop("convention")
+        'diagrammatic'
         >>> converted = Channel.from_tree(tree).array
         >>> assert (converted == old.transpose(0, 1, 3, 2)).all()
         """
         dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
         inside = from_tree(tree["inside"]) if "inside" in tree\
             else tree["array"]
-        if tree.get("version", 1) >= 2:
+        if tree.get("convention") == "diagrammatic":
             return cls(inside, dom, cod)
         same_order = [x.classical @ x.quantum @ reverse(x.conjugate)
                       for x in (dom, cod)]

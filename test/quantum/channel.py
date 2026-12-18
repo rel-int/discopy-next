@@ -177,3 +177,17 @@ def test_Channel_over_frobenius_evaluates_as_over_tensors():
             (D.measure(y) @ D.double(g) @ D.encode(x),
              T.measure(Dim(3)) @ double(F(g)) @ T.encode(Dim(2)))]:
         assert F(free.to_tensor()) == concrete.to_tensor()
+
+
+def test_Channel_from_tree_converts_old_trees():
+    import numpy as np
+    from discopy.utils import dumps, loads
+    x = Q(Dim(2, 2))
+    old = np.arange(256).reshape(8 * (2, )) * (1 + 1j)
+    tree = {"factory": "quantum.channel.Channel",
+            "array": list(old.reshape(-1)),
+            "dom": x.to_tree(), "cod": x.to_tree()}
+    channel = Channel.from_tree(tree)
+    assert np.all(channel.array == old.transpose(0, 1, 3, 2, 4, 5, 7, 6))
+    assert channel.to_tree()["convention"] == "diagrammatic"
+    assert loads(dumps(channel)) == channel

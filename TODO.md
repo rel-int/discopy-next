@@ -14,3 +14,8 @@ Post the numbers as one dated comment on #1121 with a recommendation, and reply 
 - [x] Version the channel tree and convert old trees (`"array"` from `main`, `"inside"` from the #1121 head)
 - [x] Add `changelog.d/amp-channel-full-mirror.changed.md`
 - [x] Count what depends on the old order, measure, and post the results on #1121: https://github.com/rel-int/discopy-next/pull/1121#issuecomment-7840786253
+
+toumix, 18 December: the tree marker "version": 2 doesn't make sense. Write "convention": "diagrammatic" instead in to_tree, and have from_tree convert any tree without it as now. Update the branch amp/channel-full-mirror, its tests and changelog fragment, and edit the 18 December comment on #1121 to match.
+
+- [x] Write `"convention": "diagrammatic"` in `Channel.to_tree`, convert any tree without it, with a regression test and the fragment updated
+- [x] Edit the 18 December comment on #1121 to match
