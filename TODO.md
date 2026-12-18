@@ -4,4 +4,4 @@
 
 - [x] Rename compact.Untwist to compact.Twisting, introducing the swap forwards, its dagger absorbing it
 - [x] Move Interaction.wire, unsnake, bend and gather to the most general diagram level each works at, Interaction using them
-- [WIP] @amp-T-a0185015-2026-12-18 17:09 List the resulting names in one comment for toumix
+- [x] List the resulting names in one comment for toumix
