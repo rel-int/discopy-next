@@ -22,7 +22,6 @@ Summary
     Swap
     Feedback
     Feedforward
-    Trace
     Wait
     Functor
 
@@ -62,10 +61,8 @@ Examples
 >>> F = pregroup.Functor(ob, ar, cod=Circuit)
 >>> assert abs(F(sentence).eval().array) ** 2
 
->>> from discopy.monoidal import Equation
->>> Equation(
-...     sentence, F(sentence).foliation(), symbol="$\\\\mapsto$").draw(
-...         doctest="docs/_static/quantum/functor-example.svg")
+>>> Circuit.Equation(F[sentence], F(sentence)).draw(
+...     doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg
     :align: center
@@ -1056,6 +1053,7 @@ class Box(tensor.Box[complex], Circuit):
                 # so that writing to the array leaves the box unchanged
                 return array.copy() if np.__name__ == "numpy" else array
 
+    # pylint: disable-next=unused-argument  # the signature every grad shares
     def grad(self, var, **params):
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)

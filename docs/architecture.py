@@ -15,19 +15,22 @@ from discopy.drawing import Drawing
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
 
-HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
+HEAD = [("progressive", None), ("traced", "traced"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
-    [["cat"], ["feedback.cat"], [], []],
-    [["monoidal"], ["feedback"], ["closed.monoidal"], ["rigid", "pivotal"]],
-    [["spacial"], ["feedback.spacial"], [], []],
-    [["braided"], [], [], []],
-    [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
-    [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
-     ["compact"]],
-    [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
-     ["closed.markov"], ["frobenius"]],
-    [["biproduct"], ["feedback.biproduct"], [], []],
+    ["cat", "traced.cat", "closed.monoidal", "rigid"],
+    ["monoidal", "traced.monoidal", "traced.closed.monoidal", "pivotal"],
+    ["spacial", "traced.spacial", None, None],
+    ["braided", None, None, None],
+    ["balanced", "traced.balanced", None, "ribbon"],
+    ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
+    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
+    ["markov", None, None, None],
+    ["cartesian", None, None, None],
+    ["mergenoise", "traced.comarkov", None, None],
+    ["comarkov", None, None, None],
+    ["cocartesian", None, None, None],
+    ["biproduct", "traced.biproduct", None, None],
 ]
 
 
@@ -37,11 +40,12 @@ def picture(name):
     since composing with the identity diagram draws nothing, and the left of
     ``balanced`` turns two ribbons over as one band, which the right braids
     and twists one by one. The picture is a law of the category, which its
-    module need not decide: ``feedback.biproduct`` unfolds a loop of copy
+    module need not decide: ``traced.biproduct`` unfolds a loop of copy
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
+        "cat": "monoidal", "traced.cat": "traced.monoidal"
+    }.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
@@ -65,37 +69,47 @@ def picture(name):
             rhs.to_drawing().stretch(.5), "=")
     if name == "symmetric":
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
-    if name == "markov":
+    if name == "copydiscard":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
+    if name == "markov":
+        return eq(f >> m.Discard(x), m.Discard(x))
+    if name == "cartesian":
+        return eq(f >> m.Copy(x), m.Copy(x) >> f @ f)
+    if name == "mergenoise":
+        return eq(x @ m.Noise(x) >> m.Merge(x), m.Id(x))
     if name == "comarkov":
-        return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
+        return eq(m.Noise(x) >> f, m.Noise(x))
+    if name == "cocartesian":
+        return eq(m.Merge(x) >> f, f @ f >> m.Merge(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,
                   copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
-    if name == "feedback.cat":
-        f = m.Box("f", x, y)
-        return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
-    if name == "feedback":
-        f = m.Box("f", x @ x.delay(), x @ x)
-        return eq(
-            (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
-    if name == "feedback.spacial":
+    if name == "traced.cat":
+        return eq(m.Wait(x), m.Id(x))
+    if name == "traced.monoidal":
+        f = m.Box("f", x @ x, x @ x)
+        return eq((f >> x @ g).trace(), (x @ g >> f).trace())
+    if name == "traced.spacial":
         return eq(f.trace(left=True), f.trace())
-    if name == "feedback.balanced":
+    if name == "traced.balanced":
         return eq(*(d.to_braided() for d in (
             m.Braid(x, x).trace(), m.Twist(x))))
-    if name == "feedback.symmetric":
-        return eq(m.Swap(x, x.delay()).feedback(), m.Wait(x))
-    if name == "feedback.markov":
-        fix = (f >> m.Copy(x)).trace()
-        return eq(fix, fix >> f)
-    if name == "feedback.comarkov":
-        cofix = (m.Merge(x) >> f).trace()
-        return eq(cofix, f >> cofix)
-    if name == "feedback.biproduct":
+    if name == "traced.symmetric":
+        return eq(m.Swap(x, x).trace(), m.Id(x))
+    if name == "traced.copydiscard":
+        copies = m.Box("f", y, x @ y).trace() >> m.Copy(x)
+        return eq(copies >> m.Swap(x, x), copies)
+    if name == "traced.comarkov":
+        merge = m.Merge(x) >> m.Box("f", x @ y, y).trace()
+        return eq(m.Swap(x, x) >> merge, merge)
+    if name == "traced.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
+    if name == "traced.closed.monoidal":
+        ev = m.Eval(x << y)
+        f = m.Box("f", x @ x, x @ x)
+        return eq((ev @ x >> f).trace(), ev >> f.trace())
     if name.startswith("closed."):
         z = m.Ty("z")
         f = m.Box("f", x @ y, z)
@@ -104,7 +118,7 @@ def picture(name):
                   x @ f.curry(left=False) >> m.Eval(x >> z, left=False))
     if name == "closed.symmetric":
         return eq(f.curry(), (m.Swap(y, x) >> f).curry(left=False))
-    if name == "closed.markov":
+    if name == "closed.copydiscard":
         return eq(x @ m.Copy(y) >> f.curry() @ y @ y >> m.Eval(z << y) @ y,
                   x @ m.Copy(y) >> f @ y)
     if name == "rigid":
@@ -141,13 +155,10 @@ def link(name, text=None):
     return f'<a href="../_api/discopy.{name}.html">{text or name}</a>'
 
 
-def cell(names):
-    """ The modules of a cell, each with its picture. """
-    items = [f'{link(name)}<br><img src="../_static/architecture/{name}.svg"'
-             f' alt="{name}"/>' for name in names]
-    if len(names) == 2:
-        return "".join(f'<span class="pair">{item}</span>' for item in items)
-    return "<br>".join(items)
+def cell(name):
+    """ The module of a cell with its picture. """
+    return (f'{link(name)}<br><img src="../_static/architecture/{name}.svg"'
+            f' alt="{name}"/>')
 
 
 def table():
@@ -162,9 +173,8 @@ def table():
     lines += ["    </tr>", "    </thead>", "    <tbody>"]
     for row in GRID:
         lines.append("    <tr>")
-        for names in row:
-            lines.append(f"        <td>{cell(names) if names else ''}"
-                         "</td>")
+        for name in row:
+            lines.append(f"        <td>{cell(name) if name else ''}</td>")
         lines.append("    </tr>")
     lines += ["    </tbody>", "</table>", ""]
     return "\n".join(lines)
@@ -174,9 +184,8 @@ def main():
     """ Draw every picture and write the table. """
     PICTURES.mkdir(parents=True, exist_ok=True)
     for row in GRID:
-        for names in row:
-            for name in names:
-                draw(name)
+        for name in filter(None, row):
+            draw(name)
     (DOCS / "api" / "architecture.html").write_text(table())
 
 

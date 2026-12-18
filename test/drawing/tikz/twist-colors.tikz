@@ -58,10 +58,10 @@
 \draw [-, fill={white}, draw={white}] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
 \draw [fill={rgb,255: red,204; green,204; blue,204}, draw={rgb,255: red,204; green,204; blue,204}, line width=0.25pt] (5.center) .. controls (6.center) and (7.center) .. (7.center) to (8.center) .. controls (8.center) and (9.center) .. (10.center) to (5.center) -- cycle;
 \draw [fill={rgb,255: red,204; green,204; blue,204}, draw={rgb,255: red,204; green,204; blue,204}, line width=0.25pt] (11.center) .. controls (12.center) and (13.center) .. (13.center) to (14.center) .. controls (14.center) and (15.center) .. (16.center) to (11.center) -- cycle;
-\draw [in=90, out=-90] (11.center) to (13.center);
-\draw [in=90, out=-90] (16.center) to (14.center);
-\draw [in=90, out=-90] (5.center) to (7.center);
-\draw [in=90, out=-90] (10.center) to (8.center);
+\draw (11.center) to (13.center);
+\draw (16.center) to (14.center);
+\draw (5.center) to (7.center);
+\draw (10.center) to (8.center);
 \draw [fill={rgb,255: red,204; green,204; blue,204}, draw=none] (13.center) .. controls (17.center) and (18.center) .. (19.center) to (19.center) .. controls (20.center) and (21.center) .. (14.center) -- cycle;
 \draw [fill={rgb,255: red,122; green,122; blue,122}, draw=none] (19.center) .. controls (22.center) and (23.center) .. (24.center) .. controls (25.center) and (26.center) .. (27.center) to (27.center) .. controls (28.center) and (29.center) .. (30.center) .. controls (31.center) and (32.center) .. (19.center) -- cycle;
 \draw [fill={rgb,255: red,204; green,204; blue,204}, draw=none] (27.center) .. controls (33.center) and (34.center) .. (5.center) to (10.center) .. controls (35.center) and (36.center) .. (27.center) -- cycle;

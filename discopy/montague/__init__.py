@@ -932,35 +932,36 @@ class Tree:
         from discopy.drawing.backend import (
             doctest_or_path, matplotlib_context, plt, savefig)
         from discopy.utils import text_width
-        widths = [max(text_width(line, fontsize) for line in leaf.label.split(
-            "\n")) + .3 for leaf in self.leaves]
         xs, ys, depth = {}, {}, {}
-
-        def place(tree, start=0., level=0):
-            if not tree.children:
-                width = widths[sum(not t.children for t in done)]
-                xs[id(tree)], end = start + width / 2, start + width
-            else:
-                end = start
-                for child in tree.children:
-                    end = place(child, end, level + 1)
-                xs[id(tree)] = sum(
-                    xs[id(c)] for c in tree.children) / len(tree.children)
-            depth[id(tree)] = level
-            done.append(tree)
-            return end
-        done: list[Tree] = []
-        total = place(self)
-        levels = max(depth.values()) + 1
 
         def walk(tree):
             yield tree
             for child in tree.children:
                 yield from walk(child)
+
+        def place(tree, start=0., level=0):
+            depth[id(tree)], end = level, start
+            for child in tree.children:
+                end = place(child, end, level + 1)
+            xs[id(tree)] = sum(xs[id(child)] + shifts[id(child)]
+                               for child in tree.children) / len(
+                tree.children) if tree.children else start
+            half = (max(text_width(line, fontsize)
+                        for line in tree.label.split("\n")) + .3) / 2
+            shifts[id(tree)] = max(0., start + half - xs[id(tree)])
+            return max(end, xs[id(tree)] + half) + shifts[id(tree)]
+
+        def settle(tree, shift=0.):
+            shift += shifts[id(tree)]
+            xs[id(tree)] += shift
+            for child in tree.children:
+                settle(child, shift)
+        shifts: dict[int, float] = {}
+        total = place(self)
+        settle(self)
+        levels = max(depth.values()) + 1
         with matplotlib_context():
-            figure, axis = plt.subplots(figsize=(
-                max(total, text_width(self.label, fontsize)),
-                levels * height))
+            figure, axis = plt.subplots(figsize=(total, levels * height))
             figure.subplots_adjust(left=0, right=1, bottom=0, top=1)
             for tree in walk(self):
                 ys[id(tree)] = (levels - depth[id(tree)] - .5) * height

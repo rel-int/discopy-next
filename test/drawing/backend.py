@@ -57,8 +57,9 @@ def test_draw_discard_grounds_every_wire(tmp_path):
 
 def test_tikz_wire_separates_its_style_keys():
     tikz = TikZ()
-    tikz.draw_wire((0, 0), (1, 2), style="->")
-    assert "->, looseness=" in tikz.edgelayer[-1]
+    tikz.draw_wire((0, 0), (1, 2), style="->", color="red")
+    assert tikz.edgelayer[-1].startswith("\\draw [->, color=")
+    assert " .. controls " in tikz.edgelayer[-1]
 
 
 def test_tikz_twist_in_an_xcolor_name(tmp_path):
@@ -155,11 +156,11 @@ def test_tikz_spells_a_matplotlib_only_colour_by_its_rgb(
 def test_matplotlib_draws_an_unhashable_colour(colour):
     """ A colour matplotlib reads need not be hashable, e.g. a list or an
     array, see rel-int/discopy-next#482. """
-    from discopy.monoidal import Equation
+    from discopy.drawing import side_by_side
     from discopy.quantum.gates import Bra, Ket
     x, ket, bra, buffer = Ty("x"), Ket(0), Bra(1), BytesIO()
     ket.color = bra.color = colour
-    Equation(
+    side_by_side(
         Box("f", x, x, color=colour),
         Box("g", x, x, color=colour, draw_as_spider=True), ket, bra).draw(
         path=buffer, format="svg", show=False)
@@ -264,7 +265,7 @@ def test_typst_fills_regions_frames_and_ribbons():
     pytest.importorskip("typst")
     from discopy import ribbon
     from discopy.egraph import Join
-    from discopy.markov import Ty as MTy, Box as MBox
+    from discopy.copydiscard import Ty as MTy, Box as MBox
     from discopy.drawing.backend import Typst
     x, y = MTy("x"), ribbon.Ty("y")
     join = Join(MBox("f", x, x), MBox("g", x, x))
@@ -1242,3 +1243,42 @@ def test_frame_has_the_corner_of_its_variant_cut():
     recorder = Recorder()
     W.draw(backend=recorder, asymmetry=.25, boundary_color="black")
     assert recorder.fills == ["black"]
+
+
+def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
+    """ A box drawn as a crossing has every stroke of a swap and, around the
+    point where they meet, a closed loop of four arcs stroked like its wires:
+    white over a black region. """
+    from discopy.monoidal import Colour, Wire
+    from discopy.symmetric import Box as SBox
+
+    def tikz(diagram, name):
+        path = tmp_path / f"{name}.tikz"
+        diagram.draw(path=str(path), to_tikz=True)
+        text = path.read_text()
+        nodes = {name: (float(x), float(y)) for name, x, y in re.findall(
+            r"\\node \[\] \((\d+)\) at \(([-\d.]+), ([-\d.]+)\)", text)}
+        return text, nodes
+
+    def arcs(X):
+        swap, _ = tikz(Swap(X, X), "swap")
+        crossing, nodes = tikz(
+            SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
+        strokes = [line for line in crossing.splitlines()
+                   if line.startswith("\\draw")]
+        extra = [line for line in strokes if line not in swap.splitlines()]
+        assert sorted(set(strokes) - set(extra)) == sorted(
+            line for line in swap.splitlines() if line.startswith("\\draw"))
+        assert "{cross}" not in crossing and len(extra) == 4
+        return [[nodes[name] for name in re.findall(r"\((\d+)\.center\)", arc)]
+                for arc in extra], extra
+
+    loop, _ = arcs(STy("x"))
+    starts, ends = [arc[0] for arc in loop], [arc[-1] for arc in loop]
+    assert np.allclose(ends, starts[1:] + starts[:1])
+    assert np.allclose(np.mean(starts, axis=0), (1, .5))
+    assert all(np.isclose(np.hypot(x - 1, y - .5), .18) for x, y in starts)
+
+    black = Colour("black")
+    _, white = arcs(STy(Wire("x", black, black)))
+    assert all("red,255; green,255; blue,255" in arc for arc in white)

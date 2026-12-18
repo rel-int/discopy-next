@@ -36,3 +36,38 @@ def test_wrong_category():
         op.Markov[Function](Matrix[int].id(1))
     with raises(TypeError):
         op.Comarkov[Matrix[int]].id(1) >> op.Markov[Matrix[int]].id(1)
+
+
+def test_functor_into_matrices():
+    """ The action of a functor into matrices reads its image backwards. """
+    from discopy.copydiscard import Ty, Box, Diagram, Functor
+    x = Ty("x")
+    f = Box("f", x, x @ x)
+    F = Functor({x: 1}, {f: Matrix[int]([1, 1], 1, 2)}, cod=Matrix[int])
+    G = op.Op(F)
+    assert G.cod is op.Markov[Matrix[int]]
+    h = op.Op(Diagram)(f >> Diagram.discard(x) @ x)
+    assert G(h) == G(op.Op(Diagram)(Diagram.discard(x) @ x)) >> G(
+        op.Op(Diagram)(f))
+    assert G(h).inside == F(f >> Diagram.discard(x) @ x)
+    assert op.Op(G) == F and op.Op(op.Op(G)) == G
+
+
+def test_not_a_category():
+    with raises(TypeError):
+        op.Op(42)
+    with raises(TypeError):
+        op.opposite(42)
+
+
+def test_equation_quotient():
+    from discopy.python import Function
+    OpFn = op.Category[Function]
+    f = Function(lambda x: x + 1, int, int)
+    g = Function(lambda x: 1 + x, int, int)
+    h = Function(lambda x: x + 2, int, int)
+    k = Function(lambda x: x + 1, int, object)
+    assert OpFn.Equation(OpFn(f), OpFn(g))
+    assert not OpFn.Equation(OpFn(f), OpFn(h))
+    assert not OpFn.Equation(OpFn(f), OpFn(k))
+

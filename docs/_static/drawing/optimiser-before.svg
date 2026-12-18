@@ -31,8 +31,8 @@ Q 36 90 36 90
 " clip-path="url(#pac2530444c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 108 54 
-Q 108 90 108 90 
+    <path d="M 165.311709 54 
+Q 165.311709 90 165.311709 90 
 " clip-path="url(#pac2530444c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
@@ -86,8 +86,8 @@ z
    <g id="patch_4">
     <path d="M 18 126 
 L 18 90 
-L 126 90 
-L 126 126 
+L 183.311709 90 
+L 183.311709 126 
 z
 " clip-path="url(#pac2530444c)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -140,7 +140,7 @@ z
    </g>
    <g id="dark-fill-3">
     <!-- X -->
-    <g transform="translate(112.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(169.811709 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-58"/>
     </g>
    </g>
@@ -224,7 +224,7 @@ z
    </g>
    <g id="text_2">
     <!-- g -->
-    <g transform="translate(68.825781 110.759375) scale(0.1 -0.1)">
+    <g transform="translate(97.481636 110.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-67" d="M 2906 1791 
 Q 2906 2416 2648 2759 
