@@ -402,3 +402,19 @@ def test_animated_svg_paints_each_frame_in_its_own_order():
             if element and not element.startswith(("/", "svg", "animate"))]
     assert tags == ["path", "rect", "circle"]
     assert result.count('visibility="hidden"') == 1
+
+
+def test_draw_centres_each_frame_and_its_wires_reach_the_edges(tmp_path):
+    from PIL import Image, ImageSequence
+    from discopy.rigid import Snaking, Ty
+    # The snake is three times as wide as the wire it straightens into.
+    Snaking(Ty("X")).dagger().draw(
+        tween=4, wire_labels=False, path=tmp_path / "unsnake.gif")
+    with Image.open(tmp_path / "unsnake.gif") as gif:
+        frames = [np.asarray(frame.convert("L")) < 128
+                  for frame in ImageSequence.Iterator(gif)]
+    for ink in frames:
+        assert ink[0].any() and ink[-1].any()
+    # The wire it ends on is centred in the width of the snake.
+    width, (wire, ) = frames[-1].shape[1], np.nonzero(frames[-1][0])[:1]
+    assert abs(wire.mean() - (width - 1) / 2) < width / 20

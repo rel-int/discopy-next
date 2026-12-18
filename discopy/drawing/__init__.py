@@ -193,6 +193,11 @@ def animate(*drawings, **params):
     when the ``path`` ends with ``.gif``, see
     :meth:`~discopy.rewrite.Rewrite.draw` for the animation of a rewrite.
 
+    Every frame is stretched to the height of the tallest, see
+    :meth:`Drawing.stretch`, its inputs at the top and its outputs at the
+    bottom even when a step draws them inside, and centred in the width of
+    the widest, so that the animation keeps the symmetry of its frames.
+
     The svg is drawn on a transparent background and turns its black strokes
     white on a dark page, as :meth:`Diagram.draw` does, and it moves each
     element smoothly between the frames that differ only in where things
@@ -263,21 +268,22 @@ def animate(*drawings, **params):
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(drawings[0]), "draw_left_to_right", False))
+    width, height = (max(getattr(step, attr) for step in steps)
+                     for attr in ("width", "height"))
+    steps = [step.stretch(height - step.height).relabel_nodes(positions={
+        node: Point(point.x + (width - step.width) / 2, {
+            "dom": height, "cod": 0}.get(node.kind, point.y))
+        for node, point in step.stretch(height - step.height).positions.items()
+    }) for step in steps]
+    for step in steps:
+        step.width = width
+    if params["left_to_right"]:
+        width, height = height, width
+    params.setdefault("xlim", (0, width))
+    params.setdefault("ylim", (0, height))
     if "figsize" not in params:
-        attrs = ("width", "height")
-        params["figsize"] = tuple(
-            max(getattr(step, attr) for step in steps)
-            for attr in (attrs[::-1] if params["left_to_right"] else attrs))
-        if any(caption is not None for caption in captions):
-            width, height = params["figsize"]
-            params["figsize"] = (width, height + DEFAULT["caption_space"])
-    if tween > 1:
-        width, height = (max(getattr(step, attr) for step in steps)
-                         for attr in ("width", "height"))
-        if params["left_to_right"]:
-            width, height = height, width
-        params.setdefault("xlim", (0, width))
-        params.setdefault("ylim", (0, height))
+        params["figsize"] = (width, height + DEFAULT["caption_space"] * any(
+            caption is not None for caption in captions))
     if loop and len(steps) > 1 and steps[-1] == steps[0]:
         steps, captions = steps[:-1], captions[:-1]
     elif loop:

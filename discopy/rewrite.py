@@ -1125,9 +1125,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         Animate the rewrite, its :meth:`frames`, as an svg, or as a gif on a
         white background when the ``path`` ends with ``.gif``, see
-        :func:`~discopy.drawing.animate`. Every frame is stretched to the
-        height of the tallest, see :meth:`~discopy.drawing.Drawing.stretch`,
-        so that its boundary wires reach the top and the bottom.
+        :func:`~discopy.drawing.animate`, which stretches and centres every
+        frame on one canvas.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -1179,9 +1178,9 @@ dimension: whisker the higher cell instead, e.g. with @.
                 params["captions"] += more_captions[1:]
         params["loop"] = loop
         params.setdefault("smooth_wires", tween > 1)
-        height, params = self.canvas(frames, **params)
-        return animate(*(frame.stretch(height - frame.height)
-                         for frame in frames), **params)
+        params.setdefault("left_to_right", getattr(
+            type(self.dom), "draw_left_to_right", False))
+        return animate(*frames, **params)
 
     def captioned_frames(self, captions: list, tween: int = 1,
                          foliation: bool = False

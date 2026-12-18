@@ -57,7 +57,8 @@ def illustrate(name, law, directory):
     yield from (label, "")
     category = law.category
     for suffix, part in components(equation):
-        if not hasattr(part, "draw") and isinstance(part.terms[0], cat.Arrow):
+        if isinstance(part.terms[0], cat.Arrow)\
+                and not hasattr(part.terms[0], "to_drawing"):
             part = monoidal.Equation(*map(on_one_wire, part.terms),
                                      symbols=part.symbols)
         if not hasattr(part, "draw"):

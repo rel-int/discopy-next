@@ -8,9 +8,9 @@
      </defs><g id="patch_1-0">
    <path d="M 0 504  L 216 504  L 216 0  L 0 0  L 0 504  z " style="fill: none" />
   </g>
-  <g id="patch_2-0" visibility="visible">
+  <g id="patch_2-0">
     <path d="M 0 504  L 216 504  L 216 0  L 0 0  L 0 504  z " clip-path="url(#p3cd945496a)" style="fill: none" />
-   <animate attributeName="visibility" values="visible;hidden" keyTimes="0;0.5" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
+   </g>
    <g visibility="visible"><g id="region-1-0">
     <path d="M 0 468  Q 0 504 0 504  L 216 504  Q 216 504 216 468  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
@@ -392,81 +392,69 @@
    <g id="patch_15-1">
     <path d="M 18 90  L 18 54  L 54 54  L 54 90  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
    </g>
-   <g id="patch_16-1">
-    <path d="M 90 306  L 90 270  L 126 270  L 126 306  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.5" calcMode="discrete" dur="3200ms" fill="freeze" /></g><g visibility="hidden"><g id="region-1-2">
+    <path d="M 0 306  Q 0 504 0 504  L 216 504  Q 216 504 216 306  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
-   <g id="text_1-1">
+   <g id="region-2-2">
+    <path d="M 0 270  Q 0 306 0 306  L 90 306  Q 90 306 90 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="region-3-2">
+    <path d="M 126 270  Q 126 306 126 306  L 216 306  Q 216 306 216 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="region-4-2">
+    <path d="M 0 234  Q 0 270 0 270  L 216 270  Q 216 270 216 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="region-5-2">
+    <path d="M 0 198  Q 0 234 0 234  L 90 234  Q 90 234 90 198  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="region-6-2">
+    <path d="M 126 198  Q 126 234 126 234  L 216 234  Q 216 234 216 198  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="region-7-2">
+    <path d="M 0 0  Q 0 198 0 198  L 216 198  Q 216 198 216 0  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   </g>
+   <g id="patch_3-2">
+    <path d="M 90 234  L 90 198  L 126 198  L 126 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   </g>
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.5;0.75" calcMode="discrete" dur="3200ms" fill="freeze" /></g><g id="patch_16-1" visibility="hidden">
+    <path d="M 90 306  L 90 270  L 126 270  L 126 306  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.75" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
+   <g id="text_1-1" visibility="hidden">
     
     <g transform="translate(32.83 74.76) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-70" />
     </g>
-   </g>
-   <g id="text_2-1">
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.5" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
+   <g id="text_1-2" visibility="hidden">
+    
+    <g transform="translate(104.83 218.76) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-70" />
+    </g>
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.5;0.75" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
+   <g id="text_2-1" visibility="hidden">
     
     <g transform="translate(104.83 290.76) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-71" />
     </g>
-   </g>
-  <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.5" calcMode="discrete" dur="3200ms" fill="freeze" /></g><g id="patch_2-2" visibility="hidden">
-    <path d="M 0 504  L 72 504  L 72 0  L 0 0  L 0 504  z " clip-path="url(#p3cd945496a)" style="fill: none" />
-   <animate attributeName="visibility" values="hidden;visible" keyTimes="0;0.5" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
-   <g visibility="hidden"><g id="region-1-2">
-    <path d="M 0 306  Q 0 504 0 504  L 72 504  Q 72 504 72 306  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-2-2">
-    <path d="M 0 270  Q 0 306 0 306  L 18 306  Q 18 306 18 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-3-2">
-    <path d="M 54 270  Q 54 306 54 306  L 72 306  Q 72 306 72 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-4-2">
-    <path d="M 0 234  Q 0 270 0 270  L 72 270  Q 72 270 72 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-5-2">
-    <path d="M 0 198  Q 0 234 0 234  L 18 234  Q 18 234 18 198  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-6-2">
-    <path d="M 54 198  Q 54 234 54 234  L 72 234  Q 72 234 72 198  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="region-7-2">
-    <path d="M 0 0  Q 0 198 0 198  L 72 198  Q 72 198 72 0  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
-   </g>
-   <g id="patch_3-2">
-    <path d="M 18 234  L 18 198  L 54 198  L 54 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
-   </g>
-   <g id="patch_4-2">
-    <path d="M 18 306  L 18 270  L 54 270  L 54 306  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
-   </g>
-   <g id="text_1-2">
-    
-    <g transform="translate(32.83 218.76) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-70" />
-    </g>
-   </g>
-   <g id="text_2-2">
-    
-    <g transform="translate(32.83 290.76) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71" />
-    </g>
-   </g>
-  <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.5;0.75" calcMode="discrete" dur="3200ms" fill="freeze" /></g><g visibility="hidden"><g id="region-1-3">
-    <path d="M 0 270  Q 0 504 0 504  L 72 504  Q 72 504 72 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+   <animate attributeName="visibility" values="hidden;visible;hidden" keyTimes="0;0.25;0.75" calcMode="discrete" dur="3200ms" fill="freeze" /></g>
+  <g visibility="hidden"><g id="region-1-3">
+    <path d="M 0 270  Q 0 504 0 504  L 216 504  Q 216 504 216 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
    <g id="region-2-3">
-    <path d="M 0 234  Q 0 270 0 270  L 18 270  Q 18 270 18 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+    <path d="M 0 234  Q 0 270 0 270  L 90 270  Q 90 270 90 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
    <g id="region-3-3">
-    <path d="M 54 234  Q 54 270 54 270  L 72 270  Q 72 270 72 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+    <path d="M 126 234  Q 126 270 126 270  L 216 270  Q 216 270 216 234  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
    <g id="region-4-3">
-    <path d="M 0 0  Q 0 234 0 234  L 72 234  Q 72 234 72 0  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
+    <path d="M 0 0  Q 0 234 0 234  L 216 234  Q 216 234 216 0  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.25; stroke-linejoin: miter" />
    </g>
    <g id="patch_3-3">
-    <path d="M 18 270  L 18 234  L 54 234  L 54 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
+    <path d="M 90 270  L 90 234  L 126 234  L 126 270  z " clip-path="url(#p3cd945496a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter" />
    </g>
    <g id="text_1-3">
     
-    <g transform="translate(32.83 254.76) scale(0.1 -0.1)">
+    <g transform="translate(104.83 254.76) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-71" />
     </g>
    </g>

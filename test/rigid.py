@@ -360,6 +360,43 @@ def test_normalization_yanks_snakes():
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()
 
 
+def alice_loves_bob():
+    n, s = Ty("n"), Ty("s")
+    alice, bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
+    loves = Box("loves", n @ n, s)
+    verb = Cap(n.r, n) @ Cap(n, n.l) >> n.r @ loves @ n.l
+    return alice @ verb @ bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+
+
+def test_normalization_moves_boxes_one_interchanger_at_a_time():
+    # A step of snake_removal that moves a box past two others is the two
+    # interchangers, which a drawing can animate, not one opaque step.
+    rewrite = alice_loves_bob().normalization()
+    steps = [step for layer in rewrite.inside for step in layer.steps]
+    assert all(isinstance(step, (monoidal.Interchanging, Snaking))
+               for step in steps)
+    assert any(isinstance(step, Snaking) for step in steps)
+
+
+def test_snaking_closes_up_without_a_jump_in_context():
+    # The cap and cup of a vanishing snake are placed where it puts them,
+    # so that the boxes around it end where the drawing of the wire has them.
+    last = alice_loves_bob().normalization().inside[-1]
+    assert isinstance(last.steps[0], Snaking)
+    near, end = last.frame(.999), last.frame(1)
+
+    def boxes(drawing):
+        return {node.box.name: point for node, point
+                in drawing.positions.items() if node.kind == "box"}
+    for name, point in boxes(end).items():
+        assert abs(boxes(near)[name].x - point.x) < .01
+        assert abs(boxes(near)[name].y - point.y) < .01
+    assert abs(near.width - end.width) < .01
+    # On its own too, so that a drawing centred by its width does not jump.
+    step = Snaking(Ty("n")).dagger()
+    assert abs(step.frame(.999).width - step.frame(1).width) < .01
+
+
 def test_rotations_of_a_box_with_args_keep_its_drawing_name():
     from discopy import rigid
     X = rigid.Ty("X")

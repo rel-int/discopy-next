@@ -1178,17 +1178,24 @@ which to_drawing recomputes.
     def resized(self, source: Drawing, target: Drawing, t: float) -> Drawing:
         """
         The drawing with the width and height a fraction ``t`` of the way from
-        those of ``source`` to those of ``target``, wide enough for its nodes,
-        see :meth:`interpolate`.
+        those of ``source`` to those of ``target``, wide enough for its nodes
+        and the margin right of them, itself a fraction ``t`` of the way, so
+        that a drawing that moves to ``target`` ends as wide as it, see
+        :meth:`interpolate`.
 
         >>> from discopy.monoidal import Box
         >>> f, g = Box("f", "x", "y").to_drawing(), Box("g", "x", "y")
         >>> f.resized(f, g.to_drawing(), .5).width
         1.0
         """
-        self.width = max(source.width + t * (target.width - source.width),
-                         max((p.x for p in self.positions.values()),
-                             default=0) + .5)
+        def margin(drawing):
+            return drawing.width - max(
+                (p.x for p in drawing.positions.values()), default=0)
+
+        right = max((p.x for p in self.positions.values()), default=0)
+        self.width = max(
+            source.width + t * (target.width - source.width),
+            right + margin(source) + t * (margin(target) - margin(source)))
         self.height = source.height + t * (target.height - source.height)
         return self
 
