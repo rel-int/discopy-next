@@ -11,5 +11,5 @@
 - [x] `Hypergraph.__hash__` of names outside ASCII, found by the matrix
 - [x] `to_lean` and `python -m discopy.lean` emit `zero` and `add`; `ABC.lean` regenerated
 - [x] ADR and changelog fragments
-- [ ] unit suite and property matrix green on CI, `lean` workflow green
-- [ ] toumix confirms the new public names (`CMonMonoidalCategory`, `Rig.dagger`)
+- [x] unit suite and property matrix green on CI, `lean` workflow green
+- [ ] toumix confirms the new public names (`CMonMonoidalCategory`, `rewrite.termwise`, `Rig.dagger`)
