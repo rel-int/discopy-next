@@ -65,6 +65,7 @@ Axioms
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from inspect import signature
@@ -151,9 +152,34 @@ class Ty(monoidal.Ty):
         return self.over(other)
 
     def over(self, other: Ty) -> Ty:
+        """
+        The left exponential of a type, called with ``<<``. A natural number
+        has none, as :class:`~discopy.monoidal.Nat` is the free monoid on one
+        generator: a ``Nat`` may only be the exponent of an exponential.
+
+        >>> X = Ty("X")
+        >>> assert X << Ty.Nat(1) == Ty(Over(X, Ty.Nat(1)))
+        >>> Ty.Nat(1) << Ty.Nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: Nat(1) has no exponential: a Nat is the free monoid...
+        """
+        if other and isinstance(self, monoidal.Nat):
+            raise TypeError(messages.NAT_HAS_NO_EXP.format(self))
         return self.ar(self.Over(self, other)) if other else self
 
     def under(self, other: Ty) -> Ty:
+        """
+        The right exponential of a type, called with ``>>``, which a natural
+        number has none of, as for :meth:`over`.
+
+        >>> Ty.Nat(1) >> Ty.Nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: Nat(2) has no exponential: a Nat is the free monoid...
+        """
+        if other and isinstance(self, monoidal.Nat):
+            raise TypeError(messages.NAT_HAS_NO_EXP.format(self))
         return self.ar(self.Under(self, other)) if other else self
 
     def __lshift__(self, other):
@@ -593,6 +619,23 @@ class Curry(Diagram.Box):
     def __str__(self):
         return self.name
 
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The wires a curry keeps go straight through, the curried ones end at
+        the bubble, as does the exponential unless it comes out of one wire.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().arg_wire_map == ((0, ), (0, ))
+        >>> assert f.curry(left=False).arg_wire_map == ((1, ), (0, ))
+        >>> assert Box("g", X, Y @ Z).curry().arg_wire_map == ((), (None, ))
+        >>> g = Curry(Box("g", X, Y @ Z), n=0)
+        >>> assert g.arg_wire_map == ((0, ), (0, 1))
+        """
+        dom, cod = self.aligned_wire_map(at_end=not self.left)
+        return dom, cod if len(self.cod) == len(self.arg.cod)\
+            or len(self.arg.cod) == 1 else len(self.cod) * (None, )
+
     def dagger(self):
         """
         A curry has no dagger, which would uncurry an exponential in the
@@ -654,13 +697,27 @@ class Functor(monoidal.Functor):
     dom = cod = Diagram
     requires = ClosedMonoidalCategory
 
+    def _maps_terms(self, term: "TermBase") -> bool:
+        origin = get_origin(self.cod)
+        if not issubclass(origin, Diagram):
+            return False
+        constant = getattr(origin.ob, "Constant", None)
+        if constant is None or constant.functor.cod is not origin:
+            return False
+        if term.constants:
+            return all(
+                isinstance(c.map(self, {}), TermBase) for c in term.constants)
+        mapping = self.ar_map.mapping
+        return isinstance(mapping, Mapping) and all(
+            isinstance(v, TermBase) for v in mapping.values())
+
     def __call__(self, other):
         if isinstance(other, TermBase):
-            if self.ob_map.mapping is self.ar_map.mapping is identity:
+            if (self.ob_map.mapping is self.ar_map.mapping is identity
+                    and self == self.id(self.dom)
+                    and issubclass(other.functor.cod, self.cod)):
                 return other
-            if issubclass(get_origin(self.cod), Diagram) and all(
-                    isinstance(constant.map(self, {}), TermBase)
-                    for constant in other.constants):
+            if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
@@ -760,7 +817,7 @@ class Normalising(Testable):
     """
     The laws of beta reduction, for terms with a ``normal_form`` reached by
     each of their :attr:`reduction_strategies`, e.g.
-    :class:`~discopy.closed.markov.TermBase`.
+    :class:`~discopy.closed.copydiscard.TermBase`.
     """
     reduction_strategies: ClassVar[tuple] = ()
 
@@ -769,12 +826,12 @@ class Normalising(Testable):
             cls, terms: Reducible[Self]) -> AbstractEquation:
         """ A normal form is its own normal form. """
         normal_form = terms[0].normal_form()
-        return Equation(normal_form.normal_form(), normal_form)
+        return AbstractEquation(normal_form.normal_form(), normal_form)
 
     @axiom
     def normal_form_typing(cls, terms: Reducible[Self]) -> AbstractEquation:
         """ Beta reduction preserves the type of a term. """
-        return Equation(terms[0].normal_form().cod, terms[0].cod)
+        return AbstractEquation(terms[0].normal_form().cod, terms[0].cod)
 
     @axiom
     def normal_form_confluence(
@@ -962,6 +1019,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
         >>> assert (t >> u).eval().normal_form()\\
         ...     == (t.eval() >> u.eval()).normal_form()
         """
+        assert_isinstance(other, TermBase)
         inputs = other.freevars + (
             [other.var] if isinstance(other, Kappa) else [])
         if len(inputs) != 1 or inputs[0].cod != self.cod:
@@ -978,9 +1036,13 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
             if isinstance(self, Kappa) else result
 
     def __rshift__(self, other):
+        if not isinstance(other, TermBase):
+            return NotImplemented
         return self.then(other)
 
     def __lshift__(self, other):
+        if not isinstance(other, TermBase):
+            return NotImplemented
         return other.then(self)
 
     def __call__(self, other, left=False):
@@ -1179,6 +1241,7 @@ class Variable(TermBase):
     serialised_attrs = ("name", "cod")
 
     def __init__(self, name: str, cod: Ty):
+        cod = self.functor.cod.ob.cast(cod)
         super().__init__(name, dom=cod, cod=cod)
         self.freevars = [self]
 
@@ -1706,13 +1769,14 @@ class Constraints:
         return self.prefix + self.suffix
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of biclosed diagrams. """
 
 
-class AlphaEquation(cat.AlphaEquation, Equation):
+class AlphaEquation(cat.AlphaEquation):
     """
-    An :class:`Equation` between terms which holds when they are
+    An equation between terms which holds when they are
     alpha-equivalent, see :meth:`~discopy.cat.AlphaEquivalence.alpha_eq`.
 
     Example

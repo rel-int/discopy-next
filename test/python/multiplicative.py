@@ -10,6 +10,7 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
+from discopy.utils import Divergence
 from discopy.utils import AxiomError
 
 
@@ -23,6 +24,15 @@ def test_Function():
     assert f.uncurry(left=False).curry(left=False)(True)(1j) == f(True)(1j)
     assert g.curry().uncurry()(1j, True) == g(1j, True)
     assert g.curry(left=False).uncurry(left=False)(1j, True) == g(1j, True)
+
+
+def test_curry_the_unit():
+    """ Currying the unit is the identity on objects too, see #1000. """
+    B = Ty(bool)
+    f = Function(lambda x: not x, B, B)
+    assert exp(B, Ty()) == f.curry(0).cod == B
+    assert Function.currying_eta_right(B, Ty())
+    assert Function.currying_symmetry(f, Ty())
 
 
 def test_curry_uncurry_n():
@@ -74,6 +84,8 @@ def test_fixed_point():
     assert pair.fix(2).dom == Ty(int) and pair.fix(2)(3) == (3, 3)
     with raises(AxiomError):
         Function(lambda x, y: x, (int, int), str).fix()
+    with raises(Divergence):
+        Function(lambda x: (x + 1) % 3, int, int).fix()()
 
 
 def test_trace():
@@ -128,14 +140,14 @@ def test_Functor_into_Function_folds_with_matmul():
     from discopy import monoidal
     from discopy.monoidal import Ty, Box, Functor
 
-    # python.Function.ob is the free monoid List[type], so a Functor folds the
+    # python.Function.ob is a free monoid List[type], so a Functor folds the
     # image of a type with the monoid product @, not tuple + (issue #728).
-    assert Function.ob is monoidal.List[type]
+    assert issubclass(Function.ob, monoidal.List[type])
     x = Ty("x")
     g = Box("g", x @ x, x)
     F = Functor(ob_map={x: bool}, ar_map={g: lambda a, b: a and b}, cod=Function)
-    assert F(x @ x) == F(x) @ F(x) == monoidal.List[type](bool, bool)
-    assert F(Ty()) == monoidal.List[type]()
+    assert F(x @ x) == F(x) @ F(x) == Function.ob(bool, bool)
+    assert F(Ty()) == Function.ob()
     assert F(g)(True, True) is True and F(g)(True, False) is False
 
 
@@ -200,10 +212,9 @@ def test_Hypergraph_axioms():
         not_causal(5)
 
     # Not left-monogamous: wire 0 is produced by the input and the box.
-    not_left_monogamous = Hypergraph[Function](
-        Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
-    with raises(AxiomError, match="is not left-monogamous"):
-        not_left_monogamous(5)
+    with raises(AxiomError, match="each spider needs one producer"):
+        Hypergraph[Function](
+            Ty(int), Ty(int), (add, ), ((0, ), (((0, 0), (0, )), ), (0, )))
 
 
 def test_Hypergraph_representation():
@@ -309,31 +320,31 @@ def test_tuple_valued_wire():
 
 
 def test_functor_casts_a_tuple_image():
-    x = feedback.Ty("x")
-    F = feedback.Functor(
+    x = feedback.monoidal.Ty("x")
+    F = feedback.monoidal.Functor(
         ob_map={x: (float, int)}, ar_map={}, cod=Function)
     assert F(x) == Ty(float, int) and len(F(x)) == 2
-    G = feedback.Functor(ob_map={x: (1, 1)}, ar_map={}, cod=zx.Diagram)
+    G = feedback.monoidal.Functor(ob_map={x: (1, 1)}, ar_map={}, cod=zx.Diagram)
     assert G(x) == zx.Nat(2)
 
 
 def test_subclass_as_functor_codomain():
     """ The reproducer of rel-int/discopy-next#463. """
-    from discopy import markov
+    from discopy import copydiscard
     from discopy.utils import category
 
     @category
     class Sub(Function):
         """ A subclass of ``Function``, e.g. one with its own ``__call__``. """
 
-    G = markov.Ty("G")
-    F = markov.Functor({G: tuple}, {}, cod=Sub)
+    G = copydiscard.Ty("G")
+    F = copydiscard.Functor({G: tuple}, {}, cod=Sub)
     structure = [F(box) for box in (
-        markov.Id(G), markov.Copy(G), markov.Discard(G),
-        markov.Swap(G, G), markov.Copy(G) @ markov.Copy(G))]
+        copydiscard.Id(G), copydiscard.Copy(G), copydiscard.Discard(G),
+        copydiscard.Swap(G, G), copydiscard.Copy(G) @ copydiscard.Copy(G))]
     assert all(isinstance(f, Sub) for f in structure)
 
-    sort = markov.Copy(G) >> markov.Swap(G, G) >> markov.Discard(G) @ G
+    sort = copydiscard.Copy(G) >> copydiscard.Swap(G, G) >> copydiscard.Discard(G) @ G
     assert isinstance(F(sort), Sub) and F(sort)((1, 2)) == (1, 2)
 
     x = Sub.ob(int)

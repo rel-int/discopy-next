@@ -37,7 +37,10 @@ A pivotal category is a rigid category where left and right transpose coincide.
 >>> assert X.r == X.l and X.l.l == X == X.r.r
 >>> f = Box("f", X, Y)
 
->>> Equation(f.transpose(left=True), f.r, f.transpose(left=False)).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     f.transpose(left=True), f.r, f.transpose(left=False), symbol="="
+...     ).draw(
 ...     doctest="docs/_static/pivotal/axiom.svg")
 
 .. image:: /_static/pivotal/axiom.svg
@@ -46,7 +49,7 @@ A pivotal category is a rigid category where left and right transpose coincide.
 For each diagram, we have its conjugate:
 
 >>> d = Box("g", X @ Y, Z).curry()
->>> Equation(d, d.conjugate(), symbol="").draw(
+>>> side_by_side(d, d.conjugate(), symbol="").draw(
 ...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
 
 .. image:: /_static/pivotal/box-conjugate.svg
@@ -54,7 +57,7 @@ For each diagram, we have its conjugate:
 
 We also have its dagger and its transpose:
 
->>> Equation(d.dagger(), d.rotate(), symbol="").draw(
+>>> side_by_side(d.dagger(), d.rotate(), symbol="").draw(
 ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
 
 .. image:: /_static/pivotal/dagger-transpose.svg
@@ -67,7 +70,8 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, monoidal, rigid, feedback
+from discopy import cat, cmap, feedback, messages, monoidal, rigid
+from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
@@ -77,7 +81,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Wire(feedback.Wire, rigid.Wire):
+class Wire(feedback.monoidal.Wire, rigid.Wire):
     """
     A pivotal object is a rigid object where left and right adjoints coincide,
     and a feedback object with a time step.
@@ -135,7 +139,7 @@ class Ty(rigid.Ty, planar.Ty):
     Atom = Wire
 
 
-class Layer(rigid.Layer, feedback.Layer):
+class Layer(rigid.Layer, feedback.monoidal.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 
 
@@ -156,12 +160,12 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    pivotality = PivotalCategory.pivotality.failing(
+    pivoting = PivotalCategory.pivoting.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     def to_drawing(self):
         return rigid.Diagram.to_drawing(
-            self, functor=feedback.Functor)
+            self, functor=feedback.monoidal.Functor)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:
@@ -247,7 +251,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X @ Y, Z).curry()
 
-        >>> Equation(f, f.dagger(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.dagger(), symbol="$\\\\mapsto$").draw(
         ...     asymmetry=.1,
         ...     doctest="docs/_static/pivotal/dagger.svg")
 
@@ -270,7 +275,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f = Box("f", X @ Y, Z).curry()
         >>> assert f.conjugate() == f[::-1].rotate() == f.rotate()[::-1]
 
-        >>> Equation(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/pivotal/conjugate.svg")
 
         .. image:: /_static/pivotal/conjugate.svg
@@ -318,8 +324,8 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
 
     def __str__(self):
         if self.args and not self.z:
-            return feedback.Box.__str__(self)
-        return rigid.Box.__str__(self) + feedback.str_delayed(self.time_step)
+            return feedback.monoidal.Box.__str__(self)
+        return rigid.Box.__str__(self) + str_delayed(self.time_step)
 
     def rotate(self, left=False):
         del left
@@ -987,6 +993,7 @@ CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(rigid.Equation):
     """ The :class:`rigid.Equation` of pivotal diagrams. """
 

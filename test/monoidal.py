@@ -208,9 +208,10 @@ def test_Nat_is_natural():
     assert abc.Nat(np.int64(2)) == abc.Nat(2)
 
 
-def test_Dim_is_positive():
-    with raises(ValueError, match="positive dimension, got 0"):
-        Dim(2, 0)
+def test_Dim_is_natural():
+    with raises(ValueError, match="non-negative dimension, got -1"):
+        Dim(2, -1)
+    assert Dim(2, 0).inside == (2, 0) and Dim(0) @ Dim(1) == Dim(0)
 
 
 def test_Nat_tensor():
@@ -499,7 +500,7 @@ def test_Diagram_interchange():
     for i, j in [(0, 1), (0, 0)]:
         with raises(NotImplementedError):
             folded.interchange(i, j)
-    # Interchange needs one box per layer, not three components: a layer with
+    # Interchanging needs one box per layer, not three components: a layer with
     # plumbing on one side only holds two, and still interchanges.
     assert [len(layer.boxes_or_types) for layer in d.inside] == [2, 2]
     assert [len(layer.boxes) for layer in d.inside] == [1, 1]
@@ -557,12 +558,12 @@ def test_Bubble_dagger():
 
 def test_Bubble_every_level():
     from discopy import (
-        spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        closed, rigid, pivotal, ribbon, compact, frobenius)
+        spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
+        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
-            spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
+            markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -647,7 +648,8 @@ def test_locations():
     with raises(AxiomError):
         (io @ X >> X @ both).interchange(0, 1)
     assert (X @ both >> io @ X).foliation() == X @ both >> io @ X
-    assert len((io @ X >> X @ both).foliation()) == 1
+    assert (io @ X >> X @ both).foliation() == io @ X >> X @ both
+    assert len((io @ X >> X @ mem).foliation()) == 1
     diagram = (X @ X @ io >> both @ X @ X >> X @ pure @ X
                >> X @ mem @ X >> io @ X @ X)
     orbit = InterchangeEquation.orbit(diagram)
@@ -771,7 +773,7 @@ def test_interchanges_to_planar_match():
         assert (rewrite.dom, rewrite.cod) == (diagram, target)
         passed = [diagram] + [layer.cod for layer in rewrite.inside]
         assert len(set(passed)) == len(passed)
-        assert all(isinstance(step, Interchange)
+        assert all(isinstance(step, Interchanging)
                    for layer in rewrite.inside for step in layer.steps)
 
 
@@ -1084,6 +1086,22 @@ def test_Sum():
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(X).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
+    assert len(f + f) == (f + f).depth() == 1
+    assert (f + f).normal_form() == f + f
+
+
+def test_bubble_layout_reads_back():
+    from discopy.utils import from_tree
+    x = Ty("x")
+    f = Box("f", x, x)
+    for layout in ({"draw_as_frame": True}, {"draw_as_square": True},
+                   {"draw_as_frame": True, "draw_vertically": True}):
+        bubble = Box.from_args(f, name="b", **layout)
+        for back in (eval(repr(bubble), Box.environment()),
+                     from_tree(bubble.to_tree())):
+            assert back == bubble
+            for attr in ("draw_as_frame", "draw_as_square", "draw_vertically"):
+                assert getattr(back, attr) == getattr(bubble, attr)
 
 
 def test_Layer_merge_cup_cap():
@@ -1299,8 +1317,9 @@ def test_box_factory():
     reads: the diagrams of the hierarchy, the tensors, the grammars, the
     circuits and the networks. """
     from discopy import (
-        cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
+        cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
+        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1308,10 +1327,10 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.markov, compact, frobenius, feedback, tensor, categorial,
-            abstract, pregroup, zx):
+            monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
+            markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
+            categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
 
@@ -1343,7 +1362,7 @@ def test_encode_layers():
 
 def test_List_repr():
     from discopy import cat, monoidal
-    from discopy.python import Ty as PyTy
+    from discopy.python.function import Ty as PyTy
 
     assert repr(List[int](2, 3)) == "monoidal.List[int](2, 3)"
     assert repr(List[type](int, str)) == "monoidal.List[type](int, str)"
@@ -1371,7 +1390,7 @@ def test_Functor_and_Equation_tree():
         dumps(Functor({}, {}, colour_map=lambda colour: colour))
     equation = Equation(f, f >> Id(Y), space=3)
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and loaded.terms == equation.terms
+    assert type(loaded) is type(equation) and loaded.terms == equation.terms
     assert loaded.space == 3 and loads(dumps(Equation(f))).space == 1
     with raises(TypeError, match=r"Expected int \| float"):
         Equation.from_tree(equation.to_tree() | {"space": "x"})
@@ -1399,15 +1418,6 @@ def test_Equation_eq_and_repr_keep_space():
     assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
-def test_Equation_repr_without_terms():
-    for equation, expected in [
-            (Equation(space=2), "monoidal.Equation(space=2)"),
-            (Equation(space=2, name="e"),
-             "monoidal.Equation(name='e', space=2)")]:
-        assert repr(equation) == expected
-        assert eval(repr(equation), Diagram.environment()) == equation
-
-
 X, Y, Z = map(Ty, "XYZ")
 f, g, h = Box("f", X, Y), Box("g", X, Z), Box("h", Y @ Z, X)
 a, b, c, d = (Variable(name, X) for name in "abcd")
@@ -1426,14 +1436,14 @@ def test_one_output():
 
 
 def test_pack():
-    X, Y, Z = map(closed.markov.Ty, "XYZ")
-    left, right = closed.markov.Box("f", X, Y), closed.markov.Box("g", X, Z)
+    X, Y, Z = map(closed.copydiscard.Ty, "XYZ")
+    left, right = closed.copydiscard.Box("f", X, Y), closed.copydiscard.Box("g", X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
-    diagram = left @ right >> closed.markov.Pack(Y * Z)
+    diagram = left @ right >> closed.copydiscard.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
     assert InterchangeEquation(term.eval(), diagram)
-    assert term.category is closed.markov.Diagram
+    assert term.category is closed.copydiscard.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1641,24 +1651,24 @@ def test_laws():
 def test_types_of_two_levels():
     """ Types of two levels never mix: each meeting raises with both levels,
     and a functor moves a type from one level to the other. """
-    from discopy import braided, comarkov, feedback, frobenius, markov
+    from discopy import braided, comarkov, feedback, frobenius, copydiscard
     X, Y, U = Ty("X"), braided.Ty("Y"), symmetric.Ty("U")
     assert braided.Ty.cast("X") == braided.Ty("X") and braided.Ty.cast(Y) is Y
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
-    assert isinstance(frobenius.Nat(2), markov.Nat)
-    delayed = feedback.Ty("X")
+    assert isinstance(frobenius.Nat(2), copydiscard.Nat)
+    delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
-            lambda: braided.Box("f", U, U), lambda: markov.Copy(U),
+            lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
-            lambda: markov.Nat(1) @ comarkov.Nat(1),
-            lambda: markov.Nat.cast(frobenius.Nat(2)),
-            lambda: markov.Ty("X") @ comarkov.Ty("Y"),
-            lambda: markov.Diagram.id(comarkov.Ty("X")),
-            lambda: comarkov.Merge(markov.Ty("X")),
+            lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
+            lambda: copydiscard.Nat.cast(frobenius.Nat(2)),
+            lambda: copydiscard.Ty("X") @ comarkov.Ty("Y"),
+            lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
+            lambda: comarkov.Merge(copydiscard.Ty("X")),
             lambda: feedback.balanced.Ty("X") @ delayed,
-            lambda: feedback.Box("f", X, X)):
+            lambda: feedback.monoidal.Box("f", X, X)):
         with raises(TypeError, match="Expected a type of .*, got one of"):
             mixed()
     for mixed in (lambda: X @ Nat(1), lambda: Nat(1) @ X):
@@ -1702,3 +1712,136 @@ def test_to_drawing_reads_the_legacy_functor_factory():
     with warns(DeprecationWarning, match="functor_factory"):
         drawing = diagram.to_drawing(functor_factory=Functor)
     assert drawing == diagram.to_drawing()
+
+
+def test_locations_layer_disjoint():
+    X = Ty("X")
+    io = Box("io", X, X, locations={"io"})
+    mem = Box("mem", X, X, locations={"mem"})
+    both = Box("both", X, X, locations={"io", "mem"})
+    pure = Box("a", X, X)
+    for bad in (
+        lambda: Layer(io, both),
+        lambda: Layer(io, X, both),
+        lambda: Layer(io) @ Layer(both),
+        lambda: Layer(io, X) @ Layer(both),
+        lambda: Layer(io, X).merge(Layer(X, both)),
+        lambda: Diagram.decode_layer(X @ X, [(io, 0), (both, 1)]),
+    ):
+        with raises(AxiomError):
+            bad()
+    assert Layer(io, mem).locations == {"io", "mem"}
+    assert (io @ both) == io @ X >> X @ both
+    d = io @ X >> X @ both
+    assert d.foliation() == d
+    assert InterchangeEquation(d.foliation().dagger(), d.dagger())
+    d3 = io @ X @ X >> X @ pure @ X >> X @ X @ both
+    assert len(d3.foliation()) == 2
+    assert InterchangeEquation(d3.foliation().dagger(), d3.dagger())
+
+
+def test_locations_compound_boxes():
+    from discopy import biproduct, closed, feedback, linear
+    X = Ty("X")
+    io = Box("io", X, X, locations={"io"})
+    both = Box("both", X, X, locations={"io", "mem"})
+    pure = Box("g", X, X)
+    bub = io.bubble()
+    assert bub.locations == {"io"} and not bub.is_central
+    assert from_tree(bub.to_tree()) == bub
+    assert eval(repr(bub), vars(monoidal) | {"monoidal": monoidal}) == bub
+    assert bub.dagger().dagger() == bub
+    assert Functor({X: X}, {io: pure})(bub).locations == frozenset()
+    bub_mem = io.bubble(locations={"mem"})
+    assert bub_mem.locations == {"io", "mem"}
+    assert from_tree(bub_mem.to_tree()) == bub_mem
+    assert eval(repr(bub_mem), vars(monoidal) | {"monoidal": monoidal})\
+        == bub_mem
+    with raises(AxiomError):
+        Layer(bub, both)
+    assert not InterchangeEquation(bub @ X >> X @ both, X @ both >> bub @ X)
+    assert (io + pure).locations == {"io"} and not (io + pure).is_central
+    assert ((io + pure) @ both).locations == {"io", "mem"}
+    bx = biproduct.Ty("X")
+    bio = biproduct.Box("io", bx, bx, locations={"io"})
+    bg = biproduct.Box("g", bx, bx)
+    assert (bio + bg).locations == {"io"} and not (bio + bg).is_central
+    fx = feedback.monoidal.Ty("X")
+    fh = feedback.monoidal.Box("h", fx @ fx, fx @ fx, locations={"io"})
+    assert fh.trace().locations == {"io"} and not fh.trace().is_central
+    ffb = feedback.monoidal.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
+    assert ffb.feedback().locations == {"io"} and not ffb.feedback().is_central
+    cx = closed.monoidal.Ty("X")
+    ch = closed.monoidal.Box("h", cx @ cx, cx, locations={"io"})
+    assert ch.curry().locations == {"io"} and not ch.curry().is_central
+    lx = linear.monoidal.Ty("X")
+    lb = linear.monoidal.Box("io", lx, lx, locations={"io"})
+    assert lb.bang().locations == {"io"} and not lb.bang().is_central
+
+
+def test_locations_place_confluent():
+    X = Ty("X")
+    g_io = Box("g_io", Ty(), X, locations={"io"})
+    g_mem = Box("g_mem", Ty(), X, locations={"mem"})
+    join = Box("join", X @ X, X)
+    d_a = g_io >> X @ g_mem >> join
+    d_b = d_a.interchange(0, 1)
+    assert d_a != d_b
+    for left in (False, True):
+        assert d_a.normal_form(left=left) == d_b.normal_form(left=left)
+    s = Box("s", Ty(), X)
+    f_io = Box("f", X, X, locations={"io"})
+    s1 = s >> X @ s >> f_io @ X >> join
+    s2 = s1.interchange(0, 1)
+    for left in (False, True):
+        assert s1.normal_form(left=left) == s2.normal_form(left=left)
+    c_io = Box("c_io", Ty(), Ty(), locations={"io"})
+    c_mem = Box("c_mem", Ty(), Ty(), locations={"mem"})
+    for left in (False, True):
+        assert (c_io >> c_mem).normal_form(left=left)\
+            == (c_mem >> c_io).normal_form(left=left)
+        assert (c_io >> s).normal_form(left=left)\
+            == (s >> c_io @ X).normal_form(left=left)\
+            == (s >> X @ c_io).normal_form(left=left)
+
+
+def test_locations_terms():
+    X = Ty("X")
+    io = Box("io", X, X, locations={"io"})
+    mem = Box("mem", X, X, locations={"mem"})
+    both = Box("both", X, X, locations={"io", "mem"})
+    h = Box("h", X @ X, X)
+    d1 = io @ X >> X @ both >> h
+    d2 = X @ both >> io @ X >> h
+    t1, t2 = d1.to_term(), d2.to_term()
+    assert t1 != t2
+    assert InterchangeEquation(t1.eval(), d1)
+    assert t1.eval().to_hypergraph() == d1.to_hypergraph()
+    assert InterchangeEquation(t2.eval(), d2)
+    assert t2.eval().to_hypergraph() == d2.to_hypergraph()
+    assert InterchangeEquation(t1.normal_form().eval(), d1)
+    assert t1.normal_form().eval().to_hypergraph() == d1.to_hypergraph()
+    assert TermBase.normal_form_soundness(t1)
+    assert TermBase.normal_form_soundness(t2)
+    d3 = io @ X >> X @ mem >> h
+    t3 = d3.to_term()
+    assert InterchangeEquation(t3.eval(), d3)
+    assert "let(" not in str(t3)
+    a, b = Variable("a", X), Variable("b", X)
+    split_io = Box("k", X, X @ X, locations={"io"})
+    split_mem = Box("k", X, X @ X, locations={"mem"})
+    merge = Box("m", X @ X, X)
+    blocked = Constant(h)(
+        let(Constant(split_io)(a), lambda u, v: Constant(merge)(u, v)),
+        Constant(both)(b))
+    assert blocked.canonical_form() == blocked
+    assert InterchangeEquation(blocked.canonical_form().eval(), blocked.eval())
+    lifted = Constant(h)(
+        let(Constant(split_mem)(a), lambda u, v: Constant(merge)(u, v)),
+        Constant(io)(b))
+    assert isinstance(lifted.canonical_form(), Let)
+    assert InterchangeEquation(lifted.canonical_form().eval(), lifted.eval())
+    inline_blocked = let(
+        Constant(io)(a), lambda u: Constant(h)(u, Constant(both)(b)))
+    assert inline_blocked.normal_form() == inline_blocked
+    assert inline_blocked.canonical_form() == inline_blocked

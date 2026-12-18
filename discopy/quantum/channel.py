@@ -47,7 +47,7 @@ from discopy import frobenius, messages, tensor
 from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory)
+    ComarkovCategory, CompactCategory, DaggerMonoidalCategory, Monoid)
 from discopy.matrix import Array, backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
@@ -59,7 +59,7 @@ from discopy.utils import (
     product, unbiased)
 
 
-class CQ:
+class CQ(Monoid):
     """
     A classical-quantum dimension is a pair of dimensions
     ``classical`` and ``quantum``.
@@ -77,7 +77,8 @@ class CQ:
         self.classical, self.quantum = classical, quantum
 
     @classmethod
-    def strategy(cls):
+    # pylint: disable-next=unused-argument  # a monoid has no boundary
+    def strategy(cls, dom=None, cod=None):
         """
         Generate the unit, a classical bit or a qubit, so that the arrays of
         three of them stay small.
@@ -642,14 +643,14 @@ class Channel(
 
 for law in (
         "trace_vanishing", "trace_superposing_left", "trace_superposing_right",
-        "trace_naturality_left", "trace_naturality_right",
-        "trace_dinaturality_left", "trace_dinaturality_right",
+        "tightening_left", "tightening_right",
+        "looping_left", "looping_right",
         "trace_iteration_left", "trace_iteration_right", "trace_duals",
-        "vanishing", "joining", "strength", "tightening", "sliding",
+        "vanishing", "joining", "strength", "tightening", "looping",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
-        "currying_naturality_right", "trace_left", "trace_right",
-        "curry_left", "curry_right", "ev_left", "ev_right"):
+        "currying_naturality_right", "currying_symmetry", "trace_left",
+        "trace_right", "curry_left", "curry_right", "ev_left", "ev_right"):
     setattr(Channel, law, getattr(Channel, law).inapplicable(
         messages.CQ_HAS_NO_WIRES))
 

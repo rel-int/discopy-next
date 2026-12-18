@@ -5,8 +5,8 @@ The free symmetric dataflow category, i.e. symmetric feedback diagrams whose
 wires carry streams with a head and a tail, see :mod:`~discopy.dataflow`.
 
 Its classes are those of the base level: the next level, e.g.
-:mod:`dataflow.markov <discopy.dataflow.markov>`, mixes each of them into the
-class of the feedback level it extends.
+:mod:`dataflow.copydiscard <discopy.dataflow.copydiscard>`, mixes each of them
+into the class of the feedback level it extends.
 
 Summary
 -------
@@ -80,7 +80,8 @@ from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Tuple, let, wait)
 from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.utils import (
@@ -88,7 +89,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, factory_name, from_tree)
 
 
-class Wire(feedback.Wire):
+class Wire(feedback.monoidal.Wire):
     """
     A dataflow wire is a feedback wire that carries a stream: a :attr:`head`,
     a :attr:`tail` and whether it :attr:`is_constant`.
@@ -419,7 +420,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 box_factory=lambda *args: cod.category.Box(
                     *args, **flags))
 
-        functor = self.Functor(ob, ar, dom=type(self), cod=cod)
+        functor = self.Functor(ob, ar, dom=self.ar, cod=cod)
         return functor(self)
 
     @property
@@ -470,7 +471,7 @@ class Head(Diagram.Box):
         return type(self)(self.arg.dagger(), self.time_step)
 
     def __str__(self):
-        return self.name + feedback.str_delayed(self.time_step)
+        return self.name + feedback.monoidal.str_delayed(self.time_step)
 
     delay, reset = HeadOb.delay, HeadOb.reset
     to_tree, from_tree = HeadOb.to_tree, classmethod(HeadOb.from_tree.__func__)
@@ -523,7 +524,7 @@ class FollowedBy(Diagram.Box):
     def delay(self, n_steps=1):
         return type(self)(
             self.arg, self.is_dagger,
-            self.time_step + n_steps)  # ty: ignore[unsupported-operator]
+            self.time_step + n_steps)
 
     def reset(self):
         return type(self)(self.arg, self.is_dagger)
@@ -536,10 +537,11 @@ class FollowedBy(Diagram.Box):
 class Functor(symmetric.Functor):
     """
     A symmetric dataflow functor is a symmetric feedback functor that sends
-    heads, tails and followed-bys to those of its codomain, e.g.
-    :class:`~discopy.stream.Stream` or :class:`Hypergraph`, and raises on
-    a codomain that has none, whatever its map: they are the structure of
-    the category, not generators.
+    heads, tails and followed-bys to those of its codomain, a
+    :class:`~discopy.abc.DataflowCategory`, e.g.
+    :class:`~discopy.stream.Stream`, and raises on any other codomain,
+    whatever its map: they are the structure of the category, not
+    generators.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
@@ -562,14 +564,14 @@ class Functor(symmetric.Functor):
     >>> G(FollowedBy(x))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: python.multiplicative.Function has no head, ...
+    discopy.utils.AxiomError: python.multiplicative.Function is no ...
     """
     dom = cod = Diagram
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
             return super().__call__(other)
-        if not hasattr(self.cod, "followed_by"):
+        if not issubclass(self.cod, DataflowCategory):
             raise AxiomError(messages.NO_DATAFLOW.format(
                 factory_name(self.cod)))
         if other.time_step:
@@ -610,8 +612,8 @@ class Hypergraph(
     def checked_params(cls) -> tuple:
         """ The dataflow diagrams, of both levels. """
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.dataflow import markov
-        return Diagram, markov.Diagram
+        from discopy.dataflow import copydiscard
+        return Diagram, copydiscard.Diagram
 
     @property
     def head(self):
@@ -660,12 +662,12 @@ class Constant:
     ...     Tail(f.box).delay())
     """
     @property
-    def head(self) -> feedback.Constant:
+    def head(self) -> feedback.monoidal.Constant:
         """ The constant of the head of the box. """
         return type(self)(self.box.head)
 
     @property
-    def tail(self) -> feedback.Constant:
+    def tail(self) -> feedback.monoidal.Constant:
         """ The constant of the tail of the box. """
         return type(self)(self.box.tail)
 

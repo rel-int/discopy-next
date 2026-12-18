@@ -351,25 +351,25 @@ def test_deep_terms():
 
 def test_mapping_preserves_binding_and_lexical_boundaries():
     from discopy import closed
-    X, Y, Z = map(closed.markov.Ty, "XYZ")
-    x, y = closed.markov.Variable("v", X), closed.markov.Variable("v", Y)
+    X, Y, Z = map(closed.copydiscard.Ty, "XYZ")
+    x, y = closed.copydiscard.Variable("v", X), closed.copydiscard.Variable("v", Y)
     f = (X >> (Y >> X))("f")
     g = (Z >> (Z >> Z))("g")
-    F = closed.markov.Functor({X: Z, Y: Z}, {f: g})
-    term = closed.markov.Lambda(x, f(x)(y))
-    assert closed.markov.Functor.id()(term) == term
-    assert closed.markov.Functor.id()(f(x)(y)) == f(x)(y)
+    F = closed.copydiscard.Functor({X: Z, Y: Z}, {f: g})
+    term = closed.copydiscard.Lambda(x, f(x)(y))
+    assert closed.copydiscard.Functor.id()(term) == term
+    assert closed.copydiscard.Functor.id()(f(x)(y)) == f(x)(y)
     image = F(term)
     assert len(image.freevars) == 1 and image.dom == Z
     assert image.var != image.freevars[0]
     assert len(F(f(x)(y)).freevars) == 2
     a = X("a")
-    for bad in [closed.markov.Variable("v", Z), closed.markov.Box("bad", Z, Z)]:
+    for bad in [closed.copydiscard.Variable("v", Z), closed.copydiscard.Box("bad", Z, Z)]:
         with raises(AxiomError):
-            closed.markov.Functor({X: Z}, {a: bad})(a)
-    unit = closed.markov.Ty()
+            closed.copydiscard.Functor({X: Z}, {a: bad})(a)
+    unit = closed.copydiscard.Ty()
     with raises(AxiomError):
-        closed.markov.Functor({X: unit}, {a: closed.markov.Variable("v", unit)})(a)
+        closed.copydiscard.Functor({X: unit}, {a: closed.copydiscard.Variable("v", unit)})(a)
 
 
 def test_transparency():
@@ -387,7 +387,7 @@ def test_transparency():
 
 def test_repr_of_constants_keeps_their_data():
     env = {"closed": closed}
-    for mod in (closed.monoidal, closed.markov):
+    for mod in (closed.monoidal, closed.copydiscard):
         X = mod.Ty("X")
         f, c = mod.Constant("f", X << X, data=1), mod.Constant("c", X, data=3)
         for term in (c, f(c)):
@@ -416,7 +416,7 @@ def test_Wire_of_another_level_raises():
             lambda: loads('{"factory": "lambek.categorial.Ty", "inside": ['
                           + wire + "]}"),
             lambda: Ty(monoidal.Wire("X", red, red)),
-            lambda: closed.markov.Ty(monoidal.Wire("X"))):
+            lambda: closed.copydiscard.Ty(monoidal.Wire("X"))):
         with raises(TypeError):
             old()
     atom = rigid.Wire("X", z=1)
@@ -441,7 +441,7 @@ def test_rigid_type_is_biclosed():
     X, Y = rigid.Ty("X"), rigid.Ty("Y")
     f = rigid.Box("f", X, Y)
     assert f.to_rigid() == f
-    assert closed.markov.Ty.from_biclosed(X) == closed.markov.Ty("X")
+    assert closed.copydiscard.Ty.from_biclosed(X) == closed.copydiscard.Ty("X")
     with raises(TypeError):
         Functor.id(Diagram)(X)  # a type of another level, next#703
 
@@ -536,3 +536,101 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         assert curry.to_map() == f.to_map()
 
 
+def test_Functor_identity_respects_codomain():
+    from discopy import rigid
+    from discopy.lambek import categorial
+    from discopy.utils import identity
+
+    X = Ty("X")
+    k = X(lambda x: x)
+    assert Functor(identity, identity)(k) == k
+    assert Functor.id()(k) == k
+    with raises(TypeError):
+        Functor(identity, identity, cod=categorial.Diagram)(k)
+    with raises(TypeError):
+        Functor(identity, identity, cod=closed.copydiscard.Diagram)(k)
+    assert Functor(identity, identity, cod=closed.copydiscard.Diagram)(
+        Variable("x", Ty())) == closed.copydiscard.Id(closed.copydiscard.Ty())
+    assert Functor(identity, identity, cod=rigid.Diagram)(
+        Variable("x", Ty())) == rigid.Id(rigid.Ty())
+
+
+def test_Functor_term_vs_diagram_without_constants():
+    from discopy import rigid
+
+    X, Y = Ty("X"), Ty("Y")
+    f, h = (Y << X)("f"), (Y << X)("h")
+    k, kf, kh = X(lambda x: x), X(lambda x: f(x)), X(lambda x: h(x))
+
+    F = Functor(lambda ob: ob, lambda box: box, cod=Diagram)
+    assert F(k) == Id(X) and isinstance(F(k), Diagram)
+    assert F(kf) == kf.eval() and isinstance(F(kf), Diagram)
+
+    g = Box("g", Ty(), Y << X)
+    G = Functor({X: X, Y: Y}, {f: g}, cod=Diagram)
+    assert G(k) == Id(X) and isinstance(G(k), Diagram)
+    assert G(kf) == kf.eval(G) and isinstance(G(kf), Diagram)
+    assert G(kh) == kh and isinstance(G(kh), Kappa)
+
+    H = Functor({X: Y, Y: X}, {f: (X << Y)("g")}, cod=Diagram)
+    assert H(k) == Y(lambda x: x) and isinstance(H(k), Kappa)
+    assert H(kf) == Y(lambda x: (X << Y)("g")(x))
+
+    assert closed.copydiscard.TermBase.from_biclosed(k)\
+        == closed.copydiscard.Ty("X")(lambda x: x)
+
+    R = Functor({X: rigid.Ty("X")}, {}, cod=rigid.Diagram)
+    assert R(k) == rigid.Id(rigid.Ty("X"))
+
+    S = Functor({X: closed.symmetric.Ty("X")}, {},
+                cod=closed.symmetric.Diagram)
+    assert S(k) == closed.symmetric.Id(closed.symmetric.Ty("X"))
+
+
+def test_then_with_non_term_raises_type_error():
+    X = Ty("X")
+    k = X(lambda x: x)
+    for bad in (Id(X), 42):
+        with raises(TypeError):
+            _ = k >> bad
+        with raises(TypeError):
+            _ = bad >> k
+        with raises(TypeError):
+            _ = k << bad
+        with raises(TypeError):
+            _ = bad << k
+
+
+def test_Variable_casts_cod():
+    from discopy import feedback
+    from discopy.lambek import abstract, categorial
+
+    x = closed.copydiscard.Variable("x", closed.copydiscard.Ty("X"))
+    assert type(x.cod) is closed.copydiscard.Ty
+    y = Variable("y", "Y")
+    assert type(y.cod) is Ty and y.cod == Ty("Y")
+    with raises(TypeError):
+        Variable("a", monoidal.Ty("x"))
+    with raises(TypeError):
+        Variable("a", feedback.monoidal.Ty("x"))
+    with raises(TypeError):
+        closed.copydiscard.Variable("a", feedback.monoidal.Ty("x"))
+    with raises(TypeError):
+        closed.copydiscard.Variable("a", Ty("x"))
+    with raises(TypeError):
+        abstract.Variable("a", feedback.monoidal.Ty("x"))
+    with raises(TypeError):
+        categorial.Variable("a", feedback.monoidal.Ty("x"))
+
+
+def test_Nat_has_no_exponential():
+    from discopy.lambek import abstract
+
+    for level in (Ty, closed.copydiscard.Ty, abstract.Ty):
+        assert level("X") << level.Nat(2) == level("X") ** level.Nat(2)
+        assert level.Nat(1) << level.Nat(0) == level.Nat(1)
+        assert level.Nat(0) >> level.Nat(1) == level.Nat(1)
+        with raises(TypeError, match="Nat"):
+            level.Nat(1) << level.Nat(2)
+        with raises(TypeError, match="Nat"):
+            level.Nat(1) >> level.Nat(2)

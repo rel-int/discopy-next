@@ -16,7 +16,7 @@ from discopy.testable import (
     Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
-from discopy.monoidal import Ty
+from discopy.monoidal import Colour, Ty
 
 
 class ParityEquation(Equation):
@@ -201,7 +201,7 @@ def test_rules():
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
-    assert braided.Diagram.braiding.given(braided.Ty("x", "y")) == {}
+    assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
 
 
 def test_equation_symbols():
@@ -310,15 +310,27 @@ def test_canonical_unnamed_objects():
         Network.associativity.draw()
 
 
-def test_matrix():
+def test_axiom_matrix():
+    from discopy import biproduct, matrix
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
-    once = Testable.matrix(once=True)
+    assert not hasattr(Testable, "matrix")
+    once = Testable.axiom_matrix(once=True)
     assert rigid.Diagram.dagger_involution in once
     assert cat.Arrow.dagger_involution in once
     assert rigid.Diagram.unitality not in once
-    assert set(once) <= set(Testable.matrix())
+    assert set(once) <= set(Testable.axiom_matrix())
+    assert set(biproduct.Diagram.axiom_matrix()) <= set(
+        Testable.axiom_matrix())
+    assert set(matrix.Matrix[int].axiom_matrix()) <= set(
+        Testable.axiom_matrix())
+    X = biproduct.Ty("X")
+    assert biproduct.Diagram.matrix([[2]], [X], [X]).foliation()\
+        == biproduct.Matrix(X, X, [[2]])
+    assert matrix.Matrix[int].matrix(
+        [[2]], [matrix.Nat(1)], [matrix.Nat(1)]) == matrix.Matrix[int](
+            [[2]], 1, 1)
 
 
 def test_canonical_instances():
@@ -335,6 +347,8 @@ def test_canonical_instances():
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
+        if isinstance(getattr(category, "colour", None), Colour):
+            continue  # the types of a peirce region, of its colour, not "A"
         try:
             category.ob("A")
         except TypeError:
@@ -400,7 +414,8 @@ def test_axiom_of_an_inequation():
     assert isinstance(error.value.equation, Inequation)
     full = Matrix[bool]([1, 1, 1, 1], 2, 2)
     assert inhabits(law(f=full), law.output({Self: Matrix[bool]}))
-    assert not inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert inhabits(Equation(full, full), Inequation[Matrix[bool]])
+    assert not inhabits(law(f=full), Equation[Matrix[bool]])
     assert not inhabits(law(f=full), Inequation[Matrix[int]])
 
 
@@ -433,13 +448,13 @@ def test_str_transparency():
     X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
     assert closed.monoidal.TermBase.str_transparency(
         term=X(lambda v: (Y << X)("g")(v)))
-    E = closed.markov.Ty("E")
+    E = closed.copydiscard.Ty("E")
     query = (E >> E)("query")
-    assert closed.markov.TermBase.str_transparency(term=query(query(E("e"))))
-    F = closed.markov.Ty("F")
-    assert closed.markov.Ty.str_transparency(term=(E * F) >> E.product(F, E))
-    U = closed.markov.Ty(closed.markov.Unitype())
-    assert closed.markov.Ty.str_transparency(term=E.product(U) >> U)
+    assert closed.copydiscard.TermBase.str_transparency(term=query(query(E("e"))))
+    F = closed.copydiscard.Ty("F")
+    assert closed.copydiscard.Ty.str_transparency(term=(E * F) >> E.product(F, E))
+    U = closed.copydiscard.Ty(closed.copydiscard.Unitype())
+    assert closed.copydiscard.Ty.str_transparency(term=E.product(U) >> U)
     assert find(Box.strategy(), lambda _: True).name.isidentifier()
     for clash in [monoidal.Box("x", x, x), monoidal.Box("Id", x, x)]:
         with raises(NameError):
@@ -522,7 +537,7 @@ def test_order_is_total_across_levels():
     """
     from itertools import product
     from discopy import feedback, frobenius, symmetric, tensor
-    from discopy.closed import markov
+    from discopy.closed import copydiscard
     from discopy.feedback import cat as feedback_cat
     red, x = monoidal.Colour("red"), monoidal.Ty("x")
     terms = [
@@ -530,10 +545,10 @@ def test_order_is_total_across_levels():
         red, monoidal.Colour("x"), monoidal.Wire("x"),
         monoidal.Wire("x").dagger(), monoidal.Wire("x", red, red),
         rigid.Wire("x", 2), rigid.Wire("x", 10),
-        feedback.Wire("x", time_step=1),
+        feedback.monoidal.Wire("x", time_step=1),
         x, monoidal.Ty("y"), x @ x, monoidal.Ty.id(red), rigid.Ty("x").r,
         tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
-        markov.Ty("x") ** markov.Ty("y"), markov.Unitype(),
+        copydiscard.Ty("x") ** copydiscard.Ty("y"), copydiscard.Unitype(),
         Box("f", Ob("x"), Ob("y")), Box("f", Ob("x"), Ob("x")),
         Box("f", Ob("x"), Ob("y"), data=[1]),
         Box("f", Ob("x"), Ob("y")).dagger(), monoidal.Box("f", x, x),
@@ -547,10 +562,91 @@ def test_order_is_total_across_levels():
         assert not (a < b < c) or a < c
 
 
+def test_attribute_key_sets_and_dicts_are_order_independent():
+    """
+    Sets, frozensets and dicts are keyed in canonical sorted order, so equal
+    located boxes compare equal under ``<`` regardless of hash-table order or
+    ``PYTHONHASHSEED``, and equal dict payloads share an ``order_key``.
+    """
+    import os
+    import subprocess
+    import sys
+    from discopy.testable import attribute_key
+
+    x = monoidal.Ty("x")
+    seen = {}
+    s1 = s2 = None
+    for i in range(64):
+        s = f"loc{i}"
+        bucket = hash(s) & 7
+        if bucket in seen and repr(
+                frozenset((seen[bucket], s))) != repr(
+                frozenset((s, seen[bucket]))):
+            s1, s2 = seen[bucket], s
+            break
+        seen[bucket] = s
+    assert s1 is not None and s2 is not None
+    ba = monoidal.Box("f", x, x, locations=frozenset((s1, s2)))
+    bb = monoidal.Box("f", x, x, locations=frozenset((s2, s1)))
+    assert ba == bb
+    assert ba.order_key() == bb.order_key()
+    assert not (ba < bb) and not (bb < ba) and ba <= bb and bb <= ba
+
+    assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
+    da = Box("f", Ob("x"), Ob("y"), data={"a": 1, "b": 2})
+    db = Box("f", Ob("x"), Ob("y"), data={"b": 2, "a": 1})
+    assert da == db and da.order_key() == db.order_key()
+
+    from fractions import Fraction
+    import numpy as np
+    for u, v in ((Fraction(1, 2), 0.5), (np.float32(0.5), 0.5), (1 + 0j, 1)):
+        assert {"a": u} == {"a": v}
+        assert attribute_key({"a": u}) == attribute_key({"a": v})
+    cyclic = {"a": 1}
+    cyclic["self"] = (cyclic, )
+    assert attribute_key(cyclic) == attribute_key(cyclic)
+
+    snippet = (
+        "from discopy import monoidal;"
+        "x = monoidal.Ty('x');"
+        "b = monoidal.Box('f', x, x, locations={'a', 'b', 'c', 'd'});"
+        "print(repr(b.order_key()))"
+    )
+    keys = {
+        subprocess.run(
+            [sys.executable, "-c", snippet], check=True, text=True,
+            capture_output=True,
+            env=dict(os.environ, PYTHONHASHSEED=str(seed),
+                     PYTHONPATH=os.pathsep.join(sys.path))).stdout
+        for seed in range(6)}
+    assert len(keys) == 1
+
+
+def test_compare_computes_repr_only_on_order_key_tie():
+    """
+    ``Sortable.compare`` only falls back to ``repr`` when ``order_key``
+    ties, avoiding unnecessary full-term serialisation on every comparison.
+    """
+    calls = []
+
+    class Counted(Box):
+        def __repr__(self):
+            calls.append(self.name)
+            return super().__repr__()
+
+    x, y = Ob("x"), Ob("y")
+    f, g = Counted("f", x, y), Counted("g", x, y)
+    assert f < g and not calls
+    a = Counted("f", x, y, data={"a": 1, "b": 2})
+    b = Counted("f", x, y, data={"b": 2, "a": 1})
+    assert (a < b) != (b < a) and calls
+
+
 @mark.parametrize("module", (
-    "braided", "balanced", "symmetric", "markov", "comarkov", "feedback",
-    "rigid", "pivotal", "compact", "frobenius", "closed.monoidal",
-    "linear.monoidal"))
+    "braided", "balanced", "symmetric", "copydiscard", "markov", "cartesian",
+    "mergenoise", "comarkov", "cocartesian", "biproduct",
+    "feedback.monoidal", "feedback.biproduct", "rigid", "pivotal", "compact",
+    "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module
     diagram = import_module(f"discopy.{module}").Diagram

@@ -21,6 +21,20 @@ from discopy.quantum.gates import (
 from discopy.utils import from_tree
 
 
+def test_gate_copy_and_discard_laws():
+    assert Discard().is_cartesian and CX.is_affine
+    assert Measure().is_cartesian and Encode().is_cartesian
+    assert not H.is_deterministic
+    assert not Encode(reset_bits=True).is_deterministic
+    for gate in (CX, H, Ket(0), Rz(.3), CRz(.3), Measure(), Encode(),
+                 Measure(destructive=False), Measure(override_bits=True),
+                 Bra(0), MixedState(), Encode(constructive=False),
+                 Encode(reset_bits=True)):
+        discarded = (gate >> Discard(gate.cod)).eval(mixed=True)
+        expected = Discard(gate.dom).eval(mixed=True)
+        assert gate.is_affine == numpy.allclose(discarded.array, expected.array)
+
+
 def test_Encode_types():
     assert Encode().dom == bit and Encode().cod == qubit
     for destructive in (True, False):
@@ -411,3 +425,14 @@ def test_Box_array_is_not_a_view_of_its_data():
     box = Box("f", qubit, qubit, data=data)
     box.array[0, 0] = 5
     assert box.data[0, 0] == 1
+
+
+def test_Controlled_has_the_locations_of_its_gate():
+    from discopy.quantum.circuit import qubit
+    U = QuantumGate("U", qubit, qubit, locations={"a"})
+    gate = Controlled(U)
+    for image in (gate, gate.dagger(), gate.conjugate(), gate.rotate(),
+                  gate.with_distance(2)):
+        assert image.locations == {"a"}
+    with raises(ValueError):
+        gate.locations = {"b"}

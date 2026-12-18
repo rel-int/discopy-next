@@ -481,6 +481,22 @@ def test_feedback_is_the_trace():
     assert f.feedback(left=True) == f.trace(left=True)
 
 
+def test_looping_with_five_cups():
+    u = Z(0, 2)
+    a = (u @ Nat(3) >> Nat(1) @ u @ Nat(4) >> Nat(7) @ u
+         >> Nat(8) @ u @ Nat(1) >> Nat(9) @ u @ Nat(2))
+    k = a >> Nat(2) @ Y(8, 8, Fraction(2, 3)) @ Nat(3) >> a[::-1]
+    f = Y(5, 3, Fraction(3, 4))
+    equation = Diagram.looping(f=f, k=k, x=Nat(2), y=Nat(0))
+    assert equation
+    left, right = equation.dom.to_hypergraph(), equation.cod.to_hypergraph()
+    assert right == left
+    assert left != right.scaled(Number(power2=2))
+    changed = Diagram.looping(f=Y(5, 3, Fraction(1, 4)), k=k,
+                              x=Nat(2), y=Nat(0))
+    assert left != changed.cod.to_hypergraph()
+
+
 def test_functor_into_zx_rebuilds_spiders():
     x = frobenius.Ty("x")
     F = frobenius.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
@@ -777,3 +793,8 @@ def test_hypergraph_strategy_default_scalars():
     from hypothesis import find
     graph = find(Hypergraph.strategy(max_scalars=None), lambda g: True)
     assert isinstance(graph, Hypergraph)
+
+
+def test_is_phase_slides_through_the_z_spider():
+    assert Z(1, 1, .25).is_phase and (Z(1, 1, .25) >> Z(1, 1, .5)).is_phase
+    assert not X(1, 1, .25).is_phase and not H.is_phase

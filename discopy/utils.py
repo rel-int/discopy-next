@@ -17,6 +17,7 @@ Summary
     NamedGeneric
     MappingOrCallable
     AxiomError
+    Divergence
     RichDisplay
 
 .. admonition:: Functions
@@ -41,6 +42,7 @@ Summary
         assert_iscomposable
         assert_isparallel
         assert_isatomic
+        fixed_point
 """
 
 from __future__ import annotations
@@ -79,6 +81,7 @@ from networkx import Graph, connected_components
 import discopy.messages as messages
 
 if TYPE_CHECKING:
+    import manim
     import numpy
     import sympy
     from discopy.monoidal import Ty
@@ -397,7 +400,7 @@ class NamedGeneric:
 
     >>> from discopy import monoidal
     >>> assert issubclass(
-    ...     monoidal.Interchange[monoidal.Diagram], monoidal.Rewrite)
+    ...     monoidal.Interchanging[monoidal.Diagram], monoidal.Rewrite)
     """
     if TYPE_CHECKING:
         #: The names of the type parameters in DisCoPy, declared so that
@@ -441,8 +444,10 @@ class NamedGeneric:
                for value in values):
             return super().__class_getitem__(
                 values[0] if len(values) == 1 else values)
-        if hasattr(cls, "__is_named_generic__"):
+        if "__is_named_generic__" in vars(cls):
             cls = cls.__bases__[0]
+        elif hasattr(cls, "__is_named_generic__"):
+            raise TypeError(messages.SUBSCRIPTED_SUBCLASS.format(cls))
         attributes = next((
             [param.__name__ for param in c.__type_params__]
             for c in cls.__mro__ if c.__type_params__), None)
@@ -486,8 +491,9 @@ class NamedGeneric:
             names = [
                 factory_name(v) if is_discopy_class(v)
                 else getattr(v, "__name__", str(v)) for v in values]
-            C.__name__ = C.__qualname__ = origin.__name__\
-                + f"[{', '.join(names)}]"
+            suffix = f"[{', '.join(names)}]"
+            C.__name__ = origin.__name__ + suffix
+            C.__qualname__ = origin.__qualname__ + suffix
             C.__origin__, C.__values__ = cls, values
             for attr, value in zip(attributes, values):
                 setattr(C, attr, value)
@@ -570,8 +576,8 @@ def built(module_name: str) -> Iterator[type]:
 
     Example
     -------
-    >>> from discopy import markov
-    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    >>> from discopy import copydiscard
+    >>> assert copydiscard.Diagram.Swap in list(built("discopy.copydiscard"))
     """
     from discopy.testable import factories
     module = sys.modules[module_name]
@@ -586,6 +592,12 @@ def built(module_name: str) -> Iterator[type]:
                 value = factory.__get__(None, level)
             if not isinstance(value, type) or value.__module__ != module_name:
                 continue
+            existing = vars(module).get(value.__name__)
+            if existing is not None and existing is not value\
+                    and value is not level\
+                    and value.__qualname__ == value.__name__\
+                    and getattr(level, value.__name__, None) is value:
+                value.__qualname__ = f"{level.__qualname__}.{value.__name__}"
             yield value
             if is_level(value) and value not in seen:
                 seen.add(value)
@@ -595,11 +607,11 @@ def built(module_name: str) -> Iterator[type]:
 def export(module_name: str) -> None:
     """
     Bind in a module, under its own name, each class the module builds, see
-    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
-    the module binds that name already. A module defining levels calls it
-    once, last, so that its doctests, a star import and the code it runs find
-    each class by name, as :mod:`pickle` and :func:`from_tree` do through
-    :func:`exports`.
+    :func:`built`, e.g. ``copydiscard.Swap`` for
+    ``copydiscard.Diagram.Swap``, unless the module binds that name already.
+    A module defining levels calls it once, last, so that its doctests, a
+    star import and the code it runs find each class by name, as
+    :mod:`pickle` and :func:`from_tree` do through :func:`exports`.
 
     Parameters:
         module_name : The ``__name__`` of the module.
@@ -620,9 +632,9 @@ def exports(module_name: str) -> Callable[[str], type]:
     The module-level ``__getattr__`` of a module defining levels of the
     hierarchy, i.e. classes decorated with :func:`category`, that finds a
     class the module builds by its name, see :func:`built`, e.g.
-    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
-    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
-    pivotal diagram, made of cups and caps. A module writes none of them
+    ``copydiscard.Swap`` for ``copydiscard.Diagram.Swap``, even when the level
+    shadows the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace
+    of a pivotal diagram, made of cups and caps. A module writes none of them
     out, and :mod:`pickle` and :func:`from_tree` find each one where its
     :func:`factory_name` says. :func:`category` installs it, and
     :func:`deprecated_alias` falls back to it.
@@ -632,8 +644,8 @@ def exports(module_name: str) -> Callable[[str], type]:
 
     Example
     -------
-    >>> from discopy import markov, pivotal
-    >>> assert markov.Swap is markov.Diagram.Swap
+    >>> from discopy import copydiscard, pivotal
+    >>> assert copydiscard.Swap is copydiscard.Diagram.Swap
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
@@ -710,7 +722,9 @@ def factory_name(cls: type) -> str:
     if not isinstance(cls, type):
         return str(cls).removeprefix("discopy.")
     module = cls.__module__.removeprefix("discopy.")
-    return f"{module}.{cls.__name__}".removeprefix("builtins.")
+    name = cls.__name__ if "<locals>" in cls.__qualname__\
+        else cls.__qualname__
+    return f"{module}.{name}".removeprefix("builtins.")
 
 
 def factory_key(cls: type) -> tuple[str, str]:
@@ -781,7 +795,8 @@ def from_tree(tree: dict):
     >>> assert from_tree(Ob("x").named("a").to_tree()).variable == "a"
     """
     result = resolve_factory(tree["factory"]).from_tree(tree)
-    if "variable" in tree:
+    if "variable" in tree\
+            and getattr(result, "variable", None) != tree["variable"]:
         result = result.named(tree["variable"])
     return result
 
@@ -793,7 +808,7 @@ def resolve_factory(name: str) -> type:
     may be a type of ``builtins`` or of ``numpy``, the two places a data type
     parameterising a category comes from.
 
-    >>> from discopy.markov import Diagram
+    >>> from discopy.copydiscard import Diagram
     >>> assert resolve_factory(factory_name(Diagram)) is Diagram
     >>> from numpy import float64
     >>> from discopy.tensor import Diagram
@@ -812,18 +827,29 @@ def resolve_factory(name: str) -> type:
         origin, parameter = name[:-1].split("[", 1)
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
-    *modules, factory = name.removeprefix("discopy.").split(".")
+    parts = name.removeprefix("discopy.").split(".")
     import discopy  # pylint: disable=import-outside-toplevel
-    if not modules and factory not in vars(discopy):
+    if len(parts) == 1 and parts[0] not in vars(discopy):
         import numpy
         for module in (builtins, numpy):
-            if isinstance(vars(module).get(factory), type):
-                return vars(module)[factory]
-        raise AttributeError(messages.NO_SUCH_TYPE.format(factory))
-    module = sys.modules.get(".".join(["discopy", *modules]))
-    cls = getattr(module, factory, None)
-    cls = getattr(cls, "__self__", cls)  # an alias, e.g. Box.from_args
-    if not is_discopy_class(cls):
+            if isinstance(vars(module).get(parts[0]), type):
+                return vars(module)[parts[0]]
+        raise AttributeError(messages.NO_SUCH_TYPE.format(parts[0]))
+    cls = None
+    for i in range(len(parts) - 1, -1, -1):
+        module = sys.modules.get(".".join(["discopy", *parts[:i]]))
+        if module is not None:
+            cls = getattr(module, parts[i], None)
+            if len(parts) - i == 1:
+                cls = getattr(cls, "__self__", cls)  # alias, e.g. Bubble
+            else:
+                for attr in parts[i + 1:]:
+                    if not is_discopy_class(cls):
+                        cls = None
+                        break
+                    cls = getattr(cls, attr, None)
+            break
+    if not isinstance(cls, type) or not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))
     return cls
 
@@ -1637,6 +1663,52 @@ class AxiomError(Exception):
     """ The gods of category theory are not happy. """
 
 
+class Divergence(ValueError):
+    """
+    A fixed point the iterates never reach, as they cycle: the value ⊥ of a
+    loop that does not terminate, which the trace of Python functions raises
+    rather than looping forever, see :func:`fixed_point`.
+
+    >>> fixed_point(lambda x: not x, False)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.Divergence: No fixed point from False: \
+the iterates cycle every 2 steps.
+    """
+
+
+def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
+    """
+    The fixed point of ``step`` reached by iterating it from ``seed``,
+    found by Brent's cycle detection, which compares iterates for equality
+    and never hashes them. It stops on every finite type; on an infinite one
+    it runs as long as the iterates neither repeat nor stop.
+
+    Parameters:
+        step : The function to iterate.
+        seed : The first iterate.
+
+    Raises:
+        Divergence : When the iterates cycle with no fixed point, or an
+            iterate is not equal to itself, e.g. ``nan``, so that no
+            comparison can find one.
+
+    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
+    """
+    power = length = 1
+    tortoise, hare = seed, step(seed)
+    while tortoise != hare:
+        if hare != hare:  # pylint: disable=comparison-with-itself
+            raise Divergence(messages.NOT_REFLEXIVE.format(seed, hare))
+        if power == length:
+            tortoise, power, length = hare, 2 * power, 0
+        hare = step(hare)
+        length += 1
+    if length > 1:
+        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
+    return hare
+
+
 def assert_iscomposable(left: Category, right: Category):
     """
     Raise :class:`AxiomError` if two objects are not composable,
@@ -1718,9 +1790,30 @@ class Node:
 
     def __hash__(self):
         if self.__hash is None:
-            data = sorted(self.data.items())
+            def hashable(value, active=frozenset()):
+                try:
+                    hash(value)
+                    return value
+                except TypeError:
+                    if id(value) in active:
+                        return ("cycle", )
+                    active = active | {id(value)}
+                    if isinstance(value, set):
+                        return frozenset(value)
+                    if isinstance(value, tuple):
+                        return tuple(hashable(x, active) for x in value)
+                    if isinstance(value, list):
+                        return ("list", tuple(
+                            hashable(x, active) for x in value))
+                    if isinstance(value, dict):
+                        return ("dict", frozenset(
+                            (hashable(k, active), hashable(v, active))
+                            for k, v in value.items()))
+                    return ("unhashable", factory_name(type(value)))
+
             self.__hash = hash((self.kind, tuple(
-                (key, str(value)) for key, value in data)))
+                (key, hashable(value))
+                for key, value in sorted(self.data.items()))))
         return self.__hash
 
     @property
@@ -1788,6 +1881,55 @@ class RichDisplay:
         self.to_drawing().draw(
             path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
+
+    def to_manim(self, **params) -> "manim.SVGMobject":
+        """
+        Draw as a `manim <https://www.manim.community>`_ mobject, the SVG of
+        :meth:`to_svg` on a transparent canvas the size of its figure, which
+        needs manim. On the dark background of a scene, e.g. manim's default,
+        the wires and labels on no coloured region are white, as the SVG
+        draws them in dark mode, and the halo that breaks a wire under
+        another is the colour of the background.
+
+        Parameters:
+            params : Passed to :meth:`to_svg`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> mobject = f.to_manim(figsize=(2, 1))  # doctest: +EXTRA
+        >>> print(round(mobject.width / mobject.height, 2))
+        2.0
+        >>> wire = mobject.id_to_vgroup_dict["dark-stroke-2"]
+        >>> print(wire.get_stroke_color().to_hex(), wire.get_stroke_width())
+        #FFFFFF 4
+        """
+        import os
+        from tempfile import TemporaryDirectory
+        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from discopy.drawing.backend import Backend
+        with TemporaryDirectory() as directory:
+            path = os.path.join(directory, "drawing.svg")
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(self.to_svg(**params))
+            mobject = SVGMobject(path, use_svg_cache=False, svg_default={
+                key: 1 if key == "stroke_width" else None for key in (
+                    "color", "opacity", "fill_color", "fill_opacity",
+                    "stroke_width", "stroke_color", "stroke_opacity")})
+        for part in mobject.family_members_with_points():
+            part.set_stroke(
+                width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+        background = config.background_color
+        if Backend.readable_foreground(background.to_hex()) == "white":
+            for name, group in mobject.id_to_vgroup_dict.items():
+                if name.startswith("dark-stroke"):
+                    group.set_stroke(WHITE)
+                if name.startswith("dark-fill"):
+                    group.set_fill(WHITE).set_stroke(WHITE)
+                if name.startswith("dark-halo"):
+                    group.set_stroke(background)
+        return mobject
 
     def _repr_svg_(self) -> str:
         return self.to_svg()

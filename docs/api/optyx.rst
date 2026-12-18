@@ -1,4 +1,0 @@
-optyx
-=====
-
-.. automodule:: discopy.optyx

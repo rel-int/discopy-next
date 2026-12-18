@@ -58,7 +58,7 @@ A :class:`Functor` into a category without a bang, e.g.
 :class:`~discopy.tensor.Diagram`, sends banged wires and boxes through its
 ``ob_map`` and ``ar_map``, e.g. ``!x`` to a Fock space and ``f.bang()`` to
 the second quantisation of ``f``, see the notebook
-:doc:`/notebooks/optyx/linear_logic`.
+:doc:`/notebooks/photonic/linear_logic`.
 """
 
 from __future__ import annotations
@@ -206,8 +206,8 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
         """
         The ``n`` copies of a banged wire ``!y``, by :class:`Contraction`, so
         that a term language sharing its variables with ``cod.copy`` and
-        ``cod.discard``, e.g. :class:`~discopy.closed.markov.TermBase`, copies
-        only what linear logic lets it copy.
+        ``cod.discard``, e.g. :class:`~discopy.closed.copydiscard.TermBase`,
+        copies only what linear logic lets it copy.
 
         Parameters:
             x : The banged wire to copy.
