@@ -31,7 +31,7 @@ variable (D : CompactSemicategory.{u, v, w})
 
 /-- Close a goal on the domain or the codomain of a morphism of a compact
 semicategory with its typing rules and the hypotheses at hand. -/
-macro "boundary" : tactic => `(tactic| simp [*, CompactSemicategory.dom_comp,
+scoped macro "boundary" : tactic => `(tactic| simp [*, CompactSemicategory.dom_comp,
   CompactSemicategory.cod_comp, CompactSemicategory.dom_whisk,
   CompactSemicategory.cod_whisk, CompactSemicategory.dom_posHom,
   CompactSemicategory.cod_posHom, CompactSemicategory.dom_negHom,
@@ -137,7 +137,8 @@ theorem sliding_of_cup_cap (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb 
   refine D.eqv_trans (D.eqv_symm (D.assoc _ _ _ (by boundary) (by boundary))) ?_
   exact D.eqv_symm (D.loop_pos X Y N _ (by typing) (by typing))
 
-/-- The sliding law of the positive category, from the cup and the cap. -/
+/-- A check that the chain lands on the sliding law of the positive category,
+`StrictFeedback.sliding`, which is already an axiom of `D.pos`. -/
 theorem sliding_pos (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb M))
     (cod_f : D.pos.cod f = D.pos.tensor Y N) (dom_k : D.pos.dom k = N)
     (cod_k : D.pos.cod k = M) :
