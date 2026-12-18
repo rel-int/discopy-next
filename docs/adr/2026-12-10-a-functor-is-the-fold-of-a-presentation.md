@@ -133,8 +133,13 @@ of the generators: the fold of the terms.
   `(x @ y).r == x @ y`, and its cup is the spider with two legs in, interleaved:
   `HypergraphCategory` states `self_duality`, `cup_spider`, `cap_spider` and restates
   `cups_coherence` as `cups(x @ y, x @ y) == x @ swap(y, x) @ y >> cups(x, x) @ cups(y, y)`.
-  A rotation keeps the order of the wires, so it is the vertical reflection, and
-  `converse` is an alias of `.r`. ZX diagrams, whose objects `rigid.Nat` were already
+  A rotation keeps the order of the wires, and `converse` is an alias of `.r`. The
+  transpose and the dagger have the same type but differ: `f† = (f̄).r`, so `f.r ==
+  f.dagger()` holds only when `f` is self-conjugate, as in relations, peirce and real
+  matrices but not in Hilbert spaces, ZX or circuits. In a pivotal dagger category the
+  dagger, the transpose and the conjugate are three distinct symmetries forming the Klein
+  four-group. So the frobenius level states no law equating them. Only plumbing, which has
+  no data, and `quantum.gates.SelfConjugate` rotate to their dagger. ZX diagrams, whose objects `rigid.Nat` were already
   self-dual, interleave too. Compact, rigid, pivotal, ribbon, pregroup and `Dim` keep their
   nested duals: ribbon, pivotal and rigid have no symmetry to interleave with, and a compact
   diagram stays a ribbon one. Functors stay strict. Where a nested level meets an

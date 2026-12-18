@@ -790,7 +790,9 @@ class Cospan(monoidal.Plumbing, Box):
             self.apex, self.legs.right, self.legs.left)
 
     def rotate(self, left=False):
-        """ The cospan with its legs swapped, its dagger on a self-dual type.
+        """
+        The cospan with its legs swapped. A cospan is plumbing, which is
+        self-conjugate, so on a self-dual type this is also its dagger.
         """
         del left
         return self.ar.from_cospan(
@@ -957,8 +959,10 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
 
 class SelfDual:
     """
-    Plumbing whose rotation on a self-dual type keeps the order of the
-    wires, i.e. a vertical reflection, which is its dagger.
+    Plumbing on a self-dual type, whose rotation keeps the order of the
+    wires. Plumbing has no data, so it is self-conjugate and its transpose
+    is its dagger. That fails for a box in general: the dagger is the
+    conjugate of the transpose.
 
     >>> X, Y = map(Ty, "XY")
     >>> assert Swap(X, Y).r == Swap(Y, X) == Swap(X, Y).dagger()
