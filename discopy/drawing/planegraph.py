@@ -837,7 +837,7 @@ which to_drawing recomputes.
         swapped.
 
         When the plane graphs are equal, e.g. two drawings of one diagram,
-        this is a laxator of :meth:`~discopy.rewrite.Rewrite.to_gif`: every
+        this is a laxator of :meth:`~discopy.rewrite.Rewrite.draw`: every
         node moves vertically, then horizontally. Along each half which side
         of a straight wire a node is on is linear in ``t``, so a box that is
         on the same side at both ends never crosses it, which moving both
@@ -1178,17 +1178,24 @@ which to_drawing recomputes.
     def resized(self, source: Drawing, target: Drawing, t: float) -> Drawing:
         """
         The drawing with the width and height a fraction ``t`` of the way from
-        those of ``source`` to those of ``target``, wide enough for its nodes,
-        see :meth:`interpolate`.
+        those of ``source`` to those of ``target``, wide enough for its nodes
+        and the margin right of them, itself a fraction ``t`` of the way, so
+        that a drawing that moves to ``target`` ends as wide as it, see
+        :meth:`interpolate`.
 
         >>> from discopy.monoidal import Box
         >>> f, g = Box("f", "x", "y").to_drawing(), Box("g", "x", "y")
         >>> f.resized(f, g.to_drawing(), .5).width
         1.0
         """
-        self.width = max(source.width + t * (target.width - source.width),
-                         max((p.x for p in self.positions.values()),
-                             default=0) + .5)
+        def margin(drawing):
+            return drawing.width - max(
+                (p.x for p in drawing.positions.values()), default=0)
+
+        right = max((p.x for p in self.positions.values()), default=0)
+        self.width = max(
+            source.width + t * (target.width - source.width),
+            right + margin(source) + t * (margin(target) - margin(source)))
         self.height = source.height + t * (target.height - source.height)
         return self
 
@@ -1829,7 +1836,7 @@ which to_drawing recomputes.
             other : The drawing to compose with.
             draw_step_by_step : Whether to return the list of drawings that
                 connect one wire at a time, e.g. for
-                :func:`~discopy.drawing.to_gif`, rather than the composite,
+                :func:`~discopy.drawing.animate`, rather than the composite,
                 for one ``other`` only.
 
         Example
@@ -1842,13 +1849,13 @@ which to_drawing recomputes.
         >>> v = Drawing.from_box(Box("v", X ** 7, Ty()))
 
         >>> top, bottom = u >> g @ f, g @ f @ f >> v
-        >>> Diagram.to_gif(  # doctest: +EXTRA
+        >>> from discopy.drawing import animate
+        >>> animate(
         ...     *top.then(bottom, draw_step_by_step=True), loop=True,
         ...     wire_labels=False, draw_box_labels=False,
-        ...     doctest="docs/_static/drawing/composition.gif")
-        <IPython.core.display.HTML object>
+        ...     doctest="docs/_static/drawing/composition.svg")
 
-        .. image:: /_static/drawing/composition.gif
+        .. image:: /_static/drawing/composition.svg
             :align: center
         """
         assert_iscomposable(self, other)

@@ -58,13 +58,14 @@ A loop is drawn in its colour, red for :class:`Least` and blue for
     :align: center
 
 Unfolding ``p U q`` puts the loop, with its line, one :class:`Next`
-deeper each time:
+deeper each time, a rewrite of two equations:
 
->>> frames = [Until(p, q).unfold(times) for times in range(3)]
->>> _ = frames[0].to_gif(*frames[1:], timestep=1500, figsize=(5, 9),
-...     doctest="docs/_static/peirce/temporal/until-unfolding.gif")
+>>> terms = [Until(p, q).unfold(times) for times in range(3)]
+>>> unfolding = Equation(*terms, name="unfolding")
+>>> (unfolding[0] >> unfolding[1]).draw(timestep=1500, figsize=(5, 9),
+...     doctest="docs/_static/peirce/temporal/until-unfolding.svg")
 
-.. image:: /_static/peirce/temporal/until-unfolding.gif
+.. image:: /_static/peirce/temporal/until-unfolding.svg
     :align: center
 
 Summary

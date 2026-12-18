@@ -230,13 +230,9 @@ def spiral(n_cups):
             x ** (n_cups - i - 1) @ cup @ x ** (n_cups - i - 1)
     return result
 
-rewrite_steps = spiral(4).normalize()
-Diagram.to_gif(
-    *rewrite_steps,
-    wire_labels=False,
-    draw_box_labels=False,
-    figsize=(4, 4),
-    loop=True)
+spiral(4).normalization().draw(
+    timestep=200, loop=True,
+    wire_labels=False, draw_box_labels=False, figsize=(4, 4))
 ```
 
 **Input:**

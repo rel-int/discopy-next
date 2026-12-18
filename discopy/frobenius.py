@@ -1438,11 +1438,11 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
     shrink to nothing where they meet, at the fused spider:
 
     >>> left = Spider(1, 3, X) @ X >> X @ Spider(3, 1, X)
-    >>> _ = Fusing.at(left, 0).to_gif(
+    >>> Fusing.at(left, 0).draw(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/fusing.gif")
+    ...     doctest="docs/_static/frobenius/fusing.svg")
 
-    .. image:: /_static/frobenius/fusing.gif
+    .. image:: /_static/frobenius/fusing.svg
         :align: center
     """
     serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
@@ -1607,18 +1607,18 @@ class EyePopping(SpiderStep):
     the wire. Only in the last quarter does this stationary spider fade.
     Compose each step with its dagger to see it open again:
 
-    >>> _ = (step >> step.dagger()).to_gif(
+    >>> (step >> step.dagger()).draw(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/eye-popping.gif")
+    ...     doctest="docs/_static/frobenius/eye-popping.svg")
     >>> loop = EyePopping(X, loop=True)
-    >>> _ = (loop >> loop.dagger()).to_gif(
+    >>> (loop >> loop.dagger()).draw(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/self-loop.gif")
+    ...     doctest="docs/_static/frobenius/self-loop.svg")
 
-    .. image:: /_static/frobenius/eye-popping.gif
+    .. image:: /_static/frobenius/eye-popping.svg
         :align: center
 
-    .. image:: /_static/frobenius/self-loop.gif
+    .. image:: /_static/frobenius/self-loop.svg
         :align: center
     """
     serialised_attrs = ("x", "loop", "*", "is_dagger")
@@ -1711,18 +1711,18 @@ or it has a phase.
     The crossing slides into the spider, and its two wires become legs:
 
     >>> inputs = LegCrossing(Spider(3, 1, X), 1)
-    >>> _ = (inputs >> inputs.dagger()).to_gif(
+    >>> (inputs >> inputs.dagger()).draw(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/leg-crossing.gif")
+    ...     doctest="docs/_static/frobenius/leg-crossing.svg")
     >>> outputs = LegCrossing(Spider(1, 3, X), 0, out=True)
-    >>> _ = (outputs >> outputs.dagger()).to_gif(
+    >>> (outputs >> outputs.dagger()).draw(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/leg-crossing-outputs.gif")
+    ...     doctest="docs/_static/frobenius/leg-crossing-outputs.svg")
 
-    .. image:: /_static/frobenius/leg-crossing.gif
+    .. image:: /_static/frobenius/leg-crossing.svg
         :align: center
 
-    .. image:: /_static/frobenius/leg-crossing-outputs.gif
+    .. image:: /_static/frobenius/leg-crossing-outputs.svg
         :align: center
     """
     serialised_attrs = ("spider", "i", "out", "*", "is_dagger")

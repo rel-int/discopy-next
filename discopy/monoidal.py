@@ -71,7 +71,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 Two interchangers take one scalar round the other, see
 :class:`~discopy.monoidal.Interchanging`:
 
-.. image:: /_static/rewrite/eckmann-hilton.gif
+.. image:: /_static/rewrite/eckmann-hilton.svg
     :align: center
 
 Terms
@@ -3029,8 +3029,10 @@ let(e(x2), lambda: h(x1), offset=1)))
         The rewrite from the diagram to its :meth:`normal_form`, of its
         :attr:`Rewrite`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
-        :meth:`Interchanging.at`, any other a :class:`~discopy.rewrite.Step`
-        named after ``normalize``, e.g. a snake removal.
+        :meth:`Interchanging.at`, one equal to it up to interchange is the
+        interchangers between them, see :meth:`interchanges_to`, any other a
+        :class:`~discopy.rewrite.Step` named after ``normalize``, e.g. a snake
+        removal.
 
         Example
         -------
@@ -3058,6 +3060,12 @@ let(e(x2), lambda: h(x1), offset=1)))
                 step = self.Rewrite.Box(getattr(
                     normalize, "__name__", type(normalize).__name__),
                     result.cod, diagram)
+                if normalize is not Diagram.normalize:
+                    try:
+                        step = result.cod.interchanges_to(
+                            diagram, params.get("left", False))
+                    except (AxiomError, NotImplementedError):
+                        pass
             result = result >> step
         return result
 
@@ -4260,7 +4268,6 @@ space=2)
 
 
 Diagram.draw = drawing.draw
-Diagram.to_gif = drawing.to_gif
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
