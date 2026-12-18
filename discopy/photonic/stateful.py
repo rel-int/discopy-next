@@ -292,8 +292,16 @@ class Feedback(frobenius.Box):
     """
     @property
     def has_dagger(self) -> bool:
-        """ Whether the feedback has the default state and effect, see
-        :meth:`dagger`. """
+        """
+        Whether the feedback has the default state and effect, see
+        :meth:`dagger`.
+
+        >>> from discopy.photonic.core.diagram import Diagram, mode
+        >>> from discopy.photonic.core.zw import Create
+        >>> assert Diagram.swap(mode, mode).feedback().has_dagger
+        >>> assert not Diagram.swap(mode, mode).feedback(
+        ...     state=Create(1)).has_dagger
+        """
         return self.is_default()
 
     serialised_attrs = (

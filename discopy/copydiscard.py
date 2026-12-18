@@ -502,7 +502,11 @@ class Cofunction(Structural, Box):
     """
     @property
     def has_dagger(self) -> bool:
-        """ Whether the category is comarkov too, see :meth:`dagger`. """
+        """
+        Whether the category is comarkov too, see :meth:`dagger`.
+
+        >>> assert not Copy(Ty("x")).has_dagger
+        """
         return issubclass(self.ar, ComarkovCategory)
 
     serialised_attrs = ("dom", "cofunc")

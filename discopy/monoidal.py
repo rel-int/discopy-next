@@ -1159,7 +1159,14 @@ class Layer(cat.Box, ColouredMonoid):
     """
     @property
     def has_dagger(self) -> bool:
-        """ Whether each box of the layer has a dagger. """
+        """
+        Whether each box of the layer has a dagger.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.inside[0].has_dagger
+        >>> assert not f.curry().inside[0].has_dagger
+        """
         return all(box.has_dagger for box in self.boxes)
 
     ob = Ty

@@ -270,7 +270,11 @@ class Function(Diagram.Box):
     """
     @property
     def has_dagger(self) -> bool:
-        """ Whether the category is Markov too, see :meth:`dagger`. """
+        """
+        Whether the category is Markov too, see :meth:`dagger`.
+
+        >>> assert not Merge(Ty("x")).has_dagger
+        """
         return issubclass(self.ar, MarkovCategory)
 
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):

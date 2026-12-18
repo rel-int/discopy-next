@@ -1610,7 +1610,14 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
     """
     @property
     def has_dagger(self) -> bool:
-        """ Whether each term of the sum has a dagger. """
+        """
+        Whether each term of the sum has a dagger.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert (f + f).has_dagger
+        >>> assert not (f.curry() + f.curry()).has_dagger
+        """
         return all(term.has_dagger for term in self.terms)
 
     serialised_attrs = ("terms", "dom", "cod")
