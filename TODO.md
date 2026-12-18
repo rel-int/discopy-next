@@ -10,5 +10,5 @@
 
 - [x] Drop the Int composed by feedback and everything on a semicategory: Int, Middle, Symmetric, Delayed, Abstract, Loop, Model, Pairs, Universal, their statements and README
 - [x] Lean: the terms have an identity on every pair, and up to the equations they are a category, `Term.category`
-- [ ] Statements, README, changelog fragment, checks; retitle and rewrite the description, record the ruling
+- [WIP] @T-aba5d40d-2026-12-18 14:51 Statements, README, changelog fragment, checks; retitle and rewrite the description, record the ruling
 - [ ] Python: the same construction in discopy, after the Lean
