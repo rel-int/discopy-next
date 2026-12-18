@@ -2006,10 +2006,10 @@ abstraction, got closed.copydiscard.Tuple instead.
 >> Permutation(A @ A @ A @ A, [0, 2, 1, 3]) >> γ @ A @ A >> A @ γ
         >>> for step in reduction.inside: print(*step.steps)
         Interaction(γ, δ)
-        Pulling(ε, ε, left=True)
+        Interchanging(ε, ε, left=True)
         Interaction(ε, δ)
-        Pulling(ε, ε)
-        Pulling(ε, ε)
+        Interchanging(ε, ε)
+        Interchanging(ε, ε)
         Interaction(ε, δ)
         """
         result = self.Rewrite.id(self)
@@ -3928,8 +3928,8 @@ class Interaction[category](rewrite.Step):
         The rewrite of a net with one box in each layer that brings agent
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
-        :class:`~discopy.monoidal.Pulling` and
-        :class:`~discopy.symmetric.Crossing`, then makes them interact.
+        :class:`~discopy.monoidal.Interchanging` and
+        :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -3952,8 +3952,8 @@ class Interaction[category](rewrite.Step):
         >>> net = epsilon @ gamma >> Net.swap(A, A) >> A @ delta[::-1]
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
-        Pulling(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
+        γ >> SwapSliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -3967,10 +3967,10 @@ class Interaction[category](rewrite.Step):
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                result >>= monoidal.Pulling.at(diagram, i)
+                result >>= monoidal.Interchanging.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Crossing.at(diagram, i)
+                result >>= symmetric.SwapSliding.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:
@@ -4052,12 +4052,13 @@ class Interaction[category](rewrite.Step):
         (:meth:`~discopy.monoidal.Diagram.gather`), the permutations between
         are fused into one, that one is written as three, one the cap slides
         down through, one the cup slides up through
-        (:class:`~discopy.symmetric.Crossing`) and at most a swap of the two
+        (:class:`~discopy.symmetric.SwapSliding`) and at most a swap of the two
         wires of the cup, which it absorbs
         (:class:`~discopy.compact.Untwist`), and the snake is yanked
-        (:class:`~discopy.rigid.Unsnake`). Fusing and splitting permutations
-        are :class:`~discopy.rewrite.Substitution` steps, both sides drawn
-        as crossings: inserting a double swap before sliding through it.
+        (the dagger of :class:`~discopy.rigid.Snaking`). Fusing and
+        splitting permutations are :class:`~discopy.rewrite.Substitution`
+        steps, both sides drawn as crossings: inserting a double swap before
+        sliding through it.
 
         Parameters:
             net : A net with one box in each layer.
@@ -4080,7 +4081,7 @@ class Interaction[category](rewrite.Step):
         ...     print(*layer.steps)
         Substitution()
         Untwist(x, x.r)
-        Unsnake(x)
+        Snaking(x)[::-1]
         >>> assert Interaction.unsnake(net, 0, 2).cod == Net.id(x)
 
         An agent on the wire of the snake is in the way:
@@ -4139,22 +4140,22 @@ pass each other.
             result >>= Substitution(d[cap + 1:cup], upper >> swap >> lower)\
                 .whisker(left=d[:cap + 1], right=d[cup:])
             if len(upper):
-                step = symmetric.Crossing.at(result.cod, cap)
+                step = symmetric.SwapSliding.at(result.cod, cap)
                 cap += 1 + len(step.cod) - len(step.dom)
                 result >>= step
             if len(lower):
-                result >>= symmetric.Crossing.at(
+                result >>= symmetric.SwapSliding.at(
                     result.cod, cap + 1 + len(swap) + len(lower), down=False)
             if len(swap):
                 result >>= compact.Untwist.at(result.cod, cap + 1)
-        return result >> rigid.Unsnake.at(result.cod, cap)
+        return result >> rigid.Snaking.at(result.cod, cap)
 
     @staticmethod
     def bend(net: Net, j: int, i: int) -> rewrite.Rewrite | None:
         """
         The rewrite that bends the first output of box ``j`` from which a
         path reaches box ``i``, by a snake under ``j``, see
-        :class:`~discopy.rigid.Unsnake`, or None if there is none. Its cap is
+        :class:`~discopy.rigid.Snaking`, or None if there is none. Its cap is
         where the wire then starts, so that the path is cut: the match of an
         active pair whose second agent feeds the first is not convex
         (:cite:t:`BonchiEtAl22b`, Definition 25), and the snakes make it so,
@@ -4187,7 +4188,7 @@ pass each other.
         if n is None:
             return None
         wires, port = net.inside[j].cod, net.offsets[j] + n
-        step = rigid.Unsnake[net.ar](wires[port:port + 1]).dagger()
+        step = rigid.Snaking[net.ar](wires[port:port + 1])
         return step.whisker(left=wires[:port], right=wires[port + 1:])\
             .whisker(left=net[:j + 1], right=net[j + 1:])
 
@@ -4252,7 +4253,7 @@ pass each other.
                 swapped, = layer.steps
                 h = next(k for k, box in enumerate(layer.context.boxes)
                          if box.data is swapped)
-                if isinstance(swapped, monoidal.Pulling) and all(
+                if isinstance(swapped, monoidal.Interchanging) and all(
                         isinstance(box, Agent)
                         for box in layer.dom.boxes[h:h + 2]):
                     r = sum(isinstance(box, Agent)

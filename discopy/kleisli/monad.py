@@ -306,6 +306,9 @@ The maybe monad, sending a type ``X`` to ``X | None``.
 
 Its unit and multiplication are both the identity, since Python's native
 optional type does not distinguish ``None`` from a doubly-wrapped ``None``.
+Channels over this monad reserve ``None`` for failure. Passing it as an
+ordinary input on any wire raises ``TypeError``, even on an ``object`` wire.
+``False`` and ``()`` are ordinary values.
 """
 
 

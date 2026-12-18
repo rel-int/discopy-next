@@ -209,6 +209,86 @@ one.
 .. image:: /_static/peirce/drinker.gif
     :align: center
 
+Diagrams are a sound and complete axiomatisation of first-order logic
+---------------------------------------------------------------------
+
+This theorem concerns NPR in Lean. Python's :data:`NPR` still lacks the
+two laws relating a box to its converse
+(`#1060 <https://github.com/rel-int/discopy-next/issues/1060>`_).
+
+The sentence compiles from its parse to a theorem of ``discolean/``, the
+Lean of DisCoPy: it is proved equivalent to completeness, which is proved.
+Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
+into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
+making *and* a word that coordinates two adjectives, written out here so that
+the example runs without PyTorch; a slow test parses the sentence and checks
+that it prints the same statement:
+
+>>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
+...     {"type": "u", "cat": "NP", "children": [
+...         {"cat": "N", "word": "Diagrams"}]},
+...     {"type": "fa", "cat": r"S[dcl]\\NP", "children": [
+...         {"cat": r"(S[dcl]\\NP)/NP", "word": "are"},
+...         {"type": "fa", "cat": "NP", "children": [
+...             {"cat": "NP[nb]/N", "word": "a"},
+...             {"type": "fa", "cat": "N", "children": [
+...                 {"type": "ba", "cat": "N/N", "children": [
+...                     {"cat": "N/N", "word": "sound"},
+...                     {"type": "fa", "cat": r"(N/N)\\(N/N)", "children": [
+...                         {"cat": r"((N/N)\\(N/N))/(N/N)", "word": "and"},
+...                         {"cat": "N/N", "word": "complete"}]}]},
+...                 {"type": "fa", "cat": "N", "children": [
+...                     {"cat": "N/PP", "word": "axiomatisation"},
+...                     {"type": "fa", "cat": "PP", "children": [
+...                         {"cat": "PP/NP", "word": "of"},
+...                         {"type": "u", "cat": "NP", "children": [
+...                             {"type": "fa", "cat": "N", "children": [
+...                                 {"cat": "N/N", "word": "first-order"},
+...                                 {"cat": "N", "word": "logic"}
+...                             ]}]}]}]}]}]}]}]}
+
+A Montague lexicon, :class:`~discopy.montague.Lexicon`, evaluates it to a
+formula, its one reading, and :meth:`~discopy.peirce.alpha.Formula.to_lean`
+prints it as Lean, the individuals ``E`` being the calculi on diagrams:
+
+>>> from discopy.montague import Lexicon
+>>> formula, = Lexicon().readings(headline)
+>>> print(formula.to_lean(ob={"E": "Calculus S"}))
+∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
+axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
+(«first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
+(fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic \
+y) ∧ Q y)) y_) ∧ y = y_)
+>>> from discopy.lambek.categorial import tree2diagram
+>>> tree2diagram(headline).draw(
+...     figsize=(12, 7), doctest="docs/_static/peirce/headline.svg")
+
+.. image:: /_static/peirce/headline.svg
+    :align: center
+
+That proposition is ``Headline`` in ``discolean/DisCoLean/Statements/\
+Peirce.lean``, which defines each word: *diagrams* are the derivations of the
+laws of NPR in Lean, *first-order logic* is inclusion in every model, the
+empty one included, *sound* and *complete* say that a calculus derives only
+and all of it, and an *axiomatisation* of a logic derives what it does.
+``soundness`` proves that the derivations of NPR hold in every model,
+``headline_iff_complete`` that, given it, ``Headline`` is completeness, and
+``completeness`` that every inclusion that holds in every model is derived,
+with the model of a Henkin theory: ``headline`` is a theorem. The Lean states
+the laws of :data:`NPR` in its own terms, e.g. ``box_unit`` for a box only,
+that of every diagram, ``linear_adjoint``, being derived from it, and two
+laws :data:`NPR` does not have yet, ``converse_cup`` and ``converse_cap``, a
+box sliding through a cup or a cap as its converse, without which
+completeness fails.
+
+The reading is not the one a logician writes in three places. *And* needs
+``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
+``N/N[conj]`` read as a composition. The bare plural *diagrams* is a
+predicate and the copula an existential, so the subject is some calculus of
+diagrams, the one there is. *Sound* and *complete* are intersective
+adjectives, so they cannot say of what logic a calculus is sound, and their
+definitions in Lean name first-order logic themselves.
+
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
@@ -217,8 +297,8 @@ The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
 stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
 its first term to its second in :class:`Assertion` and the other way round in
 :class:`Denial`, so the black figures are the :class:`Denial` cells of the
-white laws. A free diagram is no model,
-so the matrix declares them failing, and :class:`Model` checks the
+white laws. On free diagrams the matrix declares the laws from
+``discard_counit`` onwards failing. :class:`Model` checks the
 canonical instance of each in both regions, in models drawn by their seed:
 
 >>> step = Denial.copying.canonical()
@@ -230,9 +310,10 @@ Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 from __future__ import annotations
 
 import operator
+import re
 from functools import reduce
 from inspect import signature
-from itertools import count, product
+from itertools import chain, count, product
 from typing import Callable, Self, TypeVar, cast
 
 import numpy
@@ -355,6 +436,23 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     strategy = classmethod(alpha.Diagram.strategy.__func__)
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
+    def draw(self, **params):
+        """
+        Draw a beta diagram with the corner of every box cut, its bottom right
+        and that of its converse top right, i.e. the mirror image, as in
+        Table 1 of :cite:t:`BonchiEtAl24`, see
+        :meth:`~discopy.drawing.backend.Backend.chop_corner`.
+
+        >>> x = Ty("x")
+        >>> R = Box("R", x, x)
+        >>> (R >> R[::-1]).draw(
+        ...     doctest="docs/_static/peirce/converse.svg")
+
+        .. image:: /_static/peirce/converse.svg
+            :align: center
+        """
+        return frobenius.Diagram.draw(self, **{"asymmetry": .125, **params})
+
     def up_to(self) -> hypergraph.Hypergraph | frozenset:
         """
         The term a law compares a diagram as: the hypergraph of its
@@ -407,10 +505,12 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     def simplify(self) -> Diagram:
         """
         The diagram with the spiders of every region fused, its lines of
-        identity each one spider, the inside of each cut simplified first:
-        each region goes back and forth to its frobenius hypergraph, its
-        boxes and cuts carried as they are, then takes its colour back. A
-        line of identity with two ends is a cap or a cup.
+        identity each one spider, the inside of each bubble, i.e. each cut or
+        modality, simplified first: each region goes back and forth to its
+        frobenius hypergraph, its boxes and bubbles carried as they are, then
+        takes its colour back. A line of identity with two ends is a cap or a
+        cup, and one that branches into a bubble crosses it once, see
+        :meth:`Box.copy_inside`.
 
         >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
         >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
@@ -431,6 +531,9 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         def image(box):
             if isinstance(box, Diagram.Cut):
                 return opaque(box.rebuild(arg=box.arg.simplify()))
+            if box.args:
+                return opaque(box.rebuild(
+                    args=tuple(arg.simplify() for arg in box.args)))
             return uncolour(box)
         uncolour = frobenius.Functor(
             ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
@@ -447,7 +550,16 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 cod = region.cod
                 region >>= cod[:offset] @ image(box)\
                     @ cod[offset + len(box.dom):]
-        return recolour(region.simplify())
+        graph, boxes, box_wires = region.to_hypergraph(), [], []
+        for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
+            bubble, legs = box.data.copy_inside(legs)
+            boxes.append(opaque(bubble))
+            box_wires.append((legs, outputs))
+        return recolour(type(graph)(
+            graph.dom, graph.cod, tuple(boxes),
+            (graph.dom_wires, tuple(box_wires), graph.cod_wires),
+            spider_types=graph.spider_types,
+            offsets=graph.offsets).to_diagram())
 
     @classmethod
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
@@ -888,7 +1000,7 @@ class Copying(Inference):
     """
     The copying of a relation: from ``d`` then copy to copy then ``d`` on
     each copy, the instance of :meth:`Diagram.copying`, as
-    :class:`~discopy.braided.Crossing` is that of ``crossing``.
+    :class:`~discopy.braided.BraidSliding` is that of ``braid_sliding``.
 
     Parameters:
         diagram : The relation ``d`` to copy.
@@ -1001,7 +1113,7 @@ class Projecting(Inference):
         >>> d, e = Box("d", x, x), Box("e", x, x)
         >>> cell = Projecting(d, e).proof
         >>> print(*cell.cod.captions, sep=", ")
-        discard unit, Discarding, copy counitality, pulling, \
+        discard unit, Discarding, copy counitality, interchanging, \
 merge unitality
         >>> for step in (Projecting(d, e), Projecting(d, e).negative()):
         ...     assert (step.proof.cod.dom, step.proof.cod.cod)\\
@@ -1019,7 +1131,7 @@ merge unitality
         equations = [
             C.copy_counitality.instance(A)[0].whisker(
                 right=start @ A >> B @ e >> merge),
-            C.pulling.instance(C.id(), e, start, C.id(B)).dagger()
+            C.interchanging.instance(C.id(), e, start, C.id(B)).dagger()
             .whisker(right=merge),
             C.merge_unitality.instance(B)[0].whisker(left=e)]
         proof = reduce(operator.rshift, inequations + equations)\
@@ -1095,6 +1207,44 @@ class Box(frobenius.Box, Diagram):
                  is_affine=False, **params):
         super().__init__(name, dom, cod, is_deterministic=is_deterministic,
                          is_affine=is_affine, **params)
+
+    def copy_inside(self, legs: tuple) -> tuple[Box, tuple]:
+        """
+        A bubble, e.g. a :class:`Cut`, with the inputs of its arg labelled
+        alike by ``legs`` merged into one and copied inside its arg, and the
+        labels of its new inputs: a line of identity that branches into a
+        bubble crosses it once and branches inside, see
+        :meth:`Diagram.simplify`. Any other box is left as it is.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> R = Box("R", x @ y @ x, unit)
+        >>> cut, legs = (~R).copy_inside(("a", "b", "a"))
+        >>> print(legs)
+        ('a', 'b')
+        >>> print(cut.arg)
+        Spider(1, 2, x) @ y >> Permutation(x @ x @ y, [0, 2, 1]) >> R
+        """
+        if len(self.args) != 1 or self.is_dagger:
+            return self, legs
+        arg, = self.args
+        offset = len(self.dom) - len(arg.dom)
+        inputs = legs[offset:]
+        labels = tuple(dict.fromkeys(inputs))
+        if len(labels) == len(inputs):
+            return self, legs
+        first = [inputs.index(label) for label in labels]
+        grouped = [k for label in labels
+                   for k, other in enumerate(inputs) if other == label]
+        copies = arg.id(arg.dom[:0]).tensor(*(
+            arg.spiders(1, inputs.count(inputs[k]), arg.dom[k:k + 1])
+            for k in first))
+        wiring = copies >> arg.permutation(
+            [grouped.index(k) for k in range(len(inputs))],
+            [arg.dom[k:k + 1] for k in grouped])
+        dom = self.dom[:offset].tensor(*(
+            self.dom[offset + k:offset + k + 1] for k in first))
+        inside = (wiring >> arg).simplify()
+        return self.rebuild(args=(inside, ), dom=dom), legs[:offset] + labels
 
 
 @Diagram.extend
@@ -1640,6 +1790,78 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                 text += f"({', '.join(arg.to_latex() for arg in args)})"
             return text, 7
         return super().latex_and_precedence()
+
+    def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
+        """
+        The term as Lean with its precedence, see
+        :meth:`~discopy.peirce.alpha.Formula.to_lean`: a quantifier binds its
+        variable with the Lean type of its sort, ``ob`` or its name.
+
+        >>> X = Sort("X")
+        >>> P, R = (X >> Prop)("P"), (X >> (X >> Prop))("R")
+        >>> print(X.forall(lambda x: P(x) <= X.exists(
+        ...     lambda y: R(x, y) & Eq(x, y))).to_lean(ob={"X": "M.X"}))
+        ∀ x : M.X, P x → (∃ y : M.X, R x y ∧ x = y)
+
+        A quantifier on a predicate binds a variable it does not use:
+
+        >>> print(Forall(X)(R(Variable("x", X))).to_lean())
+        ∀ x0 : X, (R x) x0
+
+        A bound variable is renamed when a free one of another sort has its
+        name:
+
+        >>> Y = Sort("Y")
+        >>> Q = (Y >> (X >> Prop))("Q")
+        >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
+        ∃ x0 : X, Q x x0
+
+        A sort of functions is a Lean function type:
+
+        >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
+        ∃ P : (X → Prop), P x
+        """
+        def sort(typ):
+            if str(typ) in ob:
+                return ob[str(typ)]
+            if typ.is_exp:
+                return f"({sort(typ.exponent)} → {sort(typ.base)})"
+            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+
+        def bind(var):
+            return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+
+        def open_lambda(term):
+            var, body = term.var, term.body
+            names = {v.name for v in body.freevars if v != var}
+            if var.name in names:
+                var = self.ob.Variable(next(
+                    name for name in map(f"{var.name}{{}}".format, count())
+                    if name not in names), var.cod)
+                body = closed.copydiscard.Substitution({term.var: var})(body)
+            return var, body
+        if isinstance(self, self.ob.Lambda):
+            var, body = open_lambda(self)
+            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+        head, args = self.spine()
+        name = head.logic
+        if name == "Eq" and len(args) == 2:
+            return f"{args[0].to_lean(6, ob)} = {args[1].to_lean(6, ob)}", 5
+        if name in ("Forall", "Exists") and len(args) == 1:
+            symbol = {"Forall": "∀", "Exists": "∃"}[name]
+            if isinstance(args[0], self.ob.Lambda):
+                var, body = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+            predicate = args[0].to_lean(8, ob)
+            names = chain(["x"], map("x{}".format, count()))
+            var = next(name for name in names
+                       if name not in re.findall(r"[\w']+", predicate))
+            return f"{symbol} {var} : {sort(head.binder)}, "\
+                f"{predicate} {var}", 0
+        if isinstance(head, self.ob.Lambda):
+            return head.to_lean(8, ob) + "".join(
+                " " + arg.to_lean(8, ob) for arg in args), 7
+        return super().lean_and_precedence(ob)
 
     def eval(self, functor=None, context=None):
         """

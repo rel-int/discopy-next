@@ -23,7 +23,7 @@ Summary
     Sum
     Functor
     Match
-    Pulling
+    Interchanging
     Equation
     TermBase
     Variable
@@ -69,7 +69,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
 Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Pulling`:
+:class:`~discopy.monoidal.Interchanging`:
 
 .. image:: /_static/rewrite/eckmann-hilton.gif
     :align: center
@@ -533,8 +533,8 @@ class List[Atom](Monoid["List"], TestableGeneric):
 @category
 class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     """
-    A type is a composable path of objects with :meth:`Ty.tensor`
-    as concatenation.
+    A type is a sequence of composable wires at the input or output of a
+    diagram. The tensor product :meth:`Ty.tensor` concatenates two sequences.
 
     Parameters:
         inside : The objects inside the type (or their names).
@@ -886,9 +886,11 @@ instead.
             .named(getattr(x, "variable", None))
             for x in self.inside))
         for new, old in zip(result.inside, self.inside):
-            for flag in ("frame_boundary", "always_draw_label"):
+            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
+            if hasattr(old, "bubble_colour"):
+                new.bubble_colour = old.bubble_colour
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
@@ -1050,7 +1052,7 @@ instead.
     def delay(self, n_steps: int = 1) -> Self:
         """
         The identity: a type whose atoms are not wires has no time step, see
-        :class:`~discopy.feedback.Ty`.
+        :class:`~discopy.feedback.monoidal.Ty`.
 
         Parameters:
             n_steps : The number of time steps to delay.
@@ -1658,7 +1660,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             normalize
             normal_form
     """
-    pulling = MonoidalCategory.pulling.failing(
+    interchanging = MonoidalCategory.interchanging.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -2768,7 +2770,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     def interchange(self, i: int, j: int, left=False) -> "Diagram":
         """
-        Pulling a box from layer ``i`` to layer ``j``, a planar rewrite:
+        Interchanging a box from layer ``i`` to layer ``j``, a planar rewrite:
         see :meth:`normalize` for its scope.
 
         Parameters:
@@ -3027,7 +3029,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         The rewrite from the diagram to its :meth:`normal_form`, of its
         :attr:`Rewrite`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
-        :meth:`Pulling.at`, any other a :class:`~discopy.rewrite.Step`
+        :meth:`Interchanging.at`, any other a :class:`~discopy.rewrite.Step`
         named after ``normalize``, e.g. a snake removal.
 
         Example
@@ -3036,7 +3038,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> rewrite = (f @ X >> X @ g >> f @ X).normalization()
         >>> print(rewrite)
-        f @ X >> Pulling(g, f)
+        f @ X >> Interchanging(g, f)
         >>> assert rewrite.cod == f @ X >> f @ X >> X @ g
         """
         normalize = type(self).normalize if normalize is None else normalize
@@ -3068,8 +3070,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         fused and written again as two, one that keeps the outputs of box
         ``i`` together and one the inputs of box ``j``, i.e. a double swap
         inserted, see :class:`~discopy.rewrite.Substitution`, then the boxes
-        slide through them, see :class:`~discopy.symmetric.Crossing`. None if
-        the boxes share a wire.
+        slide through them, see :class:`~discopy.symmetric.SwapSliding`.
+        None if the boxes share a wire.
 
         Parameters:
             i : The upper box.
@@ -3083,17 +3085,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> diagram = f @ X ** 4 >> Permutation(X ** 6, [0, 2, 1, 4, 3, 5])\\
         ...     >> X ** 3 @ g @ X
         >>> rewrite = diagram.split(0, 2)
-        >>> for layer in rewrite.inside: print(*layer.steps)
+        >>> for layer in rewrite.inside:  # doctest: +NORMALIZE_WHITESPACE
+        ...     print(*layer.steps)
         Substitution()
-        Crossing(f, Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
-        Crossing(g, Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
+        SwapSliding(f,
+            Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
+        SwapSliding(g,
+            Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
         >>> print(rewrite.cod[1:3])
         f @ X @ X @ X @ X >> X @ X @ X @ g @ X
         >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
         >>> shared = f @ X >> Permutation(X ** 3, [0, 2, 1]) >> g @ X
         >>> assert shared.split(0, 2) is None
         """
-        from discopy.symmetric import Crossing  # only plumbing splits
+        from discopy.symmetric import SwapSliding  # only plumbing splits
         dom, perm = self.inside[i + 1].dom, list(range(len(
             self.inside[i + 1].dom)))
         for k in range(i + 1, j):
@@ -3116,9 +3121,9 @@ let(e(x2), lambda: h(x1), offset=1)))
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
         if len(first):
-            result >>= Crossing.at(result.cod, i)
+            result >>= SwapSliding.at(result.cod, i)
         if len(second):
-            result >>= Crossing.at(
+            result >>= SwapSliding.at(
                 result.cod, i + 1 + len(first) + len(second), down=False)
         return result
 
@@ -3175,7 +3180,8 @@ let(e(x2), lambda: h(x1), offset=1)))
             and the one after its last.
 
         A permutation is plumbing, which the boxes slide through (see
-        :class:`~discopy.symmetric.Crossing`) and which may stay in the block.
+        :class:`~discopy.symmetric.SwapSliding`) and which may stay in the
+        block.
 
         Raises:
             AxiomError : When a layer has more than one box, or a box can
@@ -3189,7 +3195,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> diagram = f @ X >> X @ h >> g @ X
         >>> rewrite, start, stop = diagram.gather([0, 2])
         >>> print(rewrite)
-        Pulling(f, h, left=True) >> g @ X
+        Interchanging(f, h, left=True) >> g @ X
         >>> assert rewrite.cod[start:stop] == f @ X >> g @ X
         >>> _, start, stop = (f >> h >> g).gather([0, 2])
         >>> assert (start, stop) == (0, 3)
@@ -3225,10 +3231,10 @@ let(e(x2), lambda: h(x1), offset=1)))
             if pair is None:
                 break
             i, j = pair
-            from discopy.symmetric import Crossing  # only plumbing slides
-            moves = [(Pulling.at, i, {})] if j == i + 1 else [
-                (Crossing.at, i, {"down": True}),
-                (Crossing.at, j, {"down": False})]
+            from discopy.symmetric import SwapSliding  # only plumbing slides
+            moves = [(Interchanging.at, i, {})] if j == i + 1 else [
+                (SwapSliding.at, i, {"down": True}),
+                (SwapSliding.at, j, {"down": False})]
             for move, k, params in moves:
                 try:
                     result >>= move(result.cod, k, **params)
@@ -3327,8 +3333,9 @@ let(e(x2), lambda: h(x1), offset=1)))
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``, one move
-        apart: here an interchanger, see :meth:`Pulling.at`, and from
-        :mod:`~discopy.rigid` up an unsnake too, see
+        apart: here an interchanger, see :meth:`Interchanging.at`, and from
+        :mod:`~discopy.rigid` up the dagger of :class:`~discopy.rigid.Snaking`
+        too, see
         :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
         Parameters:
@@ -3344,13 +3351,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> print((f @ X >> X @ g).rewrite_to(X @ g >> f @ X))
-        Pulling(f, g, left=True)
+        Interchanging(f, g, left=True)
 
         When the two boxes are equal, only the lower layer changes:
 
         >>> s = Box("s", Ty(), X)
         >>> print((s >> s @ X).rewrite_to(s >> X @ s))
-        Pulling(s, s)
+        Interchanging(s, s)
         """
         if len(self) == len(other) and self.inside != other.inside:
             i = next(i for i, (layer, that) in enumerate(
@@ -3359,7 +3366,7 @@ let(e(x2), lambda: h(x1), offset=1)))
                 if not 0 <= j < len(self) - 1:
                     continue
                 try:
-                    step = Pulling.at(self, j, side)
+                    step = Interchanging.at(self, j, side)
                 except AxiomError:
                     continue
                 if step.cod == other:
@@ -3405,6 +3412,10 @@ class Box(cat.Box, Diagram):
         :class:`~discopy.symmetric.Swap`.
     draw_as_braid : bool, optional
         Whether to draw the box as a a braid, e.g. :class:`braided.Braid`.
+    draw_as_crossing : bool, optional
+        Whether to draw a box on two wires as the wires of a swap with a
+        circle around where they meet, e.g. the crossing of the ZW calculus,
+        see :meth:`~discopy.drawing.backend.Backend.draw_crossing`.
     drawing_name : str, optional
         The name to use when drawing the box.
     tikzstyle_name : str, optional
@@ -3588,7 +3599,8 @@ class Box(cat.Box, Diagram):
         """
         self.draw_vertically = draw_vertically
         if len(self.args) == 1:
-            can_draw_as_bubble = (len(self.dom), len(self.cod)) == (
+            can_draw_as_bubble = self.arg_wire_map is not None or (
+                len(self.dom), len(self.cod)) == (
                 len(self.arg.dom), len(self.arg.cod))
             self.draw_as_square = draw_as_square or not can_draw_as_bubble
             self.draw_as_frame = draw_as_frame or (
@@ -3607,6 +3619,100 @@ class Box(cat.Box, Diagram):
     @frame_colour.setter
     def frame_colour(self, colour):
         vars(self)["frame_colour"] = colour
+
+    @property
+    def arg_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
+        """
+        For the wires coming in and out of a bubble, the index of the wire of
+        its arg each one goes straight through as, or ``None`` for a wire
+        that ends at the bubble, the default of
+        :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES` unless given.
+
+        A bubble with a wire map is drawn rounded even when it has more or
+        fewer wires than its arg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> assert g.arg_wire_map == ((None, 0), (0, ))
+        >>> assert not g.draw_as_square
+        >>> F = Functor({X: X, Y: Y}, {f: f})
+        >>> assert F(g).arg_wire_map == g.arg_wire_map
+        >>> assert not F(g).draw_as_square
+        >>> G = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
+        >>> assert G(g).arg_wire_map == ((0, 1), (0, 1))
+        >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
+
+        .. image:: /_static/monoidal/bubble-wire-map.svg
+            :align: center
+
+        It has an entry for each wire coming in and coming out.
+
+        >>> f.bubble(dom=Y @ X, cod=X, arg_wire_map=((0, ), (0, ))).draw()
+        Traceback (most recent call last):
+        ...
+        ValueError: A wire map has an entry for each of the 2 wires coming \
+in and the 1 coming out, got ((0,), (0,)).
+        """
+        return vars(self).get(
+            "arg_wire_map", BOX_DRAWING_ATTRIBUTES["arg_wire_map"](self))
+
+    @arg_wire_map.setter
+    def arg_wire_map(self, arg_wire_map):
+        vars(self)["arg_wire_map"] = arg_wire_map
+
+    def dagger(self) -> Box:
+        """
+        The dagger reverses :attr:`arg_wire_map` when given, as the wires
+        coming out of the bubble now come in.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> g = Box("f", X, X).bubble(
+        ...     dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> assert g[::-1].arg_wire_map == ((0, ), (None, 0))
+        >>> assert not g[::-1].draw_as_square
+        >>> assert g[::-1][::-1].arg_wire_map == g.arg_wire_map
+        """
+        result = cast(Box, super().dagger())
+        arg_wire_map = vars(self).get("arg_wire_map")
+        if arg_wire_map is not None:
+            result.arg_wire_map = arg_wire_map[::-1]
+        return result
+
+    def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
+        """
+        The :attr:`arg_wire_map` of the box unless given, none by default.
+
+        >>> f = Box("f", Ty("X"), Ty("X"))
+        >>> assert f.bubble().default_wire_map() is None
+        """
+
+    def aligned_wire_map(
+            self, at_end: bool = True) -> tuple[tuple[int | None, ...], ...]:
+        """
+        The :attr:`arg_wire_map` of a bubble whose wires go straight through as
+        those of its arg aligned at their end, or at their start, the others
+        ending at the bubble, e.g. the agent of a modality.
+
+        Parameters:
+            at_end : Whether to align the wires at their end.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> f.bubble(dom=Y @ X, cod=X).aligned_wire_map()
+        ((None, 0), (0,))
+        >>> f.bubble(dom=X @ Y, cod=X).aligned_wire_map(at_end=False)
+        ((0, None), (0,))
+        """
+        def side(outside, inside):
+            common = min(outside, inside)
+            shift = (outside - common, inside - common) if at_end else (0, 0)
+            return tuple(
+                i - shift[0] + shift[1]
+                if shift[0] <= i < shift[0] + common else None
+                for i in range(outside))
+        return (side(len(self.dom), len(self.arg.dom)),
+                side(len(self.cod), len(self.arg.cod)))
 
     @property
     def locations(self) -> frozenset[str]:
@@ -3679,9 +3785,8 @@ class Box(cat.Box, Diagram):
             if attr in vars(self) and given:
                 setattr(box, attr, getattr(self, attr))
         if self.args and box.args:
-            Box.bubble_drawing(
-                box, self.draw_as_frame, self.draw_as_square,
-                self.draw_vertically)
+            box.bubble_drawing(
+                self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return box
 
     def drawing_attributes(self) -> dict:
@@ -3768,7 +3873,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
         up unless asked explicitly), so the property matrix exercises
         located boxes without breaking the laws above them that interchange
-        any two boxes, e.g. pulling.
+        any two boxes, e.g. interchanging.
 
         Example
         -------
@@ -3883,6 +3988,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
             kwargs["draw_as_square"] = self.draw_as_square
+            kwargs["arg_wire_map"] = self.arg_wire_map
+            kwargs["colour"] = vars(self).get(
+                "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,
@@ -4181,6 +4289,20 @@ class Functor(cat.Functor):
                 attr: getattr(other, attr) for attr in (
                     "drawing_name", "draw_as_frame", "draw_as_square",
                     "draw_vertically")}
+            if other.arg_wire_map is not None:
+                def image(outside, inside, indices):
+                    widths = [len(self(X)) for X in inside]
+                    starts = list(itertools.accumulate(widths, initial=0))
+                    return tuple(
+                        starts[k] + i if k is not None and i < widths[k]
+                        else None
+                        for X, k in zip(outside, indices, strict=True)
+                        for i in range(len(self(X))))
+
+                dom, cod = other.arg_wire_map
+                kept["arg_wire_map"] = (
+                    image(other.dom, other.arg.dom, dom),
+                    image(other.cod, other.arg.cod, cod))
             return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
                                    cod=self(other.cod), **kept)
         return super().__call__(other)
@@ -4346,10 +4468,10 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 
-class Pulling[category](rewrite.Equation):
+class Interchanging[category](rewrite.Equation):
     """
     The interchanger of a box ``top`` with a box ``bottom`` under it, which
-    moves ``bottom`` above ``top``: the instance of ``pulling`` with
+    moves ``bottom`` above ``top``: the instance of ``interchanging`` with
     identities that :class:`Diagram` breaks, see
     :class:`~discopy.rewrite.Equation`, a step of the rewrites of the
     ``category``, that of ``top`` when not given.
@@ -4367,13 +4489,13 @@ class Pulling[category](rewrite.Equation):
     -------
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> step = Pulling(f, g, left=True)
-    >>> assert type(step) is Pulling[Diagram]
+    >>> step = Interchanging(f, g, left=True)
+    >>> assert type(step) is Interchanging[Diagram]
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
-    >>> assert step.dagger() == Pulling(g, f)
+    >>> assert step.dagger() == Interchanging(g, f)
     >>> assert isinstance(step, Diagram.Equation)
-    >>> assert step.terms == Diagram.pulling.instance(
+    >>> assert step.terms == Diagram.interchanging.instance(
     ...     Diagram.id(X), g, f, Diagram.id(X)).terms[::-1]
     """
     serialised_attrs = ("top", "bottom", "left")
@@ -4385,7 +4507,7 @@ class Pulling[category](rewrite.Equation):
         """
         The equations of the category, of which an interchanger is one.
 
-        >>> assert Pulling.levels(Diagram)\\
+        >>> assert Interchanging.levels(Diagram)\\
         ...     == (Diagram.Equation[Diagram], )
         """
         return (C.Equation[C], )
@@ -4400,19 +4522,19 @@ class Pulling[category](rewrite.Equation):
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
-        terms = top.ar.pulling.instance(*(
+        terms = top.ar.interchanging.instance(*(
             x if isinstance(x, Diagram) else top.ar.id(x)
             for x in (first, second, third, fourth))).terms
         rewrite.Equation.__init__(
             self, *(terms[::-1] if left else terms),
-            name=f"Pulling({top}, {bottom}"
+            name=f"Interchanging({top}, {bottom}"
             + (", left=True)" if left else ")"))
 
     def __repr__(self):
-        return f"monoidal.Pulling({self.top!r}, {self.bottom!r}"\
+        return f"monoidal.Interchanging({self.top!r}, {self.bottom!r}"\
             + (", left=True)" if self.left else ")")
 
-    def dagger(self) -> Pulling:
+    def dagger(self) -> Interchanging:
         return type(self)(self.bottom, self.top, not self.left)
 
     def frame(self, t: float) -> Drawing:
@@ -4449,15 +4571,15 @@ class Pulling[category](rewrite.Equation):
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> diagram = f @ X @ X >> X @ X @ g >> f @ X @ X
-        >>> step = Pulling.at(diagram, 0)
+        >>> step = Interchanging.at(diagram, 0)
         >>> print(step)
-        Pulling(f, X @ g, left=True) >> f @ X @ X
+        Interchanging(f, X @ g, left=True) >> f @ X @ X
         >>> assert step.cod == diagram.interchange(0, 1)
-        >>> Pulling.at(f >> g, 0)
+        >>> Interchanging.at(f >> g, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Boxes f and g do not commute.
-        >>> Pulling.at((f @ g).foliation() >> f @ X, 0)
+        >>> Interchanging.at((f @ g).foliation() >> f @ X, 0)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ X \
@@ -4608,7 +4730,8 @@ class TermBase(cat.TermBase):
         variable of that name is live, as :meth:`~discopy.cat.Variable.fresh`
         does, and ``x0, x1, ...`` for a wire that carries none, or of
         several outputs from :mod:`~discopy.feedback` up, where terms side by
-        side are a :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
+        side are a :class:`~discopy.feedback.monoidal.Tuple`, see
+        :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
@@ -4668,10 +4791,10 @@ class TermBase(cat.TermBase):
         """
         The term a box applied to the variables on its inputs reads as in
         :meth:`from_diagram`: its constant applied to them, but for a
-        :class:`~discopy.feedback.Feedback`, which reads as the
-        :class:`~discopy.feedback.FeedbackTerm` of its argument, and a
-        :class:`~discopy.feedback.Trace`, as its
-        :class:`~discopy.feedback.TraceTerm`.
+        :class:`~discopy.feedback.monoidal.Feedback`, which reads as the
+        :class:`~discopy.feedback.monoidal.FeedbackTerm` of its argument, and a
+        :class:`~discopy.feedback.monoidal.Trace`, as its
+        :class:`~discopy.traced.monoidal.TraceTerm`.
 
         >>> X = Ty("X")
         >>> f, a = Box("f", X, Ty("Y")), Variable("a", X)
@@ -4775,10 +4898,11 @@ class Variable(TermBase, cat.Variable):
     level neither above nor below raises, and so does a kappa binding it:
 
     >>> from discopy import balanced, feedback
-    >>> balanced.Variable("a", feedback.Ty("X"))
+    >>> balanced.Variable("a", feedback.monoidal.Ty("X"))
     Traceback (most recent call last):
         ...
-    TypeError: Expected a type of balanced.Ty, got one of feedback.Ty instead.
+    TypeError: Expected a type of balanced.Ty, got one of \
+feedback.monoidal.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
@@ -5165,15 +5289,20 @@ f(a), got k.
     def eval_arg(self, functor):
         """
         The image of the expression, its outputs carrying the names of the
-        variables of the statement, see :meth:`Diagram.name_wires`.
+        variables of the statement, see :meth:`Diagram.name_wires`. A
+        variable introduces no output of its own: its wire takes its name
+        from the enclosing binder.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
         >>> term = let(f(Variable("a", x)), lambda b: b)
         >>> image = term.eval_arg(term.identity(None))
         >>> assert image.cod.inside[0].variable == "b"
+        >>> assert TermBase.reading(x(lambda a: let(a, lambda b: b)))
         """
         result = self.arg.eval(functor)
+        if isinstance(self.arg, cat.Variable):
+            return result
         if not isinstance(result, Diagram) or len(result.cod) != len(
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):

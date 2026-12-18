@@ -127,8 +127,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     """
     # A hypergraph is faithful from symmetric categories on.
     snaking = CompactCategory.snaking
-    sliding_cap = CompactCategory.sliding_cap
-    sliding_cup = CompactCategory.sliding_cup
+    cap_sliding = CompactCategory.cap_sliding
+    cup_sliding = CompactCategory.cup_sliding
     transpose_contravariance = CompactCategory.transpose_contravariance
     pivoting = CompactCategory.pivoting
     currying_symmetry = CompactCategory.currying_symmetry

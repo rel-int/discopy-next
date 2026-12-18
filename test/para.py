@@ -17,6 +17,11 @@ f = Symmetric(x, y, Box("f", x @ p, y), p)
 g = Symmetric(y, z, Box("g", y @ q, z), q)
 
 
+def test_zero_twists_need_no_dagger():
+    X = compact.Ty("X")
+    assert Compact.twists(X, 0) == Compact.id(X)
+
+
 def test_errors():
     with raises(AxiomError):
         Symmetric(x, y, Box("f", x @ p, y), q)

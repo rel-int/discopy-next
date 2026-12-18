@@ -249,11 +249,11 @@ class Symmetric[category](
     param: ob = None  # ty: ignore[invalid-type-form]
     copar: ob = None  # ty: ignore[invalid-type-form]
 
-    pulling = SymmetricCategory.pulling.failing(
+    interchanging = SymmetricCategory.interchanging.failing(
         messages.PARA_REPARAM)
     scalar_sliding = SymmetricCategory.scalar_sliding.failing(
         messages.PARA_REPARAM)
-    crossing = SymmetricCategory.crossing.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.PARA_REPARAM)
 
     @classmethod

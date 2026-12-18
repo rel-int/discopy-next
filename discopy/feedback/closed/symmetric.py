@@ -48,6 +48,7 @@ from discopy import closed, cmap, feedback, hypergraph, messages, symmetric
 from discopy.abc import (
     BalancedTracedCategory, DaggerMonoidalCategory, TracedCategory)
 from discopy.cat import category
+from discopy.feedback.monoidal import str_delayed
 from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
@@ -86,12 +87,12 @@ class Exp(Wire, closed.symmetric.Exp):
 
     def __str__(self):
         return closed.symmetric.Exp.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
         return closed.symmetric.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -134,7 +135,7 @@ class Diagram(
 class Box(balanced.Box, closed.symmetric.Box, feedback.symmetric.Box,
           Diagram):
     """ A symmetric closed feedback box. """
-    serialised_attrs = feedback.Box.serialised_attrs
+    serialised_attrs = feedback.monoidal.Box.serialised_attrs
 
 
 @Diagram.extend
@@ -154,7 +155,7 @@ class Eval(  # ty: ignore[inconsistent-mro]
         """
         if not self.time_step:
             return super().__str__()
-        return str(self.reset()) + feedback.str_delayed(self.time_step)
+        return str(self.reset()) + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -173,7 +174,7 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
 
     def __call__(self, other):
         if isinstance(other, (planar.Wire, planar.Box)) and other.time_step:
-            return feedback.Functor.__call__(self, other)
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 

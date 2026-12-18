@@ -13,8 +13,8 @@ from discopy.interaction import (
     Interaction, Name, Net, Pair, Permutation, Rewriter, Ribbon, Semicompact,
     Substitution, System, Term, Token, Ty, combinators, commute, executions,
     lamping)
-from discopy.monoidal import Pulling
-from discopy.symmetric import Crossing
+from discopy.monoidal import Interchanging
+from discopy.symmetric import SwapSliding
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -592,7 +592,7 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         reduction = net.reduction(combinators)
         steps = [step for layer in reduction.inside for step in layer.steps]
         assert reduction.dom == net
-        assert all(isinstance(step, (Pulling, Crossing, Interaction))
+        assert all(isinstance(step, (Interchanging, SwapSliding, Interaction))
                    for step in steps)
         assert any(isinstance(step, Interaction) for step in steps)
         assert reduction.cod.to_hypergraph()\
@@ -1058,6 +1058,6 @@ def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     reduction = Interaction.unsnake(net, 0, 4)
     steps = [type(step).__name__.split("[")[0]
              for layer in reduction.inside for step in layer.steps]
-    assert steps == ["Substitution", "Substitution", "Crossing", "Crossing",
-                     "Untwist", "Unsnake"]
+    assert steps == ["Substitution", "Substitution", "SwapSliding",
+                     "SwapSliding", "Untwist", "Snaking"]
     assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)

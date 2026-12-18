@@ -39,7 +39,7 @@ from discopy.cat import category, kappa_calculus
 from discopy.utils import export
 
 
-class Layer(feedback.balanced.Layer, traced.Layer):
+class Layer(feedback.balanced.Layer, traced.monoidal.Layer):
     """
     A balanced traced layer is a balanced feedback layer, its own delay.
 
@@ -51,7 +51,7 @@ class Layer(feedback.balanced.Layer, traced.Layer):
 
 
 @category
-class Diagram(feedback.balanced.Diagram, traced.Diagram):
+class Diagram(feedback.balanced.Diagram, traced.monoidal.Diagram):
     """
     A balanced traced diagram is a balanced feedback diagram and a traced
     diagram.
