@@ -124,11 +124,12 @@ from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
 from discopy.python import finset
 from discopy.testable import (
-    Equation as AbstractEquation, Serialisable, Sortable, axiom)
+    Equation as AbstractEquation, Serialisable, Sortable, TestableGeneric,
+    axiom)
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import Node, Point, between
 from discopy.utils import (
-    export, AxiomError,
+    export, AxiomError, NamedGeneric,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
     factory_name, from_tree)
 
@@ -389,13 +390,15 @@ class Diagram(
         The term of the relational machine calculus of the diagram, in
         normal form and of any number of outputs, see
         :meth:`TermBase.from_diagram`, rather than the lambda term of
-        :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`, a term of the
+        category of the diagram.
 
         >>> X = Ty("X")
         >>> print(Spider(1, 2, X).to_term())
         X(lambda x0: x0 << x0)
+        >>> assert Spider(1, 2, X).to_term().category is Diagram
         """
-        return self.TermBase.from_diagram(self)
+        return self.TermBase[self.ar].from_diagram(self)
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
@@ -1832,7 +1835,7 @@ type Typing = dict[str, tuple[Ty, Ty]]
 """ The stack a term pops and the one it pushes, at each location. """
 
 
-class TermBase(Sortable, Serialisable):
+class TermBase[category](Sortable, TestableGeneric, Serialisable):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the relational machine calculus of :cite:t:`BarrettEtAl24`,
@@ -1882,20 +1885,23 @@ class TermBase(Sortable, Serialisable):
     A diagram reads back as a term in normal form, see
     :meth:`from_diagram`, with any number of outputs.
 
-    The terms of a level below are those that evaluate in it, the category
-    of their boxes or else of the terms of their types, see
-    :meth:`Machine.to_hypergraph`: its :class:`~discopy.hypergraph.Hypergraph`
-    refuses the others, e.g. a variable pushed twice at
-    :mod:`~discopy.symmetric` or popped twice at :mod:`~discopy.markov`. The
-    kappa terms of the level compile to these, the term of their diagram, see
+    A term is a term of a ``category``, ``TermBase[C]``, which it evaluates
+    in: a :class:`Kappa` of ``C`` is a ``Kappa[C]``, as a hypergraph of ``C``
+    is a ``Hypergraph[C]``. That of this module, :class:`Diagram`, is the
+    class itself, and a term built with no subscript is of the category its
+    parts declare, see :meth:`category_of`, as a rewrite of diagrams is.
+    The terms of a level below are those that evaluate in it: its
+    :class:`~discopy.hypergraph.Hypergraph` refuses the others, e.g. a
+    variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
+    :mod:`~discopy.markov`. The kappa terms of the level compile to these,
+    the term of their diagram, see
     :meth:`~discopy.symmetric.TermBase.relational_compilation`.
 
     Attributes:
         typing (Typing) : The least type of the term at each location.
         dom (Ty) : The stacks it pops, see :meth:`boundary`.
         cod (Ty) : The stacks it pushes.
-        arrow (type) : The category its terms with no box evaluate in, as
-            for :class:`~discopy.cat.TermBase`.
+        category (type) : The category the term evaluates in.
 
     Example
     -------
@@ -1920,16 +1926,18 @@ class TermBase(Sortable, Serialisable):
     >>> from discopy import symmetric, markov
     >>> x = markov.Ty("x")
     >>> a = Variable("a", x)
-    >>> copy = Kappa((a, ), a << a)
-    >>> merge = Exists((a, ), a << a.dagger() << a.dagger())
+    >>> copy = Kappa[markov.Diagram]((a, ), a << a)
+    >>> merge = Exists[markov.Diagram]((a, ), a << a.dagger() << a.dagger())
     >>> assert copy.eval() == markov.Copy(x)
+    >>> assert copy.category is markov.Diagram
+    >>> assert copy.dagger().category is markov.Diagram
     >>> merge.eval()
     Traceback (most recent call last):
         ...
     discopy.utils.AxiomError: This wiring is no morphism of markov.Diagram: \
 each spider needs one producer.
     >>> b = Variable("b", symmetric.Ty("x"))
-    >>> Kappa((b, ), b << b).eval()
+    >>> Kappa[symmetric.Diagram]((b, ), b << b).eval()
     Traceback (most recent call last):
         ...
     discopy.utils.AxiomError: This wiring is no morphism of \
@@ -1943,7 +1951,50 @@ symmetric.Diagram: each spider needs one producer and one consumer.
     dom: Ty
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
-    arrow: ClassVar[type] = Diagram
+    category = Diagram
+
+    def __new__(cls, *args, **kwargs) -> Self:
+        if "__is_named_generic__" not in vars(cls):
+            cls = cls[cls.category_of(*args, **kwargs)]
+        return object.__new__(cls)
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """
+        The category of a term built from some arguments with no subscript:
+        the one their terms and boxes declare besides :class:`Diagram`,
+        which that of each of them extends, raising :class:`TypeError` when
+        they declare two.
+
+        >>> from discopy import tensor, markov
+        >>> X, Y = map(Ty, "XY")
+        >>> f, a = tensor.Box("f", Dim(2), Dim(2)), Variable("a", Dim(2))
+        >>> assert TermBase.category_of(a, Box("g", X, Y)) is Diagram
+        >>> assert TermBase.category_of(f, (a, )) is tensor.Diagram
+        >>> assert Kappa((a, ), f(a)).category is tensor.Diagram
+        >>> markov_copy = Kappa[markov.Diagram]((a, ), a << a)
+        >>> markov_copy + f(a)
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected the terms of one category, got markov.Diagram \
+and tensor.Diagram.
+        """
+        parts = [part for arg in (*args, *kwargs.values())
+                 for part in (arg if isinstance(arg, tuple) else (arg, ))]
+        categories = {
+            part.category if isinstance(part, TermBase) else part.ar
+            for part in parts if isinstance(part, (TermBase, monoidal.Box))
+        } - {Diagram}
+        if len(categories) > 1:
+            raise TypeError("Expected the terms of one category, got "
+                            + " and ".join(sorted(map(
+                                factory_name, categories))) + ".")
+        return categories.pop() if categories else Diagram
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ The category of this module, whose terms the matrix checks. """
+        return (Diagram, )
 
     @property
     def parts(self) -> tuple:
@@ -2078,7 +2129,8 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         parts = tuple(part for term in reversed(terms) for part in (
             term.terms if isinstance(term, Sequence) else (term, )))
         typing = reduce(self.compose, (term.typing for term in terms))
-        return parts[0] if len(parts) == 1 else Sequence(parts, typing)
+        return parts[0] if len(parts) == 1\
+            else Sequence[self.category_of(terms)](parts, typing)
 
     __rshift__ = then
 
@@ -2112,15 +2164,15 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         """ The Kleene star of the term, see :class:`Star`. """
         return Star(self)
 
-    @staticmethod
-    def id() -> Sequence:
-        """ Skip, the empty sequence. """
-        return Sequence(())
+    @classmethod
+    def id(cls) -> Sequence:
+        """ Skip, the empty sequence of the category. """
+        return Sequence[cls.category](())
 
-    @staticmethod
-    def zero() -> Choice:
-        """ Failure, the empty choice. """
-        return Choice(())
+    @classmethod
+    def zero(cls) -> Choice:
+        """ Failure, the empty choice of the category. """
+        return Choice[cls.category](())
 
     @property
     def is_zero(self) -> bool:
@@ -2222,7 +2274,8 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         """
         dom = dom or {location: typ for location, (typ, _) in sorted(
             self.typing.items())}
-        machine = Machine(dom)
+        machine = Machine[
+            self.category](dom)  # ty: ignore[invalid-type-form]
         self.run(machine, {})
         return machine.to_hypergraph()
 
@@ -2251,7 +2304,7 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         diagrams = [branch.to_hypergraph(dom).to_diagram()
                     for branch in self.branches()]
         diagram = diagrams[0] if len(diagrams) == 1\
-            else (diagrams[0] if diagrams else Diagram).Sum(
+            else (diagrams[0] if diagrams else self.category).Sum(
                 tuple(diagrams), self.dom, self.cod)
         if functor is not None:
             return functor(diagram)
@@ -2333,9 +2386,9 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         rest = tuple(
             variable for variable in variables if variable not in bound)
         inner = cls.id().then(*steps)
-        inner = Exists(rest, inner, tuple(map(phase.get, rest)))\
-            if rest else inner
-        return Kappa(bound, inner) if bound else inner
+        inner = Exists[cls.category](rest, inner, tuple(map(
+            phase.get, rest))) if rest else inner
+        return Kappa[cls.category](bound, inner) if bound else inner
 
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> TermBase:
@@ -2921,7 +2974,7 @@ class Choice(TermBase):
         return [atom for term in self.terms for atom in term.atoms()]
 
     def dagger(self):
-        return Choice(tuple(term.dagger() for term in self.terms))
+        return type(self)(tuple(term.dagger() for term in self.terms))
 
     def branches(self):
         return [branch for term in self.terms for branch in term.branches()]
@@ -2970,7 +3023,7 @@ class Star(TermBase):
         return self.body.atoms()
 
     def dagger(self):
-        return Star(self.body.dagger())
+        return type(self)(self.body.dagger())
 
     def branches(self):
         raise ValueError(f"Expected a term with no star, got {self}.")
@@ -3058,7 +3111,7 @@ class Exists(TermBase):
                if atom not in self.variables]
 
     def dagger(self):
-        return Exists(self.variables, self.body.dagger(), self.phases)
+        return type(self)(self.variables, self.body.dagger(), self.phases)
 
     def substitute(self, substitution):
         inner = {variable: value for variable, value in substitution.items()
@@ -3127,7 +3180,7 @@ class Kappa(Exists):
         return f"{dom}(lambda {names}: {self.body}{location})"
 
     def desugar(self):
-        return Exists(self.variables, self.id().then(*(
+        return Exists[self.category](self.variables, self.id().then(*(
             variable.at(self.location).dagger()
             for variable in self.variables), self.body.desugar()))
 
@@ -3174,7 +3227,7 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
     return expression.cod(body)(expression)
 
 
-class Machine:
+class Machine[category](NamedGeneric):
     """
     The relational machine of :cite:t:`BarrettEtAl24` on spiders: a stack
     of spiders at each location, where a push of a variable pushes its
@@ -3182,6 +3235,9 @@ class Machine:
     spiders, a box pops its inputs and pushes a spider for each output, and
     its converse the other way round, so that what it builds is the
     :class:`Hypergraph` of the term it runs, see :meth:`TermBase.eval`.
+
+    It runs in a ``category``, :class:`Diagram` by default, that of the
+    hypergraph it builds, see :meth:`TermBase.eval`.
 
     Parameters:
         dom : The stack each location starts with, one spider per wire,
@@ -3213,6 +3269,8 @@ class Machine:
         dom_wires (list[int]) : The spiders the stacks started with.
         free (dict[Variable, int]) : The spider of each free variable.
     """
+    category = Diagram
+
     def __init__(self, dom: dict[str, Ty]):
         self.parent, self.types, self.phases = [], [], []
         self.boxes, self.box_wires = [], []
@@ -3275,12 +3333,10 @@ class Machine:
     def to_hypergraph(self) -> Hypergraph:
         """
         The hypergraph built so far, from the start to the stacks, in the
-        category of the boxes applied, or else of the terms of the types of
-        its spiders, see :attr:`TermBase.arrow`, that of this module if none.
+        category of the machine.
         """
         find = self.find
-        C = next((box.ar for box in self.boxes), None) or next(
-            (typ.TermBase.arrow for typ in self.types), Diagram)
+        C = self.category
         graph = getattr(
             C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)

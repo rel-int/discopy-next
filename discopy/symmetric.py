@@ -1105,12 +1105,13 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         """
         A term compiles to one of the relational machine calculus, the
         :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
-        which evaluates back to it in the category of the term, so that the
+        a term of its category, which evaluates back to it, so that the
         terms of a level are a restriction of those of
         :mod:`~discopy.frobenius`.
         """
         from discopy import frobenius
-        compiled = frobenius.TermBase.from_diagram(term.eval())
+        terms = frobenius.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        compiled = terms.from_diagram(term.eval())
         return Equation(compiled.eval(), term.eval())
 
 
