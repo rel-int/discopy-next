@@ -47,6 +47,7 @@ set in `[tool.uv]`; `uv sync --no-dev` installs the bare package. Add more group
 - `lambek`: natural language processing libraries, PyTorch included for the neural parser
 - `photonic`: the dependencies of `discopy.photonic` (photonics, ZX, tensor contraction)
 - `notebooks`: marimo, IPython and a Jupyter kernel to run the notebooks, with anywidget to show diagrams as widgets
+  and JAX and PyTorch for the machine learning notebooks
 - `manim`: [manim](https://www.manim.community), to animate a rewrite with `Rewrite.to_manim`,
   which builds against the cairo and pango headers (`apt install libcairo2-dev libpango1.0-dev`)
 - `docs`: for generating the documentation
