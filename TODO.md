@@ -11,7 +11,7 @@
 - [x] Net.gather: an active pair, its principal wire pulled taut by interchanges, slides and unsnakes, with no relayout
 - [x] Substitution: one block rewritten in place, L shrinking to a point and R growing from it
 - [x] Rewriter.to_rewrite and Net.reduction play every interaction continuously, replacing the relayout of Interaction.around (#1081)
-- [ ] DPO: a match of Hypergraph.rewrite on a symmetric diagram rewritten in place
+- [x] DPO: a match of Hypergraph.rewrite on a symmetric diagram rewritten in place, filed as #1263
 - [x] Barbara premises (4 and 6 interactions) reduce with no jump; tests and doctests; a rendered video
 - [x] changelog fragment, PR description saying which matches are handled and which refused
 - [x] Rename braided.Slide and symmetric.Slide to Crossing (Alexis), and #1015's Sliding to match
