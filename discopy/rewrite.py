@@ -2026,6 +2026,7 @@ def termwise(up_to: Callable[[cat.Arrow], Hashable]
     >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
     >>> h, k = (Box(name, X, Y, data=[name]) for name in "hk")
     >>> assert up_to(h + k) == up_to(k + h) != up_to(h + h)
+    >>> assert not up_to(h + k) != up_to(k + h)
     """
     class Multiset(list):
         """ A list equal to another with the same elements by ``==``. """
@@ -2037,6 +2038,9 @@ def termwise(up_to: Callable[[cat.Arrow], Hashable]
                     return False
                 del rest[match]
             return not rest
+
+        def __ne__(self, other):
+            return not self == other
 
         __hash__ = None
 
