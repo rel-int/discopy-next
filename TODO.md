@@ -10,6 +10,6 @@ Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a comp
 - [x] Each level as a check on how a term uses its variables: symmetric (each popped once and pushed once, no pop of a box), markov (popped once, pushed any number of times), comarkov (its dual), compact (two occurrences each, a pop of a box allowed): `TermBase.lives_in(category)`
 - [x] The laws per level: a term that passes a check evaluates to a hypergraph of that level, `restriction_soundness` in the property matrix
 - [x] The compiled kappa terms pass the check of their level (with the compilation), filed as #1261
-- [ ] Pivotal and rigid only on self-dual types (toumix, 12-02: "RMC only makes sense for pivotal categories if it's self dual"): a check that a term uses one location as a stack discipline, on types with `x.l == x.r == x`; adjoint wires stay refused
+- [x] Pivotal and rigid only on self-dual types (toumix, 12-02: "RMC only makes sense for pivotal categories if it's self dual"): a check that a term uses one location as a stack discipline, on types with `x.l == x.r == x`; adjoint wires stay refused, filed as #1262
 - [x] Changelog fragment, and the ADR 2026-11-25 amended for the restrictions (for the checks; the compilation adds to both)
 - [x] Restrict `Trace` at each level like the other sugars (after #837 and #734), filed as #1261
