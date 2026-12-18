@@ -1,7 +1,9 @@
 """
-Rigs, the one-object case of a CMon-enriched category, and the rigs of
-scalars, each with the strongest structure it implements: a :class:`Rig`
-when its elements have no negatives, a :class:`Ring` when they do.
+CMon-enriched categories, whose free ones are the arrows of :mod:`~discopy.cat`
+and the diagrams of :mod:`~discopy.monoidal` with their sums, rigs, their
+one-object case, and the rigs of scalars, each with the strongest structure it
+implements: a :class:`Rig` when its elements have no negatives, a
+:class:`Ring` when they do.
 
 A rig wraps a Python value and takes its two operations from its class:
 ``+`` is its sum and ``*``, also written ``@`` and ``>>`` as in any
@@ -17,6 +19,7 @@ Summary
     :toctree:
 
     CMonCategory
+    CMonMonoidalCategory
     Rig
     Ring
     Boolean
@@ -51,12 +54,12 @@ from numbers import (
 from types import NoneType
 from typing import Any, ClassVar, Self
 
-from discopy.abc import Category, Monoid
-from discopy.testable import Equation, Hom, Obj, Var, axiom, rule
+from discopy.abc import DaggerCategory, DaggerMonoidalCategory, Monoid
+from discopy.testable import Equation, Hom, Obj, Tensor, Var, axiom, rule
 from discopy.utils import assert_isinstance
 
 
-class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
+class CMonCategory[C0, C1: CMonCategory](DaggerCategory[C0, C1]):
     """
     A `CMon-enriched category
     <https://ncatlab.org/nlab/show/CMon-enriched+category>`_ is a category
@@ -64,6 +67,13 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
     arrows and the :meth:`zero` between any two objects as unit, such that
     composition is bilinear: it distributes over sums on either side and
     the zero absorbs it.
+
+    Every category comes with a designated wide dagger subcategory, which a
+    functor preserves, so a CMon-category is a
+    :class:`~discopy.abc.DaggerCategory` too, and one whose dagger is
+    defined on fewer arrows weakens the laws of the dagger to them, as
+    :class:`~discopy.rigid.Diagram` does. A dagger category need not be
+    enriched: the enrichment is stated here, not on its base.
 
     Example
     -------
@@ -137,6 +147,46 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
         return cls.zero(a, b)
 
 
+class CMonMonoidalCategory[C0, C1: CMonMonoidalCategory](
+        CMonCategory[C0, C1], DaggerMonoidalCategory[C0, C1]):
+    """
+    A CMon-enriched monoidal category is a :class:`CMonCategory` and a
+    :class:`~discopy.abc.DaggerMonoidalCategory` whose tensor is bilinear
+    too: it distributes over sums and the zero absorbs it, on either side.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Diagram
+    >>> f, g, h = Box("f", "x", "y"), Box("g", "x", "y"), Box("h", "z", "w")
+    >>> assert issubclass(Diagram, CMonMonoidalCategory)
+    >>> assert (f + g) @ h == f @ h + g @ h
+    >>> assert Diagram.zero(f.dom, f.cod) @ h == Diagram.zero(
+    ...     f.dom @ h.dom, f.cod @ h.cod)
+    """
+    @axiom
+    def tensor_bilinearity[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B], h: Hom[C1, C, D]
+    ) -> Equation[tuple[Hom[C1, Tensor[A, C], Tensor[B, D]],
+                        Hom[C1, Tensor[C, A], Tensor[D, B]]]]:
+        """ The tensor distributes over the sum, on either side. """
+        return cls.tuple_equation(
+            ((f + g).tensor(h), h.tensor(f + g)),
+            (f.tensor(h) + g.tensor(h), h.tensor(f) + h.tensor(g)))
+
+    @axiom
+    def tensor_zero_absorption[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], h: Hom[C1, C, D]
+    ) -> Equation[tuple[Hom[C1, Tensor[A, C], Tensor[B, D]],
+                        Hom[C1, Tensor[C, A], Tensor[D, B]]]]:
+        """ The tensor with a zero is the zero, on either side. """
+        return cls.tuple_equation(
+            (cls.zero(f.dom, f.cod).tensor(h),
+             h.tensor(cls.zero(f.dom, f.cod))),
+            (cls.zero(f.dom @ h.dom, f.cod @ h.cod),
+             cls.zero(h.dom @ f.dom, h.cod @ f.cod)))
+
+
 @dataclass(frozen=True)
 class Rig[C1: Rig](CMonCategory[NoneType, C1], Monoid[C1]):
     """
@@ -188,6 +238,16 @@ class Rig[C1: Rig](CMonCategory[NoneType, C1], Monoid[C1]):
     def __add__(self, other: Self) -> Self:
         assert_isinstance(other, type(self))
         return type(self)(self.add(self.value, other.value))
+
+    def dagger(self) -> Self:
+        """
+        The dagger of an element, itself: the product of every rig here
+        commutes, so the identity reverses it. A rig whose product does not
+        commute overrides it, and :class:`Complex` takes the conjugate.
+
+        >>> assert Natural(2).dagger() == Natural(2)
+        """
+        return self
 
     def __repr__(self):
         value = f"float({str(self.value)!r})" if self.value in (inf, -inf)\
@@ -351,3 +411,11 @@ class Complex(Ring):
         if not isinstance(self.value, ComplexNumber):
             raise ValueError(
                 f"Expected a complex number, got {self.value!r}.")
+
+    def dagger(self) -> Self:
+        """
+        The dagger of a complex number, its conjugate.
+
+        >>> assert Complex(1 + 2j).dagger() == Complex(1 - 2j)
+        """
+        return type(self)(self.value.conjugate())

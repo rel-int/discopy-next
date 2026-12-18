@@ -135,6 +135,7 @@ from discopy import messages, utils
 from discopy.abc import (
     Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
+from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -468,7 +469,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
+        FreeCategory, CMonCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -514,6 +515,9 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    sum_commutativity = CMonCategory.sum_commutativity.failing(
+        messages.SUM_IS_A_LIST)
+
     Box: ClassVar[type["Box"]]
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
@@ -1862,10 +1866,10 @@ class Functor(Category[type, "Functor"]):
         >>> x, y = Ob("x"), Ob("y")
         >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
         >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
-        variable (F : DaggerCategory.Functor C C)
+        variable (F : CMonCategory.Functor C C)
         variable (F_x : F.ob x = y)
         variable (F_y : F.ob y = x)
-        (F : DaggerCategory.Functor C C)
+        (F : CMonCategory.Functor C C)
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.lean import to_lean
@@ -1940,7 +1944,9 @@ which JSON cannot hold.
 
         The traces of a feedback level do not count against a codomain with
         feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        raises, e.g. into streams. Neither do the sums of a
+        :class:`~discopy.rig.CMonCategory`: a functor sends a sum to the sum
+        of the images of its terms, which raises in a codomain with none.
 
         Parameters:
             cod : The category to map into.
@@ -1957,7 +1963,7 @@ which JSON cannot hold.
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
         def has(dom, level):
-            return issubclass(cod, level) or (
+            return issubclass(cod, level) or level is CMonCategory or (
                 issubclass(level, TracedCategory)
                 and issubclass(dom, FeedbackCategory)
                 and issubclass(cod, FeedbackCategory))
