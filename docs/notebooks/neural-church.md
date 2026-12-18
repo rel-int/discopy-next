@@ -9,11 +9,11 @@ This notebook is the result of
 [discopy/discopy#677](https://github.com/discopy/discopy/pull/677), the last
 of a line of experiments on neural lambda terms started in
 [discopy/discopy#401](https://github.com/discopy/discopy/pull/401). Its
-predecessors stay on those pull requests: a sudoku map network and an
-end-to-end notebook whose honest failures motivated this one, both written
-against a module of bidirectional networks that `discopy.neural` has since
-replaced, and a [Boolean
-notebook](https://github.com/discopy/discopy/blob/cfcb9b6d489e4f0ecf3822c443fd6ca80e3743bf/docs/notebooks/neural-boolean.ipynb)
+predecessors are a [sudoku map network](neural-sudoku.html), an end-to-end
+notebook whose honest failures motivated this one, which stays on those
+pull requests, written against a module of bidirectional networks that
+`discopy.neural` has since replaced, and a [Boolean
+notebook](neural-boolean.html)
 which fixed the geometry-of-interaction token machine for *linear* lambda
 terms and learned the gates as opaque boxes, the machine below being its
 generalisation.
