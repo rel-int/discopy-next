@@ -207,6 +207,14 @@ def test_Functor_call():
     assert Functor(ob_map={x: Dim(2, 3)}, ar_map=None)(x) == Dim(2, 3)
 
 
+def test_Functor_interleaves_frobenius_cups():
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    F = Functor({x: Dim(2), y: Dim(3)}, {}, dom=frobenius.Diagram, dtype=int)
+    interleaved = np.einsum("ij,kl->ikjl", np.identity(2), np.identity(3))
+    assert np.array_equal(
+        F(frobenius.Diagram.cups(x @ y, x @ y)).array, interleaved)
+
+
 @pytest.mark.parametrize(
     "module", [rigid, pivotal, compact, frobenius, pregroup],
     ids=lambda module: module.__name__)

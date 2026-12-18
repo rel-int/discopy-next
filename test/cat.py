@@ -976,9 +976,6 @@ BROKEN = {
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
         "and caps",
-        "quantum.gates.{Measure,Encode}":
-        "a boundary of bits and qubits rotates reversed, by swaps that cancel "
-        "in the hypergraph, not as a circuit",
     },
     "subs": {},
     "tree": {

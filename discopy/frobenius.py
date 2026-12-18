@@ -118,7 +118,8 @@ from discopy import (
     monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
     hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
+    DaggerCategory, DaggerMonoidalCategory, HypergraphCategory,
+    PivotalCategory)
 from discopy.cat import category, parameters
 from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
@@ -142,21 +143,24 @@ DEFAULT = ""
 
 class Wire(compact.Wire):
     """
-    A frobenius object is a self-dual pivotal object: its adjoints are the
-    object itself the other way round, from its codomain to its domain.
-
-    It has one winding, so its winding number is read modulo one, i.e. it is
-    always zero.
+    A frobenius object is its own adjoint: the spiders on it make it
+    self-dual, see :cite:t:`FongSpivak19`. So it has one colour, the same on
+    either side, as a wire from one colour to another has no spider, and one
+    winding, so its winding number is read modulo one, i.e. it is always
+    zero.
 
     Parameters:
         name : The name of the object.
         z : The winding number, zero up to its one winding.
 
     >>> from discopy.monoidal import Colour
-    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
-    >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
-    >>> assert x.l.l == x and Wire("y").l == Wire("y")
-    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("a"))
+    >>> assert x.l == x == x.r
+    >>> assert Wire("y", 1) == Wire("y")
+    >>> Wire("x", dom=Colour("a"), cod=Colour("b"))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: A frobenius wire has one colour, got a and b.
     """
     def __setstate__(self, state):
         super().__setstate__(state)
@@ -164,17 +168,11 @@ class Wire(compact.Wire):
 
     def __init__(self, *args, **params):
         super().__init__(*args, **params)
+        if self.dom != self.cod:
+            raise AxiomError(messages.ONE_COLOUR.format(self.dom, self.cod))
         self.z %= len(self.windings)
 
-    @property
-    def l(self) -> Self:
-        """ The object the other way round, from its codomain to its domain.
-        """
-        result = copy(self)
-        result.dom, result.cod = self.cod, self.dom
-        return result
-
-    r = l
+    l = r = property(lambda self: self)
     windings = (0, )
 
 
@@ -194,6 +192,13 @@ class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
         inside (frobenius.Wire) : The objects inside the type.
     """
     Atom = Wire
+
+    is_self_dual = True
+    """
+    Whether the type is its own adjoint, composites included, with the
+    spiders as cups, see :meth:`Diagram.cups`: a :class:`Dim` is not.
+    """
+    l = r = property(lambda self: self)
 
     def __call__(self, function: Callable | str,
                  location: str = DEFAULT) -> TermBase:
@@ -291,6 +296,7 @@ class Dim(monoidal.Dim, Ty):
     """
 
     Nat = Ty.Nat
+    is_self_dual = False
     l = r = property(lambda self: self.ar(*self.inside[::-1]))
 
     def unwind(self) -> Dim:
@@ -325,6 +331,26 @@ class Layer(compact.Layer):
     >>> assert Layer(Spider(1, 2, X), Y, f).boxes_or_types == (
     ...     Cospan(X @ Y, [0, 1], [0, 0, 1]), f)
     """
+
+    def rotate(self, left=False):
+        """
+        The layer rotated by a half turn, which keeps the order of its
+        boxes and wires when they are all self-dual: a frobenius object is
+        its own adjoint, so a rotation is a vertical reflection.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert (X @ f).r == X @ f.r
+        """
+        if all(getattr(y, "is_self_dual", False) for x in self for y in (
+                (x, ) if isinstance(x, monoidal.Ty) else (x.dom, x.cod))):
+            return type(self)(*(x.l if left else x.r for x in self),
+                              normalise=False)
+        return super().rotate(left)
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
+
     @classmethod
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
         """
@@ -360,29 +386,24 @@ class Diagram(
     Layer = Layer
     Plumbing = None
 
+    trace_duals = PivotalCategory.trace_duals.modulo(
+        lambda diagram: diagram.to_hypergraph())
+    """
+    The trace is a cap, the morphism and a cup, up to the hypergraph: a
+    trace opens one wire at a time, nested, and the caps of its memory
+    interleave, see :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
+    """
+
     def converse(self) -> Diagram:
         """
-        The relational converse of the diagram: its hypergraph with its
-        domain and codomain exchanged, every box kept as it is, i.e. each
-        wire of the boundary bent to the other side in the same order. It
-        is the :meth:`TermBase.dagger` of the relational machine calculus,
-        which keeps a box and pops what it pushed, so that the converse of
-        a box is its rotation followed by the swap that restores the order
-        of its wires, not its :meth:`dagger`.
+        The relational converse of the diagram, an alias of its rotation
+        :attr:`r`, which keeps the order of the wires on a self-dual type.
 
-        Example
-        -------
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X @ Y, X)
-        >>> assert Equation(f.converse(), f.rotate() >> Swap(Y, X))
-        >>> assert Equation(f.converse().converse(), f)
+        >>> assert f.converse() == f.r and f.converse().converse() == f
         """
-        graph = self.to_hypergraph()
-        return type(graph)(
-            graph.cod, graph.dom, graph.boxes,
-            (graph.cod_wires, graph.box_wires, graph.dom_wires),
-            graph.spider_types, phases=graph.phases
-        ).to_diagram()  # ty: ignore[invalid-return-type]
+        return self.r
 
     def to_term(self) -> TermBase:
         """
@@ -458,6 +479,22 @@ class Diagram(
             return super().from_function(
                 func, cod)  # ty: ignore[invalid-return-type]
         return cls.from_cospan(cod, func, range(len(cod)))
+
+    @classmethod
+    def cups(cls, left, right):
+        """
+        The cups of a type, its spiders with two legs in, which interleave
+        the cups of its wires, see
+        :meth:`~discopy.abc.HypergraphCategory.cups_coherence`, but for a
+        :class:`Dim`, whose cups nest.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.cups(X @ Y, X @ Y) == Diagram.spiders(2, 0, X @ Y)
+        """
+        if left == right and getattr(left, "is_self_dual", False)\
+                and len(left) != 1:
+            return cls.spiders(2, 0, left)
+        return compact.Diagram.cups.__func__(cls, left, right)
 
     @classmethod
     def caps(cls, left, right):
@@ -753,10 +790,11 @@ class Cospan(monoidal.Plumbing, Box):
             self.apex, self.legs.right, self.legs.left)
 
     def rotate(self, left=False):
-        """ The cospan with each leg reversed and swapped with the other. """
+        """ The cospan with its legs swapped, its dagger on a self-dual type.
+        """
         del left
         return self.ar.from_cospan(
-            self.apex, self.legs.right[::-1], self.legs.left[::-1])
+            self.apex, self.legs.right, self.legs.left)
 
     def fuse(self, other: Cospan) -> Diagram:
         """
@@ -823,18 +861,6 @@ class Cospan(monoidal.Plumbing, Box):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
 
-BENT_RULES = ("counit", "unit", "ev_left", "ev_right", "curry_left",
-              "curry_right")
-"""
-The rules of a compact category built from its cups and caps, which a
-functor that sends a frobenius wire to several does not preserve: the cup of
-the wire is its spider, which it sends to their spider, interleaved, and not
-to their cup, nested, see :attr:`Cup.rule` and next#1248. The functors of
-frobenius diagrams preserve them on the functors that send each wire to at
-most one.
-"""
-
-
 @Diagram.extend
 class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
@@ -853,11 +879,12 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     @property
     def rule(self) -> Rule:
         """
-        The spider of the category on a wire that is its own adjoint, the
-        counit (or the unit for a cap) otherwise: the cup of a wire of a
-        hypergraph category is its spider with two legs, so a functor that
-        sends the wire to several sends the cup to their spider,
-        interleaved, and not to their cup, nested, see next#1248.
+        The spider of the category: a frobenius object is its own adjoint
+        and its cup is its spider with two legs, see
+        :meth:`~discopy.abc.HypergraphCategory.cup_spider`. It is not the
+        counit, which nests on a composite :class:`Dim`. The cup of a rigid
+        type in a subclass, e.g. a pregroup, whose two sides differ, is its
+        counit (or the unit for a cap).
 
         Example
         -------
@@ -928,10 +955,24 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
             self.deterministic = self.affine = False
 
 
+class SelfDual:
+    """
+    Plumbing whose rotation on a self-dual type keeps the order of the
+    wires, i.e. a vertical reflection, which is its dagger.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Swap(X, Y).r == Swap(Y, X) == Swap(X, Y).dagger()
+    """
+    def rotate(self, left=False):
+        if not getattr(self.dom, "is_self_dual", False):
+            return super().rotate(left)
+        return self.dagger()
+
+
 @Diagram.extend
 class Permutation(  # ty: ignore[inconsistent-mro]
-        compact.Permutation, traced.Permutation, mergenoise.Permutation,
-        Box):
+        SelfDual, compact.Permutation, traced.Permutation,
+        mergenoise.Permutation, Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
@@ -970,6 +1011,29 @@ class Permutation(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
+class BraidWord(SelfDual):
+    """
+    A braid word in a Frobenius diagram.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> braid = Diagram.BraidWord(X @ Y @ X, [1, -2])
+    >>> assert braid.r == braid.dagger() == braid.l
+    """
+
+
+@Diagram.extend
+class TemperleyLieb(SelfDual):
+    """
+    A matching in a Frobenius diagram, and so a
+    :class:`~discopy.compact.Brauer` diagram.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> cup = Diagram.Brauer(X @ X @ Y, Y, [(0, 1), (2, 3)])
+    >>> assert cup.r == cup.dagger() == cup.l
+    """
+
+
+@Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
            mergenoise.Diagram.Swap, Box):
     """
@@ -983,7 +1047,7 @@ class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
 
     def rotate(self, left=False):
         del left
-        return self
+        return type(self)(self.right, self.left)
 
 
 @Diagram.factory
@@ -1061,7 +1125,7 @@ class Spider(Box):
         bend = {(2, 0): "Cup", (0, 2): "Cap"}.get(legs)
         factory = bend and getattr(cls.ar, bend, None)
         if cls is cls.ar.Spider and data is None and isinstance(factory, type)\
-                and issubclass(factory, (Cup, Cap)) and typ.r == typ:
+                and issubclass(factory, (Cup, Cap)):
             return factory(typ, typ)
         # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
@@ -1223,12 +1287,6 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
 
     dom = cod = Diagram
-
-
-for name in BENT_RULES:
-    setattr(Functor, f"preserves_{name}", getattr(
-        compact.Functor, f"preserves_{name}").weaken(wires=1))
-del name
 
 
 def interleaving(cls: type, factory: Callable

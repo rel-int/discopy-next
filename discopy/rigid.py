@@ -388,6 +388,7 @@ class Nat(monoidal.Nat, Ty):
     -------
     >>> assert Nat(1).l == Nat(1).r == Nat(1).unwind() == Nat(1)
     """
+    is_self_dual = True
     l = r = property(lambda self: self)
 
     def unwind(self) -> "Nat":
