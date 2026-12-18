@@ -13,4 +13,4 @@ Post the numbers as one dated comment on #1121 with a recommendation, and reply 
 - [x] Mirror the conjugate edges of `Circuit.to_tn(mixed=True)` so the contractor agrees with the functor
 - [x] Version the channel tree and convert old trees (`"array"` from `main`, `"inside"` from the #1121 head)
 - [x] Add `changelog.d/amp-channel-full-mirror.changed.md`
-- [ ] Count what depends on the old order, measure, and post the results on #1121
+- [x] Count what depends on the old order, measure, and post the results on #1121: https://github.com/rel-int/discopy-next/pull/1121#issuecomment-7840786253
