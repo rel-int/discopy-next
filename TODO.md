@@ -19,3 +19,8 @@ toumix, 18 December: the tree marker "version": 2 doesn't make sense. Write "con
 
 - [x] Write `"convention": "diagrammatic"` in `Channel.to_tree`, convert any tree without it, with a regression test and the fragment updated
 - [x] Edit the 18 December comment on #1121 to match
+
+toumix, 18 December: rename photonic.channel.Channel.pairs to Channel.mirror, and he confirms that name. Update amp/channel-full-mirror (code, tests, doctests, changelog fragment) and the 18 December comment on #1121, recording the confirmation.
+
+- [x] Rename `Channel.pairs` to `Channel.mirror`, its keyword `mirror=` to `diagrammatic=`, doctests and the fragment updated
+- [x] Record the confirmation in the 18 December comment on #1121

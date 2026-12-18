@@ -1023,9 +1023,11 @@ class Channel(Diagram, frobenius.Box):
         ...         quantum=f.cod.single())) @ Doubled.discard(
         ...         Doubled.ob(quantum=f.env))
         ...     assert np.allclose(*(d.to_tensor().eval().array for d in (
-        ...         f.double(), Channel.pairs(f.dom.single(), mirror=True)
+        ...         f.double(), Channel.mirror(
+        ...             f.dom.single(), diagrammatic=True)
         ...         >> cpm.to_tensor()
-        ...         >> Channel.pairs(f.cod.single(), mirror=True).dagger())))
+        ...         >> Channel.mirror(
+        ...             f.cod.single(), diagrammatic=True).dagger())))
         """
         def wires(ty, decohere):
             return diagram.Id().tensor(*(
@@ -1042,23 +1044,25 @@ class Channel(Diagram, frobenius.Box):
             >> diagram.Id(diagram.Ty().tensor(*(x @ x for x in cod)))\
             @ diagram.Diagram.spiders(2, 0, self.env)
         return wires(self.dom, Doubled.encode)\
-            >> self.pairs(self.dom.single())\
+            >> self.mirror(self.dom.single())\
             >> self.kraus @ self.kraus.conjugate() >> bottom\
             >> wires(self.cod, Doubled.measure)
 
     @staticmethod
-    def pairs(single: diagram.Ty, mirror=False) -> diagram.Diagram:
+    def mirror(single: diagram.Ty, diagrammatic=False) -> diagram.Diagram:
         """
         The relabelling from the wires of ``single`` each beside its
         conjugate to all of them then all their conjugates, in the same
-        order, or mirrored as in :meth:`Doubled.double`.
+        order, or mirrored as in :meth:`Doubled.double` if
+        ``diagrammatic``, as :meth:`~discopy.tensor.Tensor.conjugate` is.
 
         >>> x = diagram.mode
-        >>> assert Channel.pairs(x @ x, mirror=True).dagger()\\
+        >>> assert Channel.mirror(x @ x, diagrammatic=True).dagger()\\
         ...     == diagram.Diagram.permutation([0, 3, 1, 2], x ** 4)
         """
         n = len(single)
-        conjugates = range(2 * n - 1, 0, -2) if mirror else range(1, 2 * n, 2)
+        conjugates = range(2 * n - 1, 0, -2) if diagrammatic\
+            else range(1, 2 * n, 2)
         return diagram.Diagram.permutation(
             list(range(0, 2 * n, 2)) + list(conjugates),
             [x for x in quantum_channel.wires(single) for _ in "xx"])
