@@ -1328,6 +1328,14 @@ class CMap[category](
         >>> assert rigid.Cup(X, X.r).to_map().boxes == (rigid.Cup(X, X.r), )
         >>> X = compact.Ty("X")
         >>> assert compact.Cup(X, X.r).to_map().boxes == ()
+
+        Over a hypergraph category the cups of a type interleave, as its
+        spiders do, see :func:`~discopy.hypergraph.interleaves`.
+
+        >>> from discopy import frobenius
+        >>> X, Y = map(frobenius.Ty, "XY")
+        >>> assert frobenius.Diagram.cups(X @ Y, X @ Y).to_map()\\
+        ...     == CMap[frobenius.Diagram].cups(X @ Y, X @ Y)
         """
         if cls.is_planar_rigid():
             return cls.Cup(left, right) if len(left) == 1\
@@ -1336,9 +1344,10 @@ class CMap[category](
         assert_isinstance(right, Pregroup)
         left.assert_isadjoint(right)
         size = len(left)
+        nested = not hypergraph.interleaves(cls.category, left, right)
         edge = Permutation.from_transpositions(
-            ((i, size + size - 1 - i) for i in range(size)),
-            2 * size)
+            ((i, 2 * size - 1 - i if nested else size + i)
+             for i in range(size)), 2 * size)
         return cls(left @ right, cls.ob(), (), edge, check=False)
 
     @classmethod
@@ -1351,9 +1360,10 @@ class CMap[category](
         assert_isinstance(right, Pregroup)
         right.assert_isadjoint(left)
         size = len(left)
+        nested = not hypergraph.interleaves(cls.category, left, right)
         edge = Permutation.from_transpositions(
-            ((i, size + size - 1 - i) for i in range(size)),
-            2 * size)
+            ((i, 2 * size - 1 - i if nested else size + i)
+             for i in range(size)), 2 * size)
         return cls(cls.ob(), left @ right, (), edge, check=False)
 
     @classmethod

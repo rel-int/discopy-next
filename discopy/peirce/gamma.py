@@ -483,11 +483,11 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     >>> print(translate(Box("R", x, x), beta.Ty("W")))
     R
 
-    A rotation is the converse, its wires reversed, as wires are self-dual.
+    A rotation is the converse, as wires are self-dual: it keeps their order.
 
     >>> y = Ty("y")
-    >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
-    W @ R[::-1] >> Cup(W, W) @ x
+    >>> print(translate(Box("R", x @ y, x).r, beta.Ty("W")))
+    W @ R[::-1] >> Cup(W, W) @ x @ y
     """
     D, dom, cod = region(world.dom), cast(box.dom), cast(box.cod)
     if isinstance(box, alpha.Diagram.Cut):
@@ -501,11 +501,8 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     z = getattr(box, "z", 0)
     if box.is_dagger or z:
         base = box.rotate(left=z > 0) if z else box.dagger()
-        step, typ = -1 if z else 1, cast(base.dom)
-        return world @ D.permutation(list(range(len(dom)))[::step], dom)\
-            >> world @ translate(base, world, **params)[::-1]\
-            >> D.spiders(2, 0, world) @ typ\
-            >> D.permutation(list(range(len(typ)))[::step], typ)
+        return world @ translate(base, world, **params)[::-1]\
+            >> D.spiders(2, 0, world) @ cast(base.dom)
     if isinstance(box, Modality):
         return box.translate(world, **params)
     return D.Box(box.name, world @ dom, cod)

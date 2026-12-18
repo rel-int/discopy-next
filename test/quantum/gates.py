@@ -242,8 +242,14 @@ def test_Controlled_array_reads_the_dagger_of_its_gate():
 def test_Controlled_rotation_commutes_with_evaluation():
     for gate in (CRz(.3), CRx(.3), CU1(.3, distance=-2), Controlled(S),
                  Controlled(Y, distance=2), Controlled(CRz(.4), distance=-1)):
-        assert gate.l.eval().is_close(gate.eval().l)
-        assert gate.r.eval().is_close(gate.eval().r)
+        n = len(gate.dom)
+        for left in (True, False):
+            rotation = gate.l if left else gate.r
+            array = rotation.eval().array.reshape((2, ) * 2 * n)
+            assert rotation.eval().is_close(gate.transpose(left).eval())
+            assert numpy.allclose(array.transpose(
+                *range(n)[::-1], *range(n, 2 * n)[::-1]),
+                gate.eval().l.array.reshape((2, ) * 2 * n))
         assert gate.l.r == gate == gate.r.l and gate.l == gate.r
     assert isinstance(CRz(.5).rotate(), Controlled)
 

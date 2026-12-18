@@ -945,8 +945,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> assert braid.eval().dtype is complex
         """
         result = super().braid(left, right)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def spiders(cls, n_legs_in: int, n_legs_out: int, typ: frobenius.Ty,
@@ -961,8 +961,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> assert spider.eval().dtype is complex
         """
         result = super().spiders(n_legs_in, n_legs_out, typ, phases)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def copy(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -976,8 +976,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> assert copy.eval().dtype is complex
         """
         result = super().copy(x, n)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def merge(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -991,8 +991,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> assert merge.eval().dtype is complex
         """
         result = super().merge(x, n)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def dim(cls, typ: monoidal.Ty) -> Dim:

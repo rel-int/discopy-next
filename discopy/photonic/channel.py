@@ -235,7 +235,6 @@ from discopy.matrix import Quimb
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
-from discopy.testable import Preservation
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -1698,11 +1697,6 @@ class Functor(stateful.Functor, frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
-
-
-for name in frobenius.BENT_RULES:
-    setattr(Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 @Diagram.factory

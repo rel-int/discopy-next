@@ -21,6 +21,21 @@ def test_Functor_call():
         F(F)
 
 
+def test_Functor_splitting_a_wire():
+    "next#1248: a wire sent to several keeps its cup a spider and the tensor."
+    x, y = Ty("x"), Ty("y")
+    F = Functor({x: x @ y}, {})
+    f, s = Box("f", x, x), Spider(2, 0, x)
+    assert s == Cup(x, x) and F(f @ s) == F(f) @ F(s)
+    assert F(Cup(x, x)) == Diagram.cups(x @ y, x @ y)
+    assert F(Cap(x, x)) == Diagram.caps(x @ y, x @ y)
+    for law in (Diagram.counit, Diagram.unit):
+        assert F(law(x)) == law(F(x))
+    assert Equation(F(Diagram.ev(x, x)), Diagram.ev(F(x), F(x)))
+    assert Equation(F(Diagram.ev(x, x, left=False)),
+                    Diagram.ev(F(x), F(x), left=False))
+
+
 def test_Functor_phased_spider():
     X = Ty("X")
     phased, box = Spider(1, 1, X, .5), Box("box", X, X)
@@ -88,7 +103,7 @@ def test_spider_adjoint():
     two = Box("two", Ty(), n)
     diagram = one @ two >> Spider(2, 1, n)
 
-    assert diagram.r == diagram.l == Spider(1, 2, n) >> two.r @ n >> one.r
+    assert diagram.r == diagram.l == Spider(1, 2, n) >> n @ two.r >> one.r
 
 
 def test_spider_factory():
@@ -179,12 +194,11 @@ def test_Spider_loads_a_legacy_state_with_its_legs_and_type():
 def test_Wire_adjoints():
     from discopy.monoidal import Colour
     a, b = Colour("a"), Colour("b")
-    x = Wire("x", dom=a, cod=b)
-    for adjoint in (x.l, x.r):
-        assert (adjoint.name, adjoint.dom, adjoint.cod) == ("x", b, a)
-        assert adjoint.l == adjoint.r == x
-    assert Ty(x).l == Ty(x).r == Ty(x.l) and Ty(x).l.dom == b
-    assert Wire("y").l == Wire("y").r == Wire("y")
+    x = Wire("x", dom=a, cod=a)
+    assert x.l == x.r == x and Ty(x).l == Ty(x).r == Ty(x)
+    assert (Ty("x") @ Ty("y")).r == Ty("x", "y")
+    with raises(AxiomError, match="one colour"):
+        Wire("x", dom=a, cod=b)
 
 
 def test_Wire_modulo_windings():
@@ -441,7 +455,7 @@ def test_term_phase():
         term = diagram.to_term()
         assert isinstance(term.eval(), zx.Diagram)
         assert Equation(term.eval(), diagram)
-        assert Equation(term.dagger().eval(), diagram.converse())
+        assert term.dagger().eval().eval().is_close(diagram.converse().eval())
         assert from_tree(term.to_tree()) == term
     with raises(ValueError, match="Expected 2 phases"):
         (X @ X).exists(lambda a, b: a << b, phase=.25)

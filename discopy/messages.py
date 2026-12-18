@@ -257,6 +257,8 @@ TRACE_HAS_NO_ROTATION = (
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
     "Hadamard, is a box with a formal one, see next#1187.")
+ONE_COLOUR = (
+    "A frobenius wire has one colour, got {} and {}.")
 REWRITE_BUBBLE_IS_DEEP_INFERENCE = (
     "The bubble of a rewrite goes from the bubble of its domain to that of "
     "its codomain, not between two diagrams of one's choice.")

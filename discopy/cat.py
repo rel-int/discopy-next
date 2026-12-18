@@ -2121,7 +2121,7 @@ boxes that conclude no rule the functor preserves.
             for level in cls.requires)
 
     @classmethod
-    def strategy(cls, *, wires: int | None = None):
+    def strategy(cls, **_):
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
@@ -2140,16 +2140,8 @@ boxes that conclude no rule the functor preserves.
         objects are dimensions.
 
         The generators of a level satisfy equations, which their images have
-        to satisfy for the functor to exist. An object that is its own
-        adjoint goes to one that is, e.g. a wire of a hypergraph category to
-        a palindrome: the adjoint of a type reverses it, and a functor
-        preserves adjoints. A box that concludes two rules goes to one
-        conclusion, see :meth:`respects`.
-
-        Parameters:
-            wires : The most wires the image of a generating object has, e.g.
-                one for the functors that preserve the counit of a frobenius
-                wire, see :data:`~discopy.frobenius.BENT_RULES`.
+        to satisfy for the functor to exist, see :meth:`respects`: a box that
+        concludes two rules goes to one conclusion.
 
         >>> from hypothesis import find
         >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
@@ -2177,10 +2169,7 @@ boxes that conclude no rule the functor preserves.
         )().flatmap(lambda x: st.sampled_from(x.atoms() or [x]))
 
         def images(key):
-            candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
-                if getattr(key, "r", None) == key else types
-            return candidates.filter(lambda x: cls.respects(key, x) and (
-                wires is None or len(x) <= wires))
+            return types.filter(lambda x: cls.respects(key, x))
 
         def build(ob_map, composite):
             functor = cls(ob_map, {}, dom=level, cod=level)
@@ -2214,20 +2203,8 @@ boxes that conclude no rule the functor preserves.
         wire of a dataflow diagram, which is its own tail, cannot go to a
         wire that is not.
 
-        A functor sends a box to one image, so when the conclusion is a box
-        that concludes another rule, the two rules agree on the image, e.g.
-        the cup of a wire of a ZX diagram is a spider with two legs, so the
-        wire cannot go to two wires, whose cup is nested and whose spider is
-        not. A free category has no such box. A rule the functor is declared
-        to preserve only on some functors is not checked, e.g. the counit of a
-        frobenius wire, whose cup is its spider, see next#1248.
+        A rule the functor is declared not to preserve is not checked.
 
-        >>> from discopy.quantum import zx
-        >>> one, two = map(zx.Diagram.ob, (1, 2))
-        >>> cup, = zx.Diagram.counit(one).boxes
-        >>> assert cup == zx.Z(2, 0) and cup.rule == zx.Diagram.spider
-        >>> assert zx.Functor.respects(one, one)
-        >>> assert not zx.Functor.respects(one, two)
         >>> from discopy.dataflow import symmetric as dataflow
         >>> constant = dataflow.Ty("x")
         >>> varying = dataflow.Ty(dataflow.Wire("x", is_constant=False))
@@ -2239,18 +2216,13 @@ boxes that conclude no rule the functor preserves.
         def respected(rule, name):
             conclusion = rule(**{name: x})
             target = rule.fold(functor, {name: x})
-            box = next(iter(getattr(
-                conclusion, "boxes", conclusion.inside)), None)
-            related = box == conclusion and not box.is_dagger\
-                and box.rule not in (None, rule)
             return (functor(conclusion.dom), functor(conclusion.cod))\
-                == (target.dom, target.cod) and (
-                    not related or functor.cod.Equation(functor(box), target))
+                == (target.dom, target.cod)
 
         def asserted(rule):
             law = getattr(cls, f"preserves_{rule.name}", None)
             return rule.applicable and not rule.broken and (
-                law is None or not law.broken and not law.params)
+                law is None or not law.broken)
         return all(
             respected(rule, *names) for rule in cls.dom.rules.values()
             if asserted(rule) and len(names := [

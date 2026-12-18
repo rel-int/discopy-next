@@ -100,21 +100,16 @@ def format_number(data, exact=False):
 
 class SelfConjugate(Box):
     """
-    A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires: the wires of one kind are interchangeable, so only a
-    boundary that is no palindrome is reversed.
+    A self-conjugate box, i.e. where the transpose is the dagger: the wires
+    of a circuit are self-dual, so a rotation keeps their order.
 
     >>> box = Measure(override_bits=True)
-    >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
-    >>> assert box.rotate().eval() == box.eval().transpose()
+    >>> assert box.rotate() == box.dagger()
+    >>> assert box.rotate().eval() == box.transpose().eval()
     """
     def rotate(self, left=False):
         del left
-        if self.dom == self.dom[::-1] and self.cod == self.cod[::-1]:
-            return self.dagger()
-        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
-            >> self.dagger()\
-            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
+        return self.dagger()
 
 
 class AntiConjugate(Box):
@@ -461,23 +456,6 @@ class ClassicalGate(SelfConjugate):
     is_mixed = False
     is_classical = True
 
-    def rotate(self, left=False):
-        """
-        The rotation of a classical gate, whose array is arbitrary, reverses
-        any boundary of more than one wire, a palindrome included.
-
-        >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
-        ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
-        >>> assert g.rotate().eval(mixed=True)\\
-        ...     == g.eval(mixed=True).transpose()
-        """
-        del left
-        if len(self.dom) <= 1 and len(self.cod) <= 1:
-            return self.dagger()
-        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
-            >> self.dagger()\
-            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
-
 
 class Copy(ClassicalGate):
     """ Takes a bit, returns two copies of it. """
@@ -615,11 +593,6 @@ class Digits(ClassicalGate):
         return Digits(*self.digits, dim=self.dim, is_dagger=not self.is_dagger,
                       time_step=self.time_step)
 
-    def rotate(self, left=False):
-        del left
-        return Digits(*self.digits[::-1], dim=self.dim,
-                      is_dagger=not self.is_dagger, time_step=self.time_step)
-
     def to_drawing(self):
         result = QuantumGate.to_drawing(self)
         result.draw_as_brakets, result._digits = True, self._digits
@@ -668,17 +641,6 @@ class Ket(SelfConjugate, QuantumGate):
 
     def dagger(self):
         return Bra(*self.bitstring, time_step=self.time_step)
-
-    def rotate(self, left=False):
-        """
-        The transpose of a preparation or a post-selection, i.e. the dagger
-        of the one on the reversed bitstring.
-
-        >>> assert Ket(1, 0).r == Bra(0, 1) and Bra(0, 1).l == Ket(1, 0)
-        """
-        del left
-        return type(self)(
-            *self.bitstring[::-1], time_step=self.time_step).dagger()
 
     def _decompose(self):
         return Id().tensor(*[
@@ -810,17 +772,17 @@ controls, set them there.
 
     def conjugate(self):
         controlled_conj = self.controlled.conjugate()
-        return Controlled(controlled_conj, distance=-self.distance)
+        return Controlled(controlled_conj, distance=self.distance)
 
     def rotate(self, left=False):
         """
         The transpose of a controlled gate controls the transpose of its
-        gate, with the order of the qubits reversed.
+        gate, at the same distance as qubits are self-dual.
 
-        >>> assert CRz(.3).l.eval().is_close(CRz(.3).eval().l)
+        >>> assert CRz(.3).l.eval().is_close(CRz(.3).transpose(True).eval())
         """
         return Controlled(
-            self.controlled.rotate(left), distance=-self.distance)
+            self.controlled.rotate(left), distance=self.distance)
 
     def lambdify(self, *symbols, **kwargs):
         c_fn = self.controlled.lambdify(*symbols, **kwargs)

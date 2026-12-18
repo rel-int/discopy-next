@@ -201,6 +201,24 @@ def add_phases(pairs: Iterable[tuple[Spider, Any]]) -> dict[Spider, Any]:
     return result
 
 
+def interleaves(category: type, left, right) -> bool:
+    """
+    Whether the cups of ``left`` and ``right`` over a ``category`` pair
+    their wires interleaved, as spiders do, rather than nested: in a
+    hypergraph category every object is its own adjoint, and its cup is its
+    spider, see :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
+
+    >>> from discopy import compact, frobenius
+    >>> X, Y = map(frobenius.Ty, "XY")
+    >>> assert interleaves(frobenius.Diagram, X @ Y, X @ Y)
+    >>> X, Y = map(compact.Ty, "XY")
+    >>> assert not interleaves(compact.Diagram, X @ Y, (X @ Y).r)
+    """
+    return isinstance(category, type)\
+        and issubclass(category, HypergraphCategory)\
+        and left == right and getattr(left, "is_self_dual", False)
+
+
 def assert_transparent(diagram: "Diagram") -> None:
     """
     Raise ``AxiomError`` unless no wire of ``diagram`` has a colour: a
@@ -1050,7 +1068,9 @@ class Hypergraph[category](
             return cls.Cup(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.cups(left, right))
         cls.assert_isadjoint(left, right)
-        dom_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        dom_wires = tuple(range(len(left))) + (
+            tuple(range(len(left))) if interleaves(cls.category, left, right)
+            else tuple(reversed(range(len(left)))))
         return cls(
             left @ right, cls.category.ob(), (), (dom_wires, (), ()))
 
@@ -1075,7 +1095,9 @@ class Hypergraph[category](
             return cls.Cap(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.caps(left, right))
         cls.assert_isadjoint(right, left)
-        cod_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        cod_wires = tuple(range(len(left))) + (
+            tuple(range(len(left))) if interleaves(cls.category, left, right)
+            else tuple(reversed(range(len(left)))))
         return cls(
             cls.category.ob(), left @ right, (), ((), (), cod_wires))
 
@@ -1915,6 +1937,9 @@ class Hypergraph[category](
         -------
         The interaction combinators of :cite:t:`Lafont97` are boxes with a
         principal port as domain, rewritten when two principal ports meet.
+        A transpose keeps the order of the auxiliary ports, the wires of a
+        hypergraph category being self-dual, so the annihilation of two γ
+        crosses them and that of two δ does not.
         A net is a bijective hypergraph and its rules are left-linear, so
         each match has one context. This net reduces to a wiring in five
         steps, Lafont's Fig. 11.
@@ -1924,8 +1949,8 @@ class Hypergraph[category](
         >>> gamma, delta = (
         ...     Box(name, X, X @ X).to_hypergraph() for name in "γδ")
         >>> rules = [
-        ...     (gamma.transpose() >> gamma, H.id(X @ X)),
-        ...     (delta.transpose() >> delta, H.swap(X, X)),
+        ...     (gamma.transpose() >> gamma, H.swap(X, X)),
+        ...     (delta.transpose() >> delta, H.id(X @ X)),
         ...     (gamma.transpose() >> delta, delta @ delta
         ...      >> X @ H.swap(X, X) @ X
         ...      >> gamma.transpose() @ gamma.transpose())]
