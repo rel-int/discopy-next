@@ -1913,9 +1913,9 @@ class TermBase(Sortable, Serialisable):
     serialised_attrs: ClassVar[tuple[str, ...]]
     restrictions: ClassVar[dict[type, tuple[Callable, bool]]] = {
         symmetric.Diagram: (lambda pops: pops == (True, False), False),
-        markov.Diagram: (
+        copydiscard.Diagram: (
             lambda pops: pops[:1] == (True, ) and not any(pops[1:]), False),
-        comarkov.Diagram: (
+        mergenoise.Diagram: (
             lambda pops: pops[-1:] == (False, ) and all(pops[:-1]), False),
         compact.Diagram: (lambda pops: len(pops) == 2, True)}
 
@@ -2170,11 +2170,12 @@ class TermBase(Sortable, Serialisable):
 
         - :class:`symmetric.Diagram <discopy.symmetric.Diagram>`: each
           variable popped once, then pushed once, and no box popped
-        - :class:`markov.Diagram <discopy.markov.Diagram>`: each variable
-          popped once, then pushed any number of times, no box popped
-        - :class:`comarkov.Diagram <discopy.comarkov.Diagram>`, its dual:
-          each variable popped any number of times, then pushed once, no
-          box popped
+        - :class:`copydiscard.Diagram <discopy.copydiscard.Diagram>`: each
+          variable popped once, then pushed any number of times, no box
+          popped
+        - :class:`mergenoise.Diagram <discopy.mergenoise.Diagram>`, its
+          dual: each variable popped any number of times, then pushed
+          once, no box popped
         - :class:`compact.Diagram <discopy.compact.Diagram>`: each variable
           used twice, pushed or popped in any order, and boxes popped too
 
@@ -2186,19 +2187,19 @@ class TermBase(Sortable, Serialisable):
 
         Example
         -------
-        >>> from discopy import symmetric, markov, comarkov, compact
+        >>> from discopy import symmetric, copydiscard, mergenoise, compact
         >>> x, y = Ty('x'), Ty('y')
         >>> f, g = Box('f', x, y), Box('g', y @ y, x)
         >>> term = x(lambda a: g(f(a), f(a)))
-        >>> assert term.lives_in(markov.Diagram)
+        >>> assert term.lives_in(copydiscard.Diagram)
         >>> assert not term.lives_in(symmetric.Diagram)
-        >>> assert not term.dagger().lives_in(comarkov.Diagram)
+        >>> assert not term.dagger().lives_in(mergenoise.Diagram)
         >>> unbox = y(lambda b: f(x('a')).dagger() << b)
         >>> assert unbox.lives_in(compact.Diagram)
         >>> assert not unbox.lives_in(symmetric.Diagram)
         >>> merge = x.exists(lambda a: a << a.dagger() << a.dagger())
-        >>> assert merge.lives_in(comarkov.Diagram)
-        >>> assert not merge.lives_in(markov.Diagram)
+        >>> assert merge.lives_in(mergenoise.Diagram)
+        >>> assert not merge.lives_in(copydiscard.Diagram)
         >>> loop = x.exists(lambda a: a.dagger() << a)
         >>> assert loop.lives_in(compact.Diagram)
         >>> assert not loop.lives_in(symmetric.Diagram)
@@ -2669,16 +2670,17 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         A term that uses its variables as the terms of a level below, see
         :meth:`lives_in`, evaluates to a hypergraph of that level: a
-        symmetric one is monogamous, a markov one left monogamous and a
-        comarkov one right monogamous, each with no cycle, and a compact
+        symmetric one is monogamous, a copy-discard one left monogamous and a
+        merge-noise one right monogamous, each with no cycle, and a compact
         one bijective.
         """
         dom = {location: typ for location, (typ, _) in term.typing.items()}
         graphs = [branch.to_hypergraph(dom) for branch in term.branches()]
         shapes: dict[type, Callable] = {
             symmetric.Diagram: lambda g: g.is_monogamous and g.is_acyclic,
-            markov.Diagram: lambda g: g.is_left_monogamous and g.is_acyclic,
-            comarkov.Diagram:
+            copydiscard.Diagram:
+                lambda g: g.is_left_monogamous and g.is_acyclic,
+            mergenoise.Diagram:
                 lambda g: g.is_right_monogamous and g.is_acyclic,
             compact.Diagram: lambda g: g.is_bijective}
         levels = [level for level in cls.restrictions if term.lives_in(level)]

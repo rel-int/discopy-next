@@ -112,11 +112,11 @@ first and then the others by name.
 - The levels from `compact` down to `symmetric` are restrictions of how a variable is pushed and
   popped, checked by `TermBase.lives_in`
   ([next#833](https://github.com/rel-int/discopy-next/pull/833)): symmetric pops each variable
-  once then pushes it once, markov pops it once then pushes it any number of times, comarkov is
-  its dual, none of them pops a box, and compact uses each variable twice in any order, a pop of
-  a box allowed. A term that passes a check evaluates to a hypergraph of that level. The
-  compilation of the kappa terms of those levels into these, and pivotal and rigid on self-dual
-  types, are not built yet.
+  once then pushes it once, copy-discard pops it once then pushes it any number of times,
+  merge-noise is its dual, none of them pops a box, and compact uses each variable twice in any
+  order, a pop of a box allowed. A term that passes a check evaluates to a hypergraph of that
+  level. The compilation of the kappa terms of those levels into these, and pivotal and rigid on
+  self-dual types, are not built yet.
 
 ## Status
 
