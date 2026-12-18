@@ -6,7 +6,9 @@
 
 - [x] `CMonCategory` extends `DaggerCategory` in `discopy.rig` and `ABC.lean`; rigs get a dagger
 - [x] `CMonMonoidalCategory`, the join `monoidal.Diagram` compiles to, with a bilinear tensor
-- [x] `cat.Arrow` and `monoidal.Diagram` enrolled; `sum_commutativity` failing on `cat.Arrow`
+- [x] `cat.Arrow` and `monoidal.Diagram` enrolled; equations compare sums as multisets (`cat.termwise`)
+- [x] strategies draw no sums (`plus`, `nil` inapplicable to the search): a sum under a trace has no hypergraph
+- [x] `Hypergraph.__hash__` of names outside ASCII, found by the matrix
 - [x] `to_lean` and `python -m discopy.lean` emit `zero` and `add`; `ABC.lean` regenerated
 - [x] ADR and changelog fragments
 - [ ] unit suite and property matrix green on CI, `lean` workflow green

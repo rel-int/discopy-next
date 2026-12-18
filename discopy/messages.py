@@ -75,7 +75,8 @@ NOT_MAPPING_OR_CALLABLE = "Expected a Mapping or a Callable, got {!r}."
 NOT_RIGID_ADJOINT = "{} is not the left adjoint of {}, maybe you meant to use"\
                     " a pivotal type rather than a rigid one?"
 MISSING_TYPES_FOR_EMPTY_SUM = "Empty sum needs a domain and codomain."
-SUM_IS_A_LIST = "A formal sum is a list of terms, so f + g != g + f."
+NO_SUMS_DRAWN = "A free category draws no sums: its laws of sums add the "\
+    "terms they are given, and a sum under a trace has no hypergraph."
 NOT_MULTIPLICATIVE = "{} has no {}: that of {} is for the sum."
 MISSING_ARGUMENT = "{} needs a {} to be built."
 NO_ALGEBRA = "The homs of {} are not algebras of the monad {}."

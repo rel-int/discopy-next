@@ -1622,3 +1622,14 @@ def test_Hypergraph_hash_keeps_an_ordinary_box_with_unhashable_data():
         .to_hypergraph() for _ in range(2))
     assert not h1.is_fast_eligible
     assert h1 == h2 and hash(h1) == hash(h2)
+
+
+def test_Hypergraph_hash_of_a_name_out_of_ascii():
+    from discopy import compact
+    from discopy.interaction import Agent, Net
+    A = compact.Ty("A")
+    gamma, gamma_r = Agent("γ", A @ A, A), Agent("γ", A.r @ A.r, A.r)
+    h1, h2 = ((gamma @ gamma_r >> Net.cups(A, A.r)).to_hypergraph()
+              for _ in range(2))
+    assert not h1.is_fast_eligible
+    assert h1 == h2 and hash(h1) == hash(h2)

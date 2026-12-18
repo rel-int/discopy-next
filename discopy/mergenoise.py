@@ -76,7 +76,7 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.cat import category, kappa_calculus
@@ -605,7 +605,7 @@ class Equation(symmetric.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Swap(X, X) >> Merge(X), Merge(X))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 TermBase = kappa_calculus(Diagram)

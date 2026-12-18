@@ -121,6 +121,8 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections import Counter
+from collections.abc import Hashable
 from copy import copy
 from functools import cache, cached_property, reduce
 from inspect import Parameter, Signature, signature
@@ -515,8 +517,8 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
-    sum_commutativity = CMonCategory.sum_commutativity.failing(
-        messages.SUM_IS_A_LIST)
+    plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
+                 for rule in (CMonCategory.plus, CMonCategory.nil))
 
     Box: ClassVar[type["Box"]]
     Sum: ClassVar[type["Sum"]]
@@ -1576,7 +1578,8 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Note
     ----
-    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
+    :class:`Equation` compares sums up to the order of their terms.
     """
     serialised_attrs = ("terms", "dom", "cod")
 
@@ -3695,6 +3698,35 @@ Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
 Arrow.factory(rewrite.Inequation)
 
 
+def termwise(up_to: Callable[[Arrow], Hashable]
+             ) -> Callable[[Arrow], Hashable]:
+    """
+    Lift a quotient of arrows to their formal sums: a sum of one term goes to
+    the image of that term, any other to the multiset of the images of its
+    terms, so that sums compare up to the order of their terms, e.g. as
+    hypergraphs, which cannot encode one.
+
+    Parameters:
+        up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
+
+    Example
+    -------
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> up_to = termwise(lambda arrow: arrow)
+    >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
+    >>> assert up_to(f + g) != up_to(f + f)
+    >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    """
+    def quotient(arrow: Arrow) -> Hashable:
+        if not isinstance(arrow, Sum):
+            return up_to(arrow)
+        if len(arrow.terms) == 1:
+            return quotient(arrow.terms[0])
+        return frozenset(Counter(map(quotient, arrow.terms)).items())
+    return quotient
+
+
 @Arrow.factory
 class Equation(rewrite.Equation):
     """
@@ -3704,6 +3736,8 @@ class Equation(rewrite.Equation):
     ``Equation`` of :class:`Arrow`, a factory which each category of
     diagrams extends, e.g. :class:`symmetric.Equation
     <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+    It compares formal sums up to the order of their terms, see
+    :func:`termwise`, so that the sum of a free category is commutative.
 
     Example
     -------
@@ -3712,7 +3746,10 @@ class Equation(rewrite.Equation):
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> assert Equation(f + g, g + f) and f + g != g + f
     """
+    up_to = staticmethod(termwise(lambda arrow: arrow))
+
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,

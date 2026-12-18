@@ -25,9 +25,11 @@ category need not be enriched in monoids. The designated dagger is the signature
 - `rig.CMonMonoidalCategory` is a `CMonCategory` and an `abc.DaggerMonoidalCategory` whose
   tensor is bilinear: `tensor_bilinearity` and `tensor_zero_absorption`.
 - `cat.Arrow` is a `CMonCategory` and `monoidal.Diagram` a `CMonMonoidalCategory`, so every free
-  category inherits its sums, and `to_lean` compiles them to `add` and `zero`. A `cat.Sum` is a
-  list of terms, so `cat.Arrow` declares `sum_commutativity` failing; unitality holds since a sum
-  of one term is that term. `Matrix` stays out.
+  category inherits its sums, and `to_lean` compiles them to `add` and `zero`. `Matrix` stays out.
+- A `cat.Sum` stays a list under `==`, but an `Equation` compares sums as the multisets of their
+  terms, `cat.termwise`, so the laws of a CMon-category hold in every free category. From
+  symmetric categories on, each term is compared as a hypergraph, which cannot encode a sum; this
+  is the rule `frobenius.Equation` already followed.
 - A functor of a lower level, chosen by `cat.Functor.below`, does not require its codomain to
   have sums: it sends a sum to the sum of the images of its terms when it meets one, as before.
 
@@ -36,11 +38,14 @@ standing, so that record is not superseded.
 
 ## Consequences
 
-The strategies of every free category draw sums and zeros through the rules `plus` and `nil`,
-and every free category is checked against the laws of a CMon-category. Its Lean statements name
+Every free category is checked against the laws of a CMon-category, which add the terms they are
+given. Its strategy draws no sums: `cat.Arrow` declares the rules `plus` and `nil` inapplicable to
+the search, since a law such as `trace_iteration` would put a sum under a trace, whose trace need
+not be the sum of the traces and which no hypergraph encodes. Its Lean statements name
 `CMonCategory` or `CMonMonoidalCategory` where they named `DaggerCategory` or
-`DaggerMonoidalCategory`. A free category whose sum should commute waits on the work that unifies
-sums. The designated dagger moves down to `abc.Category` only with next#1211.
+`DaggerMonoidalCategory`. Equality of sums by `==` waits on
+the work that unifies sums. The designated dagger moves down to `abc.Category` only with
+next#1211.
 
 ## Status
 
