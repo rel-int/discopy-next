@@ -1894,6 +1894,8 @@ class TermBase(Sortable, Serialisable):
         typing (Typing) : The least type of the term at each location.
         dom (Ty) : The stacks it pops, see :meth:`boundary`.
         cod (Ty) : The stacks it pushes.
+        arrow (type) : The category its terms with no box evaluate in, as
+            for :class:`~discopy.cat.TermBase`.
 
     Example
     -------
@@ -1941,6 +1943,7 @@ symmetric.Diagram: each spider needs one producer and one consumer.
     dom: Ty
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
+    arrow: ClassVar[type] = Diagram
 
     @property
     def parts(self) -> tuple:
@@ -3273,12 +3276,11 @@ class Machine:
         """
         The hypergraph built so far, from the start to the stacks, in the
         category of the boxes applied, or else of the terms of the types of
-        its spiders, that of this module if none.
+        its spiders, see :attr:`TermBase.arrow`, that of this module if none.
         """
         find = self.find
-        C = next((box.ar for box in self.boxes), None) or next((
-            typ.TermBase.arrow for typ in self.types
-            if hasattr(typ.TermBase, "arrow")), Diagram)
+        C = next((box.ar for box in self.boxes), None) or next(
+            (typ.TermBase.arrow for typ in self.types), Diagram)
         graph = getattr(
             C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
