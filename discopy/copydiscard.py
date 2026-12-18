@@ -32,6 +32,8 @@ Summary
     Kappa
     Let
     Sampler
+    Copying
+    Discarding
 
 
 Terms
@@ -95,7 +97,7 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, symmetric, monoidal, cmap, hypergraph, messages)
+    cat, symmetric, monoidal, cmap, hypergraph, messages, rewrite)
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
@@ -880,6 +882,102 @@ Id = Diagram.id
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
     up_to = staticmethod(Diagram.to_hypergraph)
+
+
+class Copying[category](rewrite.Equation):
+    """
+    A box copied: the instance of the law ``copying`` of a cartesian
+    category, ``f >> copy(f.cod) == copy(f.dom) >> f @ f``, as a step of
+    the rewrites of the ``category``, that of the box when not given. It is
+    drawn as a collapse, see :meth:`~discopy.drawing.Drawing.collapse`: the
+    box and the copies shrink to a point where they meet, and the copies of
+    each wire and the two boxes grow out of it, so that a box with any
+    number of wires plays as one with one, e.g. a ``γ`` agent of an
+    interaction net copied by a ``δ`` agent.
+
+    Parameters:
+        box : The box that is copied.
+
+    Example
+    -------
+    >>> x, y = Ty("x"), Ty("y")
+    >>> step = Copying(Box("f", x @ y, x))
+    >>> print(step.dom, "|", step.cod)
+    f >> Copy(x) | Cofunction(x @ y, [0, 1, 0, 1]) >> f @ x @ y >> x @ f
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.dagger().dagger() == step != step.dagger()
+    >>> assert step.dagger().frame(1) == step.dom.to_drawing()
+    >>> half = step.frame(.5)
+    >>> print(len(set(half.positions[node] for node in half.box_nodes)))
+    1
+    """
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+    serialised_attrs = ("box", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category, of which a copying is one. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box that is copied. """
+        return (args[0] if args else kwargs["box"]).ar
+
+    def __init__(self, box: Box, *, is_dagger: bool = False, **_):
+        self.box, terms = box, self.terms_of(box)
+        rewrite.Equation.__init__(
+            self, *(terms[::-1] if is_dagger else terms),
+            name=f"{type(self).__name__}({box})", is_dagger=is_dagger)
+
+    @staticmethod
+    def terms_of(box: Box) -> tuple[Diagram, Diagram]:
+        """ The two sides of the law at a box. """
+        C = box.ar
+        return box >> C.copy(box.cod), C.copy(box.dom) >> box @ box
+
+    def __repr__(self):
+        flag = ", is_dagger=True" if self.is_dagger else ""
+        return f"copydiscard.{type(self).__name__}({self.box!r}{flag})"
+
+    def dagger(self) -> Copying:
+        return type(self)(self.box, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> monoidal.Drawing:
+        """
+        The box and the copies collapse to a point and the other side grows
+        out of it, see :meth:`~discopy.drawing.Drawing.collapse`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+        return source.collapse(target, t)
+
+
+class Discarding(Copying):
+    """
+    A box discarded: the instance of the law ``discarding`` of a cartesian
+    category, ``f >> discard(f.cod) == discard(f.dom)``, drawn as a
+    collapse, see :class:`Copying`.
+
+    Parameters:
+        box : The box that is discarded.
+
+    Example
+    -------
+    >>> x, y = Ty("x"), Ty("y")
+    >>> step = Discarding(Box("f", x @ y, x @ y))
+    >>> print(step.dom, "|", step.cod)
+    f >> Cofunction(x @ y, []) | Cofunction(x @ y, [])
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    """
+    @staticmethod
+    def terms_of(box: Box) -> tuple[Diagram, Diagram]:
+        """ The two sides of the law at a box. """
+        C = box.ar
+        return box >> C.discard(box.cod), C.discard(box.dom)
 
 
 class TermBase(symmetric.TermBase):
