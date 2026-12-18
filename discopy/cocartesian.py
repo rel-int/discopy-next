@@ -26,10 +26,9 @@ merging natural too. It is dual to :mod:`~discopy.cartesian`.
 from __future__ import annotations
 
 from discopy import cmap, comarkov, hypergraph
-from discopy.cat import termwise
 from discopy.abc import CocartesianCategory
 from discopy.cartesian import _normal_form
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.comarkov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 

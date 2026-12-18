@@ -59,10 +59,9 @@ Copying is not natural: a copy of a sample is not two samples.
 from __future__ import annotations
 
 from discopy import copydiscard, cmap, hypergraph, messages, monoidal
-from discopy.cat import termwise
 from typing import Self
 
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.copydiscard import (  # noqa: F401  pylint: disable=unused-import
     Layer)
 from discopy.testable import (

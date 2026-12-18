@@ -2008,7 +2008,9 @@ def termwise(up_to: Callable[[cat.Arrow], Hashable]
     Lift a quotient of arrows to their formal sums: a sum of one term goes to
     the image of that term, any other to the multiset of the images of its
     terms, so that sums compare up to the order of their terms, e.g. as
-    hypergraphs, which cannot encode one.
+    hypergraphs, which cannot encode one. When an image is not hashable,
+    e.g. a box holding an array, the multiset is a list whose equality
+    matches its images pairwise by ``==``.
 
     Parameters:
         up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
@@ -2022,13 +2024,32 @@ def termwise(up_to: Callable[[cat.Arrow], Hashable]
     >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
     >>> assert up_to(f + g) != up_to(f + f)
     >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    >>> h, k = (Box(name, X, Y, data=[name]) for name in "hk")
+    >>> assert up_to(h + k) == up_to(k + h) != up_to(h + h)
     """
+    class Multiset(list):
+        """ A list equal to another with the same elements by ``==``. """
+        def __eq__(self, other):
+            rest = list(other)
+            for x in self:
+                match = next((i for i, y in enumerate(rest) if x == y), None)
+                if match is None:
+                    return False
+                del rest[match]
+            return not rest
+
+        __hash__ = None
+
     def quotient(arrow: cat.Arrow) -> Hashable:
         if not isinstance(arrow, cat.Sum):
             return up_to(arrow)
         if len(arrow.terms) == 1:
             return quotient(arrow.terms[0])
-        return frozenset(Counter(map(quotient, arrow.terms)).items())
+        images = list(map(quotient, arrow.terms))
+        try:
+            return frozenset(Counter(images).items())
+        except TypeError:
+            return Multiset(images)
     return quotient
 
 

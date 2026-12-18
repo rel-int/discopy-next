@@ -2066,7 +2066,6 @@ class Hypergraph[category](
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
             key = self.box_setoid(data["box"])
-            # The graph hash encodes labels as ASCII, which a name need not be.
             data["box"] = hash(key) if key is not data["box"]\
                 else ascii(str(key))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(

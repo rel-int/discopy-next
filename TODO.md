@@ -13,8 +13,8 @@
 
 (gottfried-wilhelm, review 6410337022 on #1256)
 
-- [ ] `termwise` matches unhashable images pairwise by `==`, with a test of sums of boxes with array data
-- [ ] `dagger_additivity`: an issue, as it waits on #1211
-- [ ] answer on `dagger_involution` in the once matrix
-- [ ] merge the `termwise` imports
-- [ ] drop the comment in `hypergraph.py`
+- [x] `termwise` matches unhashable images pairwise by `==`, with a test of sums of boxes with array data
+- [x] `dagger_additivity`: #1257, as it waits on #1211
+- [x] answer on `dagger_involution` in the once matrix
+- [x] merge the `termwise` imports
+- [x] drop the comment in `hypergraph.py`

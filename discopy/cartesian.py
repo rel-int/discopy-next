@@ -26,9 +26,8 @@ natural too. Equality ``==`` still compares layers on the nose.
 from __future__ import annotations
 
 from discopy import cmap, hypergraph, markov, messages
-from discopy.cat import termwise
 from discopy.abc import CartesianCategory
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.markov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import AxiomError, export
 

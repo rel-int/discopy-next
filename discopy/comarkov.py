@@ -38,9 +38,8 @@ from __future__ import annotations
 from typing import Self
 
 from discopy import cmap, hypergraph, mergenoise, monoidal
-from discopy.cat import termwise
 from discopy.cartesian import _normal_form
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.mergenoise import (  # noqa: F401  pylint: disable=unused-import
     Layer, Wire)
 from discopy.testable import Equation as AbstractEquation, Hom, Obj, axiom
