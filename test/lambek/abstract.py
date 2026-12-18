@@ -48,7 +48,7 @@ def test_factory_closure():
 
 
 def test_Diagram():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.fa(x, y) == Diagram.ev(x, y) == Eval(y >> x, left=True)
     assert Diagram.ba(x, y) == Eval(x >> y, left=False)
     fc, bc = Diagram.fc(x, y, z), Diagram.bc(x, y, z)
@@ -62,7 +62,7 @@ def test_Diagram():
 
 
 def test_Term():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f, a = (x >> y)("f"), x("a")
     assert type(f) is Constant is Word and f.cod == x >> y
     assert type(f(a)) is Application and f(a).cod == y
@@ -111,6 +111,26 @@ def test_from_categorial():
     assert Diagram.from_categorial(word) == Box("Alice", N, N)
     assert Diagram.from_categorial(categorial.Word("Bob", n))\
         == Box("Bob", Ty(), N) != N("Bob")
+
+
+def test_from_categorial_to_term():
+    n, s = categorial.Ty("n"), categorial.Ty("s")
+    Alice, mortal = n("Alice"), n("mortal")
+    loves, a = ((n >> s) << n)("loves"), (n << n)("a")
+    parse = Alice.eval() @ loves.eval() @ a.eval() @ mortal.eval()\
+        >> n @ ((n >> s) << n) @ categorial.Diagram.fa(n, n)\
+        >> n @ categorial.Diagram.fa(n >> s, n) >> categorial.Diagram.ba(n, s)
+    diagram = Diagram.from_categorial(parse)
+    term = diagram.to_term()
+    assert isinstance(term, Let) and term.cod == Ty("s")
+    assert str(term) == (
+        "let(Alice, lambda x0: let(loves, lambda x1: let(a, lambda x2: "
+        "let(mortal, lambda x3: let(Eval(n >> n)(Tuple(x2, x3)), "
+        "lambda x4: let(Eval(n >> (n >> s))(Tuple(x1, x4)), "
+        "lambda x5: Eval(n >> s)(Tuple(x0, x5))))))))")
+    evaluated = term.eval()
+    assert isinstance(evaluated, Diagram)
+    assert (evaluated.dom, evaluated.cod) == (diagram.dom, diagram.cod)
 
 
 def test_crossed_composition_requires_symmetry():

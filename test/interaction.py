@@ -1,13 +1,19 @@
+from functools import cache
+from itertools import combinations_with_replacement, product
+
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
-from pytest import mark, raises
+from pytest import approx, mark, raises
 
 from discopy import compact, frobenius, hypergraph
+from discopy.closed import copydiscard as terms
+from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
-    Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
-    Rewriter, Ribbon, System, Term, Ty, combinators)
-from discopy.monoidal import Interchange
-from discopy.symmetric import Slide
+    Agent, Compact, Configuration, Context, Execution, Functor, Id, Int,
+    Interaction, Name, Net, Pair, Rewriter, Ribbon, Semicompact, Substitution,
+    System, Term, Token, Ty, combinators, commute, executions, lamping)
+from discopy.monoidal import Interchanging
+from discopy.symmetric import SwapSliding
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -19,8 +25,8 @@ def test_Ty_repr():
 
 
 def test_Ty_str():
-    x, y, z, w = map(Ty, "xyzw")
-    assert str(x @ -y @ z @ -w) == "x @ z @ -y @ -w"
+    X, Y, Z, W = map(Ty, "XYZW")
+    assert str(X @ -Y @ Z @ -W) == "X @ Z @ -Y @ -W"
 
 
 def test_Ty_unit():
@@ -57,7 +63,7 @@ def test_Diagram_permutation():
 
 def test_snake_equations():
     from discopy.feedback import symmetric
-    x = Ty[symmetric.Ty](symmetric.Ty('a'), symmetric.Ty('b'))
+    x = Ty[symmetric.Ty](symmetric.Ty("A"), symmetric.Ty("B"))
     D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     left_snake = D.caps(x, -x) @ D.id(x) >> D.id(x) @ D.cups(-x, x)
@@ -69,7 +75,7 @@ def test_snake_equations():
 def test_ValueError():
     from discopy.ribbon import Ty as T, Diagram as D, Box as B
     x, y, z = map(Ty[T], "xyz")
-    f = B('f', T('x'), T('y'))
+    f = B("f", T("x"), T("y"))
     with raises(ValueError):
         Int(D)(f, x, z)
     with raises(ValueError):
@@ -107,7 +113,7 @@ def test_trace():
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
     D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
-    f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+    f = D(Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
     feedback = A @ D.caps(U, -U) >> f @ -U >> B @ D.cups(U, -U)
     assert f.trace().dom == A and f.trace().cod == B
     assert hypergraph(f.trace()) == hypergraph(feedback)
@@ -116,14 +122,14 @@ def test_trace():
     U_, A_, B_ = Ty[T](u), Ty[T](a, u_ @ a_), Ty[T](b, u_ @ b_)
     feedback = A_ @ D.caps(U_, -U_) >> f @ -U_ >> B_ @ D.cups(U_, -U_)
     assert hypergraph(f.trace((1, 0))) == hypergraph(feedback)
-    g = D(Box('g', u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
+    g = D(Box("g", u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
     feedback = D.caps(-U, U) @ A >> -U @ g >> D.cups(-U, U) @ B
     assert hypergraph(g.trace(left=True)) == hypergraph(feedback)
     assert f.trace(0) == f and f.trace((0, 0), left=True) == f
     assert hypergraph(D.braid(U, U).trace()) == hypergraph(D.id(U))
     assert hypergraph(f.r.r) == hypergraph(f) == hypergraph(f.l.l)
     assert hypergraph(f.l) == hypergraph(f.r) == hypergraph(f.transpose())
-    assert issubclass(D, Compact) and not hasattr(Ribbon, 'swap')
+    assert issubclass(D, Compact) and not hasattr(Ribbon, "swap")
     with raises(AxiomError):
         f.trace(left=True)
     with raises(ValueError):
@@ -160,10 +166,10 @@ def test_trace_Matrix():
 
 def test_twist():
     from discopy.ribbon import Ty as T
-    x = Ty(T('x'), T('u'))
+    x = Ty(T("x"), T("u"))
     assert Ribbon.twist(x) == Ribbon.braid(x, x).trace()
     assert Ribbon.twist(x).dom == x == Ribbon.twist(x).cod
-    assert Ribbon.twist(x).inside.dom == T('x', 'u')
+    assert Ribbon.twist(x).inside.dom == T("x", "u")
 
 
 def test_curry():
@@ -173,7 +179,7 @@ def test_curry():
     X, Y, Z = Ty[T](x, x_), Ty[T](y, y_), Ty[T](z, z_)
     D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
-    f = D(Box('f', x @ y @ z_, z @ y_ @ x_), X @ Y, Z)
+    f = D(Box("f", x @ y @ z_, z @ y_ @ x_), X @ Y, Z)
     assert f.curry().dom == X and f.curry().cod == Z @ -Y
     assert f.curry(left=False).dom == Y and f.curry(left=False).cod == -X @ Z
     assert f.curry(0) == f == f.uncurry(0)
@@ -221,17 +227,17 @@ def test_Ty_pregroup():
     """ The negation of an integer type is both its adjoints, and it checks
     its cups and caps as a rigid type does. """
     from discopy.abc import Pregroup
-    x, y = Ty('x'), Ty('y')
-    assert isinstance(x, Pregroup) and x.l == x.r == -x
-    assert x.is_adjoint(-x) and not x.is_adjoint(y)
-    assert (x << y, x >> y) == (x @ -y, -x @ y)
-    x.assert_isadjoint(-x)
+    X, Y = map(Ty, "XY")
+    assert isinstance(X, Pregroup) and X.l == X.r == -X
+    assert X.is_adjoint(-X) and not X.is_adjoint(Y)
+    assert (X << Y, X >> Y) == (X @ -Y, -X @ Y)
+    X.assert_isadjoint(-X)
     with raises(AxiomError):
-        x.assert_isadjoint(y)
+        X.assert_isadjoint(Y)
     with raises(AxiomError):
-        Ribbon.cups(x, y)
+        Ribbon.cups(X, Y)
     with raises(TypeError):
-        1 @ x
+        1 @ X
 
 
 def test_trace_takes_the_keyword_form():
@@ -240,8 +246,8 @@ def test_trace_takes_the_keyword_form():
     a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
     D = Int(symmetric.Diagram)
-    f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
-    g = D(Box('g', u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
+    f = D(Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+    g = D(Box("g", u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
     assert f.trace() == f.trace(mem=U) == f.trace(cod=B)\
         == f.trace(dom=A, cod=B, mem=U) == f.feedback() == f.feedback(mem=U)
     assert f.trace((1, 0)) == f.trace(mem=Ty[T](u)) == f.feedback((1, 0))
@@ -260,7 +266,7 @@ def test_yanking():
     from discopy.abc import Nat
     from discopy.matrix import Matrix
     x = Ty[Nat](Nat(1), Nat(2))
-    X = Ty[compact.Ty](compact.Ty('x'), compact.Ty("x'", "y'"))
+    X = Ty[compact.Ty](compact.Ty("X"), compact.Ty("x'", "y'"))
     assert Compact[Matrix[bool]].yanking(x)
     assert Int(compact.Diagram).yanking.modulo(
         lambda diagram: diagram.inside.to_hypergraph())(X)
@@ -269,8 +275,8 @@ def test_yanking():
 def compact_terms():
     from discopy import compact
     T, D = Ty[compact.Ty], Int(compact.Diagram)
-    x, y = T(compact.Ty('x'), compact.Ty("x'")), T(compact.Ty('y'))
-    f, g = (D(compact.Box(name, compact.Ty('x'), compact.Ty('y', "x'")), x, y)
+    x, y = T(compact.Ty("X"), compact.Ty("x'")), T(compact.Ty("Y"))
+    f, g = (D(compact.Box(name, compact.Ty("X"), compact.Ty("Y", "x'")), x, y)
             for name in "fg")
     return x, y, f, g, (x, x @ -y, Ty(), f, f @ g, D.caps(x, -x))
 
@@ -305,13 +311,13 @@ def test_Functor_into_Int_takes_its_dagger():
     from discopy import compact, monoidal
     from discopy.abc import DaggerCategory
     assert issubclass(Ribbon, DaggerCategory)
-    x, u = compact.Ty('x'), compact.Ty('u')
-    X = Ty[compact.Ty](x, u)
+    X, U = map(compact.Ty, "XU")
+    T = Ty[compact.Ty](X, U)
     image = Int(compact.Diagram)(
-        compact.Box('f', x @ u @ u, x @ x @ u), X, X @ X)
-    f = monoidal.Box('f', monoidal.Ty('x'), monoidal.Ty('x', 'x'))
+        compact.Box("f", X @ U @ U, X @ X @ U), T, T @ T)
+    f = monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("X", "X"))
     F = monoidal.Functor(
-        {monoidal.Ty('x'): X}, {f: image}, cod=Int(compact.Diagram))
+        {monoidal.Ty("X"): T}, {f: image}, cod=Int(compact.Diagram))
     assert F(f.dagger()) == image.dagger()
 
 
@@ -325,11 +331,11 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
         R, R)
-    x = monoidal.Ty('x')
-    f = monoidal.Box('f', x, x)
+    X = monoidal.Ty("X")
+    f = monoidal.Box("f", X, X)
     shift = D(python.Function(
         lambda a, da: (a + 1, da), (float, float), (float, float)), R, R)
-    F = monoidal.Functor({x: R}, {f: square, f.dagger(): shift}, cod=D)
+    F = monoidal.Functor({X: R}, {f: square, f.dagger(): shift}, cod=D)
     assert F(f).inside(2., 1.) == (4., 4.)
     assert F(f.dagger()).inside(2., 1.) == (3., 1.)
 
@@ -348,9 +354,9 @@ def test_Int_dispatches_on_the_level():
 
 def test_combinators_labelled_duplicators():
     system: System = combinators
-    A = compact.Ty('A')
-    agents = [Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)] + [
-        Agent('δ', A @ A, A, data=label) for label in (0, 1)]
+    A = compact.Ty("A")
+    agents = [Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)] + [
+        Agent("δ", A @ A, A, data=label) for label in (0, 1)]
     for alpha in agents:
         for beta in agents:
             rule = system(alpha, beta)
@@ -362,15 +368,15 @@ def test_combinators_labelled_duplicators():
 
 def to_frobenius(graph):
     """ A net as a frobenius hypergraph, each agent principal port first. """
-    x, boxes, box_wires = frobenius.Ty('x'), [], []
+    X, boxes, box_wires = frobenius.Ty("X"), [], []
     for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
         principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
-        boxes.append(frobenius.Box(box.name, x, x ** len(aux), data=box.data))
+        boxes.append(frobenius.Box(box.name, X, X ** len(aux), data=box.data))
         box_wires.append((principal, aux))
     return frobenius.Hypergraph(
-        x ** len(graph.dom), x ** len(graph.cod), tuple(boxes),
+        X ** len(graph.dom), X ** len(graph.cod), tuple(boxes),
         (graph.dom_wires, tuple(box_wires), graph.cod_wires),
-        (x, ) * graph.n_spiders)
+        (X, ) * graph.n_spiders)
 
 
 @st.composite
@@ -419,9 +425,9 @@ def nets(draw, typ, labels):
 
 
 @mark.parametrize("typ, labels", [
-    (compact.Ty(frobenius.Wire('x')), (None, )),
-    (compact.Ty('A'), (None, )),
-    (compact.Ty(frobenius.Wire('x')), (0, 1))])
+    (compact.Ty(frobenius.Wire("x")), (None, )),
+    (compact.Ty("A"), (None, )),
+    (compact.Ty(frobenius.Wire("x")), (0, 1))])
 @settings(max_examples=50, deadline=None,
           suppress_health_check=[HealthCheck.too_slow])
 @given(data=st.data())
@@ -436,8 +442,8 @@ def test_reduce_is_double_pushout(typ, labels, data):
         rewriter.interact(combinators, max_steps=30)
     except RuntimeError:
         assume(False)
-    agents = [Agent('γ', typ @ typ, typ), Agent('ε', compact.Ty(), typ)] + [
-        Agent('δ', typ @ typ, typ, data=label) for label in labels]
+    agents = [Agent("γ", typ @ typ, typ), Agent("ε", compact.Ty(), typ)] + [
+        Agent("δ", typ @ typ, typ, data=label) for label in labels]
     rules = [(to_frobenius((a >> b[::-1]).to_hypergraph()),
               to_frobenius(combinators(a, b).to_hypergraph()))
              for a in agents for b in agents]
@@ -447,13 +453,48 @@ def test_reduce_is_double_pushout(typ, labels, data):
                         .to_hypergraph()) == expected
 
 
+@settings(max_examples=30, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_to_rewrite_moves_each_agent_kept(data):
+    """
+    The rewrite of a reduction in place goes from the net it started from to
+    the net it reduced to, one substitution a step, each keeping the agents
+    it does not touch: each starts where the last ended, and an agent kept
+    is half way between its places at half way.
+    """
+    graph = data.draw(nets(compact.Ty(frobenius.Wire("x")), (None, )))
+    rewriter = Rewriter(graph)
+    try:
+        rewriter.interact(combinators, max_steps=10)
+    except RuntimeError:
+        assume(False)
+    reduction = rewriter.to_rewrite()
+    assert reduction.dom == graph.to_diagram()
+    assert reduction.cod.to_hypergraph() == rewriter.to_hypergraph()
+    assert len(reduction.moves()) == len(rewriter.history)
+    for layer in reduction.inside:
+        step, = layer.steps
+        assert isinstance(step, Substitution)
+        assert sum(isinstance(box, Agent) for box in step.dom.boxes)\
+            == len(step.kept) + 2
+        before, middle, after = (step.frame(t) for t in (0, .5, 1))
+        for j, k in step.kept:
+            assert step.dom.boxes[j] == step.cod.boxes[k]
+            node = next(n for n in before.box_nodes if n.j == j)
+            other = next(n for n in after.box_nodes if n.j == k)
+            here, there = before.positions[node], after.positions[other]
+            assert middle.positions[other] == approx(
+                ((here.x + there.x) / 2, (here.y + there.y) / 2))
+
+
 def test_reduce_follows_new_active_pairs():
     """
     A net, shrunk by Hypothesis, where a step makes an active pair of two
     agents on a spider already passed, so that reducing it leaves none.
     """
-    A = compact.Ty('A')
-    gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    A = compact.Ty("A")
+    gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
     graph = hypergraph.Hypergraph[Net](
         A, compact.Ty(),
         (gamma[::-1], gamma, gamma, gamma, gamma[::-1], gamma, epsilon),
@@ -465,9 +506,9 @@ def test_reduce_follows_new_active_pairs():
     assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
 
 
-A = compact.Ty('A')
-gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-delta_0, delta_1 = (Agent('δ', A @ A, A, data=label) for label in (0, 1))
+A = compact.Ty("A")
+gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+delta_0, delta_1 = (Agent("δ", A @ A, A, data=label) for label in (0, 1))
 AGENTS = gamma, epsilon, delta_0, delta_1
 RULES = [((alpha >> beta.dagger()).to_hypergraph(),
           combinators(alpha, beta).to_hypergraph())
@@ -493,9 +534,9 @@ def test_Configuration_from_net_to_net():
 
 
 def test_Configuration_cycle():
-    x, y = Name('x', A), Name('y', A)
-    cycle = Configuration((Name('y', A.r), ), ((
-        Name('x', A.r), Term(gamma, Term(delta_0, x, y), Term(epsilon))), ))
+    x, y = Name("x", A), Name("y", A)
+    cycle = Configuration((Name("y", A.r), ), ((
+        Name("x", A.r), Term(gamma, Term(delta_0, x, y), Term(epsilon))), ))
     assert str(cycle) == "⟨y | x = γ(δ(x, y), ε)⟩"
     assert cycle.indirect(0) is None
     assert Configuration.from_net(cycle.to_net()).to_net().to_hypergraph()\
@@ -524,17 +565,17 @@ def test_Configuration_steps_are_net_rewrites():
 
 def test_Configuration_ValueError():
     with raises(ValueError):
-        Name('x', A @ A)
+        Name("x", A @ A)
     with raises(ValueError):
-        Term(gamma.r, Name('x', A))
+        Term(gamma.r, Name("x", A))
     with raises(ValueError):
         Configuration((), ((Term(epsilon), Term(epsilon)), ))
 
 
 def test_reduction_is_strict_and_agrees_with_hypergraphs():
-    A = compact.Ty('A')
-    gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-    d0, d1 = (Agent('δ', A @ A, A, data=label) for label in (0, 1))
+    A = compact.Ty("A")
+    gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    d0, d1 = (Agent("δ", A @ A, A, data=label) for label in (0, 1))
     agents = gamma, epsilon, d0, d1
     rules = [((a >> b[::-1]).to_hypergraph(),
               combinators(a, b).to_hypergraph())
@@ -550,7 +591,7 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         reduction = net.reduction(combinators)
         steps = [step for layer in reduction.inside for step in layer.steps]
         assert reduction.dom == net
-        assert all(isinstance(step, (Interchange, Slide, Interaction))
+        assert all(isinstance(step, (Interchanging, SwapSliding, Interaction))
                    for step in steps)
         assert any(isinstance(step, Interaction) for step in steps)
         assert reduction.cod.to_hypergraph()\
@@ -561,6 +602,45 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
             assert step.dagger().rebuild() == step.dagger()
 
 
+def test_reduction_reaches_pairs_round_cups_and_caps():
+    """
+    Linear lambda terms with normal form ``c``, whose active pairs come to
+    meet round a cup and a cap as they reduce, see #898.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    c = Agent("c", compact.Ty(), x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+
+    def apply(f, a):
+        return (f >> app[::-1]) @ a >> x @ Net.cups(x, x)
+
+    def abstract(body):  # the variable is the last input of the body
+        return x ** (len(body.dom) - 1) @ Net.caps(x, x) >> body @ x >> lam
+    identity = abstract(Net.id(x))
+    swap_apply = abstract(abstract(  # λx. λy. y x
+        Net.swap(x, x) >> apply(Net.id(x), Net.id(x))))
+    for net, n_steps in [
+            (apply(abstract(apply(Net.id(x), c)), identity), 2),
+            (apply(apply(identity, identity), c), 2),
+            (apply(apply(swap_apply, c), identity), 3)]:
+        reduction = net.reduction(beta)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        assert sum(isinstance(step, Interaction) for step in steps)\
+            == n_steps
+        for step in steps:
+            if isinstance(step, Substitution):
+                assert len(step.kept) == len(
+                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+                assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
+        assert reduction.cod.to_hypergraph()\
+            == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+
+
 @st.composite
 def layered_nets(draw):
     """
@@ -568,12 +648,12 @@ def layered_nets(draw):
     whose active pairs all meet through permutations, as the strict
     :meth:`Net.reduction` needs, see #898.
     """
-    A = compact.Ty('A')
+    A = compact.Ty("A")
 
     def agents():
         return st.lists(st.sampled_from(
-            [Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)] + [
-                Agent('δ', A @ A, A, data=label) for label in (0, 1)]),
+            [Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)] + [
+                Agent("δ", A @ A, A, data=label) for label in (0, 1)]),
             max_size=3)
     top, bottom = draw(agents()), draw(agents())
     n = max(len(top), len(bottom))
@@ -599,8 +679,8 @@ def test_reduce_is_the_normal_form_of_reduction(net):
 
 
 def test_Interaction_at_needs_an_active_pair():
-    A = compact.Ty('A')
-    gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    A = compact.Ty("A")
+    gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     with raises(AxiomError):  # the principal port meets an auxiliary one
         Interaction.at(gamma @ A >> delta, 0, combinators)
     with raises(AxiomError):  # the principal port is the codomain
@@ -614,7 +694,7 @@ def test_Interaction_at_needs_an_active_pair():
         raise AxiomError(f"{alpha} and {beta}")
     with raises(ValueError):  # a rule that raises, not a missing pair
         (gamma >> delta[::-1]).reduction(failing)
-    epsilon = Agent('ε', compact.Ty(), A)
+    epsilon = Agent("ε", compact.Ty(), A)
     foliated = (epsilon @ epsilon >> gamma >> delta[::-1]).foliation()
     with raises(AxiomError):  # a layer of two boxes, not a normal form
         foliated.reduction(combinators)
@@ -625,8 +705,8 @@ def test_reduce_an_active_pair_of_dual_types():
     An agent on ``A`` and a rotated one on ``A.r`` make an active pair, which
     the hypergraph keeps as two upright agents on a cup.
     """
-    A = compact.Ty('A')
-    gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    A = compact.Ty("A")
+    gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     gamma_r, delta_r = (Agent(a.name, A.r @ A.r, A.r) for a in (gamma, delta))
     agents = gamma, delta, gamma_r, delta_r
     rules = [(to_frobenius((a >> b.r[::-1].dagger()).to_hypergraph()),
@@ -644,10 +724,10 @@ def test_Int_acts_on_functors():
     from discopy.compact import Ty as T, Box, Diagram as D, Functor as F
     from discopy.python import Function
     x, y, z = map(T, "xyz")
-    f, g = Box('f', x @ x, y @ y), Box('g', y @ y, z @ x)
+    f, g = Box("f", x @ x, y @ y), Box("g", y @ y, z @ x)
     G = F({x: x @ y, y: x, z: y}, {
-        f: D.swap(x @ y, x @ y) >> Box('h', x @ y @ x @ y, x @ x),
-        g: Box('k', x @ x, y @ y @ x) >> D.swap(y, y @ x)}, cod=D)
+        f: D.swap(x @ y, x @ y) >> Box("h", x @ y @ x @ y, x @ x),
+        g: Box("k", x @ x, y @ y @ x) >> D.swap(y, y @ x)}, cod=D)
     flip = F({x: y, y: x, z: z}, {}, cod=D)
     H = F(flip.ob_map, lambda box: Box(
         box.name + "'", flip(box.dom), flip(box.cod)), cod=D)
@@ -664,16 +744,16 @@ def test_Int_acts_on_functors():
     assert Int(G).ob_map[X] == Int(G)(X) and Int(G).ar_map[f_] == Int(G)(f_)
     assert (Int(G) >> Int(H))(f_) == Int(H)(Int(G)(f_))
     assert Functor.id(Int(D))(f_) == f_
-    R, S = ribbon.Ty('r'), ribbon.Ty('s')
-    b = ribbon.Box('b', R @ R, S @ S)
-    J = ribbon.Functor({R: S, S: R}, {b: ribbon.Box('c', S @ S, R @ R)},
+    R, S = ribbon.Ty("R"), ribbon.Ty("S")
+    b = ribbon.Box("b", R @ R, S @ S)
+    J = ribbon.Functor({R: S, S: R}, {b: ribbon.Box("c", S @ S, R @ R)},
                        cod=ribbon.Diagram)
     r = Int(ribbon.Diagram)(b, Ty(R, S), Ty(S, R))
     assert Int(J)(r >> r.dagger()) == Int(J)(r) >> Int(J)(r.dagger())
-    K = F({x: int, y: int, z: int},
+    K = F.below(Function)({x: int, y: int, z: int},
           {f: Function(lambda a, b: (b, a + b), (int, int), (int, int)),
            g: Function(lambda a, b: (a * b, a), (int, int), (int, int))},
-          cod=Function)
+          dom=D, cod=Function)
     assert Int(K)(f_ >> g_).inside(2, 3)\
         == (Int(K)(f_) >> Int(K)(g_)).inside(2, 3)
     with raises(TypeError, match="not a balanced traced category"):
@@ -681,3 +761,263 @@ def test_Int_acts_on_functors():
     for other in (f, Ty[ribbon.Ty](R), r):
         with raises(TypeError):
             Int(G)(other)
+
+
+def semicompact_legs(names, dom, cod):
+    T, Box = feedback.Ty, feedback.Box
+    (x, x_), (y, y_), (r, m) = dom, cod, map(T, names[1:])
+    return Semicompact(
+        dom, cod, Box(names[0], x @ m.delay(), y @ r),
+        Box(names[0] + "'", r @ y_, x_ @ m), r, m)
+
+
+def test_Semicompact_is_a_category_up_to_swaps():
+    T = feedback.Ty
+    X, Y, Z, W = (Pair[T](T(x), T(x + "'")) for x in "xyzw")
+    f, g, h = (semicompact_legs(names, dom, cod) for names, dom, cod in [
+        ("frm", X, Y), ("gsn", Y, Z), ("hto", Z, W)])
+    left, right = (f >> g) >> h, f >> (g >> h)
+    assert (left.residual, left.memory) == (right.residual, right.memory)
+    for term in (right, Semicompact.id(X) >> left, left >> Semicompact.id(W)):
+        assert Semicompact.Equation(left, term)
+    assert not Semicompact.Equation(
+        f >> g, semicompact_legs("krm", X, Y) >> g)
+    with raises(AxiomError):
+        g >> f
+
+
+def test_Semicompact_cap_slides_as_feedback_does():
+    D, T, S = feedback.Diagram, feedback.Ty, Semicompact
+    x, y = T("x"), T("y")
+    g, unit = feedback.Box("g", x, y), T()
+    left = S.cap(y) >> S.id(S.ob(y.delay())) @ S.negative(g)
+    right = S.cap(x) >> S.id(S.ob(unit, x)) @ S.positive(g.delay())
+    assert left.dom == right.dom and left.cod == right.cod
+    swap, boundary = D.swap(x, y.delay()), dict(dom=x, cod=y.delay())
+    assert feedback.Equation(
+        left.comb(), (swap >> y.delay() @ g).feedback(mem=y, **boundary))
+    assert feedback.Equation(
+        right.comb(), (x @ g.delay() >> swap).feedback(mem=x, **boundary))
+
+
+def test_Semicompact_checks_its_legs():
+    T, Box = feedback.Ty, feedback.Box
+    x, m = T("x"), T("m")
+    X, Y, backward = Pair[T](x), Pair[T](x, x), Box("g", x, m)
+    assert Semicompact(X, Y, Box("f", x @ m.delay(), x), backward, memory=m)
+    with raises(AxiomError):
+        Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
+    with raises(TypeError):
+        Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))
+
+
+U = terms.Ty(terms.Unitype())
+
+
+@st.composite
+def untyped(draw, depth=5, scope=()):
+    """ Untyped lambda terms, their free variables those of ``scope``. """
+    shape = "variable" if scope else "lambda"
+    if depth and scope:
+        shape = draw(st.sampled_from(("variable", "lambda", "application")))
+    if shape == "variable":
+        return draw(st.sampled_from(scope))
+    if shape == "application":
+        return draw(untyped(depth - 1, scope))(
+            draw(untyped(depth - 1, scope)))
+    var = terms.Variable(f"v{len(scope)}", U)
+    return terms.Lambda(
+        var, draw(untyped(max(depth - 1, 0), scope + (var, ))))
+
+
+FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
+
+
+@cache
+def lamping_rules(levels):
+    """ The rules of Lamping's algorithm below a level, on frobenius. """
+    x = compact.Ty(frobenius.Wire("x"))
+    agents = [Agent("ε", compact.Ty(), x)] + [
+        Agent(name, x ** arity, x, data=level)
+        for level in range(levels) for name, arity in (
+            ("λ", 2), ("@", 2), ("δ", 2), ("croissant", 1), ("bracket", 1))]
+    return [(to_frobenius((a >> b[::-1]).to_hypergraph()),
+             to_frobenius(lamping(a, b).to_hypergraph()))
+            for a, b in combinations_with_replacement(agents, 2)
+            if lamping(a, b) is not None]
+
+
+@settings(max_examples=30, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_lamping_is_double_pushout(data):
+    """
+    Reducing the sharing graph of a term in place gives the normal form of
+    double-pushout rewriting with the rules of the levels it reaches,
+    however high a croissant or a bracket lifts an agent.
+    """
+    graph = Net.sharing(
+        data.draw(untyped(3, data.draw(FREE)))).to_hypergraph()
+    rewriter = Rewriter(graph)
+    try:
+        rewriter.interact(lamping, max_steps=20)
+    except RuntimeError:
+        assume(False)
+    levels = 1 + max((box.data or 0 for *_, rule in rewriter.history
+                      for side in rule for box in side.boxes), default=0)
+    assert to_frobenius(rewriter.to_hypergraph())\
+        == to_frobenius(graph).normal_form(*lamping_rules(levels))
+
+
+@mark.slow
+def test_lamping_is_double_pushout_on_church_numerals():
+    f, x = terms.Variable("f", U), terms.Variable("x", U)
+    two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+    graph = Net.sharing(two(two)).to_hypergraph()
+    rewriter = Rewriter(graph)
+    assert rewriter.interact(lamping) == 77
+    assert to_frobenius(rewriter.to_hypergraph())\
+        == to_frobenius(graph).normal_form(*lamping_rules(5))
+
+
+@settings(max_examples=60, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow,
+                                 HealthCheck.filter_too_much])
+@given(data=st.data())
+def test_readback_is_the_normal_form(data):
+    """
+    The readback of the sharing graph of a term is its beta normal form:
+    before any reduction, through the Int construction on partial functions
+    and by walking the net, and once Lamping's algorithm has reduced it,
+    which leaves no active pair without a rule.
+    """
+    variables = data.draw(FREE)
+    term = data.draw(untyped(5, variables))
+    try:
+        expected = term.normal_form(budget=30)
+    except ValueError:
+        assume(False)
+    net = Net.sharing(term)
+    variables = term.freevars
+    rewriter = Rewriter(net.to_hypergraph())
+    before = rewriter.readback(*variables)
+    assert before.alpha_eq(expected)
+    if len(net.boxes) < 30:
+        assert net.readback(*variables) == before
+    rewriter.interact(lamping, max_steps=3000)
+    assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
+    assert rewriter.readback(*variables) == before
+
+
+@settings(max_examples=50, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_execute_is_Execution(data):
+    """
+    Walking a token along the wires of a net computes its execution, the
+    functor into the Int construction on partial functions.
+    """
+    typ = data.draw(st.sampled_from(
+        [compact.Ty(frobenius.Wire("x")), compact.Ty("A")]))
+    graph = data.draw(nets(typ, (None, 0, 1)))
+    token = data.draw(Context.strategy())
+    rewriter, execution = Rewriter(graph), Execution()(graph.to_diagram())
+    for entry in range(len(graph.dom) + len(graph.cod)):
+        try:
+            expected = rewriter.execute(token, entry, max_steps=100)
+        except RuntimeError:
+            assume(False)
+        assert execution.inside(token, entry) == expected
+
+
+def test_execute_counts_the_agents_it_crosses():
+    """
+    A token that crosses ``max_steps`` agents exits, and one that would
+    cross one more is stopped.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    token = Context(levels=[[("δ", 1)]])
+    wire = Rewriter(Net.id(x).to_hypergraph())
+    assert wire.execute(token, max_steps=0) == wire.execute(token)
+    lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
+    for steps, net in enumerate((lam, lam >> app[::-1]), start=1):
+        rewriter = Rewriter(net.to_hypergraph())
+        expected = rewriter.execute(token)
+        assert expected is not None
+        assert rewriter.execute(token, max_steps=steps) == expected
+        with raises(RuntimeError):
+            rewriter.execute(token, max_steps=steps - 1)
+
+
+def level_fans():
+    """ The agents of a net typed in elementary affine logic: abstraction
+    and application with no level, a fan for each level and the eraser. """
+    x = compact.Ty(frobenius.Wire("x"))
+    return [Agent(name, x @ x, x) for name in "λ@"], [
+        Agent("ε", compact.Ty(), x)] + [
+        Agent("δ", x @ x, x, data=level) for level in (0, 1)]
+
+
+def test_lamping_on_level_fans_is_the_abstract_algorithm():
+    (lam, app), fans = level_fans()
+    assert lamping(lam, app) == Net.id(lam.dom) == lamping(app, lam)
+    for alpha, beta in product(fans, repeat=2):
+        assert lamping(alpha, beta) == combinators(alpha, beta)
+    for alpha, beta in product((lam, app), fans):
+        assert lamping(alpha, beta) == commute(alpha, beta)
+        assert lamping(beta, alpha) == commute(beta, alpha)
+
+
+@settings(max_examples=15, deadline=None)
+@given(token=st.one_of(
+    Token.strategy(keys=(("λ", None), ("δ", 0), ("δ", 1))),
+    Context.strategy(keys=(("λ", None), ))))
+def test_execution_of_level_fans_is_invariant(token):
+    """
+    With no croissant and no bracket, a stack for each level of fan is
+    enough: the execution is invariant on plain tokens as on contexts.
+    """
+    agents = sum(level_fans(), [])
+    for alpha, beta in combinations_with_replacement(agents, 2):
+        assert executions(alpha, beta, lamping, token)
+
+
+@settings(max_examples=40, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow,
+                                 HealthCheck.filter_too_much])
+@given(data=st.data())
+def test_to_sharing_of_abstract_is_the_normal_form(data):
+    """
+    The net of a term for the abstract algorithm, given croissants and
+    brackets by :meth:`Net.to_sharing`, reads back its beta normal form.
+    """
+    variables = data.draw(FREE)
+    term = data.draw(untyped(5, variables))
+    try:
+        expected = term.normal_form(budget=30)
+    except ValueError:
+        assume(False)
+    shared = Net.abstract(term).to_sharing()
+    readback = Rewriter(shared.to_hypergraph()).readback(*term.freevars)
+    assert readback.alpha_eq(expected)
+
+
+def test_to_sharing_needs_two_levels():
+    """
+    *John and Mary love themselves*: the predicate that the coordination
+    copies itself copies its variable. The abstract algorithm reads back
+    right with the fans of the two at different levels, as elementary
+    affine logic types them, and wrong at one level.
+    """
+    both, loves, j, m = (
+        terms.Variable(name, U) for name in ("both", "loves", "j", "m"))
+    A, B, P, Q, x = (terms.Variable(name, U) for name in "ABPQx")
+    term = terms.Lambda(A, terms.Lambda(B, terms.Lambda(
+        P, both(A(P))(B(P)))))(terms.Lambda(Q, Q(j)))(
+        terms.Lambda(Q, Q(m)))(terms.Lambda(x, loves(x)(x)))
+
+    def read(levels):
+        net = Net.abstract(term, levels).reduce(lamping).to_sharing()
+        return Rewriter(net.to_hypergraph()).readback(*term.freevars)
+    assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
+    assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))

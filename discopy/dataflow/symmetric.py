@@ -5,8 +5,8 @@ The free symmetric dataflow category, i.e. symmetric feedback diagrams whose
 wires carry streams with a head and a tail, see :mod:`~discopy.dataflow`.
 
 Its classes are those of the base level: the next level, e.g.
-:mod:`dataflow.markov <discopy.dataflow.markov>`, mixes each of them into the
-class of the feedback level it extends.
+:mod:`dataflow.copydiscard <discopy.dataflow.copydiscard>`, mixes each of them
+into the class of the feedback level it extends.
 
 Summary
 -------
@@ -38,34 +38,34 @@ Axioms
 ------
 The head and tail satisfy the following equations:
 
->>> x = Ty('x')
->>> assert x.head.head == x.head
->>> assert x.head.tail == Ty()
->>> assert x.delay().head == Ty()
->>> assert x.delay().tail == x == x.tail
+>>> X = Ty("X")
+>>> assert X.head.head == X.head
+>>> assert X.head.tail == Ty()
+>>> assert X.delay().head == Ty()
+>>> assert X.delay().tail == X == X.tail
 
 In the category of streams, :class:`FollowedBy` is just the identity.
 
 Example
 -------
 >>> from discopy import stream
->>> x = Ty(Wire('x', is_constant=False))
->>> FollowedBy(x).draw(doctest="docs/_static/dataflow/followed-by.svg")
+>>> X = Ty(Wire("X", is_constant=False))
+>>> FollowedBy(X).draw(doctest="docs/_static/dataflow/followed-by.svg")
 
 .. image:: /_static/dataflow/followed-by.svg
     :align: center
 
->>> F = Functor({x: stream.Ty.sequence('x')}, cod=stream.Stream)
->>> X, Xh, Xtd = map(F, (x, x.head, x.tail.delay()))
+>>> F = Functor({X: stream.Ty.sequence("X")}, cod=stream.Stream)
+>>> Xh, Xtd = map(F, (X.head, X.tail.delay()))
 >>> for xh, xtd in [(Xh.now, Xtd.now),
 ...                 (Xh.later.now, Xtd.later.now),
 ...                 (Xh.later.later.now, Xtd.later.later.now)]:
 ...     print(f"({xh}, {xtd})")
-(x0, Ty())
-(Ty(), x1)
-(Ty(), x2)
+(X0, Ty())
+(Ty(), X1)
+(Ty(), X2)
 >>> eq_up_to_F = lambda f, g: F(f).unroll(2).now == F(g).unroll(2).now
->>> assert eq_up_to_F(FollowedBy(x), Id(x))
+>>> assert eq_up_to_F(FollowedBy(X), Id(X))
 """
 
 from __future__ import annotations
@@ -76,11 +76,12 @@ from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
     DaggerCategory, DaggerDataflowCategory, DataflowCategory,
     SymmetricCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Tuple, let, wait)
 from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.utils import (
@@ -88,7 +89,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, factory_name, from_tree)
 
 
-class Wire(feedback.Wire):
+class Wire(feedback.monoidal.Wire):
     """
     A dataflow wire is a feedback wire that carries a stream: a :attr:`head`,
     a :attr:`tail` and whether it :attr:`is_constant`.
@@ -101,8 +102,8 @@ class Wire(feedback.Wire):
     Example
     -------
     >>> from discopy import dataflow
-    >>> x = Wire('x', is_constant=False)
-    >>> assert eval(repr(x.delay(2))) == x.delay(2) != Wire('x').delay(2)
+    >>> X = Wire("X", is_constant=False)
+    >>> assert eval(repr(X.delay(2))) == X.delay(2) != Wire("X").delay(2)
     """
     serialised_attrs = (
         "name", "dom", "cod", "is_dagger", "*", "is_constant", "time_step")
@@ -116,7 +117,7 @@ class Wire(feedback.Wire):
         self.is_constant = is_constant
 
     def __setstate__(self, state):
-        state.setdefault('is_constant', True)
+        state.setdefault("is_constant", True)
         super().__setstate__(state)
 
     @classmethod
@@ -132,8 +133,8 @@ class Wire(feedback.Wire):
         The atom of a wire, its undelayed wire, constant or not, which its
         string does not show.
 
-        >>> x = Wire('x', is_constant=False)
-        >>> assert Ty(x.delay()).atoms() == [Ty(x)] != Ty('x').atoms()
+        >>> X = Wire("X", is_constant=False)
+        >>> assert Ty(X.delay()).atoms() == [Ty(X)] != Ty("X").atoms()
         """
         return [Wire(self.name, is_constant=self.is_constant)]
 
@@ -168,13 +169,13 @@ class Wire(feedback.Wire):
     def to_tree(self):
         tree = super().to_tree()
         if not self.is_constant:
-            tree['is_constant'] = False
+            tree["is_constant"] = False
         return tree
 
     @classmethod
     def from_tree(cls, tree):
         result = super().from_tree(tree)
-        result.is_constant = tree.get('is_constant', True)
+        result.is_constant = tree.get("is_constant", True)
         return result
 
 
@@ -217,9 +218,9 @@ class HeadOb(Wire):
         """
         The dagger of the head of a wire, the head of its dagger.
 
-        >>> x = Ty(Wire('x', is_constant=False))
-        >>> assert x.head.delay().dagger() == x[::-1].head.delay()
-        >>> assert x.tail.dagger() == x[::-1].tail
+        >>> X = Ty(Wire("X", is_constant=False))
+        >>> assert X.head.delay().dagger() == X[::-1].head.delay()
+        >>> assert X.tail.dagger() == X[::-1].tail
         """
         return type(self)(self.arg.dagger(), self.time_step)
 
@@ -236,17 +237,17 @@ class HeadOb(Wire):
         Serialise the head of a wire by its argument and its time step.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(x.head.delay())) == x.head.delay()
+        >>> X = Ty("X")
+        >>> assert loads(dumps(X.head.delay())) == X.head.delay()
         """
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
+        tree = {"factory": factory_name(type(self)), "arg": self.arg.to_tree()}
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(from_tree(tree['arg']), tree.get('time_step', 0))
+        return cls(from_tree(tree["arg"]), tree.get("time_step", 0))
 
 
 class TailOb(Wire):
@@ -260,8 +261,8 @@ class TailOb(Wire):
 
     Example
     -------
-    >>> x = Wire('x', is_constant=False)
-    >>> assert x.tail == TailOb(x)
+    >>> X = Wire("X", is_constant=False)
+    >>> assert X.tail == TailOb(X)
     """
     serialised_attrs = ("arg", "time_step")
     part = "tail"
@@ -281,7 +282,7 @@ class TailOb(Wire):
 Wire.Head, Wire.Tail = HeadOb, TailOb
 
 
-@factory
+@category
 class Ty(symmetric.Ty):
     """ A dataflow type is a feedback type with a head and a tail. """
     Atom = Wire
@@ -315,9 +316,9 @@ def up_to_streams(term):
     them each: how the laws of :class:`~discopy.abc.DataflowCategory` that
     hold of streams but not of their syntax are compared.
 
-    >>> x = Ty(Wire('x', is_constant=False))
-    >>> assert up_to_streams(FollowedBy(x)) == up_to_streams(Id(x))
-    >>> assert up_to_streams((x, FollowedBy(x))) == (x, up_to_streams(Id(x)))
+    >>> X = Ty(Wire("X", is_constant=False))
+    >>> assert up_to_streams(FollowedBy(X)) == up_to_streams(Id(X))
+    >>> assert up_to_streams((X, FollowedBy(X))) == (X, up_to_streams(Id(X)))
     """
     if isinstance(term, tuple):
         return tuple(map(up_to_streams, term))
@@ -325,7 +326,7 @@ def up_to_streams(term):
         else stream.up_to_memory(term.to_stream())
 
 
-@factory
+@category
 class Diagram(symmetric.Diagram, DaggerDataflowCategory):
     """
     A symmetric dataflow diagram is a symmetric feedback diagram with a
@@ -386,8 +387,8 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         box ``f`` to the sequence ``f0, f1, ...`` with the data and the
         :data:`FLAGS` of ``f``.
 
-        >>> x = Ty(Wire('x', is_constant=False))
-        >>> f = Box('f', x, x)
+        >>> X = Ty(Wire("X", is_constant=False))
+        >>> f = Box("f", X, X)
         >>> print(f.head.to_stream().now)
         f0
         >>> print(f.tail.to_stream().now, "|", f.tail.to_stream().later.now)
@@ -395,10 +396,10 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
 
         A delayed feedback has a stream, an undelayed trace has none:
 
-        >>> g = Box('g', x @ x.delay(), x @ x)
+        >>> g = Box("g", X @ X.delay(), X @ X)
         >>> print(g.feedback().to_stream().now)
         g0
-        >>> Box('g', x @ x, x @ x).trace().to_stream()
+        >>> Box("g", X @ X, X @ X).trace().to_stream()
         Traceback (most recent call last):
             ...
         discopy.utils.AxiomError: stream.Stream has no trace...
@@ -419,7 +420,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 box_factory=lambda *args: cod.category.Box(
                     *args, **flags))
 
-        functor = self.Functor(ob, ar, dom=type(self), cod=cod)
+        functor = self.Functor(ob, ar, dom=self.ar, cod=cod)
         return functor(self)
 
     @property
@@ -463,14 +464,14 @@ class Head(Diagram.Box):
         tail: on streams both are functors, which commute with the dagger.
 
         >>> x, y = (Ty(Wire(name, is_constant=False)) for name in "xy")
-        >>> f = Box('f', x, y)
+        >>> f = Box("f", x, y)
         >>> assert f.head.dagger() == f.dagger().head
         >>> assert f.tail.delay().dagger() == f.dagger().tail.delay()
         """
         return type(self)(self.arg.dagger(), self.time_step)
 
     def __str__(self):
-        return self.name + feedback.str_delayed(self.time_step)
+        return self.name + feedback.monoidal.str_delayed(self.time_step)
 
     delay, reset = HeadOb.delay, HeadOb.reset
     to_tree, from_tree = HeadOb.to_tree, classmethod(HeadOb.from_tree.__func__)
@@ -523,7 +524,7 @@ class FollowedBy(Diagram.Box):
     def delay(self, n_steps=1):
         return type(self)(
             self.arg, self.is_dagger,
-            self.time_step + n_steps)  # ty: ignore[unsupported-operator]
+            self.time_step + n_steps)
 
     def reset(self):
         return type(self)(self.arg, self.is_dagger)
@@ -536,10 +537,11 @@ class FollowedBy(Diagram.Box):
 class Functor(symmetric.Functor):
     """
     A symmetric dataflow functor is a symmetric feedback functor that sends
-    heads, tails and followed-bys to those of its codomain, e.g.
-    :class:`~discopy.stream.Stream` or :class:`Hypergraph`, and raises on
-    a codomain that has none, whatever its map: they are the structure of
-    the category, not generators.
+    heads, tails and followed-bys to those of its codomain, a
+    :class:`~discopy.abc.DataflowCategory`, e.g.
+    :class:`~discopy.stream.Stream`, and raises on any other codomain,
+    whatever its map: they are the structure of the category, not
+    generators.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
@@ -550,8 +552,8 @@ class Functor(symmetric.Functor):
     Example
     -------
     >>> x, y, m = [Ty(Wire(n, is_constant=False)) for n in "xym"]
-    >>> f = Box('f', x @ m.d, y @ m)
-    >>> g = Box('g', y.d @ m.d.d, x.d @ m.d)
+    >>> f = Box("f", x @ m.d, y @ m)
+    >>> g = Box("g", y.d @ m.d.d, x.d @ m.d)
     >>> F = Functor({x: y.d, y: x.d, m: m.d}, {f: g})
     >>> assert F(x.head) == F(x).head and F(x.tail) == F(x).tail
     >>> assert F(FollowedBy(x)) == FollowedBy(F(x))
@@ -562,14 +564,14 @@ class Functor(symmetric.Functor):
     >>> G(FollowedBy(x))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: python.multiplicative.Function has no head, ...
+    discopy.utils.AxiomError: python.multiplicative.Function is no ...
     """
     dom = cod = Diagram
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
             return super().__call__(other)
-        if not hasattr(self.cod, "followed_by"):
+        if not issubclass(self.cod, DataflowCategory):
             raise AxiomError(messages.NO_DATAFLOW.format(
                 factory_name(self.cod)))
         if other.time_step:
@@ -597,12 +599,12 @@ class Hypergraph(
 
     Example
     -------
-    >>> x = Ty(Wire('x', is_constant=False))
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> X = Ty(Wire("X", is_constant=False))
+    >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> assert (f >> g).head.to_hypergraph()\\
     ...     == (f >> g).to_hypergraph().head == Head(f >> g).to_hypergraph()
-    >>> assert FollowedBy(x).delay().to_hypergraph()\\
-    ...     == Hypergraph.followed_by(x).delay()
+    >>> assert FollowedBy(X).delay().to_hypergraph()\\
+    ...     == Hypergraph.followed_by(X).delay()
     """
     category = Diagram
 
@@ -610,8 +612,8 @@ class Hypergraph(
     def checked_params(cls) -> tuple:
         """ The dataflow diagrams, of both levels. """
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.dataflow import markov
-        return Diagram, markov.Diagram
+        from discopy.dataflow import copydiscard
+        return Diagram, copydiscard.Diagram
 
     @property
     def head(self):
@@ -652,20 +654,20 @@ class Constant:
 
     Example
     -------
-    >>> x = Ty(Wire('x', is_constant=False))
-    >>> f = Constant(Box('f', x, x))
+    >>> X = Ty(Wire("X", is_constant=False))
+    >>> f = Constant(Box("f", X, X))
     >>> print(f.head, "|", f.tail.d)
     (f).head | (f).tail.d
     >>> assert f.head.eval() == Head(f.box) and f.tail.d == Constant(
     ...     Tail(f.box).delay())
     """
     @property
-    def head(self) -> feedback.Constant:
+    def head(self) -> feedback.monoidal.Constant:
         """ The constant of the head of the box. """
         return type(self)(self.box.head)
 
     @property
-    def tail(self) -> feedback.Constant:
+    def tail(self) -> feedback.monoidal.Constant:
         """ The constant of the tail of the box. """
         return type(self)(self.box.tail)
 
@@ -683,12 +685,12 @@ def fby(first: monoidal.TermBase, rest: monoidal.TermBase
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> zero = Constant(Box('zero', Ty(), x.head))
-    >>> term = x.d(lambda a: fby(zero, a))
+    >>> X = Ty("X")
+    >>> zero = Constant(Box("zero", Ty(), X.head))
+    >>> term = X.d(lambda a: fby(zero, a))
     >>> print(term)
-    x.d(lambda a: fby(zero, a))
-    >>> assert term.eval() == zero.box @ x.d >> FollowedBy(x)
+    X.d(lambda a: fby(zero, a))
+    >>> assert term.eval() == zero.box @ X.d >> FollowedBy(X)
     """
     wires = first.cod.inside
     typ = first.cod.ar(*(wire.arg for wire in wires))

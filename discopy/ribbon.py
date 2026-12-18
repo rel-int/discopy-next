@@ -28,7 +28,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
     DualRailBraid
     DualRailTwist
     DualRailCup
@@ -40,11 +39,11 @@ Axioms
 A ribbon category is a braided pivotal category, such that
 the trace of the braid is unitary.
 
->>> x = Ty('x')
->>> twist_l = Braid(x, x).trace(left=True)
->>> twist_r = Braid(x, x).trace(left=False)
->>> eq = Equation(twist_l >> twist_l[::-1], Id(x), twist_r >> twist_r[::-1])
->>> eq.draw(margins=(.2, 0), doctest='docs/_static/ribbon/twist-untwist.svg')
+>>> X = Ty("X")
+>>> twist_l = Braid(X, X).trace(left=True)
+>>> twist_r = Braid(X, X).trace(left=False)
+>>> eq = Equation(twist_l >> twist_l[::-1], Id(X), twist_r >> twist_r[::-1])
+>>> eq.draw(margins=(.2, 0), doctest="docs/_static/ribbon/twist-untwist.svg")
 
 .. image:: /_static/ribbon/twist-untwist.svg
     :align: center
@@ -54,9 +53,9 @@ the twist is the trace of the braid :cite:`Selinger10`.
 This is made explicit by drawing wires as ribbons,
 i.e. two parallel wires with the twist drawn as the double braid.
 
->>> ribbon_twist = Diagram.twist(x).to_ribbons()
+>>> ribbon_twist = Diagram.twist(X).to_ribbons()
 >>> eq = Equation(ribbon_twist, twist_l.to_ribbons())
->>> eq.draw(symbol='$\\\\mapsto$', wire_labels=False,
+>>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
 ...     doctest="docs/_static/balanced/ribbon_twist.svg")
 
 .. image:: /_static/balanced/ribbon_twist.svg
@@ -65,8 +64,8 @@ A ribbon category is strict whenever the twist is the identity.
 Strict ribbon categories have diagrams with knots, i.e. ribbons where the two
 parallel wires coincide and the twist is the identity.
 
->>> eq_strict = Equation(twist_l, Id(x), twist_r)
->>> eq_strict.draw(margins=(.2, .1), doctest='docs/_static/ribbon/strict.svg')
+>>> eq_strict = Equation(twist_l, Id(X), twist_r)
+>>> eq_strict.draw(margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
 
 .. image:: /_static/ribbon/strict.svg
     :align: center
@@ -77,17 +76,17 @@ doubled into a coloured ribbon, a braid becomes two ribbons crossing (the one
 going under is shadowed), a twist becomes a ribbon turning over and a cup or
 cap becomes a ribbon folding back.
 
->>> y, z = Ty('y'), Ty('z')
->>> f, g = Box('f', x @ y, x @ y), Box('g', x @ y, x @ y)
->>> diagram = (f @ z
-...     >> x @ y @ Twist(z)
-...     >> x @ Braid(y, z)
-...     >> Braid(x, z) @ y
-...     >> z @ g
-...     >> Braid(z, x) @ y
-...     >> x @ Braid(z, y)).trace(left=False)
+>>> Y, Z = map(Ty, "YZ")
+>>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
+>>> diagram = (f @ Z
+...     >> X @ Y @ Twist(Z)
+...     >> X @ Braid(Y, Z)
+...     >> Braid(X, Z) @ Y
+...     >> Z @ g
+...     >> Braid(Z, X) @ Y
+...     >> X @ Braid(Z, Y)).trace(left=False)
 >>> diagram.to_ribbons().draw(
-...     wire_labels=False, doctest='docs/_static/ribbon/dual_rail.svg')
+...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
 
 .. image:: /_static/ribbon/dual_rail.svg
     :align: center
@@ -97,10 +96,10 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, braided, feedback, messages, monoidal
+from discopy import pivotal, balanced, braided, messages, monoidal
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
 
@@ -112,13 +111,13 @@ class Layer(pivotal.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> tangle = Tangle(Braid(x, y))
-    >>> assert Layer(tangle, x) == Layer(Tangle(Braid(x, y) @ x))
+    >>> X, Y = map(Ty, "XY")
+    >>> tangle = Tangle(Braid(X, Y))
+    >>> assert Layer(tangle, X) == Layer(Tangle(Braid(X, Y) @ X))
     """
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
@@ -137,11 +136,12 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     Cap: ClassVar[type["pivotal.Cap"]]
     Twist: ClassVar[type["Twist"]]
     Sum: ClassVar[type["pivotal.Sum"]]
-    DualRail: ClassVar[type["DualRail"]]
     BraidWord: ClassVar[type["BraidWord"]]
     Tangle: ClassVar[type["Tangle"]]
     Plumbing = classproperty(lambda cls: cls.Tangle)
     Layer = Layer
+    curling_cap = RibbonCategory.curling_cap.failing(messages.FREE_CURL)
+    curling_cup = RibbonCategory.curling_cup.failing(messages.FREE_CURL)
 
     def cup(self, x, y):
         """
@@ -153,9 +153,9 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
             y : The wire on the right of the cup.
         """
         if min(x, y) < 0 or max(x, y) >= len(self.cod):
-            raise ValueError(f'Indices {x, y} are out of range.')
+            raise ValueError(f"Indices {x, y} are out of range.")
         if x == y:
-            raise ValueError(f'A cup joins two distinct wires, got {x, y}.')
+            raise ValueError(f"A cup joins two distinct wires, got {x, y}.")
         x, y = min(x, y), max(x, y)
         for i in range(x, y - 1):
             braid = self.Braid(self.cod[i], self.cod[i + 1])
@@ -180,8 +180,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         Example
         -------
 
-        >>> x = Ty('x')
-        >>> braided_twist = Diagram.twist(x).to_ribbons()
+        >>> X = Ty("X")
+        >>> braided_twist = Diagram.twist(X).to_ribbons()
 
         .. image:: /_static/balanced/twist_dual_rail.svg
         """
@@ -197,8 +197,8 @@ class BraidWord(traced.Diagram.BraidWord, Diagram.Box):
     are: crossing ``i`` of ``n`` wires goes to crossing ``n - i``, over
     stays over, and the word is read backwards.
 
-    >>> x, y, z = map(Ty, "xyz")
-    >>> braid = BraidWord(x @ y @ z, [1, -2])
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> braid = BraidWord(X @ Y @ Z, [1, -2])
     >>> assert braid.r.to_generators() == braid.to_generators().r
     """
     def rotate(self, left=False):
@@ -214,9 +214,9 @@ class BraidWord(traced.Diagram.BraidWord, Diagram.Box):
         Tensoring a braid word as :meth:`.braided.BraidWord.tensor` does,
         or as a :class:`Tangle` when a tangle is beside it.
 
-        >>> x = Ty('x')
-        >>> braid = BraidWord(x @ x, [1])
-        >>> assert braid @ Tangle(Twist(x)) == Tangle(braid @ Twist(x))
+        >>> X = Ty("X")
+        >>> braid = BraidWord(X @ X, [1])
+        >>> assert braid @ Tangle(Twist(X)) == Tangle(braid @ Twist(X))
         """
         if any(isinstance(other, Tangle) for other in others):
             empty = self.Tangle(self.id(self.dom[:0]))
@@ -240,8 +240,8 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         The half-turn rotation of a braid is the braid of the adjoints, from
         ``cod.r`` to ``dom.r``, with the same strand over.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> for braid in [Braid(x, y), Braid(x, y).dagger()]:
+        >>> X, Y = map(Ty, "XY")
+        >>> for braid in [Braid(X, Y), Braid(X, Y).dagger()]:
         ...     assert (braid.r.dom, braid.r.cod) == (braid.cod.r, braid.dom.r)
         ...     assert braid.r.is_dagger == braid.is_dagger
         """
@@ -249,6 +249,7 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         return type(self)(*self.cod.r, is_dagger=self.is_dagger)
 
 
+@Diagram.extend
 class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """
     The crossing of two ribbons in the dual rail encoding of a ribbon swap.
@@ -259,10 +260,11 @@ class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """
 
     def rotate(self, left=False):
-        del left
-        return type(self)(self.left.r, self.right.r, self.is_dagger)
+        return type(self)(*(x.l if left else x.r for x in (
+            self.left, self.right)), self.is_dagger)
 
 
+@Diagram.extend
 class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """
     The twist of a ribbon in the dual rail encoding of a ribbon twist.
@@ -273,14 +275,19 @@ class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """
 
     def rotate(self, left=False):
-        del left
-        return type(self)(self.dom.r, self.is_dagger)
+        return type(self)(self.dom.l if left else self.dom.r, self.is_dagger)
 
 
+@Diagram.factory
 class DualRailCup(Structural, Diagram.Box):
     """
     A cup joining two ribbons in the dual rail encoding, drawn as a single
     constant-width fold. It is only used by :meth:`Diagram.to_ribbons`.
+
+    >>> X = Ty("X")
+    >>> rails = Diagram.DualRail()
+    >>> assert rails(Cup(X, X.r)) == DualRailCup(rails(X), rails(X.r))
+    >>> assert rails(Cap(X, X.l)) == DualRailCap(rails(X), rails(X.l))
 
     Parameters:
         left : The ribbon (doubled type) on the outside left.
@@ -297,13 +304,14 @@ class DualRailCup(Structural, Diagram.Box):
             is_dagger=is_dagger, draw_as_dual_rail_cup=True)
 
     def rotate(self, left=False):
-        del left
-        return DualRailCap(self.right.r, self.left.r, self.is_dagger)
+        return self.ar.DualRailCap(*(x.l if left else x.r for x in (
+            self.right, self.left)), self.is_dagger)
 
     def dagger(self):
-        return DualRailCap(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCap(self.left, self.right, not self.is_dagger)
 
 
+@Diagram.factory
 class DualRailCap(Structural, Diagram.Box):
     """
     A cap joining two ribbons in the dual rail encoding, see
@@ -320,11 +328,11 @@ class DualRailCap(Structural, Diagram.Box):
             is_dagger=is_dagger, draw_as_dual_rail_cap=True)
 
     def rotate(self, left=False):
-        del left
-        return DualRailCup(self.right.r, self.left.r, self.is_dagger)
+        return self.ar.DualRailCup(*(x.l if left else x.r for x in (
+            self.right, self.left)), self.is_dagger)
 
     def dagger(self):
-        return DualRailCup(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCup(self.left, self.right, not self.is_dagger)
 
 
 @Diagram.extend
@@ -381,20 +389,20 @@ class Tangle(Diagram.Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-    >>> twists = Twist(x) >> Twist(x)[::-1]
-    >>> assert (snake >> twists).foliation() == Id(x)
-    >>> loop = Cap(x, x.r) >> Twist(x) @ x.r >> Cup(x, x.r)
+    >>> X, Y = map(Ty, "XY")
+    >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> twists = Twist(X) >> Twist(X)[::-1]
+    >>> assert (snake >> twists).foliation() == Id(X)
+    >>> loop = Cap(X, X.r) >> Twist(X) @ X.r >> Cup(X, X.r)
     >>> assert loop.foliation() == Tangle(loop)
-    >>> left = Braid(x, y) @ x >> y @ Braid(x, x) >> Braid(y, x) @ x
-    >>> right = x @ Braid(y, x) >> Braid(x, x) @ y >> x @ Braid(x, y)
+    >>> left = Braid(X, Y) @ X >> Y @ Braid(X, X) >> Braid(Y, X) @ X
+    >>> right = X @ Braid(Y, X) >> Braid(X, X) @ Y >> X @ Braid(X, Y)
     >>> assert Tangle(left) == Tangle(right)
 
     A tangle draws as its generators.
 
-    >>> Tangle(Cap(x, x.r) >> Twist(x) @ x.r >> Braid(x, x.r)).draw(
-    ...     doctest='docs/_static/ribbon/tangle.svg', figsize=(2, 3))
+    >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
+    ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
 
     .. image:: /_static/ribbon/tangle.svg
         :align: center
@@ -437,9 +445,9 @@ class Tangle(Diagram.Box):
         Parameters:
             diagram : A ribbon diagram of plumbing.
 
-        >>> x = Ty('x')
-        >>> assert Tangle.normal_form(Braid(x, x) >> Braid(x, x)[::-1])\\
-        ...     == Id(x @ x)
+        >>> X = Ty("X")
+        >>> assert Tangle.normal_form(Braid(X, X) >> Braid(X, X)[::-1])\\
+        ...     == Id(X @ X)
         """
         letters, dom, seen = cls.letters(diagram), diagram.dom, []
         while letters not in seen:
@@ -491,9 +499,9 @@ class Tangle(Diagram.Box):
         Parameters:
             layer : The layer.
 
-        >>> x = Ty('x')
-        >>> assert Tangle.from_layer(Layer(x, Twist(x)))\\
-        ...     == Tangle(x @ Twist(x))
+        >>> X = Ty("X")
+        >>> assert Tangle.from_layer(Layer(X, Twist(X)))\\
+        ...     == Tangle(X @ Twist(X))
         """
         diagram = cls.ar((layer, ), layer.dom, layer.cod)
         try:
@@ -514,8 +522,8 @@ class Tangle(Diagram.Box):
         """
         The crossings, cups, caps and twists of the tangle.
 
-        >>> x = Ty('x')
-        >>> assert Tangle(Twist(x)).to_generators() == Twist(x)
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X)).to_generators() == Twist(X)
         """
         return self.generators
 
@@ -524,8 +532,8 @@ class Tangle(Diagram.Box):
         """
         Whether the tangle is the identity, as far as its form shows.
 
-        >>> x = Ty('x')
-        >>> assert Tangle(Twist(x) >> Twist(x)[::-1]).is_identity
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X) >> Twist(X)[::-1]).is_identity
         """
         return not self.generators.inside
 
@@ -554,8 +562,8 @@ class Tangle(Diagram.Box):
         Serialise a tangle by its generators.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> tangle = Tangle(Cap(x, x.r) >> Twist(x) @ x.r)
+        >>> X = Ty("X")
+        >>> tangle = Tangle(Cap(X, X.r) >> Twist(X) @ X.r)
         >>> assert loads(dumps(tangle)) == tangle
         """
         return dict(factory=factory_name(type(self)),
@@ -563,7 +571,7 @@ class Tangle(Diagram.Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Tangle:
-        return cls(from_tree(tree['generators']))
+        return cls(from_tree(tree["generators"]))
 
     def dagger(self) -> Tangle:
         return type(self)(self.generators.dagger())
@@ -581,8 +589,8 @@ class Tangle(Diagram.Box):
         A generator interrupts the run, from which point the layers are
         those of an ordinary :meth:`.monoidal.Diagram.tensor`.
 
-        >>> x = Ty('x')
-        >>> assert Tangle(Twist(x)).tensor(x) == Tangle(Twist(x) @ x)
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X)).tensor(X) == Tangle(Twist(X) @ X)
         """
         generators, i = self.generators, 0
         while i < len(others) and (
@@ -615,6 +623,7 @@ class Functor(pivotal.Functor, traced.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
+    requires = RibbonCategory
 
     def __call__(self, other):
         if isinstance(other, Tangle):
@@ -626,46 +635,12 @@ class Functor(pivotal.Functor, traced.Functor):
         return pivotal.Functor.__call__(self, other)
 
 
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a ribbon diagram to its dual rail encoding, extending
-    :class:`~discopy.balanced.DualRail` with the folding of :class:`Cup` and
-    :class:`Cap` into a single box each and the doubling of a generator into a
-    box on the rails of its ribbons.
-
-    See also
-    --------
-    :meth:`Diagram.to_ribbons`
-    """
-    cod = Diagram
-    DualRailTwist = DualRailTwist
-    DualRailBraid = DualRailBraid
-
-    def __call__(self, other):
-        if isinstance(other, Diagram.Cup):
-            return DualRailCup(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Diagram.Cap):
-            return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
-        if isinstance(other, (balanced.Braid, Twist)):
-            return super().__call__(other)  # A single dual rail box crossing.
-        if isinstance(other, (Tangle, BraidWord)):
-            return Functor.__call__(self, other)
-        if isinstance(other, Diagram.Box) and not other.time_step\
-                and not other.args and not isinstance(
-                    other, (Diagram.Sum, feedback.Wait)):
-            # A generator is doubled into a box on the rails of its ribbons;
-            # self doubles its domain and codomain per object.
-            return Diagram.Box(other.name, self(other.dom), self(other.cod),
-                               is_dagger=other.is_dagger)
-        return super().__call__(other)
-
-
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)
 
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(pivotal.Equation):
     """ The :class:`pivotal.Equation` of ribbon diagrams. """
 

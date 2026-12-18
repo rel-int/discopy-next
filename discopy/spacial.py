@@ -37,15 +37,15 @@ Axioms
 ------
 A scalar slides on the map of a diagram, not on the nose.
 
->>> x = Ty('x')
->>> f, s = Box('f', x, x), Box('s', Ty(), Ty())
+>>> x = Ty("x")
+>>> f, s = Box("f", x, x), Box("s", Ty(), Ty())
 >>> assert s @ f != f @ s
 >>> assert len(list((f @ s).to_map().match((s @ f).to_map()))) == 1
 
 A scalar inside a circle is a scalar beside it, so that removing the circle
 leaves the scalar.
 
->>> cap, cup = Box('cap', Ty(), x @ x), Box('cup', x @ x, Ty())
+>>> cap, cup = Box("cap", Ty(), x @ x), Box("cup", x @ x, Ty())
 >>> circle = (cap >> cup).to_map(), Id().to_map()
 >>> rewrite, = (cap >> x @ s @ x >> cup).to_map().rewrite(circle)
 >>> print(rewrite.to_diagram())
@@ -56,11 +56,11 @@ from __future__ import annotations
 
 from discopy import monoidal, cmap, hypergraph, messages
 from discopy.abc import SpacialCategory
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.utils import export
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, SpacialCategory):
     """
     A spacial diagram is a monoidal diagram whose scalars slide.
@@ -74,6 +74,7 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         messages.FREE_SCALAR)
 
 
+@Diagram.extend
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of spacial diagrams. """
 

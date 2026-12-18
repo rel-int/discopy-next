@@ -23,10 +23,10 @@ Axioms
 >>> from discopy.monoidal import Ty, Box
 >>> from discopy.monoidal import Equation
 
->>> x, y, z, w = map(Ty, "xyzw")
->>> f = Box('f', x, y).to_drawing()
->>> g = Box('g', y, z).to_drawing()
->>> h = Box('h', z, w).to_drawing()
+>>> X, Y, Z, W = map(Ty, "XYZW")
+>>> f = Box("f", X, Y).to_drawing()
+>>> g = Box("g", Y, Z).to_drawing()
+>>> h = Box("h", Z, W).to_drawing()
 
 >>> assert (f >> g) >> h == f >> (g >> h)
 >>> assert (f @ g) @ h == f @ (g @ h)
@@ -36,16 +36,20 @@ Axioms
 
 * Interchanger
 
->>> f0, f1 = (Box(f'f{i}', f'x{i}', f'y{i}').to_drawing() for i in (0, 1))
->>> g0, g1 = (Box(f'g{i}', f'y{i}', f'z{i}').to_drawing() for i in (0, 1))
+>>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
+>>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
 
->>> Equation(f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1)).draw(
+>>> from discopy.drawing import side_by_side
+>>> side_by_side(
+...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
 ...     doctest="docs/_static/drawing/interchanger-1.svg")
 
 .. image:: /_static/drawing/interchanger-1.svg
     :align: center
 
->>> Equation(f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod).draw(
+>>> side_by_side(
+...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
+...     ).draw(
 ...     doctest="docs/_static/drawing/interchanger-2.svg")
 
 .. image:: /_static/drawing/interchanger-2.svg
@@ -58,56 +62,56 @@ The drawing parameters below are exercised by the documentation itself.
 
 >>> from discopy import monoidal
 >>> Ty, Box, Id = monoidal.Ty, monoidal.Box, monoidal.Diagram.id
->>> x = Ty('x')
+>>> X = Ty("X")
 
 Boxes and wires reserve enough horizontal space for their labels:
 
->>> (Box('f', x, x @ x)
-...  >> Box('a_box_with_a_very_long_name', x @ x, x)
-...  >> Box('g', x, x)).draw(
-...      aspect='equal', doctest="docs/_static/drawing/long-box-name.svg")
+>>> (Box("f", X, X @ X)
+...  >> Box("a_box_with_a_very_long_name", X @ X, X)
+...  >> Box("g", X, X)).draw(
+...      aspect="equal", doctest="docs/_static/drawing/long-box-name.svg")
 
 .. image:: /_static/drawing/long-box-name.svg
     :align: center
 
->>> (Box('$\\\\Lambda$', x, x, min_width=3) @ Box('f', x, x)).draw(
-...     aspect='equal', doctest="docs/_static/drawing/box-min-width.svg")
+>>> (Box("$\\\\Lambda$", X, X, min_width=3) @ Box("f", X, X)).draw(
+...     aspect="equal", doctest="docs/_static/drawing/box-min-width.svg")
 
 .. image:: /_static/drawing/box-min-width.svg
     :align: center
 
->>> long_type = Ty('a_long_type_name')
+>>> long_type = Ty("a_long_type_name")
 >>> long_type.inside[0].min_right_margin = 1.5
->>> Id(x @ long_type @ x).draw(aspect='equal',
+>>> Id(X @ long_type @ X).draw(aspect="equal",
 ...     doctest="docs/_static/drawing/wire-min-right-margin.svg")
 
 .. image:: /_static/drawing/wire-min-right-margin.svg
     :align: center
 
->>> custom = Ty('custom_margin_wire')
+>>> custom = Ty("custom_margin_wire")
 >>> custom.inside[0].right_margin = 3
->>> Id(x @ custom @ x).draw(
-...     aspect='equal', doctest="docs/_static/drawing/wire-custom-margin.svg")
+>>> Id(X @ custom @ X).draw(
+...     aspect="equal", doctest="docs/_static/drawing/wire-custom-margin.svg")
 
 .. image:: /_static/drawing/wire-custom-margin.svg
     :align: center
 
->>> Box('f', x, x @ Ty('a_long_output_type')).draw(
-...     aspect='equal', doctest="docs/_static/drawing/wire-auto-margin.svg")
+>>> Box("f", X, X @ Ty("a_long_output_type")).draw(
+...     aspect="equal", doctest="docs/_static/drawing/wire-auto-margin.svg")
 
 .. image:: /_static/drawing/wire-auto-margin.svg
     :align: center
 
->>> (Box('$\\\\int_a^b f(x)\\\\,dx = \\\\sqrt{2}$', x, x)
-...  @ Box('f', x, x)).draw(
-...      aspect='equal', doctest="docs/_static/drawing/long-latex-name.svg")
+>>> (Box("$\\\\int_a^b f(x)\\\\,dx = \\\\sqrt{2}$", X, X)
+...  @ Box("f", X, X)).draw(
+...      aspect="equal", doctest="docs/_static/drawing/long-latex-name.svg")
 
 .. image:: /_static/drawing/long-latex-name.svg
     :align: center
 
 Bubbles, grammatical diagrams and quantum circuits use the same backend:
 
->>> (x @ Box('s', Ty(), Ty())).bubble().draw(
+>>> (X @ Box("s", Ty(), Ty())).bubble().draw(
 ...     wire_labels=False,
 ...     doctest="docs/_static/drawing/bubble-straight-wire.svg")
 
@@ -117,7 +121,7 @@ Bubbles, grammatical diagrams and quantum circuits use the same backend:
 A bubble whose inside and outside have a different number of wires keeps its
 boundary, see issue #520:
 
->>> Box('f', x, x ** 3).bubble(dom=x ** 3, cod=x).draw(
+>>> Box("f", X, X ** 3).bubble(dom=X ** 3, cod=X).draw(
 ...     doctest="docs/_static/drawing/bubble-uneven-wires.svg")
 
 .. image:: /_static/drawing/bubble-uneven-wires.svg
@@ -125,21 +129,21 @@ boundary, see issue #520:
 
 >>> from discopy.compact import (
 ...     Cap, Ty as RTy, Box as RBox, Id as RId)
->>> n, s = map(RTy, 'ns')
->>> who = (Cap(n.r, n) >> RId(n.r) @ RBox('copy', n, n @ n)
+>>> n, s = map(RTy, "ns")
+>>> who = (Cap(n.r, n) >> RId(n.r) @ RBox("copy", n, n @ n)
 ...        >> RId(n.r @ n) @ Cap(s, s.l) @ RId(n)
-...        >> RId(n.r) @ RBox('update', n @ s, s) @ RId(s.l @ n))
->>> who.draw(aspect='equal', doctest="docs/_static/drawing/who-ansatz.svg")
+...        >> RId(n.r) @ RBox("update", n @ s, s) @ RId(s.l @ n))
+>>> who.draw(aspect="equal", doctest="docs/_static/drawing/who-ansatz.svg")
 
 .. image:: /_static/drawing/who-ansatz.svg
     :align: center
 
 >>> from discopy.lambek.categorial import Eval, Ty as CTy, Word
->>> s, n = map(CTy, 'sn')
->>> sentence = (Word('Alice', n) @ Word('loves', (n >> s) << n)
-...             @ Word('Bob', n) >> n @ Eval((n >> s) << n) >> Eval(n >> s))
+>>> s, n = map(CTy, "sn")
+>>> sentence = (Word("Alice", n) @ Word("loves", (n >> s) << n)
+...             @ Word("Bob", n) >> n @ Eval((n >> s) << n) >> Eval(n >> s))
 >>> sentence.draw(
-...     aspect='equal', doctest="docs/_static/drawing/categorial-grammar.svg")
+...     aspect="equal", doctest="docs/_static/drawing/categorial-grammar.svg")
 
 .. image:: /_static/drawing/categorial-grammar.svg
     :align: center
@@ -148,14 +152,14 @@ boundary, see issue #520:
 >>> bialgebra = (Z(1, 2) @ Z(1, 2) >> ZId(1) @ SWAP @ ZId(1)
 ...              >> X(2, 1) @ X(2, 1))
 >>> (bialgebra + bialgebra).draw(
-...     aspect='equal', doctest="docs/_static/drawing/bialgebra.svg")
+...     aspect="equal", doctest="docs/_static/drawing/bialgebra.svg")
 
 .. image:: /_static/drawing/bialgebra.svg
     :align: center
 
 >>> from discopy.quantum import qubit, H, sqrt, Bra, Ket, CX
 >>> bell = sqrt(2) >> Ket(0, 0) >> H @ qubit >> CX >> Bra(0) @ qubit
->>> bell.draw(aspect='equal', doctest="docs/_static/drawing/bell-state.svg")
+>>> bell.draw(aspect="equal", doctest="docs/_static/drawing/bell-state.svg")
 
 .. image:: /_static/drawing/bell-state.svg
     :align: center
@@ -228,7 +232,7 @@ from discopy.abc import (
     DaggerMonoidalCategory, SymmetricCategory, TracedCategory)
 from discopy.python import finset
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, unbiased, factory, RichDisplay)
+    assert_isinstance, assert_iscomposable, unbiased, category, RichDisplay)
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -337,8 +341,8 @@ class PlaneGraph(NamedTuple):
         -------
         >>> from discopy import monoidal
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
         >>> assert eval(repr(f.to_drawing())) == f.to_drawing()
         """
         def key(node):
@@ -365,7 +369,56 @@ def swap_colours(wire):
     return result
 
 
-@factory
+def bubble_columns(
+        arg_wire_map: tuple[int | None, ...], inside: int
+        ) -> tuple[list[int], list[int], list[int], int]:
+    """
+    The columns of the wires outside and inside one side of a bubble, given
+    for each wire outside the index of the wire inside it goes straight
+    through as, or ``None``: each wire that goes straight shares its column,
+    the others each have their own, in the order of the wires.
+
+    Parameters:
+        arg_wire_map : The index inside for each wire outside, or ``None``.
+        inside : The number of wires inside.
+
+    Returns:
+        The columns of the wires outside, of those inside, those of the wires
+        that end at the bubble, and the number of columns.
+
+    >>> bubble_columns((None, 0), 1)
+    ([0, 1], [1], [0], 2)
+    >>> bubble_columns((1, ), 2)
+    ([1], [0, 1], [0], 2)
+    """
+    mapped = [k for k in arg_wire_map if k is not None]
+    if mapped != sorted(set(mapped)) or any(
+            not 0 <= k < inside for k in mapped):
+        raise ValueError(
+            "A wire map sends the wires outside a bubble to distinct wires "
+            f"inside in the same order, got {arg_wire_map} "
+            f"for {inside} wires.")
+    outer, inner, free, column = [], [], [], 0
+    for k in arg_wire_map:
+        if k is None:
+            outer.append(column)
+            free.append(column)
+            column += 1
+            continue
+        while len(inner) <= k:
+            if len(inner) < k:
+                free.append(column)
+            inner.append(column)
+            column += 1
+        outer.append(inner[k])
+    while len(inner) < inside:
+        free.append(column)
+        inner.append(column)
+        column += 1
+    return outer, inner, free, column
+
+
+@category
 @dataclass
 class Drawing(
         SymmetricCategory["monoidal.Ty", "Drawing"],
@@ -426,17 +479,15 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     permutation_swaps = SymmetricCategory.permutation_swaps.failing(
         messages.DRAWING_PLUMBING)
-    swap_inverse = SymmetricCategory.swap_inverse.failing(
+    swapping = SymmetricCategory.swapping.failing(
         messages.DRAWING_PLUMBING)
-    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
-        messages.DRAWING_PLUMBING)
-    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+    braiding = SymmetricCategory.braiding.failing(
         messages.DRAWING_PLUMBING)
     hexagon_left = SymmetricCategory.hexagon_left.failing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -446,7 +497,7 @@ class Drawing(
 
         >>> from discopy.monoidal import Box
         >>> from discopy.utils import dumps
-        >>> dumps(Box('f', 'x', 'y').to_drawing())
+        >>> dumps(Box("f", "x", "y").to_drawing())
         Traceback (most recent call last):
         ...
         TypeError: A drawing has no tree: it is the layout of a diagram, \
@@ -460,7 +511,7 @@ which to_drawing recomputes.
         graph happens to store them in is no part of the drawing.
 
         >>> from discopy.monoidal import Box
-        >>> f, g = Box('f', 'x', 'y'), Box('g', 'y', 'z')
+        >>> f, g = Box("f", "x", "y"), Box("g", "y", "z")
         >>> drawing = (f >> g).to_drawing()
         >>> assert drawing.dagger().dagger() == drawing
         """
@@ -485,15 +536,15 @@ which to_drawing recomputes.
         Check that the attributes of a drawing are consistent.
 
         >>> from discopy.monoidal import Ty, Id
-        >>> x = Ty('x')
-        >>> drawing = Id(x).to_drawing()
-        >>> drawing.add_edges([(Node("cod", i=0, x=x), Node("dom", i=0, x=x))])
+        >>> X = Ty("X")
+        >>> drawing = Id(X).to_drawing()
+        >>> drawing.add_edges([(Node("cod", i=0, x=X), Node("dom", i=0, x=X))])
         >>> drawing.validate_attributes()  # doctest: +NORMALIZE_WHITESPACE
         Traceback (most recent call last):
         ...
         ValueError: Wrong edge
-            Node('cod', i=0, x=monoidal.Ty(monoidal.Wire('x')))
-            -> Node('dom', i=0, x=monoidal.Ty(monoidal.Wire('x')))
+            Node('cod', i=0, x=monoidal.Ty(monoidal.Wire('X')))
+            -> Node('dom', i=0, x=monoidal.Ty(monoidal.Wire('X')))
         """
         from discopy.monoidal import Ty, Box
         assert_isinstance(self.dom, Ty)
@@ -506,21 +557,30 @@ which to_drawing recomputes.
             Node("cod", i=i, x=x) for i, x in enumerate(self.cod)]
         assert self.box_nodes == [
             Node("box", j=j, box=box) for j, box in enumerate(self.boxes)]
+        is_bubble = [any(getattr(box, attr, False) for attr in (
+            "bubble_opening", "bubble_closing")) for box in self.boxes]
         for j, box in enumerate(self.boxes):
             box_node = self.box_nodes[j]
             box_dom_nodes, box_cod_nodes = ([
                 Node(f"box_{kind}", i=i, j=j, x=x)
                 for i, x in enumerate(xs)] for kind, xs in [
                     ("dom", box.dom), ("cod", box.cod)])
-            assert sorted(self.graph.predecessors(box_node),
-                          key=lambda node: node.index) == box_dom_nodes
-            assert sorted(self.graph.successors(box_node),
-                          key=lambda node: node.index) == box_cod_nodes
+            dom_nodes, cod_nodes = (sorted(
+                nodes, key=lambda node: node.index) for nodes in (
+                    self.graph.predecessors(box_node),
+                    self.graph.successors(box_node)))
+            if is_bubble[j]:  # its wires may go straight through
+                assert set(dom_nodes) <= set(box_dom_nodes)
+                assert set(cod_nodes) <= set(box_cod_nodes)
+            else:
+                assert dom_nodes == box_dom_nodes
+                assert cod_nodes == box_cod_nodes
         for source, target in self.edges:
             if source.kind == "box":
                 assert target.kind == "box_cod"
             elif source.kind == "box_dom":
-                assert target.kind == "box"
+                assert target.kind == "box" or target.kind == "box_cod"\
+                    and target.j == source.j and is_bubble[source.j]
             elif source.kind in ("dom", "box_cod"):
                 assert target.kind in ("cod", "box_dom")
             else:
@@ -552,8 +612,8 @@ which to_drawing recomputes.
         and draws it the same every time.
 
         >>> from discopy import ribbon
-        >>> x = ribbon.Ty('x')
-        >>> drawing = ribbon.Braid(x, x).trace().to_ribbons().to_drawing()
+        >>> X = ribbon.Ty("X")
+        >>> drawing = ribbon.Braid(X, X).trace().to_ribbons().to_drawing()
         >>> svg = drawing.to_svg()
         >>> assert drawing.to_svg() == svg
         """
@@ -592,9 +652,9 @@ which to_drawing recomputes.
         whose ``render`` is its Typst source.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> drawing = Box('f', Ty('x'), Ty('y')).to_drawing()
+        >>> drawing = Box("f", Ty("X"), Ty("Y")).to_drawing()
         >>> nodes = len(drawing.positions)
-        >>> assert 'canvas' in drawing.to_typst().render()
+        >>> assert "canvas" in drawing.to_typst().render()
         >>> assert len(drawing.positions) == nodes
         """
         params.setdefault("asymmetry", self.asymmetry())
@@ -652,10 +712,10 @@ which to_drawing recomputes.
         ``height`` minus the half of a wire high, at least half a wire.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x, height=2), Box('g', x, x)
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, height=2), Box("g", X, X)
         >>> (f @ g >> g @ f).draw(
-        ...     doctest='docs/_static/drawing/box-height.svg')
+        ...     doctest="docs/_static/drawing/box-height.svg")
 
         .. image:: /_static/drawing/box-height.svg
             :align: center
@@ -683,6 +743,9 @@ which to_drawing recomputes.
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
+            if box.arg_wire_map is not None and (
+                    box.bubble_opening or box.bubble_closing):
+                continue  # Where the wires that end at the bubble meet it.
             self.positions[box_node] = Point(
                 (right + left) / 2, self.positions[box_node].y)
 
@@ -691,7 +754,7 @@ which to_drawing recomputes.
         The nodes of a drawing in a fixed order: by kind, then by box and wire.
 
         >>> from discopy.monoidal import Box
-        >>> for node in Box('f', 'x', 'y').to_drawing().ordered_nodes():
+        >>> for node in Box("f", "x", "y").to_drawing().ordered_nodes():
         ...     print(node)  # doctest: +NORMALIZE_WHITESPACE
         Node('box', box=monoidal.Box('f',
             monoidal.Ty(monoidal.Wire('x')), monoidal.Ty(monoidal.Wire('y'))),
@@ -712,7 +775,7 @@ which to_drawing recomputes.
         heights of layers. :meth:`relayout` takes it back.
 
         >>> from discopy.monoidal import Box
-        >>> Box('f', 'x', 'y').to_drawing().layout()
+        >>> Box("f", "x", "y").to_drawing().layout()
         (0.5, 0.5, 0.25, 0.25, 0.25, 0.75, 0.75, 0.25, 0.75, 0.75, 0.5, 0.25, \
 0.5, 0.75, 0.5, 0, 0.5, 1)
         """
@@ -734,13 +797,13 @@ which to_drawing recomputes.
                 not feasible, see :meth:`is_feasible`.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> drawing = (Box('f', x, x @ x) >> Box('g', x @ x, x)).to_drawing()
+        >>> X = Ty("X")
+        >>> drawing = (Box("f", X, X @ X) >> Box("g", X @ X, X)).to_drawing()
         >>> svg = drawing.to_svg()
         >>> assert drawing.relayout(drawing.layout()).to_svg() == svg
         >>> wider = [2 * c for c in drawing.layout()]
         >>> drawing.relayout(wider).draw(
-        ...     doctest='docs/_static/drawing/relayout.svg')
+        ...     doctest="docs/_static/drawing/relayout.svg")
 
         .. image:: /_static/drawing/relayout.svg
             :align: center
@@ -781,7 +844,7 @@ which to_drawing recomputes.
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`~discopy.monoidal.Interchange`: the two boxes move apart
+        :class:`~discopy.monoidal.Interchanging`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -794,7 +857,7 @@ which to_drawing recomputes.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
-                :class:`~discopy.monoidal.Interchange`.
+                :class:`~discopy.monoidal.Interchanging`.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -802,9 +865,9 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
-        >>> a, b = (f @ x >> x @ g).to_drawing(), (x @ g >> f @ x).to_drawing()
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> a, b = (f @ X >> X @ g).to_drawing(), (X @ g >> f @ X).to_drawing()
         >>> assert a.interpolate(b, 0) == a and a.interpolate(b, 1) == b
         >>> box = Node("box", box=f, j=0)
         >>> a.interpolate(b, .5).positions[box]
@@ -898,15 +961,15 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.braided import Ty, Box, Braid
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x, y)
-        >>> a = (x @ f >> Braid(x, y)).to_drawing()
-        >>> b = (Braid(x, x) >> f @ x).to_drawing()
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> a = (X @ f >> Braid(X, Y)).to_drawing()
+        >>> b = (Braid(X, X) >> f @ X).to_drawing()
         >>> assert a.slide(b, 0) == a and a.slide(b, 1) == b
         >>> middle = a.slide(b, .5)
         >>> for node in middle.box_nodes:
         ...     print(node.box, middle.positions[node])
-        Braid(x, x) Point(x=1.0, y=1.25)
+        Braid(X, X) Point(x=1.0, y=1.25)
         f Point(x=1.0, y=1.0)
         """
         ends = (self, other)
@@ -934,16 +997,25 @@ which to_drawing recomputes.
         labels = [{node: key(node, k) for node in drawing.nodes
                    if node.data.get("j") not in moving[k]}
                   for k, drawing in enumerate(ends)]
-        touched = {
-            labels[k][v].data.get("j") for k, drawing in enumerate(ends)
-            for edge in drawing.edges for u, v in (edge, edge[::-1])
-            if u.data.get("j") in moving[k] and v in labels[k]} - {None}
+        wirings = [{
+            labels[k][v] for u in group
+            for v in nx.all_neighbors(drawing.graph, u) if v in labels[k]}
+            for k, drawing in enumerate(ends)
+            for group in nx.connected_components(drawing.graph.subgraph(
+                node for node in drawing.nodes
+                if node.data.get("j") in moving[k]).to_undirected())]
+        touched = {node.data.get("j") for nodes in wirings
+                   for node in nodes} - {None}
+        wired = set().union(*(
+            nodes for nodes in wirings
+            if any(node.data.get("j") in touched for node in nodes)))
         kept = [{(labels[k][a], labels[k][b]) for a, b in drawing.edges
                  if a in labels[k] and b in labels[k]}
                 for k, drawing in enumerate(ends)]
         if len(touched) != 1 or set(labels[0].values()) != set(
                 labels[1].values()) or not all(
-                    any(node.data.get("j") in touched for node in edge)
+                    set(edge) <= wired
+                    or any(node.data.get("j") in touched for node in edge)
                     for edge in kept[0] ^ kept[1]):
             raise ValueError(messages.NO_INTERPOLATION)
         middle = {
@@ -1062,8 +1134,8 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.braided import Ty, Braid
-        >>> x, y = Ty('x'), Ty('y')
-        >>> drawing = (Braid(x, y) >> Braid(x, y)[::-1]).to_drawing()
+        >>> X, Y = map(Ty, "XY")
+        >>> drawing = (Braid(X, Y) >> Braid(X, Y)[::-1]).to_drawing()
         >>> sorted((node.kind, node.i, node.j, k)
         ...        for node, k in drawing.strands().items()
         ...        if node.kind == "box_cod")
@@ -1073,8 +1145,8 @@ which to_drawing recomputes.
         A cup or a cap is drawn as wires, but it is not a crossing:
 
         >>> from discopy import rigid
-        >>> z = rigid.Ty('z')
-        >>> snake = z @ rigid.Cap(z.r, z) >> rigid.Cup(z, z.r) @ z
+        >>> Z = rigid.Ty("Z")
+        >>> snake = Z @ rigid.Cap(Z.r, Z) >> rigid.Cup(Z, Z.r) @ Z
         >>> len(snake.to_drawing().strands())
         2
         """
@@ -1110,7 +1182,7 @@ which to_drawing recomputes.
         see :meth:`interpolate`.
 
         >>> from discopy.monoidal import Box
-        >>> f, g = Box('f', 'x', 'y').to_drawing(), Box('g', 'x', 'y')
+        >>> f, g = Box("f", "x", "y").to_drawing(), Box("g", "x", "y")
         >>> f.resized(f, g.to_drawing(), .5).width
         1.0
         """
@@ -1125,7 +1197,7 @@ which to_drawing recomputes.
         The centre of the rectangle of box ``j``, see :meth:`rectangle`.
 
         >>> from discopy.monoidal import Box
-        >>> Box('f', 'x', 'y').to_drawing().centre(0)
+        >>> Box("f", "x", "y").to_drawing().centre(0)
         Point(x=0.5, y=0.5)
         """
         (x0, y0), (x1, y1) = self.rectangle(j)
@@ -1137,7 +1209,7 @@ which to_drawing recomputes.
         :meth:`add_box_corners` draws them.
 
         >>> from discopy.monoidal import Box
-        >>> Box('f', 'x', 'y').to_drawing().rectangle(0)
+        >>> Box("f", "x", "y").to_drawing().rectangle(0)
         (Point(x=0.25, y=0.25), Point(x=0.75, y=0.75))
         """
         drawing = self.relabel_nodes()
@@ -1164,7 +1236,7 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> f, g = Box('f', Ty('x'), Ty()), Box('g', Ty(), Ty('x'))
+        >>> f, g = Box("f", Ty("X"), Ty()), Box("g", Ty(), Ty("X"))
         >>> drawing = (f >> g).to_drawing().apart(1, 0)
         >>> drawing.rectangle(1)[1].x + .5 == drawing.rectangle(0)[0].x
         True
@@ -1191,7 +1263,7 @@ which to_drawing recomputes.
         The edges of a drawing that are wires, i.e. not ending at a box node.
 
         >>> from discopy.monoidal import Box
-        >>> len(Box('f', 'x', 'y').to_drawing().wires())
+        >>> len(Box("f", "x", "y").to_drawing().wires())
         2
         """
         return sorted(((u, v) for u, v in self.edges
@@ -1203,7 +1275,7 @@ which to_drawing recomputes.
         each wire drawn as its :func:`curve`.
 
         >>> from discopy.monoidal import Ty
-        >>> drawing = Drawing.id(Ty('x', 'y'))
+        >>> drawing = Drawing.id(Ty("X", "Y"))
         >>> assert not drawing.crossings()
         >>> x, y = drawing.cod_nodes
         >>> drawing.relabel_nodes(positions={
@@ -1251,7 +1323,7 @@ which to_drawing recomputes.
         side of each box.
 
         >>> from discopy.monoidal import Box
-        >>> drawing = Box('f', 'x', 'y').to_drawing()
+        >>> drawing = Box("f", "x", "y").to_drawing()
         >>> drawing.add_box_corners()
         >>> drawing.shape()["ports"]
         ((0, 1, -1, 1, 1), (0, 0, -1, 1, 1), (0, 1, 0, 1, 1))
@@ -1304,8 +1376,8 @@ which to_drawing recomputes.
             reference : The drawing it was laid out from.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> drawing = (Box('f', x, x) @ Box('g', x, x)).to_drawing()
+        >>> X = Ty("X")
+        >>> drawing = (Box("f", X, X) @ Box("g", X, X)).to_drawing()
         >>> layout = list(drawing.layout())
         >>> assert drawing.relabel_nodes().is_feasible(drawing)
         >>> layout[1] += 10
@@ -1359,26 +1431,44 @@ which to_drawing recomputes.
         return Drawing(inside, dom, cod, boxes, x, y, _check=_check)
 
     def make_space(self, space, x,
-                   y_min=None, y_max=None, exclusive=False, copy=False):
+                   y_min=None, y_max=None, exclusive=False, copy=False,
+                   start=None):
         """
         Make some horizontal space after position x
         for all nodes between y_min and y_max (inclusive).
 
+        With a ``start`` left of ``x``, the nodes in between are stretched
+        rather than left behind: each moves by a share of ``space`` that
+        grows with its distance from ``start`` as a smootherstep, so that the
+        positions it makes are smooth functions of the positions it is
+        given, with every node kept on the same side of every other, see
+        :meth:`then`.
+
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Drawing.from_box(Box('f', x @ y, z))
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Drawing.from_box(Box("f", X @ Y, Z))
         >>> f.make_space(2, 0.5, 0.75, 1.0, copy=True).draw(
-        ...     aspect='equal', doctest="docs/_static/drawing/make-space.svg")
+        ...     aspect="equal", doctest="docs/_static/drawing/make-space.svg")
 
         .. image:: /_static/drawing/make-space.svg
             :align: center
         """
         y_min = 0 if y_min is None else y_min
         y_max = self.height if y_max is None else y_max
+
+        def shift(p):
+            if exclusive and p.x == x:
+                return 0
+            if p.x >= x:
+                return space
+            if start is None or p.x <= start:
+                return 0
+            t = (p.x - start) / (x - start)
+            return space * t ** 3 * (10 - 15 * t + 6 * t ** 2)
         result = self.relabel_nodes(copy=copy, positions={
-            n: p.shift(x=((p.x > x if exclusive else p.x >= x) * space))
+            n: p.shift(x=shift(p))
             for n, p in self.positions.items() if y_min <= p.y <= y_max})
         result.width += space
         return result
@@ -1402,7 +1492,8 @@ which to_drawing recomputes.
         """ Recenter cod nodes to recover legacy behaviour for layers. """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
-        if box.bubble_closing and len(box.dom[1:-1]) == len(box.cod):
+        if box.bubble_closing and (
+                len(box.dom[1:-1]) == len(box.cod) or box.arg_wire_map):
             return  # Otherwise the wires would bend when coming out.
         xs = [self.positions[n].x for n in self.nodes
               if n.kind == "box_dom" and n.j == j]
@@ -1422,9 +1513,15 @@ which to_drawing recomputes.
                 self.positions[box_node] = Point(x, self.positions[box_node].y)
 
     def align_box_cod(self, j=-1):
-        """ Align outputs with inputs when they have equal number of wires. """
+        """
+        Align outputs with inputs of the same arity, except at a crossing:
+        its ports move independently during
+        :meth:`~discopy.braided.DoubleBraiding.frame`.
+        """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
+        if box.is_crossing:
+            return
         for i, (x_dom, x_cod) in enumerate(zip(box.dom, box.cod)):
             dom_node = Node("box_dom", i=i, j=j, x=x_dom)
             cod_node = Node("box_cod", i=i, j=j, x=x_cod)
@@ -1486,11 +1583,11 @@ which to_drawing recomputes.
         Draw the swap of two blocks of wires, see :meth:`permutation`.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> drawing = Drawing.swap(x @ y, z)
-        >>> assert drawing.dom == (x @ y @ z).to_drawing()
-        >>> assert drawing.cod == (z @ x @ y).to_drawing()
-        >>> assert drawing == Drawing.permutation([1, 0], [x @ y, z])
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> drawing = Drawing.swap(X @ Y, Z)
+        >>> assert drawing.dom == (X @ Y @ Z).to_drawing()
+        >>> assert drawing.cod == (Z @ X @ Y).to_drawing()
+        >>> assert drawing == Drawing.permutation([1, 0], [X @ Y, Z])
         """
         return cls.permutation([1, 0], [left, right])
 
@@ -1502,9 +1599,9 @@ which to_drawing recomputes.
         :meth:`~discopy.abc.SymmetricCategory.permutation`.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> drawing = Drawing.permutation([1, 0], [x @ y, z])
-        >>> assert drawing.cod == (z @ x @ y).to_drawing()
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> drawing = Drawing.permutation([1, 0], [X @ Y, Z])
+        >>> assert drawing.cod == (Z @ X @ Y).to_drawing()
         """
         doms = list(doms)
         dom = cls.ob().tensor(*doms)
@@ -1523,8 +1620,8 @@ which to_drawing recomputes.
         :class:`Permutation <discopy.symmetric.Permutation>` is.
 
         >>> from discopy.monoidal import Ty
-        >>> box = Drawing.permutation_box(Ty('x', 'y'), [1, 0])
-        >>> assert box.cod == Ty('y', 'x') and list(box.perm) == [1, 0]
+        >>> box = Drawing.permutation_box(Ty("X", "Y"), [1, 0])
+        >>> assert box.cod == Ty("Y", "X") and list(box.perm) == [1, 0]
         """
         from discopy.monoidal import Box
         from discopy.symmetric import Diagram, Permutation, Wire
@@ -1549,8 +1646,8 @@ which to_drawing recomputes.
         one label rather than two.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y @ z)
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X, Y @ Z)
         >>> assert f.to_drawing() == Drawing.from_box(f)
         >>> for node, point in f.to_drawing().positions.items():
         ...     print(node.kind, point)
@@ -1604,6 +1701,15 @@ which to_drawing recomputes.
         content = max(content, box.min_width + 0.5)\
             if box.min_width else content
 
+        columns = None
+        if is_bubble and box.arg_wire_map is not None:
+            # The wires going straight through a bubble share a column, those
+            # that end at it each have their own, where the bubble meets them.
+            columns = bubble_columns(
+                box.arg_wire_map[0 if box.bubble_opening else 1],
+                len(box.cod if box.bubble_opening else box.dom) - 2)
+            content = max(content, columns[-1] + 0.5)
+
         trailing = 0 if is_bubble else max(
             (trailing_margin(row.inside[-1])
              for row in (box.dom, box.cod) if row.inside), default=0)
@@ -1616,7 +1722,10 @@ which to_drawing recomputes.
             inside, box.dom, box.cod, (box, ), width, height, _check=False)
 
         box_node = Node("box", box=box, j=0)
-        result.add_nodes({box_node: Point(content / 2, height / 2)})
+        box_x = content / 2 if columns is None or not columns[2]\
+            else (content - columns[-1]) / 2 + 0.5 + sum(
+                columns[2]) / len(columns[2])
+        result.add_nodes({box_node: Point(box_x, height / 2)})
 
         dom = [Node("dom", i=i, x=x) for i, x in enumerate(box.dom)]
         cod = [Node("cod", i=i, x=x) for i, x in enumerate(box.cod)]
@@ -1648,6 +1757,11 @@ which to_drawing recomputes.
             offsets_cod = list(range(len(cod)))
             span_dom = offsets_dom[-1] if offsets_dom else -1
             span_cod = offsets_cod[-1] if offsets_cod else -1
+        if columns is not None:
+            outer, inner, _, count = columns
+            offsets_dom, offsets_cod = (outer, inner) if box.bubble_opening\
+                else (inner, outer)
+            span_dom = span_cod = count - 1
 
         result.add_nodes({
             x: Point((content - span - 1) / 2 + 0.5 + offsets[i], y)
@@ -1672,12 +1786,12 @@ which to_drawing recomputes.
         .. image:: /_static/drawing/empty.svg
             :align: center
 
-        >>> Drawing.id(Ty('x')).draw(doctest="docs/_static/drawing/idx.svg")
+        >>> Drawing.id(Ty("X")).draw(doctest="docs/_static/drawing/idx.svg")
 
         .. image:: /_static/drawing/idx.svg
             :align: center
 
-        >>> Drawing.id(Ty('x', 'y')).draw(
+        >>> Drawing.id(Ty("X", "Y")).draw(
         ...     doctest="docs/_static/drawing/idxy.svg")
 
         .. image:: /_static/drawing/idxy.svg
@@ -1708,6 +1822,8 @@ which to_drawing recomputes.
 
         This is done by calling :meth:`make_space` to align the output wires of
         `self` and the input wires of `other` while keeping them straight.
+        A box with an explicit ``span`` between its port rows keeps its
+        port positions, since realigning them would undo its rotation.
 
         Parameters:
             other : The drawing to compose with.
@@ -1719,11 +1835,11 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box, Diagram
-        >>> x = Ty('x')
-        >>> f = Drawing.from_box(Box('f', x, x @ x @ x))
-        >>> g = Drawing.from_box(Box('g', x @ x, x))
-        >>> u = Drawing.from_box(Box('u', Ty(), x ** 3))
-        >>> v = Drawing.from_box(Box('v', x ** 7, Ty()))
+        >>> X = Ty("X")
+        >>> f = Drawing.from_box(Box("f", X, X @ X @ X))
+        >>> g = Drawing.from_box(Box("g", X @ X, X))
+        >>> u = Drawing.from_box(Box("u", Ty(), X ** 3))
+        >>> v = Drawing.from_box(Box("v", X ** 7, Ty()))
 
         >>> top, bottom = u >> g @ f, g @ f @ f >> v
         >>> Diagram.to_gif(  # doctest: +EXTRA
@@ -1763,12 +1879,18 @@ which to_drawing recomputes.
         for i, (u, v) in enumerate(zip(self.cod_nodes, other.dom_nodes)):
             top = result.positions[tmp_cod[i]].x
             bot = result.positions[tmp_dom[i]].x
+            top_start, bot_start = (None, None) if not i else (
+                result.positions[tmp_cod[i - 1]].x,
+                result.positions[tmp_dom[i - 1]].x)
             if top > bot:
                 bot_width += top - bot
-                result.make_space(top - bot, (i > 0) * bot, 0, cut)
+                result.make_space(
+                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
-                result.make_space(bot - top, (i > 0) * top, cut, result.height)
+                result.make_space(
+                    bot - top, (i > 0) * top, cut, result.height,
+                    start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])
@@ -1783,6 +1905,8 @@ which to_drawing recomputes.
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
+            if box.placed or "span" in other.graph.nodes[other.box_nodes[j]]:
+                continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
             else:
@@ -1800,7 +1924,7 @@ which to_drawing recomputes.
         Example
         -------
         >>> from discopy.monoidal import Box
-        >>> f = Drawing.from_box(Box('f', 'x', 'x'))
+        >>> f = Drawing.from_box(Box("f", "x", "x"))
         >>> f.stretch(2).draw(doctest="docs/_static/drawing/stretch.svg")
 
         .. image:: /_static/drawing/stretch.svg
@@ -1819,12 +1943,13 @@ which to_drawing recomputes.
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """
-        Draw two diagrams side by side.
+        Draw two diagrams side by side. Bare wires of unit height follow
+        a shrinking diagram all the way to height zero.
 
         Example
         -------
         >>> from discopy.monoidal import Box
-        >>> f = Drawing.from_box(Box('f', 'x', 'x'))
+        >>> f = Drawing.from_box(Box("f", "x", "x"))
         >>> d = (f >> f >> f) @ (f >> f)
         >>> d.draw(doctest="docs/_static/drawing/tensor.svg")
 
@@ -1840,10 +1965,12 @@ which to_drawing recomputes.
             for n in other.nodes if "box" in n.kind}
         mapping.update({n: n.shift_i(len(self.dom)) for n in other.dom_nodes})
         mapping.update({n: n.shift_i(len(self.cod)) for n in other.cod_nodes})
-        if self.height < other.height:
-            self = self.stretch(other.height - self.height)
-        elif self.height > other.height:
-            other = other.stretch(self.height - other.height)
+        height = max((d.height for d in (self, other)
+                      if not (d.is_identity and d.height == 1)), default=1)
+        if self.height != height:
+            self = self.stretch(height - self.height)
+        if other.height != height:
+            other = other.stretch(height - other.height)
         x_shift = self.width + (
             0.25 if self.right_is_whiskered or other.left_is_whiskered else 0)
         result = self.union(other.relabel_nodes(mapping, positions={
@@ -1880,9 +2007,9 @@ which to_drawing recomputes.
             back @ traced_dom, back @ traced_cod) if left else (
             traced_dom @ back, traced_cod @ back)
         fold = len(cap_cod) == 4 and is_ribbon
-        cup = Box('cup', cup_dom, Ty.id(cup_dom.dom), draw_as_wires=not fold,
+        cup = Box("cup", cup_dom, Ty.id(cup_dom.dom), draw_as_wires=not fold,
                   draw_as_dual_rail_cup=fold).to_drawing()
-        cap = Box('cap', Ty.id(cap_cod.dom), cap_cod, draw_as_wires=not fold,
+        cap = Box("cap", Ty.id(cap_cod.dom), cap_cod, draw_as_wires=not fold,
                   draw_as_dual_rail_cap=fold).to_drawing()
         return (
             cap @ dom >> back @ self >> cup @ cod if left
@@ -1938,13 +2065,14 @@ which to_drawing recomputes.
             inside, dom, cod, boxes, self.width, self.height, _check=False)
 
     @staticmethod
-    def bubble_opening(dom, arg_dom, left, right, frame_boundary=False):
+    def bubble_opening(dom, arg_dom, left, right, frame_boundary=False,
+                       arg_wire_map=None):
         """
         Construct the opening of a bubble, i.e. a box drawn as wires.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> Drawing.bubble_opening(x, y, z, Ty("")).draw(
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> Drawing.bubble_opening(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/bubble-opening.svg")
 
         .. image:: /_static/drawing/bubble-opening.svg
@@ -1954,16 +2082,18 @@ which to_drawing recomputes.
         return Box(
             "top", dom, left @ arg_dom @ right,
             bubble_opening=True, frame_boundary=frame_boundary,
+            arg_wire_map=arg_wire_map,
             height=(0.5 if frame_boundary else 1)).to_drawing()
 
     @staticmethod
-    def bubble_closing(arg_cod, cod, left, right, frame_boundary=False):
+    def bubble_closing(arg_cod, cod, left, right, frame_boundary=False,
+                       arg_wire_map=None):
         """
         Construct the closing of a bubble, i.e. a box drawn as wires.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> Drawing.bubble_closing(x, y, z, Ty("")).draw(
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> Drawing.bubble_closing(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/bubble-closing.svg")
 
         .. image:: /_static/drawing/bubble-closing.svg
@@ -1973,6 +2103,7 @@ which to_drawing recomputes.
         return Box(
             "bot", left @ arg_cod @ right, cod,
             bubble_closing=True, frame_boundary=frame_boundary,
+            arg_wire_map=arg_wire_map,
             height=(0.5 if frame_boundary else 1)).to_drawing()
 
     @staticmethod
@@ -1982,8 +2113,8 @@ which to_drawing recomputes.
         zero height so that it looks like the upper half of a rectangle.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> Drawing.frame_opening(x, y, z, Ty("")).draw(
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> Drawing.frame_opening(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/frame-opening.svg")
 
         .. image:: /_static/drawing/frame-opening.svg
@@ -2009,8 +2140,8 @@ which to_drawing recomputes.
         zero height so that it looks like the lower half of a rectangle.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y, z = map(Ty, "xyz")
-        >>> Drawing.frame_closing(x, y, z, Ty("")).draw(
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> Drawing.frame_closing(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/frame-closing.svg")
 
         .. image:: /_static/drawing/frame-closing.svg
@@ -2030,7 +2161,8 @@ which to_drawing recomputes.
         return result
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
-               draw_as_square=False, frame_sides=False) -> Drawing:
+               draw_as_square=None, frame_sides=False,
+               colour="black", arg_wire_map=None) -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2041,17 +2173,27 @@ which to_drawing recomputes.
             width : The width of the bubble, its natural width by default.
             height : The height of the bubble, its natural height by default.
             draw_as_square : Whether to draw the closed line as a square
-                rather than a bubble.
+                rather than a bubble, by default when the wires coming in and
+                out are not as many as those of the drawing inside. A bubble
+                around more wires has the others start or end at its border,
+                e.g. the line of a :class:`~discopy.peirce.temporal.Loop`.
             frame_sides : Whether to draw the left and right sides with zero
                 width, as :meth:`slot` and :meth:`frame` do: the colours of
                 the regions they separate show the edge in their place. A
                 bubble drawn as a square has no such colours, so it keeps its
                 sides.
+            colour : The colour of the closed line, black by default.
+            arg_wire_map : For each input and output, the index of the wire
+                inside that it goes straight through as,
+                or ``None`` for a wire that ends at the bubble. By default,
+                each wire goes straight when there are as many inside as
+                outside. A bubble with a wire map is not drawn as a square
+                unless told so.
 
         >>> from discopy.symmetric import *
-        >>> a, b, c, d = map(Ty, "abcd")
-        >>> f = Box('f', a @ b, c @ d).to_drawing()
-        >>> f.bubble(d @ c @ c, b @ a @ a, name="g").draw(
+        >>> A, B, C, D = map(Ty, "ABCD")
+        >>> f = Box("f", A @ B, C @ D).to_drawing()
+        >>> f.bubble(D @ C @ C, B @ A @ A, name="g").draw(
         ...     doctest="docs/_static/drawing/bubble-drawing.svg")
 
         .. image:: /_static/drawing/bubble-drawing.svg
@@ -2064,17 +2206,29 @@ which to_drawing recomputes.
         left = Ty(Wire(name or "", dom.dom, arg_dom.dom))
         right = Ty(Wire("", arg_dom.cod, dom.cod))
         left.inside[0].always_draw_label = True
-        wires_can_go_straight = (
+        if colour != "black":
+            left.inside[0].bubble_colour = right.inside[0].bubble_colour\
+                = colour
+        if arg_wire_map is not None and tuple(map(len, arg_wire_map)) != (
+                len(dom), len(cod)):
+            raise ValueError(
+                f"A wire map has an entry for each of the {len(dom)} wires "
+                f"coming in and the {len(cod)} coming out, "
+                f"got {arg_wire_map}.")
+        wires_can_go_straight = arg_wire_map is not None or (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
         if frame_sides:
             left.inside[0].frame_boundary = right.inside[0].frame_boundary \
                 = True
-        if draw_as_square or not wires_can_go_straight:
+        if draw_as_square or draw_as_square is None\
+                and not wires_can_go_straight:
             top = Drawing.frame_opening(dom, arg_dom, left, right)
             bot = Drawing.frame_closing(arg_cod, cod, left, right)
         else:
-            top = Drawing.bubble_opening(dom, arg_dom, left, right)
-            bot = Drawing.bubble_closing(arg_cod, cod, left, right)
+            top = Drawing.bubble_opening(
+                dom, arg_dom, left, right, arg_wire_map=arg_wire_map)
+            bot = Drawing.bubble_closing(
+                arg_cod, cod, left, right, arg_wire_map=arg_wire_map)
         middle = self if height is None else self.stretch(height - self.height)
         result = top >> left @ middle @ right >> bot
         result.make_space(-0.25, 0.25, exclusive=True)
@@ -2085,26 +2239,26 @@ which to_drawing recomputes.
             space = (width - result.width) / 2
             result.make_space(space, 0.25, exclusive=True)
             result.make_space(space, result.width - 0.25)
-        if len(dom) == len(arg_dom):
-            dom_nodes, arg_dom_nodes = ([
-                    Node(kind, x=x, i=i + off, j=0)
-                    for i, x in enumerate(xs)]
-                for (kind, xs, off) in [
-                    ("box_dom", dom, 0), ("box_cod", arg_dom, 1)])
-            node = Node("box", j=0, box=top.box)
-            result.graph.add_edges_from(zip(dom_nodes, arg_dom_nodes))
-            result.graph.remove_edges_from([(x, node) for x in dom_nodes])
-            result.graph.remove_edges_from([(node, x) for x in arg_dom_nodes])
-        if len(cod) == len(arg_cod):
-            arg_cod_nodes, cod_nodes = ([
-                    Node(kind, x=x, i=i + off, j=len(result.boxes) - 1)
-                    for i, x in enumerate(xs)]
-                for (kind, xs, off) in [
-                    ("box_dom", arg_cod, 1), ("box_cod", cod, 0)])
-            node = Node("box", j=len(result.boxes) - 1, box=bot.box)
-            result.graph.add_edges_from(zip(arg_cod_nodes, cod_nodes))
-            result.graph.remove_edges_from([(x, node) for x in arg_cod_nodes])
-            result.graph.remove_edges_from([(node, x) for x in cod_nodes])
+        if arg_wire_map is None:
+            arg_wire_map = tuple(
+                tuple(range(len(outside))) if len(outside) == len(inside)
+                else len(outside) * (None, )
+                for outside, inside in [(dom, arg_dom), (cod, arg_cod)])
+        last = len(result.boxes) - 1
+        outer, inner = (list(dom), list(cod)), (list(arg_dom), list(arg_cod))
+        for j, box, pairs in [
+                (0, top.box, [
+                    (Node("box_dom", i=i, j=0, x=outer[0][i]),
+                     Node("box_cod", i=k + 1, j=0, x=inner[0][k]))
+                    for i, k in enumerate(arg_wire_map[0]) if k is not None]),
+                (last, bot.box, [
+                    (Node("box_dom", i=k + 1, j=last, x=inner[1][k]),
+                     Node("box_cod", i=i, j=last, x=outer[1][i]))
+                    for i, k in enumerate(arg_wire_map[1]) if k is not None])]:
+            node = Node("box", j=j, box=box)
+            result.graph.add_edges_from(pairs)
+            result.graph.remove_edges_from(
+                [(x, node) for x, _ in pairs] + [(node, y) for _, y in pairs])
         return result
 
     def slot(self, colour, **params):
@@ -2136,21 +2290,21 @@ which to_drawing recomputes.
         wide, e.g. to leave room for a label drawn in one of its corners.
 
         >>> from discopy.monoidal import *
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g, h = Box('f', x, y ** 3), Box('g', y, y @ y), Box('h', x, y)
-        >>> f.bubble(dom=x @ x, cod=y @ y, name="b", draw_as_frame=True
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g, h = Box("f", X, Y ** 3), Box("g", Y, Y @ Y), Box("h", X, Y)
+        >>> f.bubble(dom=X @ X, cod=Y @ Y, name="b", draw_as_frame=True
         ...     ).draw(doctest="docs/_static/drawing/single-frame.svg")
 
         .. image:: /_static/drawing/single-frame.svg
             :align: center
 
-        >>> Bubble(f, g, h >> h[::-1], dom=x, cod=y @ y
+        >>> Bubble(f, g, h >> h[::-1], dom=X, cod=Y @ Y
         ...     ).draw(doctest="docs/_static/drawing/horizontal-frame.svg")
 
         .. image:: /_static/drawing/horizontal-frame.svg
             :align: center
 
-        >>> Bubble(f, g, h, dom=x, cod=y @ y, draw_vertically=True
+        >>> Bubble(f, g, h, dom=X, cod=Y @ Y, draw_vertically=True
         ...     ).draw(doctest="docs/_static/drawing/vertical-frame.svg")
 
         .. image:: /_static/drawing/vertical-frame.svg
@@ -2158,7 +2312,7 @@ which to_drawing recomputes.
         """
         from discopy.monoidal import Colour
         frame_colour = frame_colour or \
-            BOX_DRAWING_ATTRIBUTES['frame_colour'](self)
+            BOX_DRAWING_ATTRIBUTES["frame_colour"](self)
         colour = Colour(frame_colour)
         args = (self, ) + others
         method = "then" if draw_vertically else "tensor"

@@ -33,13 +33,26 @@ from collections.abc import Callable
 
 from discopy.abc import Category
 from discopy.testable import TestableGeneric
-from discopy.kleisli.monad import Monad
+from discopy.kleisli.monad import Maybe, Monad
 from discopy.python.function import Function
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name)
+    assert_iscomposable, assert_ismember, category, factory_name)
 
 
-@factory
+def _accepts(monad, args):
+    return monad is not Maybe or all(x is not None for x in args)
+
+
+def _check_input(monad, *args):
+    if not _accepts(monad, args):
+        raise TypeError("Maybe reserves None for failure.")
+
+
+def _arguments(monad, function, dom):
+    return (args for args in function.arguments(dom) if _accepts(monad, args))
+
+
+@category
 class Channel[monad](Category, TestableGeneric):
     """
     A channel is a morphism in the Kleisli category of a monad ``M``, i.e. a
@@ -66,6 +79,10 @@ class Channel[monad](Category, TestableGeneric):
     >>> assert (half >> increment)(3) is None
     >>> identity = Safe.id(int)
     >>> assert (identity >> half)(4) == half(4) == (half >> identity)(4)
+    >>> identity(None)
+    Traceback (most recent call last):
+    ...
+    TypeError: Maybe reserves None for failure.
     """
     @classmethod
     def checked_params(cls) -> tuple:
@@ -108,6 +125,7 @@ class Channel[monad](Category, TestableGeneric):
         return type(self)(bind, self.dom, other.cod)
 
     def __call__(self, x):
+        _check_input(type(self).monad, x)
         return self.inside(x)
 
     def __repr__(self):

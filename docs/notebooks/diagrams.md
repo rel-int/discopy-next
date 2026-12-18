@@ -84,12 +84,12 @@ Here is a simple example of cooking `Recipe` as a subclass of `Arrow`.
 
 ```python {.marimo}
 from __future__ import annotations
-from discopy.cat import factory
+from discopy.cat import category
 
 class Ingredient(Ob):
     """ An ingredient is just an object. """
 
-@factory
+@category
 class Recipe(Arrow):
     """ A recipe is just an arrow. """
     ob = Ingredient
@@ -101,7 +101,7 @@ class Step(Box, Recipe):
     """ A step is just a box in a recipe. """
 ```
 
-**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [factory](../_api/discopy.cat.factory.html) decorator.
+**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [category](../_api/discopy.cat.category.html) decorator.
 
 ```python {.marimo}
 white = Ingredient('white')
@@ -213,7 +213,7 @@ Mat_C = Matrix[complex]
 
 qubit = Ob("qubit")
 
-@factory
+@category
 class Circuit(Arrow):
     """ A Circuit is an Arrow with an eval method. """
     def eval(self):
@@ -319,7 +319,7 @@ For example, here is an implementation of **system alpha**, a notation for propo
 ```python {.marimo}
 Mat_B = Matrix[bool]
 
-@factory
+@category
 class Formula(Arrow):
     """ A Formula is an Arrow with methods
         for negation `~` and conjunction `&`. """
@@ -513,11 +513,12 @@ We can check that this satisfies all the axioms of monoidal categories for free.
 
 ```python {.marimo}
 from discopy.monoidal import Equation
+from discopy.drawing import side_by_side
 g_1, h_1 = (monoidal.Box('g', y_2, z_1), monoidal.Box('h', z_1, w))
 assert f_1 >> g_1 >> h_1 == f_1 >> (g_1 >> h_1)
 assert f_1 @ g_1 @ h_1 == f_1 @ (g_1 @ h_1)
 # Associativity
-Equation(f_1 >> g_1 >> h_1, f_1 @ g_1 @ h_1, symbol='and')
+side_by_side(f_1 >> g_1 >> h_1, f_1 @ g_1 @ h_1, symbol='and')
 ```
 
 ```python {.marimo}
@@ -571,7 +572,7 @@ effect = monoidal.Box('effect', x_2, Ty())
 state = monoidal.Box('state', Ty(), y_2)
 right_interchange = (effect >> state).interchange(0, 1)
 left_interchange = (effect >> state).interchange(0, 1, left=True)
-Equation(left_interchange, Equation(effect >> state, right_interchange, symbol='$\\longrightarrow$'), symbol='$\\longleftarrow$')
+side_by_side(left_interchange, effect >> state, right_interchange, symbols=['$\\longleftarrow$', '$\\longrightarrow$'])
 ```
 
 ### Normal form

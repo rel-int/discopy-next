@@ -24,6 +24,7 @@ Summary
     Z
     Y
     X
+    ZBox
     Scalar
     Number
     Hypergraph
@@ -59,17 +60,18 @@ from typing import ClassVar, NamedTuple
 
 from discopy import (
     frobenius, hypergraph, messages, rigid, tensor, quantum)
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
-    Bra, Ket, Rz, Rx, U1, CX, CZ, Controlled, Sqrt, format_number)
+    Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
+    format_number)
 from discopy.quantum.gates import Scalar as GatesScalar
 from discopy.rigid import Nat
 from discopy.tensor import Dim, backend
 from discopy.utils import export, assert_isatomic, factory_name, unbiased
 
 
-@factory
+@category
 class Diagram(tensor.Diagram[complex]):
     """
     A ZX diagram is a tensor diagram with qubits as wires: :meth:`eval` is
@@ -230,8 +232,16 @@ class Diagram(tensor.Diagram[complex]):
 
         >>> graph = (X(0, 2) >> Z(2, 0, .25)).to_pyzx()  # doctest: +EXTRA
         >>> assert not graph.vertices() and graph.scalar.to_number() != 1
+
+        A :class:`ZBox` is a ``Z_BOX`` vertex labelled with its amplitude.
+        pyzx folds an isolated one as if it were a Z spider of phase zero, so
+        a graph with a Z box keeps its isolated vertices.
+
+        >>> graph = ZBox(0, 0, 2).to_pyzx()  # doctest: +EXTRA
+        >>> assert graph.num_vertices() == 1 and graph.to_tensor() == 3
         """
         from pyzx import Graph, VertexType, EdgeType
+        from pyzx.utils import set_z_box_label
         diagram = frobenius.Functor(
             ob_map=lambda typ: typ, dom=Diagram, cod=Diagram,
             ar_map=lambda box: box.to_x() if isinstance(box, Y) else box)(self)
@@ -243,10 +253,14 @@ class Diagram(tensor.Diagram[complex]):
             graph.set_position(node, i, 0)
         boxes_and_offsets = zip(diagram.boxes, diagram.offsets)
         for row, (box, offset) in enumerate(boxes_and_offsets):
-            if isinstance(box, Spider):
-                node = graph.add_vertex(
-                    VertexType.Z if isinstance(box, Z) else VertexType.X,
-                    phase=Fraction(box.phase * 2) if box.phase else None)
+            if isinstance(box, (Spider, ZBox)):
+                if isinstance(box, ZBox):
+                    node = graph.add_vertex(VertexType.Z_BOX)
+                    set_z_box_label(graph, node, box.data)
+                else:
+                    node = graph.add_vertex(
+                        VertexType.Z if isinstance(box, Z) else VertexType.X,
+                        phase=Fraction(box.phase * 2) if box.phase else None)
                 graph.set_position(node, offset, row + 1)
                 edge_table = {}
                 for i, _ in enumerate(box.dom):
@@ -275,7 +289,8 @@ class Diagram(tensor.Diagram[complex]):
             graph.add_edge((source, target), etype)
             graph.set_position(target, i, len(diagram) + 1)
             graph.set_outputs(graph.outputs() + (target,))
-        graph.remove_isolated_vertices()
+        if VertexType.Z_BOX not in map(graph.type, graph.vertices()):
+            graph.remove_isolated_vertices()
         return graph
 
     @staticmethod
@@ -297,6 +312,12 @@ class Diagram(tensor.Diagram[complex]):
         >>> graph = (scalar(2) @ Nat(1)).to_pyzx()  # doctest: +EXTRA
         >>> assert Diagram.from_pyzx(graph) == scalar(2) @ Nat(1)
 
+        A ``Z_BOX`` vertex comes back as a :class:`ZBox` with its label.
+
+        >>> z_box = Z(1, 1, .25) >> ZBox(1, 2, 3) >> H @ Nat(1)
+        >>> graph = z_box.to_pyzx()  # doctest: +EXTRA
+        >>> assert Diagram.from_pyzx(graph) == z_box
+
         Note
         ----
 
@@ -305,8 +326,12 @@ class Diagram(tensor.Diagram[complex]):
         * or :code:`set(graph.inputs()).intersection(graph.outputs())`.
         """
         from pyzx import VertexType, EdgeType
+        from pyzx.utils import get_z_box_label
 
         def node2box(node, n_legs_in, n_legs_out):
+            if graph.type(node) is VertexType.Z_BOX:
+                return ZBox(
+                    n_legs_in, n_legs_out, get_z_box_label(graph, node))
             if graph.type(node) not in {VertexType.Z, VertexType.X}:
                 raise NotImplementedError  # pragma: no cover
             return \
@@ -513,7 +538,7 @@ class Spider(tensor.Spider[complex], Box):
     def __setstate__(self, state):
         if "_name" in state and state["_name"] == type(self).__name__:
             phase = state.get("_data", None)
-            phase_str = f', {self.format_phase(phase)}' if phase else ''
+            phase_str = f", {self.format_phase(phase)}" if phase else ""
             state["_name"] = (
                 type(self).__name__ +
                 f"({state['_dom'].n}, {state['_cod'].n}{phase_str})"
@@ -572,8 +597,8 @@ class Spider(tensor.Spider[complex], Box):
 
 class Z(Spider):
     """ Z spider, in the computational basis. """
-    tikzstyle_name = 'Z'
-    color = 'green'
+    tikzstyle_name = "Z"
+    color = "green"
 
 
 class Y(Spider):
@@ -587,7 +612,7 @@ class Y(Spider):
     ...     == S.dagger() @ S.dagger() >> X(2, 1, .3) >> S
     >>> assert Y(2, 1, .3).to_x().eval().is_close(Y(2, 1, .3).eval())
     """
-    tikzstyle_name = 'Y'
+    tikzstyle_name = "Y"
     color = "blue"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5 * 1j, -2 ** -.5 * 1j))
 
@@ -602,9 +627,66 @@ class Y(Spider):
 
 class X(Spider):
     """ X spider, in the Hadamard basis. """
-    tikzstyle_name = 'X'
+    tikzstyle_name = "X"
     color = "red"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5, -2 ** -.5))
+
+
+class ZBox(Box):
+    """
+    Z box, i.e. a :class:`Z` spider with an amplitude in place of its phase:
+    its array is ``1`` on the all-zero entry and the amplitude on the all-one
+    entry, so that the amplitude ``exp(2j * pi * phase)`` gives the spider of
+    that phase. It is not a :class:`Spider`, since its amplitude is not a
+    phase that fuses by addition.
+
+    Parameters:
+        n_legs_in (int) : The number of legs in.
+        n_legs_out (int) : The number of legs out.
+        data : The amplitude.
+
+    Example
+    -------
+    >>> assert ZBox(1, 2, -1).eval().is_close(Z(1, 2, .5).eval())
+    >>> assert ZBox(0, 0, 2).eval().array == 3
+    >>> assert ZBox(1, 2, 1j).dagger() == ZBox(2, 1, -1j)
+    >>> assert eval(repr(ZBox(0, 2, 3))) == ZBox(0, 2, 3)
+    """
+    tikzstyle_name = "Z"
+    color = "green"
+
+    def __init__(self, n_legs_in, n_legs_out, data=1):
+        n_legs_in, n_legs_out = index(n_legs_in), index(n_legs_out)
+        super().__init__(
+            "ZBox", Nat(n_legs_in), Nat(n_legs_out), data=data,
+            is_deterministic=False, is_affine=False)
+
+    def __getnewargs__(self):
+        return len(self.dom), len(self.cod), self.data
+
+    def __str__(self):
+        return f"ZBox({len(self.dom)}, {len(self.cod)}, "\
+            f"{format_number(self.data)})"
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({len(self.dom)}, "\
+            f"{len(self.cod)}, {format_number(self.data, exact=True)})"
+
+    def dagger(self):
+        return type(self)(len(self.cod), len(self.dom), self.data.conjugate())
+
+    def rotate(self, left=False):
+        del left
+        return type(self)(len(self.cod), len(self.dom), self.data)
+
+    @property
+    def array(self):
+        n_legs = len(self.dom @ self.cod)
+        with backend() as np:
+            zero, one = (
+                reduce(np.kron, n_legs * [np.array(basis)], np.array(1))
+                for basis in ([1, 0], [0, 1]))
+            return (zero + self.data * one).reshape(n_legs * (2, ))
 
 
 class Scalar(Box):
@@ -640,7 +722,15 @@ root2 = scalar(2 ** 0.5)
 
 
 def gate2zx(box):
-    """ Turns gates into ZX diagrams. """
+    """
+    Turns gates into ZX diagrams, keeping their global phase: ``Ry`` is
+    ``Rx`` conjugated by ``S = Z(1, 1, .25)``, as is the controlled ``Ry``,
+    and the dagger of a gate is the dagger of its diagram.
+
+    >>> from discopy.quantum.gates import CY, Ry, T
+    >>> for gate in [Ry(.3), CY, T.dagger()]:
+    ...     assert gate2zx(gate).eval().is_close(gate.eval())
+    """
     if isinstance(box, (Bra, Ket)):
         dom, cod = (1, 0) if isinstance(box, Bra) else (0, 1)
         spiders = [X(dom, cod, phase=.5 * bit) for bit in box.bitstring]
@@ -649,16 +739,26 @@ def gate2zx(box):
         spider = (Z if isinstance(box, Rz) else X)(1, 1, box.phase)
         modules = box.modules if box.free_symbols else cmath
         return spider @ scalar(modules.exp(-1j * modules.pi * box.phase))
+    if isinstance(box, Ry):
+        return Z(1, 1, -.25) >> gate2zx(Rx(box.phase)) >> Z(1, 1, .25)
+    if isinstance(box, U1):
+        return Z(1, 1, box.phase)
     if isinstance(box, Controlled) and box.distance != 1:
         return circuit2zx(box._decompose())
-    if isinstance(box, Controlled) and isinstance(box.controlled, (Rz, Rx)):
+    if isinstance(box, Controlled)\
+            and isinstance(box.controlled, (Rz, Rx, Ry)):
         gadget = Z(1, 2) @ Z(1, 2, box.phase / 2)\
             >> Id(1) @ (X(2, 1) >> Z(1, 0, -box.phase / 2)) @ Id(1) @ root2
-        return gadget if isinstance(box.controlled, Rz)\
-            else Id(1) @ H >> gadget >> Id(1) @ H
+        if isinstance(box.controlled, Rz):
+            return gadget
+        gadget = Id(1) @ H >> gadget >> Id(1) @ H
+        return gadget if isinstance(box.controlled, Rx)\
+            else Id(1) @ Z(1, 1, -.25) >> gadget >> Id(1) @ Z(1, 1, .25)
     if isinstance(box, Controlled) and isinstance(box.controlled, U1):
         return Z(1, 2, box.phase / 2) @ Z(1, 2, box.phase / 2)\
             >> Id(1) @ (X(2, 1) >> Z(1, 0, -box.phase / 2)) @ Id(1) @ root2
+    if isinstance(box, QuantumGate) and box.is_dagger:
+        return gate2zx(box.dagger()).dagger()
     if isinstance(box, Sqrt):
         root = scalar(box.data ** .5)
         return root.dagger() if box.is_dagger else root
@@ -676,7 +776,11 @@ def gate2zx(box):
         quantum.S: Z(1, 1, .25),
         quantum.T: Z(1, 1, .125),
         CZ: Z(1, 2) @ Id(1) >> Id(1) @ H @ Id(1) >> Id(1) @ Z(2, 1) @ root2,
-        CX: Z(1, 2) @ Id(1) >> Id(1) @ X(2, 1) @ root2}
+        CX: Z(1, 2) @ Id(1) >> Id(1) @ X(2, 1) @ root2,
+        CY: Id(1) @ Z(1, 1, -.25) >> Z(1, 2) @ Id(1)
+        >> Id(1) @ X(2, 1) @ root2 >> Id(1) @ Z(1, 1, .25)}
+    if box not in standard_gates:
+        raise NotImplementedError(f"Unsupported gate: {box}")
     return standard_gates[box]
 
 
@@ -684,10 +788,10 @@ circuit2zx = quantum.circuit.Functor(
     ob_map={qubit: Nat(1)}, ar_map=gate2zx,
     dom=Circuit, cod=Diagram)
 
-H = Box('H', Nat(1), Nat(1), data=[x / 2 ** .5 for x in (1, 1, 1, -1)],
+H = Box("H", Nat(1), Nat(1), data=[x / 2 ** .5 for x in (1, 1, 1, -1)],
         is_deterministic=False, is_affine=False, is_dagger=None)
 H.draw_as_spider = True
-H.drawing_name, H.tikzstyle_name, = '', 'H'
+H.drawing_name, H.tikzstyle_name, = "", "H"
 H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
@@ -861,16 +965,16 @@ class Number:
         ...     * Number(factor=-3)
         >>> assert loads(dumps(number)) == number
         """
-        return {'factory': factory_name(Number), 'power2': self.power2,
-                'phase': self.phase, 'factor': self.factor, 'sums': [
+        return {"factory": factory_name(Number), "power2": self.power2,
+                "phase": self.phase, "factor": self.factor, "sums": [
                     [list(term) for term in terms] for terms in self.sums]}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Number:
         """ Decode a serialised number, see :meth:`to_tree`. """
-        return cls(tree['power2'], tree['phase'], tuple(
-            tuple(tuple(term) for term in terms) for terms in tree['sums']),
-            tree['factor'])
+        return cls(tree["power2"], tree["phase"], tuple(
+            tuple(tuple(term) for term in terms) for terms in tree["sums"]),
+            tree["factor"])
 
     def to_pyzx(self):
         """
@@ -1076,13 +1180,13 @@ class Hypergraph(
         >>> assert loads(dumps(graph)) == graph
         """
         return super().to_tree() | (
-            {} if self.scalar == ONE else {'scalar': self.scalar.to_tree()})
+            {} if self.scalar == ONE else {"scalar": self.scalar.to_tree()})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Hypergraph:
         result = super().from_tree(tree)
-        return result.scaled(Number.from_tree(tree['scalar']))\
-            if 'scalar' in tree else result
+        return result.scaled(Number.from_tree(tree["scalar"]))\
+            if "scalar" in tree else result
 
     @classmethod
     def from_diagram(cls, old: Diagram) -> Hypergraph:
@@ -1107,11 +1211,12 @@ class Hypergraph(
         return result if self.scalar == ONE\
             else result @ Scalar(real if not number.imag else number)
 
-    @staticmethod
-    def reduce_phase(phase):
+    @classmethod
+    def reduce_phase(cls, phase):
         """
         A phase modulo a turn as an exact :class:`Fraction`, unless it is
-        symbolic or non-finite.
+        symbolic or non-finite: ZX phases form a group, so that the
+        spiders of this hypergraph carry them.
         """
         if getattr(phase, "free_symbols", None):
             return phase

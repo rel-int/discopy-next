@@ -8,10 +8,10 @@ Its delay is a monoidal endofunctor but not a closed one: an exponential is
 a wire of its own, delayed as a whole, leaving its base and its exponent
 alone, and the delay of an evaluation evaluates the delayed exponential.
 
->>> x, y = Ty('x'), Ty('y')
->>> assert (x << y).delay() != x.delay() << y.delay()
->>> ev = Eval(x << y, left=True).delay()
->>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
+>>> X, Y = map(Ty, "XY")
+>>> assert (X << Y).delay() != X.delay() << Y.delay()
+>>> ev = Eval(X << Y, left=True).delay()
+>>> assert ev.dom == (X << Y).delay() @ Y.delay() and ev.cod == X.d
 
 With the delay the identity, it is a traced closed monoidal category, and a
 :mod:`~discopy.pivotal` category is one where the exponential of ``x`` is
@@ -53,19 +53,19 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.abc import DaggerMonoidalCategory
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
-from discopy.drawing import Drawing
+from discopy.feedback.monoidal import str_delayed
 from discopy.utils import export, factory_name
 
 
-class Wire(feedback.Wire, closed.monoidal.Wire):
+class Wire(feedback.monoidal.Wire, closed.monoidal.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
-@factory
-class Ty(closed.monoidal.Ty, feedback.Ty):
+@category
+class Ty(closed.monoidal.Ty, feedback.monoidal.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     Atom = Wire
 
@@ -83,7 +83,7 @@ class Exp(Wire, closed.monoidal.Exp):
     @property
     def drawing_name(self) -> str:
         return closed.monoidal.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -95,9 +95,9 @@ class Over(Exp, closed.monoidal.Over):
     """
     An exponent over a base with a time step, called with ``<<``.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert str((x << y).delay()) == "(x << y).d"
-    >>> assert eval(repr((x << y).delay())) == (x << y).delay()
+    >>> X, Y = map(Ty, "XY")
+    >>> assert str((X << Y).delay()) == "(X << Y).d"
+    >>> assert eval(repr((X << Y).delay())) == (X << Y).delay()
     """
 
 
@@ -106,8 +106,8 @@ class Under(Exp, closed.monoidal.Under):
     """ A base under an exponent with a time step, called with ``>>``. """
 
 
-@factory
-class Diagram(closed.monoidal.Diagram, feedback.Diagram):
+@category
+class Diagram(closed.monoidal.Diagram, feedback.monoidal.Diagram):
     """
     A closed feedback diagram is a closed diagram and a feedback diagram.
 
@@ -116,18 +116,18 @@ class Diagram(closed.monoidal.Diagram, feedback.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
+    Trace: ClassVar[type["feedback.monoidal.Trace"]]
     ob = Ty
-    Layer = feedback.Layer
+    Layer = feedback.monoidal.Layer
 
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
 
 @Diagram.extend
-class Box(closed.monoidal.Box, feedback.Box, Diagram):
+class Box(closed.monoidal.Box, feedback.monoidal.Box, Diagram):
     """ A closed feedback box is a closed box and a feedback box. """
-    serialised_attrs = feedback.Box.serialised_attrs
+    serialised_attrs = feedback.monoidal.Box.serialised_attrs
 
 
 class Timed(Box):
@@ -145,9 +145,9 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> ev = Eval(x << y, left=True).delay()
-    >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
+    >>> X, Y = map(Ty, "XY")
+    >>> ev = Eval(X << Y, left=True).delay()
+    >>> assert ev.x == X << Y and ev == Eval(X << Y, True, time_step=1)
     """
     def __init__(self, *args, time_step: int = 0, **params):
         super().__init__(*args, **params)
@@ -174,7 +174,7 @@ class Timed(Box):
 
         Example
         -------
-        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> ev = Eval(Ty("X") << Ty("Y"))
         >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
@@ -182,7 +182,7 @@ class Timed(Box):
     def __str__(self):
         if not self.time_step:
             return super().__str__()
-        return str(self.reset()) + feedback.str_delayed(self.time_step)
+        return str(self.reset()) + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -190,9 +190,9 @@ class Eval(Structural, Timed, closed.monoidal.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> print(Eval(y >> x, left=False).delay())
-    Eval(y >> x).d
+    >>> X, Y = map(Ty, "XY")
+    >>> print(Eval(Y >> X, left=False).delay())
+    Eval(Y >> X).d
     """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs\
         + ("*", "time_step")
@@ -206,7 +206,7 @@ class Curry(Structural, Timed, closed.monoidal.Curry):
 
 
 @Diagram.extend
-class Functor(closed.monoidal.Functor, feedback.Functor):
+class Functor(closed.monoidal.Functor, feedback.monoidal.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
     wire or box goes through the delay of the codomain.
@@ -220,9 +220,8 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if self.cod is not Drawing and isinstance(other, (Wire, Box))\
-                and other.time_step:
-            return feedback.Functor.__call__(self, other)
+        if isinstance(other, (Wire, Box)) and other.time_step:
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 

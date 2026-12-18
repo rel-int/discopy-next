@@ -12,8 +12,8 @@ of such layers: composition ``>>`` feeds the outputs of one into the inputs
 of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
-network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`~discopy.feedback.markov` and
+network does. Networks form the free traced copy-discard and comarkov
+category on their boxes, see :mod:`~discopy.feedback.copydiscard` and
 :mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
 :mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
@@ -69,13 +69,13 @@ A residual block copies its input, applies a layer to one copy and adds the
 two back together; a recurrent cell feeds one of its outputs back in.
 
 >>> x, h = Dims(4), Dims(8)
->>> layer, add = Box('layer', x, x), Box('add', x @ x, x)
+>>> layer, add = Box("layer", x, x), Box("add", x @ x, x)
 >>> residual = Network.copy(x) >> layer @ x >> add
 >>> assert residual.dom == residual.cod == x
->>> cell = Box('cell', x @ h, x @ h)
+>>> cell = Box("cell", x @ h, x @ h)
 >>> recurrent = cell.trace()
 >>> assert recurrent.dom == recurrent.cod == x
->>> Equation(residual, recurrent, symbol='').draw(
+>>> Equation(residual, recurrent, symbol="").draw(
 ...     doctest="docs/_static/neural/residual-and-recurrent.svg")
 
 .. image:: /_static/neural/residual-and-recurrent.svg
@@ -92,10 +92,11 @@ from typing import Self
 
 from discopy import (
     lens, messages, monoidal, para, python, testable)
-from discopy.feedback import comarkov, markov
+from discopy.feedback import comarkov, copydiscard
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
-from discopy.cat import Structural, factory
+    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory,
+    FeedbackCategory, MarkovCategory)
+from discopy.cat import Structural, category
 from discopy.monoidal import Dim
 from discopy.testable import axiom
 from discopy.utils import (
@@ -103,7 +104,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, factory_name, tuplify, untuplify)
 
 
-@factory
+@category
 class Dims(monoidal.Ty):
     """
     A list of shapes, i.e. the free monoid over :class:`Dim` with
@@ -136,7 +137,7 @@ class Dims(monoidal.Ty):
     instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
     def __init__(self, *inside: int | Dim, **kwargs):
-        inside = kwargs.pop('inside', inside)
+        inside = kwargs.pop("inside", inside)
         super().__init__(
             *(Dim(x) if isinstance(x, int) else x for x in inside), **kwargs)
 
@@ -226,10 +227,10 @@ class Dims(monoidal.Ty):
                     f"Expected a shape ending in {dim.inside}, got {shape}.")
 
 
-@factory
-class Network(markov.Diagram, comarkov.Diagram):
+@category
+class Network(copydiscard.Diagram, comarkov.Diagram):
     """
-    A network is a Markov and comarkov diagram with lists of shapes as
+    A network is a copy-discard and comarkov diagram with lists of shapes as
     objects and :class:`Box` layers inside, together with the trace.
 
     Parameters:
@@ -242,7 +243,7 @@ class Network(markov.Diagram, comarkov.Diagram):
     Networks can be written as Python functions of their input legs.
 
     >>> x = Dims(4)
-    >>> layer, add = Box('layer', x, x), Box('add', x @ x, x)
+    >>> layer, add = Box("layer", x, x), Box("add", x @ x, x)
     >>> @Network.from_callable(x, x)
     ... def residual(v):
     ...     return add(layer(v), v)
@@ -257,27 +258,15 @@ class Network(markov.Diagram, comarkov.Diagram):
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_involution_traced = dagger_contravariance_traced = None
     dagger_monoidality_symmetric = None
-    sliding = FeedbackCategory.sliding
+    looping = FeedbackCategory.looping
     strength = FeedbackCategory.strength
     tightening = FeedbackCategory.tightening
-
-    @classmethod
-    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
-        """
-        The spiders of a network are its copies and merges, with one leg in
-        or one leg out: there is no Frobenius law between the two.
-
-        Example
-        -------
-        >>> x = Dims(4)
-        >>> assert Network.Spider(1, 2, x) == Network.Copy(x, 2)
-        >>> assert Network.Spider(2, 1, x) == Network.Merge(x, 2)
-        """
-        if phase is not None or 1 not in (n_legs_in, n_legs_out):
-            raise ValueError(messages.NO_SUCH_SPIDER.format(
-                factory_name(cls), "copies and merges"))
-        return cls.Copy(typ, n_legs_out) if n_legs_in == 1\
-            else cls.Merge(typ, n_legs_in)
+    merge_associativity = ComarkovCategory.merge_associativity.failing(
+        messages.MERGE_IS_A_BOX)
+    merge_commutativity = ComarkovCategory.merge_commutativity.failing(
+        messages.MERGE_IS_A_BOX)
+    merge_unitality = ComarkovCategory.merge_unitality.failing(
+        messages.MERGE_IS_A_BOX)
 
     def to_function(self, tensor: type = object, rounds: int | None = None
                     ) -> python.Function:
@@ -298,8 +287,8 @@ class Network(markov.Diagram, comarkov.Diagram):
         -------
         >>> import numpy as np
         >>> x = Dims(2)
-        >>> double = Box('double', x, x, module=lambda v: 2 * v)
-        >>> add = Box('add', x @ x, x, module=lambda v, w: v + w)
+        >>> double = Box("double", x, x, module=lambda v: 2 * v)
+        >>> add = Box("add", x @ x, x, module=lambda v, w: v + w)
         >>> residual = Network.copy(x) >> double @ x >> add
         >>> residual.to_function(np.ndarray)(np.array([1, 2]))
         array([3, 6])
@@ -338,7 +327,7 @@ class Network(markov.Diagram, comarkov.Diagram):
         -------
         >>> import numpy as np
         >>> x = Dims(2)
-        >>> add = Box('add', x @ x, x @ x, module=lambda v, m: (v + m, v + m))
+        >>> add = Box("add", x @ x, x @ x, module=lambda v, m: (v + m, v + m))
         >>> counter = add.trace()
         >>> assert counter.unroll(3).dom == x == counter.unroll(3).cod
         >>> counter.to_function(rounds=3)(np.array([1, 2]))
@@ -390,9 +379,9 @@ class Network(markov.Diagram, comarkov.Diagram):
         -------
         >>> import numpy as np
         >>> x = Dims(2)
-        >>> square = Box('square', x, x, module=lambda v: v * v,
+        >>> square = Box("square", x, x, module=lambda v: v * v,
         ...              vjp=lambda v, dv: 2 * v * dv)
-        >>> add = Box('add', x @ x, x, module=lambda v, w: v + w,
+        >>> add = Box("add", x @ x, x, module=lambda v, w: v + w,
         ...           vjp=lambda v, w, dv: (dv, dv))
         >>> residual = Network.copy(x) >> square @ x >> add
         >>> backprop = residual.to_lens(np.ndarray)
@@ -422,7 +411,7 @@ class Network(markov.Diagram, comarkov.Diagram):
 
 
 @Network.extend
-class Box(markov.Box, Network):
+class Box(copydiscard.Box, Network):
     """
     A box is a layer taking one tensor per leg of ``dom`` and returning one
     per leg of ``cod``, computed by its ``module`` when it has one.
@@ -449,13 +438,13 @@ class Box(markov.Box, Network):
 
     Example
     -------
-    >>> f = Box('f', Dims(2), Dims(3, 3), module=lambda x: (x, x))
+    >>> f = Box("f", Dims(2), Dims(3, 3), module=lambda x: (x, x))
     >>> assert f.module is f.data is f.dagger().module
     >>> f
     neural.network.Box('f', Dims(Dim(2)), Dims(Dim(3), Dim(3)))
     """
     vjp = None
-    serialised_attrs = (*markov.Box.serialised_attrs, "vjp")
+    serialised_attrs = (*copydiscard.Box.serialised_attrs, "vjp")
     module = property(lambda self: self.data)
 
     def __init__(self, name: str, dom: Dims, cod: Dims,
@@ -475,8 +464,8 @@ class Box(markov.Box, Network):
     def to_tree(self) -> dict:
         """ The tree of the box, without its module or its vjp. """
         tree = super().to_tree()
-        tree.pop('data', None)
-        tree.pop('vjp', None)
+        tree.pop("data", None)
+        tree.pop("vjp", None)
         return tree
 
     def forward(self, *tensors):
@@ -490,11 +479,11 @@ class Box(markov.Box, Network):
         Example
         -------
         >>> import numpy as np
-        >>> split = Box('split', Dims(4), Dims(2, 2),
+        >>> split = Box("split", Dims(4), Dims(2, 2),
         ...             module=lambda v: (v[:2], v[2:]))
         >>> split.forward(np.arange(4))
         (array([0, 1]), array([2, 3]))
-        >>> Box('f', Dims(4), Dims(2), module=lambda v: v).forward(np.ones(4))
+        >>> Box("f", Dims(4), Dims(2), module=lambda v: v).forward(np.ones(4))
         Traceback (most recent call last):
             ...
         discopy.utils.AxiomError: f: Expected a shape ending in (2,), got (4,).
@@ -531,7 +520,7 @@ class Box(markov.Box, Network):
         Example
         -------
         >>> import numpy as np
-        >>> square = Box('square', Dims(2), Dims(2), module=lambda v: v * v,
+        >>> square = Box("square", Dims(2), Dims(2), module=lambda v: v * v,
         ...              vjp=lambda v, dv: 2 * v * dv)
         >>> y, pullback = square.tape(np.array([1, 2]))
         >>> y, pullback(np.array([1, 0]))
@@ -570,7 +559,7 @@ class Box(markov.Box, Network):
         Example
         -------
         >>> import numpy as np
-        >>> scale = Box('scale', Dims(2), Dims(2), module=lambda v: 3 * v,
+        >>> scale = Box("scale", Dims(2), Dims(2), module=lambda v: 3 * v,
         ...             vjp=lambda v, dv: 3 * dv)
         >>> scale.backward(np.array([1, 2]), np.array([1, 0]))
         array([3, 0])
@@ -606,7 +595,7 @@ class Unroll(Network.Functor):
         mem, x, y, body = other.mem, other.dom, other.cod, self(other.arg)
         if other.left:
             body = Network.swap(x, mem) >> body >> Network.swap(mem, y)
-        start = Box('zeros', x, mem, module=Zeros(x, mem), vjp=Zeros(x, x))
+        start = Box("zeros", x, mem, module=Zeros(x, mem), vjp=Zeros(x, x))
         hidden = body >> Network.discard(y) @ mem
         network = Network.copy(x, self.rounds + 1) >> x ** self.rounds @ start
         for left in reversed(range(1, self.rounds)):
@@ -763,7 +752,7 @@ class Learner(para.Markov):
     >>> import numpy as np
     >>> x = Dims(2)
     >>> scale = para.Markov[Network](x, x, param=x, inside=Box(
-    ...     'scale', x @ x, x, module=lambda v, w: v * w,
+    ...     "scale", x @ x, x, module=lambda v, w: v * w,
     ...     vjp=lambda v, w, dv: (w * dv, v * dv)))
     >>> layer = Learner.reverse(scale, np.ndarray)
     >>> learner = layer >> layer
@@ -988,6 +977,6 @@ def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
 
 
 Id = Network.id
-Equation = markov.Equation
+Equation = copydiscard.Equation
 
 export(__name__)

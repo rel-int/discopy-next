@@ -15,10 +15,10 @@ outputs and its dagger is its converse. A sequence reads from right to left
 as the composition of functions does, and the head of the stack is its first
 wire, so that a term reads from left to right as its outputs do.
 
->>> x, y, z = Ty('x'), Ty('y'), Ty('z')
->>> assert Equation(x(lambda a: a << a << a.dagger()).eval(), Spider(2, 2, x))
->>> assert Equation((x @ y @ z)(lambda a, b, c: c << a << b).eval(),
-...                 Diagram.permutation([2, 0, 1], x @ y @ z))
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> assert Equation(X(lambda a: a << a << a.dagger()).eval(), Spider(2, 2, X))
+>>> assert Equation((X @ Y @ Z)(lambda a, b, c: c << a << b).eval(),
+...                 Diagram.permutation([2, 0, 1], X @ Y @ Z))
 
 Summary
 -------
@@ -75,16 +75,16 @@ Summary
 Axioms
 ------
 
->>> x, y, z = map(Ty, "xyz")
+>>> X, Y, Z = map(Ty, "XYZ")
 
->>> split, merge = Spider(1, 2, x), Spider(2, 1, x)
->>> unit, counit = Spider(0, 1, x), Spider(1, 0, x)
+>>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+>>> unit, counit = Spider(0, 1, X), Spider(1, 0, X)
 
 Frobenius
 =========
 
 >>> frobenius = Equation(
-...     split @ x >> x @ merge, merge >> split, x @ split >> merge @ x)
+...     split @ X >> X @ merge, merge >> split, X @ split >> merge @ X)
 >>> assert frobenius
 >>> frobenius.draw(doctest="docs/_static/frobenius/frobenius.svg")
 
@@ -94,7 +94,7 @@ Frobenius
 Speciality
 ==========
 
->>> special = Equation(split >> merge, Spider(1, 1, x), Id(x))
+>>> special = Equation(split >> merge, Spider(1, 1, X), Id(X))
 >>> assert special
 >>> special.draw(doctest="docs/_static/frobenius/special.svg")
 
@@ -115,17 +115,20 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    monoidal, markov, comarkov, compact, pivotal, cmap,
-    hypergraph, symmetric)
+    monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
+    hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
-from discopy.cat import factory, parameters
-from discopy.feedback.closed import markov as traced
+from discopy.cat import category, parameters
+from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
 from discopy.python import finset
-from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
+from discopy.testable import (
+    Equation as AbstractEquation, Serialisable, Sortable, axiom)
+from discopy.drawing import Drawing
+from discopy.drawing.planegraph import Node, Point, between
 from discopy.utils import (
-    export,
+    export, AxiomError,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
     factory_name, from_tree)
 
@@ -150,10 +153,10 @@ class Wire(compact.Wire):
         z : The winding number, zero up to its one winding.
 
     >>> from discopy.monoidal import Colour
-    >>> x = Wire('x', dom=Colour('a'), cod=Colour('b'))
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
     >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
-    >>> assert x.l.l == x and Wire('y').l == Wire('y')
-    >>> assert Wire('y', 1) == Wire('y') and Wire('y', 1).l.l == Wire('y')
+    >>> assert x.l.l == x and Wire("y").l == Wire("y")
+    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
     """
     def __setstate__(self, state):
         super().__setstate__(state)
@@ -175,17 +178,17 @@ class Wire(compact.Wire):
     windings = (0, )
 
 
-@factory
-class Ty(compact.Ty, traced.Ty, comarkov.Ty):
+@category
+class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
-    closed Markov feedback type, as a frobenius diagram is a compact diagram
-    and a traced closed Markov one.
+    closed copy-discard feedback type, as a frobenius diagram is a compact
+    diagram and a traced closed copy-discard one.
 
     >>> from discopy import closed
-    >>> x = Ty('x')
-    >>> assert isinstance(x, closed.markov.Ty)
-    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
+    >>> X = Ty("X")
+    >>> assert isinstance(X, closed.copydiscard.Ty)
+    >>> assert isinstance(Diagram.id(X), closed.copydiscard.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -210,18 +213,18 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> copy = x(lambda a: a << a)
-        >>> assert copy.desugar() == x.exists(lambda a: a << a << a.dagger())
-        >>> assert Equation(copy.eval(), Spider(1, 2, x))
-        >>> g = Box('g', x @ y, x)
-        >>> assert Equation((x @ y)(lambda a, b: g(a, b)).eval(), g)
-        >>> x(lambda a: y(lambda b: g(a, b)))
+        >>> X, Y = map(Ty, "XY")
+        >>> copy = X(lambda a: a << a)
+        >>> assert copy.desugar() == X.exists(lambda a: a << a << a.dagger())
+        >>> assert Equation(copy.eval(), Spider(1, 2, X))
+        >>> g = Box("g", X @ Y, X)
+        >>> assert Equation((X @ Y)(lambda a, b: g(a, b)).eval(), g)
+        >>> X(lambda a: Y(lambda b: g(a, b)))
         Traceback (most recent call last):
             ...
         ValueError: Expected a kappa outermost or bound by a let, got \
-y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
-        >>> assert x('c') == Box('c', Ty(), x)()
+Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
+        >>> assert X("c") == Box("c", Ty(), X)()
         """
         if isinstance(function, str):
             return Application(Diagram.Box(function, self[:0], self))
@@ -244,12 +247,11 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> cap = x.exists(lambda a: a << a)
-        >>> assert Equation(cap.eval(), Spider(0, 2, x))
-        >>> assert Equation(
-        ...     x.exists(lambda a: a << a.dagger(), phase=.25).eval(),
-        ...     Spider(1, 1, x, .25))
+        >>> X = Ty("X")
+        >>> cap = X.exists(lambda a: a << a)
+        >>> assert Equation(cap.eval(), Spider(0, 2, X))
+        >>> print(X.exists(lambda a: a << a.dagger(), phase=.25))
+        X.exists(lambda a: a << a.dagger(), phase=0.25)
         """
         variables, body = self.bind(function)
         if phase is not None and not isinstance(phase, tuple):
@@ -262,9 +264,9 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         A variable for each wire of the type, named by the parameters of a
         Python function, and the term the function returns on them.
 
-        >>> x = Ty('x')
-        >>> variables, body = (x @ x).bind(lambda a, b: b << a)
-        >>> assert variables == (Variable('a', x), Variable('b', x))
+        >>> X = Ty("X")
+        >>> variables, body = (X @ X).bind(lambda a, b: b << a)
+        >>> assert variables == (Variable("a", X), Variable("b", X))
         >>> assert body == variables[1] << variables[0]
         """
         names = list(signature(function).parameters)
@@ -275,7 +277,7 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         return variables, TermBase.cast(function(*variables))
 
 
-@factory
+@category
 class Dim(monoidal.Dim, Ty):
     """
     A dimension is a tuple of integers greater than one seen as a type. Its
@@ -318,10 +320,10 @@ class Layer(compact.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> assert Layer(Spider(1, 2, x), y, f).boxes_or_types == (
-    ...     Cospan(x @ y, [0, 1], [0, 0, 1]), f)
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Layer(Spider(1, 2, X), Y, f).boxes_or_types == (
+    ...     Cospan(X @ Y, [0, 1], [0, 0, 1]), f)
     """
     @classmethod
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
@@ -334,12 +336,12 @@ class Layer(compact.Layer):
             and value.ar.Cospan.ar is value.ar
 
 
-@factory
+@category
 class Diagram(
-        compact.Diagram, traced.Diagram, comarkov.Diagram,
+        compact.Diagram, traced.Diagram, mergenoise.Diagram,
         HypergraphCategory):
     """
-    A frobenius diagram is a compact, Markov and comarkov diagram.
+    A frobenius diagram is a compact, copy-discard and merge-noise diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -370,9 +372,9 @@ class Diagram(
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x)
-        >>> assert Equation(f.converse(), f.rotate() >> Swap(y, x))
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert Equation(f.converse(), f.rotate() >> Swap(Y, X))
         >>> assert Equation(f.converse().converse(), f)
         """
         graph = self.to_hypergraph()
@@ -387,11 +389,11 @@ class Diagram(
         The term of the relational machine calculus of the diagram, in
         normal form and of any number of outputs, see
         :meth:`TermBase.from_diagram`, rather than the lambda term of
-        :meth:`~discopy.closed.markov.Diagram.to_term`.
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`.
 
-        >>> x = Ty('x')
-        >>> print(Spider(1, 2, x).to_term())
-        x(lambda x0: x0 << x0)
+        >>> X = Ty("X")
+        >>> print(Spider(1, 2, X).to_term())
+        X(lambda x0: x0 << x0)
         """
         return self.TermBase.from_diagram(self)
 
@@ -414,8 +416,8 @@ class Diagram(
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_cospan(x @ y, [1, 0], [0, 1]) == Swap(y, x)
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cospan(X @ Y, [1, 0], [0, 1]) == Swap(Y, X)
         """
         left, right = list(left), list(right)
         dom = apex[:0].tensor(*(apex[k:k + 1] for k in left))
@@ -433,9 +435,9 @@ class Diagram(
         """
         The cospan of a cofunction, i.e. with the identity as left leg.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cofunction([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [0, 1], [1, 0, 0])
         """
         if cls.Cospan.ar is not cls:
             return super().from_cofunction(
@@ -447,9 +449,9 @@ class Diagram(
         """
         The cospan of a function, i.e. with the identity as right leg.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_function([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [1, 0, 0], [0, 1])
         """
         if cls.Cospan.ar is not cls:
             return super().from_function(
@@ -492,9 +494,9 @@ class Diagram(
 
         Example
         -------
-        >>> spider = Spider(3, 5, Ty(''), "$\\\\phi$") @ Ty()
+        >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
         >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
-        ...     doctest='docs/_static/hypergraph/unfuse.svg')
+        ...     doctest="docs/_static/hypergraph/unfuse.svg")
 
         .. image:: /_static/hypergraph/unfuse.svg
             :align: center
@@ -508,9 +510,9 @@ class Diagram(
 
 
 @Diagram.extend
-class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
+class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
     """
-    A frobenius box is a compact, Markov and comarkov box in a frobenius
+    A frobenius box is a compact, copy-discard and merge-noise box in a
     diagram, its rotations keeping its flags as its dagger does, which hold
     of neither, as the transpose of a total function need not be one.
 
@@ -521,13 +523,20 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x, is_affine=False)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert not f.is_deterministic and not f.is_affine
     >>> assert f.r[::-1][::-1] == f.r and f.r.l == f
-    >>> assert Box('g', x, x).is_cartesian and not Box('g', x, x).r.is_affine
+    >>> g = Box("g", X, X, is_deterministic=True, is_affine=True)
+    >>> assert g.is_cartesian and not g.r.is_affine
     """
     serialised_attrs = pivotal.Box.serialised_attrs + (
         "is_deterministic", "is_affine")
+
+    def __init__(self, *args, is_deterministic=False, is_affine=False,
+                 **params):
+        super().__init__(*args, **params)
+        self.deterministic, self.affine = is_deterministic, is_affine
 
     @property
     def is_deterministic(self) -> bool:
@@ -556,9 +565,9 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
         calculus, see :class:`Application`, unless a class below calls a
         box otherwise, as :meth:`Diagram.from_callable` does while it runs.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, a = Box('f', x, y), Variable('a', x)
-        >>> assert f(a) == Application(f, (a, )) and f(a).cod == y
+        >>> X, Y = map(Ty, "XY")
+        >>> f, a = Box("f", X, Y), Variable("a", X)
+        >>> assert f(a) == Application(f, (a, )) and f(a).cod == Y
         """
         try:
             call = super().__call__
@@ -576,15 +585,15 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
-    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
-    merges then its copies. A :class:`Layer` stores it as plumbing. A
+    It is the :class:`~discopy.mergenoise.Function` ``left`` into its apex
+    then the :class:`~discopy.copydiscard.Cofunction` ``right`` out of it, i.e.
+    its merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
     It is the plumbing of Frobenius diagrams alone, not a factory, and their
-    functions, copies and discards are those of Markov diagrams, their
-    cofunctions, merges and noise those of comarkov ones: a level below,
+    functions, copies and discards are those of copy-discard diagrams, their
+    cofunctions, merges and noise those of merge-noise ones: a level below,
     e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
     own spiders and permutations instead.
 
@@ -595,18 +604,18 @@ class Cospan(Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
-    >>> assert f.dom == x @ y @ x and f.cod == y @ y
-    >>> assert Equation(f, x @ Swap(y, x) >> Spider(2, 0, x) @ Spider(1, 2, y))
-    >>> assert Cospan(x, [0], [0, 0]) == Spider(1, 2, x)
-    >>> assert Cospan(x @ y, [0, 1], [1, 0]) == Swap(x, y)
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
+    >>> assert f.dom == X @ Y @ X and f.cod == Y @ Y
+    >>> assert Equation(f, X @ Swap(Y, X) >> Spider(2, 0, X) @ Spider(1, 2, Y))
+    >>> assert Cospan(X, [0], [0, 0]) == Spider(1, 2, X)
+    >>> assert Cospan(X @ Y, [0, 1], [1, 0]) == Swap(X, Y)
 
     Tensoring cospans gives one cospan, and so does a cup or a spider:
 
-    >>> assert Spider(2, 0, x) @ Spider(1, 2, y) @ x\\
-    ...     == Cospan(x @ y @ x, [0, 0, 1, 2], [1, 1, 2])
-    >>> f.draw(doctest='docs/_static/frobenius/cospan.svg')
+    >>> assert Spider(2, 0, X) @ Spider(1, 2, Y) @ X\\
+    ...     == Cospan(X @ Y @ X, [0, 0, 1, 2], [1, 1, 2])
+    >>> f.draw(doctest="docs/_static/frobenius/cospan.svg")
 
     .. image:: /_static/frobenius/cospan.svg
         :align: center
@@ -650,8 +659,8 @@ class Cospan(Box):
         """
         The arguments of :meth:`__new__`, which a pickle reads.
 
-        >>> x, y = map(Ty, "xy")
-        >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
         >>> assert Cospan(*f.__getnewargs__()) == f
         """
         return self.apex, self.legs.left, self.legs.right
@@ -668,9 +677,9 @@ class Cospan(Box):
         apex without exactly one leg in and one out, so that a permutation
         counts zero and a cup or a cap one, as their boxes do.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.spiders(2, 1, x @ y).size == 2
-        >>> assert Cospan(x @ y, [0, 1], [1, 0]).size == 0
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.spiders(2, 1, X @ Y).size == 2
+        >>> assert Cospan(X @ Y, [0, 1], [1, 0]).size == 0
         """
         left, right = self.legs.left, self.legs.right
         return sum((left.count(k), right.count(k)) != (1, 1)
@@ -691,9 +700,9 @@ class Cospan(Box):
         the same side a cup or a cap. It is how a cospan is drawn and how a
         functor sends it, as each of these boxes.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> print(Cospan(x @ y, [0, 1, 0], [1, 1]).to_spiders())
-        Permutation(x @ y @ x, [0, 2, 1]) >> Cup(x, x) @ Spider(1, 2, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Cospan(X @ Y, [0, 1, 0], [1, 1]).to_spiders())
+        Permutation(X @ Y @ X, [0, 2, 1]) >> Cup(X, X) @ Spider(1, 2, Y)
         """
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
@@ -741,9 +750,9 @@ class Cospan(Box):
         Parameters:
             other : The cospan to compose with.
 
-        >>> x = Ty('x')
-        >>> assert Spider(1, 2, x).fuse(Spider(2, 1, x)) == Id(x)
-        >>> assert Cap(x, x).fuse(Cup(x, x)) == Spider(0, 0, x)
+        >>> X = Ty("X")
+        >>> assert Spider(1, 2, X).fuse(Spider(2, 1, X)) == Id(X)
+        >>> assert Cap(X, X).fuse(Cup(X, X)) == Spider(0, 0, X)
         """
         assert_iscomposable(self, other)
         cospan, points = self.legs.pushout(other.legs)
@@ -760,9 +769,9 @@ class Cospan(Box):
         apexes, from which point the layers are those of an ordinary
         :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Spider(1, 0, x).tensor(y, Cup(x, x))\\
-        ...     == Cospan(x @ y @ x, [0, 1, 2, 2], [1])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Spider(1, 0, X).tensor(Y, Cup(X, X))\\
+        ...     == Cospan(X @ Y @ X, [0, 1, 2, 2], [1])
         """
         if not self.ar.Layer.is_plumbing_box(self):
             return self.ar.tensor(self, *others)
@@ -821,8 +830,8 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
         """
         Load a cup with its flags, which a pickle from before them lacks.
 
-        >>> x = Ty('x')
-        >>> cup, state = Cup(x, x.r), dict(Cup(x, x.r).__dict__)
+        >>> X = Ty("X")
+        >>> cup, state = Cup(X, X.r), dict(Cup(X, X.r).__dict__)
         >>> del state["affine"]
         >>> old = Cup.__new__(Cup)
         >>> old.__setstate__(state)
@@ -860,26 +869,50 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
 
 @Diagram.extend
 class Permutation(  # ty: ignore[inconsistent-mro]
-        compact.Permutation, traced.Permutation, comarkov.Permutation,
+        compact.Permutation, traced.Permutation, mergenoise.Permutation,
         Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert isinstance(Swap(x, y), Cospan)
-    >>> assert Swap(x, y).legs == finset.Cospan([0, 1], [1, 0])
+    >>> X, Y = map(Ty, "XY")
+    >>> assert isinstance(Swap(X, Y), Cospan)
+    >>> assert Swap(X, Y).legs == finset.Cospan([0, 1], [1, 0])
     """
     apex = property(lambda self: self.dom)
     legs = property(lambda self: finset.Cospan(
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
+    def to_drawing(self):
+        """
+        Draw the permutation of the wires it moves, between the wires it
+        fixes on either side, so that it is drawn the same whiskered or
+        not, as a frobenius layer tensors the wires beside a permutation
+        into it.
+
+        >>> X = Ty("X")
+        >>> perm = Permutation(X ** 4, [0, 2, 1, 3])
+        >>> assert perm == X @ Swap(X, X) @ X
+        >>> assert perm.to_drawing() == (X @ Swap(X, X) @ X).to_drawing()\\
+        ...     == X.to_drawing() @ Swap(X, X).to_drawing() @ X.to_drawing()
+        """
+        perm, n = list(self.perm), len(self.dom)
+        left = next((i for i, j in enumerate(perm) if i != j), n)
+        right = n - next((i for i, j in reversed(list(enumerate(perm)))
+                          if i != j), -1) - 1
+        if left == n or (left, right) == (0, 0):
+            return super().to_drawing()
+        inside = self.ar.Permutation(self.dom[left:n - right], [
+            j - left for j in perm[left:n - right]])
+        return self.dom[:left].to_drawing() @ inside.to_drawing()\
+            @ self.dom[n - right:].to_drawing()
+
 
 @Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
-           comarkov.Diagram.Swap, Box):
+           mergenoise.Diagram.Swap, Box):
     """
-    A frobenius swap is a compact, Markov and comarkov swap in a frobenius
+    A frobenius swap is a compact, copy-discard and merge-noise swap in a
     diagram.
 
     Parameters:
@@ -912,11 +945,11 @@ class Spider(Box):
 
     Examples
     --------
-    >>> x = Ty('x')
-    >>> spider = Spider(1, 2, x)
-    >>> assert spider.dom == x and spider.cod == x @ x
+    >>> X = Ty("X")
+    >>> spider = Spider(1, 2, X)
+    >>> assert spider.dom == X and spider.cod == X @ X
     >>> assert spider.is_cartesian and not spider.r.is_affine
-    >>> assert not Spider(1, 2, x, 0.5).is_deterministic
+    >>> assert not Spider(1, 2, X, 0.5).is_deterministic
     """
     draw_as_spider = True
     color = "black"
@@ -933,9 +966,9 @@ class Spider(Box):
 
         Example
         -------
-        >>> spider = Spider(2, 1, Ty('x'))
+        >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
-        >>> assert Spider(2, 1, Ty('x'), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
         """
         return None if self.phase is not None else self.ar.spider
 
@@ -946,8 +979,8 @@ class Spider(Box):
 
         Example
         -------
-        >>> spider = Spider(2, 1, Ty('x'))
-        >>> assert spider.premises == {"x": Ty('x'), "m": 2, "n": 1}
+        >>> spider = Spider(2, 1, Ty("X"))
+        >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
         """
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
@@ -975,7 +1008,7 @@ class Spider(Box):
             phase = state.get("_data", None)
             str_data = "" if phase is None else f", {phase}"
             dom, cod, state["typ"] = (
-                state['_dom'], state['_cod'], state.pop('_typ'))
+                state["_dom"], state["_cod"], state.pop("_typ"))
             state["_name"] = type(self).__name__\
                 + f"({dom.n}, {cod.n}, {state['typ']}{str_data})"
         super().__setstate__(state)
@@ -986,8 +1019,8 @@ class Spider(Box):
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads.
 
-        >>> x = Ty('x')
-        >>> spider = Spider(1, 2, x, .5)
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, .5)
         >>> assert Spider(*spider.__getnewargs__()) == spider
         """
         return (
@@ -1032,14 +1065,14 @@ class Spider(Box):
         and negating a phase is left to :mod:`~discopy.quantum.zx`, where
         phases form a group.
 
-        >>> x = Ty('x')
-        >>> spider = Spider(1, 2, x, "$\\\\phi$")
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, "$\\\\phi$")
         >>> print(spider.dagger())
-        Spider(1, 2, x, $\\phi$)[::-1]
+        Spider(1, 2, X, $\\phi$)[::-1]
         >>> assert spider.dagger().dagger() == spider
-        >>> assert Spider(1, 2, x).dagger() == Spider(2, 1, x)
-        >>> assert Spider(1, 2, x, 0).dagger() == Spider(2, 1, x, 0)
-        >>> assert Spider(1, 2, x, is_dagger=True) == Spider(1, 2, x)
+        >>> assert Spider(1, 2, X).dagger() == Spider(2, 1, X)
+        >>> assert Spider(1, 2, X, 0).dagger() == Spider(2, 1, X, 0)
+        >>> assert Spider(1, 2, X, is_dagger=True) == Spider(1, 2, X)
         """
         return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
                           is_dagger=not self.is_dagger)
@@ -1051,10 +1084,10 @@ class Spider(Box):
         rel-int/discopy-next#763 holds as :code:`phase`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Spider(1, 2, x, .5))) == Spider(1, 2, x, .5)
-        >>> tree = Spider(1, 2, x).to_tree() | {'phase': .5}
-        >>> assert Spider.from_tree(tree) == Spider(1, 2, x, .5)
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Spider(1, 2, X, .5))) == Spider(1, 2, X, .5)
+        >>> tree = Spider(1, 2, X).to_tree() | {"phase": .5}
+        >>> assert Spider.from_tree(tree) == Spider(1, 2, X, .5)
         """
         return super().from_tree({
             "data" if key == "phase" and "phase" not in {
@@ -1082,8 +1115,8 @@ class Sum:
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
         >>> assert Equation((f + g).converse(), f.converse() + g.converse())
         """
         return type(self)(
@@ -1092,7 +1125,7 @@ class Sum:
 
 
 @Diagram.extend
-class Functor(compact.Functor, traced.Functor, comarkov.Functor):
+class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1109,16 +1142,17 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     """
 
     dom = cod = Diagram
+    requires = HypergraphCategory
 
     def __call__(self, other):
         if isinstance(other, Cospan)\
                 and not isinstance(other, symmetric.Permutation):
             return self(other.to_spiders())
-        if isinstance(other, markov.Copy)\
+        if isinstance(other, copydiscard.Copy)\
                 or isinstance(other, Box) and other.args:
-            return markov.Functor.__call__(self, other)
-        if isinstance(other, comarkov.Merge):
-            return comarkov.Functor.__call__(self, other)
+            return copydiscard.Functor.__call__(self, other)
+        if isinstance(other, mergenoise.Merge):
+            return mergenoise.Functor.__call__(self, other)
         return compact.Functor.__call__(self, other)
 
 
@@ -1171,8 +1205,8 @@ def coherence(cls: type, factory: Callable
 
     Example
     -------
-    >>> print(Spider(2, 2, Ty('x'), 0.5).unfuse())
-    Spider(2, 1, x) >> Spider(1, 1, x, 0.5) >> Spider(1, 2, x)
+    >>> print(Spider(2, 2, Ty("X"), 0.5).unfuse())
+    Spider(2, 1, X) >> Spider(1, 1, X, 0.5) >> Spider(1, 2, X)
     """
     def method(a, b, x, phase=None):
         if phase is not None:  # Coherence for phase shifters.
@@ -1198,14 +1232,15 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
-Diagram.TermBase = Ty.TermBase = markov.Diagram.TermBase
+Diagram.map_agreement = vars(copydiscard.Diagram)["map_agreement"]
+Diagram.TermBase = Ty.TermBase = copydiscard.Diagram.TermBase
 # Frobenius diagrams make no generators of their own for the plumbing their
 # spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
-Diagram.Cofunction, Diagram.Function = markov.Cofunction, comarkov.Function
-Diagram.Copy, Diagram.Discard = markov.Copy, markov.Discard
-Diagram.Merge, Diagram.Noise = comarkov.Merge, comarkov.Noise
+Diagram.Cofunction = copydiscard.Cofunction
+Diagram.Function = mergenoise.Function
+Diagram.Copy, Diagram.Discard = copydiscard.Copy, copydiscard.Discard
+Diagram.Merge, Diagram.Noise = mergenoise.Merge, mergenoise.Noise
 Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
@@ -1214,6 +1249,553 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+class SpiderStep[category](rewrite.Equation):
+    """
+    A step of the rewrites of spiders, i.e. of the laws of a special
+    commutative Frobenius algebra: :class:`Fusing`, :class:`EyePopping` and
+    :class:`LegCrossing`, whose frames all move the drawing of the domain to
+    that of the codomain, see :meth:`frame`, each node to its :meth:`place`.
+
+    Each is an equation of diagrams, see :class:`~discopy.rewrite.Equation`,
+    the instance of its law in one shape, a step derived from it in the
+    others: its :attr:`proof` is the 3-cell from the step to the instance.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert isinstance(step, SpiderStep) and step
+    >>> assert isinstance(step, Diagram.Equation)
+    >>> assert SpiderStep.levels(Diagram) == (Diagram.Equation[Diagram], )
+    """
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category, of which a spider step is one. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the first argument, a spider. """
+        return (args[0] if args else next(iter(kwargs.values()))).ar
+
+    def dagger(self) -> SpiderStep:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of the law the step is, in the order the step goes,
+        ``None`` when the step has another shape.
+        """
+
+    @property
+    def proof(self) -> rewrite.Equation | None:
+        """
+        The 3-cell from the step to the instance of its law, see
+        :meth:`law`, ``None`` for the shapes not derived from it yet, see
+        `next#1136 <https://github.com/rel-int/discopy-next/issues/1136>`_.
+
+        >>> X = Ty("X")
+        >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
+        >>> print(cell.cod.captions)
+        ['fusing']
+        >>> assert cell.cod.dom == Spider(2, 3, X)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).proof is None
+        """
+        law = self.law()
+        return None if law is None else self.ar.Equation(
+            self, law, name=self.caption)
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        Where a node of the drawing of the domain goes in that of the
+        codomain: the same node on the boundary by default.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+        """
+        del source
+        return target.positions[Node(node.kind, **node.data)]
+
+    def frame(self, t: float) -> Drawing:
+        """
+        Every node moves in a straight line to its :meth:`place` in the
+        codomain, at constant speed for fusion, easing in and out for an
+        eye or a crossing. The wire left by an eye keeps both ends fixed
+        and occupies the space of the eye until the next layout move,
+        see :meth:`~discopy.rewrite.Rewrite.moves`.
+        A spider stays where its node is, rather than between its legs as
+        :meth:`~discopy.drawing.Drawing.add_box_corners` puts it, and the
+        spiders fade out when the codomain has none. Each box is ``placed``,
+        so that :meth:`~discopy.drawing.Drawing.then` moves none of its
+        outputs and the frame is drawn the same in any context. The dagger
+        plays it backwards.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> half = step.frame(.5)
+        >>> top, bottom = half.box_nodes
+        >>> print(half.positions[top], half.positions[bottom])
+        Point(x=1.0, y=1.0) Point(x=1.5, y=0.5)
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+        if target.is_identity:
+            target = target.relabel_nodes(positions={
+                n: source.positions[n] for n in target.nodes})
+            target.width, target.height = source.width, source.height
+        if t in (0, 1):
+            return (source, target)[int(t)]
+        opacity = 1.
+        if isinstance(self, EyePopping):
+            if t >= .75:
+                u = 4 * (1 - t)
+                opacity = u * u * (3 - 2 * u)
+                # SVG rounds to six decimals. Manim reads no colour at zero.
+                if not round(opacity, 6):
+                    return target
+                source = self.category.Spider(1, 1, self.x).to_drawing()
+            t = min(1., t / .75)
+        start, end = source.framed(), target.framed()
+
+        if not isinstance(self, Fusing):
+            t = t * t * (3 - 2 * t)
+        positions = {
+            n: between(start.positions[n], self.place(n, start, end), t)
+            for n in source.nodes}
+        result = source.relabel_nodes(positions=positions)
+        result.width = start.width + t * (end.width - start.width)
+        result.height = start.height + t * (end.height - start.height)
+        result.add_box_corners()
+        result.relabel_nodes(copy=False, positions={
+            node: positions[node] for node in result.box_nodes})
+        placed = {node: Node("box", j=node.j, box=copy(node.box))
+                  for node in result.box_nodes}
+        for node in placed.values():
+            node.box.placed = True
+            if target.is_identity and node.box.draw_as_spider:
+                # A halo wider than the shrinking eye cuts its own wire.
+                node.box.fading = True
+                node.box.color = (0, 0, 0, opacity)
+            if isinstance(self, LegCrossing) and node.box.is_crossing:
+                node.box.absorption = t ** 4, self.out
+        result = result.relabel_nodes(placed)
+        result.boxes = tuple(node.box for node in result.box_nodes)
+        return result
+
+
+class Fusing(SpiderStep):
+    """
+    Spider fusion, a step of the rewrites of the ``category``, that of
+    ``top`` when not given: a spider ``top`` above a spider ``bottom`` of
+    the same type, connected by at least one wire, fuse into one spider
+    whose legs are all their other legs. Its dagger splits a spider in two.
+
+    The wires of the domain are the legs of either spider: those of the
+    outputs of ``top`` that ``bottom`` does not take go round it, those of
+    the inputs of ``bottom`` that ``top`` does not give come from above, so
+    the fused spider has, from left to right, the inputs of ``bottom`` left
+    of ``top``, those of ``top`` and those of ``bottom`` on its right, and
+    the same for its outputs.
+
+    Parameters:
+        top : The spider above.
+        bottom : The spider below.
+        i : The output of ``top`` where the inputs of ``bottom`` start,
+            negative when ``bottom`` also takes wires on the left of ``top``.
+        is_dagger : Whether the spider splits instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+    >>> step = Fusing(split, merge, 1)
+    >>> assert type(step) is Fusing[Diagram]
+    >>> assert step.dom == split @ X >> X @ merge
+    >>> print(step.cod)
+    Spider(2, 2, X)
+    >>> assert Fusing(split, merge).cod == Spider(1, 1, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> Fusing(split, merge, 2)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spiders Spider(1, 2, X) and Spider(2, 1, X) \
+do not fuse at wire 2: they need one type, no phase and a wire between them.
+
+    The two spiders slide together along the wires between them, which
+    shrink to nothing where they meet, at the fused spider:
+
+    >>> left = Spider(1, 3, X) @ X >> X @ Spider(3, 1, X)
+    >>> _ = Fusing.at(left, 0).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/fusing.gif")
+
+    .. image:: /_static/frobenius/fusing.gif
+        :align: center
+    """
+    serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
+
+    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0,
+                 is_dagger=False):
+        self.top, self.bottom, self.i = top, bottom, i
+        n, m = len(top.cod), len(bottom.dom)
+        if not all(isinstance(s, Spider) and s.phase is None
+                   for s in (top, bottom)) or top.typ != bottom.typ\
+                or max(0, i) >= min(n, i + m):
+            raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
+        x = top.typ
+        dom = x ** max(0, -i) @ top @ x ** max(0, i + m - n)\
+            >> x ** max(0, i) @ bottom @ x ** max(0, n - i - m)
+        cod = top.ar.Spider(len(dom.dom), len(dom.cod), x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, name=f"Fusing({top}, {bottom}, {i})",
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``fusing``, when ``top`` has one output and
+        ``bottom`` one input.
+        """
+        top, bottom = self.top, self.bottom
+        if (len(top.cod), len(bottom.dom), self.i) != (1, 1, 0):
+            return None
+        law = self.category.fusing.instance(
+            top.typ, len(top.dom), len(bottom.cod))
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        The fused spider for each spider and each end of a wire between
+        them, the leg of the fused spider it becomes for any other leg.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*{step.place(node, source, target)
+        ...         for node in source.box_nodes})
+        Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        fused, = target.box_nodes
+        if node.kind == "box":
+            return target.positions[fused]
+        n, m, k = len(self.top.cod), len(self.bottom.dom), len(self.bottom.cod)
+        x, o, j, w = max(0, -self.i), max(0, self.i), node.j, node.i
+        legs = target.box_dom_nodes if node.kind == "box_dom"\
+            else target.box_cod_nodes
+        if node.kind == "box_dom" and j == 0:
+            leg = x + w
+        elif node.kind == "box_dom":
+            w += self.i
+            leg = None if 0 <= w < n\
+                else x + w + len(self.top.dom) - n if w >= n else x + w
+        elif j == 1:
+            leg = o + w
+        else:
+            leg = None if self.i <= w < self.i + m\
+                else o + k + w - self.i - m if w >= self.i + m else w
+        return target.positions[fused if leg is None else legs[leg]]
+
+    @classmethod
+    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+        """
+        The fusing of the spider of layer ``k`` with that of layer
+        ``k + 1``, in a diagram where each of the two layers is one spider
+        and wires, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            k : The layer of the spider above.
+
+        Raises:
+            AxiomError : When either layer is not one spider and wires, or
+                the two spiders do not fuse.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> diagram = X @ (Spider(1, 2, X) @ X >> X @ Spider(2, 1, X)) @ X
+        >>> step = Fusing.at(diagram, 0)
+        >>> print(step)
+        X @ Fusing(Spider(1, 2, X), Spider(2, 1, X), 1) @ X
+        >>> assert step.dom == diagram
+        >>> assert step.cod == X @ Spider(2, 2, X) @ X
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
+        (top, at_top), (bottom, at_bottom) = (cls.spider_at(
+            diagram.boxes[j], diagram.offsets[j]) for j in (k, k + 1))
+        step = cls(top, bottom, at_bottom - at_top)
+        wires, start = diagram.inside[k].dom, min(at_top, at_bottom)
+        return step.whisker(
+            left=wires[:start], right=wires[start + len(step.dom.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
+
+    @staticmethod
+    def spider_at(box: monoidal.Box, offset: int
+                  ) -> tuple[monoidal.Box, int]:
+        """
+        The one spider of a box and where it is: the box itself or, for a
+        :class:`Cospan`, the spider of its one point with legs other than
+        one in and one out, see :meth:`Cospan.to_spiders`, at its wire.
+
+        Parameters:
+            box : The spider or the cospan.
+            offset : The wire of the box.
+
+        >>> X = Ty("X")
+        >>> print(*Fusing.spider_at(X @ Spider(2, 1, X), 3))
+        Spider(2, 1, X) 4
+        """
+        spiders = box.to_spiders() if isinstance(box, Cospan) else box
+        if not isinstance(spiders, Box) and len(spiders.inside) == 1\
+                and len(spiders.boxes) == 1:
+            return spiders.boxes[0], offset + spiders.offsets[0]
+        return box, offset
+
+
+class EyePopping(SpiderStep):
+    """
+    Speciality, a step of the rewrites of the ``category``,
+    :class:`Diagram` when not given: the eye, a merge after a split, pops
+    into a plain wire, and its dagger puts an eye into a wire. With
+    ``loop``, the eye is the shape a fusion of its two spiders along one
+    wire leaves, one spider with a self-loop, i.e. its trace.
+
+    Parameters:
+        x : The atomic type of the wire.
+        loop : Whether the eye is one spider with a self-loop.
+        is_dagger : Whether the eye opens instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = EyePopping(X)
+    >>> assert type(step) is EyePopping[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, X) >> Spider(2, 1, X) | Id(X)
+    >>> assert EyePopping(X, loop=True).dom == Spider(2, 2, X).trace()
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+
+    The eye and the self-loop each contract to a single solid spider on
+    the wire. Only in the last quarter does this stationary spider fade.
+    Compose each step with its dagger to see it open again:
+
+    >>> _ = (step >> step.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/eye-popping.gif")
+    >>> loop = EyePopping(X, loop=True)
+    >>> _ = (loop >> loop.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/self-loop.gif")
+
+    .. image:: /_static/frobenius/eye-popping.gif
+        :align: center
+
+    .. image:: /_static/frobenius/self-loop.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "loop", "*", "is_dagger")
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ :class:`Diagram`, since the type of a wire has no category. """
+        del args, kwargs
+        return Diagram
+
+    def __init__(self, x: Ty, loop=False, is_dagger=False):
+        assert_isatomic(x)
+        self.x, self.loop = x, loop
+        spider = self.category.Spider
+        eye = spider(2, 2, x).trace() if loop\
+            else spider(1, 2, x) >> spider(2, 1, x)
+        dom, cod = eye, self.category.id(x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
+
+    def __repr__(self):
+        return f"frobenius.EyePopping({self.x!r}"\
+            + (", loop=True" if self.loop else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """ The instance of ``eye_popping``, without a loop. """
+        if self.loop:
+            return None
+        law = self.category.eye_popping.instance(self.x)
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        The eye contracts to the midpoint of the wire, as does the loop
+        together with its spider. Only the two boundary ends stay apart.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = EyePopping(X)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*(step.place(node, source, target)
+        ...         for node in source.box_nodes))
+        Point(x=0.25, y=0.5) Point(x=0.25, y=0.5)
+        """
+        if node.kind in ("dom", "cod"):
+            return super().place(node, source, target)
+        return between(target.positions[target.dom_nodes[0]],
+                       target.positions[target.cod_nodes[0]], .5)
+
+
+class LegCrossing(SpiderStep):
+    """
+    Commutativity, a step of the rewrites of the ``category``, that of
+    ``spider`` when not given: a spider absorbs a swap of its legs ``i`` and
+    ``i + 1``, above it or, with ``out``, below it, and its dagger crosses
+    two legs.
+
+    Parameters:
+        spider : The spider.
+        i : The first of the two legs.
+        out : Whether the legs are outputs, else inputs.
+        is_dagger : Whether the legs cross instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert type(step) is LegCrossing[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Swap(X, X) >> Spider(2, 1, X) | Spider(2, 1, X)
+    >>> step = LegCrossing(Spider(1, 3, X), 1, out=True)
+    >>> assert step.dom == Spider(1, 3, X) >> X @ Swap(X, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> LegCrossing(Spider(2, 1, X), 1)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spider(2, 1, X) has no legs 1 and 2 to cross, \
+or it has a phase.
+
+    The crossing slides into the spider, and its two wires become legs:
+
+    >>> inputs = LegCrossing(Spider(3, 1, X), 1)
+    >>> _ = (inputs >> inputs.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/leg-crossing.gif")
+    >>> outputs = LegCrossing(Spider(1, 3, X), 0, out=True)
+    >>> _ = (outputs >> outputs.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/frobenius/leg-crossing-outputs.gif")
+
+    .. image:: /_static/frobenius/leg-crossing.gif
+        :align: center
+
+    .. image:: /_static/frobenius/leg-crossing-outputs.gif
+        :align: center
+    """
+    serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
+
+    def __init__(self, spider: Spider, i: int = 0, out=False,
+                 is_dagger=False):
+        self.spider, self.i, self.out = spider, i, out
+        legs = len(spider.cod if out else spider.dom)\
+            if isinstance(spider, Spider) else 0
+        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
+            raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
+        x = spider.typ
+        swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
+        dom, cod = (spider >> swap) if out else (swap >> spider), spider
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"LegCrossing({spider}, {i}"
+            + (", out=True)" if out else ")"))
+
+    def __repr__(self):
+        return f"frobenius.LegCrossing({self.spider!r}, {self.i}"\
+            + (", out=True" if self.out else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``leg_crossing``, for the swap of the two
+        inputs of a spider with one output.
+        """
+        spider = self.spider
+        if self.out or (len(spider.dom), len(spider.cod)) != (2, 1):
+            return None
+        law = self.category.leg_crossing.instance(spider.typ)
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+        """
+        The two short wires from the swap to the spider contract to its
+        centre. The outer ports of the swap take their places on the spider,
+        and each other leg goes straight to its corresponding port.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = LegCrossing(Spider(2, 1, X), 0)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> swap, spider = source.box_nodes
+        >>> print(step.place(spider, source, target))
+        Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        centre, = (target.positions[n] for n in target.box_nodes)
+        if node.kind == "box":
+            return centre
+        out = node.kind == "box_cod"
+        legs = target.box_cod_nodes if out else target.box_dom_nodes
+        if source.boxes[node.j].draw_as_spider:
+            if out == self.out and node.i in (self.i, self.i + 1):
+                return centre
+            return target.positions[legs[node.i]]
+        return target.positions[legs[self.i + node.i]] if out == self.out \
+            else centre
+
+
+@Diagram.extend
 class Equation(compact.Equation):
     """
     The :class:`compact.Equation` of Frobenius diagrams, which compares a
@@ -1222,11 +1804,11 @@ class Equation(compact.Equation):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', x, y)
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
     >>> assert Equation(f + g, g + f)
     >>> assert not Equation(f + g, f + f)
-    >>> assert Equation(f + Sum((), x, y), f)
+    >>> assert Equation(f + Sum((), X, Y), f)
     """
     @staticmethod
     def up_to(diagram: Diagram) -> hypergraph.Hypergraph | frozenset:
@@ -1235,8 +1817,8 @@ class Equation(compact.Equation):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> assert Equation.up_to(Sum((), x, x)) == frozenset()
+        >>> X = Ty("X")
+        >>> assert Equation.up_to(Sum((), X, X)) == frozenset()
         """
         if not isinstance(diagram, Sum):
             return diagram.to_hypergraph()
@@ -1250,7 +1832,7 @@ type Typing = dict[str, tuple[Ty, Ty]]
 """ The stack a term pops and the one it pushes, at each location. """
 
 
-class TermBase(Serialisable):
+class TermBase(Sortable, Serialisable):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the relational machine calculus of :cite:t:`BarrettEtAl24`,
@@ -1288,13 +1870,13 @@ class TermBase(Serialisable):
     :class:`Machine`, in the category of its boxes. The sum-free, star-free
     terms with no box are the free hypergraph category, Theorem 6.5, but
     for a variable bound and never used, which is a spider with no leg, as
-    in :class:`~discopy.markov.TermBase` a discard is kept.
+    in :class:`~discopy.copydiscard.TermBase` a discard is kept.
 
     Nothing is assumed of a box, which need not commute with copies and
     discards. So beta, :math:`\\exists x. N ; [t] ; \\langle x \\rangle ; M
     = \\{t / x\\} (N ; M)`, holds of a value with boxes only when the
     variable occurs once in the rest of the term, as at
-    :class:`~discopy.markov.TermBase`, and the laws of unification hold of
+    :class:`~discopy.copydiscard.TermBase`, and the laws of unification hold of
     values but not of the boxes they evaluate to.
 
     A diagram reads back as a term in normal form, see
@@ -1307,21 +1889,21 @@ class TermBase(Serialisable):
 
     Example
     -------
-    >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-    >>> frobenius = x(lambda a: a << a << a.dagger())
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> frobenius = X(lambda a: a << a << a.dagger())
     >>> print(frobenius)
-    x(lambda a: a << a << a.dagger())
-    >>> assert frobenius.dom == x @ x and frobenius.cod == x @ x
-    >>> assert Equation(frobenius.eval(), Spider(2, 2, x))
+    X(lambda a: a << a << a.dagger())
+    >>> assert frobenius.dom == X @ X and frobenius.cod == X @ X
+    >>> assert Equation(frobenius.eval(), Spider(2, 2, X))
     >>> assert Equation(frobenius.dagger().eval(), frobenius.eval())
-    >>> print(x(lambda a: a << a).dagger())
-    x.exists(lambda a: a << a.dagger() << a.dagger())
-    >>> print(Spider(1, 2, x).to_term())
-    x(lambda x0: x0 << x0)
+    >>> print(X(lambda a: a << a).dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> print(Spider(1, 2, X).to_term())
+    X(lambda x0: x0 << x0)
 
-    >>> rotate = (x @ y @ z)(lambda a, b, c: c << a << b)
-    >>> assert rotate.dom == x @ y @ z and rotate.cod == z @ x @ y
-    >>> assert rotate.desugar() == (x @ y @ z).exists(
+    >>> rotate = (X @ Y @ Z)(lambda a, b, c: c << a << b)
+    >>> assert rotate.dom == X @ Y @ Z and rotate.cod == Z @ X @ Y
+    >>> assert rotate.desugar() == (X @ Y @ Z).exists(
     ...     lambda a, b, c: c << a << b
     ...     << c.dagger() << b.dagger() << a.dagger())
     """
@@ -1417,9 +1999,9 @@ class TermBase(Serialisable):
         the second pops and the first did not push is popped first, from
         under what the first pops.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> first, second = {DEFAULT: (x, y @ x)}, {DEFAULT: (y @ x @ x, y)}
-        >>> assert TermBase.compose(first, second) == {DEFAULT: (x @ x, y)}
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (X, Y @ X)}, {DEFAULT: (Y @ X @ X, Y)}
+        >>> assert TermBase.compose(first, second) == {DEFAULT: (X @ X, Y)}
         """
         typing = {}
         for location, (dom, mid), (top, cod) in TermBase.stacks(first, second):
@@ -1436,13 +2018,13 @@ class TermBase(Serialisable):
         The least typing of a choice between two terms: at each location,
         that of one of them, the other's with the same stack under it.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> first, second = {DEFAULT: (y @ x, x @ x)}, {DEFAULT: (y, x)}
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (Y @ X, X @ X)}, {DEFAULT: (Y, X)}
         >>> assert TermBase.join(first, second) == first
-        >>> TermBase.join({DEFAULT: (x, y)}, {})
+        >>> TermBase.join({DEFAULT: (X, Y)}, {})
         Traceback (most recent call last):
             ...
-        TypeError: Expected Ty() -> Ty() to extend to x -> y at ''.
+        TypeError: Expected Ty() -> Ty() to extend to X -> Y at ''.
         """
         typing = {}
         for location, *pairs in TermBase.stacks(first, second):
@@ -1462,8 +2044,8 @@ class TermBase(Serialisable):
         there is only one. Its typing is that of the terms composed, each
         of them typed already, so that a long sequence is typed once.
 
-        >>> x = Ty('x')
-        >>> a, b, c = (Variable(name, x) for name in "abc")
+        >>> X = Ty("X")
+        >>> a, b, c = (Variable(name, X) for name in "abc")
         >>> assert a.then(b, c) == a >> b >> c == c << b << a
         """
         terms = (self, *map(self.cast, others))
@@ -1483,13 +2065,13 @@ class TermBase(Serialisable):
         The term applied to arguments, i.e. run on the stack they push,
         the first of them its head: ``M(s, t)`` is ``M << s << t``.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', y @ y, x)
-        >>> a = Variable('a', x)
-        >>> redex = y(lambda b: g(b, b))(f(a))
-        >>> assert redex == y(lambda b: g(b, b)) << f(a)
-        >>> assert Equation(x(lambda a: redex).eval(),
-        ...                 f >> Spider(1, 2, y) >> g)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> a = Variable("a", X)
+        >>> redex = Y(lambda b: g(b, b))(f(a))
+        >>> assert redex == Y(lambda b: g(b, b)) << f(a)
+        >>> assert Equation(X(lambda a: redex).eval(),
+        ...                 f >> Spider(1, 2, Y) >> g)
         """
         return self.id().then(*reversed(arguments), self)
 
@@ -1521,8 +2103,8 @@ class TermBase(Serialisable):
         branch: an empty choice, or a sequence or a binding of one. Failure
         has every type, so a choice is typed by its other branches.
 
-        >>> x = Ty('x')
-        >>> copy = x(lambda a: a << a)
+        >>> X = Ty("X")
+        >>> copy = X(lambda a: a << a)
         >>> assert (TermBase.zero() << copy).is_zero and not copy.is_zero
         >>> assert (copy + TermBase.zero()).typing == copy.typing
         """
@@ -1649,17 +2231,17 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', Ty(), x)
-        >>> a, b = Variable('a', x), Variable('b', x)
+        >>> X = Ty("X")
+        >>> f = Box("f", Ty(), X)
+        >>> a, b = Variable("a", X), Variable("b", X)
         >>> print((a << b.dagger()).substitute({a: f(), b: a}))
         f() << a.dagger()
-        >>> print(x(lambda a: a << b).substitute({a: b, b: f()}))
-        x(lambda a: a << f())
-        >>> x(lambda a: b).substitute({b: a})
+        >>> print(X(lambda a: a << b).substitute({a: b, b: f()}))
+        X(lambda a: a << f())
+        >>> X(lambda a: b).substitute({b: a})
         Traceback (most recent call last):
             ...
-        ValueError: Expected no capture of a in x(lambda a: b).
+        ValueError: Expected no capture of a in X(lambda a: b).
         """
         return type(self)(*(
             part.substitute(substitution) if isinstance(part, TermBase)
@@ -1675,9 +2257,9 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> print((x @ x)(lambda a, b: a << b).desugar())
-        (x @ x).exists(lambda a, b: a << b << b.dagger() << a.dagger())
+        >>> X = Ty("X")
+        >>> print((X @ X)(lambda a, b: a << b).desugar())
+        (X @ X).exists(lambda a, b: a << b << b.dagger() << a.dagger())
         """
         return type(self)(*(
             part.desugar() if isinstance(part, TermBase)
@@ -1721,16 +2303,16 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', y @ y, x)
-        >>> term = x(lambda a: g(f(a), f(a)))
-        >>> assert Equation(term.eval(), Spider(1, 2, x) >> f @ f >> g)
-        >>> top = (x @ x).exists(lambda a, b: b << a.dagger())
-        >>> assert Equation(top.eval(), Spider(1, 0, x) >> Spider(0, 1, x))
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> term = X(lambda a: g(f(a), f(a)))
+        >>> assert Equation(term.eval(), Spider(1, 2, X) >> f @ f >> g)
+        >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+        >>> assert Equation(top.eval(), Spider(1, 0, X) >> Spider(0, 1, X))
         >>> assert (term + top).eval() == Sum((term.eval(), top.eval()))
-        >>> a = Variable('a', x)
-        >>> assert Equation((a << a.dagger()).eval(), Id(x))
-        >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(x))
+        >>> a = Variable("a", X)
+        >>> assert Equation((a << a.dagger()).eval(), Id(X))
+        >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(X))
         """
         dom = {location: typ for location, (typ, _) in self.typing.items()}
         diagrams = [branch.to_hypergraph(dom).to_diagram()
@@ -1766,17 +2348,17 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> print(TermBase.from_diagram(Box('f', x, y)))
-        x(lambda x0: y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
-        >>> print(TermBase.from_diagram(Spider(2, 0, x)))
-        x.exists(lambda x0: x0.dagger() << x0.dagger())
-        >>> print(Box('f', Ty('x1'), Ty('x0')).to_term())
+        >>> X, Y = map(Ty, "XY")
+        >>> print(TermBase.from_diagram(Box("f", X, Y)))
+        X(lambda x0: Y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
+        >>> print(TermBase.from_diagram(Spider(2, 0, X)))
+        X.exists(lambda x0: x0.dagger() << x0.dagger())
+        >>> print(Box("f", Ty("x1"), Ty("x0")).to_term())
         x1(lambda x2: x0.exists(lambda x3: x3 << x3.dagger() << f(x2)))
         >>> swap = TermBase.from_hypergraph(
-        ...     Swap(x, y).to_hypergraph(), {'a': (x, y), 'b': (y, x)})
+        ...     Swap(X, Y).to_hypergraph(), {"a": (X, Y), "b": (Y, X)})
         >>> print(swap)
-        (x @ y).exists(lambda x0, x1: \
+        (X @ Y).exists(lambda x0, x1: \
 x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
@@ -1796,7 +2378,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         names = (name for name in (f"x{i}" for i in count())
                  if name not in taken)
         variables = tuple(map(Variable, names, graph.spider_types))
-        typing = dict(sorted((typing or {
+        typing = dict(sorted((typing or {  # ty: ignore[invalid-assignment]
             DEFAULT: (graph.dom, graph.cod)}).items()))
         ins, outs = iter(graph.dom_wires), iter(graph.cod_wires)
         popped = {location: tuple(variables[i] for i in islice(ins, len(dom)))
@@ -1828,10 +2410,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         The term of a diagram, see :meth:`from_hypergraph`, the choice of
         those of its terms for a formal sum.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
         >>> assert (f + g).to_term() == f.to_term() + g.to_term()
-        >>> assert Sum((), x, y).to_term() == TermBase.zero()
+        >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
         if isinstance(diagram, Sum):
             terms = tuple(map(cls.from_diagram, diagram.terms))
@@ -1847,8 +2429,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         so one term for each way a hypergraph lists its boxes and not one
         for each class of terms the laws of the calculus equate.
 
-        >>> x = Ty('x')
-        >>> term = x.exists(lambda a: a.at('s'))
+        >>> X = Ty("X")
+        >>> term = X.exists(lambda a: a.at("s"))
         >>> assert term.normal_form() == term.normal_form().normal_form()
         >>> assert term.normal_form().typing == term.typing
         """
@@ -1883,7 +2465,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable=unused-argument  # the matrix passes its params
         from hypothesis import strategies as st
-        wires = (Ty('x'), Ty('y'))
+        wires = (Ty("x"), Ty("y"))
 
         def render(step, prefix):
             kind, location, i, value = step
@@ -2036,12 +2618,18 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     garbage = garbage.failing(
         "A variable bound and never used is a spider with no leg, which is "
-        "not the empty diagram, as a discard is kept in markov.")
+        "not the empty diagram, as a discard is kept in copydiscard.")
 
     @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
-        """ A term and its normal form evaluate to equal diagrams. """
-        return Equation(term.normal_form().eval(), term.eval())
+        """
+        A term and its normal form evaluate to equal diagrams, failure,
+        which has every type, read at the type of the term.
+        """
+        normal, evaluated = term.normal_form().eval(), term.eval()
+        if isinstance(normal, Sum) and not normal.terms:
+            normal = Sum((), evaluated.dom, evaluated.cod)
+        return Equation(normal, evaluated)
 
     @axiom
     def normal_form_typing(cls, term: Self) -> AbstractEquation:
@@ -2071,7 +2659,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         a term that evaluates back to it.
         """
         diagram = term.eval()
-        return Equation(cls.from_diagram(diagram).eval(), diagram)
+        read = cls.from_diagram(diagram).eval()
+        if isinstance(read, Sum) and not read.terms:
+            read = Sum((), diagram.dom, diagram.cod)
+        return Equation(read, diagram)
 
     @axiom
     def restriction_soundness(cls, term: Self) -> AbstractEquation:
@@ -2123,9 +2714,9 @@ class Value(TermBase):
     machine pushes and pops: a :class:`Variable` or an :class:`Application`.
     Used as a term, a value is its push on the default stack.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
-    >>> assert a.dom == Ty() and a.cod == x and a.at('b') == Push(a, 'b')
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert a.dom == Ty() and a.cod == X and a.at("b") == Push(a, "b")
     """
 
     @property
@@ -2166,9 +2757,9 @@ class Variable(Value):
     """
     A variable of a type of one wire, a spider when the machine runs.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
-    >>> assert Equation((a << a).eval(), Spider(0, 2, x))
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert Equation((a << a).eval(), Spider(0, 2, X))
 
     Parameters:
         name : The name of the variable.
@@ -2221,13 +2812,13 @@ class Application(Value):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, a, b = Box('f', x @ y, x), Box('a', Ty(), x), Box('b', Ty(), y)
-    >>> unify = (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> X, Y = map(Ty, "XY")
+    >>> f, a, b = Box("f", X @ Y, X), Box("a", Ty(), X), Box("b", Ty(), Y)
+    >>> unify = (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
     >>> print(unify)
-    (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
-    >>> assert Equation(unify.eval(), Spider(0, 1, x) @ b >> f\\
-    ...     >> f.converse() >> a.converse() @ Spider(1, 0, y))
+    (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> assert Equation(unify.eval(), Spider(0, 1, X) @ b >> f\\
+    ...     >> f.converse() >> a.converse() @ Spider(1, 0, Y))
     """
     serialised_attrs = ("box", "args")
 
@@ -2283,10 +2874,10 @@ class Push(TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> cells = (x @ y).exists(lambda u, v: v.at('a') << u.at('b')
-    ...     << v.at('b').dagger() << u.at('a').dagger())
-    >>> assert cells.dom == x @ y and Equation(cells.eval(), Swap(x, y))
+    >>> X, Y = map(Ty, "XY")
+    >>> cells = (X @ Y).exists(lambda u, v: v.at("a") << u.at("b")
+    ...     << v.at("b").dagger() << u.at("a").dagger())
+    >>> assert cells.dom == X @ Y and Equation(cells.eval(), Swap(X, Y))
     """
     serialised_attrs = ("value", "location")
 
@@ -2330,10 +2921,10 @@ class Pop(TermBase):
     The pop :math:`a \\langle t \\rangle` of a value from a location, the
     :meth:`dagger` of its push: the head of the stack is unified with it.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
     >>> assert a.dagger() == Pop(a) and Pop(a).dagger() == a
-    >>> assert Pop(a, 'b').dom == x and Pop(a, 'b').cod == Ty()
+    >>> assert Pop(a, "b").dom == X and Pop(a, "b").cod == Ty()
 
     Parameters:
         value : The value popped.
@@ -2380,9 +2971,9 @@ class Sequence(TermBase):
     :math:`M_n ; \\dots ; M_1` of the paper, also written
     ``Mn >> ... >> M1``, and skip :math:`\\star` when empty.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> a, b = Variable('a', x), Variable('b', y)
-    >>> assert b << a == a >> b == Sequence((b, a)) and (b << a).cod == y @ x
+    >>> X, Y = map(Ty, "XY")
+    >>> a, b = Variable("a", X), Variable("b", Y)
+    >>> assert b << a == a >> b == Sequence((b, a)) and (b << a).cod == Y @ X
     >>> assert TermBase.id() == Sequence() and (b << a).dagger() \\
     ...     == a.dagger() << b.dagger()
 
@@ -2447,11 +3038,11 @@ class Choice(TermBase):
     typing is the least one of its branches that are not failure, which
     has every type, see :attr:`TermBase.is_zero`.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', x, y)
-    >>> term = x(lambda a: f(a)) + x(lambda a: g(a))
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> term = X(lambda a: f(a)) + X(lambda a: g(a))
     >>> assert isinstance(term, Choice) and term.eval() == Sum((
-    ...     x(lambda a: f(a)).eval(), x(lambda a: g(a)).eval()))
+    ...     X(lambda a: f(a)).eval(), X(lambda a: g(a)).eval()))
     >>> assert TermBase.zero() == Choice()
     >>> assert (term + TermBase.zero()).eval() == term.eval()
 
@@ -2503,14 +3094,14 @@ class Star(TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, x)
-    >>> print(x(lambda a: f(a)).star())
-    x(lambda a: f(a)).star()
-    >>> f(Variable('a', x)).star()
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, X)
+    >>> print(X(lambda a: f(a)).star())
+    X(lambda a: f(a)).star()
+    >>> f(Variable("a", X)).star()
     Traceback (most recent call last):
         ...
-    TypeError: Expected the same type at '' in and out, got Ty() -> x.
+    TypeError: Expected the same type at '' in and out, got Ty() -> X.
     """
     serialised_attrs = ("body", )
 
@@ -2557,21 +3148,28 @@ class Exists(TermBase):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> top = (x @ x).exists(lambda a, b: b << a.dagger())
-    >>> assert top == Exists((Variable('a', x), Variable('b', x)), top.body)
-    >>> print(top, top.dagger(), sep='\\n')
-    (x @ x).exists(lambda a, b: b << a.dagger())
-    (x @ x).exists(lambda a, b: a << b.dagger())
-    >>> Exists((Variable('a', x), Variable('a', Ty('y'))), top.body)
+    >>> X = Ty("X")
+    >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+    >>> assert top == Exists((Variable("a", X), Variable("b", X)), top.body)
+    >>> print(top, top.dagger(), sep="\\n")
+    (X @ X).exists(lambda a, b: b << a.dagger())
+    (X @ X).exists(lambda a, b: a << b.dagger())
+    >>> Exists((Variable("a", X), Variable("a", Ty("Y"))), top.body)
     Traceback (most recent call last):
         ...
     ValueError: Expected variables of different names, got a, a.
-    >>> phased = (x @ x).exists(lambda a, b: b << a.dagger(), (.5, 0))
+    >>> phased = (X @ X).exists(lambda a, b: b << a.dagger(), (.5, 0))
     >>> print(phased)
-    (x @ x).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
+    (X @ X).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
     >>> assert eval(str(phased)) == phased
-    >>> assert Equation(phased.eval(), Spider(1, 0, x, .5) >> Spider(0, 1, x))
+
+    Its phases are those of the hypergraph of its category, which only
+    :class:`~discopy.quantum.zx.Hypergraph` carries:
+
+    >>> phased.eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: frobenius.Diagram has no phases on ...
     """
     serialised_attrs = ("variables", "body", "phases")
 
@@ -2681,15 +3279,15 @@ class Kappa(Exists):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> copy = x(lambda a: a << a)
-    >>> print(copy, copy.desugar(), copy.dagger(), sep='\\n')
-    x(lambda a: a << a)
-    x.exists(lambda a: a << a << a.dagger())
-    x.exists(lambda a: a << a.dagger() << a.dagger())
-    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, x))
-    >>> print(x(lambda a: a, location='b'))
-    x(lambda a: a, location='b')
+    >>> X = Ty("X")
+    >>> copy = X(lambda a: a << a)
+    >>> print(copy, copy.desugar(), copy.dagger(), sep="\\n")
+    X(lambda a: a << a)
+    X.exists(lambda a: a << a << a.dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, X))
+    >>> print(X(lambda a: a, location="b"))
+    X(lambda a: a, location='b')
     """
     serialised_attrs = ("variables", "body", "location")
 
@@ -2759,18 +3357,18 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
 
     Example
     -------
-    >>> from discopy import markov
-    >>> x = markov.Ty('x')
-    >>> f, g = markov.Box('f', x, x @ x), markov.Box('g', x @ x, x)
+    >>> from discopy import copydiscard
+    >>> X = copydiscard.Ty("X")
+    >>> f, g = copydiscard.Box("f", X, X @ X), copydiscard.Box("g", X @ X, X)
     >>> string = str((f >> g).to_term())
     >>> print(string)
-    x(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x @ x), Box('g', x @ x, x)
+    X(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X @ X), Box("g", X @ X, X)
     >>> assert Equation(eval(string).eval(), f >> g)
-    >>> a = Variable('a', x)
+    >>> a = Variable("a", X)
     >>> assert let(f(a), lambda b, c: g(b, c))\\
-    ...     == (x @ x)(lambda b, c: g(b, c)) << f(a)
+    ...     == (X @ X)(lambda b, c: g(b, c)) << f(a)
     """
     del offset
     return expression.cod(body)(expression)
@@ -2791,12 +3389,12 @@ class Machine:
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> machine = Machine({DEFAULT: x @ x})
+    >>> X = Ty("X")
+    >>> machine = Machine({DEFAULT: X @ X})
     >>> machine.unify(*machine.stacks[DEFAULT])
     >>> graph = machine.to_hypergraph()
     >>> assert graph.n_spiders == 1 and Equation(
-    ...     graph.to_diagram(), Spider(2, 2, x))
+    ...     graph.to_diagram(), Spider(2, 2, X))
     >>> machine.take(DEFAULT, 3)
     Traceback (most recent call last):
         ...
@@ -2806,7 +3404,8 @@ class Machine:
         parent (list[int]) : The spider each spider was merged into, if any.
         types (list[Ty]) : The type of each spider.
         phases (list) : The phase each spider was made with, added up over
-            the spiders that fuse when :meth:`to_hypergraph` reads them.
+            the spiders that fuse when :meth:`to_hypergraph` reads them, in
+            a category whose hypergraph carries phases.
         boxes (list[Box]) : The boxes applied, in order.
         box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
         stacks (dict[str, list[int]]) : The stack at each location, its
@@ -2879,13 +3478,13 @@ class Machine:
         category of the boxes applied, that of this module if none.
         """
         find = self.find
-        category = next((box.ar for box in self.boxes), Diagram)
+        C = next((box.ar for box in self.boxes), Diagram)
         graph = getattr(
-            category, "Hypergraph", hypergraph.Hypergraph)[category]
+            C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
                      for spider in reversed(self.stacks[location])]
         dom, cod = (
-            TermBase.tensor(category.ob(), *(self.types[i] for i in wires))
+            TermBase.tensor(C.ob(), *(self.types[i] for i in wires))
             for wires in (self.dom_wires, cod_wires))
         return graph(
             dom, cod, tuple(self.boxes), (

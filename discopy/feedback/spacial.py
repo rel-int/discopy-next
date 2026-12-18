@@ -33,11 +33,11 @@ Axioms
 ------
 The free diagrams keep the two traces apart, as two bubbles.
 
->>> x = Ty('x')
->>> f = Box('f', x, x)
+>>> X = Ty("X")
+>>> f = Box("f", X, X)
 >>> spherical = Equation(f.trace(left=True), f.trace())
 >>> assert not spherical
->>> spherical.draw(doctest='docs/_static/feedback/spherical.svg')
+>>> spherical.draw(doctest="docs/_static/feedback/spherical.svg")
 
 .. image:: /_static/feedback/spherical.svg
     :align: center
@@ -47,16 +47,18 @@ from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, spacial
 from discopy.abc import SpacialTracedCategory
-from discopy.cat import factory, kappa_calculus
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+from discopy.cat import category, kappa_calculus
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire)
 from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.utils import export
 
 
-@factory
-class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
+@category
+class Diagram(spacial.Diagram, feedback.monoidal.Diagram,
+              SpacialTracedCategory):
     """
     A spacial feedback diagram is a spacial diagram and a feedback diagram.
 
@@ -67,8 +69,8 @@ class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
     >>> assert isinstance(f.trace() >> f.trace(left=True), Diagram)
     """
     spherical = SpacialTracedCategory.spherical.failing(
@@ -81,7 +83,7 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

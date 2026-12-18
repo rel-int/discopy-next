@@ -121,7 +121,7 @@ from discopy.kleisli.monad import Monad, Powerset, Subdistribution
 from discopy.python import function
 from discopy.python.additive import Function, Ty
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name, unbiased)
+    assert_iscomposable, assert_ismember, category, factory_name, unbiased)
 
 
 class Tagged:
@@ -230,7 +230,7 @@ def injection(offset: int, source: Ty, target: Ty) -> function.Function:
     return function.Function(inside, pack(source), pack(target))
 
 
-@factory
+@category
 class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
     """
     A channel is a morphism in the Kleisli category of a monad ``M`` with
@@ -290,6 +290,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.additive.Function.arguments`.
+        For ``Maybe`` the sample excludes ``None`` on each summand.
 
         Example
         -------
@@ -303,7 +304,8 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term(*args))
-                for args in Function.arguments(term.dom))))
+                for args in channel._arguments(
+                    cls.monad, Function, term.dom))))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **_):
@@ -323,10 +325,11 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
             target = draw(cls.ob.strategy()) if cod is None else cod
             outcomes = tuple(
                 pack_value(value, tag, target)
-                for value, tag in Function.arguments(target))
+                for value, tag in channel._arguments(
+                    cls.monad, Function, target))
             table = draw(st.fixed_dictionaries({
                 args: generate(outcomes)
-                for args in Function.arguments(source)}))
+                for args in channel._arguments(cls.monad, Function, source)}))
             return cls(
                 lambda obj, tag=0: table[obj, tag], source, target)
         return channels(generate)
@@ -357,6 +360,8 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         return cls(packed.id(pack(dom)), dom, dom)
 
     def __call__(self, obj, tag: int = 0):
+        if len(self.dom) > 1:
+            channel._check_input(type(self).monad, obj)
         return self.inside(pack_value(obj, tag, self.dom))
 
     def then(self, other: Channel) -> Channel:

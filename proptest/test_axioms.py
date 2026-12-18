@@ -1,16 +1,15 @@
 """
 The property matrix: every law of every enrolled category, see
-:meth:`discopy.testable.Testable.matrix`.
+:meth:`discopy.testable.Testable.axiom_matrix`.
 """
 
 import pytest
-from hypothesis import Phase, given, note, settings
-from hypothesis import strategies as st
+from hypothesis import note
 
-from discopy.testable import Testable, inhabits, position
-from discopy.utils import factory_name
+from discopy.testable import AxiomFailure, Testable, inhabits, position
+from discopy.utils import Divergence, factory_name
 
-from proptest.conftest import PROFILE
+from proptest.conftest import selected
 
 
 def cells():
@@ -19,12 +18,13 @@ def cells():
     failure when it is declared broken, which passes unexpectedly when the
     search finds no counterexample, e.g. once the law is fixed.
     """
-    for law in Testable.matrix(once=PROFILE == "fast"):
+    for law in selected():
         reason = (law.__doc__ or "").strip()
         if not law.applicable:
             marks = pytest.mark.skip(reason=reason)
         elif law.broken:
-            marks = pytest.mark.xfail(reason=reason)
+            marks = pytest.mark.xfail(
+                reason=reason, raises=(AxiomFailure, Divergence))
         else:
             marks = ()
         yield pytest.param(law, marks=marks, id=repr(law))
@@ -32,18 +32,13 @@ def cells():
 
 @pytest.mark.cell
 @pytest.mark.parametrize("law", cells())
-def test_axiom(law, drawn):
+def test_axiom(law, drawn, search):
     """
     Check a law against generated arguments, a broken one up to its first
     counterexample, which :meth:`discopy.testable.Axiom.falsify` shrinks on
     demand, and the equation it states against the type of its output,
     evaluated in the scope its arguments were drawn in.
     """
-    phases = (Phase.explicit, Phase.reuse, Phase.generate)\
-        if law.broken else tuple(Phase)
-
-    @settings(phases=phases)
-    @given(data=st.data())
     def check(data):
         scope, arguments = data.draw(
             law.sequents(**law.params), label=law.name)
@@ -53,7 +48,7 @@ def test_axiom(law, drawn):
         assert inhabits(verdict, law.output(scope))
         assert verdict
 
-    check()
+    search(check, law.broken)
 
 
 @pytest.mark.parametrize(

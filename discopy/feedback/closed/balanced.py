@@ -20,8 +20,8 @@ category, and balanced combinatory algebras with a trace combinator.
 There is no plain ``closed.balanced`` level: its braids and twists come from
 :mod:`~discopy.feedback.balanced`.
 
->>> x, y = Ty('x'), Ty('y')
->>> assert Braid(x, x).trace().dom == x and Twist(x << y).dom == x << y
+>>> X, Y = map(Ty, "XY")
+>>> assert Braid(X, X).trace().dom == X and Twist(X << Y).dom == X << Y
 
 Summary
 -------
@@ -51,7 +51,7 @@ from __future__ import annotations
 
 from discopy import cmap, hypergraph, messages
 from discopy.abc import BalancedTracedCategory, DaggerMonoidalCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.feedback import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
@@ -60,7 +60,7 @@ from discopy.feedback.closed.monoidal import (  # noqa: F401
 from discopy.utils import export
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
     """

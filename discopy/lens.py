@@ -4,6 +4,7 @@
 Monoidal lenses, also called optics, over an underlying `category`, with
 one class for each doctrine as in :mod:`~discopy.para`: :class:`Symmetric`
 over a symmetric category, :class:`Traced` over a traced one,
+:class:`Compact` over a compact one,
 :class:`Markov`, the lenses `(get, put)` of functional programming, over a
 Markov one, i.e. the symmetric lenses whose residual is the input, copied,
 and :class:`Comarkov` over one that is comarkov too, where they form a
@@ -21,12 +22,12 @@ When the underlying category is cartesian, a lens is a pair `(get, put)`
 with the residual normalised to `x` by copying, the bidirectional accessors
 of :cite:t:`ClarkeEtAl20`; when it is traced, a lens is an integer
 diagram :mod:`~discopy.interaction` with the residual as the wire between
-the two legs. Two lenses are equal when their representatives are; the
-quotient by sliding a morphism across the residual is decided by
-:meth:`Symmetric.to_int` for diagrams in the free traced category and by
-:meth:`Symmetric.to_markov` when copy is natural, i.e. in a cartesian
-category: over a Markov category, `to_markov` forgets the correlation
-between output and residual.
+the two legs, see :meth:`Symmetric.to_int`. Two lenses are equal when their
+representatives are; the quotient by sliding a morphism across the residual
+is decided by :meth:`Symmetric.comb` for diagrams in the free traced
+category and by :meth:`Symmetric.to_markov` when copy is natural, i.e. in a
+cartesian category: over a Markov category, `to_markov` forgets the
+correlation between output and residual.
 
 Summary
 -------
@@ -39,6 +40,7 @@ Summary
     Ty
     Symmetric
     Traced
+    Compact
     Markov
     Comarkov
     Prism
@@ -72,13 +74,17 @@ It is well-behaved, i.e. it satisfies the three lens laws:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar, Self
 from discopy import (
-    comarkov, frobenius, interaction, markov, messages, op, symmetric)
+    comarkov, compact, frobenius, interaction, copydiscard, messages, op,
+    symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
-    ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
+    ComarkovCategory, CompactCategory, MarkovCategory, SymmetricCategory,
+    TracedCategory)
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
+    Equation, Equation as AbstractEquation, Hom, Obj, Tensor, TestableGeneric,
+    Var, axiom, quotient)
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_name, get_origin, unbiased)
@@ -115,6 +121,39 @@ class Ty(interaction.Ty):
 def pairs(category) -> type:
     """ The pairs of objects of a category, e.g. of lists of types. """
     return Ty[category.ob]
+
+
+class Sliding[category](TestableGeneric, tuple):
+    """
+    The premises of residual sliding: two boundaries and three maps.
+
+    >>> from discopy.symmetric import Ty as T, Box, Id
+    >>> E, F = T("E"), T("F")
+    >>> h = Box("h", E, F)
+    >>> data = Sliding[Symmetric]((Ty(E, F), Ty(), Id(E), h, Id(F)))
+    >>> assert Symmetric.sliding(data)
+    """
+    @classmethod
+    def checked_params(cls):
+        return ()
+
+    @classmethod
+    def strategy(cls, **params):
+        from hypothesis import strategies as st
+
+        @st.composite
+        def slides(draw):
+            C = cls.category.category
+            A, B = draw(pairs(C).strategy()), draw(pairs(C).strategy())
+            E, F = draw(C.ob.strategy()), draw(C.ob.strategy())
+            h = draw(C.strategy(dom=E, cod=F, **params))
+            f = draw(C.strategy(dom=A.positive, cod=B.positive @ h.dom,
+                                **params))
+            g = draw(C.strategy(dom=h.cod @ B.negative, cod=A.negative,
+                                **params))
+            return cls((A, B, f, h, g))
+
+        return slides()
 
 
 @dataclass
@@ -158,6 +197,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
             then
             tensor
             swap
+            comb
             to_int
             to_markov
     """
@@ -178,8 +218,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     @classmethod
     def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
-        The equation of a law, compared by the boundary of its terms and the
-        inside of their :meth:`to_int` up to the equation of the underlying
+        The equation of a law, compared by the boundary of its terms and
+        their :meth:`comb` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
 
@@ -194,7 +234,21 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> assert M.Equation(lens, lens >> M.id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
-            lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))
+            lens.dom, lens.cod, quotient(cls.category, lens.comb())))
+
+    @axiom
+    def sliding(cls, data: Sliding[Self]) -> AbstractEquation:
+        """
+        Slide `h : E -> F` from the forward leg to the backward leg.
+        This is :meth:`~discopy.para.Symmetric.recopar` on the forward
+        leg or :meth:`~discopy.para.Symmetric.reparam` on the backward
+        leg, swapping the parameter to the right and back. Both sides
+        live in the ambient lenses even for a restricted subclass.
+        """
+        A, B, f, h, g = data
+        L = Symmetric[cls.category]  # ty: ignore[invalid-type-form]
+        return L.Equation(L(A, B, f >> B.positive @ h, g, h.cod),
+                          L(A, B, f, h @ B.negative >> g, h.dom))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **params):
@@ -273,7 +327,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         Example
         -------
         >>> from discopy.symmetric import Ty as T, Diagram
-        >>> x, x_ = T('x'), T("x'")
+        >>> x, x_ = T("x"), T("x'")
         >>> X = Ty(x, x_)
         >>> assert Symmetric.id(X)\\
         ...     == Symmetric.lift(Diagram.id(x), Diagram.id(x_))
@@ -300,13 +354,13 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> m, n = map(T, "mn")
         >>> X, Y, Z = Ty(x, x_), Ty(y, y_), Ty(z, z_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> g = Symmetric(Y, Z, Box("g", y, z @ n), Box("g'", n @ z_, y_), n)
         >>> assert (f >> g).residual == m @ n
         >>> assert (f >> g).forward\\
         ...     == f.forward >> g.forward @ m >> z @ Diagram.swap(n, m)
         >>> assert (f >> g).backward == m @ g.backward >> f.backward
-        >>> (f >> g).to_int().draw(doctest="docs/_static/lens/then.svg")
+        >>> (f >> g).comb().draw(doctest="docs/_static/lens/then.svg")
 
         .. image:: /_static/lens/then.svg
             :align: center
@@ -338,15 +392,15 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         ...     T, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
         >>> m, k = map(T, "mk")
         >>> X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> h = Symmetric(Z, W, Box("h", z, w @ k), Box("h'", k @ w_, z_), k)
         >>> assert (f @ h).residual == m @ k
         >>> assert (f @ h).dom == X @ Z and (f @ h).cod == Y @ W
         >>> assert (f @ h).forward\\
         ...     == f.forward @ h.forward >> y @ Diagram.swap(m, w) @ k
         >>> assert (f @ h).backward\\
         ...     == m @ Diagram.swap(k, y_) @ w_ >> f.backward @ h.backward
-        >>> (f @ h).to_int().draw(doctest="docs/_static/lens/tensor.svg")
+        >>> (f @ h).comb().draw(doctest="docs/_static/lens/tensor.svg")
 
         .. image:: /_static/lens/tensor.svg
             :align: center
@@ -385,30 +439,55 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         return cls.lift(cls.category.swap(left.positive, right.positive),
                         cls.category.swap(right.negative, left.negative))
 
-    def to_int(self) -> interaction.Compact:
+    def comb(self):
         """
-        The integer diagram `dom.positive @ cod.negative -> cod.positive @
-        dom.negative` of a lens over a traced category: the two legs side
-        by side with the residual as the wire between them, no swap, so that
-        composition of lenses is the symmetric feedback of
-        :mod:`~discopy.interaction` up to the axioms of traced categories,
-        and the tensor is that of integer diagrams up to the swap of the
-        negative halves.
+        The morphism `dom.positive @ cod.negative -> cod.positive @
+        dom.negative` of the underlying category: the two legs side by side
+        with the residual as the wire between them, no swap. It is
+        dinatural in the residual, see :meth:`sliding`, so it is well-defined
+        on lenses. It is not a functor: composing combs needs a trace,
+        see :meth:`to_int`.
 
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
         >>> f = Symmetric(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> f.to_int().draw(doctest="docs/_static/lens/to-int.svg")
+        ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> assert f.comb() == f.forward @ y_ >> y @ f.backward
+        >>> f.comb().draw(doctest="docs/_static/lens/comb.svg")
 
-        .. image:: /_static/lens/to-int.svg
+        .. image:: /_static/lens/comb.svg
             :align: center
         """
-        inside = self.forward @ self.cod.negative\
+        return self.forward @ self.cod.negative\
             >> self.cod.positive @ self.backward
+
+    def to_int(self) -> interaction.Ribbon:
+        """
+        The integer diagram of a lens over a symmetric traced category,
+        i.e. its :meth:`comb` in :func:`interaction.Int
+        <discopy.interaction.Int>` of the category: the strict monoidal
+        functor of :cite:t:`DiLavoreRoman19` from optics to the
+        Int-construction, so that composition of lenses is the symmetric
+        feedback of :mod:`~discopy.interaction` up to the axioms of traced
+        categories, and the tensor is that of integer diagrams up to the
+        swap of the negative halves.
+
+        Raises
+        ------
+        TypeError
+            When the category is not traced.
+
+        Example
+        -------
+        >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram
+        >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
+        >>> f = Symmetric[Diagram](Ty[T](x, x_), Ty[T](y, y_),
+        ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> assert f.to_int().inside == f.comb()
+        """
         ob = interaction.Ty[self.ob.natural]
-        diagram = interaction.Compact[self.category]
-        return diagram(inside, ob(*self.dom), ob(*self.cod))
+        diagram = interaction.Int(self.category)
+        return diagram(self.comb(), ob(*self.dom), ob(*self.cod))
 
     def to_markov(self) -> Markov:
         """
@@ -441,7 +520,7 @@ class Traced(Symmetric, TracedCategory):
     >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram
     >>> x, x_, u, u_, m = map(T, ["x", "x'", "u", "u'", "m"])
     >>> X, U = Ty[T](x, x_), Ty[T](u, u_)
-    >>> f = Traced(X @ U, X @ U, Box('f', x @ u, x @ u @ m),
+    >>> f = Traced(X @ U, X @ U, Box("f", x @ u, x @ u @ m),
     ...            Box("f'", m @ x_ @ u_, x_ @ u_), m)
     >>> assert f.trace().dom == X == f.trace().cod
     >>> assert f.trace().forward\\
@@ -451,16 +530,16 @@ class Traced(Symmetric, TracedCategory):
     category = traced.Diagram
     trace_iteration_left = TracedCategory.trace_iteration_left.inapplicable(
         messages.PAIR_LENGTH)
-    trace_naturality_left = TracedCategory.trace_naturality_left.inapplicable(
+    tightening_left = TracedCategory.tightening_left.inapplicable(
         messages.PAIR_LENGTH)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left\
+    looping_left = TracedCategory.looping_left\
         .inapplicable(messages.PAIR_LENGTH)
 
     trace_iteration_right = TracedCategory.trace_iteration_right.inapplicable(
         messages.PAIR_LENGTH)
-    trace_naturality_right = TracedCategory.trace_naturality_right\
+    tightening_right = TracedCategory.tightening_right\
         .inapplicable(messages.PAIR_LENGTH)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right\
+    looping_right = TracedCategory.looping_right\
         .inapplicable(messages.PAIR_LENGTH)
     trace_left = TracedCategory.trace_left.inapplicable(
         messages.PAIR_LENGTH)
@@ -470,7 +549,7 @@ class Traced(Symmetric, TracedCategory):
         messages.PAIR_LENGTH)
     tightening = TracedCategory.tightening.inapplicable(
         messages.PAIR_LENGTH)
-    sliding = TracedCategory.sliding.inapplicable(
+    looping = TracedCategory.looping.inapplicable(
         messages.PAIR_LENGTH)
     strength = TracedCategory.strength.inapplicable(
         messages.PAIR_LENGTH)
@@ -505,6 +584,84 @@ class Traced(Symmetric, TracedCategory):
     memory_size = interaction.Ribbon.memory_size
 
 
+class Compact(Traced, CompactCategory):
+    """
+    Compact lenses lift a cup forward and a cap backward, and vice versa.
+
+    >>> from discopy.compact import Ty as T
+    >>> X = Compact.ob(T("x"), T("y", "z"))
+    >>> assert Compact.snaking(X)
+    >>> assert Compact.id(X).curry((1, 2)).cod == X @ X.r
+
+    .. autosummary::
+
+        Ty
+    """
+    category: ClassVar[type] = compact.Diagram
+
+    class Ty(Ty):
+        """
+        Dualise both halves without exchanging them.
+
+        >>> from discopy.compact import Ty as T
+        >>> x, y = map(T, "xy")
+        >>> assert Compact.Ty(x, y).r == Compact.Ty(x.r, y.r)
+        """
+        natural = compact.Ty
+        l = r = property(lambda self: type(self)(
+            self.positive.r, self.negative.r))
+
+    ob = classproperty(lambda cls: cls.Ty[cls.category.ob])
+
+    @classmethod
+    def cups(cls, left, right):
+        """ Evaluate the positive halves and coevaluate the negative ones. """
+        return cls.lift(cls.category.cups(left.positive, right.positive),
+                        cls.category.caps(left.negative, right.negative))
+
+    @classmethod
+    def caps(cls, left, right):
+        """ Coevaluate the positive halves and evaluate the negative ones. """
+        return cls.lift(cls.category.caps(left.positive, right.positive),
+                        cls.category.cups(left.negative, right.negative))
+
+    def curry(self, n=1, left=True):
+        """ Bend `n` inputs per half, or a pair of possibly unequal counts. """
+        base, exponent = self.dom.split(n) if left\
+            else self.dom.split(n, left=True)[::-1]
+        if left:
+            return base @ self.caps(exponent, exponent.l) >> self @ exponent.l
+        return self.caps(exponent.r, exponent) @ base >> exponent.r @ self
+
+    def base_and_exponent(self, n, left):
+        """ Read the exponent by dualising each half of the split pair. """
+        base, dual = self.cod.split(n) if left\
+            else self.cod.split(n, left=True)[::-1]
+        return base, dual.r
+
+    uncurry = interaction.Ribbon.uncurry
+    rotate = interaction.Ribbon.rotate
+    l, r = interaction.Ribbon.l, interaction.Ribbon.r
+
+    @axiom
+    def trace_duals[A: Obj[Ty], B: Obj[Ty], M: Obj[Ty]](
+            cls, f: Hom[Self, Tensor[A, M], Tensor[B, M]], mem: Var[Ty, M]
+    ) -> AbstractEquation:
+        """ Close both halves of the memory, even of unequal lengths. """
+        dom, cod, _ = f.split_memory(mem=mem)
+        return cls.Equation(
+            f.trace(f.memory_size(mem)),
+            dom @ cls.caps(mem, mem.r) >> f @ mem.r
+            >> cod @ cls.cups(mem, mem.r))
+
+
+for name in ("currying_eta_left", "currying_eta_right", "currying_symmetry",
+             "currying_naturality_left", "currying_naturality_right",
+             "curry_left", "curry_right"):
+    setattr(Compact, name, getattr(CompactCategory, name).inapplicable(
+        messages.PAIR_LENGTH))
+
+
 class Markov(Symmetric):
     """
     A lens from `dom` to `cod` over a Markov `category` given by a morphism
@@ -522,13 +679,13 @@ class Markov(Symmetric):
 
     Example
     -------
-    >>> from discopy.markov import Ty as T, Box, Diagram
+    >>> from discopy.copydiscard import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Markov(Ty(x, x_), Ty(y, y_),
-    ...            Box('get', x, y), Box('put', x @ y_, x_))
+    ...            Box("get", x, y), Box("put", x @ y_, x_))
     >>> assert f.residual == x and f.backward == f.put
     >>> assert f.forward == Diagram.copy(x) >> f.get @ x
-    >>> f.to_int().draw(doctest="docs/_static/lens/markov.svg")
+    >>> f.comb().draw(doctest="docs/_static/lens/markov.svg")
 
     .. image:: /_static/lens/markov.svg
         :align: center
@@ -555,7 +712,7 @@ class Markov(Symmetric):
             then
             tensor
     """
-    category = markov.Diagram
+    category = copydiscard.Diagram
 
     def __init__(self, dom: Ty, cod: Ty, get: category, put: category):
         self.assert_ismarkov()
@@ -569,12 +726,12 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
-    twist_naturality = Symmetric.twist_naturality.failing(
+    twist_sliding = Symmetric.twist_sliding.failing(
         messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
-    braid_naturality = Symmetric.braid_naturality.failing(
+    braid_sliding = Symmetric.braid_sliding.failing(
         messages.LENS_BRAID_NATURALITY)
 
     @classmethod
@@ -706,7 +863,7 @@ class Comarkov(Markov, MarkovCategory):
     Example
     -------
     >>> from discopy.frobenius import Ty as T, Diagram
-    >>> x, x_ = T('x'), T("x'")
+    >>> x, x_ = T("x"), T("x'")
     >>> X = Ty[T](x, x_)
     >>> copy = Comarkov.copy(X)
     >>> assert copy.dom == X and copy.cod == X @ X
@@ -714,7 +871,7 @@ class Comarkov(Markov, MarkovCategory):
     >>> assert copy.put == Diagram.discard(x) @ Diagram.merge(x_)
     >>> assert Comarkov.discard(X).put\\
     ...     == Diagram.discard(x) @ Diagram.noise(x_)
-    >>> copy.to_int().draw(doctest="docs/_static/lens/copy.svg")
+    >>> copy.comb().draw(doctest="docs/_static/lens/copy.svg")
 
     .. image:: /_static/lens/copy.svg
         :align: center
@@ -781,9 +938,8 @@ class Prism(Symmetric):
     are the constructors of sum types: `match` reads a case, `build` writes
     it. The prism on the first case of `int + str`:
 
-    >>> from discopy import python
     >>> from discopy.python import additive
-    >>> S, A = Ty[python.Ty]((int, str), (int, str)), Ty[python.Ty](
+    >>> S, A = Ty[additive.Ty]((int, str), (int, str)), Ty[additive.Ty](
     ...     (int, ), (int, ))
     >>> left = Prism[additive.Function](S, A,
     ...     additive.Function(lambda obj, tag: (obj, 2 if tag == 0 else 1),
@@ -815,10 +971,10 @@ class Prism(Symmetric):
     >>> from discopy.comarkov import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Prism(Ty(x, x_), Ty(y, y_),
-    ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+    ...           Box("match", x, x_ @ y), Box("build", y_, x_))
     >>> assert f.residual == x_
     >>> assert f.backward == x_ @ f.build >> Diagram.merge(x_)
-    >>> f.to_int().draw(doctest="docs/_static/lens/prism.svg")
+    >>> f.comb().draw(doctest="docs/_static/lens/prism.svg")
 
     .. image:: /_static/lens/prism.svg
         :align: center
@@ -856,13 +1012,13 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
-    twist_naturality = Symmetric.twist_naturality.failing(
+    twist_sliding = Symmetric.twist_sliding.failing(
         messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.PRISM_NATURALITY)
-    braid_naturality = Symmetric.braid_naturality.failing(
+    braid_sliding = Symmetric.braid_sliding.failing(
         messages.PRISM_BRAID_NATURALITY)
 
     @classmethod
@@ -886,7 +1042,7 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+        ...           Box("match", x, x_ @ y), Box("build", y_, x_))
         >>> assert f.to_lens().dom == Ty(x_, x)
         >>> assert f.to_lens().get.inside == f.build
         >>> assert f.to_lens().put.inside == f.match
@@ -963,9 +1119,9 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box, Diagram
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, x_ @ y), Box("f'", y_, x_))
+        ...           Box("f", x, x_ @ y), Box("f'", y_, x_))
         >>> g = Prism(Ty(y, y_), Ty(z, z_),
-        ...           Box('g', y, y_ @ z), Box("g'", z_, y_))
+        ...           Box("g", y, y_ @ z), Box("g'", z_, y_))
         >>> assert (f >> g).build == g.build >> f.build
         >>> assert (f >> g).match == f.match >> x_ @ g.match\\
         ...     >> x_ @ f.build @ z >> Diagram.merge(x_) @ z

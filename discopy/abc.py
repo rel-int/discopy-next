@@ -29,6 +29,7 @@ Summary
 
     Category
     DaggerCategory
+    Precategory
     ColouredMonoid
     Monoid
     Groupoid
@@ -55,8 +56,11 @@ Summary
     PROB
     SymmetricCategory
     PROP
+    RigCategory
     MarkovCategory
+    CartesianCategory
     ComarkovCategory
+    CocartesianCategory
     BiproductCategory
     ClosedSymmetricCategory
     ClosedMarkovCategory
@@ -79,23 +83,28 @@ Summary
 
 from __future__ import annotations
 
+import sys
 from abc import ABC, abstractmethod
+from copy import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
 from operator import index
-from types import NoneType
-from typing import TYPE_CHECKING, ClassVar, SupportsIndex
+from types import FunctionType, NoneType
+from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Under, Unit, Var, axiom,
-    rule)
+    Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
+
+# pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
+# as an undefined name; ruff's F821 checks undefined names here instead.
+# pylint: disable=undefined-variable
 
 
 class Category[C0, C1: Category](Testable[C1], ABC):
@@ -117,7 +126,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
 
     The class variable ``ar`` is the level of the hierarchy a class belongs
     to: the class itself unless it subclasses one decorated with
-    :func:`~discopy.utils.factory`, e.g. the ``ar`` of a box is its diagram
+    :func:`~discopy.utils.category`, e.g. the ``ar`` of a box is its diagram
     category, which is how the composite of two boxes is a diagram.
     """
     ob: ClassVar[type]
@@ -154,10 +163,41 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         Example
         -------
         >>> from discopy.cat import Ob, Box
-        >>> f, g = Box('f', Ob('x'), Ob('x')), Box('g', Ob('x'), Ob('x'))
+        >>> f, g = Box("f", Ob("x"), Ob("x")), Box("g", Ob("x"), Ob("x"))
         >>> assert Category.Equation(f, f) and not Category.Equation(f, g)
         """
         return Equation(*terms)
+
+    @classmethod
+    def tuple_equation(cls, *terms: tuple) -> AbstractEquation:
+        """
+        Construct an equation of tuples of objects and morphisms, e.g. the
+        two sides of the laws of a functor at once, compared component by
+        component: a morphism up to the quotient of :meth:`Equation`, an
+        object up to that of :meth:`ob_equation`. The ``Equation`` of a
+        category of diagrams is a step between two parallel diagrams, which a
+        tuple is not.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> swaps = Diagram.swap(X, Y) >> Diagram.swap(Y, X)
+        >>> assert Diagram.tuple_equation((X, swaps), (X, Diagram.id(X @ Y)))
+        >>> assert not Diagram.tuple_equation((X, swaps), (Y, swaps))
+        >>> assert Diagram.tuple_equation(((X, swaps), ), (
+        ...     (X, Diagram.id(X @ Y)), ))
+        """
+        def component(term):
+            if isinstance(term, tuple):
+                return tuple(map(component, term))
+            equation = cls.Equation if isinstance(term, cls.ar)\
+                else cls.ob_equation
+            up_to = getattr(equation, "up_to", None) if isinstance(
+                equation, type) else equation(term).up_to
+            return term if up_to is None else up_to(term)
+        return Equation(*terms, up_to=lambda terms: tuple(map(
+            component, terms)))
 
     @classmethod
     def ob_equation(cls, *objects) -> AbstractEquation:
@@ -169,8 +209,8 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         quotient, e.g. :class:`~discopy.stream.Stream`, says which.
 
         >>> from discopy.monoidal import Ty, Diagram
-        >>> assert Diagram.ob_equation(Ty('x'), Ty('x'))
-        >>> assert not Diagram.ob_equation(Ty('x'), Ty('y'))
+        >>> assert Diagram.ob_equation(Ty("x"), Ty("x"))
+        >>> assert not Diagram.ob_equation(Ty("x"), Ty("y"))
         """
         return Equation(*objects)
 
@@ -284,6 +324,119 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
             f.then(g).dagger(), g.dagger().then(f.dagger()))
 
 
+class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
+    """
+    A precategory is a :class:`Category` whose objects are the arrows of a
+    category ``C0``, the cells one dimension down, with a method
+    :code:`whisker` that composes a cell on the ``left`` and on the
+    ``right`` of each of its arrows, with no interchange law: an
+    :math:`n`-precategory :cite:p:`ForestMimram22`, of which a
+    sesquicategory :cite:p:`Street96` is the case :math:`n = 2`. Its arrows
+    are the :math:`n`-cells. A :class:`MonoidalCategory` is one with a
+    single 0-cell, its types the 1-cells and its morphisms the 2-cells, and
+    its rewrites are again one, e.g. ``Rewrite[Rewrite[Diagram]]``, whose
+    :meth:`~Category.Equation` gives an :math:`(n + 1)`-cell between them,
+    a :class:`~discopy.rewrite.Equation`.
+
+    Whiskering is a functor on each side, see :meth:`left_whiskering` and
+    :meth:`right_whiskering`, it preserves identities, see
+    :meth:`whisker_unitality`, the identity cell whiskers as the identity,
+    see :meth:`whisker_unit`, it is associative, see
+    :meth:`whisker_associativity`, and whiskering twice on one side is
+    whiskering once by the composite, see :meth:`whisker_composition` and
+    :meth:`right_whisker_composition`. Two
+    arrows whiskered by each other, one on the left and one on the right,
+    are not composed in either order: that is the interchange law, which
+    does not hold.
+
+    The laws are stated on objects with no boundaries of their own: a
+    cell whiskered by ``x`` is assumed to compose with it, so the property
+    matrix draws the objects of a law in one hom, see
+    :class:`~discopy.rewrite.Parallel`, and :mod:`~discopy.lean` compiles
+    the precategories with a single 0-cell, whose objects compose with any
+    other, with no composability hypotheses: that is exact for a
+    :class:`MonoidalCategory`, the composite of two objects being their
+    tensor, and the rewrites of one hom of a precategory.
+
+    >>> from discopy.monoidal import Box, Interchanging, Ty
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> f = Interchanging(s0, s1, left=True)
+    >>> assert isinstance(f, Precategory) and isinstance(s0, Precategory)
+    >>> assert type(f).ar.left_whiskering(s0, f, f.dagger())
+    """
+    @abstractmethod
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
+        """
+        The arrow in the context ``left >> - >> right``, to be instantiated.
+
+        Parameters:
+            left : The cell one dimension down composed on the left, if any.
+            right : The cell one dimension down composed on the right, if any.
+        """
+
+    @axiom
+    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, Then[X, A], Then[X, C]]]:
+        """ Whiskering on the left is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(left=x),
+            f.whisker(left=x).then(g.whisker(left=x)))
+
+    @axiom
+    def right_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Then[A, X], Then[C, X]]]:
+        """ Whiskering on the right is a functor. """
+        return cls.Equation(
+            f.then(g).whisker(right=x),
+            f.whisker(right=x).then(g.whisker(right=x)))
+
+    @axiom
+    def whisker_associativity[X: Obj[C0], A: Obj[C0], B: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, B, Y]]]:
+        """ Whiskering left then right is whiskering right then left. """
+        return cls.Equation(
+            f.whisker(left=x).whisker(right=y),
+            f.whisker(right=y).whisker(left=x))
+
+    @axiom
+    def whisker_composition[X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Then[X, Y, A], Then[X, Y, B]]]:
+        """ Whiskering on the left twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(left=y).whisker(left=x), f.whisker(left=x.then(y)))
+
+    @axiom
+    def right_whisker_composition[
+            A: Obj[C0], B: Obj[C0], X: Obj[C0], Y: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[A, X, Y], Then[B, X, Y]]]:
+        """ Whiskering on the right twice is whiskering by the composite. """
+        return cls.Equation(
+            f.whisker(right=x).whisker(right=y), f.whisker(right=x.then(y)))
+
+    @axiom
+    def whisker_unitality[X: Obj[C0], A: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], a: Var[C0, A], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Then[X, A, Y], Then[X, A, Y]]]:
+        """ Whiskering preserves identities, on each side. """
+        return cls.Equation(
+            cls.id(a).whisker(left=x).whisker(right=y),
+            cls.id(x.then(a).then(y)))
+
+    @axiom
+    def whisker_unit[A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ Whiskering by the identity cell one dimension down is the
+        identity, on each side. """
+        return cls.Equation(f.whisker(left=unit), f, f.whisker(right=unit))
+
+
 class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     """
     A coloured monoid is a category whose sequential composition ``then`` is
@@ -343,7 +496,7 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         return cls.Equation(f.then(g), f.tensor(g))
 
     @classmethod
-    def cast(cls: type[C1], atoms) -> C1:
+    def cast(cls, atoms) -> Self:
         """
         The element of a tuple of atoms, or of a single atom; an element of
         the monoid is unchanged.
@@ -359,21 +512,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
             return cls(*atoms)
         return cls(atoms)  # ty: ignore[too-many-positional-arguments]
 
-    @classmethod
-    def whisker(cls: type[C1], other: C0 | C1) -> C1:
-        """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
-
-        Parameters:
-            other : The object or morphism to be tensored on the left or right.
-        """
-        return other if isinstance(other, cls) else cls.id(other)
-
     def __matmul__(self, other):
         return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, type(self)):
+            other = type(self).id(other)
+        return other.tensor(self)
 
 
 class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
@@ -381,10 +526,9 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
     ob = NoneType
     dom = cod = None
 
-    @classmethod
-    def whisker(cls: type[C1], other) -> C1:
+    def __rmatmul__(self, other):
         """
-        Do nothing if ``other`` is an element, else raise ``TypeError``: the
+        The product of an element on the left, else raise ``TypeError``: the
         product ``@`` of a monoid takes elements on either side, so its one
         colour does not whisker as the colours of a coloured monoid do.
 
@@ -396,10 +540,10 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
             ...
         TypeError: Expected abc.Nat, got NoneType instead.
         """
-        if not isinstance(other, cls):
+        if not isinstance(other, type(self)):
             raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(cls), factory_name(type(other))))
-        return other
+                factory_name(type(self)), factory_name(type(other))))
+        return other.tensor(self)
 
 
 class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
@@ -416,7 +560,7 @@ class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
             cls, f: Hom[C1, A, B]
     ) -> Equation[tuple[Hom[C1, A, A], Hom[C1, B, B]]]:
         """ An arrow followed or preceded by its dagger is an identity. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (f.then(f.dagger()), f.dagger().then(f)),
             (cls.id(f.dom), cls.id(f.cod)))
 
@@ -491,12 +635,12 @@ class Nat(Monoid["Nat"]):
 
     def to_tree(self) -> dict:
         """ The tree of a natural number, see :func:`~discopy.utils.dumps`. """
-        return {'factory': factory_name(type(self)), 'n': self.n}
+        return {"factory": factory_name(type(self)), "n": self.n}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Nat:
         """ The natural number of a tree, see :func:`~discopy.utils.loads`. """
-        return cls(tree['n'])
+        return cls(tree["n"])
 
     @classmethod
     def strategy(cls, *, max_size=3, **_):
@@ -524,12 +668,16 @@ instance, the least that is neither the unit nor a single wire. """
 
 
 class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
-        Category[C0, C1]):
+        Precategory[C0, C1]):
     """
     A monoidal category is a :class:`Category` with a method :code:`tensor` for
     both its objects and its morphisms.
 
-    This base class also implements syntactic sugar :code:`@` for whiskering.
+    It is a :class:`Precategory` over its objects, the composition of two
+    objects being their tensor: whiskering by an object is the tensor with
+    its identity, see :meth:`left_whisker_is_tensor` and
+    :meth:`right_whisker_is_tensor`, for which this base class also
+    implements syntactic sugar :code:`@`.
 
     A ``trace`` defined in a subclass, in the positional form
     ``trace(n, left)``, takes the keyword form ``trace(dom=, cod=, mem=)``
@@ -556,30 +704,49 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> f, g = Box('f', Ty('x'), Ty('y')), Box('g', Ty('y'), Ty('z'))
+        >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("z"))
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
-    @classmethod
-    def whisker(cls, other: C0 | C1) -> C1:
+    def whisker(self, *, left: C0 | None = None,
+                right: C0 | None = None) -> C1:
         """
-        Do nothing if ``other`` is already a morphism else apply :meth:`id`.
+        The morphism with the identity on ``left`` tensored on its left and
+        the identity on ``right`` on its right.
 
         Parameters:
-            other : The object or morphism to be tensored on the left or right.
+            left : The object on the left, if any.
+            right : The object on the right, if any.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> x, y, f = Ty("x"), Ty("y"), Box("f", Ty("a"), Ty("b"))
+        >>> assert f.whisker(left=x, right=y) == x @ f @ y
         """
-        return (
-            other  # ty: ignore[invalid-return-type]
-            if isinstance(other, MonoidalCategory) else cls.id(other))
+        for other in (left, right):
+            if isinstance(other, Precategory)\
+                    and not isinstance(other, MonoidalCategory):
+                raise TypeError(
+                    messages.WHISKER_BY_HIGHER.format(self, other))
+        result = self if left is None else self.id(left).tensor(self)
+        return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):
-        return self.tensor(self.whisker(other))
+        if isinstance(other, Precategory)\
+                and not isinstance(other, MonoidalCategory):
+            return NotImplemented  # A cell one dimension up tensors itself.
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return self.tensor(other)
 
     def __rmatmul__(self: C1, other):
-        return self.whisker(other).tensor(self)
+        if not isinstance(other, MonoidalCategory):
+            other = self.id(other)
+        return other.tensor(self)
 
     @axiom
-    def bifunctoriality[
+    def interchanging[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, B, U],
@@ -613,18 +780,26 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         return cls.Equation(unit @ f, f, f @ unit)
 
     @axiom
-    def left_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, C]]]:
-        """ Whiskering on the left is a functor. """
-        return cls.Equation(x @ (f >> g), x @ f >> x @ g)
+    def object_composition[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
+        """ The composite of two objects, as cells of a precategory, is their
+        tensor. """
+        return cls.Equation(cls.id(x.then(y)), cls.id(x @ y))
 
     @axiom
-    def right_whiskering[X: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, x: Var[C0, X], f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[C, X]]]:
-        """ Whiskering on the right is a functor. """
-        return cls.Equation((f >> g) @ x, f @ x >> g @ x)
+    def left_whisker_is_tensor[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[X, A], Tensor[X, B]]]:
+        """ Whiskering on the left is the tensor with an identity. """
+        return cls.Equation(f.whisker(left=x), x @ f)
+
+    @axiom
+    def right_whisker_is_tensor[A: Obj[C0], B: Obj[C0], X: Obj[C0]](
+            cls, f: Hom[C1, A, B], x: Var[C0, X]
+    ) -> Equation[Hom[C1, Tensor[A, X], Tensor[B, X]]]:
+        """ Whiskering on the right is the tensor with an identity. """
+        return cls.Equation(f.whisker(right=x), f @ x)
 
     @axiom
     def tensor_whiskering[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
@@ -634,7 +809,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         The tensor of two morphisms is the first whiskered by the domain of
         the second, then the second whiskered by the codomain of the first:
         with the laws above, those of a strict premonoidal category, which
-        unlike :meth:`bifunctoriality` hold of :mod:`~discopy.monoidal`.
+        unlike :meth:`interchanging` hold of :mod:`~discopy.monoidal`.
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
@@ -765,8 +940,9 @@ class FeedbackCategory[
     ``x -> y``, see :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
 
     The laws of feedback are stated once here: vanishing, joining, strength,
-    tightening and sliding. A :class:`TracedCategory` is a feedback category
-    whose delay is the identity.
+    tightening and sliding, with a sixth that neither paper states, the
+    delay preserves the feedback. A :class:`TracedCategory` is a feedback
+    category whose delay is the identity.
     """
     @abstractmethod
     def feedback(
@@ -834,7 +1010,7 @@ class FeedbackCategory[
             g >> f.feedback(dom=x, cod=y, mem=m) >> h)
 
     @axiom
-    def sliding[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
+    def looping[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
             cls, f: Hom[C1, Tensor[X, Delay[C1, M]], Tensor[Y, N]],
             k: Hom[C1, N, M], x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, X, Y]]:
@@ -845,6 +1021,21 @@ class FeedbackCategory[
         return cls.Equation(
             (f >> y @ k).feedback(dom=x, cod=y, mem=k.cod),
             (x @ k.delay() >> f).feedback(dom=x, cod=y, mem=k.dom))
+
+    @axiom
+    def delay_feedback[X: Obj[C0], Y: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[X, Delay[C1, M]], Tensor[Y, M]],
+            x: Var[C0, X], y: Var[C0, Y], m: Var[C0, M]
+    ) -> Equation[Hom[C1, Delay[C1, X], Delay[C1, Y]]]:
+        """
+        The delay preserves the feedback, i.e. it is a feedback functor: the
+        law a feedback category needs to embed in a compact semicategory,
+        whose half-delays compose to it, see :mod:`~discopy.semicompact`.
+        """
+        delayed = [cls.id(typ).delay().dom for typ in (x, y, m)]
+        return cls.Equation(
+            f.feedback(dom=x, cod=y, mem=m).delay(),
+            f.delay().feedback(**dict(zip(("dom", "cod", "mem"), delayed))))
 
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
@@ -868,9 +1059,9 @@ class FeedbackCategory[
 
         Example
         -------
-        >>> from discopy.feedback import Ty, Box
+        >>> from discopy.feedback.monoidal import Ty, Box
         >>> x, y, m = map(Ty, "xym")
-        >>> f = Box('f', x @ m.delay(), y @ m)
+        >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
         >>> assert f.split_memory(cod=y) == f.split_memory(1) == (x, y, m)
         """
@@ -1030,7 +1221,7 @@ class DataflowCategory[
             f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
     ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
         """ The head is a monoidal endofunctor. """
-        return cls.Equation(*monoidality(
+        return cls.tuple_equation(*monoidality(
             lambda term: term.head, cls, x, y, unit, f, g, h))
 
     @axiom
@@ -1041,7 +1232,7 @@ class DataflowCategory[
             f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
     ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
         """ The tail is a monoidal endofunctor. """
-        return cls.Equation(*monoidality(
+        return cls.tuple_equation(*monoidality(
             lambda term: term.tail, cls, x, y, unit, f, g, h))
 
     @axiom
@@ -1049,7 +1240,7 @@ class DataflowCategory[
             cls, x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``H∘H = H``: the head of a head is itself. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (x.head.head, f.head.head), (x.head, f.head))
 
     @axiom
@@ -1057,7 +1248,7 @@ class DataflowCategory[
             cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``T∘H = 1``: a head is over after its first step. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (x.head.tail, f.head.tail), (unit, cls.id(unit)))
 
     @axiom
@@ -1065,7 +1256,7 @@ class DataflowCategory[
             cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``H∘D = 1``: a delay does nothing at its first step. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (cls.id(x).delay().dom.head, f.delay().head),
             (unit, cls.id(unit)))
 
@@ -1074,7 +1265,7 @@ class DataflowCategory[
             cls, x: Var[C0, X], f: Hom[C1, A, B]
     ) -> Equation[tuple[C0, C1]]:
         """ ``T∘D = Id``: after its first step, a delay is what it delays. """
-        return cls.Equation(
+        return cls.tuple_equation(
             (cls.id(x).delay().dom.tail, f.delay().tail), (x, f))
 
     @axiom
@@ -1123,7 +1314,7 @@ class DaggerDataflowCategory[
             cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
         """ The dagger of the followed-by is its inverse, in both orders. """
         fby = cls.followed_by(x)
-        return cls.Equation(
+        return cls.tuple_equation(
             (fby >> fby.dagger(), fby.dagger() >> fby),
             (cls.id(fby.dom), cls.id(x)))
 
@@ -1138,8 +1329,8 @@ class TracedCategory[
     :meth:`yanking`, :meth:`BalancedTracedCategory.yanking` and
     :cite:t:`JoyalEtAl96`. The free diagrams of the :mod:`~discopy.feedback`
     package, whose wires carry a time step, are traced on their undelayed
-    wires, the :class:`~discopy.feedback.Trace` bubble being the feedback over
-    an undelayed memory.
+    wires, the :class:`~discopy.feedback.monoidal.Trace` bubble being the
+    feedback over an undelayed memory.
     """
     @abstractmethod
     def trace(self, n: int = 1, left: bool = False) -> C1:
@@ -1200,8 +1391,8 @@ class TracedCategory[
             outside in, the boxes of ``f``, then the ``n`` cups inside out.
 
         >>> from discopy.compact import Ty, Box, Cup, Cap, Diagram
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x @ y, x @ y)
         >>> dom, cod, legs, order, boxes = Diagram.trace_boundary(
         ...     f.dom, f.cod, (f, ))
         >>> assert dom == cod == x and legs == [(y, y.r)] and order == (0, )
@@ -1235,9 +1426,9 @@ class TracedCategory[
         # pylint: disable-next=no-member  # stated where there is a swap
         swap = cls.swap(x, x)
         return cls.Equation(
-            swap.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
+            swap.trace(mem=x, left=True),
             cls.id(x),
-            swap.trace(mem=x))  # ty: ignore[unknown-argument]
+            swap.trace(mem=x))
 
     @axiom
     def trace_vanishing[A: Obj[C0], B: Obj[C0]](
@@ -1283,7 +1474,7 @@ class TracedCategory[
         return cls.Equation((x @ f).trace(), x @ f.trace())
 
     @axiom
-    def trace_naturality_left[
+    def tightening_left[
             M: Atom[C0], X: Obj[C0], Γ: Obj[C0], Δ: Obj[C0]](
             cls, mem: Var[C0, Tensor[M, X]],
             f: Hom[C1, Tensor[M, X, Δ], Tensor[M, X, Γ]], g: Hom[C1, Γ, Δ]
@@ -1295,7 +1486,7 @@ class TracedCategory[
             g >> f.trace(n, left=True) >> g)
 
     @axiom
-    def trace_naturality_right[
+    def tightening_right[
             M: Atom[C0], X: Obj[C0], Γ: Obj[C0], Δ: Obj[C0]](
             cls, mem: Var[C0, Tensor[M, X]],
             f: Hom[C1, Tensor[Δ, M, X], Tensor[Γ, M, X]], g: Hom[C1, Γ, Δ]
@@ -1306,7 +1497,7 @@ class TracedCategory[
             (g @ mem >> f >> g @ mem).trace(n), g >> f.trace(n) >> g)
 
     @axiom
-    def trace_dinaturality_left[
+    def looping_left[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[M, S, Γ], Tensor[N, T, Δ]],
@@ -1319,7 +1510,7 @@ class TracedCategory[
             (g @ base >> f).trace(len(g.dom), left=True))
 
     @axiom
-    def trace_dinaturality_right[
+    def looping_right[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, M, S], Tensor[Δ, N, T]],
@@ -1361,7 +1552,7 @@ class SpacialTracedCategory[
     Example
     -------
     >>> from discopy.feedback.symmetric import Ty, Box, Diagram
-    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> f = Box("f", Ty("x"), Ty("x"))
     >>> assert Diagram.spherical(f=f)
     """
     @axiom
@@ -1926,7 +2117,7 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
             other : The alleged left or right adjoint.
 
         >>> from discopy.rigid import Ty
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert x.is_adjoint(x.l) and x.is_adjoint(x.r)
         >>> assert not x.is_adjoint(x)
         """
@@ -2040,8 +2231,9 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
         >>> from discopy.monoidal import Equation
         >>> from discopy.rigid import Ty, Box
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y)
-        >>> Equation(f.transpose(left=True), f, f.transpose(),
+        >>> f = Box("f", x, y)
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f.transpose(left=True), f, f.transpose(),
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/transpose.svg")
 
@@ -2056,12 +2248,30 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
             >> self.dom.r @ self.cups(self.cod, self.cod.r)
 
     @axiom
-    def snake_equations[X: Obj[C0]](
+    def snaking[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
         """ The two snake equations. """
         snake_r = x @ cls.caps(x.r, x) >> cls.cups(x, x.r) @ x
         snake_l = cls.caps(x, x.l) @ x >> x @ cls.cups(x.l, x)
         return cls.Equation(snake_r, cls.id(x), snake_l)
+
+    @axiom
+    def cap_sliding[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[A], B]]]:
+        """ A box slides round a cap, into its transpose on the other leg. """
+        return cls.Equation(
+            cls.caps(f.dom.r, f.dom) >> f.dom.r @ f,
+            cls.caps(f.cod.r, f.cod) >> f.transpose() @ f.cod)
+
+    @axiom
+    def cup_sliding[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[A, R[B]], Unit[C0]]]:
+        """ A box slides round a cup, into its transpose on the other leg. """
+        return cls.Equation(
+            f @ f.cod.r >> cls.cups(f.cod, f.cod.r),
+            f.dom @ f.transpose() >> cls.cups(f.dom, f.dom.r))
 
     @axiom
     def caps_coherence[M: Atom[C0], N: Atom[C0], X: Obj[C0], Y: Obj[C0]](
@@ -2138,7 +2348,7 @@ class PivotalCategory[
         return Equation(x.r, x.l)
 
     @axiom
-    def pivotality[A: Obj[C0], B: Obj[C0]](
+    def pivoting[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, L[B], L[A]]]:
         """ The left and right transposes are equal. """
         return cls.Equation(f.transpose(left=True), f.transpose())
@@ -2168,10 +2378,9 @@ class BraidedCategory[
     a :class:`SpacialCategory`: a scalar slides along the braid of the unit.
 
     The inverse of a braid is :meth:`braid_inverse`, its :code:`dagger`
-    unless a subclass says otherwise, which :meth:`braid_then_inverse`,
-    :meth:`inverse_then_braid` and :meth:`inverse_braiding` state it by;
-    a :class:`SymmetricCategory` declares the first two inapplicable, its
-    swap being its own inverse.
+    unless a subclass says otherwise, which :meth:`braiding` and
+    :meth:`atomic_inverse_braid` state it by; a :class:`SymmetricCategory`
+    declares the first inapplicable, its swap being its own inverse.
     """
     @classmethod
     @abstractmethod
@@ -2197,26 +2406,23 @@ class BraidedCategory[
         Example
         -------
         >>> from discopy.braided import Ty, Diagram
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.braid_inverse(x, y) == Diagram.braid(x, y).dagger()
         """
         return cls.braid(left, right).dagger()
 
     @axiom
-    def braid_then_inverse[X: Atom[C0], Y: Atom[C0]](
+    def braiding[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
-        """ The braid followed by its inverse is the identity. """
+        """
+        A braid and its inverse cancel in either order: the braid of ``x``
+        over ``y`` then its inverse, the identity, and the inverse of the
+        braid of ``y`` over ``x`` then that braid.
+        """
         return cls.Equation(
-            cls.braid(x, y) >> cls.braid_inverse(x, y), cls.id(x @ y))
-
-    @axiom
-    def inverse_then_braid[X: Atom[C0], Y: Atom[C0]](
-            cls, x: Var[C0, X], y: Var[C0, Y]
-    ) -> Equation[Hom[C1, Tensor[Y, X], Tensor[Y, X]]]:
-        """ The inverse of the braid followed by it is the identity. """
-        return cls.Equation(
-            cls.braid_inverse(x, y) >> cls.braid(x, y), cls.id(y @ x))
+            cls.braid(x, y) >> cls.braid_inverse(x, y), cls.id(x @ y),
+            cls.braid_inverse(y, x) >> cls.braid(y, x))
 
     @axiom
     def hexagon_left[X: Atom[C0], Y: Atom[C0], Z: Atom[C0]](
@@ -2235,7 +2441,7 @@ class BraidedCategory[
             cls.braid(x @ y, z), x @ cls.braid(y, z) >> cls.braid(x, z) @ y)
 
     @axiom
-    def braid_naturality[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+    def braid_sliding[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
     ) -> Equation[Hom[C1, Tensor[A, C], Tensor[D, B]]]:
         """ Naturality of the braid. """
@@ -2244,17 +2450,34 @@ class BraidedCategory[
             cls.braid(f.dom, g.dom) >> g @ f)
 
     @rule
-    def braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[X, Y], Tensor[Y, X]]:
-        """ The braid of two atoms. """
+        """
+        The braid of two atoms.
+
+        Example
+        -------
+        >>> from discopy.braided import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_braid(x, y) == Diagram.braid(x, y)
+        """
         return cls.braid(x, y)
 
     @rule
-    def inverse_braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
-        """ The inverse of the braid of two atoms. """
+        """
+        The inverse of the braid of two atoms.
+
+        Example
+        -------
+        >>> from discopy.braided import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_inverse_braid(x, y)\\
+        ...     == Diagram.braid(x, y).dagger()
+        """
         return cls.braid_inverse(x, y)
 
 
@@ -2282,7 +2505,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         """
 
     @axiom
-    def balanced_twist[X: Atom[C0], Y: Atom[C0]](
+    def balancing[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
         """ Compatibility of the twist and braid. """
@@ -2292,7 +2515,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             >> cls.braid(y, x))
 
     @axiom
-    def twist_naturality[A: Obj[C0], B: Obj[C0]](
+    def twist_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Naturality of the twist. """
         return cls.Equation(
@@ -2304,15 +2527,69 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         unit = cls.ob()
         return cls.Equation(cls.twist(unit), cls.id(unit))
 
+    @classmethod
+    def twists(cls, dom: C0, n: int) -> C1:
+        """
+        The twist of ``dom`` composed with itself ``n`` times, its inverse
+        ``-n`` times when ``n`` is negative, the identity when it is ``0``.
+
+        Parameters:
+            dom : The object to twist.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twists(x, 2) == Diagram.twist(x) >> Diagram.twist(x)
+        >>> assert Diagram.twists(x, -1) == Diagram.twist(x).dagger()
+        >>> assert Diagram.twists(x, 0) == Diagram.id(x)
+        """
+        n, result = index(n), cls.id(dom)
+        if not n:
+            return result
+        twist = cls.twist(dom) if n > 0 else cls.atomic_inverse_twist(dom)
+        for _ in range(abs(n)):
+            result = result >> twist
+        return result
+
+    @axiom
+    def double_twisting[X: Atom[C0], N: Nat](
+            cls, x: Var[C0, X], n: Var[int, N]) -> Equation[Hom[C1, X, X]]:
+        """
+        ``n`` twists and ``n`` inverse twists cancel in either order: the
+        twists then their inverses, the identity, and the inverses then the
+        twists.
+        """
+        n = index(n)
+        return cls.Equation(
+            cls.twists(x, n) >> cls.twists(x, -n), cls.id(x),
+            cls.twists(x, -n) >> cls.twists(x, n))
+
     @rule
-    def twisting[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The twist of an atom. """
+    def atomic_twist[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+        """
+        The twist of an atom.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> assert Diagram.atomic_twist(Ty("x")) == Diagram.twist(Ty("x"))
+        """
         return cls.twist(x)
 
     @rule
-    def inverse_twisting[X: Atom[C0]](
+    def atomic_inverse_twist[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The inverse of the twist of an atom. """
+        """
+        The inverse of the twist of an atom.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> assert Diagram.atomic_inverse_twist(Ty("x"))\\
+        ...     == Diagram.twist(Ty("x")).dagger()
+        """
         return cls.twist(x).dagger()
 
 
@@ -2323,6 +2600,9 @@ class SymmetricCategory[
     own inverse called :code:`swap` for the symmetry :code:`x @ y -> y @ x`.
     It is a :class:`BalancedCategory` whose twist is the identity.
     """
+    swap_sliding = classproperty(lambda cls: cls.braid_sliding)
+    """ Naturality of the swap is the same law as braid sliding. """
+
     @classmethod
     def twist(cls, dom: C0) -> C1:
         """
@@ -2332,8 +2612,23 @@ class SymmetricCategory[
             dom : The object on which to take the twist.
 
         >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.twist(Ty('x')) == Diagram.id(Ty('x'))
+        >>> assert Diagram.twist(Ty("x")) == Diagram.id(Ty("x"))
         """
+        return cls.id(dom)
+
+    @classmethod
+    def twists(cls, dom: C0, n: int) -> C1:
+        """
+        Any number of twists of a symmetric category, the identity.
+
+        Parameters:
+            dom : The object to twist.
+            n : The number of twists.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twists(Ty("x"), -2) == Diagram.id(Ty("x"))
+        """
+        del n
         return cls.id(dom)
 
     @classmethod
@@ -2376,7 +2671,7 @@ class SymmetricCategory[
         :meth:`permutation`, and a free one writes it as a box of its own.
 
         >>> from discopy.symmetric import Diagram, Permutation, Ty
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> perm = Diagram.permuting([1, 0], (x, y))
         >>> assert perm == Permutation(x @ y, [1, 0]) == Diagram.swap(x, y)
         """
@@ -2446,7 +2741,7 @@ class SymmetricCategory[
             SymmetricCategory.permutation.__func__(cls, xs, doms))
 
     @axiom
-    def swap_inverse[X: Obj[C0], Y: Obj[C0]](
+    def swapping[X: Obj[C0], Y: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
         """ Involutivity of the swap. """
@@ -2454,26 +2749,32 @@ class SymmetricCategory[
             cls.swap(x, y) >> cls.swap(y, x), cls.id(x @ y))
 
     @rule
-    def inverse_braiding[X: Atom[C0], Y: Atom[C0]](
+    def atomic_inverse_braid[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
-        """ The inverse of the braid of two atoms, the swap the other way. """
+        """
+        The inverse of the braid of two atoms, the swap the other way.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Diagram.atomic_inverse_braid(x, y) == Diagram.swap(y, x)
+        """
         return cls.swap(y, x)
 
     @rule
-    def inverse_twisting[X: Atom[C0]](
+    def atomic_inverse_twist[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
         The inverse of the twist of an atom, the identity.
 
         >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.inverse_twisting(Ty('x')) == Diagram.id(Ty('x'))
+        >>> assert Diagram.atomic_inverse_twist(Ty("x")) == Diagram.id(Ty("x"))
         """
         return cls.id(x)
 
-    braid_then_inverse = BraidedCategory.braid_then_inverse.inapplicable(
-        messages.SWAP_INVOLUTION)
-    inverse_then_braid = BraidedCategory.inverse_then_braid.inapplicable(
+    braiding = BraidedCategory.braiding.inapplicable(
         messages.SWAP_INVOLUTION)
 
     def left_trace(self, n: int = 1) -> C1:
@@ -2494,6 +2795,196 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     A PROP is a :class:`SymmetricCategory` whose objects are the natural
     numbers :class:`Nat`, i.e. the free symmetric category on one generator.
     """
+
+
+class RigCategory[C0: ColouredMonoid, C1: RigCategory](
+        SymmetricCategory[C0, C1]):
+    """
+    A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
+    called bimonoidal, is a :class:`SymmetricCategory` whose tensor ``@`` is
+    the sum :math:`\\oplus`, also written ``|``, with a second monoidal
+    product :meth:`otimes`, :math:`\\otimes`, which distributes over it,
+    see :cite:t:`Laplaza72`. The sum is the default product: it is the
+    symmetric one, the product need not even be bifunctorial, and the
+    objects ``C0`` are sums of products, which their own ``@`` adds.
+
+    The two monoidal categories it is made of are derived from it: the
+    class is its own :meth:`additive` view, and :meth:`multiplicative` is a
+    subclass whose tensor is :meth:`otimes`. Its objects are sums of
+    products in normal form: the right distributor and the annihilators are
+    identities, the left distributor :meth:`distributor` a permutation. Of
+    Laplaza's coherence conditions, those stated as laws are the
+    associativity and unitality of the product, the naturality of the
+    distributors and the annihilation by the zero, the unit of the sum.
+
+    Example
+    -------
+    >>> from discopy.python.finset import Function
+    >>> f, g = Function([0, 0], 2, 1), Function([1, 0], 2, 2)
+    >>> assert f | g == f @ g == Function([0, 0, 2, 1], 4, 3)
+    >>> assert f.otimes(g) == Function([1, 0, 1, 0], 4, 2)
+    >>> times = Function.multiplicative()
+    >>> assert f.otimes(g) == Function.view(times.view(f) @ g)
+    """
+    def oplus(self, *others: C1) -> C1:
+        """ The sum of arrows, their :meth:`tensor`, also written ``|``. """
+        return self.tensor(*others)
+
+    __or__ = oplus
+
+    @abstractmethod
+    def otimes(self, *others: C1) -> C1:
+        """ The product of an arrow with ``n >= 0`` others. """
+
+    @classmethod
+    @abstractmethod
+    def one(cls) -> C0:
+        """ The unit of the product. """
+
+    @classmethod
+    @abstractmethod
+    def distributor(cls, x: C0, y: C0, z: C0) -> C1:
+        """
+        The left distributor :math:`x \\otimes (y \\oplus z) \\to x
+        \\otimes y \\oplus x \\otimes z`, a permutation.
+        """
+
+    @classmethod
+    def view(cls, arrow: C1) -> C1:
+        """
+        The same arrow seen in ``cls``, a copy of it of that class: the two
+        views of a rig category share their arrows and differ in their
+        tensor alone.
+        """
+        result = copy(arrow)
+        result.__class__ = cls
+        return result
+
+    @classmethod
+    def additive(cls) -> type[SymmetricCategory[C0, C1]]:
+        """ The view whose tensor is the sum: the class itself. """
+        return cls
+
+    @classmethod
+    def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]:
+        """
+        The view whose tensor is the product: a subclass of ``cls`` whose
+        :meth:`tensor` is :meth:`otimes`, made once and bound in the module
+        of ``cls``, so that its arrows read back from their ``repr``. It is
+        only monoidal: the structure ``cls`` has beyond a monoidal category,
+        e.g. its symmetry, and the sum raise ``NotImplementedError`` there,
+        being that of the sum. It is no category of its own in the property
+        matrix, whose laws type the tensor of objects as their ``@``, the
+        sum: the laws of the product are those of ``cls``.
+
+        Example
+        -------
+        >>> from discopy.python.finset import Function
+        >>> Function.multiplicative().swap(1, 2)
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: MultiplicativeFunction has no swap...
+        """
+        if "multiplicative_view" not in vars(cls):
+            def tensor(self, *others):
+                return view.view(cls.view(self).otimes(*map(cls.view, others)))
+
+            def unavailable(name):
+                def method(*_, **__):
+                    raise NotImplementedError(messages.NOT_MULTIPLICATIVE
+                                              .format(view.__name__, name,
+                                                      cls.__name__))
+                return method
+
+            structure = {
+                name: unavailable(name) for base in cls.__mro__
+                if base.__module__ == __name__ and issubclass(base, Category)
+                and not issubclass(MonoidalCategory, base)
+                and base is not RigCategory
+                for name, attr in vars(base).items()
+                if isinstance(attr, (classmethod, FunctionType))}
+            view = type(f"Multiplicative{cls.__name__}", (cls, ), {
+                **structure, "oplus": unavailable("oplus"),
+                "__or__": unavailable("oplus"),
+                "strategy": unavailable("strategy"),
+                "__module__": cls.__module__, "tensor": tensor,
+                "__doc__": f"The multiplicative view of {cls.__name__}."})
+            setattr(sys.modules[cls.__module__], view.__name__, view)
+            cls.multiplicative_view = view
+        return cls.multiplicative_view
+
+    @rule
+    def times[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Times[C1, A, C], Times[C1, B, D]]:
+        """ The product of two arrows. """
+        return f.otimes(g)
+
+    @rule
+    def distribute[X: Obj[C0], Y: Obj[C0], Z: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], z: Var[C0, Z]
+    ) -> Hom[C1, Times[C1, X, Tensor[Y, Z]],
+             Tensor[Times[C1, X, Y], Times[C1, X, Z]]]:
+        """ The left distributor of three objects. """
+        return cls.distributor(x, y, z)
+
+    @axiom
+    def times_associativity[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, C, U], Times[C1, B, D, V]]]:
+        """ The product of arrows is associative. """
+        return cls.Equation(
+            f.otimes(g).otimes(h), f.otimes(g.otimes(h)))
+
+    @axiom
+    def times_unitality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ The identity of the one is a unit for the product. """
+        one = cls.id(cls.one())
+        return cls.Equation(one.otimes(f), f, f.otimes(one))
+
+    @axiom
+    def times_identity[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Times[C1, X, Y], Times[C1, X, Y]]]:
+        """ The product of identities is an identity. """
+        return cls.Equation(
+            cls.id(x).otimes(cls.id(y)), cls.id(cls.id(x).otimes(
+                cls.id(y)).dom))
+
+    @axiom
+    def distributivity_right[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, Tensor[A, C], U],
+                      Times[C1, Tensor[B, D], V]]]:
+        """ The product distributes over the sum on the right, strictly. """
+        return cls.Equation(
+            (f @ g).otimes(h), f.otimes(h) @ g.otimes(h))
+
+    @axiom
+    def distributivity_left[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, Tensor[C, U]],
+                      Tensor[Times[C1, B, D], Times[C1, B, V]]]]:
+        """ The left distributor is natural. """
+        return cls.Equation(
+            f.otimes(g @ h) >> cls.distributor(f.cod, g.cod, h.cod),
+            cls.distributor(f.dom, g.dom, h.dom) >> (
+                f.otimes(g) @ f.otimes(h)))
+
+    @axiom
+    def annihilation[A: Obj[C0], B: Obj[C0]](
+            cls, zero: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The product with the zero, the unit of the sum, is the zero. """
+        return cls.Equation(
+            f.otimes(cls.id(zero)), cls.id(zero), cls.id(zero).otimes(f))
 
 
 class MarkovCategory[
@@ -2563,7 +3054,7 @@ class MarkovCategory[
         """
         The cofunction on the atomic objects of ``dom`` by
         :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.markov.Diagram.from_cofunction`.
+        see :meth:`~discopy.copydiscard.Diagram.from_cofunction`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\
@@ -2626,6 +3117,41 @@ class MarkovCategory[
         return cls.copy(x, n)
 
 
+class CartesianCategory[
+        C0: ColouredMonoid, C1: CartesianCategory](MarkovCategory[C0, C1]):
+    """
+    A cartesian category is a :class:`MarkovCategory` where copy and discard
+    are natural, i.e. where every morphism is deterministic and total, so
+    that the tensor is the categorical product, see :cite:t:`Fox76`: a
+    morphism into ``x @ y`` is a pair of morphisms, its projections, and the
+    pairing of ``f`` and ``g`` is ``copy >> f @ g``.
+
+    Example
+    -------
+    Integer matrices with the direct sum are cartesian, the direct sum being
+    a biproduct, see :class:`BiproductCategory`:
+
+    >>> from discopy.matrix import Matrix
+    >>> M, x = Matrix[int], Nat(1)
+    >>> f = M([[2]], 1, 1)
+    >>> assert issubclass(M, CartesianCategory)
+    >>> assert f >> M.copy(x) == M.copy(x) >> f @ f
+    """
+    @axiom
+    def copying[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
+        """ Copying the output is applying the box to two copies. """
+        return cls.Equation(
+            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
+
+    @axiom
+    def discarding[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
+        """ Discarding the output is discarding the input. """
+        return cls.Equation(
+            f >> cls.discard(f.cod), cls.discard(f.dom))
+
+
 class ComarkovCategory[
         C0: ColouredMonoid, C1: ComarkovCategory](SymmetricCategory[C0, C1]):
     """
@@ -2635,6 +3161,8 @@ class ComarkovCategory[
     ``n = 0``. It is the dual of a :class:`MarkovCategory`: a category is
     comarkov when its opposite is Markov. The laws of a commutative monoid
     and the coherence of the supply with the tensor are stated here.
+    The free category for these laws is :mod:`~discopy.mergenoise`.
+    :mod:`~discopy.comarkov` adds naturality of noise.
     """
     @classmethod
     @abstractmethod
@@ -2697,7 +3225,7 @@ class ComarkovCategory[
         """
         The function on the atomic objects of ``cod`` by :meth:`function`;
         a free category overrides it with a native box, see
-        :meth:`~discopy.comarkov.Diagram.from_function`.
+        :meth:`~discopy.mergenoise.Diagram.from_function`.
 
         >>> from discopy.matrix import Matrix
         >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
@@ -2732,6 +3260,13 @@ class ComarkovCategory[
             noise @ identity >> merge, identity, identity @ noise >> merge)
 
     @axiom
+    def noise_coherence[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[X, Y]]]:
+        """ Noise on a tensor is the tensor of the noises. """
+        return cls.Equation(cls.noise(x @ y), cls.noise(x) @ cls.noise(y))
+
+    @axiom
     def merge_coherence[X: Obj[C0], Y: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y])\
             -> Equation[Hom[C1, Tensor[X, Y, X, Y], Tensor[X, Y]]]:
@@ -2752,12 +3287,47 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
-class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
-        MarkovCategory[C0, C1], ComarkovCategory[C0, C1]):
+class CocartesianCategory[
+        C0: ColouredMonoid, C1: CocartesianCategory](ComarkovCategory[C0, C1]):
     """
-    A biproduct category is a :class:`MarkovCategory` and a
-    :class:`ComarkovCategory` where copy, discard, merge and noise are
-    natural, i.e. where the tensor is both a product and a coproduct, see
+    A cocartesian category is a :class:`ComarkovCategory` where merge and
+    noise are natural, i.e. where the tensor is the categorical coproduct,
+    the dual of a :class:`CartesianCategory`: a morphism out of ``x @ y`` is
+    a pair of morphisms, by cases, and the copairing of ``f`` and ``g`` is
+    ``f @ g >> merge``.
+
+    Example
+    -------
+    Python functions with disjoint union are cocartesian: merging the two
+    cases of a sum then applying a function is applying it in either case.
+
+    >>> from discopy.python import additive
+    >>> f = additive.Function(lambda x: x + 1, int, int)
+    >>> merge = additive.Function.merge(additive.Ty(int))
+    >>> assert issubclass(additive.Function, CocartesianCategory)
+    >>> assert (merge >> f)(41, 1) == (f @ f >> merge)(41, 1) == 42
+    """
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.Equation(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.Equation(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+
+class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
+        CartesianCategory[C0, C1], CocartesianCategory[C0, C1]):
+    """
+    A biproduct category is a :class:`CartesianCategory` and a
+    :class:`CocartesianCategory`, i.e. where copy, discard, merge and noise
+    are natural, so that the tensor is both a product and a coproduct, see
     :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
     copying then merging, and composition is bilinear. The bialgebra laws
     between copy and merge are the naturality of one in the other.
@@ -2833,34 +3403,6 @@ class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
                           [cod[j:j + 1] for j in range(len(cod))])
 
     @axiom
-    def copy_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
-        """ Copying the output is applying the box to two copies. """
-        return cls.Equation(
-            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
-
-    @axiom
-    def discard_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
-        """ Discarding the output is discarding the input. """
-        return cls.Equation(
-            f >> cls.discard(f.cod), cls.discard(f.dom))
-
-    @axiom
-    def merge_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
-        """ Merging the inputs is applying the box to each and merging. """
-        return cls.Equation(
-            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
-
-    @axiom
-    def noise_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
-        """ Applying a box to noise is noise. """
-        return cls.Equation(
-            cls.noise(f.dom) >> f, cls.noise(f.cod))
-
-    @axiom
     def bialgebra[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[
                 C1, Tensor[X, X], Tensor[X, X]]]:
@@ -2899,17 +3441,52 @@ class ClosedSymmetricCategory[
     A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
     i.e. a symmetric monoidal closed category, see
     :class:`ClosedMarkovCategory` for one with copy and discard.
+
+    Its two exponentials need not be equal objects, e.g. ``x @ y.l`` and
+    ``y.r @ x`` in a :class:`CompactCategory`: they are isomorphic, naturally
+    in both, by :meth:`exponential_swap`.
     """
+    @classmethod
+    def exponential_swap(
+            cls, base: C0, exponent: C0, left: bool = True) -> C1:
+        """
+        The isomorphism ``base << exponent -> exponent >> base`` from the
+        left exponential to the right, or its inverse when ``left=False``:
+        the curry on one side of the evaluation on the other after a swap.
+        That the two are inverse follows from the currying laws of
+        :class:`ClosedMonoidalCategory` and the naturality of the swap, so
+        no law of its own states it.
+
+        Parameters:
+            base : The base of the exponentials.
+            exponent : Their exponent.
+            left : Whether to go from the left exponential to the right.
+
+        Example
+        -------
+        >>> from discopy.python import Function, Ty
+        >>> f = Function.exponential_swap(Ty(int), Ty(str))
+        >>> assert f.dom == Ty(int) << Ty(str) and f.cod == Ty(str) >> Ty(int)
+        >>> assert f(len)("abc") == 3
+        """
+        n = len(exponent)
+        if left:
+            return (cls.swap(exponent, base << exponent)
+                    >> cls.ev(base, exponent)).curry(n, left=False)
+        return (cls.swap(exponent >> base, exponent)
+                >> cls.ev(base, exponent, left=False)).curry(n)
 
     @axiom
     def currying_symmetry[Γ: Obj[C0], E: Obj[C0], Z: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, E], Z], exponent: Var[C0, E]
-    ) -> Equation[Hom[C1, Γ, Over[Z, E]]]:
-        """ Currying on the left is currying on the right after a swap. """
+    ) -> Equation[Hom[C1, Γ, Under[E, Z]]]:
+        """ Currying on the left then swapping the exponentials is currying
+        on the right after a swap. """
         n = len(exponent)
         base = f.dom[:len(f.dom) - n]
         return cls.Equation(
-            f.curry(n), (cls.swap(exponent, base) >> f).curry(n, left=False))
+            f.curry(n) >> cls.exponential_swap(f.cod, exponent),
+            (cls.swap(exponent, base) >> f).curry(n, left=False))
 
 
 class ClosedMarkovCategory[
@@ -2987,6 +3564,68 @@ class RibbonCategory[C0: Pregroup, C1: RibbonCategory](
     pivotal category lacks.
     """
     yanking = BalancedTracedCategory.yanking
+
+    @classmethod
+    def twisted_cups(cls, left: C0, right: C0, n: int) -> C1:
+        """
+        The cups with ``n`` twists in the middle, the twists of ``left``
+        then the cups, see :meth:`twists`.
+
+        Parameters:
+            left : The object on the left.
+            right : The object on the right.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twisted_cups(x, x.r, 0) == Diagram.cups(x, x.r)
+        """
+        return cls.twists(left, n) @ right >> cls.cups(left, right)
+
+    @classmethod
+    def twisted_caps(cls, left: C0, right: C0, n: int) -> C1:
+        """
+        The caps with ``n`` twists in the middle, the caps then the twists
+        of ``right``, see :meth:`twists`.
+
+        Parameters:
+            left : The object on the left.
+            right : The object on the right.
+            n : The number of twists.
+
+        Example
+        -------
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twisted_caps(x.r, x, 0) == Diagram.caps(x.r, x)
+        """
+        return cls.caps(left, right) >> left @ cls.twists(right, n)
+
+    @axiom
+    def curling_cap[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[X], X]]]:
+        """
+        Reidemeister move 1 for caps: a cap closed by a braid is the cap with
+        a twist count of ``-1``, ``+1`` for the inverse braid.
+        """
+        return cls.Equation(
+            cls.caps(x, x.r) >> cls.braid(x, x.r),
+            cls.twisted_caps(x.r, x, -1))
+
+    @axiom
+    def curling_cup[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Tensor[X, R[X]], Unit[C0]]]:
+        """
+        Reidemeister move 1 for cups: a braid closed by a cup is the cup
+        with a twist count of ``-1``, ``+1`` for the inverse braid.
+        """
+        return cls.Equation(
+            cls.braid(x, x.r) >> cls.cups(x.r, x),
+            cls.twisted_cups(x, x.r, -1))
 
 
 class GoISituation[C0: ColouredMonoid, C1: GoISituation](
@@ -3157,25 +3796,6 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
 
-    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.inapplicable(
-        messages.COMPACT_EXPONENTIALS)
-
-    @axiom
-    def reidemeister_1_cap[X: Obj[C0]](
-            cls, x: Var[C0, X]
-    ) -> Equation[Hom[C1, Unit[C0], Tensor[R[X], X]]]:
-        """ Reidemeister move 1 for caps. """
-        return cls.Equation(
-            cls.caps(x, x.r) >> cls.swap(x, x.r), cls.caps(x.r, x))
-
-    @axiom
-    def reidemeister_1_cup[X: Obj[C0]](
-            cls, x: Var[C0, X]
-    ) -> Equation[Hom[C1, Tensor[X, R[X]], Unit[C0]]]:
-        """ Reidemeister move 1 for cups. """
-        return cls.Equation(
-            cls.swap(x, x.r) >> cls.cups(x.r, x), cls.cups(x, x.r))
-
 
 class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         ClosedMarkovCategory[C0, C1], CompactCategory[C0, C1],
@@ -3186,7 +3806,8 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
 
     This makes it a :class:`CompactCategory`, a :class:`MarkovCategory` and
     a :class:`ComarkovCategory`, the Frobenius law and speciality
-    identifying the comonoids with the monoids.
+    identifying the comonoids with the monoids, hence a
+    :class:`ClosedMarkovCategory` since compact categories are closed.
     """
     @classmethod
     @abstractmethod
@@ -3200,8 +3821,33 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             typ : The type of the spiders.
         """
 
+    @property
+    def is_phase(self) -> bool:
+        """
+        Whether an arrow is a phase of the spider on its wire: an
+        endomorphism of one wire that slides through each leg of the
+        multiplication, ``merge >> f == f @ x >> merge == x @ f >> merge``,
+        compared by the :meth:`Equation` of its category, e.g. up to
+        hypergraphs for free diagrams and as arrays for tensors. Phases need
+        not be primitive, since they can be derived from the spider: they
+        are just the endomorphisms that commute through the legs.
+
+        >>> from discopy.quantum.zx import Z, H
+        >>> assert Z(1, 1, .25).is_phase and not H.is_phase
+        >>> from discopy.tensor import Dim, Tensor
+        >>> assert Tensor[complex]([1, 0, 0, 1j], Dim(2), Dim(2)).is_phase
+        >>> from discopy.frobenius import Box, Ty
+        >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
+        """
+        x, category = self.dom, self.ar
+        if self.cod != x or len(x) != 1:
+            return False
+        merge, wire = category.spiders(2, 1, x), category.id(x)
+        return bool(category.Equation(
+            self @ wire >> merge, merge >> self, wire @ self >> merge))
+
     @axiom
-    def spider_fusion[X: Atom[C0], M: Nat, N: Nat](
+    def fusing[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
     ) -> Equation[Hom[C1, Repeat[X, M], Repeat[X, N]]]:
         """ Two spiders connected by a leg fuse into one. """
@@ -3210,14 +3856,14 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             cls.spiders(m, n, x))
 
     @axiom
-    def spider_specialness[X: Atom[C0]](
+    def eye_popping[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, X, X]]:
         """ Splitting a wire then merging it back is the identity. """
         return cls.Equation(
             cls.spiders(1, 2, x) >> cls.spiders(2, 1, x), cls.id(x))
 
     @axiom
-    def spider_commutativity[X: Atom[C0]](
+    def leg_crossing[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], X]]:
         """ Spiders do not see the order of their legs. """
         merge = cls.spiders(2, 1, x)

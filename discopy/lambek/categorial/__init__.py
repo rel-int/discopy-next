@@ -58,7 +58,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, messages
 from discopy.abc import ClosedSymmetricCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.lambek import thue
 from discopy.utils import (
     export,
@@ -71,7 +71,7 @@ from discopy.utils import (
 )
 
 
-@factory
+@category
 class Ty(closed.monoidal.Ty):
     "Base class for categorial grammar types."
     Variable: ClassVar[type["Variable"]]
@@ -95,7 +95,7 @@ class Under(closed.monoidal.Under):
     ob = Ty
 
 
-@factory
+@category
 class Diagram(closed.monoidal.Diagram):
     """
     A categorial diagram is a biclosed diagram with rules and words as boxes.
@@ -115,12 +115,6 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.dom),
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
-
-    dagger_involution_monoidal = closed.monoidal.Diagram\
-        .dagger_involution_monoidal.failing(messages.COMBINATOR_HAS_NO_DAGGER)
-    dagger_contravariance_monoidal = closed.monoidal.Diagram\
-        .dagger_contravariance_monoidal.failing(
-            messages.COMBINATOR_HAS_NO_DAGGER)
 
     @staticmethod
     def fa(left, right):
@@ -383,7 +377,7 @@ class TypeRaising(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['base'], tree['child'])))
+        return cls(*map(from_tree, (tree["base"], tree["child"])))
 
     @property
     def constants(self):
@@ -471,7 +465,7 @@ class BinaryTerm(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
+        return cls(*map(from_tree, (tree["left"], tree["right"])))
 
 
 class FC(BinaryTerm):
@@ -592,41 +586,63 @@ def cat2ty(string: str) -> Ty:
                 return string[:i], char, string[i + 1:]
         return string, None, None
 
-    string = re.sub(r'\[[^]]*\]', '', string)
+    string = re.sub(r"\[[^]]*\]", "", string)
     left, slash, right = split(string)
-    if slash == '\\':
+    if slash == "\\":
         return cat2ty(right) >> cat2ty(left)
-    if slash == '/':
+    if slash == "/":
         return cat2ty(left) << cat2ty(right)
-    if string.startswith('(') and string.endswith(')'):
+    if string.startswith("(") and string.endswith(")"):
         return cat2ty(string[1:-1])
     return Ty(string)
 
 
 def tree2diagram(tree: dict, dom=Ty()) -> Diagram:
     """
-    Translate a depccg.Tree in JSON format into DisCoPy.
+    Translate a depccg.Tree in JSON format into DisCoPy: application
+    ``"fa"`` and ``"ba"``, composition ``"fc"`` and ``"bc"``, crossed
+    composition ``"fx"`` and ``"bx"`` and type raising ``"tr"`` are the
+    rules of :class:`Diagram`, any other type a box of that name.
 
     Parameters:
         tree : The tree to translate.
         dom : The domain for the word boxes, empty by default.
     """
-    if 'word' in tree:
-        return Word(tree['word'], cat2ty(tree['cat']), dom=dom)
-    children = [tree2diagram(child, dom) for child in tree['children']]
+    if "word" in tree:
+        return Word(tree["word"], cat2ty(tree["cat"]), dom=dom)
+    children = [tree2diagram(child, dom) for child in tree["children"]]
     dom = Ty().tensor(*[child.cod for child in children])
-    cod = cat2ty(tree['cat'])
-    if tree['type'] == 'ba':
+    cod = cat2ty(tree["cat"])
+    if tree["type"] == "ba":
         rule = Diagram.ba(dom[:1], dom.inside[1].base)
-    elif tree['type'] == 'fa':
+    elif tree["type"] == "fa":
         rule = Diagram.fa(dom.inside[0].base, dom[1:])
-    elif tree['type'] == 'fc':
+    elif tree["type"] == "fc":
         rule = Diagram.fc(
             dom.inside[0].base,
             dom.inside[0].exponent,
             dom.inside[1].exponent)
+    elif tree["type"] == "bc":
+        rule = Diagram.bc(
+            dom.inside[0].exponent,
+            dom.inside[0].base,
+            dom.inside[1].base)
+    elif tree["type"] == "fx":
+        rule = Diagram.fx(
+            dom.inside[0].base,
+            dom.inside[0].exponent,
+            dom.inside[1].exponent)
+    elif tree["type"] == "bx":
+        rule = Diagram.bx(
+            dom.inside[0].exponent,
+            dom.inside[0].base,
+            dom.inside[1].base)
+    elif tree["type"] == "tr" and cod.is_over:
+        rule = Diagram.ba(dom, cod.base).curry(left=True)
+    elif tree["type"] == "tr":
+        rule = Diagram.fa(cod.base, dom).curry(left=False)
     else:
-        rule = Diagram.Box(tree['type'], dom, cod)
+        rule = Diagram.Box(tree["type"], dom, cod)
     return Id().tensor(*children) >> rule
 
 

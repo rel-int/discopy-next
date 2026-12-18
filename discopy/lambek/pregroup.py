@@ -36,14 +36,15 @@ Summary
 from typing import ClassVar
 
 from discopy import rigid, frobenius, messages
+from discopy.abc import RigidCategory, DelayCategory, FeedbackCategory
 from discopy.testable import no_strategy
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import export, AxiomError, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
 
-@factory
+@category
 class Ty(rigid.Ty):
     """
     A pregroup type is a rigid type.
@@ -59,7 +60,7 @@ class Ty(rigid.Ty):
 
     Example
     -------
-    >>> n = Ty('n')
+    >>> n = Ty("n")
     >>> n.assert_isadjoint(n.l)
     >>> n.assert_isadjoint(n.r)
     >>> assert Cup(n, n.l).dom == n @ n.l
@@ -79,7 +80,7 @@ class Ty(rigid.Ty):
             raise AxiomError(messages.NOT_ADJOINT.format(self, other))
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """
     A pregroup diagram is a rigid diagram with :class:`Word` boxes.
@@ -96,9 +97,9 @@ class Diagram(frobenius.Diagram):
 
     Example
     -------
-    >>> s, n = Ty('s'), Ty('n')
-    >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-    >>> loves = Word('loves', n.r @ s @ n.l)
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+    >>> loves = Word("loves", n.r @ s @ n.l)
     >>> grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
     >>> sentence = grammar << Alice @ loves @ Bob
     >>> print(sentence[:4])
@@ -115,6 +116,37 @@ class Diagram(frobenius.Diagram):
     Cap: ClassVar[type["frobenius.Cap"]]
     Spider: ClassVar[type["Spider"]]
     ob = Ty
+    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
+    feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY)
+
+    @classmethod
+    def wait(cls, dom: Ty) -> "Diagram":
+        """
+        A pregroup type has no delay, so there is no wait on it.
+
+        Example
+        -------
+        >>> Diagram.wait(Ty("n"))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
+        raise AxiomError(messages.NO_DELAY)
+
+    def delay(self, n_steps=1) -> "Diagram":
+        """
+        A pregroup type has no delay, so a diagram has none.
+
+        Example
+        -------
+        >>> Word("Alice", Ty("n")).delay()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
+        raise AxiomError(messages.NO_DELAY)
 
     def normal_form(self, **params):
         """
@@ -126,9 +158,9 @@ class Diagram(frobenius.Diagram):
 
         Example
         -------
-        >>> s, n = Ty('s'), Ty('n')
-        >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-        >>> loves = Word('loves', n.r @ s @ n.l)
+        >>> s, n = Ty("s"), Ty("n")
+        >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+        >>> loves = Word("loves", n.r @ s @ n.l)
         >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
         >>> assert sentence.foliation().normal_form() == sentence.normal_form()
         """
@@ -197,8 +229,15 @@ class Box(frobenius.Box, Diagram):
     """
     A pregroup box is a frobenius box in a pregroup diagram.
     """
+    def __init__(self, *args, is_deterministic=True, is_affine=True,
+                 **params):
+        super().__init__(*args, is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
+
     def rotate(self, left=False):
         return self.flagged(rigid.Box.rotate(self, left))
+
+    delay = Diagram.delay
 
 
 @Diagram.extend
@@ -240,9 +279,10 @@ class Word(thue.Word, Box):
 class Functor(frobenius.Functor):
     """ A pregroup functor is a frobenius functor with a pregroup domain. """
     dom = cod = Diagram
+    requires = RigidCategory
 
 
-def eager_parse(*words, target=Ty('s')):
+def eager_parse(*words, target=Ty("s")):
     """
     Tries to parse a given list of words in an eager fashion.
     """
@@ -263,7 +303,7 @@ def eager_parse(*words, target=Ty('s')):
             raise NotImplementedError
 
 
-def brute_force(*vocab, target=Ty('s')):
+def brute_force(*vocab, target=Ty("s")):
     """
     Given a vocabulary, search for grammatical sentences.
     """

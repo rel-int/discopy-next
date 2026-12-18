@@ -38,7 +38,7 @@ Summary
         :nosignatures:
         :toctree:
 
-        factory
+        category
         dumps
         loads
         kappa_calculus
@@ -104,7 +104,7 @@ Every module of the hierarchy below
 :mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
 variant of the kappa calculus: planar and linear in :mod:`~discopy.monoidal`,
 linear in :mod:`~discopy.symmetric`, with copy and discard in
-:mod:`~discopy.markov`. A module that adds no way to bind a variable, e.g.
+:mod:`~discopy.copydiscard`. A module that adds no way to bind a variable, e.g.
 :mod:`~discopy.braided`, gets its terms from :func:`kappa_calculus`, with its
 structural boxes as constants. From
 :mod:`closed.monoidal <discopy.closed.monoidal>` up, terms are those of the
@@ -121,6 +121,7 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
+from copy import copy
 from functools import cache, cached_property, reduce
 from inspect import Parameter, Signature, signature
 from itertools import count
@@ -131,13 +132,15 @@ from typing import (
 
 
 from discopy import messages, utils
-from discopy.abc import Category, DaggerCategory, Nat
+from discopy.abc import (
+    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    TracedCategory)
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, TestableGeneric, axiom)
+    Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
-    factory,
+    category,
     factory_key,
     factory_name,
     from_tree,
@@ -162,7 +165,7 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-class Ob(Serialisable["Ob"]):
+class Ob(Sortable, Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
 
@@ -174,8 +177,9 @@ class Ob(Serialisable["Ob"]):
     >>> X, X_, Y = Ob("X"), Ob("X"), Ob("Y")
     >>> assert X == X_ and X != Y
     """
-    Equation: ClassVar[type["Equation"]]
+    Equation: ClassVar[type[AbstractEquation]]
     serialised_attrs = ("name", )
+    variable: str | None = None
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -196,6 +200,29 @@ class Ob(Serialisable["Ob"]):
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
         return [self]
+
+    def named(self, variable: str | None) -> Ob:
+        """
+        The object as a wire that carries the name of a variable, which
+        reading the diagram of a term back gives the variable, see
+        :meth:`Arrow.to_term`, and a drawing labels ``x: X``. The name is
+        data on the wire: equality, hashing and the representation ignore
+        it, so that diagrams are equal whatever their wires are named.
+
+        Parameters:
+            variable : The name of the variable, ``None`` for no name.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> assert X.named("x") == X and X.named("x").variable == "x"
+        >>> assert X.variable is None
+        """
+        if variable == self.variable:
+            return self
+        result = object.__new__(type(self))
+        result.__dict__.update(vars(self), variable=variable)
+        return result
 
     def __call__(
             self, function: Callable, offset: int | None = None) -> TermBase:
@@ -221,7 +248,7 @@ class Ob(Serialisable["Ob"]):
             self, offset)(function)
 
     def __eq__(self, other):
-        return isinstance(other, type(self)) and self.name == other.name
+        return type(self) is type(other) and self.name == other.name
 
     def __hash__(self):
         return hash(repr(self))
@@ -233,6 +260,25 @@ class Ob(Serialisable["Ob"]):
 
         return st.sampled_from(GENERATORS).map(cls)
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an object, as the image of the functor of
+        :func:`~discopy.lean.to_lean` into Lean terms, a whole Lean file
+        without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> print(Box("f", x, y).dom.to_lean({Arrow: "C", x: "x"}))
+        x
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a DisCoPy object, see :func:`dumps`.
@@ -242,7 +288,10 @@ class Ob(Serialisable["Ob"]):
         >>> Ob("X").to_tree()
         {'factory': 'cat.Ob', 'name': 'X'}
         """
-        return {"factory": factory_name(type(self)), "name": self.name}
+        tree = {"factory": factory_name(type(self)), "name": self.name}
+        if self.variable is not None:
+            tree["variable"] = self.variable
+        return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ob:
@@ -417,8 +466,9 @@ class FreeCategory(Category):
         return self[::-1]
 
 
-@factory
-class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
+@category
+class Arrow(
+        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -500,7 +550,19 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :func:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.text import TEXT
+        return str(TEXT(self.ar)(self))
 
     def atoms(self) -> list:
         """
@@ -509,6 +571,32 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         """
         return self.dom.atoms() + [
             atom for box in self.inside for atom in box.atoms()]
+
+    def name_wires(self, dom: Sequence[str | None] = (),
+                   cod: Sequence[str | None] = ()) -> Arrow:
+        """
+        The arrow with its domain and its codomain carrying the names of
+        variables, see :meth:`Ob.named`, ``None`` for no name.
+
+        Parameters:
+            dom : The name of the domain, in a list of one.
+            cod : The name of the codomain, in a list of one.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> assert f.name_wires(dom=["a"]).dom.variable == "a"
+        >>> assert f.name_wires(dom=["a"]) == f
+        """
+        dom_name, = list(dom) or [None]
+        cod_name, = list(cod) or [None]
+        result = copy(self)
+        if dom_name is not None:
+            result.dom = self.dom.named(dom_name)
+        if cod_name is not None:
+            result.cod = self.cod.named(cod_name)
+        return result
 
     def to_term(self) -> TermBase:
         """
@@ -654,6 +742,23 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             f"sum {dom} -> {cod}", cls,
             lambda arrows: sum(arrows, cls.zero(dom, cod)))
 
+    def unfold(self) -> Arrow:
+        """
+        The arrow with each :class:`FunctorBox` inside it replaced by the
+        image of its arg, see :meth:`FunctorBox.unfold`, the arrow itself
+        when it has none.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert (f >> F[f]).unfold() == f >> f >> f
+        >>> assert f.unfold() is f
+        """
+        inside = [box.unfold() for box in self.inside]
+        if all(new is old for new, old in zip(inside, self.inside)):
+            return self
+        return self.id(self.dom).then(*inside)
+
     def bubble(self, *args, **kwargs) -> "Box":
         """
         The box with this arrow and some others as ``args``, i.e. an operator
@@ -728,9 +833,33 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             dom=self.dom, cod=self.cod, inside=tuple(
                 box.lambdify(*symbols, **kwargs)(*xs) for box in self.inside))
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an arrow, e.g. a diagram or a rewrite, as the
+        image of the functor of :func:`~discopy.lean.to_lean` into Lean
+        terms, a whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> print((f >> g).to_lean({Arrow: "C", x: "x", y: "y", f: "f"}))
+        variable (g : Hom)
+        variable (hg : C.dom g = y ∧ C.cod g = x)
+        C.comp f g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :func:`~discopy.tree.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -753,10 +882,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.tree import TREE
+        return TREE(self.ar)(self).to_tree()
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -781,8 +909,8 @@ def star_attr(cls: type) -> str | None:
     The name of the attribute a box spreads as the positional arguments of
     its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
 
-    >>> from discopy.peirce.alpha import Cut
-    >>> assert star_attr(Cut) == "args" and star_attr(Box) is None
+    >>> from discopy.feedback.monoidal import Trace
+    >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
     """
     return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
                  if attr.startswith("*") and attr != "*"), None)
@@ -791,11 +919,11 @@ def star_attr(cls: type) -> str | None:
 def code_signature(function: Callable) -> Signature:
     """
     The signature of a function as its code reads it, rather than the one
-    it shows, e.g. that of :class:`markov.Box <discopy.markov.Box>` which
-    lists the parameters it forwards.
+    it shows, e.g. that of :class:`copydiscard.Box <discopy.copydiscard.Box>`
+    which lists the parameters it forwards.
 
-    >>> from discopy import markov
-    >>> print(code_signature(markov.Box.__init__))
+    >>> from discopy import copydiscard
+    >>> print(code_signature(copydiscard.Box.__init__))
     (self, *args, is_deterministic=True, is_affine=True, **params)
     """
     if "__signature__" not in getattr(function, "__dict__", {}):
@@ -817,7 +945,7 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
     boxes. A ``*args`` is forwarded, any other ``*name`` is taken as it is,
     e.g. the values of the attribute a box spreads, see :func:`star_attr`.
 
-    >>> from discopy.feedback.closed.markov import Eval
+    >>> from discopy.feedback.closed.copydiscard import Eval
     >>> [param.name for param in parameters(Eval)]
     ['x', 'left', 'time_step']
     """
@@ -852,7 +980,8 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
 @Arrow.factory
 class Box(Arrow):
     """
-    A box is an arrow with a :code:`name` and the tuple of just itself inside.
+    A box is a named arrow that can take other arrows as arguments.
+    Its :code:`inside` is the tuple containing just the box itself.
     It is an operation symbol of arity n: it takes n arrows :code:`args` and
     gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
     arity zero. A box with args, also called a bubble, is sent by a
@@ -979,6 +1108,21 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 attr, ", ".join(map(repr, values))))
         return values[0]
 
+    def unfold(self) -> Box:
+        """
+        The box with its args unfolded, see :meth:`Arrow.unfold`, the box
+        itself when they are.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert F[f].bubble().unfold() == (f >> f).bubble()
+        """
+        args = tuple(arg.unfold() for arg in self.args)
+        if all(new is old for new, old in zip(args, self.args)):
+            return self
+        return self.rebuild(args=args)
+
     @property
     def arg(self):
         """ The arrow inside the box if there is exactly one. """
@@ -1053,7 +1197,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
         >>> assert f.fields(data=43)["data"] == 43
         """
         result = {name: getattr(self, name) for name in (
@@ -1090,7 +1234,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
         >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
         """
@@ -1140,7 +1284,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
         >>> assert Box.construct(fields) == f.dagger()
         """
@@ -1199,9 +1343,9 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         when they differ from it, or the dagger of the box that is not when
         it is a dagger.
 
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
         >>> print(repr(f.dagger()))
-        cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
+        cat.Box('f', cat.Ob('X'), cat.Ob('Y'), data=42).dagger()
         """
         if self.is_dagger:
             dagger = self.dagger()
@@ -1289,13 +1433,18 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         The tree of a box: its :meth:`fields`, each a tree in turn when it
         has one, but those equal to their default in the constructor of the
-        box or of a base, the nearest first.
+        box or of a base, the nearest first. Its ``data`` is written as it
+        is, but for an arrow, e.g. the step in the hole of a rewrite, see
+        :class:`~discopy.rewrite.Layer`, which is written as its tree.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
-         'dom': {'factory': 'cat.Ob', 'name': 'x'},
-         'cod': {'factory': 'cat.Ob', 'name': 'y'}}
+         'dom': {'factory': 'cat.Ob', 'name': 'X'},
+         'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
+        >>> g = Box("g", Ob("X"), Ob("Y"), data=f)
+        >>> assert g.to_tree()["data"] == f.to_tree()
+        >>> assert Box.from_tree(g.to_tree()) == g
         """
         defaults = {
             name: param.default for klass in reversed(type(self).__mro__)
@@ -1303,7 +1452,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 klass.__init__).parameters.items()
             if param.default is not param.empty}
         return {"factory": factory_name(type(self))} | {
-            name: value if name == "data" else utils.field_tree(value)
+            name: utils.field_tree(value)
+            if name != "data" or isinstance(value, Arrow) else value
             for name, value in self.fields().items()
             if name not in defaults
             or type(value) is not type(defaults[name])
@@ -1314,10 +1464,13 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Decode a box from its tree, see :meth:`to_tree`. A tree from before
         #560 holds its one arg as :code:`arg`, and a bubble of a tree from
-        before its name was kept has the empty name.
+        before its name was kept has the empty name. A ``data`` whose
+        factory names an arrow of DisCoPy is the tree of that arrow, any
+        other ``data`` is read as it is, see :func:`is_arrow_tree`.
         """
         fields = {
-            key: value if key == "data" else utils.field_value(value)
+            key: utils.field_value(value)
+            if key != "data" or is_arrow_tree(value) else value
             for key, value in tree.items() if key != "factory"}
         if "arg" in fields and "arg" not in {
                 param.name for param in parameters(cls)}:
@@ -1329,21 +1482,53 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         return cls.construct(fields)
 
 
+def is_arrow_tree(data) -> bool:
+    """
+    Whether the ``data`` of a box tree is the tree of an arrow, e.g. the step
+    in the hole of a rewrite, see :class:`~discopy.rewrite.Layer`: a dict
+    whose factory names a subclass of :class:`Arrow`. Any other dict, e.g.
+    one naming an object or a node no class of DisCoPy reads, is data.
+
+    >>> f = Box("f", Ob("x"), Ob("y"))
+    >>> assert is_arrow_tree(f.to_tree())
+    >>> assert not is_arrow_tree(Ob("x").to_tree())
+    >>> assert not is_arrow_tree({"factory": "sympy.sin", "args": []})
+
+    A user ``data`` dict whose factory names an arrow is read back as the
+    tree of that arrow, so one that is not the tree of an arrow does not
+    read back:
+
+    >>> from discopy.utils import from_tree
+    >>> g = Box("g", Ob("x"), Ob("x"), data={"factory": "cat.Arrow"})
+    >>> from_tree(g.to_tree())
+    Traceback (most recent call last):
+    ...
+    KeyError: 'dom'
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("factory"), str):
+        return False
+    try:
+        cls = resolve_factory(data["factory"])
+    except (AttributeError, ImportError, TypeError, ValueError):
+        return False
+    return isinstance(cls, type) and issubclass(cls, Arrow)
+
+
 class Structural:
     """
     A box built from the arguments of its constructor rather than a name and
     a boundary, e.g. a swap, a cup or a controlled gate: each is the
     attribute of the same name, and its delay is built from their delays,
-    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
-    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    see :meth:`~discopy.feedback.monoidal.Box.delay`. A box whose arguments
+    are not its attributes, e.g. a copy of ``n`` wires, gives them
     with a :code:`__getnewargs__` of its own.
 
     Example
     -------
     >>> from discopy.symmetric import Ty, Swap
-    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> swap = Swap(Ty("X"), Ty("Y"))
     >>> assert isinstance(swap, Structural)
-    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    >>> assert swap.__getnewargs__() == (Ty("X"), Ty("Y"))
     """
     def __getnewargs__(self) -> tuple:
         """ The arguments of the constructor, which a pickle reads. """
@@ -1447,11 +1632,18 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
         return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
-    def __iter__(self):
-        yield from self.terms
+    def __bool__(self):
+        """
+        A sum is false when it is the zero arrow, i.e. each of its terms is a
+        zero sum, none if it has none: it is one box, not the sequence of its
+        terms, which :attr:`terms` gives.
 
-    def __len__(self):
-        return len(self.terms)
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> zero = Sum((), f.dom, f.cod)
+        >>> assert f + f and not zero and not Sum((zero, ))
+        >>> assert Sum((Arrow.id(f.dom), ))
+        """
+        return any(not isinstance(term, Sum) or term for term in self.terms)
 
     @unbiased
     def then(self, other):
@@ -1483,7 +1675,7 @@ Bubble = Box.from_args
 
 
 @Arrow.factory
-@factory
+@category
 class Functor(Category[type, "Functor"]):
     """
     A functor is a pair of maps :code:`ob_map` and :code:`ar_map` and an
@@ -1552,11 +1744,22 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
     >>> assert list(F.ar_map.mapping) == [f]
     >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
+
+    A functor whose domain is :class:`Functor`, i.e. the category of
+    categories, sends a category, i.e. a class, by :code:`ob_map` and
+    anything else, e.g. a functor, by :code:`ar_map`, which is then a
+    callable since functors are not hashable. A functor into it, i.e.
+    an indexed category sending each object to a category and each box to a
+    functor, then composes with one.
+
+    >>> I = Functor({X: Arrow, Y: Arrow}, {f: Functor.id()}, cod=Functor)
+    >>> Same = Functor(lambda C: C, lambda F: F, dom=Functor, cod=Functor)
+    >>> assert Same(Arrow) is Arrow and (I >> Same)(f) == Functor.id()
     """
     ob = type[Category]
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
-    composes = True
+    requires: type[Category] = Category
 
     @classmethod
     def id(cls, dom: type | None = None) -> Self:
@@ -1581,10 +1784,6 @@ class Functor(Category[type, "Functor"]):
         Parameters:
             other : The other functor with which to compose.
 
-        Raises:
-            AxiomError : When a functor other than the identity is composed
-                with one whose ``composes`` is false.
-
         Note
         ----
         An identity functor, see :meth:`id`, is dropped on either side so that
@@ -1592,10 +1791,7 @@ class Functor(Category[type, "Functor"]):
         as functions, e.g. their composition is associative only in action.
 
         The composite sends each object and box to its image under ``other``
-        of its image under ``self``: it is the composite of two functors that
-        their maps determine. A functor that its maps do not determine, e.g.
-        :class:`~discopy.balanced.DualRail`, has ``composes`` false: apply the
-        two in turn instead.
+        of its image under ``self``.
 
         Example
         -------
@@ -1613,10 +1809,6 @@ class Functor(Category[type, "Functor"]):
         if other.ob_map.mapping is other.ar_map.mapping is identity\
                 and other == other.id(other.dom):
             return self
-        for functor in (self, other):
-            if not functor.composes:
-                raise utils.AxiomError(messages.NO_COMPOSITE.format(
-                    factory_name(type(functor))))
         ob_map, ar_map = (
             {key: other(value if isinstance(
                 value := mapping[key], AlphaEquivalence) else self(key))
@@ -1631,6 +1823,10 @@ class Functor(Category[type, "Functor"]):
             ar_map: Mapping[Box, Arrow] | Callable[[Box], Arrow] | None = None,
             dom: type | None = None, cod: type | None = None):
         self.dom, self.cod = dom or type(self).dom, cod or type(self).cod
+        if not issubclass(self.cod, self.requires):
+            raise TypeError(messages.NOT_REQUIRED.format(
+                factory_name(type(self)), factory_name(self.requires),
+                factory_name(self.cod)))
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
         if isinstance(mapping := getattr(ar_map, "mapping", ar_map), Mapping):
@@ -1652,6 +1848,29 @@ class Functor(Category[type, "Functor"]):
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}{dom_cod_repr})"
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of a functor whose maps are dictionaries, its image of
+        each generator a hypothesis, see :func:`~discopy.lean.to_lean`, a
+        whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
+        >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
+        variable (F : DaggerCategory.Functor C C)
+        variable (F_x : F.ob x = y)
+        variable (F_y : F.ob y = x)
+        (F : DaggerCategory.Functor C C)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a functor whose maps are dictionaries, each as the list of
@@ -1671,10 +1890,10 @@ class Functor(Category[type, "Functor"]):
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
         """
-        for category in (self.dom, self.cod):
-            if not utils.is_discopy_class(category):
+        for C in (self.dom, self.cod):
+            if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
-                    type(category).__name__))
+                    type(C).__name__))
         tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
@@ -1704,10 +1923,10 @@ which JSON cannot hold.
             else value for key, value in tree[attr]}
             for attr in ("ob_map", "ar_map"))
         dom, cod = map(resolve_factory, (tree["dom"], tree["cod"]))
-        for category in (dom, cod):
-            if not utils.is_discopy_class(category):
+        for C in (dom, cod):
+            if not utils.is_discopy_class(C):
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
-                    factory_name(category)))
+                    factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     @classmethod
@@ -1719,6 +1938,10 @@ which JSON cannot hold.
         a hypergraph or a map, whose ``ar_map`` maps the other generators as
         boxes, e.g. an evaluation drawn as a box.
 
+        The traces of a feedback level do not count against a codomain with
+        feedback: the feedback functor is kept, and a trace met on the way
+        raises, e.g. into streams.
+
         Parameters:
             cod : The category to map into.
 
@@ -1729,10 +1952,19 @@ which JSON cannot hold.
         >>> from discopy.drawing import Drawing
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
         >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> from discopy import stream
+        >>> from discopy.feedback import symmetric as feedback
+        >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
+        def has(dom, level):
+            return issubclass(cod, level) or (
+                issubclass(level, TracedCategory)
+                and issubclass(dom, FeedbackCategory)
+                and issubclass(cod, FeedbackCategory))
         return next(functor for functor in cls.__mro__
-                    if issubclass(functor, Functor) and all(
-                        issubclass(cod, getattr(functor.dom, name).level)
+                    if issubclass(functor, Functor)
+                    and issubclass(cod, functor.requires) and all(
+                        has(functor.dom, getattr(functor.dom, name).level)
                         for klass in getattr(functor.dom, "__mro__", ())
                         for name, rule in vars(klass).items()
                         if isinstance(rule, Rule)))
@@ -1752,10 +1984,15 @@ which JSON cannot hold.
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
+        if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
+                and not isinstance(self.ar_map.mapping, Mapping)\
+                and isinstance(other, self.dom):
+            return self.ar_map[other]
         if isinstance(other, Sum):
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
         if isinstance(other, Box) and other.args\
+                and not isinstance(other, FunctorBox)\
                 and hasattr(self.cod, other.method):
             dom, cod = map(self, (other.dom, other.cod))
             if other.method == "bubble" and issubclass(self.cod, Arrow):
@@ -1782,11 +2019,33 @@ which JSON cannot hold.
                 else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
-        assert_isinstance(other, Arrow)
+        if not issubclass(self.dom, Arrow):
+            if issubclass(self.dom, Functor):
+                return self.ob_map[other] if isinstance(other, type)\
+                    else self.ar_map[other]
+            if isinstance(other, self.dom):
+                return self.ar_map[other]
+            if isinstance(other, get_origin(self.dom.ob)):
+                return self.ob_map[other]
+        assert_isinstance(other, self.dom.ar)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
             result = result >> self(box)
         return result
+
+    def __getitem__(self, arrow: Arrow) -> FunctorBox:
+        """
+        The :class:`FunctorBox` ``F[f]`` of this functor around an arrow, a
+        box of the codomain category.
+
+        Parameters:
+            arrow : The arrow inside the box.
+
+        >>> X = Ob("X")
+        >>> F = Functor({X: X}, {})
+        >>> assert F[Arrow.id(X)].unfold() == Arrow.id(X)
+        """
+        return self.cod.FunctorBox(self, arrow)
 
     def image(self, box: Box) -> Arrow:
         """
@@ -1796,9 +2055,9 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, x), Box('g', y, y)
-        >>> F = Functor({x: y}, {f: g >> g})
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, X), Box("g", Y, Y)
+        >>> F = Functor({X: Y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
         """
         if isinstance(self.ar_map.mapping, Mapping)\
@@ -1825,17 +2084,19 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, x, data=42)
-        >>> F = Functor({x: y}, {})
-        >>> assert F(f) == F.default(f) == Box('f', y, y, data=42)
-        >>> assert F(Ob('z')) == Ob('z')
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, X, data=42)
+        >>> F = Functor({X: Y}, {})
+        >>> assert F(f) == F.default(f) == Box("f", Y, Y, data=42)
+        >>> assert F(Ob("Z")) == Ob("Z")
         >>> from discopy.matrix import Matrix
-        >>> Functor({x: 1}, {}, cod=Matrix)(f)
+        >>> Functor({X: 1}, {}, cod=Matrix)(f)
         Traceback (most recent call last):
         ...
-        KeyError: cat.Box('f', cat.Ob('x'), cat.Ob('x'), data=42)
+        KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
         """
+        if isinstance(generator, FunctorBox):
+            raise KeyError(generator)
         if isinstance(generator, Box):
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
@@ -1852,7 +2113,7 @@ which JSON cannot hold.
 Arrow.Atom = Box
 
 
-@factory
+@category
 class Transformation(Category[Functor, "Transformation"]):
     """
     A (not necessarily natural) transformation between two parallel functors.
@@ -1997,64 +2258,113 @@ class Transformation(Category[Functor, "Transformation"]):
             f"dom={self.dom!r}, cod={self.cod!r})")
 
 
-class Equation(AbstractEquation[Arrow]):
+@Arrow.factory
+class FunctorBox(Box):
     """
-    An :class:`.testable.Equation` between arrows, see its docstring for the
-    parameters and :meth:`.testable.Equation.modulo` for quotients.
+    A functor box ``F[f]``, the box with an arrow ``f`` inside it labelled by
+    a functor ``F``, from ``F(f.dom)`` to ``F(f.cod)``: the syntax of applying
+    ``F`` to ``f`` without applying it, which :meth:`unfold` does, see
+    :cite:t:`Mellies06`. The arrow inside may live in another category than
+    the box, the codomain of ``F``. An equation compares its terms unfolded,
+    see :class:`~discopy.rewrite.Inequation`, so the image of an arrow under
+    a functor is a true equation ``F[f] = F(f)``.
+
+    A functor ``G`` sends a functor box where its ``ar_map`` sends it, which
+    decides what happens to the arrow inside: there is no default, as ``G``
+    need not apply to the category inside.
+
+    Parameters:
+        functor : The functor ``F``.
+        arg : The arrow ``f`` inside the box.
+        name : The name of the functor, drawn on the box, ``"F"`` by
+            default.
+        is_dagger : Whether the box is reversed.
 
     Example
     -------
-    >>> X = Ob("X")
-    >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> parity = lambda term: len(term.inside) % 2
-    >>> assert not Equation(f, f >> g >> g)
-    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+    >>> box = F[f]
+    >>> print(box, "|", box.dom, "->", box.cod, "|", box.unfold())
+    F[f] | Y -> X | f[::-1]
+    >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
+
+    The image can itself contain a functor box:
+
+    >>> H = Functor({X: Y, Y: X}, {f: box})
+    >>> assert Equation(H[f], f[::-1]) and H[f].dagger().unfold() == f
+
+    A functor sends it where its ``ar_map`` does, and nowhere by default:
+
+    >>> G = Functor({X: X, Y: Y}, {box: f[::-1]})
+    >>> assert G(box) == f[::-1]
+    >>> try:
+    ...     Functor({X: X, Y: Y}, {})(box)
+    ... except KeyError:
+    ...     print("no default")
+    no default
     """
-    def to_tree(self) -> dict:
-        """
-        Serialise an equation by its terms and symbols, which are strings,
-        and its name unless it is ``None``, unless it compares its terms up to
-        a function given to it, which has no tree.
+    serialised_attrs = ("functor", "arg", "*", "name", "is_dagger")
+    functor: Functor
+    """ The functor ``F`` of the box. """
 
-        Example
-        -------
-        >>> from discopy.utils import dumps, loads
+    def __new__(cls, *_, **__):
+        return object.__new__(cls)
+
+    def __init__(self, functor: Functor, arg: Arrow, *, name="F",
+                 is_dagger=False):
+        dom, cod = functor(arg.dom), functor(arg.cod)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        self.functor = functor
+        vars(self)["drawing_name"] = name
+        super().__init__(name, dom, cod, is_dagger=is_dagger, args=(arg, ))
+
+    def unfold(self) -> Arrow:
+        """ The unfolded image of the unfolded arg, reversed if the box is. """
+        image = self.functor(self.arg.unfold()).unfold()
+        return image.dagger() if self.is_dagger else image
+
+    def rebuild(self, **changes) -> FunctorBox:
+        """ The box with some fields changed, its one arg as ``arg``. """
+        if "args" in changes:
+            changes["arg"], = changes.pop("args")
+        for attr in ("dom", "cod", "data", "method"):
+            changes.pop(attr, None)
+        return super().rebuild(**changes)
+
+    def dagger(self) -> FunctorBox:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def __eq__(self, other):
+        """
+        Two functor boxes are equal when their functors are and so are their
+        name, boundary and arg.
+
+        >>> X, f = Ob("X"), Box("f", Ob("X"), Ob("X"))
+        >>> F, G = Functor({X: X}, {f: f}), Functor({X: X}, {f: f[::-1]})
+        >>> assert F[f] == F[f] and F[f] != G[f]
+        """
+        return super().__eq__(other) and (
+            not isinstance(other, FunctorBox) or self.functor == other.functor)
+
+    def __hash__(self):
+        """
+        The hash of the name, boundary and arg, as a functor need not be
+        hashable.
+
         >>> X = Ob("X")
-        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
-        >>> assert equation.terms == (Box("f", X, X), Id(X))
-        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
-        >>> assert loads(dumps(named)) == named != equation
-        >>> dumps(Equation(Id(X), up_to=len))
-        Traceback (most recent call last):
-        ...
-        TypeError: An equation has no tree: its up_to is a Python callable, \
-which JSON cannot hold.
-        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
-        Traceback (most recent call last):
-        ...
-        TypeError: Expected str, got int instead.
+        >>> F = Functor({X: X}, {})
+        >>> assert hash(F[Arrow.id(X)]) == hash(F[Arrow.id(X)])
         """
-        if "up_to" in vars(self):
-            raise TypeError(messages.NO_TREE_CALLABLE.format(
-                "An equation", "up_to"))
-        for symbol in self.symbols:
-            assert_isinstance(symbol, str)
-        return {"factory": factory_name(type(self)),
-                "terms": [term.to_tree() for term in self.terms],
-                "symbols": list(self.symbols)} | (
-                    {} if self.name is None else {"name": self.name})
+        return hash((self.name, self.dom, self.cod, self.arg, self.is_dagger))
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Equation:
-        """ Decode a serialised equation, see :meth:`to_tree`. """
-        for symbol in tree["symbols"]:
-            assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
-                   name=tree.get("name"))
+    def __str__(self):
+        return f"{self.name}[{self.arg}]" + (
+            "[::-1]" if self.is_dagger else "")
 
 
-Ob.Equation = Equation
-Arrow.Equation = Equation  # ty: ignore[invalid-assignment]
+Ob.Equation = AbstractEquation
 Id = Arrow.id
 
 
@@ -2085,12 +2395,12 @@ class Renamed[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
             lambda shape, namings: cls(
-                category.generate(*shape, letters) for letters in namings),
-            category.shapes(**params),
-            st.lists(category.namings(), min_size=2, max_size=3))
+                C.generate(*shape, letters) for letters in namings),
+            C.shapes(**params),
+            st.lists(C.namings(), min_size=2, max_size=3))
 
 
 class Canonical[category](TestableGeneric, tuple):
@@ -2140,11 +2450,11 @@ class Canonical[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
-            cls.build, category.shapes(**params),
-            st.none() | category.choices(),
-            st.tuples(category.namings(), category.namings()))
+            cls.build, C.shapes(**params),
+            st.none() | C.choices(),
+            st.tuples(C.namings(), C.namings()))
 
 
 class AlphaEquivalence(Equivalence):
@@ -2348,7 +2658,7 @@ class AlphaEquivalence(Equivalence):
             first.alpha_eq(second), canonical[0] == canonical[1])
 
 
-class TermBase(Serialisable, AlphaEquivalence):
+class TermBase(Sortable, Serialisable, AlphaEquivalence):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the kappa calculus of :cite:t:`Hasegawa95`, the first-order
@@ -2504,7 +2814,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
         side, from :mod:`~discopy.feedback` up.
 
         >>> X = Ob("X")
@@ -2574,7 +2884,7 @@ only from feedback up.
         """
         The number of free occurrences of a variable: at most one in a
         linear term, any number where variables are copied and discarded,
-        see :class:`~discopy.markov.TermBase`.
+        see :class:`~discopy.copydiscard.TermBase`.
 
         Example
         -------
@@ -2603,12 +2913,12 @@ only from feedback up.
             ...
         TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
         """
-        category = self.functor.cod
+        C = self.functor.cod
         for part in parts:
-            if issubclass(part.functor.cod, category):
+            if issubclass(part.functor.cod, C):
                 continue
             for constant in part.constants:
-                assert_isinstance(constant.box, category)
+                assert_isinstance(constant.box, C)
 
     @property
     def context(self) -> tuple:
@@ -2675,7 +2985,7 @@ only from feedback up.
         """
         The eta expansion of a term, see :meth:`expand`, with its free
         variables bound too: the term its diagram reads back as, up to
-        :meth:`canonical_form` and the names of the variables.
+        :meth:`canonical_form`, see :meth:`reading`.
 
         Example
         -------
@@ -2722,7 +3032,8 @@ only from feedback up.
         Parameters:
             diagram : The arrow to read.
         """
-        variable = cls.Variable("x0", diagram.dom)
+        variable = cls.Variable(
+            diagram.dom.variable or "x0", diagram.dom)
         body = reduce(
             lambda term, box: cls.Constant(box)(term),
             diagram.inside, variable)
@@ -2861,13 +3172,15 @@ only from feedback up.
     @axiom
     def reading(cls, term: Self) -> AbstractEquation:
         """
-        The diagram of a term reads back as its :meth:`canonical_form`, that
-        of its :meth:`closure`, up to the names of the variables: reading is
-        a section of evaluation, and two terms with the same diagram have
-        the same canonical form.
+        The diagram of the :meth:`closure` of a term reads back as its
+        :meth:`canonical_form` on the nose, the wires of the diagram
+        carrying the names of the variables, see :meth:`Ob.named`: reading
+        is a section of evaluation, and two terms with the same diagram
+        have the same canonical form.
         """
-        return cls.Equation(
-            term.eval().to_term(), term.closure().canonical_form())
+        closure = term.closure()
+        return AbstractEquation(
+            closure.eval().to_term(), closure.canonical_form())
 
 
 @TermBase.factory
@@ -3040,7 +3353,19 @@ type Y.
 
     def eval(self, functor=None):
         functor = self.identity(functor)
-        return self.arg.eval(functor) >> self.func.eval(functor)
+        return self.eval_arg(functor) >> self.func.eval(functor)
+
+    def eval_arg(self, functor):
+        """
+        The image of the argument under a functor, see :meth:`eval`: the
+        outputs of a :class:`~discopy.monoidal.Let` carry the names of its
+        variables.
+
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> assert f(a).eval_arg(f.identity(None)) == Arrow.id(X)
+        """
+        return self.arg.eval(functor)
 
     def substitute(self, substitution):
         return type(self)(self.func.substitute(substitution),
@@ -3169,7 +3494,36 @@ class Kappa(TermBase):
         return self.body.constants
 
     def eval(self, functor=None):
-        return self.body.eval(self.identity(functor))
+        return self.name_inputs(self.body.eval(self.identity(functor)))
+
+    def name_inputs(self, diagram):
+        """
+        The diagram of the kappa with each input wire carrying the name of
+        its variable, free or bound, see :meth:`Ob.named`, so that the
+        diagram reads back with the same names, see :meth:`reading`: when
+        it is a diagram of wires, i.e. its functor is not one into another
+        category, else the diagram itself.
+
+        Parameters:
+            diagram : The image of the kappa.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> term = X(lambda a: Constant(Box("f", X, X))(a))
+        >>> assert term.eval().dom.variable == "a"
+        """
+        offset = self.offset or 0
+        names = [x.name for x in self.freevars[:offset]]\
+            + [x.name for x in self.variables]\
+            + [None] * len(self.wires(self.body.stack))\
+            + [x.name for x in self.freevars[offset:]]
+        dom = getattr(diagram, "dom", None)
+        wires = getattr(dom, "inside", [dom])
+        if not isinstance(diagram, Arrow) or len(names) != len(wires)\
+                or not all(isinstance(wire, Ob) for wire in wires):
+            return diagram
+        return diagram.name_wires(dom=names)
 
     def substitute(self, substitution):
         inside = {x: term for x, term in substitution.items()
@@ -3325,3 +3679,75 @@ class AlphaEquation(AbstractEquation):
 
 Arrow.TermBase = Ob.TermBase = TermBase
 TermBase.Equation = AlphaEquation
+
+
+# pylint: disable-next=wrong-import-position,cyclic-import  # it imports cat
+from discopy import rewrite  # noqa: E402
+
+Rewrite = rewrite.Rewrite[Arrow]
+Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
+Arrow.factory(rewrite.Inequation)
+
+
+@Arrow.factory
+class Equation(rewrite.Equation):
+    """
+    An equation between parallel arrows, a step of their rewrites, see
+    :class:`rewrite.Equation <discopy.rewrite.Equation>` for the parameters and
+    :meth:`.testable.Inequation.modulo` for quotients. It is the
+    ``Equation`` of :class:`Arrow`, a factory which each category of
+    diagrams extends, e.g. :class:`symmetric.Equation
+    <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+
+    Example
+    -------
+    >>> X = Ob("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> parity = lambda term: len(term.inside) % 2
+    >>> assert not Equation(f, f >> g >> g)
+    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    """
+    def to_tree(self) -> dict:
+        """
+        Serialise an equation by its terms and symbols, which are strings,
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
+
+        Example
+        -------
+        >>> from discopy.utils import dumps, loads
+        >>> X = Ob("X")
+        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
+        >>> assert equation.terms == (Box("f", X, X), Id(X))
+        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
+        >>> dumps(Equation(Id(X), up_to=len))
+        Traceback (most recent call last):
+        ...
+        TypeError: An equation has no tree: its up_to is a Python callable, \
+which JSON cannot hold.
+        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected str, got int instead.
+        """
+        if "up_to" in vars(self):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "An equation", "up_to"))
+        for symbol in self.symbols:
+            assert_isinstance(symbol, str)
+        origin = vars(type(self)).get("__origin__", type(self))
+        return {"factory": factory_name(origin),
+                "terms": [term.to_tree() for term in self.terms],
+                "symbols": list(self.symbols)} | (
+                    {} if self.name is None else {"name": self.name}) | (
+                    {"is_dagger": True} if self.is_dagger else {})
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Equation:
+        """ Decode a serialised equation, see :meth:`to_tree`. """
+        for symbol in tree["symbols"]:
+            assert_isinstance(symbol, str)
+        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
+                   name=tree.get("name"),
+                   is_dagger=tree.get("is_dagger", False))

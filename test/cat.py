@@ -13,7 +13,7 @@ from discopy.utils import AxiomError
 
 
 def test_main():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
     assert Id(X) >> f == f == f >> Id(Y)
     assert (f >> g).dom == f.dom and (f >> g).cod == g.cod
@@ -53,8 +53,15 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
-    X, Y, Z, W = Ob("X"), Ob("Y"), Ob("Z"), Ob("W")
+    X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
     assert f >> g >> h == Arrow((f, g, h), X, W)
 
@@ -71,7 +78,7 @@ def test_Arrow_init():
 
 
 def test_Arrow_init_iterator():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, X), Box("g", Y, Y)
     assert Arrow(iter([f, f]), X, X) == f >> f
     with raises(AxiomError):
@@ -126,7 +133,7 @@ def test_Arrow_repr():
 
 
 def test_Arrow_str():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert str(Arrow((), X, X)) == "Id(X)"
     assert str(Arrow((f, ), X, Y)) == "f"
@@ -134,7 +141,7 @@ def test_Arrow_str():
 
 
 def test_Arrow_eq():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f >> g == Arrow((f, g), X, Z)
 
@@ -144,7 +151,7 @@ def test_Arrow_hash():
 
 
 def test_Arrow_then():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f.then(g) == f >> g == g << f
     with raises(TypeError) as err:
@@ -152,7 +159,7 @@ def test_Arrow_then():
 
 
 def test_Arrow_dagger():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
@@ -178,7 +185,7 @@ def test_Id_str():
 
 
 def test_AxiomError():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     with raises(AxiomError) as err:
         Arrow((g, ), X, Y)
@@ -247,7 +254,7 @@ def test_Box_generator_hash():
     A box and the length-one arrow made of that box are equal, so they must
     also hash equally, see https://github.com/discopy/discopy/pull/387
     """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     assert f.is_generator and f.generator is f
     arrow = Id(X) >> f
@@ -264,7 +271,7 @@ def test_Sum_generator_hash():
     A singleton ``Sum`` equals its unique term, so it must hash like it too,
     see https://github.com/discopy/discopy/pull/387
     """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     singleton = Sum((f, ), X, Y)
     assert singleton == f and hash(singleton) == hash(f)
@@ -272,7 +279,7 @@ def test_Sum_generator_hash():
 
 
 def test_Sum_generator_is_its_only_term():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, Y), Box("g", X, Y)
     singleton = Sum((f, ))
     assert singleton.is_generator and singleton.generator is f
@@ -281,7 +288,7 @@ def test_Sum_generator_is_its_only_term():
 
 
 def test_Functor():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     assert F((f >> g).dagger()) == F(f >> g).dagger()
@@ -289,7 +296,7 @@ def test_Functor():
 
 
 def test_Functor_eq():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     assert Functor({X: Y, Y: X}, {}) == Functor({Y: X, X: Y}, {})
     F, G = Functor({}, {}), Functor({}, {}, dom=Box)
     assert F != G
@@ -301,7 +308,7 @@ def test_Functor_repr():
 
 
 def test_Functor_call():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     with raises(TypeError) as err:
@@ -348,7 +355,7 @@ def test_Functor_dagger_is_declared():
 
 
 def test_Transformation():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -357,7 +364,7 @@ def test_Transformation():
 
 
 def test_Transformation_id():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F = Functor({X: Y, Y: X}, {})
     idF = Transformation.id(F)
     assert idF.dom == idF.cod == F
@@ -365,7 +372,7 @@ def test_Transformation_id():
 
 
 def test_Transformation_then():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -377,7 +384,7 @@ def test_Transformation_then():
 def test_Transformation_laws():
     """ The identity is shared and dropped on either side, and dictionaries
     compose into dictionaries, so the laws of a category hold up to ==. """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -394,7 +401,7 @@ def test_Transformation_laws():
 
 
 def test_Transformation_eq():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     assert Transformation({X: f, Y: f[::-1]}, F, G)\
@@ -408,7 +415,7 @@ def test_Transformation_repr():
 
 
 def test_Transformation_errors():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F = Functor.id()
     H = Functor({X: Y, Y: X}, {})
     # Vertical composition requires self.cod == other.dom.
@@ -424,7 +431,7 @@ def test_Transformation_errors():
 
 
 def test_total_ordering():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     assert sorted([Z, Y, X]) == [X, Y, Z]
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f < g
@@ -448,7 +455,7 @@ def test_Bubble():
 
 
 def test_Bubble_str():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     shapes = (f.bubble(name="N"), f.bubble(method="m"),
               f.bubble(dom=Y, cod=X, name="N", method="m"),
@@ -500,7 +507,7 @@ def test_subs_forms_and_data():
     pytest.importorskip("sympy")
     import numpy as np
     from sympy.abc import phi, psi
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y, data=phi + psi)
     expected = Box("f", X, Y, data=3)
     assert f.subs(phi, 1).data == f.subs([(phi, 1)]).data\
@@ -582,8 +589,8 @@ def test_Sum():
     lazy = Sum((f, f))
     assert "name" not in vars(lazy) and lazy.name == repr(lazy)\
         == f"cat.Sum(terms=({f!r}, {f!r}))"
-    assert list(Sum((f, ), X, Y)) == [f]
-    assert len(Sum((), X, Y)) == 0
+    assert list(Sum((f, f), X, Y)) == [Sum((f, f), X, Y)]
+    assert len(Sum((), X, Y)) == 1
     assert Sum((), X, X).then(f, g) == Sum((), X, Z)
     assert Sum((), X, Y).dagger() == Sum((), Y, X)
     h = Box("h", Z, X)
@@ -594,7 +601,7 @@ def test_Sum():
 
 
 def test_Sum_terms_is_a_tuple():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, Y), Box("g", X, Y)
     assert Sum([f, g]) == Sum(iter([f, g])) == Sum((f, g)) == f + g
     assert hash(Sum([], X, Y)) == hash(Sum((), X, Y))
@@ -602,7 +609,7 @@ def test_Sum_terms_is_a_tuple():
 
 def test_Functor_then_unit():
     """ An identity is dropped on either side of a composite (#142). """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F, G = Functor({X: Y, Y: X}, {}), Functor(lambda x: x, lambda f: f[::-1])
     for H in (F, G):
         assert Functor.id() >> H == H == H >> Functor.id()
@@ -626,7 +633,7 @@ def test_Functor_then_unit():
 
 
 def test_Functor_then_applies_the_first_functor():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     G = Functor({X: X, Y: Y}, {f: f})
     for F in (Functor({X: "Y", Y: "X"}, {f: (f[::-1], )}),
@@ -635,7 +642,7 @@ def test_Functor_then_applies_the_first_functor():
 
 
 def test_Bubble_no_common_boundary():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, X), Box("g", Y, X)
     with raises(ValueError, match="needs a dom given"):
         Bubble(f, g)
@@ -646,16 +653,21 @@ def test_Bubble_no_common_boundary():
         Bubble()
 
 
-ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized")
+ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized",
+            "Inference", "SpiderStep")
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
-    "{lambek.pregroup,peirce.beta,tensor}.{Pack,Unpack} "
+    "{lambek.pregroup,peirce.beta,peirce.gamma,peirce.temporal,tensor}"
+    ".{Pack,Unpack} "
     "quantum.{circuit,zx}.{Pack,Unpack}":
         "its types have no products, which frobenius gets from closed",
-    "peirce.beta.{Head,FollowedBy}":
+    "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
+    "peirce.{gamma,temporal}.Modality":
+        "a modality is one of its subclasses, its mode",
     "{tensor,peirce.beta}.Trace":
         "its trace is made of cups and caps, see pivotal.Diagram.dual_trace",
     "quantum.{circuit,zx}.{Cup,Cap}":
@@ -672,14 +684,14 @@ whose generators cannot be built from its objects.
 def box_classes():
     """
     Every class of box that the package defines, see #169, but for those of
-    :mod:`discopy.optyx`, vendored with constructors of its own.
+    :mod:`discopy.photonic`, vendored with constructors of its own.
     """
     import importlib
     import pkgutil
     import discopy
     classes = {}
     for info in pkgutil.walk_packages(discopy.__path__, "discopy."):
-        if info.name.startswith("discopy.optyx"):
+        if info.name.startswith("discopy.photonic"):
             continue
         try:
             module = importlib.import_module(info.name)
@@ -694,13 +706,26 @@ def box_classes():
 
 EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
-    "{cat,markov}.Sum": "c((box(c, x, y, v), ))",
+    "{cat,copydiscard}.Sum": "c((box(c, x, y, v), ))",
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
-    "peirce.alpha.Box": 'c("f", data=v)',
-    "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.{alpha,beta}.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
-    '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
-    'cod=k)), t, data=v), name="b")',  # not the unit, #636
+    "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
+    'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Box": 'c("f", data=v)',
+    "peirce.beta.{Diagram,Assertion,Denial}.Box":
+    'c("f", x, y, data=v, is_deterministic=True)',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
+    "peirce.beta.{Diagram,Assertion,Denial}.Cut":
+    'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
+    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell,Should,May,Request,Ask} "
+    "peirce.temporal.{Next,Necessary,Possible}": 'c((A := c.ar.Assertion).Box('
+    '"f", A.ob("x"), A.ob("y"), data=v), data=v)',
+    "peirce.temporal.{Least,Greatest}":
+    'c(lambda Z: A.Box("f", A.ob("x"), A.ob("y"), data=v), '
+    '(A := c.ar.Assertion).ob("x"), A.ob("y"), data=v)',
+    "peirce.temporal.Variable":
+    'c("f", (A := c.ar.Assertion).ob("x"), A.ob("y"), nesting=1, data=v)',
+    "peirce.temporal.Occurrence": '(A := c.ar.Assertion).Occurrence('
+    '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -711,28 +736,33 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
-    "ribbon.Tangle": 'c(c.ar.Braid(x, y))',
-    "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "ribbon.Tangle": "c(c.ar.Braid(x, y))",
+    "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
-    "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
-    "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
-    "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
-    "dataflow.{symmetric,markov}.{Head,Tail}": "c(box(c, x, y, v), 1)",
-    "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
-    "feedback.Wait feedback.cat.Wait": "c(x)",
-    "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "traced.cat.Box": 'c("f", x, y, data=v)',
+    "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
+    ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
+    "feedback.monoidal.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
+    "feedback.monoidal.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
+    "feedback.monoidal.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
+    "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
+    "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
+    "feedback.monoidal.Wait feedback.cat.Wait": "c(x)",
+    "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "cartesian.Box": 'c("f", x, y, data=v)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
     "interaction.Feedforward":
     'c(c.ar.Box("f", y, y.delay(), data=v))',
     "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
-    "feedback.{markov,closed}.Box":
+    "feedback.{copydiscard,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "{copydiscard,markov}.Copy mergenoise.Merge biproduct.{Copy,Merge}": "c(x, 3)",
     "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
-    "markov.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
+    "{copydiscard,markov}.Discard mergenoise.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
+    "{copydiscard,markov}.Cofunction mergenoise.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -740,6 +770,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
+    "frobenius.Box": 'c("f", x, y, data=v, is_affine=True).r',
     "frobenius.Spider": "c(1, 2, x, data=v)",
     "frobenius.Cospan": "c(x @ y, [0, 0, 1], [1])",
     "linear.{cat,monoidal}.Bang": "c(box(c, x, y, v))",
@@ -748,15 +779,15 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
     "closed.monoidal.Eval": "c(x << y)",
-    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
+    "closed.symmetric.Eval closed.copydiscard.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,copydiscard}.Eval":
     "c(x << y, time_step=1)",
-    "closed.{monoidal,symmetric,markov}.Curry":
+    "closed.{monoidal,symmetric,copydiscard}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
+    "feedback.closed.{monoidal,balanced,symmetric,copydiscard}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "closed.markov.{Pack,Unpack}": "c(x * y)",
-    "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
+    "closed.copydiscard.{Pack,Unpack}": "c(x * y)",
+    "feedback.closed.copydiscard.{Pack,Unpack}": "c(x * y, 1)",
     "lambek.categorial.ForwardCrossedComposition": "c(x << y, x >> y)",
     "lambek.categorial.BackwardCrossedComposition": "c(y << x, y >> x)",
     "lambek.thue.Rule": 'c(x @ y, x, "r", data=v)',
@@ -779,19 +810,52 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "quantum.gates.Scalar": 'c(v, "s", True, 1)',
     "quantum.gates.MixedScalar": "c(v, 1)",
     "quantum.gates.Sqrt": "c(v, False, 1)",
-    "quantum.zx.Spider": "c(1, 2, v)",
+    "quantum.zx.{Spider,ZBox}": "c(1, 2, v)",
     "quantum.zx.Scalar": "c(v)",
     "rewrite.Layer": 'c(M.Box("f", x, y))',
-    "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
-    "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
-    "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
-    "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
-    "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
-    '"f", S.Ty("x"), S.Ty("y")), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "rewrite.Step":
+    'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
+    "rewrite.{Inequation,Equation} monoidal.Equation":
+    'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
+    "monoidal.Interchanging":
+    'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
+    "rigid.Snaking": 'c(R.Ty("x"), left=True)',
+    "rigid.{CupSliding,CapSliding}":
+    'c(R.Box("f", R.Ty("x"), R.Ty("y"), data=v), is_dagger=True)',
+    "peirce.alpha.DoubleCutting":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
+    "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    '.Box("p"), A.Box("q"), is_dagger=True)',
+    "peirce.alpha.Erasing":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
+    "peirce.alpha.Inserting":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
+    "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
+    '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
+    "peirce.beta.{Copying,Discarding}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), is_dagger=True)',
+    "peirce.beta.{Iterating,Projecting}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
+    "braided.BraidSliding":
+    'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
+    "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
+    '1, 2, F.Ty("x")), F.Spider(2, 1, F.Ty("x")), 1, is_dagger=True)',
+    "frobenius.EyePopping":
+    'c(sys.modules["discopy.frobenius"].Ty("x"), True, is_dagger=True)',
+    "frobenius.LegCrossing": 'c((F := sys.modules["discopy.frobenius"])'
+    '.Spider(2, 2, F.Ty("x")), 0, True, is_dagger=True)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
+    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
+    '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
+    '[::-1], ())',
 }
 
 
@@ -799,6 +863,7 @@ def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
     from discopy import braided, monoidal, rewrite, rigid, tensor
     from discopy.neural.network import Dims
+    from discopy.peirce import alpha
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
     from discopy.utils import factory_name
@@ -818,7 +883,8 @@ def example(cls, value):
         if issubclass(cls, (rewrite.Rewrite, rewrite.Layer)) else cls.ob
     x, y = (Nat(1), Nat(1)) if ob is Nat\
         else (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
-        else (Dims(2), Dims(3)) if ob is Dims else (ob("x"), ob("y"))
+        else (Dims(2), Dims(3)) if ob is Dims\
+        else (ob(), ob()) if ob is alpha.Ty else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Circuit):
         x, y = circuit.qubit, circuit.qubit
     return eval(templates[factory_name(base)], dict(
@@ -867,8 +933,9 @@ def globs(patterns: str) -> list[str]:
 
 BROKEN = {
     "rebuild": {
-        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
-        "markov,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
+        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
+        "traced.*,linear.*,"
+        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,frobenius,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
@@ -878,24 +945,29 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
-        "feedback.markov,linear.markov,dataflow.markov}"
-        ".{Copy,Discard,Cofunction} "
-        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
+        "{closed.copydiscard,copydiscard,markov,cartesian,lambek.abstract,peirce.beta,"
+        "feedback.closed.copydiscard,traced.closed.copydiscard,"
+        "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
+        "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
+        "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
+        ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
     },
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
-        "{feedback,dataflow.*,feedback.closed.*}.Wait "
-        "{neural.network,peirce.beta}.Wait "
-        "{feedback.,}{balanced,symmetric,markov,comarkov}.Wait "
+        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
+        "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
+        "traced.spacial,"
+        "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
+        "traced.biproduct,traced.closed.*}.Wait "
+        "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
+        "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
         "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
         "it raises for a rotation, only a pivotal trace rotates",
@@ -903,14 +975,16 @@ BROKEN = {
         "the adjoint of a product is no product, for it to pack",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
+        "quantum.gates.{Measure,Encode}":
+        "a boundary of bits and qubits rotates reversed, by swaps that cancel "
+        "in the hypergraph, not as a circuit",
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction":
-        "a rewrite has no tree yet, see next#856",
-        "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
+        "interaction.Interaction":
+        "its system of rules holds Python callables, which JSON cannot hold",
+        "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
@@ -947,7 +1021,7 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["feedback.symmetric", "feedback", "feedback.markov",
+    "module", ["feedback.symmetric", "feedback.monoidal", "feedback.copydiscard",
                "frobenius"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
@@ -988,7 +1062,7 @@ def test_rebuild_other_constructor():
 
 def test_Functor_tree():
     from discopy.utils import dumps, loads
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y, data=(1, 2))
     for F in (Functor(), Functor({X: Y, Y: X}, {f: f[::-1] >> f}),
               Functor({X: X}, {f: f}, dom=Arrow, cod=Arrow),
@@ -1000,9 +1074,10 @@ def test_Functor_tree():
             dumps(Functor(ob_map, ar_map))
     with raises(TypeError, match="A functor has no tree"):
         dumps(Functor.id())
-    for F in (Functor({}, {}, cod=int), Functor({int: X}, {})):
-        with raises(TypeError, match="not JSON serialisable"):
-            dumps(F)
+    with raises(TypeError, match="requires a codomain of abc.Category"):
+        Functor({}, {}, cod=int)
+    with raises(TypeError, match="not JSON serialisable"):
+        dumps(Functor({int: X}, {}))
     tree = Functor().to_tree()
     for name in ("int", "ndarray"):
         with raises(AttributeError, match="No class of DisCoPy"):
@@ -1015,8 +1090,10 @@ def test_Equation_tree():
     f = Box("f", X, X)
     equation = Equation(f >> f, f, Id(X), symbols=("=", "->"))
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and bool(loaded) is bool(equation)
+    assert type(loaded) is type(equation) and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
+    backwards = loads(dumps(equation.dagger()))
+    assert backwards.is_dagger and backwards.dagger() == equation
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))
     with raises(TypeError, match="Expected str"):
@@ -1033,7 +1110,7 @@ def test_Equation_tree():
 
 
 def test_term_sequence():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
     term = (f >> g >> h).to_term()
     assert str(term) == "X(lambda x0: h(g(f(x0))))"
@@ -1049,7 +1126,7 @@ def test_term_sequence():
 
 
 def test_term_normal_form():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = (Constant(box) for box in (
         Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)))
     a = Variable("a", X)
@@ -1068,7 +1145,7 @@ def test_term_normal_form():
 
 
 def test_term_alpha_and_substitute():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, a, b = Constant(Box("f", X, Y)), Variable("a", X), Variable("b", X)
     first, second = X(lambda a: f(a)), X(lambda b: f(b))
     assert first != second and first.alpha_eq(second)
@@ -1082,7 +1159,7 @@ def test_term_alpha_and_substitute():
 
 
 def test_term_errors():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, a = Constant(Box("f", X, Y)), Variable("a", X)
     with raises(ValueError, match="does not apply"):
         f(f(a))
@@ -1105,16 +1182,17 @@ def test_term_errors():
 
 @pytest.mark.parametrize("level, structure", [
     ("spacial", lambda module, x, y: module.Id(x @ y)),
-    ("feedback", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.monoidal", lambda module, x, y: module.Id(x @ y)),
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
+    ("markov", lambda module, x, y: module.Id(x @ y)),
     ("feedback.balanced", lambda module, x, y: module.Twist(x) @ y),
     ("feedback.symmetric", lambda module, x, y: module.Id(x @ y)),
-    ("feedback.markov", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.copydiscard", lambda module, x, y: module.Id(x @ y)),
     ("feedback.comarkov", lambda module, x, y: module.Merge(x) @ y),
     ("dataflow.symmetric", lambda module, x, y: module.Id(x @ y)),
-    ("dataflow.markov", lambda module, x, y: module.Id(x @ y))])
+    ("dataflow.copydiscard", lambda module, x, y: module.Id(x @ y))])
 def test_terms_of_a_level(level, structure):
     import importlib
     import pickle
@@ -1137,11 +1215,11 @@ def test_terms_of_a_level(level, structure):
 
 
 @pytest.mark.parametrize("level", [
-    "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
-    "comarkov", "symmetric", "markov", "feedback.balanced",
-    "feedback.symmetric", "feedback.markov", "feedback.comarkov",
+    "cat", "monoidal", "spacial", "braided", "feedback.monoidal", "balanced",
+    "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
+    "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",
-    "dataflow.markov"])
+    "dataflow.copydiscard"])
 def test_term_without_a_box_reads_back(level):
     import importlib
     from typing import Self
@@ -1187,7 +1265,7 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
 
 def test_term_laws():
     from hypothesis import find
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.normal_form_completeness,
@@ -1228,3 +1306,34 @@ def test_legacy_Bubble_tree():
     tree = h.bubble().to_tree() | {"factory": "monoidal.Bubble"}
     del tree["name"]
     assert from_tree(tree) == h.bubble()
+
+
+def test_Functor_non_free_domain():
+    from discopy import linear, copydiscard, matrix, python
+    M = matrix.Matrix[int]
+    F = Functor(lambda n: n @ matrix.Nat(1),
+                lambda m: m @ M.id(1), dom=M, cod=M)
+    assert F(matrix.Nat(2)) == matrix.Nat(3)
+    assert F(M.id(2)) == M.id(3)
+    assert Functor.id(M)(M.id(2)) == M.id(2)
+    assert Functor.id(python.Function)(python.Ty(int)) == python.Ty(int)
+    x, y = map(copydiscard.Ty, "xy")
+    d = copydiscard.Box("f", x, y) >> copydiscard.Box("g", y, x)
+    assert Functor.id(copydiscard.Diagram)(d) == d
+    a, b, c = map(linear.cat.Ob, "abc")
+    u, v = linear.cat.Box("u", a, b), linear.cat.Box("v", b, c)
+    seen = []
+    G = Functor(
+        lambda o: o, lambda box: (seen.append(box), box)[1],
+        dom=linear.cat.Arrow, cod=linear.cat.Arrow)
+    assert G(u >> v) == u >> v and seen == [u, v]
+    assert Functor(lambda o: o, lambda box: box, dom=Box)(Id(Ob("x")))\
+        == Id(Ob("x"))
+    with raises(TypeError):
+        F("not a matrix")
+    with raises(TypeError):
+        F(Id(Ob("x")))
+    from discopy import monoidal
+    with raises(TypeError):
+        Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
+            Id(Ob("x")))

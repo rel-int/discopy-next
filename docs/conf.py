@@ -1,7 +1,7 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath('..'))
+sys.path.insert(0, os.path.abspath(".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.abspath("./_ext"))
 
@@ -13,9 +13,9 @@ def get_version():
 
 # -- Project information -----------------------------------------------------
 
-project = 'DisCoPy'
-author = 'DisCoPy'
-copyright = '2019, DisCoPy'
+project = "DisCoPy"
+author = "DisCoPy"
+copyright = "2019, DisCoPy"
 
 # The full version, including alpha/beta/rc tags
 release = get_version()
@@ -26,22 +26,26 @@ release = get_version()
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = ['sphinx.ext.autodoc',
-              'sphinx.ext.napoleon',
-              'sphinx.ext.autosummary',
-              'sphinx.ext.graphviz',
-              'sphinx.ext.viewcode',
-              'myst_nb',
-              'sphinx.ext.mathjax',
-              'youtube',
-              'bases',
-              'sphinxcontrib.bibtex',
-              'sphinxcontrib.tikz',
-              'IPython.sphinxext.ipython_console_highlighting'
+extensions = ["sphinx.ext.autodoc",
+              "sphinx.ext.napoleon",
+              "sphinx.ext.autosummary",
+              "sphinx.ext.graphviz",
+              "sphinx.ext.viewcode",
+              "myst_nb",
+              "sphinx.ext.mathjax",
+              "youtube",
+              "axioms",
+              "bases",
+              "members",
+              "source_links",
+              "typehints",
+              "sphinxcontrib.bibtex",
+              "sphinxcontrib.tikz",
+              "IPython.sphinxext.ipython_console_highlighting"
               ]
 
-bibtex_bibfiles = ['discopy.bib']
-graphviz_output_format = 'svg'
+bibtex_bibfiles = ["discopy.bib"]
+graphviz_output_format = "svg"
 
 autosummary_generate = True
 
@@ -56,18 +60,18 @@ autodoc_inherit_docstrings = False
 napoleon_use_admonition_for_examples = True
 
 # Add any paths that contain templates here, relative to this directory.
-templates_path = ['_templates']
+templates_path = ["_templates"]
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_images_path and html_extra_path.
-# The marimo notebooks under ``notebooks/`` and ``notebooks/optyx/`` are
+# The marimo notebooks under ``notebooks/`` and ``notebooks/photonic/`` are
 # plain-text ``.md`` files; ``export_notebooks.py`` exports them to the
 # ``.ipynb`` pages next to them, keeping a copy in ``_static/notebooks/``,
 # so neither must be parsed as a Sphinx source page.
 exclude_patterns = [
-    '_build', 'Thumbs.db', '.DS_Store', 'notebooks/*.md',
-    'notebooks/optyx/*.md', '_static/notebooks']
+    "_build", "Thumbs.db", ".DS_Store", "notebooks/*.md",
+    "notebooks/photonic/*.md", "_static/notebooks"]
 
 
 # -- Options for HTML output -------------------------------------------------
@@ -75,21 +79,18 @@ exclude_patterns = [
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-html_theme = 'sphinx_book_theme'
+html_theme = "sphinx_book_theme"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ['_static', '_style']
+html_static_path = ["_static", "_style"]
 html_css_files = ["custom.css"]
 html_favicon = "_static/logo.svg"
 
 html_title = "DisCoPy"
 
 html_theme_options = {
-    "repository_url": "https://github.com/discopy/discopy",
-    "use_repository_button": True,
-    "path_to_docs": "docs",
     # The sidebar shows the branch of the current page alone: in full, it
     # is ~1,200 entries rendered into each of ~1,100 pages, which is most of
     # the build's time and timed Read the Docs out.
@@ -112,7 +113,7 @@ nb_execution_mode = "off"
 nb_render_markdown_format = "myst"
 nb_output_stderr = "remove"
 
-master_doc = 'index'
+master_doc = "index"
 
 html_baseurl = os.environ.get(
     "READTHEDOCS_CANONICAL_URL", "https://docs.discopy.org")
@@ -130,9 +131,25 @@ if os.environ.get("READTHEDOCS") == "True":
             export_notebooks.REPOSITORY, export_notebooks.BRANCH))
 
 
+def short_toctree_titles(_app, doctree):
+    """
+    Show an API page in a toctree, e.g. the sidebar, by its last name, e.g.
+    ``symmetric`` under ``feedback.closed``, while its own page is titled
+    ``feedback.closed.symmetric`` by ``_templates/module.rst``.
+    """
+    from sphinx import addnodes
+    for toctree in doctree.findall(addnodes.toctree):
+        toctree["entries"] = [
+            (title, ref) if title or not ref.startswith("_api/")
+            else (ref.rsplit(".", 1)[-1], ref)
+            for title, ref in toctree["entries"]]
+
+
 def setup(app):
+    # Before the toctree collector, at the default priority 500, copies them.
+    app.connect("doctree-read", short_toctree_titles, priority=400)
     # Run the marimo notebooks (docs/notebooks/*.md and
-    # docs/notebooks/optyx/*.md) and export them to the .ipynb pages
+    # docs/notebooks/photonic/*.md) and export them to the .ipynb pages
     # myst-nb renders, before Sphinx reads the sources.
     import export_notebooks
-    app.connect('builder-inited', lambda _app: export_notebooks.generate())
+    app.connect("builder-inited", lambda _app: export_notebooks.generate())

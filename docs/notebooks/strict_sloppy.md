@@ -52,10 +52,10 @@ Each reading is first a term of `discopy.lambek.modality`, the Lambek
 calculus `!L*` of the paper: its words have the types of §3.3, a statement
 `let(e, lambda x: ...)` binds `x` to the output of `e`, and a variable
 of banged type `!A` used twice is copied by a `Contraction` and read by a
-`Dereliction`. A monoidal functor then sends the term to an optyx diagram
-of photons, made of the boxes of `discopy.optyx.core.zw`: `Create`, `W` and
+`Dereliction`. A monoidal functor then sends the term to a photonic diagram
+of photons, made of the boxes of `discopy.photonic.core.zw`: `Create`, `W` and
 its dagger, `Z` spiders, `Endo` for amplitudes and `Select`. That diagram is
-evaluated by optyx, and its amplitudes on one photon per output are the
+evaluated by `discopy.photonic`, and its amplitudes on one photon per output are the
 meaning of the reading. Words are vectors drawn at random with a fixed seed,
 and every reading is checked against the paper's formulas, written out
 independently with `numpy.einsum`.
@@ -73,8 +73,8 @@ from discopy.lambek.modality import (
 from discopy import monoidal
 from discopy.monoidal import let
 from discopy.matrix import OptEinsum
-from discopy.optyx.core.diagram import Diagram, Mode
-from discopy.optyx.core.zw import W, ZBox, Create, Select, Endo
+from discopy.photonic.core.diagram import Diagram, Mode
+from discopy.photonic.core.zw import W, ZBox, Create, Select, Endo
 ```
 
 ## 1. Words as photons
@@ -301,11 +301,11 @@ order = {"V": (1, 2, 0), "his": (1, 2, 0)}
 
 ## 4. From `!L*` to photons
 
-A monoidal functor into optyx diagrams sends each type to modes: an atom
+A monoidal functor into photonic diagrams sends each type to modes: an atom
 to two, `!x` to the modes of `x`, whose Fock space they carry, and an
 exponential `x >> y` or `y << x` to one photon over the product of the modes
 of `x` and `y`, a matrix. A `modality.Functor` would send exponentials and
-evaluations through the compact structure of optyx diagrams, so the reading
+evaluations through the compact structure of photonic diagrams, so the reading
 is sent by a plain `monoidal.Functor` from the underlying monoidal category,
 which takes exponentials, evaluations and the structural boxes through its
 `ob_map` and `ar_map`, like any other generator.

@@ -103,6 +103,27 @@ def test_associativity():
     assert lhs == rhs == frozenset({1, 2, 3})
 
 
+def test_maybe_reserves_none_for_failure():
+    Safe = multiplicative.Channel[Maybe]
+    X = Safe.ob(object)
+    discard = Safe.discard(X)
+    for f in (Channel[Maybe].id(object), discard, Safe.id(X) >> discard,
+              additive.Channel[Maybe].id((object, object))):
+        with raises(TypeError, match="None"):
+            f(None)
+    with raises(TypeError, match="None"):
+        Safe.id(X @ X)(False, None)
+    row = multiplicative.Row(False, None)
+    with raises(TypeError, match="None"):
+        Safe.id(X @ X)(row)
+    assert Safe.id(X)(row) == row
+    assert discard(False) == discard(()) == ()
+    assert Safe.id(X @ X)(False, ()) == (False, ())
+    assert Safe.unitality(discard)
+    assert multiplicative.Channel[Powerset].id(X)(None) == frozenset({None})
+    assert (None, ) in multiplicative.Function.arguments(X)
+
+
 def test_Channel_maybe():
     Safe = Channel[Maybe]
     assert Safe is Channel[Maybe]
@@ -198,7 +219,7 @@ def test_multiplicative_Channel_tensor():
     increment = Safe(lambda x: x + 1, int, int)
 
     parallel = half @ increment
-    assert parallel.dom == Ty(int, int) == parallel.cod
+    assert parallel.dom == Safe.ob(int, int) == parallel.cod
     assert parallel(4, 10) == (2, 11)
     assert parallel(3, 10) is None
 
@@ -207,7 +228,7 @@ def test_multiplicative_Channel_tensor():
     assert triple(3, 10, 6) is None
 
     left_whiskered = (int, ) @ half
-    assert left_whiskered.dom == Ty(int, int) == left_whiskered.cod
+    assert left_whiskered.dom == Safe.ob(int, int) == left_whiskered.cod
     assert left_whiskered(99, 4) == (99, 2)
 
     with raises(TypeError):
@@ -532,8 +553,8 @@ def test_additive_Channel_tensor_is_nary():
     assert half.tensor(increment, half)(4, 2) == Tagged(2, 2)
 
     # A functor maps a layer with one n-ary tensor.
-    x = T('x')
-    f = Box('f', x, x)
+    x = T("x")
+    f = Box("f", x, x)
     F = Functor({x: int}, {f: increment}, cod=Safe)
     assert [F(Layer(f, x, f))(1, tag) for tag in range(3)]\
         == [Tagged(2, 0), Tagged(1, 1), Tagged(2, 2)]
@@ -723,8 +744,8 @@ def token_machine(constants):
 
 
 def test_token_lookup_reads_the_innermost_binder():
-    X, Y = closed.markov.Ty("X"), closed.markov.Ty("Y")
-    x, y = closed.markov.Variable("x", X), closed.markov.Variable("y", Y)
+    X, Y = closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")
+    x, y = closed.copydiscard.Variable("x", X), closed.copydiscard.Variable("y", Y)
     assert token.lookup(((x, "inner"), (x, "outer")), x) == "inner"
     assert token.lookup(((x, 0), (y, 1)), y) == 1
     with raises(ValueError):
@@ -746,7 +767,7 @@ def test_token_machine_evaluates_pure_terms():
     of the simply-typed lambda calculus to its value, which is the constant
     itself for a base type and a closure for a function type.
     """
-    X = closed.markov.Ty("X")
+    X = closed.copydiscard.Ty("X")
     identity, c = X(lambda x: x), X("c")
     machine = token.Machine[Maybe]()
 
@@ -758,16 +779,16 @@ def test_token_machine_evaluates_pure_terms():
 
 
 def test_token_machine_needs_a_closed_term_of_the_calculus():
-    X = closed.markov.Ty("X")
+    X = closed.copydiscard.Ty("X")
     machine = token.Machine[Maybe]()
     with raises(ValueError):
-        machine(closed.markov.Variable("z", X))
+        machine(closed.copydiscard.Variable("z", X))
     with raises(ValueError):
         machine((X >> X)("f")(X("c")))
     with raises(ValueError):
         machine.apply(42, 0, ())
     with raises(NotImplementedError):
-        machine.step(token.Down(closed.markov.Box("f", X, X)))
+        machine.step(token.Down(closed.copydiscard.Box("f", X, X)))
 
 
 def test_token_machine_needs_an_iteration_operator():
@@ -776,7 +797,7 @@ def test_token_machine_needs_an_iteration_operator():
     are Elgot, see :mod:`discopy.kleisli.additive`.
     """
     with raises(ValueError):
-        token.Machine[Seed]()(closed.markov.Ty("X")("c"))
+        token.Machine[Seed]()(closed.copydiscard.Ty("X")("c"))
 
 
 def test_token_machine_is_a_traced_channel():
@@ -785,7 +806,7 @@ def test_token_machine_is_a_traced_channel():
     the token to an exit plus the two directions, and the machine is its
     trace over the two directions.
     """
-    X = closed.markov.Ty("X")
+    X = closed.copydiscard.Ty("X")
     machine = token.Machine[Maybe]()
     channel = machine.channel
 
@@ -803,7 +824,7 @@ def test_token_machine_samples_and_scores():
     it came from, and scoring multiplies the weight of the branch it runs
     in, so that the machine returns the unnormalised posterior of Bayes.
     """
-    B, U = closed.markov.Ty("B"), closed.markov.Ty("U")
+    B, U = closed.copydiscard.Ty("B"), closed.copydiscard.Ty("U")
     flip, star = B("flip"), U("*")
     score = (B >> U)("score")
     machine = token_machine({
@@ -823,7 +844,7 @@ def test_token_machine_samples_and_scores():
 
 
 def test_token_machine_loses_all_its_mass_on_an_impossible_observation():
-    B, U = closed.markov.Ty("B"), closed.markov.Ty("U")
+    B, U = closed.copydiscard.Ty("B"), closed.copydiscard.Ty("U")
     flip, star = B("flip"), U("*")
     score = (B >> U)("score")
     machine = token_machine({
@@ -842,7 +863,7 @@ def test_token_machine_is_nondeterministic_over_the_powerset_monad():
     The same machine over another Elgot monad: the powerset monad forgets
     the weights, so a coin comes back as the set of its outcomes.
     """
-    B = closed.markov.Ty("B")
+    B = closed.copydiscard.Ty("B")
     flip, twice = B("flip"), (B >> B)("twice")
     machine = token.Machine[Powerset]({
         flip: frozenset({"heads", "tails"}),
@@ -853,7 +874,7 @@ def test_token_machine_is_nondeterministic_over_the_powerset_monad():
 
 
 def test_token_Machine_repr():
-    machine = token.Machine[Maybe]({closed.markov.Ty("X")("boom"): None})
+    machine = token.Machine[Maybe]({closed.copydiscard.Ty("X")("boom"): None})
     assert repr(machine).startswith("kleisli.token.Machine[Maybe](")
     assert eval(repr(machine), {
         "kleisli": kleisli, "Maybe": Maybe, "closed": closed, "cat": cat
@@ -866,7 +887,7 @@ def test_token_Machine_exits_with_a_value_that_is_a_token():
     direction, so a value that happens to be a token does not re-enter the
     trace, see cubic's review of discopy#639.
     """
-    X = closed.markov.Ty("X")
+    X = closed.copydiscard.Ty("X")
     payload = token.Down(X("d"))
     constant = X("c")
     machine = token.Machine[Powerset]({constant: frozenset({payload})})
@@ -880,7 +901,7 @@ def test_token_Machine_constants_do_not_alias_across_types():
     constants, so they get different interpretations, see cubic's review of
     discopy#639.
     """
-    X, Y = closed.markov.Ty("X"), closed.markov.Ty("Y")
+    X, Y = closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")
     x, y = X("c"), Y("c")
     assert x != y
     machine = token.Machine[Maybe]({x: "an X"})

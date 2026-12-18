@@ -3,9 +3,10 @@
 """
 DisCoPy configuration, i.e. module-level settings.
 
-Only ``OVERRIDE_DOCTEST_IMAGES`` and ``MAX_EINSUM_INDICES`` are always read
-at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``, ``RIBBON_FOLD_DEPTH`` and
-``DUAL_RAIL_TWIST_TILT``, some uses of ``NUMPY_THRESHOLD`` and
+Only ``OVERRIDE_DOCTEST_IMAGES``, ``MAX_EINSUM_INDICES`` and ``BRAID_TILT``
+are always read at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``,
+``RIBBON_FOLD_DEPTH`` and ``DUAL_RAIL_TWIST_TILT``, some uses of
+``NUMPY_THRESHOLD`` and
 ``DRAWING_DEFAULT``, and the dicts, are bound when the modules that use them
 are imported: mutate the dicts in place
 rather than rebinding them, and change the backend with
@@ -23,16 +24,19 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
+* ``BRAID_TILT``: the maximum turn in radians of a sliding diagram, halved
+  if it contains a braid, see :meth:`~discopy.braided.BraidSliding.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.
 """
 
+from math import pi
 from typing import Any, Callable
 
 from discopy.utils import text_width
 
-DEFAULT_BACKEND = 'numpy'
+DEFAULT_BACKEND = "numpy"
 OVERRIDE_DOCTEST_IMAGES = False
 NUMPY_THRESHOLD = 16
 MAX_EINSUM_INDICES = 52
@@ -49,7 +53,19 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "bubble_opening": lambda _: False,
     "bubble_closing": lambda _: False,
     "frame_boundary": lambda _: False,
+    # Whether the drawing a box is in already puts its outputs where they
+    # go, e.g. a frame of a rewrite, so that composing it moves none.
+    "placed": lambda _: False,
     "frame_colour": lambda _: "lightgrey",
+    # The colour of the closed line of a bubble, that of its class unless
+    # given, e.g. a least or a greatest loop of discopy.peirce.temporal.
+    "bubble_colour": lambda box: getattr(type(box), "bubble_colour", "black"),
+    # For the wires coming in and out of a bubble, the index of the wire of
+    # its arg each one goes straight through as, or None, e.g. the agent of
+    # a modality of discopy.peirce.gamma. None draws a bubble with as many
+    # wires inside as outside with all of them going straight.
+    "arg_wire_map": lambda box: getattr(
+        box, "default_wire_map", lambda: None)(),
     # Whether a reflection of the drawing, not the dagger of the diagram,
     # mirrors the drawings nested in a box.
     "draw_as_permutation": lambda _: False,
@@ -61,9 +77,12 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "draw_as_dual_rail_twist": lambda _: False,
     "draw_as_dual_rail_cup": lambda _: False,
     "draw_as_dual_rail_cap": lambda _: False,
+    # A crossing other than the symmetry, e.g. the crossing x of the ZW
+    # calculus, drawn as the wires of a swap with a circle where they meet.
+    "draw_as_crossing": lambda _: False,
     "draw_as_wires": lambda box: any(getattr(box, a) for a in [
         "bubble_opening", "bubble_closing", "draw_as_braid",
-        "draw_as_cup", "draw_as_cap"]),
+        "draw_as_cup", "draw_as_cap", "draw_as_crossing"]),
     # A box whose wires cross over each other, drawn as its own smooth curves.
     "is_crossing": lambda box: box.draw_as_permutation
     or box.draw_as_braid or (
@@ -100,8 +119,21 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.name if box.name.isidentifier() else "symbol")
 }
 
+
+def wire_label(ob) -> str:
+    """
+    The label of a wire: ``x: X`` when it carries a variable ``x``.
+
+    >>> from discopy.cat import Ob
+    >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
+    X x: X
+    """
+    variable = getattr(ob, "variable", None)
+    return f"{variable}: {ob}" if variable else str(ob)
+
+
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(str(ob)),
+    "right_margin": lambda ob: text_width(wire_label(ob)),
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -141,6 +173,10 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # Gap in inches between the diagram and the legend.
     "legend_margin": 0.4,
     "ribbon_width": 0.25,
+    # The band above a drawing that holds its caption, in units of the
+    # drawing, and the font size of the caption, see drawing.to_gif.
+    "caption_space": 1,
+    "fontsize_caption": 14,
     "plt_tol": 20,
     "svg_tol": 1,
 }
@@ -150,13 +186,13 @@ TRANSPARENT = "none"
 
 #: Mapping from tikz colors to hexcodes.
 COLORS = {
-    "white": '#ffffff',
-    "red": '#e8a5a5',
-    "green": '#d8f8d8',
-    "blue": '#776ff3',
-    "yellow": '#f7f700',
-    "gray": '#cccccc',
-    "black": '#000000',
+    "white": "#ffffff",
+    "red": "#e8a5a5",
+    "green": "#d8f8d8",
+    "blue": "#776ff3",
+    "yellow": "#f7f700",
+    "gray": "#cccccc",
+    "black": "#000000",
 }
 
 
@@ -168,7 +204,7 @@ def darken(hexcode, factor=0.6):
     colour filling its front, see
     :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
     """
-    return '#' + ''.join(f'{round(int(hexcode[i:i + 2], 16) * factor):02x}'
+    return "#" + "".join(f"{round(int(hexcode[i:i + 2], 16) * factor):02x}"
                          for i in (1, 3, 5)) + hexcode[7:]
 
 
@@ -182,6 +218,8 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
 
+BRAID_TILT = pi / 6
+
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the
 #: others, the band being seen from slightly above, so that the ribbons cross
@@ -191,9 +229,9 @@ DUAL_RAIL_TWIST_TILT = .25
 
 #: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {
-    "rectangle": 's',
-    "triangle_up": '^',
-    "triangle_down": 'v',
-    "circle": 'o',
-    "plus": '+',
+    "rectangle": "s",
+    "triangle_up": "^",
+    "triangle_down": "v",
+    "circle": "o",
+    "plus": "+",
 }
