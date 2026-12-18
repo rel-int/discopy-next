@@ -54,7 +54,8 @@ from numbers import (
 from types import NoneType
 from typing import Any, ClassVar, Self
 
-from discopy.abc import DaggerCategory, DaggerMonoidalCategory, Monoid
+from discopy.abc import (
+    ColouredMonoid, DaggerCategory, DaggerMonoidalCategory, Monoid)
 from discopy.testable import Equation, Hom, Obj, Tensor, Var, axiom, rule
 from discopy.utils import assert_isinstance
 
@@ -147,7 +148,7 @@ class CMonCategory[C0, C1: CMonCategory](DaggerCategory[C0, C1]):
         return cls.zero(a, b)
 
 
-class CMonMonoidalCategory[C0, C1: CMonMonoidalCategory](
+class CMonMonoidalCategory[C0: ColouredMonoid, C1: CMonMonoidalCategory](
         CMonCategory[C0, C1], DaggerMonoidalCategory[C0, C1]):
     """
     A CMon-enriched monoidal category is a :class:`CMonCategory` and a
