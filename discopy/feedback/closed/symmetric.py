@@ -46,7 +46,8 @@ from functools import cached_property
 
 from discopy import closed, cmap, feedback, hypergraph, messages, symmetric
 from discopy.abc import (
-    BalancedTracedCategory, DaggerMonoidalCategory, TracedCategory)
+    BalancedTracedCategory, MonoidalCategory, TracedCategory)
+
 from discopy.cat import category
 from discopy.feedback.monoidal import str_delayed
 from discopy.feedback.closed import balanced
@@ -183,7 +184,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(
-        DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
+        MonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

@@ -87,10 +87,9 @@ from networkx.algorithms.isomorphism import is_isomorphic
 from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
-    DataflowCategory, DelayCategory, HypergraphCategory, MarkovCategory,
-    MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
-    TracedCategory)
+    ComarkovCategory, CompactCategory, DataflowCategory, DelayCategory,
+    HypergraphCategory, MarkovCategory, MonoidalCategory, PivotalCategory,
+    RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -250,6 +249,11 @@ class _DiagramKey:
         return hash(self.graph)
 
 
+class _Dagger:
+    """ Every hypergraph has a dagger, its reflection. """
+    has_dagger = True
+
+
 class _BiproductPlumbing:
     """ Construct merge boxes without declaring the comarkov laws. """
     function = vars(ComarkovCategory)["function"]
@@ -399,10 +403,8 @@ class Hypergraph[category](
         ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
         >>> assert not issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
-        >>> assert issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
-        >>> assert not issubclass(
-        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
+        >>> assert Hypergraph[symmetric.Diagram].has_dagger is True
+        >>> assert Hypergraph[copydiscard.Diagram].has_dagger is not True
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -418,9 +420,9 @@ class Hypergraph[category](
                   and not (issubclass(category, DataflowCategory)
                            and issubclass(level, DelayCategory))
                   and not (shared and issubclass(level, ComarkovCategory))]
-        if DaggerMonoidalCategory in mro and not one_sided\
-                and not issubclass(cls, DaggerMonoidalCategory):
-            levels.append(DaggerMonoidalCategory)
+        if getattr(category, "has_dagger", None) is True and not one_sided\
+                and cls.has_dagger is not True:
+            levels.insert(0, _Dagger)
         if shared and BiproductCategory in mro:
             levels.append(_BiproductPlumbing)
         return tuple(level for level in levels if not any(

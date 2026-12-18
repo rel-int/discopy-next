@@ -64,8 +64,8 @@ We can create dagger functors from the free category to itself:
 >>> assert F(arrow) == (h >> f >> g)[::-1]
 
 The dagger is a contravariant involutive identity-on-objects endofunctor,
-see :meth:`~discopy.abc.DaggerCategory.dagger_involution` and
-:meth:`~discopy.abc.DaggerCategory.dagger_contravariance`:
+see :meth:`~discopy.abc.Category.dagger_involution` and
+:meth:`~discopy.abc.Category.dagger_contravariance`:
 
 >>> assert f[::-1][::-1] == f
 >>> assert Id(X)[::-1] == Id(X)
@@ -133,7 +133,7 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    Category, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
 from discopy.rig import CMonCategory
 from discopy.testable import (
@@ -515,6 +515,7 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    has_dagger = True
     plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
                  for rule in (CMonCategory.plus, CMonCategory.nil))
 
@@ -1725,8 +1726,8 @@ class Functor(Category[type, "Functor"]):
     Note
     ----
     A daggered box is mapped as the dagger of the image of the box, when the
-    codomain is a :class:`~discopy.abc.DaggerCategory` that
-    :meth:`~discopy.abc.DaggerCategory.has_dagger`. When it is not, e.g.
+    codomain designates more daggers than its identities and that image
+    :attr:`~discopy.abc.Category.has_dagger`. When it does not, e.g.
     a functor into :class:`~discopy.stream.Stream`,
     :class:`python.Function <discopy.python.Function>`,
     :class:`additive.Function <discopy.python.additive.Function>` or integer
@@ -2009,9 +2010,11 @@ which JSON cannot hold.
             return getattr(self.cod, other.method)(
                 *map(self, other.args), dom=dom, cod=cod)
         if isinstance(other, Box) and other.is_dagger\
-                and issubclass(self.cod, DaggerCategory)\
-                and self.cod.has_dagger():
-            return self(other.dagger()).dagger()
+                and issubclass(self.cod, Category)\
+                and self.cod.has_dagger is not Category.has_dagger:
+            image = self(other.dagger())
+            if image.has_dagger:
+                return image.dagger()
         rule = getattr(other, "rule", None)\
             if isinstance(other, Box) and not other.is_dagger else None
         level = rule and getattr(type(self).dom, rule.name, None)

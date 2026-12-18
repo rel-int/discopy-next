@@ -73,7 +73,8 @@ from typing import ClassVar, Self
 from discopy import cat, cmap, feedback, messages, monoidal, rigid
 from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
+    Category, MonoidalCategory, PivotalCategory, RigidCategory)
+
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
 from discopy.utils import (
@@ -284,13 +285,13 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         return self.rotate().dagger()
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_involution_rigid = DaggerCategory.dagger_involution.weaken(
+    dagger_involution = Category.dagger_involution
+    dagger_involution_rigid = Category.dagger_involution.weaken(
         within=RigidCategory)
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_contravariance_rigid = DaggerCategory.dagger_contravariance\
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_contravariance_rigid = Category.dagger_contravariance\
         .weaken(within=RigidCategory)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     rotate_contravariance = PivotalCategory.rotate_contravariance.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)

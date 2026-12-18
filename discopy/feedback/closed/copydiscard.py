@@ -52,7 +52,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.feedback.monoidal import str_delayed
-from discopy.abc import DaggerMonoidalCategory
+from discopy.abc import MonoidalCategory
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
@@ -377,7 +377,7 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
+    setattr(Hypergraph, law, getattr(MonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 

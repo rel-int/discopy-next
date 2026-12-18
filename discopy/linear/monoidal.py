@@ -66,7 +66,8 @@ from __future__ import annotations
 from typing import ClassVar, Self
 
 from discopy import monoidal, messages
-from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
+from discopy.abc import (
+    Category, LinearCategory, MonoidalCategory)
 from discopy.cat import category
 from discopy.linear import cat
 from discopy.testable import Factory
@@ -176,9 +177,9 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
     Laxator: ClassVar[type["Laxator"]]
 
     ob = Ty
-    dagger_involution = DaggerCategory.dagger_involution.failing(
+    dagger_involution = Category.dagger_involution.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
+    dagger_contravariance = Category.dagger_contravariance.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
 
     @classmethod

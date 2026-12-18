@@ -152,8 +152,6 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
-    double_twisting = BalancedCategory.double_twisting.failing(
-        messages.FREE_TWIST_INVERSE)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream

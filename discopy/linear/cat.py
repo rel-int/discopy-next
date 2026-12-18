@@ -47,7 +47,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import cat, messages
-from discopy.abc import Category, ComonadCategory, DaggerCategory
+from discopy.abc import Category, ComonadCategory
 from discopy.cat import category
 from discopy.utils import (
     export,
@@ -144,9 +144,9 @@ class Arrow(cat.Arrow, ComonadCategory):
     Digging: ClassVar[type["Digging"]]
 
     ob = Ob
-    dagger_involution = DaggerCategory.dagger_involution.failing(
+    dagger_involution = Category.dagger_involution.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
+    dagger_contravariance = Category.dagger_contravariance.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
 
     def bang(self) -> Arrow:

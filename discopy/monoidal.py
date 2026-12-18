@@ -184,7 +184,7 @@ from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
-    ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
+    ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
@@ -1663,7 +1663,7 @@ class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
     """
     interchanging = MonoidalCategory.interchanging.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     Box: ClassVar[type["Box"]]

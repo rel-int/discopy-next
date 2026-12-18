@@ -35,7 +35,7 @@ from dataclasses import dataclass
 
 from discopy import messages
 from discopy.abc import (
-    ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
+    ComarkovCategory, Groupoid, HypergraphCategory,
     PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
@@ -333,7 +333,7 @@ NO_MERGE = (
     "of a function without being closed under it.")
 
 
-class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
+class Permutation(Function, PROP, Groupoid):
     """
     A permutation of a finite set, seen as a bijective function,
     i.e. an arrow of the groupoid of finite sets and bijections.
@@ -658,7 +658,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
 
 @dataclass
 class Cospan(
-        HypergraphCategory, DaggerMonoidalCategory, Serialisable["Cospan"]):
+        HypergraphCategory, Serialisable["Cospan"]):
     """
     A cospan of finite sets ``dom -> apex <- cod``, i.e. an arrow of the free
     hypergraph category on one object, the PROP of special commutative
@@ -684,6 +684,7 @@ class Cospan(
     >>> circle = Cospan.caps(1, 1) >> Cospan.cups(1, 1)
     >>> assert circle == Cospan([], [], 1) != Cospan.id(0)
     """
+    has_dagger = True
     left: list[int]
     right: list[int]
     apex: int | None = None

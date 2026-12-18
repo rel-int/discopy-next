@@ -3,7 +3,6 @@ import random
 from pytest import importorskip, raises
 
 from discopy.hypergraph import *
-from discopy.abc import DaggerMonoidalCategory
 from discopy.frobenius import (
     Ty, Box, Cap, Cup, Diagram, Nat, Spider, Hypergraph as H)
 
@@ -342,7 +341,7 @@ def test_spider_producers_and_consumers():
 
 def test_cups():
     X = Ty("X")
-    assert issubclass(H, DaggerMonoidalCategory)
+    assert H.has_dagger is True
     assert H.cups(X, X).make_monogamous().dagger()\
         == H.caps(X, X).make_monogamous()
     assert H.caps(X, X).make_monogamous().dagger()\

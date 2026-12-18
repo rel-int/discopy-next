@@ -10,11 +10,13 @@
 
 Stacked on #1256 until it merges.
 
-- [ ] `abc.Category`: the designated wide dagger subcategory, marked by the arrow attribute `has_dagger`, the identities by default, with `dagger()` and `is_unitary`; the classmethod `has_dagger()` gives way to it and its callers check the image arrow instead
-- [ ] `testable`: the sorts `Dag[C1, A, B]` (arrows with `has_dagger`) and `Unitary[C1, A, B]`, drawn by the category, compiled by `discopy.lean` to the hypotheses `cat.has_dagger f` and `cat.is_unitary f`
-- [ ] fold `dagger_involution`, `dagger_contravariance` into `Category` and `dagger_monoidality` into `MonoidalCategory`, with `dagger_unit`; remove `DaggerCategory` and `DaggerMonoidalCategory`; `Groupoid`: every arrow unitary
-- [ ] `Category.Functor` preserves the designated dagger: `map_dagger` on arrows with `has_dagger`, in Python and `ABC.lean`
-- [ ] `CMonCategory` extends `Category`, `CMonMonoidalCategory` extends it and `MonoidalCategory`
-- [ ] new laws `braid_unitarity`, `twist_unitarity`, `cup_dagger`, `spider_dagger`, each with matrix cells; a law that fails is reported with its counterexample, not weakened
-- [ ] Lean statements where the compiler reaches (category, monoidal, braided); report the levels it does not (balanced, pivotal, hypergraph)
+- [x] `abc.Category`: the designated wide dagger subcategory, marked by the arrow attribute `has_dagger`, the identities by default, with `dagger()` and `is_unitary`; the classmethod `has_dagger()` gives way to it and its callers check the image arrow instead
+- [x] `testable`: the sorts `Dagger[C1, A, B]` (arrows with `has_dagger`) and `Unitary[C1, A, B]`, drawn by the category, compiled by `discopy.lean` to the hypotheses `cat.has_dagger f` and `cat.is_unitary f`
+- [x] fold `dagger_involution`, `dagger_contravariance` into `Category` and `dagger_monoidality` into `MonoidalCategory`, with `dagger_unit`; remove `DaggerCategory` and `DaggerMonoidalCategory`; `Groupoid`: every arrow unitary
+- [x] `Category.Functor` preserves the designated dagger: `map_dagger` on arrows with `has_dagger`, in Python and `ABC.lean`
+- [x] `CMonCategory` extends `Category`, `CMonMonoidalCategory` extends it and `MonoidalCategory`
+- [x] new laws `braid_unitarity`, `twist_unitarity`, `cup_dagger`, `spider_dagger`, each with matrix cells; a law that fails is reported with its counterexample, not weakened
+- [x] Lean statements where the compiler reaches (category, monoidal, braided); report the levels it does not (balanced, pivotal, hypergraph)
 - [ ] regenerate `ABC.lean`, ADR, changelog, full CI with proptest and lean, list every removed or renamed public name for toumix
+- [x] (toumix) equality of braided, balanced and ribbon diagrams up to the braid group in each run of braids, Garside normal form, never drawn
+- [ ] report crossing counts and cost of the normal form, and the remaining counterexamples

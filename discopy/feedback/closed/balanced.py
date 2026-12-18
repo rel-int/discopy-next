@@ -50,7 +50,7 @@ Summary
 from __future__ import annotations
 
 from discopy import cmap, hypergraph, messages
-from discopy.abc import BalancedTracedCategory, DaggerMonoidalCategory
+from discopy.abc import BalancedTracedCategory, MonoidalCategory
 from discopy.cat import category
 from discopy.feedback import balanced
 from discopy.feedback.closed import monoidal as planar
@@ -81,7 +81,7 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
+    setattr(Hypergraph, law, getattr(MonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 
 Id = Diagram.id

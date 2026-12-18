@@ -75,8 +75,8 @@ from typing import (
 
 from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
-    ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory)
+    Category, ClosedMonoidalCategory, MonoidalCategory)
+
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable, Sortable,
     Testable, TestableGeneric, axiom)
@@ -464,17 +464,17 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
-    dagger_involution = DaggerCategory.dagger_involution.failing(
+    dagger_involution = Category.dagger_involution.failing(
         messages.CURRY_HAS_NO_DAGGER)
-    dagger_involution_monoidal = DaggerCategory.dagger_involution.weaken(
+    dagger_involution_monoidal = Category.dagger_involution.weaken(
         within=MonoidalCategory)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
+    dagger_contravariance = Category.dagger_contravariance.failing(
         messages.CURRY_HAS_NO_DAGGER)
-    dagger_contravariance_monoidal = DaggerCategory.dagger_contravariance\
+    dagger_contravariance_monoidal = Category.dagger_contravariance\
         .weaken(within=MonoidalCategory)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
+    dagger_monoidality_monoidal = MonoidalCategory.dagger_monoidality\
         .weaken(within=MonoidalCategory)\
         .failing(messages.NO_PLANAR_NORMAL_FORM)
     currying_left = ClosedMonoidalCategory.currying_left.failing(

@@ -44,7 +44,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import ClosedSymmetricCategory, DaggerMonoidalCategory
+from discopy.abc import ClosedSymmetricCategory, MonoidalCategory
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
 
@@ -154,7 +154,7 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
+    setattr(Hypergraph, law, getattr(MonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id

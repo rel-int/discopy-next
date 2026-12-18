@@ -37,7 +37,7 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, symmetric, traced
-from discopy.abc import DaggerMonoidalCategory
+from discopy.abc import MonoidalCategory
 from discopy.cat import category
 import discopy.traced.symmetric  # noqa: F401  pylint: disable=unused-import
 from discopy.traced.closed import balanced
@@ -113,7 +113,7 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(
-        DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
+        MonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

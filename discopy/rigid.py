@@ -174,7 +174,7 @@ from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
+    Category, MonoidalCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
@@ -754,11 +754,11 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         return super().normal_form(**params)
 
-    dagger_involution = DaggerCategory.dagger_involution.failing(
+    dagger_involution = Category.dagger_involution.failing(
         messages.RIGID_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
+    dagger_contravariance = Category.dagger_contravariance.failing(
         messages.RIGID_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.RIGID_HAS_NO_DAGGER)
 
     # The curry of a rigid diagram is made of caps, which a map and a

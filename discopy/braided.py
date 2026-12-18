@@ -75,9 +75,10 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
+from itertools import groupby
 from typing import ClassVar
 
-from discopy import config, monoidal, messages, rewrite
+from discopy import cat, config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
@@ -125,8 +126,6 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
     braid_sliding = BraidedCategory.braid_sliding.failing(
-        messages.NO_BRAID_GROUP)
-    braiding = BraidedCategory.braiding.failing(
         messages.NO_BRAID_GROUP)
 
     Box: ClassVar[type["monoidal.Box"]]
@@ -176,6 +175,85 @@ class Diagram(monoidal.Diagram, BraidedCategory):
                 return self.ar(
                     inside, self.dom, self.cod, _scan=False).simplify()
         return self
+
+    def braid_normal_form(self) -> Diagram:
+        """
+        The diagram with each maximal run of layers made only of braids, and
+        of twists when the diagram has them, folded into one
+        :class:`BraidWord` in Garside normal form followed by the twists of
+        each wire, which commute with every braid. It decides when two runs
+        are the same braid, Yang-Baxter included, and is what
+        :class:`Equation` compares: it is not meant to be drawn, since its
+        braid words may cross more than the diagram did. A braid does not
+        slide past a box, so a run stops at the first layer with a box.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> left = Braid(X, Y) @ Z >> Y @ Braid(X, Z) >> Braid(Y, Z) @ X
+        >>> right = X @ Braid(Y, Z) >> Braid(X, Z) @ Y >> Z @ Braid(X, Y)
+        >>> assert left != right and Equation(left, right)
+        >>> f = Box("f", X @ Y, X @ Y)
+        >>> assert Equation(Braid(X, Y) >> Braid(X, Y)[::-1] >> f, f)
+        >>> assert not Equation(Braid(X, Y) >> Braid(Y, X), Id(X @ Y))
+        """
+        twist = getattr(type(self), "Twist", None)
+        braiding = (monoidal.Ty, BraidWord, Braid) + ((twist, ) if twist
+                                                      else ())
+        result = self.id(self.dom)
+        for is_braid, group in groupby(self.inside, key=lambda layer: all(
+                isinstance(value, braiding) for value in layer)):
+            group = list(group)
+            if not is_braid:
+                result >>= self.ar(
+                    tuple(group), group[0].dom, group[-1].cod, _scan=False)
+                continue
+            word, turns = [], [0] * len(group[0].dom)
+            for layer in group:
+                self.read_braids(layer, word, turns)
+            braid = self.BraidWord(group[0].dom, word)
+            result = result if braid.is_identity else result >> braid
+            for i, n in enumerate(turns):
+                cod = result.cod
+                result = result if not n\
+                    else result >> cod[:i] @ self.twists(cod[i:i + 1], n)\
+                    @ cod[i + 1:]
+        return result
+
+    @staticmethod
+    def read_braids(layer: Layer, word: list[int], turns: list[int]):
+        """
+        Append the crossings of a layer of braids and twists to a braid
+        word, and its twists to the number of turns of each wire, which
+        each crossing exchanges, as the twist is natural.
+
+        Parameters:
+            layer : A layer of types, braids, braid words and twists.
+            word : The crossings so far, in the Artin generators.
+            turns : The twists so far of each wire, at the bottom.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> word, turns = [], [0, 0]
+        >>> Diagram.read_braids(Layer(Braid(X, Y)), word, turns)
+        >>> assert word == [1] and turns == [0, 0]
+        """
+        offset = 0
+        for value in layer:
+            if isinstance(value, monoidal.Ty):
+                offset += len(value)
+                continue
+            letters = [offset + 1] if isinstance(value, Braid)\
+                else [i + offset if i > 0 else i - offset
+                      for i in value.word] if isinstance(value, BraidWord)\
+                else []
+            if not letters:
+                turns[offset] += -1 if value.is_dagger else 1
+            for i in letters:
+                i = -i if isinstance(value, Braid) and value.is_dagger else i
+                j = abs(i) - 1
+                turns[j], turns[j + 1] = turns[j + 1], turns[j]
+                word.append(i)
+            offset += len(value.dom)
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
@@ -1255,7 +1333,12 @@ Id = Diagram.id
 
 @Diagram.extend
 class Equation(monoidal.Equation):
-    """ The :class:`monoidal.Equation` of braided diagrams. """
+    """
+    The :class:`monoidal.Equation` of braided diagrams, compared up to the
+    relations of braid groups in each run of braids, see
+    :meth:`Diagram.braid_normal_form`.
+    """
+    up_to = staticmethod(cat.termwise(Diagram.braid_normal_form))
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})

@@ -311,14 +311,13 @@ def test_canonical_unnamed_objects():
 
 
 def test_axiom_matrix():
-    from discopy import biproduct, matrix, rig
+    from discopy import biproduct, matrix
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
     assert not hasattr(Testable, "matrix")
     once = Testable.axiom_matrix(once=True)
     assert rigid.Diagram.dagger_involution in once
-    assert rig.Rig.dagger_involution in once
     assert cat.Arrow.dagger_involution not in once
     assert rigid.Diagram.unitality not in once
     assert set(once) <= set(Testable.axiom_matrix())

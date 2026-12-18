@@ -42,9 +42,6 @@ FREE_CURL = (
     "A free cup or cap has no twist count yet: the free ribbon diagrams do "
     "not identify a braid closed by a cup or a cap with the cup or the cap "
     "and a twist, see rel-int/discopy-next#1133.")
-FREE_TWIST_INVERSE = (
-    "A free twist is a box: the free balanced diagrams do not cancel a "
-    "twist with its inverse.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
@@ -214,9 +211,9 @@ NO_INDEXING = (
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (
-    "A braid is a box of the hypergraph of a category that is not "
-    "symmetric: there is no braid group implementation to compare braid "
-    "words with yet.")
+    "A free braid does not slide past a box: the free braided diagrams "
+    "compare each run of braids up to the braid group, not up to the "
+    "naturality of the braid.")
 NO_CUPS = "{} is not rigid, it has no cups or caps."
 NO_SUMS = "{} has no sums, it encodes a single diagram."
 NO_PHASES = "{} has no phases on its spiders: a phase is an endomorphism "\
