@@ -949,7 +949,13 @@ def Karoubi(category, dagger=False):
     """
     if isinstance(category, cat.Functor):
         return Functor(category)
-    if dagger and getattr(category, "has_dagger", None) is not True:
+    inner = category
+    while isinstance(getattr(inner, "natural", None), type)\
+            and issubclass(inner.natural, abc.Category):
+        inner = inner.natural
+    if dagger and abc.Category.has_dagger in (
+            getattr(x, "has_dagger", abc.Category.has_dagger)
+            for x in (category, inner)):
         raise TypeError(messages.NO_DAGGER_CATEGORY.format(
             factory_name(category)))
     level = next(

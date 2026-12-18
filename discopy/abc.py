@@ -266,11 +266,11 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         >>> assert Function.id(int).has_dagger
         >>> assert not Function(abs, int, int).has_dagger
         """
-        category = self.ar
+        category, dom = self.ar, getattr(self, "dom", None)
         try:
-            return bool(category.ob_equation(self.dom, self.cod)) and bool(
-                category.Equation(self, category.id(self.dom)))
-        except TypeError:
+            return bool(category.ob_equation(dom, getattr(self, "cod", None)))\
+                and bool(category.Equation(self, category.id(dom)))
+        except (AttributeError, TypeError):
             return False
 
     def dagger(self) -> C1:
@@ -2415,7 +2415,11 @@ class PivotalCategory[
         """
         The dagger of a cup is the cap on the same objects, on either side,
         which a rigid category need not have, its adjoints being distinct.
+        It says nothing of cups outside the designated daggers.
         """
+        cups = (cls.cups(x, x.r), cls.cups(x.r, x))
+        if any(cup.has_dagger is False for cup in cups):
+            return cls.tuple_equation(cups, cups)
         return cls.tuple_equation(
             (cls.cups(x, x.r).dagger(), cls.cups(x.r, x).dagger()),
             (cls.caps(x, x.r), cls.caps(x.r, x)))
@@ -2479,9 +2483,14 @@ class BraidedCategory[
     def braid_unitarity[A: Obj[C0], B: Obj[C0]](
             cls, x: Var[C0, A], y: Var[C0, B]
     ) -> Equation[tuple[C1, C1]]:
-        """ The braid is unitary: its dagger is its inverse, in both orders.
+        """
+        The braid is unitary: its dagger is its inverse, in both orders. It
+        says nothing of a braid outside the designated daggers, e.g. the swap
+        of Python functions, which is compared with itself.
         """
         braid = cls.braid(x, y)
+        if braid.has_dagger is False:
+            return cls.tuple_equation((braid, braid), (braid, braid))
         return cls.tuple_equation(
             (braid >> braid.dagger(), braid.dagger() >> braid),
             (cls.id(braid.dom), cls.id(braid.cod)))
@@ -2631,9 +2640,13 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     @axiom
     def twist_unitarity[A: Obj[C0]](
             cls, x: Var[C0, A]) -> Equation[tuple[C1, C1]]:
-        """ The twist is unitary: its dagger is its inverse, in both orders.
+        """
+        The twist is unitary: its dagger is its inverse, in both orders. It
+        says nothing of a twist outside the designated daggers.
         """
         twist = cls.twist(x)
+        if twist.has_dagger is False:
+            return cls.tuple_equation((twist, twist), (twist, twist))
         return cls.tuple_equation(
             (twist >> twist.dagger(), twist.dagger() >> twist),
             (cls.id(twist.dom), cls.id(twist.cod)))
@@ -3945,9 +3958,14 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
     def spider_dagger[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
     ) -> Equation[Hom[C1, Repeat[X, N], Repeat[X, M]]]:
-        """ The dagger of a spider swaps its legs in and out. """
-        return cls.Equation(
-            cls.spiders(m, n, x).dagger(), cls.spiders(n, m, x))
+        """
+        The dagger of a spider swaps its legs in and out. It says nothing of
+        spiders outside the designated daggers.
+        """
+        spider, reflected = cls.spiders(m, n, x), cls.spiders(n, m, x)
+        if spider.has_dagger is False:
+            return cls.Equation(reflected, reflected)
+        return cls.Equation(spider.dagger(), reflected)
 
     @axiom
     def spider_delay[X: Atom[C0], M: Nat, N: Nat](

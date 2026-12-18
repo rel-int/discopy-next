@@ -19,4 +19,5 @@ Stacked on #1256 until it merges.
 - [x] Lean statements where the compiler reaches (category, monoidal, braided); report the levels it does not (balanced, pivotal, hypergraph)
 - [ ] regenerate `ABC.lean`, ADR, changelog, full CI with proptest and lean, list every removed or renamed public name for toumix
 - [x] (toumix) equality of braided, balanced and ribbon diagrams up to the braid group in each run of braids, Garside normal form, never drawn
-- [ ] report crossing counts and cost of the normal form, and the remaining counterexamples
+- [x] report crossing counts and cost of the normal form, and the remaining counterexamples
+- [x] the matrix over `Dagger`: a box with args (bubble, feedback, head, tail) has a dagger when its args do, a one-sided hypergraph when it is monogamous; the `failing(...HAS_NO_DAGGER)` declarations go, their laws hold over the premise

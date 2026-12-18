@@ -78,7 +78,7 @@ from typing import ClassVar
 
 from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
-    Category, ComarkovCategory, MarkovCategory, MonoidalCategory)
+    ComarkovCategory, MarkovCategory)
 
 from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -134,12 +134,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.MAP_HAS_NO_SPIDERS)
     str_transparency = monoidal.Diagram.str_transparency.modulo(
         monoidal.Diagram.to_hypergraph)
-    dagger_involution = Category.dagger_involution.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = Category.dagger_contravariance.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
@@ -274,6 +268,11 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """ Whether the category is Markov too, see :meth:`dagger`. """
+        return issubclass(self.ar, MarkovCategory)
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads

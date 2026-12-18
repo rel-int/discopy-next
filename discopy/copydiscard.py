@@ -97,7 +97,7 @@ from typing import ClassVar, Self
 from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    Category, ComarkovCategory, MarkovCategory, MonoidalCategory)
+    ComarkovCategory, MarkovCategory)
 
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
 from discopy.cat import category, Structural
@@ -169,13 +169,6 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     Discard: ClassVar[type["Discard"]]
     Cofunction: ClassVar[type["Cofunction"]]
     Layer = Layer
-
-    dagger_involution = Category.dagger_involution.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = Category.dagger_contravariance.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -507,6 +500,11 @@ class Cofunction(Structural, Box):
     .. image:: /_static/copydiscard/cofunction.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """ Whether the category is comarkov too, see :meth:`dagger`. """
+        return issubclass(self.ar, ComarkovCategory)
+
     serialised_attrs = ("dom", "cofunc")
 
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):

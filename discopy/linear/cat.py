@@ -144,10 +144,6 @@ class Arrow(cat.Arrow, ComonadCategory):
     Digging: ClassVar[type["Digging"]]
 
     ob = Ob
-    dagger_involution = Category.dagger_involution.failing(
-        messages.STRUCTURAL_HAS_NO_DAGGER)
-    dagger_contravariance = Category.dagger_contravariance.failing(
-        messages.STRUCTURAL_HAS_NO_DAGGER)
 
     def bang(self) -> Arrow:
         """
@@ -216,6 +212,8 @@ class Structural(cat.Structural, Arrow.Box):
     <discopy.cat.Structural>`: its name is the call on them, which is its
     string.
     """
+    has_dagger = False
+
     def dagger(self):
         """
         A structural box has no dagger, but for the exchange of

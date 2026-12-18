@@ -249,8 +249,6 @@ FREE_WAIT_SWAP = (
     "feedback diagrams are not quotiented by the wait being the feedback of "
     "the swap.")
 RIGID_TYPE_HAS_NO_DAGGER = "Rigid types have no dagger, use pivotal instead."
-RIGID_HAS_NO_DAGGER = (
-    "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
 NO_TRACE = (
@@ -259,16 +257,10 @@ NO_TRACE = (
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
-MARKOV_HAS_NO_DAGGER = (
-    "A copy or a discard has no dagger: a Markov category is not a dagger "
-    "category.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
 CARTESIAN_IS_DETERMINISTIC = (
     "Every box of cartesian.Diagram is deterministic, copying being natural.")
-COMARKOV_HAS_NO_DAGGER = (
-    "A merge or a noise has no dagger: a comarkov category is not a dagger "
-    "category.")
 NO_SYMMETRIC_CLOSED_TERMS = (
     "A symmetric closed type has no terms yet, "
     "see discopy.closed.copydiscard.")
@@ -325,9 +317,6 @@ COMBINATOR_HAS_NO_DAGGER = (
     "codomain to its domain (next#720).")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
-STRUCTURAL_HAS_NO_DAGGER = (
-    "A structural box but the exchange has no dagger: !L* has no rule from "
-    "its codomain back to its domain.")
 LAXATOR_ARITY = (
     "A laxator takes two types, or none for the unit, got {}.")
 NOT_BANGED = (

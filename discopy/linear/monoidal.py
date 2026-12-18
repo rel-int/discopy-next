@@ -67,7 +67,7 @@ from typing import ClassVar, Self
 
 from discopy import monoidal, messages
 from discopy.abc import (
-    Category, LinearCategory, MonoidalCategory)
+    LinearCategory, MonoidalCategory)
 from discopy.cat import category
 from discopy.linear import cat
 from discopy.testable import Factory
@@ -177,10 +177,6 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
     Laxator: ClassVar[type["Laxator"]]
 
     ob = Ty
-    dagger_involution = Category.dagger_involution.failing(
-        messages.STRUCTURAL_HAS_NO_DAGGER)
-    dagger_contravariance = Category.dagger_contravariance.failing(
-        messages.STRUCTURAL_HAS_NO_DAGGER)
 
     @classmethod
     def contraction(cls, x: Ty) -> "Contraction":
@@ -479,6 +475,7 @@ class Exchange(Diagram.Structural):
     >>> assert Exchange(X, Y, True).dom == Y @ X.bang()
     >>> assert eval(str(Exchange(X, Y)[::-1])) == Exchange(X, Y, True)
     """
+    has_dagger = True
     serialised_attrs = ("x", "y", "is_dagger")
     drawing_name = "σ"
 

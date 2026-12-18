@@ -86,7 +86,8 @@ from networkx.algorithms.isomorphism import is_isomorphic
 
 from discopy import cat, cmap, messages
 from discopy.abc import (
-    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
+    BalancedCategory, BiproductCategory, BraidedCategory, Category,
+    ColouredMonoid,
     ComarkovCategory, CompactCategory, DataflowCategory, DelayCategory,
     HypergraphCategory, MarkovCategory, MonoidalCategory, PivotalCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
@@ -250,8 +251,28 @@ class _DiagramKey:
 
 
 class _Dagger:
-    """ Every hypergraph has a dagger, its reflection. """
-    has_dagger = True
+    """
+    A hypergraph has a dagger, its reflection, when its boxes do and the
+    reflection is a morphism of the category too.
+    """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each box of the hypergraph has a dagger and, in a category
+        that copies but does not merge or the converse, each spider has one
+        producer and one consumer, since the reflection of a copy is a merge.
+
+        >>> from discopy.dataflow.copydiscard import Box, Copy, Hypergraph, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> assert Hypergraph.from_diagram(f).has_dagger
+        >>> assert not Hypergraph.from_diagram(f >> Copy(x)).has_dagger
+        """
+        category = self.category
+        one_sided = issubclass(category, MarkovCategory)\
+            is not issubclass(category, ComarkovCategory)
+        return all(box.has_dagger for box in self.boxes)\
+            and not (one_sided and not self.is_monogamous)
 
 
 class _BiproductPlumbing:
@@ -403,8 +424,10 @@ class Hypergraph[category](
         ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
         >>> assert not issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
-        >>> assert Hypergraph[symmetric.Diagram].has_dagger is True
-        >>> assert Hypergraph[copydiscard.Diagram].has_dagger is not True
+        >>> assert (Hypergraph[symmetric.Diagram].has_dagger
+        ...     is not abc.Category.has_dagger)
+        >>> assert (Hypergraph[copydiscard.Diagram].has_dagger
+        ...     is abc.Category.has_dagger)
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -420,8 +443,9 @@ class Hypergraph[category](
                   and not (issubclass(category, DataflowCategory)
                            and issubclass(level, DelayCategory))
                   and not (shared and issubclass(level, ComarkovCategory))]
-        if getattr(category, "has_dagger", None) is True and not one_sided\
-                and cls.has_dagger is not True:
+        if getattr(category, "has_dagger", Category.has_dagger)\
+                is not Category.has_dagger and not one_sided\
+                and cls.has_dagger is Category.has_dagger:
             levels.insert(0, _Dagger)
         if shared and BiproductCategory in mro:
             levels.append(_BiproductPlumbing)

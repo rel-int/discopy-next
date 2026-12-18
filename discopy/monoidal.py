@@ -1157,6 +1157,11 @@ class Layer(cat.Box, ColouredMonoid):
             pass ``False``, which skips every pass over ``inside`` so that
             tensoring ``n`` layers takes linear rather than quadratic time.
     """
+    @property
+    def has_dagger(self) -> bool:
+        """ Whether each box of the layer has a dagger. """
+        return all(box.has_dagger for box in self.boxes)
+
     ob = Ty
     then_is_tensor = ColouredMonoid.then_is_tensor.inapplicable(
         messages.LAYERS_DO_NOT_MONOID)

@@ -300,9 +300,6 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     adjunction = PivotalCategory.adjunction.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
     adjunction_rigid = PivotalCategory.adjunction.weaken(within=RigidCategory)
-    dagger_involution_monoidal = None
-    dagger_contravariance_monoidal = None
-    dagger_monoidality_monoidal = None
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
@@ -355,6 +352,7 @@ class Cup(rigid.Cup, Box):
         left (Ty) : The atomic type.
         right (Ty) : Its adjoint.
     """
+    has_dagger = True
 
     def dagger(self) -> Cap:
         """ The dagger of a pivotal cup. """
@@ -371,6 +369,7 @@ class Cap(rigid.Cap, Box):
         left (Ty) : The atomic type.
         right (Ty) : Its adjoint.
     """
+    has_dagger = True
 
     def dagger(self) -> Cup:
         """ The dagger of a pivotal cap. """

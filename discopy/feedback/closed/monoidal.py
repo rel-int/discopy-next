@@ -51,8 +51,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
-from discopy.abc import MonoidalCategory
+from discopy import closed, cmap, feedback, hypergraph, monoidal
 from discopy.cat import category, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
@@ -227,10 +226,6 @@ class Functor(closed.monoidal.Functor, feedback.monoidal.Functor):
 
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(MonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
 
 Id = Diagram.id
 

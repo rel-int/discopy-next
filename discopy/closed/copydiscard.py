@@ -89,7 +89,7 @@ from typing import Callable, ClassVar, Dict, Self
 
 from discopy import closed, monoidal, copydiscard, cmap, hypergraph, messages
 from discopy.abc import (
-    ClosedMarkovCategory, MonoidalCategory)
+    ClosedMarkovCategory)
 from discopy.testable import Serialisable
 from discopy.cat import category, Structural
 from discopy.utils import (
@@ -325,11 +325,6 @@ class Diagram(
     @property
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
-
-    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = MonoidalCategory.dagger_monoidality\
-        .weaken(within=MonoidalCategory)
 
     def to_term(self) -> Term:
         """

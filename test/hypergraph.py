@@ -341,7 +341,7 @@ def test_spider_producers_and_consumers():
 
 def test_cups():
     X = Ty("X")
-    assert H.has_dagger is True
+    assert H.cups(X, X).has_dagger and H.caps(X, X).has_dagger
     assert H.cups(X, X).make_monogamous().dagger()\
         == H.caps(X, X).make_monogamous()
     assert H.caps(X, X).make_monogamous().dagger()\

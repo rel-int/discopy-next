@@ -515,11 +515,25 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
-    has_dagger = True
     plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
                  for rule in (CMonCategory.plus, CMonCategory.nil))
 
     Box: ClassVar[type["Box"]]
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether an arrow has a dagger: when each of its boxes has one, as a
+        free category designates every box but those whose dagger is not
+        defined, e.g. a curry or a copy.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and not f.curry().has_dagger
+        >>> assert not (f.curry() >> Box("g", f.curry().cod, Ty())).has_dagger
+        """
+        return all(box.has_dagger for box in self.inside)
+
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
     ob = Ob
@@ -1035,6 +1049,20 @@ cat.Ob('Y'), data=[42]),))
     """
     serialised_attrs = (
         "name", "dom", "cod", "*", "is_dagger", "data", "args", "method")
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the box has a dagger: when its args have one, which
+        :meth:`dagger` daggers, e.g. a bubble of a box without a dagger has
+        none.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and f.bubble().has_dagger
+        >>> assert not f.curry().bubble().has_dagger
+        """
+        return all(arg.has_dagger for arg in self.args)
 
     @classmethod
     def strategy(
@@ -1580,6 +1608,11 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
     The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
     :class:`Equation` compares sums up to the order of their terms.
     """
+    @property
+    def has_dagger(self) -> bool:
+        """ Whether each term of the sum has a dagger. """
+        return all(term.has_dagger for term in self.terms)
+
     serialised_attrs = ("terms", "dom", "cod")
 
     def __init__(

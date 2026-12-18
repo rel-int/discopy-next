@@ -44,9 +44,9 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from discopy import closed, cmap, feedback, hypergraph, messages, symmetric
+from discopy import closed, cmap, feedback, hypergraph, symmetric
 from discopy.abc import (
-    BalancedTracedCategory, MonoidalCategory, TracedCategory)
+    BalancedTracedCategory, TracedCategory)
 
 from discopy.cat import category
 from discopy.feedback.monoidal import str_delayed
@@ -181,10 +181,6 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
 
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(
-        MonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

@@ -235,6 +235,7 @@ class Optimised(Drawing):
     of this one over it, each over a halo, so that a strand over is
     whole and a strand under broken where they cross.
     """
+    has_dagger = False
     wire_nodes = property(lambda self: self.nodes_of_kind("wire"))
     under: Optimised | None = None
 

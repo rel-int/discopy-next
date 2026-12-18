@@ -164,7 +164,13 @@ def test_Arrow_dagger():
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
     assert h.dagger().dagger() == h
-    assert h.has_dagger and Arrow.has_dagger is True
+    assert h.has_dagger and h.dagger().has_dagger
+
+    class NoDagger(Box):
+        has_dagger = False
+
+    k = NoDagger("k", Z, X)
+    assert not (h >> k).has_dagger and not k.bubble().has_dagger
 
 
 def test_Id_init():

@@ -18,7 +18,7 @@ def test_Ty():
     X, Y, Z = map(Ty, "XYZ")
     assert Ty.ob is Colour and Ty.ar is Ty
     assert isinstance(X, cat.FreeCategory)
-    assert Diagram.has_dagger is True
+    assert Diagram.id(X).has_dagger
     assert isinstance(X, cat.Ob) and not isinstance(X, Wire)
     assert X @ Y != Y @ X
     assert X.then(Y) == X @ Y  # >> is overridden by closed exponentials.

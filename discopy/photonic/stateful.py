@@ -290,6 +290,12 @@ class Feedback(frobenius.Box):
     >>> assert eval(repr(loop), Diagram.environment()) == loop
     >>> assert loop.delay().delay(-1) == loop
     """
+    @property
+    def has_dagger(self) -> bool:
+        """ Whether the feedback has the default state and effect, see
+        :meth:`dagger`. """
+        return self.is_default()
+
     serialised_attrs = (
         "*args", "dom", "cod", "mem", "state", "effect", "left")
 

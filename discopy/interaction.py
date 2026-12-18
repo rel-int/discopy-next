@@ -183,6 +183,10 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    dagger_subcategory, dagger_involution, dagger_contravariance = (
+        law.inapplicable(messages.PAIR_TYPES) for law in (
+            Pregroup.dagger_subcategory, Pregroup.dagger_involution,
+            Pregroup.dagger_contravariance))
 
     @classmethod
     def strategy(cls):
@@ -512,7 +516,7 @@ class Ribbon[natural](
         >>> T = Ty[python.Function.ob]((int, ), ())
         >>> assert not Compact[python.Function](g, T, T).has_dagger
         """
-        return self.natural.has_dagger is True or self.inside.has_dagger
+        return self.inside.has_dagger
 
     @classmethod
     def natural_braid(
