@@ -24,13 +24,14 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
-* ``BRAID_TILT``: the maximum angle in radians through which a braid turns
-  as it slides through a wire, see :meth:`~discopy.braided.Crossing.frame`.
+* ``BRAID_TILT``: the maximum turn in radians of a sliding diagram, halved
+  if it contains a braid, see :meth:`~discopy.braided.BraidSliding.frame`.
 * ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
   ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
   drawings, with ``darken`` for the back of a twisting ribbon.
 """
 
+from math import pi
 from typing import Any, Callable
 
 from discopy.utils import text_width
@@ -52,6 +53,9 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "bubble_opening": lambda _: False,
     "bubble_closing": lambda _: False,
     "frame_boundary": lambda _: False,
+    # Whether the drawing a box is in already puts its outputs where they
+    # go, e.g. a frame of a rewrite, so that composing it moves none.
+    "placed": lambda _: False,
     "frame_colour": lambda _: "lightgrey",
     # The colour of the closed line of a bubble, that of its class unless
     # given, e.g. a least or a greatest loop of discopy.peirce.temporal.
@@ -214,7 +218,7 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
 
-BRAID_TILT = .2
+BRAID_TILT = pi / 6
 
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the

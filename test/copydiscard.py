@@ -327,8 +327,12 @@ def test_Box_flags_cooperate():
     from discopy.lambek.pregroup import Ty as Grammatical, Word
     from discopy.utils import dumps, loads
     X, d = frobenius.Ty("X"), tensor.Dim(2)
-    f, flagged = frobenius.Box("f", X, X), frobenius.Box(
-        "f", X, X, is_affine=False)
+    pack = frobenius.Diagram.Pack(X * X)
+    assert pack.is_cartesian and pack.dagger().is_cartesian
+    f = frobenius.Box("f", X, X, is_deterministic=True, is_affine=True)
+    flagged = frobenius.Box("f", X, X, is_deterministic=True)
+    assert loads(dumps(flagged)) == flagged != f
+    assert flagged.is_deterministic and not flagged.is_affine
     assert f.r[::-1][::-1] == f.r and f.r.dagger().z == 1
     assert flagged.r.l == flagged and not flagged.r.dagger().is_affine
     assert not f.r.is_cartesian and f.r.l.is_cartesian
@@ -352,7 +356,8 @@ def test_Box_flags_cooperate():
     assert loads(dumps(constant)) == constant
     t = tensor.Box("t", d, d, data=[[1, 2j], [3, 4]])
     assert np.allclose(t.r.dagger().eval().array, t.r.eval().dagger().array)
-    assert t != tensor.Box("t", d, d, data=t.data, is_deterministic=False)
+    assert not t.is_deterministic and not t.is_affine
+    assert t != tensor.Box("t", d, d, data=t.data, is_deterministic=True)
 
 
 def test_Box_flags_subs():
@@ -361,7 +366,8 @@ def test_Box_flags_subs():
     from discopy import tensor
     X, d = Ty("X"), tensor.Dim(2)
     sample = Box("sample", X, X, data=phi, is_deterministic=False)
-    condition = tensor.Box("c", d, d, data=[phi, 0, 0, 1], is_affine=False)
+    condition = tensor.Box(
+        "c", d, d, data=[phi, 0, 0, 1], is_deterministic=True)
     assert sample.subs(phi, 1) == Box(
         "sample", X, X, data=1, is_deterministic=False)
     samples = (sample.dagger().lambdify(phi)(1),

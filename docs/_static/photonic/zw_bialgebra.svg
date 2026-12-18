@@ -26,8 +26,8 @@ z
 " clip-path="url(#p401cb033e1)" style="fill: none"/>
    </g>
    <g id="dark-stroke-1">
-    <path d="M 36 144 
-C 36 180 36 180 36 216 
+    <path d="M 108 144 
+C 108 180 180 180 180 216 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-2">
@@ -35,97 +35,77 @@ C 36 180 36 180 36 216
 C 180 180 108 180 108 216 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-3">
-    <path d="M 108 144 
-C 108 180 180 180 180 216 
-" clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
    <g id="dark-stroke-4">
-    <path d="M 252 144 
-C 252 180 252 180 252 216 
-" clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-6">
     <path d="M 72 0 
 Q 72 18 72 18 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-8">
+   <g id="dark-stroke-6">
     <path d="M 36 54 
-Q 36 144 36 144 
+Q 36 234 36 234 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-10">
+   <g id="dark-stroke-8">
     <path d="M 108 54 
 Q 108 144 108 144 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-12">
+   <g id="dark-stroke-10">
     <path d="M 216 0 
 Q 216 90 216 90 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-14">
+   <g id="dark-stroke-12">
     <path d="M 180 126 
 Q 180 144 180 144 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-16">
+   <g id="dark-stroke-14">
     <path d="M 252 126 
-Q 252 144 252 144 
+Q 252 306 252 306 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-17">
-    <path d="M 36 216 
-Q 36 234 36 234 
-" clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-19">
+   <g id="dark-stroke-16">
     <path d="M 108 216 
 Q 108 234 108 234 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-21">
+   <g id="dark-stroke-18">
     <path d="M 180 216 
 Q 180 306 180 306 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-22">
-    <path d="M 252 216 
-Q 252 306 252 306 
-" clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-24">
+   <g id="dark-stroke-20">
     <path d="M 72 270 
 Q 72 360 72 360 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-26">
+   <g id="dark-stroke-22">
     <path d="M 216 342 
 Q 216 360 216 360 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-28">
+   <g id="dark-stroke-24">
     <path d="M 396 0 
 Q 396 126 396 126 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-30">
+   <g id="dark-stroke-26">
     <path d="M 468 0 
 Q 468 126 468 126 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-32">
+   <g id="dark-stroke-28">
     <path d="M 432 162 
 Q 432 198 432 198 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-34">
+   <g id="dark-stroke-30">
     <path d="M 396 234 
 Q 396 360 396 360 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-36">
+   <g id="dark-stroke-32">
     <path d="M 468 234 
 Q 468 360 468 360 
 " clip-path="url(#p401cb033e1)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
@@ -202,7 +182,7 @@ z
      <use xlink:href="#m1fee2c957b" x="324" y="180" style="fill-opacity: 0; stroke: #000000; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="dark-fill-5">
+   <g id="dark-fill-3">
     <!-- mode -->
     <g transform="translate(76.5 12.098437) scale(0.1 -0.1)">
      <defs>
@@ -315,7 +295,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-7">
+   <g id="dark-fill-5">
     <!-- mode -->
     <g transform="translate(40.5 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -324,7 +304,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-9">
+   <g id="dark-fill-7">
     <!-- mode -->
     <g transform="translate(112.5 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -333,7 +313,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-11">
+   <g id="dark-fill-9">
     <!-- mode -->
     <g transform="translate(220.5 12.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -342,7 +322,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-13">
+   <g id="dark-fill-11">
     <!-- mode -->
     <g transform="translate(184.5 138.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -351,7 +331,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-15">
+   <g id="dark-fill-13">
     <!-- mode -->
     <g transform="translate(256.5 138.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -360,7 +340,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-18">
+   <g id="dark-fill-15">
     <!-- mode -->
     <g transform="translate(112.5 210.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -369,7 +349,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-20">
+   <g id="dark-fill-17">
     <!-- mode -->
     <g transform="translate(184.5 210.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -378,7 +358,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-23">
+   <g id="dark-fill-19">
     <!-- mode -->
     <g transform="translate(76.5 282.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -387,7 +367,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-25">
+   <g id="dark-fill-21">
     <!-- mode -->
     <g transform="translate(220.5 354.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -396,7 +376,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-27">
+   <g id="dark-fill-23">
     <!-- mode -->
     <g transform="translate(400.5 12.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -405,7 +385,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-29">
+   <g id="dark-fill-25">
     <!-- mode -->
     <g transform="translate(472.5 12.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -414,7 +394,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-31">
+   <g id="dark-fill-27">
     <!-- mode -->
     <g transform="translate(436.5 174.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -423,7 +403,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-33">
+   <g id="dark-fill-29">
     <!-- mode -->
     <g transform="translate(400.5 246.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -432,7 +412,7 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(222.070312 0)"/>
     </g>
    </g>
-   <g id="dark-fill-35">
+   <g id="dark-fill-31">
     <!-- mode -->
     <g transform="translate(472.5 246.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
@@ -495,7 +475,7 @@ z
      <use xlink:href="#DejaVuSans-57"/>
     </g>
    </g>
-   <g id="dark-fill-37">
+   <g id="dark-fill-33">
     <!-- $=$ -->
     <g transform="translate(316.62 183.31125) scale(0.12 -0.12)">
      <defs>

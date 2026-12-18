@@ -369,7 +369,7 @@ class Diagram(beta.Diagram):
         >>> x = Ty("x")
         >>> R = Box("R", x, x)
         >>> print(R[::-1].to_beta())
-        W @ R[::-1] >> Spider(2, 0, W) @ x
+        W @ R[::-1] >> Cup(W) @ x
         >>> print((R >> R).to_beta())
         Spider(1, 2, W) @ x >> W @ R >> R
         >>> print(Diagram.to_beta(beta.Box("p", beta.Ty(), beta.Ty())))
@@ -487,7 +487,7 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
 
     >>> y = Ty("y")
     >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
-    W @ R[::-1] >> Spider(2, 0, W) @ x
+    W @ R[::-1] >> Cup(W) @ x
     """
     D, dom, cod = region(world.dom), cast(box.dom), cast(box.cod)
     if isinstance(box, alpha.Diagram.Cut):

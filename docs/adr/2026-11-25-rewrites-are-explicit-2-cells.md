@@ -49,12 +49,12 @@ theory does not give.
   single blend of both coordinates does not; that is not a proof for curved wires.
 - The property matrix does not check rewrites: a step goes between parallel diagrams only, and
   the matrix draws each object of a law with its own boundary, not from one hom.
-- `rigid.Unsnake` is the step of `snake_equations`, `braided.Unbraid` that of
-  `braid_then_inverse` (Reidemeister II), and `Crossing` of a braid that of `braid_naturality` with
+- `rigid.Snaking` introduces a snake and `braided.DoubleBraiding` a braid and its
+  inverse (Reidemeister II). Their daggers cancel them. `Crossing` of a braid is `braid_naturality` with
   a braid for the box (Reidemeister III); a normalisation step that no `Diagram.rewrite_to` recognises is a plain
   `Step` named after `normalize`. Its frames come from `Drawing.interpolate`, which draws one
   interchanger or one slide and raises otherwise: a step it cannot draw overrides `Step.frame`,
-  as `Unsnake` and `Unbraid` do.
+  as `Snaking` and `DoubleBraiding` do.
 
 ## Status
 

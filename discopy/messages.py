@@ -64,6 +64,9 @@ STREAM_HEAD_PARTIAL = (
     "The head of a stream is partial: a stream whose first step reads a "
     "memory has none, nor one that writes a memory its category cannot "
     "discard, see Stream.head.")
+NO_DELAY = (
+    "A pregroup type has no delay: a pregroup grammar has no time steps, "
+    "see rel-int/discopy-next#1053.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -103,6 +106,10 @@ SYMMETRIC_INTERCHANGE = (
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NO_PERMUTATION_TO_SLIDE = (
     "Box {} has no permutation {} to slide through at wire {}.")
+NOT_FUSING = (
+    "Spiders {} and {} do not fuse at wire {}: they need one type, no "
+    "phase and a wire between them.")
+NOT_CROSSING = "{} has no legs {} and {} to cross, or it has a phase."
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
@@ -254,7 +261,7 @@ DEFAULT_IMAGE_HAS_NO_DAGGER = (
 REWRITE_BUBBLE_IS_DEEP_INFERENCE = (
     "The bubble of a rewrite goes from the bubble of its domain to that of "
     "its codomain, not between two diagrams of one's choice.")
-NO_DELAY = (
+NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (

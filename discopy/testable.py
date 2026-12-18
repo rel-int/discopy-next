@@ -985,8 +985,8 @@ class Declaration[**P, T]:
         an :class:`AxiomFailure` with the reason as message and what it
         evaluates to, e.g. an inequation of terms with no order, or the
         error raised when the implementation refuses to build it, e.g.
-        ``crossing =
-        BraidedCategory.crossing.failing("A free braid is a box.")``.
+        ``braid_sliding =
+        BraidedCategory.braid_sliding.failing("A free braid is a box.")``.
         A broken rule, which concludes a term rather than an equation,
         always raises.
         """
@@ -1306,6 +1306,26 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         :meth:`weaken` declared, see :meth:`Declaration.arguments`.
         """
         return self.arguments(**self.params)
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean statement of the law, bound to a category: that its
+        definition in ``DisCoLean/ABC.lean`` is the statement compiled from
+        it, proved by ``Iff.rfl``, see :func:`~discopy.lean.to_lean`.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        >>> from discopy.cat import Arrow
+        >>> print(Arrow.unitality.to_lean({Arrow: "C"}))
+        ... # doctest: +NORMALIZE_WHITESPACE
+        (Iff.rfl : C.unitality ↔ ∀ (A B : Ob) (f : Hom), C.dom f = A →
+        C.cod f = B → C.comp (C.id (C.dom f)) f = f ∧
+        f = C.comp f (C.id (C.cod f)))
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
 
     def instance(self, *args, **kwargs):
         """

@@ -1000,7 +1000,7 @@ class Copying(Inference):
     """
     The copying of a relation: from ``d`` then copy to copy then ``d`` on
     each copy, the instance of :meth:`Diagram.copying`, as
-    :class:`~discopy.braided.Crossing` is that of ``crossing``.
+    :class:`~discopy.braided.BraidSliding` is that of ``braid_sliding``.
 
     Parameters:
         diagram : The relation ``d`` to copy.

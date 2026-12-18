@@ -212,6 +212,7 @@ from discopy import (
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
+from discopy.testable import Preservation
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
@@ -1094,6 +1095,13 @@ class Functor(stateful.Functor, frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
+    preserves_daggering = frobenius.Functor.preserves_daggering.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+
+
+for name in frobenius.BENT_RULES:
+    setattr(Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 @Diagram.factory

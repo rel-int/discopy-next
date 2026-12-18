@@ -248,12 +248,14 @@ class CMap[category](
     .. graphviz:: /_static/cmap/swapped-cmap.dot
         :align: center
     """
-    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
-    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = DelayCategory.delaying.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    waiting = DelayCategory.waiting.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
     feedback_right = FeedbackCategory.feedback_right.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_DELAY_OF_ITS_OWN)
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -1496,14 +1498,21 @@ class CMap[category](
             typ: "Ty", phases=None) -> "CMap":
         """
         Spiders are kept as boxes on each atomic object, including their
-        phase data.
+        phase data, but for the spider with two legs on one side and no
+        phase on a wire that is its own adjoint, which is its cup or cap, a
+        bent wire, see next#1248.
 
         Example
         -------
         >>> from discopy.tensor import CMap, Dim, Tensor
         >>> assert CMap.spiders(1, 2, Dim(2, 3)).eval().is_close(
         ...     Tensor.spiders(1, 2, Dim(2, 3)))
+        >>> assert CMap.spiders(2, 0, Dim(2)) == CMap.cups(Dim(2), Dim(2))
         """
+        bend = {(2, 0): cls.cups, (0, 2): cls.caps}.get(
+            (n_legs_in, n_legs_out))
+        if bend and phases is None and len(typ) == 1 and typ.r == typ:
+            return bend(typ, typ)
         spiders = cls.category.spiders(n_legs_in, n_legs_out, typ, phases)
         if len(typ) == 1:
             if isinstance(spiders, cat.Box):

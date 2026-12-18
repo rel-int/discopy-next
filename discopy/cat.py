@@ -285,6 +285,25 @@ class Ob(Sortable, Serialisable["Ob"]):
 
         return st.sampled_from(GENERATORS).map(cls)
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an object, as the image of the functor of
+        :func:`~discopy.lean.to_lean` into Lean terms, a whole Lean file
+        without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> print(Box("f", x, y).dom.to_lean({Arrow: "C", x: "x"}))
+        x
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a DisCoPy object, see :func:`dumps`.
@@ -559,7 +578,19 @@ class Arrow(
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :func:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.text import TEXT
+        return str(TEXT(self.ar)(self))
 
     def atoms(self) -> list:
         """
@@ -860,9 +891,33 @@ class Arrow(
             dom=self.dom, cod=self.cod, inside=tuple(
                 box.lambdify(*symbols, **kwargs)(*xs) for box in self.inside))
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an arrow, e.g. a diagram or a rewrite, as the
+        image of the functor of :func:`~discopy.lean.to_lean` into Lean
+        terms, a whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> print((f >> g).to_lean({Arrow: "C", x: "x", y: "y", f: "f"}))
+        variable (g : Hom)
+        variable (hg : C.dom g = y ∧ C.cod g = x)
+        C.comp f g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :func:`~discopy.tree.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -885,10 +940,9 @@ class Arrow(
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.tree import TREE
+        return TREE(self.ar)(self).to_tree()
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -2086,7 +2140,7 @@ boxes that conclude no rule the functor preserves.
             for level in cls.requires)
 
     @classmethod
-    def strategy(cls, **_):
+    def strategy(cls, *, wires: int | None = None):
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
@@ -2110,6 +2164,11 @@ boxes that conclude no rule the functor preserves.
         a palindrome: the adjoint of a type reverses it, and a functor
         preserves adjoints. A box that concludes two rules goes to one
         conclusion, see :meth:`respects`.
+
+        Parameters:
+            wires : The most wires the image of a generating object has, e.g.
+                one for the functors that preserve the counit of a frobenius
+                wire, see :data:`~discopy.frobenius.BENT_RULES`.
 
         >>> from hypothesis import find
         >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
@@ -2139,7 +2198,8 @@ boxes that conclude no rule the functor preserves.
         def images(key):
             candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
                 if getattr(key, "r", None) == key else types
-            return candidates.filter(lambda x: cls.respects(key, x))
+            return candidates.filter(lambda x: cls.respects(key, x) and (
+                wires is None or len(x) <= wires))
 
         def build(ob_map, composite):
             functor = cls(ob_map, {}, dom=level, cod=level)
@@ -2177,7 +2237,9 @@ boxes that conclude no rule the functor preserves.
         that concludes another rule, the two rules agree on the image, e.g.
         the cup of a wire of a ZX diagram is a spider with two legs, so the
         wire cannot go to two wires, whose cup is nested and whose spider is
-        not. A free category has no such box.
+        not. A free category has no such box. A rule the functor is declared
+        to preserve only on some functors is not checked, e.g. the counit of a
+        frobenius wire, whose cup is its spider, see next#1248.
 
         >>> from discopy.quantum import zx
         >>> one, two = map(zx.Diagram.ob, (1, 2))
@@ -2203,9 +2265,14 @@ boxes that conclude no rule the functor preserves.
             return (functor(conclusion.dom), functor(conclusion.cod))\
                 == (target.dom, target.cod) and (
                     not related or functor.cod.Equation(functor(box), target))
+
+        def asserted(rule):
+            law = getattr(cls, f"preserves_{rule.name}", None)
+            return rule.applicable and not rule.broken and (
+                law is None or not law.broken and not law.params)
         return all(
             respected(rule, *names) for rule in cls.dom.rules.values()
-            if rule.applicable and not rule.broken and len(names := [
+            if asserted(rule) and len(names := [
                 name for name in rule.annotations() if name != "return"]
             ) == 1 and rule.takes_object(*names))
 
@@ -2308,6 +2375,29 @@ boxes that conclude no rule the functor preserves.
             for attr, value in [("dom", self.dom), ("cod", self.cod)])
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}{dom_cod_repr})"
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of a functor whose maps are dictionaries, its image of
+        each generator a hypothesis, see :func:`~discopy.lean.to_lean`, a
+        whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
+        >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
+        variable (F : DaggerCategory.Functor C C)
+        variable (F_x : F.ob x = y)
+        variable (F_y : F.ob y = x)
+        (F : DaggerCategory.Functor C C)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
 
     def to_tree(self) -> dict:
         """
@@ -2512,9 +2602,10 @@ which JSON cannot hold.
             if issubclass(self.dom, Functor):
                 return self.ob_map[other] if isinstance(other, type)\
                     else self.ar_map[other]
-            if isinstance(other, self.dom):
+            if isinstance(other, self.dom) and not isinstance(other, Sum):
                 return self.ar_map[other]
-            if isinstance(other, get_origin(self.dom.ob)):
+            ob = getattr(self.dom, "ob", None)
+            if ob is not None and isinstance(other, get_origin(ob)):
                 return self.ob_map[other]
         if not hasattr(other, "fold"):
             assert_isinstance(other, self.dom.ar)
