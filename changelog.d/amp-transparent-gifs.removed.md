@@ -1,1 +1,1 @@
-`Diagram.to_gif`, `Rewrite.to_gif` and `drawing.to_gif`, with no alias: animate a rewrite with `Rewrite.draw`, e.g. `diagram.normalization().draw(tween=8, loop=True)`, and a list of drawings with `drawing.animate` ([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+`Diagram.to_gif`, `Rewrite.to_gif` and `drawing.to_gif`, with no alias: animate a rewrite with `Rewrite.draw`, e.g. `diagram.normalization().draw(tween=8, loop=True)`, and a list of drawings with `drawing.animate` ([next#1265](https://github.com/rel-int/discopy-next/pull/1265)).
