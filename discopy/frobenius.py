@@ -1993,7 +1993,11 @@ and tensor.Diagram.
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ The category of this module, whose terms the matrix checks. """
+        """
+        The category of this module, whose terms the matrix checks.
+
+        >>> assert TermBase[TermBase.checked_params()[0]] is TermBase
+        """
         return (Diagram, )
 
     @property
