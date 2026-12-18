@@ -20,5 +20,5 @@
 - [WIP] @amp-T-a0185015-2026-12-18 15:09 Fuse permutations once, with symmetric.Permutation.fuse, in split and unsnake
 - [WIP] @amp-T-a0185015-2026-12-18 15:09 One method for the boxes a box reaches, used by gather and bend
 - [ ] rewrite.Substitution checks the hypergraphs agree when it keeps every box
-- [ ] gather raises an AxiomError on an empty or out-of-range set of boxes
+- [WIP] @amp-T-a0185015-2026-12-18 15:09 gather raises an AxiomError on an empty or out-of-range set of boxes
 - [ ] Nits: nesting of successors and gather; the two gathers' arguments; rank tracking in Interaction.around; the import in the loop
