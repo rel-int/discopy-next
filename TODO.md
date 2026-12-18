@@ -8,7 +8,7 @@
 >
 > The agreed definition is toumix's of 2026-12-10 in thread T-7ee1c600 ("a feedback category of positives but also a feedforward category of negatives"; "the free construction would work in two steps: add a formal opposite then take the Int construction"): `CompactSemicategory`, whose free one is the terms.
 
-- [WIP] @T-aba5d40d-2026-12-18 14:47 Drop the Int composed by feedback and everything on a semicategory: Int, Middle, Symmetric, Delayed, Abstract, Loop, Model, Pairs, Universal, their statements and README
+- [x] Drop the Int composed by feedback and everything on a semicategory: Int, Middle, Symmetric, Delayed, Abstract, Loop, Model, Pairs, Universal, their statements and README
 - [ ] Lean: the terms have an identity on every pair, and up to the equations they are a category, `Term.category`
 - [ ] Statements, README, changelog fragment, checks; retitle and rewrite the description, record the ruling
 - [ ] Python: the same construction in discopy, after the Lean
