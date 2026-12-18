@@ -153,7 +153,7 @@ theorem sliding_pos (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb M))
 
 /-- `boundary`, with the tensor of the objects associated to the right and
 the delay and the half-delay of a tensor taken apart. -/
-macro "boundary'" : tactic => `(tactic| simp [*, CompactSemicategory.dom_comp,
+scoped macro "boundary'" : tactic => `(tactic| simp [*, CompactSemicategory.dom_comp,
   CompactSemicategory.cod_comp, CompactSemicategory.dom_whisk,
   CompactSemicategory.cod_whisk, CompactSemicategory.dom_posHom,
   CompactSemicategory.cod_posHom, CompactSemicategory.dom_cup,
