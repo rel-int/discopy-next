@@ -2066,8 +2066,8 @@ class Hypergraph[category](
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
             key = self.box_setoid(data["box"])
-            if key is not data["box"]:
-                data["box"] = hash(key)
+            data["box"] = hash(key) if key is not data["box"]\
+                else ascii(str(key))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
             graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),

@@ -135,6 +135,7 @@ from discopy import messages, utils
 from discopy.abc import (
     Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
+from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -468,7 +469,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
+        FreeCategory, CMonCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -514,6 +515,9 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
+                 for rule in (CMonCategory.plus, CMonCategory.nil))
+
     Box: ClassVar[type["Box"]]
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
@@ -1572,7 +1576,8 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Note
     ----
-    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
+    :class:`Equation` compares sums up to the order of their terms.
     """
     serialised_attrs = ("terms", "dom", "cod")
 
@@ -1862,10 +1867,10 @@ class Functor(Category[type, "Functor"]):
         >>> x, y = Ob("x"), Ob("y")
         >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
         >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
-        variable (F : DaggerCategory.Functor C C)
+        variable (F : CMonCategory.Functor C C)
         variable (F_x : F.ob x = y)
         variable (F_y : F.ob y = x)
-        (F : DaggerCategory.Functor C C)
+        (F : CMonCategory.Functor C C)
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.lean import to_lean
@@ -1940,7 +1945,9 @@ which JSON cannot hold.
 
         The traces of a feedback level do not count against a codomain with
         feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        raises, e.g. into streams. Neither do the sums of a
+        :class:`~discopy.rig.CMonCategory`: a functor sends a sum to the sum
+        of the images of its terms, which raises in a codomain with none.
 
         Parameters:
             cod : The category to map into.
@@ -1957,7 +1964,7 @@ which JSON cannot hold.
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
         def has(dom, level):
-            return issubclass(cod, level) or (
+            return issubclass(cod, level) or level is CMonCategory or (
                 issubclass(level, TracedCategory)
                 and issubclass(dom, FeedbackCategory)
                 and issubclass(cod, FeedbackCategory))
@@ -3687,6 +3694,7 @@ from discopy import rewrite  # noqa: E402
 Rewrite = rewrite.Rewrite[Arrow]
 Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
 Arrow.factory(rewrite.Inequation)
+termwise = rewrite.termwise
 
 
 @Arrow.factory
@@ -3698,6 +3706,9 @@ class Equation(rewrite.Equation):
     ``Equation`` of :class:`Arrow`, a factory which each category of
     diagrams extends, e.g. :class:`symmetric.Equation
     <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+    It compares formal sums up to the order of their terms, see
+    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is
+    commutative.
 
     Example
     -------
@@ -3706,7 +3717,9 @@ class Equation(rewrite.Equation):
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> assert Equation(f + g, g + f) and f + g != g + f
     """
+
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,
