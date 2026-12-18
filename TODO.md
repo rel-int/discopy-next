@@ -5,7 +5,7 @@
 >
 > Find the existing GIF code yourself; earlier work includes #1046 (smooth GIFs). Add a doctest and tests. Do the work yourself without starting another thread. Reply to thread T-01a27fb1-9122-776f-a122-35230d3b3d69 with the PR, before and after images of the README GIF, and any gaps.
 
-- [WIP] @T-f4ecf4a5-2026-12-18 14:03 to_gif(transparent=True): key out the background with one-bit alpha, no halo, no flicker, readable on light and dark pages
+- [x] to_gif(transparent=True): key out the background with one-bit alpha, no halo, no flicker, readable on light and dark pages
 - [WIP] @T-f4ecf4a5-2026-12-18 14:03 Rewrite.to_gif(loop=True): play the rewrite then its dagger, ending on its first frame
 - [ ] Doctest and tests for both
 - [ ] Regenerate the README autonomisation GIF, and the baselines the loop changes
