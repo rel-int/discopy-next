@@ -1,10 +1,16 @@
-On rel-int/discopy-next PR #1121 (Channel[C], branch amp/channel-over-category, ours), USER wants a prototype before ruling on the layout of a doubled channel. Read the 16 December "Layout" comment on #1121 first. Follow toumix/desire's rules and toumix/memory notes; the merge hold on #1121 stays.
+toumix doesn't want two conventions, and a breaking change from the last release is fine if it's documented. Build full mirror on a new branch (not the PR branch, merge hold on #1121 stays): every channel, tensors and photonics included, stores and exposes the mirrored order, so CQ.public, Channel.axes and photonic.channel.InPlace go away.
 
-The option to prototype: mirror the conjugate half for diagrams, but keep the public wire order for tensors, with the functor into Tensor (and Channel.array, to_tree/from_tree) reordering so saved arrays and serialised channels do not move. Measure it against the options already in the comment's table: CPU time and memory per double, layer counts for a free compact box and for photonic doubles (MZI, loss, two-mode discard), cost of the reorder at evaluation, and whether old serialised channels (2×3 → 3×4 and 2×2 → 2×2) load with every entry unchanged. Say whether photonics should conjugate in place instead.
+Include:
+- The photonic fix: build each box's conjugate at its mirrored position, or fuse the boundary crossings into one index relabelling, so photonic doubles gain no layers or build time. Report MZI, loss and two-mode discard layers and build times against in-place.
+- A loader for old saved channels: a format version in the tree, with old trees converted (or refused) so the 2×2→2×2 case never loads with entries silently moved.
+- A changelog.d fragment documenting the break.
+- A count of what in next depends on the old array order (notebooks, photonic examples, docs) and what you changed.
 
-Push the prototype to a new branch (not the PR branch) and post the results as one dated comment on #1121 with a recommendation. Do the work yourself; don't create another thread. Reply to thread T-01a28819-1ad9-70f7-938b-7687bb4127a1 with the numbers and recommendation when done.
+Post the numbers as one dated comment on #1121 with a recommendation, and reply to thread T-01a28819-1ad9-70f7-938b-7687bb4127a1 when done.
 
-- [x] Mirror the conjugate half of every double: `CQ.conjugate` is C's own, `Channel.double` is `f @ f.conjugate()`
-- [x] Keep the public order at the array boundary: the constructor from an array, `Channel.array`, `Channel.shape`, `to_tree` and `from_tree` reorder by `Channel.axes`
-- [x] Let photonics conjugate in place with `CQ.mirror = False` on `photonic.channel.InPlace`
-- [x] Measure against the options of the 16 December comment and post the results on #1121: https://github.com/rel-int/discopy-next/pull/1121#issuecomment-7835591190
+- [x] Mirror every channel, tensors and photonics included; remove `CQ.public`, `Channel.axes`, `photonic.channel.InPlace`
+- [x] Fuse the photonic boundary crossings into one relabelling (`photonic.channel.Channel.pairs`)
+- [x] Mirror the conjugate edges of `Circuit.to_tn(mixed=True)` so the contractor agrees with the functor
+- [x] Version the channel tree and convert old trees (`"array"` from `main`, `"inside"` from the #1121 head)
+- [x] Add `changelog.d/amp-channel-full-mirror.changed.md`
+- [ ] Count what depends on the old order, measure, and post the results on #1121

@@ -887,18 +887,6 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             if self.is_pure else backends.StateType.DM)
 
 
-class InPlace(quantum_channel.CQ[diagram.Ty]):
-    """
-    The classical-quantum types of photonic diagrams, conjugated in place:
-    a photonic diagram conjugates entrywise, its wires in the same order, so
-    its double keeps the conjugate wires in that order too.
-
-    >>> x = diagram.mode @ diagram.bit
-    >>> assert InPlace(quantum=x).conjugate == x != x.r
-    """
-    mirror = False
-
-
 @category
 class Doubled(quantum_channel.Channel[diagram.Diagram]):
     """
@@ -906,7 +894,8 @@ class Doubled(quantum_channel.Channel[diagram.Diagram]):
     photonic diagrams, a dagger hypergraph category: what a :class:`Channel`
     doubles to, see :meth:`Channel.double`. A photonic diagram conjugates
     entrywise, its wires in the same order, so that is its
-    :meth:`algebraic_conjugate` and its types are :class:`InPlace`.
+    :meth:`algebraic_conjugate`, and :meth:`double` mirrors it as every
+    channel's conjugate half is.
 
     >>> from discopy.photonic.core.zw import Create
     >>> state = Doubled.double(Create(1))
@@ -917,11 +906,24 @@ class Doubled(quantum_channel.Channel[diagram.Diagram]):
     on :class:`Diagram`, which doubles into it.
     """
     strategy = no_strategy
-    ob = InPlace
 
     @classmethod
     def algebraic_conjugate(cls, f: diagram.Diagram) -> diagram.Diagram:
         return f.conjugate()
+
+    @classmethod
+    def double(cls, quantum: diagram.Diagram) -> Doubled:
+        """
+        The double of a photonic diagram, its entrywise conjugate mirrored.
+
+        >>> from discopy.photonic.modes import BBS
+        >>> f = Doubled.double(BBS(.25).get_kraus())
+        >>> assert f.dom.double() == diagram.mode ** 4
+        """
+        return cls(quantum @ (
+            cls.reverse(quantum.dom.r) >> quantum.conjugate()
+            >> cls.reverse(quantum.cod)),
+            cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
 
 
 class Channel(Diagram, frobenius.Box):
@@ -998,7 +1000,12 @@ class Channel(Diagram, frobenius.Box):
         over photonic diagrams: the double of its Kraus map with the
         environment discarded, between the wires of its domain, each
         classical one encoded, and those of its codomain, each classical one
-        measured. A permutation pairs each quantum wire with its conjugate.
+        measured.
+
+        It is built with the Kraus map beside its entrywise conjugate, in
+        the same order, so that the reversal the mirror needs is fused
+        into the one relabelling at each boundary, which pairs each wire
+        with its conjugate, and the doubled channel costs no layer more.
 
         >>> from discopy.photonic.core import zx
         >>> kraus = zx.Z(1, 1, .25)
@@ -1006,6 +1013,19 @@ class Channel(Diagram, frobenius.Box):
         ...     == Doubled.double(kraus).to_tensor()
         >>> assert Measure(qubit).double()\\
         ...     == Doubled.measure(diagram.bit).to_tensor()
+
+        It evaluates as the doubled channel of :class:`Doubled`:
+
+        >>> import numpy as np
+        >>> from discopy.photonic.modes import MZI, PhotonLoss
+        >>> for f in (MZI(.25, .5), PhotonLoss(.5), Discard(qmode @ qmode)):
+        ...     cpm = Doubled.double(f.kraus) >> Doubled.id(Doubled.ob(
+        ...         quantum=f.cod.single())) @ Doubled.discard(
+        ...         Doubled.ob(quantum=f.env))
+        ...     assert np.allclose(*(d.to_tensor().eval().array for d in (
+        ...         f.double(), Channel.pairs(f.dom.single(), mirror=True)
+        ...         >> cpm.to_tensor()
+        ...         >> Channel.pairs(f.cod.single(), mirror=True).dagger())))
         """
         def wires(ty, decohere):
             return diagram.Id().tensor(*(
@@ -1013,19 +1033,35 @@ class Channel(Diagram, frobenius.Box):
                     Doubled.ob(quantum=ob.single))).to_tensor()
                 for ob in ty.inside))
 
-        def pairs(single):
-            wires = quantum_channel.wires(single)
-            return diagram.Diagram.permutation(
-                list(range(0, 2 * len(wires), 2))
-                + list(range(1, 2 * len(wires), 2)),
-                [x for x in wires for _ in "xx"])
-
-        cpm = Doubled.double(self.kraus)\
-            >> Doubled.id(Doubled.ob(quantum=self.cod.single()))\
-            @ Doubled.discard(Doubled.ob(quantum=self.env))
-        return wires(self.dom, Doubled.encode) >> pairs(self.dom.single())\
-            >> cpm.to_tensor() >> pairs(self.cod.single()).dagger()\
+        cod, env = map(quantum_channel.wires, (self.cod.single(), self.env))
+        m, k = len(cod), len(env)
+        pairs = [x for i in range(m) for x in (i, m + k + i)]
+        envs = list(range(m, m + k)) + list(range(2 * m + k, 2 * m + 2 * k))
+        bottom = diagram.Diagram.permutation(
+            pairs + envs, 2 * (cod + env))\
+            >> diagram.Id(diagram.Ty().tensor(*(x @ x for x in cod)))\
+            @ diagram.Diagram.spiders(2, 0, self.env)
+        return wires(self.dom, Doubled.encode)\
+            >> self.pairs(self.dom.single())\
+            >> self.kraus @ self.kraus.conjugate() >> bottom\
             >> wires(self.cod, Doubled.measure)
+
+    @staticmethod
+    def pairs(single: diagram.Ty, mirror=False) -> diagram.Diagram:
+        """
+        The relabelling from the wires of ``single`` each beside its
+        conjugate to all of them then all their conjugates, in the same
+        order, or mirrored as in :meth:`Doubled.double`.
+
+        >>> x = diagram.mode
+        >>> assert Channel.pairs(x @ x, mirror=True).dagger()\\
+        ...     == diagram.Diagram.permutation([0, 3, 1, 2], x ** 4)
+        """
+        n = len(single)
+        conjugates = range(2 * n - 1, 0, -2) if mirror else range(1, 2 * n, 2)
+        return diagram.Diagram.permutation(
+            list(range(0, 2 * n, 2)) + list(conjugates),
+            [x for x in quantum_channel.wires(single) for _ in "xx"])
 
     def rebuild(self, **changes):
         """
