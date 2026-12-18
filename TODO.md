@@ -7,4 +7,4 @@ Push the prototype to a new branch (not the PR branch) and post the results as o
 - [x] Mirror the conjugate half of every double: `CQ.conjugate` is C's own, `Channel.double` is `f @ f.conjugate()`
 - [x] Keep the public order at the array boundary: the constructor from an array, `Channel.array`, `Channel.shape`, `to_tree` and `from_tree` reorder by `Channel.axes`
 - [x] Let photonics conjugate in place with `CQ.mirror = False` on `photonic.channel.InPlace`
-- [ ] Measure against the options of the 16 December comment and post the results on #1121
+- [x] Measure against the options of the 16 December comment and post the results on #1121: https://github.com/rel-int/discopy-next/pull/1121#issuecomment-7835591190
