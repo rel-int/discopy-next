@@ -21,4 +21,4 @@
 - [x] One method for the boxes a box reaches, used by gather and bend
 - [x] rewrite.Substitution checks the hypergraphs agree when it keeps every box
 - [x] gather raises an AxiomError on an empty or out-of-range set of boxes
-- [ ] Nits: nesting of successors and gather; the two gathers' arguments; rank tracking in Interaction.around; the import in the loop
+- [x] Nits: nesting of successors and gather; the two gathers' arguments; rank tracking in Interaction.around; the import in the loop, filed as #1266
