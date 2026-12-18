@@ -2302,17 +2302,28 @@ class Generator[**P, T](Factory[P, T]):
         exec(f"def conclude(self, {', '.join(names)}):\n"  # noqa: S102
              f"    build(self, {', '.join(f'{n}={n}' for n in names)})",
              scope)
+        own = "__init__" in vars(generator)
+
+        @cache
+        def fields() -> tuple[str, ...]:
+            from discopy.cat import parameters
+            return tuple(parameter.name for parameter in parameters(
+                generator)[:len(names)]) if own else names
         namespace = {
             "rule": Conclusion(rule, generator),
             "premises": property(
-                lambda box: super(generator, box).premises if box.is_dagger
-                else {name: getattr(box, name) for name in names}),
+                lambda box: super(generator, box).premises
+                if not Conclusion.concludes(box) else {
+                    name: getattr(box, field)
+                    for name, field in zip(names, fields())}),
             "serialised_attrs": (*names, "is_dagger"),
-            "upgrade": classmethod(lambda cls, fields: Generator.upgrade(
-                cls, getattr(cls.ar, rule.name), fields)),
-            "construct": classmethod(lambda cls, fields: super(
-                generator, cls).construct(cls.upgrade(fields))),
             "conclude": scope["conclude"], "__init__": scope["conclude"]}
+        if not own:
+            namespace |= {
+                "upgrade": classmethod(lambda cls, fields: Generator.upgrade(
+                    cls, getattr(cls.ar, rule.name), fields)),
+                "construct": classmethod(lambda cls, fields: super(
+                    generator, cls).construct(cls.upgrade(fields)))}
         for key, value in namespace.items():
             if key not in vars(self.function):
                 setattr(self.function, key, value)
@@ -2370,9 +2381,22 @@ class Conclusion:
         self.rule, self.generator = rule, generator
 
     def __get__(self, box, owner: type) -> Rule | None:
-        if box is not None and box.is_dagger:
+        if box is not None and not self.concludes(box):
             return super(self.generator, box).rule
         return getattr(owner.ar, self.rule.name)
+
+    @staticmethod
+    def concludes(box) -> bool:
+        """
+        Whether a box of a generator is the conclusion of its rule: not
+        when it is a dagger or carries data, e.g. the phase of a spider,
+        which conclude the rule of any box.
+
+        >>> from discopy.frobenius import Spider, Ty
+        >>> assert Conclusion.concludes(Spider(2, 1, Ty("x")))
+        >>> assert not Conclusion.concludes(Spider(2, 1, Ty("x"), data=.5))
+        """
+        return not box.is_dagger and box.data is None
 
 
 def type_params(cls: type) -> tuple[str, ...]:

@@ -669,22 +669,6 @@ class Permutation(Structural, Diagram.Box):
             rails(dom[i:i + 1]), rails(dom[i + 1:i + 2]))
         return rails(dom[:i]) @ braid @ rails(dom[i + 2:])
 
-    @property
-    def premises(self) -> dict:
-        """
-        The permutation and the wires it permutes, which the permutation is
-        the :attr:`~discopy.abc.SymmetricCategory.permuting` of.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> perm = Permutation(X @ Y @ X, [1, 2, 0])
-        >>> assert perm.premises == {"xs": (1, 2, 0), "doms": (X, Y, X)}
-        >>> assert Equation(perm.rule(**perm.premises), perm)
-        """
-        doms = (self.ob.Nat(1), ) * len(self.dom)\
-            if isinstance(self.dom, monoidal.Nat)\
-            else tuple(map(self.ob, self.dom.inside))
-        return {"xs": tuple(self.perm), "doms": doms}
-
     def to_tree(self) -> dict:
         """
         Serialise a permutation, see :func:`~discopy.utils.dumps`.

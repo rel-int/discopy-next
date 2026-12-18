@@ -984,7 +984,7 @@ class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
         return self
 
 
-@Diagram.factory
+@Diagram.factory(HypergraphCategory.spider)
 class Spider(Box):
     """
     The spider with :code:`n_legs_in` and :code:`n_legs_out`
@@ -1018,38 +1018,6 @@ class Spider(Box):
         len(self.dom), len(self.cod), 1) if self.phase is None else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
-    @property
-    def rule(self) -> Rule | None:
-        """
-        The spider of the category, but for a spider with a phase, which
-        concludes the delay of the category when its type is delayed.
-
-        Example
-        -------
-        >>> spider = Spider(2, 1, Ty("X"))
-        >>> assert spider.rule(**spider.premises) == spider
-        >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
-        >>> assert Spider(2, 1, Ty("X").d, data=.5).rule == Diagram.delaying
-        """
-        return super().rule if self.phase is not None else self.ar.spider
-
-    @property
-    def premises(self) -> dict:
-        """
-        The type of the spider and the number of its legs, or for a spider
-        with a phase on a delayed type, the spider one time step before.
-
-        Example
-        -------
-        >>> spider = Spider(2, 1, Ty("X"))
-        >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
-        >>> phased = Spider(2, 1, Ty("X"), data=.5)
-        >>> assert phased.d.rule(**phased.d.premises) == phased.d
-        """
-        if getattr(self.rule, "name", None) != "spider":
-            return super().premises
-        return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
-
     serialised_attrs = ()
 
     def __new__(cls, *args, **params):
@@ -1081,6 +1049,9 @@ class Spider(Box):
             is_deterministic=n_legs_in > 0 and not data,
             is_affine=n_legs_in == 1 and not data, **params)
         self.drawing_name = "" if not data else str(data)
+
+    n_legs_in = property(lambda self: len(self.dom))
+    n_legs_out = property(lambda self: len(self.cod))
 
     def __setstate__(self, state):
         if "_name" in state and state["_name"] == type(self).__name__:

@@ -2848,7 +2848,7 @@ class SymmetricCategory[
 
     @rule
     def permuting[N: Nat](
-            cls, xs: Perm[N], doms: Objs[C0, N]) -> C1:
+            cls, doms: Objs[C0, N], xs: Perm[N]) -> C1:
         """
         The permutation of ``N`` objects, an admissible rule: every
         symmetric category derives it from :meth:`swap`, see
@@ -2856,7 +2856,7 @@ class SymmetricCategory[
 
         >>> from discopy.symmetric import Diagram, Permutation, Ty
         >>> x, y = Ty("x"), Ty("y")
-        >>> perm = Diagram.permuting([1, 0], (x, y))
+        >>> perm = Diagram.permuting((x, y), [1, 0])
         >>> assert perm == Permutation(x @ y, [1, 0]) == Diagram.swap(x, y)
         """
         return cls.permutation(xs, doms)
@@ -4067,10 +4067,13 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             cls.spiders(m, n, cls.id(x).delay().dom))
 
     @rule
-    def spider[X: Atom[C0], M: Nat, N: Nat](
-            cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
+    def spider[M: Nat, N: Nat, X: Atom[C0]](
+            cls, m: Var[int, M], n: Var[int, N], x: Var[C0, X]
     ) -> Hom[C1, Repeat[X, M], Repeat[X, N]]:
-        """ The spider of an atom, ``X ** m -> X ** n``. """
+        """
+        The spider of an atom, ``X ** m -> X ** n``, its premises in the
+        order :class:`~discopy.frobenius.Spider` takes them.
+        """
         return cls.spiders(m, n, x)
 
     @classmethod
