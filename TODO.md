@@ -8,5 +8,5 @@
 - [x] to_gif(transparent=True): key out the background with one-bit alpha, no halo, no flicker, readable on light and dark pages
 - [x] Rewrite.to_gif(loop=True): play the rewrite then its dagger, ending on its first frame
 - [x] Doctest and tests for both
-- [ ] Regenerate the README autonomisation GIF, and the baselines the loop changes
+- [x] Regenerate the README autonomisation GIF, and the baselines the loop changes
 - [ ] Changelog fragment, checks
