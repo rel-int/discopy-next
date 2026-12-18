@@ -1372,19 +1372,17 @@ class Rule[**P, T](Declaration[P, T], classmethod):
     quantifies over, forwarding to the method that implements the operation,
     e.g. the braiding ``atomic_braid``. Its return annotation ``Hom[C1, dom,
     cod]`` gives the boundary of its conclusion. A rule declared on the
-    operation it types, see :func:`rule`, is named apart from it, e.g. the
-    cut on ``then``: ``method`` is that operation, which a category
-    implements while :attr:`~Testable.rules` keeps the rule under its name.
+    abstract operation it types, see :func:`rule`, shares its name, e.g.
+    ``then``: a category implements the operation while
+    :attr:`~Testable.rules` keeps the rule.
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'cut']
+    ['id', 'then']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
-    >>> assert Arrow.rules["cut"](f, g) == f >> g
-    >>> assert Arrow.rules["cut"].method.__name__ == "then"
+    >>> assert Arrow.rules["then"](f, g) == f >> g
     """
 
-    method: classmethod | Callable | None = field(default=None, kw_only=True)
     __hash__ = Declaration.__hash__
 
     @cached_property
@@ -1394,9 +1392,9 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         for a side that is not a variable.
 
         >>> from discopy.abc import MonoidalCategory
-        >>> MonoidalCategory.rules["cut"].conclusion
+        >>> MonoidalCategory.rules["then"].conclusion
         ('A', 'C')
-        >>> MonoidalCategory.rules["mix"].conclusion
+        >>> MonoidalCategory.rules["tensor"].conclusion
         (None, None)
         """
         function = inspect.unwrap(self.function)
@@ -1425,21 +1423,27 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         """
         The method of the category the rule calls first, which a codomain
         needs for a functor to send a generator to the rule there, see
-        :class:`Generator`, or :obj:`None` when the rule calls none.
+        :class:`Generator`, or :obj:`None` when the rule calls none. A rule
+        declared on an abstract operation calls it on the category when its
+        first parameter, the category, has no annotation, e.g. ``id``, and on
+        its first premise otherwise, e.g. ``then``.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
         >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
+        >>> RigidCategory.rules["id"].operation
+        'id'
+        >>> assert RigidCategory.rules["then"].operation is None
         """
         if not self.applicable:
             return None
-        if isinstance(self.method, classmethod):
-            return self.method.__func__.__name__
-        if self.method is not None:
-            return None
         function = inspect.unwrap(self.function)
+        if getattr(function, "__isabstractmethod__", False):
+            first, *_ = inspect.signature(function).parameters.values()
+            return function.__name__ if first.annotation is first.empty\
+                else None
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
         first = next(iter(tree.body[0].args.args), None)
         calls = sorted((
@@ -1469,7 +1473,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.abc import Category
         >>> from discopy.cat import Ob
-        >>> Category.rules["cut"].given(Ob("x"), Ob("y"))
+        >>> Category.rules["then"].given(Ob("x"), Ob("y"))
         {'A': cat.Ob('x'), 'C': cat.Ob('y')}
         """
         variables = {
@@ -1904,61 +1908,43 @@ def axiom[**P, T](
     return Axiom(equation)
 
 
-@overload
 def rule[**P, T](
-        function: Callable[Concatenate[Any, P], T]) -> Rule[P, T]: ...
-
-
-@overload
-def rule[**P, T](*, name: str) -> Callable[
-        [Callable[Concatenate[Any, P], T]], Rule[P, T]]: ...
-
-
-def rule(function=None, *, name=None):
+        function: Callable[Concatenate[Any, P], T]) -> Rule[P, T]:
     """
     Decorate an operation as an inference rule: a classmethod of its
     category, implicitly, from its premises to its conclusion.
 
-    With ``@rule(name="cut")`` above an abstract operation, e.g. ``then``,
-    its signature is the rule: the parameters are the premises, the first
-    one the receiver of an instance method, and calling the rule calls the
-    operation of that receiver, or of the category for a classmethod. The
-    operation keeps its name, so that a category implements it as usual,
-    and the rule is :attr:`~Testable.rules` ``[name]``. ``@abstractmethod``
-    under it marks the operation abstract and lets type checkers accept
-    the empty body.
+    Above an abstract operation, e.g. ``then``, the rule is its signature:
+    the parameters are the premises, the first one the receiver of an
+    instance method, and calling the rule calls the operation of that
+    receiver, or of the category for a classmethod. The rule shares the
+    name of the operation, which a category implements as usual, and
+    stays in :attr:`~Testable.rules`. ``@abstractmethod`` under it marks
+    the operation abstract and lets type checkers accept the empty body.
 
     >>> from discopy.abc import Category
     >>> from discopy.cat import Arrow, Ob
-    >>> f = Arrow.rules["ax"](x=Ob("x"))
-    >>> assert Category.rules["cut"](g=f, f=f) == f.then(f)
+    >>> f = Arrow.rules["id"](x=Ob("x"))
+    >>> assert Category.rules["then"](g=f, f=f) == f.then(f)
     """
-    if (function is None) == (name is None):
-        raise TypeError("Expected either a rule function or a name.")
-    if function is not None:
+    sequent = getattr(function, "__func__", function)
+    if not getattr(sequent, "__isabstractmethod__", False):
         return Rule(function)
+    signature = inspect.signature(sequent)
+    is_classmethod = isinstance(function, classmethod)
 
-    def decorate(method):
-        sequent = getattr(method, "__func__", method)
-        signature = inspect.signature(sequent)
-        is_classmethod = isinstance(method, classmethod)
+    @wraps(sequent)
+    def dispatch(cls, *args, **kwargs):
+        receiver, *premises = signature.bind(
+            *(cls, *args) if is_classmethod else args, **kwargs).args
+        return getattr(receiver, sequent.__name__)(*premises)
 
-        @wraps(sequent)
-        def dispatch(cls, *args, **kwargs):
-            receiver, *premises = signature.bind(
-                *(cls, *args) if is_classmethod else args, **kwargs).args
-            return getattr(receiver, sequent.__name__)(*premises)
-
-        parameters = list(signature.parameters.values())
-        if not is_classmethod:
-            parameters.insert(0, inspect.Parameter(
-                "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
-        new_signature = signature.replace(parameters=parameters)
-        dispatch.__signature__ = new_signature
-        return Rule(dispatch, name=name,  # ty: ignore[invalid-argument-type]
-                    method=method)
-
-    return decorate
+    parameters = list(signature.parameters.values())
+    if not is_classmethod:
+        parameters.insert(0, inspect.Parameter(
+            "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
+    dispatch.__signature__ = signature.replace(parameters=parameters)
+    return Rule(dispatch)
 
 
 # B024: strategy is optional, see the docstring
@@ -2037,18 +2023,23 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         overriding bases, bound to ``cls``.
 
         Names are collected before they are filtered, so that assigning
-        anything that is not a declaration over an inherited one drops it
-        altogether, rather than restating it. Each declaration is named after
-        the attribute it is stored under, so that a law weakened beside its
-        failing declaration, e.g. ``dagger_involution_monoidal``, is a
-        cell of its own in the matrix, except a rule, named after itself, so
-        that implementing the operation it is declared on, e.g. ``then`` for
-        ``cut``, keeps it.
+        anything that is not a declaration over an inherited axiom drops it
+        altogether, rather than restating it. Each axiom is named after the
+        attribute it is stored under, so that a law weakened beside its
+        failing declaration, e.g. ``dagger_involution_monoidal``, is a cell
+        of its own in the matrix. A rule is named after itself and only a
+        declaration replaces it, so that implementing the operation it is
+        declared on, e.g. ``then``, keeps it, and declaring it
+        :meth:`~Declaration.inapplicable` under another attribute does not
+        hide the operation.
         """
-        visible = {
-            value.name if isinstance(value, Rule) else name: value
-            for base in reversed(cls.__mro__)
-            for name, value in base.__dict__.items()}
+        visible = {}
+        for base in reversed(cls.__mro__):
+            visible |= {
+                value.name if isinstance(value, Rule) else name: value
+                for name, value in base.__dict__.items()
+                if isinstance(value, Rule)
+                or not isinstance(visible.get(name), Rule)}
         return {name: replace(value.bind(cls), name=name)
                 for name, value in visible.items()
                 if isinstance(value, kind)}
@@ -2234,7 +2225,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         declares it anew and is the nearest to that.
 
         >>> from discopy.abc import Category
-        >>> for law in (Category.unitality, Category.rules["cut"]):
+        >>> for law in (Category.unitality, Category.rules["then"]):
         ...     assert len([cell for cell in Testable.axiom_matrix(
         ...         True, type(law)) if cell.function is law.function]) == 1
         """
@@ -2247,9 +2238,10 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         for law in cells:
             distance, declaring = next(
                 (i, base) for i, base in enumerate(law.category.__mro__)
-                if law.name in vars(base) or any(
-                    isinstance(value, Rule) and value.name == law.name
-                    for value in vars(base).values()))
+                if law.name in (
+                    {value.name for value in vars(base).values()
+                     if isinstance(value, Rule)}
+                    if isinstance(law, Rule) else vars(base)))
             key = (declaring, law.name)
             if key not in nearest or distance < nearest[key][0]:
                 nearest[key] = (distance, law)

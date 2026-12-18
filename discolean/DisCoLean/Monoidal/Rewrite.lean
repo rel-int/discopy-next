@@ -239,8 +239,8 @@ def precategory (lv : Level) (Step : lv.Cell → lv.Cell → Type) :
   cod := Path.cod
   id := Path.nil
   comp := Path.comp
-  ax := fun _ => ⟨rfl, rfl⟩
-  cut := fun _ _ _ f g hf hfg hg hgc => by
+  id_typed := fun _ => ⟨rfl, rfl⟩
+  comp_typed := fun _ _ _ f g hf hfg hg hgc => by
     subst hf; subst hgc
     exact ⟨Path.dom_comp (hfg.trans hg.symm), Path.cod_comp (hfg.trans hg.symm)⟩
   whiskerLeft := fun f X => f.whisker (lv.before X)

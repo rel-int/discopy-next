@@ -214,25 +214,25 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """
         return Equation(*objects)
 
-    @rule(name="ax")
+    @rule
     @classmethod
     @abstractmethod
     def id[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
-        The axiom rule: the identity on an object. Its rule is ``ax``.
+        The identity on an object, a rule of the category.
 
         Parameters:
             x : The domain of the identity, also its codomain.
         """
 
     @unbiased
-    @rule(name="cut")
+    @rule
     @abstractmethod
     def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
             f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
         """
-        The cut rule: the composition of two morphisms. Its rule is ``cut``
-        and it is unbiased: an implementation takes ``n >= 1`` morphisms.
+        The composition of two morphisms, a rule of the category. It is
+        unbiased: an implementation takes ``n >= 1`` morphisms.
 
         Parameters:
             f : The first morphism.
@@ -688,14 +688,14 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
             cls.trace = FeedbackCategory.keyword_form(vars(cls)["trace"])
 
     @unbiased
-    @rule(name="mix")
+    @rule
     @abstractmethod
     def tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             f: Hom[C1, A, B], g: Hom[C1, C, D]
     ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """
-        The mix rule: the tensor of two morphisms. Its rule is ``mix`` and it
-        is unbiased: an implementation takes ``n >= 0`` other morphisms.
+        The tensor of two morphisms, a rule of the category. It is unbiased:
+        an implementation takes ``n >= 0`` other morphisms.
 
         Parameters:
             f : The morphism on the left.
