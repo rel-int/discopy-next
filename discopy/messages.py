@@ -424,6 +424,7 @@ POLYGON_OPEN = "A polygon layout draws closed diagrams: trace this one."
 POLYGON_TREE = (
     "A polygon layout needs all regions but the outside to be cycles of "
     "boxes, glued along wires into a tree.")
+POLYGON_OVERLAP = "A polygon layout of this diagram has overlapping wires."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
 NO_INTERPOLATION = "These drawings are not of diagrams one move apart."

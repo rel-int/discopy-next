@@ -25,3 +25,20 @@ def test_unit_regular_polygons():
 def test_open_diagram():
     with pytest.raises(NotImplementedError):
         to_polygons(f)
+
+
+def hairpins(boxes, n=6):
+    loop = f
+    for _ in range(boxes - 2):
+        loop = loop >> u @ Y
+    loop = loop >> g @ Y >> X @ Cup(Y.r, Y)
+    strand = loop
+    for _ in range(n - 1):
+        strand = strand >> loop
+    return strand.trace()
+
+
+def test_overlap():
+    to_polygons(hairpins(8))
+    with pytest.raises(ValueError):
+        to_polygons(hairpins(12))

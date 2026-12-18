@@ -4,8 +4,7 @@ and every bounded region a regular polygon.
 
 .. warning::
 
-    Work in progress: the interface may change without deprecation, and the
-    layout does not check that two branches stay apart.
+    Work in progress: the interface may change without deprecation.
 
 A closed diagram in a pivotal category is a plane graph, read by
 :class:`~discopy.drawing.optimiser.PlanarMap`: a vertex for each box, an edge
@@ -23,9 +22,12 @@ bounded region on either side, such as the wobble of an RNA pair, is no
 corner: its two angles would add up to a full turn, which no two regular
 polygons do, so it is drawn along a side, which keeps length one. The angles
 then tell the regions apart: a square has right angles, a pentagon angles of
-108 degrees. Each region, the outside
-included, is coloured by the number of boxes around it, so two regions with
-as many boxes have the same colour.
+108 degrees. Each bounded region is coloured by the number of boxes around
+it, so two regions with as many boxes have the same colour, and the outside
+is transparent unless it is given a colour.
+
+Regular polygons leave no freedom: a long branch can run into its neighbour.
+The layout then raises rather than draw two wires on top of each other.
 
 Summary
 -------
@@ -67,7 +69,18 @@ strand into a region too.
 
 The square of the stacked pair and the square closed by the trace have the
 same colour, the pentagon of the loop another, and the outside, around which
-are all nine boxes, a third.
+are all nine boxes, is left transparent.
+
+Six hairpins of twelve bases each, side by side on one strand, close the
+outside into a polygon of twelve sides, with a polygon of twelve sides on
+every other side of it. Neighbouring hairpins then run into each other:
+
+>>> loop = f >> u @ Y >> u @ Y >> u @ Y >> u @ Y >> u @ Y >> u @ Y\\
+...     >> u @ Y >> u @ Y >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)
+>>> to_polygons((loop >> loop >> loop >> loop >> loop >> loop).trace())
+Traceback (most recent call last):
+...
+ValueError: A polygon layout of this diagram has overlapping wires.
 """
 
 from __future__ import annotations
@@ -114,10 +127,10 @@ class Polygons(NamedTuple):
     faces: tuple[tuple[int, ...], ...]
 
     def draw(self, path=None, doctest=None, show=True, figsize=None,
-             fontsize=8):
+             fontsize=8, outside="none"):
         """
-        Draw the layout with Matplotlib, each region filled with the colour
-        of the number of boxes around it.
+        Draw the layout with Matplotlib, each bounded region filled with the
+        colour of the number of boxes around it.
 
         Parameters:
             path : Where to save the drawing.
@@ -126,9 +139,11 @@ class Polygons(NamedTuple):
             figsize : The size of the figure, by default half an inch for
                 each unit of length.
             fontsize : The size of the labels of the boxes.
+            outside : The colour of the outside, transparent by default.
         """
         path, compare = backend.doctest_or_path(path, doctest)
-        sizes = sorted({len(set(face)) for face in self.faces})
+        inside = self.faces[1:]
+        sizes = sorted({len(set(face)) for face in inside})
         palette = plt.get_cmap("Set3").colors
         colour = {n: palette[k % len(palette)] for k, n in enumerate(sizes)}
         low = self.positions.min(axis=0) - 1
@@ -137,10 +152,9 @@ class Polygons(NamedTuple):
         fig, axis = plt.subplots(
             figsize=figsize or (width / 2 + 2, height / 2))
         fig.subplots_adjust(left=0, right=width / (width + 4), bottom=0, top=1)
-        outside, *inside = self.faces
         axis.add_patch(Polygon(
             [low, (high[0], low[1]), high, (low[0], high[1])],
-            facecolor=colour[len(set(outside))], edgecolor="none"))
+            facecolor=outside, edgecolor="none"))
         for face in inside:
             axis.add_patch(Polygon(self.positions[list(face)],
                                    facecolor=colour[len(face)],
@@ -341,6 +355,94 @@ def place(bounded, ends, inner: set[int], size: int) -> np.ndarray:
     return positions
 
 
+def overlapping(positions: np.ndarray, edges, faces, tol=1e-6) -> bool:
+    """
+    Whether a layout draws two things on top of each other: two wires with no
+    box in common that cross or touch, two wires from one box along the same
+    ray, or a box inside a bounded region it is not around. Parallel wires
+    between the same two boxes, a region of two boxes, are one segment.
+
+    Parameters:
+        positions : The position of each vertex.
+        edges : The two vertices of each wire.
+        faces : The vertices around each bounded region.
+        tol : How close two wires may come.
+
+    Example
+    -------
+    >>> square = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
+    >>> overlapping(square, [(0, 1), (1, 2), (2, 3), (3, 0)], [(0, 1, 2, 3)])
+    False
+    >>> overlapping(square, [(0, 2), (1, 3)], [])
+    True
+    """
+    segments = sorted({tuple(sorted(edge)) for edge in edges
+                       if edge[0] != edge[1]})
+    for i, (a, b) in enumerate(segments):
+        for c, d in segments[i + 1:]:
+            if {a, b} & {c, d}:
+                shared, = {a, b} & {c, d}
+                x, = {a, b} - {shared}
+                y, = {c, d} - {shared}
+                u = positions[x] - positions[shared]
+                v = positions[y] - positions[shared]
+                if abs(u[0] * v[1] - u[1] * v[0]) < tol and u @ v > 0:
+                    return True
+            elif distance(*positions[[a, b, c, d]]) < tol:
+                return True
+    for face in faces:
+        corners = positions[list(face)]
+        for v, point in enumerate(positions):
+            if v not in face and inside(point, corners, tol):
+                return True
+    return False
+
+
+def distance(p, q, r, s) -> float:
+    """
+    The distance between the segments from ``p`` to ``q`` and from ``r`` to
+    ``s``.
+
+    Example
+    -------
+    >>> origin, x, y = np.zeros(2), np.array([1., 0.]), np.array([0., 1.])
+    >>> float(distance(origin, x, y, x + y))
+    1.0
+    """
+    def side(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if side(p, q, r) * side(p, q, s) < 0 and side(r, s, p) * side(r, s, q) < 0:
+        return 0.
+
+    def to_segment(x, a, b):
+        length = (b - a) @ (b - a)
+        t = np.clip((x - a) @ (b - a) / length, 0, 1) if length else 0
+        return np.linalg.norm(x - a - t * (b - a))
+    return min(to_segment(p, r, s), to_segment(q, r, s),
+               to_segment(r, p, q), to_segment(s, p, q))
+
+
+def inside(point, corners, tol=1e-6) -> bool:
+    """
+    Whether a point is strictly inside a polygon, by more than ``tol``.
+
+    Example
+    -------
+    >>> square = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
+    >>> inside(np.array([.5, .5]), square), inside(np.array([1., .5]), square)
+    (True, False)
+    """
+    result, n = False, len(corners)
+    for k in range(n):
+        a, b = corners[k], corners[(k + 1) % n]
+        if distance(point, point, a, b) < tol:
+            return False
+        if (a[1] > point[1]) != (b[1] > point[1]) and point[0] < (
+                a[0] + (point[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])):
+            result = not result
+    return result
+
+
 def to_polygons(diagram) -> Polygons:
     """
     The polygon layout of a closed planar diagram.
@@ -351,6 +453,8 @@ def to_polygons(diagram) -> Polygons:
     Raises:
         NotImplementedError : When the diagram is open, or its regions but
             one are not cycles of boxes glued along wires into a tree.
+        ValueError : When two wires cross or touch, or a box falls inside a
+            region it is not around.
 
     Example
     -------
@@ -365,7 +469,9 @@ def to_polygons(diagram) -> Polygons:
     faces = regions(rotation)
     outer, inner = outer_region(faces, ends, rotation)
     bounded = [face for i, face in enumerate(faces) if i != outer]
-    return Polygons(
-        labels, place(bounded, ends, inner, len(labels)), ends,
-        tuple(tuple(ends[w][e] for w, e in face)
-              for face in [faces[outer]] + bounded))
+    positions = place(bounded, ends, inner, len(labels))
+    vertices = tuple(tuple(ends[w][e] for w, e in face)
+                     for face in [faces[outer]] + bounded)
+    if overlapping(positions, ends, vertices[1:]):
+        raise ValueError(messages.POLYGON_OVERLAP)
+    return Polygons(labels, positions, ends, vertices)
