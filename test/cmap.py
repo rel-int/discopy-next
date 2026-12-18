@@ -1261,6 +1261,21 @@ def test_states_go_in_the_right_gap():
         assert diagram.to_map().to_diagram() == diagram
 
 
+def test_states_go_in_a_gap_that_keeps_location_order():
+    from discopy.ribbon import Ty, Box, Cap, Cup
+    X = Ty("X")
+    I, Y = Ty(), X.r
+    f, g = Box("f", X, X @ X), Box("g", X @ X, X @ Y)
+    h, k, m = Box("h", I, X), Box("k", Y @ X, X), Box("m", X @ X, X)
+    p = Box("p", X, X, locations={"a"})
+    q = Box("q", X, X @ Y, locations={"a"})
+    d = (f >> Cap(Y, X) @ X @ X >> Y @ g @ X >> Y @ Cup(X, Y) @ X
+         >> Y @ h @ X >> k @ X >> p @ q >> X @ Cup(X, Y) >> X @ h >> m)
+    graph = d.to_hypergraph()
+    assert graph.to_diagram().to_hypergraph() == graph
+    assert d.to_map().to_diagram().to_map() == d.to_map()
+
+
 def spiral_rules(reverse=False):
     from discopy.drawing import spiral
     from discopy.monoidal import Ty, Id

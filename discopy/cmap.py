@@ -2201,18 +2201,21 @@ cycles of this map.
         return face, result
 
     @staticmethod
-    def gap(
+    def gaps(
             turn: dict, face: dict, walks: list[list], cut, outputs
-    ) -> int | None:
+    ) -> list[int]:
         """
-        Where a state goes in a cut, or ``None`` if it cannot go yet.
+        Where a state can go in a cut, from right to left, none if it cannot
+        go yet.
 
-        The state goes in a gap of the cut in the face above it, the one
-        that leaves the face turning by a full turn on each side: ``+2`` for
+        The state goes in a gap of the cut in the face above it, one that
+        leaves the face turning by a full turn on each side: ``+2`` for
         an inner face and ``-2`` for the outer one, the face of the corner
-        above the cut, see :cite:t:`BertolazziEtAl94`. A state in a face
-        with no gap of the cut is part of a component that touches neither
-        the cut nor the codomain: it goes on the right.
+        above the cut, see :cite:t:`BertolazziEtAl94`. There is more than one
+        when a component below the cut that the face goes around lies
+        between them. A state in a face with no gap of the cut is part of a
+        component that touches neither the cut nor the codomain: it goes on
+        the right.
 
         Parameters:
             turn : How much each corner turns, see :meth:`turns`.
@@ -2220,6 +2223,16 @@ cycles of this map.
             walks : The corners of each face, see :meth:`walks`.
             cut : The wires that cross the cut, from left to right.
             outputs : The outputs of the state.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
+        >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
+        >>> rotation, turn = CMap.turns(vertices, list(dom), cod)
+        >>> CMap.gaps(turn, *CMap.walks(rotation), list(dom), vertices[0][1])
+        [1]
         """
         start, top = (outputs[0], 0), (-1, 0)
         walk = walks[face[start]]
@@ -2227,16 +2240,17 @@ cycles of this map.
                 if face[corner] == face[start]]
         if not gaps:
             total = sum(turn[port] for port in walk)
-            return len(cut) if total == -2 else None
+            return [len(cut)] if total == -2 else []
         j, n = walk.index(start), len(walk)
         outer = walk.index(top) if face[top] == face[start] else None
+        result = []
         for q in reversed(gaps):
             i = walk.index((cut[q], 0) if q < len(cut) else top)
             arc = [(i + d) % n for d in range(1, (j - i) % n)]
             if sum(turn[walk[k]] for k in arc) + 1 == (
                     -2 if outer in arc else 2):
-                return q
-        return None
+                result.append(q)
+        return result
 
     def location_order(
             self, vertex_of: Sequence[int] | None = None
@@ -2272,12 +2286,13 @@ cycles of this map.
         return before
 
     @classmethod
-    def step(cls, vertices: dict, cut: list, cod,
-             before: dict[int, set[int]] | None = None) -> tuple[int, int]:
+    def steps(cls, vertices: dict, cut: list, cod,
+              before: dict[int, set[int]] | None = None
+              ) -> list[tuple[int, int]]:
         """
-        The next box a line sweeping down a planar map meets, and its offset:
-        the first box whose inputs are side by side in the cut, or the first
-        state with a :meth:`gap`.
+        The next box a line sweeping down a planar map meets, with each
+        offset it can go at: the first box whose inputs are side by side in
+        the cut, or the first state with :meth:`gaps`, none if it is stuck.
 
         Parameters:
             vertices : The inputs and outputs of each box below the cut.
@@ -2285,6 +2300,17 @@ cycles of this map.
             cod : The wires of the codomain.
             before : Vertices that must be swept before each vertex, e.g.
                 from shared :attr:`~discopy.monoidal.Diagram.locations`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
+        >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
+        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod)
+        [(0, 1)]
+        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod, {0: {1}})
+        []
         """
         position, faces = {wire: i for i, wire in enumerate(cut)}, None
         for vertex, (inputs, outputs) in vertices.items():
@@ -2293,18 +2319,17 @@ cycles of this map.
                 continue
             i = position.get(inputs[0]) if inputs else None
             if i is not None and tuple(cut[i:i + len(inputs)]) == inputs:
-                return vertex, i
+                return [(vertex, i)]
             if not inputs and not outputs:
-                return vertex, len(cut)
+                return [(vertex, len(cut))]
             if inputs:
                 continue
             if faces is None:
                 rotation, turn = cls.turns(vertices.values(), cut, cod)
                 faces = (turn, *cls.walks(rotation))
-            offset = cls.gap(*faces, cut, outputs)
-            if offset is not None:
-                return vertex, offset
-        raise AxiomError(messages.NOT_PROGRESSIVE.format(cut))
+            if offsets := cls.gaps(*faces, cut, outputs):
+                return [(vertex, offset) for offset in offsets]
+        return []
 
     @classmethod
     def sweep(cls, dom, vertices, cod,
@@ -2312,12 +2337,17 @@ cycles of this map.
               ) -> list[tuple[int, int]]:
         """
         The order in which a line sweeping down a planar map meets its boxes,
-        each with its offset in the line, see :meth:`step`.
+        each with its offset in the line, see :meth:`steps`.
 
         A box with inputs can go as soon as they are side by side in the
-        line, and a state as soon as it has a :meth:`gap`: placing either
+        line, and a state as soon as it has :meth:`gaps`: placing either
         keeps every face turning by a full turn, so that the sweep never
-        gets stuck on a map that some line can sweep.
+        gets stuck on a map that some line can sweep. Its first gap will do
+        then, but not when some boxes must wait for others: a state may go
+        on either side of a component below the cut, and one side can put
+        that component between the inputs of a box it must wait for. So
+        with ``before`` the sweep goes back to the last state that had
+        another gap whenever it gets stuck.
 
         Parameters:
             dom : The wires of the domain.
@@ -2329,15 +2359,20 @@ cycles of this map.
             AxiomError : If no line sweeps the map, i.e. it is not
                 :attr:`is_progressive`.
         """
-        cut, remaining, order = list(dom), dict(enumerate(vertices)), []
-        while remaining:
-            vertex, offset = cls.step(remaining, cut, cod, before)
-            inputs, outputs = remaining.pop(vertex)
-            cut[offset:offset + len(inputs)] = outputs
-            order.append((vertex, offset))
-        if tuple(cut) != tuple(cod):
-            raise AxiomError(messages.NOT_PROGRESSIVE.format(cut))
-        return order
+        cut = list(dom)
+        stack = [(cut, dict(enumerate(vertices)), [])]
+        while stack:
+            cut, remaining, order = stack.pop()
+            if not remaining and tuple(cut) == tuple(cod):
+                return order
+            options = cls.steps(remaining, cut, cod, before)
+            for vertex, offset in (options if before else options[:1])[::-1]:
+                inputs, outputs = remaining[vertex]
+                stack.append((
+                    cut[:offset] + list(outputs) + cut[offset + len(inputs):],
+                    {i: v for i, v in remaining.items() if i != vertex},
+                    order + [(vertex, offset)]))
+        raise AxiomError(messages.NOT_PROGRESSIVE.format(cut))
 
     def encode(self) -> tuple[Ty, list[tuple[Box, int]]]:
         """
