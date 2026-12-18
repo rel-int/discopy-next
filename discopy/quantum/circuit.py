@@ -359,10 +359,9 @@ class Circuit(tensor.Diagram[complex]):
 
         >>> from discopy.quantum import Channel
         >>> assert Measure().eval()\\
-        ...     == Channel(dom=Q(Dim(2)), cod=C(Dim(2)),
-        ...              array=[1, 0, 0, 0, 0, 0, 0, 1])
+        ...     == Channel([1, 0, 0, 0, 0, 0, 0, 1], Q(Dim(2)), C(Dim(2)))
         >>> circuit = Bits(1, 0) @ Ket(0) >> Discard(bit ** 2 @ qubit)
-        >>> assert circuit.eval() == Channel(dom=CQ(), cod=CQ(), array=[1])
+        >>> assert circuit.eval() == Channel([1], CQ(), CQ())
 
         We can execute any circuit on a `pytket.Backend` and get a
         :class:`~discopy.tensor.Tensor` of real-valued probabilities.
