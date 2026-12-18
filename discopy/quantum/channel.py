@@ -109,6 +109,7 @@ class CQ[base](Monoid, TestableGeneric):
     >>> assert C(x) @ Q(y) == CQ[frobenius.Ty](x, y)
     """
     base = Dim
+    mirror = True
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -171,15 +172,17 @@ quantum.channel.CQ[frobenius.Ty].
     @property
     def conjugate(self):
         """
-        The conjugate of the quantum part, its wires in the same order, each
-        replaced by its dual, i.e. the quantum part itself for dimensions.
+        The conjugate of the quantum part, that of ``base``: its wires
+        mirrored, each replaced by its dual, so that the double of a tensor
+        is that of its parts nested. A subclass with ``mirror = False``
+        keeps the wires in the same order instead.
 
         >>> from discopy import compact
         >>> x, y = compact.Ty("x"), compact.Ty("y")
-        >>> assert Q(x @ y).conjugate == x.r @ y.r
-        >>> assert Q(Dim(2, 3)).conjugate == Dim(2, 3)
+        >>> assert Q(x @ y).conjugate == y.r @ x.r
+        >>> assert Q(Dim(2, 3)).conjugate == Dim(3, 2)
         """
-        return reverse(self.quantum.r)
+        return self.quantum.r if self.mirror else reverse(self.quantum.r)
 
     def double(self):
         """
@@ -189,9 +192,19 @@ quantum.channel.CQ[frobenius.Ty].
 
         Example
         -------
-        >>> assert CQ(Dim(2), Dim(3)).double() == Dim(2, 3, 3)
+        >>> assert CQ(Dim(2), Dim(3, 4)).double() == Dim(2, 3, 4, 4, 3)
         """
         return self.classical @ self.quantum @ self.conjugate
+
+    def public(self):
+        """
+        The double in the order of the arrays of channels, the conjugate
+        wires in the same order as the quantum ones, see
+        :meth:`Channel.array`.
+
+        >>> assert CQ(Dim(2), Dim(3, 4)).public() == Dim(2, 3, 4, 3, 4)
+        """
+        return self.classical @ self.quantum @ reverse(self.conjugate)
 
     to_dim = double
 
@@ -435,7 +448,10 @@ quantum.channel.Channel[frobenius.Diagram].
                 inside, self.category):
             inside = self.category.id(inside.dom) >> inside
         elif not isinstance(inside, Category):
-            inside = self.category(inside, dom.double(), cod.double())
+            public = self.category(inside, dom.public(), cod.public())
+            with backend() as np:
+                array = np.transpose(public.array, self.axes(dom, cod))
+            inside = self.category(array, dom.double(), cod.double())
         if (inside.dom, inside.cod) != (dom.double(), cod.double()):
             raise AxiomError(messages.CHANNEL_BOUNDARY.format(
                 inside, dom, cod))
@@ -444,21 +460,45 @@ quantum.channel.Channel[frobenius.Diagram].
     @property
     def array(self):
         """
-        The array inside a channel over an array category.
+        The array of a channel over an array category, in the public order
+        of :meth:`CQ.public`: the arrow inside mirrors each conjugate block,
+        see :meth:`axes`, and reading the array moves them back.
 
         >>> assert Channel.encode(Dim(2)).array.shape == (2, 2, 2)
+        >>> f = Channel(list(range(36)), CQ(), Q(Dim(2, 3)))
+        >>> assert f.array.shape == (2, 3, 2, 3) and f.array[0, 1, 1, 2] == 11
+        >>> assert f.inside.array.shape == (2, 3, 3, 2)
         """
-        return self.inside.array
+        with backend() as np:
+            return np.transpose(
+                self.inside.array, self.axes(self.dom, self.cod))
+
+    @classmethod
+    def axes(cls, dom: CQ, cod: CQ) -> list[int]:
+        """
+        The permutation of axes between the array of a channel and the
+        arrow inside, which reverses the conjugate blocks of the domain and
+        the codomain: its own inverse.
+
+        >>> assert Channel.axes(Q(Dim(2, 3)), C(Dim(2))) == [0, 1, 3, 2, 4]
+        """
+        axes, start = [], 0
+        for x in (dom, cod):
+            c, q = len(x.classical), len(x.quantum)
+            axes += list(range(start, start + c + q))
+            axes += list(range(start + c + 2 * q - 1, start + c + q - 1, -1))
+            start += c + 2 * q
+        return axes
 
     @classmethod
     def shape(cls, dom: CQ, cod: CQ) -> tuple:
         """
         One axis for each classical factor and two for each quantum one, of
-        the domain then the codomain, see :meth:`CQ.double`.
+        the domain then the codomain, see :meth:`CQ.public`.
 
         >>> assert Channel.shape(C(Dim(2)), Q(Dim(3))) == (2, 3, 3)
         """
-        return cls.category.shape(dom.double(), cod.double())
+        return cls.category.shape(dom.public(), cod.public())
 
     repr_transparency = Array.repr_transparency
 
@@ -484,8 +524,10 @@ quantum.channel.Channel[frobenius.Diagram].
         ...     frobenius.Box("f", frobenius.Ty("x"), frobenius.Ty("y")))
         >>> assert loads(dumps(f)) == f
         """
+        inside = self.inside if not isinstance(self.inside, Array) else\
+            self.category(self.array, self.dom.public(), self.cod.public())
         return {"factory": factory_name(type(self)),
-                "inside": self.inside.to_tree(),
+                "inside": inside.to_tree(),
                 "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
 
     @classmethod
@@ -493,10 +535,21 @@ quantum.channel.Channel[frobenius.Diagram].
         """
         Decode a serialised channel.
 
-        >>> channel = Channel.measure(Dim(2))
+        A channel over an array category is serialised in the public order
+        of :meth:`array`, so its entries do not move:
+
+        >>> channel = Channel(list(range(256)), Q(Dim(2, 2)), Q(Dim(2, 2)))
         >>> assert Channel.from_tree(channel.to_tree()) == channel
+        >>> assert channel.to_tree()["inside"]["dom"]["inside"] == [2] * 4
         """
-        return cls(*map(from_tree, (tree["inside"], tree["dom"], tree["cod"])))
+        inside, dom, cod = map(
+            from_tree, (tree["inside"], tree["dom"], tree["cod"]))
+        if isinstance(inside, Array):
+            if (inside.dom, inside.cod) != (dom.public(), cod.public()):
+                raise AxiomError(messages.CHANNEL_BOUNDARY.format(
+                    inside, dom, cod))
+            inside = inside.array
+        return cls(inside, dom, cod)
 
     def __add__(self, other):
         assert_isinstance(other, self.ar)
@@ -637,7 +690,9 @@ quantum.channel.Channel[frobenius.Diagram].
         """
         blocks = [x for cq in (left, right)
                   for x in (cq.classical, cq.quantum, cq.conjugate)]
-        return cls.category.permutation([0, 3, 1, 4, 2, 5], blocks)
+        return cls.category.permutation(
+            [0, 3, 1, 4, 5, 2] if cls.ob.mirror else [0, 3, 1, 4, 2, 5],
+            blocks)
 
     @unbiased
     def tensor(self, other: Channel) -> Channel:
@@ -691,9 +746,12 @@ quantum.channel.Channel[frobenius.Diagram].
         """
         dom = cls.ob().tensor(*doms)
         cod = cls.ob().tensor(*(doms[i] for i in xs))
+        n, conjugates = len(xs), [x.conjugate for x in doms]
+        mirrored = [n - 1 - xs[n - 1 - i] for i in range(n)]
         inside = cls.category.permutation(xs, [x.classical for x in doms])\
             @ cls.category.permutation(xs, [x.quantum for x in doms])\
-            @ cls.category.permutation(xs, [x.conjugate for x in doms])
+            @ (cls.category.permutation(mirrored, conjugates[::-1])
+               if cls.ob.mirror else cls.category.permutation(xs, conjugates))
         return cls(inside, dom, cod)
 
     @classmethod
@@ -883,8 +941,13 @@ quantum.channel.Channel[frobenius.Diagram].
         """
         n_legs_out = 1 if destructive else 3
         cod = cls.ob(dim) if destructive else cls.ob(dim, dim)
-        return cls(cls.spider_category().spiders(2, n_legs_out, dim),
-                   cls.ob(quantum=dim), cod)
+        inside = cls.spider_category().spiders(2, n_legs_out, dim)
+        conjugate = cls.ob(quantum=dim).conjugate
+        if cls.ob.mirror and len(dim) > 1:
+            inside = dim @ cls.reverse(conjugate) >> inside
+            if not destructive:
+                inside = inside >> dim @ dim @ cls.reverse(conjugate).dagger()
+        return cls(inside, cls.ob(quantum=dim), cod)
 
     @classmethod
     def encode(cls, dim, constructive=True) -> Channel:
@@ -901,12 +964,16 @@ quantum.channel.Channel[frobenius.Diagram].
     def double(cls, quantum: CompactCategory) -> Channel:
         """
         Construct a pure quantum channel by doubling an arrow of C, i.e. its
-        tensor with its :meth:`algebraic_conjugate`.
+        tensor with its conjugate in C, which mirrors its wires as
+        :attr:`CQ.conjugate` does.
 
         Parameters:
             quantum : The arrow from which to make a pure quantum channel.
+
+        >>> f = Tensor[complex]([1j, 2, 3, 4], Dim(1), Dim(2, 2))
+        >>> assert Channel.double(f).inside == f @ f.conjugate()
         """
-        return cls(quantum @ cls.algebraic_conjugate(quantum),
+        return cls(quantum @ quantum.conjugate(),
                    cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
 
     @classmethod
@@ -923,16 +990,19 @@ quantum.channel.Channel[frobenius.Diagram].
     def discard(cls, dom: CQ) -> Channel:
         """
         Trace out the quantum wires with cups and marginalise the classical
-        wires with spiders. The conjugate wires enter the cups in reverse.
+        wires with spiders. The mirrored conjugate wires enter the cups
+        as they are.
 
         Parameters:
             dom : The classical-quantum type to discard.
         """
         D, X = cls.category, dom.quantum
         if issubclass(D, Tensor):
-            # In same-order axes the cups are the identity reshaped as an
-            # effect. Whiskering the reversal would square its size.
-            effect = D(D.id(X).array, X @ X, X[:0])
+            with backend() as np:
+                effect = D(np.transpose(
+                    D.id(X).array, cls.axes(Q(X), CQ())), X @ X.r, X[:0])
+        elif cls.ob.mirror:
+            effect = D.cups(X, X.r)
         else:
             effect = X @ cls.reverse(dom.conjugate) >> D.cups(X, X.r)
         if dom.classical:

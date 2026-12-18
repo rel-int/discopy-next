@@ -887,6 +887,18 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             if self.is_pure else backends.StateType.DM)
 
 
+class InPlace(quantum_channel.CQ[diagram.Ty]):
+    """
+    The classical-quantum types of photonic diagrams, conjugated in place:
+    a photonic diagram conjugates entrywise, its wires in the same order, so
+    its double keeps the conjugate wires in that order too.
+
+    >>> x = diagram.mode @ diagram.bit
+    >>> assert InPlace(quantum=x).conjugate == x != x.r
+    """
+    mirror = False
+
+
 @category
 class Doubled(quantum_channel.Channel[diagram.Diagram]):
     """
@@ -894,7 +906,7 @@ class Doubled(quantum_channel.Channel[diagram.Diagram]):
     photonic diagrams, a dagger hypergraph category: what a :class:`Channel`
     doubles to, see :meth:`Channel.double`. A photonic diagram conjugates
     entrywise, its wires in the same order, so that is its
-    :meth:`algebraic_conjugate`.
+    :meth:`algebraic_conjugate` and its types are :class:`InPlace`.
 
     >>> from discopy.photonic.core.zw import Create
     >>> state = Doubled.double(Create(1))
@@ -905,6 +917,7 @@ class Doubled(quantum_channel.Channel[diagram.Diagram]):
     on :class:`Diagram`, which doubles into it.
     """
     strategy = no_strategy
+    ob = InPlace
 
     @classmethod
     def algebraic_conjugate(cls, f: diagram.Diagram) -> diagram.Diagram:
