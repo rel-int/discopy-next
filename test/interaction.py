@@ -3,7 +3,7 @@ from itertools import combinations_with_replacement, product
 
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
-from pytest import approx, mark, raises
+from pytest import approx, mark, param, raises
 
 from discopy import compact, frobenius, hypergraph
 from discopy.closed import copydiscard as terms
@@ -1061,3 +1061,60 @@ def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     assert steps == ["Substitution", "Substitution", "SwapSliding",
                      "SwapSliding", "Untwist", "Snaking"]
     assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)
+
+
+def lambda_tree(term):
+    """ The net of a linear lambda term as its syntax tree, an input on top
+    for each free variable: ``("var",)``, a constant ``("c", name)``, an
+    abstraction ``("lam", k, body)`` of the ``k``-th free variable of its
+    body, an application ``("app", function, argument)``. """
+    x = compact.Ty(frobenius.Wire("x"))
+    if term[0] == "var":
+        return Net.id(x)
+    if term[0] == "c":
+        return Agent(term[1], compact.Ty(), x)
+    if term[0] == "app":
+        return (lambda_tree(term[1]) >> Agent("@", x @ x, x)[::-1])\
+            @ lambda_tree(term[2]) >> x @ Net.cups(x, x)
+    _, k, body = term
+    n = len(lambda_tree(body).dom)
+    perm = [*range(k + 1), *range(k + 2, n + 1), k + 1]
+    return x ** k @ Net.caps(x, x) @ x ** (n - k - 1)\
+        >> Net.permutation(perm, x ** (n + 1))\
+        >> lambda_tree(body) @ x >> Agent("λ", x @ x, x)
+
+
+def app(*terms):
+    return terms[0] if len(terms) == 1\
+        else ("app", app(*terms[:-1]), terms[-1])
+
+
+V, every, a, man, mortal, socrates, eq = ("var", ), *(
+    ("c", name) for name in ("every", "a", "man", "mortal", "Socrates", "="))
+DETERMINER = {
+    d: ("lam", 0, ("lam", 1, app(d, V, V))) for d in (every, a)}
+BARBARA = [  # the two premises of Barbara, each with its normal form
+    (app(("lam", 0, V), ("lam", 0, app(V, mortal)),
+         app(DETERMINER[every], man)), app(every, man, mortal), 4),
+    (app(("lam", 0, ("lam", 0, app(V, ("lam", 1, app(V, ("lam", 1, app(
+        eq, V, V))))))), app(DETERMINER[a], man),
+        ("lam", 0, app(V, socrates))),
+     app(a, man, ("lam", 0, app(eq, socrates, V))), 6)]
+
+
+@mark.parametrize("term, normal_form, interactions", [
+    BARBARA[0], param(*BARBARA[1], marks=mark.slow)],
+    ids=["men", "socrates"])
+def test_barbara_premises_reduce_by_exact_moves(
+        term, normal_form, interactions):
+    def beta(alpha, beta):
+        return Net.id(alpha.dom) if {alpha.name, beta.name} == {"λ", "@"}\
+            else None
+    reduction = lambda_tree(term).reduction(beta)
+    steps = [type(step).__name__.split("[")[0]
+             for layer in reduction.inside for step in layer.steps]
+    assert steps.count("Interaction") == interactions
+    assert set(steps) <= {"Interaction", "Interchanging", "SwapSliding",
+                          "Substitution", "Snaking", "Untwist"}
+    assert reduction.cod.to_hypergraph()\
+        == lambda_tree(normal_form).to_hypergraph()
