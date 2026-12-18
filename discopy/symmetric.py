@@ -1111,7 +1111,7 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         """
         from discopy import frobenius
         compiled = frobenius.TermBase.from_diagram(term.eval())
-        return Equation(compiled.eval(term.identity(None)), term.eval())
+        return Equation(compiled.eval(), term.eval())
 
 
 @TermBase.extend

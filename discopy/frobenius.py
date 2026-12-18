@@ -1882,12 +1882,12 @@ class TermBase(Sortable, Serialisable):
     A diagram reads back as a term in normal form, see
     :meth:`from_diagram`, with any number of outputs.
 
-    The terms of a level below are those that evaluate in it, in the domain
-    of a functor from it or else in the category of their boxes, see
-    :meth:`eval`: its :class:`~discopy.hypergraph.Hypergraph` refuses the
-    others, e.g. a variable pushed twice at :mod:`~discopy.symmetric` or
-    popped twice at :mod:`~discopy.markov`. The kappa terms of the level
-    compile to these, the term of their diagram, see
+    The terms of a level below are those that evaluate in it, the category
+    of their boxes or else of the terms of their types, see
+    :meth:`Machine.to_hypergraph`: its :class:`~discopy.hypergraph.Hypergraph`
+    refuses the others, e.g. a variable pushed twice at
+    :mod:`~discopy.symmetric` or popped twice at :mod:`~discopy.markov`. The
+    kappa terms of the level compile to these, the term of their diagram, see
     :meth:`~discopy.symmetric.TermBase.relational_compilation`.
 
     Attributes:
@@ -1920,15 +1920,14 @@ class TermBase(Sortable, Serialisable):
     >>> a = Variable("a", x)
     >>> copy = Kappa((a, ), a << a)
     >>> merge = Exists((a, ), a << a.dagger() << a.dagger())
-    >>> M = markov.Functor.id(markov.Diagram)
-    >>> assert copy.eval(M) == markov.Copy(x)
-    >>> merge.eval(M)
+    >>> assert copy.eval() == markov.Copy(x)
+    >>> merge.eval()
     Traceback (most recent call last):
         ...
     discopy.utils.AxiomError: This wiring is no morphism of markov.Diagram: \
 each spider needs one producer.
     >>> b = Variable("b", symmetric.Ty("x"))
-    >>> Kappa((b, ), b << b).eval(symmetric.Functor.id(symmetric.Diagram))
+    >>> Kappa((b, ), b << b).eval()
     Traceback (most recent call last):
         ...
     discopy.utils.AxiomError: This wiring is no morphism of \
@@ -2212,26 +2211,23 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         variable bound around it in a scope.
         """
 
-    def to_hypergraph(self, dom: dict[str, Ty] | None = None,
-                      category: type | None = None) -> Hypergraph:
+    def to_hypergraph(self, dom: dict[str, Ty] | None = None) -> Hypergraph:
         """
         The hypergraph the machine builds by running the sum-free term on a
         stack of spiders at each location, see :class:`Machine`, those of
-        its own domain or of a larger one, in a category, by default that of
-        its boxes.
+        its own domain or of a larger one.
         """
         dom = dom or {location: typ for location, (typ, _) in sorted(
             self.typing.items())}
         machine = Machine(dom)
         self.run(machine, {})
-        return machine.to_hypergraph(category)
+        return machine.to_hypergraph()
 
     def eval(self, functor: Functor | None = None) -> Diagram:
         """
         The diagram of the term in the category of its boxes, that of this
         module when it has none: a formal sum of those of its branches when
-        it has several or none. Under a functor, it is the image of the
-        diagram of the term in the domain of the functor. A free variable is
+        it has several or none, under a functor if any. A free variable is
         a spider of no boundary: the term evaluates as if it bound it, so
         that only on closed terms is evaluation a functor.
 
@@ -2249,11 +2245,10 @@ symmetric.Diagram: each spider needs one producer and one consumer.
         >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(X))
         """
         dom = {location: typ for location, (typ, _) in self.typing.items()}
-        category = functor and functor.dom
-        diagrams = [branch.to_hypergraph(dom, category).to_diagram()
+        diagrams = [branch.to_hypergraph(dom).to_diagram()
                     for branch in self.branches()]
         diagram = diagrams[0] if len(diagrams) == 1\
-            else (diagrams[0] if diagrams else category or Diagram).Sum(
+            else (diagrams[0] if diagrams else Diagram).Sum(
                 tuple(diagrams), self.dom, self.cod)
         if functor is not None:
             return functor(diagram)
@@ -3274,14 +3269,16 @@ class Machine:
         self.boxes.append(box)
         self.box_wires.append((outs, args) if converse else (args, outs))
 
-    def to_hypergraph(self, category: type | None = None) -> Hypergraph:
+    def to_hypergraph(self) -> Hypergraph:
         """
-        The hypergraph built so far, from the start to the stacks, in a
-        category, by default that of the boxes applied, that of this module
-        if none.
+        The hypergraph built so far, from the start to the stacks, in the
+        category of the boxes applied, or else of the terms of the types of
+        its spiders, that of this module if none.
         """
         find = self.find
-        C = category or next((box.ar for box in self.boxes), Diagram)
+        C = next((box.ar for box in self.boxes), None) or next((
+            typ.TermBase.arrow for typ in self.types
+            if hasattr(typ.TermBase, "arrow")), Diagram)
         graph = getattr(
             C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
