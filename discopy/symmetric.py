@@ -1100,6 +1100,19 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         """
         return Equation(term.eval(), term.normal_form().eval())
 
+    @axiom
+    def relational_compilation(cls, term: Self) -> AbstractEquation:
+        """
+        A term compiles to one of the relational machine calculus, the
+        :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
+        which evaluates back to it in the category of the term, so that the
+        terms of a level are a restriction of those of
+        :mod:`~discopy.frobenius`.
+        """
+        from discopy import frobenius
+        compiled = frobenius.TermBase.from_diagram(term.eval())
+        return Equation(compiled.eval(), term.eval())
+
 
 @TermBase.extend
 class Kappa(TermBase, balanced.Kappa):
