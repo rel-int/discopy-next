@@ -874,7 +874,7 @@ def test_Functor_maps_a_layer_with_one_tensor(monkeypatch):
     boxes = [Box(f"f{i}", X, X) for i in range(9)]
     fold = X
     for box in boxes:
-        fold = fold @ box
+        fold = fold @ (box >> box)
     calls, tensor = [], Diagram.tensor
 
     def counted(self, *others):
@@ -882,8 +882,12 @@ def test_Functor_maps_a_layer_with_one_tensor(monkeypatch):
         return tensor(self, *others)
 
     monkeypatch.setattr(Diagram, "tensor", counted)
-    assert Functor.id(Diagram)(Layer(X, *boxes)) == fold
-    assert calls == [1, 8]
+    layer = Layer(X, *boxes)
+    assert Functor.id(Diagram)(layer) == Diagram((layer, ), X ** 10, X ** 10)
+    assert calls == []
+    F = Functor(lambda x: x, lambda box: box >> box)
+    assert F(layer) == fold
+    assert calls[-1] == 10
 
 
 def test_Functor_maps_a_layer_of_permutations_as_the_fold():

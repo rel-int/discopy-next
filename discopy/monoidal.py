@@ -1903,6 +1903,41 @@ instead.
             prefix = diagram.cod if prefix is None else prefix @ diagram.cod
         return self.ar(tuple(inside), dom, prefix, _scan=False)
 
+    @classmethod
+    def tensor_layer(cls, *pieces: "Ty | Diagram") -> "Diagram":
+        """
+        The tensor of types and diagrams side by side, as one layer when
+        each diagram is one layer, not a sum, and their locations are
+        disjoint, e.g. the images of the boxes of a layer, so that the
+        identity functor sends a layer to itself. Otherwise, it is their
+        :meth:`tensor`, which whiskers each diagram in turn and distributes
+        over sums.
+
+        Parameters:
+            pieces : The types and diagrams to tensor.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Diagram.tensor_layer(f, X, g).inside == (Layer(f, X, g), )
+        >>> assert Diagram.tensor_layer(f >> f, g) == (f >> f) @ g
+        """
+        layers = [piece.inside[0] for piece in pieces if isinstance(
+            piece, Diagram) and not isinstance(piece, cat.Sum)
+            and len(piece.inside) == 1]
+        types = [piece for piece in pieces if isinstance(piece, Ty)]
+        locations = [layer.locations for layer in layers]
+        if not layers or len(layers) + len(types) < len(pieces) or len(
+                frozenset().union(*locations)) < sum(map(len, locations)):
+            return cls.id().tensor(*(
+                cls.id(piece) if isinstance(piece, Ty) else piece
+                for piece in pieces))
+        layer = cls.Layer(*(
+            piece for x in pieces
+            for piece in ((x, ) if isinstance(x, Ty) else x.inside[0])))
+        return cls.ar((layer, ), layer.dom, layer.cod)
+
     @property
     def boxes(self) -> "list[Box]":
         """ The boxes in each layer of the diagram. """
@@ -3892,8 +3927,11 @@ class Functor(cat.Functor):
 
     Note
     ----
-    A :class:`Layer` maps to the tensor of its images: the first two are
-    tensored with ``@`` as in a fold, e.g. so that a type next to a
+    A :class:`Layer` maps to the tensor of its images. Into diagrams, it is
+    :meth:`Diagram.tensor_layer`, so a layer whose boxes each map to one
+    layer maps to one layer, e.g. the identity functor sends every diagram to
+    itself. Into another codomain, the first two are tensored with ``@`` as
+    in a fold, e.g. so that a type next to a
     :class:`~discopy.symmetric.Permutation` gives a wider permutation, and the
     others are whiskered and tensored in one ``n``-ary call.
 
@@ -4065,6 +4103,9 @@ class Functor(cat.Functor):
             return result
         if isinstance(other, Layer):
             images = list(map(self, other))
+            if isinstance(self.cod.ar, type)\
+                    and issubclass(self.cod.ar, Diagram):
+                return self.cod.ar.tensor_layer(*images)
             head = images[0] if len(images) == 1 else images[0] @ images[1]
             return head.tensor(*(
                 image if isinstance(image, abc.MonoidalCategory)

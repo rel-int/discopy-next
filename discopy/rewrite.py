@@ -312,8 +312,8 @@ class Layer[category](cat.Box, TestableGeneric):
                     Layer.fill_holes(arg, side) for arg in box.args))
             return box
         return diagram.id(diagram.dom).then(*(
-            diagram.id().tensor(*(
-                ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
+            diagram.tensor_layer(*(
+                ar_map(x) if isinstance(x, cat.Arrow) else x
                 for x in layer)) for layer in diagram.inside))
 
     def frame(self, t: float, foliation: bool = False) -> Drawing:
