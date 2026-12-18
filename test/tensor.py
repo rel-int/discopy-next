@@ -1069,7 +1069,7 @@ def test_Functor_tree():
         assert G(sentence) == F(sentence)
     assert G.optimize == "optimal" and G.dtype is complex
     with raises(TypeError, match="with params or a contractor has no tree"):
-        dumps(Functor({n: 2}, {}, backend="os"))
+        dumps(Functor({n: 2}, {}, dom=Pregroup.dom, backend="os"))
     for optimize in ({"not": "a path"}, 5):
         with raises(TypeError, match=r"Expected str \| bool \| list"):
             Functor.from_tree(G.to_tree() | {"optimize": optimize})

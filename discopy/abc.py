@@ -29,6 +29,7 @@ Summary
 
     Category
     DaggerCategory
+    BubbleCategory
     Precategory
     ColouredMonoid
     Monoid
@@ -96,9 +97,9 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
-    Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Then, Times, Under, Unit, Var, axiom, rule)
+    Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom,
+    Homs, L, Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor,
+    Testable, Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -300,14 +301,17 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
     def dagger(self) -> C1:
         """ The dagger of a morphism, to be instantiated. """
 
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @rule
+    def daggering[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, B, A]:
         """
-        Whether the morphisms of the category have a dagger, true unless
-        it depends on a parameter, as for
-        :class:`~discopy.interaction.Compact` over a category with none.
+        The dagger rule: the dagger of a morphism.
+
+        >>> from discopy.cat import Arrow, Box, Ob
+        >>> f = Box("f", Ob("x"), Ob("y"))
+        >>> assert Arrow.daggering(f) == f[::-1]
         """
-        return True
+        return f.dagger()
 
     @axiom
     def dagger_involution[A: Obj[C0], B: Obj[C0]](
@@ -322,6 +326,42 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
         """ The dagger reverses composition. """
         return cls.Equation(
             f.then(g).dagger(), g.dagger().then(f.dagger()))
+
+
+class BubbleCategory[C0, C1: BubbleCategory](Category[C0, C1]):
+    """
+    A category with bubbles is a :class:`Category` with a method
+    :code:`bubble` for a family of operators on its morphisms, each with a
+    label: it takes a morphism, and possibly some ``others``, to a morphism
+    from ``dom`` to ``cod``, with no law, e.g. the cut of an existential
+    graph, the function a tensor applies elementwise or a frame with a slot
+    for each morphism.
+
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, x)
+    >>> bubble = Arrow.bubbling(f, dom=y, cod=y, name="b")
+    >>> assert bubble == f.bubble(dom=y, cod=y, name="b")
+    """
+    @abstractmethod
+    def bubble(self, *others: C1, dom: C0 | None = None,
+               cod: C0 | None = None, **label) -> C1:
+        """ The bubble of a morphism, to be instantiated. """
+
+    @classmethod
+    def label(cls, **label) -> dict:
+        """
+        The part of the ``label`` of a bubble of another category that the
+        bubbles of this one have, all of it by default.
+        """
+        return label
+
+    @rule
+    def bubbling[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], dom: Var[C0, C], cod: Var[C0, D],
+            others: Homs[C1] = (), **label) -> Hom[C1, C, D]:
+        """ The bubble rule: an operator on morphisms with a label. """
+        return f.bubble(*others, dom=dom, cod=cod, **cls.label(**label))
 
 
 class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
@@ -946,31 +986,33 @@ class FeedbackCategory[
     """
     @abstractmethod
     def feedback(
-            self, n: int | None = None, left: bool = False, *,
-            dom: C0 | None = None, cod: C0 | None = None,
-            mem: C0 | None = None) -> C1:
+            self, *, dom: C0, cod: C0, mem: C0, left: bool = False) -> C1:
         """
         The feedback operator on a morphism ``dom @ mem.delay() -> cod @ mem``
-        giving a morphism ``dom -> cod``, to be instantiated.
+        giving a morphism ``dom -> cod``, to be instantiated: the memory is
+        on the left when ``left``, a morphism
+        ``mem.delay() @ dom -> mem @ cod``.
 
-        The keyword form ``dom``, ``cod``, ``mem`` is primary and the
-        positional form ``n`` its fallback, the memory being the last ``n``
-        objects of the codomain, the first when ``left``: the two forms are
-        exclusive, see :meth:`split_memory`.
+        The domain, the codomain and the memory say which feedback it is:
+        the objects of a category need not have a length, so that the
+        boundary of the morphism alone does not say where its memory
+        starts. A category whose objects have one, e.g. the types of a
+        :class:`~discopy.feedback.Diagram`, may take the number of objects
+        to feed back as a shorthand, see :meth:`split_memory`.
 
         Parameters:
-            n : The number of objects to feed back.
-            left : Whether to feed back on the left rather than the right.
             dom : The domain of the feedback.
             cod : The codomain of the feedback.
             mem : The memory to feed back.
+            left : Whether to feed back on the left rather than the right.
         """
 
     @axiom
     def vanishing[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Feeding back the unit does nothing. """
-        return cls.Equation(f.feedback(0), f)
+        return cls.Equation(
+            f.feedback(dom=f.dom, cod=f.cod, mem=cls.ob.unit()), f)
 
     @axiom
     def joining[X: Obj[C0], Y: Obj[C0], M: Obj[C0], N: Obj[C0]](
@@ -1040,20 +1082,37 @@ class FeedbackCategory[
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, Delay[C1, M]], Tensor[Δ, M]],
-            mem: Var[C0, M]) -> Hom[C1, Γ, Δ]:
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
         """ The feedback of a memory on the right. """
-        return f.feedback(mem=mem)
+        return f.feedback(dom=dom, cod=cod, mem=mem)
+
+    @rule
+    def feedback_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Delay[C1, M], Γ], Tensor[M, Δ]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
+    ) -> Hom[C1, Γ, Δ]:
+        """
+        The feedback of a memory on the left.
+
+        >>> from discopy.feedback.monoidal import Ty, Box, Diagram
+        >>> X, Y, M = map(Ty, "XYM")
+        >>> f = Box("f", M.d @ X, M @ Y)
+        >>> assert Diagram.feedback_left(f, X, Y, M) == f.feedback(left=True)
+        """
+        return f.feedback(dom=dom, cod=cod, mem=mem, left=True)
 
     def split_memory(
             self, n: int | None = None, left: bool = False, *,
             dom: C0 | None = None, cod: C0 | None = None, mem: C0 | None = None
             ) -> tuple[C0, C0, C0]:
         """
-        The domain, codomain and memory of a feedback or a trace, read off
-        either form of :meth:`FeedbackCategory.feedback`: the memory is
-        ``mem``, or the objects of the codomain beside ``cod``, or the last
-        ``n`` objects of the codomain, the first when ``left``, one by
-        default; the domain and codomain default to what the memory leaves.
+        The domain, codomain and memory of a feedback or a trace in a
+        category whose objects have a length, where they may be left out:
+        the memory is ``mem``, or the objects of the codomain beside
+        ``cod``, or the last ``n`` objects of the codomain, the first when
+        ``left``, one by default; the domain and codomain default to what
+        the memory leaves. The count ``n`` and the keywords are exclusive.
         Each of them is cast into the type of the codomain, e.g. an integer
         into the :class:`Nat` of a :class:`~discopy.matrix.Matrix`.
 
@@ -1212,6 +1271,74 @@ class DataflowCategory[
         Parameters:
             dom : The object it is the followed-by of.
         """
+
+    @classmethod
+    def followed_by_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the followed-by of an object, from ``dom`` to
+        ``dom.head @ dom.tail.delay()``, by default its dagger.
+
+        Parameters:
+            dom : The object it is the inverse of the followed-by of.
+
+        Example
+        -------
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.followed_by_inverse(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by(dom).dagger()
+
+    @rule
+    def heading[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Head[A], Head[B]]:
+        """
+        The head of a morphism, its first step.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Head, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.heading(f) == f.head == Head(f)
+        """
+        return f.head
+
+    @rule
+    def tailing[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Tail[A], Tail[B]]:
+        """
+        The tail of a morphism, the steps after its first.
+
+        >>> from discopy.dataflow.symmetric import Box, Diagram, Tail, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert Diagram.tailing(f) == f.tail == Tail(f)
+        """
+        return f.tail
+
+    @rule
+    def following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, Tensor[Head[X], Delay[C1, Tail[X]]], X]:
+        """
+        The followed-by of an object, from its head and tail to it.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.following(x) == FollowedBy(x)
+        >>> assert Diagram.following(x).dom == x.head @ x.tail.delay()
+        """
+        return cls.followed_by(x)
+
+    @rule
+    def inverse_following[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Hom[C1, X, Tensor[Head[X], Delay[C1, Tail[X]]]]:
+        """
+        The inverse of the followed-by of an object.
+
+        >>> from discopy.dataflow.symmetric import Diagram, FollowedBy, Ty
+        >>> x = Ty("x")
+        >>> assert Diagram.inverse_following(x) == FollowedBy(x).dagger()
+        """
+        return cls.followed_by_inverse(x)
 
     @axiom
     def head_monoidality[
@@ -2504,6 +2631,22 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             dom : The object on which to take the twist.
         """
 
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist on an object, by default its dagger.
+
+        Parameters:
+            dom : The object on which to take the inverse twist.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
+        """
+        return cls.twist(dom).dagger()
+
     @axiom
     def balancing[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
@@ -2588,9 +2731,9 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         -------
         >>> from discopy.balanced import Ty, Diagram
         >>> assert Diagram.atomic_inverse_twist(Ty("x"))\\
-        ...     == Diagram.twist(Ty("x")).dagger()
+        ...     == Diagram.twist_inverse(Ty("x"))
         """
-        return cls.twist(x).dagger()
+        return cls.twist_inverse(x)
 
 
 class SymmetricCategory[

@@ -76,9 +76,11 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import symmetric, monoidal, cmap, hypergraph, messages
+from discopy import (
+    cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
+    SymmetricCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -133,6 +135,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.MAP_HAS_NO_SPIDERS)
     str_transparency = monoidal.Diagram.str_transparency.modulo(
         monoidal.Diagram.to_hypergraph)
+    daggering = DaggerCategory.daggering.weaken(within=SymmetricCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.COMARKOV_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
@@ -233,7 +236,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
 
 @Diagram.factory
-class Function(Diagram.Box):
+class Function(monoidal.Plumbing, Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
     ``func[i]``, i.e. ``dom[i] == cod[func[i]]``. In a merge-noise category
@@ -273,6 +276,8 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    level = ComarkovCategory
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads
@@ -292,6 +297,19 @@ class Function(Diagram.Box):
             list(func), finset.Nat(len(func)), finset.Nat(len(cod)))
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The :meth:`~discopy.abc.ComarkovCategory.function` of the codomain
+        of a ``functor`` on the image of each output.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> function = Function(X @ X, [0, 0, 1])
+        >>> assert Functor({X: Y}, {})(function) == Function(
+        ...     Y @ Y, [0, 0, 1])
+        """
+        return functor.cod.function(
+            list(self.func), list(map(functor, self.cod)))
 
     def __getnewargs__(self):
         """
@@ -581,14 +599,6 @@ class Functor(symmetric.Functor):
     >>> assert F(f @ g >> Merge(X))(21, 1) == 42
     """
     dom = cod = Diagram
-    requires = ComarkovCategory
-
-    def __call__(self, other):
-        if isinstance(other, Function) and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            return self.cod.function(
-                list(other.func), list(map(self, other.cod)))
-        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

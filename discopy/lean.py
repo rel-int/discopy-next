@@ -179,21 +179,63 @@ class Term:
 
 def apply(name, args, kwargs, sort) -> Term:
     """
-    The term of a method applied. A call with keywords is an operation of its
-    own, named after the method and its keywords in the order given, their
-    values its last arguments: ``f.feedback(mem=m)`` is ``feedbackMem f m``.
+    The term of a method applied. The keywords that the abstract method
+    requires, see :func:`required`, are arguments of the operation like any
+    other, in the order it declares them: ``f.feedback(dom=x, cod=y, mem=m)``
+    is ``feedback f x y m``. A call with any other keyword is an operation of
+    its own, named after the method and those keywords in the order given,
+    their values its last arguments: ``f.trace(mem=m)`` is ``traceMem f m``.
+    A keyword that is true names the operation and is no argument of it,
+    one that is false is left out.
 
     >>> f, x, m = Term("f"), Term("x", sort="Ob"), Term("m", sort="Ob")
-    >>> term = f.feedback(dom=x, mem=m)
+    >>> term = f.trace(mem=m, left=True)
     >>> print(term, ":", term.signature)
-    feedbackDomMem f x m : Hom → Ob → Ob → Hom
+    traceMemLeft f m : Hom → Ob → Hom
+    >>> from discopy.abc import FeedbackCategory
+    >>> token = CLASS.set(FeedbackCategory)
+    >>> term = f.feedback(mem=m, dom=x, cod=x, left=True)
+    >>> print(term, ":", term.signature)
+    feedbackLeft f x x m : Hom → Ob → Ob → Ob → Hom
+    >>> CLASS.reset(token)
     """
     args = (*args, *defaults(name, args, kwargs))
+    flags = {key for key, value in kwargs.items() if isinstance(value, bool)}
     for key, value in kwargs.items():
-        if not isinstance(value, Term):
+        if key not in flags and not isinstance(value, Term):
             raise Unsupported(f"it calls {name} with {key}={value!r}")
-    name += "".join(key.title().replace("_", "") for key in kwargs)
-    return Term(name, (*args, *kwargs.values()), sort, True)
+    given = [key for key in required(name) if key in kwargs]
+    values = [kwargs[key] for key in given] + [
+        value for key, value in kwargs.items()
+        if key not in flags and key not in given]
+    name += "".join(key.title().replace("_", "") for key, value
+                    in kwargs.items()
+                    if key not in given and (key not in flags or value))
+    return Term(name, (*args, *values), sort, True)
+
+
+def required(name: str) -> tuple[str, ...]:
+    """
+    The keywords that the abstract method of that name requires in the class
+    being evaluated, see :data:`CLASS`, i.e. its keyword-only parameters
+    with no default: none when the class has no such abstract method.
+
+    >>> from discopy.abc import FeedbackCategory, TracedCategory
+    >>> token = CLASS.set(TracedCategory)
+    >>> assert required("feedback") == ("dom", "cod", "mem")
+    >>> assert required("trace") == () == required("delay")
+    >>> CLASS.reset(token)
+    """
+    for base in getattr(CLASS.get(), "__mro__", ()):
+        function = vars(base).get(name)
+        function = getattr(function, "__func__", function)
+        if getattr(function, "__isabstractmethod__", False):
+            return tuple(
+                parameter.name for parameter
+                in inspect.signature(function).parameters.values()
+                if parameter.kind == parameter.KEYWORD_ONLY
+                and parameter.default is parameter.empty)
+    return ()
 
 
 def defaults(name, args, kwargs) -> tuple:
@@ -240,6 +282,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    @property
+    def ob(self) -> Symbolic:
+        """
+        The objects of the category, whose unit is that of the category.
+
+        Example
+        -------
+        >>> from discopy.abc import MonoidalCategory
+        >>> print(Symbolic(MonoidalCategory).ob.unit())
+        unitOb
+        """
+        return Objects(self.cls)
+
     def tuple_equation(self, *terms):
         """
         The equation of tuples of terms, unchecked, Lean comparing tuples
@@ -265,6 +320,22 @@ class Symbolic:
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
+
+
+class Objects(Symbolic):
+    """
+    The objects of an abstract class as a symbol: their :meth:`unit` is the
+    unit of the category, as calling them is.
+
+    Example
+    -------
+    >>> from discopy.abc import MonoidalCategory
+    >>> objects = Objects(MonoidalCategory)
+    >>> assert objects.unit() == objects()
+    """
+    def unit(self) -> Term:
+        """ The unit of the objects, see :meth:`Symbolic.__call__`. """
+        return self()
 
 
 def render(value) -> str:
@@ -559,15 +630,15 @@ def operations(cls: type) -> dict[str, str]:
 
 def summary(obj) -> str:
     """
-    The first sentence of a docstring, on one line, its reStructuredText
-    read as Markdown.
+    The first sentence of the first paragraph of a docstring, on one line,
+    its reStructuredText read as Markdown.
 
     >>> print(summary(abc.SpacialCategory))
     A spacial category is a `MonoidalCategory` where scalars slide: a \
 scalar `s : I -> I` on the left of any morphism is the same scalar on its \
 right, see `Selinger10`.
     """
-    doc = " ".join((inspect.getdoc(obj) or "").split())
+    doc = " ".join((inspect.getdoc(obj) or "").split("\n\n")[0].split())
     doc = re.sub(r"`([^`<]*) <([^>]*)>`_", r"[\1](\2)", doc)
     doc = re.sub(r"(:[a-z:]+:)?``?([^`]*)``?", r"`\2`", doc)
     doc = doc.replace("`~", "`").replace("`t:`", "`")
@@ -988,7 +1059,11 @@ class Lean[category](abc.DaggerMonoidalCategory[Any, "Lean"], TestableGeneric):
 def structure_of(category: type) -> type:
     """
     The compiled class of :mod:`~discopy.abc` that a category is an
-    instance of, the one extending the others, see :func:`compiles`.
+    instance of, the one extending the others, see :func:`compiles`. A
+    class that does not compile raises, but for one that extends no
+    compiled class but :class:`~discopy.abc.Category`, e.g. the
+    :class:`~discopy.abc.BubbleCategory` of every free category, an
+    operator beside the structure that a statement leaves out.
 
     >>> from discopy import cat, symmetric
     >>> print(structure_of(cat.Arrow).__name__,
@@ -1004,9 +1079,10 @@ which does not compile.
              if (base.__module__ == abc.__name__ or base in RIGS)
              and issubclass(base, abc.Category)]
     for base in found:
-        if base not in generated():
+        if base not in generated() and set(bases(base)) != {abc.Category}:
             raise Unsupported(f"{factory_name(category)} is a "
                               f"{base.__name__}, which does not compile.")
+    found = [base for base in found if base in generated()]
     joins = [base for base in found
              if all(issubclass(base, other) for other in found)]
     if not joins:

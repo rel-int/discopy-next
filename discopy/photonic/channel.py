@@ -235,6 +235,7 @@ from discopy.matrix import Quimb
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
+from discopy.testable import Preservation
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -359,6 +360,8 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
         messages.PHOTONIC_FEEDBACK)
 
     # pylint: disable=too-many-arguments
@@ -1695,6 +1698,11 @@ class Functor(stateful.Functor, frobenius.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
+
+
+for name in frobenius.BENT_RULES:
+    setattr(Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 @Diagram.factory

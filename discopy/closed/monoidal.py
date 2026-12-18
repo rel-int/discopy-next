@@ -464,6 +464,7 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
+    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.CURRY_HAS_NO_DAGGER)
     dagger_involution_monoidal = DaggerCategory.dagger_involution.weaken(
@@ -603,6 +604,35 @@ class Curry(Diagram.Box):
     """
     serialised_attrs = ("*args", "n", "left")
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The currying of the category on the left or on the right, as
+        :attr:`left`.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> for curry in (f.curry(), f.curry(left=False)):
+        ...     assert curry.rule(**curry.premises) == curry
+        >>> assert f.curry().rule == Diagram.curry_left
+        """
+        return self.ar.curry_left if self.left else self.ar.curry_right
+
+    @property
+    def premises(self) -> dict:
+        """
+        The diagram curried and the exponent, see :attr:`rule`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().premises == {"f": f, "exponent": Y}
+        """
+        dom, n = self.arg.dom, self.n
+        return {"f": self.arg,
+                "exponent": dom[len(dom) - n:] if self.left else dom[:n]}
+
     def __init__(self, arg: Diagram, n=1, left=True):
         if not 0 <= n <= len(arg.dom):
             raise AxiomError(messages.NOT_SPLITTABLE.format(n, arg.dom))
@@ -695,7 +725,6 @@ class Functor(monoidal.Functor):
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
     dom = cod = Diagram
-    requires = ClosedMonoidalCategory
 
     def _maps_terms(self, term: "TermBase") -> bool:
         origin = get_origin(self.cod)
@@ -727,9 +756,6 @@ class Functor(monoidal.Functor):
                     return getattr(base, attr)(exponent)
                 if hasattr(self.cod, attr):
                     return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry):
-            n = len(self(other.cod.exponent)) if other.n else 0
-            return self.cod.curry(self(other.arg), n, other.left)
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:
@@ -1213,11 +1239,19 @@ class Constant(TermBase):
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
+
+        A composite functor sends it to the image of its image, a term
+        whenever both are, see :class:`~discopy.cat.Composite`.
+
+        >>> F = Functor({X: Y}, {X("c"): Y("d")})
+        >>> G = Functor({}, {Y("d"): Y("e")})
+        >>> assert (F >> G)(X("c")) == Y("e")
         """
-        if isinstance(functor.ar_map.mapping, Mapping)\
-                and self.box not in functor.ar_map.mapping:
+        mapping = functor.ar_map.mapping
+        if isinstance(mapping, Mapping) and self.box not in mapping:
             return functor(self.cod)(self.name)
-        image = functor.ar_map[self.box]
+        image = mapping(self) if isinstance(mapping, cat.Composite)\
+            else functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):

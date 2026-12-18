@@ -144,6 +144,7 @@ class Arrow(cat.Arrow, ComonadCategory):
     Digging: ClassVar[type["Digging"]]
 
     ob = Ob
+    daggering = DaggerCategory.daggering.weaken(within=Category)
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.STRUCTURAL_HAS_NO_DAGGER)
     dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
