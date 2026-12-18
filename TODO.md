@@ -12,4 +12,4 @@ Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a comp
 - [x] The compiled kappa terms pass the check of their level (with the compilation), filed as #1261
 - [ ] Pivotal and rigid only on self-dual types (toumix, 12-02: "RMC only makes sense for pivotal categories if it's self dual"): a check that a term uses one location as a stack discipline, on types with `x.l == x.r == x`; adjoint wires stay refused
 - [x] Changelog fragment, and the ADR 2026-11-25 amended for the restrictions (for the checks; the compilation adds to both)
-- [ ] Restrict `Trace` at each level like the other sugars (after #837 and #734)
+- [x] Restrict `Trace` at each level like the other sugars (after #837 and #734), filed as #1261
