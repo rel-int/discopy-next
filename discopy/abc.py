@@ -853,6 +853,47 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
+    @tensor_whiskering.admissible
+    def tensor_whiskering(cls, f, g):  # pylint: disable=function-redefined
+        """
+        ``f`` is ``f >> id B`` and ``g`` is ``id C >> g``, side by side, then
+        :meth:`interchanging`.
+        """
+        return cls.unitality.instance(f)[1]\
+            @ cls.unitality.instance(g)[0].dagger()\
+            >> cls.interchanging.instance(
+                f, cls.id(g.dom), cls.id(f.cod), g).dagger()
+
+    @Precategory.left_whiskering.admissible
+    def left_whiskering(cls, x, f, g):
+        """
+        ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
+        side read back as a whiskering.
+        """
+        return cls.left_whisker_is_tensor.instance(x, f >> g)\
+            >> cls.unitality.instance(cls.id(x))[0].dagger() @ (f >> g)\
+            >> cls.interchanging.instance(
+                cls.id(x), f, cls.id(x), g).dagger()\
+            >> cls.left_whisker_is_tensor.instance(x, f).dagger().whisker(
+                right=x @ g)\
+            >> cls.left_whisker_is_tensor.instance(x, g).dagger().whisker(
+                left=f.whisker(left=x))
+
+    @Precategory.right_whiskering.admissible
+    def right_whiskering(cls, f, g, x):
+        """
+        ``id x`` is ``id x >> id x``, then :meth:`interchanging`, each
+        side read back as a whiskering.
+        """
+        return cls.right_whisker_is_tensor.instance(f >> g, x)\
+            >> (f >> g) @ cls.unitality.instance(cls.id(x))[0].dagger()\
+            >> cls.interchanging.instance(
+                f, cls.id(x), g, cls.id(x)).dagger()\
+            >> cls.right_whisker_is_tensor.instance(f, x).dagger().whisker(
+                right=g @ x)\
+            >> cls.right_whisker_is_tensor.instance(g, x).dagger().whisker(
+                left=f.whisker(right=x))
+
     @rule
     def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D]

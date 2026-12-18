@@ -441,6 +441,12 @@ def pytest_collection_modifyitems(config, items):
             params = item.callspec.params
             law = params.get("law") or params["rule"]
             inventory[node] = static_cell(law).outcome
+            # A cell its test marks so that it is never called, e.g. a
+            # derivation in a category with no rewrites, is not planned.
+            xfail = item.get_closest_marker("xfail")
+            if item.get_closest_marker("skip") or (
+                    xfail and not xfail.kwargs.get("run", True)):
+                inventory[node] = SKIPPED
             modules = category_modules(law.category)
             modules |= {law.function.__module__}
             if CHANGED & modules:

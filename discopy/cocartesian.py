@@ -43,13 +43,13 @@ class Diagram(comarkov.Diagram, CocartesianCategory):
     >>> assert Diagram.merge_naturality(f) and Diagram.noise_naturality(f)
     """
     @classmethod
-    def Equation(cls, *terms):
+    def Equation(cls, *terms, **params):
         """
         Compare laws in the free cocartesian category.
 
         >>> assert Diagram.Equation(Id(), Id())
         """
-        return Equation(*terms)
+        return Equation(*terms, **params)
 
     def normal_form(self, normalize=None, **params):
         """

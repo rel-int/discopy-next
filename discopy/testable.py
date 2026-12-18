@@ -960,6 +960,8 @@ class Declaration[**P, T]:
             :meth:`failing`.
         applicable : Whether the structure applies at all, ``False`` once
             declared :meth:`inapplicable`.
+        proof : The proof of a law declared :meth:`Axiom.admissible`, from
+            the category and the arguments of the law to a rewrite.
     """
 
     function: Callable[Concatenate[Any, P], T]
@@ -969,6 +971,7 @@ class Declaration[**P, T]:
     params: dict[str, Any] = None  # ty: ignore[invalid-assignment]
     broken: bool = False
     applicable: bool = True
+    proof: Callable[Concatenate[Any, P], Any] | None = None
 
     def __post_init__(self):
         if isinstance(self, classmethod):
@@ -1355,6 +1358,52 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         if equation.up_to is not None:
             result.up_to = equation.up_to
         return result
+
+    def admissible(self, proof: Callable[Concatenate[Any, P], Any]) -> Self:
+        """
+        The same law with a ``proof`` of it from other laws: a function from
+        the category and the arguments of the law to a rewrite of instances
+        of those laws, see :meth:`instance`, from the first term of its
+        equation to the last, which :meth:`derivation` relates to the law.
+        A category below the one stating the law declares it admissible
+        there, e.g. the laws of a premonoidal category in a monoidal one, by
+        decorating the proof:
+
+        .. code-block:: python
+
+            class MonoidalCategory(Precategory):
+                @Precategory.left_whiskering.admissible
+                def left_whiskering(cls, x, f, g):
+                    ...
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Diagram.tensor_whiskering.proof is not None
+        >>> assert Diagram.interchanging.proof is None
+        """
+        return replace(self, proof=proof)
+
+    def derivation(self, *args, **kwargs):
+        """
+        The 3-cell from the instance of an admissible law at the arguments to
+        its proof, see :meth:`admissible`, an equation of the rewrites of the
+        category named after the law, which raises unless the proof goes
+        from the first term of the law to its last.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> cell = Diagram.tensor_whiskering.derivation(f, g)
+        >>> step, proof = cell.terms
+        >>> print(proof.dom, "|", proof.cod)
+        f @ y >> y @ g | f @ y >> y @ g
+        >>> print(*proof.captions, sep=", ")
+        unitality, unitality, interchanging
+        """
+        if self.proof is None:
+            raise TypeError(f"{self} is not admissible.")
+        return self.category.Rewrite.Equation(
+            self.instance(*args, **kwargs),
+            self.proof(self.category, *args, **kwargs), name=self.name)
 
     def canonical(self) -> Equation:
         """
