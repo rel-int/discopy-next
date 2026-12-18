@@ -3707,7 +3707,8 @@ class Equation(rewrite.Equation):
     diagrams extends, e.g. :class:`symmetric.Equation
     <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
     It compares formal sums up to the order of their terms, see
-    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is commutative.
+    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is
+    commutative.
 
     Example
     -------
