@@ -23,6 +23,8 @@ rather than rebinding them, and change the backend with
 * ``BOX_DRAWING_ATTRIBUTES``, ``WIRE_DRAWING_ATTRIBUTES`` and
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
+* ``WIRE_DRAWING_FLAGS``: the drawing flags a wire may carry, unset by
+  default.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
 * ``BRAID_TILT``: the maximum turn in radians of a sliding diagram, halved
   if it contains a braid, see :meth:`~discopy.braided.BraidSliding.frame`.
@@ -139,6 +141,14 @@ def wire_label(ob) -> str:
 WIRE_DRAWING_ATTRIBUTES = {
     "right_margin": lambda ob: text_width(wire_label(ob)),
 }
+
+#: The drawing flags a wire may carry besides its
+#: ``WIRE_DRAWING_ATTRIBUTES`` and ``COLOUR_DRAWING_ATTRIBUTES``, all unset by
+#: default, see :meth:`monoidal.Ty.to_drawing` and
+#: ``Backend.draw_wire_label``.
+WIRE_DRAWING_FLAGS = (
+    "frame_boundary", "always_draw_label", "skip_label", "reposition_label",
+    "bubble_colour")
 
 #: Mapping from attribute to function from object to default value, for the
 #: coloured region on either side of a wire: ``min_right_margin`` adds extra

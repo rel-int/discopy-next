@@ -189,7 +189,7 @@ from discopy.testable import (
     TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
+    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES, WIRE_DRAWING_FLAGS,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
 from discopy.utils import (
     category,
@@ -281,14 +281,6 @@ def uncolour_state(state: dict) -> dict:
     return state
 
 
-#: The drawing flags a wire may carry besides its
-#: ``WIRE_DRAWING_ATTRIBUTES`` and ``COLOUR_DRAWING_ATTRIBUTES``, all unset by
-#: default, see :meth:`Ty.to_drawing` and ``Backend.draw_wire_label``.
-_WIRE_DRAWING_FLAGS = (
-    "frame_boundary", "always_draw_label", "skip_label", "reposition_label",
-    "bubble_colour")
-
-
 class Wire(cat.Ob):
     """
     A generating 1-cell with a colour on either side.
@@ -314,7 +306,7 @@ class Wire(cat.Ob):
         self.dom, self.cod = dom, cod
         super().__init__(name)
         for attr, value in drawing.items():
-            if attr not in _WIRE_DRAWING_FLAGS + tuple(
+            if attr not in WIRE_DRAWING_FLAGS + tuple(
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES):
                 raise TypeError(
                     f"Wire got an unexpected keyword argument {attr!r}")
@@ -334,7 +326,7 @@ class Wire(cat.Ob):
         >>> assert eval(repr(X)).frame_boundary and eval(repr(X)) == Wire("X")
         """
         result = {}
-        for attr in _WIRE_DRAWING_FLAGS:
+        for attr in WIRE_DRAWING_FLAGS:
             if vars(self).get(attr, False) is not False:
                 result[attr] = vars(self)[attr]
         for attr, default in (
