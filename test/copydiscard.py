@@ -569,3 +569,11 @@ def test_term_laws():
         Y, (v, w))) == "c0(v, w, v)"
     assert str(Sampler(TermBase, iter([0, 1, 2]), [X], "a").state(
         Y, (v, w))) == "c0(v)"
+
+
+def test_identity_functor_keeps_layers():
+    e = Ty("e")
+    a, b = Box("a", e @ e, Ty()), Box("b", e, Ty())
+    d = Diagram((Layer(Copy(e, 3)), Layer(a, b)), e, Ty())
+    I = Functor(lambda x: x, lambda f: f)
+    assert I(d) == d
