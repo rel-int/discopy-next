@@ -9,7 +9,8 @@ from hypothesis import strategies as st
 from hypothesis.errors import NoSuchExample
 from pytest import mark, raises, warns
 
-from discopy import braided, cat, monoidal, rigid, testable
+from discopy import (
+    braided, cat, interaction, monoidal, ribbon, rigid, testable)
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
 from discopy.testable import (
     L, R, Atom, Axiom, AxiomFailure, Equation, Equivalence, Hom, Obj, Over,
@@ -196,12 +197,53 @@ def test_classifiers():
 def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
-    assert sorted(Arrow.rules) == ["ax", "cut"]
-    assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
-    assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
-    assert monoidal.Diagram.mix.conclusion == (None, None)
-    assert Arrow.ax.given(x, y) == {"X": y}
+    assert sorted(Arrow.rules) == ["id", "then"]
+    identity, then = Arrow.rules["id"], Arrow.rules["then"]
+    assert then(f, f[::-1]) == f >> f[::-1] and identity(x) == Arrow.id(x)
+    assert then.is_recursive and not identity.is_recursive
+    assert monoidal.Diagram.rules["tensor"].conclusion == (None, None)
+    assert identity.given(x, y) == {"X": y}
+    assert not any(hasattr(Category, name) for name in ("ax", "cut", "mix"))
+    assert not hasattr(MonoidalCategory, "mix")
     assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
+
+
+def test_rule_dispatch():
+    class Word(monoidal.Box):
+        def then(self, *others):
+            return self, others
+
+        def tensor(self, *others):
+            return others, self
+
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Word("f", X, Y), monoidal.Box("g", Y, X)
+    rules = monoidal.Diagram.rules
+    assert rules["id"](x=X) == monoidal.Id(X)
+    assert rules["then"](g=g, f=f) == (f, (g, ))
+    assert rules["tensor"](f, g=g) == ((g, ), f)
+    assert rules["id"].operation == "id"
+    assert rules["then"].operation is rules["tensor"].operation is None
+    assert Word.rules["then"].applicable and f.then(g, f) == (f, (g, f))
+    pair = interaction.Ty(ribbon.Ty("x"), ribbon.Ty("y"))
+    assert not interaction.Ty.rules["id"].applicable
+    assert interaction.Ty.rules["id"].operation is None
+    assert interaction.Ty.rules["then"]() is NotImplemented
+    assert pair.then(pair) == pair @ pair
+
+
+def test_unbiased_rules():
+    X, Y, Z = map(Ty, "XYZ")
+    f, g, h = (monoidal.Box(name, A, B) for name, A, B in
+               [("f", X, Y), ("g", Y, Z), ("h", Z, X)])
+    for name, expected in [("then", f.then(g, h)), ("tensor", f.tensor(g, h))]:
+        rule = monoidal.Diagram.rules[name]
+        assert [p.name for p in rule.parameters] == ["f", "g"]
+        assert rule(f) is f and rule(f, g, h) == expected
+        with raises(TypeError):
+            rule()
+        with raises(TypeError):
+            rule(f, g, g=h)
 
 
 def test_equation_symbols():

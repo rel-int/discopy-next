@@ -107,3 +107,5 @@ invariance_gamma_delta  # an axiom of interaction.Token, read by the property ma
 invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix
+_.id_rule  # a rule declared inapplicable, which Testable.declared reads (discopy/interaction.py:185)
+_.then_rule  # a rule declared inapplicable, which Testable.declared reads (discopy/interaction.py:186)

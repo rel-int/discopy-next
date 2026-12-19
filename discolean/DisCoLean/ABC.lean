@@ -45,10 +45,10 @@ structure Category (Ob : Type u) (Hom : Type v) where
   cod : Hom → Ob
   id : Ob → Hom
   comp : Hom → Hom → Hom
-  /-- `ax`: The axiom rule: the identity on an object. -/
-  ax : ∀ (X : Ob), dom (id X) = X ∧ cod (id X) = X
-  /-- `cut`: The cut rule: the composition of two morphisms. -/
-  cut : ∀ (A B C : Ob) (f g : Hom), dom f = A → cod f = B → dom g = B → cod g = C → dom (comp f g) = A ∧ cod (comp f g) = C
+  /-- `id_typed`: The identity on an object, a rule of the category. -/
+  id_typed : ∀ (X : Ob), dom (id X) = X ∧ cod (id X) = X
+  /-- `comp_typed`: The composition of two morphisms, a rule of the category. -/
+  comp_typed : ∀ (A B C : Ob) (f g : Hom), dom f = A → cod f = B → dom g = B → cod g = C → dom (comp f g) = A ∧ cod (comp f g) = C
 
 /-- Left and right unitality of composition. -/
 def Category.unitality (cat : Category Ob Hom) : Prop :=
@@ -197,8 +197,8 @@ structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
-  /-- `mix`: The mix rule: the tensor of two morphisms. -/
-  mix : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
+  /-- `tensor_typed`: The tensor of two morphisms, a rule of the category. -/
+  tensor_typed : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
 
 /-- Bifunctoriality of the tensor, i.e. the interchange law. -/
 def MonoidalCategory.interchanging (cat : MonoidalCategory Ob Hom) : Prop :=

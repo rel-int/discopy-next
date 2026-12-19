@@ -179,8 +179,8 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
-    ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
-    cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    id_rule = Pregroup.rules["id"].inapplicable(messages.PAIR_TYPES)
+    then_rule = Pregroup.rules["then"].inapplicable(messages.PAIR_TYPES)
 
     @classmethod
     def strategy(cls):
