@@ -30,8 +30,9 @@ in the equality of braided diagrams, Yang-Baxter included, without the word prob
 - A functor sends a daggered box to the dagger of its image when the image has one, else reads it
   off its `ar_map`; in `DisCoLean/ABC.lean`, `Category.Functor` has `map_has_dagger` and
   `map_dagger` on the morphisms with a dagger only.
-- `braided.Diagram.braid_normal_form` folds each maximal run of layers of braids, and twists,
-  into one `BraidWord` in Garside normal form followed by the twists of each wire, and the
+- `braided.BraidWord.from_diagram` reads each maximal run of layers of braids, and twists, as a
+  word and folds it into one `BraidWord` in Garside normal form (`BraidWord.normal_form`, or its
+  symmetric form `N^-1 P` with `symmetric=True`) followed by the twists of each wire, and the
   `Equation` of braided, balanced and ribbon diagrams compares up to it. It decides equality only:
   a diagram is never replaced or drawn by it. A braid does not slide past a box, so naturality
   across boxes and closed diagrams stay out.

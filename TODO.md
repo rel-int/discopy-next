@@ -22,4 +22,4 @@ Stacked on #1256 until it merges.
 - [x] report crossing counts and cost of the normal form, and the remaining counterexamples
 - [x] the matrix over `Dagger`: a box with args (bubble, feedback, head, tail) has a dagger when its args do, a one-sided hypergraph when it is monogamous; the `failing(...HAS_NO_DAGGER)` declarations go, their laws hold over the premise
 - [x] (toumix) keep `dagger_subcategory`
-- [ ] (toumix) move `braid_normal_form` and `read_braids` to a `Braid` class as `normal_form` and `from_diagram`: blocked, `braided.Braid` is already the box of one crossing, inherited by `symmetric.Swap` and the braids of balanced, ribbon, traced and feedback, and `BraidWord.normal_form` already exists; awaiting toumix's choice of name
+- [x] (toumix) the braid helpers live on `BraidWord`: `BraidWord.normal_form(n, word, symmetric=True)` gives the symmetric form `N^-1 P`, `BraidWord.from_diagram` reads each run of braids and twists as a word, replacing `Diagram.braid_normal_form` and `Diagram.read_braids`
