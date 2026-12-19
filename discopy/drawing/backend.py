@@ -925,7 +925,8 @@ class Backend(ABC):
         """
         if halo:
             for points, typ, factor in curves:
-                self.draw_halo(points, self.on_neutral_canvas(typ), factor)
+                if factor:
+                    self.draw_halo(points, self.on_neutral_canvas(typ), factor)
         for points, typ, _ in curves:
             self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
                              **self.stroke_params(self.wire_colour(typ)))
@@ -950,10 +951,21 @@ class Backend(ABC):
             if "handle" in data and a.kind == "box_dom":
                 return point.shift(*data["handle"])
             x, y = data.get("axis", (0, -1))
+            if "turn" in data:
+                size = max(-.5, min(.5, size))
             return point.shift(x * size, y * size)
         if a.kind == "box" or b.kind == "box":
-            bend = Point(q.x, p.y) if a.kind == "box" else Point(p.x, q.y)
+            port, dot = (b, p) if a.kind == "box" else (a, q)
+            end = graph.positions[port]
+            data = graph.graph.nodes[port]
+            x, y = data.get("axis", (0, -1))
+            length = (dot.x - end.x) * x + (dot.y - end.y) * y
+            bend = end.shift(length * x, length * y)
             points = Backend.cubic([p, bend, q])
+            if "turn" in data:
+                i = 1 if a.kind == "box" else 2
+                normal = dot.shift(-length * x / 2, -length * y / 2)
+                points[i] = Point(*lerp(points[i], normal, data["turn"]))
         else:
             points = [p, control(a, p, length), control(b, q, -length), q]
         typ = getattr(a, "x", None) or b.x
@@ -1543,10 +1555,10 @@ class Backend(ABC):
                                  **self.stroke_params(color))
             return
         if not getattr(box, "draw_as_braid", False):
-            self.draw_braid_strand(*left, middle, adaptive=adaptive,
-                                   color=color)
-            self.draw_braid_strand(*right, middle, adaptive=adaptive,
-                                   color=color)
+            for strand, typ in zip((left, right), box.dom):
+                self.draw_braid_strand(
+                    *strand, middle, adaptive=adaptive,
+                    color=getattr(typ.inside[0], "bubble_colour", color))
             return
         # Keep the shadow roughly the same height, e.g. for a double braid,
         # by widening the (relative) gap when the braid is short.
@@ -3296,18 +3308,21 @@ class Matplotlib(Backend):
         groups = {}
         for node in nodes:
             color = self.spider_color(node.box)
+            if node.box.spider_size is not None and node.box.spider_size < 1:
+                continue
             groups.setdefault(
-                (node.box.shape, isinstance(color, str)
+                (node.box.shape, node.box.spider_size, isinstance(color, str)
                  and color == "black"
                  and self.on_neutral_canvas(node.box.dom, node.box.cod)),
                 []).append(node)
-        for (shape, adaptive), group in groups.items():
+        for (shape, size, adaptive), group in groups.items():
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
                 node_color=[self.resolve(self.spider_color(node.box))
                             for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
-                node_size=300 * params.get("nodesize", 1)
+                node_size=size ** 2 if size else 300 * params.get(
+                    "nodesize", 1)
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:
@@ -3315,10 +3330,13 @@ class Matplotlib(Backend):
                     label_color = self.foreground(
                         "black", node.box.dom, node.box.cod)\
                         if transparent else "black"
+                    if size and not transparent:
+                        label_color = self.readable_foreground(node.box.color)
                     self.draw_text(
                         node.box.drawing_name, *graph.positions[node],
                         ha="center", va="center",
-                        fontsize=DEFAULT["fontsize_spiders"],
+                        fontsize=.75 * size if size else DEFAULT[
+                            "fontsize_spiders"],
                         color=label_color,
                         adaptive=transparent and self.on_neutral_canvas(
                             node.box.dom, node.box.cod))

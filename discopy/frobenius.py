@@ -1379,20 +1379,15 @@ class SpiderStep[category](rewrite.Equation):
         result.width = start.width + t * (end.width - start.width)
         result.height = start.height + t * (end.height - start.height)
         result.add_box_corners()
-        result.relabel_nodes(copy=False, positions={
+        result = result.place(result.box_nodes, {
             node: positions[node] for node in result.box_nodes})
-        placed = {node: Node("box", j=node.j, box=copy(node.box))
-                  for node in result.box_nodes}
-        for node in placed.values():
-            node.box.placed = True
-            if target.is_identity and node.box.draw_as_spider:
+        for box in result.boxes:
+            if target.is_identity and box.draw_as_spider:
                 # A halo wider than the shrinking eye cuts its own wire.
-                node.box.fading = True
-                node.box.color = (0, 0, 0, opacity)
-            if isinstance(self, LegCrossing) and node.box.is_crossing:
-                node.box.absorption = t ** 4, self.out
-        result = result.relabel_nodes(placed)
-        result.boxes = tuple(node.box for node in result.box_nodes)
+                box.fading = True
+                box.color = (0, 0, 0, opacity)
+            if isinstance(self, LegCrossing) and box.is_crossing:
+                box.absorption = t ** 4, self.out
         return result
 
 

@@ -104,7 +104,8 @@ from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
-    AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
+    AxiomError, NamedGeneric, assert_isinstance, assert_ismember,
+    classproperty, category)
 
 if TYPE_CHECKING:
     import manim
@@ -900,6 +901,58 @@ dimension: whisker the higher cell instead, e.g. with @.
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
+    def then(self, *others, at: list[int] | None = None):
+        """
+        Compose rewrites in sequence, as with ``>>``. With ``at``, append
+        one rewrite in the context of ``self.cod``. Its source must fill
+        consecutive layers exactly, up to the wires on either side.
+
+        Parameters:
+            others : The rewrites to append.
+            at : A list of zero-based coordinates. For diagrams these are
+                the first layer and the number of wires to its left.
+
+        Raises:
+            ValueError : When ``at`` is given without exactly one rewrite.
+            NotImplementedError : For other dimensions or coordinate counts.
+            IndexError : When the source extends outside the diagram.
+            AxiomError : When the source does not match at those coordinates.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> r = Rewrite.id(f @ X >> X @ f)
+        >>> print(r.then(Step("replace", f, g), at=[1, 1]).cod)
+        f @ X >> X @ g
+        """
+        if at is None:
+            return super().then(*others)
+        if len(others) != 1:
+            raise ValueError(messages.ONE_LOCAL_REWRITE)
+        step, = others
+        assert_isinstance(at, list)
+        if len(at) != 2 or isinstance(self.cod, Rewrite):
+            raise NotImplementedError(messages.REWRITE_COORDINATES)
+        assert_isinstance(step, Rewrite)
+        assert_isinstance(step.dom, self.category)
+        layer, offset = at
+        for index in at:
+            assert_ismember(index, int)
+        stop = layer + len(step.dom)
+        if layer < 0 or stop > len(self.cod):
+            raise IndexError(messages.NOT_AN_INDEX.format(
+                len(self.cod) - len(step.dom) + 1, layer))
+        above = self.cod[:layer]
+        width = len(step.dom.dom)
+        if offset < 0 or offset + width > len(above.cod):
+            raise IndexError(messages.NOT_AN_INDEX.format(
+                len(above.cod) - width + 1, offset))
+        local = step.whisker(left=above.cod[:offset],
+                             right=above.cod[offset + width:])
+        return super().then(local.whisker(left=above, right=self.cod[stop:]))
+
     def bubble(self, **params) -> Rewrite:
         """
         The rewrite inside a bubble, deep inference: each layer with its
@@ -1577,6 +1630,9 @@ class Step[category](cat.Box, Rewrite):
         cod : The diagram it rewrites into.
         data : Extra data in the step, default is ``None``.
         is_dagger : Whether the step is reversed.
+        draw_as_braid_sliding : Draw a dot passing through a directed
+            crossing by braid naturality when the two diagrams match it.
+            This drawing attribute does not enter equality.
 
     Example
     -------
@@ -1614,7 +1670,9 @@ h: X -> X @ X instead.
 
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, name: str, dom: monoidal.Diagram,  # cat.Box's
-                 cod: monoidal.Diagram, data=None, is_dagger=False):
+                 cod: monoidal.Diagram, data=None, is_dagger=False, *,
+                 draw_as_braid_sliding: bool = False):
+        self.draw_as_braid_sliding = draw_as_braid_sliding
         cat.Box.__init__(  # its objects are diagrams, not cat.Ob
             self, name, dom, cod,  # ty: ignore[invalid-argument-type]
             data, is_dagger)
@@ -1740,8 +1798,8 @@ h: X -> X @ X instead.
     def is_substitution(self) -> bool:
         """
         Whether the step has no move of its own to draw: its class does not
-        define :meth:`frame` and its diagrams are not one interchanger or
-        one slide apart, see :meth:`~discopy.drawing.Drawing.interpolate`,
+        define :meth:`frame` and its diagrams admit no interchanger, slide
+        or contraction, see :meth:`~discopy.drawing.Drawing.interpolate`,
         so it substitutes its domain by its codomain, see
         :meth:`Layer.to_manim`.
 
@@ -1763,8 +1821,8 @@ h: X -> X @ X instead.
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate` when they are one
-        interchanger or one slide apart, else the drawing of ``dom`` for the
+        :meth:`~discopy.drawing.Drawing.interpolate` when they admit an
+        interchanger, slide or contraction, else the drawing of ``dom`` for the
         first half of the way and of ``cod`` for the second, see
         :attr:`is_substitution`.
 
@@ -1777,10 +1835,61 @@ h: X -> X @ X instead.
         >>> step = Step("s", f, g >> f)
         >>> assert step.frame(.4) == f.to_drawing()
         >>> assert step.frame(.5) == (g >> f).to_drawing()
+
+        Draw multiplication as an unlabelled dot. Halfway through
+        associativity its two dots meet in a trident. The
+        :download:`monad movies </_static/rewrite/monads.py>` use this
+        and slides through directed crossings to animate associativity
+        of a composite monad with :meth:`Rewrite.to_manim`. Set
+        ``draw_as_braid_sliding=True`` to use the motion of a
+        :class:`~discopy.braided.BraidSliding` built from the given
+        crossing. This neither replaces it by a braid nor assumes an inverse.
+
+        >>> m = Box("m", X @ X, X, draw_as_spider=True, drawing_name="")
+        >>> a = Step("associate", m @ X >> m, X @ m >> m)
+        >>> trident, = a.frame(.5).boxes
+        >>> assert (trident.dom, trident.cod) == (X ** 3, X)
         """
+        if self.draw_as_braid_sliding:
+            if (slide := self.as_braid_sliding()) is not None:
+                return slide.frame(t)
+            if (slide := self.dagger().as_braid_sliding()) is not None:
+                return slide.frame(1 - t)
         if self.is_substitution:
             return (self.dom if t < .5 else self.cod).to_drawing()
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+
+    def as_braid_sliding(self):
+        """
+        A downward slide with the same endpoints and crossing, if any.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", Ty(), X, draw_as_spider=True)
+        >>> c = Box("c", X @ Y, Y @ X, draw_as_wires=True)
+        >>> step = Step("slide", f @ Y >> c, Y @ f, draw_as_braid_sliding=True)
+        >>> assert step.as_braid_sliding().dom == step.dom
+        """
+        # pylint: disable-next=import-outside-toplevel  # braided imports Step
+        from discopy.braided import BraidSliding, hexagon
+        if len(self.dom.boxes) < 2 or not self.cod.boxes:
+            return None
+        dot, cross = self.dom.boxes[:2]
+        if not (getattr(dot, "draw_as_spider", False) and dot.cod
+                and getattr(cross, "draw_as_wires", False)
+                and self.cod.boxes[-1] == dot
+                and len(self.dom.dom) == len(dot.dom) + 1):
+            return None
+        left = bool(self.dom.offsets[0])
+        X, Y = dot.cod[0], self.dom.dom[0 if left else -1]
+        pair = (Y, X) if left else (X, Y)
+        if tuple(cross.dom) != pair or tuple(cross.cod) != pair[::-1] \
+                or any(x != X for x in (*dot.dom, *dot.cod)):
+            return None
+        braid = hexagon(dot.ar, lambda x, y: cross)
+        slide = BraidSliding(dot, Y, left=left, braid=braid)
+        return slide if slide.dom == self.dom and slide.cod == self.cod \
+            else None
 
     @property
     def caption(self) -> str:
@@ -1964,6 +2073,8 @@ h: X -> X @ X instead.
         The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
         else of the domain for the first half of the way and of the
         codomain for the second, when they are no one move apart.
+        A contraction to a wire keeps the original space until the
+        laxator in :meth:`Rewrite.moves` closes it.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1971,7 +2082,8 @@ h: X -> X @ X instead.
         >>> from discopy.markov import Diagram, Ty
         >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
         >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.frame(1).is_identity
+        >>> assert step.frames(2)[-1] == step.cod.to_drawing()
         """
         try:
             return super().frame(t)

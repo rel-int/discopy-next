@@ -871,6 +871,10 @@ class BraidSliding[category](rewrite.Equation):
         diagram before the moving block reaches it, for the
         ordinary braiding or its inverse. For a moving braid this
         is the third Reidemeister move, the Yang-Baxter equation.
+        A dot sliding through a directed crossing meets the passing
+        cubic at its midpoint. Its axis is normal to the tangent there,
+        proportional to twice the horizontal displacement and the drop.
+        Neither strand has a mask: the crossing has no over or under.
         See also :attr:`simulation` for a spring model of a single box.
 
         Parameters:
@@ -911,8 +915,13 @@ class BraidSliding[category](rewrite.Equation):
         start = n if k else 0
         moving = range(start, start + len(block.boxes))
         crossings = [p for p in drawing.box_nodes if p.j not in moving]
+        directed = len(self.wire) == 1 and len(block.boxes) == 1 \
+            and block.boxes[0].draw_as_spider and all(
+                p.box.is_crossing and not p.box.draw_as_braid
+                and not p.box.draw_as_permutation for p in crossings)
         if n != len(self.wire) * len(self.box.dom if k else self.box.cod) \
-                or not all(p.box.draw_as_braid for p in crossings):
+                or not directed and not all(
+                    p.box.draw_as_braid for p in crossings):
             return source.slide(target, t)
         w, h = block.width / 2, block.height / 2
         centres = [Point(d.width - w if self.left != i else w,
@@ -920,21 +929,36 @@ class BraidSliding[category](rewrite.Equation):
                    for i, d in enumerate((source, target))]
         centre = between(centres[0], centres[1], t)
         dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
-        turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0
-        angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) * turn
-        if any(box.draw_as_braid for box in block.boxes):
-            angle /= 2
-        margin = min(t, 1 - t)
-        angle = math.copysign(min(angle, math.atan2(margin * abs(dx), h),
-                                  math.atan2(margin * dy, w)), dx)
+        if directed:
+            turn = math.sin(math.pi * t) ** 2
+            i, j = (0, -1) if self.left else (-1, 0)
+            a, b = [between(source.positions[u], target.positions[v], .5)
+                    for u, v in ((source.dom_nodes[i], target.dom_nodes[i]),
+                                 (source.cod_nodes[j], target.cod_nodes[j]))]
+            middle = between(a, b, .5)
+            midpoint = between(centres[0], centres[1], .5)
+            centre = centre.shift(*((p - q) * turn
+                                    for p, q in zip(middle, midpoint)))
+            angle = math.atan2(a.y, 2 * abs(a.x - b.x)) * turn
+        else:
+            turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0
+            angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) * turn
+            if any(box.draw_as_braid for box in block.boxes):
+                angle /= 2
+            margin = min(t, 1 - t)
+            angle = min(angle, math.atan2(margin * abs(dx), h),
+                        math.atan2(margin * dy, w))
+            drawing.add_box_corners()
+        angle = math.copysign(angle, dx)
         axis = Point(math.sin(angle), -math.cos(angle))
 
         def turned(p):
             x, y = p.x - centres[k].x, p.y - centres[k].y
+            if directed:
+                x *= 1 - turn / 2
             return centre.shift(-x * axis.y - y * axis.x,
                                 x * axis.x - y * axis.y)
 
-        drawing.add_box_corners()
         positions = {node: turned(p) for node, p in drawing.positions.items()
                      if node.data.get("j") in moving}
         for a, b in zip(source.dom_nodes + source.cod_nodes,
@@ -943,15 +967,68 @@ class BraidSliding[category](rewrite.Equation):
         u = min(1., 3 * abs(t - k))
         blend = u * u * (3 - 2 * u)
         for node in drawing.box_dom_nodes + drawing.box_cod_nodes:
-            drawing.graph.nodes[node]["halo"] = 7 - 3.5 * blend
-            drawing.graph.nodes[node]["reach"] = 1 / (2 + blend)
+            data = drawing.graph.nodes[node]
+            data["halo"] = 0 if directed else 7 - 3.5 * blend
+            data["reach"] = 1 / (2 + blend)
+            if directed:
+                data["turn"] = turn
             if node.j in moving:
-                drawing.graph.nodes[node]["axis"] = axis
+                data["axis"] = axis
         self.turn_ports(drawing, positions, moving, blend)
         self.straighten(drawing, positions, crossings, k, blend)
         result = drawing.relabel_nodes(positions=positions)
         result.height = positions[drawing.dom_nodes[0]].y
         result.width = source.width + t * (target.width - source.width)
+        if directed and any(n.box.draw_as_spider for n in crossings):
+            result = self.mark_crossings(result, crossings, k)
+        return result
+
+    def mark_crossings(self, drawing, crossings, k):
+        """
+        Place marked crossings where each leg meets the passing strand.
+        As the ports retract, this can be on the wire beyond either port.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X, Y = map(Ty, 'XY')
+        >>> f = Box('f', X, X, draw_as_spider=True)
+        >>> c = Box('c', X @ Y, Y @ X, draw_as_spider=True,
+        ...         draw_as_wires=True, spider_size=20)
+        >>> step = BraidSliding(f, Y, left=False, braid=lambda x, y: c)
+        >>> assert step.frame(.5).boxes[0].spider_size == 0
+        """
+        import numpy as np
+        from discopy.drawing.picture import intersections
+
+        ts = np.linspace(0, 1, 25)[:, None]
+        weights = np.hstack(((1 - ts) ** 3, 3 * ts * (1 - ts) ** 2,
+                             3 * ts ** 2 * (1 - ts), ts ** 3))
+
+        def extend(nodes):
+            return [next(drawing.graph.predecessors(nodes[0])), *nodes,
+                    next(drawing.graph.successors(nodes[-1]))]
+
+        def sample(nodes):
+            return np.vstack([weights @ Backend.slide_curve(drawing, a, b)[0]
+                              for a, b in zip(nodes, nodes[1:])])
+
+        pairs = [Backend.crossing_wires(n) for n in crossings]
+        strand = [p for pair in pairs for p in pair[int(self.left)]]
+        passing = sample(extend(strand))
+        result = drawing.place(crossings)
+        dot = drawing.box_nodes[-1 if k else 0]
+        centre = drawing.positions[dot]
+        for node, pair in zip(crossings, pairs):
+            leg = extend(pair[int(not self.left)])
+            points = sample(leg + [dot] if k else [dot] + leg)
+            hits = intersections(passing, points)
+            point = Point(*map(float, hits[0][0])) if hits else centre
+            mark = result.box_nodes[node.j]
+            result.positions[mark] = point
+            if mark.box.spider_size is not None:
+                clearance = 144 * math.dist(centre, point) - (
+                    dot.box.spider_size or 0)
+                mark.box.spider_size = max(0, min(mark.box.spider_size,
+                                                  clearance))
         return result
 
     @staticmethod

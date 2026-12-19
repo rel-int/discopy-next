@@ -89,6 +89,7 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_wires and len(box.dom) == 2 == len(box.cod)
         and not box.bubble_opening and not box.bubble_closing),
     "draw_as_spider": lambda _: False,
+    "spider_size": lambda _: None,
     "draw_as_brakets": lambda _: False,
     "draw_as_discards": lambda _: False,
     "draw_as_measures": lambda _: False,
