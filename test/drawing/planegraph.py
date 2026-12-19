@@ -1380,6 +1380,31 @@ def test_a_drawing_reads_back_its_boxes_drawing_attributes():
             == [box.drawing_attributes() for box in drawing.boxes]
 
 
+def test_a_drawing_read_back_from_its_repr_draws_the_same():
+    from discopy import pivotal
+    from discopy.config import BOX_DRAWING_ATTRIBUTES
+
+    def attributes(drawing):
+        return [(
+            [getattr(box, attr) for attr in BOX_DRAWING_ATTRIBUTES
+             if attr != "nested"],
+            [[wire.drawing_attributes() for wire in typ.inside]
+             for typ in (box.dom, box.cod)]) for box in drawing.boxes]
+
+    x, p = monoidal.Ty("x"), pivotal.Ty("x")
+    f, g = monoidal.Box("f", x, x), pivotal.Box("g", p, p @ p)
+    frame = monoidal.Box("F", x, x, args=(f, f))
+    for diagram in [monoidal.Box("s", monoidal.Ty(), monoidal.Ty()), f,
+                    g.transpose(), g.conjugate(), g.l, g.r.dagger(),
+                    frame, frame.dagger()]:
+        drawing = diagram.to_drawing()
+        back = eval(repr(drawing))
+        assert back == drawing
+        assert attributes(back) == attributes(drawing)
+        assert back.asymmetry() == drawing.asymmetry()
+        back.to_svg()
+
+
 def test_a_coloured_drawing_reads_back_from_its_repr():
     red, green = map(monoidal.Colour, ("red", "green"))
     x, y = (monoidal.Ty(monoidal.Wire("x", *colours))
