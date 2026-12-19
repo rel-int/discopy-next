@@ -1887,9 +1887,11 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
 
     A term is a term of a ``category``, ``TermBase[C]``, which it evaluates
     in: a :class:`Kappa` of ``C`` is a ``Kappa[C]``, as a hypergraph of ``C``
-    is a ``Hypergraph[C]``. That of this module, :class:`Diagram`, is the
-    class itself, and a term built with no subscript is of the category its
-    parts declare, see :meth:`category_of`, as a rewrite of diagrams is.
+    is a ``Hypergraph[C]``, and the terms it builds are of ``C`` too. The
+    classes themselves are subscripted by that of this module,
+    ``Kappa[Diagram]`` being ``Kappa``, so that a term of another category
+    always says so, e.g. :meth:`Diagram.to_term` gives one of the category
+    of the diagram.
     The terms of a level below are those that evaluate in it: its
     :class:`~discopy.hypergraph.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
@@ -1925,18 +1927,18 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
 
     >>> from discopy import symmetric, markov
     >>> x = markov.Ty("x")
-    >>> a = Variable("a", x)
+    >>> a = Variable[markov.Diagram]("a", x)
     >>> copy = Kappa[markov.Diagram]((a, ), a << a)
     >>> merge = Exists[markov.Diagram]((a, ), a << a.dagger() << a.dagger())
     >>> assert copy.eval() == markov.Copy(x)
     >>> assert copy.category is markov.Diagram
-    >>> assert copy.dagger().category is markov.Diagram
+    >>> assert copy.dagger().category is (a << a).category is markov.Diagram
     >>> merge.eval()
     Traceback (most recent call last):
         ...
     discopy.utils.AxiomError: This wiring is no morphism of markov.Diagram: \
 each spider needs one producer.
-    >>> b = Variable("b", symmetric.Ty("x"))
+    >>> b = Variable[symmetric.Diagram]("b", symmetric.Ty("x"))
     >>> Kappa[symmetric.Diagram]((b, ), b << b).eval()
     Traceback (most recent call last):
         ...
@@ -1944,7 +1946,7 @@ each spider needs one producer.
 symmetric.Diagram: each spider needs one producer and one consumer.
     >>> g = markov.Constant(markov.Box("g", x @ x, x))
     >>> term = x(lambda a: g(a, a))
-    >>> print(TermBase.from_diagram(term.eval()))
+    >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
     x(lambda x0: x.exists(lambda x1: x1 << x1.dagger() << g(x0, x0)))
     """
     typing: Typing
@@ -1952,44 +1954,6 @@ symmetric.Diagram: each spider needs one producer and one consumer.
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
     category = Diagram
-
-    def __new__(cls, *args, **kwargs) -> Self:
-        if "__is_named_generic__" not in vars(cls):
-            cls = cls[cls.category_of(*args, **kwargs)]
-        return object.__new__(cls)
-
-    @staticmethod
-    def category_of(*args, **kwargs) -> type:
-        """
-        The category of a term built from some arguments with no subscript:
-        the one their terms and boxes declare besides :class:`Diagram`,
-        which that of each of them extends, raising :class:`TypeError` when
-        they declare two.
-
-        >>> from discopy import tensor, markov
-        >>> X, Y = map(Ty, "XY")
-        >>> f, a = tensor.Box("f", Dim(2), Dim(2)), Variable("a", Dim(2))
-        >>> assert TermBase.category_of(a, Box("g", X, Y)) is Diagram
-        >>> assert TermBase.category_of(f, (a, )) is tensor.Diagram
-        >>> assert Kappa((a, ), f(a)).category is tensor.Diagram
-        >>> markov_copy = Kappa[markov.Diagram]((a, ), a << a)
-        >>> markov_copy + f(a)
-        Traceback (most recent call last):
-            ...
-        TypeError: Expected the terms of one category, got markov.Diagram \
-and tensor.Diagram.
-        """
-        parts = [part for arg in (*args, *kwargs.values())
-                 for part in (arg if isinstance(arg, tuple) else (arg, ))]
-        categories = {
-            part.category if isinstance(part, TermBase) else part.ar
-            for part in parts if isinstance(part, (TermBase, monoidal.Box))
-        } - {Diagram}
-        if len(categories) > 1:
-            raise TypeError("Expected the terms of one category, got "
-                            + " and ".join(sorted(map(
-                                factory_name, categories))) + ".")
-        return categories.pop() if categories else Diagram
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -2134,7 +2098,7 @@ and tensor.Diagram.
             term.terms if isinstance(term, Sequence) else (term, )))
         typing = reduce(self.compose, (term.typing for term in terms))
         return parts[0] if len(parts) == 1\
-            else Sequence[self.category_of(terms)](parts, typing)
+            else Sequence[self.category](parts, typing)
 
     __rshift__ = then
 
@@ -2159,14 +2123,14 @@ and tensor.Diagram.
 
     def __add__(self, other: TermBase) -> Choice:
         """ The choice between two terms, see :class:`Choice`. """
-        return Choice(tuple(
+        return Choice[self.category](tuple(
             choice for term in (self, self.cast(other))
             for choice in (term.terms if isinstance(term, Choice)
                            and term.terms else (term, ))))
 
     def star(self) -> Star:
         """ The Kleene star of the term, see :class:`Star`. """
-        return Star(self)
+        return Star[self.category](self)
 
     @classmethod
     def id(cls) -> Sequence:
@@ -2367,7 +2331,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
                  for atom in part.atoms()}
         names = (name for name in (f"x{i}" for i in count())
                  if name not in taken)
-        variables = tuple(map(Variable, names, graph.spider_types))
+        variables = tuple(map(
+            Variable[cls.category], names, graph.spider_types))
         typing = dict(sorted((typing or {  # ty: ignore[invalid-assignment]
             DEFAULT: (graph.dom, graph.cod)}).items()))
         ins, outs = iter(graph.dom_wires), iter(graph.cod_wires)
@@ -2383,7 +2348,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
                  for location, block in popped.items() for variable in block]
         steps += [step for box, (ins, outs) in zip(
             graph.boxes, graph.box_wires) for step in (
-                Application(box, tuple(variables[i] for i in ins)),
+                Application[cls.category](
+                    box, tuple(variables[i] for i in ins)),
                 *(variables[i].dagger() for i in outs))]
         steps += [variable.at(location) for location, block in pushed.items()
                   for variable in reversed(block)]
@@ -2407,7 +2373,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         if isinstance(diagram, Sum):
             terms = tuple(map(cls.from_diagram, diagram.terms))
-            return terms[0] if len(terms) == 1 else Choice(terms)
+            return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
         return cls.from_hypergraph(
             diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]
 
@@ -2427,19 +2393,21 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         dom = {location: typ for location, (typ, _) in self.typing.items()}
         forms = [self.from_hypergraph(branch.to_hypergraph(dom), self.typing)
                  for branch in self.branches()]
-        return forms[0] if len(forms) == 1 else Choice(tuple(forms))
+        return forms[0] if len(forms) == 1\
+            else Choice[self.category](tuple(forms))
 
     def expand(self) -> TermBase:
         """
         The term then the identity on what it pushes, as a kappa
         abstraction at each location that pops and pushes it back.
         """
-        identities = (Kappa(variables, TermBase.id().then(*(
+        identities = (Kappa[self.category](variables, self.id().then(*(
             variable.at(location) for variable in reversed(variables))),
             location)
             for location, (_, cod) in sorted(self.typing.items()) if cod
             for variables in [tuple(
-                Variable(f"eta{i}", wire) for i, wire in enumerate(cod))])
+                Variable[self.category](f"eta{i}", wire)
+                for i, wire in enumerate(cod))])
         return self.then(*identities)
 
     @classmethod
@@ -2695,10 +2663,11 @@ class Value(TermBase):
 
     def at(self, location: str = DEFAULT) -> TermBase:
         """ The push of the value on a location, see :class:`Push`. """
-        return self if location == DEFAULT else Push(self, location)
+        return self if location == DEFAULT\
+            else Push[self.category](self, location)
 
     def dagger(self) -> Pop:
-        return Pop(self)
+        return Pop[self.category](self)
 
     def run(self, machine, scope):
         self.push(machine, DEFAULT, scope)
@@ -2834,7 +2803,7 @@ class Push(TermBase):
         return self.value.atoms()
 
     def dagger(self):
-        return Pop(self.value, self.location)
+        return Pop[self.category](self.value, self.location)
 
     def run(self, machine, scope):
         self.value.push(machine, self.location, scope)

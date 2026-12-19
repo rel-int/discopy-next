@@ -12,7 +12,9 @@ hierarchy of diagrams into a dict rather than using object oriented subclassing"
 evaluates in, found from its boxes or else from the terms of the types of its variables. toumix
 ruled on it on 2026-12-18: "a term takes its category from its boxes" sounds clunky, and the
 category should be an explicit `NamedGeneric` argument of the terms, as `Hypergraph[C]` and
-`CMap[C]` carry theirs.
+`CMap[C]` carry theirs. On the first draft of
+[#1268](https://github.com/rel-int/discopy-next/pull/1268), which inferred the category of a
+term built with no subscript from its parts, he ruled: "terms should always have a subscript".
 
 ## Decision
 
@@ -20,13 +22,10 @@ category should be an explicit `NamedGeneric` argument of the terms, as `Hypergr
   and each of its classes is subscripted the same way, e.g. `Kappa[markov.Diagram]`. Its
   `category` is what it evaluates in: the `Machine[C]` that runs it builds a `Hypergraph[C]`.
   Evaluation never looks at the boxes or the types of a term.
-- `frobenius.Diagram` is the category of the classes themselves, `Kappa[frobenius.Diagram]` being
-  `Kappa`, so that the terms of this module need no subscript.
-- A term built with no subscript is of the category its parts declare, `TermBase.category_of`,
-  as a `Rewrite` built with no subscript is of the category of its diagrams: a box declares its
-  own, a term its `category`, and `frobenius.Diagram` yields to any other, two others raising
-  `TypeError`. A subscript is kept as given. `Diagram.to_term` builds the terms of the category
-  of the diagram.
+- The classes themselves are subscripted by `frobenius.Diagram`, `Kappa[frobenius.Diagram]` being
+  `Kappa`. A term of any other category says so: nothing infers a category, and a term builds
+  the terms of its own category, e.g. its dagger, a sequence or a choice. `Diagram.to_term`
+  builds the terms of the category of the diagram, `TermBase[diagram.ar]`.
 - The terms of a level below `frobenius` are those that evaluate in it: its `Hypergraph` refuses
   the others through the abstract base classes the level subclasses, with no table of levels. A
   kappa term of `symmetric` or below compiles to the term of its diagram in its category, which
@@ -38,9 +37,10 @@ category should be an explicit `NamedGeneric` argument of the terms, as `Hypergr
 - This reverses one consequence of the record of 2026-12-03, that a term evaluates in the
   category of its boxes, and builds the restrictions it left for later. The rest of its decision
   stands, so that record is not superseded.
-- A term with no box over the types of a level below has to say so: `x(lambda a: a << a)` with
-  `x` of `markov.Ty` is a term of `frobenius.Diagram` and fails to evaluate, while
-  `Kappa[markov.Diagram]((a, ), a << a)` is a copy.
+- A term over the types or the boxes of another category has to say so: `x(lambda a: a << a)`
+  with `x` of `markov.Ty` is a term of `frobenius.Diagram` and fails to evaluate, while
+  `Kappa[markov.Diagram]((a, ), a << a)` is a copy. The string of a term does not show its
+  subscript, so the string of a `tensor` term reads back as a term of `frobenius.Diagram`.
 - Two terms of the same syntax and different categories are different terms, as two hypergraphs
   of different categories are.
 - `compact` waits on self-dual types ([#1262](https://github.com/rel-int/discopy-next/issues/1262)):
