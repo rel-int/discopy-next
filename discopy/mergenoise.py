@@ -76,9 +76,10 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, MarkovCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -133,12 +134,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.MAP_HAS_NO_SPIDERS)
     str_transparency = monoidal.Diagram.str_transparency.modulo(
         monoidal.Diagram.to_hypergraph)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
@@ -273,6 +268,15 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the category is Markov too, see :meth:`dagger`.
+
+        >>> assert not Merge(Ty("x")).has_dagger
+        """
+        return issubclass(self.ar, MarkovCategory)
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads
@@ -605,7 +609,7 @@ class Equation(symmetric.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Swap(X, X) >> Merge(X), Merge(X))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 TermBase = kappa_calculus(Diagram)

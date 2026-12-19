@@ -28,7 +28,7 @@ from __future__ import annotations
 from discopy import cmap, comarkov, hypergraph
 from discopy.abc import CocartesianCategory
 from discopy.cartesian import _normal_form
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.comarkov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 
@@ -85,7 +85,8 @@ class Equation(comarkov.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Box("s", Ty(), X), Noise(X))
     """
-    up_to = staticmethod(lambda d: _normal_form(d.to_hypergraph(), dual=True))
+    up_to = staticmethod(termwise(
+        lambda d: _normal_form(d.to_hypergraph(), dual=True)))
 
 
 Diagram.Function.register(Diagram.Permutation)

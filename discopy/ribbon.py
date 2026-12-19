@@ -96,7 +96,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, braided, messages, monoidal
+from discopy import balanced, braided, cat, messages, monoidal, pivotal
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
@@ -642,7 +642,12 @@ Id = Diagram.id
 
 @Diagram.extend
 class Equation(pivotal.Equation):
-    """ The :class:`pivotal.Equation` of ribbon diagrams. """
+    """
+    The :class:`pivotal.Equation` of ribbon diagrams, compared up to the
+    relations of braid groups and twists in each run of them, see
+    :meth:`~discopy.braided.BraidWord.from_diagram`.
+    """
+    up_to = staticmethod(cat.termwise(BraidWord.from_diagram))
 
 
 Bubble = Diagram.Box.from_args

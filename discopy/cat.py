@@ -64,8 +64,8 @@ We can create dagger functors from the free category to itself:
 >>> assert F(arrow) == (h >> f >> g)[::-1]
 
 The dagger is a contravariant involutive identity-on-objects endofunctor,
-see :meth:`~discopy.abc.DaggerCategory.dagger_involution` and
-:meth:`~discopy.abc.DaggerCategory.dagger_contravariance`:
+see :meth:`~discopy.abc.Category.dagger_involution` and
+:meth:`~discopy.abc.Category.dagger_contravariance`:
 
 >>> assert f[::-1][::-1] == f
 >>> assert Id(X)[::-1] == Id(X)
@@ -133,8 +133,9 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    Category, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
+from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -468,7 +469,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
+        FreeCategory, CMonCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -514,7 +515,25 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
+                 for rule in (CMonCategory.plus, CMonCategory.nil))
+
     Box: ClassVar[type["Box"]]
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether an arrow has a dagger: when each of its boxes has one, as a
+        free category designates every box but those whose dagger is not
+        defined, e.g. a curry or a copy.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and not f.curry().has_dagger
+        >>> assert not (f.curry() >> Box("g", f.curry().cod, Ty())).has_dagger
+        """
+        return all(box.has_dagger for box in self.inside)
+
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
     ob = Ob
@@ -1030,6 +1049,20 @@ cat.Ob('Y'), data=[42]),))
     """
     serialised_attrs = (
         "name", "dom", "cod", "*", "is_dagger", "data", "args", "method")
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the box has a dagger: when its args have one, which
+        :meth:`dagger` daggers, e.g. a bubble of a box without a dagger has
+        none.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and f.bubble().has_dagger
+        >>> assert not f.curry().bubble().has_dagger
+        """
+        return all(arg.has_dagger for arg in self.args)
 
     @classmethod
     def strategy(
@@ -1572,8 +1605,21 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Note
     ----
-    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
+    :class:`Equation` compares sums up to the order of their terms.
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each term of the sum has a dagger.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert (f + f).has_dagger
+        >>> assert not (f.curry() + f.curry()).has_dagger
+        """
+        return all(term.has_dagger for term in self.terms)
+
     serialised_attrs = ("terms", "dom", "cod")
 
     def __init__(
@@ -1720,8 +1766,8 @@ class Functor(Category[type, "Functor"]):
     Note
     ----
     A daggered box is mapped as the dagger of the image of the box, when the
-    codomain is a :class:`~discopy.abc.DaggerCategory` that
-    :meth:`~discopy.abc.DaggerCategory.has_dagger`. When it is not, e.g.
+    codomain designates more daggers than its identities and that image
+    :attr:`~discopy.abc.Category.has_dagger`. When it does not, e.g.
     a functor into :class:`~discopy.stream.Stream`,
     :class:`python.Function <discopy.python.Function>`,
     :class:`additive.Function <discopy.python.additive.Function>` or integer
@@ -1862,10 +1908,10 @@ class Functor(Category[type, "Functor"]):
         >>> x, y = Ob("x"), Ob("y")
         >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
         >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
-        variable (F : DaggerCategory.Functor C C)
+        variable (F : CMonCategory.Functor C C)
         variable (F_x : F.ob x = y)
         variable (F_y : F.ob y = x)
-        (F : DaggerCategory.Functor C C)
+        (F : CMonCategory.Functor C C)
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.lean import to_lean
@@ -1940,7 +1986,9 @@ which JSON cannot hold.
 
         The traces of a feedback level do not count against a codomain with
         feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        raises, e.g. into streams. Neither do the sums of a
+        :class:`~discopy.rig.CMonCategory`: a functor sends a sum to the sum
+        of the images of its terms, which raises in a codomain with none.
 
         Parameters:
             cod : The category to map into.
@@ -1957,7 +2005,7 @@ which JSON cannot hold.
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
         def has(dom, level):
-            return issubclass(cod, level) or (
+            return issubclass(cod, level) or level is CMonCategory or (
                 issubclass(level, TracedCategory)
                 and issubclass(dom, FeedbackCategory)
                 and issubclass(cod, FeedbackCategory))
@@ -2002,9 +2050,11 @@ which JSON cannot hold.
             return getattr(self.cod, other.method)(
                 *map(self, other.args), dom=dom, cod=cod)
         if isinstance(other, Box) and other.is_dagger\
-                and issubclass(self.cod, DaggerCategory)\
-                and self.cod.has_dagger():
-            return self(other.dagger()).dagger()
+                and issubclass(self.cod, Category)\
+                and self.cod.has_dagger is not Category.has_dagger:
+            image = self(other.dagger())
+            if image.has_dagger:
+                return image.dagger()
         rule = getattr(other, "rule", None)\
             if isinstance(other, Box) and not other.is_dagger else None
         level = rule and getattr(type(self).dom, rule.name, None)
@@ -3687,6 +3737,7 @@ from discopy import rewrite  # noqa: E402
 Rewrite = rewrite.Rewrite[Arrow]
 Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
 Arrow.factory(rewrite.Inequation)
+termwise = rewrite.termwise
 
 
 @Arrow.factory
@@ -3698,6 +3749,9 @@ class Equation(rewrite.Equation):
     ``Equation`` of :class:`Arrow`, a factory which each category of
     diagrams extends, e.g. :class:`symmetric.Equation
     <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+    It compares formal sums up to the order of their terms, see
+    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is
+    commutative.
 
     Example
     -------
@@ -3706,7 +3760,9 @@ class Equation(rewrite.Equation):
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> assert Equation(f + g, g + f) and f + g != g + f
     """
+
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,

@@ -23,7 +23,7 @@ import pytest
 from hypothesis.errors import UnsatisfiedAssumption
 
 from discopy.testable import (
-    Atom, AxiomFailure, Hom, Var, inhabits, substitute)
+    Atom, AxiomFailure, Dagger, Hom, Var, inhabits, substitute)
 from discopy.utils import factory_name
 
 import proptest.corpus
@@ -46,12 +46,15 @@ def scope(law, values):
     """
     The scope of the law at the values of an entry: its type variables those
     the entry gives, then those a premise is bare in, e.g. ``A`` and ``B`` in
-    ``f: Hom[C1, A, B]`` and ``X`` in ``x: Var[C0, X]``.
+    ``f: Hom[C1, A, B]`` or ``f: Dagger[C1, A, B]`` and ``X`` in
+    ``x: Var[C0, X]``.
     """
     annotations, given = law.annotations(), dict(values)
     for parameter in law.parameters:
         kind, value = annotations[parameter.name], values[parameter.name]
-        bounds = {Hom: lambda: (value.dom, value.cod), Var: lambda: (value, )}
+        bounds = {Hom: lambda: (value.dom, value.cod),
+                  Dagger: lambda: (value.dom, value.cod),
+                  Var: lambda: (value, )}
         bound = bounds.get(get_origin(kind), tuple)()
         for variable, ob in zip(get_args(kind)[1:], bound):
             if isinstance(variable, TypeVar):
