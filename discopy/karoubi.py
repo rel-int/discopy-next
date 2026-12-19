@@ -359,7 +359,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
             f"({self.inside!r}, dom={self.dom!r}, cod={self.cod!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the ``category`` on their insides.
@@ -371,7 +371,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
         >>> assert Category[Function].Equation(
         ...     Category[Function](f, X, X), Category[Function](g, X, X))
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod

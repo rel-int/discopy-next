@@ -151,7 +151,7 @@ class Category[category](
         return f"{factory}[{category}]({self.inside!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> testable.Equation:
+    def Equation(cls, *terms: Category, **params) -> testable.Equation:
         """
         The equation of a law, compared up to the equation of the underlying
         category.
@@ -164,7 +164,7 @@ class Category[category](
         >>> OpFn = Category[Function]
         >>> assert OpFn.Equation(OpFn(f), OpFn(g))
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
