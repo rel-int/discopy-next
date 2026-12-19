@@ -113,10 +113,18 @@ NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NO_END = "The wire from box {} at layer {} ends on the boundary."
+NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
+NOT_CONVEX = "Boxes {} and {} cannot pass each other."
+NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_BOXES = "Expected some indices of boxes of {}, got {}."
+NOT_EXACT = (
+    "{} and {} substitute no box but differ as hypergraphs: not an "
+    "exact move.")
 NOT_A_LAMBDA_TERM = (
     "Expected a variable, a constant, an application or an abstraction, "
     "got {} instead.")
