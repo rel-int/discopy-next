@@ -109,10 +109,9 @@ z
 " clip-path="url(#p512dc6a1f2)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
-    <path d="M 75 189 
-L 75 159 
+    <path d="M 75 159 
 L 165 159 
-L 105 189 
+L 90 189 
 z
 " clip-path="url(#p512dc6a1f2)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -294,7 +293,7 @@ z
    </g>
    <g id="text_2">
     <!-- $\leftarrow$ -->
-    <g transform="translate(98.85 176.759375) scale(0.1 -0.1)">
+    <g transform="translate(103.85 171.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2190" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>

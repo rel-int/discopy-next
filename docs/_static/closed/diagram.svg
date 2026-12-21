@@ -96,10 +96,9 @@ Q 459.428571 504 219.428571 504
 " clip-path="url(#p616c813eb8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
-    <path d="M 185.142857 396 
-L 185.142857 324 
+    <path d="M 185.142857 324 
 L 390.857143 324 
-L 253.714286 396 
+L 219.428571 396 
 z
 " clip-path="url(#p616c813eb8)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -237,7 +236,7 @@ z
    </g>
    <g id="text_1">
     <!-- $\rightarrow$ -->
-    <g transform="translate(247.564286 362.759375) scale(0.1 -0.1)">
+    <g transform="translate(258.992857 350.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>

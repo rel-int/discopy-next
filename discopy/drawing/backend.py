@@ -1901,11 +1901,9 @@ class Backend(ABC):
     def wedge_corners(positions, node):
         """
         The corners of a box drawn as an evaluation, i.e. with ``shape``
-        ``"evaluation_left"``: its output under its function type on the
-        left and its bottom edge cut from as far right of the output as its
-        left side is left of it, up to its top right corner, above the
-        argument, so that it narrows towards the argument as a triangle
-        narrows towards its tip. ``"evaluation_right"`` is its mirror image.
+        ``"evaluation_left"`` or ``"evaluation_right"``: a triangle with the
+        top edge of the box and its tip at the output, which lies under the
+        function type, on the left or on the right.
 
         Example
         -------
@@ -1915,8 +1913,7 @@ class Backend(ABC):
         >>> ev.add_box_corners()
         >>> node, = (n for n in ev.positions if n.kind == "box")
         >>> Backend.wedge_corners(ev.positions, node)
-        [Point(x=0.25, y=0.25), Point(x=0.25, y=0.75), \
-Point(x=1.75, y=0.75), Point(x=0.75, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.5, y=0.25)]
         >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
         ...     doctest="docs/_static/closed/eval.svg")
 
@@ -1928,13 +1925,9 @@ Point(x=1.75, y=0.75), Point(x=0.75, y=0.25)]
             positions[Node(f"box-corner-{c}", j=j)] for c in ["00", "11"])
         xs = [positions[Node("box_cod", i=i, j=j, x=x)].x
               for i, x in enumerate(box.cod)] or [positions[node].x]
-        if box.shape == "evaluation_left":
-            cut = min(right, max(xs) + min(xs) - left)
-            return [Point(left, bottom), Point(left, top),
-                    Point(right, top), Point(cut, bottom)]
-        cut = max(left, min(xs) - right + max(xs))
-        return [Point(cut, bottom), Point(left, top),
-                Point(right, top), Point(right, bottom)]
+        tips = [max(xs), min(xs)] if max(xs) > min(xs) else [xs[0]]
+        return [Point(left, top), Point(right, top)] + [
+            Point(x, bottom) for x in tips]
 
     def draw_discard(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Discard` box. """
