@@ -162,6 +162,9 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # How far along its sides the corner of a box is cut off, its top right
     # and that of its dagger, transpose or conjugate elsewhere, 0 for none.
     "asymmetry": .125,
+    # The margin between the side of a box and its outermost wire, the least
+    # gap between two of its wires too, more when a wire label needs it.
+    "box_margin": .25,
     "facecolor": "white",
     "edgecolor": "black",
     "use_tikzstyles": False,

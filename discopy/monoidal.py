@@ -919,17 +919,23 @@ instead.
             wire if name is None else wire.named(name)
             for wire, name in zip(self.inside, names)))
 
-    def wire_offsets(self) -> list:
+    def wire_offsets(self, minimum: float = 1) -> list:
         """
         The x-position of each wire of the type relative to the first, i.e. the
-        sum of the cell widths ``max(1, right_margin)`` of the objects before
-        it: each wire takes up at least a unit, more if its label is longer.
+        sum of the cell widths of the objects before it: each wire takes up
+        at least ``minimum``, more if its label is longer, so that the label
+        fits between its wire and the next with a ``textpad`` on either side.
+        The wires of a box are ``DRAWING_DEFAULT["box_margin"]`` apart at
+        least, as far as the outermost one is from the side of the box.
         A wire followed by a region carrying a ``width`` (e.g. the inside of
         a :class:`~discopy.balanced.Ribbon`) is only that width away from the
         next wire, i.e. the region carries the width.
 
         >>> assert Ty("X", "Y").to_drawing().wire_offsets() == [0, 1]
+        >>> assert Ty("X", "Y").to_drawing().wire_offsets(.25) == [0, .25]
+        >>> assert Ty("XYZ", "Y").to_drawing().wire_offsets(.25) == [0, .5]
         """
+        pad = DRAWING_DEFAULT["textpad"][0]
         offsets, total = [], 0
         for ob in self.inside:
             offsets.append(total)
@@ -937,8 +943,9 @@ instead.
             if ribbon is not None:
                 total += ribbon.width
                 continue
-            cell_width = max(1, ob.right_margin)
-            total += max(cell_width, 1 + getattr(ob, "min_right_margin", 0))
+            cell_width = max(minimum, ob.right_margin + 2 * pad)
+            total += max(
+                cell_width, minimum + getattr(ob, "min_right_margin", 0))
         return offsets
 
 

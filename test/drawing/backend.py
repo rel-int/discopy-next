@@ -25,6 +25,37 @@ def test_draw_raises_on_relabeled_box(tmp_path):
         Box("g", x, y).draw(doctest=path, show=False)
 
 
+def test_wire_labels_meet_no_wire_nor_outline():
+    """ Box wires are box_margin apart at least, and as far apart as their
+    labels need, so that no label, however long, meets a stroke: a wire,
+    the outline of a box or its cut corner. """
+    import matplotlib.pyplot as plt
+    from discopy.drawing.backend import Matplotlib
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    x, y, long = PTy("x"), PTy("y"), PTy("a_long_label")
+    tight = PBox("f", x @ y @ x, y @ x)
+    for box in (tight, PBox("h", long @ x @ long, x @ long)):
+        for diagram in (box, box[::-1], box.r, box[::-1].r):
+            backend = Matplotlib()
+            diagram.draw(backend=backend, show=False)
+            axis = backend.axis
+            renderer = axis.figure.canvas.get_renderer()
+            strokes = np.concatenate([
+                patch.get_path().interpolated(50).vertices
+                for patch in axis.patches if patch.get_edgecolor()[3]])
+            for text in axis.texts:
+                (x0, y0), (x1, y1) = axis.transData.inverted().transform(
+                    text.get_window_extent(renderer).get_points())
+                assert not np.any(
+                    (x0 <= strokes[:, 0]) & (strokes[:, 0] <= x1)
+                    & (y0 <= strokes[:, 1]) & (strokes[:, 1] <= y1)), (
+                    diagram, text.get_text())
+            plt.close(axis.figure)
+    xs = [p.x for node, p in tight.to_drawing().positions.items()
+          if node.kind == "box_dom"]
+    assert xs[1] - xs[0] == DRAWING_DEFAULT["box_margin"]
+
+
 def test_quartet_compares_against_its_baseline(tmp_path):
     from discopy.drawing import quartet
     from discopy.pivotal import Box as PBox, Ty as PTy

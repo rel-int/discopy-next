@@ -139,6 +139,7 @@ import numpy as np
 
 from discopy import messages, monoidal
 from discopy.abc import MonoidalCategory
+from discopy.config import DRAWING_DEFAULT
 from discopy.drawing import backend
 from discopy.drawing.planegraph import (
     Drawing, Node, PlaneGraph, Point, between, trailing_margin)
@@ -524,7 +525,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                             (((other_side, 1.), (variable, -1.)), MARGIN)]
         for kind, ty, row in [("box_dom", drawing.dom, inputs),
                               ("box_cod", drawing.cod, outputs)]:
-            offsets = ty.wire_offsets()
+            offsets = ty.wire_offsets(DRAWING_DEFAULT["box_margin"])
             constraints += separate(row, offsets, ty, left, right)
             column = [variable for port, variable in sorted(
                 ports.items(), key=lambda item: item[0].i)

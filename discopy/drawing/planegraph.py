@@ -227,7 +227,8 @@ import networkx as nx
 from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
+    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT,
+    TRANSPARENT)
 from discopy.abc import (
     MonoidalCategory, SymmetricCategory, TracedCategory)
 
@@ -758,7 +759,9 @@ which to_drawing recomputes.
                     Node(kind, i=i, j=j, x=x) for i, x in enumerate(xs)]
                 for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)])
             xs = [self.positions[n].x for n in box_dom_nodes + box_cod_nodes]
-            left, right = min(xs + [box_x]) - 0.25, max(xs + [box_x]) + 0.25
+            margin = DRAWING_DEFAULT["box_margin"]
+            left = min(xs + [box_x]) - margin
+            right = max(xs + [box_x]) + margin
             half = max(box.height / 2 - 0.25, 0.25)
             if box.min_width and right - left < box.min_width:
                 center = (left + right) / 2
@@ -1974,7 +1977,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_cod" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box_dom.wire_offsets()
+        offsets = box_dom.wire_offsets(DRAWING_DEFAULT["box_margin"])
         for i, x in enumerate(box_dom):
             target = Node("box_dom", i=i, j=j, x=x)
             source, = self.graph.predecessors(target)
@@ -1993,7 +1996,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_dom" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box.cod.wire_offsets()
+        offsets = box.cod.wire_offsets(DRAWING_DEFAULT["box_margin"])
         for i, x in enumerate(box.cod):
             source = Node("box_cod", i=i, j=j, x=x)
             target, = self.graph.successors(source)
@@ -2180,8 +2183,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     box.bubble_closing or box.bubble_opening and i) else 0.25
 
         is_bubble = box.bubble_opening or box.bubble_closing
-        offsets_dom = box.dom.wire_offsets()
-        offsets_cod = box.cod.wire_offsets()
+        offsets_dom, offsets_cod = (
+            row.wire_offsets(DRAWING_DEFAULT["box_margin"])
+            for row in (box.dom, box.cod))
         span_dom = offsets_dom[-1] if offsets_dom else -1
         span_cod = offsets_cod[-1] if offsets_cod else -1
 
