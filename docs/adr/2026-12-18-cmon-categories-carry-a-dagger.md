@@ -49,4 +49,4 @@ next#1211.
 
 ## Status
 
-Accepted, 2026-12-18.
+Superseded by [`2026-12-18-every-category-designates-its-daggers.md`](2026-12-18-every-category-designates-its-daggers.md).

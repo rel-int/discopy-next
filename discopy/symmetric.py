@@ -129,8 +129,9 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
     RigidCategory, SpacialCategory, SymmetricCategory)
+
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -256,8 +257,8 @@ producer and one consumer.
     interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
-    dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
+    dagger_monoidality_symmetric = MonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
     braid_sliding = SymmetricCategory.braid_sliding
     braiding = SymmetricCategory.braiding

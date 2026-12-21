@@ -98,4 +98,4 @@ def test_lean_sources_and_sums():
         assert str(F(C.zero(X, X))) == "D.zero X X"
         assert str(F(f + f)) == "D.add (D.add (D.zero X X) f) f"
     with pytest.raises(lean.Unsupported, match="no Lean sum"):
-        lean.Lean[abc.DaggerCategory].zero(lean.Ty("X"), lean.Ty("X"))
+        lean.Lean[abc.Category].zero(lean.Ty("X"), lean.Ty("X"))

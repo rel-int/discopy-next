@@ -118,7 +118,8 @@ from discopy import (
     cat, monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
     hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
+    Category, HypergraphCategory, MonoidalCategory)
+
 from discopy.cat import category, parameters
 from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
@@ -400,9 +401,9 @@ class Diagram(
         """
         return self.TermBase[self.ar].from_diagram(self)
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
 
     @classmethod
     def from_cospan(cls, apex: Ty, left, right) -> Diagram:

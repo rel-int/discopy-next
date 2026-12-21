@@ -93,7 +93,8 @@ from typing import ClassVar
 from discopy import (
     copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
+    BiproductCategory, Category, MonoidalCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -281,9 +282,9 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
     hypergraph_section = monoidal.Diagram.hypergraph_section
 

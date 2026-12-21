@@ -67,7 +67,7 @@ from typing import Any, Self, TypeVar, get_args, get_origin
 from discopy import abc, cat, monoidal, rewrite, rig
 from discopy.utils import assert_isparallel, factory_name
 from discopy.testable import (
-    Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule,
+    Atom, Axiom, Dagger, Declaration, Equation, Hom, Inequation, Obj, Rule,
     TestableGeneric, Var,
     position, substitute)
 
@@ -143,6 +143,8 @@ class Term:
         if name in ("dom", "cod", "l", "r", "head", "tail"):
             return Term(name, (self, ), "Ob" if name in ("dom", "cod")
                         else self.sort, True)
+        if name in ("has_dagger", "is_unitary"):
+            return Term(name, (self, ), "Bool", True)
         return lambda *args, **kwargs: apply(name, (self, *args), kwargs,
                                              self.sort)
 
@@ -271,8 +273,9 @@ def render(value) -> str:
     """ The Lean expression of a term, a number or a tuple of them. """
     if isinstance(value, tuple):
         return f"({', '.join(map(render, value))})"
-    if isinstance(value, Term) or isinstance(value, int)\
-            and not isinstance(value, bool):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, (Term, int)):
         return str(value)
     raise Unsupported(f"it evaluates to {value!r}")
 
@@ -391,13 +394,16 @@ def evaluate(cls: type, decl: Declaration) -> Compiled:
         kind = substitute(decl.annotations()[parameter.name], scope)
         if get_origin(kind) is Var:
             arguments[parameter.name] = get_args(kind)[1]
-        elif get_origin(kind) is Hom:
+        elif get_origin(kind) in (Hom, Dagger):
             _, dom, cod = get_args(kind)
             arguments[parameter.name] = Term(parameter.name)
             binders.append((parameter.name, "Hom"))
             boundaries += [dom, cod]
             premises += [f"dom {parameter.name} = {render(dom)}",
                          f"cod {parameter.name} = {render(cod)}"]
+            if get_origin(kind) is Dagger:
+                boundaries.append(Term(parameter.name).has_dagger)
+                premises.append(f"has_dagger {parameter.name} = true")
         else:
             raise Unsupported(f"it quantifies over {kind}")
     output = decl.function(scope[Self], **arguments)
@@ -585,7 +591,7 @@ def structure(cls: type) -> str:
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
-    >>> print(structure(abc.DaggerCategory).splitlines()[2])
+    >>> print(structure(abc.Category).splitlines()[7])
       dagger : Hom → Hom
     """
     name, parents = cls.__name__, bases(cls)
@@ -673,6 +679,16 @@ def preservation(name: str, signature: str) -> Compiled:
                     [], f"{sent[sort].format(wrap(source))} = {target}", None)
 
 
+DAGGER_PRESERVATION = {
+    "has_dagger": "∀ (f : Hom), cat.has_dagger f = true → "
+                  "cat'.has_dagger (map f) = true",
+    "dagger": "∀ (f : Hom), cat.has_dagger f = true → "
+              "map (cat.dagger f) = cat'.dagger (map f)"}
+""" What a functor preserves of the designated dagger: it sends a morphism
+with a dagger to one, and its dagger to the dagger of its image, on the
+morphisms with a dagger only. """
+
+
 def functor(cls: type, own: dict[str, str], declared: dict) -> str:
     """
     The Lean structure of a functor between two structures of an abstract
@@ -697,7 +713,9 @@ def functor(cls: type, own: dict[str, str], declared: dict) -> str:
                 f"{source} = {image(compiled.output)}"
     for operation, signature in own.items():
         sort = "ob" if signature.endswith("Ob") else "map"
-        if f"{sort}_{operation}" not in fields:
+        if operation in DAGGER_PRESERVATION:
+            fields[f"map_{operation}"] = DAGGER_PRESERVATION[operation]
+        elif f"{sort}_{operation}" not in fields:
             fields[f"{sort}_{operation}"] = preservation(
                 operation, signature).statement()
     extends = ", ".join(f"to{base.__name__} : {base.__name__}.Functor "
@@ -729,13 +747,14 @@ def theory(category: type, cls: type) -> str:
     >>> from discopy.monoidal import Diagram
     >>> print(theory(Diagram, abc.MonoidalCategory).splitlines()[-1])
     ... # doctest: +NORMALIZE_WHITESPACE
-      cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧
-      cat.right_whiskering ∧ cat.whisker_associativity ∧
-      cat.whisker_composition ∧ cat.right_whisker_composition ∧
-      cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧
-      cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧
-      cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧
-      cat.tensor_whiskering
+      cat.unitality ∧ cat.associativity ∧ cat.dagger_subcategory ∧
+      cat.dagger_involution ∧ cat.dagger_contravariance ∧
+      cat.left_whiskering ∧ cat.right_whiskering ∧
+      cat.whisker_associativity ∧ cat.whisker_composition ∧
+      cat.right_whisker_composition ∧ cat.whisker_unitality ∧
+      cat.whisker_unit ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧
+      cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧
+      cat.right_whisker_is_tensor ∧ cat.tensor_whiskering ∧ cat.dagger_unit
     """
     laws = [
         name for klass in reversed(cls.__mro__)
@@ -873,7 +892,7 @@ class Ty:
 
 
 @dataclass(frozen=True)
-class Lean[category](abc.DaggerMonoidalCategory[Any, "Lean"], TestableGeneric):
+class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
     """
     A morphism of the category of Lean terms: the expression of a term in
     the structure :data:`STRUCTURE`, with its domain and codomain. It is the
@@ -896,6 +915,7 @@ class Lean[category](abc.DaggerMonoidalCategory[Any, "Lean"], TestableGeneric):
     cat.comp f g | cat.whiskerRight (cat.whiskerLeft f x) y \
 | cat.dagger (cat.tensor f g)
     """
+    has_dagger = True
     expression: str
     dom: Ty
     cod: Ty
