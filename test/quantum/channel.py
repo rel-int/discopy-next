@@ -61,8 +61,7 @@ def test_Channel_dtype_is_preserved():
 def test_Channel_discard():
     from discopy import compact
     K, X, Y = Channel[compact.Diagram], compact.Ty("X"), compact.Ty("Y")
-    effect = X @ Y @ compact.Swap(X.r, Y.r) >> compact.Diagram.cups(
-        X @ Y, (X @ Y).r)
+    effect = compact.Diagram.cups(X @ Y, (X @ Y).r)
     assert K.discard(Q(X @ Y)).inside == effect
     assert K.merge(Q(X @ Y), 0).inside == effect.dagger()
     with raises(TypeError, match="no classical wires"):
@@ -165,7 +164,7 @@ def test_Channel_over_frobenius_evaluates_as_over_tensors():
         dtype=complex)
     D, T = Channel[frobenius.Diagram], Channel
     double = lambda t: T(
-        t @ t.conjugate(diagrammatic=False), Q(t.dom), Q(t.cod))
+        t @ t.conjugate(), Q(t.dom), Q(t.cod))
     for free, concrete in [
             (D.discard(C(x) @ Q(x @ y)), T.discard(C(Dim(2)) @ Q(Dim(2, 3)))),
             (D.double(f) @ D.encode(x), double(F(f)) @ T.encode(Dim(2))),
@@ -178,3 +177,17 @@ def test_Channel_over_frobenius_evaluates_as_over_tensors():
             (D.measure(y) @ D.double(g) @ D.encode(x),
              T.measure(Dim(3)) @ double(F(g)) @ T.encode(Dim(2)))]:
         assert F(free.to_tensor()) == concrete.to_tensor()
+
+
+def test_Channel_from_tree_converts_old_trees():
+    import numpy as np
+    from discopy.utils import dumps, loads
+    x = Q(Dim(2, 2))
+    old = np.arange(256).reshape(8 * (2, )) * (1 + 1j)
+    tree = {"factory": "quantum.channel.Channel",
+            "array": list(old.reshape(-1)),
+            "dom": x.to_tree(), "cod": x.to_tree()}
+    channel = Channel.from_tree(tree)
+    assert np.all(channel.array == old.transpose(0, 1, 3, 2, 4, 5, 7, 6))
+    assert channel.to_tree()["convention"] == "diagrammatic"
+    assert loads(dumps(channel)) == channel
