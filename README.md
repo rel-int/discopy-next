@@ -75,10 +75,8 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
-The recipe uses no feedback. We import `feedback.symmetric` because its terms can return a pair of outputs (white and yolk), whereas `symmetric` terms cannot.
-
 ```python
-from discopy.feedback.symmetric import Ty, Box, Swap
+from discopy.symmetric import Ty, Box, Swap
 
 egg, white, yolk = Ty("egg"), Ty("white"), Ty("yolk")
 crack = Box("crack", egg, white @ yolk)
@@ -100,7 +98,7 @@ Their `foliation()` groups the independent boxes `f` and `g` into the same `Laye
 
 ```python
 from discopy.monoidal import Equation
-from discopy.feedback.symmetric import Diagram, Layer
+from discopy.symmetric import Diagram, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
@@ -122,7 +120,7 @@ Calling a box applies it, and unpacking `crack(x)` names the white and the yolk 
 The order of the arguments to `merge` tells DisCoPy where to swap the wires.
 
 ```python
-from discopy.feedback.symmetric import Kappa, Equation
+from discopy.symmetric import Kappa, Equation
 
 @Kappa.from_callable
 def recipe(x: egg, y: egg):

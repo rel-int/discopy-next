@@ -32,6 +32,7 @@ Summary
     Application
     Kappa
     Let
+    Tuple
     InterchangeEquation
     Sampler
 
@@ -82,15 +83,13 @@ A diagram also reads as a term of the planar linear kappa calculus, see
 :class:`TermBase`: the terms of :mod:`~discopy.cat` with a list of variables
 as context, each used once and in order.
 
-A term has exactly one output, and the translation between diagrams and
-terms is faithful for the diagrams that have exactly one too:
+The translation between diagrams and terms is faithful:
 :meth:`Diagram.to_term` reads one variable for each wire
-and a ``let`` for each box, inlined where the box has one output used once:
+and a ``let`` for each box, inlined where the box has one output used once,
+and the outputs of a diagram with several side by side, a :class:`Tuple`:
 the term is in :meth:`~discopy.cat.TermBase.canonical_form`, and
 :meth:`TermBase.eval` gives the diagram back up to interchange, see
-:class:`InterchangeEquation`. A
-diagram with any other number of outputs is refused rather than read as the
-term of a different diagram.
+:class:`InterchangeEquation`.
 
 >>> X, Y, Z = map(Ty, "XYZ")
 >>> f, g, h = Box("f", X, Y), Box("g", X, Z), Box("h", Y @ Z, X)
@@ -98,10 +97,8 @@ term of a different diagram.
 >>> print(diagram.to_term())
 (X @ X)(lambda x0, x1: h(f(x0), g(x1)))
 >>> assert InterchangeEquation(diagram.to_term().eval(), diagram)
->>> (f @ g).to_term()
-Traceback (most recent call last):
-    ...
-ValueError: Expected exactly one output, got Y @ Z: a term has one.
+>>> print((f @ g).to_term())
+(X @ X)(lambda x0, x1: (f(x0), g(x1)))
 
 This loses no diagram where the category has products: a
 :class:`~discopy.closed.copydiscard.Pack` box turns any closed diagram into one
@@ -4643,8 +4640,9 @@ class TermBase(cat.TermBase):
         offset (int | None): The number of free variables left of the stack,
             ``None`` when the term has no place for one: a term with no
             stack that is not a :class:`Kappa`.
-        cod (Ty): The codomain, one wire unless the term is the expression
-            of a :func:`let` binding several variables, or none.
+        cod (Ty): The codomain, one wire unless the term is a
+            :class:`Tuple`, or the expression of a :func:`let` binding
+            several variables or none.
 
     Example
     -------
@@ -4805,21 +4803,17 @@ abstracted, which binds its outputs in a let around the rest.
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
-        The term of a diagram with one output, see
+        The term of a diagram, see
         :meth:`Diagram.to_term`: a variable for each wire that needs one,
         named after the variable its wire carries, see
         :meth:`Diagram.name_wires`, with underscores appended while a
         variable of that name is live, as :meth:`~discopy.cat.Variable.fresh`
-        does, and ``x0, x1, ...`` for a wire that carries none, or of
-        several outputs from :mod:`~discopy.feedback` up, where terms side by
-        side are a :class:`~discopy.feedback.monoidal.Tuple`, see
-        :meth:`side_by_side`.
+        does, and ``x0, x1, ...`` for a wire that carries none, of several
+        outputs side by side in a :class:`Tuple`, see :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
         """
-        if len(diagram.cod) != 1 and cls.Tuple is None:
-            raise ValueError(messages.NOT_ONE_OUTPUT.format(diagram.cod))
         taken = {wire.variable for typ in [diagram.dom] + [
             box.cod for box in diagram.boxes] for wire in typ.inside}
         fresh = (name for name in map("x{}".format, count())
@@ -4859,8 +4853,7 @@ abstracted, which binds its outputs in a let around the rest.
     @classmethod
     def side_by_side(cls, terms: list) -> cat.TermBase:
         """
-        The one term of a list, or the terms side by side from
-        :mod:`~discopy.feedback` up, see
+        The one term of a list, or the terms side by side, see
         :meth:`~discopy.cat.TermBase.from_python`.
 
         >>> a = Variable("a", Ty("X"))
@@ -5488,9 +5481,11 @@ f(a), got k.
         """
         Rewrite the statements of a term, and never a lambda: inline one
         whose expression has one output used once, see :meth:`normal_form`,
-        and move one nested on the left of another to the right, the
+        move one nested on the left of another to the right, the
         commuting conversion ``let(let(e, lambda y: f), lambda u: h) ==
-        let(e, lambda y: let(f, lambda u: h))``.
+        let(e, lambda y: let(f, lambda u: h))``, and inline one of several
+        outputs into a :class:`Tuple` taking them in a block, in order:
+        terms side by side need no name for the outputs of one.
 
         Example
         -------
@@ -5505,6 +5500,10 @@ f(a), got k.
         let(k(a), lambda b, c: h(b, c))
         >>> f, g = Constant(Box("f", X, Y)), Constant(Box("g", Y, X))
         >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
+        >>> term = let(k(a), lambda b, c: (f(Variable("d", X)), b, c))
+        >>> print(term.canonical_form())
+        (f(d), k(a))
+        >>> assert term.canonical_form().eval() == term.eval()
         """
         func, arg = self.func.canonical_form(), self.arg.canonical_form()
         if isinstance(arg, Let):
@@ -5513,14 +5512,86 @@ f(a), got k.
                 variables, type(self)(func, expression),
                 func.offset + arg.func.offset), arg.arg).canonical_form()
         redex = type(self)(func, arg)
-        if not self.contractible(func, arg):
+        if self.contractible(func, arg):
+            result = func.body.substitute({func.head: arg})
+            return result.canonical_form()\
+                if result.context == redex.context else redex
+        head, arguments = func.body.spine\
+            if isinstance(func.body, Application) else (None, [])
+        variables, n = list(func.variables), len(func.variables)
+        blocks = [i for i in range(len(arguments) - n + 1)
+                  if n and arguments[i:i + n] == variables]
+        if not isinstance(head, Tuple) or not blocks:
             return redex
-        result = func.body.substitute({func.head: arg})
-        return result.canonical_form()\
-            if result.context == redex.context else redex
+        i = blocks[0]
+        inlined = type(head).of(*arguments[:i], arg, *arguments[i + n:])
+        return inlined.canonical_form()\
+            if inlined.context == redex.context else redex
 
 
-type Term = Variable | Constant | Application | Kappa | Let
+@TermBase.factory
+class Tuple(TermBase):
+    """
+    The terms of no stack side by side, which a Python function returns as
+    a tuple: ``(a, b)`` is the application of the tuple of ``X @ Y``, an
+    identity that prints as nothing, to ``a`` and ``b``, see :meth:`of`.
+    The terms are planar as any other, the free variables of ``a`` left of
+    those of ``b``.
+
+    Parameters:
+        cod : The type of the terms side by side.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", Y, X)
+    >>> term = (X @ Y)(lambda a, b: (a, f(b)))
+    >>> print(term)
+    (X @ Y)(lambda a, b: (a, f(b)))
+    >>> assert term.eval() == X @ f and term.body == Tuple.of(
+    ...     term.body.func.arg, f(term.variables[1]))
+    >>> term = (X @ Y)(lambda a, b: (b, a))
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a block of variables next to the stack of (b, a), \
+got a, b.
+    """
+    serialised_attrs = ("cod", )
+
+    def __init__(self, cod: Ty):
+        self.cod = self.stack = cod
+        self.freevars, self.offset = [], 0 if cod else None
+
+    def __str__(self):
+        return ""
+
+    def eval(self, functor=None):
+        functor = self.identity(functor)
+        return functor.cod.id(functor(self.cod))
+
+    @classmethod
+    def of(cls, *terms: cat.TermBase) -> cat.TermBase:
+        """
+        The terms side by side: the one there is, else the tuple of their
+        types applied to them, an identity on nothing when there are none.
+
+        Parameters:
+            terms : The terms, each of no stack.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> a = Variable("a", X)
+        >>> assert Tuple.of(a) == a and Tuple.of().eval() == Id()
+        """
+        if len(terms) == 1:
+            return terms[0]
+        if not terms:
+            return cls(cls.functor.cod.ob())
+        return cls(terms[0].cod.tensor(*(t.cod for t in terms[1:])))(*terms)
+
+
+type Term = Variable | Constant | Application | Kappa | Let | Tuple
 
 
 def let(expression: cat.TermBase, body: Callable,
@@ -5532,7 +5603,7 @@ def let(expression: cat.TermBase, body: Callable,
 
     Parameters:
         expression : The term that is evaluated, with no stack, or a
-            tuple of them side by side, from :mod:`~discopy.feedback` up.
+            tuple of them side by side.
         body : A function from a variable for each output to a term.
         offset : Passed to :class:`Kappa`, for an expression of no output.
 

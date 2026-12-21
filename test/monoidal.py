@@ -1425,8 +1425,10 @@ a, b, c, d = (Variable(name, X) for name in "abcd")
 def test_one_output():
     effect, state = Box("e", X, Ty()), Box("s", Ty(), X)
     for diagram in (f @ g, effect, Diagram.id(Ty()), Diagram.id(X @ Y)):
-        with raises(ValueError):
-            diagram.to_term()
+        term = diagram.to_term()
+        assert InterchangeEquation(term.eval(), diagram)
+        assert TermBase.reading(term)
+    assert str((f @ g).to_term()) == "(X @ X)(lambda x0, x1: (f(x0), g(x1)))"
     with raises(ValueError):
         Variable("a", Ty())
     assert Diagram.id(X).to_term() == X(lambda x0: x0)
@@ -1437,8 +1439,6 @@ def test_one_output():
 def test_pack():
     X, Y, Z = map(closed.copydiscard.Ty, "XYZ")
     left, right = closed.copydiscard.Box("f", X, Y), closed.copydiscard.Box("g", X, Z)
-    with raises(ValueError):
-        TermBase.from_diagram(left @ right)
     diagram = left @ right >> closed.copydiscard.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
     assert InterchangeEquation(term.eval(), diagram)

@@ -1348,78 +1348,14 @@ def wait(term: monoidal.TermBase) -> monoidal.TermBase:
         term.functor.cod.Wait(term.cod))(term)
 
 
-@TermBase.factory
-class Tuple(TermBase):  # ty: ignore[unsupported-base]
-    """
-    The terms of no stack side by side, which a Python function returns as
-    a tuple, e.g. the outputs and the next state of a :class:`FeedbackTerm`:
-    ``(a, b)`` is the application of the tuple of ``x @ y``, an identity
-    that prints as nothing, to ``a`` and ``b``, see :meth:`of`.
-
-    Parameters:
-        cod : The type of the terms side by side.
-
-    Example
-    -------
-    >>> X, Y = map(Ty, "XY")
-    >>> a, b = Variable("a", X), Variable("b", Y)
-    >>> term = (X @ Y)(lambda a, b: (b, a))
-    Traceback (most recent call last):
-        ...
-    ValueError: Expected a block of variables next to the stack of (b, a), \
-got a, b.
-    >>> term = (X @ Y)(lambda a, b: (a, wait(b)))
-    >>> print(term)
-    (X @ Y)(lambda a, b: (a, wait(b)))
-    >>> assert term.eval() == X @ Wait(Y) and term.body == Tuple.of(
-    ...     term.body.func.arg, wait(term.variables[1]))
-    """
-    serialised_attrs = ("cod", )
-
-    def __init__(self, cod: Ty):
-        self.cod = self.stack = cod
-        self.freevars, self.offset = [], 0 if cod else None
-
-    def __str__(self):
-        return ""
-
-    def eval(self, functor=None):
-        functor = self.identity(functor)
-        return functor.cod.id(functor(self.cod))
-
-    @classmethod
-    def of(cls, *terms: monoidal.TermBase) -> monoidal.TermBase:
-        """
-        The terms side by side: the one there is, else the tuple of their
-        types applied to them, an identity on nothing when there are none.
-
-        Parameters:
-            terms : The terms, each of no stack.
-        """
-        if len(terms) == 1:
-            return terms[0]
-        if not terms:
-            return cls(cls.functor.cod.ob())
-        return cls(terms[0].cod.tensor(*(t.cod for t in terms[1:])))(*terms)
+Tuple = TermBase.Tuple
 
 
 @TermBase.extend
 class Let:
     """
-    A feedback statement, see :class:`~discopy.monoidal.Let`, whose
-    canonical form also inlines an expression of several outputs into a
-    :class:`Tuple` taking them in a block, in order: terms side by side
-    need no name for the outputs of one.
-
-    Example
-    -------
-    >>> X = Ty("X")
-    >>> k, g = Constant(Box("k", X, X @ X)), Constant(Box("g", X, X))
-    >>> a, b = Variable("a", X), Variable("b", X)
-    >>> term = let(k(b), lambda c, d: (g(a), c, d))
-    >>> print(term.canonical_form())
-    (g(a), k(b))
-    >>> assert term.canonical_form().eval() == term.eval()
+    A feedback statement, see :class:`~discopy.monoidal.Let`, which does
+    not contract a variable fed into a trace.
     """
     @staticmethod
     def contractible(func, arg):
@@ -1437,23 +1373,6 @@ class Let:
         """
         return monoidal.Let.contractible(func, arg)\
             and not traced(func.body, func.head)
-
-    def canonical_form(self):
-        result = super().canonical_form()
-        if not isinstance(result, Let) or not result.func.variables\
-                or not isinstance(result.func.body, TermBase.Application):
-            return result
-        head, arguments = result.func.body.spine
-        variables, n = list(result.func.variables), len(result.func.variables)
-        if not isinstance(head, Tuple):
-            return result
-        for i in range(len(arguments) - n + 1):
-            if arguments[i:i + n] == variables:
-                inlined = Tuple.of(
-                    *arguments[:i], result.arg, *arguments[i + n:])
-                return inlined.canonical_form()\
-                    if inlined.context == result.context else result
-        return result
 
 
 def lifting(base: type) -> type:

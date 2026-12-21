@@ -54,5 +54,4 @@ and, on the proposal made there:
 
 ## Status
 
-Accepted, 2026-12-02, carried out by a pull request stacked on
-[#837](https://github.com/rel-int/discopy-next/pull/837).
+Superseded by [`2026-12-21-tuples-from-monoidal-up.md`](2026-12-21-tuples-from-monoidal-up.md).

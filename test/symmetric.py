@@ -538,8 +538,7 @@ def test_term_reads_swaps_as_the_order_of_variables():
     diagram = Swap(X, X) >> X @ g >> Swap(X, Y) >> Swap(Y, X) >> f
     assert diagram.to_term().eval() == Swap(X, X) >> X @ g >> f
     assert Equation(diagram.to_term().eval(), diagram)
-    with raises(ValueError):
-        Swap(X, Y).to_term()
+    assert str(Swap(X, Y).to_term()) == "(X @ Y)(lambda x0, x1: (x1, x0))"
 
 
 def test_term_kappa_permutes():

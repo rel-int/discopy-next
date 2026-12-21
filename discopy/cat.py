@@ -2888,15 +2888,15 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
-        side, from :mod:`~discopy.feedback` up.
+        :class:`~discopy.monoidal.Tuple` of a tuple of terms side by side,
+        from :mod:`~discopy.monoidal` up.
 
         >>> X = Ob("X")
         >>> X(lambda a: (a, a))
         Traceback (most recent call last):
             ...
         TypeError: Expected a term, got a tuple: terms are side by side \
-only from feedback up.
+only from monoidal up.
         """
         if not isinstance(body, tuple):
             return body

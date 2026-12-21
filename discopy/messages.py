@@ -465,7 +465,7 @@ MIXED_DIRECTIONS = (
     "top to bottom: a bubble draws them all in one.")
 NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
 NO_TUPLE = (
-    "Expected a term, got a tuple: terms are side by side only from feedback "
+    "Expected a term, got a tuple: terms are side by side only from monoidal "
     "up.")
 NOT_FED_FORWARD = (
     "Expected the last inputs of the binder of {} to be the state {} delayed,"
