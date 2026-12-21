@@ -6,6 +6,6 @@
 > > 4. Drop `BendSliding.rotation` in favour of the existing `rotate`.
 
 - [x] Remove Agent.is_upside_down, callers use is_dagger
-- [ ] snake_removal returns a Rewrite of exact moves, normalize keeps yielding
+- [x] snake_removal returns a Rewrite of exact moves, normalize keeps yielding
 - [ ] Replace compact.Diagram.taut by simplify returning a Rewrite (waits on Alexis: simplify returns a Diagram from symmetric up)
 - [ ] Drop BendSliding.rotation for rotate
