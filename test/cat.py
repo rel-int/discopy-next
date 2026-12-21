@@ -164,9 +164,13 @@ def test_Arrow_dagger():
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
     assert h.dagger().dagger() == h
-    assert isinstance(h, DaggerCategory)
-    assert not issubclass(FreeCategory, DaggerCategory)
-    assert not issubclass(Functor, DaggerCategory)
+    assert h.has_dagger and h.dagger().has_dagger
+
+    class NoDagger(Box):
+        has_dagger = False
+
+    k = NoDagger("k", Z, X)
+    assert not (h >> k).has_dagger and not k.bubble().has_dagger
 
 
 def test_Id_init():
@@ -338,12 +342,11 @@ def test_Functor_dagger_is_declared():
     """ rel-int/discopy-next#373: a daggered box is the dagger of its image
     exactly when the codomain declares a dagger category. """
     from discopy import monoidal
-    from discopy.abc import DaggerCategory
+    from discopy.abc import Category
     from discopy.drawing import Drawing
     from discopy.python import additive
-    assert issubclass(Drawing, DaggerCategory)
-    assert not issubclass(additive.Function, DaggerCategory)
-    assert not hasattr(additive.Function, "dagger")
+    assert Drawing.has_dagger is True
+    assert additive.Function.has_dagger is Category.has_dagger
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
     F = monoidal.Functor(

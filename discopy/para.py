@@ -542,6 +542,8 @@ class Closed(Markov, ClosedMarkovCategory):
     Parametric maps over a closed underlying `category` form a closed
     category, currying with the parameters swapped out of the way.
     """
+    braid_unitarity = ClosedMarkovCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
     curry_left = ClosedSymmetricCategory\
         .curry_left.failing(messages.PARA_CURRY)
     curry_right = ClosedSymmetricCategory\
@@ -677,6 +679,9 @@ class Compact(Traced, CompactCategory):
         .failing(messages.PARA_REPARAM)
     atomic_inverse_twist = CompactCategory.atomic_inverse_twist.inapplicable(
         messages.NO_DAGGER)
+    braid_unitarity, cup_dagger = (
+        law.inapplicable(messages.NO_DESIGNATED_DAGGER) for law in (
+            CompactCategory.braid_unitarity, CompactCategory.cup_dagger))
     category = compact.Diagram
 
     @classmethod

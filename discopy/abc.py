@@ -11,13 +11,14 @@ every free category inherits along with the structure they axiomatise:
 :class:`Category` states the unitality and associativity of composition; a
 law quantifies over the type parameters of its signature, objects of the
 category, and over morphisms between them, see
-:class:`~discopy.testable.Declaration`; a :class:`DaggerCategory`
-adds the involution and contravariance of its dagger; a
-:class:`ColouredMonoid` inherits the first two as the unitality and
-associativity of its product, its composition; a :class:`Groupoid` is a
-dagger category that adds the invertibility of its arrows, which its dagger
-inverts; a :class:`DaggerMonoidalCategory` adds the monoidality of its
-dagger.
+:class:`~discopy.testable.Declaration`. Every category designates a wide
+dagger subcategory, the morphisms with :attr:`Category.has_dagger`, by
+default only its identities, and :class:`Category` states the involution
+and contravariance of their dagger; a :class:`ColouredMonoid` inherits
+unitality and associativity as those of its product, its composition; a
+:class:`Groupoid` adds the invertibility of its arrows, each of which has
+a dagger that inverts it; a :class:`MonoidalCategory` adds the monoidality
+of its dagger.
 
 Summary
 -------
@@ -28,7 +29,6 @@ Summary
     :toctree:
 
     Category
-    DaggerCategory
     Precategory
     ColouredMonoid
     Monoid
@@ -36,7 +36,6 @@ Summary
     Group
     Nat
     MonoidalCategory
-    DaggerMonoidalCategory
     SpacialCategory
     PRO
     DelayCategory
@@ -96,7 +95,8 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
+    Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation,
+    Extensional, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
     Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
@@ -254,6 +254,70 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """
         return (self.dom, self.cod) == (other.dom, other.cod)
 
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether a morphism is in the designated wide dagger subcategory, i.e.
+        has a :meth:`dagger`: only the identities, unless the category
+        designates more, e.g. a dagger category sets ``has_dagger = True``
+        for every morphism. A functor sends it to a morphism with a dagger,
+        see :meth:`~discopy.cat.Functor.__call__`.
+
+        An arrow is an identity when it equals one by structure, or by the
+        equation of its category when that decides it: an equation that only
+        samples, as the :class:`~discopy.testable.Extensional` one of
+        functions does, designates nothing more.
+
+        >>> from discopy.python import Function
+        >>> assert Function.id(int).has_dagger
+        >>> assert (Function.id(int) >> Function.id(int)).has_dagger
+        >>> assert not Function(abs, int, int).has_dagger
+        >>> f = Function(lambda x: x if abs(x) < 1000 else 0, int, int)
+        >>> assert not f.has_dagger and not f.is_unitary
+        """
+        category = self.ar
+        if not hasattr(self, "dom"):
+            return False
+        if not category.ob_equation(self.dom, self.cod):
+            return False
+        identity = category.id(self.dom)
+        if self == identity:
+            return True
+        equation = category.Equation(self, identity)
+        return not isinstance(equation, Extensional) and bool(equation)
+
+    def dagger(self) -> C1:
+        """
+        The dagger of a morphism with :attr:`has_dagger`: itself unless the
+        category designates more daggers than its identities, which are
+        their own dagger.
+
+        >>> from discopy.python import Function
+        >>> f = Function.id(int)
+        >>> assert f.dagger() is f
+        """
+        if not self.has_dagger:
+            raise ValueError(messages.NO_DAGGER_CATEGORY.format(self))
+        return self
+
+    @property
+    def is_unitary(self) -> bool:
+        """
+        Whether a morphism has a :meth:`dagger` which is its inverse,
+        compared by the :meth:`Equation` of its category.
+
+        >>> from discopy.tensor import Dim, Tensor
+        >>> assert Tensor[int]([0, 1, 1, 0], Dim(2), Dim(2)).is_unitary
+        >>> assert not Tensor[int]([1, 1, 0, 1], Dim(2), Dim(2)).is_unitary
+        """
+        if not self.has_dagger:
+            return False
+        category = self.ar
+        return bool(category.Equation(
+            self.then(self.dagger()), category.id(self.dom)))\
+            and bool(category.Equation(
+                self.dagger().then(self), category.id(self.cod)))
+
     @axiom
     def unitality[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> AbstractEquation[Hom[C1, A, B]]:
@@ -283,43 +347,28 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """ The cut rule: the composition of two morphisms. """
         return f.then(g)
 
-
-class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
-    """
-    A `dagger category <https://ncatlab.org/nlab/show/dagger+category>`_ is a
-    :class:`Category` with a method :code:`dagger` for the identity-on-objects
-    contravariant involution, i.e. such that
-    ``(f >> g).dagger() == g.dagger() >> f.dagger()``
-    and ``f.dagger().dagger() == f``.
-
-    Its laws are stated here rather than on :class:`Category`, so that a
-    category with no dagger does not have to declare them inapplicable,
-    and the one that needs a tensor too is stated on
-    :class:`DaggerMonoidalCategory`.
-    """
-    @abstractmethod
-    def dagger(self) -> C1:
-        """ The dagger of a morphism, to be instantiated. """
-
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @axiom
+    def dagger_subcategory[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Dagger[C1, A, B], g: Dagger[C1, B, C]
+    ) -> AbstractEquation[tuple[bool, bool, bool]]:
         """
-        Whether the morphisms of the category have a dagger, true unless
-        it depends on a parameter, as for
-        :class:`~discopy.interaction.Compact` over a category with none.
+        The morphisms with a dagger form a wide subcategory closed under the
+        dagger: the identities, composites and daggers have one.
         """
-        return True
+        return AbstractEquation(
+            (cls.id(f.dom).has_dagger, f.then(g).has_dagger,
+             f.dagger().has_dagger), (True, True, True))
 
     @axiom
     def dagger_involution[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+            cls, f: Dagger[C1, A, B]) -> AbstractEquation[Hom[C1, A, B]]:
         """ The dagger is involutive. """
         return cls.Equation(f.dagger().dagger(), f)
 
     @axiom
     def dagger_contravariance[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
-    ) -> Equation[Hom[C1, C, A]]:
+            cls, f: Dagger[C1, A, B], g: Dagger[C1, B, C]
+    ) -> AbstractEquation[Hom[C1, C, A]]:
         """ The dagger reverses composition. """
         return cls.Equation(
             f.then(g).dagger(), g.dagger().then(f.dagger()))
@@ -550,12 +599,14 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
         return other.tensor(self)
 
 
-class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
+class Groupoid[C0, C1: Groupoid](Category[C0, C1]):
     """
     A `groupoid <https://ncatlab.org/nlab/show/groupoid>`_ is a category in
-    which every arrow is invertible, its inverse being its dagger: a dagger
-    category whose dagger is the inverse.
+    which every arrow is invertible, its inverse being its dagger: every arrow
+    has a dagger and is unitary.
     """
+    has_dagger = True
+
     @abstractmethod
     def dagger(self) -> C1:
         """ The inverse of an arrow. """
@@ -612,6 +663,8 @@ class Nat(Monoid["Nat"]):
 
     def __pow__(self, n_times: SupportsIndex) -> "Nat":
         return type(self)(index(n_times) * self.n)
+
+    has_dagger = True
 
     def dagger(self) -> "Nat":
         """ The dagger of a commutative monoid, i.e. the identity. """
@@ -827,27 +880,24 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """ The mix rule: the tensor of two morphisms. """
         return f.tensor(g)
 
-
-class DaggerMonoidalCategory[C0: ColouredMonoid, C1: DaggerMonoidalCategory](
-        DaggerCategory, MonoidalCategory):
-    """
-    A dagger monoidal category is a :class:`DaggerCategory` and a
-    :class:`MonoidalCategory` whose dagger distributes over the tensor, see
-    :cite:t:`Selinger10`.
-    """
     @axiom
     def dagger_monoidality[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+            cls, f: Dagger[C1, A, B], g: Dagger[C1, C, D]
     ) -> Equation[Hom[C1, Tensor[B, D], Tensor[A, C]]]:
-        """ The dagger distributes over the tensor. """
+        """ The dagger distributes over the tensor, see :cite:t:`Selinger10`.
+        """
         return cls.Equation(
             (f @ g).dagger(), f.dagger() @ g.dagger())
 
-
-DaggerMonoidalCategory.__orig_bases__ = tuple(
-    base[*DaggerMonoidalCategory.__type_params__]
-    for base in (DaggerCategory, MonoidalCategory)
-) + DaggerMonoidalCategory.__orig_bases__[2:]
+    @axiom
+    def dagger_unit(
+            cls, unit: Var[C0, Unit[C0]]
+    ) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """
+        The dagger preserves the unit: the identity on the unit object is its
+        own dagger, so that the dagger is a strict monoidal functor.
+        """
+        return cls.Equation(cls.id(unit).dagger(), cls.id(unit))
 
 
 class SpacialCategory[
@@ -1299,21 +1349,23 @@ class DataflowCategory[
 
 class DaggerDataflowCategory[
         C0: ColouredMonoid, C1: DaggerDataflowCategory](
-            DaggerMonoidalCategory[C0, C1], DataflowCategory[C0, C1]):
+            DataflowCategory[C0, C1]):
     """
-    A dagger dataflow category is a :class:`DaggerMonoidalCategory` and a
-    :class:`DataflowCategory` whose head and tail commute with the dagger,
-    and whose followed-by is unitary, i.e. its dagger is its inverse.
+    A dagger dataflow category is a :class:`DataflowCategory` whose head and
+    tail commute with the dagger, and whose followed-by is unitary, i.e.
+    its dagger is its inverse.
     """
     @axiom
     def head_dagger[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Head[B], Head[A]]]:
+            cls, f: Dagger[C1, A, B]
+    ) -> Equation[Hom[C1, Head[B], Head[A]]]:
         """ The head commutes with the dagger. """
         return cls.Equation(f.head.dagger(), f.dagger().head)
 
     @axiom
     def tail_dagger[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tail[B], Tail[A]]]:
+            cls, f: Dagger[C1, A, B]
+    ) -> Equation[Hom[C1, Tail[B], Tail[A]]]:
         """ The tail commutes with the dagger. """
         return cls.Equation(f.tail.dagger(), f.dagger().tail)
 
@@ -2382,6 +2434,23 @@ class PivotalCategory[
             dom @ cls.caps(mem, mem.r) >> f @ mem.r
             >> cod @ cls.cups(mem, mem.r))
 
+    @axiom
+    def cup_dagger[A: Obj[C0]](
+            cls, x: Var[C0, A]) -> Equation[tuple[C1, C1]]:
+        """
+        The dagger of a cup is the cap on the same objects, on either side,
+        which a rigid category need not have, its adjoints being distinct.
+        It says nothing of cups outside the designated daggers: such an
+        example is rejected.
+        """
+        cups = (cls.cups(x, x.r), cls.cups(x.r, x))
+        if any(cup.has_dagger is False for cup in cups):
+            from hypothesis import reject
+            return reject()
+        return cls.tuple_equation(
+            (cls.cups(x, x.r).dagger(), cls.cups(x.r, x).dagger()),
+            (cls.caps(x, x.r), cls.caps(x.r, x)))
+
 
 class BraidedCategory[
         C0: ColouredMonoid, C1: BraidedCategory](SpacialCategory[C0, C1]):
@@ -2438,6 +2507,26 @@ class BraidedCategory[
         return cls.Equation(
             cls.braid(x, y) >> cls.braid_inverse(x, y), cls.id(x @ y),
             cls.braid_inverse(y, x) >> cls.braid(y, x))
+
+    @axiom
+    def braid_unitarity[A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, A], y: Var[C0, B]
+    ) -> Equation[tuple[C1, C1]]:
+        """
+        The braid is unitary: its dagger is its inverse, in both orders. In a
+        free braided category :meth:`braid_inverse` is the dagger of the
+        braid, so this is :meth:`braiding` again, which holds up to
+        cancelling a braid with its inverse, as their equations do. It says
+        nothing of a braid outside the designated daggers, e.g. the swap of
+        Python functions: such an example is rejected.
+        """
+        braid = cls.braid(x, y)
+        if braid.has_dagger is False:
+            from hypothesis import reject
+            return reject()
+        return cls.tuple_equation(
+            (braid >> braid.dagger(), braid.dagger() >> braid),
+            (cls.id(braid.dom), cls.id(braid.cod)))
 
     @axiom
     def hexagon_left[X: Atom[C0], Y: Atom[C0], Z: Atom[C0]](
@@ -2582,6 +2671,24 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         return cls.Equation(
             cls.twists(x, n) >> cls.twists(x, -n), cls.id(x),
             cls.twists(x, -n) >> cls.twists(x, n))
+
+    @axiom
+    def twist_unitarity[A: Obj[C0]](
+            cls, x: Var[C0, A]) -> Equation[tuple[C1, C1]]:
+        """
+        The twist is unitary: its dagger is its inverse, in both orders. In a
+        free balanced category the inverse twist is the dagger of the twist,
+        so this holds up to cancelling a twist with its inverse, as their
+        equations do. It says nothing of a twist outside the designated
+        daggers: such an example is rejected.
+        """
+        twist = cls.twist(x)
+        if twist.has_dagger is False:
+            from hypothesis import reject
+            return reject()
+        return cls.tuple_equation(
+            (twist >> twist.dagger(), twist.dagger() >> twist),
+            (cls.id(twist.dom), cls.id(twist.cod)))
 
     @rule
     def atomic_twist[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
@@ -3898,6 +4005,20 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         """ Spiders do not see the order of their legs. """
         merge = cls.spiders(2, 1, x)
         return cls.Equation(cls.swap(x, x) >> merge, merge)
+
+    @axiom
+    def spider_dagger[X: Atom[C0], M: Nat, N: Nat](
+            cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
+    ) -> Equation[Hom[C1, Repeat[X, N], Repeat[X, M]]]:
+        """
+        The dagger of a spider swaps its legs in and out. It says nothing of
+        spiders outside the designated daggers: such an example is rejected.
+        """
+        spider, reflected = cls.spiders(m, n, x), cls.spiders(n, m, x)
+        if spider.has_dagger is False:
+            from hypothesis import reject
+            return reject()
+        return cls.Equation(spider.dagger(), reflected)
 
     @axiom
     def spider_delay[X: Atom[C0], M: Nat, N: Nat](

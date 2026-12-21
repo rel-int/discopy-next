@@ -55,12 +55,12 @@ from types import NoneType
 from typing import Any, ClassVar, Self
 
 from discopy.abc import (
-    ColouredMonoid, DaggerCategory, DaggerMonoidalCategory, Monoid)
+    Category, ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import Equation, Hom, Obj, Tensor, Var, axiom, rule
 from discopy.utils import assert_isinstance
 
 
-class CMonCategory[C0, C1: CMonCategory](DaggerCategory[C0, C1]):
+class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
     """
     A `CMon-enriched category
     <https://ncatlab.org/nlab/show/CMon-enriched+category>`_ is a category
@@ -69,12 +69,10 @@ class CMonCategory[C0, C1: CMonCategory](DaggerCategory[C0, C1]):
     composition is bilinear: it distributes over sums on either side and
     the zero absorbs it.
 
-    Every category comes with a designated wide dagger subcategory, which a
-    functor preserves, so a CMon-category is a
-    :class:`~discopy.abc.DaggerCategory` too, and one whose dagger is
-    defined on fewer arrows weakens the laws of the dagger to them, as
-    :class:`~discopy.rigid.Diagram` does. A dagger category need not be
-    enriched: the enrichment is stated here, not on its base.
+    Like every category, it comes with a designated wide dagger
+    subcategory, the arrows with :attr:`~discopy.abc.Category.has_dagger`,
+    which a functor preserves. The enrichment is stated here, not on
+    :class:`~discopy.abc.Category`: a category need not have sums.
 
     Example
     -------
@@ -149,10 +147,10 @@ class CMonCategory[C0, C1: CMonCategory](DaggerCategory[C0, C1]):
 
 
 class CMonMonoidalCategory[C0: ColouredMonoid, C1: CMonMonoidalCategory](
-        CMonCategory[C0, C1], DaggerMonoidalCategory[C0, C1]):
+        CMonCategory[C0, C1], MonoidalCategory[C0, C1]):
     """
     A CMon-enriched monoidal category is a :class:`CMonCategory` and a
-    :class:`~discopy.abc.DaggerMonoidalCategory` whose tensor is bilinear
+    :class:`~discopy.abc.MonoidalCategory` whose tensor is bilinear
     too: it distributes over sums and the zero absorbs it, on either side.
 
     Example
@@ -215,6 +213,7 @@ class Rig[C1: Rig](CMonCategory[NoneType, C1], Monoid[C1]):
     >>> assert Max(.5) + Max(.2) == Max(.5) and Max(.5) * Max(.2) == Max(.2)
     >>> assert issubclass(Rig, CMonCategory) and issubclass(Rig, Monoid)
     """
+    has_dagger = True
     value: Any
     add: ClassVar[Callable] = staticmethod(operator.add)
     mul: ClassVar[Callable] = staticmethod(operator.mul)
