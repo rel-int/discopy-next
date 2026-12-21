@@ -415,6 +415,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         appears around the domain of each step, which shrinks to the centre
         of its hole by the first half of the way, its labels dropped once
         a third of its size, and its codomain grows out of it by the second,
+        each half eased on its own, so that the domain comes to rest as a
+        point before the codomain grows,
         while each node of the context moves in a straight line from where
         it is around one to where it is around the other. The hole keeps
         its ports and size while its interior disappears, so the wires of
@@ -514,11 +516,12 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 mapping.get(node, node).box for node in drawing.box_nodes)
             return result
 
-        def substituted(s):
+        def substituted(s, u):
             blank = ends[0].relabel_nodes(positions={
                 node: between(p, ends[1].positions[node], s)
                 for node, p in ends[0].positions.items()}).resized(*ends, s)
-            side, scale = (0, 1 - 2 * s) if s < .5 else (1, 2 * s - 1)
+            side, scale = (0, 1 - smooth(2 * u)) if u < .5\
+                else (1, smooth(2 * u - 1))
             full, owner = fulls[side], owned[side]
 
             def inward(k, p):  # p in the hole k, scaled towards its centre
@@ -548,11 +551,12 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
-                s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
+                u, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
+                s = u
             else:
-                s = smooth(min(1, max(0, (t - .1) / .8)))
-                opacity = smooth(min(1, 10 * t, 10 - 10 * t))
-            drawing, blank = substituted(s)
+                u = min(1, max(0, (t - .1) / .8))
+                s, opacity = smooth(u), smooth(min(1, 10 * t, 10 - 10 * t))
+            drawing, blank = substituted(s, u)
             drawing = drawing.stretch(height - drawing.height)
             blank = blank.stretch(height - blank.height)
             result = canvas.draw(drawing)
@@ -1438,7 +1442,8 @@ dimension: whisker the higher cell instead, e.g. with @.
                               rate_func=smootherstep)
         animation = eased(groups[0]) if len(groups) == 1 and easing != "move"\
             else Succession(*(
-                play(group[0], smootherstep) if len(group) == 1
+                play(group[0], linear if substitutions[group[0]]
+                     else smootherstep) if len(group) == 1
                 else eased(group) for group in groups), rate_func=linear)
         cls = scene_class(animation, background_color)
         if doctest is not None:
