@@ -432,9 +432,9 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
     return result
 
 
-RIGS = (rig.CMonCategory, rig.Rig, rig.Ring)
-""" The classes of :mod:`~discopy.rig` that state the laws of a rig, compiled
-after those of :mod:`~discopy.abc`: the others are rigs. """
+RIGS = (rig.CMonCategory, rig.CMonMonoidalCategory, rig.Rig, rig.Ring)
+""" The classes of :mod:`~discopy.rig` that state laws, of sums and of rigs,
+compiled after those of :mod:`~discopy.abc`: the others are rigs. """
 
 
 def compiles(cls) -> bool:
@@ -993,7 +993,7 @@ def structure_of(category: type) -> type:
     >>> from discopy import cat, symmetric
     >>> print(structure_of(cat.Arrow).__name__,
     ...       structure_of(monoidal.Diagram).__name__)
-    DaggerCategory DaggerMonoidalCategory
+    CMonCategory CMonMonoidalCategory
     >>> structure_of(symmetric.Diagram)
     Traceback (most recent call last):
     ...
@@ -1462,7 +1462,7 @@ def to_lean(value, context: dict | None = None) -> str:
     <BLANKLINE>
     open DisCoLean.ABC
     <BLANKLINE>
-    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
+    variable {Ob Hom : Type} (cat : CMonMonoidalCategory Ob Hom)
     variable (x y : Ob)
     variable (f g : Hom)
     variable (hf : cat.dom f = x ∧ cat.cod f = y)
@@ -1554,7 +1554,7 @@ def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
     >>> X = Ty("X")
     >>> scope = Scope({Diagram: "C", X: "X"})
     >>> print(functor_statement(Functor({X: X @ X}, {}), scope))
-    ('DaggerMonoidalCategory.Functor C C', 'F')
+    ('CMonMonoidalCategory.Functor C C', 'F')
     >>> print(scope.variables()[-1])
     variable (F_X : F.ob X = C.tensorOb X X)
 
@@ -1564,15 +1564,15 @@ def functor_statement(functor: cat.Functor, scope: Scope) -> tuple[str, str]:
     <BLANKLINE>
     open DisCoLean.ABC
     <BLANKLINE>
-    variable {Ob Hom : Type} (cat : DaggerMonoidalCategory Ob Hom)
-    variable (F : DaggerMonoidalCategory.Functor cat cat)
+    variable {Ob Hom : Type} (cat : CMonMonoidalCategory Ob Hom)
+    variable (F : CMonMonoidalCategory.Functor cat cat)
     variable (X : Ob)
     variable («f g» : Hom)
     variable (F_X : F.ob X = X)
     variable («hf g» : cat.dom «f g» = X ∧ cat.cod «f g» = X)
     variable («F_f g» : F.map («f g») = cat.comp («f g») («f g»))
     <BLANKLINE>
-    example : DaggerMonoidalCategory.Functor cat cat := F
+    example : CMonMonoidalCategory.Functor cat cat := F
     <BLANKLINE>
     """
     kind = structure_of(functor.dom)

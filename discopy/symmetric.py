@@ -1186,14 +1186,15 @@ f @ Y >> Swap(Y, Y) >> Y @ f[::-1] do not have one box each.
 class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to
-    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing.
+    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing,
+    and their sums as multisets, see :func:`~discopy.rewrite.termwise`.
 
     Example
     -------
     >>> X, Y = map(Ty, "XY")
     >>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 Diagram.scalar_sliding = SpacialCategory.scalar_sliding.modulo(

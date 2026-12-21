@@ -182,6 +182,7 @@ from warnings import warn
 
 from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
+from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
 from discopy.testable import (
@@ -1632,7 +1633,7 @@ disjoint locations, got shared locations: io.
 
 
 @category
-class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
+class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
     """
     A diagram is a tuple of composable layers :code:`inside` with a pair of
     types :code:`dom` and :code:`cod` as domain and codomain.

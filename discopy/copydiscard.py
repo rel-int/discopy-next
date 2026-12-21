@@ -879,7 +879,7 @@ Id = Diagram.id
 @Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 class TermBase(symmetric.TermBase):

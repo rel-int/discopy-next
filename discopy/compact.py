@@ -83,7 +83,7 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
+    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
     messages, monoidal, rewrite, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
@@ -782,7 +782,7 @@ or cap.
 @Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of compact diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
