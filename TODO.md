@@ -9,4 +9,4 @@
 - [x] drop markov, cartesian, mergenoise, comarkov and cocartesian from the hierarchy figure, keeping the modules
 - [x] rewrite the summary of discopy.cat
 - [x] link the nLab from the summaries of the syntax modules and the abc classes, each link checked
-- [WIP] @T-01a297d7-2026-12-21 09:30 build the docs and check the rendered pages
+- [x] build the docs and check the rendered pages
