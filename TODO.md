@@ -10,3 +10,4 @@
 - [x] Changelog fragment, and list the changed baselines and notebooks to re-render in the PR
 - [ ] Once #1293 lands, draw a lone transpose f.r as #1293's box at angle π (cut at its own top right, i.e. bottom left) with its label upside down, turning labels by the node's angle in every backend, rather than a second mechanism (input relayed from T-32d3007d via T-01a26175)
 - [ ] Once #1294 lands, merge main and regenerate docs/_static/pivotal/quartet.svg (and the other baselines) with wire labels typeset as X^r
+- [WIP] @T-01a2998b-c9e4-737c-b5bc-562996d356e2-2026-12-21 19:48 Ruling: box wires at least box_margin (.25, the wire-to-corner margin) apart, wider for their labels so no label meets a wire, an outline or the cut; regenerate the baselines
