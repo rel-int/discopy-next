@@ -85,7 +85,7 @@ def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
 
 
 @backend.matplotlib_context()
-def quartet(diagram, space=2.5, **params):
+def quartet(diagram, space=2.5, margin=.5, **params):
     """
     Draw the quartet of a diagram, as in Section 4.3.2 of
     :cite:t:`CoeckeKissinger17`: the diagram top left, its
@@ -99,6 +99,8 @@ def quartet(diagram, space=2.5, **params):
     Parameters:
         diagram : A diagram with a dagger, a conjugate and a rotation.
         space : The space between two drawings, where the arrows go.
+        margin : The space round the drawings, so that their wires end
+            inside the picture.
         params : Passed to :func:`~discopy.drawing.backend.draw`, e.g.
             ``path`` or ``doctest``.
 
@@ -116,12 +118,15 @@ def quartet(diagram, space=2.5, **params):
     drawings = [term.to_drawing().framed() for term in terms]
     width = max(drawing.width for drawing in drawings)
     height = max(drawing.height for drawing in drawings)
-    x1, y1 = width + space, height + space
-    page = SimpleNamespace(width=x1 + width, height=y1 + height)
+    x0, y0 = margin, margin
+    x1, y1 = x0 + width + space, y0 + height + space
+    page = SimpleNamespace(
+        width=x1 + width + margin, height=y1 + height + margin)
     canvas = Matplotlib(figsize=params.pop("figsize", (
         page.width, page.height)))
     canvas.draw_boundary(page, **params)
-    for drawing, (x, y) in zip(drawings, [(0, y1), (x1, y1), (0, 0), (x1, 0)]):
+    corners = [(x0, y1), (x1, y1), (x0, y0), (x1, y0)]
+    for drawing, (x, y) in zip(drawings, corners):
         canvas.draw_drawing(drawing.relabel_nodes(positions={
             node: point.shift(
                 x=x + (width - drawing.width) / 2,
@@ -140,15 +145,16 @@ def quartet(diagram, space=2.5, **params):
         canvas.draw_text(name, *label, horizontalalignment="center",
                          verticalalignment="center",
                          fontsize=params.get("fontsize"))
-    pad, middle = .25, Point((width + x1) / 2, (height + y1) / 2)
-    for y in (height / 2, y1 + height / 2):
-        arrow((width + pad, y), (x1 - pad, y), "conjugate",
+    pad, right, top = .25, x0 + width, y0 + height
+    middle = Point((right + x1) / 2, (top + y1) / 2)
+    for y in (y0 + height / 2, y1 + height / 2):
+        arrow((right + pad, y), (x1 - pad, y), "conjugate",
               (middle.x, y + .25))
-    for x, dx in ((width / 2, .5), (x1 + width / 2, -.5)):
-        arrow((x, height + pad), (x, y1 - pad), "dagger", (x + dx, middle.y))
-    arrow((width + pad, y1 - pad), (x1 - pad, height + pad), "rotate",
+    for x, dx in ((x0 + width / 2, .5), (x1 + width / 2, -.5)):
+        arrow((x, top + pad), (x, y1 - pad), "dagger", (x + dx, middle.y))
+    arrow((right + pad, y1 - pad), (x1 - pad, top + pad), "rotate",
           (middle.x, middle.y + .4))
-    arrow((width + pad, height + pad), (x1 - pad, y1 - pad), "", middle)
+    arrow((right + pad, top + pad), (x1 - pad, y1 - pad), "", middle)
     path, compare = backend.doctest_or_path(
         params.get("path"), params.get("doctest"))
     canvas.output(path=path, show=params.get("show", True), aspect="equal",
