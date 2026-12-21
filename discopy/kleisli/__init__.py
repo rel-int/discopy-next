@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-DisCoPy's Kleisli modules: monad, channel, additive, multiplicative and
-token.
+DisCoPy's `Kleisli <https://ncatlab.org/nlab/show/Kleisli+category>`_ modules:
+monad, channel, additive, multiplicative and token.
 
 .. autosummary::
     :template: module.rst

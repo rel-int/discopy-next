@@ -1,6 +1,8 @@
 """
-The free cartesian category extends :mod:`~discopy.markov` by making copying
-natural too. Equality ``==`` still compares layers on the nose.
+The free `cartesian category
+<https://ncatlab.org/nlab/show/cartesian+monoidal+category>`_ extends
+:mod:`~discopy.markov` by making copying natural too. Equality ``==`` still
+compares layers on the nose.
 
 >>> from discopy.cartesian import Ty, Box, Copy, Discard, Equation
 >>> X, Y = map(Ty, "XY")

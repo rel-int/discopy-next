@@ -23,7 +23,7 @@ does not supply spiders on Kraus maps.
 
 import numpy as np
 
-from discopy import compact, lens
+from discopy import compact, lens, messages
 from discopy.feedback import symmetric as traced
 from discopy.matrix import Array
 from discopy.utils import AxiomError, classproperty
@@ -123,5 +123,8 @@ class Compact(Traced, lens.Compact):
     >>> X = Compact.Ty(compact.Ty("x"))
     >>> assert Compact.snaking(X)
     """
+    braid_unitarity, cup_dagger = (
+        law.inapplicable(messages.NO_DESIGNATED_DAGGER) for law in (
+            lens.Compact.braid_unitarity, lens.Compact.cup_dagger))
     category = compact.Diagram
     Ty = classproperty(lambda cls: cls.ob)

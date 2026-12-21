@@ -117,9 +117,8 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    BalancedCategory, CompactCategory, DaggerCategory,
-    DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
+    BalancedCategory, CompactCategory, MonoidalCategory, Nat, Pregroup,
+    RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
@@ -180,6 +179,10 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    dagger_subcategory, dagger_involution, dagger_contravariance = (
+        law.inapplicable(messages.PAIR_TYPES) for law in (
+            Pregroup.dagger_subcategory, Pregroup.dagger_involution,
+            Pregroup.dagger_contravariance))
 
     @classmethod
     def strategy(cls):
@@ -374,7 +377,7 @@ class Pair(Ty):
 
 @dataclass(unsafe_hash=True)
 class Ribbon[natural](
-        RibbonCategory, DaggerMonoidalCategory, TestableGeneric):
+        RibbonCategory, TestableGeneric):
     """
     An integer diagram from ``x`` to ``y`` is a :attr:`natural` diagram
     from ``x.positive @ y.negative`` to ``y.positive @ x.negative``, i.e.
@@ -492,19 +495,24 @@ class Ribbon[natural](
         return factory(*map(from_tree, (
             tree["inside"], tree["dom"], tree["cod"])))
 
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @property
+    def has_dagger(self) -> bool:
         """
-        Whether the integer diagrams have a dagger: when the :attr:`natural`
-        category is a :class:`~discopy.abc.DaggerCategory`, so that a functor
-        into integer diagrams over e.g. :class:`~discopy.python.Function`
-        reads a daggered box off its :code:`ar_map`.
+        Whether an integer diagram has a dagger: when its :attr:`inside` has
+        one in the :attr:`natural` category, so that a functor into integer
+        diagrams over e.g. :class:`~discopy.python.Function` reads a daggered
+        box off its :code:`ar_map`.
 
         >>> from discopy import compact, python
-        >>> assert Compact[compact.Diagram].has_dagger()
-        >>> assert not Compact[python.Function].has_dagger()
+        >>> x = compact.Ty("x")
+        >>> f = compact.Box("f", x, x)
+        >>> T = Ty[compact.Ty](x, compact.Ty())
+        >>> assert Compact[compact.Diagram](f, T, T).has_dagger
+        >>> g = python.Function(abs, int, int)
+        >>> T = Ty[python.Function.ob]((int, ), ())
+        >>> assert not Compact[python.Function](g, T, T).has_dagger
         """
-        return issubclass(cls.natural, DaggerCategory)
+        return self.inside.has_dagger
 
     @classmethod
     def natural_braid(
@@ -1561,11 +1569,11 @@ Compact.currying_symmetry = CompactCategory.currying_symmetry.inapplicable(
     messages.PAIR_LENGTH)
 
 Compact[compact.Diagram].dagger_involution_rigid\
-    = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
+    = MonoidalCategory.dagger_involution.weaken(within=RigidCategory)
 Compact[compact.Diagram].dagger_contravariance_rigid\
-    = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
+    = MonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
 Compact[compact.Diagram].dagger_monoidality_symmetric\
-    = DaggerMonoidalCategory.dagger_monoidality.weaken(
+    = MonoidalCategory.dagger_monoidality.weaken(
         within=SymmetricCategory)
 
 

@@ -2,7 +2,8 @@
 
 """
 The free merge-noise category, i.e. a symmetric category with a supply of
-commutative monoids, the dual of :mod:`~discopy.copydiscard`.
+`commutative monoids <https://ncatlab.org/nlab/show/commutative+monoid>`_, the
+dual of :mod:`~discopy.copydiscard`.
 
 Summary
 -------
@@ -78,7 +79,8 @@ from typing import ClassVar
 
 from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, MarkovCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -133,12 +135,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.MAP_HAS_NO_SPIDERS)
     str_transparency = monoidal.Diagram.str_transparency.modulo(
         monoidal.Diagram.to_hypergraph)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
@@ -273,6 +269,15 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the category is Markov too, see :meth:`dagger`.
+
+        >>> assert not Merge(Ty("x")).has_dagger
+        """
+        return issubclass(self.ar, MarkovCategory)
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads

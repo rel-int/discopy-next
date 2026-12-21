@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric closed category, i.e. a symmetric monoidal category with
-exponentials, where left and right exponentials coincide:
-``x << y == x ** y == y >> x``. It has no copy and no discard, see
-:mod:`~discopy.closed.copydiscard` for those.
+The free `symmetric closed category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+closed+category>`_, i.e. a
+symmetric monoidal category with exponentials, where left and right
+exponentials coincide: ``x << y == x ** y == y >> x``. It has no copy and no
+discard, see :mod:`~discopy.closed.copydiscard` for those.
 
 Summary
 -------
@@ -44,7 +45,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import ClosedSymmetricCategory, DaggerMonoidalCategory
+from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
 
@@ -152,10 +153,6 @@ class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
 
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
 Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 

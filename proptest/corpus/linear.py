@@ -16,15 +16,7 @@ structural = twice @ Digging(x) @ Weakening(x) @ Laxator(x, y)\
 
 CORPUS = {Diagram: {
     "dagger_involution": {
-        "dereliction": lambda: {"f": Dereliction(x)},
-        "digging": lambda: {"f": Digging(x)},
-        "weakening": lambda: {"f": Weakening(x)},
-        "laxator": lambda: {"f": Laxator(x, y)},
         "exchange": lambda: {"f": Exchange(x.bang(), y)},
-    },
-    "dagger_contravariance": {
-        "a bang copied and derelicted": lambda: {
-            "f": f.bang(), "g": Contraction(y) >> Dereliction(y) @ y.bang()},
     },
     "str_transparency": {
         "every structural box": lambda: {"term": structural},

@@ -343,7 +343,7 @@ from math import log
 from typing import ClassVar
 
 from discopy.utils import BinaryBoxConstructor
-from discopy import closed, cmap, hypergraph
+from discopy import closed, cmap, hypergraph, messages
 from discopy.cat import category
 from discopy.lambek import categorial
 from discopy.utils import export
@@ -704,6 +704,8 @@ type Term = Constant | Variable | Application | Lambda | Tuple | Let
 Id = Diagram.id
 Ty.Under = Ty.Over = staticmethod(Exp)
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph.braid_unitarity = Hypergraph.braid_unitarity.inapplicable(
+    messages.NO_DESIGNATED_DAGGER)
 
 Position = Ty("o")
 """ The atomic type of positions in a string, an arbitrary atom. """
