@@ -163,8 +163,10 @@ class Canvas:
              ) -> manim.Animation:
         """
         The animation of a ``move``, a function from time to drawings, see
-        :meth:`~discopy.rewrite.Rewrite.moves`, or to mobjects already drawn
-        on the canvas, see :meth:`~discopy.rewrite.Layer.to_manim`, on the
+        :meth:`~discopy.rewrite.Rewrite.moves`, or to vectorised mobjects
+        already drawn on the canvas, see
+        :meth:`~discopy.rewrite.Layer.to_manim`, whose strokes scale with
+        them, on the
         ``mobject``: each frame is the drawing at its time, drawn on the
         canvas, with the height and the centre of the mobject, whose parts it
         replaces, since manim's renderer draws the parts a mobject had when

@@ -384,3 +384,26 @@ def test_to_manim_strokes_scale_with_the_drawing():
                 if part.get_stroke_width()}
 
     assert widths(short) == widths(tall)
+
+
+def test_to_manim_outline_is_twice_the_wires_beside_a_crossing():
+    """ The dashed outline of a substitution is twice as thick as the
+    wires, not as the halo under a braid beside it, which is wider and
+    drawn with smooth wires. """
+    manim = pytest.importorskip("manim")
+    from discopy.manim import Canvas
+    from discopy.rewrite import Layer, Step
+    from discopy.braided import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X)
+    step = Step("split", f, Box("g", X, X) >> Box("h", X, X))
+    layer = Layer(step.hole @ X >> Diagram.braid(X, X))
+    rewrite = Diagram.Rewrite((layer, ), layer.dom, layer.cod)
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+    mobject = layer.to_manim(Canvas(stretch, **params))(.5)
+    outline = mobject[-1]
+    assert isinstance(outline, manim.DashedVMobject)
+    widths = {part.get_stroke_width() for whole in mobject[:-1]
+              for part in whole.family_members_with_points()} - {0}
+    assert len(widths) > 1
+    assert np.isclose(outline.get_stroke_width(), 2 * min(widths))
