@@ -16,5 +16,5 @@
 - [x] Net.reduction docstring: the pair interacts in place round the cup
 - [x] changelog: Agent.is_upside_down now holds of a dagger only
 - [x] Interaction: refuse rotated=True with cup= by its own message
-- [WIP] @T-32d3007d-2026-12-21 14:29 Move the SwapSliding drawing fix (f2142c3) to its own pull request, revert it here
+- [x] Move the SwapSliding drawing fix (f2142c3) to its own pull request, revert it here
 - [ ] Ask Alexis about the new public names
