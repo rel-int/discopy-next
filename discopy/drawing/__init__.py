@@ -128,11 +128,12 @@ def draw(diagram, **params):
     to_tikz : bool, optional
         Whether to output tikz code instead of matplotlib.
     asymmetry : float, optional
-        Shift one corner of each box drawn as a plain polygon (not spiders,
-        wires, braids or other special shapes) so that a box, its dagger, its
-        transpose and its conjugate are told apart, default is :code:`0.125`
-        when some box is a conjugate, a transpose or a dagger not drawn as a
-        braid, :code:`0` otherwise.
+        How far along its sides one corner of each box is cut off (not
+        spiders, wires, braids, bubbles or other special shapes), so that a
+        box, its dagger, its transpose and its conjugate are told apart: its
+        top right, bottom right, bottom left and top left, see
+        :meth:`~discopy.drawing.backend.Backend.cut_corner`. Default is
+        :code:`0.125`, and :code:`0` draws plain rectangles.
     left_to_right : bool, optional
         Whether to draw left to right, by default the
         ``draw_left_to_right`` of the class of the diagram.

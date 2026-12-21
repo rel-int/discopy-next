@@ -190,6 +190,7 @@ from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
+from discopy.drawing.backend import Backend
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
@@ -3984,9 +3985,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             **kwargs)
         # Its top and bottom edges draw the corner cut off as for a box, and
         # its label in the corner opposite, see Backend.draw_frame_corner.
-        corner = (0 if getattr(self, "is_conjugate", False) else
-                  1 if getattr(self, "is_transpose", False) else
-                  2 if self.is_dagger else 3)
+        corner = Backend.cut_corner(self)
         for edge in (result.boxes[0], result.boxes[-1]):
             edge.frame_corner, edge.frame_name = corner, self.drawing_name
         return result

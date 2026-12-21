@@ -308,7 +308,6 @@ class Optimised(Drawing):
         Draw with the backend asked for, as :meth:`Drawing.draw` does, with
         :class:`Waypoints` mixed in.
         """
-        params.setdefault("asymmetry", self.asymmetry())
         if params.get("format") == "typst":
             path, compare = backend.doctest_or_path(
                 params.pop("path", None), params.pop("doctest", None))

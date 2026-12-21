@@ -159,6 +159,9 @@ DRAWING_DEFAULT: dict[str, Any] = {
     "textpad": (2**-4, 2**-4),
     # The margin between the drawings nested in a box, see draw_nested.
     "nested_margin": .25,
+    # How far along its sides the corner of a box is cut off, its top right
+    # and that of its dagger, transpose or conjugate elsewhere, 0 for none.
+    "asymmetry": .125,
     "facecolor": "white",
     "edgecolor": "black",
     "use_tikzstyles": False,

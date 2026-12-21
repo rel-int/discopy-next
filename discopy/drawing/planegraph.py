@@ -663,7 +663,6 @@ which to_drawing recomputes.
         >>> svg = drawing.to_svg()
         >>> assert drawing.to_svg() == svg
         """
-        params.setdefault("asymmetry", self.asymmetry())
         return backend.draw(self.framed(), **params)
 
     def framed(self) -> Drawing:
@@ -676,22 +675,6 @@ which to_drawing recomputes.
         result.frame_dual_rail()
         return result
 
-    def asymmetry(self) -> float:
-        """
-        The shift of one corner of each box drawn as a polygon when nothing
-        else is asked for: :code:`0.125` when some box is a conjugate, a
-        transpose or a dagger not drawn as a braid, :code:`0` otherwise,
-        counting the boxes of the drawings nested in its boxes and the frames
-        drawn around them, see :meth:`Backend.draw_frame_corner`.
-        """
-        return 0.125 * any(
-            box.is_conjugate or box.is_transpose or (
-                box.is_dagger and not box.draw_as_braid) or getattr(
-                box, "frame_corner", 3) not in (None, 3) or (
-                any(nested.asymmetry()
-                    for nested in getattr(box, "nested", None) or ()))
-            for box in self.boxes)
-
     def to_typst(self, **params):
         """
         The :class:`~discopy.drawing.typst_ast.Document` of the drawing,
@@ -703,7 +686,6 @@ which to_drawing recomputes.
         >>> assert "canvas" in drawing.to_typst().render()
         >>> assert len(drawing.positions) == nodes
         """
-        params.setdefault("asymmetry", self.asymmetry())
         return backend.Typst(**params).draw(
             self.framed(), **params).to_document(**params)
 

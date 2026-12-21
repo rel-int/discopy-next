@@ -1665,12 +1665,10 @@ class Backend(ABC):
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
         box, j = node.box, node.j
-        asymmetry = params.get("asymmetry", 0)
+        asymmetry = params.get("asymmetry", DEFAULT["asymmetry"])
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = (0 if box.is_conjugate else
-             1 if box.is_transpose else
-             2 if box.is_dagger else 3)
+        i = self.cut_corner(box)
         # The cut stops short of the wires, three quarters of the way.
         wires = [positions[Node(kind, i=k, j=j, x=x)][0]
                  for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)]
@@ -1735,7 +1733,8 @@ class Backend(ABC):
         if cut in on_edge:
             cx, cy = corners[cut]
             dx = 1 if cut < 2 else -1
-            size = min([2 * params.get("asymmetry", 0), (right - left) / 2]
+            size = min([2 * params.get("asymmetry", DEFAULT["asymmetry"]),
+                        (right - left) / 2]
                        + [.75 * abs(x - cx) for x in wires])
             if size:
                 eps, a, b = .05, Point(cx + dx * size, cy), Point(
@@ -1757,6 +1756,23 @@ class Backend(ABC):
                 color=self.readable_foreground(inside or "white"),
                 fontsize=params.get("fontsize"),
                 adaptive=inside is None)
+
+    @staticmethod
+    def cut_corner(box) -> int:
+        """
+        The corner of a box that :meth:`draw_box` cuts off, its top right,
+        moved by the symmetries of the box: down for its dagger, across for
+        its conjugate and half way round for its transpose. The corners are
+        numbered as the points of a box, clockwise from its bottom left.
+
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> [Backend.cut_corner(g) for g in (f, f[::-1], f.r, f[::-1].r)]
+        [2, 3, 0, 1]
+        """
+        return (1 if getattr(box, "is_conjugate", False) else
+                0 if getattr(box, "is_transpose", False) else
+                3 if box.is_dagger else 2)
 
     @staticmethod
     def chop_corner(points, i, size):

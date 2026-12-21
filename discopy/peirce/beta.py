@@ -431,27 +431,21 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     >>> R, S = Box("R", x, x), Box("S", x, x)
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
+
+    A box is drawn with its top right corner cut and its converse with its
+    bottom right, i.e. the mirror image, as in Table 1 of
+    :cite:t:`BonchiEtAl24` upside down, see
+    :meth:`~discopy.drawing.backend.Backend.cut_corner`.
+
+    >>> (R >> R[::-1]).draw(
+    ...     doctest="docs/_static/peirce/converse.svg")
+
+    .. image:: /_static/peirce/converse.svg
+        :align: center
     """
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
-
-    def draw(self, **params):
-        """
-        Draw a beta diagram with the corner of every box cut, its bottom right
-        and that of its converse top right, i.e. the mirror image, as in
-        Table 1 of :cite:t:`BonchiEtAl24`, see
-        :meth:`~discopy.drawing.backend.Backend.chop_corner`.
-
-        >>> x = Ty("x")
-        >>> R = Box("R", x, x)
-        >>> (R >> R[::-1]).draw(
-        ...     doctest="docs/_static/peirce/converse.svg")
-
-        .. image:: /_static/peirce/converse.svg
-            :align: center
-        """
-        return frobenius.Diagram.draw(self, **{"asymmetry": .125, **params})
 
     def up_to(self) -> hypergraph.Hypergraph | frozenset:
         """

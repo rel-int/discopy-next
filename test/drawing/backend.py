@@ -676,7 +676,7 @@ def test_typst_draws_the_symbol_of_an_equation_as_its_label_alone():
 
 
 def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
-    from discopy.monoidal import Bubble, Diagram
+    from discopy.monoidal import Diagram
     from discopy.quantum.circuit import Measure
     from discopy.utils import category
 
@@ -692,7 +692,6 @@ def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
     body = f >> Primitive("g", x, x @ x)
     assert body.to_svg() == body.to_svg(left_to_right=True)\
         != body.to_svg(left_to_right=False)
-    assert Bubble(f[::-1], dom=x, cod=x).to_drawing().asymmetry() == 0.125
 
     path = tmp_path / "measure.tikz"
     Measure().draw(to_tikz=True, left_to_right=True, path=str(path))
@@ -1180,9 +1179,36 @@ def test_left_to_right_args_in_the_variants_of_a_box():
         # Each of the four nested wires, not those outside, is turned.
         assert recorder.alignments.count("right") == 4 * turned
     assert chopped == {  # Whether the corner cut off is right, top.
-        "W": (True, False), "dagger": (True, True),
-        "transpose": (False, True), "conjugate": (False, False),
-        "reflected": (False, False)}
+        "W": (True, True), "dagger": (True, False),
+        "transpose": (False, False), "conjugate": (False, True),
+        "reflected": (False, True)}
+
+
+def test_every_box_has_its_top_right_corner_cut_unless_asymmetry_is_0():
+    from discopy import frobenius
+    from discopy.drawing.backend import Backend
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.polygons = []
+
+        def draw_polygon(self, *points, **params):
+            self.polygons.append(points)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    x = frobenius.Ty("x")
+    f = frobenius.Box("f", x @ x, x)
+    for params, outline in [({}, 5), ({"asymmetry": 0}, 4)]:
+        recorder = Recorder()
+        (frobenius.Spider(1, 2, x) >> f).draw(backend=recorder, **params)
+        _, points = recorder.polygons  # The page and the box, no spider.
+        assert len(points) == outline
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        assert (min(xs), min(ys)) in points and (min(xs), max(ys)) in points
+        assert ((max(xs), max(ys)) in points) == (outline == 4)
 
 
 def test_frame_has_the_corner_of_its_variant_cut():
@@ -1225,9 +1251,9 @@ def test_frame_has_the_corner_of_its_variant_cut():
         (label, ), = [recorder.texts["W"]]
         labelled[name] = (label.x > middle.x, label.y > middle.y)
     assert chopped == {  # Whether the corner cut off is right, top.
-        "W": (True, False), "dagger": (True, True),
-        "transpose": (False, True), "conjugate": (False, False),
-        "reflected": (False, False)}
+        "W": (True, True), "dagger": (True, False),
+        "transpose": (False, False), "conjugate": (False, True),
+        "reflected": (False, True)}
     assert labelled == {  # The label in the corner opposite the cut.
         name: (not right, not top) for name, (right, top) in chopped.items()}
     from discopy.utils import text_width
