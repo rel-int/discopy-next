@@ -68,7 +68,8 @@ Q 194.4 144 194.4 144
    <g id="patch_3">
     <path d="M 32.4 54 
 L 32.4 18 
-L 54 18 
+L 45.9 18 
+L 54 31.5 
 L 54 54 
 z
 " clip-path="url(#p73fb16c204)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
@@ -76,7 +77,8 @@ z
    <g id="patch_4">
     <path d="M 140.4 54 
 L 140.4 18 
-L 162 18 
+L 153.9 18 
+L 162 31.5 
 L 162 54 
 z
 " clip-path="url(#p73fb16c204)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
@@ -84,7 +86,8 @@ z
    <g id="patch_5">
     <path d="M 183.6 126 
 L 183.6 90 
-L 205.2 90 
+L 197.1 90 
+L 205.2 103.5 
 L 205.2 126 
 z
 " clip-path="url(#p73fb16c204)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>

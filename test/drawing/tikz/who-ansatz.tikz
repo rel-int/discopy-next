@@ -50,20 +50,23 @@
 \node [] (47) at (7.0, 0) {};
 \node [] (48) at (0.25, 1.75) {};
 \node [] (49) at (0.25, 2.25) {};
-\node [] (50) at (3.75, 2.25) {};
-\node [] (51) at (3.75, 1.75) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (52) at (2.0, 2.0) {who};
-\node [] (53) at (6.25, 2.25) {};
-\node [] (54) at (6.25, 2.75) {};
-\node [] (55) at (9.75, 2.75) {};
-\node [] (56) at (9.75, 2.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (57) at (8.0, 2.5) {copy};
-\node [] (58) at (6.25, 0.25) {};
-\node [] (59) at (6.25, 0.75) {};
-\node [] (60) at (7.75, 0.75) {};
-\node [] (61) at (7.75, 0.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (62) at (7.0, 0.5) {update};
-\node [circle, fill=none, inner sep=0.1053em, label={center:{$\mapsto$}}] (63) at (4.5, 2.0) {};
+\node [] (50) at (3.5625, 2.25) {};
+\node [] (51) at (3.75, 2.0625) {};
+\node [] (52) at (3.75, 1.75) {};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (53) at (2.0, 2.0) {who};
+\node [] (54) at (6.25, 2.25) {};
+\node [] (55) at (6.25, 2.75) {};
+\node [] (56) at (9.5625, 2.75) {};
+\node [] (57) at (9.75, 2.5625) {};
+\node [] (58) at (9.75, 2.25) {};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (59) at (8.0, 2.5) {copy};
+\node [] (60) at (6.25, 0.25) {};
+\node [] (61) at (6.25, 0.75) {};
+\node [] (62) at (7.5625, 0.75) {};
+\node [] (63) at (7.75, 0.5625) {};
+\node [] (64) at (7.75, 0.25) {};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (65) at (7.0, 0.5) {update};
+\node [circle, fill=none, inner sep=0.1053em, label={center:{$\mapsto$}}] (66) at (4.5, 2.0) {};
 \end{pgfonlayer}
 \begin{pgfonlayer}{edgelayer}
 \draw [-, fill={white}, draw={white}] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
@@ -82,8 +85,8 @@
 \draw (37.center) to (42.center);
 \draw (40.center) to (44.center);
 \draw (46.center) to (47.center);
-\draw [-, fill={white}] (48.center) to (49.center) to (50.center) to (51.center) to (48.center);
-\draw [-, fill={white}] (53.center) to (54.center) to (55.center) to (56.center) to (53.center);
-\draw [-, fill={white}] (58.center) to (59.center) to (60.center) to (61.center) to (58.center);
+\draw [-, fill={white}] (48.center) to (49.center) to (50.center) to (51.center) to (52.center) to (48.center);
+\draw [-, fill={white}] (54.center) to (55.center) to (56.center) to (57.center) to (58.center) to (54.center);
+\draw [-, fill={white}] (60.center) to (61.center) to (62.center) to (63.center) to (64.center) to (60.center);
 \end{pgfonlayer}
 \end{tikzpicture}
