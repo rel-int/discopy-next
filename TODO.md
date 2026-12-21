@@ -15,5 +15,5 @@
 
 - [x] Merge main in, resolve planegraph.py
 - [x] Interaction.at calls Interchanging.at with blocks directly, keeping the real error
-- [ ] gather reads order[lower + 1] by index
+- [x] gather reads order[lower + 1] by index
 - [ ] NOT_ONE_BOX names the range of layers
