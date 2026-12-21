@@ -593,15 +593,31 @@ class Backend(ABC):
         >>> Backend.foreground("black", Ty(Wire("x", black, red)))
         'black'
         """
+        region = Backend.region(*types)
+        if not isinstance(colour, str) or colour != "black" or region is None:
+            return colour
+        return Backend.readable_foreground(region)
+
+    @staticmethod
+    def region(*types):
+        """
+        The colour of the one region on both sides of every wire of
+        ``types``, or ``None`` when they border no colour or more than one.
+
+        >>> from discopy.monoidal import Colour, Ty, Wire
+        >>> red, blue = Colour("red"), Colour("blue")
+        >>> Backend.region(Ty(Wire("x", red, red)))
+        'red'
+        >>> assert Backend.region(Ty(Wire("x", red, blue))) is None
+        >>> assert Backend.region(Ty("x")) is None
+        """
         regions = {getattr(region, "name", None)
                    for typ in types
                    for obj in (typ, *getattr(typ, "inside", ()))
                    for region in (getattr(obj, "dom", None),
                                   getattr(obj, "cod", None))}
-        if not isinstance(colour, str) or colour != "black"\
-                or len(regions) != 1 or None in regions:
-            return colour
-        return Backend.readable_foreground(*regions)
+        return None if len(regions) != 1 or None in regions\
+            else next(iter(regions))
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):
@@ -1389,7 +1405,8 @@ class Backend(ABC):
                           (target_position[0], middle), target_position]
                 if overs is not None and not over_ports.isdisjoint(
                         (source, target)):
-                    overs.append((points, self.on_neutral_canvas(typ), color))
+                    overs.append((points, self.on_neutral_canvas(typ), color,
+                                  self.region(typ) or "white"))
                 else:
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
@@ -1410,11 +1427,11 @@ class Backend(ABC):
                 overs.append(([source_position] + [
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
-                    + [target_position], self.on_neutral_canvas(typ), color))
-        for points, adaptive, color in overs or ():
-            self.draw_halo(points, adaptive=adaptive,
-                           color=self.readable_foreground(color))
-        for points, adaptive, color in overs or ():
+                    + [target_position], self.on_neutral_canvas(typ), color,
+                    self.region(typ) or "white"))
+        for points, adaptive, _, halo in overs or ():
+            self.draw_halo(points, adaptive=adaptive, color=halo)
+        for points, adaptive, color, _ in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
         self.draw_layer(bottom, halo=False)
@@ -1567,7 +1584,8 @@ class Backend(ABC):
         if overs is not None:
             self.draw_braid_strand(*under, middle, adaptive=adaptive,
                                    color=color)
-            overs.append((self.braid_strand(*over, middle), adaptive, color))
+            overs.append((
+                self.braid_strand(*over, middle), adaptive, color, "white"))
             return
         gap = min(0.3, 0.1 / height, 0.9 * height, abs(
             over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
@@ -3263,7 +3281,7 @@ class Matplotlib(Backend):
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
-            facecolor="none", edgecolor=color, capstyle="butt",
+            facecolor="none", edgecolor=self.resolve(color), capstyle="butt",
             linewidth=factor * self.linewidth,
             gid=self.dark_gid("halo") if adaptive else None))
 

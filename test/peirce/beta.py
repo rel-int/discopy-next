@@ -492,17 +492,34 @@ def test_lemmas():
 
 def test_halo_takes_the_colour_of_its_region():
     """ With smooth wires, the leg of a spider is drawn over a halo that
-    hides what it passes over, black in a black region, where a white one
-    would show as a square on the white spider. """
+    hides what it passes over, in the colour of the region it lies in:
+    black in a black region, where a white one would show as a square on
+    the white spider, the colour a red region is painted in, and white on
+    a page with no colour, even under a leg of another colour. """
+    from discopy import frobenius
     from discopy.drawing.backend import Matplotlib
-    x = Ty("X")
-    backend = Matplotlib()
-    (~(Spider(0, 1, x) >> Spider(1, 0, x))).draw(
-        backend=backend, smooth_wires=True, show=False)
-    halos = [patch for patch in backend.axis.patches
-             if patch.get_linewidth() == 7 * backend.linewidth]
-    assert halos and all(
-        patch.get_edgecolor() == (0, 0, 0, 1) for patch in halos)
+    from discopy.monoidal import Colour
+
+    def halos_and_regions(diagram):
+        backend = Matplotlib()
+        diagram.draw(backend=backend, smooth_wires=True, show=False)
+        patches = backend.axis.patches
+        return ({patch.get_edgecolor() for patch in patches
+                 if patch.get_linewidth() == 7 * backend.linewidth},
+                {patch.get_facecolor() for patch in patches
+                 if (patch.get_gid() or "").startswith("region")})
+    x, red = Ty("X"), Colour("red")
+    halos, _ = halos_and_regions(~(Spider(0, 1, x) >> Spider(1, 0, x)))
+    assert halos == {(0, 0, 0, 1)}
+    X = frobenius.Ty(frobenius.Ty.Atom("x", dom=red, cod=red))
+    halos, regions = halos_and_regions(
+        frobenius.Spider(1, 2, X) >> frobenius.Spider(2, 1, X))
+    assert halos == regions and len(halos) == 1
+    X = frobenius.Ty("x")
+    X.inside[0].bubble_colour = "red"
+    halos, _ = halos_and_regions(
+        frobenius.Spider(1, 2, X) >> frobenius.Spider(2, 1, X))
+    assert halos == {(1, 1, 1, 1)}
 
 
 @mark.slow

@@ -1376,12 +1376,12 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         each node carried by the shared node nearest to it, so that it is
         never drawn across a wire or a box that it was not across, and the
         regions it bounds are those of ``self`` until they have no area. A
-        box that shrinks to less than half its size loses its label and its
-        outline, a spider its dot and a wire its label and its stroke. A
-        bubble between coloured regions loses its outline as soon as it
-        shrinks, since the colours draw where it is, so that it does not
-        leave its outline around what it shrinks onto. Growing is the same
-        backwards, from ``other``.
+        box that shrinks to less than half its size loses its label, its
+        fill and its outline, a spider its dot and a wire its label and its
+        stroke. A bubble between coloured regions loses its outline as soon
+        as it shrinks, since the colours draw where it is, so that it does
+        not leave its outline around what it shrinks onto. Growing is the
+        same backwards, from ``other``.
 
         Parameters:
             other : The drawing to move to.
