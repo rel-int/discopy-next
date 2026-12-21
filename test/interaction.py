@@ -5,7 +5,7 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
-from discopy import compact, frobenius, hypergraph
+from discopy import compact, frobenius, hypergraph, rigid
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -643,9 +643,10 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
 def test_reduction_meets_round_one_cup():
     """
     An abstraction and an application, both upright, whose principal ports
-    meet at one cup, either on its left leg: the two interact in place round
-    the cup, the application its rotation, and the normal form pulled taut
-    is the argument, see #1273.
+    meet at one cup, either on its left leg: the one on the left leg slides
+    round the cup and comes out as its rotation under the other, the two
+    interact as a vertical pair, and the normal form pulled taut is the
+    argument, see #1273.
     """
     x = compact.Ty(frobenius.Wire("x"))
     lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
@@ -663,11 +664,13 @@ def test_reduction_meets_round_one_cup():
         steps = [step for layer in reduction.inside for step in layer.steps]
         interaction, = (step for step in steps
                         if isinstance(step, Interaction))
-        assert interaction.cup in ("left", "right")
-        assert len(interaction.dom.boxes) == 3  # the pair and its cup
+        slide, = (step for step in steps
+                  if isinstance(step, rigid.CupSliding))
+        assert interaction.rotated and len(interaction.dom.boxes) == 2
+        assert interaction.dom.boxes[1] == slide.f.rotate()
         assert reduction.cod.to_hypergraph() == net.reduce(beta)\
             .to_hypergraph() == c.to_hypergraph()
-        taut = reduction >> reduction.cod.taut()
+        taut = reduction >> reduction.cod.simplification()
         assert taut.cod == c
         moves = taut.moves()
         assert all(move(1) == after(0)  # every move is drawn, see #1273
