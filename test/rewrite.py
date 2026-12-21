@@ -321,6 +321,23 @@ def test_to_manim_plays_a_lone_substitution_at_its_own_pace():
         assert (rates == (.25, .25)) == (half is not None)
 
 
+def test_to_manim_plays_an_untwist_on_its_own_for_twice_run_time():
+    """ A layer of steps that rest, e.g. a curl untwisting, is a group of
+    its own, played for twice run_time with easing="rewrite", see #1291. """
+    pytest.importorskip("manim")
+    from discopy.compact import Ty, Twisting
+    from discopy.monoidal import Box, Interchanging, Ty as MonoidalTy
+    x = Ty("x")
+    twist = Twisting(x, x.r)
+    for rewrite, times in ((twist, [2.]), (twist >> twist.dagger(), [2., 2.])):
+        animation = rewrite.to_manim(run_time=1).animation
+        groups = animation.animations if len(times) > 1 else [animation]
+        assert [group.run_time for group in groups] == times
+    X = MonoidalTy("X")
+    step = Interchanging(Box("f", X, X), Box("g", X, X))
+    assert step.to_manim(run_time=1).animation.run_time == 1.
+
+
 def test_to_manim_renders_its_scene_to_path(tmp_path):
     """ With a path, the scene is rendered there in the format of its
     extension, playing each move then waiting a second, at the frame rate

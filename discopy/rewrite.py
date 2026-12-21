@@ -1347,8 +1347,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         whole rewrite is with ``easing="steady"``, where a substitution keeps
         the speed of the moves around it and its outline fades over the
         motion. So does a layer of steps that rest, see :attr:`Step.rests`,
-        e.g. a curl untwisting. By default, a layer that rests plays for
-        twice ``run_time``, so that what changes in it can be followed.
+        e.g. a curl untwisting. With ``easing="rewrite"``, a layer that
+        rests plays for twice ``run_time``, so that what changes in it can
+        be followed.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
