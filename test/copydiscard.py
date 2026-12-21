@@ -411,7 +411,7 @@ def test_Box_signature():
     sig = signature(Box)
     assert list(sig.parameters) == [
         "name", "dom", "cod", "data", "is_dagger", "args", "method",
-        "locations", "is_deterministic", "is_affine"]
+        "locations", "is_flip", "is_deterministic", "is_affine"]
     X = Ty("X")
     box = Box("f", X, X, **{
         name: param.default for name, param in sig.parameters.items()
