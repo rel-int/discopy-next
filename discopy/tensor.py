@@ -571,11 +571,12 @@ class Functor(frobenius.Functor):
             ar_map: dict[cat.Box, list] | Callable[[cat.Box], list],
             dom: type | None = None, dtype: type | None = float,
             optimize="greedy", contractor: Backend | None = None,
-            **params):
+            location_map=None, **params):
         self.dtype, self.optimize, self.params = dtype, optimize, params
         self.contractor = contractor
         cod = type(self).cod[dtype]
-        super().__init__(ob_map, ar_map, dom=dom or type(self).dom, cod=cod)
+        super().__init__(ob_map, ar_map, dom=dom or type(self).dom, cod=cod,
+                         location_map=location_map)
 
     def __repr__(self):
         dtype = None if self.dtype is None else self.dtype.__name__
@@ -585,6 +586,8 @@ class Functor(frobenius.Functor):
             else f", contractor={self.contractor!r}"
         params = "".join(
             f", {key}={value!r}" for key, value in self.params.items())
+        if self.location_map:
+            params += f", location_map={self.location_map!r}"
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}, "\
             + f"dom={factory_name(self.dom)}, "\
@@ -623,7 +626,8 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         optimize = tree.get("optimize", "greedy")
         assert_isinstance(optimize, (str, bool, list))
         return cls(functor.ob_map, functor.ar_map, dom=functor.dom,
-                   dtype=functor.cod.dtype, optimize=optimize)
+                   dtype=functor.cod.dtype, optimize=optimize,
+                   location_map=tree.get("location_map"))
 
     def __call__(self, other):
         """

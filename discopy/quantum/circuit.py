@@ -1238,11 +1238,12 @@ class Functor(frobenius.Functor):
     """ :class:`Circuit`-valued functor. """
     dom = cod = Circuit
 
-    def __init__(self, ob_map, ar_map, dom=None, cod=None):
+    def __init__(self, ob_map, ar_map, dom=None, cod=None, location_map=None):
         if isinstance(ob_map, Mapping):
             ob_map = {x: qubit ** y if isinstance(y, int) else y
                       for x, y in ob_map.items()}
-        super().__init__(ob_map, ar_map, dom=dom, cod=cod)
+        super().__init__(ob_map, ar_map, dom=dom, cod=cod,
+                         location_map=location_map)
 
 
 def index2bitstring(i: int, length: int) -> tuple[int, ...]:

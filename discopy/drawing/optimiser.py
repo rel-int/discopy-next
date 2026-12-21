@@ -749,7 +749,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         return monoidal.Functor(
             lambda x: x.to_drawing(),
             lambda box: OpenQP.from_drawing(box.to_drawing()),
-            dom or monoidal.Diagram, OpenQP)
+            dom or monoidal.Diagram, OpenQP, location_map=lambda x: {x})
 
 
 def to_drawing(diagram: monoidal.Diagram, **weights: float) -> Optimised:

@@ -198,6 +198,7 @@ from discopy.utils import (
     factory_key,
     factory_name,
     highest,
+    identity,
     is_level,
     from_tree,
     assert_isinstance,
@@ -2140,7 +2141,11 @@ instead.
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
         cod = Drawing
-        return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
+        factory = (functor or Functor).below(cod)
+        drawing_functor = factory(ob, ar, dom, cod)
+        if isinstance(drawing_functor, Functor):
+            drawing_functor.location_map = _LocationMap(lambda x: {x})
+        return drawing_functor(self)
 
     def to_typst(self, **params):
         """
@@ -3373,6 +3378,16 @@ f @ X >> X @ h >> g @ X, got [3].
             result.dom, result.cod, _scan=False)
 
 
+def _locations(locations):
+    if isinstance(locations, str):
+        raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
+            locations, locations))
+    locations = frozenset(locations)
+    for location in locations:
+        assert_isinstance(location, str)
+    return locations
+
+
 @Diagram.extend
 class Box(cat.Box, Diagram):
     """
@@ -3541,13 +3556,7 @@ class Box(cat.Box, Diagram):
 
     def __init__(self, name: str, dom: Ty, cod: Ty, *,
                  locations: Iterable[str] = frozenset(), **params):
-        if isinstance(locations, str):
-            raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
-                locations, locations))
-        locations = frozenset(locations)
-        for location in locations:
-            assert_isinstance(location, str)
-        vars(self)["locations"] = locations
+        vars(self)["locations"] = _locations(locations)
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3710,7 +3719,7 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, locations={"io"}), Box("g", X, X)
         >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
-        >>> F = Functor(lambda x: x, {f: g})
+        >>> F = Functor(lambda x: x, {f: g}, location_map={"io": set()})
         >>> assert F(f.bubble()).is_central
         """
         return vars(self).get("locations", frozenset()).union(*(
@@ -4054,6 +4063,41 @@ _WIRE_LEVEL: ContextVar[tuple[object, type] | None] = ContextVar(
     "WIRE_LEVEL", default=None)
 
 
+def _singleton(location):
+    return frozenset({location})
+
+
+class _LocationMap(MappingOrCallable):
+    """Check disjointness once per source, across all calls to a functor."""
+
+    def __init__(self, mapping):
+        super().__init__(mapping)
+        self.images, self.used = {}, set()
+        if isinstance(self.mapping, Mapping):
+            self.mapping = {x: self[x] for x in self.mapping}
+
+    def __getitem__(self, location):
+        if location not in self.images:
+            image = _locations(super().__getitem__(location))
+            if shared := self.used & image:
+                raise AxiomError(messages.LOCATION_COLLISION.format(
+                    ", ".join(sorted(shared))))
+            self.images[location] = image
+            self.used.update(image)
+        return self.images[location]
+
+    def union(self, locations):
+        return frozenset().union(*(self[x] for x in sorted(locations)))
+
+    def then(self, other):
+        if (isinstance(self.mapping, Mapping)
+                and isinstance(other.mapping, Mapping)):
+            return _LocationMap({
+                location: other.union(image)
+                for location, image in self.mapping.items()})
+        return _LocationMap(lambda location: other.union(self[location]))
+
+
 @Diagram.extend
 class Functor(cat.Functor):
     """
@@ -4066,6 +4110,16 @@ class Functor(cat.Functor):
         cod (Category) : The codomain of the functor.
         colour_map (Mapping[Colour, Colour]) :
             Map from region :class:`Colour` to :code:`cod` colour.
+        location_map : mapping or callable, optional
+            Send distinct locations to disjoint sets, possibly empty. A
+            dictionary is checked on construction, a callable as locations
+            are encountered. The image of a box may use only locations in
+            the union of these sets. Without a map only boxes with no
+            locations can be mapped, and their images must have none.
+            This is sufficient, not necessary, for the functor to send
+            boxes with disjoint locations to images with disjoint
+            locations, i.e. to preserve orthogonality in the powerset
+            grading of Earnshaw, Nester and Román (arXiv:2603.16375).
 
     Important
     ---------
@@ -4093,6 +4147,10 @@ class Functor(cat.Functor):
     >>> assert F(F(f0)) == f0
     >>> assert F(f0 @ f1) == f1 @ f0
     >>> assert F(f0 >> f0[::-1]) == f1 >> f1[::-1]
+    >>> f = Box("f", X, X, locations={"device"})
+    >>> g = Box("g", X, X, locations={"out"})
+    >>> G = Functor({}, {f: g}, location_map={"device": {"in", "out"}})
+    >>> assert G(f) == g
     >>> source = f0 >> f0[::-1]
     >>> Equation(F[source], F(source)).draw(
     ...     doctest="docs/_static/monoidal/functor-example.svg")
@@ -4106,9 +4164,14 @@ class Functor(cat.Functor):
 
     def __init__(
             self, ob_map=None, ar_map=None,
-            dom=None, cod=None, colour_map=None):
+            dom=None, cod=None, colour_map=None, location_map=None):
         super().__init__(ob_map, ar_map, dom=dom, cod=cod)
         self.colour_map = MappingOrCallable(colour_map or {})
+        if location_map is None:
+            is_identity = self.ob_map.mapping is self.ar_map.mapping\
+                is identity
+            location_map = _singleton if is_identity else {}
+        self.location_map = _LocationMap(location_map)
 
     @unbiased
     def then(self, other):
@@ -4119,18 +4182,20 @@ class Functor(cat.Functor):
         result.colour_map = MappingOrCallable(
             self.colour_map.then(other) if self.colour_map
             else other.colour_map)
+        result.location_map = self.location_map.then(other.location_map)
         return result
 
     def __eq__(self, other):
-        return super().__eq__(other) and self.colour_map == other.colour_map
+        return super().__eq__(other) and self.colour_map == other.colour_map\
+            and self.location_map == other.location_map
 
     def __repr__(self):
         result = super().__repr__()
-        if not self.colour_map:
-            return result
-        suffix = ")" if result.endswith(")") else ""
-        return result[:-len(suffix) if suffix else None] + (
-            f", colour_map={self.colour_map!r}{suffix}")
+        maps = "".join(f", {name}={getattr(self, name)!r}"
+                       for name in ("colour_map", "location_map")
+                       if getattr(self, name).mapping not in ({}, _singleton))
+        return result[:-1] + maps + ")" if result.endswith(")")\
+            else result + maps
 
     def named_image(self, wire):
         """
@@ -4160,6 +4225,13 @@ class Functor(cat.Functor):
         >>> assert loads(dumps(F)) == F
         """
         tree, colour_map = super().to_tree(), self.colour_map.mapping
+        locations = self.location_map.mapping
+        if not isinstance(locations, Mapping):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "A functor", "location_map"))
+        if locations:
+            tree["location_map"] = {
+                key: sorted(value) for key, value in locations.items()}
         if not isinstance(colour_map, Mapping):
             raise TypeError(messages.NO_TREE_CALLABLE.format(
                 "A functor", "colour_map"))
@@ -4169,7 +4241,8 @@ class Functor(cat.Functor):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Functor:
-        functor = super().from_tree(tree)
+        functor = cast(Functor, super().from_tree(tree))
+        functor.location_map = _LocationMap(tree.get("location_map", {}))
         functor.colour_map = MappingOrCallable({
             from_tree(key): from_tree(value)
             for key, value in tree.get("colour_map", [])})
@@ -4207,6 +4280,24 @@ class Functor(cat.Functor):
             raise KeyError(generator)
         return self.cod.ob(self.cod.ob.Box(
             wire.name, dom=self(wire.dom), cod=self(wire.cod)))
+
+    def _check_locations(self, box, result):
+        """Check that a box image uses only its assigned locations."""
+        allowed = self.location_map.union(getattr(box, "locations", ()))
+        if extra := getattr(result, "locations", frozenset()) - allowed:
+            raise AxiomError(messages.LOCATION_BOUND.format(
+                box, ", ".join(sorted(extra))))
+        return result
+
+    def image(self, box):
+        """
+        The image of a generator can use fewer locations than allowed.
+
+        >>> f = Box("f", Ty(), Ty(), locations={"io"})
+        >>> F = Functor({}, {f: Id()}, location_map={"io": set()})
+        >>> assert F.image(f) == Id()
+        """
+        return self._check_locations(box, super().image(box))
 
     def __call__(self, other):
         if other is None or isinstance(other, Colour):
@@ -4257,9 +4348,10 @@ class Functor(cat.Functor):
                 image if isinstance(image, abc.MonoidalCategory)
                 else self.cod.ar.id(image) for image in images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing() if isinstance(
+            result = other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping else self.ar_map[other]
+            return self._check_locations(other, result)
         if isinstance(other, Box) and other.args\
                 and not isinstance(other, cat.FunctorBox)\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
@@ -4274,6 +4366,8 @@ class Functor(cat.Functor):
                 attr: getattr(other, attr) for attr in (
                     "drawing_name", "draw_as_frame", "draw_as_square",
                     "draw_vertically")}
+            if "locations" in kept:
+                kept["locations"] = self.location_map.union(kept["locations"])
             if other.arg_wire_map is not None:
                 def image(outside, inside, indices):
                     widths = [len(self(X)) for X in inside]
@@ -4288,9 +4382,13 @@ class Functor(cat.Functor):
                 kept["arg_wire_map"] = (
                     image(other.dom, other.arg.dom, dom),
                     image(other.cod, other.arg.cod, cod))
-            return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
-                                   cod=self(other.cod), **kept)
-        return super().__call__(other)
+            result = self.cod.bubble(
+                *map(self, other.args), dom=self(other.dom),
+                cod=self(other.cod), **kept)
+            return self._check_locations(other, result)
+        result = super().__call__(other)
+        return (self._check_locations(other, result)
+                if isinstance(other, Box) else result)
 
 
 @dataclass
