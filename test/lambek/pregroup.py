@@ -127,15 +127,11 @@ def test_Bubble_winding():
     assert word.bubble().l.l != word.bubble(dom=n.l.l, cod=s.l.l)
 
 
-def test_no_delay():
-    from discopy import frobenius
-    rules = Diagram.rules
-    for name in ("waiting", "delaying", "feedback_right"):
-        assert not rules[name].applicable, name
-        assert rules[name]() is NotImplemented
-    assert frobenius.Diagram.rules["waiting"].applicable
-    n = Ty("n")
-    for call in (lambda: Diagram.wait(n), lambda: Diagram.id(n).delay(),
-                 lambda: Word("w", n).delay()):
-        with raises(AxiomError, match="no delay"):
-            call()
+def test_pregroup_is_rigid_and_planar():
+    from discopy import abc
+    assert issubclass(Diagram, abc.RigidCategory)
+    assert not issubclass(Diagram, abc.BraidedCategory)
+    assert not hasattr(Diagram, "Spider") and "waiting" not in Diagram.rules
+    n, s = Ty("n"), Ty("s")
+    assert n.l != n.r and Swap(n, s).rule.name == "atomic_braid"
+    assert Functor({n: n, s: s}, {})(Swap(n, s)) == Swap(n, s)

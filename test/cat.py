@@ -731,7 +731,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
     "c(x, y, is_dagger=True)",
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
-    "symmetric.Swap": "c(x, y)",
+    "symmetric.Swap lambek.pregroup.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
@@ -768,7 +768,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "{rigid,frobenius}.Cap": "c(x, x.l)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
-    "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
+    "lambek.pregroup.Box": 'c("f", x, y, data=v).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
     "frobenius.Box": 'c("f", x, y, data=v, is_affine=True).r',
     "frobenius.Spider": "c(1, 2, x, data=v)",
@@ -952,7 +952,8 @@ BROKEN = {
         "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
-        "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "{rigid,lambek.pregroup}.C[ua]p":
+            "a rigid cup or cap has none, a pivotal one has",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "

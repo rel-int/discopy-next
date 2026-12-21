@@ -50,7 +50,6 @@ def test_Functor_phased_spider():
 
 
 def test_Spider_dagger():
-    from discopy.lambek import pregroup
     X = Ty("X")
     phased, box = Spider(1, 1, X, .5), Box("box", X, X)
     F = Functor({X: X}, {phased: box})
@@ -61,9 +60,6 @@ def test_Spider_dagger():
         assert dagger.dagger() == spider and dagger.r == spider.r.dagger()
         assert dagger.unfuse() == spider.unfuse().dagger()
     assert eval(str(phased.dagger())) == phased.dagger()
-    n = pregroup.Ty("n")
-    word = pregroup.Spider(1, 2, n, "a")
-    assert word.dagger().r == word.r.dagger()
     for spider in (Spider(1, 1, X, 0), Spider(1, 2, X, is_dagger=True)):
         assert not spider.is_dagger and spider.dagger().dagger() == spider
     assert Spider(1, 1, X, 0).dagger().is_cartesian
@@ -482,7 +478,7 @@ def test_term_of_a_subclass():
     assert words.to_term().eval() == words
     loves = pregroup.Word("loves", n.r @ s @ n.l)
     for diagram in (loves, pregroup.Cup(n, n.r)):
-        with raises(ValueError, match="of the type of its spider"):
+        with raises(ValueError, match="Expected exactly one output"):
             diagram.to_term()
 
 

@@ -1,0 +1,1 @@
+`lambek.pregroup.Spider` and `lambek.pregroup.Permutation`, with the spiders, delays and feedback that pregroup diagrams inherited from frobenius ([next#1267](https://github.com/rel-int/discopy-next/pull/1267)).

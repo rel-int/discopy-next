@@ -93,7 +93,7 @@ def test_dual_rail_composes():
     "copydiscard", "comarkov", "biproduct", "compact", "frobenius",
     "closed.copydiscard", "closed.symmetric", "linear.copydiscard",
     "linear.symmetric",
-    "lambek.abstract", "lambek.pregroup", "peirce.beta",
+    "lambek.abstract", "peirce.beta",
     "dataflow.copydiscard", "dataflow.symmetric", "feedback.copydiscard",
     "feedback.comarkov", "feedback.biproduct", "feedback.closed.copydiscard",
     "feedback.closed.symmetric"])

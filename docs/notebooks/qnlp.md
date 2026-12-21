@@ -571,8 +571,10 @@ Now we've got all the ingredients ready for some quantum natural language proces
 ```python {.marimo}
 from discopy.quantum import sqrt, X
 from discopy.quantum.circuit import Functor as CircuitFunctor
-F_ = CircuitFunctor(ob_map={s: qubit ** 0, n: qubit ** 1}, ar_map={Alice: Ket(0), loves: sqrt(2) @ Ket(0, 0) >> H @ X >> CX, Bob: Ket(1)})
-F_.dom = pregroup.Diagram
+F_ = CircuitFunctor(
+    ob_map={s: qubit ** 0, n: qubit ** 1},
+    ar_map={Alice: Ket(0), loves: sqrt(2) @ Ket(0, 0) >> H @ X >> CX, Bob: Ket(1)},
+    dom=pregroup.Diagram)
 F_(sentence)
 ```
 

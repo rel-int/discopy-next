@@ -291,7 +291,7 @@ def test_tree2diagram():
     diagram = tree2diagram(tree).to_pregroup()
     words = [box.name for box in diagram.boxes if type(box) is pregroup.Box]
     assert len(words) + sum(isinstance(box, (
-        pregroup.Cup, pregroup.Cap, pregroup.Diagram.Permutation))
+        pregroup.Cup, pregroup.Cap, pregroup.Swap))
         for box in diagram.boxes) == len(diagram)
     assert words == "that 's exactly what i showed to her".split()
     assert diagram.cod == pregroup.Ty("S")
