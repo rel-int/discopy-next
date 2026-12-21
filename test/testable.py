@@ -196,7 +196,7 @@ def test_classifiers():
 def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
-    assert sorted(Arrow.rules) == ["ax", "cut"]
+    assert sorted(Arrow.rules) == ["ax", "cut", "nil", "plus"]
     assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
@@ -311,14 +311,15 @@ def test_canonical_unnamed_objects():
 
 
 def test_axiom_matrix():
-    from discopy import biproduct, matrix
+    from discopy import biproduct, matrix, rig
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
     assert not hasattr(Testable, "matrix")
     once = Testable.axiom_matrix(once=True)
     assert rigid.Diagram.dagger_involution in once
-    assert cat.Arrow.dagger_involution in once
+    assert rig.Rig.dagger_involution in once
+    assert cat.Arrow.dagger_involution not in once
     assert rigid.Diagram.unitality not in once
     assert set(once) <= set(Testable.axiom_matrix())
     assert set(biproduct.Diagram.axiom_matrix()) <= set(

@@ -1378,7 +1378,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'cut']
+    ['ax', 'cut', 'nil', 'plus']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
     """

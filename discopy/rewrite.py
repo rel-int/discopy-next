@@ -52,8 +52,18 @@ Summary
     Rewrite
     Layer
     Step
+    Substitution
     Equation
     Functor
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        termwise
 
 Example
 -------
@@ -94,7 +104,8 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections import Counter
+from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -1798,6 +1809,138 @@ h: X -> X @ X instead.
         return (self.name or "").split("(")[0].replace("_", " ")
 
 
+class Substitution[category](Step):
+    """
+    The step that rewrites a diagram ``dom`` into a diagram ``cod`` with the
+    same boundary at once, e.g. the left side of a rule into its right side
+    in the block where :meth:`~discopy.monoidal.Diagram.gather` brought it,
+    a step of the rewrites of the ``category``, that of ``dom`` when not
+    given. The boxes it keeps are the pairs ``kept`` of the index of a box
+    of ``dom`` and of the same box in ``cod``, its ``data``: the others of
+    ``dom`` are substituted by the others of ``cod``, and it is named after
+    those of ``dom`` that are not structural, e.g. not cups, caps or swaps.
+
+    Parameters:
+        dom : The diagram before.
+        cod : The diagram after, with the same boundary.
+        kept : The indices of each box kept, in ``dom`` and in ``cod``.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Box, Swap, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X @ X, X), Box("g", X, X)
+    >>> step = Substitution(
+    ...     Swap(X, X) >> Swap(X, X) >> f >> g, f >> g, ((2, 0), (3, 1)))
+    >>> print(step, "|", step.dagger())
+    Substitution() | Substitution()
+    >>> print(Substitution(f >> g, f >> g @ X[:0], ((0, 0), )))
+    Substitution(g)
+    >>> assert step.dagger().dagger() == step
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+
+    A step that substitutes no box is checked to be an equation of
+    hypergraphs, e.g. permutations fused or split:
+
+    >>> Substitution(Swap(X, X), Swap(X, X).id(X @ X))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Swap(X, X) and Id(X @ X) substitute no box but \
+differ as hypergraphs: not an exact move.
+    """
+    serialised_attrs = ("dom", "cod", "kept")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a substitution is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Substitution.levels(Diagram) == (Step[Diagram], )
+        """
+        return (Step[C], )
+
+    def __init__(self, dom: monoidal.Diagram, cod: monoidal.Diagram,
+                 kept: tuple[tuple[int, int], ...] = ()):
+        self.kept = tuple(map(tuple, kept))
+        kept_boxes = {j for j, _ in self.kept}
+        names = ", ".join(
+            str(box) for j, box in enumerate(dom.boxes)
+            if j not in kept_boxes and not isinstance(box, cat.Structural))
+        substituted = [
+            box for boxes, kept in ((dom.boxes, kept_boxes), (
+                cod.boxes, {k for _, k in self.kept}))
+            for j, box in enumerate(boxes)
+            if j not in kept and not isinstance(box, cat.Structural)]
+        if not substituted and dom.to_hypergraph() != cod.to_hypergraph():
+            raise AxiomError(messages.NOT_EXACT.format(dom, cod))
+        Step.__init__(
+            self, f"Substitution({names})", dom, cod, data=self.kept)
+
+    def dagger(self) -> Substitution:
+        return type(self)(self.cod, self.dom, tuple(
+            (k, j) for j, k in self.kept))
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The drawing of ``dom`` shrinking until half way, then of ``cod``
+        growing: every node moves in a straight line, those of the boxes
+        substituted to the middle of the drawing at half way, the boundary
+        and the boxes kept to half way between where they are in ``dom``
+        and where they are in ``cod``. With no box kept, the drawing is
+        flat at half way, its height zero, so that the diagram around it
+        closes up, as round a snake that the dagger of
+        :class:`~discopy.rigid.Snaking` yanks.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Substitution(f >> f, g)
+        >>> middle = step.frame(.5)
+        >>> middle.height, sorted({p.y for p in middle.positions.values()})
+        (0.0, [0.0])
+        >>> assert step.frame(.49).height < .1 * step.frame(0).height
+        """
+        ends = (self.dom.to_drawing(), self.cod.to_drawing())
+        pairs = (dict(self.kept), {k: j for j, k in self.kept})
+        heights = [end.height or 1 for end in ends]
+        height = sum(heights) / 2 if self.kept else 0.
+
+        def partner(node, side):
+            j = node.data.get("j")
+            if j is None:
+                return node
+            return None if j not in pairs[side] else Node(
+                node.kind, **dict(node.data, j=pairs[side][j]))
+
+        def flat(point, side):
+            return point if self.kept\
+                else Point(point.x, point.y / heights[side] * height)
+        middles = [{
+            node: between(flat(p, side), flat(
+                ends[1 - side].positions[other], 1 - side), .5)
+            for node, p in ends[side].positions.items()
+            if (other := partner(node, side)) is not None}
+            for side in range(2)]
+        points = [p for side in range(2)
+                  for node, p in ends[side].positions.items()
+                  if node not in middles[side]]\
+            or list(middles[0].values()) or [Point(0, 0)]
+        centre = Point(sum(p.x for p in points) / len(points), height / 2)
+        side, s = (0, 2 * t) if t < .5 else (1, 2 - 2 * t)
+        result = ends[side].relabel_nodes(positions={
+            node: between(p, middles[side].get(node, centre), s)
+            for node, p in ends[side].positions.items()}).resized(*ends, t)
+        result.height = (1 - s) * ends[side].height + s * height
+        return result
+
+
 class Inequation[category](testable.Inequation, Step):
     """
     An inequation of diagrams of the ``category``, its terms parallel: a
@@ -1992,6 +2135,61 @@ h: X -> X @ X instead.
         return other
 
 
+def termwise(up_to: Callable[[cat.Arrow], Hashable]
+             ) -> Callable[[cat.Arrow], Hashable]:
+    """
+    Lift a quotient of arrows to their formal sums: a sum of one term goes to
+    the image of that term, any other to the multiset of the images of its
+    terms, so that sums compare up to the order of their terms, e.g. as
+    hypergraphs, which cannot encode one. When an image is not hashable,
+    e.g. a box holding an array, the multiset is a list whose equality
+    matches its images pairwise by ``==``.
+
+    Parameters:
+        up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
+
+    Example
+    -------
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> up_to = termwise(lambda arrow: arrow)
+    >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
+    >>> assert up_to(f + g) != up_to(f + f)
+    >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    >>> h, k = (Box(name, X, Y, data=[name]) for name in "hk")
+    >>> assert up_to(h + k) == up_to(k + h) != up_to(h + h)
+    >>> assert not up_to(h + k) != up_to(k + h)
+    """
+    class Multiset(list):
+        """ A list equal to another with the same elements by ``==``. """
+        def __eq__(self, other):
+            rest = list(other)
+            for x in self:
+                match = next((i for i, y in enumerate(rest) if x == y), None)
+                if match is None:
+                    return False
+                del rest[match]
+            return not rest
+
+        def __ne__(self, other):
+            return not self == other
+
+        __hash__ = None
+
+    def quotient(arrow: cat.Arrow) -> Hashable:
+        if not isinstance(arrow, cat.Sum):
+            return up_to(arrow)
+        if len(arrow.terms) == 1:
+            return quotient(arrow.terms[0])
+        images = list(map(quotient, arrow.terms))
+        try:
+            return frozenset(Counter(images).items())
+        except TypeError:
+            return Multiset(images)
+    return quotient
+
+
 class Equation[category](testable.Equation, Inequation):
     """
     An equation of diagrams of the ``category``, its terms parallel: the
@@ -2032,6 +2230,7 @@ class Equation[category](testable.Equation, Inequation):
     >>> assert (eh.dom, eh.cod) == (left, right) and not eh
     """
     dagger_symbol = "="
+    up_to = staticmethod(termwise(lambda arrow: arrow))
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

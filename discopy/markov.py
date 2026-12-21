@@ -61,7 +61,7 @@ from __future__ import annotations
 from discopy import copydiscard, cmap, hypergraph, messages, monoidal
 from typing import Self
 
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.copydiscard import (  # noqa: F401  pylint: disable=unused-import
     Layer)
 from discopy.testable import (
@@ -200,8 +200,8 @@ class Equation(copydiscard.Equation):
     >>> assert Equation(Copy(x) >> f @ x >> Discard(x) @ x, Id(x))
     >>> assert Diagram.Equation(Box("s", Ty(), x) >> Discard(x), Id())
     """
-    up_to = staticmethod(
-        lambda diagram: diagram.remove_discarded().to_hypergraph())
+    up_to = staticmethod(termwise(
+        lambda diagram: diagram.remove_discarded().to_hypergraph()))
 
 
 CMap = cmap.CMap[Diagram]
