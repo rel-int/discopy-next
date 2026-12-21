@@ -10,4 +10,4 @@
 - [x] SwapSliding.frame: interchange only when the wires left of the box stay left, repros as tests
 - [x] Twisting.frame: substitute when x or y has more than one wire, with a test
 - [x] Merge amp/agent-rotation in and get CI green
-- [ ] Play a rewrite of one lone substitution linearly too
+- [x] Play a rewrite of one lone substitution linearly too
