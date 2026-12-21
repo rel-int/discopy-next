@@ -1440,11 +1440,15 @@ dimension: whisker the higher cell instead, e.g. with @.
         def eased(group):
             return Succession(*(play(k, linear) for k in group),
                               rate_func=smootherstep)
+
+        def lone(group):  # a substitution that eases itself
+            return len(group) == 1 and substitutions[group[0]]\
+                and easing != "steady"
         animation = eased(groups[0]) if len(groups) == 1 and easing != "move"\
-            else Succession(*(
-                play(group[0], linear if substitutions[group[0]]
-                     else smootherstep) if len(group) == 1
-                else eased(group) for group in groups), rate_func=linear)
+            and not lone(groups[0]) else Succession(*(
+                play(group[0], linear if lone(group) else smootherstep)
+                if len(group) == 1 else eased(group) for group in groups),
+                rate_func=linear)
         cls = scene_class(animation, background_color)
         if doctest is not None:
             return bake(cls()).doctest(doctest)

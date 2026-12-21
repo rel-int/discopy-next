@@ -1115,7 +1115,8 @@ class SwapSliding[category](rewrite.Step):
         """
         xs, i, n = list(self.perm.perm), self.i, len(self.box.cod)
         left, right = xs[:i], [x - i - n for x in xs[i + n:]]
-        if self.j != i or (left == sorted(left)) == (right == sorted(right)):
+        if self.j != i or sorted(left) != list(range(i))\
+                or (left == sorted(left)) == (right == sorted(right)):
             return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
         dom, box = self.perm.dom, self.box
         Drawing, on_the_left = type(box.to_drawing()), left != sorted(left)

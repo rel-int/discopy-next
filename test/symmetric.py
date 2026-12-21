@@ -55,6 +55,14 @@ def test_SwapSliding_past_crossings_beside_it_starts_and_ends_in_place():
             node.box.name for node in slide.frame(.5).box_nodes}
 
 
+def test_SwapSliding_past_wires_crossing_the_box_slides():
+    X, f = Ty("X"), Box("f", Ty("X"), Ty("X"))
+    for perm in ([4, 3, 2, 0, 1], [3, 4, 2, 1, 0]):
+        slide = SwapSliding(f, Permutation(X ** 5, perm), 2)
+        assert slide.frame(0) == slide.dom.to_drawing()
+        assert slide.frame(.5).box_nodes
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

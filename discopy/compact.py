@@ -778,13 +778,14 @@ class Twisting[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The curl untwists: the cup or the cap turns over, its legs trading
-        places, so that the curl narrows to nothing and opens the other way
-        round, as a ribbon turned over would, while the crossing row of the
-        swap closes up. Every node of the twisted drawing moves in a straight
-        line to where it lies in the plain one: each port of the cup or the
-        cap to its other port, each port of the swap to the node it is wired
-        to.
+        The curl of a wire untwists: the cup or the cap turns over, its legs
+        trading places, so that the curl narrows to nothing and opens the
+        other way round, as a ribbon turned over would, while the crossing
+        row of the swap closes up. Every node of the twisted drawing moves in
+        a straight line to where it lies in the plain one: each port of the
+        cup or the cap to its other port, each port of the swap to the node
+        it is wired to. A twist of types of more than one wire plays as a
+        substitution, see :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -800,6 +801,8 @@ class Twisting[category](rewrite.Step):
         >>> print(middle.positions[a].x == middle.positions[b].x)
         True
         """
+        if len(self.x) != 1 or len(self.y) != 1:
+            return rewrite.Substitution(self.dom, self.cod).frame(t)
         twisted, plain = (self.dom, self.cod) if self.is_dagger else (
             self.cod, self.dom)
         start, end = twisted.to_drawing(), plain.to_drawing()

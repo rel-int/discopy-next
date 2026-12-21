@@ -305,6 +305,22 @@ def test_to_manim_substitutes_a_step_with_no_move():
     assert len(both.to_manim(easing="steady").animation.animations) == 3
 
 
+def test_to_manim_plays_a_lone_substitution_at_its_own_pace():
+    """ A rewrite of one substitution, which eases itself, plays linearly,
+    unless steady, see #1291. """
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X = Ty("X")
+    layer = Layer(Step("s", Box("f", X, X), Box("g", X, X)).hole)
+    rewrite = Rewrite((layer, ), layer.dom, layer.cod)
+    for easing, half in (("rewrite", .25), ("move", .25), ("steady", None)):
+        animation = rewrite.to_manim(easing=easing).animation
+        play = animation.animations[0]
+        rates = (animation.rate_func(.25), play.rate_func(.25))
+        assert (rates == (.25, .25)) == (half is not None)
+
+
 def test_to_manim_renders_its_scene_to_path(tmp_path):
     """ With a path, the scene is rendered there in the format of its
     extension, playing each move then waiting a second, at the frame rate
