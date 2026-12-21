@@ -1751,10 +1751,11 @@ class ClosedMonoidalCategory[
 
 class ComonadCategory[C0, C1: ComonadCategory](Category[C0, C1]):
     """
-    A comonad category is a :class:`Category` with a comonad :meth:`bang`,
-    with counit :meth:`dereliction` ``!x -> x`` and comultiplication
-    :meth:`digging` ``!x -> !!x``: the part of a :class:`LinearCategory`
-    that needs no tensor. :mod:`~discopy.linear.cat` is the free one.
+    A comonad category is a :class:`Category` with a `comonad
+    <https://ncatlab.org/nlab/show/comonad>`_ :meth:`bang`, with counit
+    :meth:`dereliction` ``!x -> x`` and comultiplication :meth:`digging`
+    ``!x -> !!x``: the part of a :class:`LinearCategory` that needs no tensor.
+    :mod:`~discopy.linear.cat` is the free one.
     """
     @abstractmethod
     def bang(self: C1) -> C1:

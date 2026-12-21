@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric closed category, i.e. a symmetric monoidal category with
-exponentials, where left and right exponentials coincide:
-``x << y == x ** y == y >> x``. It has no copy and no discard, see
-:mod:`~discopy.closed.copydiscard` for those.
+The free `symmetric closed category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+closed+category>`_, i.e. a
+symmetric monoidal category with exponentials, where left and right
+exponentials coincide: ``x << y == x ** y == y >> x``. It has no copy and no
+discard, see :mod:`~discopy.closed.copydiscard` for those.
 
 Summary
 -------

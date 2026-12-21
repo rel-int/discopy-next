@@ -460,7 +460,7 @@ structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : Resid
   map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
   map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
 
-/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a comonad `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
+/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a [comonad](https://ncatlab.org/nlab/show/comonad) `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
 structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   bang : Hom → Hom
   bangedOb : Ob → Ob
