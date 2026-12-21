@@ -1,0 +1,10 @@
+> Make every box in every DisCoPy diagram drawn by default with its top-right corner chopped off, so a box's orientation is always visible: its dagger, transpose and conjugate then show as the chopped corner moving (dagger: bottom right; transpose, the 180° rotation: bottom left; conjugate: top left). Alexis (toumix) asked for it.
+>
+> DisCoPy already draws some boxes with a cut corner (e.g. for daggers and transposes, and the interaction-net agents); find that code in `discopy/drawing/` and make it the default for every box at every level, in the matplotlib, TikZ, Typst and manim (`to_manim`, from #1066) backends. Keep a way to draw plain rectangles (an existing drawing parameter or a new one), and keep shapes that are not boxes (spiders, cups, caps, swaps, bubbles) as they are.
+>
+> This will change many GIF and image baselines and doctest outputs. Regenerate them, and list in the pull request which baselines changed and any notebooks or docs images that need re-rendering. Thread T-32d3007d-85e4-4ede-ad22-b52bedf1cf7a is working on #1289/#1291 in `drawing` and `rewrite` (box sliding round cups); merge `main` as they land.
+
+- [ ] Chop the top-right corner of every box by default, flipping the variants to dagger bottom right, transpose bottom left, conjugate top left, in every backend
+- [ ] Keep asymmetry=0 for plain rectangles, and non-box shapes as they are
+- [ ] Regenerate the image, GIF and manim baselines and doctest outputs
+- [ ] Changelog fragment, and list the changed baselines and notebooks to re-render in the PR
