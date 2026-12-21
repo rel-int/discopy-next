@@ -369,6 +369,11 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         print qualified, see :meth:`Channel.__str__`.
 
         The import is local because these modules import this one.
+
+        >>> from discopy.photonic import qubits
+        >>> env = Diagram.environment()
+        >>> assert env["qubits"] is qubits
+        >>> assert eval(str(qubits.Ket(0)), env) == qubits.Ket(0)
         """
         # pylint: disable-next=import-outside-toplevel  # they import this
         from discopy.photonic import classical, modes, qubits
@@ -987,6 +992,11 @@ class Channel(Diagram, frobenius.Box):
         """
         A gate names no generator: its string is a constructor call.
         Any other channel has the atoms of a box.
+
+        >>> from discopy.photonic import qubits
+        >>> assert qubits.Ket(0).atoms() == []
+        >>> f = Channel("f", dom=qmode, cod=qmode)
+        >>> assert f in f.atoms()
         """
         return [] if str(self) == repr(self).removeprefix("photonic.")\
             else frobenius.Box.atoms(self)
