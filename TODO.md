@@ -3,6 +3,6 @@
 - [x] `Agent.transpose()` is the agent rotated by 180°, its dagger the agent upside down
 - [x] a rotated partner makes an active pair, the system seeing the agent itself
 - [x] `Interaction.at` slides an agent through the one cup its principal wire turns at (#1273)
-- [ ] a cup or cap slide of an agent plays continuously into the rotated agent
+- [x] a cup or cap slide of an agent plays continuously into the rotated agent
 - [ ] tests, doctests, changelog fragment
 - [ ] render a reduction with a slide
