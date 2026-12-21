@@ -9,3 +9,4 @@
 - [x] docs API entry and a changelog fragment
 - [x] run the gates of "Run the unit tests" with next-checks
 - [x] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited, filed as #1297
+- [ ] @toumix confirms the new public names on #1296: `Side`, `square`, `sides`, `beside`, `above` (open decisions of #1297)
