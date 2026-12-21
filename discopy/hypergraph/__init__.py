@@ -6,7 +6,14 @@ commutative `Frobenius algebras
 <https://ncatlab.org/nlab/show/Frobenius+algebra>`_.
 
 Diagrams in the free hypergraph category are faithfully encoded as
-:class:`~discopy.hypergraph.Hypergraph`, see :cite:t:`BonchiEtAl22`.
+:class:`~discopy.hypergraph.cospan.Hypergraph`, i.e. cospans of labeled
+hypergraphs, see :cite:t:`BonchiEtAl22`.
+
+.. autosummary::
+    :template: module.rst
+    :toctree: ../_api
+
+    cospan
 
 Their terms are those of the relational machine calculus of
 :cite:t:`BarrettEtAl24`, see :class:`TermBase`: programs for a stack
@@ -87,9 +94,9 @@ Frobenius
 >>> frobenius = Equation(
 ...     split @ X >> X @ merge, merge >> split, X @ split >> merge @ X)
 >>> assert frobenius
->>> frobenius.draw(doctest="docs/_static/frobenius/frobenius.svg")
+>>> frobenius.draw(doctest="docs/_static/hypergraph/frobenius.svg")
 
-.. image:: /_static/frobenius/frobenius.svg
+.. image:: /_static/hypergraph/frobenius.svg
     :align: center
 
 Speciality
@@ -97,9 +104,9 @@ Speciality
 
 >>> special = Equation(split >> merge, Spider(1, 1, X), Id(X))
 >>> assert special
->>> special.draw(doctest="docs/_static/frobenius/special.svg")
+>>> special.draw(doctest="docs/_static/hypergraph/special.svg")
 
-.. image:: /_static/frobenius/special.svg
+.. image:: /_static/hypergraph/special.svg
     :align: center
 """
 
@@ -116,7 +123,8 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
     cat, monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
-    hypergraph, symmetric, messages, rewrite)
+    symmetric, messages, rewrite)
+from discopy.hypergraph import cospan
 from discopy.abc import (
     Category, HypergraphCategory, MonoidalCategory)
 
@@ -144,7 +152,7 @@ DEFAULT = ""
 
 class Wire(compact.Wire):
     """
-    A frobenius object is a self-dual pivotal object: its adjoints are the
+    A hypergraph object is a self-dual pivotal object: its adjoints are the
     object itself the other way round, from its codomain to its domain.
 
     It has one winding, so its winding number is read modulo one, i.e. it is
@@ -183,8 +191,8 @@ class Wire(compact.Wire):
 @category
 class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
     """
-    A frobenius type is a compact type with frobenius objects inside, and a
-    closed copy-discard feedback type, as a frobenius diagram is a compact
+    A hypergraph type is a compact type with hypergraph objects inside, and a
+    closed copy-discard feedback type, as a hypergraph diagram is a compact
     diagram and a traced closed copy-discard one.
 
     >>> from discopy import closed
@@ -193,7 +201,7 @@ class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
     >>> assert isinstance(Diagram.id(X), closed.copydiscard.Diagram)
 
     Parameters:
-        inside (frobenius.Wire) : The objects inside the type.
+        inside (hypergraph.Wire) : The objects inside the type.
     """
     Atom = Wire
 
@@ -312,7 +320,7 @@ class Layer(compact.Layer):
     wire. Plumbing components are coalesced, so that the layer alternates
     between cospans and generators.
 
-    A category below frobenius whose spiders are not its own cospans, e.g.
+    A category below hypergraph whose spiders are not its own cospans, e.g.
     :mod:`~discopy.tensor`, keeps them as generators, and only its
     permutations as plumbing.
 
@@ -343,7 +351,7 @@ class Diagram(
         compact.Diagram, traced.Diagram, mergenoise.Diagram,
         HypergraphCategory):
     """
-    A frobenius diagram is a compact, copy-discard and merge-noise diagram.
+    A hypergraph diagram is a compact, copy-discard and merge-noise diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -500,9 +508,9 @@ class Diagram(
         -------
         >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
         >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
-        ...     doctest="docs/_static/hypergraph/unfuse.svg")
+        ...     doctest="docs/_static/hypergraph/cospan/unfuse.svg")
 
-        .. image:: /_static/hypergraph/unfuse.svg
+        .. image:: /_static/hypergraph/cospan/unfuse.svg
             :align: center
         """
         F = compact.Functor(
@@ -516,7 +524,7 @@ class Diagram(
 @Diagram.extend
 class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
     """
-    A frobenius box is a compact, copy-discard and merge-noise box in a
+    A hypergraph box is a compact, copy-discard and merge-noise box in a
     diagram, its rotations keeping its flags as its dagger does, which hold
     of neither, as the transpose of a total function need not be one.
 
@@ -620,9 +628,9 @@ class Cospan(Box):
 
     >>> assert Spider(2, 0, X) @ Spider(1, 2, Y) @ X\\
     ...     == Cospan(X @ Y @ X, [0, 0, 1, 2], [1, 1, 2])
-    >>> f.draw(doctest="docs/_static/frobenius/cospan.svg")
+    >>> f.draw(doctest="docs/_static/hypergraph/cospan.svg")
 
-    .. image:: /_static/frobenius/cospan.svg
+    .. image:: /_static/hypergraph/cospan.svg
         :align: center
     """
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
@@ -815,7 +823,7 @@ class Cospan(Box):
 @Diagram.extend
 class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
-    A frobenius cup is a compact cup in a frobenius diagram, i.e. the spider
+    A hypergraph cup is a compact cup in a hypergraph diagram, i.e. the spider
     with two legs in, deterministic but not affine.
 
     Parameters:
@@ -850,7 +858,7 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
 @Diagram.extend
 class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     """
-    A frobenius cap is a compact cap in a frobenius diagram, i.e. the spider
+    A hypergraph cap is a compact cap in a hypergraph diagram, i.e. the spider
     with two legs out, neither deterministic nor affine.
 
     Parameters:
@@ -892,7 +900,7 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         """
         Draw the permutation of the wires it moves, between the wires it
         fixes on either side, so that it is drawn the same whiskered or
-        not, as a frobenius layer tensors the wires beside a permutation
+        not, as a hypergraph layer tensors the wires beside a permutation
         into it.
 
         >>> X = Ty("X")
@@ -917,7 +925,7 @@ class Permutation(  # ty: ignore[inconsistent-mro]
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
            mergenoise.Diagram.Swap, Box):
     """
-    A frobenius swap is a compact, copy-discard and merge-noise swap in a
+    A hypergraph swap is a compact, copy-discard and merge-noise swap in a
     diagram.
 
     Parameters:
@@ -1202,7 +1210,7 @@ def coherence(cls: type, factory: Callable
 
     See Also
     --------
-    This is called by :meth:`frobenius.Diagram.unfuse`.
+    This is called by :meth:`hypergraph.Diagram.unfuse`.
 
     Note
     ----
@@ -1250,7 +1258,7 @@ Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
     Diagram.to_hypergraph)
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -1445,9 +1453,9 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
     >>> left = Spider(1, 3, X) @ X >> X @ Spider(3, 1, X)
     >>> _ = Fusing.at(left, 0).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/fusing.gif")
+    ...     doctest="docs/_static/hypergraph/fusing.gif")
 
-    .. image:: /_static/frobenius/fusing.gif
+    .. image:: /_static/hypergraph/fusing.gif
         :align: center
     """
     serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
@@ -1470,7 +1478,7 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
+        return f"hypergraph.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
@@ -1614,16 +1622,16 @@ class EyePopping(SpiderStep):
 
     >>> _ = (step >> step.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/eye-popping.gif")
+    ...     doctest="docs/_static/hypergraph/eye-popping.gif")
     >>> loop = EyePopping(X, loop=True)
     >>> _ = (loop >> loop.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/self-loop.gif")
+    ...     doctest="docs/_static/hypergraph/self-loop.gif")
 
-    .. image:: /_static/frobenius/eye-popping.gif
+    .. image:: /_static/hypergraph/eye-popping.gif
         :align: center
 
-    .. image:: /_static/frobenius/self-loop.gif
+    .. image:: /_static/hypergraph/self-loop.gif
         :align: center
     """
     serialised_attrs = ("x", "loop", "*", "is_dagger")
@@ -1647,7 +1655,7 @@ class EyePopping(SpiderStep):
             name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
 
     def __repr__(self):
-        return f"frobenius.EyePopping({self.x!r}"\
+        return f"hypergraph.EyePopping({self.x!r}"\
             + (", loop=True" if self.loop else "")\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
@@ -1718,16 +1726,16 @@ or it has a phase.
     >>> inputs = LegCrossing(Spider(3, 1, X), 1)
     >>> _ = (inputs >> inputs.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/leg-crossing.gif")
+    ...     doctest="docs/_static/hypergraph/leg-crossing.gif")
     >>> outputs = LegCrossing(Spider(1, 3, X), 0, out=True)
     >>> _ = (outputs >> outputs.dagger()).to_gif(
     ...     tween=16, timestep=60, loop=True, wire_labels=False,
-    ...     doctest="docs/_static/frobenius/leg-crossing-outputs.gif")
+    ...     doctest="docs/_static/hypergraph/leg-crossing-outputs.gif")
 
-    .. image:: /_static/frobenius/leg-crossing.gif
+    .. image:: /_static/hypergraph/leg-crossing.gif
         :align: center
 
-    .. image:: /_static/frobenius/leg-crossing-outputs.gif
+    .. image:: /_static/hypergraph/leg-crossing-outputs.gif
         :align: center
     """
     serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
@@ -1749,7 +1757,7 @@ or it has a phase.
             + (", out=True)" if out else ")"))
 
     def __repr__(self):
-        return f"frobenius.LegCrossing({self.spider!r}, {self.i}"\
+        return f"hypergraph.LegCrossing({self.spider!r}, {self.i}"\
             + (", out=True" if self.out else "")\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
@@ -1883,7 +1891,7 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
     compose, and the variables of a term of another category have its
     subscript too.
     The terms of a level below are those that evaluate in it: its
-    :class:`~discopy.hypergraph.Hypergraph` refuses the others, e.g. a
+    :class:`~discopy.hypergraph.cospan.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
     :mod:`~discopy.markov`. The kappa terms of the level compile to these,
     the term of their diagram, see
@@ -1938,12 +1946,12 @@ symmetric.Diagram: each spider needs one producer and one consumer.
     Traceback (most recent call last):
         ...
     TypeError: Expected the terms of markov.Diagram, got one of \
-frobenius.Diagram: a term has one category.
+hypergraph.Diagram: a term has one category.
     >>> copy >> Variable("b", x).dagger()
     Traceback (most recent call last):
         ...
     TypeError: Expected the terms of markov.Diagram, got one of \
-frobenius.Diagram: a term has one category.
+hypergraph.Diagram: a term has one category.
     >>> g = markov.Constant(markov.Box("g", x @ x, x))
     >>> term = x(lambda a: g(a, a))
     >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
@@ -3055,7 +3063,7 @@ class Exists(TermBase):
     >>> phased.eval()
     Traceback (most recent call last):
         ...
-    discopy.utils.AxiomError: frobenius.Diagram has no phases on ...
+    discopy.utils.AxiomError: hypergraph.Diagram has no phases on ...
     """
     serialised_attrs = ("variables", "body", "phases")
 
@@ -3324,7 +3332,7 @@ class Machine[category](NamedGeneric):
         find = self.find
         C = self.category
         graph = getattr(
-            C, "Hypergraph", hypergraph.Hypergraph)[C]
+            C, "Hypergraph", cospan.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
                      for spider in reversed(self.stacks[location])]
         dom, cod = (
@@ -3337,7 +3345,7 @@ class Machine[category](NamedGeneric):
                     for ins, outs in self.box_wires),
                 tuple(map(find, cod_wires))),
             {find(s): typ for s, typ in enumerate(self.types)},
-            phases=hypergraph.add_phases(
+            phases=cospan.add_phases(
                 (find(s), phase) for s, phase in enumerate(self.phases)))
 
 

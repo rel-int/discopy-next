@@ -9,7 +9,8 @@ from hypothesis import strategies as st
 from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase)
 
-from discopy import biproduct, cat, cmap, compact, hypergraph, matrix, op
+from discopy import biproduct, cat, cmap, compact, matrix, op
+from discopy.hypergraph import cospan
 from discopy import symmetric
 from discopy.kleisli import additive as kleisli_additive
 from discopy.kleisli.monad import Powerset
@@ -112,8 +113,8 @@ def test_category_modules_follows_generic_parameters():
     its :class:`~discopy.utils.NamedGeneric` subscript values.
     """
     assert category_modules(cat.Arrow) == frozenset({"discopy.cat"})
-    assert category_modules(hypergraph.Hypergraph[symmetric.Diagram]) == (
-        frozenset({"discopy.hypergraph", "discopy.symmetric"}))
+    assert category_modules(cospan.Hypergraph[symmetric.Diagram]) == (
+        frozenset({"discopy.hypergraph.cospan", "discopy.symmetric"}))
     assert category_modules(cmap.CMap[compact.Diagram]) == (
         frozenset({"discopy.cmap", "discopy.compact"}))
     assert {"discopy.op", "discopy.matrix"} <= category_modules(
@@ -160,7 +161,7 @@ def test_partition_matrix_expands_touched_module_and_wrappers():
         Axiom, once=True, changed=frozenset({"discopy.symmetric"}))
     sym_names = {repr(law) for law in sym_sel}
     for wrapper in (
-            hypergraph.Hypergraph[symmetric.Diagram],
+            cospan.Hypergraph[symmetric.Diagram],
             cmap.CMap[symmetric.Diagram]):
         wrapper_laws = {repr(law) for law in full if law.category is wrapper}
         assert wrapper_laws and wrapper_laws <= sym_names

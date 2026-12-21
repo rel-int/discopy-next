@@ -3,7 +3,7 @@ Property tests for the strategies of diagrams and of their quotients.
 
 Every diagram category generates its arrows from the structure up to which
 it compares them: a :class:`discopy.cmap.CMap` for symmetric and compact
-categories, a :class:`discopy.hypergraph.Hypergraph` for Markov and
+categories, a :class:`discopy.hypergraph.cospan.Hypergraph` for Markov and
 hypergraph categories, and the :meth:`discopy.monoidal.Diagram.normal_form`
 of a planar diagram otherwise. These tests check that each strategy meets
 its contract, that the boundaries it is asked for are honoured and the
@@ -17,10 +17,10 @@ import pytest
 from hypothesis import strategies as st
 
 from discopy import (
-    balanced, braided, closed, compact, feedback, frobenius, copydiscard,
+    balanced, braided, closed, compact, feedback, hypergraph, copydiscard,
     markov, monoidal, pivotal, ribbon, rigid, symmetric, traced)
 from discopy.cmap import CMap
-from discopy.hypergraph import Hypergraph
+from discopy.hypergraph.cospan import Hypergraph
 from discopy.utils import factory_name
 
 PLANAR = (monoidal, braided, balanced, traced.monoidal, closed.monoidal,
@@ -30,7 +30,7 @@ PLANAR = (monoidal, braided, balanced, traced.monoidal, closed.monoidal,
 SYMMETRIC = (symmetric, closed.symmetric, compact)
 """ The modules whose diagrams are generated through a combinatorial map. """
 
-COPY_DISCARD = (copydiscard, markov, closed.copydiscard, frobenius)
+COPY_DISCARD = (copydiscard, markov, closed.copydiscard, hypergraph)
 """ The modules whose diagrams are generated through a hypergraph. """
 
 MODULES = PLANAR + SYMMETRIC + COPY_DISCARD + (feedback.monoidal, )
@@ -49,7 +49,7 @@ SHAPES = {
     markov: lambda graph: graph.is_left_monogamous,
     closed.symmetric: lambda graph: graph.is_monogamous,
     closed.copydiscard: lambda graph: graph.is_left_monogamous,
-    frobenius: lambda graph: True,
+    hypergraph: lambda graph: True,
 }
 """ The shape of the hypergraphs each category generates. """
 

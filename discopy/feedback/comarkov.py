@@ -39,7 +39,8 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, mergenoise, hypergraph, monoidal
+from discopy import cmap, mergenoise, monoidal
+from discopy.hypergraph import cospan
 from discopy.cat import category, kappa_calculus
 from discopy.mergenoise import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -74,7 +75,7 @@ Diagram.Function.register(Diagram.Permutation)
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

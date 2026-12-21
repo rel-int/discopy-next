@@ -37,7 +37,8 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, traced
+from discopy import cmap, feedback, traced
+from discopy.hypergraph import cospan
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
@@ -168,7 +169,7 @@ class Curry:
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 
 Id = Diagram.id
 

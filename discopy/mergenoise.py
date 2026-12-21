@@ -48,9 +48,9 @@ Commutative monoid
 >>> assert unitality and associativity and commutativity
 >>> from discopy.drawing import side_by_side
 >>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
-...     doctest="docs/_static/frobenius/monoid.svg")
+...     doctest="docs/_static/hypergraph/monoid.svg")
 
-.. image:: /_static/frobenius/monoid.svg
+.. image:: /_static/hypergraph/monoid.svg
     :align: center
 
 Coherence
@@ -77,7 +77,8 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, cmap, messages
+from discopy.hypergraph import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -169,8 +170,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         """
         if cls.Function.ar is cls:
             return cls.from_function(finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -598,7 +599,7 @@ class Functor(symmetric.Functor):
 
 CMap = cmap.CMap[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 

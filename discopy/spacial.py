@@ -54,7 +54,8 @@ s
 
 from __future__ import annotations
 
-from discopy import monoidal, cmap, hypergraph, messages
+from discopy import monoidal, cmap, messages
+from discopy.hypergraph import cospan
 from discopy.abc import SpacialCategory
 from discopy.cat import category, kappa_calculus
 from discopy.utils import export
@@ -80,7 +81,7 @@ class Equation(monoidal.Equation):
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

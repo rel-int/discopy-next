@@ -2,14 +2,14 @@
 
 """
 The port layout of one generator, and the wirings drawn out of a family's
-combinatorics: the builders draw frobenius maps whose loops are traces, and
+combinatorics: the builders draw hypergraph maps whose loops are traces, and
 every layout question has one answer.
 """
 
 from pytest import raises
 
-from discopy import frobenius
-from discopy.frobenius import CMap, Ty
+from discopy import hypergraph
+from discopy.hypergraph import CMap, Ty
 from discopy.neural import (
     Orbit, Signature, Sym, from_incidence, from_relation)
 from discopy.neural.signature import leg_generators
@@ -61,9 +61,9 @@ def test_positions_and_loops():
 def test_both_builders_draw_frobenius_maps():
     """
     A triangle from a relation and a square with two factors from an
-    incidence are closed maps in ``frobenius``, the one category where a
+    incidence are closed maps in ``hypergraph``, the one category where a
     wire between two codomain ports type checks, with every port wired
-    exactly once; each is the map of a frobenius diagram, its wires the cups
+    exactly once; each is the map of a hypergraph diagram, its wires the cups
     of the host category.
     """
     node = Signature((Orbit(PEER, 2, Sym.PERM), Orbit(STATE, traced=True)))
@@ -74,12 +74,12 @@ def test_both_builders_draw_frobenius_maps():
     assert [len(box.cod) for box in square.boxes] == [4] * 6
     assert [box.name for box in square.boxes] == ["cell"] * 4 + ["factor"] * 2
     for shape, n_ports in ((triangle, 12), (square, 24)):
-        assert isinstance(shape, frobenius.CMap)
+        assert isinstance(shape, hypergraph.CMap)
         assert shape.n_ports == n_ports
         assert not len(shape.dom) and not len(shape.cod)
         assert shape.edges.is_fixpoint_free_involution()
         assert shape.to_diagram().to_map() == shape
-    assert isinstance(factor.box("factor"), frobenius.Box)
+    assert isinstance(factor.box("factor"), hypergraph.Box)
 
 
 def test_the_relation_must_be_symmetric_irreflexive_and_in_range():
@@ -190,7 +190,7 @@ def test_generators_act_on_legs_and_on_every_copy():
 def test_repr_round_trips():
     orbit = Orbit(PEER, 3, Sym.PERM, traced=True)
     scope = {"Orbit": Orbit, "Signature": Signature, "Sym": Sym,
-             "frobenius": frobenius}
+             "hypergraph": hypergraph}
     assert eval(repr(orbit), scope) == orbit
     assert eval(repr(cell(2)), scope) == cell(2)
     assert eval(repr(Sym.CYCLIC), scope) is Sym.CYCLIC

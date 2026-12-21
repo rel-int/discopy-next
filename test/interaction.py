@@ -5,7 +5,8 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
-from discopy import compact, frobenius, hypergraph
+from discopy import compact, hypergraph
+from discopy.hypergraph import cospan
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -366,13 +367,13 @@ def test_combinators_labelled_duplicators():
 
 
 def to_frobenius(graph):
-    """ A net as a frobenius hypergraph, each agent principal port first. """
-    X, boxes, box_wires = frobenius.Ty("X"), [], []
+    """ A net as a hypergraph hypergraph, each agent principal port first. """
+    X, boxes, box_wires = hypergraph.Ty("X"), [], []
     for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
         principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
-        boxes.append(frobenius.Box(box.name, X, X ** len(aux), data=box.data))
+        boxes.append(hypergraph.Box(box.name, X, X ** len(aux), data=box.data))
         box_wires.append((principal, aux))
-    return frobenius.Hypergraph(
+    return hypergraph.Hypergraph(
         X ** len(graph.dom), X ** len(graph.cod), tuple(boxes),
         (graph.dom_wires, tuple(box_wires), graph.cod_wires),
         (X, ) * graph.n_spiders)
@@ -417,23 +418,23 @@ def nets(draw, typ, labels):
                 (dom if end[0] == "dom" else cod)[end[1]] = spider
             else:
                 box_wires[end[0]][end[1]][end[2]] = spider
-    return hypergraph.Hypergraph[Net](
+    return cospan.Hypergraph[Net](
         typ ** n_dom, typ ** n_cod, tuple(boxes), (tuple(dom), tuple(
             (tuple(d), tuple(c)) for d, c in box_wires), tuple(cod)),
         (typ, ) * (len(wires) + draw(st.integers(0, 1))))
 
 
 @mark.parametrize("typ, labels", [
-    (compact.Ty(frobenius.Wire("x")), (None, )),
+    (compact.Ty(hypergraph.Wire("x")), (None, )),
     (compact.Ty("A"), (None, )),
-    (compact.Ty(frobenius.Wire("x")), (0, 1))])
+    (compact.Ty(hypergraph.Wire("x")), (0, 1))])
 @settings(max_examples=50, deadline=None,
           suppress_health_check=[HealthCheck.too_slow])
 @given(data=st.data())
 def test_reduce_is_double_pushout(typ, labels, data):
     """
     Reducing a net in place gives the normal form of double-pushout
-    rewriting of its frobenius hypergraph, where a wire is self-dual.
+    rewriting of its hypergraph hypergraph, where a wire is self-dual.
     """
     graph = data.draw(nets(typ, labels))
     rewriter = Rewriter(graph)
@@ -462,7 +463,7 @@ def test_to_rewrite_moves_each_agent_kept(data):
     it does not touch: each starts where the last ended, and an agent kept
     is half way between its places at half way.
     """
-    graph = data.draw(nets(compact.Ty(frobenius.Wire("x")), (None, )))
+    graph = data.draw(nets(compact.Ty(hypergraph.Wire("x")), (None, )))
     rewriter = Rewriter(graph)
     try:
         rewriter.interact(combinators, max_steps=10)
@@ -494,7 +495,7 @@ def test_reduce_follows_new_active_pairs():
     """
     A = compact.Ty("A")
     gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
-    graph = hypergraph.Hypergraph[Net](
+    graph = cospan.Hypergraph[Net](
         A, compact.Ty(),
         (gamma[::-1], gamma, gamma, gamma, gamma[::-1], gamma, epsilon),
         ((0, ), (((1, ), (2, 3)), ((3, 4), (4, )), ((5, 6), (5, )),
@@ -606,7 +607,7 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
     Linear lambda terms with normal form ``c``, whose active pairs come to
     meet round a cup and a cap as they reduce, see #898.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
     c = Agent("c", compact.Ty(), x)
 
@@ -856,8 +857,8 @@ FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
 
 @cache
 def lamping_rules(levels):
-    """ The rules of Lamping's algorithm below a level, on frobenius. """
-    x = compact.Ty(frobenius.Wire("x"))
+    """ The rules of Lamping's algorithm below a level, on hypergraph. """
+    x = compact.Ty(hypergraph.Wire("x"))
     agents = [Agent("ε", compact.Ty(), x)] + [
         Agent(name, x ** arity, x, data=level)
         for level in range(levels) for name, arity in (
@@ -939,7 +940,7 @@ def test_execute_is_Execution(data):
     functor into the Int construction on partial functions.
     """
     typ = data.draw(st.sampled_from(
-        [compact.Ty(frobenius.Wire("x")), compact.Ty("A")]))
+        [compact.Ty(hypergraph.Wire("x")), compact.Ty("A")]))
     graph = data.draw(nets(typ, (None, 0, 1)))
     token = data.draw(Context.strategy())
     rewriter, execution = Rewriter(graph), Execution()(graph.to_diagram())
@@ -956,7 +957,7 @@ def test_execute_counts_the_agents_it_crosses():
     A token that crosses ``max_steps`` agents exits, and one that would
     cross one more is stopped.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     token = Context(levels=[[("δ", 1)]])
     wire = Rewriter(Net.id(x).to_hypergraph())
     assert wire.execute(token, max_steps=0) == wire.execute(token)
@@ -973,7 +974,7 @@ def test_execute_counts_the_agents_it_crosses():
 def level_fans():
     """ The agents of a net typed in elementary affine logic: abstraction
     and application with no level, a fan for each level and the eraser. """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     return [Agent(name, x @ x, x) for name in "λ@"], [
         Agent("ε", compact.Ty(), x)] + [
         Agent("δ", x @ x, x, data=level) for level in (0, 1)]
@@ -1066,7 +1067,7 @@ def lambda_tree(term):
     for each free variable: ``("var",)``, a constant ``("c", name)``, an
     abstraction ``("lam", k, body)`` of the ``k``-th free variable of its
     body, an application ``("app", function, argument)``. """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     if term[0] == "var":
         return Net.id(x)
     if term[0] == "c":

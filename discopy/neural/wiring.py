@@ -78,7 +78,7 @@ import math
 from typing import NamedTuple
 
 from discopy import group as groups
-from discopy.frobenius import CMap
+from discopy.hypergraph import CMap
 from discopy.neural.signature import NODE
 from discopy.utils import factory_name
 
@@ -283,7 +283,7 @@ def from_map(cmap: CMap, node_name: str = NODE
     -------
     The sudoku of side four: every cell in its row, its column and its box.
 
-    >>> from discopy.frobenius import Ty
+    >>> from discopy.hypergraph import Ty
     >>> from discopy.neural.signature import (
     ...     Orbit, Signature, Sym, from_incidence, from_relation)
     >>> message, state = Ty("message"), Ty("state")

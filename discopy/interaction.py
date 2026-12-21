@@ -75,7 +75,7 @@ Example
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
 ...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
 
->>> from discopy.frobenius import Ty as T, Diagram as D, Box, Swap
+>>> from discopy.hypergraph import Ty as T, Diagram as D, Box, Swap
 >>> S, N = map(T, "SN")
 >>> F = Functor(
 ...     ob_map={s: Ty[T](S), n: Ty[T](N)},
@@ -109,7 +109,6 @@ from discopy import (
     cat,
     compact,
     monoidal,
-    frobenius,
     hypergraph,
     pivotal,
     rewrite,
@@ -117,6 +116,7 @@ from discopy import (
     symmetric,
     messages
 )
+from discopy.hypergraph import cospan
 from discopy.abc import (
     BalancedCategory, CompactCategory, MonoidalCategory, Nat, Pregroup,
     RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
@@ -764,9 +764,9 @@ class Ribbon[natural](
 
         Example
         -------
-        >>> from discopy import frobenius
-        >>> x = Ty[frobenius.Ty]("x")
-        >>> D = Int(frobenius.Diagram)
+        >>> from discopy import hypergraph
+        >>> x = Ty[hypergraph.Ty]("x")
+        >>> D = Int(hypergraph.Diagram)
         >>> left_snake = D.id(-x).transpose(left=True)
         >>> right_snake = D.id(-x).transpose(left=False)
         >>> assert left_snake.simplify() == D.id(x) == right_snake.simplify()
@@ -1650,9 +1650,9 @@ class Net(compact.Diagram):
                 for x in typ))
 
         @st.composite
-        def graphs(draw) -> hypergraph.Hypergraph:
+        def graphs(draw) -> cospan.Hypergraph:
             typ = draw(st.sampled_from(
-                [compact.Ty("x"), compact.Ty(frobenius.Wire("x"))]))
+                [compact.Ty("x"), compact.Ty(hypergraph.Wire("x"))]))
             self_dual = typ.r == typ
             cells = draw(st.lists(st.tuples(
                 st.sampled_from("γδε"), st.sampled_from([None, 0, 1]),
@@ -1687,7 +1687,7 @@ class Net(compact.Diagram):
                         boundary[end[0]][end[1]] = spider
                     else:
                         box_wires[end[0]][end[1]][end[2]] = spider
-            return hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            return cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
                 typ ** n_dom, typ ** n_cod, tuple(boxes), (
                     tuple(boundary["dom"]), tuple(
                         (tuple(d), tuple(c)) for d, c in box_wires),
@@ -1747,7 +1747,7 @@ class Net(compact.Diagram):
         TypeError: Expected a variable, a constant, an application or an \
 abstraction, got closed.copydiscard.Tuple instead.
         """
-        wire = compact.Ty(frobenius.Wire("x"))
+        wire = compact.Ty(hypergraph.Wire("x"))
         boxes: list[Agent] = []
         box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
         spiders = count()
@@ -1783,7 +1783,7 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term, 0)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        graph = cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1815,7 +1815,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         ...     ("@", None), ("@", None), ("δ", 1), ("λ", None), ("λ", None)]
         """
         levels = levels or {}
-        wire = compact.Ty(frobenius.Wire("x"))
+        wire = compact.Ty(hypergraph.Wire("x"))
         boxes: list[Agent] = []
         box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
         spiders = count()
@@ -1850,7 +1850,7 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        graph = cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1936,7 +1936,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         spiders = [spider for spider in range(graph.n_spiders)
                    if probe.redex(combinators, spider) is not None]
 
-        def rewrite(*spiders: int) -> hypergraph.Hypergraph:
+        def rewrite(*spiders: int) -> cospan.Hypergraph:
             rewriter = Rewriter(graph)
             for spider in map(rewriter.find, spiders):
                 pair, rule = cast(tuple, rewriter.redex(combinators, spider))
@@ -1963,10 +1963,10 @@ abstraction, got closed.copydiscard.Tuple instead.
         -------
         Lafont's :cite:p:`Lafont97` Fig. 11 reduces to two wires in five
         steps. Its combinators are untyped, i.e. their wire is self-dual: a
-        :class:`~discopy.frobenius.Wire` in a compact type, with no spiders.
+        :class:`~discopy.hypergraph.Wire` in a compact type, with no spiders.
 
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> gamma, delta = Agent("γ", x @ x, x), Agent("δ", x @ x, x)
         >>> fig11 = (Net.caps(x, x) >> delta[::-1] @ delta[::-1]
         ...     >> x @ Net.cups(x, x) @ x >> gamma[::-1].transpose()
@@ -2172,7 +2172,7 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
-def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
+def boxing(graph: cospan.Hypergraph) -> cospan.Hypergraph:
     """
     The sharing graph of a net of abstractions ``λ``, applications ``@``,
     erasers ``ε`` and fans ``δ`` with a level each, e.g. one that
@@ -2209,7 +2209,7 @@ def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
     ...     "δ", "λ"]
     """
     # pylint: disable=too-many-locals,too-many-statements
-    wire = compact.Ty(frobenius.Wire("x"))
+    wire = compact.Ty(hypergraph.Wire("x"))
     nodes, at = [], {}
     for j, (box, (dom, cod)) in enumerate(zip(graph.boxes, graph.box_wires)):
         p, aux = (dom[0], cod) if box.is_dagger else (cod[0], dom)
@@ -2420,7 +2420,7 @@ def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
     wires = {}
     for spider, (a, b) in enumerate(links):
         wires[a] = wires[b] = spider
-    return hypergraph.Hypergraph[Net](
+    return cospan.Hypergraph[Net](
         wire ** n_dom, wire ** len(graph.cod_wires), tuple(boxes), (
             tuple(wires["dom", i] for i in range(n_dom)),
             tuple((tuple(wires[k, i] for i in range(len(box.dom))),
@@ -2435,7 +2435,7 @@ def kind(agent: Agent) -> tuple:
     :class:`Token` goes on: its name and its data, an application ``@``
     being of the kind of an abstraction ``λ``.
 
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> assert kind(Agent("@", x @ x, x, data=1)) == ("λ", 1)\\
     ...     == kind(Agent("λ", x @ x, x, data=1))
     >>> assert kind(Agent("δ", x @ x, x)) == ("δ", None)
@@ -2485,7 +2485,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     >>> assert combinators(gamma, Agent("f", A, A)) is None
 
     Each rule is parallel to its active pair, so it is a double-pushout
-    rule of :class:`~discopy.hypergraph.Hypergraph`, which rewrites a net
+    rule of :class:`~discopy.hypergraph.cospan.Hypergraph`, which rewrites a
+    net
     to its normal form:
 
     >>> agents = gamma, delta, epsilon
@@ -2518,7 +2519,7 @@ def lift(agent: Agent, other: Agent) -> Agent:
     above a croissant, one level up if it was above a bracket, see
     :data:`LEVELS`, and itself otherwise.
 
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> fan = Agent("δ", x @ x, x, data=2)
     >>> croissant, bracket = (
     ...     Agent(name, x, x, data=1) for name in ("croissant", "bracket"))
@@ -2557,7 +2558,7 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
 
     Example
     -------
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
     >>> fan = Agent("δ", x @ x, x, data=1)
     >>> croissant, bracket = (
@@ -2936,9 +2937,10 @@ class Execution(compact.Functor):
                         self(box.dom), self(box.cod))
 
 
-class Rewriter(hypergraph.Rewriter):
+class Rewriter(cospan.Rewriter):
     """
-    A net rewritten in place, i.e. a :class:`~discopy.hypergraph.Rewriter`
+    A net rewritten in place, i.e. a
+    :class:`~discopy.hypergraph.cospan.Rewriter`
     that finds its matches without a search: the active pairs are the
     spiders between two principal ports, kept on a stack, and each is
     rewritten by the double-pushout step of its rule, its active pair
@@ -2971,10 +2973,10 @@ class Rewriter(hypergraph.Rewriter):
     ...     == combinators(gamma, delta).to_hypergraph()
     >>> assert len(rewriter.history) == 1
     """
-    def __init__(self, graph: hypergraph.Hypergraph):
+    def __init__(self, graph: cospan.Hypergraph):
         super().__init__(graph)
         self.graph = graph
-        self.history: list[tuple[int, tuple[int, int], hypergraph.Rule]] = []
+        self.history: list[tuple[int, tuple[int, int], cospan.Rule]] = []
 
     def principal(self, j: int) -> int | None:
         """ The spider of the principal port of box ``j``, if an agent. """
@@ -3003,7 +3005,7 @@ class Rewriter(hypergraph.Rewriter):
         """ The spiders of the auxiliary ports of an agent, in its order. """
         return wires[1] if box.is_dagger else wires[0]
 
-    def rule(self, system: System, j: int, k: int) -> hypergraph.Rule | None:
+    def rule(self, system: System, j: int, k: int) -> cospan.Rule | None:
         """
         The rule of the active pair of agents ``j`` and ``k``, see
         :meth:`active`, or None if they do not interact.
@@ -3019,7 +3021,7 @@ class Rewriter(hypergraph.Rewriter):
         return (alpha >> beta[::-1]).to_hypergraph(), right.to_hypergraph()
 
     def redex(self, system: System, spider: int
-              ) -> tuple[tuple[int, int], hypergraph.Rule] | None:
+              ) -> tuple[tuple[int, int], cospan.Rule] | None:
         """
         The active pair on ``spider`` and its rule, or None if there is
         none or its agents do not interact.
@@ -3031,7 +3033,7 @@ class Rewriter(hypergraph.Rewriter):
         return pair, rule
 
     def step(self, spider: int, pair: tuple[int, int],
-             rule: hypergraph.Rule) -> list[int]:
+             rule: cospan.Rule) -> list[int]:
         """
         Rewrite the active ``pair`` on ``spider`` with its ``rule``, see
         :meth:`redex`, returning the spiders where it may have made a new
@@ -3109,7 +3111,7 @@ class Rewriter(hypergraph.Rewriter):
 
         Example
         -------
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
         >>> rewriter = Rewriter((lam >> app[::-1]).to_hypergraph())
         >>> F, token = Execution(), Context(levels=[[("δ", 1)]])
@@ -3148,7 +3150,7 @@ class Rewriter(hypergraph.Rewriter):
         The other end of the wire of a ``spider`` from one ``end``, each a
         box, a side and a position, the box ``None`` on the boundary.
 
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> rewriter = Rewriter(Agent("λ", x @ x, x).to_hypergraph())
         >>> assert rewriter.across(0, (None, 0, 0)) == (0, 0, 0)
         """
@@ -3196,7 +3198,8 @@ class Rewriter(hypergraph.Rewriter):
         The rewrite of the net so far: its :attr:`history` replayed from its
         first :attr:`graph`, each step a :class:`Substitution` from the
         diagram of the hypergraph before to that of the hypergraph after,
-        see :meth:`~discopy.hypergraph.Hypergraph.to_diagram`, which keeps
+        see :meth:`~discopy.hypergraph.cospan.Hypergraph.to_diagram`, which
+        keeps
         the agents that the step does not touch.
 
         Example
@@ -3207,8 +3210,8 @@ class Rewriter(hypergraph.Rewriter):
         result and its variable the argument: each of its two interactions
         is a step that :meth:`~discopy.rewrite.Rewrite.to_gif` plays.
 
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
         >>> c = Agent("c", compact.Ty(), x)
         >>> def beta(alpha, beta):
@@ -3643,7 +3646,7 @@ class Configuration:
             relabel(cod_wires))
         dom = compact.Ty().tensor(*(term.cod.r for term in self.inputs))
         cod = compact.Ty().tensor(*(term.cod for term in self.interface))
-        return hypergraph.Hypergraph[Net](
+        return cospan.Hypergraph[Net](
             dom, cod, tuple(boxes), wires,
             {find(s): types[s] for s in range(len(parent))}
         ).to_diagram()  # ty: ignore[invalid-return-type]
@@ -4023,8 +4026,8 @@ class Interaction[category](rewrite.Step):
 
         Example
         -------
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
         >>> c = Agent("c", compact.Ty(), x)
         >>> def beta(alpha, beta):

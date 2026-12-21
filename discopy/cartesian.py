@@ -27,7 +27,8 @@ compares layers on the nose.
 
 from __future__ import annotations
 
-from discopy import cmap, hypergraph, markov, messages
+from discopy import cmap, markov, messages
+from discopy.hypergraph import cospan
 from discopy.abc import CartesianCategory
 from discopy.cat import category, kappa_calculus, termwise
 from discopy.markov import Layer  # noqa: F401  pylint: disable=unused-import
@@ -143,7 +144,7 @@ class Equation(markov.Equation):
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\

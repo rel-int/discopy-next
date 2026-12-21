@@ -15,7 +15,7 @@ from pytest import raises
 from discopy import symmetric
 from discopy.egraph import (
     EGraph, History, Join, Markov, distribute, partition)
-from discopy.hypergraph import Hypergraph
+from discopy.hypergraph.cospan import Hypergraph
 from discopy.copydiscard import Ty, Box, Copy, Diagram, Functor, Swap
 from discopy.tensor import Dim, Tensor
 from discopy.utils import AxiomError, dumps, loads
@@ -371,8 +371,8 @@ def test_to_tree():
 
 
 def test_strategy_needs_a_copy_discard_category():
-    from discopy import frobenius
-    for category in (symmetric.Diagram, frobenius.Diagram):
+    from discopy import hypergraph
+    for category in (symmetric.Diagram, hypergraph.Diagram):
         with raises(NotImplementedError):
             EGraph[category].strategy()
 

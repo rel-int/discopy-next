@@ -87,7 +87,8 @@ from functools import cached_property, reduce
 from inspect import signature
 from typing import Callable, ClassVar, Dict, Self
 
-from discopy import closed, monoidal, copydiscard, cmap, hypergraph, messages
+from discopy import closed, monoidal, copydiscard, cmap, messages
+from discopy.hypergraph import cospan
 from discopy.abc import (
     ClosedMarkovCategory)
 from discopy.testable import Serialisable
@@ -566,7 +567,7 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Hypergraph.braid_unitarity = Hypergraph.braid_unitarity.inapplicable(
     messages.NO_DESIGNATED_DAGGER)
 Ty.Under = Ty.Over = staticmethod(Exp)

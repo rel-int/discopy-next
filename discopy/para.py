@@ -86,10 +86,10 @@ The construction preserves each level of the hierarchy below symmetric:
 :class:`Feedback`, :class:`Compact` and :class:`Hypergraph` lift the extra
 structure of their underlying category with the empty parameter space, e.g.
 
->>> from discopy import frobenius
->>> X = frobenius.Ty("x")
+>>> from discopy import hypergraph
+>>> X = hypergraph.Ty("x")
 >>> assert Hypergraph.spiders(1, 2, X)\\
-...     == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
+...     == Hypergraph.lift(hypergraph.Diagram.spiders(1, 2, X))
 
 while the operations on morphisms swap the parameters out of the way,
 the same as :meth:`Traced.trace`:
@@ -176,7 +176,7 @@ from dataclasses import dataclass
 from typing import Self, overload
 
 from discopy import (
-    cat, symmetric, copydiscard, comarkov, closed, compact, frobenius,
+    cat, symmetric, copydiscard, comarkov, closed, compact, hypergraph,
     messages)
 from discopy.feedback import copydiscard as feedback_markov
 from discopy.feedback import symmetric as traced
@@ -714,7 +714,7 @@ class Hypergraph(Compact, Markov, Comarkov, HypergraphCategory):
     Parametric maps over a hypergraph underlying `category` form a
     hypergraph category, with the spiders of the underlying category.
     """
-    category = frobenius.Diagram
+    category = hypergraph.Diagram
 
     @classmethod
     def spiders(cls, n_legs_in: int, n_legs_out: int, typ: Symmetric.ob

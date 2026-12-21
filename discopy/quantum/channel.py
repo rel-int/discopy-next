@@ -43,9 +43,9 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 
 from __future__ import annotations
 
-from discopy import frobenius, messages, tensor
+from discopy import hypergraph, messages, tensor
 from discopy.cat import category
-from discopy.frobenius import Box
+from discopy.hypergraph import Box
 from discopy.abc import (
     ComarkovCategory, CompactCategory, Monoid)
 from discopy.matrix import Array, backend
@@ -665,7 +665,7 @@ class Functor(tensor.Functor):
         dom : The domain of the functor.
         dtype : The datatype for the codomain ``Channel[dtype]``.
     """
-    dom, cod = frobenius.Diagram, Channel
+    dom, cod = hypergraph.Diagram, Channel
     requires = CompactCategory
 
     def __call__(self, other):
@@ -675,7 +675,7 @@ class Functor(tensor.Functor):
             doms = list(map(self, other.dom))
             return self.cod.permutation(other.perm, doms)
         if not isinstance(other, Box):
-            return frobenius.Functor.__call__(self, other)
+            return hypergraph.Functor.__call__(self, other)
         if isinstance(other, Discard):
             return self.cod.discard(self(other.dom))
         if isinstance(other, Measure):
@@ -699,7 +699,7 @@ class Functor(tensor.Functor):
                 Tensor[self.dtype](other.eval().array, dom, cod))
         if isinstance(other, tensor.Box):
             return self.cod(other.array, self(other.dom), self(other.cod))
-        return frobenius.Functor.__call__(self, other)
+        return hypergraph.Functor.__call__(self, other)
 
 
 export(__name__)

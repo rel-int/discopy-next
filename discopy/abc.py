@@ -744,7 +744,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     of :meth:`FeedbackCategory.feedback` too, through
     :meth:`FeedbackCategory.keyword_form`, whether the subclass declares
     :class:`TracedCategory` or only has a trace, as
-    :class:`~discopy.matrix.Matrix` and :class:`~discopy.hypergraph.Hypergraph`
+    :class:`~discopy.matrix.Matrix` and
+    :class:`~discopy.hypergraph.cospan.Hypergraph`
     do: the hook is here so that it fires for those too.
     """
     def __init_subclass__(cls, **kwargs):
@@ -3973,7 +3974,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         >>> assert Z(1, 1, .25).is_phase and not H.is_phase
         >>> from discopy.tensor import Dim, Tensor
         >>> assert Tensor[complex]([1, 0, 0, 1j], Dim(2), Dim(2)).is_phase
-        >>> from discopy.frobenius import Box, Ty
+        >>> from discopy.hypergraph import Box, Ty
         >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
         """
         x, category = self.dom, self.ar
@@ -4074,7 +4075,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         """
         The cospan on the atomic objects of ``apex`` by :meth:`cospan`; a
         free category overrides it with a native box, see
-        :meth:`~discopy.frobenius.Diagram.from_cospan`.
+        :meth:`~discopy.hypergraph.Diagram.from_cospan`.
         """
         return cls.cospan(
             left, right, [apex[i:i + 1] for i in range(len(apex))])

@@ -523,14 +523,15 @@ def test_legacy_method():
     A ``*_factory`` that a method or a plain attribute replaced, rather than
     a factory, reads it, and defining one in a body overrides it.
     """
-    from discopy import hypergraph, monoidal
+    from discopy import monoidal
+    from discopy.hypergraph import cospan
     from discopy.tensor import Tensor
     with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
         assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
     with warns(DeprecationWarning):
         assert Tensor.cup_factory == Tensor.Cup
     with warns(DeprecationWarning):
-        assert hypergraph.Hypergraph.cap_factory == hypergraph.Hypergraph.Cap
+        assert cospan.Hypergraph.cap_factory == cospan.Hypergraph.Cap
 
     class Quotient(monoidal.Equation):
         pass
@@ -553,7 +554,7 @@ def test_order_is_total_across_levels():
     incomparable, and a type and a dimension raised.
     """
     from itertools import product
-    from discopy import feedback, frobenius, symmetric, tensor
+    from discopy import feedback, hypergraph, symmetric, tensor
     from discopy.closed import copydiscard
     from discopy.feedback import cat as feedback_cat
     red, x = monoidal.Colour("red"), monoidal.Ty("x")
@@ -570,7 +571,7 @@ def test_order_is_total_across_levels():
         Box("f", Ob("x"), Ob("y"), data=[1]),
         Box("f", Ob("x"), Ob("y")).dagger(), monoidal.Box("f", x, x),
         symmetric.Swap(symmetric.Ty("x"), symmetric.Ty("y")),
-        frobenius.Spider(2, 1, frobenius.Ty("x"))]
+        hypergraph.Spider(2, 1, hypergraph.Ty("x"))]
     for a, b in product(terms, repeat=2):
         distinct = repr(a) != repr(b) or type(a) is not type(b)
         assert (a < b) + (b < a) == distinct
@@ -663,7 +664,7 @@ def test_compare_computes_repr_only_on_order_key_tie():
     "braided", "balanced", "symmetric", "copydiscard", "markov", "cartesian",
     "mergenoise", "comarkov", "cocartesian", "biproduct",
     "feedback.monoidal", "feedback.biproduct", "rigid", "pivotal", "compact",
-    "frobenius", "closed.monoidal", "linear.monoidal"))
+    "hypergraph", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module
     diagram = import_module(f"discopy.{module}").Diagram

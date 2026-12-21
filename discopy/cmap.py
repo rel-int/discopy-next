@@ -57,7 +57,8 @@ from math import inf, lcm
 from numbers import Integral
 from typing import TYPE_CHECKING, Literal, Self
 
-from discopy import cat, hypergraph, messages
+from discopy import cat, messages
+from discopy.hypergraph import cospan
 from discopy.abc import (
     BalancedCategory,
     BraidedCategory,
@@ -659,7 +660,7 @@ class CMap[category](
             else (target.obj, source.obj)
         if not hasattr(left, "r"):
             raise AxiomError(messages.NOT_ADJOINT.format(left, right))
-        hypergraph.Hypergraph.assert_isadjoint(left, right)
+        cospan.Hypergraph.assert_isadjoint(left, right)
 
     @classmethod
     def validate_wire(cls, source: Port, target: Port):
@@ -946,7 +947,7 @@ class CMap[category](
                 or issubclass(cls.category, MarkovCategory):
             raise NotImplementedError(
                 f"No strategy implemented for {factory_name(cls)}.")
-        graphs = hypergraph.Hypergraph[cls.category].strategy(
+        graphs = cospan.Hypergraph[cls.category].strategy(
             types=types, dom=dom, cod=cod, min_leaves=min_leaves,
             max_leaves=max_leaves, max_scalars=max_loops)
         # a strategy, which pylint infers as a hypergraph
@@ -1139,7 +1140,7 @@ class CMap[category](
         >>> Swap(X, Y).to_map().boxes
         ()
         """
-        hypergraph.assert_transparent(old)
+        cospan.assert_transparent(old)
         category = type(old).ar
         factory = cls if cls.category is category else cls[category]
         if any(isinstance(box, Sum) for box in old.boxes):
@@ -1326,8 +1327,8 @@ class CMap[category](
         see :meth:`spiders`, :meth:`copy` and :meth:`merge`.
 
         >>> from discopy import (
-        ...     abc, comarkov, frobenius, copydiscard, symmetric)
-        >>> assert issubclass(CMap[frobenius.Diagram], abc.HypergraphCategory)
+        ...     abc, comarkov, hypergraph, copydiscard, symmetric)
+        >>> assert issubclass(CMap[hypergraph.Diagram], abc.HypergraphCategory)
         >>> assert issubclass(CMap[copydiscard.Diagram], abc.MarkovCategory)
         >>> assert issubclass(CMap[comarkov.Diagram], abc.ComarkovCategory)
         >>> assert not issubclass(CMap[symmetric.Diagram], abc.MarkovCategory)
@@ -1943,7 +1944,8 @@ class CMap[category](
         discopy.utils.AxiomError: monoidal.Diagram has no traces for the \
 cycles of this map.
 
-        What remains is decoded by the :class:`~discopy.hypergraph.Decoder` of
+        What remains is decoded by the
+        :class:`~discopy.hypergraph.cospan.Decoder` of
         :meth:`Hypergraph.to_diagram`: we scan the open wires from left to
         right, and each box gathers its domain wires at the position of the
         first one with a single permutation.
@@ -1984,7 +1986,7 @@ cycles of this map.
         if not issubclass(self.category, SymmetricCategory)\
                 and self.is_monogamous and self.is_acyclic:
             dom, vertices, cod = self.wiring()
-            decoder = hypergraph.Decoder(self.category, self.dom, dom)
+            decoder = cospan.Decoder(self.category, self.dom, dom)
             for i, offset in self.sweep(
                     dom, vertices, cod, before=self.location_order()):
                 decoder.place(self.boxes[i], *vertices[i], offset)
@@ -2001,7 +2003,7 @@ cycles of this map.
         back, first_output = walk.dagger(), self.n_ports - len(self.cod)
         right_side = None if not self.cod\
             else len(self.dom) - 1 if self.dom else first_output
-        decoder = hypergraph.Decoder(self.category, self.dom, [
+        decoder = cospan.Decoder(self.category, self.dom, [
             edge_wire[i] for i in range(len(self.dom))])
         outputs = [edge_wire[i] for i in range(first_output, self.n_ports)]
         placed, waiting = set(), []
@@ -2744,7 +2746,7 @@ cycles of this map.
         given by the edge permutation. See documentation of
         :func:``Hypergraph.from_map`` for an example.
         """
-        return hypergraph.Hypergraph[self.category].from_map(self)
+        return cospan.Hypergraph[self.category].from_map(self)
 
     def to_dot(
             self, engine="dot", seed=None, graph_attr=None,

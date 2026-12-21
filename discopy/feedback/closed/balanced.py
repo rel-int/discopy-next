@@ -49,7 +49,8 @@ Summary
 
 from __future__ import annotations
 
-from discopy import cmap, hypergraph, messages
+from discopy import cmap, messages
+from discopy.hypergraph import cospan
 from discopy.abc import BalancedTracedCategory
 from discopy.cat import category
 from discopy.feedback import balanced
@@ -78,7 +79,7 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 
 Id = Diagram.id
 

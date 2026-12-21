@@ -90,7 +90,7 @@ def test_dual_rail_composes():
 
 
 @mark.parametrize("name", [
-    "copydiscard", "comarkov", "biproduct", "compact", "frobenius",
+    "copydiscard", "comarkov", "biproduct", "compact", "hypergraph",
     "closed.copydiscard", "closed.symmetric", "linear.copydiscard",
     "linear.symmetric",
     "lambek.abstract", "lambek.pregroup", "peirce.beta",

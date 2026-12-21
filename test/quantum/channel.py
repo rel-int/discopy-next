@@ -113,7 +113,7 @@ def test_tree():
                  Channel.id(Q(Dim(2)))):
         assert loads(dumps(term)) == term
     tree = CQ().to_tree() | {"quantum": {"factory": "cat.Ob", "name": "x"}}
-    with raises(TypeError, match="Expected frobenius.Dim"):
+    with raises(TypeError, match="Expected hypergraph.Dim"):
         CQ.from_tree(tree)
 
 

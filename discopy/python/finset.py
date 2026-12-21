@@ -497,7 +497,7 @@ class Permutation(Function, PROP, Groupoid):
 
         This is the wire routing of
         :meth:`Hypergraph.to_diagram
-        <discopy.hypergraph.Hypergraph.to_diagram>` and
+        <discopy.hypergraph.cospan.Hypergraph.to_diagram>` and
         :meth:`CMap.to_diagram <discopy.cmap.CMap.to_diagram>`, which gather
         the domain wires of each box at its offset.
 

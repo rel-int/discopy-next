@@ -45,7 +45,8 @@ The free diagrams keep the two traces apart, as two bubbles.
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, spacial
+from discopy import cmap, feedback, messages, spacial
+from discopy.hypergraph import cospan
 from discopy.abc import SpacialTracedCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
@@ -78,7 +79,7 @@ class Diagram(spacial.Diagram, feedback.monoidal.Diagram,
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

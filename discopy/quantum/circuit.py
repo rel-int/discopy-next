@@ -73,7 +73,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import messages, tensor, frobenius
+from discopy import messages, tensor, hypergraph
 from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -81,7 +81,7 @@ from discopy.utils import (
     export, assert_isinstance, deprecated_alias, factory_name, product)
 
 
-class Wire(frobenius.Wire):
+class Wire(hypergraph.Wire):
     """
     A circuit object is an information unit with some dimension ``dim > 1``.
 
@@ -171,9 +171,9 @@ class Qudit(Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """
-    A circuit type is a frobenius type with :class:`Digit` and :class:`Qudit`
+    A circuit type is a hypergraph type with :class:`Digit` and :class:`Qudit`
     objects inside.
 
     Its Frobenius structure is that of the computational basis: the spiders,
@@ -206,7 +206,7 @@ class Ty(frobenius.Ty):
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
-        """ Generate a bit or a qubit, see :class:`frobenius.Ty`. """
+        """ Generate a bit or a qubit, see :class:`hypergraph.Ty`. """
         # pylint: disable=unused-argument  # a circuit type has one colour
         from hypothesis import strategies as st
 
@@ -540,7 +540,7 @@ class Circuit(tensor.Diagram[complex]):
         """
         if not mixed and not self.is_mixed:
             return super().to_tn(dtype=complex)
-        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        structural = (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)
         if any(isinstance(box, structural) for box in self.boxes):
             return self.to_gates().to_tn(mixed=mixed)
         if any(len(layer.boxes) > 1 for layer in self.inside):
@@ -962,8 +962,8 @@ class Circuit(tensor.Diagram[complex]):
             return CX >> qubit @ Bra(0)
 
         def gates(box):
-            typ = box.typ if isinstance(box, frobenius.Spider)\
-                else box.dom[:1] if isinstance(box, frobenius.Cup)\
+            typ = box.typ if isinstance(box, hypergraph.Spider)\
+                else box.dom[:1] if isinstance(box, hypergraph.Cup)\
                 else box.cod[:1]
             time_step = typ.inside[0].time_step
             if time_step:
@@ -971,14 +971,14 @@ class Circuit(tensor.Diagram[complex]):
             if typ not in (qubit, bit)\
                     or getattr(box, "phase", None) is not None:
                 raise NotImplementedError(f"{box} has no gates.")
-            if isinstance(box, frobenius.Spider):
-                return frobenius.coherence(Circuit, spider)(
+            if isinstance(box, hypergraph.Spider):
+                return hypergraph.coherence(Circuit, spider)(
                     len(box.dom), len(box.cod), typ)
             cup = CX >> H @ sqrt(2) @ qubit >> Bra(0, 0) if typ == qubit\
                 else Match() >> Discard(bit)
-            return cup if isinstance(box, frobenius.Cup) else cup.dagger()
+            return cup if isinstance(box, hypergraph.Cup) else cup.dagger()
 
-        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        structural = (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)
         if not any(isinstance(box, structural) for box in self.boxes):
             return self
         result = self.id(self.dom)
@@ -1234,7 +1234,7 @@ class Swap(Permutation, tensor.Diagram.Swap, Box):
         return Tensor[complex].swap(Dim(left.dim), Dim(right.dim)).array
 
 
-class Functor(frobenius.Functor):
+class Functor(hypergraph.Functor):
     """ :class:`Circuit`-valued functor. """
     dom = cod = Circuit
 

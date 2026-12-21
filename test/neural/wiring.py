@@ -7,7 +7,7 @@ routing of a factor table, and the factor table read back off a drawn map.
 
 from pytest import importorskip, raises
 
-from discopy.frobenius import Box, CMap, Ty
+from discopy.hypergraph import Box, CMap, Ty
 from discopy.neural.signature import (
     Orbit, Signature, Sym, from_incidence, from_relation)
 from discopy.neural.wiring import (

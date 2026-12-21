@@ -3,7 +3,8 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.cospan.pushout`
+live here
 too, documented where they are used.
 
 Summary
@@ -390,9 +391,9 @@ class NamedGeneric:
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
 
-    >>> from discopy import frobenius
-    >>> frobenius.Hypergraph.__name__
-    'Hypergraph[frobenius.Diagram]'
+    >>> from discopy import hypergraph
+    >>> hypergraph.Hypergraph.__name__
+    'Hypergraph[hypergraph.Diagram]'
 
     A class with a ``levels`` classmethod also subclasses the
     bases it returns for the values, e.g. an interchanger of monoidal
@@ -425,7 +426,7 @@ class NamedGeneric:
         """
         The levels of the hierarchy the class subscripted with ``values``
         inherits from besides ``cls``, none by default, e.g. those of the
-        category of :class:`~discopy.hypergraph.Hypergraph`.
+        category of :class:`~discopy.hypergraph.cospan.Hypergraph`.
 
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()
@@ -679,10 +680,10 @@ def is_discopy_class(value) -> bool:
     """
     Whether a value is a class defined in DisCoPy, which
     :class:`NamedGeneric` names by its :func:`factory_name`, e.g.
-    ``hypergraph.Hypergraph[frobenius.Diagram]``, since every level of the
+    ``hypergraph.Hypergraph[hypergraph.Diagram]``, since every level of the
     hierarchy has a ``Diagram`` of its own.
 
-    >>> from discopy.frobenius import Diagram
+    >>> from discopy.hypergraph import Diagram
     >>> assert is_discopy_class(Diagram) and not is_discopy_class(int)
     """
     return isinstance(value, type) and (

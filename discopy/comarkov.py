@@ -37,7 +37,8 @@ from __future__ import annotations
 
 from typing import Self
 
-from discopy import cmap, hypergraph, mergenoise, monoidal
+from discopy import cmap, mergenoise, monoidal
+from discopy.hypergraph import cospan
 from discopy.cartesian import _normal_form
 from discopy.cat import category, kappa_calculus, termwise
 from discopy.mergenoise import (  # noqa: F401  pylint: disable=unused-import
@@ -77,7 +78,7 @@ class Equation(mergenoise.Equation):
 Diagram.Function.register(Diagram.Permutation)
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\

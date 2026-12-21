@@ -1,6 +1,6 @@
 """
 Random diagrams with a functor evaluating them as tensors, shared by the tests
-of the decoders of :mod:`discopy.hypergraph` and :mod:`discopy.cmap`.
+of the decoders of :mod:`discopy.hypergraph.cospan` and :mod:`discopy.cmap`.
 """
 
 from math import prod

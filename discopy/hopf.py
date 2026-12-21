@@ -130,7 +130,7 @@ from functools import cached_property
 
 import numpy as np
 
-from discopy import monoidal, ribbon, tensor, frobenius, messages
+from discopy import monoidal, ribbon, tensor, hypergraph, messages
 from discopy.tensor import Dim, Box, Id
 from discopy.abc import RibbonCategory
 from discopy.group import FiniteGroup, Action
@@ -685,7 +685,7 @@ class Double(Algebra):
         return cls(from_tree(tree["base"]))
 
 
-class Representation[algebra](TestableGeneric, frobenius.Dim):
+class Representation[algebra](TestableGeneric, hypergraph.Dim):
     """
     A finite-dimensional (left) module over the class parameter ``algebra``:
     given a :class:`Algebra` ``H``, the class ``Representation[H]`` is
@@ -739,7 +739,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             raise ValueError(
                 "a representation needs an algebra, use Representation[H]")
         dim = Dim(1) if dim is None else dim
-        assert_isinstance(dim, frobenius.Dim)
+        assert_isinstance(dim, hypergraph.Dim)
         dim = Dim(*dim.inside)
         if action is None:
             action = self.algebra.counit @ Id(dim)
@@ -757,12 +757,12 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             + f"({Dim(*self.inside)!r}, action={self.action!r})"
 
     def __eq__(self, other):
-        return isinstance(other, frobenius.Dim) \
+        return isinstance(other, hypergraph.Dim) \
             and self.inside == other.inside \
             and (self.dom, self.cod) == (other.dom, other.cod)
 
     def __hash__(self):
-        return hash(frobenius.Dim(*self.inside))
+        return hash(hypergraph.Dim(*self.inside))
 
     def to_tree(self) -> dict:
         """
@@ -1053,7 +1053,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     ...                             [0, 1, 0, 0], [0, 0, 0, 1]])
     """
     ob = classproperty(
-        lambda cls: frobenius.Dim if cls.algebra is None
+        lambda cls: hypergraph.Dim if cls.algebra is None
         else Representation[cls.algebra])
 
     @classmethod

@@ -8,7 +8,7 @@ from pytest import raises, fixture
 
 from discopy.quantum.gates import CRz, CRx, CU1, Controlled, Rz, Rx
 from discopy.quantum.zx import *
-from discopy import frobenius, tensor
+from discopy import hypergraph, tensor
 from discopy.tensor import Dim, Tensor
 from fixtures.pyproject import EXTRAS
 
@@ -68,16 +68,16 @@ def test_scalar():
 
 
 def test_Functor():
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", x, x)
-    F = frobenius.Functor(
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", x, x)
+    F = hypergraph.Functor(
         ob_map=lambda _: Nat(1),
         ar_map=lambda f: Z(len(f.dom), len(f.cod)),
         cod=Diagram)
     assert F(f) == Z(1, 1)
-    assert F(frobenius.Swap(x, x)) == Diagram.permutation([1, 0]) == SWAP
-    assert F(frobenius.Cup(x.l, x)) == Z(2, 0)
-    assert F(frobenius.Cap(x.r, x)) == Z(0, 2)
+    assert F(hypergraph.Swap(x, x)) == Diagram.permutation([1, 0]) == SWAP
+    assert F(hypergraph.Cup(x.l, x)) == Z(2, 0)
+    assert F(hypergraph.Cap(x.r, x)) == Z(0, 2)
     assert F(f + f) == Z(1, 1) + Z(1, 1)
 
 
@@ -434,8 +434,8 @@ def test_to_hypergraph():
     assert graph.to_diagram().eval().is_close(diagram.eval())
     left = Z(1, 1, .25) @ X(1, 1, .5)
     right = Nat(1) @ X(1, 1, .5) >> Z(1, 1, .25) @ Nat(1)
-    assert left != right and frobenius.Equation(left, right)
-    assert not frobenius.Equation(left, left >> H @ Nat(1))
+    assert left != right and hypergraph.Equation(left, right)
+    assert not hypergraph.Equation(left, left >> H @ Nat(1))
 
 
 def test_to_quimb_and_to_tn():
@@ -498,10 +498,10 @@ def test_looping_with_five_cups():
 
 
 def test_functor_into_zx_rebuilds_spiders():
-    x = frobenius.Ty("x")
-    F = frobenius.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
-    assert F(frobenius.Spider(1, 2, x)) == Z(1, 2)
-    assert F(frobenius.Diagram.spiders(2, 1, x @ x)).eval().is_close(
+    x = hypergraph.Ty("x")
+    F = hypergraph.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
+    assert F(hypergraph.Spider(1, 2, x)) == Z(1, 2)
+    assert F(hypergraph.Diagram.spiders(2, 1, x @ x)).eval().is_close(
         Diagram.spiders(2, 1, Nat(2)).eval())
     with raises(ValueError):
         Diagram.Spider(1, 1, Nat(2))

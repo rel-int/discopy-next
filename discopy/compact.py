@@ -85,8 +85,9 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    messages, monoidal, rewrite, rigid)
+    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, messages,
+    monoidal, rewrite, rigid)
+from discopy.hypergraph import cospan
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
@@ -326,8 +327,8 @@ pass each other.
         interaction, whose abstraction meets its application round a cup and
         a cap:
 
-        >>> from discopy import frobenius
-        >>> x = Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = Ty(hypergraph.Wire("x"))
         >>> lam, app = Box("λ", x @ x, x), Box("@", x @ x, x)
         >>> c = Box("c", Ty(), x)
         >>> diagram = (Diagram.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
@@ -650,7 +651,7 @@ CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 

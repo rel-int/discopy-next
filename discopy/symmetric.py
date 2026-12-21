@@ -126,7 +126,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, cmap, messages, rewrite)
+from discopy.hypergraph import cospan
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
@@ -997,7 +998,7 @@ for name in ("curling_cap", "curling_cup"):
     setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
         messages.MAP_HAS_NO_ADJOINTS))
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -1279,13 +1280,13 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
     def relational_compilation(cls, term: Self) -> AbstractEquation:
         """
         A term compiles to one of the relational machine calculus, the
-        :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
+        :meth:`~discopy.hypergraph.TermBase.from_diagram` of its diagram,
         a term of its category, which evaluates back to it, so that the
         terms of a level are a restriction of those of
-        :mod:`~discopy.frobenius`.
+        :mod:`~discopy.hypergraph`.
         """
-        from discopy import frobenius
-        terms = frobenius.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        from discopy import hypergraph
+        terms = hypergraph.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
         compiled = terms.from_diagram(term.eval())
         return Equation(compiled.eval(), term.eval())
 

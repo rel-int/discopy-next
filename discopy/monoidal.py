@@ -182,7 +182,8 @@ from typing import (
 from warnings import warn
 
 from discopy import (
-    abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
+    abc, cat, drawing, cmap, messages, rewrite, testable)
+from discopy.hypergraph import cospan
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
@@ -443,7 +444,7 @@ class List[Atom](Monoid["List"], TestableGeneric):
     def unwind(self) -> Self:
         """
         The identity: a list has no winding, see :meth:`Ty.unwind`, so that
-        a :class:`hypergraph.Hypergraph` over any free monoid labels its
+        a :class:`cospan.Hypergraph` over any free monoid labels its
         spiders the same way.
 
         >>> assert List[int](2).unwind() == List[int](2)
@@ -1853,7 +1854,7 @@ instead.
             :align: center
         """
         def decorator(func):
-            graph = hypergraph.Hypergraph[
+            graph = cospan.Hypergraph[
                 cls.ar].from_callable(dom, cod)(func)
             return graph.to_diagram()
 
@@ -1874,7 +1875,7 @@ instead.
 
         Each layer of the ``i``-th diagram is whiskered by the codomains of
         the diagrams before it and the domains of those after it. A layer
-        whose plumbing whiskers into the identity, e.g. a frobenius spider
+        whose plumbing whiskers into the identity, e.g. a hypergraph spider
         with one leg on each side, has no box left and is dropped, since the
         identity is the empty sequence of layers.
 
@@ -2367,15 +2368,15 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
-            cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
+            cls, x: Var[Ty, X]) -> testable.Equation[cospan.Hypergraph]:
         """ The hypergraph of an identity is the identity hypergraph. """
         return testable.Equation(
-            cls.id(x).to_hypergraph(), hypergraph.Hypergraph[cls].id(x))
+            cls.id(x).to_hypergraph(), cospan.Hypergraph[cls].id(x))
 
     @axiom
     def hypergraph_composition[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.Hypergraph]:
         """ The hypergraph of a composite composes the hypergraphs. """
         return testable.Equation(
             (f >> g).to_hypergraph(), f.to_hypergraph() >> g.to_hypergraph())
@@ -2383,7 +2384,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_tensor[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.Hypergraph]:
         """ The hypergraph of a tensor tensors the hypergraphs. """
         return testable.Equation(
             (f @ g).to_hypergraph(), f.to_hypergraph() @ g.to_hypergraph())
@@ -2391,7 +2392,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_section[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.Hypergraph]:
         """ Decoding a hypergraph gives a diagram that encodes back to it. """
         graph = f.to_hypergraph()
         return testable.Equation(graph.to_diagram().to_hypergraph(), graph)
@@ -2399,7 +2400,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def map_agreement[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return testable.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
@@ -2444,7 +2445,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         Translate a planar diagram into a hypergraph.
 
         The offset of each *state* (a box with an empty domain) is recorded on
-        the hypergraph, so :meth:`~discopy.hypergraph.Hypergraph.to_diagram`
+        the hypergraph, so
+        :meth:`~discopy.hypergraph.cospan.Hypergraph.to_diagram`
         can place it back without a swap when its wiring does not say where:
         below symmetric categories, a state that reaches the boundary goes
         where its wiring puts it, and only a scalar, which does not, is placed
@@ -2475,7 +2477,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert c @ X != X @ c
         >>> assert (c @ X).to_hypergraph() == (X @ c).to_hypergraph()
         """
-        graph = getattr(self, "Hypergraph", hypergraph.Hypergraph)[
+        graph = getattr(self, "Hypergraph", cospan.Hypergraph)[
             type(self).ar].from_diagram(self)
         if all(box.dom for box in self.boxes):
             return graph
@@ -2514,7 +2516,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         diagram lives in a symmetric category with self-dual objects and its
         hypergraph is monogamous, causal and boundary-connected, the foliation
         is read off the hypergraph in one pass over the boundary (see
-        :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
+        :meth:`~discopy.hypergraph.cospan.Hypergraph.to_diagram`). The
+        self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
@@ -4449,7 +4452,7 @@ space=2)
 Diagram.draw = drawing.draw
 Diagram.to_gif = drawing.to_gif
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 

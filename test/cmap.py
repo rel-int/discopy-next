@@ -176,7 +176,7 @@ def test_diagram_to_map_structure_and_errors():
         closed,
         compact,
         feedback,
-        frobenius,
+        hypergraph,
         copydiscard,
         monoidal,
         pivotal,
@@ -236,10 +236,10 @@ def test_diagram_to_map_structure_and_errors():
     copy = copydiscard.Copy(mx, 2)
     assert copy.to_map() == copydiscard.CMap.copy(mx, 2)
 
-    fx = frobenius.Ty("X")
-    spider = frobenius.Spider(1, 2, fx)
+    fx = hypergraph.Ty("X")
+    spider = hypergraph.Spider(1, 2, fx)
     assert copydiscard.CMap.from_diagram(spider).boxes == (spider, )
-    assert spider.to_map() == frobenius.CMap.spiders(1, 2, fx)
+    assert spider.to_map() == hypergraph.CMap.spiders(1, 2, fx)
 
     x, y = map(compact.Ty, "xy")
     assert compact.CMap.swap(x, y).to_hypergraph()\
@@ -311,9 +311,9 @@ def test_diagram_to_map_structure_and_errors():
     assert comarkov.CMap.noise(X).boxes == (
         comarkov.CMap.category.merge(X, 0), )
 
-    X = frobenius.Ty("X")
-    assert frobenius.CMap.spiders(1, 2, X).boxes == (
-        frobenius.Diagram.spiders(1, 2, X), )
+    X = hypergraph.Ty("X")
+    assert hypergraph.CMap.spiders(1, 2, X).boxes == (
+        hypergraph.Diagram.spiders(1, 2, X), )
 
 
 def test_copy_is_the_map_of_the_copy_of_its_category():
@@ -358,7 +358,7 @@ def test_cup_on_outputs_reads_them_left_to_right():
     """ A cup wired onto two outputs of a box reads them left to right, as
     a hypergraph does, though the map stores a box's outputs clockwise. """
     from discopy import cmap, pivotal, rigid
-    from discopy.hypergraph import Hypergraph
+    from discopy.hypergraph.cospan import Hypergraph
 
     M, H = cmap.CMap[rigid.Diagram], Hypergraph[rigid.Diagram]
     X, unit = rigid.Ty("X"), rigid.Ty()
@@ -662,15 +662,15 @@ def test_connected_components_of_loops():
 
 
 def test_hypergraph_to_map():
-    from discopy import compact, frobenius
+    from discopy import compact, hypergraph
 
     x, y = map(compact.Ty, "xy")
     f = compact.Box("f", x, y).to_hypergraph()
     assert f.to_map().to_hypergraph() == f
 
-    fx = frobenius.Ty("X")
-    assert frobenius.Hypergraph.spiders(1, 2, fx).to_map()\
-        == frobenius.CMap.spiders(1, 2, fx)
+    fx = hypergraph.Ty("X")
+    assert hypergraph.Hypergraph.spiders(1, 2, fx).to_map()\
+        == hypergraph.CMap.spiders(1, 2, fx)
 
 
 def test_then():
@@ -1407,8 +1407,8 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
     rebuilding a permutation over a port set that grows with ``n``, which is
     what made ``make_causal`` quadratic in the wires it cuts (#541).
     """
-    from discopy import frobenius
-    for module in (compact, frobenius):
+    from discopy import hypergraph
+    for module in (compact, hypergraph):
         cmap = module.Box(
             "f", module.Ty("X") ** 8, module.Ty("X") ** 8).to_map()
         for left in (False, True):
@@ -1435,9 +1435,9 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     with a class method gets the nest its own factory builds, one wire at a
     time, rather than the cups and caps it never asked for.
     """
-    from discopy import frobenius, pivotal
+    from discopy import hypergraph, pivotal
     pivotal_trace = pivotal.Diagram.dual_trace.__func__
-    for module in (compact, frobenius):
+    for module in (compact, hypergraph):
         X = module.Ty("X")
         cmap = module.Box("f", X ** 8, X ** 8).to_map()
         for left in (False, True):

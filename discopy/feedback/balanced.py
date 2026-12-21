@@ -48,7 +48,8 @@ its wires do.
 from __future__ import annotations
 
 from discopy import (
-    balanced, braided, cmap, feedback, hypergraph, messages, monoidal)
+    balanced, braided, cmap, feedback, messages, monoidal)
+from discopy.hypergraph import cospan
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -92,7 +93,7 @@ Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

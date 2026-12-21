@@ -47,7 +47,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from inspect import signature
 
-from discopy import cmap, feedback, hypergraph, copydiscard, messages, monoidal
+from discopy import cmap, feedback, copydiscard, messages, monoidal
+from discopy.hypergraph import cospan
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 # pylint: disable-next=unused-import
@@ -210,7 +211,7 @@ Diagram.Cofunction.register(Diagram.Permutation)
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

@@ -39,14 +39,14 @@ def test_delayed_Box_to_tree():
 
 
 def test_delay_keeps_the_attributes_of_a_box():
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.feedback import copydiscard
     X = copydiscard.Ty("X")
     sample = copydiscard.Box("sample", X, X, is_deterministic=False)
     F = copydiscard.Functor({X: X}, {sample: copydiscard.Box("g", X, X)})
     assert not sample.delay().is_deterministic
     assert F(sample.delay()) == F(sample).delay()
-    f = frobenius.Box("f", frobenius.Ty("X"), frobenius.Ty("Y"))
+    f = hypergraph.Box("f", hypergraph.Ty("X"), hypergraph.Ty("Y"))
     assert f.r.delay() == f.delay().r
     drawn = Box("f", Ty("X"), Ty("Y"), color="red", drawing_name="F")
     assert (drawn.delay().color, drawn.delay().drawing_name) == ("red", "F")
@@ -274,14 +274,14 @@ def test_yanking():
 
 
 def test_types_without_wires_are_their_own_delay():
-    from discopy import frobenius, monoidal, pivotal, rigid
+    from discopy import hypergraph, monoidal, pivotal, rigid
     from discopy.feedback import symmetric
     from discopy.neural.network import Dims
     for x in (monoidal.Nat(2), rigid.Nat(2), Nat(2), symmetric.Nat(2),
-              pivotal.Nat(2), frobenius.Nat(2), monoidal.Dim(2, 3),
-              frobenius.Dim(2, 3), Dims(2, 3)):
+              pivotal.Nat(2), hypergraph.Nat(2), monoidal.Dim(2, 3),
+              hypergraph.Dim(2, 3), Dims(2, 3)):
         assert x.delay() == x.delay(2) == x
-    f = frobenius.Box("f", frobenius.Nat(1), frobenius.Nat(1))
+    f = hypergraph.Box("f", hypergraph.Nat(1), hypergraph.Nat(1))
     assert f.delay().dom == f.dom and f.delay().time_step == 1
 
 
@@ -343,8 +343,8 @@ def test_delayed_pivotal_diagrams():
 
 
 def test_traced_levels_with_duals():
-    from discopy import compact, frobenius, pivotal, ribbon
-    for module in (pivotal, ribbon, compact, frobenius):
+    from discopy import compact, hypergraph, pivotal, ribbon
+    for module in (pivotal, ribbon, compact, hypergraph):
         X = module.Ty("X")
         f = module.Box("f", X @ X, X @ X)
         assert X.delay() != X and X.delay().r == X.r.delay()
@@ -364,12 +364,12 @@ def test_traced_levels_with_duals():
         assert isinstance(nested, module.Feedback)
         assert nested.open_traces()\
             == k.trace().open_traces().feedback(mem=X, left=True)
-    spider = frobenius.Spider(1, 2, frobenius.Ty("X"))
-    assert spider.delay() == frobenius.Spider(1, 2, frobenius.Ty("X").d)
+    spider = hypergraph.Spider(1, 2, hypergraph.Ty("X"))
+    assert spider.delay() == hypergraph.Spider(1, 2, hypergraph.Ty("X").d)
 
 
 def test_time_stepped_wires_below_feedback():
-    from discopy import compact, frobenius, pivotal
+    from discopy import compact, hypergraph, pivotal
     from discopy.feedback import closed, copydiscard
     X = copydiscard.Ty("X")
     assert X.delay() != X and X.delay().inside[0].time_step == 1
@@ -381,7 +381,7 @@ def test_time_stepped_wires_below_feedback():
     g = pivotal.Box("g", Y @ Y.delay(), Y @ Y)
     assert isinstance(g.feedback(), pivotal.Feedback)
     assert g.delay().time_step == 1
-    assert frobenius.Ty("Z").delay().r == frobenius.Ty("Z").r.delay()
+    assert hypergraph.Ty("Z").delay().r == hypergraph.Ty("Z").r.delay()
     Y = closed.monoidal.Ty("Y")
     g = closed.monoidal.Box("g", Y @ Y.delay(), Y @ Y)
     assert isinstance(g.feedback(), closed.monoidal.Feedback)
@@ -395,13 +395,13 @@ def test_time_stepped_wires_below_feedback():
 
 def test_generated_boxes_at_every_level():
     import pickle
-    from discopy import compact, dataflow, frobenius, pivotal, ribbon
+    from discopy import compact, dataflow, hypergraph, pivotal, ribbon
     from discopy.feedback import (
         balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
     for module in (balanced, symmetric, copydiscard, comarkov, biproduct,
-                   pivotal, ribbon, compact, frobenius, closed.monoidal, closed.balanced,
+                   pivotal, ribbon, compact, hypergraph, closed.monoidal, closed.balanced,
                    closed.symmetric, closed.copydiscard, network,
                    dataflow.symmetric, dataflow.copydiscard):
         diagram = getattr(module, "Diagram", getattr(module, "Network", None))
@@ -445,7 +445,7 @@ def test_structural_boxes_have_no_time_step():
 
 def test_structural_boxes_delay_through_their_arguments():
     import pickle
-    from discopy import frobenius, pivotal
+    from discopy import hypergraph, pivotal
     from discopy.feedback import (
         balanced, biproduct, comarkov, copydiscard, symmetric)
 
@@ -473,10 +473,10 @@ def test_structural_boxes_delay_through_their_arguments():
         assert box.delay() == type(box)(Z.d if box.left == Z else Z.r.d,
                                         Z.r.d if box.left == Z else Z.d)
         assert pickle.loads(pickle.dumps(box)) == box
-    W = frobenius.Ty("W")
+    W = hypergraph.Ty("W")
     for is_dagger in (False, True):
-        spider = frobenius.Spider(1, 2, W, .5, is_dagger=is_dagger)
-        assert spider.delay() == frobenius.Spider(
+        spider = hypergraph.Spider(1, 2, W, .5, is_dagger=is_dagger)
+        assert spider.delay() == hypergraph.Spider(
             1, 2, W.d, .5, is_dagger=is_dagger)
         assert spider.delay().delay(-1) == spider
         assert pickle.loads(pickle.dumps(spider)) == spider
@@ -484,13 +484,13 @@ def test_structural_boxes_delay_through_their_arguments():
 
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
-    from discopy import compact, feedback, frobenius, pivotal, ribbon
+    from discopy import compact, feedback, hypergraph, pivotal, ribbon
     from discopy.feedback import (
         balanced, biproduct, closed, comarkov, copydiscard, symmetric)
     from discopy.utils import dumps, loads
     modules = (feedback.monoidal, balanced, symmetric, copydiscard,
                comarkov, biproduct, pivotal,
-               ribbon, compact, frobenius, closed.monoidal, closed.balanced,
+               ribbon, compact, hypergraph, closed.monoidal, closed.balanced,
                closed.symmetric, closed.copydiscard)
     namespace = {module.__name__.split(".")[-1]: module for module in modules}
     namespace["feedback"] = feedback

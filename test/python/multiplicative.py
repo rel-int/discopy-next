@@ -8,7 +8,7 @@ from pytest import raises
 from discopy import feedback
 from discopy.quantum import zx
 from discopy.closed.monoidal import *
-from discopy.hypergraph import Functor, Hypergraph
+from discopy.hypergraph.cospan import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
 from discopy.utils import Divergence
 from discopy.utils import AxiomError

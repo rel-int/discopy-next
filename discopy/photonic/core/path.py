@@ -144,7 +144,7 @@ from discopy.utils import (
     resolve_factory, unbiased)
 import discopy.matrix as underlying
 from discopy.tensor import Tensor
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 
 
 def occupation_numbers(n_photons, m_modes):

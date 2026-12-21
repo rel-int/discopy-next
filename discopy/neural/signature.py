@@ -25,7 +25,7 @@ generator*, which would otherwise be agreed on by hand:
 * :meth:`Signature.generators` gives the group an equivariance check runs a
   module against -- the check itself is the notebooks' business.
 
-The boxes and the maps live in :mod:`~discopy.frobenius`: every box a builder
+The boxes and the maps live in :mod:`~discopy.hypergraph`: every box a builder
 wires has an empty domain, so every wire joins two codomain ports, which a
 map accepts only between self-dual roles. Interpreting such a map as a
 :class:`~discopy.neural.network.Network` is the business of a later level,
@@ -58,7 +58,7 @@ Summary
 Example
 -------
 
->>> from discopy.frobenius import Ty
+>>> from discopy.hypergraph import Ty
 >>> message, state, given = Ty("message"), Ty("state"), Ty("given")
 >>> cell = Signature((
 ...     Orbit(message, 3, Sym.PERM), Orbit(state, traced=True),
@@ -79,7 +79,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from numbers import Integral
 
-from discopy import frobenius
+from discopy import hypergraph
 from discopy.python.finset import Permutation
 from discopy.utils import assert_isatomic
 
@@ -131,21 +131,21 @@ class Orbit:
 
     Example
     -------
-    >>> from discopy.frobenius import Ty
+    >>> from discopy.hypergraph import Ty
     >>> print(Orbit(Ty("state"), traced=True).cod)
     state @ state
     >>> Orbit(Ty("peer"), 3, Sym.PERM)
-    Orbit(role=frobenius.Ty(frobenius.Wire('peer')), arity=3, sym=Sym.PERM, \
+    Orbit(role=hypergraph.Ty(hypergraph.Wire('peer')), arity=3, sym=Sym.PERM, \
 traced=False)
     """
 
-    role: frobenius.Ty
+    role: hypergraph.Ty
     arity: int = 1
     sym: Sym = Sym.NONE
     traced: bool = False
 
     def __post_init__(self):
-        assert_isatomic(self.role, frobenius.Ty)
+        assert_isatomic(self.role, hypergraph.Ty)
         if self.arity < 0:
             raise ValueError(self.arity)
 
@@ -160,7 +160,7 @@ traced=False)
         return self.arity * self.copies
 
     @property
-    def cod(self) -> frobenius.Ty:
+    def cod(self) -> hypergraph.Ty:
         """ The ports of the orbit, as a type. """
         return self.role ** self.n_ports
 
@@ -175,7 +175,7 @@ class Signature:
 
     Example
     -------
-    >>> from discopy.frobenius import Ty
+    >>> from discopy.hypergraph import Ty
     >>> peer, hidden, memory = Ty("peer"), Ty("hidden"), Ty("memory")
     >>> clique = Signature((
     ...     Orbit(peer, 4, Sym.PERM), Orbit(hidden, traced=True),
@@ -189,20 +189,20 @@ class Signature:
     orbits: tuple[Orbit, ...]
 
     @property
-    def cod(self) -> frobenius.Ty:
+    def cod(self) -> hypergraph.Ty:
         """ The codomain of the abstract box: every port, in order. """
-        return frobenius.Ty().tensor(*(orbit.cod for orbit in self.orbits))
+        return hypergraph.Ty().tensor(*(orbit.cod for orbit in self.orbits))
 
     @property
-    def roles(self) -> tuple[frobenius.Ty, ...]:
+    def roles(self) -> tuple[hypergraph.Ty, ...]:
         """ The role of each port, in order. """
         return tuple(self.cod)
 
-    def box(self, name: str) -> frobenius.Box:
+    def box(self, name: str) -> hypergraph.Box:
         """
         The abstract box of this signature: no domain, one port per leg.
 
-        The box lives in :mod:`~discopy.frobenius`, since every box a
+        The box lives in :mod:`~discopy.hypergraph`, since every box a
         builder wires has an empty domain, so every wire joins two codomain
         ports, and a map accepts such a wire only between adjoint types:
         the roles have to be self-dual.
@@ -213,16 +213,16 @@ class Signature:
 
         Example
         -------
-        >>> from discopy.frobenius import Ty
+        >>> from discopy.hypergraph import Ty
         >>> factor = Signature((Orbit(Ty("message"), 3, Sym.PERM), ))
         >>> print(factor.box("factor"))
         factor
         >>> print(factor.box("factor").cod)
         message @ message @ message
         """
-        return frobenius.Box(name, frobenius.Ty(), self.cod)
+        return hypergraph.Box(name, hypergraph.Ty(), self.cod)
 
-    def positions(self, role: frobenius.Ty) -> tuple[int, ...]:
+    def positions(self, role: hypergraph.Ty) -> tuple[int, ...]:
         """
         Where a role sits in the port order.
 
@@ -267,7 +267,7 @@ class Signature:
 
         Example
         -------
-        >>> from discopy.frobenius import Box, CMap, Ty
+        >>> from discopy.hypergraph import Box, CMap, Ty
         >>> g = Box("g", Ty("x"), Ty("x"))
         >>> loop = Signature((Orbit(Ty("x"), traced=True), ))
         >>> loop.loop_wires(0)
@@ -312,7 +312,7 @@ class Signature:
 
         Example
         -------
-        >>> from discopy.frobenius import Ty
+        >>> from discopy.hypergraph import Ty
         >>> unit = Signature((Orbit(Ty("message"), 3, Sym.PERM), ))
         >>> [tuple(permutation.inside) for permutation in unit.generators()]
         [(1, 0, 2), (1, 2, 0)]
@@ -365,10 +365,10 @@ def from_incidence(incidence: tuple, node: Signature,
                    factor: Signature | Mapping[str, Signature],
                    node_name: str = NODE,
                    factor_name: str | tuple[str, ...] = FACTOR
-                   ) -> frobenius.CMap:
+                   ) -> hypergraph.CMap:
     """
     The bipartite incidence graph of a family of nodes and the factors
-    they belong to, as a closed map in :mod:`~discopy.frobenius`: one node
+    they belong to, as a closed map in :mod:`~discopy.hypergraph`: one node
     box per node with one incidence port per factor it belongs to plus
     its traced loops, one factor box per factor with one port per
     member, and a wire from each node to each of its factors.
@@ -405,7 +405,7 @@ def from_incidence(incidence: tuple, node: Signature,
 
     Example
     -------
-    >>> from discopy.frobenius import Ty
+    >>> from discopy.hypergraph import Ty
     >>> message, given = Ty("message"), Ty("given")
     >>> node = Signature((Orbit(message, 2, Sym.PERM),
     ...                   Orbit(given, traced=True)))
@@ -455,14 +455,14 @@ def from_incidence(incidence: tuple, node: Signature,
 
     boxes = tuple(sig.box(node_name) for sig in nodes) + tuple(
         sig.box(names[index]) for index, sig in enumerate(factors))
-    return frobenius.CMap.from_wiring(boxes, wires)
+    return hypergraph.CMap.from_wiring(boxes, wires)
 
 
 def from_relation(relation: tuple, node: Signature, node_name: str = NODE
-                  ) -> frobenius.CMap:
+                  ) -> hypergraph.CMap:
     """
     The graph of a binary relation between nodes, as a closed map in
-    :mod:`~discopy.frobenius`: one node box per node with one port per
+    :mod:`~discopy.hypergraph`: one node box per node with one port per
     related node plus its traced loops, and a wire between each related
     pair. No relation boxes.
 
@@ -486,7 +486,7 @@ def from_relation(relation: tuple, node: Signature, node_name: str = NODE
 
     Example
     -------
-    >>> from discopy.frobenius import Ty
+    >>> from discopy.hypergraph import Ty
     >>> node = Signature((Orbit(Ty("peer"), 2, Sym.PERM),
     ...                   Orbit(Ty("state"), traced=True)))
     >>> triangle = from_relation(((1, 2), (0, 2), (0, 1)), node)
@@ -519,4 +519,4 @@ def from_relation(relation: tuple, node: Signature, node_name: str = NODE
         wires += nodes[index].loop_wires(index)
 
     boxes = tuple(sig.box(node_name) for sig in nodes)
-    return frobenius.CMap.from_wiring(boxes, wires)
+    return hypergraph.CMap.from_wiring(boxes, wires)
