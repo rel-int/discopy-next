@@ -43,7 +43,7 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 
 from __future__ import annotations
 
-from discopy import frobenius, messages, tensor
+from discopy import frobenius, messages, rigid, tensor
 from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
@@ -412,9 +412,17 @@ class Channel(
 
     @classmethod
     def cups(cls, left, right):
-        """ The cups of the classical and the doubled quantum wires. """
-        return cls.single(Tensor.cups(left.classical, right.classical))\
-            @ cls.double(Tensor.cups(left.quantum, right.quantum))
+        """
+        The cups of the classical and the doubled quantum wires, nested: a
+        channel is compact, not a hypergraph category, so its types are not
+        their own adjoints, unlike a :class:`Dim`, whose cups interleave.
+
+        >>> x = C(Dim(2)) @ C(Dim(3))
+        >>> assert Channel.cups(x, x.r).dom == C(Dim(2, 3, 3, 2))
+        """
+        nested = rigid.nesting(Tensor, Tensor.Cup)
+        return cls.single(nested(left.classical, right.classical))\
+            @ cls.double(nested(left.quantum, right.quantum))
 
     @classmethod
     def caps(cls, left, right):

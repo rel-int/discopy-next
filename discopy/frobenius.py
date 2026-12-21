@@ -196,7 +196,9 @@ class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
     is_self_dual = True
     """
     Whether the type is its own adjoint, composites included, with the
-    spiders as cups, see :meth:`Diagram.cups`: a :class:`Dim` is not.
+    spiders as cups, see :meth:`Diagram.cups`. A functor from a category
+    whose types are not reverses the wires of an adjoint, see
+    :meth:`~discopy.rigid.Functor.reverses`.
     """
     l = r = property(lambda self: self)
 
@@ -285,19 +287,18 @@ Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
 @category
 class Dim(monoidal.Dim, Ty):
     """
-    A dimension is a tuple of integers greater than one seen as a type. Its
-    adjoints are its reversal and it has no winding, so :meth:`unwind` is
-    the identity.
+    A dimension is a tuple of integers greater than one seen as a type. It
+    is its own adjoint, as the objects of a hypergraph category are, see
+    :meth:`~discopy.abc.HypergraphCategory.self_duality`, and it has no
+    winding, so :meth:`unwind` is the identity.
 
     Example
     -------
-    >>> assert Dim(2, 3).l == Dim(2, 3).r == Dim(3, 2)
+    >>> assert Dim(2, 3).l == Dim(2, 3).r == Dim(2, 3)
     >>> assert Dim(2).unwind() == Dim(2)
     """
 
     Nat = Ty.Nat
-    is_self_dual = False
-    l = r = property(lambda self: self.ar(*self.inside[::-1]))
 
     def unwind(self) -> Dim:
         """
@@ -484,18 +485,24 @@ class Diagram(
     @classmethod
     def cups(cls, left, right):
         """
-        The cups of a type, its spiders with two legs in, which interleave
-        the cups of its wires, see
-        :meth:`~discopy.abc.HypergraphCategory.cups_coherence`, but for a
-        :class:`Dim`, whose cups nest.
+        The cups of a self-dual type, its spiders with two legs in, which
+        interleave the cups of its wires, see
+        :meth:`~discopy.abc.HypergraphCategory.cups_coherence`, and the
+        nested cups of any other, see :meth:`compact.Diagram.cups`.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Diagram.cups(X @ Y, X @ Y) == Diagram.spiders(2, 0, X @ Y)
+        >>> Diagram.cups(X @ Y, Y @ X)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: X @ Y and Y @ X are not adjoints.
         """
-        if left == right and getattr(left, "is_self_dual", False)\
-                and len(left) != 1:
-            return cls.spiders(2, 0, left)
-        return compact.Diagram.cups.__func__(cls, left, right)
+        if not getattr(left, "is_self_dual", False):
+            return compact.Diagram.cups.__func__(cls, left, right)
+        if left != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
+        return cls.spiders(2, 0, left) if len(left) != 1\
+            else compact.Diagram.cups.__func__(cls, left, right)
 
     @classmethod
     def caps(cls, left, right):

@@ -622,7 +622,7 @@ class Double(Algebra):
     ``base.dim ** 2`` whose generators are **composites** of the base
     generators, their pivotal rotations ``.r`` (the :math:`H^*` structure:
     the transpose without conjugation, so complex structure constants
-    dualise correctly, with a swap restoring the leg order on ``mult`` and
+    dualise correctly, which keeps the order of the legs of ``mult`` and
     ``comult``) and cups/caps — never materialised as big tensors.
 
     Parameters:
@@ -646,7 +646,7 @@ class Double(Algebra):
         self.base = base
         ty, Sinv = base.ty, base.antipode_inv
         swap = Diagram.swap(ty, ty)
-        mstar, dstar = swap >> base.comult.r, base.mult.r >> swap
+        mstar, dstar = base.comult.r, base.mult.r
 
         unit = base.counit.r @ base.unit
         counit = base.unit.r @ base.counit
@@ -728,6 +728,9 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     .. graphviz:: /_static/hopf/module.dot
         :align: center
     """
+    is_self_dual = False
+    """ A module is not its own dual: :attr:`r` is the dual module. """
+
     @classmethod
     def checked_params(cls) -> tuple:
         """ None, a representation drawing no algebra. """
@@ -822,13 +825,12 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         The dual module :math:`V^*` with :math:`\\rho^*(h) = \\rho(S h)^T`
         for the given ``antipode`` diagram :math:`S`: the
         :meth:`~discopy.abc.RigidCategory.transpose` of the twisted action,
-        with the algebra wire bent back to the domain. The legs of
-        :math:`V^*` come out in reversed order.
+        with the algebra wire bent back to the domain. A dimension is its
+        own adjoint, so :math:`V^*` has the legs of :math:`V`, in order.
         """
         H, ty = self.algebra, self.action.cod
         twisted = (antipode @ Id(ty) >> self.action).transpose()
-        action = Diagram.swap(H.ty, ty.r) >> twisted @ Id(H.ty) \
-            >> Id(ty.r) @ Diagram.cups(H.ty.r, H.ty)
+        action = Id(H.ty) @ twisted >> Diagram.cups(H.ty, H.ty) @ Id(ty)
         return type(self)(ty.r, action)
 
     @property

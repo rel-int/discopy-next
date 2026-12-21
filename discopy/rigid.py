@@ -1112,11 +1112,76 @@ class Functor(closed.monoidal.Functor):
     """
     dom = cod = Diagram
 
+    @property
+    def reverses(self) -> bool:
+        """
+        Whether the types of the domain and those of the codomain disagree
+        on being their own adjoints, see
+        :attr:`frobenius.Ty.is_self_dual <discopy.frobenius.Ty.is_self_dual>`:
+        the adjoint of a wire then goes to the image of the wire reversed,
+        so that the nested cups of the domain go to the interleaved cups of
+        the codomain after a permutation that reverses the wires, and the
+        other way round.
+
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> x = compact.Ty("x")
+        >>> F = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=compact.Diagram)
+        >>> assert F.reverses and F(x.r) == tensor.Dim(3, 2)
+        >>> cup = F(compact.Cup(x, x.r))
+        >>> assert cup == tensor.Dim(2, 3) @ F.reversal(tensor.Dim(3, 2))\\
+        ...     >> F.cod.cups(tensor.Dim(2, 3), tensor.Dim(2, 3))
+        """
+        flag = lambda category: getattr(
+            getattr(category, "ob", None), "is_self_dual", False)
+        return flag(self.dom) != flag(self.cod)
+
+    def reversal(self, x: Ty) -> Diagram:
+        """
+        The permutation of the codomain from a type ``x`` of it to its
+        wires in reverse order, see :attr:`reverses`.
+
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> F = tensor.Functor({}, {}, dom=compact.Diagram)
+        >>> swap = F.cod.swap(tensor.Dim(2), tensor.Dim(3))
+        >>> assert F.reversal(tensor.Dim(2, 3)) == swap
+        """
+        n = len(x)
+        return self.cod.permutation(
+            range(n)[::-1], [x[i:i + 1] for i in range(n)])
+
+    def conclude(self, rule, premises):
+        """
+        The image of the conclusion of a ``rule``, see
+        :meth:`cat.Functor.conclude <discopy.cat.Functor.conclude>`, with
+        the wires of the adjoint of a cup or a cap reversed when the functor
+        :attr:`reverses`.
+
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> x = compact.Ty("x")
+        >>> F = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=compact.Diagram)
+        >>> cup = F.conclude(compact.Diagram.counit, {"x": x})
+        >>> assert cup.dom == F(x @ x.r) == tensor.Dim(2, 3, 3, 2)
+        """
+        result = super().conclude(rule, premises)
+        if not self.reverses or rule.name not in ("counit", "unit"):
+            return result
+        x = self(premises["x"])
+        if rule.name == "counit":
+            return x @ self.reversal(x[::-1]) >> result
+        return result >> x @ self.reversal(x)
+
     def __call__(self, other):
         if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
             return super().__call__(other)
         if isinstance(other, Wire):
-            return self(other.r).l if other.z < 0 else self(other.l).r
+            result = self(other.r).l if other.z < 0 else self(other.l).r
+            return result[::-1] if self.reverses else result
         if isinstance(other, Box):
             if not other.z:
                 return super().__call__(other)
@@ -1126,6 +1191,9 @@ class Functor(closed.monoidal.Functor):
             result = super().__call__(other)
             for _ in range(abs(z)):
                 result = result.l if z < 0 else result.r
+            if self.reverses and z % 2:
+                result = self.reversal(result.dom[::-1]) >> result\
+                    >> self.reversal(result.cod)
             return result
         return super().__call__(other)
 

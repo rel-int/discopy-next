@@ -140,12 +140,15 @@ of the generators: the fold of the terms.
   dagger, the transpose and the conjugate are three distinct symmetries forming the Klein
   four-group. So the frobenius level states no law equating them. Only plumbing, which has
   no data, and `quantum.gates.SelfConjugate` rotate to their dagger. ZX diagrams, whose objects `rigid.Nat` were already
-  self-dual, interleave too. Compact, rigid, pivotal, ribbon, pregroup and `Dim` keep their
-  nested duals: ribbon, pivotal and rigid have no symmetry to interleave with, and a compact
-  diagram stays a ribbon one. Functors stay strict. Where a nested level meets an
-  interleaved one, e.g. a frobenius diagram evaluated as a `Tensor` on composite `Dim`, the
-  swaps are part of the image of a cup and the functor class of that level inserts them,
-  never `cat.Functor`. Before, the cup went to the nested cup and the spider to the
+  self-dual, interleave too, and so does `Dim`: a tensor category is a hypergraph category,
+  whose cups on `Dim(2, 3)` are the identity on it bent, interleaved. Compact, rigid,
+  pivotal, ribbon and pregroup keep their nested duals: ribbon, pivotal and rigid have no
+  symmetry to interleave with, and a compact diagram stays a ribbon one. Functors stay
+  strict. Where a nested level meets an interleaved one, i.e. when the `is_self_dual` flags
+  of the types of the domain and of the codomain differ, the adjoint of a wire goes to the
+  image of the wire reversed, and the swaps are part of the image of a cup: the functor of
+  the rigid level, which states cups, inserts them, never `cat.Functor`. So a compact
+  diagram evaluates as a `Tensor` as it did, `F(x.r) == F(x)[::-1]`. Before, the cup went to the nested cup and the spider to the
   interleaved one, so a functor sending a wire to two sent one morphism to two, and
   `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a cospan whose generator
   was the cup ([#1248](https://github.com/rel-int/discopy-next/issues/1248)); every
