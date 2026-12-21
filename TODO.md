@@ -5,7 +5,7 @@
 > > 3. Drop `compact.Diagram.taut`. Reuse the simplification name braided already has (look in `discopy/braided.py`), extended to compact diagrams so it also yanks snakes (via the new `snake_removal`) and absorbs twists (`Twisting`), returning a `Rewrite`.
 > > 4. Drop `BendSliding.rotation` in favour of the existing `rotate`.
 
-- [ ] Remove Agent.is_upside_down, callers use is_dagger
+- [x] Remove Agent.is_upside_down, callers use is_dagger
 - [ ] snake_removal returns a Rewrite of exact moves, normalize keeps yielding
 - [ ] Replace compact.Diagram.taut by simplify returning a Rewrite (waits on Alexis: simplify returns a Diagram from symmetric up)
 - [ ] Drop BendSliding.rotation for rotate
