@@ -6,3 +6,4 @@
 - [x] Add a changelog.d fragment documenting the break
 - [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 20:28 Run the checks of CONTRIBUTING.md's Run the unit tests and the affected notebooks
 - [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 21:14 Move the cospans to discopy.cospan.hypergraph instead (toumix), and drop the __init__ import-order change if no longer needed
+- [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 21:14 Rename discopy.cmap.CMap to discopy.combinatorial.Map, the module and the class (toumix)
