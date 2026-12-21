@@ -24,4 +24,4 @@
 - [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 22:05 No module binds hypergraph to the cospans: import cospan and write cospan.hypergraph.X, and update the ADR
 - [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 22:05 Fix the four 'hypergraph hypergraph' phrases and the to_frobenius name in test/interaction.py
 - [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 22:05 List cospan among the test subpackages in AGENTS.md
-- [ ] Spell labelled in discopy/hypergraph.py
+- [WIP] @T-5d0808fd-01fe-40e1-b9e8-d5b0b38e2121-2026-12-21 22:05 Spell labelled in discopy/hypergraph.py
