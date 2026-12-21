@@ -1,3 +1,4 @@
+import pytest
 from pytest import importorskip, raises
 
 from discopy import messages
@@ -387,3 +388,60 @@ def test_rotations_of_a_box_with_args_turn_its_args():
     arg = monoidal.Box("f", "x", "x")
     turned = W(X, X, arg).r
     assert turned.to_drawing() == W(turned.dom, turned.cod, arg).to_drawing()
+
+
+SELF_DUALITY = {
+    "none": [
+        "cat.Arrow", "monoidal.Diagram", "braided.Diagram",
+        "balanced.Diagram", "symmetric.Diagram", "spacial.Diagram",
+        "copydiscard.Diagram", "markov.Diagram", "comarkov.Diagram",
+        "mergenoise.Diagram", "cartesian.Diagram", "cocartesian.Diagram",
+        "biproduct.Diagram", "feedback.monoidal.Diagram",
+        "feedback.symmetric.Diagram", "closed.monoidal.Diagram",
+        "stream.Stream", "python.multiplicative.Function", "lens.Symmetric",
+        "para.Closed", "dataflow.symmetric.Diagram", "tree.Tree",
+        "text.Text", "matrix.Matrix", "linear.monoidal.Diagram",
+        "egraph.Join", "op.Monoidal", "grothendieck.Category",
+        "enriched.Arrow", "rig.Rig", "group.Cyclic", "karoubi.Symmetric",
+        "kraus.Symmetric", "kleisli.Channel", "neural.network.Network",
+        "interaction.Semicompact"],
+    "nested": [
+        "rigid.Diagram", "pivotal.Diagram", "ribbon.Diagram",
+        "compact.Diagram", "lambek.pregroup.Diagram",
+        "quantum.channel.Channel", "interaction.Ribbon",
+        "interaction.Compact", "karoubi.Compact", "karoubi.DaggerCompact",
+        "kraus.Compact", "lens.Compact", "para.Compact",
+        "cmap.CMap[compact.Diagram]"],
+    "self-dual": [
+        "frobenius.Diagram", "hypergraph.Hypergraph[frobenius.Diagram]",
+        "cmap.CMap[frobenius.Diagram]", "tensor.Tensor", "tensor.Diagram",
+        "quantum.zx.Diagram", "quantum.circuit.Circuit",
+        "photonic.core.diagram.Diagram", "photonic.channel.Diagram",
+        "peirce.beta.Assertion", "peirce.gamma.Assertion", "para.Hypergraph"],
+}
+
+
+@pytest.mark.parametrize("kind, name", [
+    (kind, name) for kind, names in SELF_DUALITY.items() for name in names])
+def test_is_self_dual_classification(kind, name):
+    """
+    A category whose objects all carry a commutative Frobenius structure
+    has self-dual types, whose cups interleave; one whose duals are genuine
+    adjoints has nested ones, which a functor into a self-dual category
+    reverses, see :attr:`Functor.reverses`; the others have no duals. A
+    construction takes the flag of its base.
+    """
+    from importlib import import_module
+    from discopy import abc
+    base, _, argument = name.partition("[")
+    module, _, attr = base.rpartition(".")
+    category = getattr(import_module(f"discopy.{module}"), attr)
+    if argument:
+        module, _, attr = argument[:-1].rpartition(".")
+        category = category[getattr(import_module(f"discopy.{module}"), attr)]
+    flag = getattr(getattr(category, "ob", None), "is_self_dual", False)
+    has_duals = issubclass(category, abc.RigidCategory)
+    assert {"none": not has_duals and not flag,
+            "nested": has_duals and not flag,
+            "self-dual": issubclass(category, abc.HypergraphCategory)
+            and flag is True}[kind]
