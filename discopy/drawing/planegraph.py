@@ -1176,7 +1176,9 @@ which to_drawing recomputes.
         both in their order, see :func:`align`, equal boxes before boxes of
         the same name in a region of the same colour, of which the closest
         to the centre of its drawing when there is a choice, then the equal
-        boxes left, which the foliation may have reordered. A bubble matches
+        boxes left, which the foliation may have reordered, but not to one
+        on the other side of a bubble beside it, which would go through the
+        bubble to get there. A bubble matches
         a bubble with its contents, so that nothing is matched across its
         boundary, see :meth:`forest`, but for a bubble around one bubble and
         nothing else, e.g. a double cut, whose contents may match those of
@@ -1278,13 +1280,26 @@ which to_drawing recomputes.
             while parent is not None and parent not in matches:
                 parent = family[parent]
             return parent
+
+        def side(drawing, node, top):
+            x0, x1 = sorted(drawing.positions[
+                Node(f"box-corner-{c}", j=top.j)].x for c in ("00", "10"))
+            x = drawing.positions[node].x
+            return (x > x1) - (x < x0)
+
+        def stays(a, b):
+            return all(side(self, a, boxes[top]) * side(other, b, top) >= 0
+                       for top in their_closings if top in boxes
+                       and theirs[top] == theirs[b]
+                       and mine[boxes[top]] == mine[a])
         found = set(boxes.values())
         left = [a for a in mine if a not in found and a not in closings]
         for b in theirs:
             equal = [a for a in left if b not in boxes and a.box == b.box
                      and b not in their_closings
                      and matched(mine[a], mine, found) == boxes.get(
-                         matched(theirs[b], theirs, boxes))]
+                         matched(theirs[b], theirs, boxes))
+                     and stays(a, b)]
             if equal:
                 boxes[b] = max(equal, key=lambda a, b=b: score(a, b))
                 left.remove(boxes[b])
@@ -1361,9 +1376,12 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         each node carried by the shared node nearest to it, so that it is
         never drawn across a wire or a box that it was not across, and the
         regions it bounds are those of ``self`` until they have no area. A
-        box that shrinks to less than half its size loses its label, a
-        spider its dot and a wire its label. Growing is the same backwards,
-        from ``other``.
+        box that shrinks to less than half its size loses its label and its
+        outline, a spider its dot and a wire its label and its stroke. A
+        bubble between coloured regions loses its outline as soon as it
+        shrinks, since the colours draw where it is, so that it does not
+        leave its outline around what it shrinks onto. Growing is the same
+        backwards, from ``other``.
 
         Parameters:
             other : The drawing to move to.
@@ -1412,18 +1430,26 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         phases = [name for name, active in zip(
             ("shrink", "move", "grow"), (gone, moves, new)) if active]
 
-        def faded(drawing, hidden):
+        def outline(drawing, node):
+            box = drawing.boxes[node.j]
+            wire = node.x.inside[0]
+            return (box.bubble_opening or box.bubble_closing)\
+                and None not in (wire.dom, wire.cod)
+
+        def faded(drawing, hidden, half):
             boxes, mapping = list(drawing.boxes), {}
             for node in hidden:
-                if node.kind in ("dom", "cod", "box_dom", "box_cod"):
+                if node.kind in ("box_dom", "box_cod") and not half\
+                        and outline(drawing, node) or half and node.kind in (
+                            "dom", "cod", "box_dom", "box_cod"):
                     wire, typ = copy(node.x.inside[0]), copy(node.x)
-                    wire.skip_label, typ.inside = True, (wire, )
+                    wire.skip_label, typ.inside = half, (wire, )
+                    wire.bubble_colour = TRANSPARENT
                     mapping[node] = Node(node.kind, **dict(node.data, x=typ))
-                if node.kind == "box":
+                if node.kind == "box" and half:
                     box = copy(node.box)
                     box.drawing_name = ""
-                    if box.draw_as_spider:
-                        box.color = TRANSPARENT
+                    box.color = box.bubble_colour = TRANSPARENT
                     boxes[node.j], mapping[node] = box, Node(
                         "box", j=node.j, box=box)
             return Drawing(drawing.inside, drawing.dom, drawing.cod,
@@ -1454,8 +1480,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 drawing, hidden = source, gone
                 amount = ease(progress.get("shrink", 0))
             positions.update(drawing.collapsed(hidden, positions, amount))
-            drawing, mapping = faded(drawing, hidden) if amount >= .5\
-                else (drawing, {})
+            drawing, mapping = faded(drawing, hidden, amount >= .5)
             result = drawing.relabel_nodes(mapping, positions)
             s = move if moves else t
             result.width = self.width + s * (other.width - self.width)
@@ -1476,7 +1501,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         of what it is wired to, else onto its middle. It shrinks to a
         thousandth of its size, so that nested bubbles stay nested and the
         regions between them keep their order, if not their area, and
-        collapsed, it follows where it shrank to as the shared nodes move.
+        collapsed, it follows where it shrank to as the shared nodes move. A
+        node that ends outside a shared bubble stays out of it, on the side
+        where it ends, so that it never crosses the bubble's boundary.
 
         Parameters:
             nodes : The nodes to collapse.
@@ -1546,6 +1573,56 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                         if was[1][k] != was[0][k] else 1)
                     + 1e-3 * (p[k] - c[k]) for k in (0, 1)))
                 result[node] = between(p, end, amount)
+        for top, bottom in closings.items():
+            if top in shared and bottom in shared:
+                result.update(self.kept_out(result, shared, top, bottom))
+        return result
+
+    def kept_out(self, points: dict[Node, Point], shared: dict[Node, Point],
+                 top: Node, bottom: Node) -> dict[Node, Point]:
+        """
+        The ``points`` of nodes that end outside the bubble from ``top`` to
+        ``bottom`` but lie inside where it is now, in ``shared``, pushed out
+        of it on the side where they end, see :meth:`collapsed`.
+
+        Parameters:
+            points : The current position of each node to keep out.
+            shared : The current position of the bubble's corners.
+            top : The box node opening the bubble.
+            bottom : The box node closing it.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> drawing = (f.bubble() @ f).to_drawing().framed()
+        >>> (top, bottom), = drawing.closings().items()
+        >>> g, = [n for n in drawing.box_nodes if n.box == f and n.j == 3]
+        >>> inside = drawing.positions[Node("box", j=1, box=f)]
+        >>> point, = drawing.kept_out(
+        ...     {g: inside}, drawing.positions, top, bottom).values()
+        >>> assert point.x > drawing.positions[
+        ...     Node("box-corner-10", j=top.j)].x
+        """
+        def rectangle(positions):
+            corners = [positions[Node(f"box-corner-{c}", j=n.j)]
+                       for n in (top, bottom)
+                       for c in ("00", "01", "10", "11")]
+            return (min(p.x for p in corners), max(p.x for p in corners),
+                    min(p.y for p in corners), max(p.y for p in corners))
+        (x0, x1, y0, y1), (a0, a1, b0, b1) = map(
+            rectangle, (self.positions, shared))
+        result = {}
+        for node, point in points.items():
+            p = self.positions[node]
+            if x0 < p.x < x1 and y0 < p.y < y1\
+                    or not (a0 < point.x < a1 and b0 < point.y < b1):
+                continue
+            result[node] = Point(a0 - 1e-3, point.y) if p.x <= x0\
+                else Point(a1 + 1e-3, point.y) if p.x >= x1\
+                else Point(point.x, b1 + 1e-3) if p.y >= y1\
+                else Point(point.x, b0 - 1e-3)
         return result
 
     def strands(self) -> dict[Node, int]:

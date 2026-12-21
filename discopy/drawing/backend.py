@@ -612,7 +612,7 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
-    def draw_halo(self, points, adaptive=True, factor=7):
+    def draw_halo(self, points, adaptive=True, factor=7, color="white"):
         """
         Hides what lies under the cubic Bezier with control ``points``, a
         little wider than its stroke, on the neutral canvas if ``adaptive``,
@@ -620,7 +620,9 @@ class Backend(ABC):
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
         :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
-        and only :class:`Matplotlib` draws it.
+        and only :class:`Matplotlib` draws it, in ``color``: that of the
+        region it lies in, e.g. black under a white leg of a spider in the
+        black region of :mod:`~discopy.peirce.beta`.
 
         Example
         -------
@@ -965,11 +967,16 @@ class Backend(ABC):
         Draw coloured 0-cell regions, e.g. the background of a
         :meth:`Drawing.frame`, the wire-typed regions of a diagram or the
         inside of a ribbon, one :meth:`draw_region_cell` for each cell of
-        :meth:`region_cells`.
+        :meth:`region_cells`, but a cell less than a hundredth wide or
+        high, e.g. between two bubbles collapsing in a morph, see
+        :meth:`Drawing.morphing`, which would leave only the hairline it is
+        stroked with, see :meth:`Matplotlib.draw_region_cell`.
         """
         # pylint: disable=unused-argument  # draw passes params to all
         for left, right, colour in self.region_cells(graph):
-            self.draw_region_cell(left, right, colour)
+            xs, ys = zip(*left, *right)
+            if min(max(xs) - min(xs), max(ys) - min(ys)) >= .01:
+                self.draw_region_cell(left, right, colour)
 
     def draw_legend(self, graph, **params):
         """Draw a legend of region colours when supported by the backend."""
@@ -1404,8 +1411,9 @@ class Backend(ABC):
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
                     + [target_position], self.on_neutral_canvas(typ), color))
-        for points, adaptive, _ in overs or ():
-            self.draw_halo(points, adaptive=adaptive)
+        for points, adaptive, color in overs or ():
+            self.draw_halo(points, adaptive=adaptive,
+                           color=self.readable_foreground(color))
         for points, adaptive, color in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
@@ -1660,7 +1668,11 @@ class Backend(ABC):
                               facecolor=region, edgecolor=TRANSPARENT)
         if box.shape == "triangle":
             points = self.triangle_corners(positions, node)
-        self.draw_polygon(*points, facecolor=box.color)
+        # A box with a transparent closed line has no outline, e.g. one
+        # collapsing in a morph, see :meth:`Drawing.morphing`.
+        self.draw_polygon(*points, facecolor=box.color, **(
+            {"edgecolor": TRANSPARENT} if self.is_transparent(
+                getattr(box, "bubble_colour", None)) else {}))
         label = positions[node]
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
@@ -2295,7 +2307,7 @@ class Transposed(Backend):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive,
                                 **self.stroke_params(color))
 
-    def draw_halo(self, points, adaptive=True, factor=7):
+    def draw_halo(self, points, adaptive=True, factor=7, color="white"):
         """ The halo of the parent, through the transposition.
 
         >>> from discopy.monoidal import Box, Ty
@@ -2306,7 +2318,8 @@ class Transposed(Backend):
         >>> assert len(parent.axis.patches) == 1
         >>> plt.close(parent.axis.figure)
         """
-        self.parent.draw_halo(list(map(self.map, points)), adaptive, factor)
+        self.parent.draw_halo(
+            list(map(self.map, points)), adaptive, factor, color)
 
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
@@ -3230,8 +3243,9 @@ class Matplotlib(Backend):
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
-    def draw_halo(self, points, adaptive=True, factor=7):
-        """ A white stroke wider by ``factor``, see :meth:`Backend.draw_halo`,
+    def draw_halo(self, points, adaptive=True, factor=7, color="white"):
+        """ A stroke in ``color`` wider by ``factor``, see
+        :meth:`Backend.draw_halo`,
         its id prefixed ``dark-halo`` if ``adaptive`` so that a dark page can
         paint it its own colour, e.g.
         :meth:`~discopy.utils.RichDisplay.to_manim`, but not a halo over a
@@ -3249,7 +3263,7 @@ class Matplotlib(Backend):
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
-            facecolor="none", edgecolor="white", capstyle="butt",
+            facecolor="none", edgecolor=color, capstyle="butt",
             linewidth=factor * self.linewidth,
             gid=self.dark_gid("halo") if adaptive else None))
 

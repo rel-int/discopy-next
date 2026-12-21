@@ -490,6 +490,21 @@ def test_lemmas():
     assert Iterating(d, into=e).dagger().proof is None
 
 
+def test_halo_takes_the_colour_of_its_region():
+    """ With smooth wires, the leg of a spider is drawn over a halo that
+    hides what it passes over, black in a black region, where a white one
+    would show as a square on the white spider. """
+    from discopy.drawing.backend import Matplotlib
+    x = Ty("X")
+    backend = Matplotlib()
+    (~(Spider(0, 1, x) >> Spider(1, 0, x))).draw(
+        backend=backend, smooth_wires=True, show=False)
+    halos = [patch for patch in backend.axis.patches
+             if patch.get_linewidth() == 7 * backend.linewidth]
+    assert halos and all(
+        patch.get_edgecolor() == (0, 0, 0, 1) for patch in halos)
+
+
 @mark.slow
 def test_drinker():
     """ The drinker's paradox from the premise that the domain is not
