@@ -48,7 +48,6 @@ diverge and the matrix resolvent requires an invertible :math:`1-d`.
     :template: module.rst
     :toctree: ../_api
 
-    cat
     monoidal
     spacial
     balanced
@@ -62,5 +61,5 @@ diverge and the matrix resolvent requires an invertible :math:`1-d`.
 """
 
 from discopy.traced import (  # noqa: F401
-    monoidal, cat, spacial, balanced, symmetric, copydiscard, comarkov,
+    monoidal, spacial, balanced, symmetric, copydiscard, comarkov,
     cartesian, cocartesian, biproduct, closed)
