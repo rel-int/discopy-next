@@ -12,5 +12,5 @@
 
 - [WIP] @T-32d3007d-2026-12-21 17:42 CupSliding and CapSliding play as a box on rails, the bend in place, no snake in any frame
 - [WIP] @T-32d3007d-2026-12-21 17:42 Draw a box turned by any angle, its corner cut at its own top right
-- [ ] Rotating: the transpose of a box is its rotation, the snake pulled taut
+- [WIP] @T-32d3007d-2026-12-21 17:42 Rotating: the transpose of a box is its rotation, the snake pulled taut
 - [ ] Join the rail frames to the default drawings of the domain and codomain without a jump
