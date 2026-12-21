@@ -1501,9 +1501,14 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         of what it is wired to, else onto its middle. It shrinks to a
         thousandth of its size, so that nested bubbles stay nested and the
         regions between them keep their order, if not their area, and
-        collapsed, it follows where it shrank to as the shared nodes move. A
-        node that ends outside a shared bubble stays out of it, on the side
-        where it ends, so that it never crosses the bubble's boundary.
+        collapsed, it follows where it shrank to as the shared nodes move.
+        Each node goes in a straight line to the point it shrinks onto, so
+        when that point would take one across the boundary of a shared
+        bubble, the group shrinks onto the nearest point that lies on the
+        same side of every such bubble as each of its nodes, e.g. above and
+        to the left of a cut for a node above it and a node to its left: a
+        straight line between two points on the same side of a rectangle
+        stays on that side, so no node crosses a bubble by construction.
 
         Parameters:
             nodes : The nodes to collapse.
@@ -1537,6 +1542,30 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 result[node] = Point(p.x + shared[box].x - q.x,
                                      p.y + shared[box].y - q.y)
         nodes = [node for node in nodes if node not in result]
+        bubbles = [corners(self.positions[Node(f"box-corner-{c}", j=n.j)]
+                           for n in pair for c in ("00", "01", "10", "11"))
+                   for pair in closings.items()
+                   if all(n in shared for n in pair)]
+
+        def side(p, low, high):
+            return ((p.x >= high.x) - (p.x <= low.x),
+                    (p.y >= high.y) - (p.y <= low.y))
+
+        def sees(c, p):
+            for low, high in bubbles:
+                (px, py), (cx, cy) = side(p, low, high), side(c, low, high)
+                if not ((cx, cy) == (0, 0) if (px, py) == (0, 0)
+                        else px and px == cx or py and py == cy):
+                    return False
+            return True
+
+        def in_sight(a, points):
+            xs = sorted({a.x, *(q.x for box in bubbles for q in box)})
+            ys = sorted({a.y, *(q.y for box in bubbles for q in box)})
+            return min((Point(x, y) for x in xs for y in ys
+                        if all(sees(Point(x, y), p) for p in points)),
+                       default=a, key=lambda c: (
+                           abs(c.x - a.x) + abs(c.y - a.y), c.x, c.y))
         for group in nx.connected_components(graph.subgraph(nodes)):
             points = [self.positions[node] for node in group]
             rims = {node.j for pair in closings.items()
@@ -1559,6 +1588,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     + abs(self.positions[n].y - middle.y), n.index))
                 if ends:
                     middle = self.positions[node]
+                if not all(sees(middle, p) for p in points):
+                    middle = in_sight(middle, points)
                 moved = middle if node is None else Point(
                     middle.x + current[node].x - self.positions[node].x,
                     middle.y + current[node].y - self.positions[node].y)
@@ -1573,56 +1604,6 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                         if was[1][k] != was[0][k] else 1)
                     + 1e-3 * (p[k] - c[k]) for k in (0, 1)))
                 result[node] = between(p, end, amount)
-        for top, bottom in closings.items():
-            if top in shared and bottom in shared:
-                result.update(self.kept_out(result, shared, top, bottom))
-        return result
-
-    def kept_out(self, points: dict[Node, Point], shared: dict[Node, Point],
-                 top: Node, bottom: Node) -> dict[Node, Point]:
-        """
-        The ``points`` of nodes that end outside the bubble from ``top`` to
-        ``bottom`` but lie inside where it is now, in ``shared``, pushed out
-        of it on the side where they end, see :meth:`collapsed`.
-
-        Parameters:
-            points : The current position of each node to keep out.
-            shared : The current position of the bubble's corners.
-            top : The box node opening the bubble.
-            bottom : The box node closing it.
-
-        Example
-        -------
-        >>> from discopy.monoidal import Ty, Box
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X)
-        >>> drawing = (f.bubble() @ f).to_drawing().framed()
-        >>> (top, bottom), = drawing.closings().items()
-        >>> g, = [n for n in drawing.box_nodes if n.box == f and n.j == 3]
-        >>> inside = drawing.positions[Node("box", j=1, box=f)]
-        >>> point, = drawing.kept_out(
-        ...     {g: inside}, drawing.positions, top, bottom).values()
-        >>> assert point.x > drawing.positions[
-        ...     Node("box-corner-10", j=top.j)].x
-        """
-        def rectangle(positions):
-            corners = [positions[Node(f"box-corner-{c}", j=n.j)]
-                       for n in (top, bottom)
-                       for c in ("00", "01", "10", "11")]
-            return (min(p.x for p in corners), max(p.x for p in corners),
-                    min(p.y for p in corners), max(p.y for p in corners))
-        (x0, x1, y0, y1), (a0, a1, b0, b1) = map(
-            rectangle, (self.positions, shared))
-        result = {}
-        for node, point in points.items():
-            p = self.positions[node]
-            if x0 < p.x < x1 and y0 < p.y < y1\
-                    or not (a0 < point.x < a1 and b0 < point.y < b1):
-                continue
-            result[node] = Point(a0 - 1e-3, point.y) if p.x <= x0\
-                else Point(a1 + 1e-3, point.y) if p.x >= x1\
-                else Point(point.x, b1 + 1e-3) if p.y >= y1\
-                else Point(point.x, b0 - 1e-3)
         return result
 
     def strands(self) -> dict[Node, int]:
