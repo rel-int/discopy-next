@@ -1211,6 +1211,31 @@ def test_every_box_has_its_top_right_corner_cut_unless_asymmetry_is_0():
         assert ((max(xs), max(ys)) in points) == (outline == 4)
 
 
+def test_conjugate_in_a_diagram_has_its_top_left_corner_cut():
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    from discopy.drawing.backend import Backend
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.polygons = []
+
+        def draw_polygon(self, *points, **params):
+            self.polygons.append(points)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    f = PBox("f", PTy("x") @ PTy("y"), PTy("z"))
+    for diagram in (f.conjugate(), f.curry().conjugate()):
+        recorder = Recorder()
+        diagram.draw(backend=recorder)  # Drawn as the reflection of f.r.
+        points = recorder.polygons[-1]
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        assert (min(xs), max(ys)) not in points
+        assert (min(xs), min(ys)) in points and (max(xs), max(ys)) in points
+
+
 def test_frame_has_the_corner_of_its_variant_cut():
     from discopy import pivotal
     from discopy.drawing.backend import Backend

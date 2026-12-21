@@ -2524,11 +2524,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 # The edge of a frame is reflected with its corners.
                 vars(result).update(frame_corner=box.frame_corner ^ 1,
                                     frame_name=box.frame_name)
-            if getattr(box, "nested", None):
-                # The reflection of a transpose is a conjugate, and back.
-                vars(result).update(
-                    is_transpose=box.is_conjugate,
-                    is_conjugate=box.is_transpose)
+            # The reflection of a transpose is a conjugate, and back.
+            vars(result).update(
+                is_transpose=box.is_conjugate, is_conjugate=box.is_transpose)
             return result
 
         if self.is_box:
