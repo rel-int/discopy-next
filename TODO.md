@@ -2,6 +2,6 @@
 
 - [x] SwapSliding past crossings on one side of the box drawn as an interchange (from #1289 f2142c3, flattened)
 - [x] Substitution: ease the shrink and the growth each on its own, so the pair comes to rest as a point
-- [ ] Twisting: untwist the curl by flipping its width, not shrinking it into a knot
+- [x] Twisting: untwist the curl by flipping its width, not shrinking it into a knot
 - [ ] Render the cup reduction; measure box sizes and node moves per frame; view frames 49-53 and ~6 s
 - [ ] Tests, doctests, changelog fragment
