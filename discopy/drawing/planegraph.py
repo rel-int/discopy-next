@@ -1587,8 +1587,10 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             return True
 
         def in_sight(a, points):
-            xs = sorted({a.x, *(q.x for box in bubbles for q in box)})
-            ys = sorted({a.y, *(q.y for box in bubbles for q in box)})
+            xs = sorted({a.x, *(q.x + d for box in bubbles for q in box
+                                for d in (-1e-3, 1e-3))})
+            ys = sorted({a.y, *(q.y + d for box in bubbles for q in box
+                                for d in (-1e-3, 1e-3))})
             return min((Point(x, y) for x in xs for y in ys
                         if all(sees(Point(x, y), p) for p in points)),
                        default=a, key=lambda c: (
