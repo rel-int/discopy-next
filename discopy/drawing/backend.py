@@ -56,7 +56,7 @@ from PIL import Image, ImageSequence
 
 from discopy import config
 from discopy.drawing import Node, Point
-from discopy.utils import text_width
+from discopy.utils import latex_name, text_width
 from discopy.drawing.typst_ast import (
     Bool, Call, Canvas, ContentExpr, Coord, Document, Float, Ident,
     Import, RawText, Str, TypstNode, latex_math)
@@ -64,7 +64,7 @@ from discopy.drawing.typst_ast import (
 from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     BOX_DRAWING_ATTRIBUTES as ATTRIBUTES,
     DRAWING_DEFAULT as DEFAULT, COLORS, SHAPES, RIBBON_FOLD_DEPTH,
-    DUAL_RAIL_TWIST_TILT, TRANSPARENT, wire_label)
+    DUAL_RAIL_TWIST_TILT, TRANSPARENT, math_label, wire_label)
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
@@ -89,8 +89,10 @@ MATPLOTLIB_RC = {
     "text.antialiased": True,
     "text.hinting": "force_autohint",
     "text.hinting_factor": 8,
-    # Keep ``$...$`` mathtext, but never invoke a machine-local TeX install.
+    # Keep ``$...$`` mathtext, but never invoke a machine-local TeX install,
+    # unless ``labels="usetex"``, which needs ``\text`` from amsmath.
     "text.usetex": False,
+    "text.latex.preamble": r"\usepackage{amsmath}",
 }
 
 
@@ -146,7 +148,8 @@ def draw(graph: Drawing, **params):
         if params.get("to_tikz", False)
         else Matplotlib(figsize=figsize,
                         linewidth=params.get("linewidth", 1),
-                        format=params.get("format")))
+                        format=params.get("format"),
+                        usetex=params.get("labels") == "usetex"))
 
     max_v = max(graph.height, graph.width, 0.01)
     params["nodesize"] = round(params.get("nodesize", 1.) / sqrt(max_v), 3)
@@ -517,6 +520,23 @@ class Backend(ABC):
         """ Draws a piece of text at a given position. """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, i)
+
+    @staticmethod
+    def box_label(box, labels: str | None = None, **params) -> str:
+        """
+        The label of a box: its LaTeX between dollars, see
+        :meth:`~discopy.monoidal.Box.to_latex`, or its ``drawing_name`` when
+        ``labels`` is ``"text"``, see :data:`~discopy.config.DRAWING_DEFAULT`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> f = Box("f1", Ty("x"), Ty("y")).dagger()
+        >>> print(Backend.box_label(f), Backend.box_label(f, labels="text"))
+        $f_{1}^{\\dagger}$ f1
+        """
+        del params
+        if (labels or DEFAULT["labels"]) == "text":
+            return box.drawing_name
+        return math_label(box.to_latex())
 
     def draw_node(self, i, j, **params):
         """ Draws a node for a given position, color and shape. """
@@ -1263,7 +1283,7 @@ class Backend(ABC):
             return  # A wire at a fixed point of a permutation.
         if hasattr(x.inside[0], "reposition_label"):
             j += 0.25  # The label of e.g. cups, caps and swaps.
-        label = wire_label(x.inside[0])
+        label = wire_label(x.inside[0], params.get("labels"))
         pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
         i += pad_i
         j -= pad_j
@@ -1697,7 +1717,7 @@ class Backend(ABC):
                                      **params)
         if params.get("draw_box_labels", True):
             adaptive = self.is_transparent(box.color)
-            self.draw_text(box.drawing_name, *label,
+            self.draw_text(self.box_label(box, **params), *label,
                            ha="center", va="center",
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
@@ -1749,10 +1769,13 @@ class Backend(ABC):
         if label in on_edge and box.frame_name\
                 and params.get("draw_box_labels", True):
             lx, ly = corners[label]
-            dx = text_width(box.frame_name) / 2 + .125
+            name = box.frame_name if params.get(
+                "labels", DEFAULT["labels"]) == "text"\
+                else math_label(latex_name(box.frame_name))
+            dx = text_width(name) / 2 + .125
             inside = getattr(sides.inside[0].cod, "name", None)
             self.draw_text(
-                box.frame_name, lx + (dx if label < 2 else -dx),
+                name, lx + (dx if label < 2 else -dx),
                 ly + inward * .25, ha="center", va="center",
                 color=self.readable_foreground(inside or "white"),
                 fontsize=params.get("fontsize"),
@@ -1818,7 +1841,7 @@ class Backend(ABC):
                 .draw_drawing(drawing, **params)
             offset += drawing.width + margin
         # The label lies in the band between the slots and the box's side.
-        dx = text_width(box.drawing_name) / 2 + .125
+        dx = text_width(self.box_label(box, **params)) / 2 + .125
         dy = (top - bottom - width) / 4
         (cx, cy) = corner
         return Point(cx + (dx if cx == left else -dx),
@@ -2672,7 +2695,8 @@ class TikZ(Backend):
                    if node.kind == "box" and node.box.draw_as_spider]
         for node, color, shape in spiders:
             i, j = graph.positions[node]
-            text = node.box.drawing_name if draw_box_labels else ""
+            text = self.box_label(node.box, **params)\
+                if draw_box_labels else ""
             if self.use_tikzstyles:
                 style_name = f"{node.box.tikzstyle_name}_"\
                     f"{self.style_color(color)}_{shape}"
@@ -3026,7 +3050,7 @@ class Typst(Backend):
             hexcolour = self.format_color(self.spider_color(node.box))
             self.body.extend(self.spider_shape(node.box, i, j))
             if draw_box_labels and node.box.drawing_name:
-                label = node.box.drawing_name
+                label = self.box_label(node.box, **params)
                 inner, math = self.math_label(label)
                 fc = 'rgb("#ffffff")' if hexcolour == "#000000"\
                     else 'rgb("#000000")'
@@ -3128,11 +3152,15 @@ class Typst(Backend):
 
 
 class Matplotlib(Backend):
-    """ Matplotlib drawing backend. """
-    def __init__(self, axis=None, figsize=None, linewidth=1, format=None):
+    """
+    Matplotlib drawing backend, which typesets the mathematics of a label
+    with its mathtext, or with TeX itself when ``usetex``.
+    """
+    def __init__(self, axis=None, figsize=None, linewidth=1, format=None,
+                 usetex=False):
         self.axis = axis or plt.subplots(figsize=figsize, facecolor="white")[1]
         self.linewidth = linewidth
-        self.format = format
+        self.format, self.usetex = format, usetex
         self.dark_count = 0
         super().__init__()
 
@@ -3166,7 +3194,7 @@ class Matplotlib(Backend):
             params["fontsize"] = DEFAULT["fontsize"]
         if params.pop("adaptive", False):
             params["gid"] = self.dark_gid("fill")
-        self.axis.text(i, j, text, **params)
+        self.axis.text(i, j, text, usetex=self.usetex, **params)
         super().draw_text(text, i, j, **params)
 
     def draw_node(self, i, j, **params):
@@ -3348,7 +3376,8 @@ class Matplotlib(Backend):
                         "black", node.box.dom, node.box.cod)\
                         if transparent else "black"
                     self.draw_text(
-                        node.box.drawing_name, *graph.positions[node],
+                        self.box_label(node.box, **params),
+                        *graph.positions[node],
                         ha="center", va="center",
                         fontsize=DEFAULT["fontsize_spiders"],
                         color=label_color,

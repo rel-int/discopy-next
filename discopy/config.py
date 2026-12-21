@@ -34,7 +34,7 @@ rather than rebinding them, and change the backend with
 from math import pi
 from typing import Any, Callable
 
-from discopy.utils import text_width
+from discopy.utils import latex_name, text_width
 
 DEFAULT_BACKEND = "numpy"
 OVERRIDE_DOCTEST_IMAGES = False
@@ -104,6 +104,10 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "color": lambda box:
         "black" if getattr(box, "draw_as_spider", False) else "white",
     "drawing_name": lambda box: box.name,
+    # The label as LaTeX, see :meth:`discopy.monoidal.Box.to_latex`.
+    "latex": lambda box: latex_name(getattr(box, "drawing_name", box.name)),
+    # Written above the label, e.g. ``r`` for a transpose in a rigid category.
+    "superscript": lambda _: "",
     # Framed drawings drawn left to right inside the box, one after the
     # other, right of its label.
     "nested": lambda _: None,
@@ -114,26 +118,44 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_dual_rail_cup, box.draw_as_dual_rail_cap,
         box.draw_as_loop]),
     "min_width": lambda box:
-        0 if box.no_label else text_width(box.drawing_name),
+        0 if box.no_label else text_width(math_label(box.to_latex())),
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }
 
 
-def wire_label(ob) -> str:
+def math_label(latex: str) -> str:
     """
-    The label of a wire: ``x: X`` when it carries a variable ``x``.
+    LaTeX mathematics as the label of a drawing, between dollars, or no
+    label when it is empty.
+
+    >>> print(math_label("X \\\\otimes Y"), repr(math_label("")))
+    $X \\otimes Y$ ''
+    """
+    return f"${latex}$" if latex else ""
+
+
+def wire_label(ob, labels: str | None = None) -> str:
+    """
+    The label of a wire: ``x: X`` when it carries a variable ``x``, as LaTeX
+    unless ``labels`` is ``"text"``, see :data:`DRAWING_DEFAULT`.
 
     >>> from discopy.cat import Ob
     >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
-    X x: X
+    $X$ $x : X$
+    >>> print(wire_label(Ob("X1").named("x"), labels="text"))
+    x: X1
     """
     variable = getattr(ob, "variable", None)
-    return f"{variable}: {ob}" if variable else str(ob)
+    if (labels or DRAWING_DEFAULT["labels"]) == "text":
+        return f"{variable}: {ob}" if variable else str(ob)
+    latex = getattr(ob, "latex", None) or ob.to_latex()
+    return math_label(
+        f"{latex_name(variable)} : {latex}" if variable else latex)
 
 
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(wire_label(ob)),
+    "right_margin": lambda ob: text_width(wire_label(ob, "latex")),
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -153,6 +175,10 @@ COLOUR_DRAWING_ATTRIBUTES = {
 #: of spiders, e.g. the symbol of an :class:`~discopy.monoidal.Equation`,
 #: which do not follow the ``fontsize`` given to ``draw``.
 DRAWING_DEFAULT: dict[str, Any] = {
+    # How labels are typeset: "latex" as LaTeX mathematics, by matplotlib's
+    # mathtext, which needs no TeX, "usetex" by TeX itself, or "text" as the
+    # plain strings of the boxes and wires, see wire_label.
+    "labels": "latex",
     "fontsize": 10,
     "fontsize_spiders": 12,
     "margins": (0, 0),

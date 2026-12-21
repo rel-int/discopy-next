@@ -95,6 +95,7 @@ from discopy.utils import (
     from_tree,
     get_origin,
     identity,
+    latex_factor,
 )
 
 if TYPE_CHECKING:
@@ -357,6 +358,21 @@ class Exp(Wire):
         """
         return self.show(self.base.to_drawing(), self.exponent.to_drawing())
 
+    def to_latex(self) -> str:
+        """
+        The exponential as LaTeX mathematics, its base and exponent in
+        brackets unless they are a whole, see
+        :func:`~discopy.utils.latex_factor`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> print((X << Y).inside[0].to_latex())
+        X \\leftarrow Y
+        >>> print(((Z >> X @ Y) << Y).inside[0].to_latex())
+        (Z \\rightarrow (X \\otimes Y)) \\leftarrow Y
+        """
+        return rf"{latex_factor(self.base.to_latex())} \leftarrow "\
+            rf"{latex_factor(self.exponent.to_latex())}"
+
     def atoms(self) -> list:
         """ The atoms of an exponential: those of its base and exponent. """
         return self.base.atoms() + self.exponent.atoms()
@@ -407,6 +423,10 @@ class Under(Exp):
     """
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
+
+    def to_latex(self) -> str:
+        return rf"{latex_factor(self.exponent.to_latex())} \rightarrow "\
+            rf"{latex_factor(self.base.to_latex())}"
 
 
 @category

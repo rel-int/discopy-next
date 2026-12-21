@@ -94,7 +94,8 @@ from discopy.testable import Serialisable
 from discopy.cat import category, Structural
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
+    AxiomError, assert_isinstance, factory_key, factory_name, from_tree,
+    latex_factor)
 
 
 class Wire(closed.symmetric.Wire):
@@ -237,6 +238,20 @@ class Product(Wire):
         first = str(first) if len(first) == 1 else f"({first})"
         return f"{first}.product({', '.join(map(str, others))})"
 
+    def to_latex(self) -> str:
+        """
+        The product as LaTeX mathematics, the tensor its evaluation
+        strictifies it to, its factors in brackets unless they are a whole.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> print((X * Y).inside[0].to_latex())
+        X \\otimes Y
+        >>> print(((X @ Y) * Z).inside[0].to_latex())
+        (X \\otimes Y) \\otimes Z
+        """
+        return r" \otimes ".join(
+            latex_factor(typ.to_latex()) for typ in self.factors) or "I"
+
     def atoms(self) -> list:
         """ The atoms of a product: those of its factors. """
         return [atom for typ in self.factors for atom in typ.atoms()]
@@ -278,6 +293,9 @@ class Unitype(Exp):
         return hash(Exp(self.base, self.exponent))
 
     def __str__(self):
+        return "U"
+
+    def to_latex(self) -> str:
         return "U"
 
     @property
@@ -453,6 +471,11 @@ class Pack(Structural, Box):
     >>> X, Y = map(Ty, "XY")
     >>> assert Pack(X * Y).dom == X @ Y and Pack(X * Y).cod == X * Y
     >>> assert Pack(X * Y).dagger() == Unpack(X * Y)
+
+    Its label is its name, its output the product as a tensor:
+
+    >>> print(Pack(X * Y).to_latex(), Pack(X * Y).cod.to_latex())
+    \\text{Pack} X \\otimes Y
     """
     side = "cod"
 
@@ -460,7 +483,7 @@ class Pack(Structural, Box):
         if not cod.is_product:
             raise TypeError(f"Expected {Product}, got {cod!r}")
         dom = self.ob().tensor(*cod.factors)
-        super().__init__(f"Pack({cod})", dom, cod)
+        super().__init__(f"Pack({cod})", dom, cod, latex=r"\text{Pack}")
 
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__())
@@ -487,7 +510,8 @@ class Unpack(Structural, Box):
         if not dom.is_product:
             raise TypeError(f"Expected {Product}, got {dom!r}")
         cod = self.ob().tensor(*dom.factors)
-        super().__init__(f"Unpack({dom})", dom, cod)
+        super().__init__(
+            f"Unpack({dom})", dom, cod, latex=r"\text{Unpack}")
 
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__())

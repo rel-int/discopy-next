@@ -39,6 +39,9 @@ Summary
         inductive
         tuplify
         untuplify
+        latex_name
+        latex_power
+        latex_factor
         assert_iscomposable
         assert_isparallel
         assert_isatomic
@@ -50,6 +53,7 @@ from __future__ import annotations
 import builtins
 import inspect
 import json
+import re
 import sys
 from fractions import Fraction
 from functools import lru_cache, reduce, wraps, cache
@@ -1574,6 +1578,106 @@ def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
         (0, 0), text, prop=_DEFAULT_FONT, size=fontsize,
         usetex=False).get_extents().width
     return ceil(width / points_per_inch * grid) / grid
+
+
+LATEX_ESCAPES = {
+    "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%", "&": r"\&",
+    "$": r"\$", "\\": r"}\backslash\text{", "^": r"}\wedge\text{",
+    "~": r"}\sim\text{"}
+""" What :func:`latex_name` writes in a ``\\text`` for a character LaTeX would
+read as markup, the mathematics of a character that has no escape. """
+
+LATEX_ATOM = re.compile(
+    r"(?P<atom>(?:[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?|\{[^{}]*\})"
+    r"(?:_\{[^{}]*\}|_[^\s{}^_\\])?)(?:\^\{(?P<sup>[^{}]*)\})?")
+""" A LaTeX expression that a superscript or an operator applies to as a
+whole: a symbol, a command with its argument or a group, with a subscript
+and a superscript, see :func:`latex_power`. """
+
+
+def latex_name(name: str) -> str:
+    """
+    A name as LaTeX mathematics, as a mathematician would write it on the
+    board: a letter, a number or a symbol is itself, a letter followed by
+    digits takes them as a subscript, the mathematics between two dollars
+    is itself and any other name is text, e.g. a word.
+
+    Parameters:
+        name : The name.
+
+    Example
+    -------
+    >>> for name in ["x", "f'", "0.5", "=", "x1", "x_12", "Alice", "λx ·",
+    ...              "$\\\\partial x$", "a_b", "<<", "a\\\\b", ""]:
+    ...     print(repr(latex_name(name)))
+    'x'
+    "f'"
+    '0.5'
+    '='
+    'x_{1}'
+    'x_{12}'
+    '\\\\text{Alice}'
+    '\\\\text{λx ·}'
+    '\\\\partial x'
+    '\\\\text{a\\\\_b}'
+    '\\\\text{<<}'
+    '\\\\text{a}\\\\backslash\\\\text{b}'
+    ''
+
+    Note
+    ----
+    In TeX, ``\\text`` needs the package ``amsmath``.
+    """
+    name = str(name)
+    if len(name) >= 2 and name[0] == name[-1] == "$"\
+            and not re.search(r"(?<!\\)\$", name[1:-1]):
+        return name[1:-1]
+    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|[^\\^~]", name):
+        return LATEX_ESCAPES.get(name, name)
+    if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
+        return f"{match[1]}_{{{match[2]}}}"
+    text = "".join(LATEX_ESCAPES.get(char, char) for char in name)
+    return rf"\text{{{text}}}" if name else ""
+
+
+def latex_power(base: str, superscript: str) -> str:
+    """
+    A LaTeX expression with a superscript, added to the superscript it
+    already has, if any, e.g. for the dagger of a transpose.
+
+    Parameters:
+        base : The expression.
+        superscript : The superscript, none if empty.
+
+    Example
+    -------
+    >>> print(latex_power("f", "r"), latex_power("f^{r}", "\\\\dagger"))
+    f^{r} f^{r\\dagger}
+    >>> print(latex_power("X \\\\otimes Y", "*"), latex_power("x_{1}", ""))
+    {X \\otimes Y}^{*} x_{1}
+    """
+    if not superscript:
+        return base
+    match = LATEX_ATOM.fullmatch(base)
+    if match is None:
+        return f"{{{base}}}^{{{superscript}}}"
+    return f"{match['atom']}^{{{match['sup'] or ''}{superscript}}}"
+
+
+def latex_factor(latex: str) -> str:
+    """
+    A LaTeX expression as the factor of an operator, e.g. ``\\otimes``: in
+    brackets unless it is a whole, see :data:`LATEX_ATOM`.
+
+    Parameters:
+        latex : The expression.
+
+    Example
+    -------
+    >>> print(latex_factor("x^{r}"), latex_factor("X \\\\leftarrow Y"))
+    x^{r} (X \\leftarrow Y)
+    """
+    return latex if LATEX_ATOM.fullmatch(latex) else f"({latex})"
 
 
 def tuplify(stuff: Any, n: int | None = None) -> tuple:

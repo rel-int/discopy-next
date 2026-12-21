@@ -189,6 +189,7 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
+    latex_power,
     Point,
 )
 
@@ -290,6 +291,28 @@ class Wire(closed.monoidal.Wire):
     def __str__(self):
         return str(self.name) + (
             - self.z * ".l" if self.z < 0 else self.z * ".r")
+
+    @property
+    def superscript(self) -> str:
+        """
+        The superscript of its LaTeX, its adjoints, e.g. ``r`` for ``x.r``
+        and ``ll`` for ``x.l.l``.
+
+        >>> x = Wire("x")
+        >>> print(repr(x.superscript), x.r.superscript, x.l.l.superscript)
+        '' r ll
+        """
+        return ("r" if self.z > 0 else "l") * abs(self.z)
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its adjoints as a superscript.
+
+        >>> x = Wire("x")
+        >>> print(x.r.to_latex(), x.l.l.to_latex(), Wire("x1", -1).to_latex())
+        x^{r} x^{ll} x_{1}^{l}
+        """
+        return latex_power(super().to_latex(), self.superscript)
 
     def to_tree(self):
         tree = super().to_tree()
@@ -846,6 +869,22 @@ class Box(closed.monoidal.Box, Diagram):
     def __str__(self):
         return cat.Box.__str__(self) if not self.z\
             else str(self.r) + ".l" if self.z < 0 else str(self.l) + ".r"
+
+    @property
+    def superscript(self) -> str:
+        """
+        The superscript of its label, its rotations, e.g. ``f^r`` for
+        ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner
+        cut off tells a box from its transpose but not ``f.r`` from ``f.l``,
+        see :meth:`~discopy.monoidal.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(repr(f.superscript), f.r.superscript, f.l.l.superscript)
+        '' r ll
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f^{r} f^{l\\dagger}
+        """
+        return ("r" if self.z > 0 else "l") * abs(self.z)
 
     def atoms(self) -> list:
         """
