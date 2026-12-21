@@ -305,12 +305,19 @@ pass each other.
                 result >>= Twisting.at(result.cod, cap + 1)
         return result >> rigid.Snaking.at(result.cod, cap)
 
-    def taut(self) -> rewrite.Rewrite:
+    def simplification(self) -> rewrite.Rewrite:
         """
         The rewrite of a diagram with one box in each layer that pulls all
         its wires taut by exact moves: a swap over a cup or under a cap
         absorbed into it, see :meth:`Twisting.at`, else the snake yanked in
-        the fewest moves, see :meth:`unsnake`, until none is left.
+        the fewest moves, see :meth:`unsnake`, until none is left. Its
+        codomain is a diagram of the same hypergraph as :meth:`simplify`,
+        which goes there at once rather than by moves.
+
+        A snake is yanked through the permutations in its way, which
+        :meth:`~discopy.rigid.Diagram.snake_removal` reads as boxes: on a
+        planar diagram the two yank the same snakes, and the planar one
+        interchanges boxes after, which this does not.
 
         Example
         -------
@@ -320,10 +327,11 @@ pass each other.
         >>> diagram = x @ Diagram.caps(x.r, x) >> Diagram.swap(x, x.r) @ x\\
         ...     >> Diagram.cups(x.r, x) @ x >> x @ Diagram.caps(x.r, x)\\
         ...     >> Diagram.swap(x, x.r) @ x >> Diagram.cups(x.r, x) @ x
-        >>> rewrite = diagram.taut()
+        >>> rewrite = diagram.simplification()
         >>> print(rewrite.cod)
         Id(x)
-        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()\\
+        ...     == diagram.simplify().to_hypergraph()
         """
         def move(diagram):
             for i in range(len(diagram) - 1):

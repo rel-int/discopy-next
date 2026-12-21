@@ -3904,9 +3904,9 @@ class Interaction[category](rewrite.Step):
             principal port as output.
         system : The system that rewrites the pair.
         is_dagger : Whether the step goes from the net back to the pair.
-        rotated : Whether ``beta`` is rotated rather than upside down.
-        cup : The leg of the cup ``alpha`` is on, ``beta`` upright on the
-            other, if any, not with ``rotated``.
+        rotated : Whether ``beta`` is rotated rather than upside down, as
+            it is once it slid round a cup, see
+            :class:`~discopy.rigid.CupSliding`.
 
     Example
     -------
@@ -3937,24 +3937,9 @@ class Interaction[category](rewrite.Step):
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: γ does not compose with γ.r: A != A.r.
-
-    The same two round a cup:
-
-    >>> step = Interaction(lam, app, beta, cup="left")
-    >>> print(step.dom)
-    λ @ x @ x >> x @ @ >> Cup(x, x)
-    >>> print(step.cod)
-    Permutation(x @ x @ x @ x, [0, 1, 3, 2]) >> x @ Cup(x, x) @ x >> Cup(x, x)
-    >>> print(Interaction(lam, app, beta, cup="right").dom)
-    x @ x @ λ >> @ @ x >> Cup(x, x)
-    >>> Interaction(lam, app, beta, rotated=True, cup="left")
-    Traceback (most recent call last):
-    ...
-    discopy.utils.AxiomError: Agents λ and @ interact either rotated or \
-round a cup, not both.
     """
     serialised_attrs = (
-        "alpha", "beta", "system", "*", "is_dagger", "rotated", "cup")
+        "alpha", "beta", "system", "*", "is_dagger", "rotated")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -3973,28 +3958,16 @@ round a cup, not both.
         return (args[0] if args else kwargs["alpha"]).ar
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
-                 is_dagger=False, rotated=False, cup: str | None = None):
+                 is_dagger=False, rotated=False):
         self.alpha, self.beta, self.system = alpha, beta, system
-        self.rotated, self.cup = rotated, cup
-        if rotated and cup is not None:
-            raise AxiomError(messages.ROTATED_ROUND_CUP.format(alpha, beta))
-        if cup == "left":
-            dom = alpha @ beta >> alpha.cups(alpha.cod, beta.cod)
-        elif cup == "right":
-            dom = beta.dom @ alpha >> beta @ alpha.cod\
-                >> alpha.cups(beta.cod, alpha.cod)
-        else:
-            dom = alpha >> (beta.transpose() if rotated else beta.dagger())
+        self.rotated = rotated
+        dom = alpha >> (beta.transpose() if rotated else beta.dagger())
         cod = system(alpha, beta)
         if cod is None:
             raise AxiomError(messages.NO_INTERACTION.format(alpha, beta))
-        reverse = cod.permutation(list(range(len(beta.dom)))[::-1], beta.dom)
         if rotated:
-            cod >>= reverse
-        elif cup == "left":
-            cod = cod @ reverse >> cod.cups(cod.cod, reverse.cod)
-        elif cup == "right":
-            cod = reverse @ cod >> cod.cups(reverse.cod, cod.cod)
+            cod >>= cod.permutation(
+                list(range(len(beta.dom)))[::-1], beta.dom)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
                               dom, cod, is_dagger=is_dagger)
@@ -4004,13 +3977,11 @@ round a cup, not both.
             f"{self.system.__name__ if isinstance(self.system, FunctionType)
                else repr(self.system)}"\
             + (", is_dagger=True" if self.is_dagger else "")\
-            + (", rotated=True" if self.rotated else "")\
-            + (f", cup={self.cup!r})" if self.cup else ")")
+            + (", rotated=True)" if self.rotated else ")")
 
     def dagger(self) -> Interaction:
         return type(self)(self.alpha, self.beta, self.system,
-                          is_dagger=not self.is_dagger, rotated=self.rotated,
-                          cup=self.cup)
+                          is_dagger=not self.is_dagger, rotated=self.rotated)
 
     @staticmethod
     def beside(net: Net, i: int) -> int:
@@ -4049,8 +4020,10 @@ round a cup, not both.
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchanging` and
         :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
-        When the principal wire turns at a cup, the agent at its other end
-        comes down beside it, and the two interact in place round the cup.
+        When the principal wire turns at a cup, the agent on its left leg
+        slides round it, see :class:`~discopy.rigid.CupSliding`, and comes
+        out on the right leg as its rotation, under the agent at the other
+        end, which comes down to it, and the two interact.
 
         Parameters:
             net : The net to rewrite.
@@ -4086,7 +4059,9 @@ round a cup, not both.
         >>> for layer in Interaction.at(lam @ app >> Net.cups(x, x), 0, beta
         ...         ).inside:
         ...     print(layer)
-        Interaction(λ, @)
+        Interchanging(λ, @, left=True) >> Cup(x, x)
+        x @ x @ @ >> CupSliding(λ)
+        x @ x @ Interaction(@, λ) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
         def interacts(alpha, beta):
             pair = alpha >> beta.dagger()
@@ -4107,29 +4082,11 @@ round a cup, not both.
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
 
-        def round_cup(diagram, k):
-            upper, lower = diagram.boxes[k:k + 2]
-            cup = "left" if diagram.offsets[k] == diagram.offsets[k + 2]\
-                else "right"
-            wires, off = diagram.inside[k].dom, min(diagram.offsets[k:k + 2])
-            return cls(upper, lower, system, cup=cup).whisker(
-                left=wires[:off],
-                right=wires[off + len(upper.dom) + len(lower.dom):]
-            ).whisker(left=diagram[:k], right=diagram[k + 3:])
-
         result = net.Rewrite.id(net)
         while i + 1 < len(result.cod):
             diagram = result.cod
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
-            if i + 2 < len(diagram) and isinstance(
-                    diagram.boxes[i + 2], rigid.Cup)\
-                    and isinstance(below, Agent) and not below.faces_up\
-                    and port < offset and {port, offset} == {
-                        diagram.offsets[i + 2], diagram.offsets[i + 2] + 1}:
-                if not interacts(alpha, below):
-                    break
-                return result >> round_cup(diagram, i)
             if not offset <= port < offset + len(below.dom):
                 k = cls.beside(diagram, i)
                 result >>= monoidal.Interchanging.at(
@@ -4141,16 +4098,20 @@ round a cup, not both.
             elif isinstance(below, rigid.Cup) and port in (
                     offset, offset + len(below.dom) - 1):
                 *wire, partner = diagram.strand(i)
+                other = diagram.boxes[partner]
                 if sum(isinstance(diagram.boxes[k], (rigid.Cup, rigid.Cap))
-                       for k in wire) != 1 or not isinstance(
-                           diagram.boxes[partner], Agent)\
-                        or diagram.boxes[partner].faces_up:
+                       for k in wire) != 1 or not isinstance(other, Agent)\
+                        or other.faces_up or not interacts(
+                            *((other, alpha) if port == offset
+                              else (alpha, other))):
                     break
-                if partner != i - 1:
-                    return result >> cls.at(diagram, partner, system)
-                if not interacts(diagram.boxes[partner], alpha):
-                    break
-                return result >> round_cup(diagram, partner)
+                if port == offset:
+                    wires = diagram.inside[i].dom
+                    result >>= rigid.CupSliding(alpha).whisker(
+                        left=wires[:port],
+                        right=wires[port + len(alpha.dom) + 1:]).whisker(
+                            left=diagram[:i], right=diagram[i + 2:])
+                return result >> cls.at(result.cod, partner, system)
             elif isinstance(below, Agent) and below.faces_up\
                     and port == offset:
                 rotated = not below.is_dagger

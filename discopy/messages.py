@@ -110,8 +110,6 @@ NOT_FUSING = (
 NOT_CROSSING = "{} has no legs {} and {} to cross, or it has a phase."
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
-ROTATED_ROUND_CUP = "Agents {} and {} interact either rotated or round a "\
-    "cup, not both."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NO_END = "The wire from box {} at layer {} ends on the boundary."
