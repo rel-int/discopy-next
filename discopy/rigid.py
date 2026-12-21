@@ -1708,11 +1708,24 @@ class BendSliding[category](rewrite.Equation):
 
     @abstractmethod
     def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
-        """ The diagram before the slide and the one after it. """
+        """
+        The diagram before the slide and the one after it.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print(*CupSliding(Box("f", X, Y)).terms_of(Box("g", Y, X)),
+        ...       sep=" | ")
+        g @ X.r >> Cup(X, X.r) | Y @ g.r >> Cup(Y, Y.r)
+        """
 
     @abstractmethod
     def track(self) -> Track:
-        """ The bend as a track, see :func:`on_rails`. """
+        """
+        The bend as a track, see :func:`on_rails`.
+
+        >>> X = Ty("X")
+        >>> print(len(CapSliding(Box("f", X, X)).track().segments))
+        3
+        """
 
     def frame(self, t: float) -> Drawing:
         """
@@ -1746,7 +1759,13 @@ class BendSliding[category](rewrite.Equation):
 
     @property
     def start(self) -> float:
-        """ How far along the track the box starts: half way down a leg. """
+        """
+        How far along the track the box starts: half way down a leg.
+
+        >>> X = Ty("X")
+        >>> CupSliding(Box("f", X, X)).start
+        1.0
+        """
         return self.track().segments[0][0] / 2
 
     @property
@@ -1782,6 +1801,14 @@ class CupSliding[category](BendSliding):
     is_cup = True
 
     def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        ``f`` on the left leg of a cup, then its rotation on the right leg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> print(*CupSliding(f).terms_of(f), sep=" | ")
+        f @ Y.r >> Cup(Y, Y.r) | X @ f.r >> Cup(X, X.r)
+        """
         dom, _ = self.category.cup_sliding.instance(f).terms
         return dom, f.dom @ f.rotate() >> self.category.cups(f.dom, f.dom.r)
 
@@ -1814,12 +1841,26 @@ class CapSliding[category](BendSliding):
     is_cup = False
 
     def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        ``f`` on the right leg of a cap, then its rotation on the left leg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> print(*CapSliding(f).terms_of(f), sep=" | ")
+        Cap(X.r, X) >> X.r @ f | Cap(Y.r, Y) >> f.r @ Y
+        """
         dom, _ = self.category.cap_sliding.instance(f).terms
         return dom, self.category.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod
 
     def track(self) -> Track:
-        """ The cap, the cup of :class:`CupSliding` upside down, from its
-        left leg. """
+        """
+        The cap, the cup of :class:`CupSliding` upside down, from its left
+        leg.
+
+        >>> X = Ty("X")
+        >>> print(CapSliding(Box("f", X, X)).track().point(0))
+        0j
+        """
         radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
         return Track([(2, pi / 2, pi / 2), (pi * radius, pi / 2, -pi / 2),
                       (2, -pi / 2, -pi / 2)], 0j)
