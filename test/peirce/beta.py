@@ -482,6 +482,32 @@ def test_extend_grows_around_the_cut():
                 if key(node) in end and not inside(end[key(node)]))
 
 
+def test_no_wire_ends_on_nothing():
+    """ While Extending morphs, a spider whose dot is hidden has no wire
+    drawn to it, or two or more that meet there as one wire through it,
+    never one that would end on nothing. """
+    from discopy.drawing.backend import Backend
+    x = Ty("x")
+    step = Extending(Box("D", x, Ty()), Box("H", x, Ty()))
+    move = step.dom.foliation().to_drawing().morphing(
+        step.cod.foliation().to_drawing())
+    for k in range(1, 24):
+        frame = move(k / 24)
+        for node in frame.box_nodes:
+            if not node.box.draw_as_spider or node.box.color != "none":
+                continue
+            wires = [
+                (u, v) for port in frame.graph.nodes
+                if port.data.get("j") == node.j and port.kind != "box"
+                for u, v in (*frame.graph.in_edges(port),
+                             *frame.graph.out_edges(port))
+                if node not in (u, v) and Backend.wire_colour(
+                    getattr(u, "x", None) or v.x) != "none"
+                and abs(frame.positions[u].x - frame.positions[v].x)
+                + abs(frame.positions[u].y - frame.positions[v].y) > .01]
+            assert len(wires) != 1
+
+
 def test_lemmas():
     """ Six of the eight iterations and both projections are proved, each
     unfolded by the functor that sends a step to its proof into a rewrite of

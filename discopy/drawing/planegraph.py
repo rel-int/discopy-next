@@ -1376,12 +1376,16 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         each node carried by the shared node nearest to it, so that it is
         never drawn across a wire or a box that it was not across, and the
         regions it bounds are those of ``self`` until they have no area. A
-        box that shrinks to less than half its size loses its label, its
-        fill and its outline, a spider its dot and a wire its label and its
-        stroke. A bubble between coloured regions loses its outline as soon
-        as it shrinks, since the colours draw where it is, so that it does
-        not leave its outline around what it shrinks onto. Growing is the
-        same backwards, from ``other``.
+        box or a wire that shrinks to less than half its size loses its
+        label. No wire is ever left ending on nothing: a group stays drawn
+        until it has collapsed onto a point, and then only one that is not
+        the end of a wire disappears, i.e. one that no wire joins to the
+        rest of the drawing, whose wires vanish with it, or that two or more
+        wires join, which then meet at that point as one wire through it.
+        A bubble between coloured regions loses its outline as soon as it
+        shrinks, since the colours draw where it is, so that it does not
+        leave its outline around what it shrinks onto. Growing is the same
+        backwards, from ``other``.
 
         Parameters:
             other : The drawing to move to.
@@ -1430,26 +1434,49 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         phases = [name for name, active in zip(
             ("shrink", "move", "grow"), (gone, moves, new)) if active]
 
-        def outline(drawing, node):
-            box = drawing.boxes[node.j]
-            wire = node.x.inside[0]
-            return (box.bubble_opening or box.bubble_closing)\
-                and None not in (wire.dom, wire.cod)
+        def groups(drawing, hidden):
+            hidden = set(hidden)
+            pinned = {node for node in hidden if node.kind in (
+                "box_dom", "box_cod") and Node(
+                    "box", j=node.j, box=drawing.boxes[node.j]) not in hidden}
+            graph = drawing.graph.to_undirected(as_view=True)
+            result = {}
+            for group in nx.connected_components(
+                    graph.subgraph(hidden - pinned)):
+                ends = {u for u in group for v in graph[u] if v not in group}
+                joins = sum(1 for u in ends for v in graph[u]
+                            if v not in group)
+                result.update({node: (joins, node in ends) for node in group})
+            return result
+        hiding = {"source": groups(source, gone),
+                  "target": groups(target, new)}
 
-        def faded(drawing, hidden, half):
+        def outline(drawing, node):
+            box, wire = drawing.boxes[node.j], node.x.inside[0]
+            return (box.bubble_opening or box.bubble_closing) and None not in (
+                wire.dom, wire.cod) and wire.dom != wire.cod
+
+        def faded(drawing, hidden, amount):
             boxes, mapping = list(drawing.boxes), {}
+            group = hiding["target" if drawing is target else "source"]
             for node in hidden:
-                if node.kind in ("box_dom", "box_cod") and not half\
-                        and outline(drawing, node) or half and node.kind in (
-                            "dom", "cod", "box_dom", "box_cod"):
+                joins, end = group.get(node, (0, True))
+                fade = amount >= 1 and node in group and joins != 1
+                clear = node in group and node.kind in (
+                    "box_dom", "box_cod") and outline(drawing, node)\
+                    or fade and not (end and joins > 1)
+                if node.kind in ("dom", "cod", "box_dom", "box_cod") and (
+                        clear or amount >= .5):
                     wire, typ = copy(node.x.inside[0]), copy(node.x)
-                    wire.skip_label, typ.inside = half, (wire, )
-                    wire.bubble_colour = TRANSPARENT
+                    wire.skip_label, typ.inside = amount >= .5, (wire, )
+                    if clear:
+                        wire.bubble_colour = TRANSPARENT
                     mapping[node] = Node(node.kind, **dict(node.data, x=typ))
-                if node.kind == "box" and half:
+                if node.kind == "box" and amount >= .5:
                     box = copy(node.box)
                     box.drawing_name = ""
-                    box.color = box.bubble_colour = TRANSPARENT
+                    if fade:
+                        box.color = box.bubble_colour = TRANSPARENT
                     boxes[node.j], mapping[node] = box, Node(
                         "box", j=node.j, box=box)
             return Drawing(drawing.inside, drawing.dom, drawing.cod,
@@ -1480,7 +1507,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 drawing, hidden = source, gone
                 amount = ease(progress.get("shrink", 0))
             positions.update(drawing.collapsed(hidden, positions, amount))
-            drawing, mapping = faded(drawing, hidden, amount >= .5)
+            drawing, mapping = faded(drawing, hidden, amount)
             result = drawing.relabel_nodes(mapping, positions)
             s = move if moves else t
             result.width = self.width + s * (other.width - self.width)
