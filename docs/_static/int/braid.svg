@@ -131,6 +131,69 @@ Q 252 432 252 432
 " clip-path="url(#pc97a8dc450)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
+    <path d="M 36 257.76 
+L 39.456 246.24 
+L 32.544 246.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 108 113.76 
+L 111.456 102.24 
+L 104.544 102.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 180 41.76 
+L 183.456 30.24 
+L 176.544 30.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 252 41.76 
+L 255.456 30.24 
+L 248.544 30.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 252 266.76 
+L 255.456 255.24 
+L 248.544 255.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 108 365.76 
+L 111.456 354.24 
+L 104.544 354.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 180 302.76 
+L 183.456 291.24 
+L 176.544 291.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 180 392.76 
+L 183.456 381.24 
+L 176.544 381.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 252 428.76 
+L 255.456 417.24 
+L 248.544 417.24 
+z
+" clip-path="url(#pc97a8dc450)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
     <path d="M 162 342 
 L 162 306 
 L 198 306 
@@ -139,7 +202,7 @@ L 184.5 342
 z
 " clip-path="url(#pc97a8dc450)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="patch_4">
+   <g id="patch_13">
     <path d="M 234 414 
 L 234 378 
 L 270 378 

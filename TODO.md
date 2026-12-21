@@ -8,6 +8,7 @@ Ruling 2 of Alexis (toumix), relayed from thread T-01a26175-0cf8-7430-bc5a-469bc
 - [x] `Backend.draw_orientation`, an arrowhead halfway along each oriented wire, in matplotlib, TikZ and Typst, manim through the SVG
 - [x] the arrows of the curves of a slide, `Backend.draw_layer`
 - [x] a test that the arrows of cups, caps and a snake follow each other and that spiders get none
+- [x] fix `copy.copy` of a wire stripping a transparent colour from the original, which broke drawing a transparent twist once its orientation was computed; the copy losing its ribbon is #1299
 - [ ] regenerate the baselines and list them in the description
 - [ ] arrows on the strands of swaps, braids and permutations in `compact`
 - [ ] once #1293 lands, merge it and check the arrows of its slides round cups
