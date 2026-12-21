@@ -1956,7 +1956,8 @@ frobenius.Diagram: a term has one category.
 
     def __new__(cls, *args, **kwargs) -> Self:
         parts = (part for arg in (*args, *kwargs.values())
-                 for part in (arg if isinstance(arg, tuple) else (arg, )))
+                 for part in (
+                     arg if isinstance(arg, (tuple, list)) else (arg, )))
         other = next((part.category for part in parts
                       if isinstance(part, TermBase)
                       and part.category is not cls.category), None)
