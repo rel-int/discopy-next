@@ -465,41 +465,15 @@ z
     </g>
    </g>
    <g id="text_4">
-    <!-- $\text{&lt;&lt;}$ -->
-    <g transform="translate(204.327273 204.359375) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-3c" d="M 4684 3150 
-L 1459 2003 
-L 4684 863 
-L 4684 294 
-L 678 1747 
-L 678 2266 
-L 4684 3719 
-L 4684 3150 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+    <!-- $\leftarrow$ -->
+    <g transform="translate(206.577273 204.359375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2190" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="text_5">
-    <!-- $\text{&gt;&gt;}$ -->
-    <g transform="translate(148.077273 261.959375) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-3e" d="M 678 3150 
-L 678 3719 
-L 4684 2266 
-L 4684 1747 
-L 678 294 
-L 678 863 
-L 3897 2003 
-L 678 3150 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-3e" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3e" transform="translate(83.789062 0.890625)"/>
+    <!-- $\rightarrow$ -->
+    <g transform="translate(150.327273 261.959375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
   </g>

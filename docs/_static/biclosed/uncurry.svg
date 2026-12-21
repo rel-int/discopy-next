@@ -275,22 +275,24 @@ z
     </g>
    </g>
    <g id="dark-fill-6">
-    <!-- $\text{&lt;&lt;}$ -->
+    <!-- $\leftarrow$ -->
     <g transform="translate(22.5 66.098437) scale(0.1 -0.1)">
      <defs>
-      <path id="DejaVuSans-3c" d="M 4684 3150 
-L 1459 2003 
-L 4684 863 
-L 4684 294 
-L 678 1747 
-L 678 2266 
-L 4684 3719 
-L 4684 3150 
+      <path id="DejaVuSans-2190" d="M 313 1866 
+L 313 2147 
+L 1541 3375 
+L 1916 3000 
+L 1188 2272 
+L 4997 2272 
+L 4997 1741 
+L 1188 1741 
+L 1916 1013 
+L 1541 638 
+L 313 1866 
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+     <use xlink:href="#DejaVuSans-2190" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="dark-fill-8">
@@ -343,21 +345,6 @@ z
    <g id="dark-fill-19">
     <!-- $Z \leftarrow Y$ -->
     <g transform="translate(112.5 210.098437) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-2190" d="M 313 1866 
-L 313 2147 
-L 1541 3375 
-L 1916 3000 
-L 1188 2272 
-L 4997 2272 
-L 4997 1741 
-L 1188 1741 
-L 1916 1013 
-L 1541 638 
-L 313 1866 
-z
-" transform="scale(0.015625)"/>
-     </defs>
      <use xlink:href="#DejaVuSans-Oblique-5a" transform="translate(0 0.09375)"/>
      <use xlink:href="#DejaVuSans-2190" transform="translate(87.988281 0.09375)"/>
      <use xlink:href="#DejaVuSans-Oblique-59" transform="translate(191.259766 0.09375)"/>
@@ -406,22 +393,24 @@ z
     </g>
    </g>
    <g id="dark-fill-38">
-    <!-- $\text{&gt;&gt;}$ -->
+    <!-- $\rightarrow$ -->
     <g transform="translate(670.5 66.098437) scale(0.1 -0.1)">
      <defs>
-      <path id="DejaVuSans-3e" d="M 678 3150 
-L 678 3719 
-L 4684 2266 
-L 4684 1747 
-L 678 294 
-L 678 863 
-L 3897 2003 
-L 678 3150 
+      <path id="DejaVuSans-2192" d="M 5050 2147 
+L 5050 1866 
+L 3822 638 
+L 3447 1013 
+L 4175 1741 
+L 366 1741 
+L 366 2272 
+L 4175 2272 
+L 3447 3000 
+L 3822 3375 
+L 5050 2147 
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-3e" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3e" transform="translate(83.789062 0.890625)"/>
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="dark-fill-40">
@@ -445,21 +434,6 @@ z
    <g id="dark-fill-51">
     <!-- $X \rightarrow Z$ -->
     <g transform="translate(760.5 210.098437) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-2192" d="M 5050 2147 
-L 5050 1866 
-L 3822 638 
-L 3447 1013 
-L 4175 1741 
-L 366 1741 
-L 366 2272 
-L 4175 2272 
-L 3447 3000 
-L 3822 3375 
-L 5050 2147 
-z
-" transform="scale(0.015625)"/>
-     </defs>
      <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
      <use xlink:href="#DejaVuSans-2192" transform="translate(87.988281 0.09375)"/>
      <use xlink:href="#DejaVuSans-Oblique-5a" transform="translate(191.259766 0.09375)"/>
@@ -518,10 +492,9 @@ z
     </g>
    </g>
    <g id="text_2">
-    <!-- $\text{&lt;&lt;}$ -->
-    <g transform="translate(171.6 254.759375) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+    <!-- $\leftarrow$ -->
+    <g transform="translate(173.85 254.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2190" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="text_3">
@@ -537,10 +510,9 @@ z
     </g>
    </g>
    <g id="text_5">
-    <!-- $\text{&gt;&gt;}$ -->
-    <g transform="translate(675.6 254.759375) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-3e" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3e" transform="translate(83.789062 0.890625)"/>
+    <!-- $\rightarrow$ -->
+    <g transform="translate(677.85 254.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="dark-fill-55">

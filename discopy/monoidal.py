@@ -4034,6 +4034,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             kwargs["arg_wire_map"] = self.arg_wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
+            if self.drawing_name:  # As a frame, with no dagger or superscript.
+                kwargs["name"] = math_label(getattr(self, "latex", None)
+                                            or latex_name(self.drawing_name))
             return Drawing.bubble(*args, **kwargs)
         label = text_width(math_label(latex_name(self.drawing_name)))
         result = Drawing.frame(

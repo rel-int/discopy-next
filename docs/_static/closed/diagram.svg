@@ -127,33 +127,8 @@ z
     </g>
    </g>
    <g id="dark-fill-8">
-    <!-- $\text{&lt;&lt;}$ -->
+    <!-- $\rightarrow$ -->
     <g transform="translate(125.142857 124.598437) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-3c" d="M 4684 3150 
-L 1459 2003 
-L 4684 863 
-L 4684 294 
-L 678 1747 
-L 678 2266 
-L 4684 3719 
-L 4684 3150 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
-    </g>
-   </g>
-   <g id="dark-fill-10">
-    <!-- $X$ -->
-    <g transform="translate(228 124.598437) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
-    </g>
-   </g>
-   <g id="dark-fill-11">
-    <!-- $X \rightarrow Y$ -->
-    <g transform="translate(365.142857 124.598437) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2192" d="M 5050 2147 
 L 5050 1866 
@@ -168,6 +143,20 @@ L 3822 3375
 L 5050 2147 
 z
 " transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
+    </g>
+   </g>
+   <g id="dark-fill-10">
+    <!-- $X$ -->
+    <g transform="translate(228 124.598437) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
+    </g>
+   </g>
+   <g id="dark-fill-11">
+    <!-- $X \rightarrow Y$ -->
+    <g transform="translate(365.142857 124.598437) scale(0.1 -0.1)">
+     <defs>
       <path id="DejaVuSans-Oblique-59" d="M 403 4666 
 L 1081 4666 
 L 1953 2747 
@@ -247,10 +236,9 @@ z
     </g>
    </g>
    <g id="text_1">
-    <!-- $\text{&lt;&lt;}$ -->
-    <g transform="translate(279.6 362.759375) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+    <!-- $\rightarrow$ -->
+    <g transform="translate(281.85 362.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
   </g>

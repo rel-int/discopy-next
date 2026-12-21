@@ -408,6 +408,9 @@ class Over(Exp):
         base : The base type.
         exponent : The exponent type.
     """
+    arrow = r"\leftarrow"
+    """ The arrow of its LaTeX, see :meth:`Exp.to_latex`. """
+
     def show(self, base, exponent) -> str:
         return f"({base} << {exponent})"
 
@@ -421,6 +424,9 @@ class Under(Exp):
         base : The base type.
         exponent : The exponent type.
     """
+    arrow = r"\rightarrow"
+    """ The arrow of its LaTeX, see :meth:`to_latex`. """
+
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
 
@@ -601,6 +607,18 @@ class Eval(Diagram.Box):
     def drawing_name(self):
         return "<<" if self.left else ">>"
 
+    @property
+    def latex(self) -> str:
+        """
+        The label of an evaluation, the arrow of its exponential, see
+        :meth:`~discopy.monoidal.Box.to_latex`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Eval(X << Y).latex, Eval(Y >> X).latex)
+        \\leftarrow \\rightarrow
+        """
+        return self.x.inside[0].arrow
+
 
 @Diagram.factory
 class Curry(Diagram.Box):
@@ -636,6 +654,20 @@ class Curry(Diagram.Box):
 
     def __str__(self):
         return self.name
+
+    @property
+    def latex(self) -> str:
+        """
+        The label of a currying, its bubble: the arrow of the exponential it
+        outputs, as its type is labelled.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> print(f.curry().latex, f.curry(left=False).latex)
+        \\leftarrow \\rightarrow
+        """
+        exp, = self.cod.inside if len(self.cod) == 1 else (None, )
+        return getattr(exp, "arrow", "")
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
         """

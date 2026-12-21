@@ -181,22 +181,24 @@ z
     </g>
    </g>
    <g id="dark-fill-6">
-    <!-- $\text{&lt;&lt;}$ -->
+    <!-- $\rightarrow$ -->
     <g transform="translate(22.5 66.098437) scale(0.1 -0.1)">
      <defs>
-      <path id="DejaVuSans-3c" d="M 4684 3150 
-L 1459 2003 
-L 4684 863 
-L 4684 294 
-L 678 1747 
-L 678 2266 
-L 4684 3719 
-L 4684 3150 
+      <path id="DejaVuSans-2192" d="M 5050 2147 
+L 5050 1866 
+L 3822 638 
+L 3447 1013 
+L 4175 1741 
+L 366 1741 
+L 366 2272 
+L 4175 2272 
+L 3447 3000 
+L 3822 3375 
+L 5050 2147 
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="dark-fill-8">
@@ -249,21 +251,6 @@ z
    <g id="dark-fill-19">
     <!-- $Y \rightarrow Z$ -->
     <g transform="translate(112.5 210.098437) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-2192" d="M 5050 2147 
-L 5050 1866 
-L 3822 638 
-L 3447 1013 
-L 4175 1741 
-L 366 1741 
-L 366 2272 
-L 4175 2272 
-L 3447 3000 
-L 3822 3375 
-L 5050 2147 
-z
-" transform="scale(0.015625)"/>
-     </defs>
      <use xlink:href="#DejaVuSans-Oblique-59" transform="translate(0 0.09375)"/>
      <use xlink:href="#DejaVuSans-2192" transform="translate(80.566406 0.09375)"/>
      <use xlink:href="#DejaVuSans-Oblique-5a" transform="translate(183.837891 0.09375)"/>
@@ -346,10 +333,9 @@ z
     </g>
    </g>
    <g id="text_2">
-    <!-- $\text{&lt;&lt;}$ -->
-    <g transform="translate(171.6 254.759375) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-3c" transform="translate(0 0.890625)"/>
-     <use xlink:href="#DejaVuSans-3c" transform="translate(83.789062 0.890625)"/>
+    <!-- $\rightarrow$ -->
+    <g transform="translate(173.85 254.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
    <g id="text_3">

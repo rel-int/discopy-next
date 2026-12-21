@@ -478,10 +478,18 @@ class Pack(Structural, Box):
     >>> assert Pack(X * Y).dom == X @ Y and Pack(X * Y).cod == X * Y
     >>> assert Pack(X * Y).dagger() == Unpack(X * Y)
 
-    Its label is its name, its output the product as a tensor:
+    It is drawn as a triangle with no label, its tip the product, and
+    :class:`Unpack` upside down:
 
-    >>> print(Pack(X * Y).to_latex(), Pack(X * Y).cod.to_latex())
-    \\text{Pack} X \\otimes Y
+    >>> print(Pack(X * Y).shape, repr(Pack(X * Y).to_latex()))
+    triangle ''
+    >>> print(Pack(X * Y).cod.to_latex())
+    X \\otimes Y
+    >>> (Pack(X * Y) >> Unpack(X * Y)).draw(
+    ...     doctest="docs/_static/closed/pack-unpack.svg")
+
+    .. image:: /_static/closed/pack-unpack.svg
+        :align: center
     """
     side = "cod"
 
@@ -489,7 +497,8 @@ class Pack(Structural, Box):
         if not cod.is_product:
             raise TypeError(f"Expected {Product}, got {cod!r}")
         dom = self.ob().tensor(*cod.factors)
-        super().__init__(f"Pack({cod})", dom, cod, latex=r"\text{Pack}")
+        super().__init__(
+            f"Pack({cod})", dom, cod, shape="triangle", drawing_name="")
 
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__())
@@ -517,7 +526,7 @@ class Unpack(Structural, Box):
             raise TypeError(f"Expected {Product}, got {dom!r}")
         cod = self.ob().tensor(*dom.factors)
         super().__init__(
-            f"Unpack({dom})", dom, cod, latex=r"\text{Unpack}")
+            f"Unpack({dom})", dom, cod, shape="triangle", drawing_name="")
 
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__())
