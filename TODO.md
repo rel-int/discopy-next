@@ -4,5 +4,5 @@
 - [x] a rotated partner makes an active pair, the system seeing the agent itself
 - [x] `Interaction.at` slides an agent through the one cup its principal wire turns at (#1273)
 - [x] a cup or cap slide of an agent plays continuously into the rotated agent
-- [ ] tests, doctests, changelog fragment
+- [x] tests, doctests, changelog fragment
 - [x] render a reduction with a slide
