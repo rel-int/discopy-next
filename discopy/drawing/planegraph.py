@@ -219,7 +219,7 @@ from __future__ import annotations
 import itertools
 from copy import copy
 from math import isfinite
-from typing import NamedTuple, TYPE_CHECKING, Sequence
+from typing import Callable, NamedTuple, TYPE_CHECKING, Sequence
 from dataclasses import dataclass
 
 import networkx as nx
@@ -1221,28 +1221,35 @@ which to_drawing recomputes.
             return sorted((node for node in drawing.nodes if node.kind == kind
                            and node.data.get("j") == j),
                           key=lambda node: node.i)
-        closings, boxes, cache = self.closings(), {}, {}
+        closings, boxes, cache, cells = self.closings(), {}, {}, {}
+        their_closings = other.closings()
+        forests = self.forest(), other.forest()
+
+        def chain(items, tail=None):
+            for item in reversed(items):
+                tail = cells.setdefault((id(item), id(tail)), (item, tail))
+            return tail
 
         def solve(xs, ys):
-            if not xs or not ys:
-                return 0., ()
-            if (xs, ys) not in cache:
+            if xs is None or ys is None:
+                return 0., None
+            if (id(xs), id(ys)) not in cache:
                 (x, inside), (y, theirs) = xs[0], ys[0]
                 kind = (inside is None) == (theirs is None) and score(x, y)
-                options = [solve(xs[1:], ys), solve(xs, ys[1:])]
+                options = [solve(xs[1], ys), solve(xs, ys[1])]
                 if kind:
-                    rest = solve(xs[1:], ys[1:])
+                    rest = solve(xs[1], ys[1])
                     options.append((kind + rest[0] + (
-                        inside is not None and solve(inside, theirs)[0]),
-                        ((xs[0], ys[0]), ) + rest[1]))
-                for k, (zs, ws) in enumerate(((xs, ys), (ys, xs))):
-                    dissolved = double(zs[0])
-                    if dissolved is not None:
-                        score_, pairs = solve(*((dissolved + zs[1:], ws)[
-                            ::1 - 2 * k]))
-                        options.append((score_, pairs))
-                cache[xs, ys] = max(options, key=lambda option: option[0])
-            return cache[xs, ys]
+                        inside is not None
+                        and solve(chain(inside), chain(theirs))[0]),
+                        ((xs[0], ys[0]), rest[1])))
+                if double(xs[0]) is not None:
+                    options.append(solve(chain(double(xs[0]), xs[1]), ys))
+                if double(ys[0]) is not None:
+                    options.append(solve(xs, chain(double(ys[0]), ys[1])))
+                cache[id(xs), id(ys)] = max(
+                    options, key=lambda option: option[0])
+            return cache[id(xs), id(ys)]
 
         def double(item):
             _, inside = item
@@ -1252,19 +1259,20 @@ which to_drawing recomputes.
             return None
 
         def match(xs, ys):
-            for (a, inside), (b, theirs) in solve(xs, ys)[1]:
+            pairs = solve(chain(xs), chain(ys))[1]
+            while pairs is not None:
+                ((a, inside), (b, theirs)), pairs = pairs
                 boxes[b] = a
                 if inside is not None:
-                    boxes[other.closings()[b]] = closings[a]
+                    boxes[their_closings[b]] = closings[a]
                     match(inside, theirs)
-        match(self.forest(), other.forest())
+        match(*forests)
 
         def parents(forest, parent=None):
             for node, inside in forest:
                 yield node, parent
                 yield from parents(inside or (), node)
-        mine, theirs = dict(parents(self.forest())), dict(
-            parents(other.forest()))
+        mine, theirs = (dict(parents(forest)) for forest in forests)
 
         def matched(parent, family, matches):
             while parent is not None and parent not in matches:
@@ -1274,7 +1282,7 @@ which to_drawing recomputes.
         left = [a for a in mine if a not in found and a not in closings]
         for b in theirs:
             equal = [a for a in left if b not in boxes and a.box == b.box
-                     and b not in other.closings()
+                     and b not in their_closings
                      and matched(mine[a], mine, found) == boxes.get(
                          matched(theirs[b], theirs, boxes))]
             if equal:
@@ -1339,8 +1347,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 result[stack.pop()] = node
         return result
 
-    def morph(  # pylint: disable=too-many-locals  # its three phases
-            self, other: Drawing, t: float) -> Drawing:
+    def morph(self, other: Drawing, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``self`` to ``other``,
         whatever the diagrams they are drawings of: the nodes they share, see
@@ -1374,8 +1381,27 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         ...     if node.kind.startswith("box-corner") and node.j == 1)
         >>> assert high.x - low.x < .01 and high.y - low.y < .01
         """
-        if t <= 0 or t >= 1:
-            return self if t <= 0 else other
+        return self.morphing(other)(t)
+
+    def morphing(  # pylint: disable=too-many-locals  # its three phases
+            self, other: Drawing) -> Callable[[float], Drawing]:
+        """
+        The function from ``t`` to the :meth:`morph` a fraction ``t`` of the
+        way from ``self`` to ``other``, which matches their nodes once, see
+        :meth:`matching`, rather than once a frame.
+
+        Parameters:
+            other : The drawing to move to.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> a, b = (f >> g).to_drawing(), f.to_drawing()
+        >>> move = a.morphing(b)
+        >>> assert move(0) == a and move(.5) == a.morph(b, .5)
+        """
         source, target = self.framed(), other.framed()
         back = source.matching(target)
         forth = {match: node for node, match in back.items()}
@@ -1385,29 +1411,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     for node, match in back.items())
         phases = [name for name, active in zip(
             ("shrink", "move", "grow"), (gone, moves, new)) if active]
-        if not phases:
-            return target
-        at = t * len(phases)
-        phase = phases[min(int(at), len(phases) - 1)]
-        progress = {name: float(phases.index(name) < at) if name != phase
-                    else at - phases.index(phase) for name in phases}
-        move = ease(progress.get("move", 0))
 
-        def current(node):
-            return between(source.positions[node],
-                           target.positions[forth[node]], move)
-        positions = {match: current(match) for match in forth}
-        if new and progress.get("grow", 0) > 0 or not gone and new:
-            drawing, hidden = target, new
-            positions = {forth[match]: p for match, p in positions.items()}
-            amount = 1 - ease(progress["grow"])
-        else:
-            drawing, hidden = source, gone
-            amount = ease(progress.get("shrink", 0))
-        positions.update(drawing.collapsed(hidden, positions, amount))
-        mapping = {}
-        if amount >= .5:
-            boxes = list(drawing.boxes)
+        def faded(drawing, hidden):
+            boxes, mapping = list(drawing.boxes), {}
             for node in hidden:
                 if node.kind in ("dom", "cod", "box_dom", "box_cod"):
                     wire, typ = copy(node.x.inside[0]), copy(node.x)
@@ -1420,11 +1426,39 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                         box.color = TRANSPARENT
                     boxes[node.j], mapping[node] = box, Node(
                         "box", j=node.j, box=box)
-            drawing = Drawing(drawing.inside, drawing.dom, drawing.cod,
-                              tuple(boxes), drawing.width, drawing.height,
-                              _check=False)
-        return drawing.relabel_nodes(mapping, positions).resized(
-            self, other, move if moves else t)
+            return Drawing(drawing.inside, drawing.dom, drawing.cod,
+                           tuple(boxes), drawing.width, drawing.height,
+                           _check=False), mapping
+
+        def frame(t):
+            if t <= 0 or t >= 1:
+                return self if t <= 0 else other
+            if not phases:
+                return target
+            at = t * len(phases)
+            phase = phases[min(int(at), len(phases) - 1)]
+            progress = {name: float(phases.index(name) < at) if name != phase
+                        else at - phases.index(phase) for name in phases}
+            move = ease(progress.get("move", 0))
+
+            def current(node):
+                return between(source.positions[node],
+                               target.positions[forth[node]], move)
+            positions = {match: current(match) for match in forth}
+            if new and progress.get("grow", 0) > 0 or not gone and new:
+                drawing, hidden = target, new
+                positions = {
+                    forth[match]: p for match, p in positions.items()}
+                amount = 1 - ease(progress["grow"])
+            else:
+                drawing, hidden = source, gone
+                amount = ease(progress.get("shrink", 0))
+            positions.update(drawing.collapsed(hidden, positions, amount))
+            drawing, mapping = faded(drawing, hidden) if amount >= .5\
+                else (drawing, {})
+            return drawing.relabel_nodes(mapping, positions).resized(
+                self, other, move if moves else t)
+        return frame
 
     def collapsed(self, nodes, shared: dict[Node, Point], amount: float
                   ) -> dict[Node, Point]:

@@ -351,8 +351,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         if foliation and t in (0, 1):
             return (self.cod if t else self.dom).foliation().to_drawing()
         if foliation and self.is_substitution:
-            return self.dom.foliation().to_drawing().morph(
-                self.cod.foliation().to_drawing(), t)
+            return self.morphing(t)
         context = self.context.foliation() if foliation else self.context
         return self._draw(context, lambda step: step.frame(t))
 
@@ -372,6 +371,22 @@ Diagram.foliation` of the context, as short as it can be, the first and
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
         return draw(context)
+
+    @cached_property
+    def morphing(self) -> Callable[[float], Drawing]:
+        """
+        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
+        the foliation of the domain to that of the codomain, the foliated
+        frames of a layer of substitutions, see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> layer = Layer(Step("s", f, g >> f).hole)
+        >>> assert layer.morphing(0) == f.to_drawing()
+        """
+        return self.dom.foliation().to_drawing().morphing(
+            self.cod.foliation().to_drawing())
 
     @property
     def is_substitution(self) -> bool:
@@ -1752,6 +1767,20 @@ h: X -> X @ X instead.
                 for name, value in fields.items()})
         return rebuild
 
+    @cached_property
+    def morphing(self) -> Callable[[float], Drawing]:
+        """
+        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
+        the domain to that of the codomain, the frames of a substitution,
+        see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Step("s", f, g >> f).morphing(1) == (g >> f).to_drawing()
+        """
+        return self.dom.to_drawing().morphing(self.cod.to_drawing())
+
     @property
     def is_substitution(self) -> bool:
         """
@@ -1797,7 +1826,7 @@ h: X -> X @ X instead.
         >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
         """
         if self.is_substitution:
-            return self.dom.to_drawing().morph(self.cod.to_drawing(), t)
+            return self.morphing(t)
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
 
     @property

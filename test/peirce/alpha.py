@@ -312,8 +312,8 @@ def test_foliated_frames_animate_every_inference():
     one frame, and a double cut thins onto what it cuts, which keeps its
     size. """
     p, q = Box("p"), Box("q")
-    proof = Iterate(p, ~q, is_dagger=True)\
-        >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+    proof = Iterating(p, ~q, is_dagger=True)\
+        >> DoubleCutting(q).whisker(left=p) >> Erasing(p).whisker(right=q)
     frames = proof.frames(4, foliation=True)
     assert len(frames) == 1 + 4 * len(proof.inside)
     for k, layer in enumerate(proof.inside):
@@ -322,7 +322,7 @@ def test_foliated_frames_animate_every_inference():
         assert end == layer.cod.foliation().to_drawing()
         assert all(frame not in (start, end) for frame in middle)
     from discopy.drawing.planegraph import corners
-    step = DoubleCut(q)
+    step = DoubleCutting(q)
     source, target = step.dom.to_drawing(), step.cod.to_drawing()
     thin = source.morph(target, .5)
 
