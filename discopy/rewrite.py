@@ -1482,8 +1482,8 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     ``partial(layer.frame, 1)``, drawn only when the move is played. Two
     drawings of one diagram that no single move takes from one to the
     other, e.g. a permutation drawn inside a hole and the same permutation
-    fused with the wires around it, morph into each other, see
-    :meth:`~discopy.drawing.Drawing.morph`.
+    fused with the wires beside it, draw the same picture: the laxator
+    switches from one to the other.
 
     Parameters:
         source : The call that draws the start.
@@ -1502,7 +1502,7 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     try:
         return start.interpolate(end, t)
     except ValueError:
-        return start.morph(end, t)
+        return end if t > 0 else start
 
 
 @Rewrite.extend

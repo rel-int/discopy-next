@@ -80,6 +80,7 @@ Coherence
 
 from __future__ import annotations
 
+from itertools import product
 from typing import ClassVar
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
@@ -237,7 +238,6 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         ...     >> Diagram.cups(x.r, x) @ x
         >>> for layer in diagram.unsnake(0, 2).inside:
         ...     print(*layer.steps)
-        Substitution()
         Twisting(x, x.r)[::-1]
         Snaking(x)[::-1]
         >>> assert diagram.unsnake(0, 2).cod == Diagram.id(x)
@@ -288,9 +288,10 @@ pass each other.
                 middle[0].index(w) for w in middle[1]])
             lower = d.ar.Permutation(swap.cod, [
                 middle[1].index(w) for w in xs])
-            result >>= rewrite.Substitution(
-                d[cap + 1:cup], upper >> swap >> lower)\
-                .whisker(left=d[:cap + 1], right=d[cup:])
+            if upper >> swap >> lower != d[cap + 1:cup]:
+                result >>= rewrite.Substitution(
+                    d[cap + 1:cup], upper >> swap >> lower)\
+                    .whisker(left=d[:cap + 1], right=d[cup:])
             if len(upper):
                 step = symmetric.SwapSliding.at(result.cod, cap)
                 cap += 1 + len(step.cod) - len(step.dom)
@@ -301,6 +302,47 @@ pass each other.
             if len(swap):
                 result >>= Twisting.at(result.cod, cap + 1)
         return result >> rigid.Snaking.at(result.cod, cap)
+
+    def taut(self) -> rewrite.Rewrite:
+        """
+        The rewrite of a diagram with one box in each layer that pulls all
+        its wires taut by exact moves: a swap over a cup or under a cap
+        absorbed into it, see :meth:`Twisting.at`, else the snake yanked in
+        the fewest moves, see :meth:`unsnake`, until none is left.
+
+        Example
+        -------
+        Two snakes whose wires cross themselves:
+
+        >>> x = Ty("x")
+        >>> diagram = x @ Diagram.caps(x.r, x) >> Diagram.swap(x, x.r) @ x\\
+        ...     >> Diagram.cups(x.r, x) @ x >> x @ Diagram.caps(x.r, x)\\
+        ...     >> Diagram.swap(x, x.r) @ x >> Diagram.cups(x.r, x) @ x
+        >>> rewrite = diagram.taut()
+        >>> print(rewrite.cod)
+        Id(x)
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        """
+        def move(diagram):
+            for i in range(len(diagram) - 1):
+                try:
+                    return Twisting.at(diagram, i)
+                except AxiomError:
+                    continue
+            caps, cups = ([k for k, box in enumerate(diagram.boxes)
+                           if isinstance(box, bend)]
+                          for bend in (rigid.Cap, rigid.Cup))
+            yanks = []
+            for cap, cup in product(caps, cups):
+                try:
+                    yanks.append(diagram.unsnake(cap, cup))
+                except AxiomError:
+                    continue
+            return min(yanks, key=len, default=None)
+        result = self.Rewrite.id(self)
+        while (step := move(result.cod)) is not None:
+            result >>= step
+        return result
 
     def tighten(self, i: int) -> tuple[rewrite.Rewrite, int]:
         """

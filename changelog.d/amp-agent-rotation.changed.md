@@ -1,5 +1,8 @@
 An agent's transpose is the agent rotated by 180 degrees and its dagger the
 agent upside down (`Agent.transpose`, `Agent.faces_up`), and `Net.reduction`
-reduces two agents whose principal ports meet at one cup, sliding one round
-it into its transpose (`Interaction(rotated=True)`, `BendSliding.rotation`)
+reduces two upright agents whose principal ports meet round one cup, in place
+(`Interaction(rotated=True)`, `Interaction(cup="left" | "right")`), played as a
+substitution. `compact.Diagram.taut` pulls the wires of a diagram taut by exact
+moves, `unsnake` no longer substitutes a permutation by itself, and `to_manim`
+centres each frame
 ([next#1289](https://github.com/rel-int/discopy-next/pull/1289)).

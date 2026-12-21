@@ -142,9 +142,16 @@ class Canvas:
         Parameters:
             drawing : The drawing.
         """
+        drawing = drawing.stretch(self.height - drawing.height)
+        if "xlim" in self.params and not self.params.get("left_to_right"):
+            low, high = self.params["xlim"]
+            space = (high - low - drawing.width) / 2
+            drawing = drawing.relabel_nodes(positions={
+                node: point.shift(x=space)
+                for node, point in drawing.positions.items()})
+            drawing.width += 2 * space
         with background(self.background_color):
-            return drawing.stretch(
-                self.height - drawing.height).to_manim(**self.params)
+            return drawing.to_manim(**self.params)
 
     @staticmethod
     def fit(mobject: manim.Mobject) -> manim.Mobject:
