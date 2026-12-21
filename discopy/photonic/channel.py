@@ -361,6 +361,20 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
 
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace of :class:`~discopy.testable.Serialisable` with the
+        modules ``qubits``, ``modes`` and ``classical``, by which their gates
+        print qualified, see :meth:`Channel.__str__`.
+
+        The import is local because these modules import this one.
+        """
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.photonic import classical, modes, qubits
+        return {**super().environment(),
+                "qubits": qubits, "modes": modes, "classical": classical}
+
     # pylint: disable=too-many-arguments
     def sample(self, ticks: int = 1, tol: float = 1e-3,
                indistinguishability: float = 1., seed=None,
@@ -951,6 +965,32 @@ class Channel(Diagram, frobenius.Box):
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
 
+    def __str__(self):
+        """
+        A gate of ``qubits``, ``modes`` or ``classical`` prints its
+        constructor call qualified by its module, which
+        :meth:`Diagram.environment` binds, any other channel as a box: a
+        free one by its name. A drawing labels either by its name (next#809).
+
+        >>> from discopy.photonic import qubits, modes
+        >>> f = Channel("f", dom=qmode, cod=qmode)
+        >>> print(qubits.Ket(0) >> qubits.H(), "|", modes.PhotonLoss(.5) >> f)
+        qubits.Ket(0) >> qubits.H() | modes.PhotonLoss(0.5) >> f
+        >>> assert modes.PhotonLoss(.5).name == "Loss(0.5)"
+        """
+        module = type(self).__module__.removeprefix("discopy.photonic.")
+        return repr(self).removeprefix("photonic.")\
+            if module in ("qubits", "modes", "classical")\
+            else frobenius.Box.__str__(self)
+
+    def atoms(self) -> list:
+        """
+        A gate names no generator: its string is a constructor call.
+        Any other channel has the atoms of a box.
+        """
+        return [] if str(self) == repr(self).removeprefix("photonic.")\
+            else frobenius.Box.atoms(self)
+
     def double(self):
         """
         Returns the :class:`diagram.Diagram` representing
@@ -1231,6 +1271,7 @@ class CQMap(Diagram, frobenius.Box):
         self.density_matrix = density_matrix
         super().__init__(name, dom, cod, **params)
 
+    __str__, atoms = Channel.__str__, Channel.atoms
     semantic_attrs: tuple[str, ...] = ("density_matrix", )
 
     def setoid(self):
@@ -1796,14 +1837,9 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-for reason, laws in (
-        (messages.PHOTONIC_FEEDBACK,
-         ("joining", "vanishing", "delay_feedback")),
-        (messages.CHANNEL_STRING, ("str_transparency", ))):
-    for law in laws:
-        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
-    messages.CHANNEL_STRING)
+for law in ("joining", "vanishing", "delay_feedback"):
+    setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(
+        messages.PHOTONIC_FEEDBACK))
 
 
 export(__name__)

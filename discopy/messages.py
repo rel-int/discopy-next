@@ -348,9 +348,6 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
-CHANNEL_STRING = (
-    "No namespace binds the gates of every module of channels, and some "
-    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
