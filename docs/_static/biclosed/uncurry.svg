@@ -96,8 +96,8 @@ Q 252 234 252 234
 " clip-path="url(#p868046b1e2)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-24">
-    <path d="M 180 270 
-Q 180 288 180 288 
+    <path d="M 108 270 
+Q 108 288 108 288 
 " clip-path="url(#p868046b1e2)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-26">
@@ -186,8 +186,8 @@ Q 756 234 756 234
 " clip-path="url(#p868046b1e2)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-54">
-    <path d="M 684 270 
-Q 684 288 684 288 
+    <path d="M 756 270 
+Q 756 288 756 288 
 " clip-path="url(#p868046b1e2)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
@@ -202,7 +202,7 @@ z
     <path d="M 90 270 
 L 90 234 
 L 270 234 
-L 270 270 
+L 126 270 
 z
 " clip-path="url(#p868046b1e2)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -223,7 +223,7 @@ z
 " clip-path="url(#p868046b1e2)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
-    <path d="M 594 270 
+    <path d="M 738 270 
 L 594 234 
 L 774 234 
 L 774 270 
@@ -358,7 +358,7 @@ z
    </g>
    <g id="dark-fill-23">
     <!-- $Z$ -->
-    <g transform="translate(184.5 282.098437) scale(0.1 -0.1)">
+    <g transform="translate(112.5 282.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-5a" transform="translate(0 0.09375)"/>
     </g>
    </g>
@@ -441,7 +441,7 @@ z
    </g>
    <g id="dark-fill-53">
     <!-- $Z$ -->
-    <g transform="translate(688.5 282.098437) scale(0.1 -0.1)">
+    <g transform="translate(760.5 282.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-5a" transform="translate(0 0.09375)"/>
     </g>
    </g>
@@ -493,7 +493,7 @@ z
    </g>
    <g id="text_2">
     <!-- $\leftarrow$ -->
-    <g transform="translate(173.85 254.759375) scale(0.1 -0.1)">
+    <g transform="translate(137.85 254.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2190" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>
@@ -511,7 +511,7 @@ z
    </g>
    <g id="text_5">
     <!-- $\rightarrow$ -->
-    <g transform="translate(677.85 254.759375) scale(0.1 -0.1)">
+    <g transform="translate(713.85 254.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2192" transform="translate(19.482422 0.265625)"/>
     </g>
    </g>

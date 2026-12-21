@@ -227,7 +227,7 @@ import networkx as nx
 from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
+    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT, WEDGES)
 from discopy.abc import (
     MonoidalCategory, SymmetricCategory, TracedCategory)
 
@@ -2012,13 +2012,18 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
         offsets = box.cod.wire_offsets()
+        if not offsets:
+            return
+        start = (right + left - offsets[-1]) / 2 if box.shape not in WEDGES\
+            else min(xs) if box.shape == "evaluation_left"\
+            else max(xs) - offsets[-1]  # Under the function type.
         for i, x in enumerate(box.cod):
             source = Node("box_cod", i=i, j=j, x=x)
             target, = self.graph.successors(source)
             if target.kind != "cod":
                 return  # Otherwise we would have to reposition everything.
             for n in (source, target):
-                x = (right + left - offsets[-1]) / 2 + offsets[i]
+                x = start + offsets[i]
                 self.positions[n] = Point(x, self.positions[n].y)
             if box.draw_as_spider and len(box.cod) == 1:
                 box_node = Node("box", box=box, j=j)
@@ -2285,6 +2290,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                  offsets_cod, span_cod),
                 (cod, 0, offsets_cod, span_cod)]
             for i, x in enumerate(xs)})
+        if box.shape in WEDGES and dom and cod:
+            # The output of an evaluation lies under its function type.
+            k = 0 if box.shape == "evaluation_left" else -1
+            shift = result.positions[box_dom[k]].x\
+                - result.positions[box_cod[k]].x
+            result.add_nodes({x: result.positions[x].shift(x=shift)
+                              for x in box_cod + cod})
         return result
 
     @staticmethod

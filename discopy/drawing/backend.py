@@ -64,7 +64,7 @@ from discopy.drawing.typst_ast import (
 from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     BOX_DRAWING_ATTRIBUTES as ATTRIBUTES,
     DRAWING_DEFAULT as DEFAULT, COLORS, SHAPES, RIBBON_FOLD_DEPTH,
-    DUAL_RAIL_TWIST_TILT, TRANSPARENT, math_label, wire_label)
+    DUAL_RAIL_TWIST_TILT, TRANSPARENT, WEDGES, math_label, wire_label)
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
@@ -1701,17 +1701,22 @@ class Backend(ABC):
         # No region is painted under a box, so the corner cut off takes the
         # colour of the region beside it, as on the separators of its sides.
         region = getattr(box.dom.dom if i < 2 else box.dom.cod, "name", None)
-        if size and region is not None and box.shape != "triangle":
+        shaped = box.shape == "triangle" or box.shape in WEDGES
+        if size and region is not None and not shaped:
             self.draw_polygon(corners[i], points[i], points[i + 1],
                               facecolor=region, edgecolor=TRANSPARENT)
         if box.shape == "triangle":
             points = self.triangle_corners(positions, node)
+        if box.shape in WEDGES:
+            points = self.wedge_corners(positions, node)
         # A box with a transparent closed line has no outline, e.g. one
         # collapsing in a morph, see :meth:`Drawing.morphing`.
         self.draw_polygon(*points, facecolor=box.color, **(
             {"edgecolor": TRANSPARENT} if self.is_transparent(
                 getattr(box, "bubble_colour", None)) else {}))
-        label = positions[node]
+        # A shaped box is labelled at the mean of its corners, its centroid.
+        label = Point(*(sum(p[k] for p in points) / len(points)
+                        for k in (0, 1))) if shaped else positions[node]
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
@@ -1891,6 +1896,45 @@ class Backend(ABC):
         tips = tips[:1] if tips[0] == tips[-1] else tips
         return [Point(left, base), Point(right, base)] + [
             Point(x, apex) for x in reversed(tips)]
+
+    @staticmethod
+    def wedge_corners(positions, node):
+        """
+        The corners of a box drawn as an evaluation, i.e. with ``shape``
+        ``"evaluation_left"``: its output under its function type on the
+        left and its bottom edge cut from as far right of the output as its
+        left side is left of it, up to its top right corner, above the
+        argument, so that it narrows towards the argument as a triangle
+        narrows towards its tip. ``"evaluation_right"`` is its mirror image.
+
+        Example
+        -------
+        >>> from discopy.closed.monoidal import Ty, Eval
+        >>> X, Y = map(Ty, "XY")
+        >>> ev = Eval(X << Y).to_drawing()
+        >>> ev.add_box_corners()
+        >>> node, = (n for n in ev.positions if n.kind == "box")
+        >>> Backend.wedge_corners(ev.positions, node)
+        [Point(x=0.25, y=0.25), Point(x=0.25, y=0.75), \
+Point(x=1.75, y=0.75), Point(x=0.75, y=0.25)]
+        >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
+        ...     doctest="docs/_static/closed/eval.svg")
+
+        .. image:: /_static/closed/eval.svg
+            :align: center
+        """
+        box, j = node.box, node.j
+        (left, bottom), (right, top) = (
+            positions[Node(f"box-corner-{c}", j=j)] for c in ["00", "11"])
+        xs = [positions[Node("box_cod", i=i, j=j, x=x)].x
+              for i, x in enumerate(box.cod)] or [positions[node].x]
+        if box.shape == "evaluation_left":
+            cut = min(right, max(xs) + min(xs) - left)
+            return [Point(left, bottom), Point(left, top),
+                    Point(right, top), Point(cut, bottom)]
+        cut = max(left, min(xs) - right + max(xs))
+        return [Point(cut, bottom), Point(left, top),
+                Point(right, top), Point(right, bottom)]
 
     def draw_discard(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Discard` box. """

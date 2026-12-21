@@ -135,7 +135,7 @@ z
    </g>
    <g id="text_1">
     <!-- $t$ -->
-    <g transform="translate(106 38.759375) scale(0.1 -0.1)">
+    <g transform="translate(106 32.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-74" d="M 2706 3500 
 L 2619 3053 
@@ -168,7 +168,7 @@ z
    </g>
    <g id="text_2">
     <!-- $t^{\dagger}$ -->
-    <g transform="translate(103.8 110.759375) scale(0.1 -0.1)">
+    <g transform="translate(103.8 116.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2020" d="M 1325 4666 
 L 1875 4666 

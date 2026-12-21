@@ -180,6 +180,18 @@ z
      <use xlink:href="#DejaVuSans-Oblique-59" transform="translate(0 0.09375)"/>
     </g>
    </g>
+   <g id="text_1">
+    <!-- $\otimes$ -->
+    <g transform="translate(67.8 32.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2297" transform="translate(0 0.734375)"/>
+    </g>
+   </g>
+   <g id="text_2">
+    <!-- $\otimes$ -->
+    <g transform="translate(67.8 116.759375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-2297" transform="translate(0 0.734375)"/>
+    </g>
+   </g>
   </g>
  </g>
  <defs>

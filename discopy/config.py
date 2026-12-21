@@ -254,6 +254,11 @@ BRAID_TILT = pi / 6
 DUAL_RAIL_TWIST_TILT = .25
 
 #: Mapping from tikz shapes to matplotlib shapes.
+#: The shapes of an evaluation, its output under its function type and its
+#: box cut from beside the output to the corner above the argument, see
+#: :meth:`~discopy.drawing.backend.Backend.wedge_corners`.
+WEDGES = ("evaluation_left", "evaluation_right")
+
 SHAPES = {
     "rectangle": "s",
     "triangle_up": "^",

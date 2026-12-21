@@ -8,6 +8,6 @@ This changes many drawing baselines and doctest outputs. Regenerate them and lis
 - [x] box and wire labels as LaTeX in matplotlib (mathtext), TikZ and Typst, `labels="usetex"` and `labels="text"`
 - [x] regenerate the drawing baselines, the TikZ and manim baselines and the doctest outputs
 - [x] check the Typst output of the new labels
-- [ ] list the changed baselines and the notebooks and docs images to re-render in the pull request
+- [x] list the changed baselines and the notebooks and docs images to re-render in the pull request
 - [x] changelog fragment
-- [ ] lint, ty, vulture, the suite
+- [x] lint, ty, vulture, the suite

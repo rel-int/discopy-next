@@ -539,7 +539,8 @@ class Eval(Diagram.Box):
                 not self.left, x, self.left))
         dom, cod = (x @ x.exponent, x.base) if self.left\
             else (x.exponent @ x, x.base)
-        super().__init__("Eval" + str(x), dom, cod)
+        super().__init__("Eval" + str(x), dom, cod, shape="evaluation_" + (
+            "left" if self.left else "right"))
 
     def __setstate__(self, state):
         """ A pickle from before is named after ``x ** y``, renamed here. """

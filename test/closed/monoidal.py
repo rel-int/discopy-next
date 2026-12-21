@@ -634,3 +634,15 @@ def test_Nat_has_no_exponential():
             level.Nat(1) << level.Nat(2)
         with raises(TypeError, match="Nat"):
             level.Nat(1) >> level.Nat(2)
+
+
+def test_Eval_output_lies_under_its_function_type_after_composition():
+    from discopy.closed.monoidal import Eval
+    X, Y = Ty("X"), Ty("Y")
+    drawing = (Eval(X << Y) @ Eval(Y >> X)).to_drawing()
+    for j, k in [(0, 0), (1, -1)]:  # Function type on the left, the right.
+        doms = sorted(p.x for n, p in drawing.positions.items()
+                      if n.kind == "box_dom" and n.j == j)
+        cod, = (p.x for n, p in drawing.positions.items()
+                if n.kind == "box_cod" and n.j == j)
+        assert cod == doms[k]

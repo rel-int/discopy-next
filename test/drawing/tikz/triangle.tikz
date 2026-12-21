@@ -23,11 +23,11 @@
 \node [] (20) at (0.25, 1.75) {};
 \node [] (21) at (1.75, 1.75) {};
 \node [] (22) at (1.0, 1.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (23) at (1.0, 1.5) {$t$};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (23) at (1.0, 1.5833) {$t$};
 \node [] (24) at (0.25, 0.25) {};
 \node [] (25) at (1.75, 0.25) {};
 \node [] (26) at (1.0, 0.75) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (27) at (1.0, 0.5) {$t^{\dagger}$};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (27) at (1.0, 0.4167) {$t^{\dagger}$};
 \end{pgfonlayer}
 \begin{pgfonlayer}{edgelayer}
 \draw [-, fill={white}, draw={white}] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
