@@ -5,4 +5,4 @@ the cospans of labelled hypergraphs that were `discopy.hypergraph` are now
 not import, a serialised `frobenius.*` factory is read as `hypergraph.*` and a
 `hypergraph.Hypergraph` one as `hypergraph.cospan.Hypergraph`, so trees and pickles saved under
 the old names do not load, and reprs print the new names
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#1295](https://github.com/rel-int/discopy-next/pull/1295)).

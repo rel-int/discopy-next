@@ -35,4 +35,4 @@ something forces one".
 
 ## Status
 
-Accepted, 2026-12-21.
+Accepted, 2026-12-21, carried out by [#1295](https://github.com/rel-int/discopy-next/pull/1295).
