@@ -108,6 +108,7 @@ from discopy import (
     balanced,
     cat,
     compact,
+    monoidal,
     frobenius,
     hypergraph,
     pivotal,
@@ -4002,8 +4003,8 @@ class Interaction[category](rewrite.Step):
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
                 k = cls.beside(diagram, i)
-                result >>= diagram.passing_blocks(
-                    range(i, i + 1), range(i + 1, i + 1 + k))
+                result >>= monoidal.Interchanging.at(
+                    diagram, i, blocks=(1, k))
                 i += k
             elif isinstance(below, symmetric.Permutation):
                 result >>= symmetric.SwapSliding.at(diagram, i)

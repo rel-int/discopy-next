@@ -3296,8 +3296,8 @@ f @ X >> X @ h >> g @ X, got [3].
             upper, lower = i, j
             while upper and rank.get(order[upper - 1]) == rank[order[i]]:
                 upper -= 1
-            while rank.get(next(iter(order[lower + 1:]), None))\
-                    == rank[order[j]]:
+            while lower + 1 < len(order)\
+                    and rank.get(order[lower + 1]) == rank[order[j]]:
                 lower += 1
             block = result.cod.passing_blocks(
                 range(upper, i + 1), range(j, lower + 1))
@@ -4664,8 +4664,9 @@ do not have one box each.
         n, m = blocks
         if any(len(diagram.inside[j].boxes) != 1
                for j in range(i, i + n + m)):
-            raise AxiomError(messages.NOT_ONE_BOX.format(
-                i, i + n + m - 1, diagram))
+            message = messages.NOT_ONE_BOX if n + m == 2\
+                else messages.NOT_ONE_BOX_RANGE
+            raise AxiomError(message.format(i, i + n + m - 1, diagram))
         (above, top, _), (beside, bottom, _) = (
             diagram[i:i + n].trim(), diagram[i + n:i + n + m].trim())
         off0, off1 = len(above), len(beside)
