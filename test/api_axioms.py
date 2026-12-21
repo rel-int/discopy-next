@@ -5,10 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from discopy import biproduct
+from discopy import biproduct, cmap, compact
 from discopy.dataflow import symmetric
 from discopy.feedback import copydiscard, spacial
-from discopy.lambek import pregroup
 
 
 @pytest.fixture
@@ -31,10 +30,10 @@ def test_module_axioms(axioms):
     assert naturality <= axioms.laws(biproduct.Diagram).keys()
 
 
-def test_non_parallel_transposes(axioms, tmp_path):
-    law = pregroup.Diagram.pivoting
+def test_law_without_a_schema(axioms, tmp_path):
+    law = cmap.CMap[compact.Diagram].unitality
     lines = list(axioms.illustrate(law.name, law, tmp_path))
-    assert lines == ["``pivoting`` (no schematic diagram)", ""]
+    assert lines == ["``unitality`` (no schematic diagram)", ""]
 
 
 def test_tuple_law(axioms, tmp_path):
