@@ -126,7 +126,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, braided, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
@@ -253,6 +253,32 @@ producer and one consumer.
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
+    flip_involution = monoidal.Diagram.flip_involution\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_identity = monoidal.Diagram.flip_identity\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_functoriality = monoidal.Diagram.flip_functoriality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_whiskering = monoidal.Diagram.flip_whiskering\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_monoidality = monoidal.Diagram.flip_monoidality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_dagger = monoidal.Diagram.flip_dagger\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_braid = braided.Diagram.flip_braid\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_twist = balanced.Diagram.flip_twist\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    half_twist_unit = balanced.Diagram.half_twist_unit\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    half_twist_monoidality = balanced.Diagram.half_twist_monoidality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    half_twist_squared = balanced.Diagram.half_twist_squared\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_half_twist = balanced.Diagram.flip_half_twist\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    half_twist_sliding = balanced.Diagram.half_twist_sliding\
+        .inapplicable(messages.NO_FLIP_LEVEL)
     # A hypergraph is faithful from symmetric categories on.
     interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(

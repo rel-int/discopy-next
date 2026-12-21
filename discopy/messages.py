@@ -38,6 +38,15 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
+FREE_HALF_TWIST = (
+    "A free half-twist is a box: the free balanced diagrams are not "
+    "quotiented by the naturality of the half-twist.")
+NO_FLIP = (
+    "{} has no flip: the flip is defined from monoidal up to balanced "
+    "diagrams, on boxes, braids, twists and half-twists.")
+NO_FLIP_LEVEL = (
+    "The flip is defined from monoidal up to balanced diagrams: the "
+    "structural boxes of this level have no flip yet.")
 FREE_CURL = (
     "A free cup or cap has no twist count yet: the free ribbon diagrams do "
     "not identify a braid closed by a cup or a cap with the cup or the cap "

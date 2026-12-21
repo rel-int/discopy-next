@@ -1,0 +1,1 @@
+`Diagram.flip` from monoidal to balanced diagrams, the mirror image through the third dimension, a functor to the reversed category that keeps the handedness of a braid, and `balanced.Diagram.half_twist` with `HalfTwist`, a natural isomorphism from each type to its flip whose square is the twist ([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).

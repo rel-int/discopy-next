@@ -420,6 +420,18 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
+    flip_involution = monoidal.Diagram.flip_involution\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_identity = monoidal.Diagram.flip_identity\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_functoriality = monoidal.Diagram.flip_functoriality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_whiskering = monoidal.Diagram.flip_whiskering\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_monoidality = monoidal.Diagram.flip_monoidality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_dagger = monoidal.Diagram.flip_dagger\
+        .inapplicable(messages.NO_FLIP_LEVEL)
     Box: ClassVar[type["monoidal.Box"]]
     Curry: ClassVar[type["Curry"]]
     Eval: ClassVar[type["Eval"]]

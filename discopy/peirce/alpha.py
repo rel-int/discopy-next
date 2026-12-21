@@ -152,7 +152,7 @@ from typing import Self
 
 import numpy
 
-from discopy import monoidal, rewrite
+from discopy import messages, monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
@@ -317,6 +317,18 @@ class Diagram(monoidal.Diagram):
     >>> P, Q = p.negative(), q.negative()
     >>> assert P | Q == P @ Q and P & Q == ~(~P | ~Q)
     """
+    flip_involution = monoidal.Diagram.flip_involution\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_identity = monoidal.Diagram.flip_identity\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_functoriality = monoidal.Diagram.flip_functoriality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_whiskering = monoidal.Diagram.flip_whiskering\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_monoidality = monoidal.Diagram.flip_monoidality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_dagger = monoidal.Diagram.flip_dagger\
+        .inapplicable(messages.NO_FLIP_LEVEL)
     ob = Ty
 
     @classmethod
