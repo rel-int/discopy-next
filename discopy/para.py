@@ -750,7 +750,7 @@ def levels(category: type) -> tuple[type[Symmetric], ...]:
     >>> assert levels(compact.Diagram) == (Compact, Feedback)
     """
     found = [construction for construction in CONSTRUCTIONS if all(
-        issubclass(category, base) for base in construction.__mro__
+        issubclass(category, base) for base in construction.mro()
         if base.__module__ == "discopy.abc")]
     return tuple(construction for construction in found if not any(
         other is not construction and issubclass(other, construction)
