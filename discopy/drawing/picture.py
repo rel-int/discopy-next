@@ -512,7 +512,15 @@ def unit_wires():
     """ Lay out the wires of a box a unit apart, as :func:`render` does,
     since the labels of a picture are larger than those of a page: they are
     ``.4`` of a unit high rather than a sixth, so they would cover the gap
-    of ``DRAWING_DEFAULT["wire_gap"]`` between two wires. """
+    of ``DRAWING_DEFAULT["wire_gap"]`` between two wires.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> f = Box("f", Ty(), Ty("a", "b"))
+    >>> with unit_wires():
+    ...     xs = [p.x for n, p in f.to_drawing().positions.items()
+    ...           if n.kind == "box_cod"]
+    >>> assert xs[1] - xs[0] == 1 > DRAWING_DEFAULT["wire_gap"]
+    """
     gap = DRAWING_DEFAULT["wire_gap"]
     DRAWING_DEFAULT["wire_gap"] = 1
     try:

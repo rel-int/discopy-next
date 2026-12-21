@@ -26,13 +26,13 @@ z
 " clip-path="url(#p43888c6806)" style="fill: none"/>
    </g>
    <g id="dark-stroke-2">
-    <path d="M 67.5 0 
-Q 67.5 18 67.5 18 
+    <path d="M 90 0 
+Q 90 18 90 18 
 " clip-path="url(#p43888c6806)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 139.5 0 
-Q 139.5 18 139.5 18 
+    <path d="M 117 0 
+Q 117 18 117 18 
 " clip-path="url(#p43888c6806)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
@@ -51,7 +51,7 @@ z
    </g>
    <g id="dark-fill-1">
     <!-- bit -->
-    <g transform="translate(72 12.098438) scale(0.1 -0.1)">
+    <g transform="translate(94.5 12.098438) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-62" d="M 3116 1747 
 Q 3116 2381 2855 2742 
@@ -121,7 +121,7 @@ z
    </g>
    <g id="dark-fill-3">
     <!-- mode -->
-    <g transform="translate(144 12.098438) scale(0.1 -0.1)">
+    <g transform="translate(121.5 12.098438) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-6d" d="M 3328 2828 
 Q 3544 3216 3844 3400 
