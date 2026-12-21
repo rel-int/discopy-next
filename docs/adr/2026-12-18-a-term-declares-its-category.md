@@ -39,7 +39,10 @@ term built with no subscript from its parts, he ruled: "terms should always have
   stands, so that record is not superseded.
 - A term over the types or the boxes of another category has to say so: `x(lambda a: a << a)`
   with `x` of `markov.Ty` is a term of `frobenius.Diagram` and fails to evaluate, while
-  `Kappa[markov.Diagram]((a, ), a << a)` is a copy. The string of a term does not show its
+  `Kappa[markov.Diagram]((a, ), a << a)` is a copy. So is a term with a box:
+  `Dim(2)(lambda a: f(a))` with `f` a `tensor.Box` is a term of `frobenius.Diagram` and refuses the
+  types of `tensor`, while `f(a)` with `a` a `Variable[tensor.Diagram]` is a term of the category of
+  `f`, as a box declares its own. The string of a term does not show its
   subscript, so the string of a `tensor` term reads back as a term of `frobenius.Diagram`.
 - Two terms of the same syntax and different categories are different terms, as two hypergraphs
   of different categories are.

@@ -564,8 +564,9 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
     def __call__(self, *args: Value) -> Value:
         """
         The box applied to values, a value of the relational machine
-        calculus, see :class:`Application`, unless a class below calls a
-        box otherwise, as :meth:`Diagram.from_callable` does while it runs.
+        calculus of the category of the box, see :class:`Application`,
+        unless a class below calls a box otherwise, as
+        :meth:`Diagram.from_callable` does while it runs.
 
         >>> X, Y = map(Ty, "XY")
         >>> f, a = Box("f", X, Y), Variable("a", X)
@@ -574,7 +575,7 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
         try:
             call = super().__call__
         except AttributeError:
-            return Application(self, args)
+            return Application[self.ar](self, args)
         return call(*args)
 
 

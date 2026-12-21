@@ -461,6 +461,10 @@ def test_term_of_a_subclass():
         read = eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s})
         assert read.category is Diagram and read != term
         assert str(read) == str(term)
+    a = Variable[Tensor]("a", Dim(2))
+    applied = Kappa[Tensor]((a, ), f(a))
+    assert applied.body.category is Tensor
+    assert applied.normal_form() == f.to_term()
     copy = Dim(2)(lambda a: a << a)
     assert copy.dom == Dim(2) and copy.cod == Dim(2, 2)
     assert str(copy) == "Dim(2)(lambda a: a << a)"
