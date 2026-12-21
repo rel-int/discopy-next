@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free copy-discard category, i.e. a symmetric category with a supply of
-commutative comonoids, see :cite:t:`FritzLiang23`.
+The free copy-discard category, also called `gs-monoidal
+<https://ncatlab.org/nlab/show/gs-monoidal+category>`_, i.e. a symmetric
+category with a supply of commutative `comonoids
+<https://ncatlab.org/nlab/show/comonoid>`_, see :cite:t:`FritzLiang23`.
 
 Summary
 -------
