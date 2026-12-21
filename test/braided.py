@@ -171,7 +171,13 @@ def test_naturality_slide(block, left):
                                 if p.j == j], axis=0) for ports in
                        (frame.box_dom_nodes, frame.box_cod_nodes))
     dx, dy = outputs - inputs
-    slope = min(1 / len(block.cod), np.tan(np.pi / 6))
+    start, end = (d.to_drawing() for d in (step.dom, step.cod))
+    x0, x1 = ((min(xs) + max(xs)) / 2 for xs in (
+        [d.positions[p].x for p in nodes] for d, nodes in (
+            (start, start.box_nodes[:len(block.boxes)]),
+            (end, end.box_nodes[-len(block.boxes):]))))
+    chord = abs(x1 - x0) / (start.height - block.to_drawing().height)
+    slope = min(chord, np.tan(np.pi / 6))
     if any(isinstance(box, Braid) for box in block.boxes):
         slope = np.tan(np.arctan(slope) / 2)
     assert np.isclose(dx / -dy, -slope if left else slope)

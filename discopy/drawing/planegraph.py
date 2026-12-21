@@ -247,6 +247,25 @@ def trailing_margin(ob) -> float:
         getattr(ob, "min_right_margin", 0))
 
 
+def wire_gap(box) -> float:
+    """
+    The least gap between two wires of a box, ``DRAWING_DEFAULT["wire_gap"]``
+    for a box drawn as a rectangle, a unit for any other shape, e.g. a cup,
+    a swap, a bubble, a spider or one of :attr:`Backend.SHAPES`, e.g. a ket
+    or a controlled gate, which keep their shape.
+
+    >>> from discopy.frobenius import Box, Spider, Ty
+    >>> X = Ty("X")
+    >>> assert wire_gap(Box("f", X, X @ X)) == DRAWING_DEFAULT["wire_gap"]
+    >>> assert wire_gap(Spider(1, 2, X)) == 1
+    """
+    return 1 if any(getattr(box, attr, False) for attr in (
+        "draw_as_wires", "draw_as_spider", "draw_as_permutation",
+        "draw_as_crossing", "frame_boundary", *(
+            attr for attr, _ in backend.Backend.SHAPES)
+    )) else DRAWING_DEFAULT["wire_gap"]
+
+
 def sign(number: float) -> int:
     """ The sign of a number, -1, 0 or 1. """
     return (number > 0) - (number < 0)
@@ -1977,7 +1996,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_cod" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box_dom.wire_offsets(DRAWING_DEFAULT["box_margin"])
+        offsets = box_dom.wire_offsets(wire_gap(self.boxes[j]))
         for i, x in enumerate(box_dom):
             target = Node("box_dom", i=i, j=j, x=x)
             source, = self.graph.predecessors(target)
@@ -1996,7 +2015,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_dom" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box.cod.wire_offsets(DRAWING_DEFAULT["box_margin"])
+        offsets = box.cod.wire_offsets(wire_gap(box))
         for i, x in enumerate(box.cod):
             source = Node("box_cod", i=i, j=j, x=x)
             target, = self.graph.successors(source)
@@ -2148,13 +2167,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> assert f.to_drawing() == Drawing.from_box(f)
         >>> for node, point in f.to_drawing().positions.items():
         ...     print(node.kind, point)
-        box Point(x=1.0, y=0.5)
-        dom Point(x=1.0, y=1)
-        box_dom Point(x=1.0, y=0.75)
+        box Point(x=0.625, y=0.5)
+        dom Point(x=0.625, y=1)
+        box_dom Point(x=0.625, y=0.75)
         box_cod Point(x=0.5, y=0.25)
-        box_cod Point(x=1.5, y=0.25)
+        box_cod Point(x=0.75, y=0.25)
         cod Point(x=0.5, y=0)
-        cod Point(x=1.5, y=0)
+        cod Point(x=0.75, y=0)
         >>> f.draw(doctest="docs/_static/drawing/box.svg")
 
         .. image:: /_static/drawing/box.svg
@@ -2184,8 +2203,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         is_bubble = box.bubble_opening or box.bubble_closing
         offsets_dom, offsets_cod = (
-            row.wire_offsets(DRAWING_DEFAULT["box_margin"])
-            for row in (box.dom, box.cod))
+            row.wire_offsets(wire_gap(box)) for row in (box.dom, box.cod))
         span_dom = offsets_dom[-1] if offsets_dom else -1
         span_cod = offsets_cod[-1] if offsets_cod else -1
 
@@ -2812,8 +2830,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         colour = Colour(frame_colour)
         args = (self, ) + others
         method = "then" if draw_vertically else "tensor"
-        params = dict(
-                width=max([arg.width for arg in args] + [0]) + 1
+        params = dict(width=max(
+                arg.slot(colour).width for arg in args)
             ) if draw_vertically else dict(
                 height=max([arg.height for arg in args] + [0]))
         slots = tuple(arg.slot(colour, **params) for arg in args)

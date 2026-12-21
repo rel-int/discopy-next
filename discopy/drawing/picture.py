@@ -81,6 +81,7 @@ from math import ceil, lcm
 import networkx as nx
 import numpy as np
 
+from discopy.config import DRAWING_DEFAULT
 from discopy.drawing.backend import Backend, Matplotlib
 from discopy.testable import GENERATORS, Equation, Testable, axiom
 from discopy.utils import AxiomError, Node
@@ -479,29 +480,45 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
     >>> sorted(LABELS[i] for i in set(mask.flat))
     ['a', 'background', 'f', 'label a']
     """
-    scale = params.pop("scale", 24)
-    graph = params.pop("graphviz", False)
-    if graph:
-        params.pop("wire_labels", None)
-        graph = graph if isinstance(graph, dict) else layout(diagram)
-        return paint_layout(graph, size, scale, mask, **params)
-    xkcd, drawing = params.pop("xkcd", False), diagram.to_drawing()
-    params = {"fontsize": .4 * scale, "wire_labels": True,
-              "nodesize": np.pi * (SPIDER * scale) ** 2 / 300 * np.sqrt(
-                  max(drawing.height, drawing.width, .01))} | params
-    if not mask:
-        return paint(drawing, size, scale, xkcd, Matplotlib, mask, **params)
-    shapes, text = (paint(
-        drawing, size, scale, xkcd, Mask, mask, mode=mode, **params)
-        for mode in ("shapes", "labels"))
-    labels = shapes[..., 0].astype(np.int64)
-    labels[shapes[..., 1] > 0] = 0
-    red, green = (text[..., i].astype(np.int64) for i in (0, 1))
-    solid = (green >= 128) & ((labels == 0) | np.isin(
-        labels, [LABELS.index(name) for name in NAMES]))
-    labels[solid] = np.rint(red[solid] * 255 / (TEXT * green[solid]))
-    labels[labels >= len(LABELS)] = 0
-    return labels
+    with unit_wires():
+        scale = params.pop("scale", 24)
+        graph = params.pop("graphviz", False)
+        if graph:
+            params.pop("wire_labels", None)
+            graph = graph if isinstance(graph, dict) else layout(diagram)
+            return paint_layout(graph, size, scale, mask, **params)
+        xkcd, drawing = params.pop("xkcd", False), diagram.to_drawing()
+        params = {"fontsize": .4 * scale, "wire_labels": True,
+                  "nodesize": np.pi * (SPIDER * scale) ** 2 / 300 * np.sqrt(
+                      max(drawing.height, drawing.width, .01))} | params
+        if not mask:
+            return paint(
+                drawing, size, scale, xkcd, Matplotlib, mask, **params)
+        shapes, text = (paint(
+            drawing, size, scale, xkcd, Mask, mask, mode=mode, **params)
+            for mode in ("shapes", "labels"))
+        labels = shapes[..., 0].astype(np.int64)
+        labels[shapes[..., 1] > 0] = 0
+        red, green = (text[..., i].astype(np.int64) for i in (0, 1))
+        solid = (green >= 128) & ((labels == 0) | np.isin(
+            labels, [LABELS.index(name) for name in NAMES]))
+        labels[solid] = np.rint(red[solid] * 255 / (TEXT * green[solid]))
+        labels[labels >= len(LABELS)] = 0
+        return labels
+
+
+@contextmanager
+def unit_wires():
+    """ Lay out the wires of a box a unit apart, as :func:`render` does,
+    since the labels of a picture are larger than those of a page: they are
+    ``.4`` of a unit high rather than a sixth, so they would cover the gap
+    of ``DRAWING_DEFAULT["wire_gap"]`` between two wires. """
+    gap = DRAWING_DEFAULT["wire_gap"]
+    DRAWING_DEFAULT["wire_gap"] = 1
+    try:
+        yield
+    finally:
+        DRAWING_DEFAULT["wire_gap"] = gap
 
 
 @contextmanager
@@ -551,7 +568,8 @@ def fits(diagram, size=160, scale=24, margin=1, graphviz=False) -> bool:
         *_, width, height = map(float, graph["bb"].split(","))
         extent = INCH * max(width, height) / 72
     else:
-        drawing = diagram.to_drawing()
+        with unit_wires():
+            drawing = diagram.to_drawing()
         extent = max(drawing.width, drawing.height)
     return extent + 2 * margin <= size / scale
 
@@ -1101,7 +1119,8 @@ class Sample(Testable):
     def section(cls, sample: Sample) -> Equation:
         """ Reading the picture of a diagram gives it back, up to the
         axioms of its module, the picture large enough to show it. """
-        drawing, scale = sample.diagram.to_drawing(), 24
+        with unit_wires():
+            drawing, scale = sample.diagram.to_drawing(), 24
         size = ceil(scale * (max(drawing.width, drawing.height) + 2))
         read = decode(render(sample.diagram, size, mask=True, scale=scale),
                       sample.module)

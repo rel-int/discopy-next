@@ -70,7 +70,7 @@ are vertical, its open program stretches them as much as it needs to:
 
 >>> drawing = to_drawing(diagram)  # doctest: +EXTRA
 >>> drawing.width, diagram.to_drawing().width
-(6.0, 6.5)
+(4.0, 4.625)
 >>> drawing.draw(doctest="docs/_static/drawing/optimiser-after.svg")
 
 .. image:: /_static/drawing/optimiser-after.svg
@@ -139,10 +139,9 @@ import numpy as np
 
 from discopy import messages, monoidal
 from discopy.abc import MonoidalCategory
-from discopy.config import DRAWING_DEFAULT
 from discopy.drawing import backend
 from discopy.drawing.planegraph import (
-    Drawing, Node, PlaneGraph, Point, between, trailing_margin)
+    Drawing, Node, PlaneGraph, Point, between, trailing_margin, wire_gap)
 from discopy.utils import assert_iscomposable, category, unbiased
 
 Linear = tuple[tuple[int, float], ...]
@@ -525,7 +524,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                             (((other_side, 1.), (variable, -1.)), MARGIN)]
         for kind, ty, row in [("box_dom", drawing.dom, inputs),
                               ("box_cod", drawing.cod, outputs)]:
-            offsets = ty.wire_offsets(DRAWING_DEFAULT["box_margin"])
+            offsets = ty.wire_offsets(wire_gap(box))
             constraints += separate(row, offsets, ty, left, right)
             column = [variable for port, variable in sorted(
                 ports.items(), key=lambda item: item[0].i)

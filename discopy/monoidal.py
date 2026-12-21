@@ -925,8 +925,9 @@ instead.
         sum of the cell widths of the objects before it: each wire takes up
         at least ``minimum``, more if its label is longer, so that the label
         fits between its wire and the next with a ``textpad`` on either side.
-        The wires of a box are ``DRAWING_DEFAULT["box_margin"]`` apart at
-        least, as far as the outermost one is from the side of the box.
+        The wires of a box are ``DRAWING_DEFAULT["wire_gap"]`` apart at
+        least, by default as far as the outermost one is from the side of the
+        box, its ``DRAWING_DEFAULT["box_margin"]``.
         A wire followed by a region carrying a ``width`` (e.g. the inside of
         a :class:`~discopy.balanced.Ribbon`) is only that width away from the
         next wire, i.e. the region carries the width.

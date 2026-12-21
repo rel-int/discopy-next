@@ -1722,18 +1722,21 @@ class Backend(ABC):
                 positions[dom], positions[cod], middle, adaptive=adaptive,
                 color=color)
 
+    #: The attribute of a box drawn as a shape of its own rather than with
+    #: :meth:`draw_box`, and the method that draws it.
+    SHAPES = (
+        ("draw_as_brakets", "draw_brakets"),
+        ("draw_as_controlled", "draw_controlled_gate"),
+        ("draw_as_discards", "draw_discard"),
+        ("draw_as_measures", "draw_measure"),
+        ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
+        ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
+        ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
+        ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
+        ("draw_as_loop", "draw_loop"))
+
     def draw_boxes(self, graph, **params):
-        drawing_methods = [
-            ("draw_as_brakets", "draw_brakets"),
-            ("draw_as_controlled", "draw_controlled_gate"),
-            ("draw_as_discards", "draw_discard"),
-            ("draw_as_measures", "draw_measure"),
-            ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
-            ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
-            ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
-            ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
-            ("draw_as_loop", "draw_loop"),
-            (None, "draw_box")]
+        drawing_methods = self.SHAPES + ((None, "draw_box"), )
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
         for node in box_nodes:
             if getattr(node.box, "frame_corner", None) is not None:
@@ -1979,7 +1982,7 @@ class Backend(ABC):
         >>> merge.add_box_corners()
         >>> node, = (n for n in merge.positions if n.kind == "box")
         >>> Backend.triangle_corners(merge.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=1.0, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.0, y=0.75), Point(x=0.625, y=0.25)]
 
         >>> t = Box("t", X ** 3, X, shape="triangle")
         >>> (t >> t[::-1]).draw(doctest="docs/_static/drawing/triangle.svg")

@@ -1078,7 +1078,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         -------
         >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
         >>> X = Ty("X")
-        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X)
         >>> m = Box("m", X @ X, X)
         >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
         >>> laxator, layer = rewrite.moves()
@@ -1122,7 +1122,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         -------
         >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
         >>> X = Ty("X")
-        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X)
         >>> m = Box("m", X @ X, X)
         >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
         >>> layer, = rewrite.inside
