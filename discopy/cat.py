@@ -2427,7 +2427,8 @@ which JSON cannot hold.
         It is :obj:`None` when the box concludes no such rule, and the box
         is then a generator to the functor, read off :code:`ar_map`, e.g.
 
-        * a braid to a monoidal functor, whose level has no braiding,
+        * a braid to a monoidal functor, whose level has no braiding, sent
+          to the braid of the codomain by :meth:`default` when it has one,
         * a daggered box or a bubble to a functor into a category with no
           dagger or no bubble, e.g. Python functions: the functors of a
           level do not require them, see :attr:`requires`, since the
@@ -2626,6 +2627,12 @@ which JSON cannot hold.
         is a box of the codomain, so that it keeps what it holds, e.g. the
         dagger of a cut, the cut of the dagger.
 
+        A box that concludes a rule the functor does not preserve, i.e. one
+        outside its :attr:`level`, is sent to the operation of the codomain
+        of the same name when it has one, e.g. a braid by a monoidal functor
+        into braided diagrams, see :meth:`~discopy.testable.Rule.fold`, so
+        that :code:`ar_map` only overrides it.
+
         A box that concludes a rule of the :attr:`level` of the functor
         has no default image when the codomain lacks that rule, e.g. a
         daggered box into a category with no dagger: the functor is partial
@@ -2647,18 +2654,26 @@ which JSON cannot hold.
         Traceback (most recent call last):
         ...
         KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
+
+        >>> from discopy import braided, monoidal
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
+        >>> G = monoidal.Functor({x: y, y: x @ x}, {},
+        ...     dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert G(braided.Braid(x, y)) == braided.Diagram.braid(y, x @ x)
         """
         if isinstance(generator, FunctorBox):
             raise KeyError(generator)
         if isinstance(generator, Box):
-            rule = getattr(self.level, getattr(
-                generator.rule, "name", ""), None)
+            name = getattr(generator.rule, "name", "")
+            rule, target = (getattr(C, name, None) for C in (
+                self.level, self.cod))
             if isinstance(rule, Rule) and rule.applicable\
-                    and not isinstance(
-                        getattr(self.cod, rule.name, None), Rule):
+                    and not isinstance(target, Rule):
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
+            if callable(target) and getattr(target, "applicable", True):
+                return generator.rule.fold(self, generator.premises)
             if generator.args and isinstance(generator, self.cod):
                 return generator.rebuild(
                     dom=self(generator.dom), cod=self(generator.cod))

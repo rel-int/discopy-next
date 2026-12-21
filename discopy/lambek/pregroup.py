@@ -114,16 +114,22 @@ class Diagram(rigid.Diagram):
     ob = Ty
 
     @classmethod
-    def swap(cls, left: Ty, right: Ty) -> "Diagram":
+    def swap(cls, x: Ty, y: Ty) -> "Diagram":
         """
-        The crossing of two types, made of the :class:`Swap` of their atoms.
+        The crossing of two types, made of the :class:`Swap` of their atoms,
+        also bound as ``atomic_braid``: the operation a functor sends a
+        :class:`Swap` to, see :meth:`~discopy.cat.Functor.default`, without
+        the laws of a braiding.
 
         Example
         -------
         >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.swap(x, x @ y) == Swap(x, x) @ y >> x @ Swap(x, y)
+        >>> assert Diagram.atomic_braid(x, y) == Swap(x, y)
         """
-        return hexagon(cls, cls.Swap)(left, right)
+        return hexagon(cls, cls.Swap)(x, y)
+
+    atomic_braid = swap
 
     def normal_form(self, **params):
         """
@@ -265,30 +271,21 @@ class Word(thue.Word, Box):
 
 class Functor(rigid.Functor):
     """
-    A pregroup functor is a rigid functor with a pregroup domain, which
-    sends a :class:`Swap` to the crossing of its codomain when it has one,
-    and reads it off ``ar_map`` otherwise: the level of the functor has no
-    braiding, so the swap concludes no rule it preserves.
+    A pregroup functor is a rigid functor with a pregroup domain. Its level
+    has no braiding, so a :class:`Swap` is a generator: it goes to the swap
+    of the codomain when it has one, see :meth:`~discopy.cat.Functor.default`,
+    unless ``ar_map`` sends it elsewhere.
 
     Example
     -------
     >>> n, s = Ty("n"), Ty("s")
     >>> F = Functor({n: s, s: n @ n}, {})
     >>> assert F(Swap(n, s)) == Diagram.swap(s, n @ n)
+    >>> crossing = Box("crossing", s @ n @ n, n @ n @ s)
+    >>> G = Functor({n: s, s: n @ n}, {Swap(n, s): crossing})
+    >>> assert G(Swap(n, s)) == crossing
     """
     dom = cod = Diagram
-
-    def image(self, box):
-        """
-        The image of a generator, the crossing of the codomain for a
-        :class:`Swap`, see :meth:`~discopy.cat.Functor.image`.
-
-        >>> n, s = Ty("n"), Ty("s")
-        >>> assert Functor({n: n, s: s}, {}).image(Swap(n, s)) == Swap(n, s)
-        """
-        if isinstance(box, Swap) and hasattr(self.cod, "swap"):
-            return self.cod.swap(self(box.left), self(box.right))
-        return super().image(box)
 
 
 def eager_parse(*words, target=Ty("s")):

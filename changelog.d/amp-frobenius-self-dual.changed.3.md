@@ -1,0 +1,1 @@
+A functor sends a box that concludes a rule it does not preserve, e.g. a braid by a monoidal functor or a pregroup `Swap`, to the operation of the same name in its codomain when it has one, rather than to an opaque box: `ar_map` only overrides it ([next#1267](https://github.com/rel-int/discopy-next/pull/1267)).
