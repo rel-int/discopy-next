@@ -11,6 +11,6 @@
 > - The pivotal axiom is its own rewrite step, with its own animation: f inside a snake on one side, `f.r` (corner at the bottom left) on the other. If the library already has this step, use its name. Otherwise name it as the library names the pivotal law. It plays only where a rewrite uses it, never inside a slide.
 
 - [x] CupSliding and CapSliding play as a box on rails, the bend in place, no snake in any frame
-- [WIP] @T-32d3007d-2026-12-21 17:42 Draw a box turned by any angle, its corner cut at its own top right
+- [x] Draw a box turned by any angle, its corner cut at its own top right
 - [WIP] @T-32d3007d-2026-12-21 17:42 Rotating: the transpose of a box is its rotation, the snake pulled taut
 - [ ] Join the rail frames to the default drawings of the domain and codomain without a jump
