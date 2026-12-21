@@ -9,6 +9,6 @@
 - [x] Snake yanks line the wire's dom and cod up continuously (Drawing.resized, strand_end, placed cups and caps in Snaking.frame)
 - [x] gather computes blocks of boxes and interchanges each whole block in one move (Interchanging.at with blocks)
 - [x] CupSliding and CapSliding render with exact motion and play in reductions where a box slides through a cup or cap, filed as #1273
-- [ ] Tests, doctests and a changelog fragment
+- [WIP] @T-32d3007d-2026-12-21 09:25 Tests, doctests and a changelog fragment
 - [ ] Render both Barbara premises, a cup slide, a cap slide and two frames at a snake removal
 - [ ] Reply to T-01a26175 with the renders and the fate of the swap-then-cup simplification in Hypergraph.to_diagram
