@@ -167,6 +167,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     >>> assert x @ y == Ty(T("x") @ T("y"), T("y'") @ T("x'"))
     """
     ob = type(None)
+    dom = cod = None
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -179,22 +180,23 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
-    id_rule = Pregroup.rules["id"].inapplicable(messages.PAIR_TYPES)
-    then_rule = Pregroup.rules["then"].inapplicable(messages.PAIR_TYPES)
 
     @classmethod
-    def strategy(cls):
+    def strategy(cls, *, dom=None, cod=None):
         """
         Generate pairs of :attr:`natural` types of at most two generators
         each: two tell the conventions of cups and caps apart, while the
         terms of the laws on integer diagrams grow with the square of the
-        width of their types.
+        width of their types. A pair is a morphism of the one-object
+        category of the monoid, its boundary ``None`` as that of a
+        :class:`~discopy.abc.Monoid`, so ``dom`` and ``cod`` are ignored.
 
         >>> from hypothesis import find
         >>> from discopy.compact import Ty as T
         >>> pair = find(Ty[T].strategy(), lambda x: len(x.positive) > 1)
         >>> assert len(pair.positive) == 2
         """
+        # pylint: disable=unused-argument  # a pair has one colour
         from hypothesis import strategies as st
 
         types = st.lists(cls.natural.generator_strategy(), max_size=2).map(

@@ -225,11 +225,9 @@ def test_rule_dispatch():
     assert rules["id"].operation == "id"
     assert rules["then"].operation is rules["tensor"].operation is None
     assert Word.rules["then"].applicable and f.then(g, f) == (f, (g, f))
-    pair = interaction.Ty(ribbon.Ty("x"), ribbon.Ty("y"))
-    assert not interaction.Ty.rules["id"].applicable
-    assert interaction.Ty.rules["id"].operation is None
-    assert interaction.Ty.rules["then"]() is NotImplemented
-    assert pair.then(pair) == pair @ pair
+    pair, pairs = interaction.Ty(ribbon.Ty("x"), ribbon.Ty("y")), interaction.Ty
+    assert pairs.rules["id"](x=pair.dom) == pairs.id() and pair.dom is None
+    assert pairs.rules["then"](pair, pair) == pair.then(pair) == pair @ pair
 
 
 def test_unbiased_rules():
