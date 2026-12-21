@@ -1456,8 +1456,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             positions.update(drawing.collapsed(hidden, positions, amount))
             drawing, mapping = faded(drawing, hidden) if amount >= .5\
                 else (drawing, {})
-            return drawing.relabel_nodes(mapping, positions).resized(
-                self, other, move if moves else t)
+            result = drawing.relabel_nodes(mapping, positions)
+            s = move if moves else t
+            result.width = self.width + s * (other.width - self.width)
+            result.height = self.height + s * (other.height - self.height)
+            return result
         return frame
 
     def collapsed(self, nodes, shared: dict[Node, Point], amount: float

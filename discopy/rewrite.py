@@ -1825,9 +1825,10 @@ h: X -> X @ X instead.
         >>> assert step.frame(1) == (g >> f).to_drawing()
         >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
         """
-        if self.is_substitution:
+        try:
+            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        except ValueError:
             return self.morphing(t)
-        return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
 
     @property
     def caption(self) -> str:
