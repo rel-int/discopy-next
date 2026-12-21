@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 """
-The free pivotal category,
+The free `pivotal category <https://ncatlab.org/nlab/show/pivotal+category>`_,
 i.e. diagrams with cups and caps that can rotate by a full turn.
 
 Summary

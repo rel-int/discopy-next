@@ -2,7 +2,8 @@
 
 """
 The free symmetric category with a supply of spiders, also known as special
-commutative Frobenius algebras.
+commutative `Frobenius algebras
+<https://ncatlab.org/nlab/show/Frobenius+algebra>`_.
 
 Diagrams in the free hypergraph category are faithfully encoded as
 :class:`~discopy.hypergraph.Hypergraph`, see :cite:t:`BonchiEtAl22`.

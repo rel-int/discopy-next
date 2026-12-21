@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free rigid category, i.e. diagrams with cups and caps.
+The free `rigid category
+<https://ncatlab.org/nlab/show/rigid+monoidal+category>`_, i.e. diagrams with
+cups and caps.
 
 Summary
 -------
