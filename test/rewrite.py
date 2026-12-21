@@ -351,3 +351,14 @@ def test_to_movie_of_a_substitution():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     assert_movie(rewrite, "substitution-then-interchanges")
+
+
+def test_fill_holes_keeps_layers_of_args():
+    from discopy.copydiscard import Box, Copy, Diagram, Layer, Ty
+    e, c = Ty("e"), Ty("c")
+    a, b = Box("a", e @ e, Ty()), Box("b", e, Ty())
+    arg = Diagram((Layer(Copy(e, 3)), Layer(a, b)), e, Ty())
+    f, g = Box("f", Ty(), c, args=(arg, )), Box("g", c, c)
+    step = Diagram.right_whisker_is_tensor.instance(f >> g, c)
+    unit = Diagram.unitality.instance(Diagram.id(c))[0].dagger()
+    assert (step >> (f >> g) @ unit).dom == step.dom
