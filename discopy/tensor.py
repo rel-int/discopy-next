@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 
 from discopy import (
     cat, monoidal, rigid, hypergraph, cmap, config, messages)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
 from discopy.hypergraph import Dim
@@ -667,13 +667,13 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         if other is None or isinstance(other, (
                 cat.Ob, cat.Box, monoidal.Colour, monoidal.Ty)):
             return super().__call__(other)
-        if isinstance(other, (cmap.CMap, cospan.Hypergraph)):
+        if isinstance(other, (cmap.CMap, cospan.hypergraph.Hypergraph)):
             return self.contract(other)
         assert_isinstance(other, monoidal.Diagram)
         return self.contract(cmap.CMap.from_diagram(other))
 
     def operands(
-            self, other: "cmap.CMap | cospan.Hypergraph") -> tuple[
+            self, other: "cmap.CMap | cospan.hypergraph.Hypergraph") -> tuple[
             list, list[list[int]], list[int], list[int]]:
         """
         The Einstein notation for the image of a combinatorial map: its
@@ -705,7 +705,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         [0, 1], [0]
         >>> assert inputs == outputs == []
         """
-        if isinstance(other, cospan.Hypergraph):
+        if isinstance(other, cospan.hypergraph.Hypergraph):
             if issubclass(other.category, hypergraph.Diagram):
                 return self.spider_operands(other)
             other = cmap.CMap.from_diagram(other.to_diagram())
@@ -754,7 +754,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
                 indices.append(2 * [next(fresh)])
         return arrays, indices, inputs, outputs
 
-    def spider_operands(self, other: "cospan.Hypergraph") -> tuple[
+    def spider_operands(self, other: "cospan.hypergraph.Hypergraph") -> tuple[
             list, list[list[int]], list[int], list[int]]:
         """
         The Einstein notation for the image of a hypergraph, as in
@@ -833,7 +833,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         Parameters:
             other : The diagram or combinatorial map to translate.
         """
-        if not isinstance(other, (cmap.CMap, cospan.Hypergraph)):
+        if not isinstance(other, (cmap.CMap, cospan.hypergraph.Hypergraph)):
             other = cmap.CMap.from_diagram(other)
         arrays, indices, inputs, outputs = self.operands(other)
         names = {label: f"inp{i}" for i, label in enumerate(inputs)}\
@@ -841,7 +841,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         return Quimb().network(arrays, indices, names)
 
     def contract(
-            self, other: "cmap.CMap | cospan.Hypergraph") -> Tensor:
+            self, other: "cmap.CMap | cospan.hypergraph.Hypergraph") -> Tensor:
         """
         Contract the image of a combinatorial map or a hypergraph, read as
         Einstein notation by :meth:`operands`, in a single ``einsum`` call

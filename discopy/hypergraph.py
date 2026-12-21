@@ -6,14 +6,8 @@ commutative `Frobenius algebras
 <https://ncatlab.org/nlab/show/Frobenius+algebra>`_.
 
 Diagrams in the free hypergraph category are faithfully encoded as
-:class:`~discopy.hypergraph.cospan.Hypergraph`, i.e. cospans of labeled
+:class:`~discopy.cospan.hypergraph.Hypergraph`, i.e. cospans of labeled
 hypergraphs, see :cite:t:`BonchiEtAl22`.
-
-.. autosummary::
-    :template: module.rst
-    :toctree: ../_api
-
-    cospan
 
 Their terms are those of the relational machine calculus of
 :cite:t:`BarrettEtAl24`, see :class:`TermBase`: programs for a stack
@@ -124,7 +118,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from discopy import (
     cat, monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
     symmetric, messages, rewrite)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     Category, HypergraphCategory, MonoidalCategory)
 
@@ -508,9 +502,9 @@ class Diagram(
         -------
         >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
         >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
-        ...     doctest="docs/_static/hypergraph/cospan/unfuse.svg")
+        ...     doctest="docs/_static/cospan/unfuse.svg")
 
-        .. image:: /_static/hypergraph/cospan/unfuse.svg
+        .. image:: /_static/cospan/unfuse.svg
             :align: center
         """
         F = compact.Functor(
@@ -1258,7 +1252,7 @@ Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
     Diagram.to_hypergraph)
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -1891,7 +1885,7 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
     compose, and the variables of a term of another category have its
     subscript too.
     The terms of a level below are those that evaluate in it: its
-    :class:`~discopy.hypergraph.cospan.Hypergraph` refuses the others, e.g. a
+    :class:`~discopy.cospan.hypergraph.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
     :mod:`~discopy.markov`. The kappa terms of the level compile to these,
     the term of their diagram, see
@@ -3332,7 +3326,7 @@ class Machine[category](NamedGeneric):
         find = self.find
         C = self.category
         graph = getattr(
-            C, "Hypergraph", cospan.Hypergraph)[C]
+            C, "Hypergraph", cospan.hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
                      for spider in reversed(self.stacks[location])]
         dom, cod = (
@@ -3345,7 +3339,7 @@ class Machine[category](NamedGeneric):
                     for ins, outs in self.box_wires),
                 tuple(map(find, cod_wires))),
             {find(s): typ for s, typ in enumerate(self.types)},
-            phases=cospan.add_phases(
+            phases=cospan.hypergraph.add_phases(
                 (find(s), phase) for s, phase in enumerate(self.phases)))
 
 

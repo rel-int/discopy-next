@@ -98,7 +98,7 @@ from typing import ClassVar, Self
 
 from discopy import (
     cat, symmetric, monoidal, cmap, messages)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -177,14 +177,14 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample copy-discard diagrams through their quotient: a hypergraph drawn
-        by :meth:`~discopy.hypergraph.cospan.Hypergraph.strategy` with at most
+        by :meth:`~discopy.cospan.hypergraph.Hypergraph.strategy` with at most
         ``fuel + 1`` boxes, besides the one balancing box that may close its
         boundary, and the spiders that the category supports, i.e.
         copies and discards here and every spider in a hypergraph category,
         downgraded with
-        :meth:`~discopy.hypergraph.cospan.Hypergraph.to_diagram`.
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`.
         """
-        C = cospan.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        C = cospan.hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
         return C.strategy(
@@ -879,7 +879,7 @@ Box.__init__.__signature__ = Signature((
 
 CMap = cmap.CMap[Diagram]
 
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

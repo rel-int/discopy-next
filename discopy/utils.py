@@ -3,7 +3,7 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.cospan.pushout`
+:func:`~discopy.cat.category` and :func:`~discopy.cospan.hypergraph.pushout`
 live here
 too, documented where they are used.
 
@@ -426,7 +426,7 @@ class NamedGeneric:
         """
         The levels of the hierarchy the class subscripted with ``values``
         inherits from besides ``cls``, none by default, e.g. those of the
-        category of :class:`~discopy.hypergraph.cospan.Hypergraph`.
+        category of :class:`~discopy.cospan.hypergraph.Hypergraph`.
 
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()

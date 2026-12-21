@@ -8,7 +8,6 @@ from discopy import (
     testable,
     abc,
     cat,
-    hypergraph,
     monoidal,
     spacial,
     braided,
@@ -26,6 +25,8 @@ from discopy import (
     cocartesian,
     biproduct,
     closed,
+    hypergraph,
+    cospan,
     egraph,
     cmap,
     rewrite,
@@ -61,7 +62,6 @@ from discopy import (
     config,
     messages,
 )
-from discopy.hypergraph import cospan
 
 from discopy.version import (
     version as __version__,

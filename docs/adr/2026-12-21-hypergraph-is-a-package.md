@@ -8,13 +8,13 @@ hypergraphs that encode its diagrams faithfully (Bonchi et al.), together with t
 rewriting of every level whose `to_hypergraph` goes through them. Every other level of the
 hierarchy is named after its category: `compact`, `copydiscard`, `symmetric`. The request of
 2026-12-21 reads: "rename the module `discopy.frobenius` to `discopy.hypergraph`, and move the current
-`discopy.hypergraph` to `discopy.hypergraph.cospan` [...] No compatibility shims unless
+`discopy.hypergraph` to `discopy.cospan.hypergraph` [...] No compatibility shims unless
 something forces one".
 
 ## Decision
 
 - `discopy.hypergraph` is a package. Its `__init__` is the free hypergraph category, what
-  `discopy.frobenius` was, and `discopy.hypergraph.cospan` is the data structure and its
+  `discopy.frobenius` was, and `discopy.cospan.hypergraph` is the data structure and its
   rewriting, what `discopy.hypergraph` was.
 - `discopy.frobenius` has no alias, as the closed split kept none
   (`2026-11-25-closed-is-a-package.md`).
@@ -25,10 +25,10 @@ something forces one".
 ## Consequences
 
 - `frobenius.X` is `hypergraph.X`, and `hypergraph.X` of the old module is
-  `hypergraph.cospan.X`. A serialised tree or a pickle saved under the old factory names does not
+  `cospan.hypergraph.X`. A serialised tree or a pickle saved under the old factory names does not
   load, and every repr prints the new ones, e.g.
-  `hypergraph.cospan.Hypergraph[hypergraph.Diagram](...)`.
-- The module that imports `discopy.hypergraph.cospan` loads the whole hypergraph category with
+  `cospan.hypergraph.Hypergraph[hypergraph.Diagram](...)`.
+- The module that imports `discopy.cospan.hypergraph` loads the whole hypergraph category with
   it, since a submodule loads its package first.
 - Names of laws and rewrites, e.g. `Equation.frobenius_law` or `Fusing`, keep their names: they
   name the Frobenius algebra, not the module.

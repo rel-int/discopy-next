@@ -231,7 +231,7 @@ from numbers import Integral
 
 import numpy as np
 from discopy import symmetric, hypergraph, messages
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.matrix import Quimb
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
@@ -1699,7 +1699,7 @@ class Functor(stateful.Functor, hypergraph.Functor):
 
 
 @Diagram.factory
-class Hypergraph(cospan.Hypergraph):
+class Hypergraph(cospan.hypergraph.Hypergraph):
     """
     A hypergraph of channels, whose functor is that of channels, a dagger
     monoidal category as its subscript would be.
@@ -1804,8 +1804,8 @@ for reason, laws in (
         (messages.CHANNEL_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
-Hypergraph.str_transparency = cospan.Hypergraph.str_transparency.failing(
-    messages.CHANNEL_STRING)
+Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
+    .str_transparency.failing(messages.CHANNEL_STRING)
 
 
 export(__name__)

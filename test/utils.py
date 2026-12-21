@@ -83,7 +83,7 @@ def test_named_generic_pickle():
     from copy import deepcopy
     from discopy import interaction, matrix, tensor
     from discopy.cmap import CMap
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     from discopy.monoidal import List
     from discopy.symmetric import Diagram, Ty
     x = Ty("x")
@@ -102,7 +102,7 @@ def test_named_generic_pickle_subscript():
     """ A class subscripted by a subscripted class pickles too. """
     from discopy import tensor
     from discopy.group import Cyclic, Product, Symmetric
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     G = Product[Cyclic[2], Symmetric[3]]
     for term in (G(Cyclic[2](1), Symmetric[3]((1, 2, 0))),
                  Hypergraph[tensor.Diagram[complex]].id(tensor.Dim(2))):
@@ -141,7 +141,7 @@ def test_NamedGeneric_factory():
     from discopy import symmetric
     from discopy.abc import Category
     from discopy.cmap import CMap
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     from discopy.utils import NamedGeneric, category
 
     @category

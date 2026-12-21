@@ -28,7 +28,7 @@ The free `cocartesian category
 from __future__ import annotations
 
 from discopy import cmap, comarkov
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from discopy.abc import CocartesianCategory
 from discopy.cartesian import _normal_form
 from discopy.cat import category, kappa_calculus, termwise
@@ -95,7 +95,7 @@ class Equation(comarkov.Equation):
 Diagram.Function.register(Diagram.Permutation)
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\

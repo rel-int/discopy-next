@@ -60,7 +60,7 @@ Copying is not natural: a copy of a sample is not two samples.
 from __future__ import annotations
 
 from discopy import copydiscard, cmap, messages, monoidal
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from typing import Self
 
 from discopy.cat import category, kappa_calculus, termwise
@@ -207,7 +207,7 @@ class Equation(copydiscard.Equation):
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

@@ -321,7 +321,7 @@ import numpy
 from discopy import (
     closed, hypergraph, monoidal, rewrite, rigid, symmetric,
     testable)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
@@ -454,7 +454,7 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         """
         return hypergraph.Diagram.draw(self, **{"asymmetry": .125, **params})
 
-    def up_to(self) -> cospan.Hypergraph | frozenset:
+    def up_to(self) -> cospan.hypergraph.Hypergraph | frozenset:
         """
         The term a law compares a diagram as: the hypergraph of its
         :meth:`uncoloured` diagram, the multiset of them for a sum.

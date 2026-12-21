@@ -358,7 +358,7 @@ def test_cup_on_outputs_reads_them_left_to_right():
     """ A cup wired onto two outputs of a box reads them left to right, as
     a hypergraph does, though the map stores a box's outputs clockwise. """
     from discopy import cmap, pivotal, rigid
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
 
     M, H = cmap.CMap[rigid.Diagram], Hypergraph[rigid.Diagram]
     X, unit = rigid.Ty("X"), rigid.Ty()

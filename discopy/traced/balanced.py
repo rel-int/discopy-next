@@ -33,7 +33,7 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback, traced
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import category, kappa_calculus
@@ -72,7 +72,7 @@ class Diagram(feedback.balanced.Diagram, traced.monoidal.Diagram):
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

@@ -45,7 +45,7 @@ from __future__ import annotations
 from functools import cached_property
 
 from discopy import closed, cmap, feedback, symmetric
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from discopy.abc import (
     BalancedTracedCategory, TracedCategory)
 
@@ -181,7 +181,7 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

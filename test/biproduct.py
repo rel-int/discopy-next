@@ -69,7 +69,7 @@ def test_Functor_matrix():
 
 
 def test_Functor_matrix_into_copies_and_merges():
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     H = Hypergraph[Diagram]
     assert Matrix(X, X @ X, [[1, 2]]).to_hypergraph()\
         == H.copy(X, 3) >> X @ H.merge(X)

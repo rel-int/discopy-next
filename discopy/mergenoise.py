@@ -78,7 +78,7 @@ from operator import index
 from typing import ClassVar
 
 from discopy import cat, symmetric, monoidal, cmap, messages
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -599,7 +599,7 @@ class Functor(symmetric.Functor):
 
 CMap = cmap.CMap[Diagram]
 
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

@@ -37,7 +37,7 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback, symmetric, traced
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from discopy.cat import category
 import discopy.traced.symmetric  # noqa: F401  pylint: disable=unused-import
 from discopy.traced.closed import balanced
@@ -109,7 +109,7 @@ class Diagram(
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

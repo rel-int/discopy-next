@@ -745,7 +745,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     :meth:`FeedbackCategory.keyword_form`, whether the subclass declares
     :class:`TracedCategory` or only has a trace, as
     :class:`~discopy.matrix.Matrix` and
-    :class:`~discopy.hypergraph.cospan.Hypergraph`
+    :class:`~discopy.cospan.hypergraph.Hypergraph`
     do: the hook is here so that it fires for those too.
     """
     def __init_subclass__(cls, **kwargs):

@@ -2,7 +2,7 @@ import random
 
 from pytest import importorskip, raises
 
-from discopy.hypergraph.cospan import *
+from discopy.cospan.hypergraph import *
 from discopy.hypergraph import (
     Ty, Box, Cap, Cup, Diagram, Nat, Spider, Hypergraph as H)
 
@@ -42,21 +42,21 @@ def test_Hypergraph_str():
 
 def test_Hypergraph_repr():
     X, Y = map(Ty, "XY")
-    from discopy import hypergraph  # noqa: F401  (used by eval)
+    from discopy import cospan, hypergraph  # noqa: F401  (used by eval)
     graph = H.spiders(1, 0, X @ Y)
     assert repr(graph)\
-        == "hypergraph.cospan.Hypergraph[hypergraph.Diagram]("\
+        == "cospan.hypergraph.Hypergraph[hypergraph.Diagram]("\
            "dom=hypergraph.Ty(hypergraph.Wire('X'), hypergraph.Wire('Y')), "\
            "cod=hypergraph.Ty(), boxes=(), wires=((0, 1), (), ()))"
     assert eval(repr(graph)) == graph
 
 
 def test_Hypergraph_repr_keeps_the_offsets():
-    from discopy import hypergraph, monoidal
+    from discopy import cospan, monoidal
     X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
     s = monoidal.Box("s", monoidal.Ty(), Y)
     graph = (X @ s).to_hypergraph()
-    loaded = eval(repr(graph), dict(hypergraph=hypergraph, monoidal=monoidal))
+    loaded = eval(repr(graph), dict(cospan=cospan, monoidal=monoidal))
     assert loaded.offsets == graph.offsets == (1, )
     assert loaded.to_diagram() == X @ s
 
@@ -260,7 +260,7 @@ def test_cups_and_caps_are_checked_in_port_order():
     order, the order :meth:`Hypergraph.make_monogamous` reads them in, so a
     rigid cap on ``x.l @ x`` is refused when it is built. """
     from discopy import rigid
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     X, K = rigid.Ty("X"), Hypergraph[rigid.Diagram]
     assert K(rigid.Ty(), X @ X.l, (), ((), (), (0, 0))).to_diagram()\
         == rigid.Cap(X, X.l)
@@ -289,7 +289,7 @@ def test_str_transparency():
     """ A hypergraph prints as the diagram it decodes to, which reads back in
     the environment of its category, and to the hypergraph. """
     from discopy import symmetric
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     X = symmetric.Ty("X")
     graph = (symmetric.Box("f", X, X) @ X >> symmetric.Swap(X, X)
              ).to_hypergraph()
@@ -302,7 +302,7 @@ def test_rotation_is_the_transpose():
     transpose, as it has the map of its transpose, at every level from
     rigid up. """
     from discopy import rigid, pivotal, ribbon, compact, hypergraph
-    from discopy.hypergraph.cospan import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     for module in (rigid, pivotal, ribbon, compact, hypergraph):
         X, Y = module.Ty("X"), module.Ty("Y")
         g = module.Box("g", X, Y @ X)
@@ -1227,7 +1227,7 @@ def test_decoder():
     decodes too. """
     from discopy import copydiscard, symmetric
     from discopy.cmap import CMap
-    from discopy.hypergraph.cospan import Decoder
+    from discopy.cospan.hypergraph import Decoder
     from discopy.tensor import Dim, Tensor
     X = copydiscard.Ty("X")
     f, g = copydiscard.Box("f", X, X), copydiscard.Box("g", X, X)
@@ -1450,10 +1450,10 @@ def test_Hypergraph_trace_backward_wires_loops(monkeypatch):
 def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
     # next#536: every composition and tensor checked the type of every
     # spider again, so building a hypergraph step by step was quadratic.
-    from discopy.hypergraph import cospan
+    from discopy.cospan import hypergraph
     scanned = []
-    assert_isatomic = cospan.assert_isatomic
-    monkeypatch.setattr(cospan, "assert_isatomic", lambda *args: (
+    assert_isatomic = hypergraph.assert_isatomic
+    monkeypatch.setattr(hypergraph, "assert_isatomic", lambda *args: (
         scanned.append(args), assert_isatomic(*args))[1])
     X = Ty("X")
     f = Box("f", X, X).to_hypergraph()
@@ -1543,7 +1543,7 @@ def test_Hypergraph_homomorphisms_and_rewriter_use_box_setoid():
     boxes with ``box_setoid`` so hypergraph-equal curries match and rewrite.
     """
     from discopy.closed.copydiscard import Box, Curry, Ty
-    from discopy.hypergraph.cospan import Rewriter
+    from discopy.cospan.hypergraph import Rewriter
 
     a, b = Ty("a"), Ty("b")
     f, g = Box("f", a, a), Box("g", b, b)

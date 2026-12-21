@@ -116,7 +116,7 @@ from discopy import (
     symmetric,
     messages
 )
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, CompactCategory, MonoidalCategory, Nat, Pregroup,
     RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
@@ -1650,7 +1650,7 @@ class Net(compact.Diagram):
                 for x in typ))
 
         @st.composite
-        def graphs(draw) -> cospan.Hypergraph:
+        def graphs(draw) -> cospan.hypergraph.Hypergraph:
             typ = draw(st.sampled_from(
                 [compact.Ty("x"), compact.Ty(hypergraph.Wire("x"))]))
             self_dual = typ.r == typ
@@ -1687,7 +1687,8 @@ class Net(compact.Diagram):
                         boundary[end[0]][end[1]] = spider
                     else:
                         box_wires[end[0]][end[1]][end[2]] = spider
-            return cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            factory = cospan.hypergraph.Hypergraph
+            return factory[cls](  # ty: ignore[invalid-type-form]
                 typ ** n_dom, typ ** n_cod, tuple(boxes), (
                     tuple(boundary["dom"]), tuple(
                         (tuple(d), tuple(c)) for d, c in box_wires),
@@ -1783,7 +1784,8 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term, 0)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        factory = cospan.hypergraph.Hypergraph
+        graph = factory[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1850,7 +1852,8 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = cospan.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        factory = cospan.hypergraph.Hypergraph
+        graph = factory[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1936,7 +1939,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         spiders = [spider for spider in range(graph.n_spiders)
                    if probe.redex(combinators, spider) is not None]
 
-        def rewrite(*spiders: int) -> cospan.Hypergraph:
+        def rewrite(*spiders: int) -> cospan.hypergraph.Hypergraph:
             rewriter = Rewriter(graph)
             for spider in map(rewriter.find, spiders):
                 pair, rule = cast(tuple, rewriter.redex(combinators, spider))
@@ -2172,7 +2175,9 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
-def boxing(graph: cospan.Hypergraph) -> cospan.Hypergraph:
+def boxing(
+        graph: cospan.hypergraph.Hypergraph
+) -> cospan.hypergraph.Hypergraph:
     """
     The sharing graph of a net of abstractions ``λ``, applications ``@``,
     erasers ``ε`` and fans ``δ`` with a level each, e.g. one that
@@ -2420,7 +2425,7 @@ def boxing(graph: cospan.Hypergraph) -> cospan.Hypergraph:
     wires = {}
     for spider, (a, b) in enumerate(links):
         wires[a] = wires[b] = spider
-    return cospan.Hypergraph[Net](
+    return cospan.hypergraph.Hypergraph[Net](
         wire ** n_dom, wire ** len(graph.cod_wires), tuple(boxes), (
             tuple(wires["dom", i] for i in range(n_dom)),
             tuple((tuple(wires[k, i] for i in range(len(box.dom))),
@@ -2485,7 +2490,7 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     >>> assert combinators(gamma, Agent("f", A, A)) is None
 
     Each rule is parallel to its active pair, so it is a double-pushout
-    rule of :class:`~discopy.hypergraph.cospan.Hypergraph`, which rewrites a
+    rule of :class:`~discopy.cospan.hypergraph.Hypergraph`, which rewrites a
     net
     to its normal form:
 
@@ -2937,10 +2942,10 @@ class Execution(compact.Functor):
                         self(box.dom), self(box.cod))
 
 
-class Rewriter(cospan.Rewriter):
+class Rewriter(cospan.hypergraph.Rewriter):
     """
     A net rewritten in place, i.e. a
-    :class:`~discopy.hypergraph.cospan.Rewriter`
+    :class:`~discopy.cospan.hypergraph.Rewriter`
     that finds its matches without a search: the active pairs are the
     spiders between two principal ports, kept on a stack, and each is
     rewritten by the double-pushout step of its rule, its active pair
@@ -2973,10 +2978,11 @@ class Rewriter(cospan.Rewriter):
     ...     == combinators(gamma, delta).to_hypergraph()
     >>> assert len(rewriter.history) == 1
     """
-    def __init__(self, graph: cospan.Hypergraph):
+    def __init__(self, graph: cospan.hypergraph.Hypergraph):
         super().__init__(graph)
         self.graph = graph
-        self.history: list[tuple[int, tuple[int, int], cospan.Rule]] = []
+        self.history: list[
+            tuple[int, tuple[int, int], cospan.hypergraph.Rule]] = []
 
     def principal(self, j: int) -> int | None:
         """ The spider of the principal port of box ``j``, if an agent. """
@@ -3005,7 +3011,9 @@ class Rewriter(cospan.Rewriter):
         """ The spiders of the auxiliary ports of an agent, in its order. """
         return wires[1] if box.is_dagger else wires[0]
 
-    def rule(self, system: System, j: int, k: int) -> cospan.Rule | None:
+    def rule(
+            self, system: System, j: int, k: int
+    ) -> cospan.hypergraph.Rule | None:
         """
         The rule of the active pair of agents ``j`` and ``k``, see
         :meth:`active`, or None if they do not interact.
@@ -3021,7 +3029,7 @@ class Rewriter(cospan.Rewriter):
         return (alpha >> beta[::-1]).to_hypergraph(), right.to_hypergraph()
 
     def redex(self, system: System, spider: int
-              ) -> tuple[tuple[int, int], cospan.Rule] | None:
+              ) -> tuple[tuple[int, int], cospan.hypergraph.Rule] | None:
         """
         The active pair on ``spider`` and its rule, or None if there is
         none or its agents do not interact.
@@ -3033,7 +3041,7 @@ class Rewriter(cospan.Rewriter):
         return pair, rule
 
     def step(self, spider: int, pair: tuple[int, int],
-             rule: cospan.Rule) -> list[int]:
+             rule: cospan.hypergraph.Rule) -> list[int]:
         """
         Rewrite the active ``pair`` on ``spider`` with its ``rule``, see
         :meth:`redex`, returning the spiders where it may have made a new
@@ -3198,7 +3206,7 @@ class Rewriter(cospan.Rewriter):
         The rewrite of the net so far: its :attr:`history` replayed from its
         first :attr:`graph`, each step a :class:`Substitution` from the
         diagram of the hypergraph before to that of the hypergraph after,
-        see :meth:`~discopy.hypergraph.cospan.Hypergraph.to_diagram`, which
+        see :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`, which
         keeps
         the agents that the step does not touch.
 
@@ -3646,7 +3654,7 @@ class Configuration:
             relabel(cod_wires))
         dom = compact.Ty().tensor(*(term.cod.r for term in self.inputs))
         cod = compact.Ty().tensor(*(term.cod for term in self.interface))
-        return cospan.Hypergraph[Net](
+        return cospan.hypergraph.Hypergraph[Net](
             dom, cod, tuple(boxes), wires,
             {find(s): types[s] for s in range(len(parent))}
         ).to_diagram()  # ty: ignore[invalid-return-type]

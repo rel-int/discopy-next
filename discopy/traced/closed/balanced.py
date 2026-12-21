@@ -34,7 +34,7 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, feedback
-from discopy.hypergraph import cospan
+from discopy.cospan import hypergraph
 from discopy.cat import category
 from discopy.traced import balanced
 from discopy.traced.closed import monoidal as planar
@@ -66,7 +66,7 @@ class Diagram(feedback.closed.balanced.Diagram, planar.Diagram,
 
 
 CMap = cmap.CMap[Diagram]
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id
 

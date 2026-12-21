@@ -87,7 +87,7 @@ from typing import ClassVar
 from discopy import (
     balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, messages,
     monoidal, rewrite, rigid)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
@@ -651,7 +651,7 @@ CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 

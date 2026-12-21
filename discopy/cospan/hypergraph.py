@@ -1833,7 +1833,7 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.hypergraph.cospan import Hypergraph
+        >>> from discopy.cospan.hypergraph import Hypergraph
         >>> for labels in Hypergraph.partitions(0, [0, 1], [2], [0, 0]):
         ...     print(sorted(labels.values()))
         [(0, 0), (0, 0), (0, 1)]
@@ -2280,7 +2280,7 @@ class Hypergraph[category](
         >>> from discopy.copydiscard import Ty, Box, Diagram
         >>> graph = Box("f", Ty("X"), Ty("Y")).to_hypergraph()
         >>> from discopy import (
-        ...     hypergraph, copydiscard, monoidal, feedback, cat)
+        ...     cospan, copydiscard, monoidal, feedback, cat)
         >>> assert eval(repr(graph)) == graph
         >>> assert type(eval(repr(graph))) is Hypergraph[Diagram]
         """
@@ -4151,15 +4151,15 @@ class Hypergraph[category](
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X, Y @ Z).to_hypergraph()
         >>> f.draw(
-        ...     doctest="docs/_static/hypergraph/cospan/box.svg", seed=42)
+        ...     doctest="docs/_static/cospan/box.svg", seed=42)
 
-        .. image:: /_static/hypergraph/cospan/box.svg
+        .. image:: /_static/cospan/box.svg
             :align: center
 
         >>> (H.spiders(2, 2, X) >> f @ X).draw(
-        ...     doctest="docs/_static/hypergraph/cospan/diagram.svg", seed=42)
+        ...     doctest="docs/_static/cospan/diagram.svg", seed=42)
 
-        .. image:: /_static/hypergraph/cospan/diagram.svg
+        .. image:: /_static/cospan/diagram.svg
             :align: center
         """
         graph, pos = self.spring_layout(seed=seed, k=k)

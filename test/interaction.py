@@ -6,7 +6,7 @@ from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
 from discopy import compact, hypergraph
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -418,7 +418,7 @@ def nets(draw, typ, labels):
                 (dom if end[0] == "dom" else cod)[end[1]] = spider
             else:
                 box_wires[end[0]][end[1]][end[2]] = spider
-    return cospan.Hypergraph[Net](
+    return cospan.hypergraph.Hypergraph[Net](
         typ ** n_dom, typ ** n_cod, tuple(boxes), (tuple(dom), tuple(
             (tuple(d), tuple(c)) for d, c in box_wires), tuple(cod)),
         (typ, ) * (len(wires) + draw(st.integers(0, 1))))
@@ -495,7 +495,7 @@ def test_reduce_follows_new_active_pairs():
     """
     A = compact.Ty("A")
     gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
-    graph = cospan.Hypergraph[Net](
+    graph = cospan.hypergraph.Hypergraph[Net](
         A, compact.Ty(),
         (gamma[::-1], gamma, gamma, gamma, gamma[::-1], gamma, epsilon),
         ((0, ), (((1, ), (2, 3)), ((3, 4), (4, )), ((5, 6), (5, )),

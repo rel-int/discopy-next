@@ -209,7 +209,7 @@ from sympy.core import Symbol
 from discopy import (
     symmetric, hypergraph, tensor, messages
 )
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
@@ -1096,7 +1096,7 @@ class Functor(stateful.Functor, hypergraph.Functor):
 
 
 @Diagram.factory
-class Hypergraph(cospan.Hypergraph):
+class Hypergraph(cospan.hypergraph.Hypergraph):
     """
     A hypergraph of photonic diagrams, whose spiders are those of the
     Frobenius structure each type names: the copy of the computational
@@ -1150,8 +1150,8 @@ for reason, laws in (
         (messages.PHOTONIC_STRING, ("str_transparency", "repr_transparency"))):
     for law in laws:
         setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
-Hypergraph.str_transparency = cospan.Hypergraph.str_transparency.failing(
-    messages.PHOTONIC_HYPERGRAPH_STRING)
+Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
+    .str_transparency.failing(messages.PHOTONIC_HYPERGRAPH_STRING)
 
 
 export(__name__)

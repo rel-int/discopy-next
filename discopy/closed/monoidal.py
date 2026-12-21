@@ -675,7 +675,7 @@ class Functor(monoidal.Functor):
 
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
-    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.cospan.Hypergraph`,
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.cospan.hypergraph.Hypergraph`,
     gets
     the image of the diagram of the term.
 

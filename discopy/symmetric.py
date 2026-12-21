@@ -127,7 +127,7 @@ from typing import ClassVar, Self
 
 from discopy import (
     cat, monoidal, balanced, cmap, messages, rewrite)
-from discopy.hypergraph import cospan
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
@@ -998,7 +998,7 @@ for name in ("curling_cap", "curling_cup"):
     setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
         messages.MAP_HAS_NO_ADJOINTS))
 
-Hypergraph = cospan.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

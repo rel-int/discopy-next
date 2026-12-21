@@ -524,14 +524,14 @@ def test_legacy_method():
     a factory, reads it, and defining one in a body overrides it.
     """
     from discopy import monoidal
-    from discopy.hypergraph import cospan
+    from discopy import cospan
     from discopy.tensor import Tensor
     with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
         assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
     with warns(DeprecationWarning):
         assert Tensor.cup_factory == Tensor.Cup
     with warns(DeprecationWarning):
-        assert cospan.Hypergraph.cap_factory == cospan.Hypergraph.Cap
+        assert cospan.hypergraph.Hypergraph.cap_factory == cospan.hypergraph.Hypergraph.Cap
 
     class Quotient(monoidal.Equation):
         pass
