@@ -3419,15 +3419,25 @@ f @ X >> X @ h >> g @ X, got [3].
         >>> s = Box("s", Ty(), X)
         >>> print((s >> s @ X).rewrite_to(s >> X @ s))
         Interchanging(s, s)
+
+        A box that passes a block of layers at once is one move too, see
+        :meth:`Interchanging.at`:
+
+        >>> passing = X @ g >> X @ g >> f @ X
+        >>> print((f @ X >> X @ g >> X @ g).rewrite_to(passing))
+        Interchanging(f, g >> g, left=True)
         """
         if len(self) == len(other) and self.inside != other.inside:
-            i = next(i for i, (layer, that) in enumerate(
-                zip(self.inside, other.inside)) if layer != that)
-            for j, side in itertools.product((i, i - 1), (left, not left)):
-                if not 0 <= j < len(self) - 1:
+            i, *_, k = [i for i, (layer, that) in enumerate(
+                zip(self.inside, other.inside)) if layer != that] * 2
+            candidates = [(i, (1, 1)), (i - 1, (1, 1))] + (
+                [(i, (1, k - i)), (i, (k - i, 1))] if k > i + 1 else [])
+            for (j, blocks), side in itertools.product(
+                    candidates, (left, not left)):
+                if not 0 <= j <= len(self) - sum(blocks):
                     continue
                 try:
-                    step = Interchanging.at(self, j, side)
+                    step = Interchanging.at(self, j, side, blocks=blocks)
                 except AxiomError:
                     continue
                 if step.cod == other:
