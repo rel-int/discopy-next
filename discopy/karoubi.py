@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The Karoubi envelope of a category, i.e. its idempotent splitting.
+The `Karoubi envelope <https://ncatlab.org/nlab/show/Karoubi+envelope>`_ of a
+category, i.e. its idempotent splitting.
 
 An object of the Karoubi envelope of a category ``C`` is an idempotent
 ``e : A -> A`` of ``C``, i.e. with ``e >> e == e``, standing for the pair

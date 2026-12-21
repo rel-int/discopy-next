@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free braided category, i.e. diagrams with braids.
+The free `braided category
+<https://ncatlab.org/nlab/show/braided+monoidal+category>`_, i.e. diagrams with
+braids.
 
 Summary
 -------

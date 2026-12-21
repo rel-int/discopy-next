@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-Rewrites, i.e. the 2-cells between diagrams, composed from steps.
+`Rewrites <https://ncatlab.org/nlab/show/rewriting>`_, i.e. the `2-cells
+<https://ncatlab.org/nlab/show/2-morphism>`_ between diagrams, composed from
+steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
 :class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,

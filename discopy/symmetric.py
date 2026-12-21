@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric category, i.e. diagrams with swaps.
+The free `symmetric category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+category>`_, i.e. diagrams
+with swaps.
 
 Summary
 -------
