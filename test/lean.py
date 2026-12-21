@@ -45,7 +45,7 @@ def test_to_lean_rewrites_and_functors():
         "(Rewrite.step (lv := Rewrite.layers S) {} s).dagger) : "
         "Rewrite (Rewrite.layers S) Step [⟨[], f, []⟩] [⟨[], f, []⟩])")
     assert lean.to_lean(Diagram, {Diagram: "C"})\
-        == "(C : DaggerMonoidalCategory Ob Hom)"
+        == "(C : CMonMonoidalCategory Ob Hom)"
     F = Functor({X: X}, {f: g >> g})
     assert "variable (F_f : F.map f = C.comp g g)"\
         in F.to_lean({Diagram: "C", X: "X", f: "f", g: "g"})
@@ -86,19 +86,16 @@ def test_to_lean_names():
 
 
 def test_lean_sources_and_sums():
+    "Free categories with sums compile them, a dagger category has none."
     import pytest
-    from discopy import cat, monoidal, rig
+    from discopy import abc, cat, monoidal
     for C in (cat.Arrow, monoidal.Diagram):
         X = C.ob("X")
         f = C.Box("f", X, X)
         F = lean.Scope({C: "D"}).compiler(C)
         assert type(F(f >> f)) is lean.Lean[C]
         assert str(F(f >> f)) == "D.comp f f"
-        for value in (C.zero(X, X), f + f):
-            with pytest.raises(lean.Unsupported, match="no Lean sum"):
-                value.to_lean()
-    x, y = map(cat.Ob, "XY")
-    a, b = cat.Box("a", x, y), cat.Box("b", x, y)
-    F = lean.Scope({rig.CMonCategory: "D"}).compiler(rig.CMonCategory)
-    assert str(F(cat.Arrow.zero(x, y))) == "D.zero X Y"
-    assert str(F(a + b)) == "D.add (D.add (D.zero X Y) a) b"
+        assert str(F(C.zero(X, X))) == "D.zero X X"
+        assert str(F(f + f)) == "D.add (D.add (D.zero X X) f) f"
+    with pytest.raises(lean.Unsupported, match="no Lean sum"):
+        lean.Lean[abc.DaggerCategory].zero(lean.Ty("X"), lean.Ty("X"))

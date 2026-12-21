@@ -270,26 +270,7 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
-@Diagram.factory
-class Necessary(gamma.Necessary, Diagram.Modality):
-    """
-    :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
-    temporal diagram, ``A G`` on a :class:`Branching` model.
-
-    >>> print(Necessary(Box("p", Ty(), Ty())).to_beta())
-    ~(Necessary >> ~p)
-    """
-
-
-@Diagram.factory
-class Possible(gamma.Possible, Necessary):
-    """
-    :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
-    temporal diagram, ``E F`` on a :class:`Branching` model.
-
-    >>> print(Possible(Box("p", Ty(), Ty())).to_beta())
-    Necessary >> p
-    """
+Necessary, Possible = Diagram.Necessary, Diagram.Possible
 
 
 class Line(beta.Wire):
