@@ -2089,29 +2089,17 @@ class Agent(Box):
                 f"{type(self).__name__} has one principal port, got {port}.")
 
     @property
-    def is_upside_down(self) -> bool:
-        """
-        Whether the agent is upside down, i.e. a dagger, its mirror image.
-
-        >>> A = compact.Ty("A")
-        >>> gamma = Agent("γ", A @ A, A)
-        >>> assert gamma[::-1].is_upside_down and gamma.r[::-1].is_upside_down
-        >>> assert not gamma.is_upside_down and not gamma.r.is_upside_down
-        """
-        return bool(self.is_dagger)
-
-    @property
     def faces_up(self) -> bool:
         """
         Whether the principal port is the input, i.e. the agent is either
-        upside down or rotated by 180 degrees, but not both.
+        upside down, a dagger, or rotated by 180 degrees, but not both.
 
         >>> A = compact.Ty("A")
         >>> gamma = Agent("γ", A @ A, A)
         >>> assert gamma[::-1].faces_up and gamma.r.faces_up
         >>> assert not gamma.faces_up and not gamma.r[::-1].faces_up
         """
-        return self.is_upside_down != bool(self.z % 2)
+        return bool(self.is_dagger) != bool(self.z % 2)
 
     def transpose(self, left: bool = False) -> Agent:
         """
@@ -4165,7 +4153,7 @@ round a cup, not both.
                 return result >> round_cup(diagram, partner)
             elif isinstance(below, Agent) and below.faces_up\
                     and port == offset:
-                rotated = not below.is_upside_down
+                rotated = not below.is_dagger
                 beta = below.transpose() if rotated else below.dagger()
                 if not interacts(alpha, beta):
                     break
