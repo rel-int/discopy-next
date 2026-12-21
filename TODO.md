@@ -15,3 +15,4 @@
 - [x] Rotating: the transpose of a box is its rotation, the snake pulled taut
 - [WIP] @T-32d3007d-2026-12-21 18:41 Join the rail frames to the default drawings of the domain and codomain without a jump
 - [WIP] @T-32d3007d-2026-12-21 18:41 Draw nested cups and caps as concentric half circles, one drawing per run as a permutation has, and slide a box of 2 inputs and 3 outputs round them, every wire on its own circle
+- [WIP] @T-32d3007d-2026-12-21 18:41 Label the rotation of a rigid box f^r or f^l, the superscript growing in as it turns, and keep f in pivotal
