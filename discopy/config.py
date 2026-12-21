@@ -70,6 +70,12 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # mirrors the drawings nested in a box.
     "draw_as_permutation": lambda _: False,
     "permutation_indices": lambda _: None,  # Used for drawing permutations.
+    # A planar matching, e.g. nested cups, drawn as concentric half circles,
+    # see discopy.drawing.Drawing.planar_matching.
+    "draw_as_matching": lambda _: False,
+    # The superscript of the label of a box, e.g. "r" for the rotation f.r
+    # of a rigid box, labelled f^r, see discopy.rigid.Box.superscript.
+    "superscript": lambda _: "",
     "draw_as_braid": lambda _: False,
     "draw_as_cup": lambda _: False,
     "draw_as_cap": lambda _: False,
@@ -86,7 +92,8 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # A box whose wires cross over each other, drawn as its own smooth curves.
     "is_crossing": lambda box: box.draw_as_permutation
     or box.draw_as_braid or (
-        box.draw_as_wires and len(box.dom) == 2 == len(box.cod)
+        box.draw_as_wires and not box.draw_as_matching
+        and len(box.dom) == 2 == len(box.cod)
         and not box.bubble_opening and not box.bubble_closing),
     "draw_as_spider": lambda _: False,
     "draw_as_brakets": lambda _: False,

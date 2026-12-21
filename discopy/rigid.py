@@ -168,6 +168,8 @@ out the two objects needed below as ``cat.Ob`` instances so that
 from __future__ import annotations
 
 import copy
+from functools import reduce
+from itertools import product
 from abc import abstractmethod
 from cmath import exp, phase
 from math import ceil, cos, pi, sin
@@ -184,6 +186,7 @@ from discopy.abc import (
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
+from discopy.drawing.backend import Backend, wire_bezier_points
 from discopy.drawing.planegraph import between
 from discopy.utils import (
     export,
@@ -466,7 +469,91 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     ob = Ty
     Layer = Layer
 
-    to_drawing = monoidal.Diagram.to_drawing
+    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+        """
+        Draw a diagram as :meth:`monoidal.Diagram.to_drawing` does, but for
+        each run of nested cups, or of nested caps, e.g. those of
+        :meth:`cups` and :meth:`caps`, which is drawn as one matching of
+        concentric half circles, see
+        :meth:`~discopy.drawing.Drawing.planar_matching`.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y @ Y @ Y)
+        >>> diagram = f @ (Y @ Y @ Y).r >> Diagram.cups(Y @ Y @ Y,
+        ...                                            (Y @ Y @ Y).r)
+        >>> print(*(node.box.name for node in diagram.to_drawing().box_nodes))
+        f Cup(Y, Y.r) Cup(Y, Y.r) Cup(Y, Y.r)
+        >>> diagram.draw(doctest="docs/_static/rigid/nested-cups.svg")
+
+        .. image:: /_static/rigid/nested-cups.svg
+            :align: center
+        """
+        draw = monoidal.Diagram.to_drawing
+        pieces, start, k = [], 0, 0
+        while k < len(self.inside):
+            run = self.nested_bends(k)
+            if not run:
+                k += 1
+                continue
+            if start < k:
+                pieces.append(draw(self[start:k], functor, functor_factory))
+            k += len(run[1])
+            (left, (dom, cod), right), pairs = run
+            pieces.append(
+                Drawing.id(left.to_drawing())
+                @ Drawing.planar_matching(dom, cod, pairs, [
+                    box for layer in self.inside[k - len(run[1]):k]
+                    for box in layer.boxes])
+                @ Drawing.id(right.to_drawing()))
+            start = k
+        if not pieces:
+            return draw(self, functor, functor_factory)
+        if start < len(self.inside):
+            pieces.append(draw(self[start:], functor, functor_factory))
+        return reduce(Drawing.then, pieces)
+
+    def nested_bends(self, k: int) -> tuple | None:
+        """
+        The longest run of two or more nested cups, or caps, from layer
+        ``k``, each layer one bend: the wires left of it, the domain and
+        codomain of the run and those right of it, and the pairs of the
+        matching it is, in the order of the layers, see
+        :meth:`~discopy.drawing.Drawing.planar_matching`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> (left, middle, right), pairs = Diagram.cups(
+        ...     X @ Y, Y.r @ X.r).nested_bends(0)
+        >>> print(left, "|", *middle, "|", right, "|", pairs)
+        Ty() | X @ Y @ Y.r @ X.r Ty() | Ty() | [(1, 2), (0, 3)]
+        >>> assert Cup(X, X.r).nested_bends(0) is None
+        """
+        def bend(j):
+            if j >= len(self.inside) or len(self.inside[j].boxes) != 1:
+                return None
+            ((box, offset), ) = self.inside[j].boxes_and_offsets
+            is_cup = getattr(box, "draw_as_cup", False)
+            return (is_cup, offset) if is_cup or getattr(
+                box, "draw_as_cap", False) else None
+        first = bend(k)
+        if first is None:
+            return None
+        is_cup, offset = first
+        m = 1
+        while bend(k + m) == (is_cup, offset + (-m if is_cup else m)):
+            m += 1
+        if m < 2:
+            return None
+        if is_cup:
+            typ, lo = self.inside[k].dom, offset - m + 1
+            middle = (typ[lo:lo + 2 * m], typ[:0])
+        else:
+            typ, lo = self.inside[k + m - 1].cod, offset
+            middle = (typ[:0], typ[lo:lo + 2 * m])
+        pairs = [(i, 2 * m - 1 - i) for i in range(m)]
+        return ((typ[:lo], middle, typ[lo + 2 * m:]),
+                pairs[::-1] if is_cup else pairs)
 
     ev = classmethod(RigidCategory.ev.__func__)
     curry = RigidCategory.curry
@@ -933,6 +1020,20 @@ class Box(closed.monoidal.Box, Diagram):
     def is_transpose(self):
         """ Whether the box is an odd rotation of a generator. """
         return not self.is_dagger and self.z and bool(self.z % 2)
+
+    @property
+    def superscript(self) -> str:
+        """
+        The superscript of its label, its rotations, e.g. ``f^r`` for
+        ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner
+        cut off tells a box from its transpose but not ``f.r`` from
+        ``f.l``, see :meth:`~discopy.drawing.backend.Backend.draw_box_label`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(repr(f.superscript), f.r.superscript, f.l.l.superscript)
+        '' r ll
+        """
+        return ("r" if self.z > 0 else "l") * abs(self.z)
 
     def to_drawing(self, args=None):
         if args is not None and self.z:
@@ -1511,6 +1612,33 @@ class Track:
             at += length
         return sorted(result, reverse=start > end)
 
+    def stops(self, start: float, end: float, n: int) -> list[float]:
+        """
+        Where the ``n`` nodes of a cup or a cap stand on a strand from
+        ``start`` to ``end``: the start, the middle and the end of each arc
+        on the way, three nodes an arc, as they stand when the drawing of a
+        diagram is laid on the track.
+
+        >>> from math import pi
+        >>> cup = Track([(1, -pi / 2, -pi / 2), (pi, -pi / 2, pi / 2),
+        ...              (1, pi / 2, pi / 2)], 2j)
+        >>> print([round(s, 2) for s in cup.stops(.5, 2 + pi, 3)])
+        [1, 2.57, 4.14]
+        >>> print([round(s, 2) for s in cup.stops(2 + pi, 0, 3)])
+        [4.14, 2.57, 1]
+        """
+        arcs, at = [], 0
+        for length, alpha, beta in self.segments:
+            if alpha != beta:
+                arcs.append((at, at + length / 2, at + length))
+            at += length
+        if start > end:
+            arcs = [arc[::-1] for arc in arcs[::-1]]
+        arcs = [arc for arc in arcs if (arc[2] - start) * (end - start) > 0
+                and (arc[0] - end) * (start - end) > 0] or [(end, end, end)]
+        result = [stop for arc in arcs for stop in arc][:n]
+        return result + result[-1:] * (n - len(result))
+
     def strand(self, offset: float, start: float, end: float
                ) -> list[complex]:
         """
@@ -1592,9 +1720,9 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
     :attr:`BendSliding.bounds`.
     """
     drawing = diagram.to_drawing()
-    j = next(j for j, box in enumerate(diagram.boxes)
-             if box in (f, f.rotate()))
-    box_node, rotated = drawing.box_nodes[j], diagram.boxes[j] != f
+    box_node = next(node for node in drawing.box_nodes
+                    if not node.box.draw_as_wires)
+    j, rotated = box_node.j, f not in diagram.boxes
     width, height = (max(len(f.dom), len(f.cod), 1) - 1) / 2 + .25, .25
     ends = (track.point(max(s - height, 0)),
             track.point(min(s + height, track.length)))
@@ -1605,35 +1733,56 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
         side = (port.kind == "box_dom") != rotated
         n = len(f.dom if side else f.cod)
         return (n - 1 - port.i if rotated else port.i) - (n - 1) / 2, side
+
+    def edge(offset, axis, sign):  # where a strand leaves the box
+        def ahead(u):
+            point = track.point(u) + track.normal(u) * offset
+            return ((point - centre) / axis).real - height
+        low = high = s
+        while ahead(high) < 0 and 0 < high < track.length:
+            low, high = high, min(max(high + sign / 10, 0), track.length)
+        for _ in range(30):
+            low, high = (low, (low + high) / 2) if ahead(
+                (low + high) / 2) >= 0 else ((low + high) / 2, high)
+        return high
+
+    def across(port, node):  # the other end of a strand of a matching
+        n, box = len(node.box.dom), node.box
+        a = port.i if port.kind == "box_dom" else n + port.i
+        b = next(sum(pair) - a for pair in box.pairs if a in pair)
+        return Node("box_dom", i=b, j=node.j, x=box.dom[b]) if b < n\
+            else Node("box_cod", i=b - n, j=node.j, x=box.cod[b - n])
     ports = [node for node in drawing.nodes
              if node.kind in ("box_dom", "box_cod") and node.j == j]
     positions, paths = {box_node: centre}, {}
-    for a in range(2):
-        for b in range(2):
-            positions[Node(f"box-corner-{a}{b}", j=j)] = centre + turn * (
-                (2 * a - 1) * width + (2 * b - 1) * height * 1j)
+    corners = [centre + turn * (x * width + y * height * 1j)
+               for x in (-1, 1) for y in (-1, 1)]
     strands = drawing.graph.to_undirected()
     strands.remove_node(box_node)
     for port in ports:
         offset, side = strand_of(port)
         axis = turn * (1j if side else -1j)
-        positions[port] = centre + turn * offset + axis * height
-        near = min(max(s + (-1.5 if side else 1.5) * height, 0), track.length)
-        span = max(abs(near - s) - height, 0) / 3
-        velocity = track.tangent(near) * (
-            track.speed - offset * track.turn(near)) * (-1 if side else 1)
-        strand = track.strand(offset, near, 0 if side else track.length)
-        path = [positions[port], positions[port] + axis * span,
-                strand[0] - velocity * span] + strand
-        for node in node_connected_component(strands, port) - {port}:
-            positions[node] = path[-1]
-        for edge in drawing.graph.in_edges(port):
-            if edge[0] != box_node:
-                paths[edge] = path[::-1]
-        for edge in drawing.graph.out_edges(port):
-            if edge[1] != box_node:
-                paths[edge] = path
-    points = list(positions.values()) + [
+        end, sign = (0, -1) if side else (track.length, 1)
+        near = edge(offset, axis, sign)
+        positions[port] = track.point(near) + track.normal(near) * offset
+        chain = [port]
+        while len(chain) == 1 or chain[-1].kind not in ("dom", "cod"):
+            chain.append(across(*chain[-2:]) if chain[-1].kind == "box"
+                         and chain[-1].box.draw_as_matching else next(
+                             node for node in strands[chain[-1]]
+                             if node not in chain))
+        stops = [near] + [
+            min(stop, near) if side else max(stop, near)
+            for stop in track.stops(near, end, len(chain) - 2)] + [end]
+        for k, (u, v) in enumerate(zip(chain, chain[1:])):
+            strand = track.strand(offset, stops[k], stops[k + 1])
+            path = strand
+            positions[v] = strand[-1]
+            if drawing.graph.has_edge(u, v):
+                paths[u, v] = path
+            else:
+                paths[v, u] = path[::-1]
+    points = list(positions.values()) + corners + [
         p for path in paths.values() for p in path]
     x0, y0, x1, y1 = bounds or (
         min(p.real for p in points) - .25, min(p.imag for p in points) - .25,
@@ -1641,19 +1790,148 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
     result = drawing.relabel_nodes(positions={
         node: Point(positions[node].real - x0, positions[node].imag - y0)
         for node in drawing.nodes})
-    result.add_nodes({
-        node: Point(p.real - x0, p.imag - y0)
-        for node, p in positions.items() if node.kind.startswith("box-")})
     result.width, result.height = x1 - x0, y1 - y0
     for node in result.dom_nodes + result.cod_nodes:
         result.positions[node] = Point(result.positions[node].x, (
             result.height if node.kind == "dom" else 0))
     for (source, target), path in paths.items():
-        anchor = "source" if source in ports else "target"
+        anchor = "target" if source.kind in ("dom", "cod", "box") else "source"
         origin = positions[source if anchor == "source" else target]
         result.graph.edges[source, target].update(anchor=anchor, path=[
             ((p - origin).real, (p - origin).imag) for p in path])
-    result.graph.nodes[box_node]["angle"] = phase(turn) % (2 * pi)
+    angle = phase(turn) % (2 * pi)
+    result.graph.nodes[box_node].update(
+        angle=angle, label_angle=angle,
+        superscript=(f.rotate().superscript, angle / pi))
+    return result
+
+
+GLIDE = .2
+""" The fraction of a slide spent gliding on and off its track. """
+
+
+def turned(diagram: Diagram, f: Box, angle: float) -> Drawing:
+    """
+    The drawing of ``diagram`` with its box ``f``, or its rotation, turned
+    by ``angle``, see :meth:`~discopy.drawing.Drawing.turned_corners`.
+
+    >>> from math import pi
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> drawing = turned(f.r, f, pi)
+    >>> assert drawing == f.r.to_drawing()
+    >>> print(drawing.graph.nodes[drawing.box_nodes[0]]["angle"] == pi)
+    True
+    """
+    result = diagram.to_drawing()
+    box_node = next(node for node in result.box_nodes
+                    if not node.box.draw_as_wires)
+    result.graph.nodes[box_node].update(
+        angle=angle, label_angle=2 * angle,
+        superscript=(f.rotate().superscript, angle / pi))
+    return result
+
+
+def curves(drawing: Drawing) -> dict[tuple[Node, Node], list[list[complex]]]:
+    """
+    The cubics each visible wire of a drawing is drawn along, with smooth
+    wires: its ``path`` if it has one, see
+    :meth:`~discopy.drawing.backend.Backend.edge_path`, else the curve a
+    backend draws it with, bent into a cup or a cap where it meets one.
+
+    >>> X = Ty("X")
+    >>> cup = curves(Cup(X, X.r).to_drawing())
+    >>> print(*sorted(f"{len(chain)} {chain[0][0]} {chain[0][-1]}"
+    ...               for chain in cup.values()), sep="\\n")
+    1 (0.5+1j) (0.5+1j)
+    1 (0.5+1j) (1+0.5j)
+    1 (1.5+1j) (1+0.5j)
+    1 (1.5+1j) (1.5+1j)
+    """
+    result, matchings = {}, {}
+    for node in drawing.box_nodes:
+        if node.box.draw_as_matching:
+            matchings.update(Backend.matching_paths(drawing.positions, node))
+    for u, v in drawing.edges:
+        p, q = (complex(*drawing.positions[n]) for n in (u, v))
+        if "path" in drawing.graph.edges[u, v]:
+            result[u, v] = [[complex(*point) for point in cubic] for cubic
+                            in Backend.edge_path(drawing, u, v)]
+        elif (u, v) in matchings:
+            result[u, v] = [[complex(*point) for point in cubic]
+                            for cubic in matchings[u, v]]
+        elif any(n.kind == "box" and not n.box.draw_as_wires for n in (u, v)):
+            continue
+        elif u.kind == "box" or v.kind == "box":
+            bent = wire_bezier_points(
+                (p.real, p.imag), (q.real, q.imag), u.kind == "box")
+            result[u, v] = [[p, *(complex(*c) for c in bent), q]] if bent\
+                else [[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]]
+        else:
+            middle = (p.imag + q.imag) / 2
+            result[u, v] = [[p, complex(p.real, middle),
+                             complex(q.real, middle), q]]
+    return result
+
+
+def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
+    """
+    The drawing ``t`` of the way from ``start`` to ``end``, two drawings of
+    one diagram, every node and every cubic of every wire, see
+    :func:`curves`, moving in a straight line, a wire of fewer cubics split
+    into as many: e.g. from the drawing of a diagram to the first frame of
+    a box on rails, see :func:`on_rails`, so that a slide starts where the
+    drawing of its domain is and ends where that of its codomain is.
+
+    >>> from math import pi
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = CupSliding(f)
+    >>> start, end = step.dom.to_drawing(), step.frame(.2)
+    >>> assert glide(start, end, 0) == start and glide(start, end, 1) == end
+    """
+    def split(cubic):
+        a, b, c, d = cubic
+        ab, bc, cd = (a + b) / 2, (b + c) / 2, (c + d) / 2
+        abc, bcd = (ab + bc) / 2, (bc + cd) / 2
+        middle = (abc + bcd) / 2
+        return [[a, ab, abc, middle], [middle, bcd, cd, d]]
+
+    def longer(chain, n):
+        while len(chain) < n:
+            k = max(range(len(chain)),
+                    key=lambda k: abs(chain[k][-1] - chain[k][0]))
+            chain = chain[:k] + split(chain[k]) + chain[k + 1:]
+        return chain
+    result = start.relabel_nodes(positions={
+        node: between(p, end.positions[node], t)
+        for node, p in start.positions.items()})
+    result.width = start.width + t * (end.width - start.width)
+    result.height = start.height + t * (end.height - start.height)
+    ends = curves(start), curves(end)
+    for edge in ends[0].keys() & ends[1].keys():
+        n = max(len(ends[0][edge]), len(ends[1][edge]))
+        chain = [[a + t * (b - a) for a, b in zip(*cubics)] for cubics in zip(
+            longer(ends[0][edge], n), longer(ends[1][edge], n))]
+        source = edge[0]
+        anchor = "target" if source.kind in ("dom", "cod", "box") else "source"
+        origin = complex(*result.positions[edge[anchor == "target"]])
+        points = [chain[0][0]] + [p for cubic in chain for p in cubic[1:]]
+        result.graph.edges[edge].update(anchor=anchor, path=[
+            ((p - origin).real, (p - origin).imag) for p in points])
+    for node, key in product(result.box_nodes, ("angle", "label_angle")):
+        angles = [d.graph.nodes[node].get(key) for d in (start, end)]
+        if None not in angles:
+            result.graph.nodes[node][key] = angles[0] + t * (
+                angles[1] - angles[0])
+        elif angles != [None, None]:
+            result.graph.nodes[node][key] = next(
+                a for a in angles if a is not None)
+    for node in result.box_nodes:
+        labels = [d.graph.nodes[node].get("superscript") for d in (start, end)]
+        if None not in labels:
+            result.graph.nodes[node]["superscript"] = (labels[1][0], labels[0][
+                1] + t * (labels[1][1] - labels[0][1]))
     return result
 
 
@@ -1731,7 +2009,10 @@ class BendSliding[category](rewrite.Equation):
         """
         The box at ``t`` of the way along the bend, see :func:`on_rails`,
         the bend in place throughout: the domain until it is half way,
-        the codomain after. A diagram of more than one box slides as an
+        the codomain after. The first and the last fifth glide from the
+        drawing of the domain onto the track and off it onto that of the
+        codomain, see :func:`glide`, so that the slide starts and ends where
+        the steps around it do. A diagram of more than one box slides as an
         ordinary equation.
 
         Example
@@ -1739,10 +2020,8 @@ class BendSliding[category](rewrite.Equation):
         >>> X, Y = map(Ty, "XY")
         >>> step = CupSliding(Box("f", X, Y))
         >>> start, middle, end = (step.frame(t) for t in (0, .5, 1))
-        >>> cup = [{(round(p.x, 6), round(p.y, 6))
-        ...         for n, p in frame.positions.items() if n.kind == "dom"}
-        ...        for frame in (start, middle, end)]
-        >>> assert cup[0] == cup[1] == cup[2]
+        >>> assert start == step.dom.to_drawing()
+        >>> assert end == step.cod.to_drawing()
         >>> print(*(round(frame.graph.nodes[frame.box_nodes[0]]["angle"], 6)
         ...         for frame in (start, middle, end)))
         0.0 1.570796 3.141593
@@ -1754,8 +2033,17 @@ class BendSliding[category](rewrite.Equation):
         forward = (self.cod, self.dom) if self.is_dagger else (
             self.dom, self.cod)
         travel = track.length - 2 * self.start
-        s = self.start + travel * (t if self.is_cup else 1 - t)
-        return on_rails(forward[int(t >= .5)], self.f, track, s, self.bounds)
+
+        def rail(u):
+            s = self.start + travel * (u if self.is_cup else 1 - u)
+            return on_rails(
+                forward[int(u >= .5)], self.f, track, s, self.bounds)
+        if t < GLIDE:
+            return glide(forward[0].to_drawing(), rail(0), t / GLIDE)
+        if t > 1 - GLIDE:
+            return glide(rail(1), turned(forward[1], self.f, pi),
+                         (t - 1 + GLIDE) / GLIDE)
+        return rail((t - GLIDE) / (1 - 2 * GLIDE))
 
     @property
     def start(self) -> float:
@@ -1764,26 +2052,38 @@ class BendSliding[category](rewrite.Equation):
 
         >>> X = Ty("X")
         >>> CupSliding(Box("f", X, X)).start
-        1.0
+        0.5
         """
         return self.track().segments[0][0] / 2
+
+    @property
+    def radius(self) -> float:
+        """
+        The radius of the bend: that of the drawing of a cup, half a wire,
+        or wide enough for the strands of every wire of the box.
+
+        >>> X = Ty("X")
+        >>> print(CupSliding(Box("f", X, X)).radius,
+        ...       CupSliding(Box("f", X @ X, X)).radius)
+        0.5 1.0
+        """
+        return max(len(self.f.dom), len(self.f.cod), 1) / 2
 
     @property
     def bounds(self) -> tuple[float, float, float, float]:
         """
         The rectangle that holds the frames, see :func:`on_rails`: the bend
         with room for the box to turn round it, its legs reaching the
-        boundary.
+        boundary, as in the drawing of a box on a cup.
 
         >>> X = Ty("X")
         >>> print(CupSliding(Box("f", X, X)).bounds)
-        (-0.5, -1.5, 2.5, 2)
+        (-0.5, -1.0, 1.5, 1)
         """
-        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
-        margin = radius - .5
+        radius = margin = self.radius
         if self.is_cup:
-            return (-margin, -radius - margin, 2 * radius + margin, 2)
-        return (-margin, 0, 2 * radius + margin, 2 + radius + margin)
+            return (-margin, -radius - margin, 2 * radius + margin, 1)
+        return (-margin, 0, 2 * radius + margin, 1 + radius + margin)
 
 
 class CupSliding[category](BendSliding):
@@ -1814,16 +2114,15 @@ class CupSliding[category](BendSliding):
 
     def track(self) -> Track:
         """
-        The cup, its legs four box heights long and its radius a wire
-        wider than its strands.
+        The cup, its legs one wire long, see :attr:`radius`.
 
         >>> X = Ty("X")
         >>> print(CupSliding(Box("f", X, X)).track().point(0))
-        2j
+        1j
         """
-        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
-        return Track([(2, -pi / 2, -pi / 2), (pi * radius, -pi / 2, pi / 2),
-                      (2, pi / 2, pi / 2)], 2j)
+        radius = self.radius
+        return Track([(1, -pi / 2, -pi / 2), (pi * radius, -pi / 2, pi / 2),
+                      (1, pi / 2, pi / 2)], 1j)
 
 
 class CapSliding[category](BendSliding):
@@ -1861,9 +2160,9 @@ class CapSliding[category](BendSliding):
         >>> print(CapSliding(Box("f", X, X)).track().point(0))
         0j
         """
-        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
-        return Track([(2, pi / 2, pi / 2), (pi * radius, pi / 2, -pi / 2),
-                      (2, -pi / 2, -pi / 2)], 0j)
+        radius = self.radius
+        return Track([(1, pi / 2, pi / 2), (pi * radius, pi / 2, -pi / 2),
+                      (1, -pi / 2, -pi / 2)], 0j)
 
 
 class Rotating[category](rewrite.Step):
@@ -1939,7 +2238,8 @@ class Rotating[category](rewrite.Step):
     def frame(self, t: float) -> Drawing:
         """
         The snake at ``t`` of the way to a straight wire, the box in the
-        middle of it, see :meth:`track`.
+        middle of it, see :meth:`track`, gliding from the drawing of the
+        transpose and onto that of the rotation, see :func:`glide`.
 
         >>> X = Ty("X")
         >>> step = Rotating(Box("f", X, X))
@@ -1951,10 +2251,19 @@ class Rotating[category](rewrite.Step):
         3.141593
         """
         t = 1 - t if self.is_dagger else t
-        track = self.track(t)
         terms = (self.cod, self.dom) if self.is_dagger else (
             self.dom, self.cod)
-        return on_rails(terms[int(t >= .5)], self.f, track, track.length / 2)
+
+        def rail(u):
+            track = self.track(u)
+            return on_rails(
+                terms[int(u >= .5)], self.f, track, track.length / 2)
+        if t < GLIDE:
+            return glide(terms[0].to_drawing(), rail(0), t / GLIDE)
+        if t > 1 - GLIDE:
+            return glide(rail(1), turned(terms[1], self.f, pi),
+                         (t - 1 + GLIDE) / GLIDE)
+        return rail((t - GLIDE) / (1 - 2 * GLIDE))
 
 
 Id = Diagram.id

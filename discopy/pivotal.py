@@ -77,6 +77,7 @@ from discopy.abc import (
 
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
+from discopy.drawing import Drawing
 from discopy.utils import (
     export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
@@ -329,6 +330,10 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         del left
         return self.rebuild(
             dom=self.cod.r, cod=self.dom.r, z=(self.z + 1) % 2)
+
+    superscript = ""
+    """ A pivotal box has no superscript: ``f.r == f.l``, which the corner
+    cut off tells from ``f``, see :attr:`rigid.Box.superscript`. """
 
     @property
     def is_conjugate(self):
@@ -863,8 +868,14 @@ class TemperleyLieb(Diagram.Box):
         return result
 
     def to_drawing(self):
-        """ Draw as the cups and caps of :meth:`to_generators`. """
-        return self.to_generators().to_drawing()
+        """
+        Draw as one box of concentric half circles, see
+        :meth:`~discopy.drawing.Drawing.planar_matching`, or as the cups and
+        caps of :meth:`to_generators` when it has loops or crossings.
+        """
+        if self.loops or not self.is_planar:
+            return self.to_generators().to_drawing()
+        return Drawing.planar_matching(self.dom, self.cod, self.pairs)
 
     def to_tree(self) -> dict:
         """

@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from functools import partial
 from io import StringIO, TextIOBase
 from itertools import combinations
-from math import sqrt
+from math import cos, degrees, sin, sqrt
 import os
 import pathlib
 import re
@@ -510,6 +510,10 @@ def monotone_root(function, low=0., high=1.):
 
 class Backend(ABC):
     """ Abstract drawing backend. """
+    #: Whether ``fontsize`` scales the default font rather than sets it in
+    #: points, as in :class:`TikZ`.
+    fontsize_is_scale = False
+
     def __init__(self):
         self.max_width = 0
 
@@ -983,11 +987,12 @@ class Backend(ABC):
         anchor = graph.positions[
             source if data["anchor"] == "source" else target]
         points = [Point(anchor.x + x, anchor.y + y) for x, y in data["path"]]
-        ends = graph.positions[source], graph.positions[target]
-        if points[0] != ends[0]:
+        ends = [None if node.kind == "box" and node.box.draw_as_wires
+                else graph.positions[node] for node in (source, target)]
+        if ends[0] is not None and points[0] != ends[0]:
             points = [ends[0], *(Point(*lerp(ends[0], points[0], t))
                                  for t in (1 / 3, 2 / 3))] + points
-        if points[-1] != ends[1]:
+        if ends[1] is not None and points[-1] != ends[1]:
             points += [*(Point(*lerp(points[-1], ends[1], t))
                          for t in (1 / 3, 2 / 3)), ends[1]]
         return [points[k:k + 4] for k in range(0, len(points) - 1, 3)]
@@ -1337,6 +1342,8 @@ class Backend(ABC):
                 continue
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
+            elif node.box.draw_as_matching:
+                self.draw_matching(graph, node)
             elif node.box.is_crossing:
                 right, left = self.crossing_wires(node)
                 if "passing" in graph.graph.nodes[node]:
@@ -1380,6 +1387,9 @@ class Backend(ABC):
                 continue
             if source_position == target_position:
                 continue
+            if any(n.kind == "box" and n.box.draw_as_matching
+                   for n in (source, target)):
+                continue  # drawn with its matching
             if any(n.kind == "box" and n.box.is_crossing
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
@@ -1605,6 +1615,84 @@ class Backend(ABC):
                                color=color)
         self.draw_braid_strand(*over, middle, adaptive=adaptive, color=color)
 
+    @staticmethod
+    def matching_paths(positions, node) -> dict:
+        """
+        The cubics of each edge of a box drawn as a matching, see
+        :meth:`~discopy.drawing.Drawing.planar_matching`, from its source to
+        its target: a cup is a half circle down from its two points, centred
+        half way between them, each half the edge from one of them to the
+        box, a cap the same upside down, and a strand through the box an
+        S whose halves are the edge into the box and the edge out of it.
+
+        >>> from discopy.drawing import Drawing
+        >>> from discopy.monoidal import Ty
+        >>> X = Ty("X")
+        >>> cups = Drawing.planar_matching(
+        ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
+        >>> paths = Backend.matching_paths(cups.positions, cups.box_nodes[0])
+        >>> for (source, _), (cubic, ) in sorted(
+        ...         paths.items(), key=lambda item: item[0][0].i):
+        ...     print(source.i, *((round(x, 2), round(y, 2))
+        ...                       for x, y in cubic[::3]))
+        0 (0.5, 1.75) (2.0, 0.25)
+        1 (1.5, 1.75) (2.0, 1.25)
+        2 (2.5, 1.75) (2.0, 1.25)
+        3 (3.5, 1.75) (2.0, 0.25)
+        """
+        box, j = node.box, node.j
+        n = len(box.dom)
+        ports = [Node("box_dom", i=i, j=j, x=box.dom[i]) for i in range(n)]\
+            + [Node("box_cod", i=i, j=j, x=box.cod[i])
+               for i in range(len(box.cod))]
+        result = {}
+        for a, b in box.pairs:
+            p, q = positions[ports[a]], positions[ports[b]]
+            if (a < n) != (b < n):
+                middle = Point((p.x + q.x) / 2, (p.y + q.y) / 2)
+                result[ports[a], node] = [[p, Point(p.x, middle.y),
+                                           middle, middle]]
+                result[node, ports[b]] = [[middle, middle,
+                                           Point(q.x, middle.y), q]]
+                continue
+            sign, centre = -1 if a < n else 1, positions[node]
+            depth = (q.x - p.x) / 2 * abs(p.y - centre.y) / (box.height / 2)
+            left, right = Backend.half_circle_beziers(
+                p.x, q.x, p.y, sign, depth)
+            left, right = [Point(*c) for c in left], [Point(*c) for c in right]
+            if a < n:
+                result[ports[a], node] = [left]
+                result[ports[b], node] = [right[::-1]]
+            else:
+                result[node, ports[a]] = [left[::-1]]
+                result[node, ports[b]] = [right]
+        return result
+
+    def draw_matching(self, graph, node):
+        """
+        Draw a matching as its half circles, see :meth:`matching_paths`, but
+        for the edges with a path of their own, e.g. on a track, see
+        :func:`~discopy.rigid.on_rails`.
+
+        >>> from discopy.drawing import Drawing
+        >>> from discopy.monoidal import Ty
+        >>> X = Ty("X")
+        >>> cups = Drawing.planar_matching(
+        ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
+        >>> tikz = TikZ()
+        >>> tikz.draw_matching(cups, cups.box_nodes[0])
+        >>> len(tikz.edgelayer)
+        4
+        """
+        for edge, cubics in self.matching_paths(graph.positions, node).items():
+            if "path" in graph.graph.edges[edge]:
+                continue
+            typ = getattr(edge[0], "x", None) or edge[1].x
+            params = self.stroke_params(self.wire_colour(typ))
+            for points in cubics:
+                self.draw_bezier(
+                    points, adaptive=self.on_neutral_canvas(typ), **params)
+
     def draw_permutation(self, positions, node):
         """ Draw a permutation as a band of crossing wires. """
         middle = positions[node][1]
@@ -1636,7 +1724,11 @@ class Backend(ABC):
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
             if "angle" in graph.graph.nodes[node]:
-                self.draw_box(graph.positions, node, cut=2, **params)
+                data = graph.graph.nodes[node]
+                self.draw_box(
+                    graph.positions, node, angle=data["angle"],
+                    label_angle=data.get("label_angle", data["angle"]),
+                    superscript=data.get("superscript"), **params)
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
@@ -1676,19 +1768,21 @@ class Backend(ABC):
                  (end[0] + handle * y1, end[1] - handle * x1), end],
                 adaptive=adaptive, **self.stroke_params(color))
 
-    def draw_box(self, positions, node, cut=None, **params):
+    def draw_box(self, positions, node, angle=None, label_angle=None,
+                 superscript=None, **params):
         """
-        Draws a box node on a given backend, its corner ``cut`` off, by
-        default the one that tells it from its dagger, its transpose and its
-        conjugate. Its corners may be those of a box turned by any angle,
-        e.g. by :class:`~discopy.rigid.CupSliding`, whose cut corner is its
-        own top right, ``cut=2``.
+        Draws a box node on a given backend, its corner cut off, the one
+        that tells it from its dagger, its transpose and its conjugate. A
+        box turned by an ``angle``, in radians, e.g. by
+        :class:`~discopy.rigid.CupSliding`, has its own top right corner
+        cut, and its label turned by ``label_angle``, see
+        :meth:`draw_box_label`.
         """
         box, j = node.box, node.j
         asymmetry = params.get("asymmetry", 0)
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = cut if cut is not None else (
+        i = 2 if angle is not None else (
             0 if box.is_conjugate else
             1 if box.is_transpose else
             2 if box.is_dagger else 3)
@@ -1718,13 +1812,49 @@ class Backend(ABC):
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
         if params.get("draw_box_labels", True):
-            adaptive = self.is_transparent(box.color)
-            self.draw_text(box.drawing_name, *label,
-                           ha="center", va="center",
-                           color=self.readable_foreground(
-                               "white" if adaptive else box.color),
-                           fontsize=params.get("fontsize"),
-                           adaptive=adaptive)
+            self.draw_box_label(box, label, label_angle, superscript, **params)
+
+    def draw_box_label(self, box, label, angle=None, superscript=None,
+                       **params):
+        """
+        Draws the label of a box at the point ``label``, turned by
+        ``angle``, with its ``superscript`` raised after it, e.g. ``r`` for
+        ``f^r``, the rotation of a rigid box, see
+        :attr:`~discopy.rigid.Box.superscript`, scaled by its ``size``, a
+        pair ``(text, size)``, which grows from ``0`` to ``1`` as a box
+        turns into its rotation, see :func:`~discopy.rigid.on_rails`.
+
+        >>> from discopy.rigid import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y")).r.to_drawing().box_nodes[0].box
+        >>> tikz = TikZ()
+        >>> tikz.draw_box_label(f, (0, 0), superscript=("r", .5))
+        >>> for node in tikz.nodelayer:
+        ...     print(node.split("{")[-1].strip(), "scale=0.35" in node)
+        f}; False
+        r}; True
+        """
+        adaptive = self.is_transparent(box.color)
+        text, size = superscript or (getattr(box, "superscript", ""), 1)
+        fontsize, small = params.get("fontsize"), .7 * size
+        points = (fontsize or 1) * DEFAULT["fontsize"]\
+            if self.fontsize_is_scale else fontsize or DEFAULT["fontsize"]
+        turn = (1, 0) if angle is None else (cos(angle), sin(angle))
+        width = text_width(text, points * small) if text and size else 0
+        kwargs = dict(color=self.readable_foreground(
+            "white" if adaptive else box.color), adaptive=adaptive, **(
+                {} if angle is None else {"rotation": degrees(angle),
+                                          "rotation_mode": "anchor"}))
+        x, y = label[0] - turn[0] * width / 2, label[1] - turn[1] * width / 2
+        self.draw_text(box.drawing_name, x, y, ha="center", va="center",
+                       fontsize=params.get("fontsize"), **kwargs)
+        if width:
+            along = text_width(box.drawing_name, points) / 2
+            up = .1 * size
+            self.draw_text(
+                text, x + turn[0] * along - turn[1] * up,
+                y + turn[1] * along + turn[0] * up, ha="left", va="center",
+                fontsize=(fontsize or 1) * small if self.fontsize_is_scale
+                else points * small, **kwargs)
 
     def draw_frame_corner(self, positions, node, **params):
         """
@@ -2379,6 +2509,7 @@ class Transposed(Backend):
 
 class TikZ(Backend):
     """ Tikz drawing backend. """
+    fontsize_is_scale = True
     #: The size in points of the label of a box, and of a wire one size down.
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 

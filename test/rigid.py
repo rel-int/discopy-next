@@ -208,23 +208,52 @@ def test_cup_and_cap_sliding():
 
 
 def test_sliding_on_rails():
+    from discopy.rigid import GLIDE
     X, Y = map(Ty, "XY")
     for f in Box("f", X, Y), Box("g", X @ Y, X):
         for slide in CupSliding, CapSliding:
             step = slide(f)
-            frames = [step.frame(k / 8) for k in range(9)]
+            assert step.frame(0) == step.dom.to_drawing()
+            assert step.frame(1) == step.cod.to_drawing()
+            frames = [step.frame(k / 40) for k in range(41)]
+            rails = frames[int(40 * GLIDE) + 1:int(40 * (1 - GLIDE))]
             bends = [{(node.kind, p) for node, p in frame.positions.items()
-                      if node.kind in ("dom", "cod")} for frame in frames]
+                      if node.kind in ("dom", "cod")} for frame in rails]
             assert all(bend == bends[0] for bend in bends)
             angles = [angle for frame in frames for _, angle
                       in frame.graph.nodes(data="angle") if angle is not None]
+            assert len(angles) == len(frames)
             assert abs(angles[0]) < 1e-9 and abs(angles[-1] - pi) < 1e-9
+            assert abs(angles[20] - pi / 2) < 1e-9
             assert all(a <= b + 1e-9 for a, b in zip(angles, angles[1:]))
             ends = step.dom.to_drawing().boxes, step.cod.to_drawing().boxes
             assert all(frame.boxes in ends for frame in frames)
             assert step.dagger().frame(.75) == step.frame(.25)
         parallel = CupSliding((f @ f).foliation())
         assert parallel.frame(0) == parallel.dom.to_drawing()
+
+
+def test_sliding_round_nested_cups():
+    X, Y = map(Ty, "XY")
+    step = CupSliding(Box("f", X @ X, Y @ Y @ Y))
+    drawing = step.dom.to_drawing()
+    centres = set()
+    for node in drawing.box_nodes:
+        if node.box.draw_as_matching:
+            ports = [p for n, p in drawing.positions.items()
+                     if n.kind == "box_dom" and n.j == node.j]
+            centres.add(((ports[0].x + ports[1].x) / 2, ports[0].y))
+    assert len(centres) == 1
+    x0, y0, *_ = step.bounds
+    centre = complex(step.radius - x0, -y0)
+    frame = step.frame(.5)
+    box = next(n for n in frame.box_nodes if not n.box.draw_as_wires)
+    radii = sorted(
+        abs(complex(*p) - centre) for n, p in frame.positions.items()
+        if n.kind in ("box_dom", "box_cod") and n.j == box.j)
+    assert len(radii) == 5 and all(abs(r - expected) < 1e-6 for r, expected
+                                   in zip(radii, (.5, 1, 1.5, 2, 2.5)))
+    assert frame.graph.nodes[box]["superscript"] == ("r", .5)
 
 
 def test_Rotating():
@@ -235,8 +264,7 @@ def test_Rotating():
     assert (step.dom, step.cod) == (f.transpose(), f.r)
     assert step.dagger().dagger() == eval(repr(step)) == step
     start, end = step.frame(0), step.frame(1)
-    assert start.boxes == f.transpose().to_drawing().boxes
-    assert end.boxes == f.r.to_drawing().boxes
+    assert start == f.transpose().to_drawing() and end == f.r.to_drawing()
     for frame in (start, end):
         assert {node.kind for node in frame.dom_nodes} == {"dom"}
         assert all(p.y == frame.height for p in map(
