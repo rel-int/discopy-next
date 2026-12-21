@@ -563,7 +563,7 @@ structure PROB.Laws (cat : PROB Hom) : Prop extends toPRO : PRO.Laws cat.toPRO, 
 structure PROB.Functor (cat : PROB Hom) (cat' : PROB Hom') extends toPRO : PRO.Functor cat.toPRO cat'.toPRO, toBraidedCategory : BraidedCategory.Functor cat.toBraidedCategory cat'.toBraidedCategory where
 
 /-- `discopy.rig.CMonCategory`: A [CMon-enriched category](https://ncatlab.org/nlab/show/CMon-enriched+category) is a category whose homs are commutative monoids, with the sum `+` of parallel arrows and the `zero` between any two objects as unit, such that composition is bilinear: it distributes over sums on either side and the zero absorbs it. -/
-structure CMonCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+structure CMonCategory (Ob : Type u) (Hom : Type v) extends DaggerCategory Ob Hom where
   add : Hom → Hom → Hom
   zero : Ob → Ob → Hom
   /-- `plus`: The sum of two parallel arrows is parallel to them. -/
@@ -592,7 +592,7 @@ def CMonCategory.zero_absorption (cat : CMonCategory Ob Hom) : Prop :=
   ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → (cat.comp (cat.zero (cat.dom f) (cat.cod f)) g, cat.comp f (cat.zero (cat.dom g) (cat.cod g))) = (cat.zero (cat.dom f) (cat.cod g), cat.zero (cat.dom f) (cat.cod g))
 
 /-- The laws of `CMonCategory`. -/
-structure CMonCategory.Laws (cat : CMonCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+structure CMonCategory.Laws (cat : CMonCategory Ob Hom) : Prop extends toDaggerCategory : DaggerCategory.Laws cat.toDaggerCategory where
   sum_associativity : cat.sum_associativity
   sum_commutativity : cat.sum_commutativity
   sum_unitality : cat.sum_unitality
@@ -600,9 +600,28 @@ structure CMonCategory.Laws (cat : CMonCategory Ob Hom) : Prop extends toCategor
   zero_absorption : cat.zero_absorption
 
 /-- A functor of `CMonCategory`: it preserves each of its operations. -/
-structure CMonCategory.Functor (cat : CMonCategory Ob Hom) (cat' : CMonCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+structure CMonCategory.Functor (cat : CMonCategory Ob Hom) (cat' : CMonCategory Ob' Hom') extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory where
   map_add : ∀ (A B : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → map (cat.add f g) = cat'.add (map f) (map g)
   map_zero : ∀ (A B : Ob), map (cat.zero A B) = cat'.zero (ob A) (ob B)
+
+/-- `discopy.rig.CMonMonoidalCategory`: A CMon-enriched monoidal category is a `CMonCategory` and a `discopy.abc.DaggerMonoidalCategory` whose tensor is bilinear too: it distributes over sums and the zero absorbs it, on either side. -/
+structure CMonMonoidalCategory (Ob : Type u) (Hom : Type v) extends CMonCategory Ob Hom, DaggerMonoidalCategory Ob Hom where
+
+/-- The tensor distributes over the sum, on either side. -/
+def CMonMonoidalCategory.tensor_bilinearity (cat : CMonMonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → cat.dom h = C → cat.cod h = D → (cat.tensor (cat.add f g) h, cat.tensor h (cat.add f g)) = (cat.add (cat.tensor f h) (cat.tensor g h), cat.add (cat.tensor h f) (cat.tensor h g))
+
+/-- The tensor with a zero is the zero, on either side. -/
+def CMonMonoidalCategory.tensor_zero_absorption (cat : CMonMonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f h : Hom), cat.dom f = A → cat.cod f = B → cat.dom h = C → cat.cod h = D → (cat.tensor (cat.zero (cat.dom f) (cat.cod f)) h, cat.tensor h (cat.zero (cat.dom f) (cat.cod f))) = (cat.zero (cat.tensorOb (cat.dom f) (cat.dom h)) (cat.tensorOb (cat.cod f) (cat.cod h)), cat.zero (cat.tensorOb (cat.dom h) (cat.dom f)) (cat.tensorOb (cat.cod h) (cat.cod f)))
+
+/-- The laws of `CMonMonoidalCategory`. -/
+structure CMonMonoidalCategory.Laws (cat : CMonMonoidalCategory Ob Hom) : Prop extends toCMonCategory : CMonCategory.Laws cat.toCMonCategory, toDaggerMonoidalCategory : DaggerMonoidalCategory.Laws cat.toDaggerMonoidalCategory where
+  tensor_bilinearity : cat.tensor_bilinearity
+  tensor_zero_absorption : cat.tensor_zero_absorption
+
+/-- A functor of `CMonMonoidalCategory`: it preserves each of its operations. -/
+structure CMonMonoidalCategory.Functor (cat : CMonMonoidalCategory Ob Hom) (cat' : CMonMonoidalCategory Ob' Hom') extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toDaggerMonoidalCategory : DaggerMonoidalCategory.Functor cat.toDaggerMonoidalCategory cat'.toDaggerMonoidalCategory where
 
 /-- `discopy.rig.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `discopy.abc.Group` is a `discopy.abc.Groupoid` with one. -/
 structure Rig (Hom : Type v) extends CMonCategory Unit Hom, Monoid Hom where
