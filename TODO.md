@@ -8,9 +8,9 @@
 >
 > > the @(egg @ egg) decorator doesn't look very good, can we use introspection to extract the type of variables automatically?
 
-- [ ] A box called on terms is its constant applied to them
-- [ ] let takes a tuple of terms as its expression
-- [ ] Unpacking a term inside an abstracted function binds its outputs in a let, a call of no output is a statement
-- [ ] Kappa.from_callable reads the types from the annotations, and *xs takes the wires left
-- [ ] Rewrite the README recipe with them
+- [x] A box called on terms is its constant applied to them
+- [x] let takes a tuple of terms as its expression
+- [x] Unpacking a term inside an abstracted function binds its outputs in a let, a call of no output is a statement
+- [x] Kappa.from_callable reads the types from the annotations, and *xs takes the wires left
+- [x] Rewrite the README recipe with them
 - [ ] toumix confirms the new behaviour and names on the PR

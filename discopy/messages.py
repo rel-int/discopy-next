@@ -450,6 +450,12 @@ NOT_FREE_OR_BANGED = (
     "Expected distinct variables to bind in {}, each free in it or banged, "
     "got {}.")
 NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
+NOT_ANNOTATED = (
+    "Expected each parameter of {} annotated with its type, or a domain to "
+    "read the types from.")
+NOT_UNPACKABLE = (
+    "Expected {} unpacked inside a Python function being abstracted, which "
+    "binds its outputs in a let around the rest.")
 NO_OFFSET = (
     "Expected an offset for the abstraction of no variable in {}, which "
     "has no stack to say where it stands.")
