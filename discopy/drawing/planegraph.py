@@ -487,7 +487,7 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    crossing = SymmetricCategory.crossing.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -1515,7 +1515,8 @@ which to_drawing recomputes.
     def align_box_cod(self, j=-1):
         """
         Align outputs with inputs of the same arity, except at a crossing:
-        its ports move independently during :meth:`.braided.Unbraid.frame`.
+        its ports move independently during
+        :meth:`~discopy.braided.DoubleBraiding.frame`.
         """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
@@ -1821,6 +1822,8 @@ which to_drawing recomputes.
 
         This is done by calling :meth:`make_space` to align the output wires of
         `self` and the input wires of `other` while keeping them straight.
+        A box with an explicit ``span`` between its port rows keeps its
+        port positions, since realigning them would undo its rotation.
 
         Parameters:
             other : The drawing to compose with.
@@ -1902,6 +1905,8 @@ which to_drawing recomputes.
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
+            if box.placed or "span" in other.graph.nodes[other.box_nodes[j]]:
+                continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
             else:

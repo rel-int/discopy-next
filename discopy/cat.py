@@ -135,6 +135,7 @@ from discopy import messages, utils
 from discopy.abc import (
     Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
+from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -259,6 +260,25 @@ class Ob(Sortable, Serialisable["Ob"]):
         from hypothesis import strategies as st
 
         return st.sampled_from(GENERATORS).map(cls)
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an object, as the image of the functor of
+        :func:`~discopy.lean.to_lean` into Lean terms, a whole Lean file
+        without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> print(Box("f", x, y).dom.to_lean({Arrow: "C", x: "x"}))
+        x
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
 
     def to_tree(self) -> dict:
         """
@@ -449,7 +469,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
+        FreeCategory, CMonCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -495,6 +515,9 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
+                 for rule in (CMonCategory.plus, CMonCategory.nil))
+
     Box: ClassVar[type["Box"]]
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
@@ -531,7 +554,19 @@ class Arrow(
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :func:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.text import TEXT
+        return str(TEXT(self.ar)(self))
 
     def atoms(self) -> list:
         """
@@ -802,9 +837,33 @@ class Arrow(
             dom=self.dom, cod=self.cod, inside=tuple(
                 box.lambdify(*symbols, **kwargs)(*xs) for box in self.inside))
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an arrow, e.g. a diagram or a rewrite, as the
+        image of the functor of :func:`~discopy.lean.to_lean` into Lean
+        terms, a whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> print((f >> g).to_lean({Arrow: "C", x: "x", y: "y", f: "f"}))
+        variable (g : Hom)
+        variable (hg : C.dom g = y ∧ C.cod g = x)
+        C.comp f g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :func:`~discopy.tree.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -827,10 +886,9 @@ class Arrow(
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.tree import TREE
+        return TREE(self.ar)(self).to_tree()
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -1518,7 +1576,8 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Note
     ----
-    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
+    :class:`Equation` compares sums up to the order of their terms.
     """
     serialised_attrs = ("terms", "dom", "cod")
 
@@ -1794,6 +1853,29 @@ class Functor(Category[type, "Functor"]):
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}{dom_cod_repr})"
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of a functor whose maps are dictionaries, its image of
+        each generator a hypothesis, see :func:`~discopy.lean.to_lean`, a
+        whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
+        >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
+        variable (F : CMonCategory.Functor C C)
+        variable (F_x : F.ob x = y)
+        variable (F_y : F.ob y = x)
+        (F : CMonCategory.Functor C C)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a functor whose maps are dictionaries, each as the list of
@@ -1863,7 +1945,9 @@ which JSON cannot hold.
 
         The traces of a feedback level do not count against a codomain with
         feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        raises, e.g. into streams. Neither do the sums of a
+        :class:`~discopy.rig.CMonCategory`: a functor sends a sum to the sum
+        of the images of its terms, which raises in a codomain with none.
 
         Parameters:
             cod : The category to map into.
@@ -1880,7 +1964,7 @@ which JSON cannot hold.
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
         def has(dom, level):
-            return issubclass(cod, level) or (
+            return issubclass(cod, level) or level is CMonCategory or (
                 issubclass(level, TracedCategory)
                 and issubclass(dom, FeedbackCategory)
                 and issubclass(cod, FeedbackCategory))
@@ -3610,6 +3694,7 @@ from discopy import rewrite  # noqa: E402
 Rewrite = rewrite.Rewrite[Arrow]
 Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
 Arrow.factory(rewrite.Inequation)
+termwise = rewrite.termwise
 
 
 @Arrow.factory
@@ -3621,6 +3706,9 @@ class Equation(rewrite.Equation):
     ``Equation`` of :class:`Arrow`, a factory which each category of
     diagrams extends, e.g. :class:`symmetric.Equation
     <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+    It compares formal sums up to the order of their terms, see
+    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is
+    commutative.
 
     Example
     -------
@@ -3629,7 +3717,9 @@ class Equation(rewrite.Equation):
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> assert Equation(f + g, g + f) and f + g != g + f
     """
+
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,

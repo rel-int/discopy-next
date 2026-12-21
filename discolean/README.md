@@ -168,6 +168,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
 | [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
+| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | the diagrams of NPR, white and black, the cut `neg` and the mirror image `op`, and the identities, swaps, copies and discards of `n` wires |
@@ -250,7 +251,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
-| [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
+| [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
 
@@ -371,6 +372,12 @@ and these are the ones made:
   categories, and the inclusion preserves the feedback.
 - No identity is asked on a mixed object and there is no snake equation: the
   snake of a cap and a cup goes from `X` to `∂X`. Hence a semicategory.
+- The sliding of the feedback is two slidings, of the cup then of the cap
+  (`sliding_from_cup_and_cap`): a morphism `k` on the memory of a loop
+  slides through the cup to `neg k`, passes the morphism of the loop on
+  another wire, then slides through the cap to `pos (∂k)`. The proof uses
+  neither the sliding law of the positive category nor that its inclusion is
+  injective, which with it gives the law.
 
 The proof is a geometry of interaction. A term `t : X ⟶ Y` runs on the
 morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to

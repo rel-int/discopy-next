@@ -17,9 +17,11 @@ import os
 import pathlib
 import re
 
+import hypothesis
 import pytest
 from hypothesis import (
     HealthCheck, Phase, given, reproduce_failure, seed, settings, strategies)
+from hypothesis.errors import DidNotReproduce
 from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase,
     MultiplexedDatabase, ReadOnlyDatabase)
@@ -290,9 +292,11 @@ def replay_name(name):
         category = category.removesuffix("Diagram") + sheet
     renamed = {
         "bifunctoriality": "interchanging", "pulling": "interchanging",
-        "braid_naturality": "crossing", "swap_inverse": "swapping",
+        "braid_naturality": "braid_sliding", "crossing": "braid_sliding",
+        "sliding_cup": "cup_sliding", "sliding_cap": "cap_sliding",
+        "swap_inverse": "swapping",
         "braid_then_inverse": "braiding", "inverse_then_braid": "braiding",
-        "twist_naturality": "twisting", "pivotality": "pivoting",
+        "twist_naturality": "twist_sliding", "pivotality": "pivoting",
         "balanced_twist": "balancing", "snake_equations": "snaking",
         "reidemeister_1_cap": "curling_cap", "reidemeister_1_cup": "curling_cup",
         "copy_naturality": "copying", "discard_naturality": "discarding",
@@ -302,7 +306,7 @@ def replay_name(name):
         "erasure": "erasing", "insertion": "inserting", "iteration": "iterating",
         "extension": "extending", "idempotence": "contraction",
         "braiding": "atomic_braid", "inverse_braiding": "atomic_inverse_braid",
-        "twisting": "atomic_twist", "inverse_twisting": "atomic_inverse_twist",
+        "twisting": "twist_sliding", "inverse_twisting": "atomic_inverse_twist",
         "sliding": "looping", "trace_dinaturality_left": "looping_left",
         "trace_dinaturality_right": "looping_right",
         "trace_naturality_left": "tightening_left",
@@ -315,6 +319,8 @@ def replay_targets(inventory, failures):
     result = {}
     for node, examples in failures.items():
         if node not in inventory and (name := cell_name(node)):
+            if "test_rules.py::" in node:
+                node = node.replace(".twisting]", ".atomic_twist]")
             node = node.replace(f"[{name}]", f"[{replay_name(name)}]")
         result[node] = sorted(set(result.get(node, [])) | set(examples))
     return result
@@ -468,7 +474,7 @@ def pytest_collection_modifyitems(config, items):
         return
     frozen = config.pluginmanager.get_plugin("search").plan
     mandatory = {n for n, status in inventory.items()
-                 if status in (None, XFAILED)} | frozen["failures"].keys()
+                 if status is None} | frozen["failures"].keys()
     if frozen["inventory"] != inventory or mandatory - frozen["seeds"].keys():
         raise pytest.UsageError("Collection differs from the saved plan")
     items[:] = [item for item in items if item.nodeid in frozen["seeds"]]
@@ -486,11 +492,16 @@ def blobs(error):
 
 
 def replay(check, saved):
-    """Distinguish a fixed law from an example that no longer decodes."""
+    """
+    Distinguish a fixed law from an example that no longer decodes, e.g.
+    once a strategy changes or Hypothesis is upgraded.
+    """
     class Held(Exception):
         pass
 
     version, blob = saved.split(":", 1)
+    if version != hypothesis.__version__:
+        raise DidNotReproduce(f"{saved} was saved by Hypothesis {version}")
 
     @reproduce_failure(version, blob.encode())
     @given(data=strategies.data())
@@ -519,6 +530,9 @@ def search(request, record_property):
         for saved in run.plan["failures"].get(node, []):
             try:
                 replay(check, saved)
+            except DidNotReproduce:
+                # A strategy changed: the search below stands in for it.
+                record_property("retired", saved)
             except Exception as error:
                 errors.append(error)
         if errors:
@@ -545,6 +559,7 @@ class Search:
         self.plan = json.loads(path.read_text())
         self.calls, self.costs, self.outcomes = {}, {}, {}
         self.failures = {n: set(v) for n, v in self.plan["failures"].items()}
+        self.retired = {}
 
     def pytest_runtest_logreport(self, report):
         node = report.nodeid
@@ -556,6 +571,11 @@ class Search:
             for key, saved in report.user_properties:
                 if key == "counterexample":
                     self.failures.setdefault(node, set()).add(saved)
+                if key == "retired":
+                    self.failures.get(node, set()).discard(saved)
+                    self.retired.setdefault(node, set()).add(saved)
+                    print(f"::warning::Retired {saved} of {node}, "
+                          "which no longer decodes")
         if report.when == "teardown" and report.passed and node in self.calls:
             self.outcomes[node] = self.calls[node]
 
@@ -581,6 +601,8 @@ class Search:
         result = dict(
             inventory=self.plan["inventory"], outcomes=self.outcomes,
             costs=self.costs, coverage=summary,
-            failures={n: sorted(v) for n, v in self.failures.items()})
+            failures={n: sorted(v) for n, v in self.failures.items()
+                      if v or n not in self.retired},
+            retired={n: sorted(v) for n, v in self.retired.items()})
         self.path.with_name("result.json").write_text(
             json.dumps(result, sort_keys=True))

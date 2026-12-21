@@ -26,6 +26,15 @@ def test_Swap_says_what_is_wrong():
         Swap(X @ Y, [0, 1])
 
 
+def test_SwapSliding():
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ X, Y)
+    slide = SwapSliding(f, Swap(Y, Z), 0)
+    dom, cod = Diagram.swap_sliding.instance(f, Id(Z)).terms
+    assert slide.dom == dom
+    assert Equation(slide.cod, cod)
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
@@ -650,7 +659,8 @@ def test_term_laws():
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.repr_transparency,
-        TermBase.str_transparency, TermBase.serialisation)
+        TermBase.str_transparency, TermBase.serialisation,
+        TermBase.relational_compilation)
     shapes = [
         [2, 1, 0, 1, 1], [1, 0, 0, 2, 2, 1, 2, 1, 1], [2, 2, 1, 2, 0, 1, 1],
         [1, 1, 1, 0, 1, 2, 0, 1], [2, 1, 2, 1, 1, 0, 1, 1, 0, 2, 0, 1]]

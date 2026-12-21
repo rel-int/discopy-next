@@ -203,8 +203,8 @@ def test_to_manim_moves_one_drawing_in_place():
 
 def test_manim_easing_cannot_overshoot_a_cancellation():
     pytest.importorskip("manim")
-    from discopy.braided import Ty, Unbraid
-    step = Unbraid(Ty("X"), Ty("Y"))
+    from discopy.braided import DoubleBraiding, Ty
+    step = DoubleBraiding(Ty("X"), Ty("Y")).dagger()
     move, = step.to_manim(easing="move").animation.animations
     move.begin()
     move.interpolate(1.)
@@ -351,3 +351,13 @@ def test_to_movie_of_a_substitution():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     assert_movie(rewrite, "substitution-then-interchanges")
+
+
+def test_equation_of_sums_of_boxes_with_array_data():
+    import numpy as np
+    from discopy.monoidal import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X, data=np.array([1, 2]))
+    g = Box("g", X, X, data=np.array([3]))
+    assert Diagram.Equation(f + g, f + g) and Diagram.Equation(f + g, g + f)
+    assert not Diagram.Equation(f + g, f + f)

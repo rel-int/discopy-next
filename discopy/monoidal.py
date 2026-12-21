@@ -182,6 +182,7 @@ from warnings import warn
 
 from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
+from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
 from discopy.testable import (
@@ -1632,7 +1633,7 @@ disjoint locations, got shared locations: io.
 
 
 @category
-class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
+class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
     """
     A diagram is a tuple of composable layers :code:`inside` with a pair of
     types :code:`dom` and :code:`cod` as domain and codomain.
@@ -3061,6 +3062,179 @@ let(e(x2), lambda: h(x1), offset=1)))
             result = result >> step
         return result
 
+    def successors(self) -> list[list[int | None]]:
+        """
+        For each box of a diagram with one box in each layer and each of its
+        outputs, the box that reads it, through permutations, or None when it
+        reaches the codomain. A permutation reads nothing of its own: its
+        list is empty.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X @ X), Box("g", X, X)
+        >>> (f >> g @ X).successors()
+        [[1, None], [None]]
+        """
+        result = []
+        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
+            result.append([])
+            for wire in range(offset, offset + len(box.cod))\
+                    if not hasattr(box, "perm") else ():
+                for k in range(m + 1, len(self)):
+                    other, start = self.boxes[k], self.offsets[k]
+                    if start <= wire < start + len(other.dom):
+                        if not hasattr(other, "perm"):
+                            break
+                        wire = start + list(other.perm).index(wire - start)
+                    elif wire >= start + len(other.dom):
+                        wire += len(other.cod) - len(other.dom)
+                else:
+                    k = None
+                result[m].append(k)
+        return result
+
+    def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
+        """
+        The boxes of a diagram with one box in each layer that a path from
+        one of ``boxes`` reaches, those included, down through the outputs
+        of each box, see :meth:`successors`, or up through its inputs.
+
+        Parameters:
+            boxes : The indices of the boxes to start from.
+            up : Whether to go up through the inputs instead.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X, X)
+        >>> diagram = f @ X >> X @ h >> g @ X
+        >>> assert diagram.reaches([0]) == {0, 2}
+        >>> assert diagram.reaches([2], up=True) == {0, 2}
+        """
+        below = [{k for k in wires if k is not None}
+                 for wires in self.successors()]
+        edges = [{m for m, ks in enumerate(below) if k in ks}
+                 for k in range(len(self))] if up else below
+        seen, todo = set(boxes), list(boxes)
+        while todo:
+            todo += [k for k in edges[todo.pop()] if k not in seen]
+            seen |= set(todo)
+        return seen
+
+    def passing(self, i: int, j: int) -> tuple[rewrite.Rewrite, bool] | None:
+        """
+        A rewrite by exact moves that brings box ``i`` and box ``j`` of a
+        diagram with one box in each layer, with only plumbing between them,
+        closer to passing each other, with whether they passed, or None if
+        there is none: the interchanger of two boxes in consecutive layers,
+        see :class:`Interchanging`.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step, passed = (f @ X >> X @ g).passing(0, 1)
+        >>> assert passed and step.cod == X @ g >> f @ X
+        >>> assert (f >> g).passing(0, 1) is None
+        """
+        if j != i + 1:
+            return None
+        try:
+            return Interchanging.at(self, i), True
+        except AxiomError:
+            return None
+
+    def gather(self, boxes: Iterable[int]
+               ) -> tuple[rewrite.Rewrite, int, int]:
+        """
+        The rewrite by interchangers that brings some boxes of a diagram with
+        one box in each layer into consecutive layers, i.e. a block, so that
+        its codomain reads ``A >> x @ L @ y >> B`` with ``L`` the block. With
+        them come the boxes on a path from one of them to another, the least
+        set that holds them and is convex, i.e. no path leaves it and comes
+        back, see :cite:t:`BonchiEtAl22b`, Definition 25: the boxes that
+        reach it move above it, those it reaches below, and the others above
+        if they start above its last box, else below, or the other way when
+        the wires around them hold them back. The block keeps its order.
+
+        Parameters:
+            boxes : The indices of the boxes to gather.
+
+        Returns:
+            The rewrite, and the first layer of the block in its codomain
+            and the one after its last.
+
+        A box passes another by :meth:`passing`, e.g. through a permutation
+        in a symmetric diagram, which may stay in the block.
+
+        Raises:
+            AxiomError : When ``boxes`` is empty or not of the diagram, a
+                layer has more than one box, or two boxes cannot pass each
+                other.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X, X)
+        >>> diagram = f @ X >> X @ h >> g @ X
+        >>> rewrite, start, stop = diagram.gather([0, 2])
+        >>> print(rewrite)
+        Interchanging(f, h, left=True) >> g @ X
+        >>> assert rewrite.cod[start:stop] == f @ X >> g @ X
+        >>> _, start, stop = (f >> h >> g).gather([0, 2])
+        >>> assert (start, stop) == (0, 3)
+        >>> diagram.gather([3])
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Expected some indices of boxes of \
+f @ X >> X @ h >> g @ X, got [3].
+        """
+        boxes = set(boxes)
+        if not boxes or not boxes <= set(range(len(self))):
+            raise AxiomError(messages.NOT_BOXES.format(self, sorted(boxes)))
+        if any(len(layer.boxes) != 1 for layer in self.inside):
+            raise AxiomError(messages.NOT_ONE_BOX_EACH.format(self))
+        through = [hasattr(box, "perm") for box in self.boxes]
+        hull = self.reaches(boxes) & self.reaches(boxes, up=True)
+        down, up = self.reaches(hull), self.reaches(hull, up=True)
+        free = {m for m in range(len(self))
+                if not through[m] and m not in up | down}
+        rank = {m: 1 if m in hull else 0 if m in up or m in free and m < max(
+            hull) else 2 for m in range(len(self)) if not through[m]}
+        order: list[int | None] = list(range(len(self)))
+        result = self.Rewrite.id(self)
+        while True:
+            ranked = [
+                i for i, m in enumerate(order) if rank.get(m) is not None]
+            pair = next(((i, j) for i, j in zip(ranked, ranked[1:])
+                         if rank[order[i]] > rank[order[j]]), None)
+            if pair is None:
+                break
+            i, j = pair
+            move = result.cod.passing(i, j)
+            if move is None:
+                stuck = next((m for m in (order[j], order[i]) if m in free),
+                             None)
+                if stuck is None:
+                    raise AxiomError(messages.NOT_CONVEX.format(
+                        self.boxes[order[i]], self.boxes[order[j]]))
+                free.remove(stuck)
+                rank[stuck] = 2 - rank[stuck]
+                continue
+            step, passed = move
+            result >>= step
+            ends = [order[j], order[i]] if passed else [order[i], order[j]]
+            end = j + 1 + len(step.cod) - len(step.dom)
+            order[i:j + 1] = [None if hasattr(box, "perm") else ends.pop(0)
+                              for box in result.cod.boxes[i:end]]
+        positions = [i for i, m in enumerate(order) if m in hull]
+        return result, min(positions), max(positions) + 1
+
     def interchanges_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         A rewrite by interchangers from the diagram to ``other``, equal to it
@@ -3132,7 +3306,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         """
         The rewrite of one step from the diagram to ``other``, one move
         apart: here an interchanger, see :meth:`Interchanging.at`, and from
-        :mod:`~discopy.rigid` up an unsnake too, see
+        :mod:`~discopy.rigid` up the dagger of :class:`~discopy.rigid.Snaking`
+        too, see
         :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
         Parameters:

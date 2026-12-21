@@ -191,6 +191,35 @@ def test_reversing_a_snake_needs_no_dagger_on_its_boxes():
     assert cup.dagger() == cap and cap.dagger() == cup
 
 
+def test_cup_and_cap_sliding():
+    from discopy import rigid
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ Y, Z) >> Box("g", Z, Y @ Z)
+    for slide, law in [(CupSliding, Diagram.cup_sliding),
+                       (CapSliding, Diagram.cap_sliding)]:
+        step = slide(f=f)
+        assert type(step).ar is Rewrite
+        assert step.terms == law.instance(f).terms
+        assert step.dagger().terms == step.terms[::-1]
+        assert step.dagger().dagger() == eval(repr(step)) == step
+        assert step.forward(step.dom).cod == step.cod
+
+
+def test_sliding_motion():
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    for slide in CupSliding, CapSliding:
+        step = slide(f)
+        start, middle, end = step.frames(tween=2)
+        assert start == step.dom.to_drawing()
+        assert end == step.cod.to_drawing()
+        assert middle not in (start, end)
+        assert step.dagger().frame(.75) == step.frame(.25)
+        parallel = slide((f @ f).foliation())
+        assert parallel.frame(0) == parallel.dom.to_drawing()
+        assert parallel.frame(1) == parallel.cod.to_drawing()
+
+
 def test_AxiomError():
     n, s = Ty("n"), Ty("s")
     with raises(AxiomError) as err:
@@ -323,6 +352,9 @@ def test_normalization_yanks_snakes():
     n = Ty("n")
     f = Box("f", n, n)
     snake = n @ Cap(n.r, n) >> Cup(n, n.r) @ n
+    assert snake.normalization() == Snaking(n).dagger()
+    left = Cap(n, n.l) @ n >> n @ Cup(n.l, n)
+    assert left.normalization() == Snaking(n, left=True).dagger()
     rewrite = (f @ snake).foliation().normalization()
     assert type(rewrite) is Diagram.Rewrite
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()

@@ -141,6 +141,20 @@ def truncation_errors(block, injection, creations, max_truncation: int):
         reachable = (transfer != 0).astype(int) @ reachable.astype(int) > 0
 
 
+def _seeded_optimiser() -> HyperCompressedOptimizer:
+    """
+    A compressed optimiser whose search is reproducible: its sampler and
+    each of its path finders seeded, its trials run in order rather than
+    reported by a pool as they finish, and fewer of them to pay for that
+    (#1237). It leaves out the default's ``kahypar-agglom``, so that the
+    path does not depend on whether the optional ``kahypar`` is installed.
+    """
+    methods = ("greedy-compressed", "greedy-span")
+    return HyperCompressedOptimizer(
+        methods=methods, seed=0, parallel=False, max_repeats=32,
+        constants={method: {"seed": 0} for method in methods})
+
+
 def refuse_chi_one(needed: int, max_chi: int) -> None:
     """
     Refuse a compressed contraction at ``max_chi=1`` once a wire of the
@@ -470,7 +484,7 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
             "readout step.")
     if contractor is None and optimize is None:
         contractor = Quimb()
-        optimize = None if max_chi is None else HyperCompressedOptimizer()
+        optimize = None if max_chi is None else _seeded_optimiser()
 
     obstruction = certificate_obstruction(diagram)
     if obstruction is not None:
@@ -577,7 +591,7 @@ def power_fix(diagram, tol: float = 1e-3, n_steps: int = 1,
                     UserWarning, stacklevel=4)
         result = network.eval(contractor=Quimb(), **(
             {} if max_chi is None else {
-                "optimize": HyperCompressedOptimizer(),
+                "optimize": _seeded_optimiser(),
                 "max_bond": max_chi}))
         return result, normalise(result.density_matrix, diagram.cod)
 
