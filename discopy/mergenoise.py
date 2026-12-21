@@ -2,7 +2,8 @@
 
 """
 The free merge-noise category, i.e. a symmetric category with a supply of
-commutative monoids, the dual of :mod:`~discopy.copydiscard`.
+`commutative monoids <https://ncatlab.org/nlab/show/commutative+monoid>`_, the
+dual of :mod:`~discopy.copydiscard`.
 
 Summary
 -------

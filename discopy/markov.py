@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free Markov category, i.e. a copy-discard category where discarding is
-natural, see :cite:t:`FritzLiang23`: discarding the output of a box is
-discarding its input, ``f >> Discard(f.cod) == Discard(f.dom)``.
+The free `Markov category <https://ncatlab.org/nlab/show/Markov+category>`_,
+i.e. a copy-discard category where discarding is natural, see
+:cite:t:`FritzLiang23`: discarding the output of a box is discarding its input,
+``f >> Discard(f.cod) == Discard(f.dom)``.
 
 Every class of this module subclasses that of
 :mod:`~discopy.copydiscard`, so a Markov diagram is a copy-discard diagram

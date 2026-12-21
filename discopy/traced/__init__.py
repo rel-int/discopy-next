@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
 r"""
-Traced categories, one module per level of :mod:`~discopy.feedback` with
-the identity as delay. Feedback is the trace and wait is the identity.
+`Traced monoidal categories
+<https://ncatlab.org/nlab/show/traced+monoidal+category>`_, one module per
+monoidal level of :mod:`~discopy.feedback` with the identity as delay.
+Feedback is the trace and wait is the identity.
 
 Three ways to give a symmetric monoidal trace on a category with finite
 products, coproducts or biproducts as its tensor.
