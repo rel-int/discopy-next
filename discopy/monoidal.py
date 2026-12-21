@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free (pre)monoidal category, i.e. planar diagrams.
+The free `(pre)monoidal category
+<https://ncatlab.org/nlab/show/premonoidal+category>`_, i.e. planar diagrams.
 
 Summary
 -------

@@ -39,7 +39,7 @@ universe u v u' v'
 
 variable {Ob : Type u} {Hom : Type v} {Ob' : Type u'} {Hom' : Type v'}
 
-/-- `discopy.abc.Category`: A category is a class with two class variables `ob, ar`, two attributes `dom, cod` and two methods `id, then`. -/
+/-- `discopy.abc.Category`: A [category](https://ncatlab.org/nlab/show/category) is a class with two class variables `ob, ar`, two attributes `dom, cod` and two methods `id, then`. -/
 structure Category (Ob : Type u) (Hom : Type v) where
   dom : Hom → Ob
   cod : Hom → Ob
@@ -159,7 +159,7 @@ structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCat
 structure ColouredMonoid.Functor (cat : ColouredMonoid Ob Hom) (cat' : ColouredMonoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_tensor : ∀ (f g : Hom), map (cat.tensor f g) = cat'.tensor (map f) (map g)
 
-/-- `discopy.abc.Monoid`: A monoid is a coloured monoid with a single, trivial colour. -/
+/-- `discopy.abc.Monoid`: A [monoid](https://ncatlab.org/nlab/show/monoid) is a coloured monoid with a single, trivial colour. -/
 structure Monoid (Hom : Type v) extends ColouredMonoid Unit Hom where
 
 /-- The laws of `Monoid`. -/
@@ -168,7 +168,7 @@ structure Monoid.Laws (cat : Monoid Hom) : Prop extends toColouredMonoid : Colou
 /-- A functor of `Monoid`: it preserves each of its operations. -/
 structure Monoid.Functor (cat : Monoid Hom) (cat' : Monoid Hom') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
 
-/-- `discopy.abc.Groupoid`: A groupoid is a category in which every arrow is invertible, its inverse being its dagger: every arrow has a dagger and is unitary. -/
+/-- `discopy.abc.Groupoid`: A [groupoid](https://ncatlab.org/nlab/show/groupoid) is a category in which every arrow is invertible, its inverse being its dagger: every arrow has a dagger and is unitary. -/
 structure Groupoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
 
 /-- An arrow followed or preceded by its dagger is an identity. -/
@@ -182,7 +182,7 @@ structure Groupoid.Laws (cat : Groupoid Ob Hom) : Prop extends toCategory : Cate
 /-- A functor of `Groupoid`: it preserves each of its operations. -/
 structure Groupoid.Functor (cat : Groupoid Ob Hom) (cat' : Groupoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
 
-/-- `discopy.abc.Group`: A group is a monoid whose elements are invertible, i.e. a groupoid with a single object `None`, which every element goes from and to. -/
+/-- `discopy.abc.Group`: A [group](https://ncatlab.org/nlab/show/group) is a monoid whose elements are invertible, i.e. a groupoid with a single object `None`, which every element goes from and to. -/
 structure Group (Hom : Type v) extends Groupoid Unit Hom, Monoid Hom where
 
 /-- The laws of `Group`. -/
@@ -191,7 +191,7 @@ structure Group.Laws (cat : Group Hom) : Prop extends toGroupoid : Groupoid.Laws
 /-- A functor of `Group`: it preserves each of its operations. -/
 structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
 
-/-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
+/-- `discopy.abc.MonoidalCategory`: A [monoidal category](https://ncatlab.org/nlab/show/monoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
@@ -270,7 +270,7 @@ structure SpacialCategory.Laws (cat : SpacialCategory Ob Hom) : Prop extends toM
 /-- A functor of `SpacialCategory`: it preserves each of its operations. -/
 structure SpacialCategory.Functor (cat : SpacialCategory Ob Hom) (cat' : SpacialCategory Ob' Hom') extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
-/-- `discopy.abc.PRO`: A PRO is a `MonoidalCategory` whose objects are the natural numbers `Nat`, i.e. the free monoidal category on one generator. -/
+/-- `discopy.abc.PRO`: A [PRO](https://ncatlab.org/nlab/show/PRO) is a `MonoidalCategory` whose objects are the natural numbers `Nat`, i.e. the free monoidal category on one generator. -/
 structure PRO (Hom : Type v) extends MonoidalCategory Nat Hom where
 
 /-- The laws of `PRO`. -/
@@ -454,7 +454,7 @@ structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : Resid
   map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
   map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
 
-/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a comonad `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
+/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a [comonad](https://ncatlab.org/nlab/show/comonad) `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
 structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   bang : Hom → Hom
   bangedOb : Ob → Ob
@@ -501,7 +501,7 @@ structure ComonadCategory.Functor (cat : ComonadCategory Ob Hom) (cat' : Comonad
   map_dereliction : ∀ (X : Ob), map (cat.dereliction X) = cat'.dereliction (ob X)
   map_digging : ∀ (X : Ob), map (cat.digging X) = cat'.digging (ob X)
 
-/-- `discopy.abc.Pregroup`: A pregroup is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
+/-- `discopy.abc.Pregroup`: A [pregroup](https://ncatlab.org/nlab/show/pregroup+grammar) is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
 structure Pregroup (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where
 
 /-- The laws of `Pregroup`. -/
@@ -510,7 +510,7 @@ structure Pregroup.Laws (cat : Pregroup Ob Hom) : Prop extends toResiduatedMonoi
 /-- A functor of `Pregroup`: it preserves each of its operations. -/
 structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') extends toResiduatedMonoid : ResiduatedMonoid.Functor cat.toResiduatedMonoid cat'.toResiduatedMonoid where
 
-/-- `discopy.abc.BraidedCategory`: A braided category is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
+/-- `discopy.abc.BraidedCategory`: A [braided category](https://ncatlab.org/nlab/show/braided+monoidal+category) is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
 structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory Ob Hom where
   braid : Ob → Ob → Hom
   braid_inverse : Ob → Ob → Hom

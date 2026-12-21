@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 
 """
-Monoidal lenses, also called optics, over an underlying `category`, with
-one class for each doctrine as in :mod:`~discopy.para`: :class:`Symmetric`
-over a symmetric category, :class:`Traced` over a traced one,
-:class:`Compact` over a compact one,
+Monoidal `lenses
+<https://ncatlab.org/nlab/show/lens+%28in+computer+science%29>`_, also called
+optics, over an underlying `category`, with one class for each doctrine as in
+:mod:`~discopy.para`: :class:`Symmetric` over a symmetric category,
+:class:`Traced` over a traced one, :class:`Compact` over a compact one,
 :class:`Markov`, the lenses `(get, put)` of functional programming, over a
-Markov one, i.e. the symmetric lenses whose residual is the input, copied,
-and :class:`Comarkov` over one that is comarkov too, where they form a
-Markov category.
+Markov one, i.e. the symmetric lenses whose residual is the input, copied, and
+:class:`Comarkov` over one that is comarkov too, where they form a Markov
+category.
 
 A lens from a pair `(x, x_)` to a pair `(y, y_)` is a residual `m` with a
 `forward` morphism `x -> y @ m` and a `backward` morphism `m @ y_ -> x_` in

@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free (dagger) category
-with formal sums, unary operators and symbolic variables.
+The `free category <https://ncatlab.org/nlab/show/free+category>`_ generated
+by a `dagger <https://ncatlab.org/nlab/show/dagger+category>`_ signature,
+with a chosen dagger subcategory.
 
 Summary
 -------

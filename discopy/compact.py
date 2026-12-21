@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free compact category, i.e. diagrams with swaps, cups and caps.
+The free `compact category
+<https://ncatlab.org/nlab/show/compact+closed+category>`_, i.e. diagrams with
+swaps, cups and caps.
 
 A compact diagram is a symmetric closed diagram, see
 :mod:`~discopy.closed.symmetric`, with internal hom ``x ⊸ y = x* @ y``: its

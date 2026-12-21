@@ -742,7 +742,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
-    "traced.cat.Box": 'c("f", x, y, data=v)',
     "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',

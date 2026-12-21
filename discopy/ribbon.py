@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free ribbon category, i.e. diagrams with braids, cups and caps.
+The free `ribbon category <https://ncatlab.org/nlab/show/ribbon+category>`_,
+i.e. diagrams with braids, cups and caps.
 
 Summary
 -------

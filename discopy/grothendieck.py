@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-The strict Grothendieck construction of an indexed category
-``F : C -> Cat`` (a :class:`cat.Functor <discopy.cat.Functor>` whose
-codomain is :class:`cat.Functor <discopy.cat.Functor>`), returning a
-category class in the style of :func:`~discopy.para.Para`.
+The strict `Grothendieck construction
+<https://ncatlab.org/nlab/show/Grothendieck+construction>`_ of an indexed
+category ``F : C -> Cat`` (a :class:`cat.Functor <discopy.cat.Functor>` whose
+codomain is :class:`cat.Functor <discopy.cat.Functor>`), returning a category
+class in the style of :func:`~discopy.para.Para`.
 
 An object of :func:`Grothendieck` ``(F)`` is a pair ``(c, x)`` where ``c``
 is an object of ``C`` and ``x`` is an object of ``F(c)``, see :class:`Ob`.

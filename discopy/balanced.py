@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free balanced category, i.e. diagrams with braids and a twist.
+The free `balanced category
+<https://ncatlab.org/nlab/show/balanced+monoidal+category>`_, i.e. diagrams
+with braids and a twist.
 
 Summary
 -------
