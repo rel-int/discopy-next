@@ -367,7 +367,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         Parameters:
             dom : The disjoint union of wire types.
         """
-        if type(dom) is not cls.ob:
+        if cls.ob.cast(dom) is not dom:
             return cls.id(cls.ob.cast(dom))
         packed = channel.Channel[cls.monad]  # ty: ignore[invalid-type-form]
         return cls(packed.id(pack(dom)), dom, dom)

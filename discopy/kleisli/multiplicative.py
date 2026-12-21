@@ -279,7 +279,7 @@ class Channel[monad](Category, TestableGeneric):
         Parameters:
             dom : The tuple of wire types on which to take the identity.
         """
-        if type(dom) is not cls.ob:
+        if cls.ob.cast(dom) is not dom:
             return cls.id(cls.ob.cast(dom))
         packed = channel.Channel[cls.monad]  # ty: ignore[invalid-type-form]
         return cls(packed.id(pack(dom)), dom, dom)
