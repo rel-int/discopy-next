@@ -1879,7 +1879,9 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
     classes themselves are subscripted by that of this module,
     ``Kappa[Diagram]`` being ``Kappa``, so that a term of another category
     always says so, e.g. :meth:`Diagram.to_term` gives one of the category
-    of the diagram.
+    of the diagram. A term has one category, so the terms of two do not
+    compose, and the variables of a term of another category have its
+    subscript too.
     The terms of a level below are those that evaluate in it: its
     :class:`~discopy.hypergraph.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
@@ -1932,6 +1934,16 @@ each spider needs one producer.
         ...
     discopy.utils.AxiomError: This wiring is no morphism of \
 symmetric.Diagram: each spider needs one producer and one consumer.
+    >>> Kappa[markov.Diagram]((a, ), Variable("a", x))
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected the terms of markov.Diagram, got one of \
+frobenius.Diagram: a term has one category.
+    >>> copy >> Variable("b", x).dagger()
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected the terms of markov.Diagram, got one of \
+frobenius.Diagram: a term has one category.
     >>> g = markov.Constant(markov.Box("g", x @ x, x))
     >>> term = x(lambda a: g(a, a))
     >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
@@ -1942,6 +1954,19 @@ symmetric.Diagram: each spider needs one producer and one consumer.
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
     category = Diagram
+
+    def __new__(cls, *args, **kwargs) -> Self:
+        parts = (part for arg in (*args, *kwargs.values())
+                 for part in (
+                     arg if isinstance(arg, (tuple, list)) else (arg, )))
+        other = next((part.category for part in parts
+                      if isinstance(part, TermBase)
+                      and part.category is not cls.category), None)
+        if other is not None:
+            raise TypeError(
+                f"Expected the terms of {factory_name(cls.category)}, "
+                f"got one of {factory_name(other)}: a term has one category.")
+        return super().__new__(cls)
 
     @classmethod
     def checked_params(cls) -> tuple:
