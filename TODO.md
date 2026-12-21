@@ -8,3 +8,4 @@ Following the drawing spec of @user_01M7T5GQRECSPJCKP791K3757G, quoted on rel-in
 - [x] decide: whether the outside region is coloured
 - [WIP] @T-aba5d40d-2026-12-18 15:02 overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
 - [ ] bio#78: compile with the trace and call `to_polygons` instead of its own layout
+- [WIP] @T-aba5d40d-2026-12-21 09:59 Rename darts to ports, `Dart` → `Port` (toumix 12-21: "that's what we call (wire, end) tuples")
