@@ -4,7 +4,7 @@
 >
 > Design: [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9).
 
-- [ ] `discopy/double.py`: the `Side` wire and the level, with `square`, the four sides of a square-shaped boundary, `above` and `beside`
+- [WIP] @T-e60427ae-2026-12-21 20:49 `discopy/double.py`: the `Side` wire and the level, with `square`, the four sides of a square-shaped boundary, `above` and `beside`
 - [ ] `test/double.py`: interchange of a 2×2 grid, units, refused composites, a slice that is not a square
 - [ ] docs API entry and a changelog fragment
 - [ ] run the gates of "Run the unit tests" with next-checks
