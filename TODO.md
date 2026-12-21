@@ -7,7 +7,7 @@
 > Open a new pull request on discopy-next for this, since #1084 is merged. When you have a render, reply to thread T-01a26175-0cf8-7430-bc5a-469bce85fd1f with the pull request, a video of both Barbara premises, a standalone render of a cup slide and a cap slide, and two consecutive frames at a snake removal. Also say what happened to the swap-then-cup simplification in `Hypergraph.to_diagram`.
 
 - [x] Snake yanks line the wire's dom and cod up continuously (Drawing.resized, strand_end, placed cups and caps in Snaking.frame)
-- [ ] gather computes blocks of boxes and interchanges each whole block in one move (Interchanging.at with blocks)
+- [WIP] @T-32d3007d-2026-12-21 09:00 gather computes blocks of boxes and interchanges each whole block in one move (Interchanging.at with blocks)
 - [ ] CupSliding and CapSliding render with exact motion and play in reductions where a box slides through a cup or cap
 - [ ] Tests, doctests and a changelog fragment
 - [ ] Render both Barbara premises, a cup slide, a cap slide and two frames at a snake removal
