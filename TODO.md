@@ -5,4 +5,4 @@
 - [x] `Interaction.at` slides an agent through the one cup its principal wire turns at (#1273)
 - [x] a cup or cap slide of an agent plays continuously into the rotated agent
 - [ ] tests, doctests, changelog fragment
-- [ ] render a reduction with a slide
+- [x] render a reduction with a slide
