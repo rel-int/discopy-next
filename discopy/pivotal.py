@@ -125,6 +125,20 @@ class Wire(feedback.monoidal.Wire, rigid.Wire):
 
     def __repr__(self):
         return rigid.Wire.__repr__(self)[:-1] + self.repr_time_step() + ")"
+
+    @property
+    def orientation(self) -> int | None:
+        """
+        The way the wire of the object points: down the page, the way
+        diagrams compose, for an object, up for its dual, see
+        :meth:`~discopy.drawing.backend.Backend.draw_orientation`, and
+        nowhere when it is its own dual.
+
+        >>> X = Wire("X")
+        >>> assert X.orientation == 1 and X.r.orientation == -1
+        """
+        return None if self.r == self else 1 - 2 * self.z
+
     windings = (0, 1)
 
     def dagger(self) -> Wire:

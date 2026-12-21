@@ -651,6 +651,95 @@ class Backend(ABC):
         >>> plt.close(backend.axis.figure)
         """
 
+    def draw_orientation(self, points, orientation, color="black", t=.5):
+        """
+        Draws an arrowhead at time ``t`` of the cubic Bezier with control
+        ``points``, pointing along it when ``orientation`` is 1, against it
+        when -1: a wire of a pivotal category points the way diagrams
+        compose, i.e. down the page, and that of its dual the other way, as
+        in Section 4.6.2 of :cite:t:`CoeckeKissinger17`, so that along a cup
+        or a cap the arrow runs from the dual to the object.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Cup, Cap
+        >>> X = Ty("X")
+        >>> (Cap(X, X.r) @ X >> X @ Cup(X.r, X)).draw(
+        ...     doctest="docs/_static/pivotal/oriented-snake.svg")
+
+        .. image:: /_static/pivotal/oriented-snake.svg
+            :align: center
+        """
+        p0, p1, p2, p3 = (Point(*point) for point in points)
+        weights = ((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2,
+                   t ** 3)
+        point = Point(*(sum(w * p[i] for w, p in zip(
+            weights, (p0, p1, p2, p3))) for i in range(2)))
+        tangents = ((1 - t) ** 2, 2 * (1 - t) * t, t ** 2)
+        dx, dy = (sum(w * (b[i] - a[i]) for w, (a, b) in zip(
+            tangents, ((p0, p1), (p1, p2), (p2, p3)))) for i in range(2))
+        if not dx and not dy:
+            dx, dy = p3.x - p0.x, p3.y - p0.y
+        length = sqrt(dx * dx + dy * dy)
+        if not length:
+            return
+        size = DEFAULT["arrowhead"]
+        u, v = (orientation * d / length * size for d in (dx, dy))
+        self.draw_polygon(
+            point.shift(x=u, y=v),
+            point.shift(x=-u - v * .6, y=-v + u * .6),
+            point.shift(x=-u + v * .6, y=-v - u * .6),
+            facecolor=color, edgecolor=color)
+
+    def draw_orientations(self, pieces):
+        """
+        Draws one arrowhead on each oriented wire, see
+        :meth:`draw_orientation`: where it turns at a cup or a cap, else
+        halfway along its longest piece. A wire is the chain of the pieces
+        that meet end to end outside of a box.
+
+        Parameters:
+            pieces : A ``(source, target, points, orientation, colour)`` for
+                each piece of an oriented wire, its nodes and its cubic.
+
+        Example
+        -------
+        >>> from discopy.pivotal import Ty, Cup, Cap
+        >>> X = Ty("X")
+        >>> (Cap(X, X.r) >> Cup(X, X.r)).draw(
+        ...     doctest="docs/_static/pivotal/oriented-circle.svg")
+
+        .. image:: /_static/pivotal/oriented-circle.svg
+            :align: center
+        """
+        parent: dict = {}
+
+        def find(node):
+            while parent.get(node, node) != node:
+                node = parent[node]
+            return node
+        pieces = [piece for piece in pieces if not any(
+            n.kind == "box" and not n.box.draw_as_wires for n in piece[:2])]
+        for source, target, *_ in pieces:
+            parent[find(source)] = find(target)
+        wires: dict = {}
+        for piece in pieces:
+            wires.setdefault(find(piece[0]), []).append(piece)
+        for wire in wires.values():
+            turns = {}
+            for source, target, points, orientation, colour in wire:
+                for node, t in ((source, 0.), (target, 1.)):
+                    if node.kind == "box":
+                        turns.setdefault(
+                            node, (points, orientation, colour, t))
+            if not turns:
+                *_, points, orientation, colour = max(
+                    wire, key=lambda piece: sum((b - a) ** 2 for a, b in zip(
+                        piece[2][0], piece[2][3])))
+                turns = {None: (points, orientation, colour, .5)}
+            for points, orientation, colour, t in turns.values():
+                self.draw_orientation(points, orientation, colour, t)
+
     def draw_bezier(self, points, adaptive=True, color="black"):
         """ Draws a cubic Bezier curve from a list of four control points,
         stroked in ``color``, see :meth:`draw_wire`. """
@@ -947,6 +1036,23 @@ class Backend(ABC):
         for points, typ, _ in curves:
             self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
                              **self.stroke_params(self.wire_colour(typ)))
+            if self.orientation(typ):
+                self.draw_orientation(
+                    points, self.orientation(typ), self.wire_colour(typ))
+
+    @staticmethod
+    def orientation(typ) -> int | None:
+        """
+        The orientation of a wire of type ``typ``, see
+        :meth:`draw_orientation`, ``None`` for no type or several wires.
+
+        >>> from discopy.pivotal import Ty
+        >>> X = Ty("X")
+        >>> assert Backend.orientation(X.r) == -1
+        >>> assert Backend.orientation(X @ X) is None
+        """
+        return getattr(typ.inside[0], "orientation", None)\
+            if typ is not None and len(typ) == 1 else None
 
     @staticmethod
     def slide_curve(graph, a, b, height=None):
@@ -1321,7 +1427,7 @@ class Backend(ABC):
         # and the legs of spiders are drawn last, each over a halo, see
         # :meth:`draw_halo`.
         overs = [] if params.get("smooth_wires") else None
-        bottom, base, top, front = [], [], [], []
+        bottom, base, top, front, arrows = [], [], [], [], []
         over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
@@ -1384,6 +1490,7 @@ class Backend(ABC):
                 continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.wire_colour(typ)
+            orientation = self.orientation(typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
                     and source_position.x == target_position.x\
                     and color != self.wire_colour(target.x):
@@ -1411,12 +1518,22 @@ class Backend(ABC):
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
                         **self.stroke_params(color))
+                if orientation:
+                    arrows.append(
+                        (source, target, points, orientation, color))
                 continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 linewidth=(0 if is_frame_boundary else None),
                 adaptive=self.on_neutral_canvas(typ),
                 **self.stroke_params(color))
+            if orientation:
+                controls = wire_bezier_points(
+                    source_position, target_position, bend_out) or (
+                    source_position, target_position)
+                arrows.append((source, target, [
+                    source_position, *controls, target_position],
+                    orientation, color))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
                     and not getattr(n.box, "fading", False)
@@ -1434,6 +1551,7 @@ class Backend(ABC):
         for points, adaptive, color, _ in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
+        self.draw_orientations(arrows)
         self.draw_layer(bottom, halo=False)
         self.draw_layer(base)
         self.draw_layer(top)

@@ -101,3 +101,38 @@ def test_TemperleyLieb_loops():
         assert value[::-1] == value.to_generators()[::-1].foliation()
         assert value.r == value.to_generators().r.foliation()
 
+
+def test_wires_point_from_their_dual_to_their_object():
+    """ An X wire points down the page, an X.r wire up, so that the arrow
+    of a cup or a cap, drawn once where it turns, runs from the dual leg to
+    the object leg; a self-dual wire has none. """
+    from discopy import frobenius
+    from discopy.drawing.backend import Backend
+    from discopy.pivotal import Cap, Cup
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.arrows = []
+
+        def draw_polygon(self, *points, **params):
+            if len(points) == 3:
+                tip, *base = points
+                self.arrows.append(tip[0] - sum(x for x, _ in base) / 2)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    def arrows(diagram):
+        recorder = Recorder()
+        diagram.draw(backend=recorder)
+        return recorder.arrows
+
+    X = Ty("X")
+    for bend, right in [(Cup(X, X.r), True), (Cup(X.r, X), False),
+                        (Cap(X, X.r), False), (Cap(X.r, X), True)]:
+        arrow, = arrows(bend)
+        assert (arrow > 0) == right
+    snake = Cap(X, X.r) @ X >> X @ Cup(X.r, X)
+    assert len(arrows(snake)) == 2 and all(a < 0 for a in arrows(snake))
+    assert not arrows(frobenius.Spider(2, 0, frobenius.Ty("x")))

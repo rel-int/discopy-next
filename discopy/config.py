@@ -134,6 +134,9 @@ def wire_label(ob) -> str:
 
 WIRE_DRAWING_ATTRIBUTES = {
     "right_margin": lambda ob: text_width(wire_label(ob)),
+    # 1 for a wire pointing the way diagrams compose, -1 for its dual and
+    # None for a wire with no orientation, e.g. a self-dual one.
+    "orientation": lambda _: None,
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -165,6 +168,9 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # The margin between the side of a box and its outermost wire, the least
     # gap between two of its wires too, more when a wire label needs it.
     "box_margin": .25,
+    # The half length of the arrowhead on an oriented wire, see
+    # Backend.draw_orientation.
+    "arrowhead": .08,
     "facecolor": "white",
     "edgecolor": "black",
     "use_tikzstyles": False,
