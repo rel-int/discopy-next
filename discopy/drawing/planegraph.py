@@ -680,11 +680,15 @@ which to_drawing recomputes.
         """
         The shift of one corner of each box drawn as a polygon when nothing
         else is asked for: :code:`0.125` when some box is a conjugate, a
-        transpose or a dagger not drawn as a braid, :code:`0` otherwise,
+        transpose, a dagger not drawn as a braid or a box turned by an
+        ``angle``, e.g. by :class:`~discopy.rigid.CupSliding`, :code:`0`
+        otherwise,
         counting the boxes of the drawings nested in its boxes and the frames
         drawn around them, see :meth:`Backend.draw_frame_corner`.
         """
         return 0.125 * any(
+            "angle" in self.graph.nodes[node] for node in self.box_nodes
+        ) or 0.125 * any(
             box.is_conjugate or box.is_transpose or (
                 box.is_dagger and not box.draw_as_braid) or getattr(
                 box, "frame_corner", 3) not in (None, 3) or (

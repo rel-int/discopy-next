@@ -822,7 +822,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Snaking": 'c(R.Ty("x"), left=True)',
-    "rigid.{CupSliding,CapSliding}":
+    "rigid.{CupSliding,CapSliding,Rotating}":
     'c(R.Box("f", R.Ty("x"), R.Ty("y"), data=v), is_dagger=True)',
     "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',

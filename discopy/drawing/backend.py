@@ -960,6 +960,38 @@ class Backend(ABC):
         factor = min(graph.graph.nodes[n].get("halo", 7) for n in (a, b))
         return points, typ, factor
 
+    @staticmethod
+    def edge_path(graph, source, target):
+        """
+        The cubics of an edge drawn along its own ``path``, e.g. a wire that
+        follows a cup round, see :class:`~discopy.rigid.CupSliding`: the
+        control points of a chain of cubics, relative to the position of
+        its ``anchor``, ``"source"`` or ``"target"``, the end that does not
+        lie on the boundary, joined by straight lines to where its ends are,
+        e.g. once stretched.
+
+        >>> from discopy.monoidal import Ty, Id
+        >>> d = Id(Ty("X")).to_drawing()
+        >>> a, b = d.dom_nodes[0], d.cod_nodes[0]
+        >>> d.graph.edges[a, b].update(
+        ...     path=[(0, 0), (0, -.2), (0, -.3), (0, -.5)], anchor="source")
+        >>> curve, straight = Backend.edge_path(d, a, b)
+        >>> assert curve[0] == d.positions[a]
+        >>> assert straight[-1] == d.positions[b]
+        """
+        data = graph.graph.edges[source, target]
+        anchor = graph.positions[
+            source if data["anchor"] == "source" else target]
+        points = [Point(anchor.x + x, anchor.y + y) for x, y in data["path"]]
+        ends = graph.positions[source], graph.positions[target]
+        if points[0] != ends[0]:
+            points = [ends[0], *(Point(*lerp(ends[0], points[0], t))
+                                 for t in (1 / 3, 2 / 3))] + points
+        if points[-1] != ends[1]:
+            points += [*(Point(*lerp(points[-1], ends[1], t))
+                         for t in (1 / 3, 2 / 3)), ends[1]]
+        return [points[k:k + 4] for k in range(0, len(points) - 1, 3)]
+
     def draw_regions(self, graph, **params):
         """
         Draw coloured 0-cell regions, e.g. the background of a
@@ -1341,6 +1373,11 @@ class Backend(ABC):
                 and self.same_colour_on_both_sides(typ)
             if source.kind in ["dom", "box_cod"]:
                 self.draw_wire_label(source.x, *source_position, **params)
+            if "path" in graph.graph.edges[source, target]:
+                for points in self.edge_path(graph, source, target):
+                    self.draw_bezier(points, adaptive=self.on_neutral_canvas(
+                        typ), **self.stroke_params(self.wire_colour(typ)))
+                continue
             if source_position == target_position:
                 continue
             if any(n.kind == "box" and n.box.is_crossing
@@ -1598,6 +1635,9 @@ class Backend(ABC):
                 self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
+            if "angle" in graph.graph.nodes[node]:
+                self.draw_box(graph.positions, node, cut=2, **params)
+                continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
                     getattr(self, method)(graph.positions, node, **params)
@@ -1636,21 +1676,33 @@ class Backend(ABC):
                  (end[0] + handle * y1, end[1] - handle * x1), end],
                 adaptive=adaptive, **self.stroke_params(color))
 
-    def draw_box(self, positions, node, **params):
-        """ Draws a box node on a given backend. """
+    def draw_box(self, positions, node, cut=None, **params):
+        """
+        Draws a box node on a given backend, its corner ``cut`` off, by
+        default the one that tells it from its dagger, its transpose and its
+        conjugate. Its corners may be those of a box turned by any angle,
+        e.g. by :class:`~discopy.rigid.CupSliding`, whose cut corner is its
+        own top right, ``cut=2``.
+        """
         box, j = node.box, node.j
         asymmetry = params.get("asymmetry", 0)
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = (0 if box.is_conjugate else
-             1 if box.is_transpose else
-             2 if box.is_dagger else 3)
-        # The cut stops short of the wires, three quarters of the way.
-        wires = [positions[Node(kind, i=k, j=j, x=x)][0]
+        i = cut if cut is not None else (
+            0 if box.is_conjugate else
+            1 if box.is_transpose else
+            2 if box.is_dagger else 3)
+        # The cut stops short of the wires, three quarters of the way along
+        # the side they cross.
+        side = (points[3 - i][0] - points[i][0],
+                points[3 - i][1] - points[i][1])
+        length = sqrt(side[0] ** 2 + side[1] ** 2) or 1
+        wires = [positions[Node(kind, i=k, j=j, x=x)]
                  for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)]
                  for k, x in enumerate(xs)]
-        size = min([2 * asymmetry] + [
-            .75 * abs(x - points[i][0]) for x in wires])
+        size = min([2 * asymmetry] + [.75 * abs(
+            (x - points[i][0]) * side[0] + (y - points[i][1]) * side[1]
+        ) / length for x, y in wires])
         corners, points = points, self.chop_corner(points, i, size)
         # No region is painted under a box, so the corner cut off takes the
         # colour of the region beside it, as on the separators of its sides.

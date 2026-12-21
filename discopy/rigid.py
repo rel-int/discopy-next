@@ -22,9 +22,11 @@ Summary
     Cup
     Cap
     Snaking
+    Track
     BendSliding
     CupSliding
     CapSliding
+    Rotating
     Sum
     Functor
     Equation
@@ -37,6 +39,7 @@ Summary
         :toctree:
 
         nesting
+        on_rails
 
 Axioms
 ------
@@ -166,7 +169,8 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
-from functools import cached_property
+from cmath import exp, phase
+from math import ceil, cos, pi, sin
 
 from networkx import node_connected_component
 
@@ -1413,10 +1417,256 @@ class Snaking[category](rewrite.Step):
         raise AxiomError(messages.NOT_A_SNAKE.format(i, i + 1))
 
 
+class Track:
+    """
+    A track for a box to travel along, as a train on its rails: a sequence
+    of straight legs and arcs of circle, each given by its length and the
+    angles, in radians, of its tangent at its two ends, the tangent turning
+    at a constant rate along it, e.g. ``(1, -pi / 2, -pi / 2)`` a straight
+    leg down. Its points are those of the curve from ``start``, its length
+    scaled by ``speed``, e.g. a snake pulled taut, see :class:`Rotating`.
+    Its points are complex numbers, ``x + y * 1j``.
+
+    Parameters:
+        segments : The length and the angles at the ends of each segment.
+        start : The point where the track starts.
+        speed : The length of the curve along a unit of the track.
+
+    Example
+    -------
+    >>> from math import pi
+    >>> cup = Track([(1, -pi / 2, -pi / 2), (pi, -pi / 2, pi / 2),
+    ...              (1, pi / 2, pi / 2)], 2j)
+    >>> points = [cup.point(s) for s in (0, 1, 1 + pi / 2, 2 + pi)]
+    >>> print(*(complex(round(p.real, 6), round(p.imag, 6)) for p in points))
+    2j 1j (1+0j) (2+2j)
+    >>> print(round(cup.angle(1 + pi / 2), 6), cup.length == 2 + pi)
+    0.0 True
+    """
+    def __init__(self, segments: list[tuple[float, float, float]],
+                 start: complex, speed: float = 1):
+        self.segments, self.start, self.speed = segments, start, speed
+        self.length = sum(length for length, *_ in segments)
+
+    def locate(self, s: float) -> tuple[int, float]:
+        """ The segment of the track at ``s`` and how far along it. """
+        for k, (length, *_) in enumerate(self.segments):
+            if s <= length or k == len(self.segments) - 1:
+                return k, s
+            s -= length
+        return 0, s
+
+    def angle(self, s: float) -> float:
+        """ The angle of the tangent at ``s``. """
+        k, u = self.locate(s)
+        length, alpha, beta = self.segments[k]
+        return alpha + (beta - alpha) * u / length if length else alpha
+
+    def turn(self, s: float) -> float:
+        """ How fast the tangent turns at ``s``, in radians per unit. """
+        length, alpha, beta = self.segments[self.locate(s)[0]]
+        return (beta - alpha) / length if length else 0
+
+    def point(self, s: float) -> complex:
+        """ The point at ``s``, the start shifted by the integral of the
+        tangent, segment by segment. """
+        x, y = self.start.real, self.start.imag
+        for k, (length, alpha, beta) in enumerate(self.segments):
+            u = min(s, length) if k < len(self.segments) - 1 else s
+            rate = (beta - alpha) / length if length else 0
+            end = alpha + rate * u
+            if abs(rate) > 1e-12:
+                x += self.speed * (sin(end) - sin(alpha)) / rate
+                y -= self.speed * (cos(end) - cos(alpha)) / rate
+            else:
+                x += self.speed * u * cos(alpha)
+                y += self.speed * u * sin(alpha)
+            s -= length
+            if s <= 0:
+                break
+        return complex(x, y)
+
+    def knots(self, start: float, end: float) -> list[float]:
+        """
+        The points from ``start`` to ``end`` where the cubics of a strand
+        along the track meet: the ends of the segments in between, and
+        every eighth of a half turn on an arc, so that a cubic between two
+        of them is a circle to the eye.
+
+        >>> from math import pi
+        >>> cup = Track([(1, -pi / 2, -pi / 2), (pi, -pi / 2, pi / 2)],
+        ...             2j)
+        >>> print([round(s, 2) for s in cup.knots(.5, 0)])
+        [0.5, 0]
+        >>> len(cup.knots(0, 1 + pi))
+        10
+        """
+        result, at = {start, end}, 0
+        low, high = min(start, end), max(start, end)
+        for length, alpha, beta in self.segments:
+            pieces = max(1, ceil(abs(beta - alpha) / (pi / 8)))
+            for k in range(pieces + 1):
+                if low < at + length * k / pieces < high:
+                    result.add(at + length * k / pieces)
+            at += length
+        return sorted(result, reverse=start > end)
+
+    def strand(self, offset: float, start: float, end: float
+               ) -> list[complex]:
+        """
+        The control points of the cubics of the strand ``offset`` to the
+        right of the track, from ``start`` to ``end``, each meeting the next
+        at a knot, see :meth:`knots`, with the tangent of the strand there.
+
+        >>> from math import pi
+        >>> leg = Track([(2, -pi / 2, -pi / 2)], 2j)
+        >>> print(*(complex(round(p.real, 6), round(p.imag, 6))
+        ...         for p in leg.strand(.5, 0, 2)))
+        (0.5+2j) (0.5+1.333333j) (0.5+0.666667j) (0.5+0j)
+        """
+        def at(s):
+            return self.point(s) + self.normal(s) * offset
+
+        def velocity(s):
+            return self.tangent(s) * (self.speed - offset * self.turn(s))
+        knots, points = self.knots(start, end), [at(start)]
+        for a, b in zip(knots, knots[1:]):
+            points += [at(a) + velocity(a) * ((b - a) / 3),
+                       at(b) - velocity(b) * ((b - a) / 3), at(b)]
+        return points
+
+    def tangent(self, s: float) -> complex:
+        """ The unit vector of the tangent at ``s``. """
+        return exp(1j * self.angle(s))
+
+    def normal(self, s: float) -> complex:
+        """ The unit vector to the right of a box travelling down the track,
+        i.e. to the left of its tangent. """
+        return 1j * self.tangent(s)
+
+
+def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
+             bounds: tuple[float, float, float, float] | None = None
+             ) -> Drawing:
+    """
+    The drawing of ``diagram`` with its one box ``f``, or its rotation
+    ``f.r``, at ``s`` along a ``track``, turned so that its wires go along
+    the track: its inputs towards the start, its outputs towards the end,
+    every other wire a strand of the track, see :meth:`Track.strand`, which
+    ends where the wire meets the boundary. The box keeps its corner cut at
+    its own top right as it turns, see
+    :meth:`~discopy.drawing.backend.Backend.draw_box`, its ports on the
+    track, so that it is aligned with the chord between them, which is the
+    tangent at its centre on an arc. Its ``angle``, from ``0`` for ``f``
+    upright to ``pi`` for ``f.r``, is that of its node. Each wire is drawn
+    along its ``path``, see
+    :meth:`~discopy.drawing.backend.Backend.edge_path`.
+
+    Parameters:
+        diagram : The diagram whose drawing it is, e.g. ``f`` on a cup.
+        f : The box, the other boxes being cups and caps.
+        track : The track.
+        s : How far along the track the box is.
+        bounds : The rectangle drawn, the one that holds the drawing by
+            default, so that a track drawn with bounds stays in place while
+            the box travels along it.
+
+    Example
+    -------
+    >>> from math import pi
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> cup = Track([(1, -pi / 2, -pi / 2), (pi, -pi / 2, pi / 2),
+    ...              (1, pi / 2, pi / 2)], 2j)
+    >>> upright = on_rails(f @ Y.r >> Cup(Y, Y.r), f, cup, .5)
+    >>> turned = on_rails(X @ f.r >> Cup(X, X.r), f, cup, 1.5 + pi)
+    >>> for drawing in upright, turned:
+    ...     print(round(drawing.graph.nodes[drawing.box_nodes[0]]["angle"], 6),
+    ...           [(round(p.x, 2), round(p.y, 2))
+    ...            for n, p in drawing.positions.items() if n.kind == "dom"])
+    0.0 [(0.5, 2.5), (2.5, 2.5)]
+    3.141593 [(0.25, 2.5), (2.25, 2.5)]
+
+    Without ``bounds``, each drawing is the rectangle that holds it, so the
+    track is in place only for the same rectangle, e.g. that of
+    :attr:`BendSliding.bounds`.
+    """
+    drawing = diagram.to_drawing()
+    j = next(j for j, box in enumerate(diagram.boxes)
+             if box in (f, f.rotate()))
+    box_node, rotated = drawing.box_nodes[j], diagram.boxes[j] != f
+    width, height = (max(len(f.dom), len(f.cod), 1) - 1) / 2 + .25, .25
+    ends = (track.point(max(s - height, 0)),
+            track.point(min(s + height, track.length)))
+    chord = ends[1] - ends[0]
+    turn, centre = 1j * chord / abs(chord), (ends[0] + ends[1]) / 2
+
+    def strand_of(port):  # its offset and whether it goes to the start
+        side = (port.kind == "box_dom") != rotated
+        n = len(f.dom if side else f.cod)
+        return (n - 1 - port.i if rotated else port.i) - (n - 1) / 2, side
+    ports = [node for node in drawing.nodes
+             if node.kind in ("box_dom", "box_cod") and node.j == j]
+    positions, paths = {box_node: centre}, {}
+    for a in range(2):
+        for b in range(2):
+            positions[Node(f"box-corner-{a}{b}", j=j)] = centre + turn * (
+                (2 * a - 1) * width + (2 * b - 1) * height * 1j)
+    strands = drawing.graph.to_undirected()
+    strands.remove_node(box_node)
+    for port in ports:
+        offset, side = strand_of(port)
+        axis = turn * (1j if side else -1j)
+        positions[port] = centre + turn * offset + axis * height
+        near = min(max(s + (-1.5 if side else 1.5) * height, 0), track.length)
+        span = max(abs(near - s) - height, 0) / 3
+        velocity = track.tangent(near) * (
+            track.speed - offset * track.turn(near)) * (-1 if side else 1)
+        strand = track.strand(offset, near, 0 if side else track.length)
+        path = [positions[port], positions[port] + axis * span,
+                strand[0] - velocity * span] + strand
+        for node in node_connected_component(strands, port) - {port}:
+            positions[node] = path[-1]
+        for edge in drawing.graph.in_edges(port):
+            if edge[0] != box_node:
+                paths[edge] = path[::-1]
+        for edge in drawing.graph.out_edges(port):
+            if edge[1] != box_node:
+                paths[edge] = path
+    points = list(positions.values()) + [
+        p for path in paths.values() for p in path]
+    x0, y0, x1, y1 = bounds or (
+        min(p.real for p in points) - .25, min(p.imag for p in points) - .25,
+        max(p.real for p in points) + .25, max(p.imag for p in points) + .25)
+    result = drawing.relabel_nodes(positions={
+        node: Point(positions[node].real - x0, positions[node].imag - y0)
+        for node in drawing.nodes})
+    result.add_nodes({
+        node: Point(p.real - x0, p.imag - y0)
+        for node, p in positions.items() if node.kind.startswith("box-")})
+    result.width, result.height = x1 - x0, y1 - y0
+    for node in result.dom_nodes + result.cod_nodes:
+        result.positions[node] = Point(result.positions[node].x, (
+            result.height if node.kind == "dom" else 0))
+    for (source, target), path in paths.items():
+        anchor = "source" if source in ports else "target"
+        origin = positions[source if anchor == "source" else target]
+        result.graph.edges[source, target].update(anchor=anchor, path=[
+            ((p - origin).real, (p - origin).imag) for p in path])
+    result.graph.nodes[box_node]["angle"] = phase(turn) % (2 * pi)
+    return result
+
+
 class BendSliding[category](rewrite.Equation):
     """
-    Dinaturality of a bend, either :class:`CupSliding` or :class:`CapSliding`.
-    Its dagger reverses the step without taking the dagger of a cup or cap.
+    Dinaturality of a bend, either :class:`CupSliding` or
+    :class:`CapSliding`: a box slides along a cup or a cap, which stays in
+    place, into its rotation on the other leg, as a train follows its rails,
+    see :func:`on_rails`. It is the ``cup_sliding`` or ``cap_sliding`` of
+    :class:`~discopy.abc.RigidCategory` with the transpose drawn as the box
+    it is rotated into, as an axiom: that the transpose is the rotation is
+    :class:`Rotating`, which does not play here. Its dagger reverses the
+    step without taking the dagger of a cup or cap.
 
     Example
     -------
@@ -1430,6 +1680,14 @@ class BendSliding[category](rewrite.Equation):
     f: Diagram
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        terms = self.terms_of(f)
+        self.root.__init__(
+            self, *(terms[::-1] if is_dagger else terms),
+            name=f"{type(self).__name__.split('[')[0]}({f})",
+            is_dagger=is_dagger)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -1449,60 +1707,69 @@ class BendSliding[category](rewrite.Equation):
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
     @abstractmethod
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Insert a snake, then interchange its bend with ``diagram``. """
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """ The diagram before the slide and the one after it. """
 
-    @cached_property
-    def motion(self) -> list[Callable[[float], Drawing]]:
-        """ The moves of the forward slide, read backwards for the dagger. """
-        return self.forward(self.cod if self.is_dagger else self.dom).moves()
+    @abstractmethod
+    def track(self) -> Track:
+        """ The bend as a track, see :func:`on_rails`. """
 
-    @cached_property
-    def schedule(self) -> list[float]:
+    def frame(self, t: float) -> Drawing:
         """
-        The times at which each of the :attr:`motion` ends, from ``0`` to
-        ``1``, each lasting as long as it travels, see
-        :meth:`~discopy.rewrite.Rewrite.lengths`, so that the slide plays at
-        one speed.
+        The box at ``t`` of the way along the bend, see :func:`on_rails`,
+        the bend in place throughout: the domain until it is half way,
+        the codomain after. A diagram of more than one box slides as an
+        ordinary equation.
 
         Example
         -------
         >>> X, Y = map(Ty, "XY")
-        >>> schedule = CupSliding(Box("f", X, Y)).schedule
-        >>> assert len(schedule) == 3 and schedule[-1] == 1
-        >>> print([round(time, 2) for time in schedule])
-        [0.62, 0.81, 1]
+        >>> step = CupSliding(Box("f", X, Y))
+        >>> start, middle, end = (step.frame(t) for t in (0, .5, 1))
+        >>> cup = [{(round(p.x, 6), round(p.y, 6))
+        ...         for n, p in frame.positions.items() if n.kind == "dom"}
+        ...        for frame in (start, middle, end)]
+        >>> assert cup[0] == cup[1] == cup[2]
+        >>> print(*(round(frame.graph.nodes[frame.box_nodes[0]]["angle"], 6)
+        ...         for frame in (start, middle, end)))
+        0.0 1.570796 3.141593
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
         """
-        lengths = self.forward(
-            self.cod if self.is_dagger else self.dom).lengths()
-        total, times = sum(lengths), []
-        for length in lengths:
-            times.append((times[-1] if times else 0) + (
-                length / total if total else 1 / len(lengths)))
-        return times[:-1] + [1]
-
-    def frame(self, t: float) -> Drawing:
-        """
-        Play the snake and interchangers, each for as long as it travels, see
-        :attr:`schedule`. With more than one box in a layer the
-        interchangers do not apply, so show the two sides as for an ordinary
-        equation.
-        """
-        if self.dom == self.cod or any(
-                len(layer.boxes) != 1 for layer in self.f.inside):
+        if not isinstance(self.f, Box) or self.f.rotate() == self.f:
             return super().frame(t)
-        time = 1 - t if self.is_dagger else t
-        i = next(i for i, end in enumerate(self.schedule)
-                 if time <= end or i == len(self.schedule) - 1)
-        start = self.schedule[i - 1] if i else 0
-        end = self.schedule[i]
-        return self.motion[i]((time - start) / (end - start) if end > start
-                              else 1)
+        track, t = self.track(), 1 - t if self.is_dagger else t
+        forward = (self.cod, self.dom) if self.is_dagger else (
+            self.dom, self.cod)
+        travel = track.length - 2 * self.start
+        s = self.start + travel * (t if self.is_cup else 1 - t)
+        return on_rails(forward[int(t >= .5)], self.f, track, s, self.bounds)
+
+    @property
+    def start(self) -> float:
+        """ How far along the track the box starts: half way down a leg. """
+        return self.track().segments[0][0] / 2
+
+    @property
+    def bounds(self) -> tuple[float, float, float, float]:
+        """
+        The rectangle that holds the frames, see :func:`on_rails`: the bend
+        with room for the box to turn round it, its legs reaching the
+        boundary.
+
+        >>> X = Ty("X")
+        >>> print(CupSliding(Box("f", X, X)).bounds)
+        (-0.5, -1.5, 2.5, 2)
+        """
+        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
+        margin = radius - .5
+        if self.is_cup:
+            return (-margin, -radius - margin, 2 * radius + margin, 2)
+        return (-margin, 0, 2 * radius + margin, 2 + radius + margin)
 
 
 class CupSliding[category](BendSliding):
     """
-    Slide ``f`` from the left leg of a cup to its right as its transpose.
+    Slide ``f`` from the left leg of a cup to its right as its rotation.
 
     Example
     -------
@@ -1510,32 +1777,31 @@ class CupSliding[category](BendSliding):
     >>> f = Box("f", X, Y)
     >>> step = CupSliding(f)
     >>> assert step.dom == f @ Y.r >> Cup(Y, Y.r)
-    >>> assert step.cod == X @ f.transpose() >> Cup(X, X.r)
+    >>> assert step.cod == X @ f.r >> Cup(X, X.r)
     """
-    def __init__(self, f: Diagram, *, is_dagger=False):
-        self.f = f
-        self.instantiate(self.category.cup_sliding, f,
-                         name=f"CupSliding({f})", is_dagger=is_dagger)
+    is_cup = True
 
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Move the cups of the snake below the original diagram. """
-        snake = Snaking[self.category](self.f.dom) @ self.f.cod.r
-        result = snake.whisker(right=diagram)
-        n = len(self.f.dom)
-        for start in reversed(range(n, 2 * n)):
-            for i in range(start, start + len(diagram)):
-                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
-        if self.f.transpose() == self.f.rotate():
-            result >>= rewrite.Substitution(
-                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
-                    left=self.f.dom).whisker(
-                        right=self.category.cups(self.f.dom, self.f.dom.r))
-        return result
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        dom, _ = self.category.cup_sliding.instance(f).terms
+        return dom, f.dom @ f.rotate() >> self.category.cups(f.dom, f.dom.r)
+
+    def track(self) -> Track:
+        """
+        The cup, its legs four box heights long and its radius a wire
+        wider than its strands.
+
+        >>> X = Ty("X")
+        >>> print(CupSliding(Box("f", X, X)).track().point(0))
+        2j
+        """
+        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
+        return Track([(2, -pi / 2, -pi / 2), (pi * radius, -pi / 2, pi / 2),
+                      (2, pi / 2, pi / 2)], 2j)
 
 
 class CapSliding[category](BendSliding):
     """
-    Slide ``f`` from the right leg of a cap to its left as its transpose.
+    Slide ``f`` from the right leg of a cap to its left as its rotation.
 
     Example
     -------
@@ -1543,37 +1809,111 @@ class CapSliding[category](BendSliding):
     >>> f = Box("f", X, Y)
     >>> step = CapSliding(f)
     >>> assert step.dom == Cap(X.r, X) >> X.r @ f
-    >>> assert step.cod == Cap(Y.r, Y) >> f.transpose() @ Y
-
-    A box whose transpose is its rotation, e.g. an agent of
-    :mod:`~discopy.interaction`, ends by shrinking the snake into it:
-
-    >>> from discopy import compact, frobenius, interaction
-    >>> x = compact.Ty(frobenius.Wire("x"))
-    >>> lam = interaction.Agent("λ", x @ x, x)
-    >>> print(CapSliding(lam).cod.boxes[1], CupSliding(lam).cod.boxes[0])
-    λ.r λ.r
-    >>> step = CapSliding(lam)
-    >>> assert step.frame(1) == step.cod.to_drawing()
+    >>> assert step.cod == Cap(Y.r, Y) >> f.r @ Y
     """
-    def __init__(self, f: Diagram, *, is_dagger=False):
-        self.f = f
-        self.instantiate(self.category.cap_sliding, f,
-                         name=f"CapSliding({f})", is_dagger=is_dagger)
+    is_cup = False
 
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Move the caps of the snake above the original diagram. """
-        snake = self.f.dom.r @ Snaking[self.category](self.f.cod)
-        result = snake.whisker(left=diagram)
-        for end in range(len(self.f.cod)):
-            for i in reversed(range(end, end + len(diagram))):
-                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
-        if self.f.transpose() == self.f.rotate():
-            result >>= rewrite.Substitution(
-                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
-                    right=self.f.cod).whisker(
-                        left=self.category.caps(self.f.cod.r, self.f.cod))
-        return result
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        dom, _ = self.category.cap_sliding.instance(f).terms
+        return dom, self.category.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod
+
+    def track(self) -> Track:
+        """ The cap, the cup of :class:`CupSliding` upside down, from its
+        left leg. """
+        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
+        return Track([(2, pi / 2, pi / 2), (pi * radius, pi / 2, -pi / 2),
+                      (2, -pi / 2, -pi / 2)], 0j)
+
+
+class Rotating[category](rewrite.Step):
+    """
+    The transpose of a box, i.e. the box inside a snake, is its rotation
+    ``f.r``, the box turned by half a turn with its corner cut at the bottom
+    left, see :meth:`Diagram.rotate`. The snake is pulled taut while the
+    box turns with it, see :class:`Track`.
+
+    Parameters:
+        f : The box.
+        is_dagger : Whether to go from the rotation to the transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = Rotating(f)
+    >>> assert step.dom == f.transpose() and step.cod == f.r
+    >>> print(step, "|", step.dagger())
+    Rotating(f) | Rotating(f)[::-1]
+    """
+    serialised_attrs = ("f", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which rotating is one.
+
+        >>> assert Rotating.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box. """
+        return (args[0] if args else kwargs["f"]).ar
+
+    def __init__(self, f: Box, *, is_dagger=False):
+        self.f = f
+        terms = f.transpose(), f.rotate()
+        rewrite.Step.__init__(
+            self, f"Rotating({f})", *(terms[::-1] if is_dagger else terms),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"rigid.Rotating({self.f!r})"\
+            + (".dagger()" if self.is_dagger else "")
+
+    def dagger(self) -> Rotating:
+        return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    def track(self, t: float) -> Track:
+        """
+        The snake at ``t`` of the way to a straight wire: up, over a cap,
+        down through the box, round a cup and up again, every tangent
+        turning towards up, the curve shrinking to a third of its length.
+
+        >>> from math import pi
+        >>> X = Ty("X")
+        >>> track = Rotating(Box("f", X, X)).track(1)
+        >>> print(round(track.angle(0), 6), round(track.angle(7), 6))
+        1.570796 1.570796
+        """
+        radius = (max(len(self.f.dom), len(self.f.cod), 1) - 1) / 2 + 1
+        up, down = pi / 2, -pi / 2
+        leg = radius + 2.5
+        snake = [(leg, up, up), (pi * radius, up, down), (2, down, down),
+                 (pi * radius, down, up), (leg, up, up)]
+        return Track([(length, (1 - t) * a + t * up, (1 - t) * b + t * up)
+                      for length, a, b in snake], 0j, speed=1 - 2 * t / 3)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The snake at ``t`` of the way to a straight wire, the box in the
+        middle of it, see :meth:`track`.
+
+        >>> X = Ty("X")
+        >>> step = Rotating(Box("f", X, X))
+        >>> for t in (0, 1):
+        ...     frame = step.frame(t)
+        ...     print(*(round(angle, 6) for _, angle in
+        ...             frame.graph.nodes(data="angle") if angle is not None))
+        0.0
+        3.141593
+        """
+        t = 1 - t if self.is_dagger else t
+        track = self.track(t)
+        terms = (self.cod, self.dom) if self.is_dagger else (
+            self.dom, self.cod)
+        return on_rails(terms[int(t >= .5)], self.f, track, track.length / 2)
 
 
 Id = Diagram.id

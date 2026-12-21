@@ -1,3 +1,5 @@
+from math import pi
+
 from pytest import importorskip, raises
 
 from discopy import messages
@@ -199,25 +201,46 @@ def test_cup_and_cap_sliding():
                        (CapSliding, Diagram.cap_sliding)]:
         step = slide(f=f)
         assert type(step).ar is Rewrite
-        assert step.terms == law.instance(f).terms
+        assert step.dom == law.instance(f).terms[0]
+        assert set(f.rotate().boxes) <= set(step.cod.boxes)
         assert step.dagger().terms == step.terms[::-1]
         assert step.dagger().dagger() == eval(repr(step)) == step
-        assert step.forward(step.dom).cod == step.cod
 
 
-def test_sliding_motion():
+def test_sliding_on_rails():
     X, Y = map(Ty, "XY")
-    f = Box("f", X, Y)
-    for slide in CupSliding, CapSliding:
-        step = slide(f)
-        start, middle, end = step.frames(tween=2)
-        assert start == step.dom.to_drawing()
-        assert end == step.cod.to_drawing()
-        assert middle not in (start, end)
-        assert step.dagger().frame(.75) == step.frame(.25)
-        parallel = slide((f @ f).foliation())
+    for f in Box("f", X, Y), Box("g", X @ Y, X):
+        for slide in CupSliding, CapSliding:
+            step = slide(f)
+            frames = [step.frame(k / 8) for k in range(9)]
+            bends = [{(node.kind, p) for node, p in frame.positions.items()
+                      if node.kind in ("dom", "cod")} for frame in frames]
+            assert all(bend == bends[0] for bend in bends)
+            angles = [angle for frame in frames for _, angle
+                      in frame.graph.nodes(data="angle") if angle is not None]
+            assert abs(angles[0]) < 1e-9 and abs(angles[-1] - pi) < 1e-9
+            assert all(a <= b + 1e-9 for a, b in zip(angles, angles[1:]))
+            ends = step.dom.to_drawing().boxes, step.cod.to_drawing().boxes
+            assert all(frame.boxes in ends for frame in frames)
+            assert step.dagger().frame(.75) == step.frame(.25)
+        parallel = CupSliding((f @ f).foliation())
         assert parallel.frame(0) == parallel.dom.to_drawing()
-        assert parallel.frame(1) == parallel.cod.to_drawing()
+
+
+def test_Rotating():
+    from discopy import rigid
+    X, Y = map(Ty, "XY")
+    f = Box("f", X @ Y, X)
+    step = Rotating(f)
+    assert (step.dom, step.cod) == (f.transpose(), f.r)
+    assert step.dagger().dagger() == eval(repr(step)) == step
+    start, end = step.frame(0), step.frame(1)
+    assert start.boxes == f.transpose().to_drawing().boxes
+    assert end.boxes == f.r.to_drawing().boxes
+    for frame in (start, end):
+        assert {node.kind for node in frame.dom_nodes} == {"dom"}
+        assert all(p.y == frame.height for p in map(
+            frame.positions.__getitem__, frame.dom_nodes))
 
 
 def test_AxiomError():
