@@ -9,3 +9,4 @@
 - [x] Regenerate the image, GIF and manim baselines and doctest outputs
 - [x] Changelog fragment, and list the changed baselines and notebooks to re-render in the PR
 - [ ] Once #1293 lands, draw a lone transpose f.r as #1293's box at angle π (cut at its own top right, i.e. bottom left) with its label upside down, turning labels by the node's angle in every backend, rather than a second mechanism (input relayed from T-32d3007d via T-01a26175)
+- [ ] Once #1294 lands, merge main and regenerate docs/_static/pivotal/quartet.svg (and the other baselines) with wire labels typeset as X^r
