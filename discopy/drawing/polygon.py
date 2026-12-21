@@ -96,7 +96,7 @@ from discopy import messages
 from discopy.drawing import backend
 from discopy.drawing.optimiser import PlanarMap
 
-Dart = tuple[int, int]
+Port = tuple[int, int]
 """ A wire and the end it leaves from, ``0`` or ``1``. """
 
 
@@ -185,7 +185,7 @@ def plane_graph(diagram) -> tuple:
     """
     The plane graph of a closed diagram, its leaves removed: the name of the
     box at each vertex, the two vertices at the ends of each wire and the
-    darts out of each vertex, in clockwise order.
+    ports out of each vertex, in clockwise order.
 
     Example
     -------
@@ -219,14 +219,14 @@ def plane_graph(diagram) -> tuple:
         tuple(drawing.boxes[planar.boxes[k]].name for k in vertices),
         tuple(tuple(index[planar.ports[end][0]] for end in wire)
               for wire in wires),
-        {v: [(w, e) for _, w, e in sorted(darts)]
-         for v, darts in rotation.items()})
+        {v: [(w, e) for _, w, e in sorted(ports)]
+         for v, ports in rotation.items()})
 
 
-def regions(rotation: dict) -> list[list[Dart]]:
+def regions(rotation: dict) -> list[list[Port]]:
     """
-    The regions of a plane graph, as the darts around each: with the
-    darts out of each vertex in clockwise order, the bounded regions go
+    The regions of a plane graph, as the ports around each: with the
+    ports out of each vertex in clockwise order, the bounded regions go
     round anticlockwise and the outside clockwise.
 
     Example
@@ -242,15 +242,15 @@ def regions(rotation: dict) -> list[list[Dart]]:
     [(3, 0), (4, 0)]
     """
     successor = {
-        here: there for darts in rotation.values()
-        for here, there in zip(darts, darts[1:] + darts[:1])}
+        here: there for ports in rotation.values()
+        for here, there in zip(ports, ports[1:] + ports[:1])}
     faces, seen = [], set()
     for start in sorted(successor):
-        dart, face = start, []
-        while dart not in seen:
-            seen.add(dart)
-            face.append(dart)
-            dart = successor[(dart[0], 1 - dart[1])]
+        port, face = start, []
+        while port not in seen:
+            seen.add(port)
+            face.append(port)
+            port = successor[(port[0], 1 - port[1])]
         if face:
             faces.append(face)
     return faces
@@ -258,7 +258,7 @@ def regions(rotation: dict) -> list[list[Dart]]:
 
 def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
     """
-    The region left over, the one with the most darts such that all the
+    The region left over, the one with the most ports such that all the
     others are cycles of boxes glued along wires into a tree, and the
     vertices that are no corners: those with two wires, each shared by two
     of the others.
@@ -275,13 +275,13 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
     """
     for outer in sorted(range(len(faces)), key=lambda i: -len(faces[i])):
         bounded = [face for i, face in enumerate(faces) if i != outer]
-        of_dart = {d: i for i, face in enumerate(bounded) for d in face}
-        shared = {w for w, e in of_dart if e == 0 and (w, 1) in of_dart}
-        inner = {v for v, darts in rotation.items() if len(darts) == 2
-                 and all(w in shared for w, _ in darts)}
+        of_port = {d: i for i, face in enumerate(bounded) for d in face}
+        shared = {w for w, e in of_port if e == 0 and (w, 1) in of_port}
+        inner = {v for v, ports in rotation.items() if len(ports) == 2
+                 and all(w in shared for w, _ in ports)}
         corners = [[ends[w][e] for w, e in face if ends[w][e] not in inner]
                    for face in bounded]
-        glued = {frozenset((of_dart[(w, 0)], of_dart[(w, 1)]))
+        glued = {frozenset((of_port[(w, 0)], of_port[(w, 1)]))
                  for w in shared}
         if bounded and len(glued) == len(bounded) - 1 and all(
                 1 < len(c) == len(set(c)) for c in corners):
@@ -289,9 +289,9 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
     raise NotImplementedError(messages.POLYGON_TREE)
 
 
-def sides(face: list[Dart], ends, inner: set[int]) -> list[list[Dart]]:
+def sides(face: list[Port], ends, inner: set[int]) -> list[list[Port]]:
     """
-    The sides of a region from its first dart, split at its corners.
+    The sides of a region from its first port, split at its corners.
 
     Example
     -------
@@ -314,7 +314,7 @@ def sides(face: list[Dart], ends, inner: set[int]) -> list[list[Dart]]:
 
 def place(bounded, ends, inner: set[int], size: int) -> np.ndarray:
     """
-    The position of each vertex: the region with the most darts is the
+    The position of each vertex: the region with the most ports is the
     regular polygon on the unit segment from the origin, and each other is
     the regular polygon on the other side of the side it shares with a
     region placed before it.
@@ -329,15 +329,15 @@ def place(bounded, ends, inner: set[int], size: int) -> np.ndarray:
     >>> place(regions(rotation)[1:], ends, set(), 4).round(2).tolist()
     [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
     """
-    of_dart = {d: i for i, face in enumerate(bounded) for d in face}
+    of_port = {d: i for i, face in enumerate(bounded) for d in face}
     positions = np.zeros((size, 2))
     root = max(range(len(bounded)), key=lambda i: len(bounded[i]))
-    start = next(dart for dart in bounded[root]
-                 if ends[dart[0]][dart[1]] not in inner)
+    start = next(port for port in bounded[root]
+                 if ends[port[0]][port[1]] not in inner)
     queue, placed = [(start, (0., 0.), (1., 0.))], {root}
     while queue:
         start, tail, head = queue.pop()
-        face = bounded[of_dart[start]]
+        face = bounded[of_port[start]]
         k = face.index(start)
         polygon = sides(face[k:] + face[:k], ends, inner)
         turn = 2 * pi / len(polygon)
@@ -346,8 +346,8 @@ def place(bounded, ends, inner: set[int], size: int) -> np.ndarray:
             for k, (w, e) in enumerate(side):
                 positions[ends[w][e]] = point + k / len(side) * step
             twin = (side[-1][0], 1 - side[-1][1])
-            if twin in of_dart and of_dart[twin] not in placed:
-                placed.add(of_dart[twin])
+            if twin in of_port and of_port[twin] not in placed:
+                placed.add(of_port[twin])
                 queue.append((twin, tuple(point + step), tuple(point)))
             point = point + step
             step = np.array([cos(turn) * step[0] - sin(turn) * step[1],
