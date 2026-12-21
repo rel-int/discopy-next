@@ -31,4 +31,4 @@ names are not Python (`|0>` for `qubits.Ket(0)`), some name no class (`Loss(0.5)
 
 ## Status
 
-Accepted, 2026-12-13, carried out by [#809](https://github.com/rel-int/discopy-next/issues/809).
+Accepted, 2026-12-13, carried out by [#1271](https://github.com/rel-int/discopy-next/pull/1271).
