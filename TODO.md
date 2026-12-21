@@ -14,4 +14,4 @@
 - [x] Kappa.from_callable reads the types from the annotations, and *xs takes the wires left
 - [x] Rewrite the README recipe with them
 - [ ] toumix confirms the new behaviour and names on the PR
-- [WIP] @T-dda29299-2026-12-21 15:01 Move Tuple down to monoidal, superseding that clause of the feedback binder ADR (toumix: "move it inside")
+- [x] Move Tuple down to monoidal, superseding that clause of the feedback binder ADR (toumix: "move it inside")
