@@ -3094,6 +3094,41 @@ let(e(x2), lambda: h(x1), offset=1)))
                 result[m].append(k)
         return result
 
+    def trim(self) -> tuple[Ty, Diagram, Ty]:
+        """
+        The wires on either side that no box of the diagram touches and the
+        diagram without them, i.e. the longest types ``x`` and ``y`` with
+        ``self == x @ core @ y``. The core of a diagram of one box with no
+        plumbing beside it is that box.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
+        >>> x, core, y = (X @ f @ X @ X >> X @ Y @ g @ X).trim()
+        >>> print(x, "|", core, "|", y)
+        X | f @ X >> Y @ g | X
+        >>> assert (X @ f @ X).trim() == (X, f, X)
+        """
+        if not self.inside:
+            return self.dom, self.id(self.dom[:0]), self.dom[:0]
+        ends = [(layer.boxes_and_offsets[0], layer.boxes_and_offsets[-1],
+                 len(layer.cod)) for layer in self.inside]
+        lo = min(start for (_, start), _, _ in ends)
+        hi = min(width - end - len(box.cod) for _, (box, end), width in ends)
+        layers = []
+        for layer in self.inside:
+            types = list(layer.boxes_or_types)
+            types[0] = types[0][lo:] if lo else types[0]
+            types[-1] = types[-1][:len(types[-1]) - hi] if hi else types[-1]
+            layers.append(type(layer)(*types))
+        core = self.ar(
+            inside=tuple(layers), dom=self.dom[lo:len(self.dom) - hi],
+            cod=self.cod[lo:len(self.cod) - hi])
+        if len(layers) == 1 and len(layers[0].boxes_or_types) == 1:
+            core = self.boxes[0]
+        return self.dom[:lo], core, self.dom[len(self.dom) - hi:]
+
     def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
         """
         The boxes of a diagram with one box in each layer that a path from
@@ -3146,6 +3181,35 @@ let(e(x2), lambda: h(x1), offset=1)))
             return None
         try:
             return Interchanging.at(self, i), True
+        except AxiomError:
+            return None
+
+    def passing_blocks(self, top: range, bottom: range
+                       ) -> rewrite.Rewrite | None:
+        """
+        The interchanger of a block of consecutive layers of a diagram with
+        one box in each layer with the block right under it, each moving as
+        one box does, or None if there is none, e.g. when a wire connects
+        them, see :meth:`Interchanging.at`.
+
+        Parameters:
+            top : The layers of the upper block.
+            bottom : The layers of the lower block.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> diagram = f @ X >> f @ X >> X @ g
+        >>> step = diagram.passing_blocks(range(2), range(2, 3))
+        >>> assert step.cod == X @ g >> f @ X >> f @ X
+        >>> assert (f >> f >> g).passing_blocks(range(2), range(2, 3)) is None
+        """
+        if top.stop != bottom.start:
+            return None
+        try:
+            return Interchanging.at(
+                self, top.start, blocks=(len(top), len(bottom)))
         except AxiomError:
             return None
 
@@ -3216,6 +3280,18 @@ f @ X >> X @ h >> g @ X, got [3].
             if pair is None:
                 break
             i, j = pair
+            upper, lower = i, j
+            while upper and rank.get(order[upper - 1]) == rank[order[i]]:
+                upper -= 1
+            while rank.get(next(iter(order[lower + 1:]), None))\
+                    == rank[order[j]]:
+                lower += 1
+            block = result.cod.passing_blocks(
+                range(upper, i + 1), range(j, lower + 1))
+            if block is not None:
+                result >>= block
+                order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
+                continue
             move = result.cod.passing(i, j)
             if move is None:
                 stuck = next((m for m in (order[j], order[i]) if m in free),
@@ -4511,28 +4587,35 @@ class Interchanging[category](rewrite.Equation):
 
     def frame(self, t: float) -> Drawing:
         """
-        The two boxes move apart, swap their rows and move back, ``top`` on
-        its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        The two boxes, or blocks, move apart, swap their rows and move back,
+        ``top`` on its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
+        blocks = (len(self.top), len(self.bottom))
         return self.dom.to_drawing().interpolate(
-            self.cod.to_drawing(), t, left=self.left)
+            self.cod.to_drawing(), t, left=self.left,
+            blocks=None if blocks == (1, 1) else blocks)
 
     @classmethod
-    def at(cls, diagram: Diagram, i: int, left=False) -> rewrite.Rewrite:
+    def at(cls, diagram: Diagram, i: int, left=False,
+           blocks: tuple[int, int] = (1, 1)) -> rewrite.Rewrite:
         """
         The interchanger of layers ``i`` and ``i + 1`` of a diagram with one
         box in each layer, whiskered by the rest: its codomain is
         ``diagram.interchange(i, i + 1, left)``, see
-        :meth:`Diagram.interchange`.
+        :meth:`Diagram.interchange`. With ``blocks``, the interchanger of
+        two blocks of consecutive layers, each moving as one box does: the
+        upper and the lower block, each trimmed of the wires it does not
+        touch, see :meth:`Diagram.trim`, are ``top`` and ``bottom``.
 
         Parameters:
             diagram : The diagram to rewrite.
-            i : The layer of the box above.
+            i : The layer of the box above, or the first of the upper block.
             left : Whether the box above is on the left when it can be
                 either, as for two scalars.
+            blocks : The numbers of layers of the upper and the lower block.
 
         Raises:
             AxiomError : When the two boxes are connected, or either layer
@@ -4556,12 +4639,24 @@ class Interchanging[category](rewrite.Equation):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ X \
 do not have one box each.
+
+        Two blocks interchange in one step:
+
+        >>> diagram = f @ X >> f @ X >> X @ g
+        >>> step = Interchanging.at(diagram, 0, blocks=(2, 1))
+        >>> print(step)
+        Interchanging(f >> f, g, left=True)
+        >>> assert step.cod == X @ g >> f @ X >> f @ X
         """
-        if any(len(diagram.inside[j].boxes) != 1 for j in (i, i + 1)):
-            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram))
-        top, bottom = diagram.boxes[i], diagram.boxes[i + 1]
-        off0, off1 = diagram.offsets[i], diagram.offsets[i + 1]
-        wires = diagram.inside[i + 1].dom
+        n, m = blocks
+        if any(len(diagram.inside[j].boxes) != 1
+               for j in range(i, i + n + m)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(
+                i, i + n + m - 1, diagram))
+        (above, top, _), (beside, bottom, _) = (
+            diagram[i:i + n].trim(), diagram[i + n:i + n + m].trim())
+        off0, off1 = len(above), len(beside)
+        wires = diagram.inside[i + n].dom
         is_left = off1 >= off0 + len(top.cod)
         is_right = off0 >= off1 + len(bottom.dom)
         if is_left and (left or not is_right):
@@ -4573,7 +4668,7 @@ do not have one box each.
         else:
             raise AxiomError(messages.INTERCHANGER_ERROR.format(top, bottom))
         return step.whisker(left=wires[:start], right=wires[end:]).whisker(
-            left=diagram[:i], right=diagram[i + 2:])
+            left=diagram[:i], right=diagram[i + n + m:])
 
 
 Drawing.ob = Ty

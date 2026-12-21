@@ -339,6 +339,18 @@ pass each other.
         def boxes(diagram):
             return [k for k, box in enumerate(diagram.boxes)
                     if not isinstance(box, Structural)]
+
+        def moved(rank, layer):
+            swapped, = layer.steps
+            if not isinstance(swapped, monoidal.Interchanging):
+                return rank
+            h = next(k for k, box in enumerate(layer.context.boxes)
+                     if box.data is swapped)
+            n, m = len(swapped.top), len(swapped.bottom)
+            r, a, b = (len(boxes(layer.dom[start:stop])) for start, stop in (
+                (0, h), (h, h + n), (h + n, h + n + m)))
+            return rank + b if r <= rank < r + a\
+                else rank - a if r + a <= rank < r + a + b else rank
         rank, result = boxes(self).index(i), self.Rewrite.id(self)
         while True:
             d = result.cod
@@ -355,14 +367,7 @@ pass each other.
                 raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
             step = d.unsnake(turns[1], turns[0])
             for layer in step.inside:
-                swapped, = layer.steps
-                h = next(k for k, box in enumerate(layer.context.boxes)
-                         if box.data is swapped)
-                if isinstance(swapped, monoidal.Interchanging) and not any(
-                        isinstance(box, Structural)
-                        for box in layer.dom.boxes[h:h + 2]):
-                    r = len(boxes(layer.dom[:h]))
-                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+                rank = moved(rank, layer)
             result >>= step
 
     Sum: ClassVar[type["symmetric.Sum"]]

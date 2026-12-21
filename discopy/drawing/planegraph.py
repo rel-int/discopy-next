@@ -936,13 +936,13 @@ which to_drawing recomputes.
                         centre(self, order[1]) - centre(self, order[0])
                         + centre(other, image(order[1]))
                         - centre(other, image(order[0]))) < 0)
-            left, right = next((
+            west, east = next((
                 (j, k) for j, k in orders
                 if self.apart(j, k).is_feasible(self) and other.apart(
                     image(j), image(k)).is_feasible(other)), orders[0])
-            stops[1:1] = [dict(self.apart(left, right).positions), {
+            stops[1:1] = [dict(self.apart(west, east).positions), {
                 mapping[node]: p for node, p in other.apart(
-                    image(left), image(right)).positions.items()}]
+                    image(west), image(east)).positions.items()}]
             stops = [stops[0]] + [stops[1]] * (stops[1] != stops[0])\
                 + [stops[2]] * (stops[2] != stops[3]) + [stops[3]]
         phase = min(int(t * (len(stops) - 1)), len(stops) - 2)
