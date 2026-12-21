@@ -2148,7 +2148,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
-        def is_importable(testable):
+        def is_reachable(testable):
             origin = testable.__origin__\
                 if "__is_named_generic__" in vars(testable) else testable
             found = sys.modules.get(origin.__module__)
@@ -2171,7 +2171,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable) and is_importable(testable)
+            and own_terms(testable) and is_reachable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod

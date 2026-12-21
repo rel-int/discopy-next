@@ -311,11 +311,10 @@ def test_canonical_unnamed_objects():
 
 
 def test_axiom_matrix():
-    from discopy import biproduct, matrix, rig
+    from discopy import biproduct, matrix, rig, symmetric
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
-    from discopy import symmetric
     local = cat.category(type("Shuffle", (symmetric.Diagram, ), {}))
     assert local not in Testable.enrolled()
     assert not hasattr(Testable, "matrix")
