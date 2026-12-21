@@ -1867,10 +1867,20 @@ class TermBase(Sortable, Serialisable):
     A diagram reads back as a term in normal form, see
     :meth:`from_diagram`, with any number of outputs.
 
+    The terms of a level below are those that evaluate in it, the category
+    of their boxes or else of the terms of their types, see
+    :meth:`Machine.to_hypergraph`: its :class:`~discopy.hypergraph.Hypergraph`
+    refuses the others, e.g. a variable pushed twice at
+    :mod:`~discopy.symmetric` or popped twice at :mod:`~discopy.markov`. The
+    kappa terms of the level compile to these, the term of their diagram, see
+    :meth:`~discopy.symmetric.TermBase.relational_compilation`.
+
     Attributes:
         typing (Typing) : The least type of the term at each location.
         dom (Ty) : The stacks it pops, see :meth:`boundary`.
         cod (Ty) : The stacks it pushes.
+        arrow (type) : The category its terms with no box evaluate in, as
+            for :class:`~discopy.cat.TermBase`.
 
     Example
     -------
@@ -1891,11 +1901,34 @@ class TermBase(Sortable, Serialisable):
     >>> assert rotate.desugar() == (X @ Y @ Z).exists(
     ...     lambda a, b, c: c << a << b
     ...     << c.dagger() << b.dagger() << a.dagger())
+
+    >>> from discopy import symmetric, markov
+    >>> x = markov.Ty("x")
+    >>> a = Variable("a", x)
+    >>> copy = Kappa((a, ), a << a)
+    >>> merge = Exists((a, ), a << a.dagger() << a.dagger())
+    >>> assert copy.eval() == markov.Copy(x)
+    >>> merge.eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: This wiring is no morphism of markov.Diagram: \
+each spider needs one producer.
+    >>> b = Variable("b", symmetric.Ty("x"))
+    >>> Kappa((b, ), b << b).eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: This wiring is no morphism of \
+symmetric.Diagram: each spider needs one producer and one consumer.
+    >>> g = markov.Constant(markov.Box("g", x @ x, x))
+    >>> term = x(lambda a: g(a, a))
+    >>> print(TermBase.from_diagram(term.eval()))
+    x(lambda x0: x.exists(lambda x1: x1 << x1.dagger() << g(x0, x0)))
     """
     typing: Typing
     dom: Ty
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
+    arrow: ClassVar[type] = Diagram
 
     @property
     def parts(self) -> tuple:
@@ -3227,10 +3260,12 @@ class Machine:
     def to_hypergraph(self) -> Hypergraph:
         """
         The hypergraph built so far, from the start to the stacks, in the
-        category of the boxes applied, that of this module if none.
+        category of the boxes applied, or else of the terms of the types of
+        its spiders, see :attr:`TermBase.arrow`, that of this module if none.
         """
         find = self.find
-        C = next((box.ar for box in self.boxes), Diagram)
+        C = next((box.ar for box in self.boxes), None) or next(
+            (typ.TermBase.arrow for typ in self.types), Diagram)
         graph = getattr(
             C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
