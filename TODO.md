@@ -8,4 +8,4 @@
 - [x] `test/double.py`: interchange of a 2×2 grid, units, refused composites, a slice that is not a square
 - [x] docs API entry and a changelog fragment
 - [ ] run the gates of "Run the unit tests" with next-checks
-- [ ] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited
+- [x] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited, filed as #1297
