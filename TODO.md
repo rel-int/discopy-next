@@ -8,4 +8,4 @@
 - [x] Remove Agent.is_upside_down, callers use is_dagger
 - [x] snake_removal returns a Rewrite of exact moves, normalize keeps yielding
 - [ ] Replace compact.Diagram.taut by simplify returning a Rewrite (waits on Alexis: simplify returns a Diagram from symmetric up)
-- [ ] Drop BendSliding.rotation for rotate
+- [x] Drop BendSliding.rotation for rotate
