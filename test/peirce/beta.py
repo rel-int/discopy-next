@@ -456,6 +456,32 @@ def test_extend_is_sound():
     assert step.dagger().dagger() == step
 
 
+def test_extend_grows_around_the_cut():
+    """ The line of identity that Extending adds grows from a point outside
+    the cut beside it, so that no node that ends outside the cut ever
+    enters it. """
+    from discopy.drawing.planegraph import Node, corners
+    x = Ty("x")
+    step = Extending(Box("D", x, Ty()), Box("H", x, Ty()))
+    target = step.cod.foliation().to_drawing().framed()
+    move = step.dom.foliation().to_drawing().morphing(target)
+
+    def key(node):
+        return node.kind, node.data.get("i"), node.data.get("j")
+    end = {key(node): p for node, p in target.positions.items()}
+    for top, bottom in target.closings().items():
+        low, high = corners(target.positions[Node(f"box-corner-{c}", j=n.j)]
+                            for n in (top, bottom) for c in ("00", "11"))
+
+        def inside(p, low=low, high=high):
+            return low.x < p.x < high.x and low.y < p.y < high.y
+        for t in (.7, .8, .9):
+            frame = move(t)
+            assert not any(
+                inside(p) for node, p in frame.positions.items()
+                if key(node) in end and not inside(end[key(node)]))
+
+
 def test_lemmas():
     """ Six of the eight iterations and both projections are proved, each
     unfolded by the functor that sends a step to its proof into a rewrite of
