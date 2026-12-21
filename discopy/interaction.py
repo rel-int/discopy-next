@@ -1992,10 +1992,9 @@ abstraction, got closed.copydiscard.Tuple instead.
         cups and caps, see :meth:`Interaction.around`. It runs for ever when
         the net has no normal form.
 
-        Two upright agents that meet on a cup interact once the one on its
-        left leg slides round it into its transpose, see
-        :class:`~discopy.rigid.CupSliding`; two that face up on a cap are
-        left.
+        Two upright agents that meet on a cup interact in place round it,
+        see :class:`Interaction` with ``cup``; two that face up on a cap are
+        left, see #1288.
 
         Parameters:
             system : The interaction system.
@@ -3919,7 +3918,7 @@ class Interaction[category](rewrite.Step):
         is_dagger : Whether the step goes from the net back to the pair.
         rotated : Whether ``beta`` is rotated rather than upside down.
         cup : The leg of the cup ``alpha`` is on, ``beta`` upright on the
-            other, if any.
+            other, if any, not with ``rotated``.
 
     Example
     -------
@@ -3960,6 +3959,11 @@ class Interaction[category](rewrite.Step):
     Permutation(x @ x @ x @ x, [0, 1, 3, 2]) >> x @ Cup(x, x) @ x >> Cup(x, x)
     >>> print(Interaction(lam, app, beta, cup="right").dom)
     x @ x @ λ >> @ @ x >> Cup(x, x)
+    >>> Interaction(lam, app, beta, rotated=True, cup="left")
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Agents λ and @ interact either rotated or \
+round a cup, not both.
     """
     serialised_attrs = (
         "alpha", "beta", "system", "*", "is_dagger", "rotated", "cup")
@@ -3984,6 +3988,8 @@ class Interaction[category](rewrite.Step):
                  is_dagger=False, rotated=False, cup: str | None = None):
         self.alpha, self.beta, self.system = alpha, beta, system
         self.rotated, self.cup = rotated, cup
+        if rotated and cup is not None:
+            raise AxiomError(messages.ROTATED_ROUND_CUP.format(alpha, beta))
         if cup == "left":
             dom = alpha @ beta >> alpha.cups(alpha.cod, beta.cod)
         elif cup == "right":
@@ -4131,8 +4137,8 @@ class Interaction[category](rewrite.Step):
             if i + 2 < len(diagram) and isinstance(
                     diagram.boxes[i + 2], rigid.Cup)\
                     and isinstance(below, Agent) and not below.faces_up\
-                    and {port, offset} == {diagram.offsets[i + 2],
-                                           diagram.offsets[i + 2] + 1}:
+                    and port < offset and {port, offset} == {
+                        diagram.offsets[i + 2], diagram.offsets[i + 2] + 1}:
                 if not interacts(alpha, below):
                     break
                 return result >> round_cup(diagram, i)

@@ -674,6 +674,23 @@ def test_reduction_meets_round_one_cup():
                    for move, after in zip(moves, moves[1:]))
 
 
+def test_no_pair_round_a_cup_to_an_auxiliary_port():
+    """
+    An agent whose principal port goes into an auxiliary port of the agent
+    below, whose own principal port is cupped to a boundary wire, makes no
+    active pair round the cup.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+    with raises(AxiomError, match="is in no active pair"):
+        Interaction.at(x @ lam @ x >> app @ x >> Net.cups(x, x), 0, beta)
+
+
 @st.composite
 def layered_nets(draw):
     """
