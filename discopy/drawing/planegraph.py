@@ -1445,6 +1445,18 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             nodes : The nodes to collapse.
             shared : The current position of each other node.
             amount : From ``0``, where they are, to ``1``, collapsed.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> drawing = (f >> g).to_drawing().framed()
+        >>> gone = [node for node in drawing.nodes if node.data.get("j") == 1]
+        >>> shared = {node: point for node, point in drawing.positions.items()
+        ...           if node not in gone}
+        >>> low, high = corners(drawing.collapsed(gone, shared, 1).values())
+        >>> assert high.x - low.x < .01 and high.y - low.y < .01
         """
         graph = nx.Graph(self.graph.subgraph(nodes).to_undirected())
         graph.add_edges_from(
