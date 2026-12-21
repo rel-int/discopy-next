@@ -17,4 +17,4 @@
 - [x] changelog: Agent.is_upside_down now holds of a dagger only
 - [x] Interaction: refuse rotated=True with cup= by its own message
 - [x] Move the SwapSliding drawing fix (f2142c3) to its own pull request, revert it here
-- [ ] Ask Alexis about the new public names
+- [x] Ask Alexis about the new public names
