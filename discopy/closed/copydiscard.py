@@ -296,6 +296,12 @@ class Unitype(Exp):
         return "U"
 
     def to_latex(self) -> str:
+        """
+        The unitype as LaTeX mathematics, its own name.
+
+        >>> print(Ty(Unitype()).to_latex())
+        U
+        """
         return "U"
 
     @property

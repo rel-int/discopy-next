@@ -425,6 +425,13 @@ class Under(Exp):
         return f"({exponent} >> {base})"
 
     def to_latex(self) -> str:
+        """
+        The exponential as LaTeX mathematics, its exponent on the left.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print((X >> Y).inside[0].to_latex())
+        X \\rightarrow Y
+        """
         return rf"{latex_factor(self.exponent.to_latex())} \rightarrow "\
             rf"{latex_factor(self.base.to_latex())}"
 

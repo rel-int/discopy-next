@@ -1,0 +1,2 @@
+Drawings typeset the labels of boxes and wires as LaTeX by default, with matplotlib's mathtext so that no TeX is needed: objects, types and boxes have a `to_latex`, e.g. `X \otimes Y` for a tensor, `Z \leftarrow Y` for the output of a `Curry`, `x^{r}` for an adjoint, `f^{r}` for a rigid transpose and `f^{\dagger}` for a dagger, and `draw(labels="usetex")` typesets them with TeX, `draw(labels="text")` draws the plain names as before
+([next#1294](https://github.com/rel-int/discopy-next/pull/1294)).

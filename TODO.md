@@ -6,8 +6,8 @@ This changes many drawing baselines and doctest outputs. Regenerate them and lis
 
 - [x] `to_latex` on objects, types and boxes: tensor, closed exponentials, products, bangs, adjoints, delays, daggers, rigid transposes
 - [x] box and wire labels as LaTeX in matplotlib (mathtext), TikZ and Typst, `labels="usetex"` and `labels="text"`
-- [ ] regenerate the drawing baselines, the TikZ and manim baselines and the doctest outputs
-- [ ] check the Typst output of the new labels
+- [x] regenerate the drawing baselines, the TikZ and manim baselines and the doctest outputs
+- [x] check the Typst output of the new labels
 - [ ] list the changed baselines and the notebooks and docs images to re-render in the pull request
-- [ ] changelog fragment
+- [x] changelog fragment
 - [ ] lint, ty, vulture, the suite

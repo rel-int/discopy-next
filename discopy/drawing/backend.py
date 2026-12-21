@@ -535,7 +535,7 @@ class Backend(ABC):
         """
         del params
         if (labels or DEFAULT["labels"]) == "text":
-            return box.drawing_name
+            return getattr(box, "drawing_name", box.name)
         return math_label(box.to_latex())
 
     def draw_node(self, i, j, **params):
@@ -2688,7 +2688,7 @@ class TikZ(Backend):
         >>> drawing = Equation(Box("f", X, X), Box("g", X, X)).to_drawing()
         >>> tikz.draw_spiders(drawing, nodesize=0.5)
         >>> print(tikz.nodelayer[0].split("]")[0] + "]")
-        \\node [circle, fill=none, inner sep=0.1667em, label={center:{=}}]
+        \\node [circle, fill=none, inner sep=0.1667em, label={center:{$=$}}]
         """
         spiders = [(node, self.spider_color(node.box), node.box.shape)
                    for node in graph.nodes

@@ -4006,11 +4006,15 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
                 + DRAWING_DEFAULT["nested_margin"] * (len(nested) - 1)
             # As wide a margin around the args as above and below them, and
             # room for the label in its corner.
-            label = text_width(math_label(latex_name(self.drawing_name)))\
-                + .25 if self.drawing_name else 0
+            latex = latex_power(
+                getattr(self, "latex", None) or latex_name(self.drawing_name),
+                getattr(self, "superscript", ""))
+            label = text_width(math_label(latex_power(
+                latex, r"\dagger" if self.is_dagger else ""))) + .25\
+                if self.drawing_name else 0
             box = Box(
                 self.drawing_name, self.dom.to_drawing(),
-                self.cod.to_drawing(), nested=nested,
+                self.cod.to_drawing(), nested=nested, latex=latex,
                 color=getattr(self, "color", "white"),
                 frame_colour=self.frame_colour,
                 min_width=max(height + 1, label,
@@ -4031,11 +4035,11 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
             return Drawing.bubble(*args, **kwargs)
+        label = text_width(math_label(latex_name(self.drawing_name)))
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,
-            frame_colour=self.frame_colour, min_width=text_width(math_label(
-                latex_name(self.drawing_name))) + .5 if self.drawing_name else 0,
-            **kwargs)
+            frame_colour=self.frame_colour,
+            min_width=label + .5 if self.drawing_name else 0, **kwargs)
         # Its top and bottom edges draw the corner cut off as for a box, and
         # its label in the corner opposite, see Backend.draw_frame_corner.
         corner = (0 if getattr(self, "is_conjugate", False) else

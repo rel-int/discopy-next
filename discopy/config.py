@@ -104,7 +104,7 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "color": lambda box:
         "black" if getattr(box, "draw_as_spider", False) else "white",
     "drawing_name": lambda box: box.name,
-    # The label as LaTeX, see :meth:`discopy.monoidal.Box.to_latex`.
+    # The label as LaTeX, see :meth:`~discopy.monoidal.Box.to_latex`.
     "latex": lambda box: latex_name(getattr(box, "drawing_name", box.name)),
     # Written above the label, e.g. ``r`` for a transpose in a rigid category.
     "superscript": lambda _: "",
