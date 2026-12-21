@@ -116,7 +116,7 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    cat, monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
+    cat, monoidal, copydiscard, mergenoise, compact, pivotal, combinatorial,
     symmetric, messages, rewrite)
 from discopy import cospan
 from discopy.abc import (
@@ -1237,7 +1237,7 @@ def coherence(cls: type, factory: Callable
     return method
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Diagram.map_agreement = vars(copydiscard.Diagram)["map_agreement"]
 Diagram.TermBase = Ty.TermBase = copydiscard.Diagram.TermBase

@@ -47,7 +47,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from inspect import signature
 
-from discopy import cmap, feedback, copydiscard, messages, monoidal
+from discopy import combinatorial, feedback, copydiscard, messages, monoidal
 from discopy.cospan import hypergraph
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
@@ -210,7 +210,7 @@ Layer.plumbing = (monoidal.Ty, Diagram.Cofunction)
 Diagram.Cofunction.register(Diagram.Permutation)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

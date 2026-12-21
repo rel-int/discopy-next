@@ -846,7 +846,7 @@ def graphs(module: str, seed=0, max_boxes=6) -> Iterator:
         larger = {v: sorted(u for u in graph[v] if u > v) for v in graph}
         boxes = [mod.Box("f", x ** len(smaller[v]), x ** len(larger[v]))
                  for v in graph]
-        yield elementary(mod.CMap.from_wiring(boxes, [
+        yield elementary(mod.Map.from_wiring(boxes, [
             ((u, len(smaller[u]) + larger[u].index(v)),
              (v, smaller[v].index(u))) for u, v in map(sorted, graph.edges)
         ]).to_diagram())

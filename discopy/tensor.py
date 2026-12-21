@@ -15,7 +15,7 @@ Summary
     Tensor
     Functor
     Diagram
-    CMap
+    Map
     Box
     Permutation
     Swap
@@ -30,7 +30,7 @@ Summary
 Tensor combinatorial maps
 -------------------------
 
-A :class:`CMap` is a tensor network stored as a combinatorial map, whose
+A :class:`Map` is a tensor network stored as a combinatorial map, whose
 boxes are tensors, edges are summed indices and boundary ports are free
 indices. Swaps, cups and caps become wiring while spiders stay as boxes.
 
@@ -53,7 +53,7 @@ from itertools import count
 from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 
 from discopy import (
-    cat, monoidal, rigid, hypergraph, cmap, config, messages)
+    cat, monoidal, rigid, hypergraph, combinatorial, config, messages)
 from discopy import cospan
 from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
@@ -517,7 +517,7 @@ class Functor(hypergraph.Functor):
     A tensor functor is a hypergraph functor with a domain category ``dom``
     and ``Tensor[dtype]`` as codomain for a given ``dtype``.
 
-    Calling it on a diagram converts it to a :class:`CMap` and contracts
+    Calling it on a diagram converts it to a :class:`Map` and contracts
     the network in a single ``einsum`` call of its ``contractor``,
     passing any optional einsum parameters through.
 
@@ -663,17 +663,19 @@ they go to the einsum of a backend verbatim, which a file should not reach.
             return self.cod.spiders(*legs, self(other.left))
         if isinstance(other, rigid.Box) and other.z and any(
                 x.r == x for x in other.dom @ other.cod):
-            return self.contract(cmap.CMap.from_diagram(other))
+            return self.contract(combinatorial.Map.from_diagram(other))
         if other is None or isinstance(other, (
                 cat.Ob, cat.Box, monoidal.Colour, monoidal.Ty)):
             return super().__call__(other)
-        if isinstance(other, (cmap.CMap, cospan.hypergraph.Hypergraph)):
+        if isinstance(
+                other, (combinatorial.Map, cospan.hypergraph.Hypergraph)):
             return self.contract(other)
         assert_isinstance(other, monoidal.Diagram)
-        return self.contract(cmap.CMap.from_diagram(other))
+        return self.contract(combinatorial.Map.from_diagram(other))
 
     def operands(
-            self, other: "cmap.CMap | cospan.hypergraph.Hypergraph") -> tuple[
+            self, other: "combinatorial.Map | cospan.hypergraph.Hypergraph"
+    ) -> tuple[
             list, list[list[int]], list[int], list[int]]:
         """
         The Einstein notation for the image of a combinatorial map: its
@@ -708,7 +710,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         if isinstance(other, cospan.hypergraph.Hypergraph):
             if issubclass(other.category, hypergraph.Diagram):
                 return self.spider_operands(other)
-            other = cmap.CMap.from_diagram(other.to_diagram())
+            other = combinatorial.Map.from_diagram(other.to_diagram())
         ports, wires, fresh = other.ports, {}, count()
         for source, target in enumerate(other.edges):
             if source > target:
@@ -833,15 +835,17 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         Parameters:
             other : The diagram or combinatorial map to translate.
         """
-        if not isinstance(other, (cmap.CMap, cospan.hypergraph.Hypergraph)):
-            other = cmap.CMap.from_diagram(other)
+        if not isinstance(
+                other, (combinatorial.Map, cospan.hypergraph.Hypergraph)):
+            other = combinatorial.Map.from_diagram(other)
         arrays, indices, inputs, outputs = self.operands(other)
         names = {label: f"inp{i}" for i, label in enumerate(inputs)}\
             | {label: f"out{i}" for i, label in enumerate(outputs)}
         return Quimb().network(arrays, indices, names)
 
     def contract(
-            self, other: "cmap.CMap | cospan.hypergraph.Hypergraph") -> Tensor:
+            self, other: "combinatorial.Map | cospan.hypergraph.Hypergraph"
+    ) -> Tensor:
         """
         Contract the image of a combinatorial map or a hypergraph, read as
         Einstein notation by :meth:`operands`, in a single ``einsum`` call
@@ -1046,7 +1050,7 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         >>> (vector @ Box("half", Dim(1), Dim(1), [0.5])).eval()
         Tensor[float]([0. , 0.5], dom=Dim(1), cod=Dim(2))
         """
-        C = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, combinatorial.Map) else self.ar
         dtype = dtype or getattr(self, "dtype", None)\
             or getattr(C, "dtype", None)
         boxes = list(self.boxes) if dtype is None else []
@@ -1092,7 +1096,7 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         if isinstance(self, Diagram.Sum):
             return Box("sum", self.dom, self.cod, self.eval(dtype).array)\
                 .to_quimb(dtype)
-        C = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, combinatorial.Map) else self.ar
         return Functor(
             ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype or getattr(self, "dtype", None)).to_quimb(self)
@@ -1205,7 +1209,7 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
     strategy = no_strategy
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 @Diagram.extend

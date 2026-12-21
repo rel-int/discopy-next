@@ -78,7 +78,7 @@ import math
 from typing import NamedTuple
 
 from discopy import group as groups
-from discopy.hypergraph import CMap
+from discopy.hypergraph import Map
 from discopy.neural.signature import NODE
 from discopy.utils import factory_name
 
@@ -259,7 +259,7 @@ def routing(factors, n_nodes: int | None = None) -> Routing:
                    to_nodes, degree, arity, valid, degrees)
 
 
-def from_map(cmap: CMap, node_name: str = NODE
+def from_map(cmap: Map, node_name: str = NODE
              ) -> tuple[tuple[int, ...], ...]:
     """
     The table a closed map wires: for every box that is not a node, the
@@ -313,7 +313,7 @@ def from_map(cmap: CMap, node_name: str = NODE
         raise ValueError("the map is not closed")
     ports, box_at, start = [], {}, 0
     for index, box in enumerate(cmap.boxes):
-        offsets = CMap.logical_order(len(box.dom), len(box.cod))
+        offsets = Map.logical_order(len(box.dom), len(box.cod))
         ports.append(tuple(start + offset for offset in offsets))
         box_at.update((start + offset, index) for offset in offsets)
         start += len(offsets)

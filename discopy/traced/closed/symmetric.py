@@ -36,7 +36,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, symmetric, traced
+from discopy import combinatorial, feedback, symmetric, traced
 from discopy.cospan import hypergraph
 from discopy.cat import category
 import discopy.traced.symmetric  # noqa: F401  pylint: disable=unused-import
@@ -108,7 +108,7 @@ class Diagram(
     Braid = vars(symmetric.Diagram)["Braid"]
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 

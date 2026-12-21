@@ -32,7 +32,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, traced
+from discopy import combinatorial, feedback, traced
 from discopy.cospan import hypergraph
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -71,7 +71,7 @@ class Diagram(feedback.balanced.Diagram, traced.monoidal.Diagram):
     Layer = Layer
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

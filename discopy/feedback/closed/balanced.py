@@ -49,7 +49,7 @@ Summary
 
 from __future__ import annotations
 
-from discopy import cmap, messages
+from discopy import combinatorial, messages
 from discopy.cospan import hypergraph
 from discopy.abc import BalancedTracedCategory
 from discopy.cat import category
@@ -78,7 +78,7 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         messages.FREE_SPHERICAL)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id

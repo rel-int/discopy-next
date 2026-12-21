@@ -260,7 +260,7 @@ def test_yanking():
     from discopy.kleisli.monad import Powerset
     X, Y = symmetric.Ty("X"), compact.Ty("Y")
     assert symmetric.Diagram.yanking(X) and compact.Diagram.yanking(Y)
-    assert compact.CMap.yanking(Y)
+    assert compact.Map.yanking(Y)
     for function in (Function, Additive, Channel[Powerset]):
         left, identity, right = function.yanking(PythonTy(int)).terms
         assert left(42) == identity(42) == right(42)

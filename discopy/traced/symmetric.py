@@ -34,7 +34,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, symmetric
+from discopy import combinatorial, feedback, symmetric
 from discopy.cospan import hypergraph
 from discopy.abc import SymmetricFeedbackCategory
 from discopy.cat import category, kappa_calculus
@@ -79,7 +79,7 @@ class Diagram(feedback.symmetric.Diagram, balanced.Diagram):
         symmetric.Diagram.to_hypergraph)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

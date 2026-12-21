@@ -182,7 +182,7 @@ from typing import (
 from warnings import warn
 
 from discopy import (
-    abc, cat, drawing, cmap, messages, rewrite, testable)
+    abc, cat, drawing, combinatorial, messages, rewrite, testable)
 from discopy.cospan import hypergraph
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
@@ -2168,7 +2168,7 @@ instead.
         from discopy.drawing import to_typst
         return to_typst(self, **params)
 
-    def to_map(self) -> "CMap":
+    def to_map(self) -> "Map":
         """
         Translate a diagram into a combinatorial map.
 
@@ -2177,12 +2177,13 @@ instead.
         :meth:`to_hypergraph` does. From braided categories on, a scalar
         slides past a wire anyway, by naturality of the braiding; below, the
         map presents the free spacial category, see :mod:`~discopy.spacial`
-        and :meth:`~discopy.cmap.CMap.match`, rather than the free category.
+        and :meth:`~discopy.combinatorial.Map.match`, rather than the free
+        category.
 
         >>> X, c = Ty("X"), Box("c", Ty(), Ty())
         >>> assert c @ X != X @ c and (c @ X).to_map() == (X @ c).to_map()
         """
-        return cmap.CMap[self.ar].from_diagram(self)
+        return combinatorial.Map[self.ar].from_diagram(self)
 
     def name_wires(self, dom: Sequence[str | None] = (),
                    cod: Sequence[str | None] = ()) -> Diagram:
@@ -3258,7 +3259,8 @@ f @ X >> X @ h >> g @ X, got [3].
         the loops, i.e. no diagram is passed twice. It is not the shortest.
 
         This is the witness of a planar match, see
-        :meth:`~discopy.cmap.CMap.match`: from a diagram to the one where the
+        :meth:`~discopy.combinatorial.Map.match`: from a diagram to the one
+        where the
         left side of the rule is a subdiagram, the match with the left side
         substituted. Finding the match does not build it.
 
@@ -4322,7 +4324,7 @@ class Match:
         return self.above >> self.left @ target @ self.right >> self.below
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 @Diagram.extend

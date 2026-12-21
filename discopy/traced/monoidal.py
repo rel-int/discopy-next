@@ -45,7 +45,7 @@ Trace(f)
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, messages
+from discopy import combinatorial, feedback, messages
 from discopy.cospan import hypergraph
 from discopy.abc import DelayCategory
 from discopy.cat import category, kappa_calculus
@@ -167,7 +167,7 @@ class Box:
         return self
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

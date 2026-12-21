@@ -77,7 +77,7 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import cat, symmetric, monoidal, cmap, messages
+from discopy import cat, symmetric, monoidal, combinatorial, messages
 from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
@@ -597,7 +597,7 @@ class Functor(symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id

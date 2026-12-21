@@ -86,7 +86,7 @@ from networkx import (
 )
 from networkx.algorithms.isomorphism import is_isomorphic
 
-from discopy import cat, cmap, messages
+from discopy import cat, combinatorial, messages
 from discopy.abc import (
     BalancedCategory, BiproductCategory, BraidedCategory, Category,
     ColouredMonoid,
@@ -576,7 +576,7 @@ class Hypergraph[category](
         below symmetric keeping its traces as boxes,
         and below symmetric categories a boundary-connected monogamous wiring
         is planar, i.e. some line sweeps its map, see
-        :meth:`~discopy.cmap.CMap.sweep`.
+        :meth:`~discopy.combinatorial.Map.sweep`.
 
         The hypergraphs of a level are thus a subclass of those of a level
         above it, as Python cannot say: the categories they represent are a
@@ -628,7 +628,7 @@ class Hypergraph[category](
             planar = graph_map.is_planar
         else:
             try:
-                cmap.CMap.sweep(*graph_map.wiring())
+                combinatorial.Map.sweep(*graph_map.wiring())
                 planar = True
             except AxiomError:
                 planar = False
@@ -1104,7 +1104,8 @@ class Hypergraph[category](
     def rotate(self, left=False):
         """
         The rotation of a hypergraph, called with ``.l`` and ``.r``: its
-        :meth:`transpose`, as for a :class:`~discopy.cmap.CMap` and for any
+        :meth:`transpose`, as for a :class:`~discopy.combinatorial.Map` and for
+        any
         functor, i.e. the boxes stay as they are and the wires bend around
         them, with cups and caps that are wiring from compact categories on
         and boxes below.
@@ -2397,7 +2398,7 @@ class Hypergraph[category](
         closure of its category, so its cups, caps and cycles are no wiring of
         that category: the hypergraph skips :meth:`scan_level`.
 
-        >>> from discopy.compact import Ty, Box, CMap, Hypergraph
+        >>> from discopy.compact import Ty, Box, Map, Hypergraph
         >>> X, Y = map(Ty, "XY")
         >>> cmap = Box("f", X, Y).to_map()
         >>> Hypergraph.from_map(cmap).to_map() == cmap
@@ -2439,7 +2440,7 @@ class Hypergraph[category](
         """
         if not self.is_bijective:
             return self.make_bijective().to_map()
-        factory = cmap.CMap[self.category]
+        factory = combinatorial.Map[self.category]
         canonical = Permutation(self._hypergraph_to_canonical())
         edges = Permutation(self.bijection).conjugate(canonical)
         loops = tuple(self.spider_types[i] for i in self.scalar_spiders)
@@ -3817,7 +3818,8 @@ class Hypergraph[category](
         Below symmetric categories, where a state cannot be swapped into
         place, a boundary-connected hypergraph needs no offset: its wiring
         determines where each state goes, read off the faces of its map by
-        :meth:`~discopy.cmap.CMap.sweep`. An offset only says where a scalar
+        :meth:`~discopy.combinatorial.Map.sweep`. An offset only says where a
+        scalar
         lies, i.e. a component that does not reach the boundary.
 
         >>> from discopy.monoidal import Ty, Box, Hypergraph as M
@@ -3883,7 +3885,7 @@ class Hypergraph[category](
             dom, vertices, cod = graph_map.wiring()
             decoder = Decoder(
                 self.category, self.dom, dom, foliate=True, fuse=True)
-            for i, offset in cmap.CMap.sweep(
+            for i, offset in combinatorial.Map.sweep(
                     dom, vertices, cod, before=graph_map.location_order()):
                 decoder.place(self.boxes[i], *vertices[i], offset)
             return decoder.close(cod)
@@ -4198,7 +4200,8 @@ class Decoder:
     """
     A diagram being decoded from a :class:`Wiring`, with the wires open below
     it from left to right, i.e. the scan. It is the one decoder of
-    :meth:`Hypergraph.to_diagram` and :meth:`~discopy.cmap.CMap.to_diagram`,
+    :meth:`Hypergraph.to_diagram` and
+    :meth:`~discopy.combinatorial.Map.to_diagram`,
     which differ in the order they place the boxes in, in where a box with
     no domain goes and in whether boxes side by side share a layer.
 
@@ -4274,7 +4277,7 @@ class Decoder:
         with its offset in the scan, as one layer of :attr:`category`. It is
         whiskered box by box instead when a layer cannot hold it: when one of
         them is a diagram rather than a box, or in a category with no layers,
-        e.g. a :class:`~discopy.tensor.Tensor` in a ``CMap[Tensor]``.
+        e.g. a :class:`~discopy.tensor.Tensor` in a ``Map[Tensor]``.
         """
         if not hasattr(self.diagram, "Layer") or not all(
                 isinstance(box, cat.Box) for box, _ in self.layer):

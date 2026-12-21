@@ -114,7 +114,7 @@ The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
 
 The derived generators of the double are *composites* of the base generators
 and cups/caps — never materialised. Here is its multiplication, the coadjoint
-product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.CMap` (the
+product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.Map` (the
 tensor network that gets contracted):
 
 >>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
@@ -713,7 +713,7 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
     over ``unit``. Here is the associativity axiom
     ``(mult @ V) >> action == (H @ action) >> action`` for a direct sum of
     two anyon modules of :math:`D(\\mathbb{Z}/2)`, with the left-hand side
-    drawn as the :class:`.tensor.CMap` it contracts to:
+    drawn as the :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> D = Double(GroupAlgebra(Cyclic[2]))
@@ -1027,7 +1027,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     check this axiom for the braid on :math:`V \\otimes V`, whose product
     action :math:`\\rho_{V \\otimes V}` goes through the comultiplication
     (see :meth:`Representation.tensor`), and draw the left-hand side as the
-    :class:`.tensor.CMap` it contracts to:
+    :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np
@@ -1179,8 +1179,8 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         """
         return self.inside.eval(*args, **kwargs)
 
-    def to_map(self) -> tensor.CMap:
-        """ The network as a combinatorial map, see :class:`.tensor.CMap`.
+    def to_map(self) -> tensor.Map:
+        """ The network as a combinatorial map, see :class:`.tensor.Map`.
         """
         return self.inside.to_map()
 
@@ -1411,7 +1411,7 @@ class Functor(ribbon.Functor):
     functor sends the twist to the inverse ribbon element acting through
     the module, and the trace to a tensor network made of the R-matrix
     acting through the module and closed by the pivotal cups and caps,
-    which contracts to the same matrix — drawn as the :class:`.tensor.CMap`:
+    which contracts to the same matrix — drawn as the :class:`.tensor.Map`:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np

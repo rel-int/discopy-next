@@ -85,8 +85,8 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, messages,
-    monoidal, rewrite, rigid)
+    balanced, cat, symmetric, ribbon, pivotal, feedback, combinatorial,
+    messages, monoidal, rewrite, rigid)
 from discopy import cospan
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
@@ -646,7 +646,7 @@ class Functor(traced.Functor, ribbon.Functor):
         return ribbon.Functor.__call__(self, other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Id = Diagram.id
 

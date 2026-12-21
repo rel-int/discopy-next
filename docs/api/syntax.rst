@@ -40,5 +40,5 @@ Peter Selinger, `A survey of graphical languages for monoidal categories
     compact
     hypergraph
     cospan
-    cmap
+    combinatorial
     rewrite

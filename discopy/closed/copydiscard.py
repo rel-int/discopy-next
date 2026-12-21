@@ -6,7 +6,8 @@ and products that are not strictly associative.
 Its causal diagrams are also written as lambda terms, see :class:`TermBase`,
 with tuples, projections and ``let``, and reduced to Böhm trees by a
 :class:`Strategy`. Diagrams map to combinatorial maps, i.e.
-:class:`~discopy.cmap.CMap`, with :meth:`~discopy.monoidal.Diagram.to_map`.
+:class:`~discopy.combinatorial.Map`, with
+:meth:`~discopy.monoidal.Diagram.to_map`.
 
 Summary
 -------
@@ -87,7 +88,7 @@ from functools import cached_property, reduce
 from inspect import signature
 from typing import Callable, ClassVar, Dict, Self
 
-from discopy import closed, monoidal, copydiscard, cmap, messages
+from discopy import closed, monoidal, copydiscard, combinatorial, messages
 from discopy.cospan import hypergraph
 from discopy.abc import (
     ClosedMarkovCategory)
@@ -564,7 +565,7 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 Hypergraph = hypergraph.Hypergraph[Diagram]

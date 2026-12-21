@@ -9,7 +9,7 @@ every layout question has one answer.
 from pytest import raises
 
 from discopy import hypergraph
-from discopy.hypergraph import CMap, Ty
+from discopy.hypergraph import Map, Ty
 from discopy.neural import (
     Orbit, Signature, Sym, from_incidence, from_relation)
 from discopy.neural.signature import leg_generators
@@ -74,7 +74,7 @@ def test_both_builders_draw_frobenius_maps():
     assert [len(box.cod) for box in square.boxes] == [4] * 6
     assert [box.name for box in square.boxes] == ["cell"] * 4 + ["factor"] * 2
     for shape, n_ports in ((triangle, 12), (square, 24)):
-        assert isinstance(shape, hypergraph.CMap)
+        assert isinstance(shape, hypergraph.Map)
         assert shape.n_ports == n_ports
         assert not len(shape.dom) and not len(shape.cod)
         assert shape.edges.is_fixpoint_free_involution()
@@ -203,6 +203,6 @@ def test_loop_wires_are_the_traces_of_a_box():
     assert peer_cell(2).loop_wires(0) \
         == [((0, 2), (0, 3)), ((0, 4), (0, 5)), ((0, 6), (0, 7))]
     box = node.box("cell")
-    assert from_relation(((1, ), (0, )), node) == CMap.from_wiring(
+    assert from_relation(((1, ), (0, )), node) == Map.from_wiring(
         (box, box),
         [((0, 0), (1, 0))] + node.loop_wires(0) + node.loop_wires(1))

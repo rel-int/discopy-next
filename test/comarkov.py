@@ -1,9 +1,9 @@
 from __future__ import annotations
 from pytest import raises
 
-from discopy import cat, comarkov, hypergraph, monoidal
 from discopy.python import additive, finset
 from discopy.comarkov import *
+from discopy import cat, comarkov, hypergraph, monoidal
 from discopy.matrix import Matrix
 from discopy.utils import AxiomError, dumps, loads
 
@@ -156,10 +156,10 @@ def test_make_right_monogamous():
     assert H.spiders(2, 0, X).make_right_monogamous().boxes == (Spider(1, 0, X), )
 
 
-def test_CMap():
+def test_Map():
     X = Ty("X")
-    assert CMap.merge(X, 3).boxes == (Merge(X, 3), )
-    assert CMap.noise(X).boxes == (Noise(X), )
+    assert Map.merge(X, 3).boxes == (Merge(X, 3), )
+    assert Map.noise(X).boxes == (Noise(X), )
     assert Merge(X).to_map().to_diagram() == Merge(X)
 
 

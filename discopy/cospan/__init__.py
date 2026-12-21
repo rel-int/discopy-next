@@ -11,7 +11,7 @@ hypergraph category, see :cite:t:`BonchiEtAl22`.
     hypergraph
 
 :mod:`~discopy.cospan.hypergraph` holds the cospans of labelled hypergraphs
-that encode the diagrams of :mod:`~discopy.hypergraph` and of every level
+that encode the diagrams of the free hypergraph category and of every level
 below it, with their double-pushout rewriting.
 """
 

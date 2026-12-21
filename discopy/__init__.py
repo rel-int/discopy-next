@@ -28,7 +28,7 @@ from discopy import (
     hypergraph,
     cospan,
     egraph,
-    cmap,
+    combinatorial,
     rewrite,
     interaction,
     semicompact,

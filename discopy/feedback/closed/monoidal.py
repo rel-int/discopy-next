@@ -51,7 +51,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, monoidal
+from discopy import closed, combinatorial, feedback, monoidal
 from discopy.cospan import hypergraph
 from discopy.cat import category, Structural
 # pylint: disable-next=unused-import
@@ -225,7 +225,7 @@ class Functor(closed.monoidal.Functor, feedback.monoidal.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id

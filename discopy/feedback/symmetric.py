@@ -47,7 +47,7 @@ the two apart, see
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, messages, symmetric
+from discopy import combinatorial, feedback, messages, symmetric
 from discopy.cospan import hypergraph
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
@@ -92,7 +92,7 @@ class Diagram(
         messages.FREE_WAIT_SWAP)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

@@ -7,7 +7,7 @@ routing of a factor table, and the factor table read back off a drawn map.
 
 from pytest import importorskip, raises
 
-from discopy.hypergraph import Box, CMap, Ty
+from discopy.hypergraph import Box, Map, Ty
 from discopy.neural.signature import (
     Orbit, Signature, Sym, from_incidence, from_relation)
 from discopy.neural.wiring import (
@@ -113,10 +113,10 @@ def test_from_map():
     renamed = from_relation(primal(units), node, "site")
     assert from_map(renamed, "site") == primal(units)
     with raises(ValueError, match="not closed"):
-        from_map(CMap.from_box(Box("cell", Ty(), MESSAGE)))
+        from_map(Map.from_box(Box("cell", Ty(), MESSAGE)))
     box = Box("factor", Ty(), MESSAGE)
     with raises(ValueError, match="box 0 is wired to a box that is not"):
-        from_map(CMap.from_wiring((box, box), [((0, 0), (1, 0))]))
+        from_map(Map.from_wiring((box, box), [((0, 0), (1, 0))]))
 
 
 def test_blocks_of_a_group():

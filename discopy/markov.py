@@ -59,7 +59,7 @@ Copying is not natural: a copy of a sample is not two samples.
 
 from __future__ import annotations
 
-from discopy import copydiscard, cmap, messages, monoidal
+from discopy import copydiscard, combinatorial, messages, monoidal
 from discopy.cospan import hypergraph
 from typing import Self
 
@@ -206,7 +206,7 @@ class Equation(copydiscard.Equation):
         lambda diagram: diagram.remove_discarded().to_hypergraph()))
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

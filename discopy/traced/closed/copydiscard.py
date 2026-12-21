@@ -40,7 +40,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, monoidal
+from discopy import combinatorial, feedback, monoidal
 from discopy.cospan import hypergraph
 from discopy.cat import category
 # pylint: disable-next=unused-import
@@ -207,7 +207,7 @@ class Unpack(Untimed, feedback.closed.copydiscard.Unpack, Box):
     """
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 

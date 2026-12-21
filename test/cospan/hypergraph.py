@@ -1226,7 +1226,7 @@ def test_decoder():
     of the category and a map over a concrete category, with no layers,
     decodes too. """
     from discopy import copydiscard, symmetric
-    from discopy.cmap import CMap
+    from discopy.combinatorial import Map
     from discopy.cospan.hypergraph import Decoder
     from discopy.tensor import Dim, Tensor
     X = copydiscard.Ty("X")
@@ -1256,8 +1256,8 @@ def test_decoder():
         decoded = Hypergraph[symmetric.Diagram].from_box(box).to_diagram()
         assert type(decoded) is symmetric.Diagram and decoded.boxes == [box]
     t = Tensor([1, 2, 3, 4, 5, 6], Dim(2), Dim(3))
-    assert (CMap[Tensor].id(Dim(3)) @ CMap[Tensor].from_box(t)
-            >> CMap[Tensor].swap(Dim(3), Dim(3))).to_diagram()\
+    assert (Map[Tensor].id(Dim(3)) @ Map[Tensor].from_box(t)
+            >> Map[Tensor].swap(Dim(3), Dim(3))).to_diagram()\
         == Dim(3) @ t >> Tensor.swap(Dim(3), Dim(3))
 
 

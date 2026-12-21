@@ -27,7 +27,7 @@ compares layers on the nose.
 
 from __future__ import annotations
 
-from discopy import cmap, markov, messages
+from discopy import combinatorial, markov, messages
 from discopy.cospan import hypergraph
 from discopy.abc import CartesianCategory
 from discopy.cat import category, kappa_calculus, termwise
@@ -143,7 +143,7 @@ class Equation(markov.Equation):
         lambda d: _normal_form(d.to_hypergraph())))
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)

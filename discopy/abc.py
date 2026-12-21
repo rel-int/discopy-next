@@ -909,7 +909,7 @@ class SpacialCategory[
     its right, see :cite:t:`Selinger10`. Its diagrams are planar up to the
     face each scalar lies in, i.e. a component that touches nothing else can
     be lifted out of the plane and put down anywhere, see
-    :meth:`~discopy.cmap.CMap.match`.
+    :meth:`~discopy.combinatorial.Map.match`.
     """
     @axiom
     def scalar_sliding[A: Obj[C0], B: Obj[C0]](

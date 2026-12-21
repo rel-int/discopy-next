@@ -9,7 +9,7 @@ from discopy.utils import AxiomError
 
 
 def test_port_sides():
-    from discopy.compact import Ty, CMap as M
+    from discopy.compact import Ty, Map as M
     X = Ty("X")
     ports = M.id(X).ports
     assert ports[0].side == "up"
@@ -20,14 +20,14 @@ def test_port_sides():
 
 
 def test_ports_is_cached():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
     X, Y = map(Ty, "XY")
     cm = M.from_box(Box("f", X, Y))
     assert cm.ports is cm.ports
 
 
 def test_default_compact_setting():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
     cm = M.from_box(f)
@@ -37,7 +37,7 @@ def test_default_compact_setting():
 
 
 def test_M_init():
-    from discopy.compact import Ty, CMap as M
+    from discopy.compact import Ty, Map as M
     X, Y = map(Ty, "XY")
     with raises(ValueError):
         M(X, X, (), ())
@@ -52,8 +52,8 @@ def test_M_init():
 
 
 def test_repr_eq_and_hash():
-    from discopy import cmap
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy import combinatorial
+    from discopy.compact import Ty, Box, Map as M
     from discopy.utils import factory_name
 
     X, Y = map(Ty, "XY")
@@ -69,7 +69,7 @@ def test_repr_eq_and_hash():
     assert cm != object()
     assert hash(cm) == hash(M.from_box(Box("f", X, Y)))
 
-    class Map(cmap.CMap):
+    class Map(combinatorial.Map):
         category = compact.Diagram
 
     assert repr(Map.id(X) @ Map.id(Y)).startswith(factory_name(Map) + "(")
@@ -81,7 +81,7 @@ def test_repr_eq_and_hash():
 
 
 def test_id_and_tensor():
-    from discopy.compact import Ty, CMap as M, Hypergraph as H
+    from discopy.compact import Ty, Map as M, Hypergraph as H
     X, Y = map(Ty, "XY")
     assert M.id(X).edges == (1, 0)
     assert M.id(X).orientation == (1, 0)
@@ -92,7 +92,7 @@ def test_id_and_tensor():
 
 
 def test_from_box_and_to_hypergraph():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
     X, Y, Z = map(Ty, "XYZ")
     f = Box("f", X, Y)
     cm = M.from_box(f)
@@ -158,15 +158,15 @@ def test_symmetric_diagram_to_map_encodes_swap_as_wiring():
 
     with raises(AxiomError):
         X = monoidal.Ty("X")
-        monoidal.CMap(X @ X, X @ X, (), (3, 2, 1, 0)).to_diagram()
+        monoidal.Map(X @ X, X @ X, (), (3, 2, 1, 0)).to_diagram()
     X = symmetric.Ty("X")
-    assert symmetric.CMap(X @ X, X @ X, (), (3, 2, 1, 0))\
-        == symmetric.CMap.swap(X, X)
+    assert symmetric.Map(X @ X, X @ X, (), (3, 2, 1, 0))\
+        == symmetric.Map.swap(X, X)
 
     x, y, z = map(monoidal.Ty, "xyz")
     f = monoidal.Box("f", x @ y, z)
     with raises(AxiomError):
-        monoidal.CMap(y @ x, z, (f, ), (3, 2, 1, 0, 5, 4)).to_diagram()
+        monoidal.Map(y @ x, z, (f, ), (3, 2, 1, 0, 5, 4)).to_diagram()
 
 
 def test_diagram_to_map_structure_and_errors():
@@ -182,28 +182,28 @@ def test_diagram_to_map_structure_and_errors():
         pivotal,
         symmetric,
     )
-    from discopy.cmap import Port, PortKind
+    from discopy.combinatorial import Port, PortKind
 
     mx, my = map(monoidal.Ty, "xy")
     f = monoidal.Box("f", mx, my)
-    assert f.to_map() == monoidal.CMap.from_box(f)
+    assert f.to_map() == monoidal.Map.from_box(f)
 
     bx, by = map(braided.Ty, "xy")
     braid = braided.Braid(bx, by)
-    assert monoidal.CMap.from_diagram(braid).boxes == (braid, )
+    assert monoidal.Map.from_diagram(braid).boxes == (braid, )
 
     sx, sy = map(symmetric.Ty, "xy")
-    assert symmetric.Swap(sx, sy).to_map() == symmetric.CMap.swap(sx, sy)
+    assert symmetric.Swap(sx, sy).to_map() == symmetric.Map.swap(sx, sy)
     for perm in (symmetric.Swap(sx, sy), symmetric.Permutation(
             sx @ sy @ sx, [2, 0, 1])):
-        assert monoidal.CMap.from_diagram(perm).boxes == (perm, )
+        assert monoidal.Map.from_diagram(perm).boxes == (perm, )
 
     cx = compact.Ty("X")
     cup = compact.Cup(cx, cx.r)
     cap = compact.Cap(cx.r, cx)
-    assert symmetric.CMap.from_diagram(cup).boxes == (cup, )
-    assert cup.to_map() == compact.CMap.cups(cx, cx.r)
-    assert cap.to_map() == compact.CMap.caps(cx.r, cx)
+    assert symmetric.Map.from_diagram(cup).boxes == (cup, )
+    assert cup.to_map() == compact.Map.cups(cx, cx.r)
+    assert cap.to_map() == compact.Map.caps(cx.r, cx)
 
     tx = feedback.monoidal.Ty("X")
     traced_box = feedback.monoidal.Box("f", tx, tx)
@@ -218,45 +218,45 @@ def test_diagram_to_map_structure_and_errors():
     boxes = pbox.transpose(left=True).transpose(left=False).to_map().boxes
     assert pbox in boxes  # the cups and caps of a planar category are boxes
     assert {pivotal.Cup, pivotal.Cap} <= set(map(type, boxes))
-    assert pbox.to_map() == pivotal.CMap.from_box(pbox)
+    assert pbox.to_map() == pivotal.Map.from_box(pbox)
 
     bx, by = map(balanced.Ty, "xy")
     bbox = balanced.Box("f", bx, by)
-    assert bbox.to_map() == balanced.CMap.from_box(bbox)
+    assert bbox.to_map() == balanced.Map.from_box(bbox)
 
     cx, cy = map(closed.copydiscard.Ty, "xy")
     ev = closed.copydiscard.Eval(cy << cx)
-    assert ev.to_map() == closed.copydiscard.CMap.ev(cy, cx)
+    assert ev.to_map() == closed.copydiscard.Map.ev(cy, cx)
     assert ev.to_map().boxes == (ev, )
     loop = closed.copydiscard.Box("f", cx, cx)
-    assert loop.to_map().trace() == closed.copydiscard.CMap(
+    assert loop.to_map().trace() == closed.copydiscard.Map(
         closed.copydiscard.Ty(), closed.copydiscard.Ty(), (loop, ), (1, 0))
 
     mx = copydiscard.Ty("X")
     copy = copydiscard.Copy(mx, 2)
-    assert copy.to_map() == copydiscard.CMap.copy(mx, 2)
+    assert copy.to_map() == copydiscard.Map.copy(mx, 2)
 
     fx = hypergraph.Ty("X")
     spider = hypergraph.Spider(1, 2, fx)
-    assert copydiscard.CMap.from_diagram(spider).boxes == (spider, )
-    assert spider.to_map() == hypergraph.CMap.spiders(1, 2, fx)
+    assert copydiscard.Map.from_diagram(spider).boxes == (spider, )
+    assert spider.to_map() == hypergraph.Map.spiders(1, 2, fx)
 
     x, y = map(compact.Ty, "xy")
-    assert compact.CMap.swap(x, y).to_hypergraph()\
-        == compact.CMap.category.swap(x, y).to_hypergraph()
-    assert compact.CMap.cups(x, x.r).dom == x @ x.r
-    assert compact.CMap.caps(x.r, x).cod == x.r @ x
+    assert compact.Map.swap(x, y).to_hypergraph()\
+        == compact.Map.category.swap(x, y).to_hypergraph()
+    assert compact.Map.cups(x, x.r).dom == x @ x.r
+    assert compact.Map.caps(x.r, x).cod == x.r @ x
     with raises(AxiomError):
-        compact.CMap.cups(x, y)
+        compact.Map.cups(x, y)
     with raises(AxiomError):
-        compact.CMap.caps(x, y)
+        compact.Map.caps(x, y)
     with raises(AxiomError):
-        compact.CMap(x, x.r, (), (1, 0))
+        compact.Map(x, x.r, (), (1, 0))
     with raises(AxiomError):
-        compact.CMap.validate_wire(
+        compact.Map.validate_wire(
             Port(PortKind.INPUT, 0, x, 0, "up"),
             Port(PortKind.COD, 0, x, 0, "down"))
-    f = compact.CMap.from_box(compact.Box("f", x, y))
+    f = compact.Map.from_box(compact.Box("f", x, y))
     assert f.trace(0) is f
     with raises(ValueError, match="split"):
         f.trace(-1)
@@ -265,60 +265,60 @@ def test_diagram_to_map_structure_and_errors():
 
     X = monoidal.Ty("X")
     with raises(TypeError, match="Pregroup"):
-        monoidal.CMap.cups(X, X)
+        monoidal.Map.cups(X, X)
     with raises(TypeError, match="Pregroup"):
-        monoidal.CMap.caps(X, X)
+        monoidal.Map.caps(X, X)
     with raises(TypeError):
-        compact.CMap.cups(X, X)
+        compact.Map.cups(X, X)
     with raises(AxiomError):
-        monoidal.CMap(X @ X, monoidal.Ty(), (), (1, 0))
+        monoidal.Map(X @ X, monoidal.Ty(), (), (1, 0))
     with raises(AxiomError):
-        monoidal.CMap(monoidal.Ty(), X @ X, (), (1, 0))
-    assert monoidal.CMap.id(X).edges == (1, 0)
+        monoidal.Map(monoidal.Ty(), X @ X, (), (1, 0))
+    assert monoidal.Map.id(X).edges == (1, 0)
     f = monoidal.Box("f", X, X)
     g = monoidal.Box("g", X, X)
     with raises(AxiomError, match="has no traces"):
-        monoidal.CMap(
+        monoidal.Map(
             monoidal.Ty(), monoidal.Ty(), (f, g), (3, 2, 1, 0)).to_diagram()
     s = monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
     t = monoidal.Box("t", monoidal.Ty(), monoidal.Ty())
-    assert monoidal.CMap(
+    assert monoidal.Map(
         monoidal.Ty(), monoidal.Ty(), (s, t), ()).to_diagram() == s >> t
     for module in [closed.copydiscard, feedback.monoidal, symmetric]:
         X = module.Ty("X")
         f = module.Box("f", X, X)
         g = module.Box("g", X, X)
-        cycle = module.CMap(
+        cycle = module.Map(
             module.Ty(), module.Ty(), (f, g), (3, 2, 1, 0))
         assert not cycle.is_acyclic
 
     X = feedback.monoidal.Ty("X")
     with raises(TypeError, match="Pregroup"):
-        feedback.monoidal.CMap.cups(X, X)
+        feedback.monoidal.Map.cups(X, X)
     with raises(TypeError, match="Pregroup"):
-        feedback.monoidal.CMap.caps(X, X)
+        feedback.monoidal.Map.caps(X, X)
     x, y = map(closed.copydiscard.Ty, "xy")
-    assert closed.copydiscard.CMap.ev(y, x).boxes == (
-        closed.copydiscard.CMap.category.ev(y, x), )
+    assert closed.copydiscard.Map.ev(y, x).boxes == (
+        closed.copydiscard.Map.category.ev(y, x), )
 
     X = copydiscard.Ty("X")
-    assert copydiscard.CMap.copy(X, 2).boxes == (
-        copydiscard.CMap.category.copy(X, 2), )
-    assert copydiscard.CMap.discard(X).boxes == (copydiscard.CMap.category.copy(X, 0), )
+    assert copydiscard.Map.copy(X, 2).boxes == (
+        copydiscard.Map.category.copy(X, 2), )
+    assert copydiscard.Map.discard(X).boxes == (copydiscard.Map.category.copy(X, 0), )
     X = comarkov.Ty("X")
-    assert comarkov.CMap.merge(X, 2).boxes == (
-        comarkov.CMap.category.merge(X, 2), )
-    assert comarkov.CMap.noise(X).boxes == (
-        comarkov.CMap.category.merge(X, 0), )
+    assert comarkov.Map.merge(X, 2).boxes == (
+        comarkov.Map.category.merge(X, 2), )
+    assert comarkov.Map.noise(X).boxes == (
+        comarkov.Map.category.merge(X, 0), )
 
     X = hypergraph.Ty("X")
-    assert hypergraph.CMap.spiders(1, 2, X).boxes == (
+    assert hypergraph.Map.spiders(1, 2, X).boxes == (
         hypergraph.Diagram.spiders(1, 2, X), )
 
 
 def test_copy_is_the_map_of_the_copy_of_its_category():
     from discopy import copydiscard, tensor
-    M, D = copydiscard.CMap, copydiscard.Diagram
+    M, D = copydiscard.Map, copydiscard.Diagram
     x, y = map(copydiscard.Ty, "xy")
     assert M.copy(x, 1) == M.id(x)
     assert M.copy(x @ y) == D.copy(x @ y).to_map()
@@ -326,16 +326,16 @@ def test_copy_is_the_map_of_the_copy_of_its_category():
     diagram = copydiscard.Box("f", x, x) @ y >> D.copy(x @ y)
     assert len(diagram.to_map().to_diagram().to_map().boxes) == 3
     x, y = map(comarkov.Ty, "xy")
-    assert comarkov.CMap.merge(x @ y)\
+    assert comarkov.Map.merge(x @ y)\
         == comarkov.Diagram.merge(x @ y).to_map()
-    spiders = tensor.CMap.spiders(1, 2, tensor.Dim(2, 3))
+    spiders = tensor.Map.spiders(1, 2, tensor.Dim(2, 3))
     assert {type(box) for box in spiders.boxes} == {tensor.Spider}
 
 
 def test_rigid_handedness():
-    from discopy import cmap, rigid
+    from discopy import combinatorial, rigid
 
-    M = cmap.CMap[rigid.Diagram]
+    M = combinatorial.Map[rigid.Diagram]
     x, y = map(rigid.Ty, "xy")
 
     assert M.cups(x, x.r).to_diagram() == rigid.Cup(x, x.r)
@@ -348,19 +348,19 @@ def test_rigid_handedness():
         M.swap(x, y).to_diagram()
 
     cx = compact.Ty("X")
-    assert compact.CMap.cups(cx.r, cx).to_diagram()\
+    assert compact.Map.cups(cx.r, cx).to_diagram()\
         == compact.Cup(cx.r, cx)
-    assert compact.CMap.caps(cx, cx.r).to_diagram()\
+    assert compact.Map.caps(cx, cx.r).to_diagram()\
         == compact.Cap(cx, cx.r)
 
 
 def test_cup_on_outputs_reads_them_left_to_right():
     """ A cup wired onto two outputs of a box reads them left to right, as
     a hypergraph does, though the map stores a box's outputs clockwise. """
-    from discopy import cmap, pivotal, rigid
+    from discopy import combinatorial, pivotal, rigid
     from discopy.cospan.hypergraph import Hypergraph
 
-    M, H = cmap.CMap[rigid.Diagram], Hypergraph[rigid.Diagram]
+    M, H = combinatorial.Map[rigid.Diagram], Hypergraph[rigid.Diagram]
     X, unit = rigid.Ty("X"), rigid.Ty()
     f, g = rigid.Box("f", unit, X @ X.r), rigid.Box("g", unit, X.r @ X)
     cup = f >> rigid.Cup(X, X.r)
@@ -369,7 +369,7 @@ def test_cup_on_outputs_reads_them_left_to_right():
     with raises(AxiomError, match="pivotal"):
         M(unit, unit, (g, ), (1, 0))
 
-    M = cmap.CMap[pivotal.Diagram]
+    M = combinatorial.Map[pivotal.Diagram]
     X, unit = pivotal.Ty("X"), pivotal.Ty()
     f, g = pivotal.Box("f", unit, X @ X.r), pivotal.Box("g", unit, X.r @ X)
     assert M(unit, unit, (f, ), (1, 0)).to_diagram()\
@@ -379,17 +379,17 @@ def test_cup_on_outputs_reads_them_left_to_right():
 
 
 def test_only_to_diagram_needs_the_structure():
-    from discopy import cmap, feedback, monoidal, pivotal
+    from discopy import combinatorial, feedback, monoidal, pivotal
 
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
-    cycle = monoidal.CMap(X, X, (f, ), (3, 2, 1, 0))
+    cycle = monoidal.Map(X, X, (f, ), (3, 2, 1, 0))
     assert not cycle.is_acyclic
     with raises(AxiomError, match="has no traces"):
         cycle.to_diagram()
 
     tx = feedback.monoidal.Ty("X")
-    loop = feedback.monoidal.CMap(
+    loop = feedback.monoidal.Map(
         tx, tx, (feedback.monoidal.Box("f", tx, tx), ), (3, 2, 1, 0))
     assert not loop.is_acyclic
 
@@ -398,14 +398,14 @@ def test_only_to_diagram_needs_the_structure():
         ob = pivotal.Ty
 
     P = pivotal.Ty("P")
-    cup = cmap.CMap[Planar](P @ P.r, pivotal.Ty(), (), (1, 0))
+    cup = combinatorial.Map[Planar](P @ P.r, pivotal.Ty(), (), (1, 0))
     assert not cup.is_monogamous
     with raises(AxiomError, match="has no cups or caps"):
         cup.to_diagram()
 
 
 def test_explicit_trace_on_a_subclass():
-    from discopy import cmap
+    from discopy import combinatorial
     from discopy.feedback import symmetric as sym
     from discopy.utils import category
 
@@ -424,13 +424,13 @@ def test_explicit_trace_on_a_subclass():
     X = sym.Ty("X")
     f = Step("f", X, X)
 
-    traced = cmap.CMap[Recipe].from_box(f).trace()
+    traced = combinatorial.Map[Recipe].from_box(f).trace()
     assert traced.to_diagram() == Reduce(f, False)
     assert f.to_hypergraph().trace().to_diagram() == Reduce(f, False)
 
     Recipe.Trace = sym.Trace
     with raises(TypeError, match="Expected .*Recipe, got feedback.symmetric.Trace"):
-        cmap.CMap[Recipe].from_box(f).trace().to_diagram()
+        combinatorial.Map[Recipe].from_box(f).trace().to_diagram()
 
 
 def test_composed_snakes_are_reordered_on_downgrade():
@@ -453,7 +453,7 @@ def test_unordered_boxes_are_reordered_on_downgrade():
 
     X = sym.Ty("X")
     f, g = sym.Box("f", X, X), sym.Box("g", X, X)
-    unordered = sym.CMap(X, X, (f, g), [3, 4, 5, 0, 1, 2])
+    unordered = sym.Map(X, X, (f, g), [3, 4, 5, 0, 1, 2])
     assert unordered.is_acyclic and not unordered.is_topologically_ordered
     assert unordered.to_diagram() == g >> f
 
@@ -537,7 +537,7 @@ def test_curry_uncurry_roundtrip(module):
 
 
 def test_trace():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     X, Y = map(Ty, "XY")
     assert M.id(X).trace().loops == (X, )
@@ -587,8 +587,8 @@ def test_make_causal_cuts_only_the_wires_on_a_cycle():
     from discopy.feedback import symmetric
     X = symmetric.Ty("X")
     f, g = symmetric.Box("f", X, X), symmetric.Box("g", X, X)
-    unordered = symmetric.CMap(X, X, (f, g), [3, 4, 5, 0, 1, 2])
-    loop = symmetric.CMap(symmetric.Ty(), symmetric.Ty(), (), (), loops=(X, ))
+    unordered = symmetric.Map(X, X, (f, g), [3, 4, 5, 0, 1, 2])
+    loop = symmetric.Map(symmetric.Ty(), symmetric.Ty(), (), (), loops=(X, ))
     assert (unordered @ loop).make_causal().boxes\
         == (symmetric.Trace(g @ X >> f @ X), )
     h = symmetric.Box("h", X @ X, X @ X)
@@ -600,7 +600,7 @@ def test_make_causal_cuts_only_the_wires_on_a_cycle():
 
 
 def test_scalar_box():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     s = Box("s", Ty(), Ty())
     cm = M.from_box(s)
@@ -620,7 +620,7 @@ def test_zipping_cups_and_caps():
     ╰─╯ ╰─╯ ╰─╯ ╰─╯ │    │
     """
 
-    from discopy.compact import Ty, Diagram as D, CMap as M
+    from discopy.compact import Ty, Diagram as D, Map as M
 
     X, Y = map(Ty, "XY")
 
@@ -634,7 +634,7 @@ def test_zipping_cups_and_caps():
 
 
 def test_scalar_is_not_eliminated():
-    from discopy.compact import Ty, Diagram as D, CMap as M
+    from discopy.compact import Ty, Diagram as D, Map as M
 
     X = Ty("X")
     scalar_map = M.caps(X.r, X) >> M.cups(X.r, X)
@@ -650,7 +650,7 @@ def test_scalar_is_not_eliminated():
 
 
 def test_connected_components_of_loops():
-    from discopy.compact import Ty, CMap as M
+    from discopy.compact import Ty, Map as M
 
     X, Y = map(Ty, "XY")
     loops = (M.caps(X.r, X) >> M.cups(X.r, X))\
@@ -670,11 +670,11 @@ def test_hypergraph_to_map():
 
     fx = hypergraph.Ty("X")
     assert hypergraph.Hypergraph.spiders(1, 2, fx).to_map()\
-        == hypergraph.CMap.spiders(1, 2, fx)
+        == hypergraph.Map.spiders(1, 2, fx)
 
 
 def test_then():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     X, Y, Z, W = map(Ty, "XYZW")
     f, g, h = [
@@ -690,7 +690,7 @@ def test_then():
 
 
 def test_tensor():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     X, Y, Z = map(Ty, "XYZ")
     f = M.from_box(Box("f", X, Y))
@@ -709,7 +709,7 @@ def test_tensor():
     ]
 )
 def test_interchange(module):
-    Ty, Box, M = module.Ty, module.Box, module.CMap
+    Ty, Box, M = module.Ty, module.Box, module.Map
 
     # interchange of independent boxes
     X, Y, Z, W, A, B = map(Ty, "XYZWAB")
@@ -738,7 +738,7 @@ def test_interchange(module):
 
 
 def test_plug_input():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     X, Y, Z = map(Ty, "XYZ")
     direct = M.id(X).plug_input(0, Box("lambda", X, Y @ X), Y)
@@ -766,7 +766,7 @@ def test_plug_input():
 
 
 def test_tensor_then():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
 
     X, Y, Z, A, B = map(Ty, "XYZAB")
     f1 = M.from_box(Box("f1", X, Y))
@@ -778,7 +778,7 @@ def test_tensor_then():
 
 
 def test_then_tensor():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
     x1, x2, y1, y2, z = map(Ty, ["x1", "x2", "y1", "y2", "z"])
     f1 = M.from_box(Box("f1", x1, y1))
     f2 = M.from_box(Box("f2", x2, y2))
@@ -792,9 +792,9 @@ def test_euler_characteristic():
     from discopy import closed, compact
 
     x, y = map(closed.copydiscard.Ty, "xy")
-    assert closed.copydiscard.CMap.id().is_planar
-    wire = closed.copydiscard.CMap.id(x)
-    box = closed.copydiscard.CMap.from_box(closed.copydiscard.Box("f", x, y))
+    assert closed.copydiscard.Map.id().is_planar
+    wire = closed.copydiscard.Map.id(x)
+    box = closed.copydiscard.Map.from_box(closed.copydiscard.Box("f", x, y))
     assert wire.faces == Permutation.from_cycles([(0,), (1,)], 2)
     assert wire.n_vertices == 1
     assert wire.n_edges == 1
@@ -811,7 +811,7 @@ def test_euler_characteristic():
 
     cx, cy = map(compact.Ty, "xy")
     cbox = compact.Box("f", cx, cy).to_map()
-    scalar = compact.CMap.caps(cx.r, cx) >> compact.CMap.cups(cx.r, cx)
+    scalar = compact.Map.caps(cx.r, cx) >> compact.Map.cups(cx.r, cx)
     assert scalar.euler_characteristic == 0
     assert scalar.is_scalar
     assert scalar.is_planar
@@ -825,20 +825,20 @@ def test_euler_characteristic():
     s = compact.Box("s", compact.Ty(), compact.Ty()).to_map()
     t = compact.Box("t", compact.Ty(), compact.Ty()).to_map()
     assert (s @ t).connected_components == [s, t]
-    assert compact.CMap.id().connected_components == [compact.CMap.id()]
+    assert compact.Map.id().connected_components == [compact.Map.id()]
 
 
 def test_scalars_are_closed_under_tensor():
     """A scalar is an endomorphism of the unit, so a tensor of them is one."""
-    from discopy.compact import Ty, Box, CMap
+    from discopy.compact import Ty, Box, Map
 
     X = Ty("X")
-    loop = CMap.caps(X.r, X) >> CMap.cups(X.r, X)
+    loop = Map.caps(X.r, X) >> Map.cups(X.r, X)
     box = Box("s", Ty(), Ty()).to_map()
     assert loop.is_scalar and box.is_scalar
     assert (loop @ box).is_scalar
     assert (box @ box).is_scalar
-    assert not CMap.id(X).is_scalar
+    assert not Map.id(X).is_scalar
     assert not Box("f", X, X).to_map().is_scalar
 
 
@@ -856,7 +856,7 @@ def test_genus():
     assert not crossed.is_planar
 
     cx, cy = map(compact.Ty, "xy")
-    scalar = compact.CMap.caps(cx.r, cx) >> compact.CMap.cups(cx.r, cx)
+    scalar = compact.Map.caps(cx.r, cx) >> compact.Map.cups(cx.r, cx)
     assert scalar.euler_characteristic == 0
     assert scalar.genus == 0
     assert scalar.is_planar
@@ -868,7 +868,7 @@ def test_genus():
         (torus @ scalar).genus
 
     # A disconnected map has no genus even with nothing to subdivide.
-    loops = compact.CMap(compact.Ty(), compact.Ty(), (), [], loops=(cx, cy))
+    loops = compact.Map(compact.Ty(), compact.Ty(), (), [], loops=(cx, cy))
     assert loops.n_vertices == 0
     with raises(ValueError):
         loops.genus
@@ -936,7 +936,7 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
 
 
 def test_from_glued_agrees_with_folding():
-    from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, CMap as M
+    from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, Map as M
     X, Y = map(Ty, "XY")
     f, g, h = Box("f", X, Y), Box("g", Y @ Y, X), Box("h", X, Y @ Y)
     diagrams = [
@@ -959,7 +959,7 @@ def test_from_glued_agrees_with_folding():
 
 
 def test_from_glued_multi_box_layer():
-    from discopy.symmetric import Ty, Box, Layer, Diagram, CMap as M
+    from discopy.symmetric import Ty, Box, Layer, Diagram, Map as M
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y @ Y), Box("g", Y, X)
     layered = Diagram(
@@ -968,7 +968,7 @@ def test_from_glued_multi_box_layer():
 
 
 def test_from_glued_loops():
-    from discopy.compact import Ty, CMap as M
+    from discopy.compact import Ty, Map as M
     X, Y = map(Ty, "XY")
     scalar = M.from_glued(Ty(), Ty(), [
         (M.caps(X.r, X), 0), (M.cups(X.r, X), 0)])
@@ -980,7 +980,7 @@ def test_from_glued_loops():
 
 
 def test_loops_are_a_multiset():
-    from discopy.compact import Ty, Box, Cup, Cap, Diagram, CMap as M
+    from discopy.compact import Ty, Box, Cup, Cap, Diagram, Map as M
     X, Y = map(Ty, "XY")
     assert M(Ty(), Ty(), (), (), loops=(Y, X, Y)).loops == (X, Y, Y)
     a, b = (M.caps(t.r, t) >> M.cups(t.r, t) for t in (X, Y))
@@ -999,13 +999,13 @@ def test_loops_are_a_multiset():
 
 
 def test_logical_order():
-    from discopy.compact import CMap as M
+    from discopy.compact import Map as M
     assert M.logical_order(2, 3) == (0, 1, 4, 3, 2)
     assert M.logical_order(0, 0) == () and M.logical_order(1, 0) == (0, )
 
 
 def test_from_wiring():
-    from discopy.symmetric import Ty, Box, CMap as M
+    from discopy.symmetric import Ty, Box, Map as M
     X = Ty("X")
     f = Box("f", X, X)
     with raises(TypeError):
@@ -1033,7 +1033,7 @@ def test_from_wiring():
 
 def test_from_wiring_reads_numpy_integers_as_indices():
     import numpy as np
-    from discopy.symmetric import Ty, Box, CMap as M
+    from discopy.symmetric import Ty, Box, Map as M
     f = Box("f", Ty("X"), Ty("X"))
     wires = [((0, 0), (1, 1)), ((0, 1), (1, 0))]
     assert M.from_wiring((f, f), np.array(wires)) \
@@ -1074,21 +1074,21 @@ def test_to_diagram_of_a_concrete_category_uses_its_permutation():
     """ A category without a native permutation box routes its wires with
     its own ``permutation``, through the default
     :meth:`discopy.abc.SymmetricCategory.from_permutation`. """
-    from discopy import cmap
+    from discopy import combinatorial
     from discopy.abc import Nat
     from discopy.matrix import Matrix
     from discopy.tensor import Dim, Tensor
 
     for category, dom in ((Tensor, Dim(2, 3, 4)), (Matrix[int], Nat(3))):
         for perm in ([1, 0, 2], [2, 0, 1]):
-            assert cmap.CMap[category].permutation(perm, dom).to_diagram()\
+            assert combinatorial.Map[category].permutation(perm, dom).to_diagram()\
                 == category.permutation(perm, dom)
 
 
 def test_permutation_is_one_involution():
     from discopy.abc import SymmetricCategory
-    from discopy.symmetric import Ty, Diagram, Equation, CMap as M
-    from discopy.tensor import Dim, Diagram as T, CMap as TM
+    from discopy.symmetric import Ty, Diagram, Equation, Map as M
+    from discopy.tensor import Dim, Diagram as T, Map as TM
     X, Y, Z = map(Ty, "XYZ")
     cases = [
         ([], []),
@@ -1115,9 +1115,9 @@ def test_permutation_is_one_involution():
 
 def test_from_diagram_reads_the_perm_of_a_permutation(monkeypatch):
     """ The image of a permutation box is read from its ``perm`` rather than
-    by mapping it wire by wire with :meth:`CMap.swap` or
-    :meth:`CMap.permutation`, and is still the image of the functor. """
-    from discopy.compact import Ty, Box, Diagram, Permutation, Swap, CMap as M
+    by mapping it wire by wire with :meth:`Map.swap` or
+    :meth:`Map.permutation`, and is still the image of the functor. """
+    from discopy.compact import Ty, Box, Diagram, Permutation, Swap, Map as M
     X, Y, Z = map(Ty, "XYZ")
     functor = M.functor(
         ob_map=lambda typ: typ, ar_map=M.from_box, dom=Diagram, cod=M)
@@ -1133,18 +1133,18 @@ def test_from_diagram_reads_the_perm_of_a_permutation(monkeypatch):
     monkeypatch.setattr(M, "permutation", wire_by_wire)
     assert [diagram.to_map() for diagram in diagrams] == images
     nat = symmetric.Diagram.from_permutation([2, 0, 1])
-    assert nat.to_map() == symmetric.CMap.functor(
-        ob_map=lambda typ: typ, ar_map=symmetric.CMap.from_box,
-        dom=symmetric.Diagram, cod=symmetric.CMap)(nat)
+    assert nat.to_map() == symmetric.Map.functor(
+        ob_map=lambda typ: typ, ar_map=symmetric.Map.from_box,
+        dom=symmetric.Diagram, cod=symmetric.Map)(nat)
 
 
-def test_CMap_to_tree():
+def test_Map_to_tree():
     from discopy.utils import dumps, loads
     X = compact.Ty("X")
     f = compact.Box("f", X, X @ X)
     cmaps = [
-        compact.CMap.caps(X, X.r) >> f.to_map() @ X.r,
-        compact.CMap.id(X).trace(), f.to_map().trace(),
+        compact.Map.caps(X, X.r) >> f.to_map() @ X.r,
+        compact.Map.id(X).trace(), f.to_map().trace(),
         symmetric.Swap(*map(symmetric.Ty, "xy")).to_map(),
         closed.copydiscard.Box("f", closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")).to_map().curry()]
     for cmap in cmaps:
@@ -1154,17 +1154,17 @@ def test_CMap_to_tree():
         assert loaded.loops == cmap.loops
 
 
-def test_CMap_to_tree_over_a_parameterised_category():
-    from discopy import tensor, cmap
+def test_Map_to_tree_over_a_parameterised_category():
+    from discopy import tensor, combinatorial
     from discopy.tensor import Dim
     from discopy.utils import dumps, loads
-    swap = cmap.CMap[tensor.Diagram[complex]].swap(Dim(2), Dim(3))
+    swap = combinatorial.Map[tensor.Diagram[complex]].swap(Dim(2), Dim(3))
     loaded = loads(dumps(swap))
     assert loaded == swap and loaded.category is tensor.Diagram[complex]
 
 
 def test_trace_takes_the_keyword_form():
-    from discopy.compact import Ty, Box, CMap as M
+    from discopy.compact import Ty, Box, Map as M
     X, Y = map(Ty, "XY")
     f = M.from_box(Box("f", X @ Y, X @ Y))
     assert f.trace() == f.trace(mem=Y) == f.trace(cod=X)
@@ -1224,7 +1224,7 @@ def every_layering(dom, vertices, cod, cut=None, placed=frozenset()):
 
 def test_sweep_meets_a_map_iff_some_layering_does():
     import random
-    from discopy.monoidal import CMap
+    from discopy.monoidal import Map
     rng = random.Random(1)
     for _ in range(1000):
         shapes = [(rng.randint(0, 2), rng.randint(0, 2)) for _ in range(4)]
@@ -1243,7 +1243,7 @@ def test_sweep_meets_a_map_iff_some_layering_does():
         dom = tuple(start for start in starts if start[0] == "dom")
         cod = tuple(wire["cod", j] for j in range(n_cod))
         try:
-            CMap.sweep(dom, vertices, cod)
+            Map.sweep(dom, vertices, cod)
             swept = True
         except AxiomError:
             swept = False
@@ -1303,16 +1303,16 @@ def test_a_match_does_not_cross_wires():
 
 
 def test_match_sends_straight_wires_beside_the_image(monkeypatch):
-    from discopy import cmap
+    from discopy import combinatorial
     from discopy.monoidal import Ty, Box
     X = Ty("X")
     f, g, h, k = (Box(name, X, X) for name in "fghk")
-    calls, complement = [], cmap.CMap.complement
+    calls, complement = [], combinatorial.Map.complement
 
     def recorded(self, pattern, homomorphism):
         calls.append(homomorphism)
         return complement(self, pattern, homomorphism)
-    monkeypatch.setattr(cmap.CMap, "complement", recorded)
+    monkeypatch.setattr(combinatorial.Map, "complement", recorded)
     column = X ** 3 @ f >> X ** 3 @ g
     host, pattern = (column >> column).to_map(), (X ** 3 @ f).to_map()
     assert len(list(host.match(pattern))) == 2
@@ -1333,10 +1333,10 @@ def test_match_needs_a_connected_map():
     with raises(AxiomError):
         next(f.to_map().rewrite((f.to_map(), s.to_map())))
     with raises(AxiomError):
-        compact.CMap.cups(compact.Ty("X"), compact.Ty("X").r).wiring()
+        compact.Map.cups(compact.Ty("X"), compact.Ty("X").r).wiring()
 
 
-def test_CMap_explicit_trace_of_n_wires_is_the_n_nested_ones():
+def test_Map_explicit_trace_of_n_wires_is_the_n_nested_ones():
     """
     The ``n``-wire trace is the nest of ``n`` one-wire traces, on both kinds
     of ``Trace``: a class, where the whole nest is one trace box on
@@ -1358,7 +1358,7 @@ def test_CMap_explicit_trace_of_n_wires_is_the_n_nested_ones():
                     module.__name__, n, left)
 
 
-def test_CMap_explicit_trace_checks_the_count():
+def test_Map_explicit_trace_checks_the_count():
     """
     Tracing no wire is the identity, and any other count is checked against
     the wires there are: before it took one, a negative count fell through
@@ -1373,7 +1373,7 @@ def test_CMap_explicit_trace_checks_the_count():
         cmap.explicit_trace(3)
 
 
-def test_CMap_explicit_trace_converts_once(monkeypatch):
+def test_Map_explicit_trace_converts_once(monkeypatch):
     """
     Over a planar traced category the whole nest is one trace box on the
     diagram, so the map is converted once however many wires it traces:
@@ -1383,13 +1383,13 @@ def test_CMap_explicit_trace_converts_once(monkeypatch):
     from discopy import feedback
     X = feedback.monoidal.Ty("X")
     cmap = feedback.monoidal.Box("f", X ** 8, X ** 8).to_map()
-    to_diagram, calls = feedback.monoidal.CMap.to_diagram, []
+    to_diagram, calls = feedback.monoidal.Map.to_diagram, []
 
     def counted(self, *args, **kwargs):
         calls.append(None)
         return to_diagram(self, *args, **kwargs)
 
-    monkeypatch.setattr(feedback.monoidal.CMap, "to_diagram", counted)
+    monkeypatch.setattr(feedback.monoidal.Map, "to_diagram", counted)
     result = cmap.trace(4)
     monkeypatch.undo()
     assert len(calls) == 1
@@ -1399,7 +1399,7 @@ def test_CMap_explicit_trace_converts_once(monkeypatch):
     assert result == nested
 
 
-def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
+def test_Map_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
     """
     Over a pivotal category the ``n``-wire trace is an onion of ``n`` cup and
     cap pairs around the map, and the whole onion goes to one constructor
@@ -1412,13 +1412,13 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
         cmap = module.Box(
             "f", module.Ty("X") ** 8, module.Ty("X") ** 8).to_map()
         for left in (False, True):
-            calls, init = [], module.CMap.__init__
+            calls, init = [], module.Map.__init__
 
             def counted(self, *args, _init=init, _calls=calls, **kwargs):
                 _calls.append(None)
                 return _init(self, *args, **kwargs)
 
-            monkeypatch.setattr(module.CMap, "__init__", counted)
+            monkeypatch.setattr(module.Map, "__init__", counted)
             result = cmap.explicit_trace(4, left)
             monkeypatch.undo()
             assert len(calls) == 1, (module.__name__, left, len(calls))
@@ -1428,7 +1428,7 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
             assert result == nested, (module.__name__, left)
 
 
-def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
+def test_Map_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     """
     The onion in one call *is* the pivotal trace, so it is built only when
     ``Trace`` is pivotal's own ``Trace`` box: a category overriding it
@@ -1455,7 +1455,7 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
             assert calls == 4 * [left], (module.__name__, left, calls)
 
 
-def test_CMap_match_locations():
+def test_Map_match_locations():
     from discopy.monoidal import Ty, Box, InterchangeEquation
     X = Ty("X")
     io = Box("io", X, X, locations={"io"})

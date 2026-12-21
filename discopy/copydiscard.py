@@ -97,7 +97,7 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, symmetric, monoidal, cmap, messages)
+    cat, symmetric, monoidal, combinatorial, messages)
 from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
@@ -877,7 +877,7 @@ class Functor(symmetric.Functor):
 Box.__init__.__signature__ = Signature((
     Parameter("self", Parameter.POSITIONAL_ONLY), *cat.parameters(Box)))
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id

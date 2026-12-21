@@ -257,7 +257,7 @@ class Signature:
         """
         The wires closing the traced ports of a box onto themselves, as
         pairs of ``(index, position)`` for
-        :meth:`~discopy.cmap.CMap.from_wiring`.
+        :meth:`~discopy.combinatorial.Map.from_wiring`.
 
         A loop is a trace, and the trace of a compact map is wiring: the
         same map comes out of tracing the boundary of an open one.
@@ -267,12 +267,12 @@ class Signature:
 
         Example
         -------
-        >>> from discopy.hypergraph import Box, CMap, Ty
+        >>> from discopy.hypergraph import Box, Map, Ty
         >>> g = Box("g", Ty("x"), Ty("x"))
         >>> loop = Signature((Orbit(Ty("x"), traced=True), ))
         >>> loop.loop_wires(0)
         [((0, 0), (0, 1))]
-        >>> CMap.from_box(g).trace() == CMap.from_wiring(
+        >>> Map.from_box(g).trace() == Map.from_wiring(
         ...     (g, ), loop.loop_wires(0))
         True
         """
@@ -365,7 +365,7 @@ def from_incidence(incidence: tuple, node: Signature,
                    factor: Signature | Mapping[str, Signature],
                    node_name: str = NODE,
                    factor_name: str | tuple[str, ...] = FACTOR
-                   ) -> hypergraph.CMap:
+                   ) -> hypergraph.Map:
     """
     The bipartite incidence graph of a family of nodes and the factors
     they belong to, as a closed map in :mod:`~discopy.hypergraph`: one node
@@ -455,11 +455,11 @@ def from_incidence(incidence: tuple, node: Signature,
 
     boxes = tuple(sig.box(node_name) for sig in nodes) + tuple(
         sig.box(names[index]) for index, sig in enumerate(factors))
-    return hypergraph.CMap.from_wiring(boxes, wires)
+    return hypergraph.Map.from_wiring(boxes, wires)
 
 
 def from_relation(relation: tuple, node: Signature, node_name: str = NODE
-                  ) -> hypergraph.CMap:
+                  ) -> hypergraph.Map:
     """
     The graph of a binary relation between nodes, as a closed map in
     :mod:`~discopy.hypergraph`: one node box per node with one port per
@@ -519,4 +519,4 @@ def from_relation(relation: tuple, node: Signature, node_name: str = NODE
         wires += nodes[index].loop_wires(index)
 
     boxes = tuple(sig.box(node_name) for sig in nodes)
-    return hypergraph.CMap.from_wiring(boxes, wires)
+    return hypergraph.Map.from_wiring(boxes, wires)

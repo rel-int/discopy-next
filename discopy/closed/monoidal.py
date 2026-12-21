@@ -24,7 +24,7 @@ Summary
     Curry
     Sum
     Functor
-    CMap
+    Map
     TermBase
     Constant
     Variable
@@ -75,7 +75,7 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, messages
+from discopy import cat, monoidal, combinatorial, messages
 from discopy.abc import (
     ClosedMonoidalCategory)
 
@@ -774,7 +774,7 @@ class Functor(monoidal.Functor):
         return result
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class Reducible[category](TestableGeneric, tuple):

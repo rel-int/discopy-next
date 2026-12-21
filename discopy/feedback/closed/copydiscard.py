@@ -50,7 +50,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, monoidal
+from discopy import closed, combinatorial, feedback, monoidal
 from discopy.cospan import hypergraph
 from discopy.feedback.monoidal import str_delayed
 from discopy.cat import category
@@ -373,7 +373,7 @@ class Feedforward:
     is_linear = Feedback.is_linear
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 

@@ -572,7 +572,7 @@ def cmap_diagrams():
         Cap(Dim(2), Dim(2)) >> Cup(Dim(2), Dim(2))]
 
 
-def test_CMap_eval():
+def test_Map_eval():
     for diagram in cmap_diagrams():
         tensor, reference = diagram.to_map().eval(), diagram.eval()
         assert (tensor.dom, tensor.cod) == (reference.dom, reference.cod)
@@ -581,7 +581,7 @@ def test_CMap_eval():
             np.asarray(reference.array, dtype=float))
 
 
-def test_CMap_eval_keeps_dtype():
+def test_Map_eval_keeps_dtype():
     """ A map with no box evaluates in the dtype of its category. """
     for D in (Diagram[complex], Diagram[int]):
         x = Dim(2)
@@ -589,7 +589,7 @@ def test_CMap_eval_keeps_dtype():
             assert diagram.to_map().eval() == diagram.eval()
 
 
-def test_CMap_eval_jax():
+def test_Map_eval_jax():
     jax = pytest.importorskip("jax")
     import jax.numpy as jnp
     with backend("jax"):

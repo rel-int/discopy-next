@@ -37,7 +37,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, traced
+from discopy import combinatorial, feedback, traced
 from discopy.cospan import hypergraph
 from discopy.cat import category
 # pylint: disable-next=unused-import
@@ -168,7 +168,7 @@ class Curry:
     delay = Eval.delay
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id

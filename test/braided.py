@@ -47,13 +47,13 @@ def test_naturality_needs_a_braid():
 
 def test_to_hypergraph():
     # A braid is not a swap: it stays a box of the hypergraph and of the map.
-    from discopy import cmap
+    from discopy import combinatorial
     from discopy.cospan import hypergraph
     for convert in (Diagram.to_hypergraph, Diagram.to_map):
         assert convert(Braid(X, Y)).boxes == (Braid(X, Y), )
         assert convert(Diagram.braid(X @ Y, Z)).boxes == (
             Braid(Y, Z), Braid(X, Z))
-    for representation in (hypergraph.Hypergraph, cmap.CMap):
+    for representation in (hypergraph.Hypergraph, combinatorial.Map):
         assert representation[Diagram].braid(X, Y).boxes == (Braid(X, Y), )
         with raises(AxiomError, match="not symmetric"):
             representation[Diagram].swap(X, Y)

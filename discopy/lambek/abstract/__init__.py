@@ -343,7 +343,7 @@ from math import log
 from typing import ClassVar
 
 from discopy.utils import BinaryBoxConstructor
-from discopy import closed, cmap, messages
+from discopy import closed, combinatorial, messages
 from discopy.cospan import hypergraph
 from discopy.cat import category
 from discopy.lambek import categorial
@@ -632,7 +632,7 @@ class Lexicon(Diagram.Functor):
             for parent, position, head in self.productions(term))
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class TermBase(closed.copydiscard.TermBase):
