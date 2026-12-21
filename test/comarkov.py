@@ -1,9 +1,9 @@
 from __future__ import annotations
 from pytest import raises
 
+from discopy import cat, comarkov, hypergraph, monoidal
 from discopy.python import additive, finset
 from discopy.comarkov import *
-from discopy import cat, comarkov, hypergraph, monoidal
 from discopy.matrix import Matrix
 from discopy.utils import AxiomError, dumps, loads
 

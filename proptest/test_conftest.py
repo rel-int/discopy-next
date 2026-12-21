@@ -10,7 +10,7 @@ from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase)
 
 from discopy import biproduct, cat, combinatorial, compact, matrix, op
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy import symmetric
 from discopy.kleisli import additive as kleisli_additive
 from discopy.kleisli.monad import Powerset
@@ -113,7 +113,7 @@ def test_category_modules_follows_generic_parameters():
     its :class:`~discopy.utils.NamedGeneric` subscript values.
     """
     assert category_modules(cat.Arrow) == frozenset({"discopy.cat"})
-    assert category_modules(hypergraph.Hypergraph[symmetric.Diagram]) == (
+    assert category_modules(cospan.hypergraph.Hypergraph[symmetric.Diagram]) == (
         frozenset({"discopy.cospan.hypergraph", "discopy.symmetric"}))
     assert category_modules(combinatorial.Map[compact.Diagram]) == (
         frozenset({"discopy.combinatorial", "discopy.compact"}))
@@ -161,7 +161,7 @@ def test_partition_matrix_expands_touched_module_and_wrappers():
         Axiom, once=True, changed=frozenset({"discopy.symmetric"}))
     sym_names = {repr(law) for law in sym_sel}
     for wrapper in (
-            hypergraph.Hypergraph[symmetric.Diagram],
+            cospan.hypergraph.Hypergraph[symmetric.Diagram],
             combinatorial.Map[symmetric.Diagram]):
         wrapper_laws = {repr(law) for law in full if law.category is wrapper}
         assert wrapper_laws and wrapper_laws <= sym_names

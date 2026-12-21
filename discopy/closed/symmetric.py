@@ -45,7 +45,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, combinatorial, messages, monoidal, symmetric
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
@@ -153,7 +153,7 @@ class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
 
 
 Map = combinatorial.Map[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 

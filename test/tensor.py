@@ -1128,7 +1128,7 @@ def hypergraph_functor(dtype, contractor=None):
 @given(data=st.data())
 def test_Functor_contracts_a_hypergraph_as_its_diagram(
         dtype, contractor, data):
-    """ A hypergraph hypergraph, with a boundary, boxes with a domain and
+    """ A hypergraph, with a boundary, boxes with a domain and
     spiders on no port, contracts to the image of its diagram. """
     x, y = HYPERGRAPH_X, HYPERGRAPH_Y
     types = st.sampled_from([hypergraph.Ty(), x, y, x @ y, x @ x])

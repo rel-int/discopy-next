@@ -6,7 +6,7 @@ commutative `Frobenius algebras
 <https://ncatlab.org/nlab/show/Frobenius+algebra>`_.
 
 Diagrams in the free hypergraph category are faithfully encoded as
-:class:`~discopy.cospan.hypergraph.Hypergraph`, i.e. cospans of labeled
+:class:`~discopy.cospan.hypergraph.Hypergraph`, i.e. cospans of labelled
 hypergraphs, see :cite:t:`BonchiEtAl22`.
 
 Their terms are those of the relational machine calculus of

@@ -41,7 +41,7 @@ Example
 from __future__ import annotations
 
 from discopy import combinatorial, feedback, monoidal
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
@@ -208,7 +208,7 @@ class Unpack(Untimed, feedback.closed.copydiscard.Unpack, Box):
 
 
 Map = combinatorial.Map[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

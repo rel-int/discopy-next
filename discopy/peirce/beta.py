@@ -508,7 +508,7 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         The diagram with the spiders of every region fused, its lines of
         identity each one spider, the inside of each bubble, i.e. each cut or
         modality, simplified first: each region goes back and forth to its
-        hypergraph hypergraph, its boxes and bubbles carried as they are, then
+        hypergraph, its boxes and bubbles carried as they are, then
         takes its colour back. A line of identity with two ends is a cap or a
         cup, and one that branches into a bubble crosses it once, see
         :meth:`Box.copy_inside`.

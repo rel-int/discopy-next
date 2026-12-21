@@ -30,7 +30,7 @@ Example
 from __future__ import annotations
 
 from discopy import combinatorial, feedback, traced
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy.cat import category, kappa_calculus
 from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -57,7 +57,7 @@ class Diagram(feedback.spacial.Diagram, traced.monoidal.Diagram):
 
 
 Map = combinatorial.Map[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

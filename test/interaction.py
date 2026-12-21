@@ -366,8 +366,8 @@ def test_combinators_labelled_duplicators():
     assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
 
 
-def to_frobenius(graph):
-    """ A net as a hypergraph hypergraph, each agent principal port first. """
+def to_category(graph):
+    """ A net as a hypergraph, each agent principal port first. """
     X, boxes, box_wires = hypergraph.Ty("X"), [], []
     for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
         principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
@@ -434,7 +434,7 @@ def nets(draw, typ, labels):
 def test_reduce_is_double_pushout(typ, labels, data):
     """
     Reducing a net in place gives the normal form of double-pushout
-    rewriting of its hypergraph hypergraph, where a wire is self-dual.
+    rewriting of its hypergraph, where a wire is self-dual.
     """
     graph = data.draw(nets(typ, labels))
     rewriter = Rewriter(graph)
@@ -444,12 +444,12 @@ def test_reduce_is_double_pushout(typ, labels, data):
         assume(False)
     agents = [Agent("γ", typ @ typ, typ), Agent("ε", compact.Ty(), typ)] + [
         Agent("δ", typ @ typ, typ, data=label) for label in labels]
-    rules = [(to_frobenius((a >> b[::-1]).to_hypergraph()),
-              to_frobenius(combinators(a, b).to_hypergraph()))
+    rules = [(to_category((a >> b[::-1]).to_hypergraph()),
+              to_category(combinators(a, b).to_hypergraph()))
              for a in agents for b in agents]
-    expected = to_frobenius(graph).normal_form(*rules)
-    assert to_frobenius(rewriter.to_hypergraph()) == expected
-    assert to_frobenius(graph.to_diagram().reduce(combinators)
+    expected = to_category(graph).normal_form(*rules)
+    assert to_category(rewriter.to_hypergraph()) == expected
+    assert to_category(graph.to_diagram().reduce(combinators)
                         .to_hypergraph()) == expected
 
 
@@ -709,14 +709,14 @@ def test_reduce_an_active_pair_of_dual_types():
     gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     gamma_r, delta_r = (Agent(a.name, A.r @ A.r, A.r) for a in (gamma, delta))
     agents = gamma, delta, gamma_r, delta_r
-    rules = [(to_frobenius((a >> b.r[::-1].dagger()).to_hypergraph()),
-              to_frobenius(combinators(a, b.r[::-1]).to_hypergraph()))
+    rules = [(to_category((a >> b.r[::-1].dagger()).to_hypergraph()),
+              to_category(combinators(a, b.r[::-1]).to_hypergraph()))
              for a in agents for b in agents if a.cod == b.cod.r]
     for net in (gamma_r >> delta.r, gamma >> delta_r.r,
                 gamma_r >> gamma.r):
-        expected = to_frobenius(net.to_hypergraph()).normal_form(*rules)
-        assert to_frobenius(net.reduce(combinators).to_hypergraph())\
-            == expected != to_frobenius(net.to_hypergraph())
+        expected = to_category(net.to_hypergraph()).normal_form(*rules)
+        assert to_category(net.reduce(combinators).to_hypergraph())\
+            == expected != to_category(net.to_hypergraph())
 
 
 def test_Int_acts_on_functors():
@@ -863,8 +863,8 @@ def lamping_rules(levels):
         Agent(name, x ** arity, x, data=level)
         for level in range(levels) for name, arity in (
             ("λ", 2), ("@", 2), ("δ", 2), ("croissant", 1), ("bracket", 1))]
-    return [(to_frobenius((a >> b[::-1]).to_hypergraph()),
-             to_frobenius(lamping(a, b).to_hypergraph()))
+    return [(to_category((a >> b[::-1]).to_hypergraph()),
+             to_category(lamping(a, b).to_hypergraph()))
             for a, b in combinations_with_replacement(agents, 2)
             if lamping(a, b) is not None]
 
@@ -887,8 +887,8 @@ def test_lamping_is_double_pushout(data):
         assume(False)
     levels = 1 + max((box.data or 0 for *_, rule in rewriter.history
                       for side in rule for box in side.boxes), default=0)
-    assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*lamping_rules(levels))
+    assert to_category(rewriter.to_hypergraph())\
+        == to_category(graph).normal_form(*lamping_rules(levels))
 
 
 @mark.slow
@@ -898,8 +898,8 @@ def test_lamping_is_double_pushout_on_church_numerals():
     graph = Net.sharing(two(two)).to_hypergraph()
     rewriter = Rewriter(graph)
     assert rewriter.interact(lamping) == 77
-    assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*lamping_rules(5))
+    assert to_category(rewriter.to_hypergraph())\
+        == to_category(graph).normal_form(*lamping_rules(5))
 
 
 @settings(max_examples=60, deadline=None,

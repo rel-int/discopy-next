@@ -51,7 +51,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, combinatorial, feedback, monoidal
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy.feedback.monoidal import str_delayed
 from discopy.cat import category
 # pylint: disable-next=unused-import
@@ -374,7 +374,7 @@ class Feedforward:
 
 
 Map = combinatorial.Map[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

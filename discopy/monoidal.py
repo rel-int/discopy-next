@@ -183,7 +183,7 @@ from warnings import warn
 
 from discopy import (
     abc, cat, drawing, combinatorial, messages, rewrite, testable)
-from discopy.cospan import hypergraph
+from discopy import cospan
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
@@ -1854,7 +1854,7 @@ instead.
             :align: center
         """
         def decorator(func):
-            graph = hypergraph.Hypergraph[
+            graph = cospan.hypergraph.Hypergraph[
                 cls.ar].from_callable(dom, cod)(func)
             return graph.to_diagram()
 
@@ -2369,15 +2369,16 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
-            cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
+            cls, x: Var[Ty, X]
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of an identity is the identity hypergraph. """
         return testable.Equation(
-            cls.id(x).to_hypergraph(), hypergraph.Hypergraph[cls].id(x))
+            cls.id(x).to_hypergraph(), cospan.hypergraph.Hypergraph[cls].id(x))
 
     @axiom
     def hypergraph_composition[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a composite composes the hypergraphs. """
         return testable.Equation(
             (f >> g).to_hypergraph(), f.to_hypergraph() >> g.to_hypergraph())
@@ -2385,7 +2386,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_tensor[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a tensor tensors the hypergraphs. """
         return testable.Equation(
             (f @ g).to_hypergraph(), f.to_hypergraph() @ g.to_hypergraph())
@@ -2393,7 +2394,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_section[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Decoding a hypergraph gives a diagram that encodes back to it. """
         graph = f.to_hypergraph()
         return testable.Equation(graph.to_diagram().to_hypergraph(), graph)
@@ -2401,7 +2402,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def map_agreement[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return testable.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
@@ -2478,7 +2479,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert c @ X != X @ c
         >>> assert (c @ X).to_hypergraph() == (X @ c).to_hypergraph()
         """
-        graph = getattr(self, "Hypergraph", hypergraph.Hypergraph)[
+        graph = getattr(self, "Hypergraph", cospan.hypergraph.Hypergraph)[
             type(self).ar].from_diagram(self)
         if all(box.dom for box in self.boxes):
             return graph
@@ -4454,7 +4455,7 @@ space=2)
 Diagram.draw = drawing.draw
 Diagram.to_gif = drawing.to_gif
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 

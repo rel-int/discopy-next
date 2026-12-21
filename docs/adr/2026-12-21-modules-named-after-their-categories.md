@@ -31,9 +31,9 @@ become `discopy.combinatorial.Map`.
 - A serialised tree or a pickle saved under `frobenius.*`, `hypergraph.Hypergraph` or
   `cmap.CMap` does not load, and every repr prints the new names, e.g.
   `cospan.hypergraph.Hypergraph[hypergraph.Diagram](...)`.
-- A module that reads both the category and the cospans imports `cospan` and writes
-  `cospan.hypergraph.X`, since both modules are called `hypergraph`; one that reads only the
-  cospans imports `from discopy.cospan import hypergraph`.
+- The name `hypergraph` always means the category: a module that reads the cospans imports
+  `cospan` and writes `cospan.hypergraph.X`, so that `from discopy.comarkov import *` binds no
+  `hypergraph` to the cospans.
 - Names of laws, rewrites and methods keep their names: `Equation.frobenius_law` names the
   Frobenius algebra and `to_map` a map, not the module. The Lean model keeps `DisCoLean.CMap`.
 
