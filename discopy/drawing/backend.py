@@ -983,15 +983,15 @@ class Backend(ABC):
         Draw coloured 0-cell regions, e.g. the background of a
         :meth:`Drawing.frame`, the wire-typed regions of a diagram or the
         inside of a ribbon, one :meth:`draw_region_cell` for each cell of
-        :meth:`region_cells`, but a cell less than a hundredth wide or
-        high, e.g. between two bubbles collapsing in a morph, see
-        :meth:`Drawing.morphing`, which would leave only the hairline it is
-        stroked with, see :meth:`Matplotlib.draw_region_cell`.
+        :meth:`region_cells`, a horizontal slice of a region, but a cell
+        less than a hundredth wide, e.g. between two bubbles collapsing in a
+        morph, see :meth:`Drawing.morphing`, which would leave only the
+        hairline it is stroked with, see :meth:`Matplotlib.draw_region_cell`.
         """
         # pylint: disable=unused-argument  # draw passes params to all
         for left, right, colour in self.region_cells(graph):
-            xs, ys = zip(*left, *right)
-            if min(max(xs) - min(xs), max(ys) - min(ys)) >= .01:
+            xs = [x for x, _ in (*left, *right)]
+            if max(xs) - min(xs) >= .01:
                 self.draw_region_cell(left, right, colour)
 
     def draw_legend(self, graph, **params):
