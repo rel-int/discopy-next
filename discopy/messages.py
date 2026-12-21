@@ -14,6 +14,7 @@ WHISKER_BY_HIGHER = (
     "higher cell instead, e.g. with @.")
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
+NOT_A_SQUARE = "Expected the boundary of a square, got {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
