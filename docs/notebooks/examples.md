@@ -164,7 +164,7 @@ diagram_rhs = hypergraph.Cap(fy, fy) @ fy @ fx >> fy @ fg @ fx >> fy @ hypergrap
     >> fy @ ff @ fx @ hypergraph.Cup(fx, fx) >> hypergraph.Cup(fy, fy) @ fx
 
 fa, fb, fc, fd = "abcd"
-hypergraph = hypergraph.Hypergraph(
+graph = hypergraph.Hypergraph(
     dom=fy @ fx, cod=fx, boxes=(ff, fg),
     wires=((fc, fa),           # input wires of the hypergraph
            (((fa, ), (fb, )),    # input and output wires of f
@@ -172,7 +172,7 @@ hypergraph = hypergraph.Hypergraph(
            (fa, )),           # output wire of the hypergraph
     spider_types={fa: fx, fb: fy, fc: fy, fd: fx})  # note the extra x
 
-assert diagram_lhs.to_hypergraph() == hypergraph == diagram_rhs.to_hypergraph()
+assert diagram_lhs.to_hypergraph() == graph == diagram_rhs.to_hypergraph()
 
 hypergraph.Equation(diagram_lhs, diagram_rhs)
 ```
