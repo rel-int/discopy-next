@@ -187,6 +187,7 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
+    Node,
     Point,
 )
 
@@ -1298,7 +1299,10 @@ class Snaking[category](rewrite.Step):
         that of a wire composed with other drawings, see
         :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
         snake closes up without a jump at ``t = 1``, where it is the drawing
-        of the wire. The caps stay above the cups throughout.
+        of the wire. The caps stay above the cups throughout. The cups and
+        caps are ``placed``, so that :meth:`~discopy.drawing.Drawing.then`
+        moves none of their ports and the two ends of the wire meet in any
+        context, see :meth:`~discopy.drawing.Drawing.strand_end`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1332,6 +1336,12 @@ class Snaking[category](rewrite.Step):
             node: between(p, target[node], t)
             for node, p in snake.positions.items()}).resized(snake, wire, t)
         result.height = (1 - t) * snake.height
+        placed = {node: Node("box", j=node.j, box=copy.copy(node.box))
+                  for node in result.box_nodes}
+        for node in placed.values():
+            node.box.placed = True
+        result = result.relabel_nodes(placed)
+        result.boxes = tuple(node.box for node in result.box_nodes)
         return result
 
     @classmethod

@@ -219,7 +219,7 @@ from __future__ import annotations
 import itertools
 from copy import copy
 from math import isfinite
-from typing import NamedTuple, TYPE_CHECKING, Sequence
+from typing import Iterable, NamedTuple, TYPE_CHECKING, Sequence
 from dataclasses import dataclass
 
 import networkx as nx
@@ -829,7 +829,8 @@ which to_drawing recomputes.
         return result
 
     def interpolate(self, other: Drawing, t: float,
-                    left: bool | None = None) -> Drawing:
+                    left: bool | None = None,
+                    blocks: tuple[int, int] | None = None) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``self`` to ``other``,
         when the drawings are of diagrams one interchanger apart: their plane
@@ -858,6 +859,11 @@ which to_drawing recomputes.
             left : Whether the upper of the two boxes is the one on the left,
                 guessed if ``None``, see
                 :class:`~discopy.monoidal.Interchanging`.
+            blocks : The numbers of boxes of an upper and a lower block, the
+                first boxes of ``self``, when the drawings are of diagrams
+                that interchange the two blocks, see
+                :meth:`~discopy.monoidal.Interchanging.at`: each block moves
+                as one box does.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -877,15 +883,31 @@ which to_drawing recomputes.
         ...
         ValueError: These drawings are not of diagrams one move apart.
 
+        Two blocks of boxes interchange as two boxes do, each keeping its
+        shape:
+
+        >>> a = (f @ X >> g @ X >> X @ g).to_drawing()
+        >>> b = (X @ g >> f @ X >> g @ X).to_drawing()
+        >>> half = a.interpolate(b, .5, left=True, blocks=(2, 1))
+        >>> top, middle, bottom = (half.positions[n] for n in half.box_nodes)
+        >>> assert top.x == middle.x < bottom.x and top.y > middle.y
+
         """
         source = dict(zip(self.nodes, self.nodes))
         edges = set(self.edges)
-        swaps = [{}] + [{j: j + 1, j + 1: j}
-                        for j in range(len(self.box_nodes) - 1)]
-        for swap in swaps:
+        if blocks is None:
+            pairs = [((), ())] + [((j, ), (j + 1, ))
+                                  for j in range(len(self.box_nodes) - 1)]
+        else:
+            n, m = blocks
+            pairs = [(tuple(range(n)), tuple(range(n, n + m)))]
+        for upper, lower in pairs:
+            swap = {j: j + len(lower) for j in upper}
+            swap.update({j: j - len(upper) for j in lower})
+            back = {k: j for j, k in swap.items()}
             mapping = {node: Node(node.kind, **dict(
-                node.data, j=swap[node.data["j"]]))
-                if node.data.get("j") in swap else node
+                node.data, j=back[node.data["j"]]))
+                if node.data.get("j") in back else node
                 for node in other.nodes}
             if set(mapping.values()) == set(self.nodes) and edges == {
                     (mapping[a], mapping[b]) for a, b in other.edges}:
@@ -903,19 +925,24 @@ which to_drawing recomputes.
             stops = [stop for i, stop in enumerate(stops)
                      if i in (0, 2) or stop not in (start, end)]
         if swap:
-            orders = [sorted(swap)[::1 if left else -1]] if left is not None\
-                else sorted(
-                    [sorted(swap), sorted(swap)[::-1]], key=lambda order: (
-                        self.centre(order[1]).x - self.centre(order[0]).x
-                        + other.centre(swap[order[1]]).x
-                        - other.centre(swap[order[0]]).x) < 0)
+            def centre(drawing, boxes):
+                return sum(drawing.centre(j).x for j in boxes) / len(boxes)
+
+            def image(boxes):
+                return tuple(swap[j] for j in boxes)
+            orders = [(upper, lower)[::1 if left else -1]]\
+                if left is not None else sorted(
+                    [(upper, lower), (lower, upper)], key=lambda order: (
+                        centre(self, order[1]) - centre(self, order[0])
+                        + centre(other, image(order[1]))
+                        - centre(other, image(order[0]))) < 0)
             left, right = next((
                 (j, k) for j, k in orders
                 if self.apart(j, k).is_feasible(self) and other.apart(
-                    swap[j], swap[k]).is_feasible(other)), orders[0])
+                    image(j), image(k)).is_feasible(other)), orders[0])
             stops[1:1] = [dict(self.apart(left, right).positions), {
                 mapping[node]: p for node, p in other.apart(
-                    swap[left], swap[right]).positions.items()}]
+                    image(left), image(right)).positions.items()}]
             stops = [stops[0]] + [stops[1]] * (stops[1] != stops[0])\
                 + [stops[2]] * (stops[2] != stops[3]) + [stops[3]]
         phase = min(int(t * (len(stops) - 1)), len(stops) - 2)
@@ -1186,9 +1213,13 @@ which to_drawing recomputes.
         >>> f.resized(f, g.to_drawing(), .5).width
         1.0
         """
-        self.width = max(source.width + t * (target.width - source.width),
-                         max((p.x for p in self.positions.values()),
-                             default=0) + .5)
+        def margin(drawing):
+            return drawing.width - max(
+                (p.x for p in drawing.positions.values()), default=0)
+        self.width = max(
+            source.width + t * (target.width - source.width),
+            max((p.x for p in self.positions.values()), default=0)
+            + margin(source) + t * (margin(target) - margin(source)))
         self.height = source.height + t * (target.height - source.height)
         return self
 
@@ -1217,7 +1248,8 @@ which to_drawing recomputes.
         return tuple(drawing.positions[Node(f"box-corner-{a}{a}", j=j)]
                      for a in range(2))
 
-    def apart(self, left: int, right: int, gap: float = .5) -> Drawing:
+    def apart(self, left: int | Iterable[int], right: int | Iterable[int],
+              gap: float = .5) -> Drawing:
         """
         The drawing with box ``right`` pushed right, if need be, until box
         ``left`` is ``gap`` left of it, with every node right of its left
@@ -1229,8 +1261,10 @@ which to_drawing recomputes.
         linearly, so they never overlap.
 
         Parameters:
-            left : The index of the box to keep on the left.
-            right : The index of the box to push right.
+            left : The index of the box to keep on the left, or those of
+                a block of boxes.
+            right : The index of the box to push right, or those of a
+                block of boxes, which moves as one.
             gap : The space to leave between them.
 
         Example
@@ -1241,8 +1275,14 @@ which to_drawing recomputes.
         >>> drawing.rectangle(1)[1].x + .5 == drawing.rectangle(0)[0].x
         True
         """
-        (edge, _), (_, top) = self.rectangle(right)
-        (_, low), (end, high) = self.rectangle(left)
+        left, right = (
+            {side} if isinstance(side, int) else set(side)
+            for side in (left, right))
+        rights = [self.rectangle(j) for j in right]
+        lefts = [self.rectangle(j) for j in left]
+        edge, top = min(a.x for a, _ in rights), max(b.y for _, b in rights)
+        low, end = min(a.y for a, _ in lefts), max(b.x for _, b in lefts)
+        high = max(b.y for _, b in lefts)
         shift = end + gap - edge
         if shift <= 0:
             return self
@@ -1252,8 +1292,8 @@ which to_drawing recomputes.
 
         result = self.relabel_nodes(positions={
             node: p.shift(x=shift) for node, p in self.positions.items()
-            if node.data.get("j") == right or p.x >= edge
-            and node.data.get("j") != left
+            if node.data.get("j") in right or p.x >= edge
+            and node.data.get("j") not in left
             and (p.x > end or not beyond(p))})
         result.width = self.width + shift
         return result
@@ -1559,23 +1599,63 @@ which to_drawing recomputes.
             raise ValueError
         return self.boxes[0]
 
+    def strand_end(self, node: Node) -> Node | None:
+        """
+        The node of the boundary that a wire from ``node``, another node of
+        the boundary, ends on, followed round the cups and caps it bends
+        through, or ``None`` when it ends on a box.
+
+        Parameters:
+            node : A node of the domain or the codomain.
+
+        Example
+        -------
+        >>> from discopy.rigid import Ty, Box, Cap, Cup
+        >>> x = Ty("x")
+        >>> snake = (x @ Cap(x.r, x) >> Cup(x, x.r) @ x).to_drawing()
+        >>> end = snake.strand_end(snake.dom_nodes[0])
+        >>> print(end.kind, end.i)
+        cod 0
+        >>> f = Box("f", x, x).to_drawing()
+        >>> assert f.strand_end(f.dom_nodes[0]) is None
+        """
+        previous, current = None, node
+        while True:
+            following = [n for n in nx.all_neighbors(self.graph, current)
+                         if n != previous]
+            if not following:
+                return None
+            previous, current = current, following[0]
+            if current.kind in ("dom", "cod"):
+                return current
+            box = getattr(current, "box", None)
+            if current.kind == "box" and not (
+                    box.draw_as_wires and not (box.dom and box.cod)
+                    and len(box.dom) + len(box.cod) == 2):
+                return None
+
     @property
     def left_is_whiskered(self):
-        """ Whether `self = x @ f` for some non-empty type `x`. """
+        """
+        Whether `self = x @ f` for some non-empty type `x`, up to the cups
+        and caps its first wire bends through, e.g. a snake being yanked.
+        """
         if len(self.dom) == 0:
             return False
-        left_dom = Node("dom", i=0, x=self.dom[0])
-        target, = self.graph.successors(left_dom)
-        return target.kind == "cod" and target.i == 0
+        end = self.strand_end(self.dom_nodes[0])
+        return end is not None and end.kind == "cod" and end.i == 0
 
     @property
     def right_is_whiskered(self):
-        """ Whether `self = f @ x` for some non-empty type `x`. """
+        """
+        Whether `self = f @ x` for some non-empty type `x`, up to the cups
+        and caps its last wire bends through.
+        """
         if len(self.dom) == 0:
             return False
-        right_dom = Node("dom", i=len(self.dom) - 1, x=self.dom[-1])
-        target, = self.graph.successors(right_dom)
-        return target.kind == "cod" and target.i == len(self.cod) - 1
+        end = self.strand_end(self.dom_nodes[-1])
+        return end is not None and end.kind == "cod"\
+            and end.i == len(self.cod) - 1
 
     @classmethod
     def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
