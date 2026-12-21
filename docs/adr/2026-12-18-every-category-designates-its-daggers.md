@@ -14,7 +14,10 @@ in the equality of braided diagrams, Yang-Baxter included, without the word prob
 
 ## Decision
 
-- `abc.Category` has the property `has_dagger`, true of the identities alone by default, a
+- `abc.Category` has the property `has_dagger`, true of the identities alone by default, an
+  identity being one by structure or by an equation that decides it, never by one that only
+  samples, as that of Python functions does: Python functions and Kleisli channels share one
+  identity for each domain, which composition and tensor keep, a
   `dagger()` that is the identity on them, `is_unitary`, and the laws `dagger_subcategory`,
   `dagger_involution` and `dagger_contravariance` over the new sort `Dagger[C1, A, B]` of the
   morphisms with a dagger. A category that designates more sets `has_dagger = True`, e.g.
@@ -26,7 +29,9 @@ in the equality of braided diagrams, Yang-Baxter included, without the word prob
   dagger on every arrow; `CMonCategory` extends `Category`.
 - `BraidedCategory.braid_unitarity`, `BalancedCategory.twist_unitarity`,
   `PivotalCategory.cup_dagger` and `HypergraphCategory.spider_dagger` are new. Cups are stated on
-  pivotal categories, not rigid ones, whose adjoints differ.
+  pivotal categories, not rigid ones, whose adjoints differ. An example outside the designated
+  daggers is rejected, and a category that designates none of its braids, cups or spiders, e.g.
+  Python functions, declares the law inapplicable.
 - A functor sends a daggered box to the dagger of its image when the image has one, else reads it
   off its `ar_map`; in `DisCoLean/ABC.lean`, `Category.Functor` has `map_has_dagger` and
   `map_dagger` on the morphisms with a dagger only.

@@ -95,8 +95,8 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation, Head,
-    Hom, L,
+    Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation,
+    Extensional, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
     Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
@@ -262,16 +262,28 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         for every morphism. A functor sends it to a morphism with a dagger,
         see :meth:`~discopy.cat.Functor.__call__`.
 
+        An arrow is an identity when it equals one by structure, or by the
+        equation of its category when that decides it: an equation that only
+        samples, as the :class:`~discopy.testable.Extensional` one of
+        functions does, designates nothing more.
+
         >>> from discopy.python import Function
         >>> assert Function.id(int).has_dagger
+        >>> assert (Function.id(int) >> Function.id(int)).has_dagger
         >>> assert not Function(abs, int, int).has_dagger
+        >>> f = Function(lambda x: x if abs(x) < 1000 else 0, int, int)
+        >>> assert not f.has_dagger and not f.is_unitary
         """
-        category, dom = self.ar, getattr(self, "dom", None)
-        try:
-            return bool(category.ob_equation(dom, getattr(self, "cod", None)))\
-                and bool(category.Equation(self, category.id(dom)))
-        except (AttributeError, TypeError):
+        category = self.ar
+        if not hasattr(self, "dom"):
             return False
+        if not category.ob_equation(self.dom, self.cod):
+            return False
+        identity = category.id(self.dom)
+        if self == identity:
+            return True
+        equation = category.Equation(self, identity)
+        return not isinstance(equation, Extensional) and bool(equation)
 
     def dagger(self) -> C1:
         """
@@ -2415,11 +2427,13 @@ class PivotalCategory[
         """
         The dagger of a cup is the cap on the same objects, on either side,
         which a rigid category need not have, its adjoints being distinct.
-        It says nothing of cups outside the designated daggers.
+        It says nothing of cups outside the designated daggers: such an
+        example is rejected.
         """
         cups = (cls.cups(x, x.r), cls.cups(x.r, x))
         if any(cup.has_dagger is False for cup in cups):
-            return cls.tuple_equation(cups, cups)
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (cls.cups(x, x.r).dagger(), cls.cups(x.r, x).dagger()),
             (cls.caps(x, x.r), cls.caps(x.r, x)))
@@ -2489,11 +2503,12 @@ class BraidedCategory[
         braid, so this is :meth:`braiding` again, which holds up to
         cancelling a braid with its inverse, as their equations do. It says
         nothing of a braid outside the designated daggers, e.g. the swap of
-        Python functions, which is compared with itself.
+        Python functions: such an example is rejected.
         """
         braid = cls.braid(x, y)
         if braid.has_dagger is False:
-            return cls.tuple_equation((braid, braid), (braid, braid))
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (braid >> braid.dagger(), braid.dagger() >> braid),
             (cls.id(braid.dom), cls.id(braid.cod)))
@@ -2648,11 +2663,12 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         free balanced category the inverse twist is the dagger of the twist,
         so this holds up to cancelling a twist with its inverse, as their
         equations do. It says nothing of a twist outside the designated
-        daggers.
+        daggers: such an example is rejected.
         """
         twist = cls.twist(x)
         if twist.has_dagger is False:
-            return cls.tuple_equation((twist, twist), (twist, twist))
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (twist >> twist.dagger(), twist.dagger() >> twist),
             (cls.id(twist.dom), cls.id(twist.cod)))
@@ -3966,11 +3982,12 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
     ) -> Equation[Hom[C1, Repeat[X, N], Repeat[X, M]]]:
         """
         The dagger of a spider swaps its legs in and out. It says nothing of
-        spiders outside the designated daggers.
+        spiders outside the designated daggers: such an example is rejected.
         """
         spider, reflected = cls.spiders(m, n, x), cls.spiders(n, m, x)
         if spider.has_dagger is False:
-            return cls.Equation(reflected, reflected)
+            from hypothesis import reject
+            return reject()
         return cls.Equation(spider.dagger(), reflected)
 
     @axiom

@@ -294,6 +294,9 @@ SUBSCRIPTED_SUBCLASS = (
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
+NO_DESIGNATED_DAGGER = (
+    "Its braids, cups or spiders are outside its designated dagger "
+    "subcategory, of which the unitarity and dagger laws say nothing.")
 NAT_HAS_NO_ADJOINTS = (
     "The objects of a cospan of finite sets are numbers, with no adjoints "
     "for the laws and rules of rigid and closed categories to quantify over.")

@@ -12,8 +12,8 @@ from pytest import mark, raises, warns
 from discopy import braided, cat, monoidal, rigid, testable
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
 from discopy.testable import (
-    L, R, Atom, Axiom, AxiomFailure, Equation, Equivalence, Hom, Obj, Over,
-    Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
+    L, R, Atom, Axiom, AxiomFailure, Dagger, Equation, Equivalence, Hom, Obj,
+    Over, Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
 from discopy.monoidal import Colour, Ty
@@ -167,6 +167,21 @@ def test_sequents():
     assert set(arguments) == {"x", "f", "term", "n"} and bound(**arguments)
     assert inhabits(bound(**arguments), bound.output(scope))
     assert bound.canonical()
+
+
+def test_sequents_over_identities_keep_atoms_atomic():
+    from discopy.python import Function
+    from discopy.python.function import Ty as Types
+
+    @axiom
+    def law[Y: Obj[Types], X: Atom[Types]](
+            cls, f: Dagger[Self, Y, Y], x: Var[Types, X]) -> Equation[int]:
+        """ An atom has one wire, even where the daggers are identities. """
+        return Equation(len(x), 1)
+
+    with raises(NoSuchExample):
+        find(law.bind(Function).arguments(), lambda a: len(a["x"]) != 1,
+             settings=settings(max_examples=100, database=None))
 
 
 def test_formers():

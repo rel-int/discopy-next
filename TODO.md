@@ -8,7 +8,7 @@
 
 (gottfried-wilhelm, review 6438174812 on #1258, 2026-12-21)
 
-- [ ] default `has_dagger`: an arrow equal to the identity by structure, a sampled (`Extensional`) equation never designates one; `python.Function.id` and `then` keep identities structurally equal; regression outside the sample
-- [ ] the four laws reject an example outside the designation instead of comparing it with itself, and are inapplicable where none is designated
-- [ ] narrow the `except` of the default `has_dagger`
-- [ ] premises over identities draw the one object as an atom when a variable is an `Atom`
+- [x] default `has_dagger`: an arrow equal to the identity by structure, a sampled (`Extensional`) equation never designates one; `python.Function.id` and `then` keep identities structurally equal; regression outside the sample
+- [x] the four laws reject an example outside the designation instead of comparing it with itself, and are inapplicable where none is designated
+- [x] narrow the `except` of the default `has_dagger`
+- [x] premises over identities draw the one object as an atom when a variable is an `Atom`
