@@ -740,6 +740,7 @@ class Twisting[category](rewrite.Step):
     >>> assert back.frame(0) == back.dom.to_drawing()
     """
     serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
+    rests = True
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

@@ -110,7 +110,7 @@ from collections import Counter
 from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
@@ -1346,7 +1346,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         still, and each run of other moves between is eased at once, as the
         whole rewrite is with ``easing="steady"``, where a substitution keeps
         the speed of the moves around it and its outline fades over the
-        motion.
+        motion. So does a layer of steps that rest, see :attr:`Step.rests`,
+        e.g. a curl untwisting. By default, a layer that rests plays for
+        twice ``run_time``, so that what changes in it can be followed.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
@@ -1415,18 +1417,22 @@ dimension: whisker the higher cell instead, e.g. with @.
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
-        substitutions = [
-            isinstance(getattr(move, "__self__", None), Layer)
-            and move.__self__.is_substitution for move in moves]
+        layers = [getattr(move, "__self__", None) for move in moves]
+        substitutions = [isinstance(layer, Layer) and layer.is_substitution
+                         for layer in layers]
+        rests = [substitution or isinstance(layer, Layer) and all(
+            step.rests for step in layer.steps)
+            for layer, substitution in zip(layers, substitutions)]
         moves = [move.__self__.to_manim(canvas, easing) if substitution
                  else move for move, substitution in zip(moves, substitutions)]
         groups: list[list[int]] = []  # the runs of moves eased at once
-        for k, substitution in enumerate(substitutions):
+        for k, rest in enumerate(rests):
             if not groups or easing == "move" or easing == "rewrite" and (
-                    substitution or substitutions[k - 1]):
+                    rest or rests[k - 1]):
                 groups.append([])
             groups[-1].append(k)
-        times = [run_time] * len(moves)
+        times = [run_time * (2 if rest and easing == "rewrite" else 1)
+                 for rest in rests]
         lengths = self.lengths(tween) if easing != "move" else []
         for group in groups if lengths else ():
             total = sum(lengths[k] for k in group)
@@ -1654,7 +1660,17 @@ class Step[category](cat.Box, Rewrite):
     ...
     discopy.utils.AxiomError: Expected parallel arrows, got f: X -> X and \
 h: X -> X @ X instead.
+
+    A step whose class sets ``rests``, e.g. a curl untwisting, see
+    :class:`~discopy.compact.Twisting`, is played on its own by
+    :meth:`Rewrite.to_manim`, the motion easing to rest before it and from
+    rest after it, as round a substitution:
+
+    >>> from discopy.compact import Twisting
+    >>> assert Twisting.rests and not step.rests
     """
+    rests: ClassVar[bool] = False
+
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
