@@ -2484,9 +2484,12 @@ class BraidedCategory[
             cls, x: Var[C0, A], y: Var[C0, B]
     ) -> Equation[tuple[C1, C1]]:
         """
-        The braid is unitary: its dagger is its inverse, in both orders. It
-        says nothing of a braid outside the designated daggers, e.g. the swap
-        of Python functions, which is compared with itself.
+        The braid is unitary: its dagger is its inverse, in both orders. In a
+        free braided category :meth:`braid_inverse` is the dagger of the
+        braid, so this is :meth:`braiding` again, which holds up to
+        cancelling a braid with its inverse, as their equations do. It says
+        nothing of a braid outside the designated daggers, e.g. the swap of
+        Python functions, which is compared with itself.
         """
         braid = cls.braid(x, y)
         if braid.has_dagger is False:
@@ -2641,8 +2644,11 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     def twist_unitarity[A: Obj[C0]](
             cls, x: Var[C0, A]) -> Equation[tuple[C1, C1]]:
         """
-        The twist is unitary: its dagger is its inverse, in both orders. It
-        says nothing of a twist outside the designated daggers.
+        The twist is unitary: its dagger is its inverse, in both orders. In a
+        free balanced category the inverse twist is the dagger of the twist,
+        so this holds up to cancelling a twist with its inverse, as their
+        equations do. It says nothing of a twist outside the designated
+        daggers.
         """
         twist = cls.twist(x)
         if twist.has_dagger is False:

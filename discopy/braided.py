@@ -1341,7 +1341,12 @@ class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of braided diagrams, compared up to the
     relations of braid groups in each run of braids, see
-    :meth:`BraidWord.from_diagram`.
+    :meth:`BraidWord.from_diagram`: a braid and its inverse, i.e. its
+    dagger, cancel, and so do a twist and its inverse, which is the axiom
+    up to which braids and twists are unitary.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Equation(Braid(X, Y) >> Braid(X, Y).dagger(), Id(X @ Y))
     """
     up_to = staticmethod(cat.termwise(BraidWord.from_diagram))
 

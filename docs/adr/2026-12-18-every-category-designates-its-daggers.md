@@ -36,6 +36,11 @@ in the equality of braided diagrams, Yang-Baxter included, without the word prob
   `Equation` of braided, balanced and ribbon diagrams compares up to it. It decides equality only:
   a diagram is never replaced or drawn by it. A braid does not slide past a box, so naturality
   across boxes and closed diagrams stay out.
+- The inverse of a braid or a twist is its dagger in the free categories, and their equality
+  cancels a braid or a twist with its inverse: that is the axiom up to which braids and twists are
+  unitary, so `braid_unitarity` restates `braiding` there. `braid_inverse`, `twist_inverse` and
+  the `atomic_inverse_*` rules stay, for the categories whose braids have no designated dagger,
+  e.g. Python functions or `hopf.Intertwiner`.
 
 ## Consequences
 
@@ -44,6 +49,13 @@ balanced and ribbon categories. Stored braid words read off the fraction `N⁻¹
 braids, which does not expand a negative braid into powers of the half twist. Normal forms of
 random words grow, so equality of long braids is slow: about 8 ms for 20 crossings on 4 wires
 and 250 ms for 60 on 6.
+
+`DisCoLean/ABC.lean` states the dagger laws of categories, monoidal and braided categories, but
+not those of balanced, pivotal or hypergraph categories, as on `main`: its generator translates a
+law by running its Python on symbols, and the traced and closed laws count the wires of a type,
+`len(x)`, the balanced ones build an object from `cls.ob()`, neither of which a symbol has. Every
+class built on these is skipped, with the reason listed at the top of the file, so
+`twist_unitarity`, `cup_dagger` and `spider_dagger` are checked in Python alone.
 
 ## Status
 
