@@ -35,6 +35,26 @@ def test_SwapSliding():
     assert Equation(slide.cod, cod)
 
 
+def test_SwapSliding_past_crossings_beside_it_starts_and_ends_in_place():
+    X = Ty("X")
+    f, s, e = Box("f", X, X @ X), Box("s", Ty(), X @ X), Box("e", X @ X, Ty())
+    for slide in (SwapSliding(f, Permutation(X ** 5, [1, 0, 2, 3, 4]), 2),
+                  SwapSliding(f, Permutation(X ** 5, [1, 0, 2, 3, 4]), 2,
+                              is_dagger=True),
+                  SwapSliding(s, Permutation(X ** 4, [0, 1, 3, 2]), 0),
+                  SwapSliding(e, Permutation(X ** 3, [1, 0, 2]), 2, j=2)):
+        for t, end in ((0, slide.dom), (1, slide.cod)):
+            frame, real = slide.frame(t), end.to_drawing()
+            assert (frame.width, frame.height) == (real.width, real.height)
+            j = next(node.j for node in real.box_nodes
+                     if node.box.name == slide.box.name)
+            assert all(real.positions[node] == p
+                       for node, p in frame.positions.items()
+                       if node.data.get("j", j) == j)
+        assert "Swap(X, X)" in {
+            node.box.name for node in slide.frame(.5).box_nodes}
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

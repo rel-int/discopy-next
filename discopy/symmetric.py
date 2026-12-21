@@ -141,7 +141,7 @@ from discopy.python import finset
 from discopy.utils import (
     export,
     AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
-    classproperty, factory_key, factory_name, from_tree)
+    classproperty, factory_key, factory_name, from_tree, Node, Point)
 
 
 class Layer(monoidal.Layer):
@@ -1095,12 +1095,63 @@ class SwapSliding[category](rewrite.Step):
     def frame(self, t: float):
         """
         The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`.
+        see :meth:`~discopy.drawing.Drawing.slide`. When the box passes no
+        crossing, i.e. the permutation only crosses wires on one side of it,
+        the box and those crossings interchange instead, see
+        :class:`~discopy.monoidal.Interchanging`, from and to the drawings
+        of the two ends.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> swap = Permutation(X @ X @ X, [1, 0, 2])
+        >>> step = SwapSliding(Box("f", X, X), swap, 2)
+        >>> middle = step.frame(.5)
+        >>> print(*sorted(str(node.box) for node in middle.box_nodes))
+        Swap(X, X) f
         """
-        return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+        xs, i, n = list(self.perm.perm), self.i, len(self.box.cod)
+        left, right = xs[:i], [x - i - n for x in xs[i + n:]]
+        if self.j != i or (left == sorted(left)) == (right == sorted(right)):
+            return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+        dom, box = self.perm.dom, self.box
+        Drawing = type(box.to_drawing())
+
+        def crossing(end):
+            if left != sorted(left):
+                return box.ar.Permutation(dom[:i], left).to_drawing()\
+                    @ Drawing.id(end @ dom[i + n:])
+            return Drawing.id(dom[:i] @ end) @ box.ar.Permutation(
+                dom[i + n:], right).to_drawing()
+
+        def placed(split, real, j, end):
+            offset = 0 if left != sorted(left) else i + len(end)
+            positions = {node: real.positions[node if node.data.get(
+                "j") != j else Node(node.kind, **dict(
+                    node.data, i=node.i + offset))] for node in split.nodes
+                if node.data.get("j") != j or node.kind != "box"}
+            ports = [p for node, p in positions.items()
+                     if node.data.get("j") == j]
+            positions.update({node: Point(
+                sum(p.x for p in ports) / len(ports),
+                sum(p.y for p in ports) / len(ports))
+                for node in split.box_nodes if node.j == j})
+            return Drawing(type(split.inside)(split.graph, positions),
+                           split.dom, split.cod, split.boxes,
+                           real.width, real.height)
+        whiskered = Drawing.id(dom[:i]) @ box.to_drawing()\
+            @ Drawing.id(dom[i + n:])
+        reals = (self.cod, self.dom) if self.is_dagger else (
+            self.dom, self.cod)
+        ends = [placed(whiskered >> crossing(box.cod),
+                       reals[0].to_drawing(), 1, box.cod),
+                placed(crossing(box.dom) >> whiskered,
+                       reals[1].to_drawing(), 0, box.dom)]
+        ends = ends[::-1] if self.is_dagger else ends
+        return ends[0].interpolate(ends[1], t)
 
     @classmethod
     def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:
