@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biproduct category, i.e. a symmetric category whose tensor is both a
-product and a coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a
-comarkov category where copy, discard, merge and noise are natural.
+The free biproduct category, i.e. a symmetric category whose tensor is a
+`biproduct <https://ncatlab.org/nlab/show/biproduct>`_, both a product and a
+coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a comarkov category
+where copy, discard, merge and noise are natural.
 
 Summary
 -------

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 r"""
-The free hypergraph category with cospans of labeled hypergraphs as arrows.
+The free `hypergraph category
+<https://ncatlab.org/nlab/show/hypergraph+category>`_ with cospans of labeled
+hypergraphs as arrows.
 
 A :class:`Hypergraph` is a :class:`Wiring` of boxes to spiders, i.e. a cospan
 of its input and output :class:`Wires` into the spiders with the
