@@ -565,9 +565,11 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
-            def place(x, y):
+            def place(x, y):  # centred as the canvas draws it
                 if params["left_to_right"]:
                     x, y = height - y, drawing.width - x
+                else:
+                    x += (cx - drawing.width) / 2
                 return corner + (x / cx * result.width, y / cy * result.height,
                                  0)
             for j, box in enumerate(ends[0].boxes):
