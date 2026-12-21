@@ -62,6 +62,14 @@ We also have its dagger and its transpose:
 
 .. image:: /_static/pivotal/dagger-transpose.svg
     :align: center
+
+Its dagger, its conjugate and its rotation are the vertical and the
+horizontal reflections of a box and its half turn, each an involution. They
+come in quartets, as in :cite:t:`CoeckeKissinger17`, the corner a box has
+cut off telling the four apart, see :func:`~discopy.drawing.quartet`:
+
+.. image:: /_static/pivotal/quartet.svg
+    :align: center
 """
 
 from __future__ import annotations
@@ -247,6 +255,9 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         The dagger of a pivotal diagram is its vertical reflection.
 
+        See :func:`~discopy.drawing.quartet` for a box with its dagger,
+        its conjugate and its rotation, drawn as a square.
+
         Example
         -------
         >>> X, Y, Z = map(Ty, "XYZ")
@@ -268,6 +279,9 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         defined as the dagger of the rotation.
 
         Equivalently, it is the rotation of the dagger.
+
+        See :func:`~discopy.drawing.quartet` for a box with its dagger,
+        its conjugate and its rotation, drawn as a square.
 
         Example
         -------

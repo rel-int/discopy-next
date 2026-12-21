@@ -10,6 +10,7 @@ interactive anywidget widgets in notebooks.
 
 import os
 from base64 import b64encode
+from types import SimpleNamespace
 from PIL import Image
 from tempfile import TemporaryDirectory
 
@@ -81,6 +82,78 @@ def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
     for symbol_, term in zip(symbols, terms[1:]):
         result = result.add(term.to_drawing(), symbol_, space)
     return result
+
+
+@backend.matplotlib_context()
+def quartet(diagram, space=2.5, **params):
+    """
+    Draw the quartet of a diagram, as in Section 4.3.2 of
+    :cite:t:`CoeckeKissinger17`: the diagram top left, its
+    :meth:`~discopy.pivotal.Diagram.conjugate` top right, its
+    :meth:`~discopy.monoidal.Diagram.dagger` bottom left and its
+    :meth:`~discopy.rigid.Diagram.rotate` bottom right, each two joined by a
+    double-headed arrow named after the method that takes one to the other,
+    an involution in a pivotal category. The corner a box has cut off, see
+    :meth:`~discopy.drawing.backend.Backend.cut_corner`, goes round with it.
+
+    Parameters:
+        diagram : A diagram with a dagger, a conjugate and a rotation.
+        space : The space between two drawings, where the arrows go.
+        params : Passed to :func:`~discopy.drawing.backend.draw`, e.g.
+            ``path`` or ``doctest``.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Box, Ty
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> quartet(Box("f", X, Y @ Z),
+    ...     doctest="docs/_static/pivotal/quartet.svg")
+
+    .. image:: /_static/pivotal/quartet.svg
+        :align: center
+    """
+    terms = [diagram, diagram.conjugate(), diagram.dagger(), diagram.rotate()]
+    drawings = [term.to_drawing().framed() for term in terms]
+    width = max(drawing.width for drawing in drawings)
+    height = max(drawing.height for drawing in drawings)
+    x1, y1 = width + space, height + space
+    page = SimpleNamespace(width=x1 + width, height=y1 + height)
+    canvas = Matplotlib(figsize=params.pop("figsize", (
+        page.width, page.height)))
+    canvas.draw_boundary(page, **params)
+    for drawing, (x, y) in zip(drawings, [(0, y1), (x1, y1), (0, 0), (x1, 0)]):
+        canvas.draw_drawing(drawing.relabel_nodes(positions={
+            node: point.shift(
+                x=x + (width - drawing.width) / 2,
+                y=y + (height - drawing.height) / 2)
+            for node, point in drawing.positions.items()}), **params)
+
+    def arrow(start, end, name, label):
+        canvas.draw_bezier([start, start, end, end])
+        for (p, q), (r, s) in [(start, end), (end, start)]:
+            length = ((r - p) ** 2 + (s - q) ** 2) ** .5
+            u, v = (r - p) / length * .12, (s - q) / length * .12
+            canvas.draw_polygon(
+                (r, s), (r - u - v / 2, s - v + u / 2),
+                (r - u + v / 2, s - v - u / 2),
+                facecolor="black", edgecolor="black")
+        canvas.draw_text(name, *label, horizontalalignment="center",
+                         verticalalignment="center",
+                         fontsize=params.get("fontsize"))
+    pad, middle = .25, Point((width + x1) / 2, (height + y1) / 2)
+    for y in (height / 2, y1 + height / 2):
+        arrow((width + pad, y), (x1 - pad, y), "conjugate",
+              (middle.x, y + .25))
+    for x, dx in ((width / 2, .5), (x1 + width / 2, -.5)):
+        arrow((x, height + pad), (x, y1 - pad), "dagger", (x + dx, middle.y))
+    arrow((width + pad, y1 - pad), (x1 - pad, height + pad), "rotate",
+          (middle.x, middle.y + .4))
+    arrow((width + pad, height + pad), (x1 - pad, y1 - pad), "", middle)
+    path, compare = backend.doctest_or_path(
+        params.get("path"), params.get("doctest"))
+    canvas.output(path=path, show=params.get("show", True), aspect="equal",
+                  compare=compare,
+                  tol=params.get("tol", DEFAULT["plt_tol"]))
 
 
 def draw(diagram, **params):

@@ -1,0 +1,1 @@
+`discopy.drawing.quartet`, a diagram with its conjugate, its dagger and its rotation drawn as a square joined by double-headed arrows named after each method, as in Coecke and Kissinger's *Picturing Quantum Processes*, shown in the docs of `pivotal` ([next#1292](https://github.com/rel-int/discopy-next/pull/1292)).

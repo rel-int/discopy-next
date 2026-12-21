@@ -25,6 +25,16 @@ def test_draw_raises_on_relabeled_box(tmp_path):
         Box("g", x, y).draw(doctest=path, show=False)
 
 
+def test_quartet_compares_against_its_baseline(tmp_path):
+    from discopy.drawing import quartet
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    x, y, path = PTy("x"), PTy("y"), tmp_path / "quartet.svg"
+    quartet(PBox("f", x, y @ y), doctest=path, show=False)
+    quartet(PBox("f", x, y @ y), doctest=path, show=False)
+    with raises(ValueError, match="Drawing differs"):
+        quartet(PBox("f", y @ y, x), doctest=path, show=False)
+
+
 def test_tikz_doctest_compares_against_its_baselines(tmp_path):
     f, path = Box("f", Ty("x"), Ty("y")), tmp_path / "box.tikz"
     params = dict(doctest=str(path), to_tikz=True, use_tikzstyles=True)
