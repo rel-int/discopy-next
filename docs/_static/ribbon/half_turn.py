@@ -1,4 +1,7 @@
-"""Regenerate both README equations and the docs favicon with uv run docs/_static/ribbon/half_turn.py."""
+"""Regenerate both README equations and the docs favicon with
+
+    uv run docs/_static/ribbon/half_turn.py
+"""
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 
