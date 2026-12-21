@@ -918,6 +918,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     Cup: ClassVar[type["frobenius.Cup"]]
     Cap: ClassVar[type["frobenius.Cap"]]
     ob = Dim
+    foliation_idempotence = monoidal.Diagram.foliation_idempotence.failing(
+        messages.FOLIATION_CAUSALITY)
 
     def bubble(self, *args, **params) -> Elementwise:
         """
