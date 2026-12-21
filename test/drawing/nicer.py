@@ -134,7 +134,7 @@ def test_stretch_and_nicer_layout():
     box = moved.box_nodes[1]
     moved = moved.relabel_nodes(
         positions={box: moved.positions[box].shift(x=-.25)})
-    assert len(knots(moved)[0]) > len({p.x for p in moved.positions.values()})
+    assert set(knots(moved)[0]) - {p.x for p in moved.positions.values()}
     assert nicer_layout(moved).is_feasible(moved)
     nicer = nicer_layout(drawing)
     assert hand_score(nicer) > hand_score(drawing)
