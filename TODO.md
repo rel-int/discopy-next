@@ -4,7 +4,7 @@
 >
 > This will change many GIF and image baselines and doctest outputs. Regenerate them, and list in the pull request which baselines changed and any notebooks or docs images that need re-rendering. Thread T-32d3007d-85e4-4ede-ad22-b52bedf1cf7a is working on #1289/#1291 in `drawing` and `rewrite` (box sliding round cups); merge `main` as they land.
 
-- [ ] Chop the top-right corner of every box by default, flipping the variants to dagger bottom right, transpose bottom left, conjugate top left, in every backend
+- [WIP] @T-01a2998b-c9e4-737c-b5bc-562996d356e2-2026-12-21 17:04 Chop the top-right corner of every box by default, flipping the variants to dagger bottom right, transpose bottom left, conjugate top left, in every backend
 - [ ] Keep asymmetry=0 for plain rectangles, and non-box shapes as they are
 - [ ] Regenerate the image, GIF and manim baselines and doctest outputs
 - [ ] Changelog fragment, and list the changed baselines and notebooks to re-render in the PR
