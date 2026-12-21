@@ -3,7 +3,7 @@ import pickle
 from pytest import fixture, raises
 
 from discopy import double, monoidal
-from discopy.double import Colour, Id, Side, Ty, Wire, square
+from discopy.double import Colour, Id, Proarrow, Ty, Wire, square
 from discopy.utils import AxiomError, from_tree
 
 
@@ -14,16 +14,16 @@ def grid():
     X1, X2 = Ty(Wire("X1", a, b)), Ty(Wire("X2", b, c))
     Y1, Y2 = Ty(Wire("Y1", d, e)), Ty(Wire("Y2", e, f))
     Z1, Z2 = Ty(Wire("Z1", g, h)), Ty(Wire("Z2", h, i))
-    L1, M1, R1 = Ty(Side("L1", d, a)), Ty(Side("M1", e, b)), Ty(Side(
-        "R1", f, c))
-    L2, M2, R2 = Ty(Side("L2", g, d)), Ty(Side("M2", h, e)), Ty(Side(
-        "R2", i, f))
+    L1, M1, R1 = (Ty(Proarrow(n, x, y)) for n, x, y in [
+        ("L1", d, a), ("M1", e, b), ("R1", f, c)])
+    L2, M2, R2 = (Ty(Proarrow(n, x, y)) for n, x, y in [
+        ("L2", g, d), ("M2", h, e), ("R2", i, f)])
     return dict(
         alpha=square("alpha", X1, Y1, L1, M1),
         beta=square("beta", X2, Y2, M1, R1),
         gamma=square("gamma", Y1, Z1, L2, M2),
         delta=square("delta", Y2, Z2, M2, R2),
-        sides=(L2 @ L1, X1 @ X2, Z1 @ Z2, R2 @ R1))
+        sides=(X1 @ X2, R2 @ R1, Z1 @ Z2, L2 @ L1))
 
 
 def test_rows_and_columns_interchange(grid):
@@ -37,7 +37,7 @@ def test_rows_and_columns_interchange(grid):
 
 def test_identities_are_units(grid):
     alpha = grid["alpha"]
-    left, top, bottom, right = alpha.sides()
+    top, right, bottom, left = alpha.sides()
     assert Id(left).beside(alpha) == alpha == alpha.beside(Id(right))
     assert Id(top).above(alpha) == alpha == alpha.above(Id(bottom))
 
@@ -52,7 +52,7 @@ def test_composites_must_share_a_side(grid):
 
 def test_a_slice_that_is_not_a_square(grid):
     alpha = grid["alpha"]
-    N = Ty(Side("N", alpha.cod.cod, alpha.cod.cod))
+    N = Ty(Proarrow("N", alpha.cod.cod, alpha.cod.cod))
     for diagram in (alpha @ N, Id(alpha.dom)):
         with raises(AxiomError):
             diagram.sides()
@@ -60,8 +60,8 @@ def test_a_slice_that_is_not_a_square(grid):
 
 def test_side_wires_are_not_top_wires():
     red, blue = Colour("red"), Colour("blue")
-    assert Side("L", red, blue) != Wire("L", red, blue)
-    X, L = Ty(Wire("X", red, red)), Ty(Side("L", blue, red))
+    assert Proarrow("L", red, blue) != Wire("L", red, blue)
+    X, L = Ty(Wire("X", red, red)), Ty(Proarrow("L", blue, red))
     with raises(AxiomError):
         Id(X @ L).sides()
 
