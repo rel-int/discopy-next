@@ -361,3 +361,26 @@ def test_equation_of_sums_of_boxes_with_array_data():
     g = Box("g", X, X, data=np.array([3]))
     assert Diagram.Equation(f + g, f + g) and Diagram.Equation(f + g, g + f)
     assert not Diagram.Equation(f + g, f + f)
+
+
+def test_to_manim_strokes_scale_with_the_drawing():
+    """ The outlines of a video keep their width relative to the drawing,
+    as in its SVG, however far it is scaled to fit the frame: a tall
+    diagram has outlines as thin, for the size of its boxes, as a short
+    one, rather than covering their labels. """
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Interchanging, Ty
+    X = Ty("X")
+    f, g, h = Box("every", X, X), Box("g", X, X), Box("h", X, X)
+    short = Interchanging(f, g)
+    tall = Interchanging(f, g).whisker(left=Box.id(X @ X).then(
+        *(h @ X for _ in range(20))))
+
+    def widths(rewrite):
+        mobject = rewrite.to_manim().animation.animations[0].mobject
+        height, _ = rewrite.canvas(rewrite.frames())
+        return {round(part.get_stroke_width() / 100 * height / mobject.height,
+                      4) for part in mobject.family_members_with_points()
+                if part.get_stroke_width()}
+
+    assert widths(short) == widths(tall)
