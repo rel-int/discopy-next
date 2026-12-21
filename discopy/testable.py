@@ -2115,6 +2115,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         but not a structural box, e.g. a braid, which the laws of its
         category over :class:`Generated` boxes check instead, e.g.
         :meth:`~discopy.monoidal.Diagram.generation`.
+        A class its module does not reach by its qualified name, e.g. one
+        defined in a doctest, is not enrolled, so that the matrix does not
+        depend on which doctests ran before it.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -2145,6 +2148,14 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_importable(testable):
+            origin = testable.__origin__\
+                if "__is_named_generic__" in vars(testable) else testable
+            found = sys.modules.get(origin.__module__)
+            for name in origin.__qualname__.split("."):
+                found = getattr(found, name, None)
+            return found is origin
+
         def is_subscripted(testable):
             return "__is_named_generic__" not in vars(testable) and any(
                 "__is_named_generic__" in vars(base)
@@ -2160,7 +2171,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable)
+            and own_terms(testable) and is_importable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod
