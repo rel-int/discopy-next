@@ -500,7 +500,7 @@ def test_Diagram_interchange():
     for i, j in [(0, 1), (0, 0)]:
         with raises(NotImplementedError):
             folded.interchange(i, j)
-    # Interchange needs one box per layer, not three components: a layer with
+    # Interchanging needs one box per layer, not three components: a layer with
     # plumbing on one side only holds two, and still interchanges.
     assert [len(layer.boxes_or_types) for layer in d.inside] == [2, 2]
     assert [len(layer.boxes) for layer in d.inside] == [1, 1]
@@ -558,12 +558,12 @@ def test_Bubble_dagger():
 
 def test_Bubble_every_level():
     from discopy import (
-        spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        closed, rigid, pivotal, ribbon, compact, frobenius)
+        spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
+        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
-            spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
+            markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
@@ -773,7 +773,7 @@ def test_interchanges_to_planar_match():
         assert (rewrite.dom, rewrite.cod) == (diagram, target)
         passed = [diagram] + [layer.cod for layer in rewrite.inside]
         assert len(set(passed)) == len(passed)
-        assert all(isinstance(step, Interchange)
+        assert all(isinstance(step, Interchanging)
                    for layer in rewrite.inside for step in layer.steps)
 
 
@@ -1086,6 +1086,22 @@ def test_Sum():
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(X).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
+    assert len(f + f) == (f + f).depth() == 1
+    assert (f + f).normal_form() == f + f
+
+
+def test_bubble_layout_reads_back():
+    from discopy.utils import from_tree
+    x = Ty("x")
+    f = Box("f", x, x)
+    for layout in ({"draw_as_frame": True}, {"draw_as_square": True},
+                   {"draw_as_frame": True, "draw_vertically": True}):
+        bubble = Box.from_args(f, name="b", **layout)
+        for back in (eval(repr(bubble), Box.environment()),
+                     from_tree(bubble.to_tree())):
+            assert back == bubble
+            for attr in ("draw_as_frame", "draw_as_square", "draw_vertically"):
+                assert getattr(back, attr) == getattr(bubble, attr)
 
 
 def test_Layer_merge_cup_cap():
@@ -1301,8 +1317,9 @@ def test_box_factory():
     reads: the diagrams of the hierarchy, the tensors, the grammars, the
     circuits and the networks. """
     from discopy import (
-        cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
+        cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
+        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1310,10 +1327,10 @@ def test_box_factory():
     assert circuit.Circuit.Box is circuit.Box
     assert network.Network.Box is network.Box
     for module in (
-            monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.markov, compact, frobenius, feedback, tensor, categorial,
-            abstract, pregroup, zx):
+            monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
+            markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
+            categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
 
@@ -1419,14 +1436,14 @@ def test_one_output():
 
 
 def test_pack():
-    X, Y, Z = map(closed.markov.Ty, "XYZ")
-    left, right = closed.markov.Box("f", X, Y), closed.markov.Box("g", X, Z)
+    X, Y, Z = map(closed.copydiscard.Ty, "XYZ")
+    left, right = closed.copydiscard.Box("f", X, Y), closed.copydiscard.Box("g", X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
-    diagram = left @ right >> closed.markov.Pack(Y * Z)
+    diagram = left @ right >> closed.copydiscard.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
     assert InterchangeEquation(term.eval(), diagram)
-    assert term.category is closed.markov.Diagram
+    assert term.category is closed.copydiscard.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1634,24 +1651,24 @@ def test_laws():
 def test_types_of_two_levels():
     """ Types of two levels never mix: each meeting raises with both levels,
     and a functor moves a type from one level to the other. """
-    from discopy import braided, comarkov, feedback, frobenius, markov
+    from discopy import braided, comarkov, feedback, frobenius, copydiscard
     X, Y, U = Ty("X"), braided.Ty("Y"), symmetric.Ty("U")
     assert braided.Ty.cast("X") == braided.Ty("X") and braided.Ty.cast(Y) is Y
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
-    assert isinstance(frobenius.Nat(2), markov.Nat)
-    delayed = feedback.Ty("X")
+    assert isinstance(frobenius.Nat(2), copydiscard.Nat)
+    delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
-            lambda: braided.Box("f", U, U), lambda: markov.Copy(U),
+            lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
-            lambda: markov.Nat(1) @ comarkov.Nat(1),
-            lambda: markov.Nat.cast(frobenius.Nat(2)),
-            lambda: markov.Ty("X") @ comarkov.Ty("Y"),
-            lambda: markov.Diagram.id(comarkov.Ty("X")),
-            lambda: comarkov.Merge(markov.Ty("X")),
+            lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
+            lambda: copydiscard.Nat.cast(frobenius.Nat(2)),
+            lambda: copydiscard.Ty("X") @ comarkov.Ty("Y"),
+            lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
+            lambda: comarkov.Merge(copydiscard.Ty("X")),
             lambda: feedback.balanced.Ty("X") @ delayed,
-            lambda: feedback.Box("f", X, X)):
+            lambda: feedback.monoidal.Box("f", X, X)):
         with raises(TypeError, match="Expected a type of .*, got one of"):
             mixed()
     for mixed in (lambda: X @ Nat(1), lambda: Nat(1) @ X):
@@ -1749,10 +1766,10 @@ def test_locations_compound_boxes():
     bio = biproduct.Box("io", bx, bx, locations={"io"})
     bg = biproduct.Box("g", bx, bx)
     assert (bio + bg).locations == {"io"} and not (bio + bg).is_central
-    fx = feedback.Ty("X")
-    fh = feedback.Box("h", fx @ fx, fx @ fx, locations={"io"})
+    fx = feedback.monoidal.Ty("X")
+    fh = feedback.monoidal.Box("h", fx @ fx, fx @ fx, locations={"io"})
     assert fh.trace().locations == {"io"} and not fh.trace().is_central
-    ffb = feedback.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
+    ffb = feedback.monoidal.Box("fb", fx @ fx.delay(), fx @ fx, locations={"io"})
     assert ffb.feedback().locations == {"io"} and not ffb.feedback().is_central
     cx = closed.monoidal.Ty("X")
     ch = closed.monoidal.Box("h", cx @ cx, cx, locations={"io"})
@@ -1828,3 +1845,24 @@ def test_locations_terms():
         Constant(io)(a), lambda u: Constant(h)(u, Constant(both)(b)))
     assert inline_blocked.normal_form() == inline_blocked
     assert inline_blocked.canonical_form() == inline_blocked
+
+
+def test_gather_splits_a_permutation_neither_box_slides_through():
+    """ A box g that reaches h but not f, under a permutation that keeps
+    neither the outputs of f nor its inputs together: g moves above f
+    through a double swap, so that f and h are gathered without it, the
+    hypergraph unchanged. A layer of two boxes cannot be gathered. """
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", symmetric.Ty(), X @ X)
+    g, h = symmetric.Box("g", X @ X, X), symmetric.Box("h", X, X)
+    diagram = f @ X ** 4 >> symmetric.Permutation(X ** 6, [0, 2, 4, 1, 3, 5])\
+        >> X @ g @ X ** 3 >> X @ h @ X ** 3
+    rewrite, start, stop = diagram.gather([0, 3])
+    steps = [type(step).__name__.split("[")[0]
+             for layer in rewrite.inside for step in layer.steps]
+    assert steps == ["Substitution", "SwapSliding", "SwapSliding", "Interchanging"]
+    assert g not in rewrite.cod.boxes[start:stop]
+    assert {f, h} <= set(rewrite.cod.boxes[start:stop])
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    with raises(AxiomError):
+        (g @ h).foliation().gather([0])

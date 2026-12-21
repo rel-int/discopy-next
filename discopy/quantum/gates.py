@@ -57,7 +57,7 @@ from collections.abc import Iterable, Sized
 from math import e, pi
 
 from discopy import messages
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
@@ -159,7 +159,8 @@ class Discard(Structural, SelfConjugate):
         if isinstance(dom, int):
             dom = qubit ** dom
         super().__init__(
-            f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
+            f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
+            is_deterministic=True, is_affine=True)
         self.n_qubits = len(dom)
 
     def __repr__(self):
@@ -244,7 +245,8 @@ class Measure(SelfConjugate):
             name = name\
                 .replace("()", "(1)").replace(")", ", override_bits=True)")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=True, is_affine=True)
         self.destructive, self.override_bits = destructive, override_bits
         self.n_qubits = n_qubits
         self.draw_as_measures = True
@@ -318,7 +320,9 @@ class Encode(SelfConjugate):
             .replace("destructive", "constructive")\
             .replace("override_bits", "reset_bits")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=not reset_bits,
+                         is_affine=constructive and not reset_bits)
         self.constructive, self.reset_bits = constructive, reset_bits
         self.n_bits = n_bits
 
@@ -378,10 +382,13 @@ class QuantumGate(Box):
     is_mixed = False
     is_classical = False
 
-    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, **params):
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, *,
+                 is_deterministic=True, is_affine=True, **params):
         if isinstance(data, Sized) and getattr(data, "ndim", None) != 0:
             data = [_gate_entry(value) for value in _ravel(data)]
-        super().__init__(name, dom, cod, data, **params)
+        super().__init__(name, dom, cod, data,
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def __setstate__(self, state):
         if "_array" in state and state["_array"] is not None:
@@ -479,7 +486,8 @@ class Copy(ClassicalGate):
     def __init__(self, time_step=0):
         dom = bit.delay(time_step)
         super().__init__("Copy", dom, dom ** 2, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step)
+                         time_step=time_step, is_deterministic=True,
+                         is_affine=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -519,7 +527,7 @@ class Match(ClassicalGate):
     def __init__(self, time_step=0):
         cod = bit.delay(time_step)
         super().__init__("Match", cod ** 2, cod, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step, is_affine=False)
+                         time_step=time_step, is_deterministic=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -1008,7 +1016,8 @@ class Rotation(Parametrized, QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
-                              time_step=time_step)
+                              time_step=time_step, is_deterministic=True,
+                              is_affine=True)
 
     @property
     def phase(self):
@@ -1318,13 +1327,13 @@ class Sqrt(Scalar):
     def is_self_adjoint(self):
         """ Whether the root is real, i.e. the dagger is the identity. """
         return not self.free_symbols and not complex(
-            self.data ** .5).imag  # ty: ignore[unsupported-operator]
+            self.data ** .5).imag
 
     @property
     def array(self):
         with backend() as np:
             root = np.array(
-                self.data ** .5)  # ty: ignore[unsupported-operator]
+                self.data ** .5)
             return root.conjugate() if self.is_dagger else root
 
     def dagger(self):
@@ -1338,7 +1347,7 @@ class Sqrt(Scalar):
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> assert sqrt(phi).grad(phi, mixed=False) == scalar(.5 * phi ** -.5)
         """
-        root = Scalar(self.data ** .5,  # ty: ignore[unsupported-operator]
+        root = Scalar(self.data ** .5,
                       time_step=self.time_step)
         gradient = root.grad(var, **params)
         return gradient.dagger() if self.is_dagger else gradient

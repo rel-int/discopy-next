@@ -22,7 +22,6 @@ Summary
     Swap
     Feedback
     Feedforward
-    Trace
     Wait
     Functor
 
@@ -62,7 +61,7 @@ Examples
 >>> F = pregroup.Functor(ob, ar, cod=Circuit)
 >>> assert abs(F(sentence).eval().array) ** 2
 
->>> Circuit.Equation(F.box(sentence, name="F"), F(sentence)).draw(
+>>> Circuit.Equation(F[sentence], F(sentence)).draw(
 ...     doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg
@@ -1054,6 +1053,7 @@ class Box(tensor.Box[complex], Circuit):
                 # so that writing to the array leaves the box unchanged
                 return array.copy() if np.__name__ == "numpy" else array
 
+    # pylint: disable-next=unused-argument  # the signature every grad shares
     def grad(self, var, **params):
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)
@@ -1159,7 +1159,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
         if len(self.terms) == 1:
             return self.terms[0].get_counts(backend=backend, **params)
         counts = Circuit.get_counts(
-            *self.terms,  # ty: ignore[invalid-argument-type]
+            *self.terms,
             backend=backend, **params)
         result = {}
         for circuit_counts in counts:
@@ -1175,7 +1175,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
             return self.terms[0].eval(backend=backend, mixed=mixed, **params)
         return sum(
             Circuit.eval(
-                *self.terms,  # ty: ignore[invalid-argument-type]
+                *self.terms,
                 backend=backend, mixed=mixed, **params))
 
     def grad(self, var, **params):

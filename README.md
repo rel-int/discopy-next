@@ -1,4 +1,4 @@
-<img alt="Snake equation" width="60%" src="https://github.com/discopy/discopy/raw/main/docs/_static/snake-equation.svg">
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rel-int/discopy-next/486b934191f3736c693bca92ac606a4b9b359777/docs/_static/ribbon/snake-on-black.svg"><img alt="Snake equation: both ribbon bends give the same half turn" width="60%" src="https://raw.githubusercontent.com/rel-int/discopy-next/486b934191f3736c693bca92ac606a4b9b359777/docs/_static/ribbon/snake-on-white.svg"></picture>
 
 # DisCoPy
 
@@ -29,10 +29,10 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 * an implementation of [categorical quantum mechanics](https://en.wikipedia.org/wiki/Categorical_quantum_mechanics) interfacing with:
   - [tket](https://github.com/CQCL/tket) for circuit compilation and [PennyLane](https://pennylane.ai) for differentiable simulation
   - [PyZX](https://github.com/Quantomatic/pyzx) and a native graph-like simplifier by double-pushout rewriting (`quantum.zx.Hypergraph`) for optimisation with the [ZX calculus](https://zxcalculus.com/)
-* [`discopy.optyx`](https://docs.discopy.org/en/main/api/optyx.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
+* [`discopy.photonic`](https://docs.discopy.org/en/main/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
 * a `Drawing` data structure for labeled graphs embedded in the plane
 * a `Term` data structure for lambda terms in the internal language of (bi)closed monoidal categories and their translation back and forth to diagrams
-* the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `markov` it copies and discards them
+* the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
 * a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting, and monoidal e-graphs (`discopy.egraph`), also called e-hypergraphs, i.e. e-graphs of diagrams with sharing
 * constraint satisfaction problems (`discopy.csp`): an instance is a `Hypergraph` with a variable as a spider and a constraint as a box on its scope, a language is a functor to `Tensor[bool]` that sends it to the projection of its solutions on its outputs, and over `int` counts them
 * a `CMap` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
@@ -68,86 +68,84 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 - a `Diagram(inside, dom, cod)` is a sequence of composable layers `inside` with a designated input `dom` and output `cod`: the identity diagram is the empty sequence with `dom == cod`, composition `f >> g` is sequence concatenation
 - the tensor of diagrams is decomposed in terms of composition and whiskering i.e. `f @ g = f @ g.dom >> f.cod @ g`, this is biased in the sense that `f` happens before `g` so that diagrams really live in a [premonoidal category](https://en.wikipedia.org/wiki/Premonoidal_category)
 - *the first gotcha of DisCoPy:* `Box` is a subclass of `Diagram` with a cyclic reference `list(box.inside) == [Layer(box)]`
-- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `markov.Diagram.Swap`, so that a module writes only the classes it changes
+- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `copydiscard.Diagram.Swap`, so that a module writes only the classes it changes
 - *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://docs.discopy.org/en/main/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
 
 ## Example: Cooking
 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
+The recipe uses no feedback. We import `feedback.symmetric` because its terms can return a pair of outputs (white and yolk), whereas `symmetric` terms cannot.
+
 ```python
-from discopy.utils import category
-from discopy.symmetric import Ty, Diagram
+from discopy.feedback.symmetric import Ty, Box, Swap
 
-@category
-class Ingredient(Ty):
-  "The objects of the category of recipes."
+egg, white, yolk = Ty("egg"), Ty("white"), Ty("yolk")
+crack = Box("crack", egg, white @ yolk)
+merge = lambda X: Box("merge", X @ X, X)
 
-@category
-class Recipe(Diagram):
-  "The symmetric category of recipes, its boxes and swaps built by DisCoPy."
-  ob = Ingredient
-
-egg, white, yolk = Ingredient("egg"), Ingredient("white"), Ingredient("yolk")
-crack = Recipe.Box("crack", egg, white @ yolk)
-merge = lambda X: Recipe.Box("merge", X @ X, X)
-
-# DisCoPy allows string diagrams to be defined as Python functions
-
-@Recipe.from_callable(egg @ egg, white @ yolk)
-def crack_two_eggs(x, y):
-    (a, b), (c, d) = crack(x), crack(y)
-    return (merge(white)(a, c), merge(yolk)(b, d))
-
-# ... or in point-free style using parallel (@) and sequential (>>) composition
-
-assert crack_two_eggs == (crack @ crack
-  >> white @ Recipe.Swap(yolk, white) @ yolk
-  >> merge(white) @ merge(yolk)).foliation()
+crack_two_eggs = (crack @ crack
+    >> white @ Swap(yolk, white) @ yolk
+    >> merge(white) @ merge(yolk))
 
 crack_two_eggs.draw(doctest="docs/_static/readme/crack-eggs.svg")
 ```
 
-![crack_two_eggs.draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/crack-eggs.svg)
+![Two cracks, a swap and two merges in five layers](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/crack-eggs.svg)
 
-By default, DisCoPy diagrams are made of layers with exactly one box in between some (possibly empty) list of wires on its left- and right-hand side.
-We can get more general diagrams by specifying the list of layers `inside` manually:
+Why five layers? `crack @ crack` cracks the left egg first, then the right.
+The two cracks use different wires, so we can do them in either order or in one layer.
+This is **interchange**. DisCoPy stores the two orders as different sequences of layers.
+Their `foliation()` groups the independent boxes `f` and `g` into the same `Layer(f, g)`.
 
 ```python
 from discopy.monoidal import Equation
-from discopy.symmetric import Box, Layer
+from discopy.feedback.symmetric import Diagram, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
 
 left, right = f @ g.dom >> f.cod @ g, f.dom @ g >> f @ g.cod
 middle = Diagram(inside=(Layer(f, g), ), dom=A @ C, cod=B @ D)
+assert left != right and left.foliation() == middle == right.foliation()
 
 Equation(left, middle, right,
-         symbols=["$\\rightarrow$", "$\\leftarrow$"]).draw()
+         symbols=["$\\rightarrow$", "$\\leftarrow$"]).draw(
+    doctest="docs/_static/readme/interchanger.svg")
 ```
 
-![](https://github.com/discopy/discopy/raw/main/docs/_static/readme/interchanger.svg)
+![The two orders of f and g both fold into a single layer](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/interchanger.svg)
 
-or by calling the method `Diagram.foliation` which will minimize the length of the diagram:
+We can also write the recipe as a `feedback.symmetric.Term`. The decorator `@(egg @ egg)` binds the two inputs.
+`Tuple.of` pairs the two cracks, so we can use all four outputs together.
+`let` names the white and yolk of each egg, and the order of the arguments to `merge` tells DisCoPy where to swap the wires.
 
 ```python
+from discopy.feedback.symmetric import Constant, Tuple
+from discopy.monoidal import let
 
+split = Constant(crack)
+whites, yolks = Constant(merge(white)), Constant(merge(yolk))
+
+@(egg @ egg)
+def recipe(x, y):
+    return let(Tuple.of(split(x), split(y)),
+               lambda w1, y1, w2, y2: (whites(w1, w2), yolks(y1, y2)))
+```
+
+`foliation()` puts the two cracks in one layer and the two merges in another.
+The swap stays between them. Both ways of writing the recipe give the same three layers:
+
+```python
 crack_two_eggs_at_once = crack_two_eggs.foliation()
-
-empty = Ingredient()
-
-assert crack_two_eggs_at_once == Recipe(
-  dom=egg @ egg, cod=white @ yolk, inside=(
-    Layer(crack, crack),
-    Layer(white, Recipe.Swap(yolk, white), yolk),
-    Layer(merge(white), merge(yolk))))
+assert recipe.eval().foliation() == crack_two_eggs_at_once
+assert len(crack_two_eggs) == 5 and len(crack_two_eggs_at_once) == 3
 
 crack_two_eggs_at_once.draw(
   doctest="docs/_static/readme/crack-two-eggs-at-once.svg")
 ```
 
-![crack_two_eggs_at_once.draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/crack-two-eggs-at-once.svg)
+![Both eggs cracked together, then a swap, then both merges together](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/crack-two-eggs-at-once.svg)
 
 ## Theory: functors, terms, maps and hypergraphs
 
@@ -159,7 +157,7 @@ However in most applications outside of diagram layout, computing a `for` loop o
 DisCoPy has a number of alternative data structures that can encode different layers of the hierarchy in a faithful way:
 
 - `Term` is a simply-typed lambda term in the internal language of (bi)closed monoidal categories, it can represent any diagram with a single output wire
-- each module below `closed.monoidal` has a `Term` of its own, a variant of the kappa calculus, the first-order half of the lambda calculus: a term needs no exponential, it is a sequence of boxes in `cat`, planar and linear in `monoidal`, linear in `symmetric` and with copy and discard in `markov`, and it represents any diagram with a single output wire, which `Pack` gives to any closed diagram
+- each module below `closed.monoidal` has a `Term` of its own, a variant of the kappa calculus, the first-order half of the lambda calculus: a term needs no exponential, it is a sequence of boxes in `cat`, planar and linear in `monoidal`, linear in `symmetric` and with copy and discard in `copydiscard`, and it represents any diagram with a single output wire, which `Pack` gives to any closed diagram
 - `CMap` is a combinatorial map, it encodes diagrams in any compact closed category as a permutation on the ports of each of its boxes
 - `Hypergraph` encodes any diagram in a hypergraph category, i.e. with spiders (a.k.a. special commutative Frobenius algebras)
 
@@ -300,7 +298,7 @@ A key axiom of traced monoidal categories which allows to simplify diagrams is t
 
 ![yanking](https://github.com/discopy/discopy/raw/main/docs/_static/traced/yanking.svg)
 
-If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.Ob.html#discopy.feedback.Ob.delay) operation and the feedback loops have a more restricted shape:
+If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.monoidal.Wire.html#discopy.feedback.monoidal.Wire.delay) operation and the feedback loops have a more restricted shape:
 
 ![feedback operator](https://github.com/discopy/discopy/raw/main/docs/_static/feedback/feedback-operator.svg)
 

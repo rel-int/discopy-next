@@ -16,7 +16,7 @@ from discopy import symmetric
 from discopy.egraph import (
     EGraph, History, Join, Markov, distribute, partition)
 from discopy.hypergraph import Hypergraph
-from discopy.markov import Ty, Box, Copy, Diagram, Functor, Swap
+from discopy.copydiscard import Ty, Box, Copy, Diagram, Functor, Swap
 from discopy.tensor import Dim, Tensor
 from discopy.utils import AxiomError, dumps, loads
 from fixtures.pyproject import GROUPS, installs
@@ -364,7 +364,7 @@ def test_to_tree():
     graph = Markov.from_diagram(Copy(x) >> f @ sample).merge(1, 2)
     tree = graph.to_tree()
     assert (tree["factory"], tree["category"]) == (
-        "egraph.EGraph", "markov.Diagram")
+        "egraph.EGraph", "copydiscard.Diagram")
     assert Markov.from_tree(tree) == graph
     assert Markov.serialisation(term=graph)\
         and Markov.repr_transparency(term=graph)

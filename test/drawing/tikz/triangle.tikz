@@ -31,11 +31,11 @@
 \end{pgfonlayer}
 \begin{pgfonlayer}{edgelayer}
 \draw [-, fill={white}, draw={white}] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
-\draw [in=90, out=-90] (6.center) to (7.center);
-\draw [in=90, out=-90] (9.center) to (10.center);
-\draw [in=90, out=-90] (12.center) to (13.center);
-\draw [in=90, out=-90] (15.center) to (16.center);
-\draw [in=90, out=-90] (18.center) to (19.center);
+\draw (6.center) to (7.center);
+\draw (9.center) to (10.center);
+\draw (12.center) to (13.center);
+\draw (15.center) to (16.center);
+\draw (18.center) to (19.center);
 \draw [-, fill={white}] (20.center) to (21.center) to (22.center) to (20.center);
 \draw [-, fill={white}] (24.center) to (25.center) to (26.center) to (24.center);
 \end{pgfonlayer}

@@ -1,5 +1,5 @@
 """Check that the distribution declares the license of every file it bundles:
-the root LICENSE for DisCoPy, and LICENSE and NOTICE in discopy/optyx."""
+the root LICENSE for DisCoPy, and LICENSE and NOTICE in discopy/photonic."""
 
 import tomllib
 from pathlib import Path

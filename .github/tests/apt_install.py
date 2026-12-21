@@ -6,7 +6,8 @@ killed while it configured Graphviz, and the retry of the step then failed
 with ``dpkg was interrupted`` (#836). Each test runs the shell of a step with
 ``sudo``, ``timeout`` and ``apt-get`` standing for the real ones: ``apt-get``
 logs its arguments and whether a ``timeout`` runs it, and fails the calls
-the test names by their rank.
+the test names by their rank. An input of the setup action is ``true``, the
+case in which its step runs.
 """
 
 import os
@@ -53,7 +54,9 @@ def run(step, tmp_path, *fail):
         (fake / name).chmod(0o755)
     log = tmp_path / "log"
     log.touch()
-    env = dict(os.environ, **step.get("env", {}), LOG=str(log),
+    inputs = {name: "true" if "inputs." in value else value
+              for name, value in step.get("env", {}).items()}
+    env = dict(os.environ, **inputs, LOG=str(log),
                FAIL=" ".join(map(str, fail)),
                PATH=f"{fake}{os.pathsep}{os.environ['PATH']}")
     result = subprocess.run(
@@ -64,7 +67,14 @@ def run(step, tmp_path, *fail):
 
 
 def test_the_setup_action_calls_apt():
-    assert {step.id for step in STEPS} >= {"Install Graphviz"}
+    assert {step.id for step in STEPS} >= {"Install system packages"}
+
+
+def test_the_setup_action_installs_graphviz_and_the_headers_of_manim(
+        tmp_path):
+    step, = (step for step in STEPS if step.id == "Install system packages")
+    _, calls = run(step.values[0], tmp_path)
+    assert calls[-1][-3:] == ["graphviz", "libcairo2-dev", "libpango1.0-dev"]
 
 
 @pytest.mark.parametrize("step", STEPS)

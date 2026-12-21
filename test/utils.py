@@ -116,7 +116,7 @@ def test_deprecated_ob():
         braided, closed, compact, feedback, frobenius, pivotal, rigid)
     from discopy.lambek import pregroup
     from discopy.quantum import circuit
-    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback,
+    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback.monoidal,
                    circuit, pregroup, compact):
         with warns(DeprecationWarning):
             assert module.Ob is module.Wire
@@ -128,7 +128,7 @@ def test_wire_tree_roundtrip():
     from discopy import closed, braided, feedback, frobenius, pivotal, rigid
     from discopy.quantum import circuit
     for x in (rigid.Wire("x"), braided.Wire("x"), closed.monoidal.Wire("x"),
-              pivotal.Wire("x"), frobenius.Wire("x"), feedback.Wire("x"),
+              pivotal.Wire("x"), frobenius.Wire("x"), feedback.monoidal.Wire("x"),
               circuit.Digit(2)):
         assert from_tree(x.to_tree()) == x
     with warns(DeprecationWarning):
@@ -179,12 +179,12 @@ def test_MappingOrCallable():
 
 def test_value_errors_have_messages():
     from discopy import closed, lens, symmetric
-    x, y = closed.markov.Ty("x"), closed.markov.Ty("y")
+    x, y = closed.copydiscard.Ty("x"), closed.copydiscard.Ty("y")
     for function, message in [
             (lambda: rigid.Box("f", "x", "y").curry(2), "split 2"),
-            (lambda: closed.markov.Box("f", x, y).uncurry(), "exponential"),
-            (lambda: closed.markov.Box("f", x, y << x @ x).uncurry(1), "uncurry 1"),
-            (lambda: closed.markov.Box("f", x, y << x).uncurry(-1), "split -1"),
+            (lambda: closed.copydiscard.Box("f", x, y).uncurry(), "exponential"),
+            (lambda: closed.copydiscard.Box("f", x, y << x @ x).uncurry(1), "uncurry 1"),
+            (lambda: closed.copydiscard.Box("f", x, y << x).uncurry(-1), "split -1"),
             (lambda: lens.Symmetric[symmetric.Diagram].permutation(
                 [0, 0], [x, x]), "permutation"),
             (lambda: pushout(2, 3, [1], [0, 1]), "equal length"),
@@ -201,6 +201,18 @@ def test_NamedGeneric_without_type_parameter():
 
     with pytest.raises(TypeError):
         X[int]
+
+
+def test_NamedGeneric_subclass_of_subscripted():
+    from discopy.tensor import Tensor
+
+    class Real(Tensor[float]):
+        """ A subclass of a subscripted class. """
+
+    assert Tensor[float][int] is Tensor[int]
+    with pytest.raises(TypeError):
+        Real[int]
+
 
 def test_encode_complex():
     assert encode_complex(1 + 2j) == {
@@ -281,12 +293,21 @@ def test_types_shared_between_levels():
     their package (rel-int/discopy-next#679). Their pickles name the types of
     their level and load equal to the diagrams built now, but a tree names a
     type of another level, and types of two levels never mix (#838): it
-    raises, as does the tree of a hypergraph. """
+    raises, as does the tree of a hypergraph. Read the old module name of
+    the monoidal level of feedback in both formats. """
     import importlib
+
+    class Unpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            if module == "discopy.feedback":
+                module = "discopy.feedback.monoidal"
+            return super().find_class(module, name)
+
     with open("test/fixtures/shared_types.jsonl") as file:
-        *trees, graph = file.read().splitlines()
+        *trees, graph = re.sub(
+            r'feedback\.(?=[A-Z])', 'feedback.monoidal.', file.read()).splitlines()
     with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
-        pickles = pickle.load(file)
+        pickles = Unpickler(file).load()
     assert len(trees) == len(pickles) == 13
     for raw, (level, old) in zip(trees, pickles.items()):
         module = importlib.import_module(f"discopy.{level}")
@@ -530,7 +551,8 @@ def test_unbiased_keyword_operand():
 
 
 DETERMINISTIC_HASHES = """
-from discopy import (cat, monoidal, symmetric, markov, comarkov, frobenius,
+from discopy import (cat, monoidal, symmetric, copydiscard, comarkov,
+frobenius,
                      closed, rigid, tensor, matrix, python, testable)
 x, y = monoidal.Ty('x'), monoidal.Ty('y')
 f = monoidal.Box('f', x, y)
@@ -539,11 +561,11 @@ print([hash(value) for value in (
     cat.Ob('x'), g, g + g, g.bubble(data=1), g >> g.dagger(),
     x, monoidal.Wire('x'), f, monoidal.Layer(f), f >> f.dagger(), f.bubble(),
     symmetric.Diagram.permutation((1, 0), symmetric.Ty('x', 'y')),
-    markov.Copy(markov.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
+    copydiscard.Copy(copydiscard.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
     frobenius.Spider(1, 2, frobenius.Ty('x')),
     rigid.Cup(rigid.Ty('x'), rigid.Ty('x').r),
     closed.monoidal.Ty('x') >> closed.monoidal.Ty('y'),
-    closed.markov.Ty('x') >> closed.markov.Ty('y'), matrix.NumPy(),
+    closed.copydiscard.Ty('x') >> closed.copydiscard.Ty('y'), matrix.NumPy(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]).bubble(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2)).bubble(func=abs).bubble(),

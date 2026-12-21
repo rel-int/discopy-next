@@ -1,7 +1,7 @@
 import operator
 from itertools import product
 
-from pytest import raises
+from pytest import mark, raises
 
 from discopy.peirce.alpha import black, white
 from discopy.peirce.beta import *
@@ -59,9 +59,10 @@ def test_axioms_hold():
 def test_axioms_reversed_fail():
     from discopy.testable import Inequation
     for region in (Assertion, Denial):
-        instance = region.copy_naturality.canonical()
-        assert not all(Inequation(*map(Model(seed=seed), instance.terms[::-1]))
-                       for seed in range(9))
+        instance = region.copying.canonical()
+        assert not all(Inequation(*map(
+            Model(seed=seed), (instance.cod, instance.dom)))
+            for seed in range(9))
 
 
 def test_rotated_cut():
@@ -122,7 +123,7 @@ def test_permutations_keep_colours():
     assert swapped.cod == x @ x and swapped == S >> Swap(x, x)
     assert model(swapped) == model(S >> Swap(x, x))
     assert Assertion.from_cospan(x, [0], [0, 0]) == Spider(1, 2, x)
-    y = DenialTy("y")
+    y = Denial.Ty("y")
     assert Denial.permutation([1, 0], [y, y]).cod == y @ y
 
 
@@ -149,10 +150,10 @@ def test_connectives_in_either_region():
 
 
 def test_black_spiders_on_any_boundary():
-    y = DenialTy("y")
+    y = Denial.Ty("y")
     model = Model(ob={"y": 2})
     assert Denial.copy(y @ y).cod == y @ y @ y @ y
-    assert Denial.copy(DenialTy()).dom == DenialTy()
+    assert Denial.copy(Denial.Ty()).dom == Denial.Ty()
     white_copy = Model(ob={"y": 2})(Denial.copy(y @ y).negative())
     assert model(Denial.copy(y @ y)) == white_copy.map(
         lambda v: not v, dtype=bool)
@@ -374,6 +375,20 @@ def test_diagram_agrees_with_its_formula():
     check()
 
 
+def test_simplify_fuses_the_lines_of_identity_of_every_region():
+    E, P = Ty("E"), Box("P", Ty("E", "E"), unit)
+    line = Spider(0, 1, E) >> Spider(1, 2, E) >> P
+    diagram = line @ ~(line @ ~line)
+    simplified = diagram.simplify()
+    assert str(simplified) == "Cap(E, E) >> P >> ~(Cap(E, E) >> P"\
+        " >> ~(Cap(E, E) >> P))"
+    assert simplified.up_to() == diagram.up_to()
+    named, = Cut(line.negative(), name="c", data=1).simplify().boxes
+    assert (named.name, named.data) == ("c", 1)
+    branch = Spider(0, 2, E) >> ~P
+    assert str(branch.simplify()) == "Spider(0, 1, E) >> ~(Spider(1, 2, E) >> P)"
+
+
 def test_spiders_cups_and_caps_read_back():
     u = Ty("X")
     for diagram in (Spider(2, 3, u), Assertion.cups(u, u), Assertion.caps(u, u),
@@ -399,12 +414,12 @@ def test_model_of_formulas():
 
 def test_inferences_on_relations():
     R, S = Box("R", x, x), Box("S", x, x)
-    steps = [DoubleCut(R), DoubleCut(R.negative()), DoubleCut(R & ~S),
-             Erase(R), Erase(R & S), Insert(R.negative()),
-             Iterate(R, S), Iterate(R, ~S, is_dagger=True),
-             Iterate(R.negative(), S.negative())]
-    assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
-    assert Iterate(R, S).cod == R & ~(R & S)
+    steps = [DoubleCutting(R), DoubleCutting(R.negative()), DoubleCutting(R & ~S),
+             Erasing(R), Erasing(R & S), Inserting(R.negative()),
+             Iterating(R, S), Iterating(R, ~S, is_dagger=True),
+             Iterating(R.negative(), S.negative())]
+    assert Erasing(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
+    assert Iterating(R, S).cod == R & ~(R & S)
     for n in (1, 2):
         relations = list(product((0, 1), repeat=n * n))[::1 if n < 2 else 3]
         for r, s in product(relations, repeat=2):
@@ -413,7 +428,7 @@ def test_inferences_on_relations():
                 assert all((M(layer.dom).array <= M(layer.cod).array).all()
                            for layer in step.inside), step
             for step in steps:
-                if not isinstance(step, (Erase, Insert)):
+                if not isinstance(step, (Erasing, Inserting)):
                     assert M(step.dom) == M(step.cod), step
 
 
@@ -421,7 +436,7 @@ def test_double_cuts_of_formulas():
     X = Sort("X")
     P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
     clean = Forall(X)(lambda v: P(v) <= Q(v)).to_diagram()
-    assert clean.double_cut() is None
+    assert clean.find_double_cut() is None
     twice = Forall(X)(lambda v: ~~(P(v) <= Q(v))).to_diagram()
     proof = twice.eliminate_double_cuts()
     assert type(proof) is Rewrite and proof.cod == clean
@@ -432,7 +447,7 @@ def test_double_cuts_of_formulas():
 def test_extend_is_sound():
     x = Ty("x")
     d, h = Box("D", x, Ty()), Box("H", x, Ty())
-    step = Extend(d, h)
+    step = Extending(d, h)
     for n in (1, 2, 3):
         for D, H in product(product((0, 1), repeat=n), repeat=2):
             M = Model(ob={"x": n}, ar={"D": list(D), "H": list(H)})
@@ -442,22 +457,127 @@ def test_extend_is_sound():
 
 
 def test_lemmas():
+    """ Six of the eight iterations and both projections are proved, each
+    unfolded by the functor that sends a step to its proof into a rewrite of
+    axioms, sound step by step in seeded models. """
+    from discopy import rewrite
+
+    def unfold(step):
+        proof = getattr(step, "proof", None)
+        return step if proof is None else F(proof.cod)
+    F = rewrite.Functor(ar_map=unfold)
     y = Ty("y")
     d, e = Box("d", x, y), Box("e", x, y)
     derived = 0
     for d_, e_ in ((d, e), (d.negative(), e.negative())):
-        for is_dagger in (False, True):
-            for target in (None, e_):
-                step = Iterate(d_, target, is_dagger=is_dagger)
-                proof = derivation(step)
-                if proof is None:
-                    continue
-                derived += 1
-                assert (proof.dom, proof.cod) == (step.dom, step.cod)
-                assert lemma(step).terms == (step, proof)
-                for seed in range(6):
-                    model = Model(seed=seed)
-                    for layer in proof.inside:
-                        assert model(layer.dom) <= model(layer.cod)
-    assert derived == 6
-    assert derivation(Iterate(d, e).dagger()) is None
+        steps = [Projecting(d_, e_)] + [
+            Iterating(d_, into, is_dagger=is_dagger)
+            for is_dagger in (False, True) for into in (None, e_)]
+        for step in steps:
+            if step.proof is None:
+                continue
+            derived += 1
+            assert step.proof.terms[0] == step
+            proof = F(step)
+            assert (proof.dom, proof.cod) == (step.dom, step.cod)
+            assert all(isinstance(layer.steps[0], (Copying, Discarding))
+                       or layer.steps[0].name in Diagram.axioms for layer in proof.inside)
+            for seed in range(6):
+                model = Model(seed=seed)
+                for layer in proof.inside:
+                    assert model(layer.dom) <= model(layer.cod)
+    assert derived == 8
+    assert Iterating(d, into=e).dagger().proof is None
+
+
+@mark.slow
+def test_drinker():
+    """ The drinker's paradox from the premise that the domain is not
+    empty, ``∃x ⊤ ⊢ ∃x (D(x) → ∀y D(y))``, proved from the blank sheet: a
+    proof of ``l ⊢ T`` by excluded middle on ``G = l & ~T``, sound step by
+    step in every model of 0 to 3 elements, the gif of the docs. """
+    X = Sort("X")
+    D = (X >> Prop)("D")
+    some = X.exists(lambda x: Top)
+    drinker = X.exists(lambda x: D(x) <= X.forall(lambda y: D(y)))
+    theorem = some <= drinker
+
+    x, I, d = Ty("X"), Id(Ty()), D.to_box()
+    l, T = some.to_diagram(), drinker.to_diagram()
+    start, discard, copy = Spider(0, 1, x), Spider(1, 0, x), Spider(1, 2, x)
+    E, A, G = start >> ~d, ~(start >> ~d), l @ ~T
+
+    refute_G = (  # l, ~T |- false, inside the cut of ~(G & ~G)
+        l @ Iterating(~T)
+        >> l @ ~T @ Erasing(E).whisker(left=d).bubble()
+        .whisker(left=start.negative()).bubble()
+        >> Extending(discard, ~(d @ E)) @ A
+        >> (DoubleCutting(d @ E) @ A).whisker(
+            left=start >> copy >> discard @ x)
+        >> Assertion.copy_counitality.instance(x)[0]
+        .whisker(left=start, right=d @ E) @ A
+        >> Erasing(start >> d) @ E @ A
+        >> Iterating(E, into=I, is_dagger=True)
+        >> Erasing(E) @ ~I)
+    l_entails_T = (  # excluded middle ~(G & ~G), refute G, unwrap T
+        l @ DoubleCutting(I, is_dagger=True)
+        >> l @ (Inserting(G.negative()) @ ~I.negative()).bubble()
+        >> l @ Iterating(G.negative(), into=I.negative()).bubble()
+        >> l @ (G.negative() @ refute_G.bubble()).bubble()
+        >> l @ (G.negative() @ DoubleCutting(I.negative())).bubble()
+        >> Iterating(l, into=~T, is_dagger=True)
+        >> l @ DoubleCutting(T) >> Erasing(l) @ T)
+    proof = (  # from the blank sheet to ~(l & ~T)
+        DoubleCutting(I, is_dagger=True)
+        >> (Inserting(l.negative()) @ (~I).negative()).bubble()
+        >> Iterating(l.negative(), into=I.negative()).bubble()
+        >> (l.negative() @ l_entails_T.bubble()).bubble())
+    assert proof.dom == I and proof.cod == theorem.to_diagram()
+    for n in (0, 1, 2, 3):
+        for bits in product((0, 1), repeat=n):
+            M = Model(ob={"X": n}, ar={"D": list(bits)})
+            assert all(M(layer.dom) <= M(layer.cod) for layer in proof.inside)
+            assert M(proof.cod).array
+    assert not Model(ob={"X": 0}, ar={"D": []})(drinker.to_diagram()).array
+    proof.to_gif(
+        captions=[f"$\\vdash {theorem.to_latex()}$", *proof.captions,
+                  f"${theorem.to_latex()}$"],
+        foliation=True, figsize=(6, 6), timestep=1200,
+        doctest="docs/_static/peirce/drinker.gif")
+
+
+def test_headline_to_lean():
+    """ discolean/DisCoLean/Statements/Peirce.lean defines as ``Headline``
+    what the parse of the headline of beta prints. """
+    import doctest
+    from pathlib import Path
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    lean = Path(__file__).parents[2] / "discolean" / "DisCoLean"\
+        / "Statements" / "Peirce.lean"
+    text = lean.read_text(encoding="utf-8")
+    _, statement = text.split("def Headline (S : Signature) : Prop :=\n")
+    statement, _ = statement.split("\n\n", 1)
+    assert printed.split() == statement.split()
+
+
+@mark.slow
+def test_headline_from_bobcat():
+    """ Bobcat's parse of the headline prints the statement of the docs. """
+    import doctest
+    from pytest import importorskip
+    importorskip("torch")
+    importorskip("transformers")
+    from discopy.lambek.bobcat import Parser
+    from discopy.montague import Lexicon
+    from discopy.peirce import beta
+    printed, = (
+        example.want for example in doctest.DocTestParser().get_examples(
+            beta.__doc__) if "formula.to_lean(" in example.source)
+    derivation = Parser.from_pretrained().derive(
+        "Diagrams are a sound and complete axiomatisation of first-order "
+        "logic")
+    formula, = Lexicon().readings(derivation.conjoin())
+    assert formula.to_lean(ob={"E": "Calculus S"}).split() == printed.split()

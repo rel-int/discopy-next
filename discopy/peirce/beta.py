@@ -25,6 +25,11 @@ Summary
     Spider
     Swap
     Cut
+    Extending
+    Iterating
+    Copying
+    Discarding
+    Projecting
     Functor
     Model
     Sort
@@ -59,10 +64,11 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-The inferences :class:`~discopy.peirce.alpha.DoubleCut`,
-:class:`~discopy.peirce.alpha.Erase`, :class:`~discopy.peirce.alpha.Insert`
-and :class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
-are imported here, steps of :data:`Rewrite` on beta diagrams.
+The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
+:class:`~discopy.peirce.alpha.Erasing`,
+:class:`~discopy.peirce.alpha.Inserting` and
+:class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
+imported here, steps of :data:`Rewrite` on beta diagrams.
 
 Example
 -------
@@ -165,14 +171,14 @@ elements, and the last diagram is ``S`` in each:
 
 >>> R, S = Box("R", x, x), Box("S", x, x)
 >>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
->>> proof = Iterate(R, ~S, is_dagger=True)\\
-...     >> DoubleCut(S).whisker(above=copy, left=R, below=merge)\\
-...     >> Erase(R).whisker(above=copy, right=S, below=merge)
+>>> proof = Iterating(R, ~S, is_dagger=True)\\
+...     >> (R @ DoubleCutting(S)).whisker(left=copy, right=merge)\\
+...     >> (Erasing(R) @ S).whisker(left=copy, right=merge)
 >>> assert proof.dom == R & ~(R & ~S)
 >>> for layer in proof.inside: print(layer)
-Iterate(R, ~S)[::-1]
-Spider(1, 2, x) >> R @ x >> x @ DoubleCut(S) >> Spider(2, 1, x)
-Spider(1, 2, x) >> Erase(R) @ x >> x @ S >> Spider(2, 1, x)
+Iterating(R, ~S)[::-1]
+Spider(1, 2, x) >> R @ x >> x @ DoubleCutting(S) >> Spider(2, 1, x)
+Spider(1, 2, x) >> Erasing(R) @ x >> x @ S >> Spider(2, 1, x)
 >>> for n in (1, 2):
 ...     for r, s in product(product((0, 1), repeat=n * n), repeat=2):
 ...         M = Model(ob={"x": n}, ar={"R": r, "S": s})
@@ -191,22 +197,112 @@ universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
 >>> twice = X.forall(lambda x: ~~(P(x) <= Q(x))).to_diagram()
 >>> proof = twice.eliminate_double_cuts()
 >>> print(*proof.inside)
-~(Spider(0, 1, X) >> DoubleCut(Spider(1, 2, X) >> P @ X >> ~Q))
+~(Spider(0, 1, X) >> DoubleCutting(Spider(1, 2, X) >> P @ X >> ~Q))
 >>> assert proof.cod == diagram
+
+The drinker's paradox, in a bar that is not empty someone is such that if
+they drink then everybody drinks, ``∃x ⊤ ⊢ ∃x (D(x) → ∀y D(y))``, is proved
+from the blank sheet in 18 steps, by excluded middle: each step is sound in
+every model of 0 to 3 elements, and the drinker alone is false in the empty
+one.
+
+.. image:: /_static/peirce/drinker.gif
+    :align: center
+
+Diagrams are a sound and complete axiomatisation of first-order logic
+---------------------------------------------------------------------
+
+This theorem concerns NPR in Lean. Python's :data:`NPR` still lacks the
+two laws relating a box to its converse
+(`#1060 <https://github.com/rel-int/discopy-next/issues/1060>`_).
+
+The sentence compiles from its parse to a theorem of ``discolean/``, the
+Lean of DisCoPy: it is proved equivalent to completeness, which is proved.
+Bobcat, :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`, parses it
+into this derivation, with :meth:`~discopy.lambek.bobcat.Derivation.conjoin`
+making *and* a word that coordinates two adjectives, written out here so that
+the example runs without PyTorch; a slow test parses the sentence and checks
+that it prints the same statement:
+
+>>> headline = {"type": "ba", "cat": "S[dcl]", "children": [
+...     {"type": "u", "cat": "NP", "children": [
+...         {"cat": "N", "word": "Diagrams"}]},
+...     {"type": "fa", "cat": r"S[dcl]\\NP", "children": [
+...         {"cat": r"(S[dcl]\\NP)/NP", "word": "are"},
+...         {"type": "fa", "cat": "NP", "children": [
+...             {"cat": "NP[nb]/N", "word": "a"},
+...             {"type": "fa", "cat": "N", "children": [
+...                 {"type": "ba", "cat": "N/N", "children": [
+...                     {"cat": "N/N", "word": "sound"},
+...                     {"type": "fa", "cat": r"(N/N)\\(N/N)", "children": [
+...                         {"cat": r"((N/N)\\(N/N))/(N/N)", "word": "and"},
+...                         {"cat": "N/N", "word": "complete"}]}]},
+...                 {"type": "fa", "cat": "N", "children": [
+...                     {"cat": "N/PP", "word": "axiomatisation"},
+...                     {"type": "fa", "cat": "PP", "children": [
+...                         {"cat": "PP/NP", "word": "of"},
+...                         {"type": "u", "cat": "NP", "children": [
+...                             {"type": "fa", "cat": "N", "children": [
+...                                 {"cat": "N/N", "word": "first-order"},
+...                                 {"cat": "N", "word": "logic"}
+...                             ]}]}]}]}]}]}]}]}
+
+A Montague lexicon, :class:`~discopy.montague.Lexicon`, evaluates it to a
+formula, its one reading, and :meth:`~discopy.peirce.alpha.Formula.to_lean`
+prints it as Lean, the individuals ``E`` being the calculi on diagrams:
+
+>>> from discopy.montague import Lexicon
+>>> formula, = Lexicon().readings(headline)
+>>> print(formula.to_lean(ob={"E": "Calculus S"}))
+∃ y : Calculus S, Diagrams y ∧ (∃ y_ : Calculus S, ((sound y_ ∧ \
+axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
+(«first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
+(fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic \
+y) ∧ Q y)) y_) ∧ y = y_)
+>>> from discopy.lambek.categorial import tree2diagram
+>>> tree2diagram(headline).draw(
+...     figsize=(12, 7), doctest="docs/_static/peirce/headline.svg")
+
+.. image:: /_static/peirce/headline.svg
+    :align: center
+
+That proposition is ``Headline`` in ``discolean/DisCoLean/Statements/\
+Peirce.lean``, which defines each word: *diagrams* are the derivations of the
+laws of NPR in Lean, *first-order logic* is inclusion in every model, the
+empty one included, *sound* and *complete* say that a calculus derives only
+and all of it, and an *axiomatisation* of a logic derives what it does.
+``soundness`` proves that the derivations of NPR hold in every model,
+``headline_iff_complete`` that, given it, ``Headline`` is completeness, and
+``completeness`` that every inclusion that holds in every model is derived,
+with the model of a Henkin theory: ``headline`` is a theorem. The Lean states
+the laws of :data:`NPR` in its own terms, e.g. ``box_unit`` for a box only,
+that of every diagram, ``linear_adjoint``, being derived from it, and two
+laws :data:`NPR` does not have yet, ``converse_cup`` and ``converse_cap``, a
+box sliding through a cup or a cap as its converse, without which
+completeness fails.
+
+The reading is not the one a logician writes in three places. *And* needs
+``conjoin``: on Bobcat's tree as it comes, the lexicon fails, its rule for
+``N/N[conj]`` read as a composition. The bare plural *diagrams* is a
+predicate and the copula an existential, so the subject is some calculus of
+diagrams, the one there is. *Sound* and *complete* are intersective
+adjectives, so they cannot say of what logic a calculus is sound, and their
+definitions in Lean name first-order logic themselves.
 
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
 :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
-:meth:`Diagram.copy_naturality`, its figure in its documentation. A law of
-:class:`Denial` is read with the order reversed, see
-:meth:`Diagram.entailment`, so the black figures are the :class:`Denial`
-cells of the white laws. A free diagram is no model, so the matrix declares
-them failing, and :class:`Model` checks the canonical instance of each in
-both regions, in models drawn by their seed:
+:meth:`Diagram.copying`, its figure in its documentation. A law is
+stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
+its first term to its second in :class:`Assertion` and the other way round in
+:class:`Denial`, so the black figures are the :class:`Denial` cells of the
+white laws. On free diagrams the matrix declares the laws from
+``discard_counit`` onwards failing. :class:`Model` checks the
+canonical instance of each in both regions, in models drawn by their seed:
 
->>> step = Denial.copy_naturality.canonical()
->>> print(step.terms[0], "|", step.terms[1])
+>>> step = Denial.copying.canonical()
+>>> print(step.dom, "|", step.cod)
 Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 >>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
 """
@@ -214,9 +310,10 @@ Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
 from __future__ import annotations
 
 import operator
+import re
 from functools import reduce
 from inspect import signature
-from itertools import count, product
+from itertools import chain, count, product
 from typing import Callable, Self, TypeVar, cast
 
 import numpy
@@ -228,7 +325,7 @@ from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.alpha import (  # noqa: F401
-    white, Inference, DoubleCut, Erase, Insert, Iterate)
+    white, Inference, DoubleCutting, Erasing, Inserting)
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
@@ -252,16 +349,16 @@ class Ty(frobenius.Ty):
     """
     A beta type is a frobenius type of :class:`Wire`, each wire of the
     colour of its region: the types of each region are a class of their
-    own, :class:`AssertionTy` and :class:`DenialTy`, see
+    own, :class:`Assertion.Ty` and :class:`Denial.Ty`, see
     :class:`alpha.Ty`.
 
-    >>> assert AssertionTy("x", "y") == AssertionTy(Wire("x"), Wire("y"))
-    >>> assert DenialTy("x").inside[0].dom == alpha.black
-    >>> assert AssertionTy("x").negative() == DenialTy("x")
-    >>> AssertionTy(Wire("x", dom=alpha.black))
+    >>> assert Assertion.Ty("x", "y") == Assertion.Ty(Wire("x"), Wire("y"))
+    >>> assert Denial.Ty("x").inside[0].dom == alpha.black
+    >>> assert Assertion.Ty("x").negative() == Denial.Ty("x")
+    >>> Assertion.Ty(Wire("x", dom=alpha.black))
     Traceback (most recent call last):
     ...
-    TypeError: A type of peirce.beta.AssertionTy is white, got black.
+    TypeError: A type of peirce.beta.Assertion.Ty is white, got black.
     """
     Atom = Wire
     typeparams = classmethod(alpha.Ty.typeparams.__func__)
@@ -281,7 +378,7 @@ class Ty(frobenius.Ty):
         """
         A wire of the type, a name given as a wire of its colour.
 
-        >>> assert DenialTy().cast_wire("x") == Wire("x", dom=alpha.black)
+        >>> assert Denial.Ty().cast_wire("x") == Wire("x", dom=alpha.black)
         """
         if isinstance(x, str) and self.colour is not None:
             return self.Atom(x, dom=self.colour)
@@ -291,7 +388,7 @@ class Ty(frobenius.Ty):
         """
         The type of the other region with the same wires.
 
-        >>> assert DenialTy("x").negative() == AssertionTy("x")
+        >>> assert Denial.Ty("x").negative() == Assertion.Ty("x")
         """
         return self.opposite(*map(alpha.negative_wire, self.inside))
 
@@ -301,7 +398,7 @@ class Ty(frobenius.Ty):
         Generate the types of a region, see :meth:`alpha.Ty.strategy`.
 
         >>> from hypothesis import find
-        >>> assert find(DenialTy.strategy(), len).colour == alpha.black
+        >>> assert find(Denial.Ty.strategy(), len).colour == alpha.black
         """
         if cls.colour is None:
             raise NotImplementedError
@@ -313,7 +410,7 @@ class Ty(frobenius.Ty):
         Generate the types of one wire of the colour of the region.
 
         >>> from hypothesis import find
-        >>> x = find(AssertionTy.generator_strategy(), lambda _: True)
+        >>> x = find(Assertion.Ty.generator_strategy(), lambda _: True)
         >>> assert len(x) == 1 and x.colour == white
         """
         # pylint: disable=unused-argument  # the colour is the region's
@@ -322,30 +419,6 @@ class Ty(frobenius.Ty):
 
 C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
 """ The objects and arrows of a sequent, as in :mod:`~discopy.abc`. """
-
-
-@category
-class AssertionTy(Ty):
-    """
-    The types of the sheet of assertion, their wires white.
-
-    >>> assert AssertionTy("x").inside[0].dom == white
-    """
-    colour = white
-    Nat = Ty.Nat  # pylint: disable=no-member  # @category sets it
-
-
-@category
-class DenialTy(Ty):
-    """
-    The types of the region inside an odd number of cuts, their wires black.
-
-    >>> assert DenialTy("x").inside[0].dom == alpha.black
-    """
-    colour, region = alpha.black, alpha.BlackRegion
-
-
-AssertionTy.opposite, DenialTy.opposite = DenialTy, AssertionTy
 
 
 @category
@@ -362,6 +435,23 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
+
+    def draw(self, **params):
+        """
+        Draw a beta diagram with the corner of every box cut, its bottom right
+        and that of its converse top right, i.e. the mirror image, as in
+        Table 1 of :cite:t:`BonchiEtAl24`, see
+        :meth:`~discopy.drawing.backend.Backend.chop_corner`.
+
+        >>> x = Ty("x")
+        >>> R = Box("R", x, x)
+        >>> (R >> R[::-1]).draw(
+        ...     doctest="docs/_static/peirce/converse.svg")
+
+        .. image:: /_static/peirce/converse.svg
+            :align: center
+        """
+        return frobenius.Diagram.draw(self, **{"asymmetry": .125, **params})
 
     def up_to(self) -> hypergraph.Hypergraph | frozenset:
         """
@@ -412,12 +502,71 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             colour_map=lambda _: None)
         return functor(self)
 
+    def simplify(self) -> Diagram:
+        """
+        The diagram with the spiders of every region fused, its lines of
+        identity each one spider, the inside of each bubble, i.e. each cut or
+        modality, simplified first: each region goes back and forth to its
+        frobenius hypergraph, its boxes and bubbles carried as they are, then
+        takes its colour back. A line of identity with two ends is a cap or a
+        cup, and one that branches into a bubble crosses it once, see
+        :meth:`Box.copy_inside`.
+
+        >>> E, R = Ty("E"), Box("R", Ty("E", "E"), unit)
+        >>> line = Spider(0, 1, E) >> Spider(1, 2, E) >> R
+        >>> print((~~line).simplify())
+        ~(~(Cap(E, E) >> R))
+        >>> assert (~~line).simplify().up_to() == (~~line).up_to()
+        """
+        colour = self.colour
+
+        def ob_map(typ):
+            return frobenius.Ty(*(
+                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+
+        def opaque(box):
+            return frobenius.Box(
+                box.name, uncolour(box.dom), uncolour(box.cod), data=box)
+
+        def image(box):
+            if isinstance(box, Diagram.Cut):
+                return opaque(box.rebuild(arg=box.arg.simplify()))
+            if box.args:
+                return opaque(box.rebuild(
+                    args=tuple(arg.simplify() for arg in box.args)))
+            return uncolour(box)
+        uncolour = frobenius.Functor(
+            ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
+            colour_map=lambda _: None)
+        recolour = frobenius.Functor(
+            lambda typ: self.ob(*(
+                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                dom=colour),
+            lambda box: box.data, dom=frobenius.Diagram, cod=self.ar,
+            colour_map=lambda _: colour)
+        region = frobenius.Diagram.id(uncolour(self.dom))
+        for layer in self.inside:
+            for box, offset in layer.boxes_and_offsets:
+                cod = region.cod
+                region >>= cod[:offset] @ image(box)\
+                    @ cod[offset + len(box.dom):]
+        graph, boxes, box_wires = region.to_hypergraph(), [], []
+        for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
+            bubble, legs = box.data.copy_inside(legs)
+            boxes.append(opaque(bubble))
+            box_wires.append((legs, outputs))
+        return recolour(type(graph)(
+            graph.dom, graph.cod, tuple(boxes),
+            (graph.dom_wires, tuple(box_wires), graph.cod_wires),
+            spider_types=graph.spider_types,
+            offsets=graph.offsets).to_diagram())
+
     @classmethod
     def blank(cls, dom: Ty, cod: Ty) -> Diagram:
         """
         The blank graph of a region from ``dom`` to ``cod``: its lines of
         identity loose, discarded and started, the full relation in the
-        white region and the empty one in the black, see :class:`Erase`.
+        white region and the empty one in the black, see :class:`Erasing`.
 
         Parameters:
             dom : The domain.
@@ -443,36 +592,18 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         return self.spiders(1, 2, self.dom) >> self @ other\
             >> self.spiders(2, 1, self.cod)
 
-    @classmethod
-    def entailment(cls, left: Diagram, right: Diagram) -> Inequation:
-        """
-        The entailment of a white law in the region of ``cls``: ``left <=
-        right`` in :class:`Assertion`, reversed in :class:`Denial`, where
-        the negative reverses the order, so that the laws of the paper's
-        black figures are the :class:`Denial` instances of the white ones.
-        It compares the hypergraphs of its terms, see :meth:`up_to`, which
-        have no order: a free diagram is no model.
-
-        >>> x = Ty("x")
-        >>> f, g = Box("f", x, x), Box("g", x, x)
-        >>> assert Assertion.entailment(f, g).terms == (f, g)
-        >>> F, G = f.negative(), g.negative()
-        >>> assert Denial.entailment(F, G).terms == (G, F)
-        """
-        terms = (right, left) if issubclass(cls, cls.Denial) else (left, right)
-        return Inequation(*terms, up_to=cls.up_to)
-
     # The axioms of NPR, Fig. 9 of the paper, each stated once in white: the
     # black figures are their instances in Denial, the order reversed, see
-    # entailment. The equations of Fig. 2 are the inherited laws of copy,
-    # merge and spiders, e.g. copy_coassociativity and spider_specialness.
+    # alpha.Diagram.entailment. The equations of Fig. 2 are
+    # the inherited laws of copy, merge and spiders, e.g.
+    # copy_coassociativity and eye_popping.
     @axiom
     def discard_counit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """ Starting then discarding a line entails nothing (Fig. 2). """
         start = cls.spiders(0, 1, x)
         return cls.entailment(
-            start >> cls.spiders(1, 0, x), cls.id(start.dom))
+            start >> cls.spiders(1, 0, x), cls.id(start.dom), up_to=cls.up_to)
 
     @axiom
     def copy_counit[X: Obj[C0]](
@@ -480,39 +611,44 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
         """ Merging then copying two lines entails them (Fig. 2). """
         return cls.entailment(
-            cls.spiders(2, 1, x) >> cls.spiders(1, 2, x), cls.id(x @ x))
+            cls.spiders(2, 1, x) >> cls.spiders(1, 2, x), cls.id(x @ x),
+            up_to=cls.up_to)
 
     @axiom
     def discard_unit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """ A line entails a discarded and a started one (Fig. 2). """
         return cls.entailment(
-            cls.id(x), cls.spiders(1, 0, x) >> cls.spiders(0, 1, x))
+            cls.id(x), cls.spiders(1, 0, x) >> cls.spiders(0, 1, x),
+            up_to=cls.up_to)
 
     @axiom
     def copy_unit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """
         A line entails its copy merged (Fig. 2), redundant on purpose as in
-        the paper: :meth:`spider_specialness` is the equation.
+        the paper: :meth:`eye_popping` is the equation.
         """
         return cls.entailment(
-            cls.id(x), cls.spiders(1, 2, x) >> cls.spiders(2, 1, x))
+            cls.id(x), cls.spiders(1, 2, x) >> cls.spiders(2, 1, x),
+            up_to=cls.up_to)
 
     @axiom
-    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+    def copying[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Inequation[Hom[C1, A, testable.Tensor[B, B]]]:
         """ A relation then copy entails copy then two of it (Fig. 2). """
         return cls.entailment(
-            f >> cls.spiders(1, 2, f.cod), cls.spiders(1, 2, f.dom) >> f @ f)
+            f >> cls.spiders(1, 2, f.cod), cls.spiders(1, 2, f.dom) >> f @ f,
+            up_to=cls.up_to)
 
     @axiom
-    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+    def discarding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]) -> Inequation[Hom[C1, A, Unit[C0]]]:
         """ A relation then discard entails discard (Fig. 2). """
         return cls.entailment(
-            f >> cls.spiders(1, 0, f.cod), cls.spiders(1, 0, f.dom))
+            f >> cls.spiders(1, 0, f.cod), cls.spiders(1, 0, f.dom),
+            up_to=cls.up_to)
 
     @axiom
     def frobenius_law[X: Obj[C0]](
@@ -529,7 +665,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             cls, f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, C, D]
     ) -> Inequation[Hom[C1, A, D]]:
         """ Composition distributes over the relative sum (Fig. 4). """
-        return cls.entailment(f >> ~(~g >> ~h), ~(~(f >> g) >> ~h))
+        return cls.entailment(
+            f >> ~(~g >> ~h), ~(~(f >> g) >> ~h), up_to=cls.up_to)
 
     @axiom
     def linear_distributivity_right[
@@ -538,7 +675,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, A, D]]:
         """ The mirror image of :meth:`linear_distributivity_left` (Fig. 4).
         """
-        return cls.entailment(~(~f >> ~g) >> h, ~(~f >> ~(g >> h)))
+        return cls.entailment(
+            ~(~f >> ~g) >> h, ~(~f >> ~(g >> h)), up_to=cls.up_to)
 
     @axiom
     def swap_white_unit[X: Obj[C0], Y: Obj[C0]](
@@ -549,7 +687,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         (Fig. 4): the counit is its :class:`Denial` instance.
         """
         return cls.entailment(
-            cls.id(x @ y), ~(~cls.swap(x, y) >> ~~cls.swap(y, x)))
+            cls.id(x @ y), ~(~cls.swap(x, y) >> ~~cls.swap(y, x)),
+            up_to=cls.up_to)
 
     @axiom
     def swap_black_unit[X: Obj[C0], Y: Obj[C0]](
@@ -560,7 +699,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         (Fig. 4): the counit is its :class:`Denial` instance.
         """
         return cls.entailment(
-            cls.id(x @ y), ~(~~cls.swap(x, y) >> ~cls.swap(y, x)))
+            cls.id(x @ y), ~(~~cls.swap(x, y) >> ~cls.swap(y, x)),
+            up_to=cls.up_to)
 
     @axiom
     def box_unit[A: Obj[C0], B: Obj[C0]](
@@ -570,7 +710,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         (Fig. 4): the counit is the :class:`Denial` instance on ``f[::-1]``,
         the black unit and counit the instances on ``~f``.
         """
-        return cls.entailment(cls.id(f.dom), ~(~f >> ~~f[::-1]))
+        return cls.entailment(
+            cls.id(f.dom), ~(~f >> ~~f[::-1]), up_to=cls.up_to)
 
     @axiom
     def par_identity[X: Obj[C0], Y: Obj[C0]](
@@ -578,7 +719,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, testable.Tensor[X, Y], testable.Tensor[X, Y]]]:
         """ The white identity entails its black product (Fig. 4). """
         return cls.entailment(
-            cls.id(x @ y), ~(~cls.id(x) @ ~cls.id(y)))
+            cls.id(x @ y), ~(~cls.id(x) @ ~cls.id(y)), up_to=cls.up_to)
 
     @axiom
     def linear_strength_left[
@@ -593,7 +734,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         the complements ``~f``, ``~g``, ``~h``, ``~k``.
         """
         return cls.entailment(
-            ~(~f >> ~g) @ ~(~h >> ~k), ~(~(f @ h) >> ~~(~g @ ~k)))
+            ~(~f >> ~g) @ ~(~h >> ~k), ~(~(f @ h) >> ~~(~g @ ~k)),
+            up_to=cls.up_to)
 
     @axiom
     def linear_strength_right[
@@ -604,7 +746,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, testable.Tensor[A, D], testable.Tensor[C, F]]]:
         """ The mirror image of :meth:`linear_strength_left` (Fig. 4). """
         return cls.entailment(
-            ~(~f >> ~g) @ ~(~h >> ~k), ~(~~(~f @ ~h) >> ~(g @ k)))
+            ~(~f >> ~g) @ ~(~h >> ~k), ~(~~(~f @ ~h) >> ~(g @ k)),
+            up_to=cls.up_to)
 
     @axiom
     def copy_black_merge_unit[X: Obj[C0]](
@@ -614,28 +757,28 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         of black copy and merge is its :class:`Denial` instance.
         """
         return cls.entailment(cls.id(x), ~(
-            ~cls.spiders(1, 2, x) >> ~~cls.spiders(2, 1, x)))
+            ~cls.spiders(1, 2, x) >> ~~cls.spiders(2, 1, x)), up_to=cls.up_to)
 
     @axiom
     def discard_black_start_unit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """ Discard is left linear adjoint to the black start (Fig. 5). """
         return cls.entailment(cls.id(x), ~(
-            ~cls.spiders(1, 0, x) >> ~~cls.spiders(0, 1, x)))
+            ~cls.spiders(1, 0, x) >> ~~cls.spiders(0, 1, x)), up_to=cls.up_to)
 
     @axiom
     def black_copy_merge_unit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """ The black copy is left linear adjoint to merge (Fig. 5). """
         return cls.entailment(cls.id(x), ~(
-            ~~cls.spiders(1, 2, x) >> ~cls.spiders(2, 1, x)))
+            ~~cls.spiders(1, 2, x) >> ~cls.spiders(2, 1, x)), up_to=cls.up_to)
 
     @axiom
     def black_discard_start_unit[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Inequation[Hom[C1, X, X]]:
         """ The black discard is left linear adjoint to start (Fig. 5). """
         return cls.entailment(cls.id(x), ~(
-            ~~cls.spiders(1, 0, x) >> ~cls.spiders(0, 1, x)))
+            ~~cls.spiders(1, 0, x) >> ~cls.spiders(0, 1, x)), up_to=cls.up_to)
 
     @axiom
     def merge_black_copy_unit[X: Obj[C0]](
@@ -643,7 +786,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
         """ Merge is left linear adjoint to the black copy (Fig. 5). """
         return cls.entailment(cls.id(x @ x), ~(
-            ~cls.spiders(2, 1, x) >> ~~cls.spiders(1, 2, x)))
+            ~cls.spiders(2, 1, x) >> ~~cls.spiders(1, 2, x)), up_to=cls.up_to)
 
     @axiom
     def start_black_discard_unit[X: Obj[C0]](
@@ -651,7 +794,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         """ Start is left linear adjoint to the black discard (Fig. 5). """
         start = cls.spiders(0, 1, x)
         return cls.entailment(cls.id(start.dom), ~(
-            ~start >> ~~cls.spiders(1, 0, x)))
+            ~start >> ~~cls.spiders(1, 0, x)), up_to=cls.up_to)
 
     @axiom
     def black_merge_copy_unit[X: Obj[C0]](
@@ -659,7 +802,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     ) -> Inequation[Hom[C1, testable.Tensor[X, X], testable.Tensor[X, X]]]:
         """ The black merge is left linear adjoint to copy (Fig. 5). """
         return cls.entailment(cls.id(x @ x), ~(
-            ~~cls.spiders(2, 1, x) >> ~cls.spiders(1, 2, x)))
+            ~~cls.spiders(2, 1, x) >> ~cls.spiders(1, 2, x)), up_to=cls.up_to)
 
     @axiom
     def black_start_discard_unit[X: Obj[C0]](
@@ -667,7 +810,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         """ The black start is left linear adjoint to discard (Fig. 5). """
         start = cls.spiders(0, 1, x)
         return cls.entailment(cls.id(start.dom), ~(
-            ~~start >> ~cls.spiders(1, 0, x)))
+            ~~start >> ~cls.spiders(1, 0, x)), up_to=cls.up_to)
 
     @axiom
     def linear_frobenius_black_white[X: Obj[C0]](
@@ -707,9 +850,9 @@ for law in ("str_transparency", "yanking", "scalar_sliding"):
 NPR = (
     "copy_coassociativity", "copy_counitality", "copy_cocommutativity",
     "merge_associativity", "merge_unitality", "merge_commutativity",
-    "frobenius_law", "spider_specialness", "double_negation",
+    "frobenius_law", "eye_popping", "double_cutting",
     "discard_counit", "copy_counit",
-    "discard_unit", "copy_unit", "copy_naturality", "discard_naturality",
+    "discard_unit", "copy_unit", "copying", "discarding",
     "linear_distributivity_left", "linear_distributivity_right",
     "swap_white_unit", "swap_black_unit", "box_unit", "par_identity",
     "linear_strength_left", "linear_strength_right", "copy_black_merge_unit",
@@ -747,28 +890,38 @@ class Equation(frobenius.Equation):
 class Assertion(alpha.Assertion, Diagram):
     """
     The sheet of assertion of beta graphs, see :class:`alpha.Assertion`,
-    where a line of identity extends into a cut, see :meth:`extension`.
+    where a line of identity extends into a cut, see :meth:`extending`.
 
     >>> x = Ty("x")
     >>> assert Box("R", x, x).region is Assertion
     """
-    ob = AssertionTy
+    @category
+    class Ty(Ty):
+        """
+        The types of the sheet of assertion, their wires white.
+
+        >>> assert Assertion.Ty("x").inside[0].dom == white
+        """
+        colour = white
+        Nat = Ty.Nat  # pylint: disable=no-member  # @category sets it
+
+    ob = Ty
 
     @axiom
-    def extension[A: Obj[C0]](
+    def extending[A: Obj[C0]](
             cls, p: Hom[C1, A, Unit[C0]], q: Hom[C1, A, Unit[C0]]
     ) -> Inequation[Hom[C1, Unit[C0], Unit[C0]]]:
         """
         A line of identity extends into a cut beside it: ``∃x p(x)`` and
-        ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extend`,
-        compared as :meth:`alpha.Assertion.erasure` is.
+        ``¬∃y q(y)`` entail ``∃x (p(x) ∧ ¬q(x))``, see :class:`Extending`,
+        compared as :meth:`alpha.Assertion.erasing` is.
         """
         line = cls.spiders(0, 1, p.dom)
         return Inequation(
             (line >> p) @ ~(line >> q), line >> p.conjunction(~q),
-            up_to=Model.reading)
+            up_to=Model(seed=0))
 
-    extension = extension.weaken(fuel=1)
+    extending = extending.weaken(fuel=1)
 
 
 @category
@@ -780,21 +933,33 @@ class Denial(alpha.Denial, Diagram):
 
     >>> x = Ty("x")
     >>> assert Box("R", x, x).negative().region is Denial
-    >>> assert Denial.Spider(1, 2, DenialTy("x")) == Spider(1, 2, x).negative()
+    >>> assert Denial.Spider(1, 2, Denial.Ty("x"))\\
+    ...     == Spider(1, 2, x).negative()
     """
-    ob = DenialTy
+    @category
+    class Ty(Ty):
+        """
+        The types of the region inside an odd number of cuts, their wires
+        black.
+
+        >>> assert Denial.Ty("x").inside[0].dom == alpha.black
+        """
+        colour, region = alpha.black, alpha.BlackRegion
+
+    ob = Ty
     str_transparency = Diagram.str_transparency.failing(
         "a string prints no colour: a black generator reads back white")
 
 
 Diagram.Assertion, Diagram.Denial = Assertion, Denial
+Assertion.Ty.opposite, Denial.Ty.opposite = Denial.Ty, Assertion.Ty
 
 
-class Extend(Inference):
+class Extending(Inference):
     """
     The extension of a line of identity into the cut beside it, from
     ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
-    :meth:`Assertion.extension`, sound in every model, see :class:`Model`.
+    :meth:`Assertion.extending`, sound in every model, see :class:`Model`.
 
     Parameters:
         diagram : The predicate ``d`` on the line, from its wire to nothing.
@@ -803,9 +968,9 @@ class Extend(Inference):
     >>> from itertools import product
     >>> x = Ty("x")
     >>> D = Box("D", x, Ty())
-    >>> step = Extend(Spider(1, 0, x), D)
+    >>> step = Extending(Spider(1, 0, x), D)
     >>> print(step.caption, "|", step.dom.to_formula())
-    Extend | x.exists(lambda x0: ~x.exists(lambda x1: D(x1)))
+    Extending | x.exists(lambda x0: ~x.exists(lambda x1: D(x1)))
     >>> print(step.cod.to_formula())
     x.exists(lambda x0: ~D(x0))
     >>> for n in (1, 2):
@@ -818,155 +983,212 @@ class Extend(Inference):
     def __init__(self, diagram: Diagram, target: Diagram, *,
                  is_dagger=False):
         self.diagram, self.target = diagram, target
-        self.instantiate(diagram.ar.Assertion.extension, diagram, target,
-                         name=f"Extend({diagram}, {target})",
+        self.instantiate(diagram.ar.Assertion.extending, diagram, target,
+                         name=f"Extending({diagram}, {target})",
                          is_dagger=is_dagger)
 
     def __repr__(self):
-        return f"beta.Extend({self.diagram!r}, {self.target!r}"\
+        return f"beta.Extending({self.diagram!r}, {self.target!r}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def dagger(self) -> Extend:
+    def dagger(self) -> Extending:
         return type(self)(
             self.diagram, self.target, is_dagger=not self.is_dagger)
 
 
-def compose(steps: list[rewrite.Rewrite], region: type[Diagram]
-            ) -> rewrite.Rewrite:
+class Copying(Inference):
     """
-    The rewrite of a list of steps of a region, in the order of the white
-    region: their composite in :class:`Assertion`, and in :class:`Denial`,
-    where the order is reversed, the composite of the list backwards, each
-    equation read backwards too, so that one list proves an entailment in
-    white and its negative in black.
+    The copying of a relation: from ``d`` then copy to copy then ``d`` on
+    each copy, the instance of :meth:`Diagram.copying`, as
+    :class:`~discopy.braided.BraidSliding` is that of ``braid_sliding``.
 
     Parameters:
-        steps : The steps, each the instance of a law in a context.
-        region : The region of their diagrams.
-
-    >>> x = Ty("x")
-    >>> d = Box("d", x, x).negative()
-    >>> proof = compose(copying(d), Denial)
-    >>> assert proof.dom == d.conjunction(d) and proof.cod == d
-    """
-    if issubclass(region, Denial):
-        steps = [step.dagger() if isinstance(
-            step.inside[0].steps[0], rewrite.Equation) else step
-            for step in reversed(steps)]
-    return reduce(operator.rshift, steps)
-
-
-def copying(d: Diagram) -> list[rewrite.Rewrite]:
-    """
-    The steps from ``d`` to ``d & d`` read in white, from the axioms of
-    NPR: ``copy_unit`` then ``copy_naturality``, see :func:`compose`.
+        diagram : The relation ``d`` to copy.
+        is_dagger : Whether to read it backwards.
 
     >>> x = Ty("x")
     >>> d = Box("d", x, x)
-    >>> print(*compose(copying(d), Assertion).captions, sep=", ")
-    copy unit, copy naturality
+    >>> step = Copying(d)
+    >>> print(step.dom, "|", step.cod)
+    d >> Spider(1, 2, x) | Spider(1, 2, x) >> d @ x >> x @ d
+    >>> assert step.negative() == Copying(d.negative())
     """
-    C, B = d.ar, d.cod
-    return [C.copy_unit.instance(B).whisker(above=d),
-            C.copy_naturality.instance(d).whisker(below=C.spiders(2, 1, B))]
+    serialised_attrs = ("diagram", "*", "is_dagger")
+
+    def __init__(self, diagram: Diagram, *, is_dagger=False):
+        self.diagram = diagram
+        self.instantiate(diagram.ar.copying, diagram,
+                         name=f"Copying({diagram})", is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"beta.Copying({self.diagram!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Copying:
+        return type(self)(self.diagram, is_dagger=not self.is_dagger)
+
+    def negative(self) -> Copying:
+        return Copying(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-def deleting(d: Diagram) -> list[rewrite.Rewrite]:
+class Discarding(Inference):
     """
-    The steps from ``d & d`` to ``d`` read in white: the second copy is
-    entailed by the top relation, which is discarded.
+    The deleting of a relation: from ``d`` then discard to discard, the
+    instance of :meth:`Diagram.discarding`.
+
+    Parameters:
+        diagram : The relation ``d`` to delete.
+        is_dagger : Whether to read it backwards.
 
     >>> x = Ty("x")
-    >>> d = Box("d", x, x)
-    >>> proof = compose(deleting(d), Assertion)
-    >>> assert proof.dom == d.conjunction(d) and proof.cod == d
+    >>> step = Discarding(Box("d", x, x))
+    >>> print(step.dom, "|", step.cod)
+    d >> Spider(1, 0, x) | Spider(1, 0, x)
     """
-    C, A, B = d.ar, d.dom, d.cod
-    copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
-    discard, start = C.spiders(1, 0, A), C.spiders(0, 1, B)
-    return [
-        C.discard_unit.instance(B).whisker(above=d).whisker(
-            left=B, above=copy >> d @ A, below=merge),
-        C.discard_naturality.instance(d).whisker(
-            left=B, above=copy >> d @ A, below=B @ start >> merge),
-        C.merge_unitality.instance(B)[1].dagger().whisker(
-            above=copy >> d @ A >> B @ discard),
-        C.bifunctoriality.instance(C.id(A), discard, d, C.id()).dagger()
-        .whisker(above=copy),
-        C.copy_counitality.instance(A)[1].dagger().whisker(below=d)]
+    serialised_attrs = ("diagram", "*", "is_dagger")
+
+    def __init__(self, diagram: Diagram, *, is_dagger=False):
+        self.diagram = diagram
+        self.instantiate(diagram.ar.discarding, diagram,
+                         name=f"Discarding({diagram})", is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"beta.Discarding({self.diagram!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Discarding:
+        return type(self)(self.diagram, is_dagger=not self.is_dagger)
+
+    def negative(self) -> Discarding:
+        return Discarding(self.diagram.negative(), is_dagger=self.is_dagger)
 
 
-def projection(d: Diagram, e: Diagram) -> list[rewrite.Rewrite]:
+class Projecting(Inference):
     """
-    The steps from ``d & e`` to ``e`` read in white: ``d`` is entailed by
-    the top relation, which is discarded.
+    The projection of a conjunction on its second relation, from ``d & e``
+    to ``e`` in the white region and back in the black: a derived step,
+    sound in every model, whose :attr:`proof` is a rewrite of axioms of NPR.
 
-    >>> x = Ty("x")
-    >>> d, e = Box("d", x, x), Box("e", x, x)
-    >>> proof = compose(projection(d, e), Assertion)
-    >>> assert proof.dom == d.conjunction(e) and proof.cod == e
-    """
-    C, A, B = d.ar, d.dom, d.cod
-    copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
-    start = C.spiders(0, 1, B)
-    return [
-        C.discard_unit.instance(B).whisker(above=d).whisker(
-            right=A, above=copy, below=B @ e >> merge),
-        C.discard_naturality.instance(d).whisker(
-            right=A, above=copy, below=start @ A >> B @ e >> merge),
-        C.copy_counitality.instance(A)[0].whisker(
-            below=start @ A >> B @ e >> merge),
-        C.bifunctoriality.instance(C.id(), e, start, C.id(B)).dagger()
-        .whisker(below=merge),
-        C.merge_unitality.instance(B)[0].whisker(above=e)]
-
-
-def derivation(step: rewrite.Step) -> rewrite.Rewrite | None:
-    """
-    The rewrite an :class:`Iterate` step of beta stands for, from the
-    axioms of NPR, ``None`` for any other step and for the two that need
-    lemmas not derived yet, see `next#1045
-    <https://github.com/rel-int/discopy-next/issues/1045>`_: deiteration
-    out of a cut in white, iteration into a cut in black, its negative.
-    Idempotence is :func:`copying` and :func:`deleting`, iteration
-    :func:`projection` in the cut. :meth:`~discopy.rewrite.Rewrite.expand`
-    unfolds the lemmas of a proof into their derivations.
+    Parameters:
+        diagram : The relation ``d`` that is dropped.
+        into : The relation ``e`` that is kept.
+        is_dagger : Whether to read it backwards.
 
     >>> x = Ty("x")
     >>> d, e = Box("d", x, x), Box("e", x, x)
-    >>> proof = derivation(Iterate(d, e))
-    >>> assert (proof.dom, proof.cod) == (Iterate(d, e).dom, Iterate(d, e).cod)
-    >>> assert derivation(Iterate(d, e).dagger()) is None
+    >>> step = Projecting(d, e)
+    >>> assert (step.dom, step.cod) == (d & e, e)
+    >>> assert step.negative().dom == e.negative()
     """
-    if not isinstance(step, Iterate)\
-            or not isinstance(step.diagram, Diagram):
-        return None
-    d, e, region = step.diagram, step.target, step.diagram.ar
-    on_sheet = issubclass(region, Assertion)
-    if e is None:
-        return compose(
-            (deleting if step.is_dagger == on_sheet else copying)(d), region)
-    if step.is_dagger == on_sheet:
-        return None
-    inside = compose(
-        projection(d.negative(), e.negative()), region.other)
-    A, B = d.dom, d.cod
-    return inside.bubble(dom=e.dom, cod=e.cod).whisker(
-        left=B, above=region.spiders(1, 2, A) >> d @ A,
-        below=region.spiders(2, 1, B))
+    serialised_attrs = ("diagram", "into", "*", "is_dagger")
+
+    def __init__(self, diagram: Diagram, into: Diagram, *, is_dagger=False):
+        self.diagram, self.into = diagram, into
+        terms = diagram.ar.entailment(diagram.conjunction(into), into).terms
+        self.root.__init__(
+            self, *(terms[::-1] if is_dagger else terms), up_to=Model(seed=0),
+            name=f"Projecting({diagram}, {into})", is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"beta.Projecting({self.diagram!r}, {self.into!r}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Projecting:
+        return type(self)(
+            self.diagram, self.into, is_dagger=not self.is_dagger)
+
+    def negative(self) -> Projecting:
+        return Projecting(self.diagram.negative(), self.into.negative(),
+                          is_dagger=self.is_dagger)
+
+    @property
+    def proof(self) -> rewrite.Equation:
+        """
+        The 3-cell from the step to the rewrite of axioms it stands for:
+        ``d`` is entailed by the top relation, which is discarded, by
+        :class:`Discarding`. In the black region, where the inequations go the
+        other way, the proof is the dagger of the chain read backwards.
+
+        >>> x = Ty("x")
+        >>> d, e = Box("d", x, x), Box("e", x, x)
+        >>> cell = Projecting(d, e).proof
+        >>> print(*cell.cod.captions, sep=", ")
+        discard unit, Discarding, copy counitality, interchanging, \
+merge unitality
+        >>> for step in (Projecting(d, e), Projecting(d, e).negative()):
+        ...     assert (step.proof.cod.dom, step.proof.cod.cod)\\
+        ...         == (step.dom, step.cod)
+        """
+        d, e = self.diagram, self.into
+        C, A, B = d.ar, d.dom, d.cod
+        copy, merge = C.spiders(1, 2, A), C.spiders(2, 1, B)
+        start = C.spiders(0, 1, B)
+        inequations = [
+            (C.discard_unit.instance(B).whisker(left=d) @ A).whisker(
+                left=copy, right=B @ e >> merge),
+            (Discarding(d) @ A).whisker(
+                left=copy, right=start @ A >> B @ e >> merge)]
+        equations = [
+            C.copy_counitality.instance(A)[0].whisker(
+                right=start @ A >> B @ e >> merge),
+            C.interchanging.instance(C.id(), e, start, C.id(B)).dagger()
+            .whisker(right=merge),
+            C.merge_unitality.instance(B)[0].whisker(left=e)]
+        proof = reduce(operator.rshift, inequations + equations)\
+            if issubclass(C, Assertion) else reduce(operator.rshift, [
+                step.dagger() for step in inequations] + equations).dagger()
+        return self.ar.Equation(
+            self, proof.dagger() if self.is_dagger else proof,
+            name=self.caption)
 
 
-def lemma(step: rewrite.Step) -> rewrite.Equation:
+class Iterating(alpha.Iterating):
     """
-    The 3-cell that proves a lemma, an equation of rewrites from the step
-    to its :func:`derivation`, named after the step.
+    The iteration of a relation, see :class:`alpha.Iterating`, with its
+    :attr:`proof` from the axioms of NPR.
 
     >>> x = Ty("x")
-    >>> cell = lemma(Iterate(Box("d", x, x)))
-    >>> print(cell.name, "|", *cell.cod.captions)
-    Iterate | copy unit copy naturality
+    >>> d, e = Box("d", x, x), Box("e", x, x)
+    >>> step = Iterating(d, into=e)
+    >>> assert step.dom == d & ~e and step.cod == d & ~(d & e)
     """
-    return rewrite.Equation[step.ar](step, derivation(step), name=step.caption)
+    @property
+    def proof(self) -> rewrite.Equation | None:
+        """
+        The 3-cell from the step to the rewrite of axioms and derived steps
+        it stands for, ``None`` for the two that need lemmas not derived
+        yet, see `next#1045
+        <https://github.com/rel-int/discopy-next/issues/1045>`_: deiterating
+        out of a cut in white, iterating into a cut in black. Contraction is
+        ``copy_unit`` then :class:`Copying`, its dagger :class:`Projecting`,
+        and iterating into a cut :class:`Projecting` inside it, see
+        :meth:`Inference.__invert__`, the order reversed in black. A
+        :class:`~discopy.rewrite.Functor` that sends each step to its proof
+        unfolds a rewrite into axioms.
+
+        >>> x = Ty("x")
+        >>> d, e = Box("d", x, x), Box("e", x, x)
+        >>> cell = Iterating(d).proof
+        >>> print(cell.name, "|", *cell.cod.captions, sep=", ")
+        Iterating, |, copy unit, Copying
+        >>> assert Iterating(d, into=e).proof.cod.dom == d & ~e
+        >>> assert Iterating(d, into=e).dagger().proof is None
+        """
+        d, e, C = self.diagram, self.into, self.diagram.ar
+        A, B, on_sheet = d.dom, d.cod, issubclass(C, Assertion)
+        if e is None and self.is_dagger == on_sheet:
+            proof = Projecting(d, d)
+        elif e is None:
+            steps = [C.copy_unit.instance(B).whisker(left=d),
+                     Copying(d).whisker(right=C.spiders(2, 1, B))]
+            proof = reduce(operator.rshift, steps if on_sheet else steps[::-1])
+        elif self.is_dagger != on_sheet:
+            proof = (B @ ~Projecting(d, e)).whisker(
+                left=C.spiders(1, 2, A) >> d @ A,
+                right=C.spiders(2, 1, B))
+        else:
+            return None
+        return self.ar.Equation(self, proof, name=self.caption)
 
 
 @Diagram.extend
@@ -985,6 +1207,44 @@ class Box(frobenius.Box, Diagram):
                  is_affine=False, **params):
         super().__init__(name, dom, cod, is_deterministic=is_deterministic,
                          is_affine=is_affine, **params)
+
+    def copy_inside(self, legs: tuple) -> tuple[Box, tuple]:
+        """
+        A bubble, e.g. a :class:`Cut`, with the inputs of its arg labelled
+        alike by ``legs`` merged into one and copied inside its arg, and the
+        labels of its new inputs: a line of identity that branches into a
+        bubble crosses it once and branches inside, see
+        :meth:`Diagram.simplify`. Any other box is left as it is.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> R = Box("R", x @ y @ x, unit)
+        >>> cut, legs = (~R).copy_inside(("a", "b", "a"))
+        >>> print(legs)
+        ('a', 'b')
+        >>> print(cut.arg)
+        Spider(1, 2, x) @ y >> Permutation(x @ x @ y, [0, 2, 1]) >> R
+        """
+        if len(self.args) != 1 or self.is_dagger:
+            return self, legs
+        arg, = self.args
+        offset = len(self.dom) - len(arg.dom)
+        inputs = legs[offset:]
+        labels = tuple(dict.fromkeys(inputs))
+        if len(labels) == len(inputs):
+            return self, legs
+        first = [inputs.index(label) for label in labels]
+        grouped = [k for label in labels
+                   for k, other in enumerate(inputs) if other == label]
+        copies = arg.id(arg.dom[:0]).tensor(*(
+            arg.spiders(1, inputs.count(inputs[k]), arg.dom[k:k + 1])
+            for k in first))
+        wiring = copies >> arg.permutation(
+            [grouped.index(k) for k in range(len(inputs))],
+            [arg.dom[k:k + 1] for k in grouped])
+        dom = self.dom[:offset].tensor(*(
+            self.dom[offset + k:offset + k + 1] for k in first))
+        inside = (wiring >> arg).simplify()
+        return self.rebuild(args=(inside, ), dom=dom), legs[:offset] + labels
 
 
 @Diagram.extend
@@ -1016,7 +1276,7 @@ class Cut(alpha.Diagram.Cut, Box):  # ty: ignore[inconsistent-mro]
 
 Rewrite = rewrite.Rewrite[Assertion]
 Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]
-    AssertionTy, Assertion.Box, Assertion.Spider, Assertion.Cut,
+    Assertion.Ty, Assertion.Box, Assertion.Spider, Assertion.Cut,
     Assertion.Swap, Assertion.id)
 
 unit = Ty.id(white)
@@ -1053,7 +1313,7 @@ class Model(alpha.Model, Testable):
     >>> M = Model(ob={"f": 2}, seed=3)
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
-    >>> assert Model.copy_naturality(M) and Model.linear_distributivity_left(M)
+    >>> assert Model.copying(M) and Model.linear_distributivity_left(M)
     """
     # pylint: disable=unused-argument  # a law quantifies over models
     diagram = Diagram
@@ -1081,7 +1341,7 @@ class Model(alpha.Model, Testable):
                 return self.dim(base) ** self.dim(exponent)
         return super().dim(name)
 
-    def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
+    def tabulate(self, typ: closed.copydiscard.Ty, function: Callable) -> int:
         """
         The value of a function of a sort ``typ = T >> U``, given as a
         Python ``function`` on the values of ``T``: the number written
@@ -1095,7 +1355,8 @@ class Model(alpha.Model, Testable):
         size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
         return sum(function(a) * base ** (size - 1 - a) for a in range(size))
 
-    def apply(self, value: int, argument: int, typ: closed.markov.Ty) -> int:
+    def apply(self, value: int, argument: int,
+              typ: closed.copydiscard.Ty) -> int:
         """
         The value of a function of a sort ``typ = T >> U`` on an argument,
         the digit of its value at that argument, see :meth:`tabulate`.
@@ -1154,13 +1415,13 @@ class Model(alpha.Model, Testable):
         relations, an equation for a law that is one.
 
         >>> M = Model(seed=0)
-        >>> assert M.instance(Assertion.copy_naturality)
-        >>> assert M.instance(Denial.copy_naturality)
+        >>> assert M.instance(Assertion.copying)
+        >>> assert M.instance(Denial.copying)
         """
         equation = statement.canonical()
-        kind = testable.Equation if isinstance(equation, testable.Equation)\
-            else Inequation
-        return kind(*map(self, equation.terms))
+        if isinstance(equation, testable.Equation):
+            return testable.Equation(*map(self, equation.terms))
+        return Inequation(self(equation.dom), self(equation.cod))
 
     # De Morgan through the cut, the laws of the reading itself.
     @axiom
@@ -1198,10 +1459,10 @@ class Model(alpha.Model, Testable):
 def holds(name: str) -> testable.Axiom:
     """
     The law of :class:`Model` that a law of NPR holds, its canonical instance
-    read in both regions, the order reversed in :class:`Denial`, see
-    :meth:`Diagram.entailment`.
+    read in both regions, from its domain to its codomain, see
+    :meth:`~discopy.peirce.alpha.Diagram.entailment`.
 
-    >>> law = holds("copy_naturality").bind(Model)
+    >>> law = holds("copying").bind(Model)
     >>> assert law(Model(seed=1))
     """
     # pylint: disable-next=unused-argument  # a law quantifies over models
@@ -1231,7 +1492,7 @@ SYMBOLS = alpha.SYMBOLS | {"Forall": r"\forall", "Exists": r"\exists"}
 
 
 @category
-class Sort(closed.markov.Ty):
+class Sort(closed.copydiscard.Ty):
     """
     A sort is the type of a formula, a closed Markov type: the truth values
     :data:`Prop` and the sorts of individuals, e.g. ``X = Sort("X")``, with
@@ -1261,7 +1522,7 @@ class Sort(closed.markov.Ty):
         return Exists(self)(function)
 
 
-class Exp(closed.markov.Exp):
+class Exp(closed.copydiscard.Exp):
     """
     The exponential of two sorts, ``X >> Y``.
 
@@ -1275,10 +1536,11 @@ Sort.Under = Sort.Over = staticmethod(Exp)
 
 
 @category
-class Syntax(closed.markov.Diagram):
+class Syntax(closed.copydiscard.Diagram):
     """
-    The closed Markov diagrams of sorts, which a :class:`Formula` evaluates
-    to with no model, its constants as boxes, see :meth:`Formula.eval`.
+    The closed copy-discard diagrams of sorts, which a :class:`Formula`
+    evaluates to with no model, its constants as boxes, see
+    :meth:`Formula.eval`.
 
     >>> p, q = Prop("p"), Prop("q")
     >>> assert isinstance((p & q).eval(), Syntax)
@@ -1286,7 +1548,7 @@ class Syntax(closed.markov.Diagram):
     ob = Sort
 
 
-class Formula(alpha.Formula, closed.markov.TermBase):
+class Formula(alpha.Formula, closed.copydiscard.TermBase):
     """
     A formula of first-order or higher-order logic, a lambda term of the free
     closed Markov category on sorts, with logical constants: the connectives
@@ -1329,7 +1591,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
     X(lambda x0: X(lambda x1: R(x0, x1) & R(x1, x0)))
     """
     functor, ob = Syntax.Functor.id(Syntax), Sort
-    strategy = classmethod(closed.markov.TermBase.strategy.__func__)
+    strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
     diagram = Assertion
     """ The category of the diagrams of formulas, see :meth:`to_diagram`. """
 
@@ -1529,6 +1791,78 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             return text, 7
         return super().latex_and_precedence()
 
+    def lean_and_precedence(self, ob: dict[str, str]) -> tuple[str, int]:
+        """
+        The term as Lean with its precedence, see
+        :meth:`~discopy.peirce.alpha.Formula.to_lean`: a quantifier binds its
+        variable with the Lean type of its sort, ``ob`` or its name.
+
+        >>> X = Sort("X")
+        >>> P, R = (X >> Prop)("P"), (X >> (X >> Prop))("R")
+        >>> print(X.forall(lambda x: P(x) <= X.exists(
+        ...     lambda y: R(x, y) & Eq(x, y))).to_lean(ob={"X": "M.X"}))
+        ∀ x : M.X, P x → (∃ y : M.X, R x y ∧ x = y)
+
+        A quantifier on a predicate binds a variable it does not use:
+
+        >>> print(Forall(X)(R(Variable("x", X))).to_lean())
+        ∀ x0 : X, (R x) x0
+
+        A bound variable is renamed when a free one of another sort has its
+        name:
+
+        >>> Y = Sort("Y")
+        >>> Q = (Y >> (X >> Prop))("Q")
+        >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
+        ∃ x0 : X, Q x x0
+
+        A sort of functions is a Lean function type:
+
+        >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
+        ∃ P : (X → Prop), P x
+        """
+        def sort(typ):
+            if str(typ) in ob:
+                return ob[str(typ)]
+            if typ.is_exp:
+                return f"({sort(typ.exponent)} → {sort(typ.base)})"
+            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+
+        def bind(var):
+            return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
+
+        def open_lambda(term):
+            var, body = term.var, term.body
+            names = {v.name for v in body.freevars if v != var}
+            if var.name in names:
+                var = self.ob.Variable(next(
+                    name for name in map(f"{var.name}{{}}".format, count())
+                    if name not in names), var.cod)
+                body = closed.copydiscard.Substitution({term.var: var})(body)
+            return var, body
+        if isinstance(self, self.ob.Lambda):
+            var, body = open_lambda(self)
+            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+        head, args = self.spine()
+        name = head.logic
+        if name == "Eq" and len(args) == 2:
+            return f"{args[0].to_lean(6, ob)} = {args[1].to_lean(6, ob)}", 5
+        if name in ("Forall", "Exists") and len(args) == 1:
+            symbol = {"Forall": "∀", "Exists": "∃"}[name]
+            if isinstance(args[0], self.ob.Lambda):
+                var, body = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+            predicate = args[0].to_lean(8, ob)
+            names = chain(["x"], map("x{}".format, count()))
+            var = next(name for name in names
+                       if name not in re.findall(r"[\w']+", predicate))
+            return f"{symbol} {var} : {sort(head.binder)}, "\
+                f"{predicate} {var}", 0
+        if isinstance(head, self.ob.Lambda):
+            return head.to_lean(8, ob) + "".join(
+                " " + arg.to_lean(8, ob) for arg in args), 7
+        return super().lean_and_precedence(ob)
+
     def eval(self, functor=None, context=None):
         """
         The truth value of a formula in a :class:`Model`, computed directly
@@ -1544,7 +1878,7 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             functor : A model, or the functor to evaluate the term.
             context : The variables to evaluate in, its :attr:`context` by
                 default, those of its outermost abstractions appended, see
-                :meth:`~discopy.closed.markov.TermBase.weaken`.
+                :meth:`~discopy.closed.copydiscard.TermBase.weaken`.
 
         >>> p, q = Prop("p"), Prop("q")
         >>> M = Model(ar={"p": True, "q": False})
@@ -1789,7 +2123,8 @@ class Formula(alpha.Formula, closed.markov.TermBase):
             else predicate(var)
         if var in free:
             fresh = self.ob.Variable.fresh(var.name, typ, self, body)
-            body, var = closed.markov.Substitution({var: fresh})(body), fresh
+            body = closed.copydiscard.Substitution({var: fresh})(body)
+            var = fresh
         inside = body.relation(free + [var])
         spider = D.id(D.ob().tensor(*(self.wire(v.cod) for v in free)))\
             @ D.Spider(0, 1, self.wire(typ))
@@ -2033,7 +2368,7 @@ class Graph:
 
 
 @Sort.extend
-class Constant(Formula, closed.markov.Constant):
+class Constant(Formula, closed.copydiscard.Constant):
     """
     A constant of a formula, e.g. a proposition or a connective.
 
@@ -2042,7 +2377,7 @@ class Constant(Formula, closed.markov.Constant):
 
 
 @Sort.extend
-class Variable(Formula, closed.markov.Variable):
+class Variable(Formula, closed.copydiscard.Variable):
     """
     A variable of a formula.
 
@@ -2051,7 +2386,7 @@ class Variable(Formula, closed.markov.Variable):
 
 
 @Sort.extend
-class Application(Formula, closed.markov.Application):
+class Application(Formula, closed.copydiscard.Application):
     """
     The application of a formula to another, e.g. ``Not(p)``.
 
@@ -2060,7 +2395,7 @@ class Application(Formula, closed.markov.Application):
 
 
 @Sort.extend
-class Lambda(Formula, closed.markov.Lambda):
+class Lambda(Formula, closed.copydiscard.Lambda):
     """
     The abstraction of a variable in a formula.
 
