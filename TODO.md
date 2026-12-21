@@ -9,4 +9,4 @@
 - [x] snake_removal returns a Rewrite of exact moves, normalize keeps yielding
 - [x] Replace compact.Diagram.taut by simplify returning a Rewrite (waits on Alexis: simplify returns a Diagram from symmetric up)
 - [x] Drop BendSliding.rotation for rotate
-- [ ] A cup pair slides round the cup, then interacts as a vertical pair; drop Interaction(cup=), as Alexis ruled
+- [x] A cup pair slides round the cup, then interacts as a vertical pair; drop Interaction(cup=), as Alexis ruled
