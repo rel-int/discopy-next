@@ -8,6 +8,6 @@
 > > - rewrite.py:1443: rewrite of one lone substitution still goes through `eased` = smootherstep on top of Layer easing. the double ease the PR removes, kept for this case. intended?
 
 - [x] SwapSliding.frame: interchange only when the wires left of the box stay left, repros as tests
-- [ ] Twisting.frame: substitute when x or y has more than one wire, with a test
+- [x] Twisting.frame: substitute when x or y has more than one wire, with a test
 - [ ] Merge amp/agent-rotation in and get CI green
 - [ ] Play a rewrite of one lone substitution linearly too
