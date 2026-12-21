@@ -306,7 +306,8 @@ pass each other.
         """
         The rewrite of a diagram with one box in each layer whose codomain is
         the diagram with the first output wire of box ``i`` pulled taut, i.e.
-        through permutations alone, by exact moves: each snake on it yanked
+        through permutations alone, or round one cup when it ends on an
+        output, by exact moves: each snake on it yanked
         in turn, see :meth:`unsnake`, and an output that feeds back into box
         ``i`` bent out of the way, see :meth:`~discopy.rigid.Diagram.bend`.
         With the index of box ``i`` in its codomain.
@@ -316,8 +317,7 @@ pass each other.
 
         Raises:
             AxiomError : When the wire ends on the boundary, see
-                :meth:`strand`, or on an output, i.e. turns round once more
-                than it turns back, or a snake on it cannot be yanked, see
+                :meth:`strand`, or a snake on it cannot be yanked, see
                 :meth:`unsnake`.
 
         Example
@@ -337,6 +337,13 @@ pass each other.
         >>> print(tightened.cod.boxes[k], tightened.cod.strand(k))
         λ [3]
         >>> assert tightened.cod.to_hypergraph() == diagram.to_hypergraph()
+
+        A wire from an output to an output keeps the one cup it turns at:
+
+        >>> f, g = Box("f", Ty(), x), Box("g", Ty(), x)
+        >>> tightened, k = (f @ g >> Diagram.cups(x, x)).tighten(0)
+        >>> print(tightened.cod, tightened.cod.strand(k))
+        f >> x @ g >> Cup(x, x) [2, 1]
         """
         def boxes(diagram):
             return [k for k, box in enumerate(diagram.boxes)
@@ -366,7 +373,7 @@ pass each other.
                 result >>= bend
                 continue
             if len(turns) == 1:
-                raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
+                return result, i
             step = d.unsnake(turns[1], turns[0])
             for layer in step.inside:
                 rank = moved(rank, layer)

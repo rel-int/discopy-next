@@ -114,6 +114,7 @@ from discopy import (
     pivotal,
     rewrite,
     ribbon,
+    rigid,
     symmetric,
     messages
 )
@@ -1991,8 +1992,10 @@ abstraction, got closed.copydiscard.Tuple instead.
         cups and caps, see :meth:`Interaction.around`. It runs for ever when
         the net has no normal form.
 
-        Two upright agents that meet on a cup, or two upside down on a cap,
-        are left: their interaction needs the rotation of an agent.
+        Two upright agents that meet on a cup interact once the one on its
+        left leg slides round it into its transpose, see
+        :class:`~discopy.rigid.CupSliding`; two that face up on a cap are
+        left.
 
         Parameters:
             system : The interaction system.
@@ -2053,22 +2056,25 @@ class Agent(Box):
     """
     An agent is a box with one principal port and its auxiliary ports: the
     principal port is its one output, and its auxiliary ports its domain.
-    Its dagger and its rotations turn it upside down, with the principal
-    port as its one input, so that an agent and the dagger of one whose
-    principal ports are the same wire make an active pair, ``α >> β``.
-    A label, e.g. the index of a duplicator, is its ``data``.
+    Its transpose is the same agent rotated by 180 degrees, its dagger the
+    agent upside down, i.e. its mirror image: either way it faces up, with
+    the principal port as its one input, so that an agent and either the
+    dagger or the transpose of one whose principal ports are the same wire
+    make an active pair, ``alpha >> beta.dagger()`` or ``alpha >>
+    beta.transpose()``. A label, e.g. the index of a duplicator, is its
+    ``data``.
 
     Parameters:
         name : The symbol of the agent, e.g. ``"γ"``.
-        dom : The auxiliary ports, or the principal port upside down.
-        cod : The principal port, or the auxiliary ports upside down.
+        dom : The auxiliary ports, or the principal port when it faces up.
+        cod : The principal port, or the auxiliary ports when it faces up.
 
     Example
     -------
     >>> A = compact.Ty("A")
     >>> gamma, delta_0 = Agent("γ", A @ A, A), Agent("δ", A @ A, A, data=0)
     >>> assert (gamma >> delta_0.dagger()).boxes == [gamma, delta_0[::-1]]
-    >>> assert delta_0[::-1][::-1] == delta_0 == delta_0.r.l
+    >>> assert delta_0[::-1][::-1] == delta_0 == delta_0.r.r == delta_0.r.l
     >>> assert len(delta_0.r.dom) == 1 and len(delta_0.r[::-1].cod) == 1
     >>> Agent("f", A, A @ A)
     Traceback (most recent call last):
@@ -2078,7 +2084,7 @@ class Agent(Box):
     def __init__(self, name: str, dom: compact.Ty, cod: compact.Ty,
                  **params):
         super().__init__(name, dom, cod, **params)
-        port = dom if self.is_upside_down else cod
+        port = dom if self.faces_up else cod
         if len(port) != 1:
             raise ValueError(
                 f"{type(self).__name__} has one principal port, got {port}.")
@@ -2086,15 +2092,54 @@ class Agent(Box):
     @property
     def is_upside_down(self) -> bool:
         """
-        Whether the principal port is the input, i.e. the agent is a dagger
-        or an odd rotation of one with its principal port as output.
+        Whether the agent is upside down, i.e. a dagger, its mirror image.
 
         >>> A = compact.Ty("A")
         >>> gamma = Agent("γ", A @ A, A)
-        >>> assert gamma[::-1].is_upside_down and gamma.r.is_upside_down
-        >>> assert not gamma.is_upside_down and not gamma.r.r.is_upside_down
+        >>> assert gamma[::-1].is_upside_down and gamma.r[::-1].is_upside_down
+        >>> assert not gamma.is_upside_down and not gamma.r.is_upside_down
         """
-        return bool(self.is_dagger) != bool(self.z % 2)
+        return bool(self.is_dagger)
+
+    @property
+    def faces_up(self) -> bool:
+        """
+        Whether the principal port is the input, i.e. the agent is either
+        upside down or rotated by 180 degrees, but not both.
+
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
+        >>> assert gamma[::-1].faces_up and gamma.r.faces_up
+        >>> assert not gamma.faces_up and not gamma.r[::-1].faces_up
+        """
+        return self.is_upside_down != bool(self.z % 2)
+
+    def transpose(self, left: bool = False) -> Agent:
+        """
+        The agent rotated by 180 degrees, a box rather than the snake of
+        :meth:`~discopy.rigid.Diagram.transpose`: the two are the same net,
+        and an agent rotated is still that agent.
+
+        Parameters:
+            left : Whether to rotate it anticlockwise, the same in a compact
+                category.
+
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
+        >>> assert gamma.transpose() == gamma.r
+        >>> assert gamma.r.transpose() == gamma
+        >>> assert gamma.transpose().to_hypergraph()\\
+        ...     == super(Agent, gamma).transpose().to_hypergraph()
+
+        On a self-dual wire, e.g. of :mod:`~discopy.frobenius`, an agent
+        meets the transpose of another one, and the two make an active pair:
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> assert (lam >> app.transpose()).boxes == [lam, app.r]
+        """
+        return self.l if left else self.r
 
 
 @Net.extend
@@ -3855,14 +3900,18 @@ class Interaction[category](rewrite.Step):
     The interaction of an active pair by an interaction :data:`System`, a
     step of the rewrites of the ``category``, that of ``alpha`` when not
     given: from the active pair ``alpha >> beta.dagger()`` to the net the
-    system sends it to.
+    system sends it to. When ``rotated``, the pair is ``alpha >>
+    beta.transpose()``, the agent ``beta`` itself rotated by 180 degrees, so
+    the system rewrites it the same, its auxiliary ports in the reverse
+    order: this needs them self-dual, e.g. :class:`~discopy.frobenius.Wire`.
 
     Parameters:
         alpha : The agent above, with its principal port as output.
-        beta : The agent whose dagger is below, with its principal port as
-            output.
+        beta : The agent whose dagger, or transpose, is below, with its
+            principal port as output.
         system : The system that rewrites the pair.
         is_dagger : Whether the step goes from the net back to the pair.
+        rotated : Whether ``beta`` is rotated rather than upside down.
 
     Example
     -------
@@ -3879,8 +3928,23 @@ class Interaction[category](rewrite.Step):
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Agents γ and f do not interact.
+
+    An application meets a rotated abstraction, which takes its argument
+    on the left as before:
+
+    >>> from discopy import frobenius
+    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    >>> beta = lambda alpha, beta: Net.id(alpha.dom)
+    >>> print(Interaction(app, lam, beta, rotated=True).cod)
+    Swap(x, x)
+    >>> Interaction(gamma, gamma, lambda *_: gamma.dom, rotated=True)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: γ does not compose with γ.r: A != A.r.
     """
-    serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
+    serialised_attrs = (
+        "alpha", "beta", "system", "*", "is_dagger", "rotated")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -3899,11 +3963,16 @@ class Interaction[category](rewrite.Step):
         return (args[0] if args else kwargs["alpha"]).ar
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
-                 is_dagger=False):
+                 is_dagger=False, rotated=False):
         self.alpha, self.beta, self.system = alpha, beta, system
-        dom, cod = alpha >> beta.dagger(), system(alpha, beta)
+        self.rotated = rotated
+        dom = alpha >> (beta.transpose() if rotated else beta.dagger())
+        cod = system(alpha, beta)
         if cod is None:
             raise AxiomError(messages.NO_INTERACTION.format(alpha, beta))
+        if rotated:
+            n = len(beta.dom)
+            cod >>= cod.permutation(list(range(n))[::-1], cod.cod)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
                               dom, cod, is_dagger=is_dagger)
@@ -3912,11 +3981,12 @@ class Interaction[category](rewrite.Step):
         return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
             f"{self.system.__name__ if isinstance(self.system, FunctionType)
                else repr(self.system)}"\
-            + (", is_dagger=True)" if self.is_dagger else ")")
+            + (", is_dagger=True" if self.is_dagger else "")\
+            + (", rotated=True)" if self.rotated else ")")
 
     def dagger(self) -> Interaction:
         return type(self)(self.alpha, self.beta, self.system,
-                          is_dagger=not self.is_dagger)
+                          is_dagger=not self.is_dagger, rotated=self.rotated)
 
     def frame(self, t: float):
         """
@@ -3965,6 +4035,10 @@ class Interaction[category](rewrite.Step):
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchanging` and
         :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
+        When the principal wire turns at a cup, the agent on its left leg
+        slides round it into its transpose, see
+        :class:`~discopy.rigid.CupSliding`, and the one on its right leg
+        meets it there.
 
         Parameters:
             net : The net to rewrite.
@@ -3990,10 +4064,23 @@ class Interaction[category](rewrite.Step):
         Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
         γ >> SwapSliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
+
+        Two agents whose principal ports meet at a cup:
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> beta = lambda alpha, beta: Net.id(alpha.dom)
+        >>> for layer in Interaction.at(lam @ app >> Net.cups(x, x), 0, beta
+        ...         ).inside:
+        ...     print(layer)
+        Interchanging(λ, @, left=True) >> Cup(x, x)
+        x @ x @ @ >> CupSliding(λ)
+        x @ x @ Interaction(@, λ) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
             raise AxiomError(messages.NOT_ONE_BOX_EACH.format(net))
-        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].faces_up:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
         result = net.Rewrite.id(net)
@@ -4009,20 +4096,37 @@ class Interaction[category](rewrite.Step):
             elif isinstance(below, symmetric.Permutation):
                 result >>= symmetric.SwapSliding.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
-            elif isinstance(below, Agent) and below.is_upside_down\
+            elif isinstance(below, rigid.Cup) and port in (
+                    offset, offset + len(below.dom) - 1):
+                *wire, partner = diagram.strand(i)
+                if sum(isinstance(diagram.boxes[k], (rigid.Cup, rigid.Cap))
+                       for k in wire) != 1 or not isinstance(
+                           diagram.boxes[partner], Agent)\
+                        or diagram.boxes[partner].faces_up:
+                    break
+                if port == offset:
+                    wires = diagram.inside[i].dom
+                    result >>= rigid.CupSliding(alpha).whisker(
+                        left=wires[:port], right=wires[port + len(alpha.dom)
+                                                       + 1:]).whisker(
+                        left=diagram[:i], right=diagram[i + 2:])
+                return result >> cls.at(result.cod, partner, system)
+            elif isinstance(below, Agent) and below.faces_up\
                     and port == offset:
-                pair = alpha >> below
+                rotated = not below.is_upside_down
+                beta = below.transpose() if rotated else below.dagger()
+                pair = alpha >> beta.dagger()
                 try:
-                    rule = system(alpha, below.dagger())
+                    rule = system(alpha, beta)
                 except AxiomError as error:
                     raise ValueError(messages.RULE_RAISED.format(
-                        alpha, below.dagger(), error)) from error
+                        alpha, beta, error)) from error
                 if rule is None:
                     break
                 if (rule.dom, rule.cod) != (pair.dom, pair.cod):
                     raise ValueError(messages.NOT_PARALLEL.format(*(
                         f"{d}: {d.dom} -> {d.cod}" for d in (pair, rule))))
-                step = cls(alpha, below.dagger(), system)
+                step = cls(alpha, beta, system, rotated=rotated)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
                     left=wires[:port], right=wires[port + len(alpha.dom):]
@@ -4046,8 +4150,8 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            AxiomError : When agent ``i`` is upside down, its principal wire
-                cannot be pulled taut, see
+            AxiomError : When agent ``i`` faces up, its principal wire
+                cannot be pulled taut but for one cup, see
                 :meth:`~discopy.compact.Diagram.tighten`, or ``system`` does
                 not rewrite the pair.
 
@@ -4073,7 +4177,7 @@ class Interaction[category](rewrite.Step):
         ...     if not isinstance(step.dom.boxes[0], symmetric.Permutation))
         >>> assert rewrite.cod.to_hypergraph() == c.to_hypergraph()
         """
-        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].faces_up:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
         tightened, k = net.tighten(i)

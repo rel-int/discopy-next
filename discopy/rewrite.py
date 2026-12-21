@@ -1479,7 +1479,11 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     ``target()``, two drawings of one diagram, see
     :meth:`~discopy.drawing.Drawing.interpolate`: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
-    ``partial(layer.frame, 1)``, drawn only when the move is played.
+    ``partial(layer.frame, 1)``, drawn only when the move is played. Two
+    drawings of one diagram that no single move takes from one to the
+    other, e.g. a permutation drawn inside a hole and the same permutation
+    fused with the wires around it, morph into each other, see
+    :meth:`~discopy.drawing.Drawing.morph`.
 
     Parameters:
         source : The call that draws the start.
@@ -1494,7 +1498,11 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     >>> source, target = step.dom.to_drawing, step.cod.to_drawing
     >>> assert laxator(source, target, 1) == step.cod.to_drawing()
     """
-    return source().interpolate(target(), t)
+    start, end = source(), target()
+    try:
+        return start.interpolate(end, t)
+    except ValueError:
+        return start.morph(end, t)
 
 
 @Rewrite.extend

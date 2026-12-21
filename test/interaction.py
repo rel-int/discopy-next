@@ -5,7 +5,7 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
-from discopy import compact, frobenius, hypergraph
+from discopy import compact, frobenius, hypergraph, rigid
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -638,6 +638,36 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
                 assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
         assert reduction.cod.to_hypergraph()\
             == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+
+
+def test_reduction_slides_round_one_cup():
+    """
+    An abstraction and an application, both upright, whose principal ports
+    meet at one cup, either on its left leg: the one on the left slides
+    round the cup into its transpose, which the other meets, see #1273.
+    """
+    x = compact.Ty(frobenius.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    c = Agent("c", compact.Ty(), x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+    identity, applied = Net.caps(x, x) >> lam, x @ c >> app
+    for net in (identity @ applied, applied @ identity):
+        net >>= Net.cups(x, x)
+        reduction = net.reduction(beta)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        assert sum(isinstance(step, rigid.CupSliding) for step in steps) == 1
+        interaction, = (step for step in steps
+                        if isinstance(step, Interaction))
+        assert interaction.rotated and interaction.dom.boxes[1].z == 1
+        assert reduction.cod.to_hypergraph() == net.reduce(beta)\
+            .to_hypergraph() == (x @ c >> Net.cups(x, x)).to_hypergraph()
+        moves = reduction.moves()
+        assert all(move(1) == after(0)  # every move is drawn, see #1273
+                   for move, after in zip(moves, moves[1:]))
 
 
 @st.composite

@@ -1428,6 +1428,29 @@ class BendSliding[category](rewrite.Equation):
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
+    @property
+    def rotation(self) -> rewrite.Substitution | None:
+        """
+        The snake that ``f`` slides into shrinking into its transpose in
+        place, see :class:`~discopy.rewrite.Substitution`, when that is not
+        the snake itself, e.g. an :class:`~discopy.interaction.Agent` rotated
+        by 180 degrees, else ``None``.
+
+        Example
+        -------
+        >>> from discopy import compact, frobenius, interaction
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> lam = interaction.Agent("λ", x @ x, x)
+        >>> print(CupSliding(lam).rotation.cod, CupSliding(lam).cod.boxes[0])
+        λ.r λ.r
+        >>> assert CupSliding(Box("f", Ty("X"), Ty("Y"))).rotation is None
+        >>> step = CapSliding(lam)
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        """
+        snake = RigidCategory.transpose(self.f)
+        return None if snake == self.f.transpose()\
+            else rewrite.Substitution(snake, self.f.transpose())
+
     def frame(self, t: float) -> Drawing:
         """
         Play the snake and interchangers in equal time intervals. With more
@@ -1467,6 +1490,9 @@ class CupSliding[category](BendSliding):
         for start in reversed(range(n, 2 * n)):
             for i in range(start, start + len(diagram)):
                 result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        if self.rotation is not None:
+            result >>= self.rotation.whisker(left=self.f.dom).whisker(
+                right=self.category.cups(self.f.dom, self.f.dom.r))
         return result
 
 
@@ -1494,6 +1520,9 @@ class CapSliding[category](BendSliding):
         for end in range(len(self.f.cod)):
             for i in reversed(range(end, end + len(diagram))):
                 result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        if self.rotation is not None:
+            result >>= self.rotation.whisker(right=self.f.cod).whisker(
+                left=self.category.caps(self.f.cod.r, self.f.cod))
         return result
 
 
