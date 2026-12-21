@@ -1865,3 +1865,13 @@ def test_gather_splits_a_permutation_neither_box_slides_through():
     assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
     with raises(AxiomError):
         (g @ h).foliation().gather([0])
+
+
+def test_copy_leaves_the_colours_of_the_original():
+    from copy import copy
+    from discopy.config import TRANSPARENT
+    for wire in (Wire("x", cod=Colour(TRANSPARENT)),
+                 Ty(Wire("x", cod=Colour(TRANSPARENT)))):
+        before = repr(wire)
+        copy(wire)
+        assert repr(wire) == before

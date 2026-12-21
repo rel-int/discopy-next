@@ -272,10 +272,12 @@ class Colour(cat.Ob):
 
 def uncolour_state(state: dict) -> dict:
     """
-    The pickled ``state`` of a wire or a type, with no colour as ``None``:
-    a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    A copy of the pickled ``state`` of a wire or a type, with no colour as
+    ``None``: a pickle from before ``None`` stood for no colour holds a
+    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead. It
+    is a copy since :func:`copy.copy` passes the state of the original.
     """
+    state = dict(state)
     for key in ("dom", "cod"):
         colour = state.get(key)
         if isinstance(colour, Colour) and colour.name == TRANSPARENT:
@@ -309,7 +311,7 @@ class Wire(cat.Ob):
         super().__init__(name)
 
     def __setstate__(self, state):
-        uncolour_state(state)
+        state = uncolour_state(state)
         state.setdefault("is_dagger", False)
         super().__setstate__(state)
 
@@ -1012,7 +1014,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     def __setstate__(self, state: dict):
         if "n" not in state:
             state = {"n": len(state["_objects"])}
-        uncolour_state(state)
+        state = uncolour_state(state)
         state.setdefault("name", type(self).__name__)
         cat.Ob.__setstate__(self, state)
 
