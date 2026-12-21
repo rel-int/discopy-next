@@ -6,7 +6,7 @@
 > - "we need links to the nLab whenever these make sense"
 
 - [x] remove discopy.traced.cat, its page and its cell in the hierarchy
-- [WIP] @T-01a297d7-2026-12-21 09:09 drop markov, cartesian, mergenoise, comarkov and cocartesian from the hierarchy figure, keeping the modules
+- [x] drop markov, cartesian, mergenoise, comarkov and cocartesian from the hierarchy figure, keeping the modules
 - [WIP] @T-01a297d7-2026-12-21 09:09 rewrite the summary of discopy.cat
 - [ ] link the nLab from the summaries of the syntax modules and the abc classes, each link checked
 - [ ] build the docs and check the rendered pages
