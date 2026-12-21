@@ -12,7 +12,7 @@
 > > new public names: `Agent.faces_up`, `compact.Diagram.taut`, `BendSliding.rotation`, `Interaction(rotated=, cup=)`. human said ok to them?
 
 - [x] Interaction.at: require the cupped port left of the cup's offset, with the repro as a test
-- [WIP] @T-32d3007d-2026-12-21 14:38 laxator: switch only between two drawings of the same diagram, re-raise otherwise
+- [x] laxator: switch only between two drawings of the same diagram, re-raise otherwise
 - [ ] Net.reduction docstring: the pair interacts in place round the cup
 - [ ] changelog: Agent.is_upside_down now holds of a dagger only
 - [WIP] @T-32d3007d-2026-12-21 14:41 Interaction: refuse rotated=True with cup= by its own message
