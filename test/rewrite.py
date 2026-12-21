@@ -113,6 +113,20 @@ def test_functor_keeps_a_layer_with_no_hole():
     assert F(rewrite) == rewrite
 
 
+def test_str_of_a_rewrite_reads_back():
+    """ next#1047: a step is named by itself, not by its layer, and ``Id``
+    is the identity of every dimension. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Rewrite, Step
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
+    s, t = Step("s", f, g), Step("t", g, f)
+    up = Step("up", s >> t, s >> t)
+    for cell in (Rewrite.id(f), Rewrite.id(Diagram.id(x)), s @ x >> t @ x,
+                 s >> s[::-1], up, Rewrite[Rewrite[Diagram]].id(s)):
+        assert type(cell).str_transparency(cell)
+
+
 def test_trees_of_rewrites_of_every_dimension():
     """ A rewrite reads back from its tree and from JSON in every dimension:
     the step in each hole is written as its tree, see next#856. """

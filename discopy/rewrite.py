@@ -103,7 +103,7 @@ from typing import TYPE_CHECKING
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
-from discopy.testable import Serialisable, TestableGeneric
+from discopy.testable import TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
 
@@ -234,6 +234,20 @@ class Layer[category](cat.Box, TestableGeneric):
         >>> assert layer.dom == step.dom.bubble() >> f @ X
         """
         return tuple(self.holes(self.context))
+
+    def atoms(self) -> list:
+        """
+        The atoms of a layer: those of its steps and of its boundary, not the
+        layer itself, whose name is the string of its context.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g)
+        >>> assert step in Layer(step.hole @ X).atoms()
+        """
+        return [atom for step in self.steps for atom in step.atoms()]\
+            + self.dom.atoms() + self.cod.atoms()
 
     @staticmethod
     def holes(diagram: monoidal.Diagram | Rewrite):
@@ -737,9 +751,29 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     dimension = 2
     """ The dimension of its cells: a rewrite is a 2-cell between arrows. """
     Layer = classproperty(lambda cls: Layer[cls.category])
-    str_transparency = Serialisable.str_transparency.failing(
-        "the string of a rewrite does not read back, see next#1047")
     Box = classproperty(lambda cls: Step[cls.category])
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace a rewrite reads back in: that of a rewrite, under that
+        of its cells, see :meth:`~discopy.testable.Serialisable.environment`,
+        with ``Id`` the identity one dimension up from its argument, as
+        :meth:`__str__` prints it at every dimension.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> C = Rewrite[Rewrite[Diagram]]
+        >>> print(C.id(Rewrite.id(f)), "|", C.id(Rewrite.id(Diagram.id(x))))
+        Id(Id(f)) | Id(Id(Id(x)))
+        >>> for cell in (C.id(Rewrite.id(f)), C.id(Rewrite.id(Diagram.id(x)))):
+        ...     assert eval(str(cell), C.str_environment(cell)) == cell
+        """
+        below = cls.category.environment()
+        identity = below["Id"]
+        return {**super().environment(), **below, "Id": lambda cell: cls.id(
+            cell) if isinstance(cell, cls.category) else identity(cell)}
 
     @classmethod
     def cast_ob(cls, x):
