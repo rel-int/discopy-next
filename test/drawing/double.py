@@ -1,12 +1,14 @@
 from itertools import combinations, product
+from math import hypot
 from random import Random
 
 from pytest import approx, mark, raises
 
+from discopy.config import DRAWING_DEFAULT
 from discopy.double.monoidal import (
     Box, Colour, Diagram, Staircase, Ty, Wire)
 from discopy.drawing.double import MARGIN, Drawing, Layout, Outline
-from discopy.utils import AxiomError
+from discopy.utils import AxiomError, text_width
 
 X, Y = Ty("X"), Ty("Y")
 
@@ -108,6 +110,30 @@ def test_the_label_of_an_L_shape_moves_off_its_centre():
     """ The example of next#1297, whose ordinates go down. """
     L_shape = Outline(([0, 70, 100], [0, 30, 100]), ([0, 100], [0, 100]))
     assert L_shape.label(12, 12) == approx((76, 24))
+
+
+@mark.parametrize("steps", [(1, 1), (2, 2), (3, 2), (2, 4), (6, 5)])
+@mark.parametrize("name", ["f", "a long name", "two\nlines"])
+def test_a_label_has_a_margin_at_the_centre_of_its_box(steps, name):
+    upper, lower = (Ty().tensor(*n * pair) for n, pair in zip(
+        steps, [(H("L"), X), (Y, H("R"))]))
+    box, = Layout(Staircase.Box(name, upper, lower)).boxes
+    lines = name.split("\n")
+    width = max(map(text_width, lines)) + MARGIN
+    height = MARGIN * len(lines) + MARGIN
+    x, y = box.label(width, height)
+    assert any(a <= x - width / 2 and x + width / 2 <= c
+               and b <= y - height / 2 and y + height / 2 <= d
+               for a, b, c, d in rectangles(box))
+    ((left, bottom), ), ((right, top), ) = box.sw, box.ne
+    assert hypot(x - (left + right) / 2, y - (bottom + top) / 2) < 1
+
+
+def test_wires_are_half_a_unit_apart():
+    layout = Layout(Staircase.Box("f", H("L") @ H("M") @ X @ X, Y))
+    (_, a), (_, b) = (start for start, _ in layout.lines[:2])
+    (c, _), (d, _) = (start for start, _ in layout.lines[2:4])
+    assert b - a == d - c == DRAWING_DEFAULT["wire_gap"] == .5
 
 
 def test_drawing_is_a_double_functor():

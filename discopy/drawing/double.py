@@ -17,8 +17,11 @@ nothing but the wiring:
 * wires, boxes and the edges of the slice are at least a :data:`MARGIN`
   apart, which a box and its slice share, so that the slice of a box is the
   box grown by one margin and has square corners at its two ends;
+* two wires that cross one edge are at least a ``wire_gap`` apart, or the
+  width of the label between them;
 * a label sits at the point where it fits that is nearest the centre of the
-  diagonal of its box, on the line orthogonal to that diagonal.
+  diagonal of its box, on the line orthogonal to that diagonal, and the box
+  grows until the label fits with its own margin, see :func:`label_size`.
 
 Such straight lines always exist: a wire meets a box at a right angle, and
 the angles around each region add up to those of a polygon, so the diagram is
@@ -59,7 +62,8 @@ A box that is not a square, between two staircases of two steps:
 .. image:: /_static/double/two-steps.svg
     :align: center
 
-The centre of the diagonal of this one is on a corner, where no label fits:
+The centre of the diagonal of this one is on a corner, so the box makes room
+for its label next to it:
 
 >>> dom, cod = Ty(), Ty()
 >>> for i in range(1, 7):
@@ -70,6 +74,43 @@ The centre of the diagonal of this one is on a corner, where no label fits:
 ...     doctest="docs/_static/double/six-steps.svg")
 
 .. image:: /_static/double/six-steps.svg
+    :align: center
+
+The two staircases of a box can have different numbers of steps, and the box
+still composes with one that has the same staircase:
+
+>>> def stairs(x, y, n, up_first):
+...     steps = [(H(f"{x}{i}"), Ty(f"{y}{i}")) for i in range(1, n + 1)]
+...     return Ty().tensor(*(
+...         z for up, right in steps
+...         for z in ((up, right) if up_first else (right, up))))
+>>> upper, middle = stairs("L", "X", 3, True), stairs("R", "Y", 2, False)
+>>> f = Staircase.Box("f", upper, middle)
+>>> f.draw(doctest="docs/_static/double/three-over-two.svg")
+
+.. image:: /_static/double/three-over-two.svg
+    :align: center
+
+>>> g = Staircase.Box("g", middle, Ty("Z") @ H("S"))
+>>> (f >> g).draw(doctest="docs/_static/double/composite.svg")
+
+.. image:: /_static/double/composite.svg
+    :align: center
+
+Any number of wires can cross an edge, and none cross this lower staircase:
+
+>>> Staircase.Box(
+...     "f", H("L1") @ H("L2") @ Ty("X1") @ H("L3") @ Ty("X2") @ Ty("X3"),
+...     Ty("Y1") @ Ty("Y2") @ H("R1") @ Ty("Y3") @ H("R2") @ H("R3")).draw(
+...         doctest="docs/_static/double/many-wires.svg")
+
+.. image:: /_static/double/many-wires.svg
+    :align: center
+
+>>> Staircase.Box("f", stairs("L", "X", 2, True), Ty()).draw(
+...     doctest="docs/_static/double/no-codomain.svg")
+
+.. image:: /_static/double/no-codomain.svg
     :align: center
 
 The pinwheel, a square that no sequence of ``>>`` and ``@`` composes:
@@ -127,7 +168,7 @@ if TYPE_CHECKING:
     from discopy.drawing.backend import Backend
 
 #: The least distance between a wire and the edge of a box or of a slice.
-MARGIN = .25
+MARGIN = DRAWING_DEFAULT["box_margin"]
 
 
 class Bound(NamedTuple):
@@ -492,7 +533,7 @@ class Layout:  # pylint: disable=too-many-instance-attributes
                   for j, box in enumerate(staircase.boxes)]
         ends = [self.connect(*item) for item in zip(self.strands, self.tracks)]
         self.choices = list(self.separations(frame, shapes, ends))
-        values = self.solve()
+        values = self.solve(shapes)
         self.slice = frame.at(*values)
         self.boxes = [shape.at(*values) for shape in shapes]
         self.lines = [tuple(
@@ -560,7 +601,8 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         self.bounds += [Bound(axis, start, lines[0], before),
                         Bound(axis, lines[-1], stop, after)]
         self.bounds += [
-            Bound(axis, low, high, max(1, label)) for label, (low, high) in
+            Bound(axis, low, high, max(DRAWING_DEFAULT["wire_gap"], label))
+            for label, (low, high) in
             zip(labels[self.is_mirrored:], pairwise(lines))]
 
     def connect(self, strand: Strand, track: int) -> tuple:
@@ -644,14 +686,39 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         for shape in [frame, *shapes]:
             for (a, b), (c, d) in product(*shape.notches):
                 yield [[Bound(0, a, c, MARGIN)], [Bound(1, d, b, MARGIN)]]
-        for shape, box in zip(shapes, self.drawn):
-            width, height = label_size(box)
-            yield [[Bound(0, a, c, width), Bound(1, d, b, height)]
-                   for (a, b), (c, d) in product(shape.nw, shape.se)]
 
-    def solve(self) -> tuple[list[float], list[float]]:
-        """ The least layout found that satisfies the bounds and one
-        alternative of each choice. """
+    def label_bounds(self, shape: Outline, box, now) -> list[Bound]:
+        """
+        What makes room for the label of a box in the largest rectangle that
+        is nearest the centre of its diagonal, of those the one that grows the
+        least, below the diagonal when there are two.
+        """
+        values, (width, height) = shape.at(*now), label_size(box)
+        (left, bottom), (right, top) = *values.sw, *values.ne
+        centre = (left + right) / 2, (bottom + top) / 2
+
+        def distance(corners):
+            """ From the centre to the label moved in the rectangle, how much
+            the rectangle grows, then the height of the label. """
+            (x0, y1), (x1, y0) = corners[1]
+            growth = max(0, width - x1 + x0) + max(0, height - y1 + y0)
+            point = [min(max(c, a), b) if a <= b else (a + b) / 2
+                     for a, b, c in zip(
+                         (x0 + width / 2, y0 + height / 2),
+                         (x1 - width / 2, y1 - height / 2), centre)]
+            return round(hypot(*(
+                a - b for a, b in zip(point, centre))), 6), growth, point[::-1]
+        ((a, b), (c, d)), _ = min(zip(
+            product(shape.nw, shape.se), product(values.nw, values.se)),
+            key=distance)
+        return [Bound(0, a, c, width), Bound(1, d, b, height)]
+
+    def solve(self, shapes: list[Outline]) -> tuple[list, list]:
+        """
+        The least layout found that satisfies the bounds and one alternative
+        of each choice, with room for the label of each box where the layout
+        without labels has its centre.
+        """
         def values(bounds):
             found = [shortest(self.sizes[axis], [
                 b[1:] for b in bounds if b.axis == axis], self.costs[axis])
@@ -675,7 +742,7 @@ class Layout:  # pylint: disable=too-many-instance-attributes
                       for choice in self.choices
                       if min(excess(x, now) for x in choice) > 0]
             if not broken:
-                return now
+                return now, bounds
             broken.sort(key=lambda choice: place(choice, now))
             result = search(bounds + [b for best, *_ in broken for b in best])\
                 if len(broken) > 1 else None
@@ -683,9 +750,14 @@ class Layout:  # pylint: disable=too-many-instance-attributes
                 search(bounds + alternative) for alternative in broken[0])),
                 None)
         result = search(self.bounds)
+        if result is not None:
+            labels = [bound for item in zip(shapes, self.drawn)
+                      for bound in self.label_bounds(*item, result[0])]
+            result = search(result[1] + labels)\
+                or search(self.bounds + labels)
         if result is None:
             raise ValueError(messages.NO_LAYOUT.format(self.staircase))
-        return result
+        return result[0]
 
 
 def attribute(box: monoidal.Box, name: str):
@@ -698,15 +770,16 @@ def attribute(box: monoidal.Box, name: str):
 
 
 def label_size(box: monoidal.Box) -> tuple[float, float]:
-    """ The width and the height that the label of a box takes.
+    """ The width and the height that the label of a box takes, with a margin
+    around its text that a label of one line has in a box two margins high.
 
-    >>> assert label_size(Staircase.Box("f", Ty(), Ty()))[1] == MARGIN
+    >>> assert label_size(Staircase.Box("f", Ty(), Ty()))[1] == 2 * MARGIN
     """
     if attribute(box, "draw_as_spider"):
         return 0, 0
     lines = attribute(box, "drawing_name").split("\n")
     width = getattr(box, "min_width", max(map(text_width, lines)))
-    return width, MARGIN * len(lines)
+    return width + 1.5 * MARGIN, MARGIN * (len(lines) + 1)
 
 
 def label_width(wire: Wire) -> float:
@@ -915,9 +988,7 @@ class Drawing(RichDisplay):
                     canvas.draw_wire(a, b, linewidth=.5)
         nodes = {}
         for j, (shape, box) in enumerate(zip(layout.boxes, layout.drawn)):
-            width, height = label_size(box)
-            centre = place(shape.label(width + MARGIN, height)
-                           or shape.label(width, height))
+            centre = place(shape.label(*label_size(box)))
             is_spider, colour = attribute(box, "draw_as_spider"), attribute(
                 box, "color")
             if is_spider:

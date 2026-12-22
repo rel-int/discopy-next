@@ -10,4 +10,9 @@
 - [x] examples: a square, the two-step box, the off-centre label, the L, the 2×2 grid, the pinwheel
 - [x] tests: the wiring of the picture, functoriality, interchange, nothing overlaps
 - [x] docs, changelog, no existing baseline changed, run the gates
+> margin between wires should be cut in half, also we should add some proper margins between the label of the box and its boundary, deforming the box if needed
+
+- [x] wires of one edge half a unit apart, `DRAWING_DEFAULT["wire_gap"]` and `["box_margin"]` as in #1292
+- [x] a margin around the label of a box, which grows near its centre to make room
+- [x] examples: different numbers of steps, a composite, many wires, no wires
 - [ ] @toumix confirms the look and the new public names
