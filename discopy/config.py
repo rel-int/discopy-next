@@ -254,10 +254,12 @@ BRAID_TILT = pi / 6
 DUAL_RAIL_TWIST_TILT = .25
 
 #: Mapping from tikz shapes to matplotlib shapes.
-#: The shapes of an evaluation, a triangle with its tip at its output, under
-#: its function type on the left or on the right, see
+#: The shapes of an evaluation and of the triangle of a currying, its dagger:
+#: right-angled triangles with their right angle on the side of the function
+#: type, the wires through their tip under or over it, see
 #: :meth:`~discopy.drawing.backend.Backend.wedge_corners`.
-WEDGES = ("evaluation_left", "evaluation_right")
+WEDGES = ("evaluation_left", "evaluation_right",
+          "currying_left", "currying_right")
 
 SHAPES = {
     "rectangle": "s",

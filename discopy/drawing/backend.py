@@ -1404,6 +1404,9 @@ class Backend(ABC):
                 continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.wire_colour(typ)
+            # E.g. the half of the bubble of a currying away from its loop.
+            dotted = any(getattr(wire, "dotted", False)
+                         for wire in getattr(typ, "inside", ()))
             if source.kind == "box_dom" and target.kind == "box_cod"\
                     and source_position.x == target_position.x\
                     and color != self.wire_colour(target.x):
@@ -1419,7 +1422,7 @@ class Backend(ABC):
                                    self.wire_colour(target.x)))
                 continue
             if params.get("smooth_wires") and not (
-                    bend_out or bend_in or is_frame_boundary):
+                    bend_out or bend_in or is_frame_boundary or dotted):
                 middle = (source_position[1] + target_position[1]) / 2
                 points = [source_position, (source_position[0], middle),
                           (target_position[0], middle), target_position]
@@ -1434,6 +1437,7 @@ class Backend(ABC):
                 continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
+                style="dotted" if dotted else None,
                 linewidth=(0 if is_frame_boundary else None),
                 adaptive=self.on_neutral_canvas(typ),
                 **self.stroke_params(color))
@@ -1901,9 +1905,13 @@ class Backend(ABC):
     def wedge_corners(positions, node):
         """
         The corners of a box drawn as an evaluation, i.e. with ``shape``
-        ``"evaluation_left"`` or ``"evaluation_right"``: a triangle with the
-        top edge of the box and its tip at the output, which lies under the
-        function type, on the left or on the right.
+        ``"evaluation_left"``: a right-angled triangle, its top edge that of
+        the box and its right angle at the top left corner, above its output,
+        which lies under the function type and so leaves through its long
+        side. ``"evaluation_right"`` is its mirror image, and
+        ``"currying_left"`` and ``"currying_right"`` their reflections along
+        the horizontal axis, the triangle of a
+        :class:`~discopy.closed.monoidal.Curry`.
 
         Example
         -------
@@ -1913,21 +1921,19 @@ class Backend(ABC):
         >>> ev.add_box_corners()
         >>> node, = (n for n in ev.positions if n.kind == "box")
         >>> Backend.wedge_corners(ev.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.5, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.25, y=0.25)]
         >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
         ...     doctest="docs/_static/closed/eval.svg")
 
         .. image:: /_static/closed/eval.svg
             :align: center
         """
-        box, j = node.box, node.j
         (left, bottom), (right, top) = (
-            positions[Node(f"box-corner-{c}", j=j)] for c in ["00", "11"])
-        xs = [positions[Node("box_cod", i=i, j=j, x=x)].x
-              for i, x in enumerate(box.cod)] or [positions[node].x]
-        tips = [max(xs), min(xs)] if max(xs) > min(xs) else [xs[0]]
-        return [Point(left, top), Point(right, top)] + [
-            Point(x, bottom) for x in tips]
+            positions[Node(f"box-corner-{c}", j=node.j)] for c in ["00", "11"])
+        flat, tip = (top, bottom) if node.box.shape.startswith("evaluation")\
+            else (bottom, top)
+        side = left if node.box.shape.endswith("left") else right
+        return [Point(left, flat), Point(right, flat), Point(side, tip)]
 
     def draw_discard(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Discard` box. """
@@ -2872,11 +2878,16 @@ class Typst(Backend):
         """ A point of the canvas. """
         return Coord(x, y)
 
-    def stroke(self, color="black", linewidth=None):
-        """ A stroke, i.e. a colour and a width in points. """
+    def stroke(self, color="black", linewidth=None, dotted=False):
+        """ A stroke, i.e. a colour and a width in points, ``dotted`` or not.
+
+        >>> print(Typst().stroke(dotted=True).name)
+        (paint: rgb("#000000"), thickness: 1pt, dash: "dotted")
+        """
         lw = self.linewidth if linewidth is None else linewidth
-        return Ident(
-            f"{self.color_expr(self.format_color(color))} + {lw:g}pt")
+        paint = self.color_expr(self.format_color(color))
+        return Ident(f'(paint: {paint}, thickness: {lw:g}pt, dash: "dotted")'
+                     if dotted else f"{paint} + {lw:g}pt")
 
     def draw_text(self, text, i, j, **params):
         colour = params.get("color")
@@ -2947,7 +2958,7 @@ class Typst(Backend):
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True, color="black"):
         options: dict[str, TypstNode] = {
-            "stroke": self.stroke(color, linewidth)}
+            "stroke": self.stroke(color, linewidth, dotted=style == "dotted")}
         cps = wire_bezier_points(source, target, bend_out)
         if style == "->":
             fill = "black" if isinstance(color, str) and color == "black"\
@@ -3322,8 +3333,11 @@ class Matplotlib(Backend):
                         [Path.MOVETO, Path.CURVE3, Path.CURVE3])
             self.axis.add_patch(PathPatch(
                 path, facecolor="none", linewidth=linewidth,
-                edgecolor=self.stroke_color(color), gid=self.dark_gid("stroke")
-                if adaptive and linewidth else None))
+                linestyle=":" if style == "dotted" else "-",
+                edgecolor=self.stroke_color(color), gid=self.dark_gid(
+                    "stroke" + "-dotted" * (style == "dotted"))
+                if adaptive and linewidth else self.dark_gid("dotted")
+                if style == "dotted" else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
     def draw_halo(self, points, adaptive=True, factor=7, color="white"):

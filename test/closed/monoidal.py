@@ -646,3 +646,23 @@ def test_Eval_output_lies_under_its_function_type_after_composition():
         cod, = (p.x for n, p in drawing.positions.items()
                 if n.kind == "box_cod" and n.j == j)
         assert cod == doms[k]
+
+
+@mark.parametrize("left", [True, False])
+def test_Curry_triangle_has_its_right_angle_over_the_function_type(left):
+    from discopy.drawing.backend import Backend
+    X, Y, Z = map(Ty, "XYZ")
+    drawing = Box("f", X @ Y, Z).curry(left=left).to_drawing()
+    drawing.add_box_corners()
+    node, = (n for n in drawing.box_nodes
+             if (n.box.shape or "").startswith("currying"))
+    *flat, tip = Backend.wedge_corners(drawing.positions, node)
+    right_angle, other = sorted(flat, key=lambda p: p.x != tip.x)
+    assert right_angle.x == tip.x and right_angle.y < tip.y
+    dom, cod = ([p.x for _, p in sorted(
+        (n.i, p) for n, p in drawing.positions.items()
+        if n.kind == kind and n.j == node.j)]
+        for kind in ("box_dom", "box_cod"))
+    function_type = cod[0 if left else -1]
+    assert dom == [function_type]
+    assert abs(function_type - right_angle.x) < abs(function_type - other.x)

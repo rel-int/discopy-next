@@ -2011,7 +2011,8 @@ class RichDisplay:
         """
         import os
         from tempfile import TemporaryDirectory
-        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from manim import (
+            SVGMobject, DashedVMobject, config, DEFAULT_STROKE_WIDTH, WHITE)
         from discopy.drawing.backend import Backend
         with TemporaryDirectory() as directory:
             path = os.path.join(directory, "drawing.svg")
@@ -2024,6 +2025,13 @@ class RichDisplay:
         for part in mobject.family_members_with_points():
             part.set_stroke(
                 width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+        # manim draws no dashes of an SVG, so a dotted wire is cut into them.
+        for name, group in mobject.id_to_vgroup_dict.items():
+            for part in group.family_members_with_points()\
+                    if "dotted" in name else ():
+                dashes = max(1, round(part.get_arc_length() / .05))
+                part.become(DashedVMobject(
+                    part.copy(), num_dashes=dashes, dashed_ratio=.3))
         background = config.background_color
         if Backend.readable_foreground(background.to_hex()) == "white":
             for name, group in mobject.id_to_vgroup_dict.items():

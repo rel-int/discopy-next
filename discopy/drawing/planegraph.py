@@ -2015,7 +2015,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         if not offsets:
             return
         start = (right + left - offsets[-1]) / 2 if box.shape not in WEDGES\
-            else min(xs) if box.shape == "evaluation_left"\
+            else min(xs) if box.shape.endswith("left")\
             else max(xs) - offsets[-1]  # Under the function type.
         for i, x in enumerate(box.cod):
             source = Node("box_cod", i=i, j=j, x=x)
@@ -2291,12 +2291,15 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 (cod, 0, offsets_cod, span_cod)]
             for i, x in enumerate(xs)})
         if box.shape in WEDGES and dom and cod:
-            # The output of an evaluation lies under its function type.
-            k = 0 if box.shape == "evaluation_left" else -1
-            shift = result.positions[box_dom[k]].x\
-                - result.positions[box_cod[k]].x
+            # The wire through the tip of an evaluation, or of its dagger,
+            # lies under or over the function type, on its side.
+            k = 0 if box.shape.endswith("left") else -1
+            (fixed, _), (port, moved) = (
+                (box_dom, dom), (box_cod, cod)) if box.shape.startswith(
+                "evaluation") else ((box_cod, cod), (box_dom, dom))
+            shift = result.positions[fixed[k]].x - result.positions[port[k]].x
             result.add_nodes({x: result.positions[x].shift(x=shift)
-                              for x in box_cod + cod})
+                              for x in port + moved})
         return result
 
     @staticmethod
@@ -2686,7 +2689,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
                draw_as_square=None, frame_sides=False,
-               colour="black", arg_wire_map=None) -> Drawing:
+               colour="black", arg_wire_map=None, dotted=None) -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2713,6 +2716,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 each wire goes straight when there are as many inside as
                 outside. A bubble with a wire map is not drawn as a square
                 unless told so.
+            dotted : The half of the closed line drawn dotted, ``"left"`` or
+                ``"right"``, e.g. the half of the bubble of a
+                :class:`~discopy.closed.monoidal.Curry` away from its loop.
 
         >>> from discopy.symmetric import *
         >>> A, B, C, D = map(Ty, "ABCD")
@@ -2741,6 +2747,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 f"got {arg_wire_map}.")
         wires_can_go_straight = arg_wire_map is not None or (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
+        if dotted is not None:
+            (left if dotted == "left" else right).inside[0].dotted = True
         if frame_sides:
             left.inside[0].frame_boundary = right.inside[0].frame_boundary \
                 = True

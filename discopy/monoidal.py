@@ -922,7 +922,8 @@ instead.
             for x in self.inside))
         for i, (new, old) in enumerate(zip(result.inside, self.inside)):
             new.latex = self[i:i + 1].to_latex()
-            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
+            for flag in ("frame_boundary", "always_draw_label", "skip_label",
+                         "dotted"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
             if hasattr(old, "bubble_colour"):

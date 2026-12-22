@@ -659,7 +659,7 @@ class Curry(Diagram.Box):
     @property
     def latex(self) -> str:
         """
-        The label of a currying, its bubble: the arrow of the exponential it
+        The label of a currying, its triangle: the arrow of the exponential it
         outputs, as its type is labelled.
 
         >>> X, Y, Z = map(Ty, "XYZ")
@@ -669,6 +669,42 @@ class Curry(Diagram.Box):
         """
         exp, = self.cod.inside if len(self.cod) == 1 else (None, )
         return getattr(exp, "arrow", "")
+
+    def to_drawing(self, args=None):
+        """
+        The drawing of a currying: its arg followed by the dagger of an
+        evaluation, a right-angled triangle with its right angle on the side
+        of the function type, in a bubble. The curried wires come out of the
+        triangle and go round the bubble back into the arg, a loop that is
+        one half of the bubble, the other half dotted.
+
+        Parameters:
+            args : The drawing of its arg, if not its own.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> (f.curry() @ f.curry(left=False)).draw(
+        ...     doctest="docs/_static/closed/curry.svg")
+
+        .. image:: /_static/closed/curry.svg
+            :align: center
+        """
+        if not self.n:
+            return super().to_drawing(args)
+        arg, = [self.arg.to_drawing()] if args is None else args
+        k = len(self.arg.dom) - self.n if self.left else 0
+        exponent = self.arg.dom[k:k + self.n]
+        triangle = monoidal.Box(
+            self.drawing_name, self.arg.cod.to_drawing(), (
+                self.cod @ exponent if self.left else exponent @ self.cod
+            ).to_drawing(), latex=self.latex,
+            shape="currying_" + ("left" if self.left else "right"))
+        n = 0 if self.left else self.n
+        return (arg >> triangle.to_drawing()).bubble(
+            self.dom, self.cod, dotted="left" if self.left else "right",
+            arg_wire_map=(tuple(range(n, n + len(self.dom))), (n, )))
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
         """
