@@ -2167,13 +2167,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> assert f.to_drawing() == Drawing.from_box(f)
         >>> for node, point in f.to_drawing().positions.items():
         ...     print(node.kind, point)
-        box Point(x=0.625, y=0.5)
-        dom Point(x=0.625, y=1)
-        box_dom Point(x=0.625, y=0.75)
+        box Point(x=0.75, y=0.5)
+        dom Point(x=0.75, y=1)
+        box_dom Point(x=0.75, y=0.75)
         box_cod Point(x=0.5, y=0.25)
-        box_cod Point(x=0.75, y=0.25)
+        box_cod Point(x=1.0, y=0.25)
         cod Point(x=0.5, y=0)
-        cod Point(x=0.75, y=0)
+        cod Point(x=1.0, y=0)
         >>> f.draw(doctest="docs/_static/drawing/box.svg")
 
         .. image:: /_static/drawing/box.svg

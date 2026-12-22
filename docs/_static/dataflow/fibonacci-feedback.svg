@@ -173,45 +173,45 @@ Q 331.2 345 248.4 345
    <g id="patch_3">
     <path d="M 14.4 82.5 
 L 14.4 67.5 
-L 32.4 67.5 
-L 43.2 73.125 
-L 43.2 82.5 
+L 43.2 67.5 
+L 43.2 76.875 
+L 32.4 82.5 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 14.4 202.5 
 L 14.4 187.5 
-L 104.4 187.5 
-L 115.2 193.125 
-L 115.2 202.5 
+L 115.2 187.5 
+L 115.2 196.875 
+L 104.4 202.5 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 50.4 232.5 
 L 50.4 217.5 
-L 277.2 217.5 
-L 288 223.125 
-L 288 232.5 
+L 288 217.5 
+L 288 226.875 
+L 277.2 232.5 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 90 262.5 
 L 90 247.5 
-L 108 247.5 
-L 118.8 253.125 
-L 118.8 262.5 
+L 118.8 247.5 
+L 118.8 256.875 
+L 108 262.5 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 90 292.5 
 L 90 277.5 
-L 172.8 277.5 
-L 183.6 283.125 
-L 183.6 292.5 
+L 183.6 277.5 
+L 183.6 286.875 
+L 172.8 292.5 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

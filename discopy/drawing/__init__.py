@@ -210,7 +210,7 @@ def draw(diagram, **params):
         How far along its sides one corner of each box is cut off (not
         spiders, wires, braids, bubbles or other special shapes), so that a
         box, its dagger, its transpose and its conjugate are told apart: its
-        top right, bottom right, bottom left and top left, see
+        bottom right, top right, top left and bottom left, see
         :meth:`~discopy.drawing.backend.Backend.cut_corner`. Default is
         :code:`0.125`, and :code:`0` draws plain rectangles.
     left_to_right : bool, optional

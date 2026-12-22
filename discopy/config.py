@@ -162,14 +162,14 @@ DRAWING_DEFAULT: dict[str, Any] = {
     "textpad": (2**-4, 2**-4),
     # The margin between the drawings nested in a box, see draw_nested.
     "nested_margin": .25,
-    # How far along its sides the corner of a box is cut off, its top right
+    # How far along its sides the corner of a box is cut off, its bottom right
     # and that of its dagger, transpose or conjugate elsewhere, 0 for none.
     "asymmetry": .125,
     # The margin between the side of a box and its outermost wire.
     "box_margin": .25,
-    # The least gap between two wires of a box, the box margin by default,
-    # more when a wire label needs it.
-    "wire_gap": .25,
+    # The least gap between two wires of a box, twice the box margin, more
+    # when a wire label needs it.
+    "wire_gap": .5,
     # The half length of the arrowhead on an oriented wire, see
     # Backend.draw_orientation.
     "arrowhead": .08,

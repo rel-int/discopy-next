@@ -6,7 +6,7 @@
     line((0, 0), (1, 0), (1, 1), (0, 1), close: true, fill: rgb("#ffffff"), stroke: rgb("#ffffff") + 1pt)
     line((0.5, 1), (0.5, 0.75), stroke: rgb("#000000") + 1pt)
     line((0.5, 0.25), (0.5, 0), stroke: rgb("#000000") + 1pt)
-    line((0.25, 0.25), (0.25, 0.75), (0.5625, 0.75), (0.75, 0.5625), (0.75, 0.25), close: true, fill: rgb("#ffffff"), stroke: rgb("#000000") + 1pt)
+    line((0.25, 0.25), (0.25, 0.75), (0.75, 0.75), (0.75, 0.4375), (0.5625, 0.25), close: true, fill: rgb("#ffffff"), stroke: rgb("#000000") + 1pt)
     content((0.5625, 0.9375), "x", anchor: "west")
     content((0.5625, 0.1875), "y", anchor: "west")
     content((0.5, 0.5), "f")

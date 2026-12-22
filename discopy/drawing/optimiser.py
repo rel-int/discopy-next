@@ -70,7 +70,7 @@ are vertical, its open program stretches them as much as it needs to:
 
 >>> drawing = to_drawing(diagram)  # doctest: +EXTRA
 >>> drawing.width, diagram.to_drawing().width
-(4.0, 4.625)
+(4.5, 5.25)
 >>> drawing.draw(doctest="docs/_static/drawing/optimiser-after.svg")
 
 .. image:: /_static/drawing/optimiser-after.svg
