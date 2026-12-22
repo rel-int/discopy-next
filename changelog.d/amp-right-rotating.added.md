@@ -1,0 +1,1 @@
+`abc.RigidCategory.right_rotating`, the law that the rotation `f.r` of a morphism is its transpose, with `rigid.Diagram.unwind`, which unfolds each rotated box into its transpose so that the free rigid categories satisfy it ([next#1325](https://github.com/rel-int/discopy-next/pull/1325)).
