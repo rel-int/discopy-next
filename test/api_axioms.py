@@ -6,15 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from discopy import abc, balanced, messages, monoidal, symmetric
+from discopy import abc, balanced, cat, messages, monoidal, symmetric
 from discopy.quantum import channel
 from discopy.testable import Axiom
 
 
 @pytest.fixture
-def axioms():
+def axioms(monkeypatch):
     pytest.importorskip("sphinx")
     path = Path(__file__).parents[1] / "docs" / "_ext" / "axioms.py"
+    monkeypatch.syspath_prepend(path.parent)
     spec = importlib.util.spec_from_file_location("axioms", path)
     axioms = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(axioms)
@@ -65,6 +66,52 @@ def test_wide_law_is_stacked(axioms, tmp_path):
         owner, name, owner.caps_coherence, tmp_path))
     assert lines.count(".. centered:: =") == 1
     assert len(list(tmp_path.glob("*.svg"))) == 2
+
+
+@pytest.mark.parametrize("owner, name, statement, frames", [
+    ("Category", "associativity", "``(f >> g) >> h`` = ``f >> (g >> h)``", 2),
+    ("Category", "unitality", "``id(A) >> f`` = ``f`` = ``f >> id(B)``", 2),
+    ("Category", "dagger_contravariance",
+     "``(f >> g).dagger()`` = ``g.dagger() >> f.dagger()``", 3),
+    ("BraidedCategory", "hexagon_left", "``braid(X, Y @ Z)`` = "
+     "``braid(X, Y) @ Z >> Y @ braid(X, Z)``", 3),
+    ("MonoidalCategory", "dagger_unit",
+     "``id(Ty()).dagger()`` = ``id(Ty())``", 3)])
+def test_equal_sides_are_framed(
+        axioms, tmp_path, owner, name, statement, frames):
+    owner = getattr(abc, owner)
+    lines = list(axioms.illustrate(
+        owner, name, getattr(owner, name), tmp_path))
+    assert f".. centered:: {statement}" in lines
+    svg, = tmp_path.glob("*.svg")
+    lines_per_frame = 6  # two sides, the top and bottom in halves
+    assert svg.read_text().count("stroke-dasharray: 3 3")\
+        == lines_per_frame * frames
+
+
+def test_every_law_with_equal_sides_is_framed(axioms):
+    unframed = {
+        f"{owner.__name__}.{name}"
+        for owner in vars(abc).values()
+        if isinstance(owner, type) and owner.__module__ == abc.__name__
+        for name, law in vars(owner).items()
+        if isinstance(law, Axiom) and law.applicable
+        and (equation := axioms.canonical(owner, law)) is not None
+        for i, (_, part) in enumerate(axioms.components(equation))
+        if isinstance(part.terms[0], cat.Arrow)
+        and all(term == part.terms[0] for term in part.terms)
+        and len({side.formula for side in axioms.construction(
+            owner, law, i)}) < 2}
+    assert unframed == {"MonoidalCategory.object_composition"}
+
+
+def test_different_sides_have_no_frame(axioms, tmp_path):
+    owner, name = abc.MonoidalCategory, "interchanging"
+    lines = list(axioms.illustrate(
+        owner, name, owner.interchanging, tmp_path))
+    assert not any(line.startswith(".. centered::") for line in lines)
+    svg, = tmp_path.glob("*.svg")
+    assert "stroke-dasharray" not in svg.read_text()
 
 
 def test_failing_laws(axioms):

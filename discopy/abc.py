@@ -20,6 +20,10 @@ unitality and associativity as those of its product, its composition; a
 a dagger that inverts it; a :class:`MonoidalCategory` adds the monoidality
 of its dagger.
 
+When the two sides of a law are the same diagram, their pictures only differ
+by dotted frames: each surrounds the result of one of the operations in the
+formula above, e.g. ``(f >> g) >> h`` has a frame around ``f >> g``.
+
 Summary
 -------
 

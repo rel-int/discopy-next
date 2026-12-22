@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sphinx.util import logging
 
+import brackets
 from discopy import (
     abc, balanced, biproduct, braided, cartesian, cat, cocartesian, comarkov,
     frobenius, markov, messages, monoidal, pivotal, ribbon, rigid, spacial,
@@ -90,22 +91,42 @@ def components(equation):
         yield f"-{i}", cls(*terms, symbols=equation.symbols)
 
 
-def picture(equation, stem, directory):
-    """Draw an equation, one side above the other when it is too wide."""
+def construction(owner, law, i):
+    """Replay a law whose sides are equal to see how each one was built."""
+    for category in FREE:
+        if issubclass(category, owner) \
+                and issubclass(category, monoidal.Diagram):
+            try:
+                recorder = brackets.Recorder(category)
+                return law.bind(recorder).canonical()[i]
+            except (AttributeError, AxiomError, TypeError, ValueError) as err:
+                logger.info("Cannot frame %s in %s: %s", law, category, err)
+    return ()
+
+
+def picture(equation, stem, directory, formulas=()):
+    """
+    Draw an equation, one side above the other when it is too wide, with the
+    formula each side was built by if any.
+    """
     path = directory / f"{stem}.svg"
-    equation.draw(path=str(path))
-    images = [(stem, equation)]
+    brackets.draw(equation.to_drawing(), path)
+    images = [(stem, equation, formulas)]
     if float(re.search(r'width="([\d.]+)pt"', path.read_text())[1]) > COLUMN:
         path.unlink()
-        images = [(f"{stem}-side{i}", term)
+        images = [(f"{stem}-side{i}", term, formulas[i:i + 1])
                   for i, term in enumerate(equation.terms)]
-        for name, term in images:
-            term.draw(path=str(directory / f"{name}.svg"))
-    for i, (name, term) in enumerate(images):
+        for name, term, _ in images:
+            brackets.draw(term.to_drawing(), directory / f"{name}.svg")
+    for i, (name, term, captions) in enumerate(images):
         if i:
             yield from (".. centered:: =", "")
+        if captions:
+            yield from (".. centered:: " + " = ".join(
+                f"``{formula}``" for formula in captions), "")
         yield from (f".. image:: /_api/{name}.svg",
-                    f"   :alt: {term}", "   :align: center", "")
+                    f"   :alt: {' = '.join(captions) or term}",
+                    "   :align: center", "")
 
 
 def illustrate(owner, name, law, directory):
@@ -117,7 +138,7 @@ def illustrate(owner, name, law, directory):
     if equation is None:
         return
     yield ""
-    for suffix, part in components(equation):
+    for i, (suffix, part) in enumerate(components(equation)):
         if isinstance(part.terms[0], bool):
             continue
         if not hasattr(part, "draw") and isinstance(part.terms[0], cat.Arrow):
@@ -126,8 +147,14 @@ def illustrate(owner, name, law, directory):
         if not hasattr(part, "draw"):
             yield from (f"``{part}``", "")
             continue
+        formulas = []
+        if all(term == part.terms[0] for term in part.terms):
+            sides = construction(owner, law, i)
+            if len({side.formula for side in sides}) > 1:
+                formulas = [side.formula for side in sides]
+                part = monoidal.Equation(*(side.picture for side in sides))
         stem = f"{owner.__module__}.{owner.__name__}.{name}{suffix}"
-        yield from picture(part, stem, directory)
+        yield from picture(part, stem, directory, formulas)
 
 
 def failing(category):
