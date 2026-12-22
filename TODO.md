@@ -19,4 +19,4 @@
 - [x] Move `rigid.Diagram.to_drawing`, `nested_bends` and `Box.superscript` to `drawing.rigid`, remove `pivotal.Box.superscript`, keep `TemperleyLieb.to_drawing`, which already draws with the shared `Drawing.planar_matching`
 - [x] Merge `Backend.fontsize_is_scale` and `TikZ.fontsize_is_scale` into one font-size conversion
 - [x] Slides end in `f.r` with one definition of the endpoints (`terms_of` into the laws): waiting on toumix, see the names coordinator, filed as #1325
-- [WIP] @T-32d3007d-2026-12-22 17:53 Remove `superscript` (`rigid.Box.superscript`, `drawing.rigid.superscript`, `Backend.draw_box_label`), labels come from `to_latex` only: toumix, relayed by the names coordinator
+- [x] Remove `superscript` (`rigid.Box.superscript`, `drawing.rigid.superscript`, `Backend.draw_box_label`), labels come from `to_latex` only: toumix, relayed by the names coordinator
