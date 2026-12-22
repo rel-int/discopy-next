@@ -225,7 +225,9 @@ def test_Lexicon_from_categorial():
         "the man that Mary sees": the(man(relative, left=True)),
         "I saw Mary really often": I(
             saw(Mary)(really(often), left=True), left=True),
-        "I saw Mary": FA(FC(categorial.FTR(s, I), saw), Mary)}
+        "I saw Mary": FA(FC(categorial.FTR(s, I), saw), Mary),
+        "I saw Mary often": I(saw(categorial.BC(
+            categorial.BTR(vp, Mary), often), left=True), left=True)}
     for sentence, parse in parses.items():
         for typed in (parse, parse.eval()):
             lexicon = Lexicon.from_categorial(typed)
@@ -262,6 +264,9 @@ def test_Lexicon_from_categorial_forgets():
     assert tokens(lexicon(crossed.to_abstract())) == ["w", "x", "g"]
     with raises(ValueError):
         Lexicon.from_categorial((n << n)("g"), g)
+    for typ in (n @ n, (n @ n) << n, n << (n @ n)):
+        with raises(ValueError):
+            Lexicon.from_categorial(typ("pair"))
 
 
 def test_Montague_semantics():

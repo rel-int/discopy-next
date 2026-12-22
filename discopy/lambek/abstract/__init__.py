@@ -536,7 +536,8 @@ class Lexicon(Diagram.Functor):
 
         Raises:
             ValueError : When a word takes its arguments on different sides
-                in two places, which have the same abstract constant.
+                in two places, which have the same abstract constant, or
+                when it takes or gives other than one wire at a time.
 
         Example
         -------
@@ -565,6 +566,8 @@ class Lexicon(Diagram.Functor):
         string = categorial.Functor(lambda _: String, {}, cod=Diagram)
 
         def say(typ, *strings):
+            if len(typ) != 1:
+                raise ValueError(f"Expected a type of one wire, got {typ}.")
             if not typ.is_exp:
                 empty = Ty()(lambda: Position(lambda x: x))
                 return strings[0].compose(*strings[1:]) if strings else empty
@@ -574,6 +577,8 @@ class Lexicon(Diagram.Functor):
                 strings + arg if typ.is_over else arg + strings)))
 
         def read(typ, term):
+            if len(typ) != 1:
+                raise ValueError(f"Expected a type of one wire, got {typ}.")
             return read(typ.base, term(say(typ.exponent)))\
                 if typ.is_exp else term
 
