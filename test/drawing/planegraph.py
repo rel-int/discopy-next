@@ -1044,9 +1044,8 @@ def test_Drawing_dagger_laws():
     involution holds and the other two laws fail on the nose, with these
     counterexamples: a wide box moves the wires a composite aligns, and a
     tensor numbers its left boxes first. """
-    from discopy.abc import DaggerCategory
     from discopy.testable import AxiomFailure
-    assert issubclass(Drawing, DaggerCategory)
+    assert Drawing.has_dagger is True
     assert Drawing.dagger_involution.applicable
     assert not Drawing.dagger_involution.broken
     assert Drawing.dagger_contravariance.broken

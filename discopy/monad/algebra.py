@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The Eilenberg-Moore category of a monad, i.e. its algebras and their
-homomorphisms.
+The `Eilenberg-Moore category
+<https://ncatlab.org/nlab/show/Eilenberg-Moore+category>`_ of a monad, i.e. its
+algebras and their homomorphisms.
 
 An algebra of a :class:`~discopy.kleisli.monad.Monad` ``M`` is a type ``A``,
 its carrier, together with a function :math:`a : M(A) \\to A`, its

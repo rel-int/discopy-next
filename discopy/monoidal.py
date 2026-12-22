@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free (pre)monoidal category, i.e. planar diagrams.
+The free `(pre)monoidal category
+<https://ncatlab.org/nlab/show/premonoidal+category>`_, i.e. planar diagrams.
 
 Summary
 -------
@@ -184,7 +185,7 @@ from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
-    ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
+    ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
@@ -1157,6 +1158,18 @@ class Layer(cat.Box, ColouredMonoid):
             pass ``False``, which skips every pass over ``inside`` so that
             tensoring ``n`` layers takes linear rather than quadratic time.
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each box of the layer has a dagger.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.inside[0].has_dagger
+        >>> assert not f.curry().inside[0].has_dagger
+        """
+        return all(box.has_dagger for box in self.boxes)
+
     ob = Ty
     then_is_tensor = ColouredMonoid.then_is_tensor.inapplicable(
         messages.LAYERS_DO_NOT_MONOID)
@@ -1663,7 +1676,7 @@ class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
     """
     interchanging = MonoidalCategory.interchanging.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     Box: ClassVar[type["Box"]]

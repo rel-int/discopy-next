@@ -457,7 +457,15 @@ def test_term_of_a_subclass():
         assert isinstance(term.eval(), Tensor)
         assert Equation(term.eval(), diagram)
         assert (term.eval().eval() == diagram.eval()).all()
-        assert eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s}) == term
+        assert term.category is Tensor
+        with raises(TypeError, match="a term has one category"):
+            eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s})
+    a = Variable[Tensor]("a", Dim(2))
+    with raises(TypeError, match="a term has one category"):
+        Sequence[Tensor]([a, Variable("b", Dim(2))])
+    applied = Kappa[Tensor]((a, ), f(a))
+    assert applied.body.category is Tensor
+    assert applied.normal_form() == f.to_term()
     copy = Dim(2)(lambda a: a << a)
     assert copy.dom == Dim(2) and copy.cod == Dim(2, 2)
     assert str(copy) == "Dim(2)(lambda a: a << a)"

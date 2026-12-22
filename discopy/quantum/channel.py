@@ -53,8 +53,7 @@ from discopy import frobenius, messages, tensor
 from discopy import cat
 from discopy.frobenius import Box
 from discopy.abc import (
-    Category, ComarkovCategory, CompactCategory, DaggerCategory,
-    DaggerMonoidalCategory, HypergraphCategory, Monoid)
+    Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid)
 from discopy.matrix import Array, backend
 from discopy.testable import Serialisable, TestableGeneric, no_strategy
 from discopy.quantum.circuit import Wire
@@ -296,8 +295,7 @@ def Q(dim=Dim(1)) -> CQ:
 
 @cat.category
 class Channel[category](
-        CompactCategory, ComarkovCategory, DaggerMonoidalCategory,
-        TestableGeneric, Serialisable):
+        CompactCategory, ComarkovCategory, TestableGeneric, Serialisable):
     """
     A channel over a dagger compact ``category`` C, by default
     :class:`~discopy.tensor.Tensor` ``[complex]``, is an arrow of C between
@@ -373,8 +371,8 @@ class Channel[category](
     def __class_getitem__(cls, values):
         for value in values if isinstance(values, tuple) else (values, ):
             if not (isinstance(value, type) and issubclass(
-                    value, CompactCategory) and issubclass(
-                    value, DaggerCategory)):
+                    value, CompactCategory) and value.has_dagger is not
+                    Category.has_dagger):
                 raise TypeError(messages.CHANNEL_SUBSCRIPT.format(value))
         return super().__class_getitem__(values)
 
@@ -608,6 +606,15 @@ quantum.channel.Channel[frobenius.Diagram].
         assert_isinstance(other, type(self))
         assert_iscomposable(self, other)
         return type(self)(self.inside >> other.inside, self.dom, other.cod)
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        A channel has a dagger when its underlying arrow does.
+
+        >>> assert Channel.measure(Dim(2)).has_dagger
+        """
+        return self.inside.has_dagger
 
     def dagger(self) -> Channel:
         return type(self)(self.inside.dagger(), self.cod, self.dom)

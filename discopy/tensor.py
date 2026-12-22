@@ -55,7 +55,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 from discopy import (
     cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
     messages)
-from discopy.abc import DaggerMonoidalCategory, HypergraphCategory
+from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
 from discopy.frobenius import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 
 
 @category
-class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
+class Tensor(Array, HypergraphCategory):
     """
     A tensor is an :class:`~discopy.matrix.Array` with dimensions as domain
     and codomain and the Kronecker product as tensor, a sibling of
@@ -927,6 +927,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     Cup: ClassVar[type["frobenius.Cup"]]
     Cap: ClassVar[type["frobenius.Cap"]]
     ob = Dim
+    foliation_idempotence = monoidal.Diagram.foliation_idempotence.failing(
+        messages.FOLIATION_CAUSALITY)
 
     def bubble(self, *args, **params) -> Elementwise:
         """

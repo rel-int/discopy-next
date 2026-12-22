@@ -210,7 +210,7 @@ from discopy import (
     symmetric, frobenius, tensor, hypergraph, messages
 )
 from discopy.abc import (
-    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
+    DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
@@ -1095,7 +1095,7 @@ class Functor(stateful.Functor, frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph of photonic diagrams, whose spiders are those of the
     Frobenius structure each type names: the copy of the computational
@@ -1125,6 +1125,7 @@ class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
     :mod:`~discopy.frobenius`, not :class:`Functor`, which maps it to a
     feedback with its boundaries.
     """
+    has_dagger = True
     functor = frobenius.Functor
 
     @classmethod
