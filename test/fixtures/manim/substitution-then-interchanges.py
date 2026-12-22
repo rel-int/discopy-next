@@ -12,13 +12,13 @@ FRAME_RATE = 15
 # A stroke colour, opacity and width, a fill colour and opacity, a z-index.
 STYLES = [
     ('#FFFFFF', 1.0, 0.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 1.0, 4.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 1.0, 4.0, '#FFFFFF', 1.0, 0),
+    ('#000000', 1.0, 3.7, '#FFFFFF', 0.0, 0),
+    ('#000000', 1.0, 3.7, '#FFFFFF', 1.0, 0),
     ('#FFFFFF', 1.0, 0.0, '#000000', 1.0, 0),
-    ('#000000', 0.0, 2.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 0.04, 2.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 0.69, 2.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 1.0, 2.0, '#FFFFFF', 0.0, 0),
+    ('#000000', 0.0, 7.41, '#FFFFFF', 0.0, 0),
+    ('#000000', 0.04, 7.41, '#FFFFFF', 0.0, 0),
+    ('#000000', 0.69, 7.41, '#FFFFFF', 0.0, 0),
+    ('#000000', 1.0, 7.41, '#FFFFFF', 0.0, 0),
 ]
 
 # The points of a path from its first, x then y, four per Bezier curve.
