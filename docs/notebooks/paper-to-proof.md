@@ -6,7 +6,7 @@ width: full
 
 # From the text of a paper to a Lean proof
 
-Four slides for the Rel Int call of 23 December 2026, autoformalising the
+Five slides for the Rel Int call of 23 December 2026, autoformalising the
 autoformalisation, written for [Marp](https://marp.app) with the template of
 the weekly meeting decks of
 [rel-int/memory](https://github.com/rel-int/memory/blob/main/meetings/weekly/2026-12-21-deck.md).
@@ -16,7 +16,7 @@ Bobcat, [`discopy.lambek.bobcat`](../_api/discopy.lambek.bobcat.html), gives
 when this notebook parses it. A red box is a node of the
 derivation that Bobcat built by a rule outside the combinatory rules, which
 [`discopy.montague`](../_api/discopy.montague.html) reads as a word called
-`rule`: a failure, shown as one. The first two slides are the goal and where we
+`rule`: a failure, shown as one. The first three slides are the goal and where we
 stand, the last two the decisions the team has to take, with Alexis's
 suggestions, open to disagreement.
 
@@ -323,7 +323,47 @@ tell the conditions apart; that page is unpushed.
 """
 ```
 
-## Slides 3 and 4: the decisions
+## Slide 3: papers as a graph
+
+The same picture one level up: papers as nodes, joined by the concepts they
+share, from the paper graph of Selinger's survey and the papers it cites. The
+picture shows the graph alone: the page quotes the survey, whose licence does
+not allow reuse, so its sentences stay on the page, which opens for the Rel
+Int workspace only.
+
+```python {.marimo}
+PAPERS = "https://ampcode.com/artifacts/paper-concept-graph-aebe5b57-eed1-4ad0-aaa3-72359b46b795"
+papers_picture = base64.b64encode(
+    Path("../_static/paper-to-proof/paper-graph.png").read_bytes()).decode()
+
+papers = f"""{SMALL}
+
+# Papers as a graph of the concepts they share
+
+### The graph
+
+![w:500](data:image/png;base64,{papers_picture})
+
+### What it shows
+
+- Two papers are joined by the concepts they share: nouns and adjectives a paper uses at least 30 times as often as everyday English
+- Clicking a paper lists its concepts; clicking a line lists the shared ones, with sentences from each paper and their abstract terms
+- **No person has checked the parses**: an agent read 40 random terms from each paper and found 7 wrong in the survey, 9 in the other
+- [Live graph]({PAPERS})
+
+<!--
+Built from Selinger's survey of graphical languages and the papers it cites
+that are on arXiv; today two papers, the survey and The calculus of
+neo-Peircean relations, joined by 49 shared concepts. Barrett and Westbury
+1999, Abramsky and Coecke 2004 and Baez and Dolan 1995 are being parsed and
+join at the same link. It does not cover the papers that prove the coherence
+theorems: most are not on arXiv, and none is in it yet. The page opens for
+the Rel Int workspace only, since it quotes the survey.
+-->
+"""
+```
+
+## Slides 4 and 5: the decisions
 
 Each decision shows Alexis's suggestion, parsed, then the other options with
 what each costs. Alexis's own words for the second one hit an unknown rule,
@@ -428,10 +468,10 @@ or an abstract term, so the library's Bobcat is what feeds it today.
 
 ## The deck
 
-The Marp source of the four slides, and a preview of each.
+The Marp source of the five slides, and a preview of each.
 
 ```python {.marimo}
-slides = [goal, graph, first, second]
+slides = [goal, graph, papers, first, second]
 marp = TEMPLATE + "\n---\n".join(slides)
 mo.carousel([mo.md(slide) for slide in slides])
 ```
