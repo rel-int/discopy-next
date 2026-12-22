@@ -10,3 +10,4 @@
 - [x] run the gates of "Run the unit tests" with next-checks
 - [x] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited, filed as #1297
 - [ ] @toumix confirms the new public names on #1296: `Proarrow` and `sides` confirmed; `square`, `beside`, `above` open (open decisions of #1297)
+- [WIP] @T-e60427ae-2026-12-22 15:53 restructure into the package `discopy.double` with `double.monoidal`: `Box` for `square`, `then` (`>>`) for `above`, `tensor` (`@`) for `beside`, per toumix's ruling
