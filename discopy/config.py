@@ -156,6 +156,8 @@ COLOUR_DRAWING_ATTRIBUTES = {
 DRAWING_DEFAULT: dict[str, Any] = {
     "fontsize": 10,
     "fontsize_spiders": 12,
+    # At the default figure size one drawing unit is one inch.
+    "points_per_unit": 72,
     "margins": (0, 0),
     "textpad": (2**-4, 2**-4),
     # The margin between the drawings nested in a box, see draw_nested.

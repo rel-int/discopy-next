@@ -1850,10 +1850,8 @@ h: X -> X @ X instead.
     def is_substitution(self) -> bool:
         """
         Whether the step has no move of its own to draw: its class does not
-        define :meth:`frame` and its diagrams admit no interchanger, slide
-        or contraction, see :meth:`~discopy.drawing.Drawing.interpolate`,
-        so it substitutes its domain by its codomain, see
-        :meth:`Layer.to_manim`.
+        define :meth:`frame` and :func:`~discopy.drawing.rewrite.interpolate`
+        finds no slide, interchanger or contraction.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -1862,13 +1860,9 @@ h: X -> X @ X instead.
         >>> step = Interchanging(f, g)
         >>> assert not Step("s", step.dom, step.cod).is_substitution
         """
-        if type(self).frame is not Step.frame:
-            return False
-        try:
-            self.dom.to_drawing().interpolate(self.cod.to_drawing(), 0)
-        except ValueError:
-            return True
-        return False
+        # pylint: disable-next=import-outside-toplevel  # imports Step
+        from discopy.drawing.rewrite import interpolate
+        return type(self).frame is Step.frame and interpolate(self, 0) is None
 
     def frame(self, t: float) -> Drawing:
         """
@@ -1913,47 +1907,10 @@ h: X -> X @ X instead.
         >>> assert step.frame(1).is_identity
         >>> assert step.frames(2)[-1] == step.cod.to_drawing()
         """
-        if self.draw_as_braid_sliding:
-            if (slide := self.as_braid_sliding()) is not None:
-                return slide.frame(t)
-            if (slide := self.dagger().as_braid_sliding()) is not None:
-                return slide.frame(1 - t)
-        try:
-            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
-        except ValueError:
-            return self.morphing(t)
-
-    def as_braid_sliding(self):
-        """
-        A downward slide with the same endpoints and crossing, if any.
-
-        >>> from discopy.monoidal import Box, Ty
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", Ty(), X, draw_as_spider=True)
-        >>> c = Box("c", X @ Y, Y @ X, draw_as_wires=True)
-        >>> step = Step("slide", f @ Y >> c, Y @ f, draw_as_braid_sliding=True)
-        >>> assert step.as_braid_sliding().dom == step.dom
-        """
-        # pylint: disable-next=import-outside-toplevel  # braided imports Step
-        from discopy.braided import BraidSliding, hexagon
-        if len(self.dom.boxes) < 2 or not self.cod.boxes:
-            return None
-        dot, cross = self.dom.boxes[:2]
-        if not (getattr(dot, "draw_as_spider", False) and dot.cod
-                and getattr(cross, "draw_as_wires", False)
-                and self.cod.boxes[-1] == dot
-                and len(self.dom.dom) == len(dot.dom) + 1):
-            return None
-        left = bool(self.dom.offsets[0])
-        X, Y = dot.cod[0], self.dom.dom[0 if left else -1]
-        pair = (Y, X) if left else (X, Y)
-        if tuple(cross.dom) != pair or tuple(cross.cod) != pair[::-1] \
-                or any(x != X for x in (*dot.dom, *dot.cod)):
-            return None
-        braid = hexagon(dot.ar, lambda x, y: cross)
-        slide = BraidSliding(dot, Y, left=left, braid=braid)
-        return slide if slide.dom == self.dom and slide.cod == self.cod \
-            else None
+        # pylint: disable-next=import-outside-toplevel  # imports Step
+        from discopy.drawing.rewrite import interpolate
+        frame = interpolate(self, t)
+        return self.morphing(t) if frame is None else frame
 
     @property
     def caption(self) -> str:

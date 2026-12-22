@@ -13,3 +13,6 @@ drawing
     widget
     nicer
     optimiser
+    rewrite
+    braided
+    frobenius

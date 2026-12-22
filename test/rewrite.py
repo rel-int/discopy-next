@@ -117,6 +117,22 @@ def test_directed_slide_in_context():
     assert step.dagger().frame(.25) == step.frame(.75)
 
 
+def test_slide_classification():
+    from discopy.braided import BraidSliding, hexagon
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    f = Box("branch", X ** 2, X ** 4, draw_as_spider=True)
+    c = Box("c", X @ Y, Y @ X, draw_as_wires=True)
+    slide = BraidSliding(f, Y, left=False, braid=hexagon(f.ar, lambda x, y: c))
+    step = Step("slide", slide.dom, slide.cod, draw_as_braid_sliding=True)
+    assert Step("plain", slide.dom, slide.cod).is_substitution
+    assert not step.is_substitution and not step.dagger().is_substitution
+    assert step.frame(.25) == step.dagger().frame(.75) == slide.frame(.25)
+    assert Step("other", f, Box("g", f.dom, f.cod),
+                draw_as_braid_sliding=True).is_substitution
+
+
 def test_marked_crossings():
     from discopy.monoidal import Box, Interchanging, Rewrite, Ty
     from discopy.rewrite import Step
