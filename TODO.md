@@ -6,6 +6,6 @@ Following the drawing spec of @user_01M7T5GQRECSPJCKP791K3757G, quoted on rel-in
 - [x] doctest with drawing baseline, test of unit edges and right angles, changelog fragment
 - [x] decide: regular polygons, or equal lengths only with the angles left to an optimiser
 - [x] decide: whether the outside region is coloured
-- [WIP] @T-aba5d40d-2026-12-18 15:02 overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
+- [x] overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
 - [ ] bio#78: compile with the trace and call `to_polygons` instead of its own layout
 - [x] Rename darts to ports, `Dart` → `Port` (toumix 12-21: "that's what we call (wire, end) tuples")
