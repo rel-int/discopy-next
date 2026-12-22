@@ -74,6 +74,7 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 from discopy import messages, tensor, hypergraph
+from discopy.abc import CompactCategory, RigidCategory
 from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -1261,6 +1262,15 @@ def bitstring2index(bitstring):
 
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
+
+# The rotation of a gate is another gate, e.g. ``Encode().r`` is
+# ``Measure()``, which the hypergraph does not know is its transpose: the laws
+# that end in a rotation are compared by their evaluation, up to rounding.
+for law in ("cap_sliding", "cup_sliding", "right_rotating"):
+    evaluated = getattr(CompactCategory, law).modulo(
+        lambda circuit: circuit.eval().round(6))
+    setattr(Circuit, law, evaluated.failing(messages.FEEDBACK_HAS_NO_ROTATION))
+    setattr(Circuit, f"{law}_rigid", evaluated.weaken(within=RigidCategory))
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})

@@ -211,7 +211,7 @@ from discopy import (
 )
 from discopy import cospan
 from discopy.abc import (
-    DelayCategory, FeedbackCategory)
+    CompactCategory, DelayCategory, FeedbackCategory, RigidCategory)
 from discopy.cat import category, rsubs
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
@@ -1152,6 +1152,14 @@ for reason, laws in (
         setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
 Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
     .str_transparency.failing(messages.PHOTONIC_HYPERGRAPH_STRING)
+# The rotation of a spider is a spider, e.g. ``Z(1, 2).r`` is ``Z(2, 1)``,
+# which the hypergraph does not know is its transpose: the laws that end in a
+# rotation are compared by their tensors, up to rounding.
+for law in ("cap_sliding", "cup_sliding", "right_rotating"):
+    evaluated = getattr(CompactCategory, law).modulo(
+        lambda diagram: diagram.to_tensor().eval().round(6))
+    setattr(Diagram, law, evaluated.failing(messages.FEEDBACK_HAS_NO_ROTATION))
+    setattr(Diagram, f"{law}_rigid", evaluated.weaken(within=RigidCategory))
 
 
 export(__name__)

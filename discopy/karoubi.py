@@ -93,7 +93,8 @@ from typing import Self, overload
 from discopy import (
     abc, cat, compact, messages, monoidal, symmetric)
 from discopy.abc import (
-    CompactCategory, MonoidalCategory, Pregroup, SymmetricCategory)
+    CompactCategory, MonoidalCategory, Pregroup, RigidCategory,
+    SymmetricCategory)
 from discopy.python.multiplicative import Function
 from discopy.testable import (
     Equation, Equation as AbstractEquation, Extensional, Hom, Obj,
@@ -622,6 +623,14 @@ class Compact(Symmetric, CompactCategory):
         messages.FEEDBACK_HAS_NO_ROTATION)
     adjunction = CompactCategory.adjunction.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
+    cap_sliding, cup_sliding, right_rotating = (
+        law.failing(messages.FEEDBACK_HAS_NO_ROTATION) for law in (
+            CompactCategory.cap_sliding, CompactCategory.cup_sliding,
+            CompactCategory.right_rotating))
+    cap_sliding_rigid, cup_sliding_rigid, right_rotating_rigid = (
+        law.weaken(within=RigidCategory) for law in (
+            CompactCategory.cap_sliding, CompactCategory.cup_sliding,
+            CompactCategory.right_rotating))
 
 
 class Dagger(Category):

@@ -276,6 +276,14 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     adjunction = PivotalCategory.adjunction.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
     adjunction_rigid = PivotalCategory.adjunction.weaken(within=RigidCategory)
+    cap_sliding, cup_sliding, right_rotating = (
+        law.failing(messages.FEEDBACK_HAS_NO_ROTATION) for law in (
+            rigid.Diagram.cap_sliding, rigid.Diagram.cup_sliding,
+            rigid.Diagram.right_rotating))
+    cap_sliding_rigid, cup_sliding_rigid, right_rotating_rigid = (
+        law.weaken(within=RigidCategory) for law in (
+            rigid.Diagram.cap_sliding, rigid.Diagram.cup_sliding,
+            rigid.Diagram.right_rotating))
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's

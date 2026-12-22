@@ -56,7 +56,7 @@ from discopy import (
     messages, monoidal, rewrite, rigid)
 from discopy import cospan
 from discopy.abc import (
-    BalancedTracedCategory, CompactCategory, TracedCategory)
+    BalancedTracedCategory, CompactCategory, RigidCategory, TracedCategory)
 from discopy.cat import category, Structural
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import (
@@ -97,8 +97,14 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     """
     # A hypergraph is faithful from symmetric categories on.
     snaking = CompactCategory.snaking
-    cap_sliding = CompactCategory.cap_sliding
-    cup_sliding = CompactCategory.cup_sliding
+    cap_sliding, cup_sliding, right_rotating = (
+        law.failing(messages.FEEDBACK_HAS_NO_ROTATION) for law in (
+            CompactCategory.cap_sliding, CompactCategory.cup_sliding,
+            CompactCategory.right_rotating))
+    cap_sliding_rigid, cup_sliding_rigid, right_rotating_rigid = (
+        law.weaken(within=RigidCategory) for law in (
+            CompactCategory.cap_sliding, CompactCategory.cup_sliding,
+            CompactCategory.right_rotating))
     transpose_contravariance = CompactCategory.transpose_contravariance
     pivoting = CompactCategory.pivoting
     currying_symmetry = CompactCategory.currying_symmetry

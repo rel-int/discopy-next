@@ -51,7 +51,7 @@ import cmath
 from collections import Counter
 from collections.abc import Callable
 from fractions import Fraction
-from functools import reduce
+from functools import cached_property, reduce
 from heapq import heappop, heappush
 from itertools import combinations
 from math import isfinite, pi
@@ -62,6 +62,7 @@ from discopy import (
     hypergraph, messages, rigid, tensor, quantum)
 from discopy import cospan
 from discopy.cat import category
+from discopy.drawing import Node
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -1169,6 +1170,34 @@ class Hypergraph(
 
     def __hash__(self):
         return hash((super().__hash__(), self.scalar))
+
+    @cached_property
+    def is_fast_eligible(self) -> bool:
+        """
+        Whether :meth:`__eq__` can use the boundary-rooted canonical form,
+        which is not when there is an :data:`H`: the canonical form sees
+        which of its legs is its input, :meth:`to_graph` does not.
+        """
+        return super().is_fast_eligible and H not in self.boxes
+
+    def to_graph(self):
+        """
+        The graph of :meth:`~discopy.cospan.hypergraph.Hypergraph.to_graph`
+        with each :data:`H` drawn the same from either leg, its own
+        transpose, so that the rotation of an :class:`X` spider is its
+        transpose, see ``right_rotating``.
+
+        >>> rotation, transpose = X(1, 0), X(0, 1).transpose()
+        >>> assert rotation.to_hypergraph() == transpose.to_hypergraph()
+        """
+        graph = super().to_graph()
+        for i, box in enumerate(self.boxes):
+            if box == H:
+                for port in Node("dom", i=i, j=0), Node("cod", i=i, j=0):
+                    graph.add_edges_from([
+                        (v, u) for u, v in [*graph.in_edges(port),
+                                            *graph.out_edges(port)]])
+        return graph
 
     def __repr__(self):
         result = super().__repr__()

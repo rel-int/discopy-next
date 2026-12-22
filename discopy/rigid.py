@@ -865,8 +865,11 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             .whisker(left=self[:j + 1], right=self[j + 1:])
 
     snaking = RigidCategory.snaking.modulo(normal_form)
+    # Rotating boxes that share a location reverses them in time, which the
+    # transpose does not, so these laws are stated for boxes without one.
     cap_sliding, cup_sliding, right_rotating = (
         law.modulo(lambda diagram: diagram.unwind().normal_form())
+        .weaken(locations=False)
         for law in (RigidCategory.cap_sliding, RigidCategory.cup_sliding,
                     RigidCategory.right_rotating))
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(

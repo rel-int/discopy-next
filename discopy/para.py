@@ -676,10 +676,8 @@ class Compact(Traced, CompactCategory):
     Parametric maps over a compact underlying `category` form a compact
     category, with the cups and caps of the underlying category.
     """
-    adjunction = CompactCategory.adjunction.inapplicable(
-        messages.NO_ROTATION)
     rotate_contravariance = CompactCategory.rotate_contravariance\
-        .inapplicable(messages.NO_ROTATION)
+        .failing(messages.PARA_REPARAM)
     transpose_contravariance = CompactCategory.transpose_contravariance\
         .failing(messages.PARA_REPARAM)
     atomic_inverse_twist = CompactCategory.atomic_inverse_twist.inapplicable(
@@ -712,6 +710,27 @@ class Compact(Traced, CompactCategory):
         return cls.lift(cls.category.caps(left, right))
 
     ev = classmethod(Closed.ev.__func__)
+
+    def rotate(self, left: bool = False) -> Compact:
+        """
+        The rotation of a parametric map is its transpose, its parameters
+        and coparameters staying where they are.
+
+        Parameters:
+            left : Whether to rotate left or right.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty, Box
+        >>> x, p = Ty("x"), Ty("p")
+        >>> f = Compact(x, x, Box("f", x @ p, x), p)
+        >>> assert f.r == f.transpose() and f.l == f.transpose(left=True)
+        >>> assert f.r.param == p
+        """
+        return self.transpose(left)
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
 
 
 class Hypergraph(Compact, Markov, Comarkov, HypergraphCategory):
