@@ -262,7 +262,9 @@ a few runs. A cell with no cost on record is charged the mean of its kind in
 history. The plan spends the remaining worker-seconds in five turns: law first, category
 first, new and changed cells, least recently checked, uniform. Each cell
 gets its own seed from the PR number, commit SHA or UTC date and its pytest
-id. The plan fixes the draw before workers start. A timeout fails the job.
+id. The plan fixes the draw before workers start. A timeout fails the job:
+it allows twice the budget plus a minute, since some GitHub runners are 1.8
+times slower than the ones whose costs the plan reads.
 
 `result.json` counts live cells checked even if the job later fails. It also
 reports their union with coverage from the previous twelve main runs. Only

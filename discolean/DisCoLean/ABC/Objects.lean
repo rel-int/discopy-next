@@ -52,6 +52,24 @@ variable [OnTheNose C0] {a b c d : K}
   OnTheNose.eq_of_equiv <|
     Setoid.trans (Setoid.symm (then_is_tensor A (unit b))) (Setoid.symm (Category.unitality A).2)
 
+/-! The same laws on types rather than on raw objects, so that `by simp`
+also rewrites a type inside another, e.g. retypes an arrow from
+`A ⊗ ((B ⊗ C) ⊗ D)`, and turns the composition of types, which whiskering
+gives, into their tensor. -/
+
+@[simp] theorem comp_eq_tensor (A : Hom C0 a b) (B : Hom C0 b c) :
+    Category.comp A B = tensor A B :=
+  Subtype.ext (OnTheNose.eq_of_equiv (then_is_tensor A B))
+
+@[simp] theorem tensor_assoc_hom (A : Hom C0 a b) (B : Hom C0 b c) (C : Hom C0 c d) :
+    tensor (tensor A B) C = tensor A (tensor B C) := Subtype.ext (tensor_assoc A B C)
+
+@[simp] theorem unit_tensor_hom (A : Hom C0 a b) : tensor (unit a) A = A :=
+  Subtype.ext (unit_tensor A)
+
+@[simp] theorem tensor_unit_hom (A : Hom C0 a b) : tensor A (unit b) = A :=
+  Subtype.ext (tensor_unit A)
+
 end ColouredMonoid
 
 /-- A monoid of Mathlib as a coloured monoid with one colour, compared with

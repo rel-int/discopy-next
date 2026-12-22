@@ -491,8 +491,9 @@ class NamedGeneric:
             names = [
                 factory_name(v) if is_discopy_class(v)
                 else getattr(v, "__name__", str(v)) for v in values]
-            C.__name__ = C.__qualname__ = origin.__name__\
-                + f"[{', '.join(names)}]"
+            suffix = f"[{', '.join(names)}]"
+            C.__name__ = origin.__name__ + suffix
+            C.__qualname__ = origin.__qualname__ + suffix
             C.__origin__, C.__values__ = cls, values
             for attr, value in zip(attributes, values):
                 setattr(C, attr, value)

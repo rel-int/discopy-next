@@ -1,4 +1,5 @@
 from discopy.braided import *
+from matplotlib.figure import Figure
 import numpy as np
 from pytest import importorskip, mark, param, raises
 from discopy.utils import AxiomError
@@ -77,7 +78,7 @@ def test_slide_needs_a_wire():
     f = Box("f", Ty("X"), Ty("X"))
     for left in (True, False):
         with raises(AxiomError):
-            Crossing.at(f, 0, left=left)
+            BraidSliding.at(f, 0, left=left)
 
 
 def test_BraidWord_against_the_Artin_action():
@@ -137,14 +138,110 @@ def test_feedback_layers_read_braid_words_as_plumbing():
             == layer(module.BraidWord(X @ Y @ X, [1]))
 
 
-def test_crossing_without_optimiser(monkeypatch):
-    import sys
-    from discopy import ribbon
-    monkeypatch.setitem(sys.modules, "osqp", None)
-    X, Y, U = map(ribbon.Ty, "XYU")
-    step = Crossing(ribbon.Box("f", X, Y), U)
-    assert step.frame(.5) == step.dom.to_drawing().slide(
-        step.cod.to_drawing(), .5)
+@mark.parametrize("block", [Box("s", Ty(), X @ Y), Box("e", X @ Y, Ty()),
+                            Braid(X, Y), Diagram.id(X), Box("a", Ty(), Ty())])
+@mark.parametrize("left", [True, False])
+def test_bundle_slide(block, left):
+    step = BraidSliding(block, A @ B, left=left, braid=Diagram.braid)
+    for t in (.125, .5, .875):
+        frame = step.frame(t)
+        assert all(0 <= frame.positions[p].y <= frame.height
+                   for p in frame.box_dom_nodes + frame.box_cod_nodes)
+        if not block.boxes or not (block.dom or block.cod):
+            continue
+        node, = [p for p in frame.box_nodes if p.box.name == block.name]
+        start, end = (d.to_drawing() for d in (step.dom, step.cod))
+        a = np.array(start.positions[start.box_nodes[0]])
+        b = np.array(end.positions[end.box_nodes[-1]])
+        assert np.allclose(frame.positions[node], a + (b - a) * t)
+
+
+@mark.parametrize("left", [False, True])
+@mark.parametrize("block", [f, Braid(X, Y), Box("g", X @ Y, X @ Y @ Z),
+                            Box("h", X @ Y, X @ Y) >> Braid(X, Y),
+                            Braid(X, Y) @ Z >> Y @ Braid(X, Z)])
+def test_naturality_slide(block, left):
+    step = BraidSliding(block, A, left=left)
+    assert step.frame(0) == step.dom.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    layer, = step.whisker(left=B, right=B).inside
+    frame = layer.frame(.5)
+    j = len(block.dom)
+    inputs, outputs = (np.mean([frame.positions[p] for p in ports
+                                if p.j == j], axis=0) for ports in
+                       (frame.box_dom_nodes, frame.box_cod_nodes))
+    dx, dy = outputs - inputs
+    slope = min(1 / len(block.cod), np.tan(np.pi / 6))
+    if any(isinstance(box, Braid) for box in block.boxes):
+        slope = np.tan(np.arctan(slope) / 2)
+    assert np.isclose(dx / -dy, -slope if left else slope)
+    for i in (0, -1):
+        assert frame.positions[frame.dom_nodes[i]].x == \
+            frame.positions[frame.cod_nodes[i]].x
+
+
+@mark.parametrize("left", [False, True])
+def test_tall_slide_stays_in_frame(left):
+    g = f >> f[::-1]
+    step = BraidSliding(g >> g >> g >> g, X, left=left)
+    for t in (.05, .25, .5, .75, .95):
+        frame = step.frame(t)
+        assert all(0 <= p.x <= frame.width and 0 <= p.y <= frame.height
+                   for p in frame.positions.values())
+
+
+@mark.parametrize("left", [False, True])
+@mark.parametrize("inverse", [False, True])
+def test_passing_strand_keeps_its_depth(left, inverse):
+    from discopy.drawing.backend import Matplotlib
+    braid = (lambda a, b: Diagram.braid(b, a)[::-1]) if inverse else None
+    step = BraidSliding(Braid(X, Y), Z, left=left, braid=braid)
+    backend, curves = Matplotlib(axis=Figure().subplots()), []
+    backend.draw_bezier = lambda points, **params: curves.append(points)
+    stationary = None
+    for t in (.2, .375, .5, .625, .8):
+        curves.clear()
+        frame = step.frame(t)
+        backend.draw_drawing(frame, smooth_wires=True, wire_labels=False)
+        first, last = curves[:2] if left != inverse else curves[-2:]
+        if stationary is None:
+            stationary = first, last
+        assert (first, last) == stationary
+        assert first[0] == frame.positions[frame.dom_nodes[0 if left else -1]]
+        assert first[-1] == last[0] == (1.5, 1.5)
+        assert last[-1] == frame.positions[frame.cod_nodes[-1 if left else 0]]
+        assert np.allclose(np.subtract(first[-1], first[-2]),
+                           np.subtract(last[1], last[0]))
+
+
+@mark.parametrize("left", [False, True])
+def test_moving_crossing_keeps_its_depth_and_direction(left):
+    from discopy.drawing.backend import Matplotlib
+    step = BraidSliding(Braid(X, Y), Z, left=left)
+    backend, layers = Matplotlib(axis=Figure().subplots()), []
+    backend.draw_layer = lambda curves, **kw: layers.append(
+        [points for points, _, _ in curves])
+    for t in (.05, .125, .25, .35, .49, .5, .51, .65, .75, .875, .95):
+        layers.clear()
+        frame = step.frame(t)
+        box = frame.box_nodes[0 if t < .5 else -1]
+        ports = frame.box_dom_nodes + frame.box_cod_nodes
+        offsets = [np.subtract(frame.positions[p], frame.positions[box])
+                   for p in ports if p.j == box.j]
+        assert np.allclose(np.linalg.norm(offsets, axis=1), np.sqrt(.5))
+        backend.draw_drawing(frame, smooth_wires=True, wire_labels=False)
+        for layer in layers[1:3]:
+            chain = sorted(layer, key=lambda c: -c[0].y)
+            assert all(a[-1] == b[0] for a, b in zip(chain, chain[1:]))
+            if t <= .125 or t >= .875:
+                arm = chain[-1][::-1] if t < .5 else chain[0]
+                start, _, handle, join = arm
+                assert abs(join.x - start.x) < abs(join.y - start.y)
+                assert (join.x - handle.x) * (join.x - start.x) > 0
+            middle, = [c for c in chain if c[0].y > frame.positions[box].y
+                       > c[-1].y]
+            dx = np.diff([p.x for p in middle])
+            assert np.all(dx >= 0) or np.all(dx <= 0)
 
 
 def test_simulation_boundaries():
@@ -154,18 +251,38 @@ def test_simulation_boundaries():
     box = ribbon.Box("f", X, Y)
     for states in (0, -1):
         with raises(ValueError, match="positive"):
-            simulate(Crossing(box, U), states=states)
+            simulate(BraidSliding(box, U), states=states)
     with raises(NotImplementedError):
-        simulate(Crossing(box, U @ U))
+        simulate(BraidSliding(box, U @ U))
 
 
 def test_braid_rewrite_round_trip():
     from discopy import braided, monoidal
-    unbraid = Unbraid(X, Y, inverse=True)
-    for step in (Crossing(f, Z, down=False), unbraid):
+    pair = DoubleBraiding(X, Y, inverse=True)
+    for step in (BraidSliding(f, Z, down=False), pair):
         assert eval(repr(step)) == step
         assert eval(repr(step.dagger())) == step.dagger()
-    assert unbraid.dagger().frame(.25) == unbraid.frame(.75)
+    assert pair.dagger().frame(.25) == pair.frame(.75)
+
+
+@mark.parametrize("inverse", [False, True])
+def test_double_braiding_in_context(inverse):
+    step = DoubleBraiding(X, Y, inverse=inverse).dagger()
+    assert step.dom.rewrite_to(step.cod) == step
+    wires = Z @ step.dom.dom @ Z
+    layer, = step.whisker(left=Z, right=Z).whisker(
+        left=Box("g", Z, wires)).inside
+    for t in (.25, .5, .75, .99):
+        drawing = layer.frame(t)
+        assert drawing == layer.dagger().frame(1 - t)
+        inputs = drawing.nodes_of_kind("box_dom")
+        entry, middle = inputs[1:3], inputs[3:]
+        x, y = (drawing.positions[n].x for n in entry)
+        assert [drawing.positions[n].x for n in drawing.cod_nodes[1:3]]\
+            == [x, y]
+        a, b = (drawing.positions[n].x for n in middle)
+        assert (a < b, a == b) == (t < .5, t == .5)
+        assert drawing.height == 1 + 2 * (1 - t)
 
 
 @mark.parametrize("dom, cod", [
@@ -176,11 +293,11 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     importorskip("osqp")
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty(*"ABCDE"[:dom]), ribbon.Ty(*"FGH"[:cod]))
-    step = Crossing(box, ribbon.Ty("U"), left=left, down=down)
+    step = BraidSliding(box, ribbon.Ty("U"), left=left, down=down)
     simulation = step.simulation
     assert all(simulation.planar.is_valid(simulation.state(t))
                for t in np.linspace(0, 1, 41))
-    frames = [step.frame(t) for t in (0, .5, 1)]
+    frames = [simulation(t) for t in (0, .5, 1)]
     fixed = [frame.under if frame.boxes else frame for frame in frames]
     assert all(f.positions == fixed[0].positions for f in fixed)
     strands = [frame if frame.boxes else frame.under for frame in frames]
@@ -197,12 +314,13 @@ def test_a_pulled_box_goes_through_a_fixed_wire(dom, cod, left, down):
     assert step.lengths()[0] > 1
 
 
-def test_pull_movie_is_its_control_data():
-    """ The frames of Crossing come from a simulation: every one of them is in
-    its movie, checked against test/fixtures/manim. """
+def test_pull_movie_is_its_control_data(monkeypatch):
+    """ Check the optional spring simulation against its baked movie. """
     importorskip("manim")
     importorskip("osqp")
     from fixtures.manim import assert_movie
     from discopy import ribbon
     box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))
-    assert_movie(Crossing(box, ribbon.Ty("U")), "pull", run_time=1)
+    step = BraidSliding(box, ribbon.Ty("U"))
+    monkeypatch.setattr(step, "frame", step.simulation)
+    assert_movie(step, "pull", run_time=1)

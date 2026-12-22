@@ -29,7 +29,7 @@ class BraidedCategory (K : outParam (Type w)) (C0 : outParam (Type u)) (C1 : Typ
   hexagon_right {a : K} (X Y Z : Hom C0 a a) :
       (braid (ColouredMonoid.tensor X Y) Z).val ≈ (comp (tensor (id X.val) (braid Y Z)) ((tensor (braid X Z) (id Y.val)).cast (by simp) rfl)).val
   /-- Naturality of the braid. -/
-  crossing {a : K} {A B C D : Hom C0 a a} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
+  braid_sliding {a : K} {A B C D : Hom C0 a a} (f : Hom C1 A.val B.val) (g : Hom C1 C.val D.val) :
       (comp (tensor f g) (braid B D)).val ≈ (comp (braid A C) (tensor g f)).val
 
 /-- A functor of `discopy.abc.BraidedCategory`. -/

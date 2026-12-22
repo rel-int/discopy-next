@@ -26,6 +26,15 @@ def test_Swap_says_what_is_wrong():
         Swap(X @ Y, [0, 1])
 
 
+def test_SwapSliding():
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ X, Y)
+    slide = SwapSliding(f, Swap(Y, Z), 0)
+    dom, cod = Diagram.swap_sliding.instance(f, Id(Z)).terms
+    assert slide.dom == dom
+    assert Equation(slide.cod, cod)
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

@@ -665,7 +665,7 @@ memory m0 has no head: no step before it writes that memory.
     looping = FeedbackCategory.looping.failing(messages.STREAM_SLIDING)
     interchanging = FeedbackCategory.interchanging.modulo(up_to_memory)
     scalar_sliding = SymmetricCategory.scalar_sliding.modulo(up_to_memory)
-    crossing = SymmetricCategory.crossing.modulo(
+    braid_sliding = SymmetricCategory.braid_sliding.modulo(
         up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)

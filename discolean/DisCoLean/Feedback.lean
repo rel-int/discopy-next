@@ -17,6 +17,7 @@ import DisCoLean.Feedback.Functor
 import DisCoLean.Feedback.Interaction
 import DisCoLean.Feedback.Spacial
 import DisCoLean.Feedback.Symmetric
+import DisCoLean.Feedback.Sliding
 import DisCoLean.Feedback.Term
 
 /-!

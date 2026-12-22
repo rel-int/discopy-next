@@ -4,6 +4,7 @@
 Monoidal lenses, also called optics, over an underlying `category`, with
 one class for each doctrine as in :mod:`~discopy.para`: :class:`Symmetric`
 over a symmetric category, :class:`Traced` over a traced one,
+:class:`Compact` over a compact one,
 :class:`Markov`, the lenses `(get, put)` of functional programming, over a
 Markov one, i.e. the symmetric lenses whose residual is the input, copied,
 and :class:`Comarkov` over one that is comarkov too, where they form a
@@ -39,6 +40,7 @@ Summary
     Ty
     Symmetric
     Traced
+    Compact
     Markov
     Comarkov
     Prism
@@ -72,14 +74,17 @@ It is well-behaved, i.e. it satisfies the three lens laws:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
+from typing import ClassVar, Self
 from discopy import (
-    comarkov, frobenius, interaction, copydiscard, messages, op, symmetric)
+    comarkov, compact, frobenius, interaction, copydiscard, messages, op,
+    symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
-    ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
+    ComarkovCategory, CompactCategory, MarkovCategory, SymmetricCategory,
+    TracedCategory)
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric, axiom, quotient)
+    Equation, Equation as AbstractEquation, Hom, Obj, Tensor, TestableGeneric,
+    Var, axiom, quotient)
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_name, get_origin, unbiased)
@@ -581,6 +586,84 @@ class Traced(Symmetric, TracedCategory):
     memory_size = interaction.Ribbon.memory_size
 
 
+class Compact(Traced, CompactCategory):
+    """
+    Compact lenses lift a cup forward and a cap backward, and vice versa.
+
+    >>> from discopy.compact import Ty as T
+    >>> X = Compact.ob(T("x"), T("y", "z"))
+    >>> assert Compact.snaking(X)
+    >>> assert Compact.id(X).curry((1, 2)).cod == X @ X.r
+
+    .. autosummary::
+
+        Ty
+    """
+    category: ClassVar[type] = compact.Diagram
+
+    class Ty(Ty):
+        """
+        Dualise both halves without exchanging them.
+
+        >>> from discopy.compact import Ty as T
+        >>> x, y = map(T, "xy")
+        >>> assert Compact.Ty(x, y).r == Compact.Ty(x.r, y.r)
+        """
+        natural = compact.Ty
+        l = r = property(lambda self: type(self)(
+            self.positive.r, self.negative.r))
+
+    ob = classproperty(lambda cls: cls.Ty[cls.category.ob])
+
+    @classmethod
+    def cups(cls, left, right):
+        """ Evaluate the positive halves and coevaluate the negative ones. """
+        return cls.lift(cls.category.cups(left.positive, right.positive),
+                        cls.category.caps(left.negative, right.negative))
+
+    @classmethod
+    def caps(cls, left, right):
+        """ Coevaluate the positive halves and evaluate the negative ones. """
+        return cls.lift(cls.category.caps(left.positive, right.positive),
+                        cls.category.cups(left.negative, right.negative))
+
+    def curry(self, n=1, left=True):
+        """ Bend `n` inputs per half, or a pair of possibly unequal counts. """
+        base, exponent = self.dom.split(n) if left\
+            else self.dom.split(n, left=True)[::-1]
+        if left:
+            return base @ self.caps(exponent, exponent.l) >> self @ exponent.l
+        return self.caps(exponent.r, exponent) @ base >> exponent.r @ self
+
+    def base_and_exponent(self, n, left):
+        """ Read the exponent by dualising each half of the split pair. """
+        base, dual = self.cod.split(n) if left\
+            else self.cod.split(n, left=True)[::-1]
+        return base, dual.r
+
+    uncurry = interaction.Ribbon.uncurry
+    rotate = interaction.Ribbon.rotate
+    l, r = interaction.Ribbon.l, interaction.Ribbon.r
+
+    @axiom
+    def trace_duals[A: Obj[Ty], B: Obj[Ty], M: Obj[Ty]](
+            cls, f: Hom[Self, Tensor[A, M], Tensor[B, M]], mem: Var[Ty, M]
+    ) -> AbstractEquation:
+        """ Close both halves of the memory, even of unequal lengths. """
+        dom, cod, _ = f.split_memory(mem=mem)
+        return cls.Equation(
+            f.trace(f.memory_size(mem)),
+            dom @ cls.caps(mem, mem.r) >> f @ mem.r
+            >> cod @ cls.cups(mem, mem.r))
+
+
+for name in ("currying_eta_left", "currying_eta_right", "currying_symmetry",
+             "currying_naturality_left", "currying_naturality_right",
+             "curry_left", "curry_right"):
+    setattr(Compact, name, getattr(CompactCategory, name).inapplicable(
+        messages.PAIR_LENGTH))
+
+
 class Markov(Symmetric):
     """
     A lens from `dom` to `cod` over a Markov `category` given by a morphism
@@ -645,12 +728,12 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
-    twisting = Symmetric.twisting.failing(
+    twist_sliding = Symmetric.twist_sliding.failing(
         messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
-    crossing = Symmetric.crossing.failing(
+    braid_sliding = Symmetric.braid_sliding.failing(
         messages.LENS_BRAID_NATURALITY)
 
     @classmethod
@@ -931,13 +1014,13 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
-    twisting = Symmetric.twisting.failing(
+    twist_sliding = Symmetric.twist_sliding.failing(
         messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.PRISM_NATURALITY)
-    crossing = Symmetric.crossing.failing(
+    braid_sliding = Symmetric.braid_sliding.failing(
         messages.PRISM_BRAID_NATURALITY)
 
     @classmethod
