@@ -631,12 +631,16 @@ class Y(Spider):
 
     def rotate(self, left=False):
         """
-        The transpose of a Y spider, the same either way round.
+        The transpose of a Y spider, the same either way round: the Y spider
+        with its legs swapped when its phase is zero or it has no legs.
 
         >>> f = Y(1, 2, .25)
         >>> assert f.r.eval().is_close(f.transpose().eval())
         >>> assert f.r.r == f.l.l == f != f.r != Y(2, 1, .25)
+        >>> assert Y(1, 2).r == Y(2, 1) and Y(0, 0, .25).r == Y(0, 0, .25)
         """
+        if not self.z and (not self.phase or not self.dom @ self.cod):
+            return super().rotate(left)
         del left
         result = type(self)(len(self.cod), len(self.dom), self.phase)
         result.z = 1 - self.z
