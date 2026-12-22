@@ -66,3 +66,12 @@ def test_failing_laws(axioms):
     assert f"* :class:`~{path}`: :meth:`interchanging <{path}.interchanging>`"\
         f", :meth:`dagger_monoidality <{path}.dagger_monoidality>`"\
         in axioms.list_failing(monoidal.Diagram)
+
+
+def test_step_of_a_law(axioms):
+    assert all(isinstance(getattr(owner, name), Axiom)
+               for owner, name in axioms.STEPS)
+    assert "As a rewrite step: :class:`symmetric.SwapSliding "\
+        "<discopy.symmetric.SwapSliding>`."\
+        in axioms.link_step(abc.SymmetricCategory, "swap_sliding")
+    assert not list(axioms.link_step(abc.SymmetricCategory, "swapping"))

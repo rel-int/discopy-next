@@ -32,6 +32,19 @@ The free categories to draw in, the least structure first: a law is drawn in
 the first one that implements the class stating it and can build its terms.
 """
 
+STEPS = {
+    (abc.MonoidalCategory, "interchanging"): monoidal.Interchanging,
+    (abc.BraidedCategory, "braiding"): braided.DoubleBraiding,
+    (abc.BraidedCategory, "braid_sliding"): braided.BraidSliding,
+    (abc.SymmetricCategory, "swap_sliding"): symmetric.SwapSliding,
+    (abc.RigidCategory, "snaking"): rigid.Snaking,
+    (abc.RigidCategory, "cup_sliding"): rigid.CupSliding,
+    (abc.RigidCategory, "cap_sliding"): rigid.CapSliding,
+    (abc.HypergraphCategory, "fusing"): frobenius.Fusing,
+    (abc.HypergraphCategory, "eye_popping"): frobenius.EyePopping,
+    (abc.HypergraphCategory, "leg_crossing"): frobenius.LegCrossing}
+"""The rewrite step that applies a law, whose page animates it."""
+
 
 def canonical(owner, law):
     """The equation an abc class states, on the boxes of a free category."""
@@ -88,6 +101,15 @@ def illustrate(owner, name, law, directory):
                     f"   :alt: {part}", "   :align: center", "")
 
 
+def link_step(owner, name):
+    """Link a law to the rewrite step that applies it, if there is one."""
+    step = STEPS.get((owner, name))
+    if step is not None:
+        path = f"{step.__module__}.{step.__name__}"
+        yield from ("", "As a rewrite step: "
+                    f":class:`{path.removeprefix('discopy.')} <{path}>`.", "")
+
+
 def failing(category):
     """The laws of abc that fail in a category, by the class stating them."""
     groups = {}
@@ -125,6 +147,7 @@ def process_docstring(app, what, name, obj, options, lines):
             and owner == f"{abc.__name__}.{obj.category.__name__}":
         lines.extend(illustrate(
             obj.category, law, obj, Path(app.srcdir) / "_api"))
+        lines.extend(link_step(obj.category, law))
 
 
 def setup(app):
