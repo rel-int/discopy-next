@@ -16,3 +16,4 @@
 - [x] toumix's rulings: `Diagonal` (NE-SW, NW-SE), `flip`, same-diagonal check
 - [x] toumix's staircase ruling: `Vertical`, `Horizontal`, `Staircase`, a `Diagram` is always a square
 - [x] toumix's wire ruling: one `Wire` with `is_horizontal` for `Vertical` and `Horizontal`
+- [WIP] @T-e60427ae-2026-12-22 18:44 toumix's type ruling: `double.monoidal.Ty` of `Wire`s only, vertical by default, foreign wires refused, no `is_horizontal(x)`
