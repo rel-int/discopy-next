@@ -1755,7 +1755,7 @@ class Backend(ABC):
         """
         Draw a matching as its half circles, see :meth:`matching_paths`, but
         for the edges with a path of their own, e.g. on a track, see
-        :func:`~discopy.rigid.on_rails`.
+        :func:`~discopy.drawing.rigid.on_rails`.
 
         >>> from discopy.drawing import Drawing
         >>> from discopy.monoidal import Ty
@@ -1907,7 +1907,7 @@ class Backend(ABC):
         ``f^r``, the rotation of a rigid box, see
         :attr:`~discopy.rigid.Box.superscript`, scaled by its ``size``, a
         pair ``(text, size)``, which grows from ``0`` to ``1`` as a box
-        turns into its rotation, see :func:`~discopy.rigid.on_rails`.
+        turns into its rotation, see :func:`~discopy.drawing.rigid.on_rails`.
 
         >>> from discopy.rigid import Box, Ty
         >>> f = Box("f", Ty("x"), Ty("y")).r.to_drawing().box_nodes[0].box

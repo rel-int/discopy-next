@@ -227,6 +227,10 @@ RIBBON_FOLD_DEPTH = 1.0
 
 BRAID_TILT = pi / 6
 
+#: The fraction of a slide spent gliding on and off its track, see
+#: :func:`~discopy.drawing.rigid.slide`.
+GLIDE = .2
+
 #: How far, as a fraction of half the height of the box, the nearest and
 #: furthest ribbons of a twist of several turn edge on above and below the
 #: others, the band being seen from slightly above, so that the ribbons cross

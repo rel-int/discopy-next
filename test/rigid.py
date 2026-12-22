@@ -211,7 +211,7 @@ def test_cup_and_cap_sliding():
 
 
 def test_sliding_on_rails():
-    from discopy.rigid import GLIDE
+    from discopy.config import GLIDE
     X, Y = map(Ty, "XY")
     for f in Box("f", X, Y), Box("g", X @ Y, X):
         for slide in CupSliding, CapSliding:
@@ -312,8 +312,7 @@ def test_sliding_round_nested_cups():
                      if n.kind == "box_dom" and n.j == node.j]
             centres.add(((ports[0].x + ports[1].x) / 2, ports[0].y))
     assert len(centres) == 1
-    x0, y0, *_ = step.bounds
-    centre = complex(step.radius - x0, -y0)
+    centre = 3 + 3j  # of a cup of radius 1.5 in a margin of 1.5
     frame = step.frame(.5)
     box = next(n for n in frame.box_nodes if not n.box.draw_as_wires)
     radii = sorted(

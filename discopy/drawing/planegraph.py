@@ -766,7 +766,7 @@ which to_drawing recomputes.
         The corners of box ``j`` turned by ``angle`` round its node, as
         :meth:`add_box_corners` draws those of an upright box in the frame
         of the box, e.g. a box travelling along a cup, see
-        :func:`~discopy.rigid.on_rails`.
+        :func:`~discopy.drawing.rigid.on_rails`.
 
         >>> from math import pi
         >>> from discopy.monoidal import Ty, Box
