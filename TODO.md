@@ -3,4 +3,4 @@
 > > I think it's nice to have each class list all its methods but the ones that are inherited should be hidden by default, can we do that? would be even nicer to mention where it's inherited from
 
 - [x] Collapse the inherited attributes and methods of a class page, grouped by the class they come from
-- [WIP] @T-729d127d-7976-415a-b2ac-9995af00def1-2026-12-22 10:29 Changelog fragment, gates, and the rendered page inspected collapsed and expanded
+- [x] Changelog fragment, gates, and the rendered page inspected collapsed and expanded
