@@ -55,25 +55,6 @@ matrix of ones, the bialgebra law.
 ...     X @ X, X @ X, [[1, 1], [1, 1]])
 >>> assert (copy >> merge).foliation() == Matrix(X, X, [[2]])
 
-Axioms
-------
-
-Every box is natural for copy, discard, merge and noise, so that a box with
-no input is noise and one with no output a discard: the unit is a zero
-object.
-
->>> f = Box("f", X, X)
->>> assert Equation(f >> copy, copy >> f @ f)
->>> assert Equation(merge >> f, f @ f >> merge)
->>> assert Equation(Box("s", Ty(), X), Noise(X))
->>> bialgebra = Equation(merge >> copy,
-...     copy @ copy >> X @ Swap(X, X) @ X >> merge @ merge)
->>> assert bialgebra
->>> bialgebra.draw(doctest="docs/_static/biproduct/bialgebra.svg")
-
-.. image:: /_static/biproduct/bialgebra.svg
-    :align: center
-
 Note
 ----
 An :class:`Equation` compares the :class:`Paths` of its diagrams, the
@@ -273,6 +254,25 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> assert Equation(f + g, Copy(X) >> f @ g >> Merge(X))
+
+    Axioms
+    ------
+
+    Every box is natural for copy, discard, merge and noise, so that a box with
+    no input is noise and one with no output a discard: the unit is a zero
+    object.
+
+    >>> copy, merge = Copy(X), Merge(X)
+    >>> assert Equation(f >> copy, copy >> f @ f)
+    >>> assert Equation(merge >> f, f @ f >> merge)
+    >>> assert Equation(Box("s", Ty(), X), Noise(X))
+    >>> bialgebra = Equation(merge >> copy,
+    ...     copy @ copy >> X @ Swap(X, X) @ X >> merge @ merge)
+    >>> assert bialgebra
+    >>> bialgebra.draw(doctest="docs/_static/biproduct/bialgebra.svg")
+
+    .. image:: /_static/biproduct/bialgebra.svg
+        :align: center
     """
     Matrix: ClassVar[type["Matrix"]]
     Copy: ClassVar[type["Copy"]]

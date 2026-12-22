@@ -15,46 +15,6 @@ Summary
     PlaneGraph
     Drawing
 
-Axioms
-------
-
-* Associativity and unit
-
->>> from discopy.monoidal import Ty, Box
->>> from discopy.monoidal import Equation
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f = Box("f", X, Y).to_drawing()
->>> g = Box("g", Y, Z).to_drawing()
->>> h = Box("h", Z, W).to_drawing()
-
->>> assert (f >> g) >> h == f >> (g >> h)
->>> assert (f @ g) @ h == f @ (g @ h)
-
->>> assert f >> Drawing.id(f.cod) == f == Drawing.id(f.dom) >> f
->>> assert f @ Drawing.id() == f == Drawing.id() @ f
-
-* Interchanger
-
->>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
->>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
-...     doctest="docs/_static/drawing/interchanger-1.svg")
-
-.. image:: /_static/drawing/interchanger-1.svg
-    :align: center
-
->>> side_by_side(
-...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
-...     ).draw(
-...     doctest="docs/_static/drawing/interchanger-2.svg")
-
-.. image:: /_static/drawing/interchanger-2.svg
-    :align: center
-
 Gallery
 -------
 
@@ -499,6 +459,46 @@ class Drawing(
             dagger
             bubble
             frame
+
+    Axioms
+    ------
+
+    * Associativity and unit
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> from discopy.monoidal import Equation
+
+    >>> X, Y, Z, W = map(Ty, "XYZW")
+    >>> f = Box("f", X, Y).to_drawing()
+    >>> g = Box("g", Y, Z).to_drawing()
+    >>> h = Box("h", Z, W).to_drawing()
+
+    >>> assert (f >> g) >> h == f >> (g >> h)
+    >>> assert (f @ g) @ h == f @ (g @ h)
+
+    >>> assert f >> Drawing.id(f.cod) == f == Drawing.id(f.dom) >> f
+    >>> assert f @ Drawing.id() == f == Drawing.id() @ f
+
+    * Interchanger
+
+    >>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
+    >>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
+
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(
+    ...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
+    ...     doctest="docs/_static/drawing/interchanger-1.svg")
+
+    .. image:: /_static/drawing/interchanger-1.svg
+        :align: center
+
+    >>> side_by_side(
+    ...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
+    ...     ).draw(
+    ...     doctest="docs/_static/drawing/interchanger-2.svg")
+
+    .. image:: /_static/drawing/interchanger-2.svg
+        :align: center
     """
     has_dagger = True
     inside: PlaneGraph
@@ -2001,12 +2001,29 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 self.positions[n] = Point(x, self.positions[n].y)
 
     def reposition_box_cod(self, j=-1):
-        """ Recenter cod nodes to recover legacy behaviour for layers. """
+        """
+        Recenter cod nodes to recover legacy behaviour for layers, unless
+        the outputs of other boxes come between them.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> A, B = Ty("A"), Ty("B")
+        >>> f, g = Box("f", Ty(), A @ B), Box("g", Ty(), Ty("C", "D"))
+        >>> (f >> A @ g @ B).bubble(draw_as_square=True).draw(
+        ...     doctest="docs/_static/drawing/nested-outputs.svg")
+
+        .. image:: /_static/drawing/nested-outputs.svg
+            :align: center
+        """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
         if box.bubble_closing and (
                 len(box.dom[1:-1]) == len(box.cod) or box.arg_wire_map):
             return  # Otherwise the wires would bend when coming out.
+        outputs = [target.i for i, x in enumerate(box.cod)
+                   for target in self.graph.successors(
+                       Node("box_cod", i=i, j=j, x=x)) if target.kind == "cod"]
+        if outputs and max(outputs) - min(outputs) >= len(outputs):
+            return  # Otherwise the wires would cross those in between.
         xs = [self.positions[n].x for n in self.nodes
               if n.kind == "box_dom" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x

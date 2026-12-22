@@ -45,36 +45,6 @@ Summary
         uncolour_state
         let
 
-Axioms
-------
-We can check the axioms for :class:`Ty` being a monoid.
-
->>> X, Y, Z, unit = Ty("X"), Ty("Y"), Ty("Z"), Ty()
->>> assert X @ unit == X == unit @ X
->>> assert (X @ Y) @ Z == X @ Y @ Z == X @ (Y @ Z)
-
-We can check the axioms for dagger monoidal categories, up to interchanger.
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
->>> d = Id(X) @ f1 >> f0 @ Id(W)
->>> assert d == (f0 @ f1).interchange(0, 1)
->>> assert f0 @ f1 == d.interchange(0, 1)
->>> assert (f0 @ f1)[::-1][::-1] == f0 @ f1
->>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
-
-We can check the Eckmann-Hilton argument, up to interchanger.
-
->>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
->>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
-
-Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Interchanging`:
-
-.. image:: /_static/rewrite/eckmann-hilton.gif
-    :align: center
-
 Terms
 -----
 
@@ -1674,6 +1644,36 @@ class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
             interchange
             normalize
             normal_form
+
+    Axioms
+    ------
+    We can check the axioms for :class:`Ty` being a monoid.
+
+    >>> X, Y, Z, unit = Ty("X"), Ty("Y"), Ty("Z"), Ty()
+    >>> assert X @ unit == X == unit @ X
+    >>> assert (X @ Y) @ Z == X @ Y @ Z == X @ (Y @ Z)
+
+    We can check the axioms for dagger monoidal categories, up to interchanger.
+
+    >>> X, Y, Z, W = map(Ty, "XYZW")
+    >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+    >>> d = Id(X) @ f1 >> f0 @ Id(W)
+    >>> assert d == (f0 @ f1).interchange(0, 1)
+    >>> assert f0 @ f1 == d.interchange(0, 1)
+    >>> assert (f0 @ f1)[::-1][::-1] == f0 @ f1
+    >>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
+
+    We can check the Eckmann-Hilton argument, up to interchanger.
+
+    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+    >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
+    >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
+
+    Two interchangers take one scalar round the other, see
+    :class:`~discopy.monoidal.Interchanging`:
+
+    .. image:: /_static/rewrite/eckmann-hilton.gif
+        :align: center
     """
     interchanging = MonoidalCategory.interchanging.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -3093,23 +3093,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> (f >> g @ X).successors()
         [[1, None], [None]]
         """
-        result = []
-        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            result.append([])
-            for wire in range(offset, offset + len(box.cod))\
-                    if not hasattr(box, "perm") else ():
-                for k in range(m + 1, len(self)):
-                    other, start = self.boxes[k], self.offsets[k]
-                    if start <= wire < start + len(other.dom):
-                        if not hasattr(other, "perm"):
-                            break
-                        wire = start + list(other.perm).index(wire - start)
-                    elif wire >= start + len(other.dom):
-                        wire += len(other.cod) - len(other.dom)
-                else:
-                    k = None
-                result[m].append(k)
-        return result
+        def reader(m, wire):
+            for k in range(m + 1, len(self)):
+                other, start = self.boxes[k], self.offsets[k]
+                inside = start <= wire < start + len(other.dom)
+                if inside and not hasattr(other, "perm"):
+                    return k
+                if inside:
+                    wire = start + list(other.perm).index(wire - start)
+                elif wire >= start + len(other.dom):
+                    wire += len(other.cod) - len(other.dom)
+            return None
+        return [[] if hasattr(box, "perm") else [
+            reader(m, wire) for wire in range(offset, offset + len(box.cod))]
+            for m, (box, offset) in enumerate(zip(self.boxes, self.offsets))]
 
     def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
         """

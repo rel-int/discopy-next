@@ -41,35 +41,6 @@ Summary
         :toctree:
 
         hexagon
-
-Axioms
-------
-Braids have their dagger as inverse, up to :meth:`Diagram.simplify`.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> LHS = Braid(X, Y) >> Braid(X, Y)[::-1]
->>> RHS = Braid(Y, X)[::-1] >> Braid(Y, X)
->>> assert LHS.simplify() == Id(X @ Y) == RHS.simplify()
-
->>> Equation(LHS, Id(X @ Y), RHS).draw(
-...     doctest="docs/_static/braided/inverse.svg")
-
-.. image:: /_static/braided/inverse.svg
-    :align: center
-
-The hexagon equations hold on the nose.
-
->>> left_hexagon = Braid(X, Y) @ Z >> Y @ Braid(X, Z)
->>> assert left_hexagon == Diagram.braid(X, Y @ Z)
->>> right_hexagon = X @ Braid(Y, Z) >> Braid(X, Z) @ Y
->>> assert right_hexagon == Diagram.braid(X @ Y, Z)
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(left_hexagon, right_hexagon, symbol="").draw(
-...     space=2, doctest="docs/_static/braided/hexagons.svg")
-
-.. image:: /_static/braided/hexagons.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -126,6 +97,35 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         inside(Layer) : The layers inside the diagram.
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
+
+    Axioms
+    ------
+    Braids have their dagger as inverse, up to :meth:`Diagram.simplify`.
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> LHS = Braid(X, Y) >> Braid(X, Y)[::-1]
+    >>> RHS = Braid(Y, X)[::-1] >> Braid(Y, X)
+    >>> assert LHS.simplify() == Id(X @ Y) == RHS.simplify()
+
+    >>> Equation(LHS, Id(X @ Y), RHS).draw(
+    ...     doctest="docs/_static/braided/inverse.svg")
+
+    .. image:: /_static/braided/inverse.svg
+        :align: center
+
+    The hexagon equations hold on the nose.
+
+    >>> left_hexagon = Braid(X, Y) @ Z >> Y @ Braid(X, Z)
+    >>> assert left_hexagon == Diagram.braid(X, Y @ Z)
+    >>> right_hexagon = X @ Braid(Y, Z) >> Braid(X, Z) @ Y
+    >>> assert right_hexagon == Diagram.braid(X @ Y, Z)
+
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(left_hexagon, right_hexagon, symbol="").draw(
+    ...     space=2, doctest="docs/_static/braided/hexagons.svg")
+
+    .. image:: /_static/braided/hexagons.svg
+        :align: center
     """
     braid_sliding = BraidedCategory.braid_sliding.failing(
         messages.NO_BRAID_GROUP)

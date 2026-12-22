@@ -1283,6 +1283,8 @@ class Swap(channel.Permutation):
         super().__init__(self.left @ self.right, [
             *range(left, left + right), *range(left)])
 
+    __str__ = Channel.__str__
+
     def __getnewargs__(self):
         return len(self.left), len(self.right), self.typ
 
