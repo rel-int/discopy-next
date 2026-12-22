@@ -10,4 +10,4 @@
 - [WIP] @T-32d3007d-2026-12-22 11:19 Move the frames of Snaking and Interchanging to drawing.rigid.snaking and drawing.monoidal.interchanging, each frame a one-line delegate
 - [WIP] @T-32d3007d-2026-12-22 11:19 Inline Diagram.passing_blocks in gather, keeping its adjacency check
 - [WIP] @T-32d3007d-2026-12-22 11:19 Drop messages.NOT_ONE_BOX_RANGE for NOT_ONE_BOX_EACH
-- [ ] State the ruling in STYLE.md
+- [WIP] @T-32d3007d-2026-12-22 11:19 State the ruling in STYLE.md
