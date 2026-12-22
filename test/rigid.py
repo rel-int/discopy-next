@@ -325,8 +325,9 @@ def test_Bubble_rotate():
         assert eval(repr(rotated[::-1])).is_dagger
     assert str(bubble.l.l) == "(f).bubble(name='N').l.l"
     assert bubble.r[::-1] == bubble[::-1].r
-    F = Functor({X: Y, Y: X}, {f: g})
+    F = Functor({X: Y, Y: X}, {f: g, bubble: g.bubble(name="N")})
     assert F(bubble.r) == F(bubble).r == g.bubble(name="N").r
+    assert Functor({X: Y, Y: X}, {f: g})(bubble).args == (f, )
 
 
 def test_Bubble_rotate_subs():
