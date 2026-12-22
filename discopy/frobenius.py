@@ -49,6 +49,10 @@ Summary
     Wait
     Functor
     Equation
+    SpiderStep
+    Fusing
+    EyePopping
+    LegCrossing
     TermBase
     Value
     Variable
