@@ -85,6 +85,32 @@ def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
     return result
 
 
+def to_drawing(diagram, left_to_right: bool | None = None) -> Drawing:
+    """
+    The drawing of a diagram on a page drawn left to right or top to bottom,
+    by default in the direction of its category: when the two differ, each
+    box is sized for the page, see :meth:`~discopy.monoidal.Box.fit_label`.
+
+    Parameters
+    ----------
+    diagram : Diagram
+        The diagram to draw, or a drawing.
+    left_to_right : bool, optional
+        Whether the page is drawn left to right.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Ty, Box
+    >>> f = Box("a long name", Ty("x"), Ty("x"))
+    >>> assert to_drawing(f) == f.to_drawing() == to_drawing(f, False)
+    >>> assert to_drawing(f, True).height > f.to_drawing().height
+    """
+    if left_to_right is None or left_to_right == getattr(
+            type(diagram), "draw_left_to_right", left_to_right):
+        return diagram.to_drawing()
+    return diagram.ar.to_drawing(diagram, left_to_right=left_to_right)
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
@@ -141,7 +167,7 @@ def draw(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().draw(**params)
+    return to_drawing(diagram, params["left_to_right"]).draw(**params)
 
 
 def from_picture(jpeg, config: dict):
@@ -185,7 +211,7 @@ def to_typst(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().to_typst(**params)
+    return to_drawing(diagram, params["left_to_right"]).to_typst(**params)
 
 
 def to_gif(diagram, *diagrams, **params):  # pragma: no cover
@@ -231,7 +257,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     loop = params.get("loop", False)
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    params.setdefault("left_to_right", getattr(
+        type(diagram), "draw_left_to_right", False))
+    steps, frames = [to_drawing(d, params["left_to_right"])
+                     for d in (diagram, ) + diagrams], []
     caption, captions = params.pop("caption", None), params.pop(
         "captions", None)
     captions = [caption] * len(steps) if captions is None else list(captions)
@@ -242,8 +271,6 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         captions = ["" if caption is None else caption for caption in captions]
     captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
-    params.setdefault("left_to_right", getattr(
-        type(diagram), "draw_left_to_right", False))
     if "figsize" not in params:
         attrs = ("width", "height")
         params["figsize"] = tuple(
