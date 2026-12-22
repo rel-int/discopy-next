@@ -10,7 +10,7 @@ from hypothesis.errors import NoSuchExample
 from pytest import mark, raises, warns
 
 from discopy import (
-    braided, cat, interaction, monoidal, ribbon, rigid, testable)
+    braided, cat, interaction, kraus, monoidal, ribbon, rigid, testable)
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
 from discopy.testable import (
     L, R, Atom, Axiom, AxiomFailure, Dagger, Equation, Equivalence, Hom, Obj,
@@ -243,6 +243,8 @@ def test_rule_dispatch():
     pair, pairs = interaction.Ty(ribbon.Ty("x"), ribbon.Ty("y")), interaction.Ty
     assert pairs.rules["id"](x=pair.dom) == pairs.id() and pair.dom is None
     assert pairs.rules["then"](pair, pair) == pair.then(pair) == pair @ pair
+    x = find(kraus.Ty.strategy(dom=None, cod=None), lambda _: True)
+    assert kraus.Ty.rules["then"](x, x) == x @ x
 
 
 def test_unbiased_rules():
