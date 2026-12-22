@@ -180,6 +180,7 @@ import itertools
 from copy import copy
 from math import isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
+import dataclasses
 from dataclasses import dataclass
 
 import networkx as nx
@@ -346,6 +347,7 @@ class PlaneGraph(NamedTuple):
         Example
         -------
         >>> from discopy import monoidal
+        >>> from discopy.drawing import string
         >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
         >>> f = Box("f", X, X)
@@ -613,6 +615,23 @@ which to_drawing recomputes.
             self.dom_nodes + self.cod_nodes) | set(
                 self.box_dom_nodes + self.box_nodes + self.box_cod_nodes)
         assert all(isinstance(x, Point) for x in self.positions.values())
+
+    def __repr__(self):
+        """
+        The drawing as ``string.Diagram(...)``, qualified so that it never
+        reads as the ``Diagram`` of a level, e.g. under
+        ``from discopy.compact import *``.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box
+        >>> drawing = Box("f", "x", "y").to_drawing()
+        >>> assert repr(drawing).startswith("string.Diagram(inside=")
+        """
+        fields = ", ".join(
+            f"{field.name}={getattr(self, field.name)!r}"
+            for field in dataclasses.fields(self) if field.repr)
+        return f"string.Diagram({fields})"
 
     def __eq__(self, other):
         if not isinstance(other, Diagram):
@@ -2207,10 +2226,10 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> box = Diagram.permutation_box(Ty("X", "Y"), [1, 0])
         >>> assert box.cod == Ty("Y", "X") and list(box.perm) == [1, 0]
         """
+        from discopy import symmetric
         from discopy.monoidal import Box
-        from discopy.symmetric import Diagram, Permutation, Wire
-        wires = (Wire(x.name, x.dom, x.cod) for x in dom.inside)
-        drawn = Permutation(Diagram.ob(*wires), perm)
+        wires = (symmetric.Wire(x.name, x.dom, x.cod) for x in dom.inside)
+        drawn = symmetric.Permutation(symmetric.Diagram.ob(*wires), perm)
         box = Box(
             drawn.name, dom, dom[:0].tensor(*(dom[i] for i in drawn.perm)))
         vars(box).update((attr, value) for attr, value in vars(drawn).items()
@@ -2433,7 +2452,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         Example
         -------
-        >>> from discopy.monoidal import Ty, Box, Diagram
+        >>> from discopy import monoidal
+        >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
         >>> f = Diagram.from_box(Box("f", X, X @ X @ X))
         >>> g = Diagram.from_box(Box("g", X @ X, X))
@@ -2441,7 +2461,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> v = Diagram.from_box(Box("v", X ** 7, Ty()))
 
         >>> top, bottom = u >> g @ f, g @ f @ f >> v
-        >>> Diagram.to_gif(  # doctest: +EXTRA
+        >>> monoidal.Diagram.to_gif(  # doctest: +EXTRA
         ...     *top.then(bottom, draw_step_by_step=True), loop=True,
         ...     wire_labels=False, draw_box_labels=False,
         ...     doctest="docs/_static/drawing/composition.gif")

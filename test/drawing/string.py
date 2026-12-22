@@ -236,7 +236,8 @@ def test_bubble_boundary_is_visible():
     # A plain bubble opening keeps its horizontal boundary, i.e. its box
     # node is not a frame side, while the frame sides of a square slot are.
     x, y, z = map(monoidal.Ty, "xyz")
-    box_node, = string.Diagram.frame_opening(x, y, z, monoidal.Ty("")).box_nodes
+    box_node, = string.Diagram.frame_opening(
+        x, y, z, monoidal.Ty("")).box_nodes
     assert not Backend.is_frame_boundary(box_node)
     slot = string.Diagram.from_box(
         monoidal.Box("f", x, x)).slot(None)
@@ -569,7 +570,8 @@ def test_Drawing_permutation_of_blocks():
     assert string.Diagram.permutation([1, 0], [x @ y, z])\
         == symmetric.Permutation(
             symmetric.Ty(*"xyz"), [2, 0, 1]).to_drawing()
-    assert string.Diagram.permutation([1, 0], [monoidal.Ty(), z]) == string.Diagram.id(z)
+    assert string.Diagram.permutation([1, 0], [monoidal.Ty(), z])\
+        == string.Diagram.id(z)
     with raises(ValueError):
         string.Diagram.permutation([1, 0], [x, y, z])
 
@@ -994,7 +996,8 @@ def test_Drawing_validate_attributes():
     with raises(ValueError):
         drawing.box  # Not a layer.
     z = monoidal.Ty("z")
-    assert string.Diagram.permutation([0, 1], [z, z]) == string.Diagram.id(z @ z)
+    assert string.Diagram.permutation([0, 1], [z, z])\
+        == string.Diagram.id(z @ z)
     h = Box("h", x @ x @ y, x @ x @ y).to_drawing()
     assert h.trace(2) == h.trace().trace()
     zero = string.Diagram.zero(x, y)
@@ -1358,7 +1361,8 @@ def test_a_drawing_reads_back_from_its_repr():
     f, g = monoidal.Box("f", x, y), monoidal.Box("g", y, x)
     s = monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
     drawings = [
-        f.to_drawing(), string.Diagram.id(x), string.Diagram.id(), s.to_drawing(),
+        f.to_drawing(), string.Diagram.id(x), string.Diagram.id(),
+        s.to_drawing(),
         (f >> g).to_drawing(), (f @ f).to_drawing(),
         (f >> g).to_drawing().dagger(), (f @ g.dom >> f.cod @ g).to_drawing()]
     for drawing in drawings:
@@ -1387,7 +1391,7 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
     f, g = monoidal.Box("f", x, x), monoidal.Box("g", y, y)
     drawing = (f @ g).to_drawing()
     assert eval(repr(drawing), {"nx": nx, "PlaneGraph": PlaneGraph,
-                                "string.Diagram": string.Diagram, "Node": Node,
+                                "string": string, "Node": Node,
                                 "Point": Point, "monoidal": monoidal}
                 ) == drawing
 

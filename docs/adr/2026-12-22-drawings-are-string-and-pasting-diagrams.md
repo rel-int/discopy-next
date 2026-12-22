@@ -31,4 +31,4 @@ class Diagram which replaces the current Drawing". The design questions were set
 
 ## Status
 
-Accepted, 2026-12-22, carried out by [next#1343](https://github.com/rel-int/discopy-next/pull/1343).
+Accepted, 2026-12-22. The rename is carried out by [next#1343](https://github.com/rel-int/discopy-next/pull/1343), and `pasting.Diagram` by [next#1329](https://github.com/rel-int/discopy-next/pull/1329).
