@@ -209,7 +209,8 @@ def after_noun(tree: Derivation, modifier: Derivation | None
     r"""
     Attach ``N\N`` to a noun phrase, as ``NP\NP`` if it has no noun.
 
-    >>> it, below = Derivation("NP", word="it"), Derivation(r"N\N", word="below")
+    >>> it = Derivation("NP", word="it")
+    >>> below = Derivation(r"N\N", word="below")
     >>> print(after_noun(it, below).children[1].cat)
     NP\NP
     """
@@ -237,7 +238,8 @@ def is_adverbial(tree: Derivation) -> bool:
         return False
     first = next((leaf.word.lower() for leaf in leaves(modifier)
                   if not is_punctuation(leaf)), "")
-    states = first in ("by", "for") and RELATIONS & set(leaves(noun)[-1].word or "")
+    last = leaves(noun)[-1].word or ""
+    states = first in ("by", "for") and RELATIONS & set(last)
     return first in ADVERBIAL and not states and untyped(tree)
 
 
@@ -344,7 +346,8 @@ def after(tree: Derivation) -> Derivation | None:
     r"""
     Retype a step whose right child modifies the left.
 
-    >>> claim, by = Derivation("S", word="a ≤ b"), Derivation(ADVERB, word="by")
+    >>> claim = Derivation("S", word="a ≤ b")
+    >>> by = Derivation(ADVERB, word="by")
     >>> print(after(node("S", claim, by)).children[1].cat)
     S\S
     """
