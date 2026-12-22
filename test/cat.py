@@ -731,7 +731,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
-    "double.monoidal.Staircase": 'c((D := sys.modules[c.__module__]).Slice.Box('
+    "double.monoidal.Layer": 'c((D := sys.modules[c.__module__]).Staircase.Box('
     '"f", D.Ty("x"), D.Ty("x"), data=v))',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
     "c(x, y, is_dagger=True)",
@@ -942,7 +942,7 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
         "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
-        "neural.network}.Layer double.monoidal.Staircase":
+        "neural.network,double.monoidal}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
