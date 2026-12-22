@@ -3,4 +3,4 @@ name whose components are Lean identifiers, or names in guillemets that are
 not, as the path of a Lean declaration rather than as one quoted name, keeps
 any other name, e.g. `Thm 5.27`, and every variable one name, and renames a
 bound variable that would capture a constant or its namespace
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#1337](https://github.com/rel-int/discopy-next/pull/1337)).
