@@ -51,6 +51,7 @@ import builtins
 import inspect
 import json
 import sys
+from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
@@ -1456,7 +1457,27 @@ def unbiased(binary_method):
     case has its own folded rather than the one decorated. An operand passed
     by keyword, e.g. ``f.then(other=g)``, goes to the binary method as it is,
     rather than being dropped as if there were none.
+
+    On a :class:`~discopy.testable.Rule`, fold the premises, keeping the
+    category fixed and the signature binary for generation and Lean.
+
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> f = Box("f", Ob("x"), Ob("x"))
+    >>> assert Arrow.rules["then"](f, f, f) == f.then(f, f)
     """
+    from discopy.testable import Rule
+
+    if isinstance(binary_method, Rule):
+        binary = binary_method.function
+
+        @wraps(binary)
+        def fold(cls, *arrows, **params):
+            if params or len(arrows) == 2:
+                return binary(cls, *arrows, **params)
+            return reduce(lambda f, g: binary(cls, f, g), arrows)
+
+        return replace(binary_method, function=fold)
+
     @wraps(binary_method)
     def method(self, *others, **params):
         if len(others) == 1 or not others and params:
