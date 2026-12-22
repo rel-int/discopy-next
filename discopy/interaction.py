@@ -1946,6 +1946,34 @@ abstraction, got closed.copydiscard.Tuple instead.
         return Equation(tuple(rewrite(s, t) for s, t in pairs),
                         tuple(rewrite(t, s) for s, t in pairs))
 
+    def beside(self, i: int) -> int:
+        """
+        The number of boxes right under agent ``i`` of a net with one box in
+        each layer that its principal wire runs beside, all on the same
+        side of it, i.e. those an interchanger moves above it as one block,
+        see :meth:`Interaction.at`.
+
+        Parameters:
+            i : The index of an agent with its principal port as output.
+
+        Example
+        -------
+        >>> A = compact.Ty("A")
+        >>> alpha, f = Agent("α", A, A), Agent("f", A @ A, A)
+        >>> net = alpha @ A @ A >> A @ f[::-1] @ A >> A @ A @ f\\
+        ...     >> A @ f >> alpha[::-1] @ A
+        >>> assert net.beside(0) == 3
+        """
+        port, sides = self.offsets[i], []
+        for box, offset in zip(self.boxes[i + 1:], self.offsets[i + 1:]):
+            left = offset + len(box.dom) <= port
+            if offset <= port < offset + len(box.dom)\
+                    or sides and left != sides[0]:
+                break
+            port += (len(box.cod) - len(box.dom)) * left
+            sides.append(left)
+        return len(sides)
+
     def reduce(self, system: System, max_steps: int | None = None) -> Net:
         """
         Rewrite the active pairs of a net with an interaction
@@ -3928,35 +3956,6 @@ class Interaction[category](rewrite.Step):
         """
         return Substitution(self.dom, self.cod).frame(t)
 
-    @staticmethod
-    def beside(net: Net, i: int) -> int:
-        """
-        The number of boxes right under agent ``i`` of a net with one box in
-        each layer that its principal wire runs beside, all on the same
-        side of it, i.e. those an interchanger moves above it as one block.
-
-        Parameters:
-            net : The net.
-            i : The index of an agent with its principal port as output.
-
-        Example
-        -------
-        >>> A = compact.Ty("A")
-        >>> alpha, f = Agent("α", A, A), Agent("f", A @ A, A)
-        >>> net = alpha @ A @ A >> A @ f[::-1] @ A >> A @ A @ f\\
-        ...     >> A @ f >> alpha[::-1] @ A
-        >>> assert Interaction.beside(net, 0) == 3
-        """
-        port, sides = net.offsets[i], []
-        for box, offset in zip(net.boxes[i + 1:], net.offsets[i + 1:]):
-            left = offset + len(box.dom) <= port
-            if offset <= port < offset + len(box.dom)\
-                    or sides and left != sides[0]:
-                break
-            port += (len(box.cod) - len(box.dom)) * left
-            sides.append(left)
-        return len(sides)
-
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
         """
@@ -4002,7 +4001,7 @@ class Interaction[category](rewrite.Step):
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                k = cls.beside(diagram, i)
+                k = diagram.beside(i)
                 result >>= monoidal.Interchanging.at(
                     diagram, i, blocks=(1, k))
                 i += k
