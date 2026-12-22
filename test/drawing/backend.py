@@ -26,7 +26,7 @@ def test_draw_raises_on_relabeled_box(tmp_path):
 
 
 def test_wire_labels_meet_no_wire_nor_outline():
-    """ Box wires are box_margin apart at least, and as far apart as their
+    """ Box wires are wire_gap apart at least, and as far apart as their
     labels need, so that no label, however long, meets a stroke: a wire,
     the outline of a box or its cut corner. """
     import matplotlib.pyplot as plt
@@ -53,7 +53,7 @@ def test_wire_labels_meet_no_wire_nor_outline():
             plt.close(axis.figure)
     xs = [p.x for node, p in tight.to_drawing().positions.items()
           if node.kind == "box_dom"]
-    assert xs[1] - xs[0] == DRAWING_DEFAULT["box_margin"]
+    assert xs[1] - xs[0] == DRAWING_DEFAULT["wire_gap"]
 
 
 def test_quartet_compares_against_its_baseline(tmp_path):
@@ -1220,12 +1220,12 @@ def test_left_to_right_args_in_the_variants_of_a_box():
         # Each of the four nested wires, not those outside, is turned.
         assert recorder.alignments.count("right") == 4 * turned
     assert chopped == {  # Whether the corner cut off is right, top.
-        "W": (True, True), "dagger": (True, False),
-        "transpose": (False, False), "conjugate": (False, True),
-        "reflected": (False, True)}
+        "W": (True, False), "dagger": (True, True),
+        "transpose": (False, True), "conjugate": (False, False),
+        "reflected": (False, False)}
 
 
-def test_every_box_has_its_top_right_corner_cut_unless_asymmetry_is_0():
+def test_every_box_has_its_bottom_right_corner_cut_unless_asymmetry_is_0():
     from discopy import frobenius
     from discopy.drawing.backend import Backend
 
@@ -1249,10 +1249,11 @@ def test_every_box_has_its_top_right_corner_cut_unless_asymmetry_is_0():
         assert len(points) == outline
         xs, ys = [p[0] for p in points], [p[1] for p in points]
         assert (min(xs), min(ys)) in points and (min(xs), max(ys)) in points
-        assert ((max(xs), max(ys)) in points) == (outline == 4)
+        assert (max(xs), max(ys)) in points
+        assert ((max(xs), min(ys)) in points) == (outline == 4)
 
 
-def test_conjugate_in_a_diagram_has_its_top_left_corner_cut():
+def test_conjugate_in_a_diagram_has_its_bottom_left_corner_cut():
     from discopy.pivotal import Box as PBox, Ty as PTy
     from discopy.drawing.backend import Backend
 
@@ -1273,8 +1274,8 @@ def test_conjugate_in_a_diagram_has_its_top_left_corner_cut():
         diagram.draw(backend=recorder)  # Drawn as the reflection of f.r.
         points = recorder.polygons[-1]
         xs, ys = [p[0] for p in points], [p[1] for p in points]
-        assert (min(xs), max(ys)) not in points
-        assert (min(xs), min(ys)) in points and (max(xs), max(ys)) in points
+        assert (min(xs), min(ys)) not in points
+        assert (min(xs), max(ys)) in points and (max(xs), min(ys)) in points
 
 
 def test_frame_has_the_corner_of_its_variant_cut():
@@ -1317,9 +1318,9 @@ def test_frame_has_the_corner_of_its_variant_cut():
         (label, ), = [recorder.texts["W"]]
         labelled[name] = (label.x > middle.x, label.y > middle.y)
     assert chopped == {  # Whether the corner cut off is right, top.
-        "W": (True, True), "dagger": (True, False),
-        "transpose": (False, False), "conjugate": (False, True),
-        "reflected": (False, True)}
+        "W": (True, False), "dagger": (True, True),
+        "transpose": (False, True), "conjugate": (False, False),
+        "reflected": (False, False)}
     assert labelled == {  # The label in the corner opposite the cut.
         name: (not right, not top) for name, (right, top) in chopped.items()}
     from discopy.utils import text_width

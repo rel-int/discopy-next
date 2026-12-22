@@ -432,9 +432,9 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
 
-    A box is drawn with its top right corner cut and its converse with its
-    bottom right, i.e. the mirror image, as in Table 1 of
-    :cite:t:`BonchiEtAl24` upside down, see
+    A box is drawn with its bottom right corner cut and its converse with
+    its top right, i.e. the mirror image, as in Table 1 of
+    :cite:t:`BonchiEtAl24`, see
     :meth:`~discopy.drawing.backend.Backend.cut_corner`.
 
     >>> (R >> R[::-1]).draw(

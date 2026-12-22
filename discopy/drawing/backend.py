@@ -1763,19 +1763,19 @@ class Backend(ABC):
     @staticmethod
     def cut_corner(box) -> int:
         """
-        The corner of a box that :meth:`draw_box` cuts off, its top right,
-        moved by the symmetries of the box: down for its dagger, across for
+        The corner of a box that :meth:`draw_box` cuts off, its bottom right,
+        moved by the symmetries of the box: up for its dagger, across for
         its conjugate and half way round for its transpose. The corners are
         numbered as the points of a box, clockwise from its bottom left.
 
         >>> from discopy.pivotal import Ty, Box
         >>> f = Box("f", Ty("x"), Ty("y"))
         >>> [Backend.cut_corner(g) for g in (f, f[::-1], f.r, f[::-1].r)]
-        [2, 3, 0, 1]
+        [3, 2, 1, 0]
         """
-        return (1 if getattr(box, "is_conjugate", False) else
-                0 if getattr(box, "is_transpose", False) else
-                3 if box.is_dagger else 2)
+        return (0 if getattr(box, "is_conjugate", False) else
+                1 if getattr(box, "is_transpose", False) else
+                2 if box.is_dagger else 3)
 
     @staticmethod
     def chop_corner(points, i, size):
@@ -1864,7 +1864,7 @@ class Backend(ABC):
         >>> merge.add_box_corners()
         >>> node, = (n for n in merge.positions if n.kind == "box")
         >>> Backend.triangle_corners(merge.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.0, y=0.75), Point(x=0.625, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.25, y=0.75), Point(x=0.75, y=0.25)]
 
         >>> t = Box("t", X ** 3, X, shape="triangle")
         >>> (t >> t[::-1]).draw(doctest="docs/_static/drawing/triangle.svg")

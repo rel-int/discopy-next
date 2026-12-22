@@ -38,8 +38,8 @@ def test_boxes_stretch_rather_than_wires_bend():
     u, v = Box("u", Ty(), X ** 3), Box("v", X ** 6, Ty())
     diagram = u >> g @ f >> X @ f @ X @ X >> v
     drawing = to_drawing(diagram, bend=2)
-    assert diagram.to_drawing().width == 4.625
-    assert drawing.width == 4.5
+    assert diagram.to_drawing().width == 5.25
+    assert drawing.width == 5
     assert all(drawing.positions[a].x == drawing.positions[b].x
                for a, b in drawing.wires())
     assert_isotopic(drawing)
