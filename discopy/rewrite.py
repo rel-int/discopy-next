@@ -1948,8 +1948,12 @@ differ as hypergraphs: not an exact move.
                 of ``left`` in that of ``diagram``.
 
         Raises:
-            AxiomError : When ``left`` and ``right`` are not parallel, the
-                match does not have exactly one complement, see
+            AxiomError : When ``left`` and ``right`` are not parallel, one
+                of the three hypergraphs is not rewritable, see
+                :meth:`~discopy.hypergraph.Hypergraph.assert_isrewritable`, a
+                box of the match lies in a layer that is not one box of the
+                hypergraph, e.g. inside a trace, the match does not have
+                exactly one complement, see
                 :meth:`~discopy.hypergraph.Hypergraph.complements`, the
                 convex hull of the match holds other boxes, or the block
                 does not read the wires of the boundary of ``left`` in the
@@ -1985,13 +1989,18 @@ differ as hypergraphs: not an exact move.
         if not left.is_parallel(right):
             raise AxiomError(messages.NOT_PARALLEL.format(left, right))
         graph, pattern = diagram.to_hypergraph(), left.to_hypergraph()
+        for hypergraph in (graph, pattern, right.to_hypergraph()):
+            hypergraph.assert_isrewritable()
         if len(list(islice(graph.complements(pattern, match), 2))) != 1:
             raise AxiomError(messages.NOT_ONE_COMPLEMENT.format(match))
         spiders, boxes = match[0], sorted(match[1])
-        indices = [j for j, box in enumerate(diagram.boxes)
-                   if not isinstance(box, cat.Structural)]
-        if len(indices) != len(graph.boxes):
-            raise AxiomError(messages.NOT_THE_BOXES.format(diagram))
+        counts = [len(diagram[j:j + 1].to_hypergraph().boxes)
+                  for j in range(len(diagram))]
+        indices = [j for j, n in enumerate(counts) for _ in range(n)]
+        for k in boxes:
+            if counts[indices[k]] != 1:
+                raise AxiomError(messages.NOT_THE_BOXES.format(
+                    diagram.boxes[indices[k]], indices[k]))
         gathered, start, stop = diagram.gather(indices[k] for k in boxes)
         block = gathered.cod[start:stop]
         if sum(not isinstance(box, cat.Structural) for box in block.boxes)\

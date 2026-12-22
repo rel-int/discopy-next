@@ -392,9 +392,8 @@ def test_substitution_around_is_the_rewrite_of_hypergraphs():
 
 
 def test_substitution_around_refuses():
-    """ A hull with a box outside the match, a boundary in another order,
-    a match with several complements and a box that is not one of the
-    hypergraph's are refused. """
+    """ A hull with a box outside the match, a boundary in another order
+    and a match with several complements are refused. """
     from discopy import frobenius
     from discopy.rewrite import Substitution
     from discopy.symmetric import Box, Swap, Ty
@@ -420,10 +419,37 @@ def test_substitution_around_refuses():
     match = next(diagram.to_hypergraph().match(left.to_hypergraph()))
     with raises(AxiomError, match="one complement"):
         Substitution.around(diagram, left, right, match)
-    diagram = frobenius.Spider(1, 2, X) >> f @ g
-    match = next(diagram.to_hypergraph().match(f.to_hypergraph()))
-    with raises(AxiomError, match="boxes of"):
-        Substitution.around(diagram, f, g, match)
+
+
+def test_substitution_around_reads_the_boxes_layer_by_layer():
+    """ A trace is no box of the hypergraph or several, a spider none: the
+    match is found layer by layer, a box of it inside a trace refused, and
+    a right side that is not rewritable refused as by ``Hypergraph.rewrite``.
+    Regressions of the review of next#1306. """
+    from discopy import frobenius
+    from discopy.rewrite import Substitution
+    from discopy.traced.symmetric import Box, Id, Swap, Ty
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, a, b, r = (Box(name, X, X) for name in "fgabr")
+    s = Swap(X, X)
+    Y = frobenius.Ty("Y")
+    k, m = frobenius.Box("k", Y, Y), frobenius.Box("m", Y, Y)
+    for diagram, left, right in [
+            (s.trace() >> f >> g >> ((a >> b) @ X >> s).trace(), g, r),
+            (frobenius.Spider(1, 2, Y) >> k @ m, k, m)]:
+        graph, rule = diagram.to_hypergraph(), (
+            left.to_hypergraph(), right.to_hypergraph())
+        match, = graph.match(rule[0])
+        rewrite = Substitution.around(diagram, left, right, match)
+        assert [rewrite.cod.to_hypergraph()] == list(graph.rewrite(rule))
+    diagram = ((f >> g) @ X >> s).trace()
+    match, = diagram.to_hypergraph().match(g.to_hypergraph())
+    with raises(AxiomError, match="not one box of the hypergraph"):
+        Substitution.around(diagram, g, r, match)
+    match, = f.to_hypergraph().match(f.to_hypergraph())
+    with raises(AxiomError, match="not rewritable"):
+        Substitution.around(f, f, g @ Id(X).trace(), match)
 
 
 def test_to_manim_strokes_scale_with_the_drawing():
