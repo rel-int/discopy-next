@@ -73,20 +73,9 @@ class Diagram(copydiscard.Diagram):
     >>> assert not copydiscard.Equation(
     ...     Copy(x) >> f @ x >> Discard(y) @ x, Id(x))
 
-    Axioms
-    ------
-
-    >>> x = Ty("x")
-    >>> f = Box("f", x, x)
-    >>> discarding = Equation(f >> Discard(x), Discard(x))
-    >>> assert discarding
-    >>> discarding.draw(doctest="docs/_static/markov/discard.svg")
-
-    .. image:: /_static/markov/discard.svg
-        :align: center
-
     Copying is not natural: a copy of a sample is not two samples.
 
+    >>> f = Box("f", x, x)
     >>> assert not Equation(f >> Copy(x), Copy(x) >> f @ f)
     """
     def remove_discarded(self) -> Diagram:

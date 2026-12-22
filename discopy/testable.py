@@ -1304,7 +1304,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         The law as a schema: its equation with an object named after each
         type parameter, a ``Box`` named after each morphism, cast
         into the category when it is a generator rather than a term, e.g.
-        the wire of a type, and two for each number, the equation a law
+        the wire of a type, and two for each number, with objects ``X1`` and
+        ``X2`` for a list of that many, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
         that assumes its instance away, e.g. :meth:`str_transparency`, whose
         box and objects share the name of their variable, or one about
@@ -1330,7 +1331,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Perm:
                 return tuple(reversed(range(get_args(kind)[0])))
             if get_origin(kind) is Objs:
-                return tuple(self.category.ob(f"{name}{i}")
+                return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2

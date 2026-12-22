@@ -103,8 +103,7 @@ class Symmetric[category](
             reparam
             recopar
 
-    Axioms
-    ------
+    .. rubric:: Composition and tensor
 
     Composition tensors the parameter spaces:
 
@@ -130,6 +129,8 @@ class Symmetric[category](
     .. image:: /_static/para/tensor.svg
         :align: center
 
+    .. rubric:: Reparametrisation
+
     Reparametrisation precomposes the parameters, contravariantly:
 
     >>> p_, p__ = Ty("p'"), Ty("p''")
@@ -146,6 +147,8 @@ class Symmetric[category](
     >>> a, b, c, r = map(symmetric.Ty, "abcr")
     >>> t = Traced(a @ b, c @ b, symmetric.Box("t", a @ b @ r, c @ b), r)
     >>> assert t.trace().dom == a and t.trace().param == r
+
+    .. rubric:: Extra structure
 
     The construction preserves each level of the hierarchy below symmetric:
     :class:`Traced`, :class:`Markov`, :class:`Comarkov`, :class:`Closed`,
@@ -165,6 +168,8 @@ class Symmetric[category](
     >>> k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
     >>> assert k.curry(left=True).cod == c << b
     >>> assert k.curry(left=False).cod == a >> c
+
+    .. rubric:: Coparameters
 
     A map may also carry a coparameter space `copar` on the codomain, i.e.
     `inside : dom @ param -> cod @ copar`, empty by default — the type of one
