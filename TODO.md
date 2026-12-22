@@ -2,4 +2,4 @@
 
 - [WIP] @T-32d3007d-2026-12-22 11:52 Draw the untwist in `drawing.compact.twisting`
 - [WIP] @T-32d3007d-2026-12-22 11:52 Draw the swap slide in `drawing.symmetric.swap_sliding`
-- [ ] Ease the substitution in `drawing.rewrite.substitution_easing` and time the moves in `drawing.rewrite.timing`
+- [WIP] @T-32d3007d-2026-12-22 11:52 Ease the substitution in `drawing.rewrite.substitution_easing` and time the moves in `drawing.rewrite.timing`
