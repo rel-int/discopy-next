@@ -3814,9 +3814,8 @@ in and the 1 coming out, got ((0,), (0,)).
 
     def to_latex(self) -> str:
         """
-        The box as LaTeX mathematics, its label in a drawing: its ``latex``,
-        then its ``superscript``, e.g. ``r`` for a transpose in a rigid
-        category, and a dagger if it is one.
+        The box as LaTeX mathematics, its label in a drawing: its ``latex``
+        and a dagger if it is one, e.g. ``f^\\dagger``.
 
         >>> f = Box("f", Ty("X"), Ty("Y"))
         >>> print(f.to_latex(), f.dagger().to_latex())
@@ -3828,7 +3827,7 @@ in and the 1 coming out, got ((0,), (0,)).
         latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
             else latex
         dagger = r"\dagger" if self.is_dagger and latex else ""
-        return latex_power(latex, getattr(self, "superscript", "") + dagger)
+        return latex_power(latex, dagger)
 
     def drawing_attributes(self) -> dict:
         """
@@ -4007,9 +4006,8 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
                 + DRAWING_DEFAULT["nested_margin"] * (len(nested) - 1)
             # As wide a margin around the args as above and below them, and
             # room for the label in its corner.
-            latex = latex_power(
-                getattr(self, "latex", None) or latex_name(self.drawing_name),
-                getattr(self, "superscript", ""))
+            latex = getattr(self, "latex", None)\
+                or latex_name(self.drawing_name)
             label = text_width(math_label(latex_power(
                 latex, r"\dagger" if self.is_dagger else ""))) + .25\
                 if self.drawing_name else 0
@@ -4035,7 +4033,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             kwargs["arg_wire_map"] = self.arg_wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
-            if self.drawing_name:  # As a frame, with no dagger or superscript.
+            if self.drawing_name:  # As a frame, with no dagger.
                 kwargs["name"] = math_label(getattr(self, "latex", None)
                                             or latex_name(self.drawing_name))
             return Drawing.bubble(*args, **kwargs)

@@ -106,8 +106,6 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "drawing_name": lambda box: box.name,
     # The label as LaTeX, see :meth:`~discopy.monoidal.Box.to_latex`.
     "latex": lambda box: latex_name(getattr(box, "drawing_name", box.name)),
-    # Written above the label, e.g. ``r`` for a transpose in a rigid category.
-    "superscript": lambda _: "",
     # Framed drawings drawn left to right inside the box, one after the
     # other, right of its label.
     "nested": lambda _: None,

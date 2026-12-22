@@ -175,6 +175,7 @@ from collections.abc import Callable
 from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
+from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.abc import (
     Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
@@ -292,27 +293,21 @@ class Wire(closed.monoidal.Wire):
         return str(self.name) + (
             - self.z * ".l" if self.z < 0 else self.z * ".r")
 
-    @property
-    def superscript(self) -> str:
-        """
-        The superscript of its LaTeX, its adjoints, e.g. ``r`` for ``x.r``
-        and ``ll`` for ``x.l.l``.
-
-        >>> x = Wire("x")
-        >>> print(repr(x.superscript), x.r.superscript, x.l.l.superscript)
-        '' r ll
-        """
-        return ("r" if self.z > 0 else "l") * abs(self.z)
-
     def to_latex(self) -> str:
         """
-        The object as LaTeX mathematics, its adjoints as a superscript.
+        The object as LaTeX mathematics, its adjoints as a superscript, or a
+        star for its dual when they coincide, as in a pivotal category.
 
         >>> x = Wire("x")
         >>> print(x.r.to_latex(), x.l.l.to_latex(), Wire("x1", -1).to_latex())
         x^{r} x^{ll} x_{1}^{l}
+        >>> from discopy.pivotal import Wire as Dual
+        >>> print(Dual("X").r.to_latex(), Dual("X").delay().l.to_latex())
+        X^{*} \\partial X^{*}
         """
-        return latex_power(super().to_latex(), self.superscript)
+        adjoints = ("*" if self.z else "") if type(self).r is type(self).l\
+            else ("r" if self.z > 0 else "l") * abs(self.z)
+        return latex_power(super().to_latex(), adjoints)
 
     def to_tree(self):
         tree = super().to_tree()
@@ -870,21 +865,26 @@ class Box(closed.monoidal.Box, Diagram):
         return cat.Box.__str__(self) if not self.z\
             else str(self.r) + ".l" if self.z < 0 else str(self.l) + ".r"
 
-    @property
-    def superscript(self) -> str:
+    def to_latex(self) -> str:
         """
-        The superscript of its label, its rotations, e.g. ``f^r`` for
-        ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner
-        cut off tells a box from its transpose but not ``f.r`` from ``f.l``,
-        see :meth:`~discopy.monoidal.Box.to_latex`.
+        The box as LaTeX mathematics, its rotations as a superscript, e.g.
+        ``f^r`` for ``f.r`` and ``f^ll`` for ``f.l.l``, before its dagger: in
+        a rigid category the corner cut off tells a box from its transpose
+        but not ``f.r`` from ``f.l``, see
+        :meth:`~discopy.monoidal.Box.to_latex`.
 
         >>> f = Box("f", Ty("X"), Ty("Y"))
-        >>> print(repr(f.superscript), f.r.superscript, f.l.l.superscript)
-        '' r ll
-        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
-        f^{r} f^{l\\dagger}
+        >>> print(f.to_latex(), f.r.to_latex(), f.l.l.to_latex())
+        f f^{r} f^{ll}
+        >>> print(f.l.dagger().to_latex())
+        f^{l\\dagger}
         """
-        return ("r" if self.z > 0 else "l") * abs(self.z)
+        latex = getattr(self, "latex", None)
+        latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
+            else latex
+        rotation = ("r" if self.z > 0 else "l") * abs(self.z)
+        dagger = r"\dagger" if self.is_dagger and latex else ""
+        return latex_power(latex, rotation + dagger)
 
     def atoms(self) -> list:
         """

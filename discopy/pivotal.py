@@ -115,17 +115,6 @@ class Wire(feedback.monoidal.Wire, rigid.Wire):
 
     r = l
 
-    @property
-    def superscript(self) -> str:
-        """
-        The superscript of its LaTeX: a star for its dual, as its left and
-        right adjoints coincide.
-
-        >>> print(Wire("X").r.to_latex(), Wire("X").delay().l.to_latex())
-        X^{*} \\partial X^{*}
-        """
-        return "*" if self.z else ""
-
     def __repr__(self):
         return rigid.Wire.__repr__(self)[:-1] + self.repr_time_step() + ")"
     windings = (0, 1)
@@ -326,9 +315,17 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         time_step (int) : The number of times the box has been delayed.
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
-    superscript = ""
-    """ A pivotal box has no superscript: ``f.r == f.l``, which the corner
-    cut off tells from ``f``, see :attr:`rigid.Box.superscript`. """
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
 
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)

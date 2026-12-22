@@ -2196,6 +2196,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         for attr, default in BOX_DRAWING_ATTRIBUTES.items():
             setattr(box, attr, getattr(old_box, attr, default(box)))
+        if perm is None:
+            # Its label is that of the box it draws, e.g. ``f^r`` for a
+            # rotation, its dagger apart, which it keeps as is_dagger.
+            box.latex = (old_box.dagger() if old_box.is_dagger
+                         else old_box).to_latex()
 
         if box.draw_as_wires and not box.frame_boundary:
             for i, obj in enumerate(box.cod.inside):
