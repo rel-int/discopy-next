@@ -8,17 +8,32 @@ from sphinx import addnodes
 from sphinx.util.nodes import make_refnode
 
 
+def restored(cls, name):
+    """The abc class whose axiom or rule a class takes back unchanged."""
+    from discopy.testable import Declaration
+    member = vars(cls).get(name)
+    if not isinstance(member, Declaration):
+        return None
+    return next((
+        base for base in cls.__mro__[1:] if base.__module__ == "discopy.abc"
+        and isinstance(vars(base).get(name), Declaration)
+        and vars(base)[name].bind(None) == member.bind(None)), None)
+
+
 def select_member(app, what, name, obj, skip, options):
-    """Skip circular aliases and attributes already rendered by Napoleon."""
+    """Skip what another entry documents: attributes, aliases, restorations."""
     if what not in ("class", "exception"):
         return None
     if name in app.env.temp_data.get("documented_attributes", ()):
+        return True
+    mro = app.env.temp_data.get("class_mro", ())
+    if mro and restored(mro[0], name):
         return True
     cutoff = options.get("inherited-members")
     if isinstance(obj, type) and cutoff:
         # Autodoc copies annotations from bases onto subclasses. Look for
         # the binding itself before the inherited-members cutoff.
-        for i, base in enumerate(app.env.temp_data.get("class_mro", ())):
+        for i, base in enumerate(mro):
             if i and base.__name__ in cutoff:
                 return True
             if name in vars(base):
@@ -55,11 +70,11 @@ def attach_bases(app, doctree):
 
 
 def section(cls, name, entry):
-    """The list a member goes in: a law and a rule are both class methods."""
+    """The list a member goes in: axioms and rules are class methods too."""
     from discopy.testable import Axiom, Rule
     member = getattr(cls, name, None)
     if isinstance(member, Axiom):
-        return "Laws"
+        return "Axioms"
     if isinstance(member, Rule):
         return "Rules"
     return "Methods" if entry.objtype.endswith("method") else "Attributes"
@@ -67,20 +82,28 @@ def section(cls, name, entry):
 
 def index_members(app, env):
     """Index actual anchors once, after parallel readers have finished."""
+    objects = env.get_domain("py").objects
     members = defaultdict(dict)
-    for path, entry in env.get_domain("py").objects.items():
+    for path, entry in objects.items():
         owner, _, name = path.rpartition(".")
+        if entry.objtype in ("class", "exception"):
+            members.setdefault(path, {})
         if not name.startswith("_"):
-            members[owner][name] = entry
+            members[owner][name] = owner, entry
     app.class_members = {}
     for owner, entries in members.items():
         try:
             cls = locate(owner)
         except ErrorDuringImport:
             cls = None
+        for name in vars(cls) if isinstance(cls, type) else ():
+            base = restored(cls, name)
+            path = base and f"{base.__module__}.{base.__qualname__}"
+            if base and f"{path}.{name}" in objects:
+                entries[name] = path, objects[f"{path}.{name}"]
         app.class_members[owner] = {
-            name: (section(cls, name, entry), entry)
-            for name, entry in entries.items()}
+            name: (section(cls, name, entry), path, entry)
+            for name, (path, entry) in entries.items()}
 
 
 def link(app, docname, path, entry, text):
@@ -121,13 +144,14 @@ def summary(app, doctree, docname):
         if not desc.get("class_bases"):
             continue
         seen, groups = set(), {
-            title: {} for title in ("Attributes", "Methods", "Laws", "Rules")}
+            title: {} for title in (
+                "Attributes", "Methods", "Axioms", "Rules")}
         for path in desc["class_bases"]:
-            for member, (title, entry) in app.class_members.get(
+            for member, (title, home, entry) in app.class_members.get(
                     path, {}).items():
                 if member not in seen:
                     seen.add(member)
-                    groups[title].setdefault(path, {})[member] = entry
+                    groups[title].setdefault(home, {})[member] = entry
         content = desc[-1]
         position = next((i for i, child in enumerate(content)
                          if isinstance(child, addnodes.desc)), len(content))
@@ -141,6 +165,8 @@ def summary(app, doctree, docname):
                 shown += inherited(app, docname, bases)
             content.insert(position, shown)
             position += len(shown)
+        if position < len(content):
+            content.insert(position, nodes.rubric("", "Details"))
 
 
 def setup(app):
