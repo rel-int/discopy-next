@@ -25,6 +25,8 @@ from discopy.drawing.backend import (
     DEFAULT,
     COLORS,
     SHAPES,
+    math_label,
+    wire_label,
 )
 from discopy.drawing.planegraph import (
     Point,
