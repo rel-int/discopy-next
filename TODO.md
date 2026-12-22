@@ -1,4 +1,4 @@
 > gottfried-wilhelm, review 6467174574: "**blocking:** `closed.monoidal.Diagram.to_drawing(self)` and `closed.symmetric.Diagram.to_drawing(self)` take no `left_to_right`. so drawing any closed diagram or box against its direction now crashes, works on main [...] fix: pass `left_to_right` through in both, like the other four. add a closed box to `test_labels_fit_a_page_drawn_against_the_category` so it stays caught. non-blocking: [...] a class attribute for the drawing functor, read once in `monoidal.Diagram.to_drawing`, would drop all six and make this bug impossible. ok as follow-up issue."
 
-- [ ] Pass left_to_right through closed.monoidal and closed.symmetric, with closed boxes in the regression test
+- [WIP] @T-7a6800c4-2026-12-22 19:38 Pass left_to_right through closed.monoidal and closed.symmetric, with closed boxes in the regression test
 - [ ] File the drawing-functor class attribute as a follow-up issue
