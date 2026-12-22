@@ -755,6 +755,54 @@ which to_drawing recomputes.
             self.positions[box_node] = Point(
                 (right + left) / 2, self.positions[box_node].y)
 
+    def side_wire(self, boxes: Sequence[int], margin: float = 0.5) -> Drawing:
+        """
+        A copy with a horizontal wire from its left to its right border,
+        through the sides of ``boxes``: each is then a square with wires on
+        four sides, see :mod:`~discopy.double`. It is the last step before
+        :meth:`draw`, since a drawing with side wires does not compose.
+
+        Parameters:
+            boxes : The indices of the boxes, from left to right, all at the
+                same height.
+            margin : The length of the wire on either side of the drawing.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> drawing = (f @ g).foliation().to_drawing().side_wire([0, 1])
+        >>> for a, b in drawing.edges:
+        ...     if b.kind in ("box_left", "right"):
+        ...         print(a.kind, "->", b.kind)
+        left -> box_left
+        box_right -> box_left
+        box_right -> right
+        >>> (f @ g).to_drawing().side_wire([0, 1])
+        Traceback (most recent call last):
+        ...
+        ValueError: Expected boxes at one height, from left to right.
+        """
+        result = self.relabel_nodes(positions={
+            n: p.shift(x=margin) for n, p in self.positions.items()})
+        result.width += 2 * margin
+        result.add_box_corners()
+        centres = [result.positions[result.box_nodes[j]] for j in boxes]
+        if len({y for _, y in centres}) != 1\
+                or centres != sorted(centres):
+            raise ValueError(messages.NOT_A_ROW)
+        y = centres[0].y
+        ports = [Node("left")] + [
+            Node(kind, j=j) for j in boxes for kind in (
+                "box_left", "box_right")] + [Node("right")]
+        xs = [0] + [
+            result.positions[Node(f"box-corner-{a}0", j=j)].x
+            for j in boxes for a in range(2)] + [result.width]
+        result.add_nodes({n: Point(x, y) for n, x in zip(ports, xs)})
+        result.add_edges(list(zip(ports[::2], ports[1::2])))
+        return result
+
     def ordered_nodes(self) -> list[Node]:
         """
         The nodes of a drawing in a fixed order: by kind, then by box and wire.

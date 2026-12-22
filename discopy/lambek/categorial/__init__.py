@@ -116,6 +116,56 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
 
+    def words_first(self) -> Diagram:
+        """
+        The diagram with its words in one layer above its rules, equal to it
+        up to interchange.
+
+        Example
+        -------
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, a = Word("f", (y << x) << x), Word("a", x)
+        >>> diagram = f @ a >> Diagram.fa(y << x, x)\\
+        ...     >> (y << x) @ a >> Diagram.fa(y, x)
+        >>> assert [len(layer.boxes) for layer in diagram.foliation()]\\
+        ...     == [2, 2, 1]
+        >>> assert [len(layer.boxes) for layer in diagram.words_first()]\\
+        ...     == [3, 1, 1]
+        """
+        diagram, n = self.to_staircases(), 0
+        for i, box in enumerate(diagram.boxes):
+            if isinstance(box, Word) and not box.dom:
+                diagram, n = diagram.interchange(i, n), n + 1
+        return diagram[:n].foliation() >> diagram[n:].foliation()
+
+    def draw(self, word_wire: bool = False, **params):
+        """
+        Draw a categorial diagram, see :func:`~discopy.drawing.draw`.
+
+        Parameters:
+            word_wire : Whether to draw the words in one row, see
+                :meth:`words_first`, with a horizontal wire through them.
+            params : Passed to :func:`~discopy.drawing.draw`.
+
+        Example
+        -------
+        >>> s, n = map(Ty, "sn")
+        >>> sentence = Word("Alice", n) @ Word("loves", (n >> s) << n)\\
+        ...     @ Word("Bob", n) >> n @ Diagram.fa(n >> s, n)\\
+        ...     >> Diagram.ba(n, s)
+        >>> sentence.draw(word_wire=True,
+        ...     doctest="docs/_static/lambek/word-wire.svg")
+
+        .. image:: /_static/lambek/word-wire.svg
+            :align: center
+        """
+        if not word_wire:
+            return super().draw(**params)
+        diagram = self.words_first()
+        words = [j for j, box in enumerate(diagram.boxes)
+                 if isinstance(box, Word) and not box.dom]
+        return diagram.to_drawing().side_wire(words).draw(**params)
+
     @staticmethod
     def fa(left, right):
         """ Forward application. """
