@@ -863,12 +863,16 @@ class Box(closed.monoidal.Box, Diagram):
         f f^{r} f^{ll}
         >>> print(f.l.dagger().to_latex())
         f^{l\\dagger}
+        >>> print(repr(Box("", Ty("X"), Ty("Y")).r.to_latex()))
+        ''
         """
         latex = getattr(self, "latex", None)
         latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
             else latex
+        if not latex:
+            return latex
         rotation = ("r" if self.z > 0 else "l") * abs(self.z)
-        dagger = r"\dagger" if self.is_dagger and latex else ""
+        dagger = r"\dagger" if self.is_dagger else ""
         return latex_power(latex, rotation + dagger)
 
     def atoms(self) -> list:

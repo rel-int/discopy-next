@@ -1690,8 +1690,8 @@ def latex_power(base: str, superscript: str) -> str:
 def latex_factor(latex: str) -> str:
     """
     A LaTeX expression as the factor of an operator, e.g. ``\\otimes``: in
-    brackets unless it is a whole, i.e. a symbol, a command with its argument
-    or a group, with a subscript and a superscript.
+    brackets unless it is a whole, i.e. a number, a symbol, a command with
+    its argument or a group, with a subscript and a superscript.
 
     Parameters:
         latex : The expression.
@@ -1700,9 +1700,13 @@ def latex_factor(latex: str) -> str:
     -------
     >>> print(latex_factor("x^{r}"), latex_factor("X \\\\leftarrow Y"))
     x^{r} (X \\leftarrow Y)
+    >>> from discopy.tensor import Dim
+    >>> print(Dim(12, 3).to_latex(), latex_factor("-0.5"))
+    12 \\otimes 3 -0.5
     """
     whole = re.fullmatch(
-        r"(?:[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?|\{[^{}]*\})"
+        r"(?:-?\d+(?:\.\d+)?|[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?"
+        r"|\{[^{}]*\})"
         r"(?:_\{[^{}]*\}|_[^\s{}^_\\])?(?:\^\{[^{}]*\})?", latex)
     return latex if whole else f"({latex})"
 

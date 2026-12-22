@@ -618,11 +618,9 @@ class Curry(Diagram.Box):
             cod = arg.cod << arg.dom[len(arg.dom) - n:]
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
-        # Labelled with the arrow of the exponential it outputs.
+        # Labelled as the evaluation of the exponential it outputs.
         exp, = cod.inside if n and len(cod) == 1 else (None, )
-        latex = "" if not isinstance(exp, Exp)\
-            else r"\leftarrow" if type(exp).to_latex is Exp.to_latex\
-            else r"\rightarrow"
+        latex = self.Eval(cod).latex if isinstance(exp, Exp) else ""
         Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
                              drawing_name="<<" if left else ">>", latex=latex)
 
