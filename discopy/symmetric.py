@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric category, i.e. diagrams with swaps.
+The free `symmetric category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+category>`_, i.e. diagrams
+with swaps.
 
 Summary
 -------
@@ -33,99 +35,34 @@ Summary
 Terms
 -----
 
-A symmetric diagram with exactly one output reads as a term of the linear
-kappa calculus, see :class:`TermBase`: a swap is the order of the variables,
-and the term evaluates back to the diagram up to the axioms below.
+A symmetric diagram with exactly one output reads as a term of the linear kappa
+calculus, see :class:`TermBase`: a swap is the order of the variables, and the
+term evaluates back to the diagram up to the axioms of :class:`Diagram`.
 
 >>> X, Y = map(Ty, "XY")
 >>> diagram = Swap(X, Y) >> Box("f", Y @ X, X)
 >>> print(diagram.to_term())
 (X @ Y)(lambda x0, x1: f(x1, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
-
-Axioms
-------
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f, g = Box("f", X, Y), Box("g", Z, W)
-
-Triangle
-========
-
->>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
-
-Hexagon
-=======
-
->>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
->>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
-...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/hexagons.svg
-    :align: center
-
-Involution
-==========
-a.k.a. Reidemeister move 2
-
->>> assert Swap(X, Y)[::-1] == Swap(Y, X)
->>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
->>> Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y)).draw(
-...     doctest="docs/_static/symmetric/inverse.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/inverse.svg
-    :align: center
-
-Naturality
-==========
-
->>> naturality = Equation(
-...     f @ g >> Swap(f.cod, g.cod), Swap(f.dom, g.dom) >> g @ f)
->>> assert naturality
->>> naturality.draw(
-...     doctest="docs/_static/symmetric/naturality.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/naturality.svg
-    :align: center
-
-Yang-Baxter
-===========
-a.k.a. Reidemeister move 3
-
-This is a special case of naturality.
-
->>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
->>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
->>> assert Equation(yang_baxter_left, yang_baxter_right)
-
-Both sides foliate to the same single permutation.
-
->>> yang_baxter_middle = yang_baxter_left.foliation()
->>> assert yang_baxter_middle == yang_baxter_right.foliation()
->>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
->>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
-...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/yang-baxter.svg
-    :align: center
-
 """
 
 from __future__ import annotations
+
+import functools
+import operator
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, combinatorial, messages, rewrite)
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
     RigidCategory, SpacialCategory, SymmetricCategory)
+
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -246,13 +183,35 @@ producer and one consumer.
     >>> assert issubclass(Shuffle.Swap, Swap)
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
+
+    .. rubric:: The Yang-Baxter equation
+
+    Also called the third Reidemeister move, it is a special case of the
+    naturality of the swap, see
+    :meth:`~discopy.abc.BraidedCategory.braid_sliding`:
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
+    >>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
+    >>> assert Equation(yang_baxter_left, yang_baxter_right)
+
+    Both sides foliate to the same single permutation.
+
+    >>> yang_baxter_middle = yang_baxter_left.foliation()
+    >>> assert yang_baxter_middle == yang_baxter_right.foliation()
+    >>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
+    >>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
+    ...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
+
+    .. image:: /_static/symmetric/yang-baxter.svg
+        :align: center
     """
     # A hypergraph is faithful from symmetric categories on.
     interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
-    dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
+    dagger_monoidality_symmetric = MonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
     braid_sliding = SymmetricCategory.braid_sliding
     braiding = SymmetricCategory.braiding
@@ -309,12 +268,15 @@ producer and one consumer.
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample symmetric diagrams through their quotient: a combinatorial map
-        drawn by :meth:`~discopy.cmap.CMap.strategy` with at most ``fuel + 1``
+        drawn by :meth:`~discopy.combinatorial.Map.strategy` with at most
+        ``fuel + 1``
         boxes, monogamous unless the category has cups and caps, downgraded
-        with :meth:`~discopy.cmap.CMap.to_diagram`, which makes its cycles
+        with :meth:`~discopy.combinatorial.Map.to_diagram`, which makes its
+        cycles
         explicit as traces and its crossings as swaps.
         """
-        return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
+        factory = combinatorial.Map[cls]  # ty: ignore[invalid-type-form]
+        return factory.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 
@@ -330,6 +292,12 @@ producer and one consumer.
         Note
         ----
         This calls :func:`balanced.hexagon` and :attr:`Swap`.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> assert Diagram.swap(X, Y)[::-1] == Diagram.swap(Y, X)
+        >>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
         """
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
@@ -498,6 +466,112 @@ of from_permutation.
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
         return self.to_hypergraph().to_diagram()
+
+    def to_permutation(self) -> Permutation:
+        """
+        The one permutation a diagram of permutations alone composes to,
+        each layer of it widened to one permutation, see :meth:`tensor`.
+
+        >>> X = Ty("X")
+        >>> diagram = Swap(X, X) @ X >> X @ Swap(X, X)
+        >>> assert diagram.to_permutation() == Permutation(X ** 3, [1, 2, 0])
+        >>> assert Id(X).to_permutation() == Permutation(X, [0])
+        """
+        perm = list(range(len(self.dom)))
+        for layer in self.inside:
+            box = functools.reduce(operator.matmul, layer.boxes_or_types)
+            perm = [perm[k] for k in box.perm]
+        return self.ar.Permutation(self.dom, perm)
+
+    def passing(self, i: int, j: int) -> tuple[rewrite.Rewrite, bool] | None:
+        """
+        As :meth:`monoidal.Diagram.passing <discopy.monoidal.Diagram.passing>`,
+        with the permutations between the two boxes: one of them slides
+        through, see :class:`SwapSliding`, or when neither can, the
+        permutations are split, see :meth:`split`. The boxes do not pass
+        each other yet.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step, passed = (f @ X >> Swap(X, X) >> X @ g).passing(0, 2)
+        >>> print(step)
+        SwapSliding(f, Swap(X, X), 0) >> X @ g
+        >>> assert not passed
+        """
+        if j == i + 1:
+            return super().passing(i, j)
+        for k, down in ((i, True), (j, False)):
+            try:
+                return SwapSliding.at(self, k, down=down), False
+            except AxiomError:
+                continue
+        split = self.split(i, j)
+        return None if split is None else (split, False)
+
+    def split(self, i: int, j: int) -> rewrite.Rewrite | None:
+        """
+        The rewrite that brings the box at layer ``j`` right under the box
+        at layer ``i`` of a diagram with one box in each layer, when there
+        are only permutations between them and neither slides through them,
+        their wires on either side not being together: the permutations are
+        fused and written again as two, one that keeps the outputs of box
+        ``i`` together and one the inputs of box ``j``, i.e. a double swap
+        inserted, see :class:`~discopy.rewrite.Substitution`, then the boxes
+        slide through them, see :class:`SwapSliding`.
+        None if the boxes share a wire.
+
+        Parameters:
+            i : The upper box.
+            j : The lower box.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Ty())
+        >>> diagram = f @ X ** 4 >> Permutation(X ** 6, [0, 2, 1, 4, 3, 5])\\
+        ...     >> X ** 3 @ g @ X
+        >>> rewrite = diagram.split(0, 2)
+        >>> for layer in rewrite.inside:  # doctest: +NORMALIZE_WHITESPACE
+        ...     print(*layer.steps)
+        Substitution()
+        SwapSliding(f,
+            Permutation(X @ X @ X @ X @ X @ X, [0, 1, 2, 4, 3, 5]), 0)
+        SwapSliding(g,
+            Permutation(X @ X @ X @ X, [0, 2, 1, 3]), 3, j=3)[::-1]
+        >>> print(rewrite.cod[1:3])
+        f @ X @ X @ X @ X >> X @ X @ X @ g @ X
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        >>> shared = f @ X >> Permutation(X ** 3, [0, 2, 1]) >> g @ X
+        >>> assert shared.split(0, 2) is None
+        """
+        dom, perm = self[i + 1:j].dom, list(
+            self[i + 1:j].to_permutation().perm)
+        upper = list(range(self.offsets[i], self.offsets[i] + len(
+            self.boxes[i].cod)))
+        lower = perm[self.offsets[j]:self.offsets[j] + len(self.boxes[j].dom)]
+        if set(upper) & set(lower):
+            return None
+        rest = [w for w in perm if w not in upper]
+        k = sum(w not in upper for w in perm[:min(
+            (perm.index(w) for w in upper), default=0)])
+        middle = rest[:k] + upper + rest[k:]
+        first = self.ar.Permutation(dom, middle)
+        second = self.ar.Permutation(
+            first.cod, [middle.index(w) for w in perm])
+        result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
+            left=self[:i + 1], right=self[j:])
+        if len(first):
+            result >>= SwapSliding.at(result.cod, i)
+        if len(second):
+            result >>= SwapSliding.at(
+                result.cod, i + 1 + len(first) + len(second), down=False)
+        return result
 
     def depth(self):
         """
@@ -873,19 +947,19 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 for level in (
         ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
         PivotalCategory, CompactCategory):
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
-            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+            setattr(Map, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
 for name in ("curling_cap", "curling_cup"):
-    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+    setattr(Map, name, getattr(RibbonCategory, name).inapplicable(
         messages.MAP_HAS_NO_ADJOINTS))
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -897,11 +971,17 @@ class SwapSliding[category](rewrite.Step):
     the permutation, the box sits where its codomain went, and the
     permutation carries the wires of its domain instead.
 
+    A box with no output, e.g. a cup, can sit anywhere under the permutation,
+    by naturality with the unit, so where it goes is the wire ``j`` of
+    ``perm.cod`` it lands before.
+
     Parameters:
         box : The box that slides.
         perm : The permutation under it.
         i : The wire of ``perm.dom`` where the codomain of ``box`` starts.
         is_dagger : Whether the box slides up instead.
+        j : The wire of ``perm.cod`` where the box lands, read from ``i``
+            unless the box has no output.
 
     Example
     -------
@@ -918,8 +998,14 @@ class SwapSliding[category](rewrite.Step):
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
+
+    A box with no output slides down to the wire ``j`` it is given:
+
+    >>> e = Box("e", X @ X, Ty())
+    >>> print(SwapSliding(e, Swap(Y, Z), 1, j=0).cod)
+    Permutation(Y @ X @ X @ Z, [1, 2, 3, 0]) >> e @ Z @ Y
     """
-    serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
+    serialised_attrs = ("box", "perm", "i", "*", "is_dagger", "j")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -938,33 +1024,35 @@ class SwapSliding[category](rewrite.Step):
         return (args[0] if args else kwargs["box"]).ar
 
     def __init__(self, box: monoidal.Box, perm: Permutation, i: int,
-                 is_dagger=False):
-        self.box, self.perm, self.i = box, perm, i
+                 is_dagger=False, j: int | None = None):
         n, k, xs = len(box.cod), len(box.dom), list(perm.perm)
-        j = xs.index(i) if i in xs else None
-        if not n or j is None or perm.dom[i:i + n] != box.cod\
+        if n:
+            j = xs.index(i) if i in xs else None
+        self.box, self.perm, self.i, self.j = box, perm, i, j
+        if j is None or not 0 <= i <= len(xs) - n or not 0 <= j <= len(xs) - n\
+                or perm.dom[i:i + n] != box.cod\
                 or xs[j:j + n] != list(range(i, i + n)):
             raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
                 box, perm, i))
-        blocks = [x if x <= i else x - n + 1 for x in xs[:j + 1] + xs[j + n:]]
+        ys = [x if x < i else x - n + k for x in xs[:j] + xs[j + n:]]
+        ys[j:j] = range(i, i + k)
         dom = perm.dom[:i] @ box @ perm.dom[i + n:] >> perm
         cod = box.ar.from_permutation(
-            [b + (k - 1) * (b > i) + t for b in blocks
-             for t in range(k if b == i else 1)],
-            perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
+            ys, perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
             >> perm.cod[:j] @ box @ perm.cod[j + n:]
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(
-            self, f"SwapSliding({box}, {perm}, {i})", dom, cod,
-            is_dagger=is_dagger)
+            self, f"SwapSliding({box}, {perm}, {i}" + ("" if n else f", j={j}")
+            + ")", dom, cod, is_dagger=is_dagger)
 
     def __repr__(self):
         return f"symmetric.SwapSliding({self.box!r}, {self.perm!r}, {self.i}"\
-            + (", is_dagger=True)" if self.is_dagger else ")")
+            + (", is_dagger=True" if self.is_dagger else "")\
+            + ("" if self.box.cod else f", j={self.j}") + ")"
 
     def dagger(self) -> SwapSliding:
-        return type(self)(
-            self.box, self.perm, self.i, is_dagger=not self.is_dagger)
+        return type(self)(self.box, self.perm, self.i,
+                          is_dagger=not self.is_dagger, j=self.j)
 
     def frame(self, t: float):
         """
@@ -977,18 +1065,21 @@ class SwapSliding[category](rewrite.Step):
         return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
 
     @classmethod
-    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+    def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:
         """
         The slide of box ``k`` of a diagram with one box in each layer
-        down through the permutation under it, whiskered by the rest.
+        down through the permutation under it, or up through the one above
+        it, whiskered by the rest. A box with no input slides up to where
+        its outputs cross the fewest wires.
 
         Parameters:
             diagram : The diagram to rewrite.
             k : The index of the box to slide.
+            down : Whether the box slides down, else up.
 
         Raises:
-            AxiomError : When the box under it is not a permutation that
-                keeps its codomain together.
+            AxiomError : When the box next to it is not a permutation that
+                keeps the wires of the box together.
 
         Example
         -------
@@ -997,32 +1088,78 @@ class SwapSliding[category](rewrite.Step):
         >>> diagram = f @ Y >> Swap(Y, Y) >> Y @ f.dagger()
         >>> print(SwapSliding.at(diagram, 0))
         SwapSliding(f, Swap(Y, Y), 0) >> Y @ f[::-1]
+        >>> g = Box("g", Y @ Y, Y)
+        >>> SwapSliding.at(Y @ Swap(Y, Y) >> g @ Y, 1, down=False)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Box g has no permutation \
+Permutation(Y @ Y @ Y, [0, 2, 1]) to slide through at wire 0.
+        >>> SwapSliding.at(Swap(Y, Y) @ Y >> Y @ g, 1, down=False)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Box g has no permutation \
+Permutation(Y @ Y @ Y, [1, 0, 2]) to slide through at wire 1.
+        >>> slide = SwapSliding.at(diagram, 2, down=False)
+        >>> print(slide.cod)
+        f @ Y >> f[::-1] @ Y >> Swap(X, Y)
+        >>> assert slide.dom == diagram
+        >>> SwapSliding.at(diagram, 3)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 3 and 4 of \
+f @ Y >> Swap(Y, Y) >> Y @ f[::-1] do not have one box each.
         """
-        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)
+               if 0 <= j < len(diagram)) or not 0 <= k - (not down) < len(
+                   diagram) - 1:
             raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
-        box, perm = diagram.boxes[k], diagram.boxes[k + 1]
-        offset, wires = diagram.offsets[k + 1], diagram.inside[k + 1].dom
+        above = k if down else k - 1
+        perm, box = diagram.boxes[above + down], diagram.boxes[k]
+        offset, wires = diagram.offsets[above + down], diagram.inside[
+            above + down].dom if down else diagram.inside[above].dom
         if not isinstance(perm, Permutation):
             raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
                 box, perm, diagram.offsets[k] - offset))
-        step = cls(box, perm, diagram.offsets[k] - offset)
+        if down:
+            xs, i = list(perm.perm), diagram.offsets[k] - offset
+            j = None if box.cod else min(
+                range(len(xs) + 1), key=lambda j: sum(
+                    (x < i) != (t < j) for t, x in enumerate(xs)))
+            step = cls(box, perm, i, j=j)
+        else:
+            xs, j = list(perm.perm), diagram.offsets[k] - offset
+            n, a = len(box.cod), len(box.dom)
+            if not 0 <= j <= len(xs) - a:
+                raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                    box, perm, j))
+            i = xs[j] if a else min(range(len(xs) + 1), key=lambda i: sum(
+                (t < j) != (x < i) for t, x in enumerate(xs)))
+            if xs[j:j + a] != list(range(i, i + a)):
+                raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                    box, perm, j))
+            ys = [x if x < i else x - a + n for x in xs[:j] + xs[j + a:]]
+            ys[j:j] = range(i, i + n)
+            step = cls(box, box.ar.Permutation(
+                perm.dom[:i] @ box.cod @ perm.dom[i + a:], ys), i,
+                is_dagger=True, j=j)
         return step.whisker(
             left=wires[:offset], right=wires[offset + len(perm.dom):]
-        ).whisker(left=diagram[:k], right=diagram[k + 2:])
+        ).whisker(left=diagram[:above], right=diagram[above + 2:])
 
 
 @Diagram.extend
 class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to
-    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing.
+    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing,
+    and their sums as multisets, see :func:`~discopy.rewrite.termwise`.
 
     Example
     -------
     >>> X, Y = map(Ty, "XY")
     >>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 Diagram.scalar_sliding = SpacialCategory.scalar_sliding.modulo(
@@ -1099,6 +1236,20 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         diagrams equal up to the axioms of symmetric categories.
         """
         return Equation(term.eval(), term.normal_form().eval())
+
+    @axiom
+    def relational_compilation(cls, term: Self) -> AbstractEquation:
+        """
+        A term compiles to one of the relational machine calculus, the
+        :meth:`~discopy.hypergraph.TermBase.from_diagram` of its diagram,
+        a term of its category, which evaluates back to it, so that the
+        terms of a level are a restriction of those of
+        :mod:`~discopy.hypergraph`.
+        """
+        from discopy import hypergraph
+        terms = hypergraph.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        compiled = terms.from_diagram(term.eval())
+        return Equation(compiled.eval(), term.eval())
 
 
 @TermBase.extend

@@ -6,7 +6,8 @@ and products that are not strictly associative.
 Its causal diagrams are also written as lambda terms, see :class:`TermBase`,
 with tuples, projections and ``let``, and reduced to Böhm trees by a
 :class:`Strategy`. Diagrams map to combinatorial maps, i.e.
-:class:`~discopy.cmap.CMap`, with :meth:`~discopy.monoidal.Diagram.to_map`.
+:class:`~discopy.combinatorial.Map`, with
+:meth:`~discopy.monoidal.Diagram.to_map`.
 
 Summary
 -------
@@ -58,27 +59,6 @@ Summary
         :toctree:
 
         let
-
-Axioms
-------
-
-:meth:`~discopy.closed.monoidal.Diagram.curry` and
-:meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
-
->>> Equation(f.uncurry().curry(), f).draw(
-...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/closed/curry-left.svg
-    :align: center
-
->>> Equation(g.curry().uncurry(), g).draw(
-...     doctest="docs/_static/closed/uncurry.svg")
-
-.. image:: /_static/closed/uncurry.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -87,9 +67,10 @@ from functools import cached_property, reduce
 from inspect import signature
 from typing import Callable, ClassVar, Dict, Self
 
-from discopy import closed, monoidal, copydiscard, cmap, hypergraph, messages
+from discopy import closed, monoidal, copydiscard, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
-    ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
+    ClosedMarkovCategory)
 from discopy.testable import Serialisable
 from discopy.cat import category, Structural
 from discopy.utils import (
@@ -325,11 +306,6 @@ class Diagram(
     @property
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
-
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
-        .weaken(within=MonoidalCategory)
 
     def to_term(self) -> Term:
         """
@@ -568,10 +544,12 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
+Hypergraph.braid_unitarity = Hypergraph.braid_unitarity.inapplicable(
+    messages.NO_DESIGNATED_DAGGER)
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

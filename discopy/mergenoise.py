@@ -2,7 +2,8 @@
 
 """
 The free merge-noise category, i.e. a symmetric category with a supply of
-commutative monoids, the dual of :mod:`~discopy.copydiscard`.
+`commutative monoids <https://ncatlab.org/nlab/show/commutative+monoid>`_, the
+dual of :mod:`~discopy.copydiscard`.
 
 Summary
 -------
@@ -31,41 +32,14 @@ Summary
     Kappa
     Let
 
-Axioms
-------
-
->>> X = Ty("X")
-
->>> merge, noise = Merge(X), Merge(X, n=0)
-
-Commutative monoid
-==================
-
->>> unitality = Equation(noise @ X >> merge, Id(X), X @ noise >> merge)
->>> associativity = Equation(merge @ X >> merge, X @ merge >> merge)
->>> commutativity = Equation(Swap(X, X) >> merge, merge)
->>> assert unitality and associativity and commutativity
->>> from discopy.drawing import side_by_side
->>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
-...     doctest="docs/_static/frobenius/monoid.svg")
-
-.. image:: /_static/frobenius/monoid.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.merge(X @ X, n=0), noise @ noise)
->>> assert Equation(Diagram.merge(X @ X),
-...     X @ Swap(X, X) @ X >> merge @ merge)
-
 Note
 ----
 :class:`Equation` compares hypergraphs. Neither noise nor merge is natural:
 :mod:`~discopy.comarkov` adds the first law, :mod:`~discopy.cocartesian`
 the second.
 
->>> f = Box("f", X, X)
+>>> X = Ty("X")
+>>> f, merge, noise = Box("f", X, X), Merge(X), Noise(X)
 >>> assert not Equation(noise >> f, noise)
 >>> assert not Equation(merge >> f, f @ f >> merge)
 """
@@ -76,9 +50,11 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, MarkovCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -133,12 +109,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.MAP_HAS_NO_SPIDERS)
     str_transparency = monoidal.Diagram.str_transparency.modulo(
         monoidal.Diagram.to_hypergraph)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.COMARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
@@ -173,8 +143,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         """
         if cls.Function.ar is cls:
             return cls.from_function(finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -273,6 +243,15 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the category is Markov too, see :meth:`dagger`.
+
+        >>> assert not Merge(Ty("x")).has_dagger
+        """
+        return issubclass(self.ar, MarkovCategory)
+
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
         if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads
@@ -591,9 +570,9 @@ class Functor(symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -605,7 +584,7 @@ class Equation(symmetric.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Swap(X, X) >> Merge(X), Merge(X))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 TermBase = kappa_calculus(Diagram)

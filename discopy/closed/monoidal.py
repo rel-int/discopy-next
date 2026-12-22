@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biclosed monoidal category, i.e. with left and right exponentials.
+The free `biclosed monoidal category
+<https://ncatlab.org/nlab/show/closed+monoidal+category>`_, i.e. with left and
+right exponentials.
 
 Summary
 -------
@@ -22,7 +24,7 @@ Summary
     Curry
     Sum
     Functor
-    CMap
+    Map
     TermBase
     Constant
     Variable
@@ -31,35 +33,6 @@ Summary
     Sampler
     Constraints
     AlphaEquation
-
-Axioms
-------
-
-:meth:`Diagram.curry` and :meth:`Diagram.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g, h = Box("f", X, Z << Y), Box("g", X @ Y, Z), Box("h", Y, X >> Z)
-
->>> Equation(f.uncurry(left=True).curry(left=True), f).draw(
-...     doctest="docs/_static/biclosed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-left.svg
-    :align: center
-
->>> Equation(h.uncurry(left=False).curry(left=False), h).draw(
-...     doctest="docs/_static/biclosed/curry-right.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-right.svg
-    :align: center
-
->>> Equation(
-...     g.curry(left=True).uncurry(left=True), g,
-...     g.curry(left=False).uncurry(left=False)).draw(
-...         doctest="docs/_static/biclosed/uncurry.svg")
-
-.. image:: /_static/biclosed/uncurry.svg
-    :align: center
-
 """
 
 from __future__ import annotations
@@ -73,10 +46,10 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, messages
+from discopy import cat, monoidal, combinatorial, messages
 from discopy.abc import (
-    ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory)
+    ClosedMonoidalCategory)
+
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable, Sortable,
     Testable, TestableGeneric, axiom)
@@ -464,19 +437,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_involution_monoidal = DaggerCategory.dagger_involution.weaken(
-        within=MonoidalCategory)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_contravariance_monoidal = DaggerCategory.dagger_contravariance\
-        .weaken(within=MonoidalCategory)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
-        .weaken(within=MonoidalCategory)\
-        .failing(messages.NO_PLANAR_NORMAL_FORM)
     currying_left = ClosedMonoidalCategory.currying_left.failing(
         messages.FREE_CURRY)
     currying_right = ClosedMonoidalCategory.currying_right.failing(
@@ -504,6 +464,7 @@ class Eval(Diagram.Box):
             An :class:`Over` is evaluated on the left only and an
             :class:`Under` on the right only.
     """
+    has_dagger = False
     serialised_attrs = ("x", "left")
 
     def __init__(self, x: Exp, left=None):
@@ -601,6 +562,7 @@ class Curry(Diagram.Box):
     >>> print(Curry(Box("f", X @ Y, Z)))
     Curry(f, 1, True)
     """
+    has_dagger = False
     serialised_attrs = ("*args", "n", "left")
 
     def __init__(self, arg: Diagram, n=1, left=True):
@@ -684,7 +646,8 @@ class Functor(monoidal.Functor):
 
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
-    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.cospan.hypergraph.Hypergraph`,
+    gets
     the image of the diagram of the term.
 
     The image of a term is checked to have the image of its type:
@@ -782,7 +745,7 @@ class Functor(monoidal.Functor):
         return result
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class Reducible[category](TestableGeneric, tuple):

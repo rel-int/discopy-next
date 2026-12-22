@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free copy-discard category, i.e. a symmetric category with a supply of
-commutative comonoids, see :cite:t:`FritzLiang23`.
+The free copy-discard category, also called `gs-monoidal
+<https://ncatlab.org/nlab/show/gs-monoidal+category>`_, i.e. a symmetric
+category with a supply of commutative `comonoids
+<https://ncatlab.org/nlab/show/comonoid>`_, see :cite:t:`FritzLiang23`.
 
 Summary
 -------
@@ -48,41 +50,12 @@ that is copied or discarded keeps its ``let``.
 (X @ Y)(lambda x0, x1: f(x0, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
 
-Axioms
-------
-
->>> X = Ty("X")
-
->>> copy, delete = Copy(X), Copy(X, n=0)
-
-Cocommutative comonoid
-======================
-
->>> counitality = Equation(copy >> delete @ X, Id(X), copy >> X @ delete)
->>> coassociativity = Equation(copy >> copy @ X, copy >> X @ copy)
->>> cocommutativity = Equation(copy >> Swap(X, X), copy)
->>> assert counitality and coassociativity and cocommutativity
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     counitality, coassociativity, cocommutativity, symbol="").draw(
-...     doctest="docs/_static/frobenius/comonoid.svg")
-
-.. image:: /_static/frobenius/comonoid.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.copy(X @ X, n=0), delete @ delete)
->>> assert Equation(Diagram.copy(X @ X),
-...     copy @ copy >> X @ Swap(X, X) @ X)
-
 Note
 ----
 A copy-discard :class:`Equation` is checked by translation to hypergraph, where
 copy boxes become spiders, while ``==`` is equality on the nose. Copy boxes
 cannot be composed with the merge boxes of :mod:`~discopy.mergenoise`: the two
-meet only in :mod:`~discopy.frobenius`, where both are spiders and satisfy
+meet only in :mod:`~discopy.hypergraph`, where both are spiders and satisfy
 the Frobenius axioms.
 """
 
@@ -95,9 +68,11 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, symmetric, monoidal, cmap, hypergraph, messages)
+    cat, symmetric, monoidal, combinatorial, messages)
+from discopy import cospan
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
+    ComarkovCategory, MarkovCategory)
+
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
 from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -169,24 +144,18 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     Cofunction: ClassVar[type["Cofunction"]]
     Layer = Layer
 
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample copy-discard diagrams through their quotient: a hypergraph drawn
-        by :meth:`~discopy.hypergraph.Hypergraph.strategy` with at most
+        by :meth:`~discopy.cospan.hypergraph.Hypergraph.strategy` with at most
         ``fuel + 1`` boxes, besides the one balancing box that may close its
         boundary, and the spiders that the category supports, i.e.
         copies and discards here and every spider in a hypergraph category,
-        downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
+        downgraded with
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`.
         """
-        C = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        C = cospan.hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
         return C.strategy(
@@ -229,8 +198,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         if cls.Cofunction.ar is cls:
             return cls.from_cofunction(
                 finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, 1, n, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -427,7 +396,7 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
     def flagged(self, other: Box) -> Box:
         """
         Give a box built from this one the flags declared of this one, as the
-        rotations of a :class:`~discopy.frobenius.Box` do.
+        rotations of a :class:`~discopy.hypergraph.Box` do.
         """
         other.deterministic, other.affine = self.deterministic, self.affine
         return other
@@ -506,6 +475,15 @@ class Cofunction(Structural, Box):
     .. image:: /_static/copydiscard/cofunction.svg
         :align: center
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the category is comarkov too, see :meth:`dagger`.
+
+        >>> assert not Copy(Ty("x")).has_dagger
+        """
+        return issubclass(self.ar, ComarkovCategory)
+
     serialised_attrs = ("dom", "cofunc")
 
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
@@ -870,16 +848,16 @@ class Functor(symmetric.Functor):
 Box.__init__.__signature__ = Signature((
     Parameter("self", Parameter.POSITIONAL_ONLY), *cat.parameters(Box)))
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
 @Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 class TermBase(symmetric.TermBase):

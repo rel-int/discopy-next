@@ -351,3 +351,59 @@ def test_to_movie_of_a_substitution():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     assert_movie(rewrite, "substitution-then-interchanges")
+
+
+def test_equation_of_sums_of_boxes_with_array_data():
+    import numpy as np
+    from discopy.monoidal import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X, data=np.array([1, 2]))
+    g = Box("g", X, X, data=np.array([3]))
+    assert Diagram.Equation(f + g, f + g) and Diagram.Equation(f + g, g + f)
+    assert not Diagram.Equation(f + g, f + f)
+
+
+def test_to_manim_strokes_scale_with_the_drawing():
+    """ The outlines of a video keep their width relative to the drawing,
+    as in its SVG, however far it is scaled to fit the frame: a tall
+    diagram has outlines as thin, for the size of its boxes, as a short
+    one, rather than covering their labels. """
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Interchanging, Ty
+    X = Ty("X")
+    f, g, h = Box("every", X, X), Box("g", X, X), Box("h", X, X)
+    short = Interchanging(f, g)
+    tall = Interchanging(f, g).whisker(left=Box.id(X @ X).then(
+        *(h @ X for _ in range(20))))
+
+    def widths(rewrite):
+        mobject = rewrite.to_manim().animation.animations[0].mobject
+        height, _ = rewrite.canvas(rewrite.frames())
+        return {round(part.get_stroke_width() / 100 * height / mobject.height,
+                      4) for part in mobject.family_members_with_points()
+                if part.get_stroke_width()}
+
+    assert widths(short) == widths(tall)
+
+
+def test_to_manim_outline_is_twice_the_wires_beside_a_crossing():
+    """ The dashed outline of a substitution is twice as thick as the
+    wires, not as the halo under a braid beside it, which is wider and
+    drawn with smooth wires. """
+    manim = pytest.importorskip("manim")
+    from discopy.manim import Canvas
+    from discopy.rewrite import Layer, Step
+    from discopy.braided import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X)
+    step = Step("split", f, Box("g", X, X) >> Box("h", X, X))
+    layer = Layer(step.hole @ X >> Diagram.braid(X, X))
+    rewrite = Diagram.Rewrite((layer, ), layer.dom, layer.cod)
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+    mobject = layer.to_manim(Canvas(stretch, **params))(.5)
+    outline = mobject[-1]
+    assert isinstance(outline, manim.DashedVMobject)
+    widths = {part.get_stroke_width() for whole in mobject[:-1]
+              for part in whole.family_members_with_points()} - {0}
+    assert len(widths) > 1
+    assert np.isclose(outline.get_stroke_width(), 2 * min(widths))

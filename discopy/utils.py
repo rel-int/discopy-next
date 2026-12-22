@@ -3,7 +3,8 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.category` and :func:`~discopy.cospan.hypergraph.pushout`
+live here
 too, documented where they are used.
 
 Summary
@@ -51,6 +52,7 @@ import builtins
 import inspect
 import json
 import sys
+from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
@@ -390,9 +392,9 @@ class NamedGeneric:
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
 
-    >>> from discopy import frobenius
-    >>> frobenius.Hypergraph.__name__
-    'Hypergraph[frobenius.Diagram]'
+    >>> from discopy import hypergraph
+    >>> hypergraph.Hypergraph.__name__
+    'Hypergraph[hypergraph.Diagram]'
 
     A class with a ``levels`` classmethod also subclasses the
     bases it returns for the values, e.g. an interchanger of monoidal
@@ -425,7 +427,7 @@ class NamedGeneric:
         """
         The levels of the hierarchy the class subscripted with ``values``
         inherits from besides ``cls``, none by default, e.g. those of the
-        category of :class:`~discopy.hypergraph.Hypergraph`.
+        category of :class:`~discopy.cospan.hypergraph.Hypergraph`.
 
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()
@@ -679,10 +681,10 @@ def is_discopy_class(value) -> bool:
     """
     Whether a value is a class defined in DisCoPy, which
     :class:`NamedGeneric` names by its :func:`factory_name`, e.g.
-    ``hypergraph.Hypergraph[frobenius.Diagram]``, since every level of the
+    ``hypergraph.Hypergraph[hypergraph.Diagram]``, since every level of the
     hierarchy has a ``Diagram`` of its own.
 
-    >>> from discopy.frobenius import Diagram
+    >>> from discopy.hypergraph import Diagram
     >>> assert is_discopy_class(Diagram) and not is_discopy_class(int)
     """
     return isinstance(value, type) and (
@@ -815,6 +817,13 @@ def resolve_factory(name: str) -> type:
     >>> assert resolve_factory("tensor.Diagram[complex]") is Diagram[complex]
     >>> assert resolve_factory("tensor.Diagram[float64]") is Diagram[float64]
 
+    Older channels named the data type instead of the tensor category.
+
+    >>> from discopy.quantum.channel import Channel
+    >>> from discopy.tensor import Tensor
+    >>> real = resolve_factory("quantum.channel.Channel[float]")
+    >>> assert real is Channel[Tensor[float]]
+
     Any other name raises, e.g. that of an object a module of DisCoPy
     imports, so that a file names no function for :func:`loads` to reach.
 
@@ -825,6 +834,9 @@ def resolve_factory(name: str) -> type:
     """
     if name.endswith("]"):
         origin, parameter = name[:-1].split("[", 1)
+        if origin.removeprefix("discopy.") == "quantum.channel.Channel"\
+                and parameter.isidentifier():
+            parameter = f"tensor.Tensor[{parameter}]"
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
     parts = name.removeprefix("discopy.").split(".")
@@ -1446,7 +1458,27 @@ def unbiased(binary_method):
     case has its own folded rather than the one decorated. An operand passed
     by keyword, e.g. ``f.then(other=g)``, goes to the binary method as it is,
     rather than being dropped as if there were none.
+
+    On a :class:`~discopy.testable.Rule`, fold the premises, keeping the
+    category fixed and the signature binary for generation and Lean.
+
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> f = Box("f", Ob("x"), Ob("x"))
+    >>> assert Arrow.rules["then"](f, f, f) == f.then(f, f)
     """
+    from discopy.testable import Rule
+
+    if isinstance(binary_method, Rule):
+        binary = binary_method.function
+
+        @wraps(binary)
+        def fold(cls, *arrows, **params):
+            if params or len(arrows) == 2:
+                return binary(cls, *arrows, **params)
+            return reduce(lambda f, g: binary(cls, f, g), arrows)
+
+        return replace(binary_method, function=fold)
+
     @wraps(binary_method)
     def method(self, *others, **params):
         if len(others) == 1 or not others and params:
@@ -1891,6 +1923,13 @@ class RichDisplay:
         draws them in dark mode, and the halo that breaks a wire under
         another is the colour of the background.
 
+        A stroke keeps its width relative to the drawing, as in the SVG:
+        manim draws a stroke of width ``w`` a hundredth of ``w`` units wide
+        whatever the size of its mobject, so the widths are set for the size
+        of the mobject and scale with it when it is scaled with
+        ``scale_stroke=True``, as :class:`~discopy.manim.Canvas` does, and
+        the outline of a box never covers its label.
+
         Parameters:
             params : Passed to :meth:`to_svg`.
 
@@ -1902,24 +1941,33 @@ class RichDisplay:
         >>> print(round(mobject.width / mobject.height, 2))
         2.0
         >>> wire = mobject.id_to_vgroup_dict["dark-stroke-2"]
-        >>> print(wire.get_stroke_color().to_hex(), wire.get_stroke_width())
-        #FFFFFF 4
+        >>> part, = wire.family_members_with_points()
+        >>> print(part.get_stroke_color().to_hex(),
+        ...       round(part.get_stroke_width() * mobject.height, 2))
+        #FFFFFF 5.56
+        >>> width = part.get_stroke_width()
+        >>> assert mobject.scale(2, scale_stroke=True)\\
+        ...     and part.get_stroke_width() == 2 * width
         """
         import os
+        import re
         from tempfile import TemporaryDirectory
-        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from manim import SVGMobject, config, WHITE
         from discopy.drawing.backend import Backend
+        svg = self.to_svg(**params)
         with TemporaryDirectory() as directory:
             path = os.path.join(directory, "drawing.svg")
             with open(path, "w", encoding="utf-8") as file:
-                file.write(self.to_svg(**params))
+                file.write(svg)
             mobject = SVGMobject(path, use_svg_cache=False, svg_default={
                 key: 1 if key == "stroke_width" else None for key in (
                     "color", "opacity", "fill_color", "fill_opacity",
                     "stroke_width", "stroke_color", "stroke_opacity")})
+        view_height = float(re.search(
+            r'viewBox="[^"]*? [^"]*? [^"]*? ([^"]*?)"', svg).group(1))
+        scale = 100 * mobject.height / view_height
         for part in mobject.family_members_with_points():
-            part.set_stroke(
-                width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+            part.set_stroke(width=part.get_stroke_width() * scale)
         background = config.background_color
         if Backend.readable_foreground(background.to_hex()) == "white":
             for name, group in mobject.id_to_vgroup_dict.items():

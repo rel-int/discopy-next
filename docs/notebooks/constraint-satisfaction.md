@@ -12,7 +12,7 @@ import marimo as mo
 [*Tiny Recursive Message Passing*](https://arxiv.org/abs/2610.18649) solves constraint satisfaction problems with tiny weight-shared message-passing networks trained on the problem's own graph.
 In DisCoPy, the problem and the network are two readings of the same diagram:
 
-* [`discopy.csp`](../_api/discopy.csp.html) writes an instance as a [`frobenius.Hypergraph`](../_api/discopy.frobenius.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../_api/discopy.csp.Language.html) as a tensor functor;
+* [`discopy.csp`](../_api/discopy.csp.html) writes an instance as a [`cospan.hypergraph.Hypergraph`](../_api/discopy.cospan.hypergraph.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../_api/discopy.csp.Language.html) as a tensor functor;
 * [`discopy.neural`](../_api/discopy.neural.html) turns each variable into a stateful site and each constraint symbol into one shared module, so that the parameters are indexed by the signature rather than by the size of the instance.
 
 ## 1. A problem is a diagram
@@ -137,12 +137,12 @@ Solved $4 \\times 4$ Sudoku from 5 clues (`holds = True`):
 Where `Language.functor` sends a variable spider to tensor contraction and a constraint box to a fixed relation table, recursive message passing replaces each variable spider with a stateful `cell` box and assigns **one PyTorch module per box name**.
 Because every cell shares one [`Site`](../_api/discopy.neural.cell.Site.html) (or [`PeerSite`](../_api/discopy.neural.cell.PeerSite.html)) and every constraint of the same symbol shares one permutation-equivariant [`DeepSet`](../_api/discopy.neural.cell.DeepSet.html), the parameter count is fixed by the signature and the widths `(dim, state_dim, hidden, y_dim)` rather than by the size of the board.
 
-[`discopy.neural.signature`](../_api/discopy.neural.signature.html) draws both wirings as closed maps in `discopy.frobenius`, and [`discopy.neural.wiring`](../_api/discopy.neural.wiring.html) compiles the scopes of `csp.sudoku(3)` directly into the gather tables of [`FactorNet`](../_api/discopy.neural.recursion.FactorNet.html) (on the 27 scopes of 9 cells) and [`PeerNet`](../_api/discopy.neural.recursion.PeerNet.html) (on their primal graph, 20 peers per cell):
+[`discopy.neural.signature`](../_api/discopy.neural.signature.html) draws both wirings as closed maps in `discopy.hypergraph`, and [`discopy.neural.wiring`](../_api/discopy.neural.wiring.html) compiles the scopes of `csp.sudoku(3)` directly into the gather tables of [`FactorNet`](../_api/discopy.neural.recursion.FactorNet.html) (on the 27 scopes of 9 cells) and [`PeerNet`](../_api/discopy.neural.recursion.PeerNet.html) (on their primal graph, 20 peers per cell):
 
 ```python {.marimo}
 import torch
 
-from discopy import frobenius
+from discopy import hypergraph
 from discopy.neural import cell, lattice, recursion, signature, wiring
 
 sudoku_graph, sudoku_language = csp.sudoku(3)
@@ -151,7 +151,7 @@ peers = wiring.primal(units)
 assert len(sudoku_graph.spider_types) == 81 and len(units) == 27
 assert len(peers) == 81 and {len(_p) for _p in peers} == {20}
 
-_message, _state = frobenius.Ty("message"), frobenius.Ty("state")
+_message, _state = hypergraph.Ty("message"), hypergraph.Ty("state")
 _node_sig = signature.Signature((
     signature.Orbit(_message, 3, signature.Sym.PERM),
     signature.Orbit(_state, traced=True),
