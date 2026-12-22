@@ -575,7 +575,7 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
         >>> assert f(a) == Application(f, (a, )) and f(a).cod == Y
         """
         try:
-            call = super().__call__
+            call = super(cat.Box, self).__call__
         except AttributeError:
             return Application[self.ar](self, args)
         return call(*args)

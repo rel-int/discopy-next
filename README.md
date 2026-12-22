@@ -75,10 +75,8 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
-The recipe uses no feedback. We import `feedback.symmetric` because its terms can return a pair of outputs (white and yolk), whereas `symmetric` terms cannot.
-
 ```python
-from discopy.feedback.symmetric import Ty, Box, Swap
+from discopy.symmetric import Ty, Box, Swap
 
 egg, white, yolk = Ty("egg"), Ty("white"), Ty("yolk")
 crack = Box("crack", egg, white @ yolk)
@@ -100,7 +98,7 @@ Their `foliation()` groups the independent boxes `f` and `g` into the same `Laye
 
 ```python
 from discopy.monoidal import Equation
-from discopy.feedback.symmetric import Diagram, Layer
+from discopy.symmetric import Diagram, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
@@ -116,30 +114,33 @@ Equation(left, middle, right,
 
 ![The two orders of f and g both fold into a single layer](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/interchanger.svg)
 
-We can also write the recipe as a `feedback.symmetric.Term`. The decorator `@(egg @ egg)` binds the two inputs.
-`Tuple.of` pairs the two cracks, so we can use all four outputs together.
-`let` names the white and yolk of each egg, and the order of the arguments to `merge` tells DisCoPy where to swap the wires.
+We can also write the recipe as a Python function, with each input annotated with its type.
+Calling a box applies it, and unpacking `crack(x)` names the white and the yolk of an egg.
+`Kappa.from_callable` turns each unpacking into a `let` and the returned tuple into the two outputs.
+The order of the arguments to `merge` tells DisCoPy where to swap the wires.
 
 ```python
-from discopy.feedback.symmetric import Constant, Tuple
-from discopy.monoidal import let
+from discopy.symmetric import Kappa, Equation
 
-split = Constant(crack)
-whites, yolks = Constant(merge(white)), Constant(merge(yolk))
+@Kappa.from_callable
+def recipe(x: egg, y: egg):
+    w1, y1 = crack(x)
+    w2, y2 = crack(y)
+    return merge(white)(w1, w2), merge(yolk)(y1, y2)
 
-@(egg @ egg)
-def recipe(x, y):
-    return let(Tuple.of(split(x), split(y)),
-               lambda w1, y1, w2, y2: (whites(w1, w2), yolks(y1, y2)))
+assert str(recipe) == (
+    "(egg @ egg)(lambda x, y: let(crack(x), lambda w1, y1: "
+    "let(crack(y), lambda w2, y2: (merge(w1, w2), merge(y1, y2)))))")
 ```
 
-`foliation()` puts the two cracks in one layer and the two merges in another.
-The swap stays between them. Both ways of writing the recipe give the same three layers:
+`foliation()` puts the two cracks in one layer and the two merges in another, with the swap between them.
+The function cracks one egg after the other, so its diagram has a swap between the two cracks, which `foliation()` does not move.
+`Equation` checks that it is still the same recipe, up to interchange and swaps:
 
 ```python
 crack_two_eggs_at_once = crack_two_eggs.foliation()
-assert recipe.eval().foliation() == crack_two_eggs_at_once
 assert len(crack_two_eggs) == 5 and len(crack_two_eggs_at_once) == 3
+assert Equation(recipe.eval(), crack_two_eggs_at_once)
 
 crack_two_eggs_at_once.draw(
   doctest="docs/_static/readme/crack-two-eggs-at-once.svg")

@@ -1065,6 +1065,29 @@ cat.Ob('Y'), data=[42]),))
         """
         return all(arg.has_dagger for arg in self.args)
 
+    def __call__(self, *arguments: TermBase, **params) -> TermBase:
+        """
+        The :class:`Constant` of the box applied to terms, so that a term
+        reads as a program calling its boxes, unless a class below calls a
+        box otherwise, as :meth:`~discopy.monoidal.Diagram.from_callable`
+        does while it runs.
+
+        Parameters:
+            arguments : The terms to apply the box to, each with no stack.
+
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y, X)
+        >>> assert X(lambda a: g(f(a))) == X(
+        ...     lambda a: Constant(g)(Constant(f)(a)))
+        """
+        try:
+            call = super().__call__
+        except AttributeError:
+            call = self.TermBase.Constant(self)
+        return call(*arguments, **params)
+
     @classmethod
     def strategy(
             cls, *, types=None, dom=None, cod=None):
@@ -2865,15 +2888,15 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
-        side, from :mod:`~discopy.feedback` up.
+        :class:`~discopy.monoidal.Tuple` of a tuple of terms side by side,
+        from :mod:`~discopy.monoidal` up.
 
         >>> X = Ob("X")
         >>> X(lambda a: (a, a))
         Traceback (most recent call last):
             ...
         TypeError: Expected a term, got a tuple: terms are side by side \
-only from feedback up.
+only from monoidal up.
         """
         if not isinstance(body, tuple):
             return body
@@ -2907,6 +2930,8 @@ only from feedback up.
 
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """
+        for arg in arguments:
+            assert_isinstance(arg, TermBase)
         return reduce(
             lambda func, arg: utils.highest(
                 func.Application, arg.Application)(func, arg),
@@ -3632,11 +3657,14 @@ class Kappa(TermBase):
             [term.variables for term in terms], depth)
 
     @classmethod
-    def from_callable(cls, dom, offset: int | None = None
-                      ) -> Callable[[Callable], Kappa]:
+    def from_callable(cls, dom=None, offset: int | None = None
+                      ) -> Callable:
         """
         The kappa of a Python function from a variable for each wire of
-        ``dom``, named after its parameters, to the body.
+        ``dom``, named after its parameters, to the body, a last parameter
+        ``*xs`` taking the wires left as ``xs0, xs1, ...``. Without ``dom``,
+        each parameter is a variable of the type it is annotated with, and a
+        function given in place of ``dom`` is abstracted so.
 
         Parameters:
             dom : The types of the variables.
@@ -3645,14 +3673,38 @@ class Kappa(TermBase):
         Example
         -------
         >>> X = Ob("X")
-        >>> f = Constant(Box("f", X, X))
+        >>> f = Box("f", X, X)
         >>> @Kappa.from_callable(X)
         ... def term(a):
         ...     return f(f(a))
-        >>> assert term == X(lambda a: f(f(a)))
+        >>> assert term == X(lambda a: Constant(f)(Constant(f)(a)))
+        >>> @Kappa.from_callable
+        ... def annotated(a: X):
+        ...     return f(f(a))
+        >>> assert annotated == term
+        >>> @Kappa.from_callable(X)
+        ... def variadic(*xs):
+        ...     return f(*xs)
+        >>> assert variadic == X(lambda xs0: f(xs0))
         """
+        if dom is not None and not isinstance(dom, Ob):
+            return cls.from_callable()(dom)
+
         def decorator(function):
-            names, wires = list(signature(function).parameters), cls.wires(dom)
+            parameters = signature(function, eval_str=True).parameters
+            if dom is None:
+                names, wires = list(parameters), [
+                    parameter.annotation for parameter in parameters.values()]
+                if Parameter.empty in wires or any(
+                        p.kind == Parameter.VAR_POSITIONAL
+                        for p in parameters.values()):
+                    raise TypeError(messages.NOT_ANNOTATED.format(function))
+            else:
+                names, wires = list(parameters), cls.wires(dom)
+            last = parameters[names[-1]] if names else None
+            if last and last.kind == Parameter.VAR_POSITIONAL:
+                n = len(wires) - len(names) + 1
+                names[-1:] = [f"{last.name}{i}" for i in range(n)]
             if len(names) != len(wires):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")

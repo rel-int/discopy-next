@@ -457,6 +457,12 @@ NOT_FREE_OR_BANGED = (
     "Expected distinct variables to bind in {}, each free in it or banged, "
     "got {}.")
 NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
+NOT_ANNOTATED = (
+    "Expected each parameter of {} annotated with its type, or a domain to "
+    "read the types from.")
+NOT_UNPACKABLE = (
+    "Expected {} unpacked inside a Python function being abstracted, which "
+    "binds its outputs in a let around the rest.")
 NO_OFFSET = (
     "Expected an offset for the abstraction of no variable in {}, which "
     "has no stack to say where it stands.")
@@ -466,7 +472,7 @@ MIXED_DIRECTIONS = (
     "top to bottom: a bubble draws them all in one.")
 NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
 NO_TUPLE = (
-    "Expected a term, got a tuple: terms are side by side only from feedback "
+    "Expected a term, got a tuple: terms are side by side only from monoidal "
     "up.")
 NOT_FED_FORWARD = (
     "Expected the last inputs of the binder of {} to be the state {} delayed,"
