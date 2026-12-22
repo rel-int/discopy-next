@@ -103,7 +103,7 @@ from typing import TYPE_CHECKING
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
-from discopy.testable import TestableGeneric
+from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
 
@@ -751,6 +751,9 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     dimension = 2
     """ The dimension of its cells: a rewrite is a 2-cell between arrows. """
     Layer = classproperty(lambda cls: Layer[cls.category])
+    str_transparency = Serialisable.str_transparency.failing(
+        "a rewrite whiskered by a box, e.g. s @ s, prints its boundary type,"
+        " see next#1047")
     Box = classproperty(lambda cls: Step[cls.category])
 
     @classmethod
