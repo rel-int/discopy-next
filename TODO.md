@@ -15,4 +15,4 @@
 - [x] rework per toumix's pinwheel ruling: any slice of one diagonal is a `Diagram`, `is_square`, the `diagonal` flag with NE checked
 - [x] toumix's rulings: `Diagonal` (NE-SW, NW-SE), `flip`, same-diagonal check
 - [x] toumix's staircase ruling: `Vertical`, `Horizontal`, `Staircase`, a `Diagram` is always a square
-- [WIP] @T-e60427ae-2026-12-22 17:29 toumix's wire ruling: one `Wire` with `is_horizontal` for `Vertical` and `Horizontal`
+- [x] toumix's wire ruling: one `Wire` with `is_horizontal` for `Vertical` and `Horizontal`
