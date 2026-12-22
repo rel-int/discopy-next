@@ -4,10 +4,10 @@
 
 (toumix, 2026-12-22.) Brief: the pictures of [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9) and the rulings of #1297. Stacked on #1296.
 
-- [ ] `discopy.drawing.double`: drawings of staircases glued along an edge, with an automatic layout where every wire is straight
-- [ ] boxes as the region between their staircases, regions coloured, square ends of the slice, labels by the brief's rule
-- [ ] `Staircase.draw`, `Layer.draw` and `Diagram.draw` with it, on both diagonals
-- [ ] examples: a square, the two-step box, the off-centre label, the L, the 2×2 grid, the pinwheel
-- [ ] tests: the wiring of the picture, functoriality, interchange, nothing overlaps
-- [ ] docs, changelog, no existing baseline changed, run the gates
+- [x] `discopy.drawing.double`: drawings of staircases glued along an edge, with an automatic layout where every wire is straight
+- [x] boxes as the region between their staircases, regions coloured, square ends of the slice, labels by the brief's rule
+- [x] `Staircase.draw`, `Layer.draw` and `Diagram.draw` with it, on both diagonals
+- [x] examples: a square, the two-step box, the off-centre label, the L, the 2×2 grid, the pinwheel
+- [x] tests: the wiring of the picture, functoriality, interchange, nothing overlaps
+- [x] docs, changelog, no existing baseline changed, run the gates
 - [ ] @toumix confirms the look and the new public names
