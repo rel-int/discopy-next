@@ -95,6 +95,8 @@ html_theme_options = {
     # is ~1,200 entries rendered into each of ~1,100 pages, which is most of
     # the build's time and timed Read the Docs out.
     "collapse_navbar": True,
+    # "Contents" lists the members of a class, not the class alone.
+    "show_toc_level": 2,
     # "extra_navbar": "",
 }
 myst_enable_extensions = ["attrs_block", "dollarmath"]

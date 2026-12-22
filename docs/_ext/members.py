@@ -1,6 +1,7 @@
-"""Link each public member to its first definition in the class's MRO."""
+"""List the public members of a class, those it inherits collapsed."""
 
 from collections import defaultdict
+from pydoc import ErrorDuringImport, locate
 
 from docutils import nodes
 from sphinx import addnodes
@@ -53,6 +54,17 @@ def attach_bases(app, doctree):
             return
 
 
+def section(cls, name, entry):
+    """The list a member goes in: a law and a rule are both class methods."""
+    from discopy.testable import Axiom, Rule
+    member = getattr(cls, name, None)
+    if isinstance(member, Axiom):
+        return "Laws"
+    if isinstance(member, Rule):
+        return "Rules"
+    return "Methods" if entry.objtype.endswith("method") else "Attributes"
+
+
 def index_members(app, env):
     """Index actual anchors once, after parallel readers have finished."""
     members = defaultdict(dict)
@@ -60,36 +72,75 @@ def index_members(app, env):
         owner, _, name = path.rpartition(".")
         if not name.startswith("_"):
             members[owner][name] = entry
-    app.class_members = members
+    app.class_members = {}
+    for owner, entries in members.items():
+        try:
+            cls = locate(owner)
+        except ErrorDuringImport:
+            cls = None
+        app.class_members[owner] = {
+            name: (section(cls, name, entry), entry)
+            for name, entry in entries.items()}
+
+
+def link(app, docname, path, entry, text):
+    return make_refnode(app.builder, docname, entry.docname, entry.node_id,
+                        nodes.literal("", text), path)
+
+
+def listing(app, docname, path, members):
+    """Link the members of one class, separated by commas."""
+    result = nodes.paragraph()
+    for member, entry in sorted(members.items()):
+        if result.children:
+            result += nodes.Text(", ")
+        result += link(app, docname, f"{path}.{member}", entry, member)
+    return result
+
+
+def inherited(app, docname, groups):
+    """Collapse the members of the bases, under the name of each base."""
+    classes = app.env.get_domain("py").objects
+    items = nodes.bullet_list()
+    for path, members in groups.items():
+        name = path.removeprefix("discopy.")
+        title = link(app, docname, path, classes[path], name) \
+            if path in classes else nodes.literal("", name)
+        content = listing(app, docname, path, members)
+        content.insert(0, [title, nodes.Text(": ")])
+        items += nodes.list_item("", content)
+    count = sum(map(len, groups.values()))
+    return [nodes.raw("", "<details class=\"inherited\"><summary>"
+                      f"{count} inherited</summary>", format="html"),
+            items, nodes.raw("", "</details>", format="html")]
 
 
 def summary(app, doctree, docname):
+    """List the members a class defines, then those it inherits, hidden."""
     for desc in doctree.findall(addnodes.desc):
         if not desc.get("class_bases"):
             continue
-        targets = {}
+        seen, groups = set(), {
+            title: {} for title in ("Attributes", "Methods", "Laws", "Rules")}
         for path in desc["class_bases"]:
-            for member, entry in app.class_members.get(path, {}).items():
-                targets.setdefault(member, (path, entry))
-
-        groups = {title: nodes.paragraph()
-                  for title in ("Attributes", "Methods")}
-        for member, (path, entry) in sorted(targets.items()):
-            method = entry.objtype.endswith("method")
-            group = groups["Methods" if method else "Attributes"]
-            if group.children:
-                group += nodes.Text(", ")
-            group += make_refnode(app.builder, docname, entry.docname,
-                                  entry.node_id, nodes.literal("", member),
-                                  f"{path}.{member}")
+            for member, (title, entry) in app.class_members.get(
+                    path, {}).items():
+                if member not in seen:
+                    seen.add(member)
+                    groups[title].setdefault(path, {})[member] = entry
         content = desc[-1]
         position = next((i for i, child in enumerate(content)
                          if isinstance(child, addnodes.desc)), len(content))
-        for title, group in groups.items():
-            if group.children:
-                content.insert(position, nodes.rubric("", title))
-                content.insert(position + 1, group)
-                position += 2
+        for title, bases in groups.items():
+            own = bases.pop(desc["class_bases"][0], {})
+            shown = [nodes.rubric("", title)] if own or bases else []
+            if own:
+                shown.append(listing(
+                    app, docname, desc["class_bases"][0], own))
+            if bases:
+                shown += inherited(app, docname, bases)
+            content.insert(position, shown)
+            position += len(shown)
 
 
 def setup(app):
