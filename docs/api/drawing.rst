@@ -12,5 +12,7 @@ drawing
     typst_ast
     widget
     nicer
+    monoidal
     optimiser
     polygon
+    rigid
