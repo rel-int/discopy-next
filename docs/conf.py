@@ -58,6 +58,7 @@ autodoc_typehints_format = "short"
 autodoc_inherit_docstrings = False
 
 napoleon_use_admonition_for_examples = True
+napoleon_custom_sections = ["Axioms"]
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]

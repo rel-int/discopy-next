@@ -274,19 +274,6 @@ Turmoil section forbids silently picking a side:
 answers are the two :meth:`~Ask.alternatives`, ``Tell(b, a, P)`` and
 ``Tell(b, a, ~P)``, as desire's ``waiting`` issues ask. Time, e.g. a default
 taken once a question is left unanswered, or a due date, is out of scope.
-
-Axioms
-------
-The laws of KD45 for belief and of KD for desire are stated on
-:class:`Model`, each one a cell of the property matrix, on the boxes ``a``
-and ``b`` of type ``x → x`` and the agent wire :data:`A`, each law holding at
-every agent: distribution (K), necessitation and consistency (D) for both,
-positive (4) and negative (5) introspection for belief, the agent copied to
-both bubbles. They hold in a Kripke model exactly when the accessibility
-relation of belief of each agent is serial, transitive and euclidean and that
-of desire serial, which is how :meth:`Model.strategy` draws them. The axioms
-of NPR are inherited from :class:`beta.Model <discopy.peirce.beta.Model>`,
-and hold at each world.
 """
 
 from __future__ import annotations
@@ -1049,6 +1036,19 @@ class Model(beta.Model):
     >>> assert Model.belief_positive_introspection(M)
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
+
+    Axioms
+    ------
+    The laws of KD45 for belief and of KD for desire are stated on
+    :class:`Model`, each one a cell of the property matrix, on the boxes ``a``
+    and ``b`` of type ``x → x`` and the agent wire :data:`A`, each law holding
+    at every agent: distribution (K), necessitation and consistency (D) for
+    both, positive (4) and negative (5) introspection for belief, the agent
+    copied to both bubbles. They hold in a Kripke model exactly when the
+    accessibility relation of belief of each agent is serial, transitive and
+    euclidean and that of desire serial, which is how :meth:`Model.strategy`
+    draws them. The axioms of NPR are inherited from :class:`beta.Model
+    <discopy.peirce.beta.Model>`, and hold at each world.
     """
     # pylint: disable=unused-argument  # a law quantifies over models
     # pylint: disable=too-many-public-methods  # its laws are methods

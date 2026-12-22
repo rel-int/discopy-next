@@ -34,18 +34,6 @@ Summary
     Sum
     Functor
 
-Axioms
-------
-The head and tail satisfy the following equations:
-
->>> X = Ty("X")
->>> assert X.head.head == X.head
->>> assert X.head.tail == Ty()
->>> assert X.delay().head == Ty()
->>> assert X.delay().tail == X == X.tail
-
-In the category of streams, :class:`FollowedBy` is just the identity.
-
 Example
 -------
 >>> from discopy import stream
@@ -73,9 +61,7 @@ from __future__ import annotations
 from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, monoidal, stream
-from discopy.abc import (
-    DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+from discopy.abc import DataflowCategory, SymmetricCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
@@ -327,7 +313,7 @@ def up_to_streams(term):
 
 
 @category
-class Diagram(symmetric.Diagram, DaggerDataflowCategory):
+class Diagram(symmetric.Diagram, DataflowCategory):
     """
     A symmetric dataflow diagram is a symmetric feedback diagram with a
     :attr:`head`, a :attr:`tail` and :meth:`followed_by`, each built by its
@@ -344,6 +330,18 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Axioms
+    ------
+    The head and tail satisfy the following equations:
+
+    >>> X = Ty("X")
+    >>> assert X.head.head == X.head
+    >>> assert X.head.tail == Ty()
+    >>> assert X.delay().head == Ty()
+    >>> assert X.delay().tail == X == X.tail
+
+    In the category of streams, :class:`FollowedBy` is just the identity.
     """
     ob = Ty
     Head: ClassVar[type]
@@ -364,7 +362,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 DataflowCategory.followed_by_naturality))
     followed_by_delay = DataflowCategory.followed_by_delay.modulo(
         up_to_streams)
-    followed_by_unitarity = DaggerDataflowCategory.followed_by_unitarity\
+    followed_by_unitarity = DataflowCategory.followed_by_unitarity\
         .modulo(up_to_streams)
 
     @axiom

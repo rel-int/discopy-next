@@ -45,17 +45,6 @@ Summary
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
 balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
 :func:`double_rail`.
-
-Axioms
-------
-The axiom for the twist holds on the nose.
-
->>> X, Y = map(Ty, "XY")
->>> assert Diagram.twist(X @ Y) == (Braid(X, Y)
-...     >> Twist(Y) @ Twist(X) >> Braid(Y, X))
->>> Diagram.twist(X @ Y).draw(doctest="docs/_static/balanced/twist.svg")
-
-.. image:: /_static/balanced/twist.svg
 """
 
 from __future__ import annotations
@@ -151,6 +140,17 @@ class Diagram(braided.Diagram, BalancedCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Axioms
+    ------
+    The axiom for the twist holds on the nose.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Diagram.twist(X @ Y) == (Braid(X, Y)
+    ...     >> Twist(Y) @ Twist(X) >> Braid(Y, X))
+    >>> Diagram.twist(X @ Y).draw(doctest="docs/_static/balanced/twist.svg")
+
+    .. image:: /_static/balanced/twist.svg
     """
     twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
