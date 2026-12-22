@@ -273,11 +273,12 @@ def uncolour_state(state: dict) -> dict:
     """
     The pickled ``state`` of a wire or a type, with no colour as ``None``:
     a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    plain :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    A transparent :class:`~discopy.balanced.Ribbon` still has a width.
     """
     for key in ("dom", "cod"):
         colour = state.get(key)
-        if isinstance(colour, Colour) and colour.name == TRANSPARENT:
+        if type(colour) is Colour and colour.name == TRANSPARENT:
             state[key] = None
         state.setdefault(key, None)
     return state
