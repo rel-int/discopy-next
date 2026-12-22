@@ -1278,6 +1278,8 @@ class Backend(ABC):
         >>> label, = backend.axis.texts
         >>> print(label.get_position(), label.get_ha(), label.get_va())
         (0.9375, 1.0625) right bottom
+        >>> import matplotlib.pyplot as plt
+        >>> plt.close(backend.axis.figure)
         """
         draw_label_anyway = params.get("draw_box_labels", True) and getattr(
             x.inside[0], "always_draw_label", False) and str(x.inside[0])
