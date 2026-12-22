@@ -35,85 +35,15 @@ Summary
 Terms
 -----
 
-A symmetric diagram with exactly one output reads as a term of the linear
-kappa calculus, see :class:`TermBase`: a swap is the order of the variables,
-and the term evaluates back to the diagram up to the axioms below.
+A symmetric diagram with exactly one output reads as a term of the linear kappa
+calculus, see :class:`TermBase`: a swap is the order of the variables, and the
+term evaluates back to the diagram up to the axioms of :class:`Diagram`.
 
 >>> X, Y = map(Ty, "XY")
 >>> diagram = Swap(X, Y) >> Box("f", Y @ X, X)
 >>> print(diagram.to_term())
 (X @ Y)(lambda x0, x1: f(x1, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
-
-Axioms
-------
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f, g = Box("f", X, Y), Box("g", Z, W)
-
-Triangle
-========
-
->>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
-
-Hexagon
-=======
-
->>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
->>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
-...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/hexagons.svg
-    :align: center
-
-Involution
-==========
-a.k.a. Reidemeister move 2
-
->>> assert Swap(X, Y)[::-1] == Swap(Y, X)
->>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
->>> Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y)).draw(
-...     doctest="docs/_static/symmetric/inverse.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/inverse.svg
-    :align: center
-
-Naturality
-==========
-
->>> naturality = Equation(
-...     f @ g >> Swap(f.cod, g.cod), Swap(f.dom, g.dom) >> g @ f)
->>> assert naturality
->>> naturality.draw(
-...     doctest="docs/_static/symmetric/naturality.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/naturality.svg
-    :align: center
-
-Yang-Baxter
-===========
-a.k.a. Reidemeister move 3
-
-This is a special case of naturality.
-
->>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
->>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
->>> assert Equation(yang_baxter_left, yang_baxter_right)
-
-Both sides foliate to the same single permutation.
-
->>> yang_baxter_middle = yang_baxter_left.foliation()
->>> assert yang_baxter_middle == yang_baxter_right.foliation()
->>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
->>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
-...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/yang-baxter.svg
-    :align: center
-
 """
 
 from __future__ import annotations
@@ -252,6 +182,28 @@ producer and one consumer.
     >>> assert issubclass(Shuffle.Swap, Swap)
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
+
+    .. rubric:: The Yang-Baxter equation
+
+    Also called the third Reidemeister move, it is a special case of the
+    naturality of the swap, see
+    :meth:`~discopy.abc.BraidedCategory.braid_sliding`:
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
+    >>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
+    >>> assert Equation(yang_baxter_left, yang_baxter_right)
+
+    Both sides foliate to the same single permutation.
+
+    >>> yang_baxter_middle = yang_baxter_left.foliation()
+    >>> assert yang_baxter_middle == yang_baxter_right.foliation()
+    >>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
+    >>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
+    ...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
+
+    .. image:: /_static/symmetric/yang-baxter.svg
+        :align: center
     """
     # A hypergraph is faithful from symmetric categories on.
     interchanging = SymmetricCategory.interchanging
@@ -336,6 +288,12 @@ producer and one consumer.
         Note
         ----
         This calls :func:`balanced.hexagon` and :attr:`Swap`.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> assert Diagram.swap(X, Y)[::-1] == Diagram.swap(Y, X)
+        >>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
         """
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 

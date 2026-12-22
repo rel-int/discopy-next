@@ -47,193 +47,6 @@ These diagrams are planar. For symmetric feedback see
         :toctree:
 
         wait
-
-Axioms
-------
-A feedback category is a monoidal category with a monoidal endofunctor
-:meth:`Diagram.delay`, shortened to `.d` and a method :meth:`Diagram.feedback`
-of the following shape:
-
->>> X, Y, M = map(Ty, "XYM")
->>> f = Box("f", X @ M.delay(), Y @ M)
->>> from discopy.drawing import side_by_side
->>> side_by_side(f, f.feedback(), symbol="$\\\\mapsto$").draw(
-...     doctest="docs/_static/feedback/feedback-operator.svg")
-
-.. image:: /_static/feedback/feedback-operator.svg
-    :align: center
-
-The :class:`Trace` is a right trace by default:
-
->>> Z = Ty("Z")
->>> g = Box("g", X @ Z, Y @ Z)
->>> assert g.trace() == g.feedback() == g.feedback(mem=Z) == Trace(g)
->>> assert str(g.trace()) == "Trace(g)"
->>> side_by_side(g, g.trace(), symbol="$\\\\mapsto$").draw(
-...     doctest="docs/_static/traced/right-trace.svg")
-
-.. image:: /_static/traced/right-trace.svg
-    :align: center
-
-and a left trace with ``left=True``:
-
->>> h = Box("h", Z @ X, Z @ Y)
->>> side_by_side(h, h.trace(left=True), symbol="$\\\\mapsto$").draw(
-...     doctest="docs/_static/traced/left-trace.svg")
-
-.. image:: /_static/traced/left-trace.svg
-    :align: center
-
-The laws are stated once on :class:`~discopy.abc.FeedbackCategory`, those of
-a traced category being the same laws with the delay the identity, plus
-yanking from :class:`~discopy.abc.TracedCategory`. Under each law, feedback
-comes first, checked on the nose where it can be and otherwise drawn and
-checked up to a functor into streams, then the trace on symmetric diagrams,
-checked on the nose for vanishing and joining and otherwise with
-:class:`~discopy.feedback.symmetric.Equation`, i.e. up to hypergraph
-isomorphism: equality of planar traced diagrams is not implemented.
-
->>> from discopy import stream
->>> from discopy.feedback import symmetric
->>> F0 = Functor(
-...     lambda x: stream.Ty.sequence(x.generator.name), cod=stream.Stream)
->>> F = Functor(
-...     F0, lambda f: stream.Stream.sequence(f.name, F0(f.dom), F0(f.cod)),
-...     cod=stream.Stream)
->>> all_eq = lambda xs: len(set(xs)) == 1
->>> eq_up_to_F = lambda *fs, n=2: all_eq(F(f).unroll(n).now for f in fs)
-
->>> S = symmetric.Ty("S")
->>> t, k = symmetric.Box("t", S @ S, S @ S), symmetric.Box("k", S, S)
-
-Vanishing
-=========
-Feeding back the unit does nothing.
-
->>> assert Box("f", X, Y).feedback(mem=Ty()) == Box("f", X, Y)
->>> assert t.trace(n=0) == t == t.trace(n=0, left=True)
-
-Joining
-=======
-Feeding back a tensor is feeding back its factors in turn.
-
->>> f = Box("f", X @ (M @ M).delay(), Y @ M @ M)
->>> assert f.feedback(mem=M @ M) == f.feedback().feedback()
->>> assert t.trace(n=2) == t.trace().trace()
->>> assert t.trace(n=2, left=True) == t.trace(left=True).trace(left=True)
-
-Strength
-========
-Feedback commutes with tensoring a morphism on the side, also called
-superposing.
-
->>> f, g = Box("f", X @ M.delay(), Y @ M), Box("g", X, Y)
->>> strength = Equation(g @ f.feedback(), (g @ f).feedback())
->>> assert eq_up_to_F(*strength.terms)
->>> strength.draw(
-...     doctest="docs/_static/feedback/strength.svg", wire_labels=False)
-
-.. image:: /_static/feedback/strength.svg
-    :align: center
-
->>> assert symmetric.Equation((S @ t).trace(), S @ t.trace())
->>> assert symmetric.Equation(
-...     (t @ S).trace(left=True), t.trace(left=True) @ S)
-
-Tightening
-==========
-Feedback is natural in its domain and its codomain.
-
->>> tightening_left = symmetric.Equation(
-...     (S @ k >> t >> S @ k).trace(left=True),
-...     k >> t.trace(left=True) >> k)
->>> tightening_left.draw(
-...     doctest="docs/_static/traced/tightening-left.svg", wire_labels=False)
-
-.. image:: /_static/traced/tightening-left.svg
-    :align: center
-
->>> tightening_right = symmetric.Equation(
-...     (k @ S >> t >> k @ S).trace(),
-...     k >> t.trace() >> k)
->>> tightening_right.draw(
-...     doctest="docs/_static/traced/tightening-right.svg",
-...     wire_labels=False)
-
-.. image:: /_static/traced/tightening-right.svg
-    :align: center
-
->>> assert tightening_left and tightening_right
-
-Sliding
-=======
-A morphism on the memory slides along the feedback, delayed. For feedback,
-this can only be checked up to extensional equivalence of streams.
-
->>> N = Ty("N")
->>> h = Box("h", M, N)  # assume h is an isomorphism
->>> f = Box("f", X @ N.d, Y @ M)
->>> sliding = Equation((f >> Y @ h).feedback(), (X @ h.d >> f).feedback())
->>> sliding.draw(
-...     doctest="docs/_static/feedback/sliding.svg", wire_labels=False)
-
-.. image:: /_static/feedback/sliding.svg
-    :align: center
-
->>> LHS, RHS = sliding.terms
->>> assert F(LHS).unroll(2).now.dom == stream.symmetric.Ty("X0", "X1", "X2")
->>> eq = side_by_side(*map(lambda f: F(f).unroll(2).now, sliding.terms),
-...     symbol="$\\\\sim$").draw(
-...         doctest="docs/_static/feedback/slide-unroll.svg")
->>> assert symmetric.Equation(
-...     F(LHS).unroll(2).now,
-...     F(RHS).unroll(2).now
-...         >> F(Y).unroll(2).now @ F(h).later.later.now)
-
-.. image:: /_static/feedback/slide-unroll.svg
-    :align: center
-
-For a trace, the delay is the identity and the morphism slides without
-delay, up to the hypergraph isomorphism of
-:class:`~discopy.feedback.symmetric.Equation`:
-
->>> sliding_left = symmetric.Equation(
-...     (t >> k @ S).trace(left=True),
-...     (k @ S >> t).trace(left=True))
->>> sliding_left.draw(
-...     doctest="docs/_static/traced/sliding-left.svg", wire_labels=False)
-
-.. image:: /_static/traced/sliding-left.svg
-    :align: center
-
->>> sliding_right = symmetric.Equation(
-...     (t >> S @ k).trace(),
-...     (S @ k >> t).trace())
->>> sliding_right.draw(
-...     doctest="docs/_static/traced/sliding-right.svg", wire_labels=False)
-
-.. image:: /_static/traced/sliding-right.svg
-    :align: center
-
->>> assert sliding_left and sliding_right
-
-Yanking
-=======
-The one law of a traced category on top of feedback: the trace of the swap
-of an object with itself is its identity.
-
->>> yanking = symmetric.Equation(
-...     symmetric.Swap(S, S).trace(left=True),
-...     symmetric.Id(S),
-...     symmetric.Swap(S, S).trace())
->>> yanking.draw(
-...     doctest="docs/_static/traced/yanking.svg",
-...     wire_labels=False, figsize=(4, 1))
-
-.. image:: /_static/traced/yanking.svg
-    :align: center
-
->>> assert yanking
 """
 
 from __future__ import annotations
@@ -467,6 +280,42 @@ class Diagram(monoidal.Diagram, TracedCategory):
     -------
     >>> X = Ty("X")
     >>> assert Diagram.id(X).delay() == Diagram.id(X.d)
+
+    The laws are stated once on :class:`~discopy.abc.FeedbackCategory`, those
+    of a traced category being the same laws with the delay the identity, plus
+    yanking from :class:`~discopy.abc.TracedCategory`. Those of feedback that
+    equality does not decide are checked up to a functor into streams.
+
+    .. rubric:: Sliding on streams
+
+    A morphism on the memory slides along the feedback, delayed. The two
+    sides are extensionally equivalent streams: unrolled for a finite number
+    of steps, they differ by the last value of the memory.
+
+    >>> from discopy import stream
+    >>> from discopy.drawing import side_by_side
+    >>> from discopy.feedback import symmetric
+    >>> F0 = Functor(
+    ...     lambda x: stream.Ty.sequence(x.generator.name), cod=stream.Stream)
+    >>> F = Functor(
+    ...     F0, lambda f: stream.Stream.sequence(f.name, F0(f.dom), F0(f.cod)),
+    ...     cod=stream.Stream)
+
+    >>> Y, M, N = map(Ty, "YMN")
+    >>> h, f = Box("h", M, N), Box("f", X @ N.d, Y @ M)
+    >>> LHS, RHS = (f >> Y @ h).feedback(), (X @ h.d >> f).feedback()
+    >>> assert F(LHS).unroll(2).now.dom\\
+    ...     == stream.symmetric.Ty("X0", "X1", "X2")
+    >>> side_by_side(F(LHS).unroll(2).now, F(RHS).unroll(2).now,
+    ...     symbol="$\\\\sim$").draw(
+    ...         doctest="docs/_static/feedback/slide-unroll.svg")
+    >>> assert symmetric.Equation(
+    ...     F(LHS).unroll(2).now,
+    ...     F(RHS).unroll(2).now
+    ...         >> F(Y).unroll(2).now @ F(h).later.later.now)
+
+    .. image:: /_static/feedback/slide-unroll.svg
+        :align: center
     """
     ob = Ty
     Layer = Layer
@@ -501,6 +350,15 @@ class Diagram(monoidal.Diagram, TracedCategory):
         >>> fb = f.feedback(dom=X, cod=X, mem=X @ Y)
         >>> assert fb == f.feedback(mem=Y).feedback(mem=X) == f.feedback(2)
         >>> assert (fb.dom, fb.cod) == (X, X)
+
+        >>> from discopy.drawing import side_by_side
+        >>> M = Ty("M")
+        >>> f = Box("f", X @ M.delay(), Y @ M)
+        >>> side_by_side(f, f.feedback(), symbol="$\\\\mapsto$").draw(
+        ...     doctest="docs/_static/feedback/feedback-operator.svg")
+
+        .. image:: /_static/feedback/feedback-operator.svg
+            :align: center
         """
         dom, cod, mem = self.split_memory(
             n, left, dom=dom, cod=cod, mem=mem)
@@ -546,6 +404,17 @@ class Diagram(monoidal.Diagram, TracedCategory):
         ...         doctest="docs/_static/traced/trace.svg")
 
         .. image:: /_static/traced/trace.svg
+
+        The :class:`Trace` is a right trace by default:
+
+        >>> Y, Z = map(Ty, "YZ")
+        >>> g = Box("g", X @ Z, Y @ Z)
+        >>> assert g.trace() == g.feedback() == g.feedback(mem=Z) == Trace(g)
+        >>> side_by_side(g, g.trace(), symbol="$\\\\mapsto$").draw(
+        ...     doctest="docs/_static/traced/right-trace.svg")
+
+        .. image:: /_static/traced/right-trace.svg
+            :align: center
         """
         dom, cod, mem = self.split_memory(
             n, left, dom=dom, cod=cod, mem=mem)

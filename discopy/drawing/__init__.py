@@ -93,7 +93,7 @@ def draw(diagram, **params):
     textpad : pair of floats, optional
         Padding between text and wires, default is :code:`(2**-4, 2**-4)`.
     wire_labels : bool, optional
-        Whether to draw type labels, default is :code:`False`.
+        Whether to draw type labels, default is :code:`True`.
     draw_box_labels : bool, optional
         Whether to draw box labels, default is :code:`True`.
     smooth_wires : bool, optional

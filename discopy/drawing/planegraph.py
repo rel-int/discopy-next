@@ -15,46 +15,6 @@ Summary
     PlaneGraph
     Drawing
 
-Axioms
-------
-
-* Associativity and unit
-
->>> from discopy.monoidal import Ty, Box
->>> from discopy.monoidal import Equation
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f = Box("f", X, Y).to_drawing()
->>> g = Box("g", Y, Z).to_drawing()
->>> h = Box("h", Z, W).to_drawing()
-
->>> assert (f >> g) >> h == f >> (g >> h)
->>> assert (f @ g) @ h == f @ (g @ h)
-
->>> assert f >> Drawing.id(f.cod) == f == Drawing.id(f.dom) >> f
->>> assert f @ Drawing.id() == f == Drawing.id() @ f
-
-* Interchanger
-
->>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
->>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
-...     doctest="docs/_static/drawing/interchanger-1.svg")
-
-.. image:: /_static/drawing/interchanger-1.svg
-    :align: center
-
->>> side_by_side(
-...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
-...     ).draw(
-...     doctest="docs/_static/drawing/interchanger-2.svg")
-
-.. image:: /_static/drawing/interchanger-2.svg
-    :align: center
-
 Gallery
 -------
 
@@ -1204,7 +1164,9 @@ which to_drawing recomputes.
         both in their order, see :func:`align`, equal boxes before boxes of
         the same name in a region of the same colour, of which the closest
         to the centre of its drawing when there is a choice, then the equal
-        boxes left, which the foliation may have reordered. A bubble matches
+        boxes left, which the foliation may have reordered, but not to one
+        on the other side of a bubble beside it, which would go through the
+        bubble to get there. A bubble matches
         a bubble with its contents, so that nothing is matched across its
         boundary, see :meth:`forest`, but for a bubble around one bubble and
         nothing else, e.g. a double cut, whose contents may match those of
@@ -1306,13 +1268,26 @@ which to_drawing recomputes.
             while parent is not None and parent not in matches:
                 parent = family[parent]
             return parent
+
+        def side(drawing, node, top):
+            x0, x1 = sorted(drawing.positions[
+                Node(f"box-corner-{c}", j=top.j)].x for c in ("00", "10"))
+            x = drawing.positions[node].x
+            return (x > x1) - (x < x0)
+
+        def stays(a, b):
+            return all(side(self, a, boxes[top]) * side(other, b, top) >= 0
+                       for top in their_closings if top in boxes
+                       and theirs[top] == theirs[b]
+                       and mine[boxes[top]] == mine[a])
         found = set(boxes.values())
         left = [a for a in mine if a not in found and a not in closings]
         for b in theirs:
             equal = [a for a in left if b not in boxes and a.box == b.box
                      and b not in their_closings
                      and matched(mine[a], mine, found) == boxes.get(
-                         matched(theirs[b], theirs, boxes))]
+                         matched(theirs[b], theirs, boxes))
+                     and stays(a, b)]
             if equal:
                 boxes[b] = max(equal, key=lambda a, b=b: score(a, b))
                 left.remove(boxes[b])
@@ -1389,9 +1364,16 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         each node carried by the shared node nearest to it, so that it is
         never drawn across a wire or a box that it was not across, and the
         regions it bounds are those of ``self`` until they have no area. A
-        box that shrinks to less than half its size loses its label, a
-        spider its dot and a wire its label. Growing is the same backwards,
-        from ``other``.
+        box or a wire that shrinks to less than half its size loses its
+        label. No wire is ever left ending on nothing: a group stays drawn
+        until it has collapsed onto a point, and then only one that is not
+        the end of a wire disappears, i.e. one that no wire joins to the
+        rest of the drawing, whose wires vanish with it, or that two or more
+        wires join, which then meet at that point as one wire through it.
+        A bubble between coloured regions loses its outline as soon as it
+        shrinks, since the colours draw where it is, so that it does not
+        leave its outline around what it shrinks onto. Growing is the same
+        backwards, from ``other``.
 
         Parameters:
             other : The drawing to move to.
@@ -1440,18 +1422,49 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         phases = [name for name, active in zip(
             ("shrink", "move", "grow"), (gone, moves, new)) if active]
 
-        def faded(drawing, hidden):
+        def groups(drawing, hidden):
+            hidden = set(hidden)
+            pinned = {node for node in hidden if node.kind in (
+                "box_dom", "box_cod") and Node(
+                    "box", j=node.j, box=drawing.boxes[node.j]) not in hidden}
+            graph = drawing.graph.to_undirected(as_view=True)
+            result = {}
+            for group in nx.connected_components(
+                    graph.subgraph(hidden - pinned)):
+                ends = {u for u in group for v in graph[u] if v not in group}
+                joins = sum(1 for u in ends for v in graph[u]
+                            if v not in group)
+                result.update({node: (joins, node in ends) for node in group})
+            return result
+        hiding = {"source": groups(source, gone),
+                  "target": groups(target, new)}
+
+        def outline(drawing, node):
+            box, wire = drawing.boxes[node.j], node.x.inside[0]
+            return (box.bubble_opening or box.bubble_closing) and None not in (
+                wire.dom, wire.cod) and wire.dom != wire.cod
+
+        def faded(drawing, hidden, amount):
             boxes, mapping = list(drawing.boxes), {}
+            group = hiding["target" if drawing is target else "source"]
             for node in hidden:
-                if node.kind in ("dom", "cod", "box_dom", "box_cod"):
+                joins, end = group.get(node, (0, True))
+                fade = amount >= 1 and node in group and joins != 1
+                clear = node in group and node.kind in (
+                    "box_dom", "box_cod") and outline(drawing, node)\
+                    or fade and not (end and joins > 1)
+                if node.kind in ("dom", "cod", "box_dom", "box_cod") and (
+                        clear or amount >= .5):
                     wire, typ = copy(node.x.inside[0]), copy(node.x)
-                    wire.skip_label, typ.inside = True, (wire, )
+                    wire.skip_label, typ.inside = amount >= .5, (wire, )
+                    if clear:
+                        wire.bubble_colour = TRANSPARENT
                     mapping[node] = Node(node.kind, **dict(node.data, x=typ))
-                if node.kind == "box":
+                if node.kind == "box" and amount >= .5:
                     box = copy(node.box)
                     box.drawing_name = ""
-                    if box.draw_as_spider:
-                        box.color = TRANSPARENT
+                    if fade:
+                        box.color = box.bubble_colour = TRANSPARENT
                     boxes[node.j], mapping[node] = box, Node(
                         "box", j=node.j, box=box)
             return Drawing(drawing.inside, drawing.dom, drawing.cod,
@@ -1482,8 +1495,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 drawing, hidden = source, gone
                 amount = ease(progress.get("shrink", 0))
             positions.update(drawing.collapsed(hidden, positions, amount))
-            drawing, mapping = faded(drawing, hidden) if amount >= .5\
-                else (drawing, {})
+            drawing, mapping = faded(drawing, hidden, amount)
             result = drawing.relabel_nodes(mapping, positions)
             s = move if moves else t
             result.width = self.width + s * (other.width - self.width)
@@ -1505,6 +1517,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         thousandth of its size, so that nested bubbles stay nested and the
         regions between them keep their order, if not their area, and
         collapsed, it follows where it shrank to as the shared nodes move.
+        Each node goes in a straight line to the point it shrinks onto, so
+        when that point would take one across the boundary of a shared
+        bubble, the group shrinks onto the nearest point that lies on the
+        same side of every such bubble as each of its nodes, e.g. above and
+        to the left of a cut for a node above it and a node to its left: a
+        straight line between two points on the same side of a rectangle
+        stays on that side, so no node crosses a bubble by construction.
 
         Parameters:
             nodes : The nodes to collapse.
@@ -1538,6 +1557,32 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 result[node] = Point(p.x + shared[box].x - q.x,
                                      p.y + shared[box].y - q.y)
         nodes = [node for node in nodes if node not in result]
+        bubbles = [corners(self.positions[Node(f"box-corner-{c}", j=n.j)]
+                           for n in pair for c in ("00", "01", "10", "11"))
+                   for pair in closings.items()
+                   if all(n in shared for n in pair)]
+
+        def side(p, low, high):
+            return ((p.x >= high.x) - (p.x <= low.x),
+                    (p.y >= high.y) - (p.y <= low.y))
+
+        def sees(c, p):
+            for low, high in bubbles:
+                (px, py), (cx, cy) = side(p, low, high), side(c, low, high)
+                if not ((cx, cy) == (0, 0) if (px, py) == (0, 0)
+                        else px and px == cx or py and py == cy):
+                    return False
+            return True
+
+        def in_sight(a, points):
+            xs = sorted({a.x, *(q.x + d for box in bubbles for q in box
+                                for d in (-1e-3, 1e-3))})
+            ys = sorted({a.y, *(q.y + d for box in bubbles for q in box
+                                for d in (-1e-3, 1e-3))})
+            return min((Point(x, y) for x in xs for y in ys
+                        if all(sees(Point(x, y), p) for p in points)),
+                       default=a, key=lambda c: (
+                           abs(c.x - a.x) + abs(c.y - a.y), c.x, c.y))
         for group in nx.connected_components(graph.subgraph(nodes)):
             points = [self.positions[node] for node in group]
             rims = {node.j for pair in closings.items()
@@ -1560,6 +1605,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     + abs(self.positions[n].y - middle.y), n.index))
                 if ends:
                     middle = self.positions[node]
+                if not all(sees(middle, p) for p in points):
+                    middle = in_sight(middle, points)
                 moved = middle if node is None else Point(
                     middle.x + current[node].x - self.positions[node].x,
                     middle.y + current[node].y - self.positions[node].y)
@@ -1954,12 +2001,29 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 self.positions[n] = Point(x, self.positions[n].y)
 
     def reposition_box_cod(self, j=-1):
-        """ Recenter cod nodes to recover legacy behaviour for layers. """
+        """
+        Recenter cod nodes to recover legacy behaviour for layers, unless
+        the outputs of other boxes come between them.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> A, B = Ty("A"), Ty("B")
+        >>> f, g = Box("f", Ty(), A @ B), Box("g", Ty(), Ty("C", "D"))
+        >>> (f >> A @ g @ B).bubble(draw_as_square=True).draw(
+        ...     doctest="docs/_static/drawing/nested-outputs.svg")
+
+        .. image:: /_static/drawing/nested-outputs.svg
+            :align: center
+        """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
         if box.bubble_closing and (
                 len(box.dom[1:-1]) == len(box.cod) or box.arg_wire_map):
             return  # Otherwise the wires would bend when coming out.
+        outputs = [target.i for i, x in enumerate(box.cod)
+                   for target in self.graph.successors(
+                       Node("box_cod", i=i, j=j, x=x)) if target.kind == "cod"]
+        if outputs and max(outputs) - min(outputs) >= len(outputs):
+            return  # Otherwise the wires would cross those in between.
         xs = [self.positions[n].x for n in self.nodes
               if n.kind == "box_dom" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x

@@ -37,129 +37,6 @@ Summary
         :toctree:
 
         nesting
-
-Axioms
-------
-
->>> unit, s, n = Ty(), Ty("s"), Ty("n")
->>> t = n.r @ s @ n.l
->>> assert t @ unit == t == unit @ t
->>> assert t.l.r == t == t.r.l
->>> left_snake, right_snake = Id(n.r).transpose(left=True), Id(n.l).transpose()
->>> assert left_snake.normal_form() == Id(n) == right_snake.normal_form()
-
->>> Equation(left_snake, Id(n), right_snake).draw(
-...     figsize=(4, 1), doctest="docs/_static/rigid/typed-snake-equation.svg")
-
-.. image:: /_static/rigid/typed-snake-equation.svg
-    :align: center
-
-Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
-wire separating a region ``a`` on its left from a region ``b`` on its
-right. Taking an adjoint reverses the direction of the wire, hence it
-swaps the two regions: ``G = F.r : b -> a``. The unit and counit of the
-adjunction, i.e. ``eta = Cap(G, F)`` and ``epsilon = Cup(F, G)``, then
-satisfy the snake equations, one for ``F`` and one for ``G``, for any
-colours ``a`` and ``b``:
-
->>> from discopy.monoidal import Colour
->>> a = Colour("cornflowerblue", label="Function")
->>> b = Colour("palegreen", label="Morphism")
->>> F = Ty(Wire("F", dom=a, cod=b))
->>> G = F.r
->>> eta, epsilon = Cap(G, F), Cup(F, G)
->>> left_snake = Id(F) @ eta >> epsilon @ Id(F)
->>> right_snake = eta @ Id(G) >> Id(G) @ epsilon
->>> assert left_snake.normal_form() == Id(F)
->>> assert right_snake.normal_form() == Id(G)
-
->>> from discopy.monoidal import Equation
->>> Equation(left_snake, Id(F)).draw(
-...     figsize=(3, 2), legend=True,
-...     doctest="docs/_static/rigid/coloured-snake-equation.svg")
->>> Equation(right_snake, Id(G)).draw(
-...     figsize=(3, 2), legend=True,
-...     doctest="docs/_static/rigid/coloured-snake-equation-G.svg")
-
-.. image:: /_static/rigid/coloured-snake-equation.svg
-    :align: center
-
-.. image:: /_static/rigid/coloured-snake-equation-G.svg
-    :align: center
-
-This is an instance of the free-forgetful adjunction between sets and
-monoids, with ``F`` the free monoid functor, sending a set of generators to
-the monoid of words over it, and ``G`` the forgetful functor, sending a
-monoid to its underlying set. The unit ``eta`` sends a generator to the
-length-one word on it, while the counit ``epsilon`` evaluates a word of
-elements of a monoid as their product:
-
->>> from functools import lru_cache
->>> from discopy.abc import ColouredMonoid
->>> from discopy.python.function import Function
->>> from discopy.cat import Ob as CatOb, Functor, Transformation
-
->>> class Z3(ColouredMonoid):
-...     ''' The monoid of integers modulo three, with addition. '''
-...     ob, dom, cod = type(None), None, None
-...     def __init__(self, n):
-...         self.n = n % 3
-...     def __eq__(self, other):
-...         return isinstance(other, Z3) and self.n == other.n
-...     def __repr__(self):
-...         return f"Z3({self.n})"
-...     @classmethod
-...     def id(cls, dom=None):
-...         return cls(0)
-...     def tensor(self, *others):
-...         return Z3(self.n + sum(other.n for other in others))
-
->>> @lru_cache
-... def Free(X):
-...     ''' The free monoid on a set ``X``, i.e. words over ``X``. '''
-...     class Word(ColouredMonoid):
-...         ob, dom, cod = type(None), None, None
-...         def __init__(self, xs=()):
-...             self.xs = list(xs)
-...         def __eq__(self, other):
-...             return isinstance(other, Word) and self.xs == other.xs
-...         def __repr__(self):
-...             return f"Word({self.xs})"
-...         @classmethod
-...         def id(cls, dom=None):
-...             return cls()
-...         def tensor(self, *others):
-...             return Word(self.xs + sum((other.xs for other in others), []))
-...     return Word
-
->>> class Morphism(Function):
-...     ''' A morphism of monoids; homomorphism not enforced. '''
-
-The forgetful functor ``G`` does nothing to objects, it just views a monoid
-as a set, while the free functor ``F`` sends a set to its words. We spell
-out the two objects needed below as ``cat.Ob`` instances so that
-``Transformation`` can validate the domains and codomains of its components:
-
->>> X_, M_ = CatOb("X"), CatOb("M")
->>> Id_set = Functor({X_: str, M_: Z3}, {}, cod=Function)
->>> GF = Functor({X_: Free(str), M_: Free(Z3)}, {}, cod=Function)
->>> Id_monoid = Functor({M_: Z3}, {}, cod=Morphism)
->>> FG = Functor({M_: Free(Z3)}, {}, cod=Morphism)
-
->>> eta = Transformation(
-...     lambda obj: Function(
-...         lambda x: Free(Id_set(obj).inside[0])([x]), Id_set(obj), GF(obj)),
-...     Id_set, GF)
->>> epsilon = Transformation(
-...     lambda obj: Morphism(
-...         lambda w: Id_monoid(obj).inside[0].id().tensor(*w.xs),
-...         FG(obj), Id_monoid(obj)),
-...     FG, Id_monoid)
-
->>> X, M = str, Z3
->>> assert all(eta(X_)(x) == Free(X)([x]) for x in ("a", "b"))
->>> assert epsilon(M_)(Free(M)([Z3(1), Z3(1), Z3(2)])) == Z3(1 + 1 + 2)
->>> assert all(epsilon(M_)(eta(M_)(x)) == x for x in (Z3(0), Z3(1), Z3(2)))
 """
 
 from __future__ import annotations
@@ -167,8 +44,6 @@ from __future__ import annotations
 import copy
 from abc import abstractmethod
 from functools import cached_property
-
-from networkx import node_connected_component
 
 from collections.abc import Callable
 
@@ -180,7 +55,6 @@ from discopy.abc import (
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
-from discopy.drawing.planegraph import between
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -189,8 +63,6 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
-    Node,
-    Point,
 )
 
 
@@ -452,6 +324,118 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
     .. image:: /_static/rigid/curry.svg
         :align: center
+
+    .. rubric:: Coloured wires and adjunctions
+
+    Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
+    wire separating a region ``a`` on its left from a region ``b`` on its
+    right. Taking an adjoint reverses the direction of the wire, hence it
+    swaps the two regions: ``G = F.r : b -> a``. The unit and counit of the
+    adjunction, i.e. ``eta = Cap(G, F)`` and ``epsilon = Cup(F, G)``, then
+    satisfy the snake equations, one for ``F`` and one for ``G``, for any
+    colours ``a`` and ``b``:
+
+    >>> from discopy.monoidal import Colour
+    >>> a = Colour("cornflowerblue", label="Function")
+    >>> b = Colour("palegreen", label="Morphism")
+    >>> F = Ty(Wire("F", dom=a, cod=b))
+    >>> G = F.r
+    >>> eta, epsilon = Cap(G, F), Cup(F, G)
+    >>> left_snake = Id(F) @ eta >> epsilon @ Id(F)
+    >>> right_snake = eta @ Id(G) >> Id(G) @ epsilon
+    >>> assert left_snake.normal_form() == Id(F)
+    >>> assert right_snake.normal_form() == Id(G)
+
+    >>> from discopy.monoidal import Equation
+    >>> Equation(left_snake, Id(F)).draw(
+    ...     figsize=(3, 2), legend=True,
+    ...     doctest="docs/_static/rigid/coloured-snake-equation.svg")
+    >>> Equation(right_snake, Id(G)).draw(
+    ...     figsize=(3, 2), legend=True,
+    ...     doctest="docs/_static/rigid/coloured-snake-equation-G.svg")
+
+    .. image:: /_static/rigid/coloured-snake-equation.svg
+        :align: center
+
+    .. image:: /_static/rigid/coloured-snake-equation-G.svg
+        :align: center
+
+    This is an instance of the free-forgetful adjunction between sets and
+    monoids, with ``F`` the free monoid functor, sending a set of generators to
+    the monoid of words over it, and ``G`` the forgetful functor, sending a
+    monoid to its underlying set. The unit ``eta`` sends a generator to the
+    length-one word on it, while the counit ``epsilon`` evaluates a word of
+    elements of a monoid as their product:
+
+    >>> from functools import lru_cache
+    >>> from discopy.abc import ColouredMonoid
+    >>> from discopy.python.function import Function
+    >>> from discopy.cat import Ob as CatOb, Functor, Transformation
+
+    >>> class Z3(ColouredMonoid):
+    ...     ''' The monoid of integers modulo three, with addition. '''
+    ...     ob, dom, cod = type(None), None, None
+    ...     def __init__(self, n):
+    ...         self.n = n % 3
+    ...     def __eq__(self, other):
+    ...         return isinstance(other, Z3) and self.n == other.n
+    ...     def __repr__(self):
+    ...         return f"Z3({self.n})"
+    ...     @classmethod
+    ...     def id(cls, dom=None):
+    ...         return cls(0)
+    ...     def tensor(self, *others):
+    ...         return Z3(self.n + sum(other.n for other in others))
+
+    >>> @lru_cache
+    ... def Free(X):
+    ...     ''' The free monoid on a set ``X``, i.e. words over ``X``. '''
+    ...     class Word(ColouredMonoid):
+    ...         ob, dom, cod = type(None), None, None
+    ...         def __init__(self, xs=()):
+    ...             self.xs = list(xs)
+    ...         def __eq__(self, other):
+    ...             return isinstance(other, Word) and self.xs == other.xs
+    ...         def __repr__(self):
+    ...             return f"Word({self.xs})"
+    ...         @classmethod
+    ...         def id(cls, dom=None):
+    ...             return cls()
+    ...         def tensor(self, *others):
+    ...             return Word(
+    ...                 self.xs + sum((other.xs for other in others), []))
+    ...     return Word
+
+    >>> class Morphism(Function):
+    ...     ''' A morphism of monoids; homomorphism not enforced. '''
+
+    The forgetful functor ``G`` does nothing to objects, it just views a monoid
+    as a set, while the free functor ``F`` sends a set to its words. We spell
+    out the two objects needed below as ``cat.Ob`` instances so that
+    ``Transformation`` can validate the domains and codomains of its
+    components:
+
+    >>> X_, M_ = CatOb("X"), CatOb("M")
+    >>> Id_set = Functor({X_: str, M_: Z3}, {}, cod=Function)
+    >>> GF = Functor({X_: Free(str), M_: Free(Z3)}, {}, cod=Function)
+    >>> Id_monoid = Functor({M_: Z3}, {}, cod=Morphism)
+    >>> FG = Functor({M_: Free(Z3)}, {}, cod=Morphism)
+
+    >>> eta = Transformation(
+    ...     lambda obj: Function(
+    ...         lambda x: Free(Id_set(obj).inside[0])([x]),
+    ...         Id_set(obj), GF(obj)),
+    ...     Id_set, GF)
+    >>> epsilon = Transformation(
+    ...     lambda obj: Morphism(
+    ...         lambda w: Id_monoid(obj).inside[0].id().tensor(*w.xs),
+    ...         FG(obj), Id_monoid(obj)),
+    ...     FG, Id_monoid)
+
+    >>> X, M = str, Z3
+    >>> assert all(eta(X_)(x) == Free(X)([x]) for x in ("a", "b"))
+    >>> assert epsilon(M_)(Free(M)([Z3(1), Z3(1), Z3(2)])) == Z3(1 + 1 + 2)
+    >>> assert all(epsilon(M_)(eta(M_)(x)) == x for x in (Z3(0), Z3(1), Z3(2)))
     """
     Box: ClassVar[type["Box"]]
     Cup: ClassVar[type["Cup"]]
@@ -1320,55 +1304,14 @@ class Snaking[category](rewrite.Step):
 
     def frame(self, t: float) -> Drawing:
         """
-        The wire bends into a snake. In the dagger each node moves in
-        a straight line to the bottom of its wire, and the height to zero,
-        that of a wire composed with other drawings, see
-        :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
-        snake closes up without a jump at ``t = 1``, where it is the drawing
-        of the wire. The caps stay above the cups throughout. The cups and
-        caps are ``placed``, so that :meth:`~discopy.drawing.Drawing.then`
-        moves none of their ports and the two ends of the wire meet in any
-        context, see :meth:`~discopy.drawing.Drawing.strand_end`.
+        The wire bends into a snake, see
+        :func:`~discopy.drawing.rigid.snaking`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> step = Snaking(X)
-        >>> assert step.frame(0) == Id(X).to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
-        >>> middle = step.frame(.5)
-        >>> sorted(p.x for node, p in middle.positions.items()
-        ...        if node.kind in ("dom", "cod"))
-        [0.375, 1.375]
-        >>> middle.height
-        1.0
         """
-        if not self.is_dagger:
-            return self.dagger().frame(1 - t)
-        snake, wire = self.dom.to_drawing(), self.cod.to_drawing()
-        if t == 1:
-            return wire
-        strands = snake.graph.to_undirected()
-        target = {}
-        for node in snake.nodes:
-            if node.kind == "dom":
-                x = wire.positions[node].x
-                for other in node_connected_component(strands, node):
-                    target[other] = Point(x, 0)
-        result = snake.relabel_nodes(positions={
-            node: between(p, target[node], t)
-            for node, p in snake.positions.items()}).resized(snake, wire, t)
-        result.height = (1 - t) * snake.height
-        placed = {node: Node("box", j=node.j, box=copy.copy(node.box))
-                  for node in result.box_nodes}
-        for node in placed.values():
-            node.box.placed = True
-        result = result.relabel_nodes(placed)
-        result.boxes = tuple(node.box for node in result.box_nodes)
-        return result
+        from discopy.drawing.rigid import snaking
+        return snaking(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
@@ -1457,47 +1400,16 @@ class BendSliding[category](rewrite.Equation):
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
-    @cached_property
-    def schedule(self) -> list[float]:
-        """
-        The times at which each of the :attr:`motion` ends, from ``0`` to
-        ``1``, each lasting as long as it travels, see
-        :meth:`~discopy.rewrite.Rewrite.lengths`, so that the slide plays at
-        one speed.
-
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> schedule = CupSliding(Box("f", X, Y)).schedule
-        >>> assert len(schedule) == 3 and schedule[-1] == 1
-        >>> print([round(time, 2) for time in schedule])
-        [0.62, 0.81, 1]
-        """
-        lengths = self.forward(
-            self.cod if self.is_dagger else self.dom).lengths()
-        total, times = sum(lengths), []
-        for length in lengths:
-            times.append((times[-1] if times else 0) + (
-                length / total if total else 1 / len(lengths)))
-        return times[:-1] + [1]
-
     def frame(self, t: float) -> Drawing:
         """
-        Play the snake and interchangers, each for as long as it travels, see
-        :attr:`schedule`. With more than one box in a layer the
-        interchangers do not apply, so show the two sides as for an ordinary
-        equation.
+        The snake and interchangers played one after the other, see
+        :func:`~discopy.drawing.rigid.bend_sliding`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
         """
-        if self.dom == self.cod or any(
-                len(layer.boxes) != 1 for layer in self.f.inside):
-            return super().frame(t)
-        time = 1 - t if self.is_dagger else t
-        i = next(i for i, end in enumerate(self.schedule)
-                 if time <= end or i == len(self.schedule) - 1)
-        start = self.schedule[i - 1] if i else 0
-        end = self.schedule[i]
-        return self.motion[i]((time - start) / (end - start) if end > start
-                              else 1)
+        from discopy.drawing.rigid import bend_sliding
+        return bend_sliding(self, t)
 
 
 class CupSliding[category](BendSliding):

@@ -338,3 +338,9 @@ def test_foliated_frames_animate_every_inference():
         if node.kind == "box" and node.box.name in ("top", "bot"):
             assert low.x - .01 <= point.x <= high.x + .01
             assert low.y - .01 <= point.y <= high.y + .01
+    from discopy.drawing.backend import Backend
+    shrinking = source.morph(target, .25)
+    assert all(Backend.wire_colour(node.x) == "none"
+               for node in shrinking.nodes
+               if node.kind in ("box_dom", "box_cod")
+               and shrinking.boxes[node.j].name in ("top", "bot"))

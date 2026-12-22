@@ -1947,6 +1947,34 @@ abstraction, got closed.copydiscard.Tuple instead.
         return Equation(tuple(rewrite(s, t) for s, t in pairs),
                         tuple(rewrite(t, s) for s, t in pairs))
 
+    def beside(self, i: int) -> int:
+        """
+        The number of boxes right under agent ``i`` of a net with one box in
+        each layer that its principal wire runs beside, all on the same
+        side of it, i.e. those an interchanger moves above it as one block,
+        see :meth:`Interaction.at`.
+
+        Parameters:
+            i : The index of an agent with its principal port as output.
+
+        Example
+        -------
+        >>> A = compact.Ty("A")
+        >>> alpha, f = Agent("α", A, A), Agent("f", A @ A, A)
+        >>> net = alpha @ A @ A >> A @ f[::-1] @ A >> A @ A @ f\\
+        ...     >> A @ f >> alpha[::-1] @ A
+        >>> assert net.beside(0) == 3
+        """
+        port, sides = self.offsets[i], []
+        for box, offset in zip(self.boxes[i + 1:], self.offsets[i + 1:]):
+            left = offset + len(box.dom) <= port
+            if offset <= port < offset + len(box.dom)\
+                    or sides and left != sides[0]:
+                break
+            port += (len(box.cod) - len(box.dom)) * left
+            sides.append(left)
+        return len(sides)
+
     def reduce(self, system: System, max_steps: int | None = None) -> Net:
         """
         Rewrite the active pairs of a net with an interaction
@@ -1992,8 +2020,9 @@ abstraction, got closed.copydiscard.Tuple instead.
         cups and caps, see :meth:`Interaction.around`. It runs for ever when
         the net has no normal form.
 
-        Two upright agents that meet on a cup interact in place round it,
-        see :class:`Interaction` with ``cup``; two that face up on a cap are
+        Two upright agents that meet on a cup interact once one slides round
+        it, see :class:`~discopy.rigid.CupSliding`, as a pair with ``beta``
+        rotated, see :class:`Interaction`; two that face up on a cap are
         left, see #1288.
 
         Parameters:
@@ -3891,12 +3920,6 @@ class Interaction[category](rewrite.Step):
     beta.transpose()``, the agent ``beta`` itself rotated by 180 degrees, so
     the system rewrites it the same, its auxiliary ports in the reverse
     order: this needs them self-dual, e.g. :class:`~discopy.frobenius.Wire`.
-    When ``cup`` is ``"left"``, the pair is ``alpha @ beta >> Cup(alpha.cod,
-    beta.cod)``, two upright agents whose principal ports meet round one
-    cup, ``alpha`` above on its left leg, and when ``"right"``, ``alpha`` is
-    above on its right leg: the same pair by
-    :class:`~discopy.rigid.CupSliding`, rewritten in place, the net of the
-    system with the auxiliary ports of ``beta`` cupped to it in order.
 
     Parameters:
         alpha : The agent above, with its principal port as output.
@@ -3983,35 +4006,6 @@ class Interaction[category](rewrite.Step):
         return type(self)(self.alpha, self.beta, self.system,
                           is_dagger=not self.is_dagger, rotated=self.rotated)
 
-    @staticmethod
-    def beside(net: Net, i: int) -> int:
-        """
-        The number of boxes right under agent ``i`` of a net with one box in
-        each layer that its principal wire runs beside, all on the same
-        side of it, i.e. those an interchanger moves above it as one block.
-
-        Parameters:
-            net : The net.
-            i : The index of an agent with its principal port as output.
-
-        Example
-        -------
-        >>> A = compact.Ty("A")
-        >>> alpha, f = Agent("α", A, A), Agent("f", A @ A, A)
-        >>> net = alpha @ A @ A >> A @ f[::-1] @ A >> A @ A @ f\\
-        ...     >> A @ f >> alpha[::-1] @ A
-        >>> assert Interaction.beside(net, 0) == 3
-        """
-        port, sides = net.offsets[i], []
-        for box, offset in zip(net.boxes[i + 1:], net.offsets[i + 1:]):
-            left = offset + len(box.dom) <= port
-            if offset <= port < offset + len(box.dom)\
-                    or sides and left != sides[0]:
-                break
-            port += (len(box.cod) - len(box.dom)) * left
-            sides.append(left)
-        return len(sides)
-
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
         """
@@ -4088,7 +4082,7 @@ class Interaction[category](rewrite.Step):
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                k = cls.beside(diagram, i)
+                k = diagram.beside(i)
                 result >>= monoidal.Interchanging.at(
                     diagram, i, blocks=(1, k))
                 i += k

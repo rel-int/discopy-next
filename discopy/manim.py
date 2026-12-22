@@ -135,12 +135,21 @@ class Canvas:
             self.height, self.background_color, self.params) == (
             other.height, other.background_color, other.params)
 
-    def draw(self, drawing: Drawing) -> manim.Mobject:
+    def centred(self, drawing: Drawing) -> Drawing:
         """
-        The mobject of a drawing on the canvas.
+        The drawing as the canvas draws it: stretched to its height and,
+        unless it is drawn left to right, centred across its ``xlim``.
 
         Parameters:
             drawing : The drawing.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Ty
+        >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
+        >>> centred = Canvas(2, xlim=(0, 3)).centred(drawing)
+        >>> print(centred.width, centred.height)
+        3.0 2
         """
         drawing = drawing.stretch(self.height - drawing.height)
         if "xlim" in self.params and not self.params.get("left_to_right"):
@@ -150,11 +159,20 @@ class Canvas:
                 node: point.shift(x=space)
                 for node, point in drawing.positions.items()})
             drawing.width += 2 * space
+        return drawing
+
+    def draw(self, drawing: Drawing) -> manim.VMobject:
+        """
+        The mobject of a drawing on the canvas, see :meth:`centred`.
+
+        Parameters:
+            drawing : The drawing.
+        """
         with background(self.background_color):
-            return drawing.to_manim(**self.params)
+            return self.centred(drawing).to_manim(**self.params)
 
     @staticmethod
-    def fit(mobject: manim.Mobject) -> manim.Mobject:
+    def fit(mobject: manim.VMobject) -> manim.VMobject:
         """
         The mobject scaled to fit the frame of manim's config.
 
@@ -163,13 +181,17 @@ class Canvas:
         """
         from manim import config  # pylint: disable=import-outside-toplevel
         return mobject.scale(min(config.frame_width / mobject.width,
-                                 config.frame_height / mobject.height))
+                                 config.frame_height / mobject.height),
+                             scale_stroke=True)
 
-    def move(self, mobject: manim.Mobject, move, **params) -> manim.Animation:
+    def move(self, mobject: manim.VMobject, move, **params
+             ) -> manim.Animation:
         """
         The animation of a ``move``, a function from time to drawings, see
-        :meth:`~discopy.rewrite.Rewrite.moves`, or to mobjects already drawn
-        on the canvas, see :meth:`~discopy.rewrite.Layer.to_manim`, on the
+        :meth:`~discopy.rewrite.Rewrite.moves`, or to vectorised mobjects
+        already drawn on the canvas, see
+        :meth:`~discopy.rewrite.Layer.to_manim`, whose strokes scale with
+        them, on the
         ``mobject``: each frame is the drawing at its time, drawn on the
         canvas, with the height and the centre of the mobject, whose parts it
         replaces, since manim's renderer draws the parts a mobject had when
@@ -183,12 +205,13 @@ class Canvas:
                 ``run_time`` and ``rate_func``.
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
-        from manim import Mobject, UpdateFromAlphaFunc
+        from manim import UpdateFromAlphaFunc, VMobject
 
         def update(mob, t):
             frame = move(min(1., max(0., t)))
-            frame = (frame if isinstance(frame, Mobject) else self.draw(
-                frame)).match_height(mob).move_to(mob)
+            frame = frame if isinstance(frame, VMobject) else self.draw(frame)
+            frame = frame.scale(
+                mob.height / frame.height, scale_stroke=True).move_to(mob)
             for part in mob.family_members_with_points():
                 part.clear_points()
             mob.submobjects = frame.submobjects
