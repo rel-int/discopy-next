@@ -190,29 +190,29 @@ Q 216 216 216 216
 " clip-path="url(#pd7ae8d8837)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_15">
-    <path d="M 324 18 
-L 324 14.4 
-L 345.6 14.4 
-L 345.6 36 
-L 342 36 
+    <path d="M 90 126 
+L 90 90 
+L 270 90 
+L 270 112.5 
+L 256.5 126 
+z
+" clip-path="url(#pd7ae8d8837)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 324 198 
+L 324 201.6 
+L 345.6 201.6 
+L 345.6 180 
+L 342 180 
 z
 " clip-path="url(#pd7ae8d8837)" style="fill: #ffffff"/>
    </g>
-   <g id="patch_16">
-    <path d="M 324 18 
-L 342 36 
-L 324 18 
+   <g id="patch_17">
+    <path d="M 324 198 
+L 342 180 
+L 324 198 
 z
 " clip-path="url(#pd7ae8d8837)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="patch_17">
-    <path d="M 90 126 
-L 90 90 
-L 256.5 90 
-L 270 103.5 
-L 270 126 
-z
-" clip-path="url(#pd7ae8d8837)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-fill-1">
     <!-- X -->
