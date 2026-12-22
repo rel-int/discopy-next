@@ -12,7 +12,7 @@ FRAME_RATE = 15
 # A stroke colour, opacity and width, a fill colour and opacity, a z-index.
 STYLES = [
     ('#FFFFFF', 1.0, 0.0, '#FFFFFF', 0.0, 0),
-    ('#000000', 1.0, 4.0, '#FFFFFF', 1.0, 0),
+    ('#000000', 1.0, 5.56, '#FFFFFF', 1.0, 0),
     ('#FFFFFF', 1.0, 0.0, '#000000', 1.0, 0),
 ]
 
