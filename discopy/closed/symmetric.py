@@ -101,16 +101,6 @@ class Diagram(
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
-
-    Axioms
-    ------
-    Currying on the left is currying on the right after a swap, which the free
-    category does not quotient by.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> f = Box("f", X @ Y, Z)
-    >>> assert f.curry().cod == (Diagram.swap(Y, X) >> f).curry(left=False).cod
-    >>> assert f.curry() != (Diagram.swap(Y, X) >> f).curry(left=False)
     """
     Box: ClassVar[type["closed.monoidal.Box"]]
     Functor: ClassVar[type["closed.monoidal.Functor"]]

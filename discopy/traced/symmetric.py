@@ -73,6 +73,20 @@ class Diagram(feedback.symmetric.Diagram, balanced.Diagram):
     >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
     >>> assert f.feedback() == f.trace()
     >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
+
+    The trace of the swap of an object with itself is its identity, on either
+    side, which is called yanking:
+
+    >>> S = Ty("S")
+    >>> yanking = Equation(
+    ...     Swap(S, S).trace(left=True), Id(S), Swap(S, S).trace())
+    >>> assert yanking
+    >>> yanking.draw(
+    ...     doctest="docs/_static/traced/yanking.svg",
+    ...     wire_labels=False, figsize=(4, 1))
+
+    .. image:: /_static/traced/yanking.svg
+        :align: center
     """
     Layer = Layer
     wait_swap = SymmetricFeedbackCategory.wait_swap.modulo(

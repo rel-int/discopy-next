@@ -269,10 +269,10 @@ class Operad(Category):
         ob : The colours of the operad.
         ar : The operations of the operad.
 
-    Axioms
-    ------
-
-    The axioms of multicategories (aka operads) hold on the nose.
+    Example
+    -------
+    The composition of trees is associative and unital on the nose, as in
+    any operad, also called a multicategory.
 
     >>> x, y = Ty("x"), Ty("y")
     >>> f, g = Rule(x @ x, x, name="f"), Rule(x @ y, x, name="g")

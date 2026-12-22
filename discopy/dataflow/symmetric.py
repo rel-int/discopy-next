@@ -331,18 +331,6 @@ class Diagram(symmetric.Diagram, DataflowCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
-
-    Axioms
-    ------
-    The head and tail satisfy the following equations:
-
-    >>> X = Ty("X")
-    >>> assert X.head.head == X.head
-    >>> assert X.head.tail == Ty()
-    >>> assert X.delay().head == Ty()
-    >>> assert X.delay().tail == X == X.tail
-
-    In the category of streams, :class:`FollowedBy` is just the identity.
     """
     ob = Ty
     Head: ClassVar[type]

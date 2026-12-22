@@ -55,9 +55,10 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
 
-    Axioms
-    ------
-    A scalar slides on the map of a diagram, not on the nose.
+    Example
+    -------
+    A scalar slides on the map of a diagram, not on the nose, see
+    :meth:`~discopy.abc.SpacialCategory.scalar_sliding`.
 
     >>> x = Ty("x")
     >>> f, s = Box("f", x, x), Box("s", Ty(), Ty())
