@@ -10,7 +10,7 @@
 > > in fact there should be another arrow from peirce to lean with a proper commutative diagram of lexicons
 
 - [x] `discopy.drawing.double`, squares with wires on four sides, given where the boxes go
-- [ ] the pipeline as one double diagram, checked to compose
+- [WIP] @T-2b82f70f-2026-12-22 20:48 the pipeline as one double diagram, checked to compose
 - [ ] @toumix corrects the layout and the reading of the wires
 - [ ] @toumix confirms the public names `Diagram.draw`, `discopy.drawing.double`, `strands`, `segments`
 - [ ] merge `main` once `amp/double` has it, and run the gates again
