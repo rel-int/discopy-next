@@ -34,7 +34,7 @@ rather than rebinding them, and change the backend with
 from math import pi
 from typing import Any, Callable
 
-from discopy.utils import text_width
+from discopy.utils import latex_name, text_width
 
 DEFAULT_BACKEND = "numpy"
 OVERRIDE_DOCTEST_IMAGES = False
@@ -105,6 +105,8 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "color": lambda box:
         "black" if getattr(box, "draw_as_spider", False) else "white",
     "drawing_name": lambda box: box.name,
+    # The label as LaTeX, see :meth:`~discopy.monoidal.Box.to_latex`.
+    "latex": lambda box: latex_name(getattr(box, "drawing_name", box.name)),
     # Framed drawings drawn left to right inside the box, one after the
     # other, right of its label.
     "nested": lambda _: None,
@@ -115,26 +117,15 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_dual_rail_cup, box.draw_as_dual_rail_cap,
         box.draw_as_loop]),
     "min_width": lambda box:
-        0 if box.no_label else text_width(box.drawing_name),
+        0 if box.no_label else text_width(
+            drawing.math_label(box.to_latex())),
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }
 
 
-def wire_label(ob) -> str:
-    """
-    The label of a wire: ``x: X`` when it carries a variable ``x``.
-
-    >>> from discopy.cat import Ob
-    >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
-    X x: X
-    """
-    variable = getattr(ob, "variable", None)
-    return f"{variable}: {ob}" if variable else str(ob)
-
-
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(wire_label(ob)),
+    "right_margin": lambda ob: text_width(drawing.wire_label(ob, "latex")),
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -154,6 +145,10 @@ COLOUR_DRAWING_ATTRIBUTES = {
 #: of spiders, e.g. the symbol of an :class:`~discopy.monoidal.Equation`,
 #: which do not follow the ``fontsize`` given to ``draw``.
 DRAWING_DEFAULT: dict[str, Any] = {
+    # How labels are typeset: "latex" as LaTeX mathematics, by matplotlib's
+    # mathtext, which needs no TeX, "usetex" by TeX itself, or "text" as the
+    # plain strings of the boxes and wires, see drawing.wire_label.
+    "labels": "latex",
     "fontsize": 10,
     "fontsize_spiders": 12,
     # At the default figure size one drawing unit is one inch.
@@ -230,6 +225,13 @@ BRAID_TILT = pi / 6
 #: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
 DUAL_RAIL_TWIST_TILT = .25
 
+#: The shapes of an evaluation and of the triangle of a currying, its dagger:
+#: right-angled triangles with their right angle on the side of the function
+#: type, the wires through their tip under or over it, see
+#: :meth:`~discopy.drawing.backend.Backend.wedge_corners`.
+WEDGES = ("evaluation_left", "evaluation_right",
+          "currying_left", "currying_right")
+
 #: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {
     "rectangle": "s",
@@ -238,3 +240,8 @@ SHAPES = {
     "circle": "o",
     "plus": "+",
 }
+
+# The defaults above draw labels with discopy.drawing, whose modules import
+# this one, so it is imported last and read only when a default is computed.
+# pylint: disable-next=wrong-import-position
+from discopy import drawing  # noqa: E402

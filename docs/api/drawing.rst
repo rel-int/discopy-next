@@ -12,8 +12,10 @@ drawing
     typst_ast
     widget
     nicer
+    monoidal
     optimiser
     polygon
+    rigid
     rewrite
     braided
     hypergraph
