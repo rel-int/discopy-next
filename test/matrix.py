@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pytest import raises
 
-from discopy.abc import DaggerCategory, Nat, TracedCategory
+from discopy.abc import Nat, TracedCategory
 from discopy.matrix import (
     Matrix, asarray, backend, is_complex, is_field)
 from discopy.symmetric import Ty, Permutation, Swap, Functor
@@ -136,7 +136,7 @@ def test_matrix_add():
         m + 123
     with raises(AxiomError):
         m + m.dagger()
-    assert isinstance(m, DaggerCategory)
+    assert m.has_dagger
 
 
 def test_repeat():

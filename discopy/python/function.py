@@ -38,6 +38,16 @@ Ty = List[type]
 NO_TREE = messages.NO_TREE_CALLABLE.format("A function", "inside")
 
 
+def identity(*xs):
+    """
+    The inside of every identity :class:`Function`, one callable shared by
+    all of them, so that an identity is told apart by structure.
+
+    >>> assert identity(1) == 1 and identity(1, 2) == (1, 2)
+    """
+    return untuplify(xs)
+
+
 @category
 @dataclass(frozen=True, eq=False)
 class Composition:
@@ -131,7 +141,7 @@ class Function(Category[Ty, "Function"]):
         Parameters:
             dom : The list of types on which to take the identity.
         """
-        return cls(lambda *xs: untuplify(xs), dom, dom)
+        return cls(identity, dom, dom)
 
     def then(self, *others: Function) -> Self:
         """
@@ -163,6 +173,9 @@ class Function(Category[Ty, "Function"]):
         for factor, other in zip(factors, others):
             assert_isinstance(other, type(self))
             assert_iscomposable(factor, other)
+        factors = tuple(f for f in factors if f.inside is not identity)
+        if len(factors) < 2:
+            return factors[0] if factors else self
         inside = Composition(tuple(
             part for factor in factors for part in (
                 factor.inside.factors

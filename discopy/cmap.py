@@ -63,7 +63,6 @@ from discopy.abc import (
     BraidedCategory,
     ComarkovCategory,
     CompactCategory,
-    DaggerMonoidalCategory,
     HypergraphCategory,
     MarkovCategory,
     PivotalCategory,
@@ -149,7 +148,7 @@ class Port:
 
 
 class CMap[category](
-        CompactCategory, DaggerMonoidalCategory, TestableGeneric,
+        CompactCategory, TestableGeneric,
         Serialisable):
     r"""
     An open combinatorial map, i.e. a diagram represented as a bijection
@@ -246,6 +245,7 @@ class CMap[category](
     .. graphviz:: /_static/cmap/swapped-cmap.dot
         :align: center
     """
+    has_dagger = True
 
     @classmethod
     def checked_params(cls) -> tuple:

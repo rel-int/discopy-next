@@ -85,6 +85,8 @@ class Function(
             noise
             twist
     """
+    braid_unitarity = CocartesianCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
 
     def __init__(self, inside, dom, cod, is_swap_of=None):
         self.is_swap_of = is_swap_of
@@ -195,6 +197,8 @@ class Function(
         """
         if not others:
             return self
+        if all(f.inside is function.identity for f in (self, ) + others):
+            return self.id(self.dom.tensor(*(other.dom for other in others)))
         factors = (self, ) + others
         doms = [0, *accumulate(len(factor.dom) for factor in factors)]
         cods = [0, *accumulate(len(factor.cod) for factor in factors)]

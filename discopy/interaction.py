@@ -36,7 +36,6 @@ Summary
     Box
     Agent
     Interaction
-    Substitution
     Token
     Context
     Execution
@@ -119,11 +118,8 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    BalancedCategory, CompactCategory, DaggerCategory,
-    DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
-from discopy.drawing import Drawing, Node
-from discopy.drawing.planegraph import Point, between
+    BalancedCategory, CompactCategory, MonoidalCategory, Nat, Pregroup,
+    RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
@@ -184,6 +180,10 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    dagger_subcategory, dagger_involution, dagger_contravariance = (
+        law.inapplicable(messages.PAIR_TYPES) for law in (
+            Pregroup.dagger_subcategory, Pregroup.dagger_involution,
+            Pregroup.dagger_contravariance))
 
     @classmethod
     def strategy(cls):
@@ -378,7 +378,7 @@ class Pair(Ty):
 
 @dataclass(unsafe_hash=True)
 class Ribbon[natural](
-        RibbonCategory, DaggerMonoidalCategory, TestableGeneric):
+        RibbonCategory, TestableGeneric):
     """
     An integer diagram from ``x`` to ``y`` is a :attr:`natural` diagram
     from ``x.positive @ y.negative`` to ``y.positive @ x.negative``, i.e.
@@ -496,19 +496,24 @@ class Ribbon[natural](
         return factory(*map(from_tree, (
             tree["inside"], tree["dom"], tree["cod"])))
 
-    @classmethod
-    def has_dagger(cls) -> bool:
+    @property
+    def has_dagger(self) -> bool:
         """
-        Whether the integer diagrams have a dagger: when the :attr:`natural`
-        category is a :class:`~discopy.abc.DaggerCategory`, so that a functor
-        into integer diagrams over e.g. :class:`~discopy.python.Function`
-        reads a daggered box off its :code:`ar_map`.
+        Whether an integer diagram has a dagger: when its :attr:`inside` has
+        one in the :attr:`natural` category, so that a functor into integer
+        diagrams over e.g. :class:`~discopy.python.Function` reads a daggered
+        box off its :code:`ar_map`.
 
         >>> from discopy import compact, python
-        >>> assert Compact[compact.Diagram].has_dagger()
-        >>> assert not Compact[python.Function].has_dagger()
+        >>> x = compact.Ty("x")
+        >>> f = compact.Box("f", x, x)
+        >>> T = Ty[compact.Ty](x, compact.Ty())
+        >>> assert Compact[compact.Diagram](f, T, T).has_dagger
+        >>> g = python.Function(abs, int, int)
+        >>> T = Ty[python.Function.ob]((int, ), ())
+        >>> assert not Compact[python.Function](g, T, T).has_dagger
         """
-        return issubclass(cls.natural, DaggerCategory)
+        return self.inside.has_dagger
 
     @classmethod
     def natural_braid(
@@ -1565,11 +1570,11 @@ Compact.currying_symmetry = CompactCategory.currying_symmetry.inapplicable(
     messages.PAIR_LENGTH)
 
 Compact[compact.Diagram].dagger_involution_rigid\
-    = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
+    = MonoidalCategory.dagger_involution.weaken(within=RigidCategory)
 Compact[compact.Diagram].dagger_contravariance_rigid\
-    = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
+    = MonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
 Compact[compact.Diagram].dagger_monoidality_symmetric\
-    = DaggerMonoidalCategory.dagger_monoidality.weaken(
+    = MonoidalCategory.dagger_monoidality.weaken(
         within=SymmetricCategory)
 
 
@@ -3869,6 +3874,8 @@ class Interaction[category](rewrite.Step):
     >>> print(step.dom, "|", step.cod)
     γ >> ε[::-1] | ε[::-1] @ A >> ε[::-1]
     >>> assert step.dagger().cod == step.dom
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
     >>> Interaction(gamma, Agent("f", A, A), combinators)
     Traceback (most recent call last):
     ...
@@ -3914,13 +3921,13 @@ class Interaction[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The drawing of the active pair until half way, then of the net it
-        rewrites into: they need not have the same boxes.
+        The active pair shrinks until half way, then the net it rewrites
+        into grows, see :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return (self.dom if t < .5 else self.cod).to_drawing()
+        return Substitution(self.dom, self.cod).frame(t)
 
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
@@ -3997,14 +4004,11 @@ class Interaction[category](rewrite.Step):
     @classmethod
     def around(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
         """
-        The rewrite of a net that lays it out again with agent ``i`` right
-        above the upside-down agent at its principal port, however the wire
-        between them winds through cups, caps and permutations, then makes
-        them interact, see :meth:`at`.
-
-        The first step is a :class:`Substitution` that keeps every agent,
-        i.e. an isotopy: the two nets have the same
-        :meth:`~discopy.compact.Diagram.to_hypergraph`.
+        The rewrite of a net that pulls the principal wire of agent ``i``
+        taut, see :meth:`~discopy.compact.Diagram.tighten`, then makes it
+        interact with its partner, see :meth:`at`: every step is an exact
+        move, so that its animation has no jump. This one is specific to
+        nets, as an interaction is a rule of a system on an active pair.
 
         Parameters:
             net : The net to rewrite.
@@ -4012,16 +4016,13 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            AxiomError : When the principal port of agent ``i`` meets no
-                principal port of an upside-down agent, or ``system`` does
+            AxiomError : When agent ``i`` is upside down, its principal wire
+                cannot be pulled taut, see
+                :meth:`~discopy.compact.Diagram.tighten`, or ``system`` does
                 not rewrite the pair.
 
         Example
         -------
-        The application of ``λf. f c`` to ``λy. y``, after its first
-        interaction: the abstraction left meets its application round a
-        cup and a cap.
-
         >>> from discopy import frobenius
         >>> x = compact.Ty(frobenius.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
@@ -4036,156 +4037,17 @@ class Interaction[category](rewrite.Step):
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Agent λ at layer 5 is in no active pair.
-        >>> for layer in Interaction.around(net, 5, beta).inside:
-        ...     print(*layer.steps)
-        Substitution()
-        Interaction(λ, @)
-        >>> assert Interaction.around(net, 5, beta).cod.to_hypergraph()\\
-        ...     == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
+        >>> rewrite = Interaction.around(net, 5, beta)
+        >>> assert not any(isinstance(step, Substitution)
+        ...     for layer in rewrite.inside for step in layer.steps
+        ...     if not isinstance(step.dom.boxes[0], symmetric.Permutation))
+        >>> assert rewrite.cod.to_hypergraph() == c.to_hypergraph()
         """
-        alpha = net.boxes[i]
-        agents = [j for j, box in enumerate(net.boxes)
-                  if isinstance(box, Agent)]
-        rewriter = Rewriter(net.to_hypergraph())
-        spider = rewriter.principal(agents.index(i)) if isinstance(
-            alpha, Agent) and not alpha.is_upside_down else None
-        pair = None if spider is None else rewriter.active(spider)
-        if spider is None or pair is None\
-                or not rewriter.boxes[pair[1]].is_dagger:
-            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(alpha, i))
-        below = rewriter.boxes[pair[1]]
-        joined = Box(f"{cls.__name__}({alpha}, {below.dagger()})",
-                     alpha.dom, below.cod)
-        before = [j for j, box in enumerate(rewriter.boxes) if box is not None]
-        rewriter.step(spider, pair, (
-            (alpha >> below).to_hypergraph(), joined.to_hypergraph()))
-        after = [j for j, box in enumerate(rewriter.boxes) if box is not None]
-        laid = rewriter.to_hypergraph().to_diagram().to_staircases()
-        k = laid.boxes.index(joined)
-        wires, offset = laid.inside[k].dom, laid.offsets[k]
-        cod = laid[:k] >> wires[:offset] @ (alpha >> below)\
-            @ wires[offset + len(alpha.dom):] >> laid[k + 1:]
-        kept = [j for j, box in enumerate(cod.boxes) if isinstance(box, Agent)]
-        t = next(n for n, j in enumerate(after) if j not in before)
-        image = {pair[0]: kept[t], pair[1]: kept[t + 1]} | {
-            j: kept[n + (n > t)] for n, j in enumerate(after) if n != t}
-        return Substitution(net, cod, tuple(
-            (agents[n], image[j]) for n, j in enumerate(before)))\
-            >> cls.at(cod, kept[t], system)
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
+                net.boxes[i], i))
+        tightened, k = net.tighten(i)
+        return tightened >> cls.at(tightened.cod, k, system)
 
 
-class Substitution[category](rewrite.Step):
-    """
-    The step of a net ``dom`` to a net ``cod`` that substitutes some of its
-    agents, e.g. an interaction of a :class:`Rewriter`, see
-    :meth:`Rewriter.to_rewrite`, or none, an isotopy, see
-    :meth:`Interaction.around`, a step of the rewrites of the ``category``,
-    that of ``dom`` when not given. The agents it keeps are the pairs
-    ``kept`` of the index of a box of ``dom`` and of the same box in
-    ``cod``, its ``data``: the others of ``dom`` are substituted by the
-    others of ``cod``, which it is named after.
-
-    Parameters:
-        dom : The net before.
-        cod : The net after, with the same boundary.
-        kept : The indices of each agent kept, in ``dom`` and in ``cod``.
-
-    Example
-    -------
-    >>> A = compact.Ty("A")
-    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
-    >>> step = Substitution(gamma >> epsilon[::-1], epsilon[::-1] @ A
-    ...     >> epsilon[::-1], ())
-    >>> print(step, "|", step.dagger())
-    Substitution(γ, ε[::-1]) | Substitution(ε[::-1], ε[::-1])
-    >>> assert step.dagger().dagger() == step
-    >>> assert step.frame(0) == step.dom.to_drawing()
-    >>> assert step.frame(1) == step.cod.to_drawing()
-    """
-    serialised_attrs = ("dom", "cod", "kept")
-
-    @classmethod
-    def levels(cls, C) -> tuple[type, ...]:
-        """
-        The steps of the category, of which a substitution is one.
-
-        >>> assert Substitution.levels(Net) == (rewrite.Step[Net], )
-        """
-        return (rewrite.Step[C], )
-
-    def __init__(self, dom: Net, cod: Net, kept: tuple[tuple[int, int], ...]):
-        self.kept = tuple(map(tuple, kept))
-        removed = sorted(set(range(len(dom.boxes))) - {j for j, _ in kept})
-        agents = ", ".join(str(dom.boxes[j]) for j in removed
-                           if isinstance(dom.boxes[j], Agent))
-        rewrite.Step.__init__(
-            self, f"Substitution({agents})", dom, cod, data=self.kept)
-
-    def dagger(self) -> Substitution:
-        return type(self)(self.cod, self.dom, tuple(
-            (k, j) for j, k in self.kept))
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing of the net ``dom`` until half way, then of ``cod``, each
-        node moving a fraction ``t`` of the way along a straight line: an
-        agent kept, its ports and the boundary from where they are in
-        ``dom`` to where they are in ``cod``, the agents substituted towards
-        the middle of their boxes, the new agents out of it and the cups,
-        caps and swaps, which are not kept from one net to the other, with
-        the kept nodes near them.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-        """
-        nets = (self.dom, self.cod)
-        ends = tuple(net.to_drawing() for net in nets)
-        pairs = (dict(self.kept), {k: j for j, k in self.kept})
-
-        def kept(node, side):
-            j = node.data.get("j")
-            if j is None:
-                return node
-            return None if j not in pairs[side] else Node(
-                node.kind, **dict(node.data, j=pairs[side][j]))
-        anchors = [{node: ends[1 - side].positions[other]
-                    for node in ends[side].nodes
-                    if (other := kept(node, side)) is not None}
-                   for side in range(2)]
-
-        def moved(point, side):
-            weights = {node: 1 / (1 + (ends[side].positions[node].x - point.x)
-                                  ** 2 + (ends[side].positions[node].y
-                                          - point.y) ** 2)
-                       for node in anchors[side]}
-            total = sum(weights.values()) or 1
-            return Point(*(getattr(point, axis) + sum(
-                weight * (getattr(anchors[side][node], axis)
-                          - getattr(ends[side].positions[node], axis))
-                for node, weight in weights.items()) / total
-                for axis in "xy"))
-
-        def substituted(node, side):
-            j = node.data.get("j")
-            return j is not None and j not in pairs[side]\
-                and isinstance(nets[side].boxes[j], Agent)
-
-        def centre(side):
-            points = [ends[side].positions[node] for node in ends[side].nodes
-                      if node.kind == "box" and substituted(node, side)]
-            return Point(sum(p.x for p in points) / len(points),
-                         sum(p.y for p in points) / len(points))\
-                if points else None
-        middle = centre(0) or moved(centre(1) or Point(0, 0), 1)
-        side, s = (0, t) if t < .5 else (1, 1 - t)
-        middle = middle if side else moved(middle, 0)
-
-        def target(node):
-            if node in anchors[side]:
-                return anchors[side][node]
-            if substituted(node, side):
-                return middle
-            return moved(ends[side].positions[node], side)
-        return ends[side].relabel_nodes(positions={
-            node: between(p, target(node), s)
-            for node, p in ends[side].positions.items()}).resized(*ends, t)
+Substitution = rewrite.Substitution

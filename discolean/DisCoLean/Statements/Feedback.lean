@@ -9,7 +9,8 @@ pairs of a positive and a negative object of `C`. The morphisms of `C` are
 its positive morphisms and this inclusion is a fully faithful functor. The
 well typed terms are a `CompactSemicategory`, the free one on `C`. Both
 half-delays of a compact semicategory are feedback functors, which on the
-terms is the law `StrictFeedback.delay_feedback` of `C`. The
+terms is the law `StrictFeedback.delay_feedback` of `C`. The sliding of
+the feedback is that of the cup then that of the cap. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -202,5 +203,33 @@ theorem free_unique (D : CompactSemicategory)
       (G'.ob_posHalf X).symm)
   · exact (G.map_posHalf f).trans ((congrArg (fun F => D.posHalf.map (F.map f)) equal).trans
       (G'.map_posHalf f).symm)
+
+/-- The sliding of the feedback is two slidings. A morphism `k : N ⟶ M` on
+the memory of a loop slides through the cup to the negative morphism of its
+half-delay, then through the cap to the positive morphism of the half-delay
+of that, its delay, and the two loops are equal. The proof uses neither the
+sliding law of the positive category nor that its inclusion is injective. A
+broken definition would have a cup or a cap that is not dinatural, where a
+loop would not slide. -/
+theorem sliding_from_cup_and_cap (D : CompactSemicategory) (X Y M N : D.pos.Ob)
+    (f k : D.pos.Hom) (dom_f : D.pos.dom f = D.pos.tensor X (D.pos.delayOb M))
+    (cod_f : D.pos.cod f = D.pos.tensor Y N) (dom_k : D.pos.dom k = N)
+    (cod_k : D.pos.cod k = M) :
+    D.eqv
+      (D.comp (D.whisk Y (D.posHalf.ob M) (D.posHom k)) (D.whisk Y D.neg.unit (D.cup M)))
+      (D.comp (D.whisk (D.pos.tensor Y N) D.neg.unit (D.negHom (D.posHalf.map k)))
+        (D.whisk Y D.neg.unit (D.cup N)))
+    ∧ D.eqv
+      (D.comp (D.whisk X D.neg.unit (D.cap (D.posHalf.ob M)))
+        (D.whisk (D.pos.tensor X (D.pos.delayOb M)) D.neg.unit
+          (D.negHom (D.posHalf.map k))))
+      (D.comp (D.whisk X D.neg.unit (D.cap (D.posHalf.ob N)))
+        (D.whisk X (D.posHalf.ob N) (D.posHom (D.pos.delay k))))
+    ∧ D.eqv
+      (D.posHom (D.pos.feedback X Y M (D.pos.comp f (D.pos.whiskerLeft Y k))))
+      (D.posHom (D.pos.feedback X Y N
+        (D.pos.comp (D.pos.whiskerLeft X (D.pos.delay k)) f))) :=
+  ⟨D.cup_sliding Y M N k dom_k cod_k, D.cap_sliding X M N k dom_k cod_k,
+    D.sliding_of_cup_cap X Y M N f k dom_f cod_f dom_k cod_k⟩
 
 end DisCoLean.Statements.Feedback

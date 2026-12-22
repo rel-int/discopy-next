@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biproduct category, i.e. a symmetric category whose tensor is both a
-product and a coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a
-comarkov category where copy, discard, merge and noise are natural.
+The free biproduct category, i.e. a symmetric category whose tensor is a
+`biproduct <https://ncatlab.org/nlab/show/biproduct>`_, both a product and a
+coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a comarkov category
+where copy, discard, merge and noise are natural.
 
 Summary
 -------
@@ -92,7 +93,8 @@ from typing import ClassVar
 from discopy import (
     copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
+    BiproductCategory, Category, MonoidalCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -280,9 +282,9 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
     hypergraph_section = monoidal.Diagram.hypergraph_section
 
@@ -389,8 +391,14 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
         -------
         >>> X = Ty("X")
         >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+
+        A box class builds the matrix of its category:
+
+        >>> f = Box("f", X @ X, X @ X)
+        >>> assert Box.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+        >>> assert Equation(f.merge(X @ X), Diagram.merge(X @ X))
         """
-        if cls.Matrix.ar is cls:
+        if cls.Matrix.ar is cls.ar:
             return cls.Matrix(dom, cod, array)
         return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                               [cod[j:j + 1] for j in range(len(cod))])

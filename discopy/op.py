@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The opposite of a category, i.e. the same objects with every arrow the other
-way round: an arrow ``f : x -> y`` of the opposite is an arrow
-``f.inside : y -> x`` of the underlying ``category``.
+The `opposite <https://ncatlab.org/nlab/show/opposite+category>`_ of a
+category, i.e. the same objects with every arrow the other way round: an arrow
+``f : x -> y`` of the opposite is an arrow ``f.inside : y -> x`` of the
+underlying ``category``.
 
 Composition is reversed and the tensor is not, so the opposite of a monoidal
 or symmetric category is monoidal or symmetric, with the swap the other way
