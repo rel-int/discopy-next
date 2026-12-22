@@ -1844,22 +1844,23 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
 
         def open_lambda(term):
             var, body = term.var, term.body
-            text = body.to_lean(0, ob)
-            names = {alpha.lean_name(c.name, dotted=True)
-                     for c in body.constants} | {
-                alpha.lean_name(v.name) for v in body.freevars if v != var}
+            variables = [v for v in body.freevars if v != var]
+            names = [alpha.lean_name(c.name, dotted=True)
+                     for c in body.constants] + [
+                alpha.lean_name(v.name) for v in variables]
+            scope = " ".join(names + [
+                sort(t.cod) for t in body.constants + variables])
 
             def captured(name):
                 name = alpha.lean_name(name)
                 return name in names or re.search(
-                    rf"(?<![\w'.«»]){re.escape(name)}\.", text)
+                    rf"(?<![\w'.«»]){re.escape(name)}\.", scope)
             if captured(var.name):
                 var = self.ob.Variable(next(
                     name for name in map(f"{var.name}{{}}".format, count())
                     if not captured(name)), var.cod)
-                text = closed.copydiscard.Substitution({term.var: var})(
-                    body).to_lean(0, ob)
-            return var, text
+                body = closed.copydiscard.Substitution({term.var: var})(body)
+            return var, body.to_lean(0, ob)
         if isinstance(self, self.ob.Lambda):
             var, text = open_lambda(self)
             return f"fun {bind(var)} => {text}", 0
