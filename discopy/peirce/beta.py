@@ -415,8 +415,6 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
 
-    Axioms
-    ------
     The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
     :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
     :meth:`Diagram.copying`, its figure in its documentation. A law is stated
