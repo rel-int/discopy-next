@@ -3,15 +3,16 @@ from itertools import combinations_with_replacement, product
 
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
-from pytest import approx, mark, raises
+from pytest import approx, mark, param, raises
 
 from discopy import compact, frobenius, hypergraph
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
-    Agent, Compact, Configuration, Context, Execution, Functor, Id, Int,
-    Interaction, Name, Net, Pair, Rewriter, Ribbon, Semicompact, Substitution,
-    System, Term, Token, Ty, combinators, commute, executions, lamping)
+    Agent, Compact, Configuration, Context, Cup, Execution, Functor, Id, Int,
+    Interaction, Name, Net, Pair, Permutation, Rewriter, Ribbon, Semicompact,
+    Substitution, System, Term, Token, Ty, combinators, commute, executions,
+    lamping)
 from discopy.monoidal import Interchanging
 from discopy.symmetric import SwapSliding
 from discopy.monoidal import List
@@ -193,7 +194,7 @@ def test_Function():
     from discopy import python
     from discopy.python import Function
     D, R = Int(Function), Ty[python.Ty]((float, ), (float, ))
-    assert not hasattr(Function, "dagger")
+    assert Function.has_dagger is not True
     assert Function.twist(python.Ty(float))(1.) == 1.
     square = D(Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
@@ -309,8 +310,6 @@ def test_Functor_into_Int_takes_its_dagger():
     """ rel-int/discopy-next#373: an integer diagram declares a dagger
     category, so a daggered box maps to the dagger of its image. """
     from discopy import compact, monoidal
-    from discopy.abc import DaggerCategory
-    assert issubclass(Ribbon, DaggerCategory)
     X, U = map(compact.Ty, "XU")
     T = Ty[compact.Ty](X, U)
     image = Int(compact.Diagram)(
@@ -326,7 +325,7 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     have no dagger, so a daggered box is read off ar_map. """
     from discopy import monoidal, python
     D = Int(python.Function)
-    assert not D.has_dagger()
+    assert D.has_dagger is not True
     R = Ty[python.Function.ob]((float, ), (float, ))
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
@@ -633,9 +632,9 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
         assert sum(isinstance(step, Interaction) for step in steps)\
             == n_steps
         for step in steps:
-            if isinstance(step, Substitution):
-                assert len(step.kept) == len(
-                    [box for box in step.dom.boxes if isinstance(box, Agent)])
+            if isinstance(step, Substitution):  # permutations rewritten
+                assert all(isinstance(box, Permutation)
+                           for box in step.dom.boxes + step.cod.boxes)
                 assert step.dom.to_hypergraph() == step.cod.to_hypergraph()
         assert reduction.cod.to_hypergraph()\
             == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
@@ -809,6 +808,28 @@ def test_Semicompact_checks_its_legs():
         Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
     with raises(TypeError):
         Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))
+
+
+def test_to_diagram_draws_no_curl():
+    """
+    A net, found by Hypothesis, whose diagram crossed the two wires of a cup
+    right before it, a curl that the cup of the other order draws without,
+    see #1084.
+    """
+    A = compact.Ty("x")
+    gamma = Agent("γ", A @ A, A)
+    net = Net.caps(A, A.r) >> Net.caps(A, A.r) @ A @ A.r\
+        >> A @ A.r @ gamma[::-1] @ A.r\
+        >> Permutation(A @ A.r @ A @ A @ A.r, [1, 2, 3, 0, 4])\
+        >> A.r @ A @ gamma @ A.r\
+        >> Permutation(A.r @ A @ A @ A.r, [1, 2, 0, 3])\
+        >> A @ Net.cups(A, A.r) @ A.r >> Net.cups(A, A.r)
+    diagram = net.to_hypergraph().to_diagram()
+    for k, (upper, lower) in enumerate(zip(diagram.boxes, diagram.boxes[1:])):
+        if isinstance(upper, Permutation) and isinstance(lower, Cup):
+            i = diagram.offsets[k + 1] - diagram.offsets[k]
+            assert upper.perm[i] < upper.perm[i + 1]
+    assert diagram.to_hypergraph() == net.to_hypergraph()
 
 
 U = terms.Ty(terms.Unitype())
@@ -1021,3 +1042,77 @@ def test_to_sharing_needs_two_levels():
         return Rewriter(net.to_hypergraph()).readback(*term.freevars)
     assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
+
+
+def test_unsnake_fuses_the_permutations_between_cap_and_cup():
+    """ A snake whose wire a third one crosses twice on its way: the two
+    permutations between the cap and the cup are fused into one, the cap
+    and the cup slide through it, and the third wire is left crossing the
+    yanked one twice. """
+    x, y = compact.Ty("x"), compact.Ty("y")
+    net = y @ x @ Net.caps(x.r, x) >> Net.swap(y, x) @ x.r @ x\
+        >> x @ Net.swap(y, x.r) @ x >> Net.swap(x, x.r) @ y @ x\
+        >> Net.cups(x.r, x) @ y @ x
+    reduction = net.unsnake(0, 4)
+    steps = [type(step).__name__.split("[")[0]
+             for layer in reduction.inside for step in layer.steps]
+    assert steps == ["Substitution", "Substitution", "SwapSliding",
+                     "SwapSliding", "Twisting", "Snaking"]
+    assert reduction.cod == Net.swap(y, x) >> Net.swap(x, y)
+
+
+def lambda_tree(term):
+    """ The net of a linear lambda term as its syntax tree, an input on top
+    for each free variable: ``("var",)``, a constant ``("c", name)``, an
+    abstraction ``("lam", k, body)`` of the ``k``-th free variable of its
+    body, an application ``("app", function, argument)``. """
+    x = compact.Ty(frobenius.Wire("x"))
+    if term[0] == "var":
+        return Net.id(x)
+    if term[0] == "c":
+        return Agent(term[1], compact.Ty(), x)
+    if term[0] == "app":
+        return (lambda_tree(term[1]) >> Agent("@", x @ x, x)[::-1])\
+            @ lambda_tree(term[2]) >> x @ Net.cups(x, x)
+    _, k, body = term
+    n = len(lambda_tree(body).dom)
+    perm = [*range(k + 1), *range(k + 2, n + 1), k + 1]
+    return x ** k @ Net.caps(x, x) @ x ** (n - k - 1)\
+        >> Net.permutation(perm, x ** (n + 1))\
+        >> lambda_tree(body) @ x >> Agent("λ", x @ x, x)
+
+
+def app(*terms):
+    return terms[0] if len(terms) == 1\
+        else ("app", app(*terms[:-1]), terms[-1])
+
+
+V, every, a, man, mortal, socrates, eq = ("var", ), *(
+    ("c", name) for name in ("every", "a", "man", "mortal", "Socrates", "="))
+DETERMINER = {
+    d: ("lam", 0, ("lam", 1, app(d, V, V))) for d in (every, a)}
+BARBARA = [  # the two premises of Barbara, each with its normal form
+    (app(("lam", 0, V), ("lam", 0, app(V, mortal)),
+         app(DETERMINER[every], man)), app(every, man, mortal), 4),
+    (app(("lam", 0, ("lam", 0, app(V, ("lam", 1, app(V, ("lam", 1, app(
+        eq, V, V))))))), app(DETERMINER[a], man),
+        ("lam", 0, app(V, socrates))),
+     app(a, man, ("lam", 0, app(eq, socrates, V))), 6)]
+
+
+@mark.parametrize("term, normal_form, interactions", [
+    BARBARA[0], param(*BARBARA[1], marks=mark.slow)],
+    ids=["men", "socrates"])
+def test_barbara_premises_reduce_by_exact_moves(
+        term, normal_form, interactions):
+    def beta(alpha, beta):
+        return Net.id(alpha.dom) if {alpha.name, beta.name} == {"λ", "@"}\
+            else None
+    reduction = lambda_tree(term).reduction(beta)
+    steps = [type(step).__name__.split("[")[0]
+             for layer in reduction.inside for step in layer.steps]
+    assert steps.count("Interaction") == interactions
+    assert set(steps) <= {"Interaction", "Interchanging", "SwapSliding",
+                          "Substitution", "Snaking", "Twisting"}
+    assert reduction.cod.to_hypergraph()\
+        == lambda_tree(normal_form).to_hypergraph()

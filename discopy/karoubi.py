@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The Karoubi envelope of a category, i.e. its idempotent splitting.
+The `Karoubi envelope <https://ncatlab.org/nlab/show/Karoubi+envelope>`_ of a
+category, i.e. its idempotent splitting.
 
 An object of the Karoubi envelope of a category ``C`` is an idempotent
 ``e : A -> A`` of ``C``, i.e. with ``e >> e == e``, standing for the pair
@@ -92,8 +93,7 @@ from typing import Self, overload
 from discopy import (
     abc, cat, compact, messages, monoidal, symmetric)
 from discopy.abc import (
-    CompactCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory, Pregroup, SymmetricCategory)
+    CompactCategory, MonoidalCategory, Pregroup, SymmetricCategory)
 from discopy.python.multiplicative import Function
 from discopy.testable import (
     Equation, Equation as AbstractEquation, Extensional, Hom, Obj,
@@ -624,7 +624,7 @@ class Compact(Symmetric, CompactCategory):
         messages.FEEDBACK_HAS_NO_ROTATION)
 
 
-class Dagger(Category, DaggerCategory):
+class Dagger(Category):
     """
     The Karoubi envelope of a dagger ``category`` restricted to its
     :class:`Projection`, on which the dagger of a morphism is that of the
@@ -636,6 +636,7 @@ class Dagger(Category, DaggerCategory):
     >>> f = K(Tensor[int]([2, 0, 0, 0], Dim(2), Dim(2)), K.ob(p), K.ob(p))
     >>> assert f.dagger() == f and K.id(K.ob(p)).dagger() == K.id(K.ob(p))
     """
+    has_dagger = True
     ob = classproperty(lambda cls: Projection[cls.category])
 
     def dagger(self) -> Self:
@@ -648,7 +649,7 @@ class Dagger(Category, DaggerCategory):
         return cls.category.Equation(x.idempotent.dagger(), x.idempotent)
 
 
-class DaggerMonoidal(Dagger, Monoidal, DaggerMonoidalCategory):
+class DaggerMonoidal(Dagger, Monoidal):
     """
     The Karoubi envelope of a dagger monoidal ``category``.
 
@@ -949,8 +950,13 @@ def Karoubi(category, dagger=False):
     """
     if isinstance(category, cat.Functor):
         return Functor(category)
-    if dagger and (not issubclass(category, DaggerCategory)
-                   or not category.has_dagger()):
+    inner = category
+    while isinstance(getattr(inner, "natural", None), type)\
+            and issubclass(inner.natural, abc.Category):
+        inner = inner.natural
+    if dagger and abc.Category.has_dagger in (
+            getattr(x, "has_dagger", abc.Category.has_dagger)
+            for x in (category, inner)):
         raise TypeError(messages.NO_DAGGER_CATEGORY.format(
             factory_name(category)))
     level = next(

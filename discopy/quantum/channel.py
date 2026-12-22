@@ -47,7 +47,7 @@ from discopy import frobenius, messages, tensor
 from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory, Monoid)
+    ComarkovCategory, CompactCategory, Monoid)
 from discopy.matrix import Array, backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
@@ -220,7 +220,7 @@ def Q(dim=Dim(1)) -> CQ:
 
 @category
 class Channel(
-        Array, CompactCategory, ComarkovCategory, DaggerMonoidalCategory):
+        Array, CompactCategory, ComarkovCategory):
     """
     A channel is an :class:`~discopy.matrix.Array` with :class:`CQ` types as
     ``dom`` and ``cod``, a sibling of :class:`~discopy.tensor.Tensor` rather

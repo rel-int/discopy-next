@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free Markov category, i.e. a copy-discard category where discarding is
-natural, see :cite:t:`FritzLiang23`: discarding the output of a box is
-discarding its input, ``f >> Discard(f.cod) == Discard(f.dom)``.
+The free `Markov category <https://ncatlab.org/nlab/show/Markov+category>`_,
+i.e. a copy-discard category where discarding is natural, see
+:cite:t:`FritzLiang23`: discarding the output of a box is discarding its input,
+``f >> Discard(f.cod) == Discard(f.dom)``.
 
 Every class of this module subclasses that of
 :mod:`~discopy.copydiscard`, so a Markov diagram is a copy-discard diagram
@@ -61,7 +62,7 @@ from __future__ import annotations
 from discopy import copydiscard, cmap, hypergraph, messages, monoidal
 from typing import Self
 
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.copydiscard import (  # noqa: F401  pylint: disable=unused-import
     Layer)
 from discopy.testable import (
@@ -200,8 +201,8 @@ class Equation(copydiscard.Equation):
     >>> assert Equation(Copy(x) >> f @ x >> Discard(x) @ x, Id(x))
     >>> assert Diagram.Equation(Box("s", Ty(), x) >> Discard(x), Id())
     """
-    up_to = staticmethod(
-        lambda diagram: diagram.remove_discarded().to_hypergraph())
+    up_to = staticmethod(termwise(
+        lambda diagram: diagram.remove_discarded().to_hypergraph()))
 
 
 CMap = cmap.CMap[Diagram]

@@ -112,10 +112,12 @@ Summary
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cache
 
+from discopy import messages
 from discopy.abc import ComarkovCategory, TracedCategory
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric)
+    Equation as AbstractEquation, Extensional, TestableGeneric)
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Monad, Powerset, Subdistribution
 from discopy.python import function
@@ -281,6 +283,9 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         """
         return (Powerset, Subdistribution)
 
+    braid_unitarity = ComarkovCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
+
     ob = Ty
     monad: Monad
 
@@ -301,7 +306,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         >>> assert Machine.Equation(flip >> flip, Machine.id((bool, )))
         >>> assert not Machine.Equation(flip, Machine.id((bool, )))
         """
-        return Equation(*terms, up_to=lambda term: (
+        return Extensional(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term(*args))
                 for args in channel._arguments(
@@ -347,15 +352,23 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         self.dom, self.cod = dom, cod
 
     @classmethod
+    @cache
     def id(cls, dom: Ty) -> Channel:
         """
         The identity channel on a disjoint union ``dom``, given by the
-        monad's unit.
+        monad's unit: one channel for each ``dom``, which composition and
+        tensor keep, so that an identity is told apart by structure.
+
+        >>> from discopy.kleisli.monad import Maybe
+        >>> Safe = Channel[Maybe]
+        >>> assert Safe.id((int, )) >> Safe.id((int, )) is Safe.id((int, ))
+        >>> assert Safe.id((int, )) @ Safe.id((bool, )) is Safe.id((int, bool))
 
         Parameters:
             dom : The disjoint union of wire types.
         """
-        dom = cls.ob.cast(dom)
+        if cls.ob.cast(dom) is not dom:
+            return cls.id(cls.ob.cast(dom))
         packed = channel.Channel[cls.monad]  # ty: ignore[invalid-type-form]
         return cls(packed.id(pack(dom)), dom, dom)
 
@@ -373,6 +386,10 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         """
         assert_ismember(other, type(self))
         assert_iscomposable(self, other)
+        if self is self.id(self.dom):
+            return other
+        if other is self.id(other.dom):
+            return self
         return type(self)(
             self.inside >> other.inside,  # ty: ignore[unsupported-operator]
             self.dom, other.cod)
@@ -391,6 +408,8 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         assert_ismember(other, type(self))
         monad = type(self).monad
         dom, cod = self.dom @ other.dom, self.cod @ other.cod
+        if self is self.id(self.dom) and other is self.id(other.dom):
+            return self.id(dom)
         left = monad(injection(0, self.cod, cod))
         right = monad(injection(len(self.cod), other.cod, cod))
 

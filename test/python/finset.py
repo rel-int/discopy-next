@@ -186,9 +186,9 @@ def test_Functor_into_Cospan_takes_its_dagger():
     """ rel-int/discopy-next#373: a cospan declares a dagger category, so a
     daggered box maps to the dagger of its image. """
     from discopy import monoidal
-    from discopy.abc import DaggerCategory, Nat
+    from discopy.abc import Nat
     from discopy.python.finset import Cospan
-    assert issubclass(Cospan, DaggerCategory)
+    assert Cospan.has_dagger is True
     x = monoidal.Ty("x")
     f = monoidal.Box("f", x, x @ x)
     F = monoidal.Functor({x: Nat(1)}, {f: Cospan.copy(1)}, cod=Cospan)

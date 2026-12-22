@@ -37,8 +37,7 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, traced
-from discopy.abc import DaggerMonoidalCategory
+from discopy import cmap, feedback, hypergraph, traced
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
@@ -170,10 +169,6 @@ class Curry:
 
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
 
 Id = Diagram.id
 

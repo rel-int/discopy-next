@@ -74,7 +74,7 @@ from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
-    DaggerCategory, DaggerDataflowCategory, DataflowCategory,
+    DaggerDataflowCategory, DataflowCategory,
     SymmetricCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
@@ -583,8 +583,7 @@ class Functor(symmetric.Functor):
             return getattr(self(other.arg), other.part)
         result = self.cod.followed_by(self(other.arg))
         return result.dagger() if other.is_dagger\
-            and issubclass(self.cod, DaggerCategory)\
-            and self.cod.has_dagger() else result
+            and result.has_dagger else result
 
 
 class Hypergraph(

@@ -39,12 +39,14 @@ universe u v u' v'
 
 variable {Ob : Type u} {Hom : Type v} {Ob' : Type u'} {Hom' : Type v'}
 
-/-- `discopy.abc.Category`: A category is a class with two class variables `ob, ar`, two attributes `dom, cod` and two methods `id, then`. -/
+/-- `discopy.abc.Category`: A [category](https://ncatlab.org/nlab/show/category) is a class with two class variables `ob, ar`, two attributes `dom, cod` and two methods `id, then`. -/
 structure Category (Ob : Type u) (Hom : Type v) where
   dom : Hom → Ob
   cod : Hom → Ob
   id : Ob → Hom
   comp : Hom → Hom → Hom
+  has_dagger : Hom → Bool
+  dagger : Hom → Hom
   /-- `ax`: The axiom rule: the identity on an object. -/
   ax : ∀ (X : Ob), dom (id X) = X ∧ cod (id X) = X
   /-- `cut`: The cut rule: the composition of two morphisms. -/
@@ -58,10 +60,25 @@ def Category.unitality (cat : Category Ob Hom) : Prop :=
 def Category.associativity (cat : Category Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.dom h = C → cat.cod h = D → cat.comp (cat.comp f g) h = cat.comp f (cat.comp g h)
 
+/-- The morphisms with a dagger form a wide subcategory closed under the dagger: the identities, composites and daggers have one. -/
+def Category.dagger_subcategory (cat : Category Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dom g = B → cat.cod g = C → cat.has_dagger g = true → (cat.has_dagger (cat.id (cat.dom f)), cat.has_dagger (cat.comp f g), cat.has_dagger (cat.dagger f)) = (true, true, true)
+
+/-- The dagger is involutive. -/
+def Category.dagger_involution (cat : Category Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.dagger f) = f
+
+/-- The dagger reverses composition. -/
+def Category.dagger_contravariance (cat : Category Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dom g = B → cat.cod g = C → cat.has_dagger g = true → cat.dagger (cat.comp f g) = cat.comp (cat.dagger g) (cat.dagger f)
+
 /-- The laws of `Category`. -/
 structure Category.Laws (cat : Category Ob Hom) : Prop where
   unitality : cat.unitality
   associativity : cat.associativity
+  dagger_subcategory : cat.dagger_subcategory
+  dagger_involution : cat.dagger_involution
+  dagger_contravariance : cat.dagger_contravariance
 
 /-- A functor of `Category`: it preserves each of its operations. -/
 structure Category.Functor (cat : Category Ob Hom) (cat' : Category Ob' Hom') where
@@ -71,27 +88,8 @@ structure Category.Functor (cat : Category Ob Hom) (cat' : Category Ob' Hom') wh
   map_comp : ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → map (cat.comp f g) = cat'.comp (map f) (map g)
   ob_dom : ∀ (f : Hom), ob (cat.dom f) = cat'.dom (map f)
   ob_cod : ∀ (f : Hom), ob (cat.cod f) = cat'.cod (map f)
-
-/-- `discopy.abc.DaggerCategory`: A [dagger category](https://ncatlab.org/nlab/show/dagger+category) is a `Category` with a method `dagger` for the identity-on-objects contravariant involution, i.e. such that `(f >> g).dagger() == g.dagger() >> f.dagger()` and `f.dagger().dagger() == f`. -/
-structure DaggerCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
-  dagger : Hom → Hom
-
-/-- The dagger is involutive. -/
-def DaggerCategory.dagger_involution (cat : DaggerCategory Ob Hom) : Prop :=
-  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.dagger (cat.dagger f) = f
-
-/-- The dagger reverses composition. -/
-def DaggerCategory.dagger_contravariance (cat : DaggerCategory Ob Hom) : Prop :=
-  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.dagger (cat.comp f g) = cat.comp (cat.dagger g) (cat.dagger f)
-
-/-- The laws of `DaggerCategory`. -/
-structure DaggerCategory.Laws (cat : DaggerCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
-  dagger_involution : cat.dagger_involution
-  dagger_contravariance : cat.dagger_contravariance
-
-/-- A functor of `DaggerCategory`: it preserves each of its operations. -/
-structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_dagger : ∀ (f : Hom), map (cat.dagger f) = cat'.dagger (map f)
+  map_has_dagger : ∀ (f : Hom), cat.has_dagger f = true → cat'.has_dagger (map f) = true
+  map_dagger : ∀ (f : Hom), cat.has_dagger f = true → map (cat.dagger f) = cat'.dagger (map f)
 
 /-- `discopy.abc.Precategory`: A precategory is a `Category` whose objects are the arrows of a category `C0`, the cells one dimension down, with a method `whisker` that composes a cell on the `left` and on the `right` of each of its arrows, with no interchange law: an `n`-precategory `ForestMimram22`, of which a sesquicategory `Street96` is the case `n = 2`. -/
 structure Precategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
@@ -161,7 +159,7 @@ structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCat
 structure ColouredMonoid.Functor (cat : ColouredMonoid Ob Hom) (cat' : ColouredMonoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
   map_tensor : ∀ (f g : Hom), map (cat.tensor f g) = cat'.tensor (map f) (map g)
 
-/-- `discopy.abc.Monoid`: A monoid is a coloured monoid with a single, trivial colour. -/
+/-- `discopy.abc.Monoid`: A [monoid](https://ncatlab.org/nlab/show/monoid) is a coloured monoid with a single, trivial colour. -/
 structure Monoid (Hom : Type v) extends ColouredMonoid Unit Hom where
 
 /-- The laws of `Monoid`. -/
@@ -170,21 +168,21 @@ structure Monoid.Laws (cat : Monoid Hom) : Prop extends toColouredMonoid : Colou
 /-- A functor of `Monoid`: it preserves each of its operations. -/
 structure Monoid.Functor (cat : Monoid Hom) (cat' : Monoid Hom') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
 
-/-- `discopy.abc.Groupoid`: A groupoid is a category in which every arrow is invertible, its inverse being its dagger: a dagger category whose dagger is the inverse. -/
-structure Groupoid (Ob : Type u) (Hom : Type v) extends DaggerCategory Ob Hom where
+/-- `discopy.abc.Groupoid`: A [groupoid](https://ncatlab.org/nlab/show/groupoid) is a category in which every arrow is invertible, its inverse being its dagger: every arrow has a dagger and is unitary. -/
+structure Groupoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
 
 /-- An arrow followed or preceded by its dagger is an identity. -/
 def Groupoid.invertibility (cat : Groupoid Ob Hom) : Prop :=
   ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → (cat.comp f (cat.dagger f), cat.comp (cat.dagger f) f) = (cat.id (cat.dom f), cat.id (cat.cod f))
 
 /-- The laws of `Groupoid`. -/
-structure Groupoid.Laws (cat : Groupoid Ob Hom) : Prop extends toDaggerCategory : DaggerCategory.Laws cat.toDaggerCategory where
+structure Groupoid.Laws (cat : Groupoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
   invertibility : cat.invertibility
 
 /-- A functor of `Groupoid`: it preserves each of its operations. -/
-structure Groupoid.Functor (cat : Groupoid Ob Hom) (cat' : Groupoid Ob' Hom') extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory where
+structure Groupoid.Functor (cat : Groupoid Ob Hom) (cat' : Groupoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
 
-/-- `discopy.abc.Group`: A group is a monoid whose elements are invertible, i.e. a groupoid with a single object `None`, which every element goes from and to. -/
+/-- `discopy.abc.Group`: A [group](https://ncatlab.org/nlab/show/group) is a monoid whose elements are invertible, i.e. a groupoid with a single object `None`, which every element goes from and to. -/
 structure Group (Hom : Type v) extends Groupoid Unit Hom, Monoid Hom where
 
 /-- The laws of `Group`. -/
@@ -193,7 +191,7 @@ structure Group.Laws (cat : Group Hom) : Prop extends toGroupoid : Groupoid.Laws
 /-- A functor of `Group`: it preserves each of its operations. -/
 structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
 
-/-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
+/-- `discopy.abc.MonoidalCategory`: A [monoidal category](https://ncatlab.org/nlab/show/monoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
@@ -232,6 +230,14 @@ def MonoidalCategory.right_whisker_is_tensor (cat : MonoidalCategory Ob Hom) : P
 def MonoidalCategory.tensor_whiskering (cat : MonoidalCategory Ob Hom) : Prop :=
   ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.tensor f g = cat.comp (cat.tensor f (cat.id (cat.dom g))) (cat.tensor (cat.id (cat.cod f)) g)
 
+/-- The dagger distributes over the tensor, see `Selinger10`. -/
+def MonoidalCategory.dagger_monoidality (cat : MonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dom g = C → cat.cod g = D → cat.has_dagger g = true → cat.dagger (cat.tensor f g) = cat.tensor (cat.dagger f) (cat.dagger g)
+
+/-- The dagger preserves the unit: the identity on the unit object is its own dagger, so that the dagger is a strict monoidal functor. -/
+def MonoidalCategory.dagger_unit (cat : MonoidalCategory Ob Hom) : Prop :=
+  cat.dagger (cat.id cat.unitOb) = cat.id cat.unitOb
+
 /-- The laws of `MonoidalCategory`. -/
 structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends toPrecategory : Precategory.Laws cat.toPrecategory where
   interchanging : cat.interchanging
@@ -242,25 +248,13 @@ structure MonoidalCategory.Laws (cat : MonoidalCategory Ob Hom) : Prop extends t
   left_whisker_is_tensor : cat.left_whisker_is_tensor
   right_whisker_is_tensor : cat.right_whisker_is_tensor
   tensor_whiskering : cat.tensor_whiskering
+  dagger_monoidality : cat.dagger_monoidality
+  dagger_unit : cat.dagger_unit
 
 /-- A functor of `MonoidalCategory`: it preserves each of its operations. -/
 structure MonoidalCategory.Functor (cat : MonoidalCategory Ob Hom) (cat' : MonoidalCategory Ob' Hom') extends toPrecategory : Precategory.Functor cat.toPrecategory cat'.toPrecategory where
   map_tensor : ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → map (cat.tensor f g) = cat'.tensor (map f) (map g)
   ob_tensorOb : ∀ (X Y : Ob), ob (cat.tensorOb X Y) = cat'.tensorOb (ob X) (ob Y)
-
-/-- `discopy.abc.DaggerMonoidalCategory`: A dagger monoidal category is a `DaggerCategory` and a `MonoidalCategory` whose dagger distributes over the tensor, see `Selinger10`. -/
-structure DaggerMonoidalCategory (Ob : Type u) (Hom : Type v) extends DaggerCategory Ob Hom, MonoidalCategory Ob Hom where
-
-/-- The dagger distributes over the tensor. -/
-def DaggerMonoidalCategory.dagger_monoidality (cat : DaggerMonoidalCategory Ob Hom) : Prop :=
-  ∀ (A B C D : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = C → cat.cod g = D → cat.dagger (cat.tensor f g) = cat.tensor (cat.dagger f) (cat.dagger g)
-
-/-- The laws of `DaggerMonoidalCategory`. -/
-structure DaggerMonoidalCategory.Laws (cat : DaggerMonoidalCategory Ob Hom) : Prop extends toDaggerCategory : DaggerCategory.Laws cat.toDaggerCategory, toMonoidalCategory : MonoidalCategory.Laws cat.toMonoidalCategory where
-  dagger_monoidality : cat.dagger_monoidality
-
-/-- A functor of `DaggerMonoidalCategory`: it preserves each of its operations. -/
-structure DaggerMonoidalCategory.Functor (cat : DaggerMonoidalCategory Ob Hom) (cat' : DaggerMonoidalCategory Ob' Hom') extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
 /-- `discopy.abc.SpacialCategory`: A spacial category is a `MonoidalCategory` where scalars slide: a scalar `s : I -> I` on the left of any morphism is the same scalar on its right, see `Selinger10`. -/
 structure SpacialCategory (Ob : Type u) (Hom : Type v) extends MonoidalCategory Ob Hom where
@@ -276,7 +270,7 @@ structure SpacialCategory.Laws (cat : SpacialCategory Ob Hom) : Prop extends toM
 /-- A functor of `SpacialCategory`: it preserves each of its operations. -/
 structure SpacialCategory.Functor (cat : SpacialCategory Ob Hom) (cat' : SpacialCategory Ob' Hom') extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
-/-- `discopy.abc.PRO`: A PRO is a `MonoidalCategory` whose objects are the natural numbers `Nat`, i.e. the free monoidal category on one generator. -/
+/-- `discopy.abc.PRO`: A [PRO](https://ncatlab.org/nlab/show/PRO) is a `MonoidalCategory` whose objects are the natural numbers `Nat`, i.e. the free monoidal category on one generator. -/
 structure PRO (Hom : Type v) extends MonoidalCategory Nat Hom where
 
 /-- The laws of `PRO`. -/
@@ -423,29 +417,29 @@ structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : Dataf
   map_tail : ∀ (f : Hom), map (cat.tail f) = cat'.tail (map f)
   map_followed_by : ∀ (X : Ob), map (cat.followed_by X) = cat'.followed_by (ob X)
 
-/-- `discopy.abc.DaggerDataflowCategory`: A dagger dataflow category is a `DaggerMonoidalCategory` and a `DataflowCategory` whose head and tail commute with the dagger, and whose followed-by is unitary, i.e. its dagger is its inverse. -/
-structure DaggerDataflowCategory (Ob : Type u) (Hom : Type v) extends DaggerMonoidalCategory Ob Hom, DataflowCategory Ob Hom where
+/-- `discopy.abc.DaggerDataflowCategory`: A dagger dataflow category is a `DataflowCategory` whose head and tail commute with the dagger, and whose followed-by is unitary, i.e. its dagger is its inverse. -/
+structure DaggerDataflowCategory (Ob : Type u) (Hom : Type v) extends DataflowCategory Ob Hom where
 
 /-- The head commutes with the dagger. -/
 def DaggerDataflowCategory.head_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
-  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.dagger (cat.head f) = cat.head (cat.dagger f)
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.head f) = cat.head (cat.dagger f)
 
 /-- The tail commutes with the dagger. -/
 def DaggerDataflowCategory.tail_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
-  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.dagger (cat.tail f) = cat.tail (cat.dagger f)
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.tail f) = cat.tail (cat.dagger f)
 
 /-- The dagger of the followed-by is its inverse, in both orders. -/
 def DaggerDataflowCategory.followed_by_unitarity (cat : DaggerDataflowCategory Ob Hom) : Prop :=
   ∀ (X : Ob), (cat.comp (cat.followed_by X) (cat.dagger (cat.followed_by X)), cat.comp (cat.dagger (cat.followed_by X)) (cat.followed_by X)) = (cat.id (cat.dom (cat.followed_by X)), cat.id X)
 
 /-- The laws of `DaggerDataflowCategory`. -/
-structure DaggerDataflowCategory.Laws (cat : DaggerDataflowCategory Ob Hom) : Prop extends toDaggerMonoidalCategory : DaggerMonoidalCategory.Laws cat.toDaggerMonoidalCategory, toDataflowCategory : DataflowCategory.Laws cat.toDataflowCategory where
+structure DaggerDataflowCategory.Laws (cat : DaggerDataflowCategory Ob Hom) : Prop extends toDataflowCategory : DataflowCategory.Laws cat.toDataflowCategory where
   head_dagger : cat.head_dagger
   tail_dagger : cat.tail_dagger
   followed_by_unitarity : cat.followed_by_unitarity
 
 /-- A functor of `DaggerDataflowCategory`: it preserves each of its operations. -/
-structure DaggerDataflowCategory.Functor (cat : DaggerDataflowCategory Ob Hom) (cat' : DaggerDataflowCategory Ob' Hom') extends toDaggerMonoidalCategory : DaggerMonoidalCategory.Functor cat.toDaggerMonoidalCategory cat'.toDaggerMonoidalCategory, toDataflowCategory : DataflowCategory.Functor cat.toDataflowCategory cat'.toDataflowCategory where
+structure DaggerDataflowCategory.Functor (cat : DaggerDataflowCategory Ob Hom) (cat' : DaggerDataflowCategory Ob' Hom') extends toDataflowCategory : DataflowCategory.Functor cat.toDataflowCategory cat'.toDataflowCategory where
 
 /-- `discopy.abc.ResiduatedMonoid`: A monoid is residuated when it comes with methods `over` and `under` with syntactic sugar `<<` and `>>`. -/
 structure ResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ColouredMonoid Ob Hom where
@@ -460,7 +454,7 @@ structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : Resid
   map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
   map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
 
-/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a comonad `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
+/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a [comonad](https://ncatlab.org/nlab/show/comonad) `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
 structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   bang : Hom → Hom
   bangedOb : Ob → Ob
@@ -507,7 +501,7 @@ structure ComonadCategory.Functor (cat : ComonadCategory Ob Hom) (cat' : Comonad
   map_dereliction : ∀ (X : Ob), map (cat.dereliction X) = cat'.dereliction (ob X)
   map_digging : ∀ (X : Ob), map (cat.digging X) = cat'.digging (ob X)
 
-/-- `discopy.abc.Pregroup`: A pregroup is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
+/-- `discopy.abc.Pregroup`: A [pregroup](https://ncatlab.org/nlab/show/pregroup+grammar) is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
 structure Pregroup (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where
 
 /-- The laws of `Pregroup`. -/
@@ -516,7 +510,7 @@ structure Pregroup.Laws (cat : Pregroup Ob Hom) : Prop extends toResiduatedMonoi
 /-- A functor of `Pregroup`: it preserves each of its operations. -/
 structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') extends toResiduatedMonoid : ResiduatedMonoid.Functor cat.toResiduatedMonoid cat'.toResiduatedMonoid where
 
-/-- `discopy.abc.BraidedCategory`: A braided category is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
+/-- `discopy.abc.BraidedCategory`: A [braided category](https://ncatlab.org/nlab/show/braided+monoidal+category) is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
 structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory Ob Hom where
   braid : Ob → Ob → Hom
   braid_inverse : Ob → Ob → Hom
@@ -528,6 +522,10 @@ structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory O
 /-- A braid and its inverse cancel in either order: the braid of `x` over `y` then its inverse, the identity, and the inverse of the braid of `y` over `x` then that braid. -/
 def BraidedCategory.braiding (cat : BraidedCategory Ob Hom) : Prop :=
   ∀ (X Y : Ob), cat.comp (cat.braid X Y) (cat.braid_inverse X Y) = cat.id (cat.tensorOb X Y) ∧ cat.id (cat.tensorOb X Y) = cat.comp (cat.braid_inverse Y X) (cat.braid Y X)
+
+/-- The braid is unitary: its dagger is its inverse, in both orders. -/
+def BraidedCategory.braid_unitarity (cat : BraidedCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob), (cat.comp (cat.braid A B) (cat.dagger (cat.braid A B)), cat.comp (cat.dagger (cat.braid A B)) (cat.braid A B)) = (cat.id (cat.dom (cat.braid A B)), cat.id (cat.cod (cat.braid A B)))
 
 /-- The left hexagon equation. -/
 def BraidedCategory.hexagon_left (cat : BraidedCategory Ob Hom) : Prop :=
@@ -544,6 +542,7 @@ def BraidedCategory.braid_sliding (cat : BraidedCategory Ob Hom) : Prop :=
 /-- The laws of `BraidedCategory`. -/
 structure BraidedCategory.Laws (cat : BraidedCategory Ob Hom) : Prop extends toSpacialCategory : SpacialCategory.Laws cat.toSpacialCategory where
   braiding : cat.braiding
+  braid_unitarity : cat.braid_unitarity
   hexagon_left : cat.hexagon_left
   hexagon_right : cat.hexagon_right
   braid_sliding : cat.braid_sliding
@@ -604,6 +603,25 @@ structure CMonCategory.Functor (cat : CMonCategory Ob Hom) (cat' : CMonCategory 
   map_add : ∀ (A B : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → map (cat.add f g) = cat'.add (map f) (map g)
   map_zero : ∀ (A B : Ob), map (cat.zero A B) = cat'.zero (ob A) (ob B)
 
+/-- `discopy.rig.CMonMonoidalCategory`: A CMon-enriched monoidal category is a `CMonCategory` and a `discopy.abc.MonoidalCategory` whose tensor is bilinear too: it distributes over sums and the zero absorbs it, on either side. -/
+structure CMonMonoidalCategory (Ob : Type u) (Hom : Type v) extends CMonCategory Ob Hom, MonoidalCategory Ob Hom where
+
+/-- The tensor distributes over the sum, on either side. -/
+def CMonMonoidalCategory.tensor_bilinearity (cat : CMonMonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → cat.dom h = C → cat.cod h = D → (cat.tensor (cat.add f g) h, cat.tensor h (cat.add f g)) = (cat.add (cat.tensor f h) (cat.tensor g h), cat.add (cat.tensor h f) (cat.tensor h g))
+
+/-- The tensor with a zero is the zero, on either side. -/
+def CMonMonoidalCategory.tensor_zero_absorption (cat : CMonMonoidalCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f h : Hom), cat.dom f = A → cat.cod f = B → cat.dom h = C → cat.cod h = D → (cat.tensor (cat.zero (cat.dom f) (cat.cod f)) h, cat.tensor h (cat.zero (cat.dom f) (cat.cod f))) = (cat.zero (cat.tensorOb (cat.dom f) (cat.dom h)) (cat.tensorOb (cat.cod f) (cat.cod h)), cat.zero (cat.tensorOb (cat.dom h) (cat.dom f)) (cat.tensorOb (cat.cod h) (cat.cod f)))
+
+/-- The laws of `CMonMonoidalCategory`. -/
+structure CMonMonoidalCategory.Laws (cat : CMonMonoidalCategory Ob Hom) : Prop extends toCMonCategory : CMonCategory.Laws cat.toCMonCategory, toMonoidalCategory : MonoidalCategory.Laws cat.toMonoidalCategory where
+  tensor_bilinearity : cat.tensor_bilinearity
+  tensor_zero_absorption : cat.tensor_zero_absorption
+
+/-- A functor of `CMonMonoidalCategory`: it preserves each of its operations. -/
+structure CMonMonoidalCategory.Functor (cat : CMonMonoidalCategory Ob Hom) (cat' : CMonMonoidalCategory Ob' Hom') extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
+
 /-- `discopy.rig.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `discopy.abc.Group` is a `discopy.abc.Groupoid` with one. -/
 structure Rig (Hom : Type v) extends CMonCategory Unit Hom, Monoid Hom where
 
@@ -633,6 +651,6 @@ structure Ring.Functor (cat : Ring Hom) (cat' : Ring Hom') extends toRig : Rig.F
 
 /-- The laws of `MonoidalCategory` that `monoidal.Diagram` does not declare broken. -/
 def monoidal (cat : MonoidalCategory Ob Hom) : Prop :=
-  cat.unitality ∧ cat.associativity ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.whisker_associativity ∧ cat.whisker_composition ∧ cat.right_whisker_composition ∧ cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧ cat.tensor_whiskering
+  cat.unitality ∧ cat.associativity ∧ cat.dagger_subcategory ∧ cat.dagger_involution ∧ cat.dagger_contravariance ∧ cat.left_whiskering ∧ cat.right_whiskering ∧ cat.whisker_associativity ∧ cat.whisker_composition ∧ cat.right_whisker_composition ∧ cat.whisker_unitality ∧ cat.whisker_unit ∧ cat.tensor_unitality ∧ cat.tensor_associativity ∧ cat.tensor_unit ∧ cat.object_composition ∧ cat.left_whisker_is_tensor ∧ cat.right_whisker_is_tensor ∧ cat.tensor_whiskering ∧ cat.dagger_unit
 
 end DisCoLean.ABC
