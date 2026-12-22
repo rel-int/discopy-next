@@ -25,6 +25,6 @@
 > The bug came up while writing https://ampcode.com/artifacts/knowledge-as-gamma-diagrams-48079f27-b3ea-4e74-99e0-c38997dd5d8c. Another thread is fixing `to_formula` in the same `alpha.py`; that is a separate change.
 
 - [x] print a dotted constant or sort as a Lean path, keep variables and other names one quoted name
-- [ ] rename a bound variable that would capture a constant or its namespace
+- [x] rename a bound variable that would capture a constant or its namespace
 - [ ] check the output in a real Lean run
 - [ ] changelog fragment
