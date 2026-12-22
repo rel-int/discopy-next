@@ -263,26 +263,34 @@ def test_slides_start_and_end_where_drawn(tmp_path):
                 for node, p in frame.positions.items())
 
 
-def test_slide_wire_labels_outside_the_box_and_page():
+def test_slide_labels():
     import matplotlib.pyplot as plt
     from matplotlib.path import Path
     from discopy.drawing.backend import Matplotlib
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
     for step in CupSliding(f), CapSliding(f), Rotating(f):
-        for t in (.3, .5, .7, .9):
+        for t in (.1, .3, .5, .7, .9):
+            frame = step.frame(t)
             fig, axis = plt.subplots(figsize=(3, 3))
-            step.frame(t).draw(backend=Matplotlib(axis=axis), show=False,
-                               figsize=(3, 3), fontsize=14, aspect="equal")
+            frame.draw(backend=Matplotlib(axis=axis), show=False,
+                       figsize=(3, 3), fontsize=14, aspect="equal")
             fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
             patch = [p for p in axis.patches if p.get_facecolor()[3]][-1]
             box = Path(patch.get_transform().transform(
                 patch.get_path().vertices))
-            width, height = fig.canvas.get_width_height()
-            for text in axis.texts:
-                if text.get_text() in ("f", "r", ""):
-                    continue
-                e = text.get_window_extent(fig.canvas.get_renderer())
+            width, _ = fig.canvas.get_width_height()
+            name = [text for text in axis.texts if text.get_text() in "fr"]
+            assert all(text.get_rotation() == 0 for text in axis.texts)
+            node, = (n for n in frame.box_nodes if n.box.name == "f")
+            centre = axis.transData.transform(frame.positions[node])
+            extents = [text.get_window_extent(renderer) for text in name]
+            left = min(e.x0 for e in extents)
+            right = max(e.x1 for e in extents)
+            assert abs((left + right) / 2 - centre[0]) < 2, (step, t)
+            for text in set(axis.texts) - set(name):
+                e = text.get_window_extent(renderer)
                 assert not box.contains_points([
                     (e.x0, e.y0), (e.x1, e.y0), (e.x0, e.y1), (e.x1, e.y1)
                 ]).any(), (step, t, text.get_text())

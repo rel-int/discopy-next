@@ -169,7 +169,6 @@ from __future__ import annotations
 
 import copy
 from functools import reduce
-from itertools import product
 from abc import abstractmethod
 from cmath import exp, phase
 from math import ceil, cos, pi, sin
@@ -1800,7 +1799,7 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
             ((p - origin).real, (p - origin).imag) for p in path])
     angle = phase(turn) % (2 * pi)
     result.graph.nodes[box_node].update(
-        angle=angle, label_angle=angle,
+        angle=angle,
         superscript=(f.rotate().superscript, angle / pi))
     return result
 
@@ -1826,7 +1825,7 @@ def turned(diagram: Diagram, f: Box, angle: float) -> Drawing:
     box_node = next(node for node in result.box_nodes
                     if not node.box.draw_as_wires)
     result.graph.nodes[box_node].update(
-        angle=angle, label_angle=2 * angle,
+        angle=angle,
         superscript=(f.rotate().superscript, angle / pi))
     return result
 
@@ -1954,13 +1953,13 @@ def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
         points = [chain[0][0]] + [p for cubic in chain for p in cubic[1:]]
         result.graph.edges[edge].update(anchor=anchor, path=[
             ((p - origin).real, (p - origin).imag) for p in points])
-    for node, key in product(result.box_nodes, ("angle", "label_angle")):
-        angles = [d.graph.nodes[node].get(key) for d in (start, end)]
+    for node in result.box_nodes:
+        angles = [d.graph.nodes[node].get("angle") for d in (start, end)]
         if None not in angles:
-            result.graph.nodes[node][key] = angles[0] + t * (
+            result.graph.nodes[node]["angle"] = angles[0] + t * (
                 angles[1] - angles[0])
         elif angles != [None, None]:
-            result.graph.nodes[node][key] = next(
+            result.graph.nodes[node]["angle"] = next(
                 a for a in angles if a is not None)
     for node in result.box_nodes:
         labels = [d.graph.nodes[node].get("superscript") for d in (start, end)]

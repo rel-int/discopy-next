@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from functools import partial
 from io import StringIO, TextIOBase
 from itertools import combinations
-from math import cos, degrees, sin, sqrt
+from math import cos, sin, sqrt
 import os
 import pathlib
 import re
@@ -1775,7 +1775,6 @@ class Backend(ABC):
                 data = graph.graph.nodes[node]
                 self.draw_box(
                     graph.positions, node, angle=data["angle"],
-                    label_angle=data.get("label_angle", data["angle"]),
                     superscript=data.get("superscript"), **params)
                 continue
             for attribute, method in drawing_methods:
@@ -1816,14 +1815,14 @@ class Backend(ABC):
                  (end[0] + handle * y1, end[1] - handle * x1), end],
                 adaptive=adaptive, **self.stroke_params(color))
 
-    def draw_box(self, positions, node, angle=None, label_angle=None,
-                 superscript=None, **params):
+    def draw_box(self, positions, node, angle=None, superscript=None,
+                 **params):
         """
         Draws a box node on a given backend, its corner cut off, the one
         that tells it from its dagger, its transpose and its conjugate. A
         box turned by an ``angle``, in radians, e.g. by
         :class:`~discopy.rigid.CupSliding`, has its own bottom right corner
-        cut, and its label turned by ``label_angle``, see
+        cut, and its label upright and level at its centre, see
         :meth:`draw_box_label`.
         """
         box, j = node.box, node.j
@@ -1860,13 +1859,12 @@ class Backend(ABC):
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
         if params.get("draw_box_labels", True):
-            self.draw_box_label(box, label, label_angle, superscript, **params)
+            self.draw_box_label(box, label, superscript, **params)
 
-    def draw_box_label(self, box, label, angle=None, superscript=None,
-                       **params):
+    def draw_box_label(self, box, label, superscript=None, **params):
         """
-        Draws the label of a box at the point ``label``, turned by
-        ``angle``, with its ``superscript`` raised after it, e.g. ``r`` for
+        Draws the label of a box upright at the point ``label``, with its
+        ``superscript`` raised after it, e.g. ``r`` for
         ``f^r``, the rotation of a rigid box, see
         :attr:`~discopy.rigid.Box.superscript`, scaled by its ``size``, a
         pair ``(text, size)``, which grows from ``0`` to ``1`` as a box
@@ -1886,21 +1884,16 @@ class Backend(ABC):
         fontsize, small = params.get("fontsize"), .7 * size
         points = (fontsize or 1) * DEFAULT["fontsize"]\
             if self.fontsize_is_scale else fontsize or DEFAULT["fontsize"]
-        turn = (1, 0) if angle is None else (cos(angle), sin(angle))
         width = text_width(text, points * small) if text and size else 0
         kwargs = dict(color=self.readable_foreground(
-            "white" if adaptive else box.color), adaptive=adaptive, **(
-                {} if angle is None else {"rotation": degrees(angle),
-                                          "rotation_mode": "anchor"}))
-        x, y = label[0] - turn[0] * width / 2, label[1] - turn[1] * width / 2
+            "white" if adaptive else box.color), adaptive=adaptive)
+        x, y = label[0] - width / 2, label[1]
         self.draw_text(box.drawing_name, x, y, ha="center", va="center",
                        fontsize=params.get("fontsize"), **kwargs)
         if width:
             along = text_width(box.drawing_name, points) / 2
-            up = .1 * size
             self.draw_text(
-                text, x + turn[0] * along - turn[1] * up,
-                y + turn[1] * along + turn[0] * up, ha="left", va="center",
+                text, x + along, y + .1 * size, ha="left", va="center",
                 fontsize=(fontsize or 1) * small if self.fontsize_is_scale
                 else points * small, **kwargs)
 
