@@ -512,6 +512,7 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     @classmethod
     def id(cls: type[C1], dom: C0 | None = None) -> C1:
         """The monoidal unit, i.e. the empty tensor ``cls()``."""
+        # pylint: disable=unused-argument  # a free monoid has one unit
         return cls()
 
     @classmethod

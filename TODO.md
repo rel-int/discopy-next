@@ -1,7 +1,0 @@
-> `lint (3.14)` fails in its "pylint" step on discopy-next main, starting at f0e366e3f3ca7372a197ae2695128b84098dd977 (merge of #1246, "Declare the rules of id, then and tensor on the operations themselves"): https://github.com/rel-int/discopy-next/actions/runs/51047498045/job/157610887190. The next main merge, 1335a4e1317ce65ad4b7f0883e47b956cf9d1187 (#1295, rename frobenius to hypergraph), fails the same check: https://github.com/rel-int/discopy-next/actions/runs/51053339721/job/157630731075. Merges before it (#1318 and earlier) were green.
->
-> My excerpts only show apt output, so read the full pylint log. Last time (#1281) the cause was astroid crashing with InconsistentMroError, which pylint reports as fatal and scores 0/10; check for a crash like that as well as real findings. If it looks infrastructural, confirm by rerunning before changing code. Someone may also be fixing it already: check open PRs first.
->
-> Find the root cause and fix it on discopy-next main, following the rel-int/desire rules (AGENTS.md, OPERATIONS.md, Next repos: fix next bugs without asking). Do the work yourself; do not start another thread. When done or blocked, reply to thread T-01a27fa7-012b-7583-a49b-292c15d1cc68 with send_thread_message giving the cause and the fix (PR link or commit).
-
-- [WIP] @T-f51fadbc-b9c2-4409-83c0-871b3b6adc56-2026-12-22 13:30 silence `unused-argument` on `Monoid.id`'s `dom`, which #1246's rename of `Category.id`'s argument to `x` exposed
