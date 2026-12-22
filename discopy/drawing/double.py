@@ -523,6 +523,11 @@ class Bend(NamedTuple):
     and goes out on, the edges at its two ``ends``, the bounds of its lines and
     the ``turn`` around which it goes from one line to the other, within
     :data:`BEND`.
+
+    >>> bend = Bend(is_horizontal=False, source=0, lines=(0, 0), ends=(1, 0),
+    ...             span=(0, 0), turn=2, is_bent=False)
+    >>> start, *_, stop = bend.at(xs=[3], ys=[0, 1, .5])
+    >>> assert start == (3, 1) and stop == (3, 0)
     """
     is_horizontal: bool
     source: int
@@ -747,6 +752,13 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         Lay out the :class:`Bend` of each wire through a permutation, kept
         clear of the notches of the ``shape`` around it, and choose which of
         two wires bends first so that they cross once or not at all.
+
+        >>> from discopy.double.symmetric import Staircase
+        >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
+        >>> for start, *_, stop in Layout(Staircase.swap(L, X)).bends:
+        ...     print(*start, "->", *stop)
+        0.5 0.75 -> 0.5 0.25
+        0.25 0.5 -> 0.75 0.5
         """
         def step(typ, up_first, i):
             """ The step of a staircase that a wire crosses. """
