@@ -528,8 +528,11 @@ the work between agents.
 
 Hypothesis, Alexis's: DisCoPy reduces the size of the proofs. The test
 compares two swarms of agents, with and without DisCoPy, both free to use
-category theory. A separate thread is designing the test; its document
-will be linked here when it is ready. To show the questions without it, set
+category theory. The swarm without DisCoPy does not get discolean either,
+and the parts of discolean the other swarm uses count towards its size.
+Test design:
+https://ampcode.com/artifacts/discopy-proof-size-test-fd6e8538-24d7-46d6-b7f3-2cf54e4fa4d7
+To show the questions without it, set
 HYPOTHESIS = None.
 -->
 """
