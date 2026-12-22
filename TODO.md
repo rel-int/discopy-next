@@ -16,6 +16,6 @@ Prompt ([#788](https://github.com/rel-int/discopy-next/issues/788), verbatim):
 
 - [x] Cups and caps: explicit cup and cap nodes in `wiring`, read back as cups and caps
 - [x] Scalar loops: draw a loop as a circle that `decode` reads back
-- [ ] Resolution: K5 and K6 read back at the default size
+- [ ] Resolution: K5 and K6 read back at the default size. Open, a design call: scaling to fit does not settle it. At the fitted scale K5 reads back from 640 px, K6 at 960 px, as before; dot routes K5 through 15 swaps and K6 through 32, and wider ports, tighter ranks or `ratio=1` move nothing. Options: (a) keep every scaled picture, unreadable ones included, as now; (b) drop a picture whose fitted scale is under a readable floor, about 10 px/unit; (c) a layout with fewer crossings (K5 needs 1, K6 3); (d) a larger image for large graphs.
 - [x] `fits`: scale graphviz pictures to fit instead of dropping them
-- [ ] Changelog fragment, tests, the checks of "Run the unit tests" on the changed files
+- [x] Changelog fragment, tests, the checks of "Run the unit tests" on the changed files

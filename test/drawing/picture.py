@@ -244,7 +244,7 @@ def test_graphviz_draws_cups_caps_and_loops(module):
     loop = mod.Cap(x, x.r) >> mod.Cup(x, x.r)
     for diagram in [mod.Cap(x, x.r) @ x >> x @ mod.Cup(x.r, x),
                     mod.Box("f", x, x @ x.r) @ x >> x @ mod.Cup(x.r, x),
-                    mod.Box("f", x, x) @ loop, loop @ loop]:
+                    mod.Box("f", x, x) @ loop, loop @ loop, mod.Id()]:
         mask = render(diagram, 160, mask=True, scale=12, graphviz=True)
         assert equal(decode(mask, module), diagram, module)
     with raises(ValueError):

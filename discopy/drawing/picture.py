@@ -823,7 +823,8 @@ def paint_layout(  # pylint: disable=too-many-locals  # one figure, as paint
                 Path.CURVE4] * (len(points) - 1)), facecolor="none",
                 linewidth=linewidth,
                 edgecolor=colour(html.unescape(edge["label"]))))
-        for node in filter(lambda node: "pos" in node, graph["objects"]):
+        for node in filter(lambda node: "pos" in node,
+                           graph.get("objects", [])):
             (x, y), name = point(node["pos"]), node["name"]
             width, height = (INCH * float(node[k]) for k in (
                 "width", "height"))
