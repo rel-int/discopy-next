@@ -447,6 +447,15 @@ class Diagram(
         height (float) : The height of the drawing.
         _check (bool) : Whether to call :meth:`validate_attributes`.
 
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> drawing = f.to_drawing()
+    >>> assert isinstance(drawing, Diagram)
+    >>> assert (drawing.dom, drawing.cod) == (f.dom, f.cod)
+    >>> assert drawing.dagger().dagger() == drawing
+
     .. admonition:: Summary
 
         .. autosummary::
