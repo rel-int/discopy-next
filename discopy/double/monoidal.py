@@ -5,8 +5,8 @@ The free double category, with ``>>`` as its vertical composition and ``@``
 as its horizontal one.
 
 A double category has objects, two kinds of arrows and squares, with wires
-on all four sides of a box: a :class:`Vertical` wire runs from top to
-bottom and a :class:`Horizontal` wire, a proarrow, from left to right, see
+on all four sides of a box: a vertical :class:`Wire` runs from top to
+bottom and a horizontal one, a proarrow, from left to right, see
 :cite:t:`Myers16`. A :class:`Box` has vertical wires ``dom`` on the north
 and ``cod`` on the south, and horizontal wires ``left`` on the west and
 ``right`` on the east.
@@ -47,8 +47,7 @@ Summary
     :toctree:
 
     Diagonal
-    Vertical
-    Horizontal
+    Wire
     Staircase
     Diagram
     Box
@@ -59,12 +58,12 @@ A 2×2 grid of squares, read by rows or by columns, gives the same diagram
 up to interchange, along either diagonal.
 
 >>> a, b, c, d, e, f, g, h, i = map(Colour, "abcdefghi")
->>> X1, X2 = Ty(Vertical("X1", a, b)), Ty(Vertical("X2", b, c))
->>> Y1, Y2 = Ty(Vertical("Y1", d, e)), Ty(Vertical("Y2", e, f))
->>> Z1, Z2 = Ty(Vertical("Z1", g, h)), Ty(Vertical("Z2", h, i))
->>> L1, M1, R1 = (Ty(Horizontal(n, x, y)) for n, x, y in [
+>>> X1, X2 = Ty(Wire("X1", a, b)), Ty(Wire("X2", b, c))
+>>> Y1, Y2 = Ty(Wire("Y1", d, e)), Ty(Wire("Y2", e, f))
+>>> Z1, Z2 = Ty(Wire("Z1", g, h)), Ty(Wire("Z2", h, i))
+>>> L1, M1, R1 = (Ty(Wire(n, x, y, is_horizontal=True)) for n, x, y in [
 ...     ("L1", d, a), ("M1", e, b), ("R1", f, c)])
->>> L2, M2, R2 = (Ty(Horizontal(n, x, y)) for n, x, y in [
+>>> L2, M2, R2 = (Ty(Wire(n, x, y, is_horizontal=True)) for n, x, y in [
 ...     ("L2", g, d), ("M2", h, e), ("R2", i, f)])
 >>> for diagonal in Diagonal:
 ...     alpha, beta, gamma, delta = (
@@ -84,7 +83,7 @@ from enum import Enum
 
 from discopy import messages, monoidal
 # pylint: disable-next=unused-import
-from discopy.monoidal import Colour, Ty, Wire  # noqa: F401
+from discopy.monoidal import Colour, Ty  # noqa: F401
 from discopy.utils import AxiomError, factory_name, unbiased
 
 
@@ -108,25 +107,79 @@ class Diagonal(Enum):
         return f"Diagonal.{self.name}"
 
 
-class Vertical(Wire):
+class Wire(monoidal.Wire):
     """
-    A vertical wire, i.e. an arrow, drawn from top to bottom. Its colours
-    are those of the regions on its left and its right.
+    A wire of a double category: vertical by default, i.e. an arrow drawn
+    from top to bottom whose colours are those of the regions on its left
+    and its right, or horizontal, i.e. a proarrow drawn from left to right
+    whose colours are those of the regions below and above it.
 
+    Parameters:
+        name : The name of the wire.
+        dom : The colour on its left, or below it when horizontal.
+        cod : The colour on its right, or above it when horizontal.
+        is_dagger : Whether the wire is daggered.
+        is_horizontal : Whether the wire is horizontal.
+
+    Example
+    -------
     >>> red, blue = Colour("red"), Colour("blue")
-    >>> assert Vertical("X", red, blue) != Wire("X", red, blue)
+    >>> L = Wire("L", red, blue, is_horizontal=True)
+    >>> assert L != Wire("L", red, blue) != monoidal.Wire("L", red, blue)
+    >>> assert L.dagger().is_horizontal and L.dagger().dagger() == L
+    >>> from discopy import double
+    >>> assert eval(repr(L)) == L and repr(L).endswith("is_horizontal=True)")
     """
+    serialised_attrs = (
+        "name", "dom", "cod", "is_dagger", "is_horizontal")
+
+    def __init__(self, name: str, dom: Colour | None = None,
+                 cod: Colour | None = None, is_dagger: bool = False,
+                 is_horizontal: bool = False):
+        self.is_horizontal = is_horizontal
+        super().__init__(name, dom, cod, is_dagger)
+
+    def __setstate__(self, state):
+        state.setdefault("is_horizontal", False)
+        super().__setstate__(state)
+
+    def dagger(self) -> Wire:
+        return type(self)(self.name, self.cod, self.dom, not self.is_dagger,
+                          self.is_horizontal)
+
+    def __eq__(self, other):
+        return super().__eq__(other)\
+            and self.is_horizontal == other.is_horizontal
+
+    def __hash__(self):
+        return hash((super().__hash__(), self.is_horizontal))
+
+    def __repr__(self):
+        horizontal = ", is_horizontal=True" if self.is_horizontal else ""
+        return super().__repr__()[:-1] + horizontal + ")"
+
+    def to_tree(self):
+        tree = super().to_tree()
+        if self.is_horizontal:
+            tree["is_horizontal"] = True
+        return tree
+
+    @classmethod
+    def from_tree(cls, tree):
+        wire = super().from_tree(tree)
+        wire.is_horizontal = tree.get("is_horizontal", False)
+        return wire
 
 
-class Horizontal(Wire):
+def is_horizontal(x: monoidal.Wire) -> bool:
     """
-    A horizontal wire, i.e. a proarrow, drawn from left to right. Its
-    colours are those of the regions below and above it.
+    Whether a wire is horizontal: any other wire, e.g. that of
+    ``Ty("X")``, is vertical.
 
-    >>> red, blue = Colour("red"), Colour("blue")
-    >>> L = Horizontal("L", red, blue)
-    >>> assert L != Vertical("L", red, blue) and L.dagger().dagger() == L
+    >>> assert is_horizontal(Wire("L", is_horizontal=True))
+    >>> assert not is_horizontal(Wire("X")) and not is_horizontal(Ty("X")[0])
     """
+    return getattr(x, "is_horizontal", False)
 
 
 def glue(left, right):
@@ -134,7 +187,7 @@ def glue(left, right):
     The tensor of two types or diagrams, either of which may be the empty
     uncoloured ``Ty()``, which tensors with no coloured type.
 
-    >>> X = Ty(Vertical("X", Colour("red"), Colour("red")))
+    >>> X = Ty(Wire("X", Colour("red"), Colour("red")))
     >>> assert glue(Ty(), X) == X == glue(X, Ty())
     """
     return right if left == Ty() else left if right == Ty() else left @ right
@@ -146,12 +199,12 @@ def diagonal_of(ty: Ty) -> Diagonal | None:
     wire and so runs along both.
 
     Raises:
-        AxiomError : When the type has a wire that is neither
-            :class:`Vertical` nor :class:`Horizontal`, or zigzags, i.e.
-            mixes horizontal wires of the two diagonals.
+        AxiomError : When the type zigzags, i.e. mixes horizontal wires
+            of the two diagonals.
 
     >>> red = Colour("red")
-    >>> X, L = Ty(Vertical("X", red, red)), Ty(Horizontal("L", red, red))
+    >>> X = Ty(Wire("X", red, red))
+    >>> L = Ty(Wire("L", red, red, is_horizontal=True))
     >>> assert diagonal_of(X) is None and diagonal_of(L @ X) is Diagonal.NE_SW
     >>> diagonal_of(L @ L.dagger())
     Traceback (most recent call last):
@@ -159,9 +212,8 @@ def diagonal_of(ty: Ty) -> Diagonal | None:
     discopy.utils.AxiomError: Expected a staircase of vertical and \
 horizontal wires along one diagonal, got L @ L[::-1].
     """
-    daggers = {x.is_dagger for x in ty.inside if isinstance(x, Horizontal)}
-    if len(daggers) > 1 or not all(
-            isinstance(x, (Vertical, Horizontal)) for x in ty.inside):
+    daggers = {x.is_dagger for x in ty.inside if is_horizontal(x)}
+    if len(daggers) > 1:
         raise AxiomError(messages.NOT_A_STAIRCASE.format(ty))
     return None if not daggers\
         else Diagonal.NW_SE if daggers == {True} else Diagonal.NE_SW
@@ -182,7 +234,8 @@ class Staircase(monoidal.Layer):
     Example
     -------
     >>> red = Colour("red")
-    >>> X, L = Ty(Vertical("X", red, red)), Ty(Horizontal("L", red, red))
+    >>> X = Ty(Wire("X", red, red))
+    >>> L = Ty(Wire("L", red, red, is_horizontal=True))
     >>> f = Staircase(monoidal.Box("f", L @ X, L @ X))
     >>> assert f.diagonal is Diagonal.NE_SW
     >>> assert f.flip().diagonal is Diagonal.NW_SE and f.flip().flip() == f
@@ -224,7 +277,8 @@ class Staircase(monoidal.Layer):
         Example
         -------
         >>> red = Colour("red")
-        >>> X, L = Ty(Vertical("X", red, red)), Ty(Horizontal("L", red, red))
+        >>> X = Ty(Wire("X", red, red))
+        >>> L = Ty(Wire("L", red, red, is_horizontal=True))
         >>> Staircase(monoidal.Box("f", L @ X, L @ X)).draw(sawtooth=True)
         Traceback (most recent call last):
         ...
@@ -258,7 +312,8 @@ class Diagram:
     horizontal one the unit of ``@``.
 
     >>> red = Colour("red")
-    >>> X, L = Ty(Vertical("X", red, red)), Ty(Horizontal("L", red, red))
+    >>> X = Ty(Wire("X", red, red))
+    >>> L = Ty(Wire("L", red, red, is_horizontal=True))
     >>> alpha = Box("alpha", X, X, L, L)
     >>> assert Diagram.id(X) >> alpha == alpha == Diagram.id(L) @ alpha
     >>> print(*Diagram.id(L).sides(), sep=", ")
@@ -299,7 +354,7 @@ got L @ X -> L @ X.
             AxiomError : When the boundary is not that of a square.
         """
         def cut(ty: Ty, horizontal_first: bool) -> tuple[Ty, Ty]:
-            kinds = [isinstance(x, Horizontal) for x in ty.inside]
+            kinds = [is_horizontal(x) for x in ty.inside]
             n = sum(kinds)
             k = n if horizontal_first else len(kinds) - n
             if kinds != sorted(kinds, reverse=horizontal_first):
@@ -328,7 +383,7 @@ got L @ X -> L @ X.
         """
         dom, diagonal = Ty() if dom is None else dom, Diagonal(diagonal)
         if diagonal is Diagonal.NW_SE and any(
-                isinstance(x, Horizontal) for x in dom.inside):
+                is_horizontal(x) for x in dom.inside):
             dom = dom.dagger()
         return cls(monoidal.Diagram.id(dom), diagonal)
 
@@ -338,7 +393,7 @@ got L @ X -> L @ X.
         diagonal.
 
         >>> red = Colour("red")
-        >>> X = Ty(Vertical("X", red, red))
+        >>> X = Ty(Wire("X", red, red))
         >>> Diagram.id(X).assert_composable(Diagram.id(X, "NW-SE"))
         Traceback (most recent call last):
         ...
@@ -402,10 +457,10 @@ NE-SW diagonal, got X -> X.
         Example
         -------
         >>> red, blue, green = map(Colour, ("red", "blue", "green"))
-        >>> X, L = Ty(Vertical("X", blue, blue)), Ty(Horizontal(
-        ...     "L", red, blue))
-        >>> Y, R = Ty(Vertical("Y", red, green)), Ty(Horizontal(
-        ...     "R", green, blue))
+        >>> X, L = Ty(Wire("X", blue, blue)), Ty(Wire(
+        ...     "L", red, blue, is_horizontal=True))
+        >>> Y, R = Ty(Wire("Y", red, green)), Ty(Wire(
+        ...     "R", green, blue, is_horizontal=True))
         >>> alpha = Box("alpha", X, Y, L, R)
         >>> assert alpha.flip() == Box("alpha", X.dagger(), Y.dagger(), R, L,
         ...                            diagonal="NW-SE")
@@ -454,9 +509,10 @@ class Box(Diagram):
     Example
     -------
     >>> red, blue, green = map(Colour, ("red", "blue", "green"))
-    >>> X, L = Ty(Vertical("X", blue, blue)), Ty(Horizontal("L", red, blue))
-    >>> Y, R = Ty(Vertical("Y", red, green)), Ty(Horizontal(
-    ...     "R", green, blue))
+    >>> X = Ty(Wire("X", blue, blue))
+    >>> L = Ty(Wire("L", red, blue, is_horizontal=True))
+    >>> Y, R = Ty(Wire("Y", red, green)), Ty(Wire(
+    ...     "R", green, blue, is_horizontal=True))
     >>> alpha = Box("alpha", X, Y, L, R)
     >>> print(alpha.inside.dom, "->", alpha.inside.cod)
     L @ X -> Y @ R

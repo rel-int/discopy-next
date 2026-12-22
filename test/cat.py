@@ -731,8 +731,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
-    "double.monoidal.Staircase": 'c(M.Box("f", t := M.Ty('
-    'sys.modules[c.__module__].Vertical("x")), t, data=v))',
+    "double.monoidal.Staircase": 'c(M.Box("f", M.Ty("x"), M.Ty("x"), data=v))',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
     "c(x, y, is_dagger=True)",
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
