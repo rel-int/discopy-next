@@ -160,7 +160,7 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
-from discopy.drawing import Drawing
+from discopy.drawing import Drawing, math_label
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
@@ -182,6 +182,9 @@ from discopy.utils import (
     loads,
     MappingOrCallable,
     RichDisplay,
+    latex_factor,
+    latex_name,
+    latex_power,
     same,
     text_width,
     unbiased,
@@ -328,6 +331,16 @@ class Wire(cat.Ob):
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
+
+    def to_latex(self) -> str:
+        """
+        The wire as LaTeX mathematics, with a dagger above if it is one.
+
+        >>> print(Wire("X").to_latex(), Wire("X").dagger().to_latex())
+        X X^{\\dagger}
+        """
+        return latex_power(
+            super().to_latex(), r"\dagger" if self.is_dagger else "")
 
     def to_tree(self):
         tree = super().to_tree()
@@ -795,6 +808,23 @@ instead.
             parts.append(f'{name}("")' if s == "" else s)
         return " @ ".join(parts)
 
+    def to_latex(self) -> str:
+        """
+        The type as LaTeX mathematics: the tensor of its atoms, the unit
+        ``I`` when it has none, an atom in brackets when it is not a whole,
+        e.g. an exponential, see :func:`~discopy.utils.latex_factor`.
+
+        >>> print(Ty("X", "Y").to_latex(), Ty().to_latex())
+        X \\otimes Y I
+        """
+        if not self.inside:
+            return "I"
+        atoms = [getattr(x, "latex", None) or (
+            x.to_latex() if hasattr(x, "to_latex") else latex_name(x))
+            for x in self.inside]
+        return atoms[0] if len(atoms) == 1\
+            else r" \otimes ".join(map(latex_factor, atoms))
+
     def atoms(self) -> list[Ty]:
         """
         The atoms of a type: those of its objects, each one with no adjoint
@@ -847,10 +877,13 @@ instead.
         The type of a drawing: a wire for each object, labelled by its
         ``drawing_name`` when it has one, e.g. ``4`` for ``Dim(4)``, else by
         its string, after the name of its variable if it carries one, see
-        :meth:`~discopy.cat.Ob.named`.
+        :meth:`~discopy.cat.Ob.named`. Its ``latex`` is the label as LaTeX,
+        see :meth:`to_latex`.
 
         >>> x = Ty("x")
         >>> assert x.name_wires(["a"]).to_drawing().inside[0].variable == "a"
+        >>> print(Ty("x1").to_drawing().inside[0].latex)
+        x_{1}
         """
         if not self.inside:
             return Ty.id(self.dom)
@@ -859,8 +892,10 @@ instead.
                  getattr(x, "dom", None), getattr(x, "cod", None))
             .named(getattr(x, "variable", None))
             for x in self.inside))
-        for new, old in zip(result.inside, self.inside):
-            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
+        for i, (new, old) in enumerate(zip(result.inside, self.inside)):
+            new.latex = self[i:i + 1].to_latex()
+            for flag in ("frame_boundary", "always_draw_label", "skip_label",
+                         "dotted"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
             if hasattr(old, "bubble_colour"):
@@ -3449,6 +3484,9 @@ class Box(cat.Box, Diagram):
         see :meth:`~discopy.drawing.backend.Backend.draw_crossing`.
     drawing_name : str, optional
         The name to use when drawing the box.
+    latex : str, optional
+        The LaTeX of the label of the box, by default its ``drawing_name``
+        as :func:`~discopy.utils.latex_name` writes it, see :meth:`to_latex`.
     tikzstyle_name : str, optional
         The name a spider's TikZ style starts with, followed by its colour and
         shape, e.g. :code:`"Z_green_circle"` for a green circle named "Z".
@@ -3820,6 +3858,23 @@ in and the 1 coming out, got ((0,), (0,)).
                 self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return box
 
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, its label in a drawing: its ``latex``
+        and a dagger if it is one, e.g. ``f^\\dagger``.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.to_latex(), f.dagger().to_latex())
+        f f^{\\dagger}
+        >>> print(Box("f", Ty(), Ty(), latex=r"\\phi").to_latex())
+        \\phi
+        """
+        latex = getattr(self, "latex", None)
+        latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
+            else latex
+        dagger = r"\dagger" if self.is_dagger and latex else ""
+        return latex_power(latex, dagger)
+
     def drawing_attributes(self) -> dict:
         """
         The drawing attributes the box was given that differ from those its
@@ -3973,8 +4028,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
                 return result
             # The height of a box drawn left to right is its width on the page.
             box = copy(self)
-            box.height = max(1, text_width(
-                getattr(self, "drawing_name", self.name)) + 1)
+            box.height = max(1, text_width(math_label(self.to_latex())) + 1)
             if "min_width" not in vars(self):
                 box.min_width = 0
             return Drawing.from_box(box)
@@ -3998,11 +4052,14 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
                 + DRAWING_DEFAULT["nested_margin"] * (len(nested) - 1)
             # As wide a margin around the args as above and below them, and
             # room for the label in its corner.
-            label = text_width(self.drawing_name) + .25\
+            latex = getattr(self, "latex", None)\
+                or latex_name(self.drawing_name)
+            label = text_width(math_label(latex_power(
+                latex, r"\dagger" if self.is_dagger else ""))) + .25\
                 if self.drawing_name else 0
             box = Box(
                 self.drawing_name, self.dom.to_drawing(),
-                self.cod.to_drawing(), nested=nested,
+                self.cod.to_drawing(), nested=nested, latex=latex,
                 color=getattr(self, "color", "white"),
                 frame_colour=self.frame_colour,
                 min_width=max(height + 1, label,
@@ -4022,12 +4079,15 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             kwargs["arg_wire_map"] = self.arg_wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
+            if self.drawing_name:  # As a frame, with no dagger.
+                kwargs["name"] = math_label(getattr(self, "latex", None)
+                                            or latex_name(self.drawing_name))
             return Drawing.bubble(*args, **kwargs)
+        label = text_width(math_label(latex_name(self.drawing_name)))
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,
-            frame_colour=self.frame_colour, min_width=text_width(
-                self.drawing_name) + .5 if self.drawing_name else 0,
-            **kwargs)
+            frame_colour=self.frame_colour,
+            min_width=label + .5 if self.drawing_name else 0, **kwargs)
         # Its top and bottom edges draw the corner cut off as for a box, and
         # its label in the corner opposite, see Backend.draw_frame_corner.
         corner = (0 if getattr(self, "is_conjugate", False) else
