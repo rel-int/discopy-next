@@ -93,12 +93,12 @@ def test_a_5_cell_from_the_same_code():
 
 
 def test_dict_functor_into_drawing_draws_bubbles():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
     F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
-                cod=Drawing)
+                cod=string.Diagram)
     assert F(f.bubble()) == f.bubble().to_drawing()
 
 

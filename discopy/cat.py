@@ -163,6 +163,17 @@ class Ob(Sortable, Serialisable["Ob"]):
     def __str__(self):
         return str(self.name)
 
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its name as
+        :func:`~discopy.utils.latex_name` writes it, as a drawing labels its
+        wire.
+
+        >>> print(*(Ob(name).to_latex() for name in ["x", "x1", "Alice"]))
+        x x_{1} \\text{Alice}
+        """
+        return utils.latex_name(self.name)
+
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
         return [self]
@@ -1969,9 +1980,9 @@ which JSON cannot hold.
         -------
         >>> from discopy import monoidal
         >>> from discopy.closed import monoidal as closed
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
-        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> assert closed.Functor.below(string.Diagram) is monoidal.Functor
         >>> from discopy import stream
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
