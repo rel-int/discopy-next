@@ -124,7 +124,8 @@ if TYPE_CHECKING:
     import manim
     import sympy
 
-    from discopy import monoidal
+    from discopy import monoidal, symmetric
+    from discopy.hypergraph import Match
     from discopy.manim import Canvas, Movie
 
 
@@ -1928,8 +1929,8 @@ differ as hypergraphs: not an exact move.
             (k, j) for j, k in self.kept))
 
     @classmethod
-    def around(cls, diagram: monoidal.Diagram, left: monoidal.Diagram,
-               right: monoidal.Diagram, match: tuple) -> Rewrite:
+    def around(cls, diagram: symmetric.Diagram, left: symmetric.Diagram,
+               right: symmetric.Diagram, match: Match) -> Rewrite:
         """
         The rewrite of a symmetric diagram with one box in each layer that
         gathers a match of ``left``, see
@@ -1944,8 +1945,16 @@ differ as hypergraphs: not an exact move.
             diagram : The diagram to rewrite.
             left : The left side of the rule.
             right : The right side of the rule, parallel to ``left``.
-            match : The spiders and the boxes of a match of the hypergraph
-                of ``left`` in that of ``diagram``.
+            match : A match of the hypergraph of ``left`` in that of
+                ``diagram``, as :meth:`~discopy.hypergraph.Hypergraph.match`
+                yields it: the index in the hypergraph of ``diagram`` of the
+                image of each spider of that of ``left``, then of each box.
+
+        Returns:
+            The :class:`Rewrite` of the gather, see
+            :meth:`~discopy.monoidal.Diagram.gather`, followed by one
+            :class:`Substitution` of ``right`` for the block, not a
+            :class:`Substitution` itself.
 
         Raises:
             AxiomError : When ``left`` and ``right`` are not parallel, one
