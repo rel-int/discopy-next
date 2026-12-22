@@ -407,6 +407,14 @@ class Staircase(monoidal.Diagram):
     Layer = Layer
     str_transparency = monoidal.Diagram.str_transparency.failing(
         "The string of a staircase has neither its colours nor its level.")
+    (hypergraph_identity, hypergraph_composition, hypergraph_tensor,
+     hypergraph_section, map_agreement) = (
+        law.failing(messages.COLOURED_STAIRCASE) for law in (
+            monoidal.Diagram.hypergraph_identity,
+            monoidal.Diagram.hypergraph_composition,
+            monoidal.Diagram.hypergraph_tensor,
+            monoidal.Diagram.hypergraph_section,
+            monoidal.Diagram.map_agreement))
 
 
 class Side[is_horizontal](NamedGeneric):
