@@ -76,35 +76,6 @@ Summary
         interleaving
         coherence
         let
-
-Axioms
-------
-
->>> X, Y, Z = map(Ty, "XYZ")
-
->>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
->>> unit, counit = Spider(0, 1, X), Spider(1, 0, X)
-
-Frobenius
-=========
-
->>> frobenius = Equation(
-...     split @ X >> X @ merge, merge >> split, X @ split >> merge @ X)
->>> assert frobenius
->>> frobenius.draw(doctest="docs/_static/frobenius/frobenius.svg")
-
-.. image:: /_static/frobenius/frobenius.svg
-    :align: center
-
-Speciality
-==========
-
->>> special = Equation(split >> merge, Spider(1, 1, X), Id(X))
->>> assert special
->>> special.draw(doctest="docs/_static/frobenius/special.svg")
-
-.. image:: /_static/frobenius/special.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -353,6 +324,33 @@ class Diagram(
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Axioms
+    ------
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+
+    >>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+    >>> unit, counit = Spider(0, 1, X), Spider(1, 0, X)
+
+    **Frobenius**
+
+    >>> frobenius = Equation(
+    ...     split @ X >> X @ merge, merge >> split, X @ split >> merge @ X)
+    >>> assert frobenius
+    >>> frobenius.draw(doctest="docs/_static/frobenius/frobenius.svg")
+
+    .. image:: /_static/frobenius/frobenius.svg
+        :align: center
+
+    **Speciality**
+
+    >>> special = Equation(split >> merge, Spider(1, 1, X), Id(X))
+    >>> assert special
+    >>> special.draw(doctest="docs/_static/frobenius/special.svg")
+
+    .. image:: /_static/frobenius/special.svg
+        :align: center
     """
     Sum: ClassVar[type["compact.Sum"]]
     Box: ClassVar[type["Box"]]
