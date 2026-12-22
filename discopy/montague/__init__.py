@@ -92,7 +92,7 @@ or as a DisCoPy diagram, :meth:`Tree.to_diagram`, a box for each word and
 each rule:
 
 >>> tree.to_diagram().draw(
-...     figsize=(12, 5), fontsize_types=9,
+...     word_wire=categorial.Ty(), figsize=(12, 5), fontsize_types=9,
 ...     doctest="docs/_static/montague/thetis-derivation.svg")
 
 .. image:: /_static/montague/thetis-derivation.svg

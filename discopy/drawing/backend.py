@@ -1364,6 +1364,9 @@ class Backend(ABC):
                 and self.same_colour_on_both_sides(typ)
             if source.kind in ["dom", "box_cod"]:
                 self.draw_wire_label(source.x, *source_position, **params)
+            if source.kind == "left":  # A side wire, away from the border.
+                self.draw_wire_label(
+                    source.x, *source_position.shift(x=.25), **params)
             if source_position == target_position:
                 continue
             if any(n.kind == "box" and n.box.is_crossing

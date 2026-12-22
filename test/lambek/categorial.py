@@ -95,16 +95,40 @@ def test_words_first_is_a_square():
 
 
 def test_word_wire():
-    drawing = tree2diagram(tree).words_first().to_drawing().side_wire(range(8))
-    wires = [(a, b) for a, b in drawing.edges
-             if a.kind in ("left", "box_right")]
-    assert len(wires) == 9
-    ends = [tuple(drawing.positions[x] for x in wire) for wire in wires]
-    assert len({y for wire in ends for _, y in wire}) == 1
-    assert all(a.x < b.x for a, b in ends)
-    assert ends[0][0].x == 0 and ends[-1][1].x == drawing.width
+    drawing = tree2diagram(tree).to_drawing(Ty("v", "w"))
+    assert [str(n.x) for n in drawing.nodes_of_kind("left")] == ["v", "w"]
+    for i in range(2):
+        wires = [(a, b) for a, b in drawing.edges
+                 if a.kind in ("left", "box_right") and a.i == i]
+        assert len(wires) == 9
+        ends = [tuple(drawing.positions[x] for x in wire) for wire in wires]
+        assert len({y for wire in ends for _, y in wire}) == 1
+        assert all(a.x < b.x for a, b in ends)
+        assert ends[0][0].x == 0 and ends[-1][1].x == drawing.width
     with raises(ValueError):
-        tree2diagram(tree).to_drawing().side_wire([0, 1])
+        tree2diagram(tree).to_drawing().side_wire(Ty("w"), [0, 1])
+
+
+def test_word_wire_default():
+    diagram, x = tree2diagram(tree), Ty("x")
+    for method in ("to_svg", "to_png"):
+        draw = getattr(diagram, method)
+        assert draw() == draw(word_wire=Ty("")) != draw(word_wire=Ty())
+        assert draw(word_wire=Ty())\
+            == getattr(diagram.to_drawing(), method)()
+    nested = Word("a", x @ x) >> x @ Word("b", x) @ x
+    for other in (Diagram.fa(x, x), nested, Word("a", x) + Word("b", x)):
+        assert other.to_svg() == other.to_svg(word_wire=Ty())
+    assert Word("a", x).to_svg() != Word("a", x).to_svg(word_wire=Ty())
+
+
+def test_rules_are_drawn_as_boxes():
+    diagram = tree2diagram(tree)
+    names = [box.drawing_name for box in diagram.to_drawing().boxes
+             if box.dom]
+    assert names == ["BX", "FTR", "<<", "BX", "FC", "<<", "<<", ">>"]
+    f = Diagram.Box("f", Ty("x", "y"), Ty("z")).curry()
+    assert f.combinator is None and len(f.to_drawing().boxes) > 1
 
 
 def test_Diagram():

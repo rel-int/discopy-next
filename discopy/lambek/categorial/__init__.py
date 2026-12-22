@@ -56,7 +56,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from discopy import closed, combinatorial, messages
+from discopy import closed, combinatorial, messages, monoidal
 from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category
 from discopy.lambek import thue
@@ -138,13 +138,41 @@ class Diagram(closed.monoidal.Diagram):
                 diagram, n = diagram.interchange(i, n), n + 1
         return diagram[:n].foliation() >> diagram[n:].foliation()
 
-    def draw(self, word_wire: bool = False, **params):
+    def to_drawing(self, word_wire: Ty = Ty()):
         """
-        Draw a categorial diagram, see :func:`~discopy.drawing.draw`.
+        The drawing of a categorial diagram, with its words in one row and
+        horizontal wires through them if ``word_wire`` is not empty.
 
         Parameters:
-            word_wire : Whether to draw the words in one row, see
-                :meth:`words_first`, with a horizontal wire through them.
+            word_wire : The type of the horizontal wires. None is drawn when
+                there are no words, or when they do not fit in one row, i.e.
+                one is between two wires of another.
+
+        Example
+        -------
+        >>> x, y = Ty("x"), Ty("y")
+        >>> diagram = Word("f", y << x) @ Word("a", x) >> Diagram.fa(y, x)
+        >>> drawing = diagram.to_drawing(word_wire=Ty("w"))
+        >>> assert [str(n.x) for n in drawing.nodes_of_kind("left")] == ["w"]
+        >>> nested = Word("f", x @ x) >> x @ Word("a", y) @ x
+        >>> assert nested.to_drawing(Ty("w")) == nested.to_drawing()
+        """
+        if word_wire and any(isinstance(box, Word) for box in self.boxes):
+            diagram = self.words_first()
+            words = [j for j, box in enumerate(diagram.boxes)
+                     if isinstance(box, Word) and not box.dom]
+            if words and len(diagram.inside[0].boxes) == len(words):
+                return Diagram.to_drawing(diagram).side_wire(word_wire, words)
+        return super().to_drawing()
+
+    def draw(self, word_wire: Ty = Ty(""), **params):
+        """
+        Draw a categorial diagram with a horizontal wire through its words,
+        see :meth:`to_drawing`.
+
+        Parameters:
+            word_wire : The type of the horizontal wire, by default one with
+                an empty label, or ``Ty()`` for no wire.
             params : Passed to :func:`~discopy.drawing.draw`.
 
         Example
@@ -153,18 +181,20 @@ class Diagram(closed.monoidal.Diagram):
         >>> sentence = Word("Alice", n) @ Word("loves", (n >> s) << n)\\
         ...     @ Word("Bob", n) >> n @ Diagram.fa(n >> s, n)\\
         ...     >> Diagram.ba(n, s)
-        >>> sentence.draw(word_wire=True,
-        ...     doctest="docs/_static/lambek/word-wire.svg")
+        >>> sentence.draw(doctest="docs/_static/lambek/word-wire.svg")
 
         .. image:: /_static/lambek/word-wire.svg
             :align: center
         """
-        if not word_wire:
-            return super().draw(**params)
-        diagram = self.words_first()
-        words = [j for j, box in enumerate(diagram.boxes)
-                 if isinstance(box, Word) and not box.dom]
-        return diagram.to_drawing().side_wire(words).draw(**params)
+        return Diagram.to_drawing(self, word_wire).draw(**params)
+
+    def to_svg(self, word_wire: Ty = Ty(""), **params) -> str:
+        """ Draw as an SVG string, with the wire of :meth:`draw`. """
+        return Diagram.to_drawing(self, word_wire).to_svg(**params)
+
+    def to_png(self, word_wire: Ty = Ty(""), **params) -> bytes:
+        """ Draw as PNG bytes, with the wire of :meth:`draw`. """
+        return Diagram.to_drawing(self, word_wire).to_png(**params)
 
     @staticmethod
     def fa(left, right):
@@ -203,6 +233,60 @@ class Diagram(closed.monoidal.Diagram):
         return BackwardCrossedComposition(middle << left, middle >> right)
 
 
+@Diagram.extend
+class Curry(closed.monoidal.Curry, Diagram.Box):
+    """
+    The currying of a categorial diagram, drawn as one box with the short name
+    of its rule when it is one, see :attr:`combinator`.
+
+    Example
+    -------
+    >>> x, y, z = map(Ty, "xyz")
+    >>> Diagram.fc(x, y, z).draw(
+    ...     doctest="docs/_static/lambek/forward-composition.svg")
+
+    .. image:: /_static/lambek/forward-composition.svg
+        :align: center
+    """
+    @property
+    def combinator(self) -> str | None:
+        """
+        The short name of the rule that the currying is: ``"FC"`` and
+        ``"BC"`` for composition, ``"FTR"`` and ``"BTR"`` for type raising,
+        ``None`` for any other.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> print(Diagram.fc(x, y, z).combinator,
+        ...       Diagram.bc(x, y, z).combinator,
+        ...       Diagram.ba(x, y).curry(left=True).combinator,
+        ...       Diagram.fa(y, x).curry(left=False).combinator)
+        FC BC FTR BTR
+        >>> assert Diagram.fa(y, x).curry().combinator is None
+        """
+        if len(self.dom) == 1 and self.n == 1:
+            rule = Diagram.ba(self.dom, self.arg.cod) if self.left\
+                else Diagram.fa(self.arg.cod, self.dom)
+            return None if self.arg != rule else "FTR" if self.left else "BTR"
+        if len(self.dom) != 2:
+            return None
+        f, g = self.dom[:1], self.dom[1:]
+        if self.left and f.is_over and g.is_over and f.exponent == g.base\
+                and self == Diagram.fc(f.base, f.exponent, g.exponent):
+            return "FC"
+        if not self.left and f.is_under and g.is_under\
+                and f.base == g.exponent\
+                and self == Diagram.bc(f.exponent, f.base, g.base):
+            return "BC"
+        return None
+
+    def to_drawing(self, args=None):
+        """ One box for a rule, otherwise the drawing of any currying. """
+        if args is not None or self.combinator is None:
+            return super().to_drawing(args)
+        return monoidal.Box(self.combinator, self.dom.to_drawing(),
+                            self.cod.to_drawing()).to_drawing()
+
+
 class Word(thue.Word, Diagram.Box):
     """
     A categorial word is a rule with a ``name``, a grammatical type as ``cod``
@@ -217,7 +301,8 @@ class Word(thue.Word, Diagram.Box):
 
 
 class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
-    """ Forward crossed composition rule. """
+    """ Forward crossed composition rule, drawn as a box ``FX``. """
+    drawing_name = "FX"
     has_dagger = False
     serialised_attrs = ("left", "right")
 
@@ -247,7 +332,8 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
 
 
 class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
-    """ Backward crossed composition rule. """
+    """ Backward crossed composition rule, drawn as a box ``BX``. """
+    drawing_name = "BX"
     has_dagger = False
     serialised_attrs = ("left", "right")
 
