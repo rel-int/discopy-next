@@ -320,7 +320,6 @@ def test_sliding_round_nested_cups():
         if n.kind in ("box_dom", "box_cod") and n.j == box.j)
     assert len(radii) == 5 and all(abs(r - expected) < 1e-6 for r, expected
                                    in zip(radii, (.5, 1, 1.5, 2, 2.5)))
-    assert frame.graph.nodes[box]["superscript"] == ("r", .5)
 
 
 def test_Rotating():

@@ -69,7 +69,6 @@ from discopy.config import (  # noqa: F401  pylint: disable=unused-import
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
-    from discopy.monoidal import Box
 
 
 MATPLOTLIB_RC = {
@@ -1880,8 +1879,7 @@ class Backend(ABC):
             if "angle" in graph.graph.nodes[node]:
                 data = graph.graph.nodes[node]
                 self.draw_box(
-                    graph.positions, node, angle=data["angle"],
-                    superscript=data.get("superscript"), **params)
+                    graph.positions, node, angle=data["angle"], **params)
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
@@ -1922,14 +1920,13 @@ class Backend(ABC):
                 adaptive=adaptive, **self.stroke_params(color))
 
     def draw_box(self, positions, node, angle: float | None = None,
-                 superscript: tuple[str, float] | None = None, **params):
+                 **params):
         """
         Draws a box node on a given backend, its corner cut off, the one
         that tells it from its dagger, its transpose and its conjugate. A
         box turned by an ``angle``, in radians, e.g. by
         :class:`~discopy.rigid.CupSliding`, has its own bottom right corner
-        cut, and its label upright and level at its centre, see
-        :meth:`draw_box_label`.
+        cut, and its label upright and level at its centre.
         """
         box, j = node.box, node.j
         asymmetry = params.get("asymmetry", 0)
@@ -1969,44 +1966,13 @@ class Backend(ABC):
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
         if params.get("draw_box_labels", True):
-            self.draw_box_label(box, label, superscript, **params)
-
-    def draw_box_label(self, box: Box, label: tuple[float, float],
-                       superscript: tuple[str, float] | None = None,
-                       **params) -> None:
-        """
-        Draws the label of a box upright at the point ``label``, with its
-        ``superscript`` raised after it, e.g. ``r`` for
-        ``f^r``, the rotation of a rigid box, see
-        :func:`~discopy.drawing.rigid.superscript`, scaled by its ``size``, a
-        pair ``(text, size)``, which grows from ``0`` to ``1`` as a box
-        turns into its rotation, see :func:`~discopy.drawing.rigid.on_rails`.
-
-        >>> from discopy.rigid import Box, Ty
-        >>> f = Box("f", Ty("x"), Ty("y")).r.to_drawing().box_nodes[0].box
-        >>> tikz = TikZ()
-        >>> tikz.draw_box_label(f, (0, 0), superscript=("r", .5))
-        >>> for node in tikz.nodelayer:
-        ...     print(node.split("{")[-1].strip(), "scale=0.35" in node)
-        f}; False
-        r}; True
-        """
-        adaptive = self.is_transparent(box.color)
-        text, size = superscript or (getattr(box, "superscript", ""), 1)
-        fontsize, small = params.get("fontsize"), .7 * size
-        points = self.font_points(fontsize)
-        width = text_width(text, points * small) if text and size else 0
-        kwargs = dict(color=self.readable_foreground(
-            "white" if adaptive else box.color), adaptive=adaptive)
-        x, y = label[0] - width / 2, label[1]
-        self.draw_text(box.drawing_name, x, y, ha="center", va="center",
-                       fontsize=params.get("fontsize"), **kwargs)
-        if width:
-            along = text_width(box.drawing_name, points) / 2
-            self.draw_text(
-                text, x + along, y + .1 * size, ha="left", va="center",
-                fontsize=(fontsize or DEFAULT["fontsize"] / self.fontsize_unit)
-                * small, **kwargs)
+            adaptive = self.is_transparent(box.color)
+            self.draw_text(box.drawing_name, *label,
+                           ha="center", va="center",
+                           color=self.readable_foreground(
+                               "white" if adaptive else box.color),
+                           fontsize=params.get("fontsize"),
+                           adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
         """
