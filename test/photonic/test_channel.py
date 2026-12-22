@@ -439,7 +439,7 @@ def test_subs_reaches_the_kraus_map_of_a_channel():
 
 def test_a_channel_traces_through_its_own_cup():
     """`trace` bends a wire, so it needs the cup and the cap of the channel
-    category rather than frobenius's, which is not a channel (next#661).
+    category rather than hypergraph's, which is not a channel (next#661).
     The partial traces of CNOT are read off its matrix."""
     cnot = (qubits.Z(1, 2) @ qubit
             >> qubit @ qubits.X(2, 1) @ qubits.Scalar(2 ** 0.5))

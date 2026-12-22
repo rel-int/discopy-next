@@ -3,7 +3,7 @@
 """
 Composition benchmark, reproducing the experiments of :cite:`WilsonZanasi2022`
 (https://arxiv.org/abs/2105.09257) for :class:`discopy.symmetric.Diagram`,
-:class:`discopy.symmetric.Hypergraph` and :class:`discopy.symmetric.CMap`.
+:class:`discopy.symmetric.Hypergraph` and :class:`discopy.symmetric.Map`.
 
 Each test is decorated with a suite, family, case and list of sizes. The
 small/medium sizes always run; ``BENCH_FLAGS=bench:full`` adds the heavy tail
@@ -70,7 +70,7 @@ def test_tensor_hypergraph(n):
     return lambda: generator.repeated(lambda a, b: a.tensor(b), hbox, n)
 
 
-@case("CMap", "k-fold tensor", sizes(10, 20, 50, full=(100, 200)))
+@case("Map", "k-fold tensor", sizes(10, 20, 50, full=(100, 200)))
 def test_tensor_cmap(n):
     mbox = generator.not_box(symmetric.Box).to_map()
     return lambda: generator.repeated(lambda a, b: a.tensor(b), mbox, n)
@@ -100,7 +100,7 @@ def test_series_hypergraph(n):
     return lambda: generator.repeated(lambda a, b: a.then(b), hbox, n)
 
 
-@case("CMap", "k-fold series", sizes(10, 20, 50, full=(100, 200)))
+@case("Map", "k-fold series", sizes(10, 20, 50, full=(100, 200)))
 def test_series_cmap(n):
     mbox = generator.not_box(symmetric.Box).to_map()
     return lambda: generator.repeated(lambda a, b: a.then(b), mbox, n)
@@ -123,7 +123,7 @@ def test_adder_step_hypergraph(n):
     return lambda: generator.adder_step(full_adder, adder, n)
 
 
-@case("CMap", "adder step", sizes(2, 5, 10, 20, full=(50,)))
+@case("Map", "adder step", sizes(2, 5, 10, 20, full=(50,)))
 def test_adder_step_cmap(n):
     full_adder = generator.full_adder_box(symmetric.Box).to_map()
     adder = generator.build_adder(full_adder, n)

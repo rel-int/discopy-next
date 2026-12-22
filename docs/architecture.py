@@ -24,7 +24,7 @@ GRID = [
     ["braided", None, None, None],
     ["balanced", "traced.balanced", None, "ribbon"],
     ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
-    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
+    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "hypergraph"],
     ["biproduct", "traced.biproduct", None, None],
 ]
 
@@ -113,7 +113,7 @@ def picture(name):
             x @ m.Twist(x.r) >> m.Cup(x, x.r))))
     if name == "compact":
         return eq(f @ x.r >> m.Cup(x, x.r), x @ f.r >> m.Cup(x, x.r))
-    if name == "frobenius":
+    if name == "hypergraph":
         return eq(m.Spider(1, 2, x) @ x >> x @ m.Spider(2, 1, x),
                   m.Spider(2, 2, x))
     raise KeyError(name)

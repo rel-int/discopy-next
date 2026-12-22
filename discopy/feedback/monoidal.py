@@ -57,7 +57,8 @@ from inspect import signature
 from itertools import permutations
 from typing import ClassVar, Self
 
-from discopy import monoidal, cmap, hypergraph, messages
+from discopy import monoidal, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
     Category, DelayCategory, FeedbackCategory, MonoidalCategory,
     SymmetricCategory, TracedCategory)
@@ -1130,9 +1131,9 @@ class Functor(monoidal.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

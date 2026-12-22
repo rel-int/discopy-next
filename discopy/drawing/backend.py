@@ -3213,7 +3213,7 @@ class Typst(Backend):
         transparent: such a spider is just its label, e.g. the symbol of an
         :class:`~discopy.monoidal.Equation`.
 
-        >>> from discopy.frobenius import Ty, Spider
+        >>> from discopy.hypergraph import Ty, Spider
         >>> spider = Spider(1, 1, Ty("X"))
         >>> for shape in SHAPES:
         ...     spider.shape = shape

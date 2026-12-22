@@ -36,7 +36,7 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, feedback, messages, monoidal, rigid
+from discopy import cat, combinatorial, feedback, messages, monoidal, rigid
 from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
     Category, MonoidalCategory, PivotalCategory, RigidCategory)
@@ -975,7 +975,7 @@ class Functor:
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Id = Diagram.id
 
 
