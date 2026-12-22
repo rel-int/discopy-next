@@ -82,6 +82,7 @@ up to interchange, along either diagonal.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import Enum
 
 from discopy import messages, monoidal
@@ -522,6 +523,35 @@ NE-SW diagonal, got X -> X.
         """
         return Diagram(self.inside.normal_form(**params), self.diagonal)
 
+    def draw(self, boxes: Sequence[tuple[float, float, float, float]],
+             size: tuple[float, float] = (16, 9), **params):
+        """
+        Draw the diagram on a page with its boxes where they are said to be,
+        see :func:`~discopy.drawing.double.draw`.
+
+        Parameters:
+            boxes : The left, bottom, right and top of each box of the
+                inside, in order.
+            size : The width and height of the page.
+            params : Passed to :func:`~discopy.drawing.double.draw`.
+
+        Example
+        -------
+        A 2×2 grid of squares.
+
+        >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
+        >>> f, g, h, k = (Box(name, X, X, L, L) for name in "fghk")
+        >>> grid = (f @ g) >> (h @ k)
+        >>> grid.draw([(1, 4, 2, 5), (4, 4, 5, 5), (1, 1, 2, 2),
+        ...            (4, 1, 5, 2)], size=(6, 6),
+        ...           doctest="docs/_static/double/grid.svg")
+
+        .. image:: /_static/double/grid.svg
+            :align: center
+        """
+        from discopy.drawing import double
+        return double.draw(self, boxes, size, **params)
+
     def __eq__(self, other):
         return isinstance(other, Diagram)\
             and (self.inside, self.diagonal) == (other.inside, other.diagonal)
@@ -549,6 +579,7 @@ class Box(Diagram):
         left : Its horizontal wires on the west.
         right : Its horizontal wires on the east.
         diagonal : The :class:`Diagonal` of the square, see :class:`Diagram`.
+        params : Passed to the box of its inside, e.g. ``color``.
 
     Example
     -------
@@ -567,14 +598,16 @@ class Box(Diagram):
     """
     def __init__(self, name: str, dom: Ty, cod: Ty,
                  left: Ty | None = None, right: Ty | None = None,
-                 diagonal: Diagonal | str = Diagonal.NE_SW):
+                 diagonal: Diagonal | str = Diagonal.NE_SW, **params):
         diagonal = Diagonal(diagonal)
         west = Ty.id(dom.dom) if left is None else left
         east = Ty.id(dom.cod) if right is None else right
         self.name = name
-        inside = Staircase.Box(name, glue(west, dom), glue(cod, east))\
+        inside = Staircase.Box(
+            name, glue(west, dom), glue(cod, east), **params)\
             if diagonal is Diagonal.NE_SW else Staircase.Box(
-                name, glue(dom, east.dagger()), glue(west.dagger(), cod))
+                name, glue(dom, east.dagger()), glue(west.dagger(), cod),
+                **params)
         super().__init__(inside, diagonal)
 
     def __repr__(self):

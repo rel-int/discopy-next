@@ -14,3 +14,4 @@ drawing
     nicer
     optimiser
     polygon
+    double
