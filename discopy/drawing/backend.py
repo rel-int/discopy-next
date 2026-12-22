@@ -39,6 +39,7 @@ import re
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import matplotlib
@@ -68,6 +69,7 @@ from discopy.config import (  # noqa: F401  pylint: disable=unused-import
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
+    from discopy.monoidal import Box
 
 
 MATPLOTLIB_RC = {
@@ -512,7 +514,7 @@ class Backend(ABC):
     """ Abstract drawing backend. """
     #: The points of one unit of ``fontsize``: ``1`` where it is in points,
     #: the default size where it scales the default font, as in :class:`TikZ`.
-    fontsize_unit = 1
+    fontsize_unit: float = 1
 
     def __init__(self):
         self.max_width = 0
@@ -1002,7 +1004,8 @@ class Backend(ABC):
         return points, typ, factor
 
     @staticmethod
-    def edge_path(graph, source, target):
+    def edge_path(graph: Drawing, source: Node, target: Node
+                  ) -> list[list[Point]]:
         """
         The cubics of an edge drawn along its own ``path``, e.g. a wire that
         follows a cup round, see :class:`~discopy.rigid.CupSliding`: the
@@ -1304,7 +1307,8 @@ class Backend(ABC):
                 continue  # no need to draw wires inside a box
             yield source, target
 
-    def draw_wire_label(self, x, i, j, direction=(0, -1), **params):
+    def draw_wire_label(self, x, i, j,
+                        direction: tuple[float, float] = (0, -1), **params):
         """
         Draw the label of a wire, in a colour readable over the region to
         its right, which :meth:`draw_regions` paints underneath it. A
@@ -1717,7 +1721,8 @@ class Backend(ABC):
         self.draw_braid_strand(*over, middle, adaptive=adaptive, color=color)
 
     @staticmethod
-    def matching_paths(positions, node) -> dict:
+    def matching_paths(positions: Mapping[Node, Point], node: Node
+                       ) -> dict[tuple[Node, Node], list[list[Point]]]:
         """
         The cubics of each edge of a box drawn as a matching, see
         :meth:`~discopy.drawing.Drawing.planar_matching`, from its source to
@@ -1770,7 +1775,8 @@ class Backend(ABC):
         return result
 
     @staticmethod
-    def wire_paths(drawing) -> dict:
+    def wire_paths(drawing: Drawing
+                   ) -> dict[tuple[Node, Node], list[list[complex]]]:
         """
         The cubics each visible wire of a drawing is drawn along, with smooth
         wires, as complex numbers: its ``path`` if it has one, see
@@ -1779,7 +1785,6 @@ class Backend(ABC):
         where it meets one, e.g. for :func:`~discopy.drawing.rigid.glide` to
         move each wire cubic by cubic.
 
-        >>> from discopy.rigid import Cup, Ty
         >>> from discopy.rigid import Cup, Ty
         >>> X = Ty("X")
         >>> cup = Backend.wire_paths(Cup(X, X.r).to_drawing())
@@ -1817,7 +1822,7 @@ class Backend(ABC):
                                  complex(q.real, middle), q]]
         return result
 
-    def draw_matching(self, graph, node):
+    def draw_matching(self, graph: Drawing, node: Node) -> None:
         """
         Draw a matching as its half circles, see :meth:`matching_paths`, but
         for the edges with a path of their own, e.g. on a track, see
@@ -1916,8 +1921,8 @@ class Backend(ABC):
                  (end[0] + handle * y1, end[1] - handle * x1), end],
                 adaptive=adaptive, **self.stroke_params(color))
 
-    def draw_box(self, positions, node, angle=None, superscript=None,
-                 **params):
+    def draw_box(self, positions, node, angle: float | None = None,
+                 superscript: tuple[str, float] | None = None, **params):
         """
         Draws a box node on a given backend, its corner cut off, the one
         that tells it from its dagger, its transpose and its conjugate. A
@@ -1966,7 +1971,9 @@ class Backend(ABC):
         if params.get("draw_box_labels", True):
             self.draw_box_label(box, label, superscript, **params)
 
-    def draw_box_label(self, box, label, superscript=None, **params):
+    def draw_box_label(self, box: Box, label: tuple[float, float],
+                       superscript: tuple[str, float] | None = None,
+                       **params) -> None:
         """
         Draws the label of a box upright at the point ``label``, with its
         ``superscript`` raised after it, e.g. ``r`` for
@@ -2531,7 +2538,7 @@ class Transposed(Backend):
         super().__init__()
 
     @property
-    def fontsize_unit(self):
+    def fontsize_unit(self) -> float:
         """
         That of its parent, which draws its labels, see
         :meth:`~Backend.font_points`.
@@ -2668,7 +2675,7 @@ class Transposed(Backend):
 
 class TikZ(Backend):
     """ Tikz drawing backend. """
-    fontsize_unit = DEFAULT["fontsize"]
+    fontsize_unit: float = DEFAULT["fontsize"]
     #: The size in points of the label of a box, and of a wire one size down.
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 

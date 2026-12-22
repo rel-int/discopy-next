@@ -39,14 +39,16 @@ from math import ceil, cos, pi, sin
 
 from networkx import node_connected_component
 
-from discopy import config, monoidal, rewrite, rigid
+from discopy import cat, config, monoidal, rewrite, rigid
 from discopy.abc import PivotalCategory
 from discopy.utils import Node, Point
 from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, between
 
 
-def to_drawing(diagram: rigid.Diagram, functor=None, functor_factory=None
+def to_drawing(diagram: rigid.Diagram,
+               functor: type[monoidal.Functor] | None = None,
+               functor_factory: type[monoidal.Functor] | None = None
                ) -> Drawing:
     """
     The drawing of a rigid diagram, see
@@ -104,7 +106,9 @@ def to_drawing(diagram: rigid.Diagram, functor=None, functor_factory=None
     return reduce(Drawing.then, pieces)
 
 
-def nested_bends(diagram: rigid.Diagram, k: int) -> tuple | None:
+def nested_bends(diagram: rigid.Diagram, k: int) -> tuple[
+        tuple[rigid.Ty, tuple[rigid.Ty, rigid.Ty], rigid.Ty],
+        list[tuple[int, int]]] | None:
     """
     The longest run of two or more nested cups, or caps, from layer
     ``k``, each layer one bend: the wires left of it, the domain and
@@ -153,7 +157,7 @@ def nested_bends(diagram: rigid.Diagram, k: int) -> tuple | None:
             pairs[::-1] if is_cup else pairs)
 
 
-def superscript(box) -> str:
+def superscript(box: cat.Box) -> str:
     """
     The superscript of the label of a box, its rotations, e.g. ``f^r`` for
     ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner cut
