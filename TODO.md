@@ -17,5 +17,5 @@ Prompt ([#788](https://github.com/rel-int/discopy-next/issues/788), verbatim):
 - [x] Cups and caps: explicit cup and cap nodes in `wiring`, read back as cups and caps
 - [x] Scalar loops: draw a loop as a circle that `decode` reads back
 - [ ] Resolution: K5 and K6 read back at the default size
-- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 00:33 `fits`: scale graphviz pictures to fit instead of dropping them
+- [x] `fits`: scale graphviz pictures to fit instead of dropping them
 - [ ] Changelog fragment, tests, the checks of "Run the unit tests" on the changed files

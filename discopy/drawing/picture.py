@@ -31,6 +31,7 @@ Summary
     dress
     diagrams
     render
+    extent
     port_table
     wiring
     to_dot
@@ -547,14 +548,24 @@ def paint(drawing, size, scale, xkcd, backend, mask, mode=None, **params):
 def fits(diagram, size=160, scale=24, margin=1, graphviz=False) -> bool:
     """ Whether the picture of a diagram fits in the image, with a margin
     in units around it. """
+    return extent(diagram, graphviz) + 2 * margin <= size / scale
+
+
+def extent(diagram, graphviz=False) -> float:
+    """
+    The width or the height of the picture of a diagram, the larger, in
+    units, as :func:`render` draws it with ``graphviz``.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> extent(Box("f", Ty("a"), Ty("a")))
+    1
+    """
     if graphviz:
         graph = graphviz if isinstance(graphviz, dict) else layout(diagram)
         *_, width, height = map(float, graph["bb"].split(","))
-        extent = INCH * max(width, height) / 72
-    else:
-        drawing = diagram.to_drawing()
-        extent = max(drawing.width, drawing.height)
-    return extent + 2 * margin <= size / scale
+        return INCH * max(width, height) / 72
+    drawing = diagram.to_drawing()
+    return max(drawing.width, drawing.height)
 
 
 def port_table(name: str, dom: int, cod: int, border=1) -> str:
@@ -1007,6 +1018,8 @@ def samples(module: str, seed=0, size=160, max_boxes=6, scales=(20, 28),
     the labels of its pixels, both moved by the flags of :func:`augment`.
     A picture is drawn at a scale drawn from ``scales``, in pixels per unit,
     its text a fraction of it drawn from ``text`` if given, else ``.4``.
+    A diagram whose picture does not fit is dropped, but a graphviz picture
+    is scaled down to fit instead.
 
     ``graphviz`` lays the diagram out by graphviz, see :func:`layout`, and
     ``graphs`` draws it from :func:`graphs` instead of :func:`diagrams`.
@@ -1036,10 +1049,12 @@ def samples(module: str, seed=0, size=160, max_boxes=6, scales=(20, 28),
                   "graphviz": graph,
                   "scale": rng.uniform(*scales),
                   "linewidth": rng.uniform(1, 2.5)}
+        if graph:
+            params["scale"] = min(params["scale"], size / (
+                extent(diagram, graph) + 2))
         if text is not None:
             params["fontsize"] = params["scale"] * rng.uniform(*text)
-        if not fits(diagram, size, params["scale"],
-                    graphviz=params["graphviz"]):
+        if not fits(diagram, size, params["scale"], graphviz=graph):
             continue
         image = render(diagram, size, **params)
         mask = render(diagram, size, mask=True, **params)
