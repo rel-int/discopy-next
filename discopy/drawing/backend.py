@@ -518,12 +518,13 @@ def bezier_tangent(points, t):
     return Point(dx, dy)
 
 
-def chain_arc_table(curves, samples=16):
+def chain_arc_table(curves, samples=16, scale=(1.0, 1.0)):
     """
     Cumulative arc-length table for a chain of cubic Beziers ``curves``.
     Returns ``(total_length, piece_ranges, segments)`` where each segment
     is ``(curve_idx, t0, t1, s0, s1)``.
     """
+    ax_x, ax_y = scale
     segments, ranges, total = [], [], 0.0
     for idx, curve in enumerate(curves):
         start_s = total
@@ -531,7 +532,8 @@ def chain_arc_table(curves, samples=16):
         for step in range(1, samples + 1):
             t1 = step / samples
             curr = bezier(curve, t1)
-            ds = sqrt((curr.x - prev.x) ** 2 + (curr.y - prev.y) ** 2)
+            ds = sqrt(((curr.x - prev.x) * ax_x) ** 2
+                      + ((curr.y - prev.y) * ax_y) ** 2)
             segments.append((idx, (step - 1) / samples, t1, total, total + ds))
             total += ds
             prev = curr
@@ -603,13 +605,13 @@ def chain_oriented_pieces(oriented, terminals):
     return chains
 
 
-def chain_arrow_pose(oriented, chain, spiders, spider_trim):
+def chain_arrow_pose(oriented, chain, spiders, spider_trim, scale=(1.0, 1.0)):
     """
     Compute ``(point, tangent, size)`` at the arc-length centre of ``chain``,
     trimming spider endpoints and shifting clear of crossing intersections.
     """
     curves = [oriented[i][2] for i in chain]
-    total, ranges, segments = chain_arc_table(curves)
+    total, ranges, segments = chain_arc_table(curves, scale=scale)
     if total <= 1e-6:
         return None
     t_start = spider_trim if oriented[chain[0]][0] in spiders else 0.0
@@ -676,6 +678,7 @@ class Backend(ABC):
     """ Abstract drawing backend. """
     def __init__(self):
         self.max_width = 0
+        self.arrow_scale = (1.0, 1.0)
 
     def draw_text(self, text, i, j, **params):
         """ Draws a piece of text at a given position. """
@@ -852,6 +855,10 @@ class Backend(ABC):
             raise ValueError(f"Unknown wire arrow {arrow!r}.")
         return WIRE_ARROWS[arrow]
 
+    def draw_arrow_patch(self, verts, color):
+        """ Draw a filled arrowhead polygon. """
+        self.draw_polygon(*verts, facecolor=color, edgecolor=color)
+
     def draw_arrow(self, point, tangent, side=0, color="black", *, size=None):
         """
         Draws a centred full arrowhead (``side == 0``) or one-sided half-arrow
@@ -866,27 +873,33 @@ class Backend(ABC):
             size : Half-length of the arrowhead, defaulting to
                 ``DRAWING_DEFAULT["arrowhead"]``.
         """
-        length = sqrt(tangent.x ** 2 + tangent.y ** 2)
+        ax_x, ax_y = self.arrow_scale
+        tx, ty = tangent.x * ax_x, tangent.y * ax_y
+        length = sqrt(tx ** 2 + ty ** 2)
         if not length:
             return
         half = DEFAULT["arrowhead"] if size is None else size
-        ux, uy = tangent.x / length * half, tangent.y / length * half
+        ux, uy = tx / length * half, ty / length * half
         nx, ny = -uy, ux
-        tip = point.shift(x=ux, y=uy)
+
+        def shift(dx_s, dy_s):
+            return point.shift(x=dx_s / ax_x, y=dy_s / ax_y)
+
+        tip = shift(ux, uy)
         if side == 0:
             verts = (
                 tip,
-                point.shift(x=-ux + .6 * nx, y=-uy + .6 * ny),
-                point.shift(x=-.65 * ux, y=-.65 * uy),
-                point.shift(x=-ux - .6 * nx, y=-uy - .6 * ny),
+                shift(-ux + .6 * nx, -uy + .6 * ny),
+                shift(-.65 * ux, -.65 * uy),
+                shift(-ux - .6 * nx, -uy - .6 * ny),
             )
         else:
             verts = (
                 tip,
-                point.shift(x=-ux + .75 * side * nx, y=-uy + .75 * side * ny),
-                point.shift(x=-ux, y=-uy),
+                shift(-ux + .75 * side * nx, -uy + .75 * side * ny),
+                shift(-ux, -uy),
             )
-        self.draw_polygon(*verts, facecolor=color, edgecolor=color)
+        self.draw_arrow_patch(verts, color)
 
     def crossing_arrow_pieces(self, positions, node):
         """
@@ -962,7 +975,8 @@ class Backend(ABC):
 
         spider_trim = 0.12 * sqrt(max(nodesize, 0.01))
         for chain in chain_oriented_pieces(oriented, terminals):
-            pose = chain_arrow_pose(oriented, chain, spiders, spider_trim)
+            pose = chain_arrow_pose(
+                oriented, chain, spiders, spider_trim, scale=self.arrow_scale)
             if pose is None:
                 continue
             point, tangent, size = pose
@@ -2576,6 +2590,7 @@ class Transposed(Backend):
         self.textpad, self.lift = DEFAULT["textpad"][0], False
         self.width, self.height = graph.width, graph.height
         super().__init__()
+        self.arrow_scale = (parent.arrow_scale[1], parent.arrow_scale[0])
 
     def map(self, point) -> Point:
         """ The image of a point of the drawing on the parent backend. """
@@ -3503,7 +3518,32 @@ class Matplotlib(Backend):
         return f"dark-{kind}-{self.dark_count}"
 
     def draw_boundary(self, graph, boundary_color="none", **params):
+        if params.get("aspect", "auto" if "figsize" in params else "equal")\
+                == "auto":
+            fig_w, fig_h = self.axis.figure.get_size_inches()
+            mx, my = params.get("margins", DEFAULT["margins"])
+            xlim, ylim = params.get("xlim"), params.get("ylim")
+            sx = fig_w / max(
+                xlim[1] - xlim[0] if xlim is not None
+                else max(graph.width, 0.01) * (1 + 2 * mx), 1e-6)
+            sy = fig_h / max(
+                ylim[1] - ylim[0] if ylim is not None
+                else max(graph.height, 0.01) * (1 + 2 * my), 1e-6)
+            s_ref = sqrt(sx * sy)
+            self.arrow_scale = (sx / s_ref, sy / s_ref)
+        else:
+            self.arrow_scale = (1.0, 1.0)
         super().draw_boundary(graph, boundary_color=boundary_color, **params)
+
+    def draw_arrow_patch(self, verts, color):
+        codes = [Path.MOVETO] + len(verts[1:]) * [Path.LINETO] + [
+            Path.CLOSEPOLY]
+        col = self.resolve(color)
+        self.axis.add_patch(PathPatch(
+            Path(verts + verts[:1], codes),
+            linewidth=0.35 * self.linewidth,
+            facecolor=col, edgecolor=col))
+        super().draw_polygon(*verts)
 
     def draw_text(self, text, i, j, **params):
         if params.get("fontsize") is None:

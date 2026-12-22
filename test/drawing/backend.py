@@ -1290,7 +1290,7 @@ def test_wire_arrows_and_half_arrows_centred(tmp_path):
     spiders, braids, permutations, bubbles, left-to-right and all backends."""
     from discopy import braided, pivotal, symmetric
     from discopy.drawing.backend import (
-        Backend, Point, bezier_tangent, chain_arrow_pose,
+        Backend, Matplotlib, Point, bezier_tangent, chain_arrow_pose,
     )
     from discopy.monoidal import Bubble, Colour, Wire
 
@@ -1452,6 +1452,23 @@ def test_wire_arrows_and_half_arrows_centred(tmp_path):
     rec = Recorder()
     Bubble(Box("h", mb, mb), dom=mw, cod=mw).draw(backend=rec)
     assert {c for _, _, _, c, _ in rec.arrows} == {"black", "white"}
+
+    # Non-square figsize (aspect="auto") keeps harpoons un-sheared on screen.
+    mpl = Matplotlib(figsize=(1.8, 3.6))
+    SpiderBox("G", b, b @ x).draw(
+        backend=mpl, figsize=(1.8, 3.6), show=False)
+    ax_x, ax_y = mpl.arrow_scale
+    assert ax_y > ax_x
+    harpoons = [
+        p.get_path().vertices[:3] for p in mpl.axis.patches
+        if len(p.get_path().vertices) == 4
+        and p.get_path().codes[-1] == p.get_path().CLOSEPOLY
+    ]
+    assert len(harpoons) == 2
+    for tip, barb, heel in harpoons:
+        u = ((tip[0] - heel[0]) * ax_x, (tip[1] - heel[1]) * ax_y)
+        v = ((barb[0] - heel[0]) * ax_x, (barb[1] - heel[1]) * ax_y)
+        assert np.isclose(u[0] * v[0] + u[1] * v[1], 0.0, atol=1e-6)
 
     # All visual backends render arrows without error.
     (f >> g).draw(path=str(tmp_path / "arrows.png"), show=False)
