@@ -126,7 +126,7 @@ if TYPE_CHECKING:
     import sympy
 
     from discopy import monoidal, symmetric
-    from discopy.hypergraph import Match
+    from discopy.cospan.hypergraph import Match
     from discopy.manim import Canvas, Movie
 
 
@@ -1935,21 +1935,22 @@ differ as hypergraphs: not an exact move.
         """
         The rewrite of a symmetric diagram with one box in each layer that
         gathers a match of ``left``, see
-        :meth:`~discopy.hypergraph.Hypergraph.match`, into a block ``A >> x
-        @ L @ y >> B``, see :meth:`~discopy.monoidal.Diagram.gather`, then
-        substitutes ``right`` for ``L`` in place: the double pushout
-        rewrite of :meth:`~discopy.hypergraph.Hypergraph.rewrite`, by exact
-        moves, when the block is the match and reads its wires in the order
-        of the boundary of ``left``.
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.match`, into a block
+        ``A >> x @ L @ y >> B``, see :meth:`~discopy.monoidal.Diagram.gather`,
+        then substitutes ``right`` for ``L`` in place: the double pushout
+        rewrite of :meth:`~discopy.cospan.hypergraph.Hypergraph.rewrite`, by
+        exact moves, when the block is the match and reads its wires in the
+        order of the boundary of ``left``.
 
         Parameters:
             diagram : The diagram to rewrite.
             left : The left side of the rule.
             right : The right side of the rule, parallel to ``left``.
             match : A match of the hypergraph of ``left`` in that of
-                ``diagram``, as :meth:`~discopy.hypergraph.Hypergraph.match`
-                yields it: the index in the hypergraph of ``diagram`` of the
-                image of each spider of that of ``left``, then of each box.
+                ``diagram``, as
+                :meth:`~discopy.cospan.hypergraph.Hypergraph.match` yields
+                it: the index in the hypergraph of ``diagram`` of the image
+                of each spider of that of ``left``, then of each box.
 
         Returns:
             The :class:`Rewrite` of the gather, see
@@ -1960,12 +1961,12 @@ differ as hypergraphs: not an exact move.
         Raises:
             AxiomError : When ``left`` and ``right`` are not parallel, one
                 of the three hypergraphs is not rewritable, see
-                :meth:`~discopy.hypergraph.Hypergraph.assert_isrewritable`, a
-                box of the match lies in a layer that is not one box of the
+                :meth:`~discopy.cospan.hypergraph.Hypergraph.assert_isrewritable`,
+                a box of the match lies in a layer that is not one box of the
                 hypergraph, e.g. inside a trace, the match does not have
                 exactly one complement, see
-                :meth:`~discopy.hypergraph.Hypergraph.complements`, the
-                convex hull of the match holds other boxes, or the block
+                :meth:`~discopy.cospan.hypergraph.Hypergraph.complements`,
+                the convex hull of the match holds other boxes, or the block
                 does not read the wires of the boundary of ``left`` in the
                 same order, e.g. when a permutation is needed.
 

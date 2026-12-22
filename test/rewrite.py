@@ -394,7 +394,7 @@ def test_substitution_around_is_the_rewrite_of_hypergraphs():
 def test_substitution_around_refuses():
     """ A hull with a box outside the match, a boundary in another order
     and a match with several complements are refused. """
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.rewrite import Substitution
     from discopy.symmetric import Box, Swap, Ty
     from discopy.utils import AxiomError
@@ -412,9 +412,9 @@ def test_substitution_around_refuses():
         Substitution.around(diagram, left, k, match)
     with raises(AxiomError, match="parallel"):
         Substitution.around(diagram, left, f, match)
-    X = frobenius.Ty("X")
-    f, g = frobenius.Box("f", X, X), frobenius.Box("g", X, X)
-    spider = frobenius.Spider(2, 1, X)
+    X = hypergraph.Ty("X")
+    f, g = hypergraph.Box("f", X, X), hypergraph.Box("g", X, X)
+    spider = hypergraph.Spider(2, 1, X)
     diagram, left, right = spider >> f >> g, spider >> f, spider >> g
     match = next(diagram.to_hypergraph().match(left.to_hypergraph()))
     with raises(AxiomError, match="one complement"):
@@ -426,18 +426,18 @@ def test_substitution_around_reads_the_boxes_layer_by_layer():
     match is found layer by layer, a box of it inside a trace refused, and
     a right side that is not rewritable refused as by ``Hypergraph.rewrite``.
     Regressions of the review of next#1306. """
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.rewrite import Substitution
     from discopy.traced.symmetric import Box, Id, Swap, Ty
     from discopy.utils import AxiomError
     X = Ty("X")
     f, g, a, b, r = (Box(name, X, X) for name in "fgabr")
     s = Swap(X, X)
-    Y = frobenius.Ty("Y")
-    k, m = frobenius.Box("k", Y, Y), frobenius.Box("m", Y, Y)
+    Y = hypergraph.Ty("Y")
+    k, m = hypergraph.Box("k", Y, Y), hypergraph.Box("m", Y, Y)
     for diagram, left, right in [
             (s.trace() >> f >> g >> ((a >> b) @ X >> s).trace(), g, r),
-            (frobenius.Spider(1, 2, Y) >> k @ m, k, m)]:
+            (hypergraph.Spider(1, 2, Y) >> k @ m, k, m)]:
         graph, rule = diagram.to_hypergraph(), (
             left.to_hypergraph(), right.to_hypergraph())
         match, = graph.match(rule[0])
