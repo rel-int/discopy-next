@@ -107,3 +107,6 @@ invariance_gamma_delta  # an axiom of interaction.Token, read by the property ma
 invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix
+cap_sliding_rigid  # a law of compact, karoubi and pivotal within rigid, read by the property matrix
+cup_sliding_rigid  # a law of compact, karoubi and pivotal within rigid, read by the property matrix
+right_rotating_rigid  # a law of compact, karoubi and pivotal within rigid, read by the property matrix
