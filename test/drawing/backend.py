@@ -790,7 +790,7 @@ def test_left_to_right_labels_legend_and_dagger():
 
 
 def test_labels_fit_a_page_drawn_against_the_category():
-    from discopy.copydiscard import Box as CBox, Ty as CTy
+    from discopy import closed, copydiscard
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Diagram
     from discopy.utils import category, text_width
@@ -818,10 +818,14 @@ def test_labels_fit_a_page_drawn_against_the_category():
             pass
 
     name = "montague, to_lean"
-    across, down = Recorder(), Recorder()
-    CBox(name, CTy("x"), CTy("y")).draw(backend=across, left_to_right=True)
-    Primitive(name, Ty("x"), Ty("y")).draw(backend=down, left_to_right=False)
-    for page in (across, down):
+    pages = [Recorder() for _ in range(4)]
+    for page, module in zip(pages, (copydiscard, closed.monoidal,
+                                    closed.symmetric)):
+        module.Box(name, module.Ty("x"), module.Ty("y")).draw(
+            backend=page, left_to_right=True)
+    Primitive(name, Ty("x"), Ty("y")).draw(
+        backend=pages[-1], left_to_right=False)
+    for page in pages:
         assert max(page.widths) >= text_width(name)
 
 
