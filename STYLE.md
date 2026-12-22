@@ -2,7 +2,7 @@
 
 **DisCoPy is pure.** Diagram composition should never cause side-effects, only functor application does when the codomain is effectful.
 
-**DisCoPy separates syntax from drawing.** A syntax module defines the diagrams and their rewrites. Their layout and animation live in the corresponding submodule of `drawing`, with drawing constants in `config`. A step may carry drawing flags, as a box does, but the code that acts on them lives in `drawing`, and a method such as `frame` delegates to its drawing function.
+**DisCoPy separates syntax from semantics.** Drawing is a particular kind of semantics. A syntax module holds only the abstract content, e.g. the diagrams, their rewrite steps and the drawing flags a box or a step carries. Their layout and animation live in the matching submodule of `drawing`, with drawing constants in `config`, and a method such as `frame` delegates to its drawing function.
 
 **DisCoPy is deterministic.** Even in their internal representation, data structures should not depend on sources of non-determinism (e.g. hashing).
 
