@@ -131,15 +131,16 @@ gamma</h1>
 English, montague to Lean, gamma to a gamma diagram"
 src="data:image/svg+xml;base64,{span_svg}">
 <figcaption>Hand-built with DisCoPy, not a parse. <span class="no">Red:
-does not exist yet.</span></figcaption></figure>
+does not exist yet.</span> The concrete leg runs one way today: Bobcat
+parses English to a term.</figcaption></figure>
 <div>
 {example("A formal sentence", HEADLINE, [
-    ("English", "Bobcat parses it", "exists"),
+    ("English", "Bobcat parses it; nothing maps the term back", "one way"),
     ("Lean", "<code>Headline S</code>, proved in <code>discolean</code>",
      "exists"),
     ("gamma", "the claim, its paper, who proves it", "not yet")])}
 {example("An informal sentence", INFORMAL, [
-    ("English", "Bobcat parses it", "exists"),
+    ("English", "Bobcat parses it; nothing maps the term back", "one way"),
     ("Lean", "<code>sorry</code>: nothing to state", "not yet"),
     ("gamma", "who proves what: the content lives here", "not yet")])}
 </div>
@@ -148,7 +149,16 @@ does not exist yet.</span></figcaption></figure>
 Lean object, and records comments, open problems, papers and who proves what
 citing whom.</p>
 <aside>Each leg is a lexicon, a functor out of one abstract vocabulary
-(discopy.lambek.abstract, next#622). Bobcat inverts the English leg;
+(discopy.lambek.abstract, next#622). Bobcat inverts the English leg, but for
+its parses no lexicon maps the term back to English: only next#622's
+hand-written lexicon does, for its one sentence. First measure on a real paper,
+NPR (arXiv:2505.05306), formulas read as X: Bobcat parsed 1,130 of 1,138
+sentences and 1,030 became abstract terms; an agent judged 31 of 40 random
+terms right, no person has checked; 326 got a formula printed as Lean, none
+checked by Lean, since their words have no Lean definition; 578 mathematical
+sentences are not covered and 234 informal ones are shown as sorry. Graph of
+the abstract constants:
+https://ampcode.com/artifacts/paper-word-graph-ef7e94a8-880f-4d4b-b70e-ee57f04dbc55
 Lexicon.parse (next#713) inverts the Lean leg. Today montague sends a term to
 a peirce.beta formula, printed as Lean by to_lean. peirce.gamma exists on main,
 with completeness results proved in discolean, but montague does not produce
@@ -214,9 +224,8 @@ stand = f"""
 </div>
 </div>
 <ul class="breaks">
-<li>It is the headline of DisCoPy's docs, not a sentence of a paper: no paper
-has been parsed whole, and we have no count of how many of a paper's sentences
-parse.</li>
+<li>It is the headline of DisCoPy's docs. On NPR's 1,138 sentences, Bobcat
+parsed 1,130 and 326 were printed as Lean; none is checked by Lean yet.</li>
 <li>Each word gets its Lean meaning by hand: {len(defined) - 1} definitions in
 <code>Peirce.lean</code>, where <code>logic</code> is <code>True</code> and
 <code>of</code> the identity.</li>
@@ -227,7 +236,11 @@ without an unknown rule.</li>
 </ul>
 <p class="source">Python checks the printed statement against
 <code>Headline</code> word for word (next#1197, 16 December).</p>
-<aside>Second route: discopy.lambek.abstract (next#622) prints Lean from a
+<aside>NPR, the first paper run whole (formulas read as X, pieces under four
+words left out): parsed is not parsed correctly, 1,030 of the 1,130 parses
+became abstract terms and an agent judged 31 of 40 random ones right, with no
+person checking; printed as Lean is not checked by Lean, the 326 statements
+using words with no Lean definition. Second route: discopy.lambek.abstract (next#622) prints Lean from a
 hand-written lexicon for "DisCoPy diagrams are the arrows of the free
 premonoidal category", proved in English.lean, its universal property a
 hand-written template; Lexicon.parse (next#713) reads Lean back to English.
