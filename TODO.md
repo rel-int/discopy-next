@@ -4,4 +4,4 @@
 >
 > Find the root cause and fix it on discopy-next main, following the rel-int/desire rules (AGENTS.md, OPERATIONS.md, Next repos: fix next bugs without asking). Do the work yourself; do not start another thread. When done or blocked, reply to thread T-01a27fa7-012b-7583-a49b-292c15d1cc68 with send_thread_message giving the cause and the fix (PR link or commit).
 
-- [ ] silence `unused-argument` on `Monoid.id`'s `dom`, which #1246's rename of `Category.id`'s argument to `x` exposed
+- [WIP] @T-f51fadbc-b9c2-4409-83c0-871b3b6adc56-2026-12-22 13:30 silence `unused-argument` on `Monoid.id`'s `dom`, which #1246's rename of `Category.id`'s argument to `x` exposed
