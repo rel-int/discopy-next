@@ -266,7 +266,7 @@ Until next#1333 merges, only next#622's hand-written lexicon maps a term back
 to English, for its one sentence. First measure on a real
 paper, NPR (arXiv:2505.05306), formulas read as X: Bobcat parsed 1,130 of
 1,138 sentences and 1,030 became abstract terms; an agent judged 31 of 40
-random terms right, no person has checked; 326 got a formula printed as Lean,
+random lambda terms right, no person has checked; 326 got a formula printed as Lean,
 none checked by Lean, since their words have no Lean definition; 578
 mathematical sentences are not covered and 234 informal ones are shown as
 sorry. Graph of the abstract constants:
@@ -346,7 +346,7 @@ by rel-int/wiki#286, as published, with the shape theory, complete,
 non-contradictory, henkin selected: a shape is words that are all joined and
 share a sentence, here 3 sentences, 1 with a formula. NPR, the whole paper:
 1,130 of 1,138 sentences parse; 1,030 become terms, of which an agent judged
-31 of 40 right, no person yet; 326 printed as Lean, none checked by Lean; 578
+31 of 40 right, reading their lambda terms, no person yet; 326 printed as Lean, none checked by Lean; 578
 mathematical sentences not covered, 234 informal. The headline, proved: it
 prints Headline S word for word, Lean proves it by headline, {len(defined) - 1}
 of its words defined in Lean by hand.
@@ -495,7 +495,8 @@ rel-int/wiki#232, open.
 Alexis: {DECK[3]}, in high critical mode: a fresh agent session judges first,
 then the team at the next meeting. Planned: Gottfried asks team members on
 Slack to judge parses, a mix of those it flags and a uniform sample, built in
-its own thread. Or it only type-checks: says nothing of meaning. Or Lean
+its own thread. A verdict, from a person or an agent, is on Bobcat's
+derivation written as a categorial term, the lambda term stored beside it. Or it only type-checks: says nothing of meaning. Or Lean
 proves it equal to a reference: strongest, needs the reference. Or a person
 reads it back in English: Tommaso's read-back test scored 0.990 on our English
 and 1.000 on raw Lean, statements too easy to tell apart.
@@ -516,7 +517,9 @@ Where models act. Alexis: Bobcat parses each sentence; {DECK[4]}; models
 inspect Bobcat's parse and send feedback through the MCP when they judge it
 wrong. That MCP is built, not live: mcp.discopy.org lists parse_sentence,
 render_diagram and picture_to_discopy, none accepts a correction;
-rel-int/infra#305, open, not deployed, adds submit_verdict per parse_id. Or
+rel-int/infra#305, open, not deployed, adds submit_verdict per parse_id; a
+verdict is on the categorial term of Bobcat's derivation, the lambda term
+stored beside it. That server change is not live. Or
 models only add words to the lexicon: easier to check, slower. Or models only
 search for proofs: a person writes each statement. Learning the lexicon from
 English/Lean pairs is rel-int/wiki#206, a November brief with a $50 budget,
