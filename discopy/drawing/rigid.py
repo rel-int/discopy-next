@@ -511,7 +511,9 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     see :meth:`~discopy.drawing.Drawing.asymmetry`, so that the frames
     start and end as the terms are drawn: ``f`` is cut at its bottom right
     only when some other box is, and ``f.r`` always at its top left, the
-    same corner turned half way round.
+    same corner turned half way round. The box keeps the label of ``f``
+    until it has turned, and takes that of its rotation, e.g. ``f^r`` for
+    a rigid box, see :meth:`~discopy.rigid.Box.to_latex`, as it glides off.
 
     >>> from discopy.rigid import Box, CupSliding, Ty
     >>> X = Ty("X")
@@ -534,6 +536,13 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
         result = glide(rail(1), end, (t - 1 + config.GLIDE) / config.GLIDE)
     else:
         result = rail((t - config.GLIDE) / (1 - 2 * config.GLIDE))
+    node = next(node for node in result.box_nodes
+                if not node.box.draw_as_wires)
+    if t <= 1 - config.GLIDE and node.box.to_latex() != f.to_latex():
+        box = copy.copy(node.box)
+        box.latex = f.to_latex()
+        result = result.relabel_nodes(mapping={
+            node: Node(node.kind, **dict(node.data, box=box))})
     start, end = (term.to_drawing().asymmetry() for term in terms)
     result.graph.graph["asymmetry"] = start + t * (end - start)
     return result
@@ -727,6 +736,17 @@ def rotating(step: rigid.Rotating, t: float) -> Drawing:
     ...             frame.graph.nodes(data="angle") if angle is not None))
     0.0
     3.141593
+
+    The box is labelled ``f`` until it has turned, ``f^r`` once it has,
+    and a pivotal box stays ``f``:
+
+    >>> from discopy import pivotal
+    >>> for f in (Box("f", X, X), pivotal.Box("f", *map(pivotal.Ty, "XX"))):
+    ...     print(*(next(node.box.to_latex()
+    ...                  for node in rotating(Rotating(f), t).box_nodes
+    ...                  if node.box.name == "f") for t in (.5, .8, .9)))
+    f f f^{r}
+    f f f
     """
     t = 1 - t if step.is_dagger else t
     terms = (step.cod, step.dom) if step.is_dagger else (
