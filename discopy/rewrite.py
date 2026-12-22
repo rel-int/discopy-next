@@ -107,7 +107,7 @@ X @ g >> Interchanging(f, h, left=True)
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Hashable, Mapping
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -939,7 +939,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
-    def then(self, *others, at: list[int] | None = None):
+    def then(self, *others, at: Sequence[int] | None = None):
         """
         Compose rewrites in sequence, as with ``>>``. With ``at``, append
         one rewrite in the context of ``self.cod``. Its source must fill
@@ -947,7 +947,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Parameters:
             others : The rewrites to append.
-            at : A list of zero-based coordinates. For diagrams these are
+            at : A sequence of zero-based coordinates. For diagrams these are
                 the first layer and the number of wires to its left.
 
         Raises:
@@ -970,7 +970,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         if len(others) != 1:
             raise ValueError(messages.ONE_LOCAL_REWRITE)
         step, = others
-        assert_isinstance(at, list)
+        assert_isinstance(at, Sequence)
         if len(at) != 2 or isinstance(self.cod, Rewrite):
             raise NotImplementedError(messages.REWRITE_COORDINATES)
         assert_isinstance(step, Rewrite)

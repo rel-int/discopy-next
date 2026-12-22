@@ -23,6 +23,8 @@ D = Step('Slide μT', t @ S >> L, T @ L >> L @ T >> S @ t,
 E = Step('Slide μS', T @ s >> L, L @ S >> S @ L >> s @ T,
          draw_as_braid_sliding=True)
 
+# monads_film.py reads from 'M, p =' through the assertion after 'proof = r'
+# and highlights one 'r = r.then(' line per move.
 M, p = S @ T, S @ L @ T >> s @ t
 lhs, rhs = p @ M >> p, M @ p >> p
 r = Rewrite.id(lhs)

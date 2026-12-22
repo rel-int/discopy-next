@@ -80,11 +80,14 @@ from functools import cached_property
 from itertools import groupby
 from typing import ClassVar
 
+import numpy as np
+
 from discopy import cat, config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.backend import Backend, bezier_subcurve
+from discopy.drawing.picture import intersections
 from discopy.drawing.planegraph import between
 from discopy.python import finset
 from discopy.utils import (
@@ -1081,9 +1084,6 @@ class BraidSliding[category](rewrite.Equation):
         >>> step = BraidSliding(f, Y, left=False, braid=lambda x, y: c)
         >>> assert step.frame(.5).boxes[0].spider_size == 0
         """
-        import numpy as np
-        from discopy.drawing.picture import intersections
-
         ts = np.linspace(0, 1, 25)[:, None]
         weights = np.hstack(((1 - ts) ** 3, 3 * ts * (1 - ts) ** 2,
                              3 * ts ** 2 * (1 - ts), ts ** 3))
@@ -1096,24 +1096,27 @@ class BraidSliding[category](rewrite.Equation):
             return np.vstack([weights @ Backend.slide_curve(drawing, a, b)[0]
                               for a, b in zip(nodes, nodes[1:])])
 
-        pairs = [Backend.crossing_wires(n) for n in crossings]
-        strand = [p for pair in pairs for p in pair[int(self.left)]]
-        passing = sample(extend(strand))
-        result = drawing.place(crossings)
-        dot = drawing.box_nodes[-1 if k else 0]
-        centre = drawing.positions[dot]
-        for node, pair in zip(crossings, pairs):
-            leg = extend(pair[int(not self.left)])
+        def place(mark, leg):
+            centre = drawing.positions[dot]
             points = sample(leg + [dot] if k else [dot] + leg)
             hits = intersections(passing, points)
             point = Point(*map(float, hits[0][0])) if hits else centre
-            mark = result.box_nodes[node.j]
             result.positions[mark] = point
             if mark.box.spider_size is not None:
-                clearance = 144 * math.dist(centre, point) - (
-                    dot.box.spider_size or 0)
+                # At the default scale one drawing unit is one inch.
+                points_per_unit = 72
+                distance = points_per_unit * math.dist(centre, point)
+                clearance = 2 * distance - (dot.box.spider_size or 0)
                 mark.box.spider_size = max(0, min(mark.box.spider_size,
                                                   clearance))
+
+        pairs = [Backend.crossing_wires(n) for n in crossings]
+        passing = sample(extend([
+            p for pair in pairs for p in pair[int(self.left)]]))
+        result = drawing.place(crossings)
+        dot = drawing.box_nodes[-1 if k else 0]
+        for node, pair in zip(crossings, pairs):
+            place(result.box_nodes[node.j], extend(pair[int(not self.left)]))
         return result
 
     @staticmethod

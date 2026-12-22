@@ -20,6 +20,7 @@ def test_then_in_context():
     assert start.then(r, r[::-1]) == start >> r >> r[::-1]
     insert = Step("insert", Id(X), f)
     assert Rewrite.id(g).then(insert, at=[1, 0]).cod == g >> f
+    assert Rewrite.id(g).then(insert, at=(1, 0)).cod == g >> f
     scalar = Box("s", Ty(), Ty())
     assert Rewrite.id(g).then(Step("add", Id(), scalar), at=[1, 1]).cod \
         == g >> X @ scalar
@@ -41,7 +42,7 @@ def test_then_invalid_context():
     for coordinates in ([-1, 0], [1, 0], [0, -1], [0, 2]):
         with raises(IndexError):
             r.then(step, at=coordinates)
-    for coordinates in ([0., 0], [0, True], (0, 0)):
+    for coordinates in ([0., 0], (0, True), {0, 1}):
         with raises(TypeError):
             r.then(step, at=coordinates)
     with raises(AxiomError):
