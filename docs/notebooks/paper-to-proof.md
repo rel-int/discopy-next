@@ -171,7 +171,7 @@ INFORMAL = "Hadzihasanovic proves the completeness of the ZW calculus"
 assert not parse(HEADLINE)[1] and not parse(INFORMAL)[1]
 
 TERM, ENGLISH, LEAN, GAMMA = map(Ty, ("abstract", "English", "Lean", "gamma"))
-gamma_leg = Box("gamma", TERM, GAMMA)
+gamma_leg = Box("peirce", TERM, GAMMA)
 gamma_leg.color = "#f2b8b5"
 span = (Diagram.copy(TERM, 3) >> Box("concrete", TERM, ENGLISH)
         @ Box("montague", TERM, LEAN) @ gamma_leg).foliation()
@@ -269,7 +269,7 @@ DECK = [
     "Montague compiles parses to lambda terms with Lean constructs as "
     "constants",
     "A fresh agent judges each statement before the team does",
-    "Language models parse every sentence with Bobcat"]
+    "Language models add words to the lexicon, then search for proofs"]
 clean = sum(not parse(text)[1] for text in DECK)
 
 stand = f"""{SMALL}
@@ -333,22 +333,21 @@ first = f"""{SMALL}
 
 **Alexis:** *{DECK[1]}*
 
-{figure(DECK[1], 540)}
+{figure(DECK[1], 540, squash=.3)}
 
-- NPR, ZW: proved in `discolean`, not from their text
-- Proof in hand: the lexicon may fit the answer
-- A new paper: the proof is the bottleneck
+- NPR, ZW: proved in `discolean`, so the lexicon may fit the answer
+- Or a paper we have not proved: the proof is the bottleneck
 
 ### 2. How does montague reach Lean?
 
 **Alexis:** *{DECK[2]}*, many-sorted from the start
 
-{figure(DECK[2], 540, squash=.38)}
+{figure(DECK[2], 540, squash=.3)}
 
 - Red: a rule montague lacks
 - Many sorts: the Lean proofs cover one
-- Today: `to_lean`, words by hand
-- A model writes Lean: nothing explains it
+- Or compile formulas with `to_lean`: works today, words by hand
+- Or a model writes the Lean: nothing explains why
 
 <!--
 Suggestions open to disagreement: they become decisions when the team agrees
@@ -381,30 +380,32 @@ second = f"""{SMALL}
 
 **Alexis:** *{DECK[3]}*, in high critical mode
 
-{figure(DECK[3], 540)}
+{figure(DECK[3], 540, squash=.3)}
 
 - Planned: Gottfried asks us on Slack
-- Type-checks: says nothing of meaning
-- Equal to a reference: strongest
-- Read back: 0.990 against 1.000
+- Or it only type-checks: says nothing of meaning
+- Or Lean proves it equal to a reference: strongest
+- Or a person reads it back in English
 
 ### 4. Where may models act?
 
-**Alexis:** *{DECK[4]}*, everywhere
+**Alexis:** *Bobcat parses each sentence. {DECK[4]}*
 
-{figure(DECK[4], 540)}
+{figure(DECK[4], 540, squash=.3)}
 
-- MCP verdicts: **built, not live**
-- Only lexicon: checkable, slower
-- Only proof search: statement by hand
+- Models flag wrong parses: MCP **built, not live**
+- Or models only add words to the lexicon: easier to check, slower
+- Or models only search for proofs: a person writes each statement
 
 <!--
 Suggestions open to disagreement: they become decisions when the team agrees
 on the call. Alexis: a fresh agent session in high critical mode judges
 first, then the team at the next meeting. The read-back test scored 0.990 on
 our English and 1.000 on raw Lean, statements too easy to tell apart.
-Alexis: models may act everywhere, if they parse with Bobcat, inspect the
-result and send the MCP feedback on wrong parses. Gottfried's review: he asks team members on Slack to judge
+Alexis: only the parsing from sentence to abstract term is Bobcat; language
+models add words to the lexicon, then search for the proofs, and they inspect
+Bobcat's parse and send feedback through the MCP when they judge it wrong. The
+narrower options keep one half of this. Gottfried's review: he asks team members on Slack to judge
 parses, a mix of those it flags and a uniform sample; it is being built in its
 own thread. mcp.discopy.org still lists three tools, parse_sentence,
 render_diagram and picture_to_discopy, and none accepts a correction to a
