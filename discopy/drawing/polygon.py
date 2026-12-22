@@ -1,6 +1,6 @@
 """
-Polygon layout: a closed planar diagram drawn with every wire of length one
-and every bounded region a regular polygon.
+Polygon layout: a closed planar diagram drawn with every bounded region a
+regular polygon with sides of length one.
 
 .. warning::
 
@@ -256,10 +256,32 @@ def regions(rotation: dict) -> list[list[Port]]:
     return faces
 
 
+def connected(glued: set[frozenset[int]]) -> set[int]:
+    """
+    The regions connected to the first one by the pairs of regions glued
+    along a wire.
+
+    Example
+    -------
+    >>> sorted(connected({frozenset((0, 1)), frozenset((2, 3))}))
+    [0, 1]
+    """
+    reached, queue = {0}, [0]
+    while queue:
+        here = queue.pop()
+        for pair in glued:
+            if here in pair:
+                there, = pair - {here}
+                if there not in reached:
+                    reached.add(there)
+                    queue.append(there)
+    return reached
+
+
 def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
     """
     The region left over, the one with the most ports such that all the
-    others are cycles of boxes glued along wires into a tree, and the
+    others are cycles of boxes glued along wires into a connected tree, and the
     vertices that are no corners: those with two wires, each shared by two
     of the others.
 
@@ -284,7 +306,8 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
         glued = {frozenset((of_port[(w, 0)], of_port[(w, 1)]))
                  for w in shared}
         if bounded and len(glued) == len(bounded) - 1 and all(
-                1 < len(c) == len(set(c)) for c in corners):
+                1 < len(c) == len(set(c)) for c in corners) and len(
+                    connected(glued)) == len(bounded):
             return outer, inner
     raise NotImplementedError(messages.POLYGON_TREE)
 

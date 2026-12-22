@@ -42,3 +42,23 @@ def test_overlap():
     to_polygons(hairpins(8))
     with pytest.raises(ValueError):
         to_polygons(hairpins(12))
+
+
+def test_disconnected():
+    square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    with pytest.raises(NotImplementedError):
+        to_polygons(square @ square)
+
+
+def test_wobble_on_a_side():
+    w = Box("w", Y, Y)
+    wobble = (u >> f >> f @ Y >> u @ Y @ Y >> u @ Y @ Y >> u @ Y @ Y
+              >> g @ Y @ Y >> X @ Cup(Y.r, Y) @ Y >> g @ w
+              >> X @ Cup(Y.r, Y) >> u).trace()
+    polygons = to_polygons(wobble)
+    p = polygons.positions
+    k = polygons.labels.index("w")
+    a, b = (next(v for v in edge if v != k)
+            for edge in polygons.edges if k in edge)
+    assert np.allclose(p[k], (p[a] + p[b]) / 2)
+    assert np.isclose(np.linalg.norm(p[a] - p[b]), 1)
