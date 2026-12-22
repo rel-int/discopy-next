@@ -42,6 +42,95 @@ def test_Bubble_rotate():
 
 
 
+def heights(diagram):
+    """
+    Integer heights on the regions of a diagram, each cup and cap one
+    higher inside than outside and two regions across a wire at most one
+    apart, or None if there are none. These are the colourings with every
+    cup and cap counting one that `Pivotal.optimal` of DisCoLean takes, so
+    a diagram with heights has the fewest cups and caps for its embedding.
+    """
+    parent, bounds, depth, width = {}, [], 0, len(diagram.dom)
+
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+
+    def apart(depth, width):
+        return [bound for g in range(width) for bound in (
+            ((depth, g), (depth, g + 1), 1), ((depth, g + 1), (depth, g), 1))]
+
+    for layer in diagram.inside:
+        for box, offset in layer.boxes_and_offsets:
+            n, m = len(box.dom), len(box.cod)
+            bounds += apart(depth, width)
+            for g in range(width + 1):
+                above = ([g] if g <= offset else [])\
+                    + ([g - n + m] if g >= offset + n else [])
+                for h in above:
+                    parent[find((depth, g))] = find((depth + 1, h))
+            if isinstance(box, (Cup, Cap)):
+                k = depth + isinstance(box, Cap)
+                inside, outside = (k, offset + 1), (k, offset)
+                bounds += [(inside, outside, 1), (outside, inside, -1)]
+            depth, width = depth + 1, width - n + m
+    bounds = [(find(x), find(y), c) for x, y, c in bounds + apart(depth, width)]
+    height = {x: 0 for bound in bounds for x in bound[:2]}
+    for _ in range(len(height) + 1):
+        changed = False
+        for x, y, c in bounds:
+            if height[y] + c < height[x]:
+                height[x], changed = height[y] + c, True
+        if not changed:
+            return height
+    return None
+
+
+def test_straighten():
+    import random
+    from discopy import compact
+    X, Y = map(Ty, "XY")
+    boxes = [Box("f", X, X @ Y), Box("g", Y @ X, Ty()), Box("h", Ty(), X)]
+
+    def build(rng):
+        result = Id(rng.choice([Ty(), X, X @ Y.r]))
+        for _ in range(rng.randint(2, 9)):
+            cod, i = result.cod, rng.randint(0, len(result.cod))
+            box = rng.choice(boxes + [Cap(X, X.r), Cap(Y.r, Y)])
+            box = box.r if rng.random() < .5 else box
+            if cod[i:i + 2] and cod[i:i + 1].r == cod[i + 1:i + 2]:
+                box = Cup(cod[i:i + 1], cod[i + 1:i + 2])
+            if cod[i:i + len(box.dom)] == box.dom:
+                result >>= cod[:i] @ box @ cod[i + len(box.dom):]
+        return result
+
+    def to_compact(diagram):
+        return eval(repr(diagram).replace("pivotal.", "compact."),
+                    {"compact": compact})
+
+    rng = random.Random(0)
+    for _ in range(200):
+        diagram = build(rng)
+        result = diagram.straighten()
+        assert compact.Equation(to_compact(diagram), to_compact(result))
+        assert heights(result) is not None
+    f = Box("f", X, X)
+    assert heights(f.l.transpose()) is None and heights(f) is not None
+
+
+def test_straighten_has_heights():
+    from hypothesis import given, settings
+
+    @settings(max_examples=50, deadline=None)
+    @given(Diagram.strategy())
+    def check(diagram):
+        result = diagram.straighten()
+        assert (result.dom, result.cod) == (diagram.dom, diagram.cod)
+        assert heights(result) is not None
+    check()
+
+
 def test_TemperleyLieb_against_compact_hypergraphs():
     import random
     from discopy import compact

@@ -193,6 +193,187 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
                     @ cod[offset + len(box.dom):]
         return result
 
+    def turns(self) -> list[tuple[int | None, int | None, int]]:
+        """
+        The wires of the diagram, each with the half turns it makes.
+
+        A wire is a triple ``(source, target, turns)``: it goes from
+        ``source`` to ``target``, each the index of a box in :attr:`boxes`,
+        or ``None`` for the boundary, and ``turns`` is the sum of its caps
+        and cups, each counted as ``1`` when the wire turns anticlockwise
+        there and ``-1`` otherwise. A closed loop has ``None`` at both ends and
+        turns by ``2`` or ``-2``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> print(f.turns())
+        [(None, 0, 0), (0, None, 0)]
+        >>> print(f.l.transpose().turns())
+        [(1, None, -1), (1, None, -1)]
+        >>> print(Cap(X, X.r) >> Cup(X, X.r))
+        Cap(X, X.r) >> Cup(X, X.r)
+        >>> print((Cap(X, X.r) >> Cup(X, X.r)).turns())
+        [(None, None, -2)]
+        """
+        wires: list[tuple[int | None, int | None, int]] = []
+        ends: list[list] = [[None, 0] for _ in self.dom]
+
+        def close(end, here, turns):
+            far, more = end[0], end[1] + turns
+            if isinstance(here, list):
+                here[:] = [far, more]
+            if isinstance(far, list):
+                far[:] = [here, -more]
+            elif not isinstance(here, list):
+                wires.append((far, here, more))
+
+        def join(left, right):
+            if left[0] is right:
+                wires.append((None, None, left[1] - 1))
+            else:
+                close(left, right[0], -1 - right[1])
+
+        i = 0
+        for layer in self.inside:
+            for box, offset in layer.boxes_and_offsets:
+                inputs = ends[offset:offset + len(box.dom)]
+                if isinstance(box, Cup):
+                    join(*inputs)
+                    outputs = []
+                elif isinstance(box, Cap):
+                    left: list = [None, -1]
+                    right: list = [left, 1]
+                    left[0] = right
+                    outputs = [left, right]
+                else:
+                    for end in inputs:
+                        close(end, i, 0)
+                    outputs = [[i, 0] for _ in box.cod]
+                ends[offset:offset + len(box.dom)] = outputs
+                i += 1
+        for end in ends:
+            close(end, None, 0)
+        return wires
+
+    def rotations(self) -> list[int]:
+        """
+        For each box, the half turns to rotate it by anticlockwise so that
+        the diagram has the fewest cups and caps, ``0`` for a cup or a cap.
+
+        A wire from ``s`` to ``t`` that turns by ``w`` turns by
+        ``w + r[t] - r[s]`` once each box ``i`` turns by ``r[i]``, the
+        boundary staying where it is, and it needs at least as many cups and
+        caps as the absolute value. The rotations minimise the sum over
+        wires, as the bends of :cite:t:`Tamassia87` are minimised: it is the
+        dual of a circulation of most weight with every wire carrying between
+        ``-1`` and ``1``. We cancel the cycles of negative cost in its
+        residual graph, found with Bellman and Ford, each of which adds at
+        least one to the weight, so there are at most as many as there are
+        cups and caps, then read the rotations off the distances, see
+        :cite:t:`AhujaEtAl93`, chapter 9.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> f.l.transpose().rotations()
+        [0, -1, 0]
+        """
+        wires = [(s, t, w) for s, t, w in self.turns() if s != t]
+        flow, nodes = [0] * len(wires), {None} | {
+            x for s, t, _ in wires for x in (s, t)}
+
+        def residual():
+            for e, (s, t, w) in enumerate(wires):
+                if flow[e] < 1:
+                    yield s, t, -w, e, 1
+                if flow[e] > -1:
+                    yield t, s, w, e, -1
+        while True:
+            distance, before = dict.fromkeys(nodes, 0), {}
+            for _ in nodes:
+                changed = False
+                for s, t, cost, e, sign in residual():
+                    if distance[s] + cost < distance[t]:
+                        distance[t] = distance[s] + cost
+                        before[t], last, changed = (s, e, sign), t, True
+                if not changed:
+                    break
+            if not changed:
+                break
+            for _ in nodes:
+                last = before[last][0]
+            node = last
+            while True:
+                node, e, sign = before[node]
+                flow[e] += sign
+                if node == last:
+                    break
+        return [distance[i] - distance[None] if i in distance else 0
+                for i in range(len(self.boxes))]
+
+    def rotate_boxes(self, rotations: Sequence[int]) -> Diagram:
+        """
+        Rotate each box ``i`` by ``rotations[i]`` half turns, anticlockwise,
+        each half turn being a transpose that the box comes back from turned:
+        ``f == f.l.transpose()`` and ``f == f.r.transpose(left=True)``.
+
+        Parameters:
+            rotations : The half turns of each box in :attr:`boxes`.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> assert f.rotate_boxes([1]) == f.l.transpose()
+        >>> assert f.rotate_boxes([-1]) == f.r.transpose(left=True)
+        >>> assert f.rotate_boxes([2]) == f.l.l.transpose().transpose()
+        """
+        def rotate(box, turns):
+            for _ in range(abs(turns)):
+                box = box.l.transpose() if turns > 0\
+                    else box.r.transpose(left=True)
+            return box
+        result, boxes = self.id(self.dom), iter(rotations)
+        for layer in self.inside:
+            for box, offset in layer.boxes_and_offsets:
+                cod = result.cod
+                result >>= cod[:offset] @ rotate(box, next(boxes))\
+                    @ cod[offset + len(box.dom):]
+        return result
+
+    def straighten(self) -> Diagram:
+        """
+        The diagram with the fewest cups and caps among those equal to it in
+        the free pivotal category, with the same planar embedding.
+
+        Each box is rotated by its :meth:`rotations` with
+        :meth:`rotate_boxes`, then every snake is yanked with
+        :meth:`~discopy.rigid.Diagram.yank`: then each wire turns one way,
+        by as many cups and caps as the absolute value of its :meth:`turns`,
+        which is the least it can, and every closed loop has one cap and one
+        cup. Yanking alone cannot do this: it never rotates a box, so a box
+        bent around a cup stays bent.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> bent = f.l.transpose()
+        >>> assert list(bent.yank()) == [] and bent.straighten() == f
+        >>> Equation(bent, f).draw(
+        ...     figsize=(4, 3), doctest="docs/_static/pivotal/straighten.svg")
+
+        .. image:: /_static/pivotal/straighten.svg
+            :align: center
+        """
+        result = self.rotate_boxes(self.rotations())
+        for step in result.yank():
+            result = step
+        return result
+
     trace_duals = PivotalCategory.trace_duals.modulo(open_traces)
     trace_superposing_left = PivotalCategory.trace_superposing_left.modulo(
         open_traces)
