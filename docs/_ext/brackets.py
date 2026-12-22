@@ -5,15 +5,18 @@ Such sides are the same diagram, so their pictures say nothing about the law,
 e.g. ``(f >> g) >> h`` and ``f >> (g >> h)``. Running the law on terms that
 remember the operations they come from gives each side its formula, and its
 picture a dotted frame around the result of each operation, except for an
-infix one that is the last or has frames inside already.
+infix one that is the last or has frames inside already. The frames are laid
+over one drawing of the diagram, so that nothing else tells the sides apart.
 """
 
 import inspect
-import re
-from copy import copy
+
+from matplotlib.patches import Rectangle
 
 from discopy import abc, monoidal
-from discopy.drawing.planegraph import Node
+from discopy.drawing import side_by_side
+from discopy.drawing.backend import TRANSPARENT, Matplotlib
+from discopy.utils import text_width
 
 DOTTED = "#e67e00"
 """The colour of the frames, which no axiom uses for anything else."""
@@ -28,24 +31,162 @@ def framed(diagram):
         draw_as_square=True, bubble_colour=DOTTED, drawing_name="")
 
 
-def draw(drawing, path):
-    """Save a drawing with its frames dotted and each wire labelled once."""
-    def unlabelled(node):
-        wires = tuple(map(copy, node.x.inside))
-        for wire in wires:
-            wire.skip_label = True
-        return Node(node.kind, **dict(node.data, x=type(node.x)(*wires)))
-
-    edges = {j for j, box in enumerate(drawing.boxes) if any(
+def is_dotted(box):
+    """Whether a box of a drawing is the top or the bottom of a frame."""
+    return (box.bubble_opening or box.bubble_closing) and any(
         getattr(wire, "bubble_colour", None) == DOTTED
         for wire in box.dom.inside + box.cod.inside)
-        and (box.bubble_opening or box.bubble_closing)}
-    drawing.relabel_nodes({
-        node: unlabelled(node) for node in drawing.nodes
-        if node.kind == "box_cod" and node.j in edges}).draw(path=str(path))
-    path.write_text(re.sub(
-        f"(stroke: {DOTTED})", r"\1; stroke-dasharray: 3 3",
-        path.read_text()))
+
+
+class Frame:
+    """
+    What a frame of a picture has inside, by the names its nodes have in the
+    drawing of the diagram without any frame.
+
+    Parameters
+    ----------
+    boxes : set of int
+        The indices of the boxes inside.
+    wires : list of pairs
+        The two ends of each wire that comes in from above.
+    level : int
+        How many frames there are from the innermost one to this one.
+    before : int
+        How many boxes come before it.
+    """
+    def __init__(self, before):
+        self.boxes, self.wires, self.level, self.before = set(), [], 1, before
+
+
+def frames(picture):
+    """List the frames in a picture, the inner ones first."""
+    drawing = picture.to_drawing()
+    index, stack, result = {}, [], []
+    for j, box in enumerate(drawing.boxes):
+        if not is_dotted(box):
+            index[j] = len(index)
+            for _, frame in stack:
+                frame.boxes.add(index[j])
+        elif box.bubble_opening:
+            stack.append((j, Frame(len(index))))
+        else:
+            result.append(stack.pop())
+            for _, frame in stack:
+                frame.level = max(frame.level, result[-1][1].level + 1)
+
+    def end(node, step):
+        while node.kind.startswith("box") and node.j not in index:
+            node, = step(node)
+        return node.kind, node.i, index.get(node.data.get("j"))
+
+    for j, frame in result:
+        frame.wires = [
+            tuple(end(node, step) for step in (
+                drawing.graph.predecessors, drawing.graph.successors))
+            for node in drawing.nodes
+            if node.kind == "box_cod" and node.j == j
+            and 0 < node.i < len(drawing.boxes[j].cod) - 1]
+    return [frame for _, frame in result]
+
+
+def spread(drawing, gap):
+    """Leave at least a ``gap`` above and below each box, for the frames."""
+    rows = {}
+    for node, point in drawing.positions.items():
+        if "box" in node.kind:
+            box = drawing.box_nodes[node.j]
+            rows.setdefault(drawing.positions[box].y, []).append(point.y)
+    shifts, shift, below = {}, 0, 0
+    for row, heights in sorted(rows.items()):
+        shift += max(0, gap - min(heights) + below)
+        shifts[row], below = shift, max(heights)
+    shift += max(0, gap - drawing.height + below)
+    result = drawing.relabel_nodes(positions={
+        node: point.shift(y=(
+            0 if node.kind == "cod" else shift if node.kind == "dom"
+            else shifts[drawing.positions[drawing.box_nodes[node.j]].y]))
+        for node, point in drawing.positions.items()})
+    result.height += shift
+    return result
+
+
+def rectangle(frame, drawing):
+    """The left, bottom, right and top of a frame over a drawing."""
+    ends, labels = {}, {}
+    for node, point in drawing.positions.items():
+        end = node.kind, node.data.get("i"), node.data.get("j")
+        ends[end], labels[end] = point, .25
+        if node.kind == "box_cod":
+            labels[end] = max(.25, .15 + text_width(str(node.x)))
+    ports = {j: {end: point for end, point in ends.items() if end[2] == j}
+             for j, _ in enumerate(drawing.boxes)}
+    margin = .1 * frame.level
+    xs = [x for j in frame.boxes for end, port in ports[j].items()
+          for x in (port.x - .25, port.x + labels[end])] + [
+        x for wire in frame.wires for end in wire
+        for x in (ends[end].x - .25, ends[end].x + .25)]
+    if frame.boxes:
+        ys = [port.y for j in frame.boxes for port in ports[j].values()]
+        # The labels of the outputs are inside.
+        bottom, top = min(ys) - .2, max(ys)
+    elif frame.wires:
+        above, below = (
+            ports.get(j, {}).values()
+            for j in (frame.before - 1, frame.before))
+        above = min((port.y for port in above), default=drawing.height)
+        below = max((port.y for port in below), default=0)
+        middle = (above + below) / 2 - .05
+        bottom, top = middle - .1, middle + .1
+    else:  # The empty diagram, beside whatever comes after or before it.
+        middle, height = drawing.width / 2, drawing.height / 2
+        if drawing.boxes:
+            middle += (drawing.width / 2 + .35) * (1 if frame.before else -1)
+        xs = [middle - .2, middle + .2]
+        bottom, top = height - .2, height + .2
+    return (min(xs) - margin, bottom - margin,
+            max(xs) + margin, top + margin)
+
+
+def overlay(terms):
+    """
+    The drawing all the sides of a law are equal to, with a rectangle for each
+    frame of each side: only the rectangles tell the sides apart.
+    """
+    nested = [frames(term.picture) for term in terms]
+    inside = [frame for side in nested for frame in side]
+    gap = .35 + .2 * max((frame.level for frame in inside), default=1) + (
+        .3 * any(not frame.boxes for frame in inside))
+    layout = spread(terms[0].diagram.to_drawing(), gap)
+    sides = [[rectangle(f, layout) for f in side] for side in nested]
+    pad = .05 + max(0, *(
+        max(-left, right - layout.width)
+        for side in sides for left, _, right, _ in side))
+    layout = layout.relabel_nodes(positions={
+        node: point.shift(x=pad) for node, point in layout.positions.items()})
+    layout.width += 2 * pad
+    if layout.is_empty:  # An equation leaves out a side with nothing in it.
+        blank = monoidal.Box("", monoidal.Ty(), monoidal.Ty(),
+                             draw_as_spider=True, color=TRANSPARENT)
+        blank = blank.to_drawing().stretch(layout.height - 1)
+        blank.width, layout = layout.width, blank
+    return layout, [[(left + pad, bottom, right + pad, top)
+                     for left, bottom, right, top in side] for side in sides]
+
+
+def draw(layout, sides, path, symbols=()):
+    """Save the sides of a law, i.e. one layout under different frames."""
+    drawings = [
+        side_by_side(*(i + 1) * [layout], symbols=symbols[:i])
+        for i, _ in enumerate(sides)]
+    canvas = Matplotlib(figsize=(drawings[-1].width, drawings[-1].height))
+    for drawing, side in zip(drawings, sides):
+        shift = drawing.width - layout.width
+        for left, bottom, right, top in side:
+            canvas.axis.add_patch(Rectangle(
+                (left + shift, bottom), right - left, top - bottom,
+                fill=False, edgecolor=DOTTED, linestyle=(0, (3, 3)),
+                zorder=5))
+    drawings[-1].draw(path=str(path), backend=canvas)
 
 
 def source(value):
@@ -55,6 +196,12 @@ def source(value):
     if isinstance(value, (list, tuple, range)):
         return f"[{', '.join(map(source, value))}]"
     return str(int(value) if isinstance(value, abc.Nat) else value)
+
+
+def arguments(*args, **kwargs):
+    """The formula of the arguments of an operation."""
+    return ", ".join([*map(source, args), *(
+        f"{key}={source(value)}" for key, value in kwargs.items())])
 
 
 def plain(value):
@@ -68,13 +215,20 @@ class Term:
     """
     A diagram with the formula it was built by.
 
-    Parameters:
-        diagram : The diagram itself.
-        formula (str) : The expression that built it.
-        picture : The diagram with a frame around each operation inside it.
-        infix (str) : The last operation, if it is written between its terms.
-        depth (int) : How many operations were applied in a row.
-        bare (bool) : Whether the picture has no frame yet.
+    Parameters
+    ----------
+    diagram : monoidal.Diagram
+        The diagram itself.
+    formula : str
+        The expression that built it.
+    picture : monoidal.Diagram, optional
+        The diagram with a frame around each operation inside it.
+    infix : str
+        The last operation, if it is written between its terms.
+    depth : int
+        How many operations were applied in a row.
+    bare : bool
+        Whether the picture has no frame yet.
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, diagram, formula, picture=None,
@@ -138,11 +292,9 @@ class Term:
             picture = getattr(self.inner, name)(*args, **kwargs)
         for _ in range(depth):
             picture = framed(picture)
-        call = ", ".join([*map(source, args), *(
-            f"{key}={source(value)}" for key, value in kwargs.items())])
         formula = f"{self.operand(".")}.{name}"
         if callable(getattr(self.diagram, name)):
-            formula += f"({call})"
+            formula += f"({arguments(*args, **kwargs)})"
         return Term(result, formula, picture, depth=depth)
 
     def __getattr__(self, name):
@@ -181,9 +333,10 @@ class Recorder:
             return value
 
         def operation(*args, **kwargs):
-            result = value(*map(plain, args), **kwargs)
+            result = value(*map(plain, args), **{
+                key: plain(arg) for key, arg in kwargs.items()})
             if not isinstance(result, monoidal.Diagram):
                 return result
-            call = ", ".join(map(source, args))
-            return Term(result, f"{name}({call})", framed(result), depth=1)
+            formula = f"{name}({arguments(*args, **kwargs)})"
+            return Term(result, formula, framed(result), depth=1)
         return operation

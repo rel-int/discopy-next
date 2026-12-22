@@ -107,6 +107,7 @@ def components(equation):
 
 def construction(owner, law, i):
     """Replay a law whose sides are equal to see how each one was built."""
+    error = "no free category has diagrams"
     for category in FREE:
         if issubclass(category, owner) \
                 and issubclass(category, monoidal.Diagram):
@@ -114,25 +115,37 @@ def construction(owner, law, i):
                 recorder = brackets.Recorder(category)
                 return law.bind(recorder).canonical()[i]
             except (AttributeError, AxiomError, TypeError, ValueError) as err:
-                logger.info("Cannot frame %s in %s: %s", law, category, err)
+                error = err
+    logger.warning("Cannot frame %s: %s", law, error)
     return ()
 
 
-def picture(equation, stem, directory, formulas=()):
+def picture(equation, stem, directory, sides=()):
     """
-    Draw an equation, one side above the other when it is too wide, with the
-    formula each side was built by if any.
+    Draw an equation, one side above the other when it is too wide, or the
+    ``sides`` that are equal with a frame around each step they were built by.
     """
-    path = directory / f"{stem}.svg"
-    brackets.draw(equation.to_drawing(), path)
-    images = [(stem, equation, formulas)]
+    layout, frames = brackets.overlay(sides) if sides else (None, ())
+
+    def save(name, i=None):
+        path = directory / f"{name}.svg"
+        if sides:
+            brackets.draw(layout, frames if i is None else frames[i:i + 1],
+                          path, equation.symbols)
+        else:
+            (equation if i is None else equation.terms[i]).draw(path=str(path))
+        return path
+
+    path = save(stem)
+    images = [(stem, equation, sides)]
     if float(re.search(r'width="([\d.]+)pt"', path.read_text())[1]) > COLUMN:
         path.unlink()
-        images = [(f"{stem}-side{i}", term, formulas[i:i + 1])
+        images = [(f"{stem}-side{i}", term, sides[i:i + 1])
                   for i, term in enumerate(equation.terms)]
-        for name, term, _ in images:
-            brackets.draw(term.to_drawing(), directory / f"{name}.svg")
-    for i, (name, term, captions) in enumerate(images):
+        for i, (name, _, _) in enumerate(images):
+            save(name, i)
+    for i, (name, term, shown) in enumerate(images):
+        captions = [side.formula for side in shown]
         if i:
             yield from (f".. centered:: {equation.symbols[i - 1]}", "")
         if captions:
@@ -161,14 +174,13 @@ def illustrate(owner, name, law, directory):
         if not hasattr(part, "draw"):
             yield from (f"``{part}``", "")
             continue
-        formulas = []
+        sides = ()
         if all(term == part.terms[0] for term in part.terms):
             sides = construction(owner, law, i)
-            if len({side.formula for side in sides}) > 1:
-                formulas = [side.formula for side in sides]
-                part = monoidal.Equation(*(side.picture for side in sides))
+            if len({side.formula for side in sides}) < 2:
+                sides = ()
         stem = f"{owner.__module__}.{owner.__name__}.{name}{suffix}"
-        yield from picture(part, stem, directory, formulas)
+        yield from picture(part, stem, directory, sides)
 
 
 def link_step(owner, name):

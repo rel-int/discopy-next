@@ -2,6 +2,7 @@
 
 import importlib.util
 import re
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -70,39 +71,60 @@ def test_wide_law_is_stacked(axioms, tmp_path):
 
 
 @pytest.mark.parametrize("owner, name, statement, frames", [
-    ("Category", "associativity", "``(f >> g) >> h`` = ``f >> (g >> h)``", 2),
-    ("Category", "unitality", "``id(A) >> f`` = ``f`` = ``f >> id(B)``", 2),
+    ("Category", "associativity",
+     "``(f >> g) >> h`` = ``f >> (g >> h)``", [1, 1]),
+    ("Category", "unitality",
+     "``id(A) >> f`` = ``f`` = ``f >> id(B)``", [1, 0, 1]),
     ("Category", "dagger_contravariance",
-     "``(f >> g).dagger()`` = ``g.dagger() >> f.dagger()``", 3),
+     "``(f >> g).dagger()`` = ``g.dagger() >> f.dagger()``", [1, 2]),
     ("BraidedCategory", "hexagon_left", "``braid(X, Y @ Z)`` = "
-     "``braid(X, Y) @ Z >> Y @ braid(X, Z)``", 3),
+     "``braid(X, Y) @ Z >> Y @ braid(X, Z)``", [1, 2]),
     ("MonoidalCategory", "dagger_unit",
-     "``id(Ty()).dagger()`` = ``id(Ty())``", 3)])
+     "``id(Ty()).dagger()`` = ``id(Ty())``", [2, 1])])
 def test_equal_sides_are_framed(
         axioms, tmp_path, owner, name, statement, frames):
     owner = getattr(abc, owner)
-    lines = list(axioms.illustrate(
-        owner, name, getattr(owner, name), tmp_path))
+    law = getattr(owner, name)
+    lines = list(axioms.illustrate(owner, name, law, tmp_path))
     assert f".. centered:: {statement}" in lines
+    _, sides = axioms.brackets.overlay(axioms.construction(owner, law, 0))
+    assert list(map(len, sides)) == frames
     svg, = tmp_path.glob("*.svg")
-    lines_per_frame = 6  # two sides, the top and bottom in halves
-    assert svg.read_text().count("stroke-dasharray: 3 3")\
-        == lines_per_frame * frames
+    assert "stroke-dasharray" in svg.read_text()
 
 
 def test_every_law_with_equal_sides_is_framed(axioms):
-    unframed = {
-        f"{owner.__name__}.{name}"
-        for owner in vars(abc).values()
-        if isinstance(owner, type) and owner.__module__ == abc.__name__
-        for name, law in vars(owner).items()
-        if isinstance(law, Axiom) and law.applicable
-        and (equation := axioms.canonical(owner, law)) is not None
-        for i, (_, part) in enumerate(axioms.components(equation))
-        if isinstance(part.terms[0], cat.Arrow)
-        and all(term == part.terms[0] for term in part.terms)
-        and len({side.formula for side in axioms.construction(
-            owner, law, i)}) < 2}
+    def apart(one, two):
+        return one[2] <= two[0] or two[2] <= one[0] \
+            or one[3] <= two[1] or two[3] <= one[1]
+
+    def inside(one, two):
+        return two[0] < one[0] and two[1] < one[1] \
+            and one[2] < two[2] and one[3] < two[3]
+
+    unframed = set()
+    for owner, name, law in [
+            (owner, name, law) for owner in vars(abc).values()
+            if isinstance(owner, type) and owner.__module__ == abc.__name__
+            for name, law in vars(owner).items()
+            if isinstance(law, Axiom) and law.applicable]:
+        equation = axioms.canonical(owner, law)
+        parts = [] if equation is None else axioms.components(equation)
+        for i, (_, part) in enumerate(parts):
+            if not isinstance(part.terms[0], cat.Arrow) or any(
+                    term != part.terms[0] for term in part.terms):
+                continue
+            terms = axioms.construction(owner, law, i)
+            if len({term.formula for term in terms}) < 2:
+                unframed.add(f"{owner.__name__}.{name}")
+                continue
+            layout, sides = axioms.brackets.overlay(terms)
+            page = 0, 0, layout.width, layout.height
+            for frames in sides:
+                assert all(inside(frame, page) for frame in frames), name
+                assert all(apart(one, two) or inside(one, two)
+                           or inside(two, one)
+                           for one, two in combinations(frames, 2)), name
     assert unframed == {"MonoidalCategory.object_composition"}
 
 
