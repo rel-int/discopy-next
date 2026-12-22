@@ -168,9 +168,10 @@ DRAWING_PLUMBING = (
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
-    "A planar law is compared on the nose: a hypergraph is faithful only "
-    "from symmetric categories on, and there is no normal form for this "
-    "doctrine yet.")
+    "The law belongs to the category, but equality compares the layers of "
+    "the two sides one by one, and they differ: a hypergraph is faithful "
+    "only from symmetric categories on, and there is no normal form for "
+    "this doctrine yet.")
 NOT_BOUNDARY_CONNECTED = (
     "A rigid law is compared on the nose: its sides have a normal form only "
     "when they are boundary-connected, which they need not be.")

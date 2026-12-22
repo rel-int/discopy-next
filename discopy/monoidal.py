@@ -1644,36 +1644,6 @@ class Diagram(cat.Arrow, CMonMonoidalCategory, RichDisplay):
             interchange
             normalize
             normal_form
-
-    Axioms
-    ------
-    We can check the axioms for :class:`Ty` being a monoid.
-
-    >>> X, Y, Z, unit = Ty("X"), Ty("Y"), Ty("Z"), Ty()
-    >>> assert X @ unit == X == unit @ X
-    >>> assert (X @ Y) @ Z == X @ Y @ Z == X @ (Y @ Z)
-
-    We can check the axioms for dagger monoidal categories, up to interchanger.
-
-    >>> X, Y, Z, W = map(Ty, "XYZW")
-    >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
-    >>> d = Id(X) @ f1 >> f0 @ Id(W)
-    >>> assert d == (f0 @ f1).interchange(0, 1)
-    >>> assert f0 @ f1 == d.interchange(0, 1)
-    >>> assert (f0 @ f1)[::-1][::-1] == f0 @ f1
-    >>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
-
-    We can check the Eckmann-Hilton argument, up to interchanger.
-
-    >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
-    >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
-    >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
-
-    Two interchangers take one scalar round the other, see
-    :class:`~discopy.monoidal.Interchanging`:
-
-    .. image:: /_static/rewrite/eckmann-hilton.gif
-        :align: center
     """
     interchanging = MonoidalCategory.interchanging.failing(
         messages.NO_PLANAR_NORMAL_FORM)
@@ -2811,6 +2781,25 @@ let(e(x2), lambda: h(x1), offset=1)))
 
             top >> left @ box1     @ mid @ box0.dom @ right\\
                 >> left @ box1.cod @ mid @ box0     @ right >> bottom
+
+        Example
+        -------
+        >>> X, Y, Z, W = map(Ty, "XYZW")
+        >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+        >>> d = Id(X) @ f1 >> f0 @ Id(W)
+        >>> assert d == (f0 @ f1).interchange(0, 1)
+        >>> assert f0 @ f1 == d.interchange(0, 1)
+
+        The dagger is monoidal up to interchanger:
+
+        >>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
+
+        Two scalars commute, the Eckmann-Hilton argument, animated in
+        :mod:`~discopy.rewrite`:
+
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
+        >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
         """
         if not 0 <= i < len(self) or not 0 <= j < len(self):
             raise IndexError

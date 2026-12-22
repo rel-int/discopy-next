@@ -98,32 +98,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
     -------
     >>> X, Y = map(Ty, "XY")
     >>> assert Diagram.noise(X @ Y) == Noise(X) @ Noise(Y)
-
-    Axioms
-    ------
-
-    >>> X = Ty("X")
-
-    >>> merge, noise = Merge(X), Merge(X, n=0)
-
-    **Commutative monoid**
-
-    >>> unitality = Equation(noise @ X >> merge, Id(X), X @ noise >> merge)
-    >>> associativity = Equation(merge @ X >> merge, X @ merge >> merge)
-    >>> commutativity = Equation(Swap(X, X) >> merge, merge)
-    >>> assert unitality and associativity and commutativity
-    >>> from discopy.drawing import side_by_side
-    >>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
-    ...     doctest="docs/_static/frobenius/monoid.svg")
-
-    .. image:: /_static/frobenius/monoid.svg
-        :align: center
-
-    **Coherence**
-
-    >>> assert Equation(Diagram.merge(X @ X, n=0), noise @ noise)
-    >>> assert Equation(Diagram.merge(X @ X),
-    ...     X @ Swap(X, X) @ X >> merge @ merge)
     """
     Merge: ClassVar[type["Merge"]]
     Noise: ClassVar[type["Noise"]]
