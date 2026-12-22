@@ -47,8 +47,8 @@ parse = square("Bobcat", treebank, treebank, text, term,
                (72, LEAN[0], 250, TOP[1]))
 flag = square("LLM flags\nwrong parses\ninfra#305", treebank, treebank,
               unit, unit, (72, PEIRCE[0], 250, PEIRCE[1]), color=PENDING)
-ask = square("Gottfried asks\nthe team about\nflagged and\nrandom parses", treebank,
-             treebank, unit, unit, (72, ENGLISH[0], 250, ENGLISH[1]),
+ask = square("Gottfried asks\nthe team about\nflagged and\nrandom parses",
+             treebank, treebank, unit, unit, (72, ENGLISH[0], 250, ENGLISH[1]),
              color=MISSING)
 span = square("span", unit, unit, term, term @ term @ term,
               (336, ENGLISH[0], 404, LEAN[1]), draw_as_spider=True,

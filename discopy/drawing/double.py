@@ -7,8 +7,8 @@ wires on four sides.
 Where the boxes go is given, where the wires go is read from the diagram: a
 wire is one straight line between the facing sides of the two boxes it
 connects, so that the picture has the wiring of the diagram or is refused.
-Finding the layout is part of
-`rel-int/discopy-next#1297 <https://github.com/rel-int/discopy-next/issues/1297>`_.
+Finding the layout is left to `next#1297
+<https://github.com/rel-int/discopy-next/issues/1297>`_.
 
 Summary
 -------
