@@ -290,11 +290,12 @@ arXiv:2505.05306 (next#1197), and ZW, arXiv:1709.08086 (Alex).</p></div></div>
 <h2>2. How does montague reach Lean?</h2>
 <div class="suggest">{diagram(DECK[2], (2.9, 3.0), 12)}
 <div><p class="who">Alexis suggests</p>{sentence(DECK[2])}
-<p>Reworded, it parses: <i>{html.escape(REWORDED)}</i>.</p></div></div>
+<p>Reworded, it parses: <i>{html.escape(REWORDED)}</i>.</p>
+<p><b>Many-sorted from the start.</b></p></div></div>
 {options([
     ("Lean constants in the terms",
-     "<code>Lexicon</code> fixes <code>cod = Syntax</code>: a new codomain, "
-     "and a Lean constant per word, as next#622 has for one sentence."),
+     "A new codomain for <code>Lexicon</code>, a Lean constant per word, and "
+     "sorts in place of the one sort <code>E</code>."),
     ("Today: <code>Formula.to_lean</code>",
      "Works now; one sort, each word defined in Lean by hand."),
     ("A model writes Lean",
@@ -304,7 +305,10 @@ arXiv:2505.05306 (next#1197), and ZW, arXiv:1709.08086 (Alex).</p></div></div>
 </div>
 <p class="source">Suggestions open to disagreement: they become decisions
 when the team agrees on the call.</p>
-<aside>Learning the lexicon from English/Lean pairs is rel-int/wiki#206, a
+<aside>Many sorts: montague fixes one sort, E = Sort("E"), but peirce.beta
+formulas already take many sorts and to_lean prints each as its own Lean type,
+so a many-sorted lexicon changes montague, not the logic. next#622's lexicon
+has Lean constants for its one sentence. Learning the lexicon from English/Lean pairs is rel-int/wiki#206, a
 November brief with a $50 budget, not started. The literature review is
 rel-int/wiki#232, open.</aside>
 </section>
