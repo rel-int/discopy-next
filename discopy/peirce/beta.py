@@ -302,7 +302,7 @@ from typing import Callable, Self, TypeVar, cast
 import numpy
 
 from discopy import (
-    closed, hypergraph, monoidal, rewrite, rigid, symmetric,
+    closed, hypergraph, messages, monoidal, rewrite, rigid, symmetric,
     testable)
 from discopy import cospan
 from discopy.abc import Category
@@ -313,7 +313,7 @@ from discopy.peirce.alpha import (  # noqa: F401
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
-from discopy.utils import category, export
+from discopy.utils import AxiomError, category, export
 
 
 class Wire(hypergraph.Wire):
@@ -2256,6 +2256,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         wires = [graph.node(term.cod, term) for term in inputs]
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
+            if box.args and not isinstance(box, alpha.Diagram.Cut):
+                raise AxiomError(messages.NO_MODALITY.format(box))
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:

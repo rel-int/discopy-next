@@ -152,7 +152,7 @@ from typing import Self
 
 import numpy
 
-from discopy import monoidal, rewrite
+from discopy import messages, monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
@@ -1659,6 +1659,9 @@ class Formula(Sortable, Serialisable):
         The propositional formula of an alpha diagram in one region, see
         :meth:`from_diagram`.
         """
+        for box in diagram.boxes:
+            if box.args and not isinstance(box, Diagram.Cut):
+                raise AxiomError(messages.NO_MODALITY.format(box))
         formulas = [
             ~cls.read(box.arg) if isinstance(box, Diagram.Cut)
             else Prop(box.name)
