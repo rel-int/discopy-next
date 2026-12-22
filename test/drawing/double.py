@@ -1,0 +1,175 @@
+from itertools import combinations, product
+from random import Random
+
+from pytest import approx, mark, raises
+
+from discopy.double.monoidal import (
+    Box, Colour, Diagram, Staircase, Ty, Wire)
+from discopy.drawing.double import MARGIN, Drawing, Layout, Outline
+from discopy.utils import AxiomError
+
+X, Y = Ty("X"), Ty("Y")
+
+
+def H(name):
+    return Ty(Wire(name, is_horizontal=True))
+
+
+def random_staircase(seed, floating):
+    """ A staircase whose boxes may have no domain or codomain if floating. """
+    random, least = Random(seed), 0 if floating else 1
+
+    def random_type(most):
+        return Ty(*(Wire(
+            random.choice(["a", "bb", "a long label"]),
+            is_horizontal=random.random() < .5)
+            for _ in range(random.randint(least, most))))
+    result = Staircase.id(random_type(4))
+    for i in range(random.randint(1, 7)):
+        width = len(result.cod)
+        n = random.randint(min(least, width), min(3, width))
+        start = random.randint(0, width - n)
+        row = result.cod[:start], result.cod[start:start + n], result.cod[
+            start + n:]
+        result >>= row[0] @ Staircase.Box(
+            f"f{i}", row[1], random_type(3)) @ row[2]
+    return result
+
+
+def rectangles(outline):
+    """ The largest rectangles in an outline, which cover it. """
+    return [(a, d, c, b) for (a, b), (c, d) in product(
+        outline.nw, outline.se) if a < c and d < b]
+
+
+def edges(outline, upper):
+    """ The edges of a staircase of an outline, as thin rectangles. """
+    corners = outline.points
+    k = corners.index(outline.ne[0])
+    path = corners[:k + 1] if upper else corners[k:] + corners[:1]
+    return [(min(a, c), min(b, d), max(a, c), max(b, d))
+            for (a, b), (c, d) in zip(path, path[1:])]
+
+
+def overlap(r, s, margin=0.):
+    return r[0] < s[2] + margin and s[0] < r[2] + margin\
+        and r[1] < s[3] + margin and s[1] < r[3] + margin
+
+
+def within(p, r):
+    return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
+
+
+@mark.parametrize("floating", [False, True])
+@mark.parametrize("seed", range(60))
+def test_the_picture_has_the_wiring_of_the_diagram(seed, floating):
+    layout = Layout(random_staircase(seed, floating))
+    shapes = [rectangles(box) for box in layout.boxes]
+    for (wire, *ends), (start, stop) in zip(layout.strands, layout.lines):
+        horizontal = start.y == stop.y and start.x < stop.x
+        vertical = start.x == stop.x and start.y > stop.y
+        assert horizontal if wire.is_horizontal else vertical
+        for (j, _), port, is_source in zip(ends, (start, stop), (1, 0)):
+            upper = bool(is_source) == (j is None)
+            assert any(within(port, edge) for edge in edges(
+                layout.slice if j is None else layout.boxes[j], upper))
+        line = (start.x, stop.y, stop.x, start.y)
+        touched = [j for j, _ in ends]
+        assert not any(overlap(line, r, 0 if j in touched else .9 * MARGIN)
+                       for j, rs in enumerate(shapes) for r in rs)
+        shapes.append([line])
+    boxes, wires = shapes[:len(layout.boxes)], shapes[len(layout.boxes):]
+    for apart, items in [(2 * MARGIN, boxes), (MARGIN, wires)]:
+        for rs, ss in combinations(items, 2):
+            assert not any(overlap(r, s, .9 * apart)
+                           for r, s in product(rs, ss))
+    for left, bottom, right, top in (r for rs in shapes for r in rs):
+        # The middle too, since a corner of the slice can cut into an edge.
+        for p in product((left, (left + right) / 2, right),
+                         (bottom, (bottom + top) / 2, top)):
+            assert any(within(p, r) for r in rectangles(layout.slice))
+
+
+@mark.parametrize("f", [
+    Staircase.Box("f", H("L") @ X, Y @ H("R")),
+    Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R")),
+    Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R") @ Y @ H("S"))])
+def test_the_slice_of_a_box_is_the_box_grown_by_one_margin(f):
+    layout, m = Layout(f), MARGIN
+    (box, ), result = layout.boxes, layout.slice
+    for corners, (x, y) in [
+            (lambda o: o.sw, (-m, -m)), (lambda o: o.ne, (m, m)),
+            (lambda o: o.nw + o.notches[0], (-m, m)),
+            (lambda o: o.se + o.notches[1], (m, -m))]:
+        assert corners(result) == [(a + x, b + y) for a, b in corners(box)]
+
+
+def test_the_label_of_an_L_shape_moves_off_its_centre():
+    """ The example of next#1297, whose ordinates go down. """
+    L_shape = Outline(([0, 70, 100], [0, 30, 100]), ([0, 100], [0, 100]))
+    assert L_shape.label(12, 12) == approx((76, 24))
+
+
+def test_drawing_is_a_double_functor():
+    a, b, c, d = map(Colour, "abcd")
+    f = Box("f", Ty(Wire("X", a, b)), Ty(Wire("Y", c, d)),
+            Ty(Wire("a long label", c, a, is_horizontal=True)),
+            Ty(Wire("R", d, b, is_horizontal=True)))
+    g = Box("g", Ty(Wire("X", b, a)), Ty(Wire("Y", d, c)), f.right, f.left)
+    h = Box("h", f.cod, f.cod)
+    F = Diagram.to_drawing
+    assert F(f @ g) == F(f) @ F(g) != F(f)
+    assert F(f >> h) == F(f) >> F(h) != F(f)
+    assert Drawing.id(f.dom) >> F(f) == F(f) == F(f) @ Drawing.id(f.right)
+    assert (F(f) @ F(g)).sides() == (f @ g).sides()
+    with raises(AxiomError):
+        F(f) >> F(g)
+
+
+def test_interchange_holds_on_the_nose():
+    f, g = Box("f", X @ X, X, H("L"), H("M")), Box("g", X, Y, H("M"), H("R"))
+    h, k = Box("h", X, X, H("P") @ H("Q"), H("S")), Box(
+        "k", Y, Ty(), H("S"), H("a long label"))
+    rows, columns = (f @ g) >> (h @ k), (f >> h) @ (g >> k)
+    assert rows != columns
+    assert rows.to_drawing() == columns.to_drawing()
+
+
+# On the last three the layout has to go back on a choice.
+@mark.parametrize("seed", [*range(20), 1091, 1313, 1357])
+def test_the_layout_forgets_the_order_of_layers(seed):
+    staircase = other = random_staircase(seed, floating=False)
+    for i in range(len(other.boxes) - 1):
+        try:
+            other = other.interchange(i, i + 1)
+        except AxiomError:  # The two boxes are connected.
+            continue
+    assert Drawing(other) == Drawing(staircase)
+
+
+def test_the_other_diagonal_is_the_mirror_image():
+    f = Box("f", X @ X, X, H("L"), H("M") @ H("N"))
+    drawing, mirrored = f.to_drawing(), f.flip().to_drawing()
+    assert mirrored != drawing and mirrored.width == drawing.width
+    assert mirrored.sides() == f.flip().sides()
+    assert mirrored.layout.slice.points == drawing.layout.slice.points
+
+
+def test_a_polyomino_is_drawn_but_does_not_compose():
+    drawing = Drawing(Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R")))
+    assert len(drawing.layout.slice.points) == 6
+    with raises(AxiomError):
+        drawing >> drawing
+
+
+def test_regions_take_the_colours_of_their_wires():
+    a, b, c, d = map(Colour, "abcd")
+    f = Box("f", Ty(Wire("X", a, b)), Ty(Wire("Y", c, d)),
+            Ty(Wire("L", c, a, is_horizontal=True)),
+            Ty(Wire("R", d, b, is_horizontal=True)))
+    regions = f.to_drawing().regions()
+
+    def colour(x, y):
+        return next(name for low, high, name in regions
+                    if low.x < x < high.x and low.y < y < high.y)
+    assert [colour(x, y) for y in (.9, .1) for x in (.1, .9)] == [a, b, c, d]

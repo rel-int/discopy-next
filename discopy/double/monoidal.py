@@ -78,16 +78,32 @@ up to interchange, along either diagonal.
 ...     assert rows != columns
 ...     assert rows.normal_form() == columns.normal_form()
 ...     assert rows.sides() == (X1 @ X2, R2 @ R1, Z1 @ Z2, L2 @ L1)
+
+It is drawn with its horizontal wires from left to right, see
+:mod:`~discopy.drawing.double`.
+
+>>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
+>>> alpha, beta, gamma, delta = (Box(n, X, X, L, L) for n in "αβγδ")
+>>> ((alpha @ beta) >> (gamma @ delta)).draw(
+...     doctest="docs/_static/double/grid.svg")
+
+.. image:: /_static/double/grid.svg
+    :align: center
 """
 
 from __future__ import annotations
 
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from discopy import messages, monoidal
 # pylint: disable-next=unused-import
 from discopy.monoidal import Colour  # noqa: F401
-from discopy.utils import AxiomError, category, factory_name, unbiased
+from discopy.utils import (
+    AxiomError, RichDisplay, category, factory_name, unbiased)
+
+if TYPE_CHECKING:
+    from discopy.drawing.double import Drawing
 
 
 class Diagonal(Enum):
@@ -289,30 +305,12 @@ class Layer(monoidal.Layer):
             else Staircase.Box(x.name, x.dom.dagger(), x.cod.dagger())
             for x in reversed(self.boxes_or_types)))
 
-    def draw(self, sawtooth: bool = False, **params):
+    def draw(self, sawtooth: bool = True, **params):
         """
-        Draw the layer as a monoidal diagram of one layer, its horizontal
-        wires drawn vertically.
-
-        Parameters:
-            sawtooth : Whether to draw it as a sawtooth, with horizontal
-                wires entering from the sides, which is not implemented.
-            params : Passed to :meth:`~discopy.monoidal.Diagram.draw`.
-
-        Example
-        -------
-        >>> red = Colour("red")
-        >>> X = Ty(Wire("X", red, red))
-        >>> L = Ty(Wire("L", red, red, is_horizontal=True))
-        >>> Layer(Staircase.Box("f", L @ X, L @ X)).draw(sawtooth=True)
-        Traceback (most recent call last):
-        ...
-        NotImplementedError: The sawtooth drawing of a staircase is not \
-implemented, see rel-int/discopy-next#1297.
+        Draw the layer as a :class:`Staircase` of one layer, see
+        :meth:`Staircase.draw`.
         """
-        if sawtooth:
-            raise NotImplementedError(messages.NO_SAWTOOTH)
-        return Staircase((self, ), self.dom, self.cod).draw(**params)
+        return Staircase((self, ), self.dom, self.cod).draw(sawtooth, **params)
 
 
 @category
@@ -333,8 +331,47 @@ class Staircase(monoidal.Diagram):
     ob = Ty
     Layer = Layer
 
+    @property
+    def diagonal(self) -> Diagonal | None:
+        """ The diagonal of the staircase, ``None`` when it runs along both,
+        i.e. has no horizontal wire.
 
-class Diagram:
+        >>> L = Ty(Wire("L", is_horizontal=True))
+        >>> assert Staircase.id(L).diagonal is Diagonal.NE_SW
+        """
+        return diagonal_of(self.dom) or diagonal_of(self.cod) or next(
+            filter(None, (layer.diagonal for layer in self.inside)), None)
+
+    def draw(self, sawtooth: bool = True, **params):
+        """
+        Draw the slice between the two staircases, its horizontal wires
+        horizontal, see :mod:`~discopy.drawing.double`.
+
+        Parameters:
+            sawtooth : Whether to draw it so, or else as the monoidal diagram
+                that encodes it, with its horizontal wires vertical.
+            params : Passed to :func:`~discopy.drawing.backend.draw`.
+
+        Example
+        -------
+        An L-shaped box.
+
+        >>> X1, X2, Y = map(Ty, ("X1", "X2", "Y"))
+        >>> L1, L2, R = (
+        ...     Ty(Wire(x, is_horizontal=True)) for x in ("L1", "L2", "R"))
+        >>> f = Staircase.Box("f", L1 @ X1 @ L2 @ X2, Y @ R)
+        >>> f.draw(doctest="docs/_static/double/L-shape.svg")
+
+        .. image:: /_static/double/L-shape.svg
+            :align: center
+        """
+        if not sawtooth:
+            return super().draw(**params)
+        from discopy.drawing.double import Drawing
+        return Drawing(self, self.diagonal or Diagonal.NE_SW).draw(**params)
+
+
+class Diagram(RichDisplay):
     """
     A square diagram in the free double category, stored as the coloured
     monoidal diagram ``inside``, a :class:`Staircase` along one
@@ -522,6 +559,36 @@ NE-SW diagonal, got X -> X.
         """
         return Diagram(self.inside.normal_form(**params), self.diagonal)
 
+    def to_drawing(self) -> Drawing:
+        """ The image of the diagram under the double functor to
+        :class:`~discopy.drawing.double.Drawing`.
+
+        >>> f = Box("f", Ty("X"), Ty("X"))
+        >>> assert (f >> f).to_drawing() == f.to_drawing() >> f.to_drawing()
+        """
+        from discopy.drawing.double import Drawing
+        return Drawing(self.inside, self.diagonal)
+
+    def draw(self, **params):
+        """
+        Draw the diagram with its horizontal wires from left to right.
+
+        Parameters:
+            params : Passed to :func:`~discopy.drawing.backend.draw`.
+
+        Example
+        -------
+        >>> a, b, c, d = map(Colour, ("red", "lightblue", "wheat", "white"))
+        >>> alpha = Box("alpha", Ty(Wire("X", a, b)), Ty(Wire("Y", c, d)),
+        ...             Ty(Wire("L", c, a, is_horizontal=True)),
+        ...             Ty(Wire("R", d, b, is_horizontal=True)))
+        >>> alpha.draw(doctest="docs/_static/double/square.svg")
+
+        .. image:: /_static/double/square.svg
+            :align: center
+        """
+        return self.to_drawing().draw(**params)
+
     def __eq__(self, other):
         return isinstance(other, Diagram)\
             and (self.inside, self.diagonal) == (other.inside, other.diagonal)
@@ -549,6 +616,7 @@ class Box(Diagram):
         left : Its horizontal wires on the west.
         right : Its horizontal wires on the east.
         diagonal : The :class:`Diagonal` of the square, see :class:`Diagram`.
+        params : Passed to the box of its inside, e.g. ``color``.
 
     Example
     -------
@@ -567,14 +635,16 @@ class Box(Diagram):
     """
     def __init__(self, name: str, dom: Ty, cod: Ty,
                  left: Ty | None = None, right: Ty | None = None,
-                 diagonal: Diagonal | str = Diagonal.NE_SW):
+                 diagonal: Diagonal | str = Diagonal.NE_SW, **params):
         diagonal = Diagonal(diagonal)
         west = Ty.id(dom.dom) if left is None else left
         east = Ty.id(dom.cod) if right is None else right
         self.name = name
-        inside = Staircase.Box(name, glue(west, dom), glue(cod, east))\
+        inside = Staircase.Box(
+            name, glue(west, dom), glue(cod, east), **params)\
             if diagonal is Diagonal.NE_SW else Staircase.Box(
-                name, glue(dom, east.dagger()), glue(west.dagger(), cod))
+                name, glue(dom, east.dagger()), glue(west.dagger(), cod),
+                **params)
         super().__init__(inside, diagonal)
 
     def __repr__(self):
