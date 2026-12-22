@@ -107,6 +107,7 @@ def index_members(app, env):
 
 
 def link(app, docname, path, entry, text):
+    """Link a page to the entry of a class or a member."""
     return make_refnode(app.builder, docname, entry.docname, entry.node_id,
                         nodes.literal("", text), path)
 
