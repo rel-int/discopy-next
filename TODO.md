@@ -1,6 +1,6 @@
 > new feature request: we need a way to draw pasting diagrams i.e. the Poincarré duals of string diagrams. this should work for drawing diagrams for all the hierarchy, implemented as a new module discopy.drawing.pasting with the current module renamed to discopy.drawing.string both with a class Diagram which replaces the current Drawing
 
-- [ ] toumix rules on the design questions of the pull request: how a pasting diagram represents regions, wires and boxes at each level, and how the rename is staged
+- [x] toumix rules on the design questions of the pull request: how a pasting diagram represents regions, wires and boxes at each level, and how the rename is staged
 - [ ] rename discopy.drawing.planegraph to discopy.drawing.string and its Drawing to Diagram, behaviour and baselines unchanged, with the deprecation aliases toumix rules on
 - [ ] discopy.drawing.pasting.Diagram: the Poincare dual of a string.Diagram, regions as points, wires as arrows and boxes as 2-cells, for monoidal diagrams
 - [ ] extend pasting to the rest of the hierarchy as ruled: braided and symmetric crossings, rigid and pivotal cups and caps, traces and feedback, spiders, coloured regions of 2-categories
