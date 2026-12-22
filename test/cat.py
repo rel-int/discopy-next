@@ -942,7 +942,7 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
         "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
-        "neural.network,double.monoidal}.Layer":
+        "neural.network,double.monoidal,double.symmetric}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
