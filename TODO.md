@@ -10,4 +10,4 @@
 - [ ] Case 2, waiting on toumix: boxes sharing a location, whose rotation reverses their order in time (rigid, pivotal, ribbon)
 - [ ] Case 3, waiting on toumix: generators whose `.r` is another generator (quantum.zx, quantum.circuit, photonic.core)
 - [ ] Case 4, waiting on toumix: no `.r` in `para.Compact` and `para.Hypergraph` (`f.r = f.transpose()` proposed), `finset.Cospan` already inapplicable
-- [ ] Changelog fragment
+- [x] Changelog fragment
