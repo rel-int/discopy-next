@@ -76,9 +76,9 @@ def test_the_empty_type_of_a_colour_is_its_own_adjoint():
     """ The empty type of a colour carries it on both sides, so taking an
     adjoint swaps it for itself: ``t.r.l == t`` down the hierarchy, and the
     colour survives the round trip through ``repr``, see #636. """
-    from discopy import frobenius, pivotal, rigid
+    from discopy import hypergraph, pivotal, rigid
     black = Colour("black")
-    for module in (rigid, pivotal, frobenius):
+    for module in (rigid, pivotal, hypergraph):
         unit = module.Ty.id(black)
         assert unit.l == unit == unit.r
         assert unit.r.dom == unit.r.cod == black

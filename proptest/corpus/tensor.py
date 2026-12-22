@@ -1,7 +1,7 @@
 """
 The corpus of :mod:`discopy.tensor`: cups and caps around a state and an
-effect, whose foliation is not its own foliation, see
-rel-int/discopy-next#1282.
+effect, whose hypergraph lists the effect before the state that feeds it, so
+its foliation sorts the boxes first, see rel-int/discopy-next#1282.
 """
 
 from discopy import tensor

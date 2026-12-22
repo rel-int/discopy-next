@@ -11,7 +11,7 @@ import marimo as mo
 
 Y. Lafont, *Towards an algebraic theory of Boolean circuits*, Journal of Pure and Applied Algebra 184 (2003), presents monoidal categories of maps by generators and relations: maps of finite sets, linear maps, Boolean functions and reversible circuits.
 Each presentation is proved complete the same way: a rewrite system takes every diagram to a canonical form, and there is one canonical form for each map.
-This notebook replays those proofs with the double-pushout rewriting of [`discopy.hypergraph`](../_api/discopy.hypergraph.html), after Bonchi et al., *String diagram rewrite theory* I and II.
+This notebook replays those proofs with the double-pushout rewriting of [`discopy.cospan.hypergraph`](../_api/discopy.cospan.hypergraph.html), after Bonchi et al., *String diagram rewrite theory* I and II.
 A rule is a pair of hypergraphs, and a step plugs its right side into the pushout complement of a match of its left.
 Each completeness theorem is checked the way Lafont proves it: every diagram must reduce to the canonical form of the map it denotes.
 Theorem 12, which Musset proves by 3-cycles with no canonical form, is a construction checked in the semantics.
@@ -124,7 +124,7 @@ def equal(left: Hypergraph, right: Hypergraph) -> bool:
 ## Rules for each match
 
 A rule is found by a function of the host that returns its instance at one match: the left side, made of boxes of the host, the right side, and the match.
-`step` is the double-pushout step of `discopy.hypergraph`.
+`step` is the double-pushout step of `discopy.cospan.hypergraph`.
 Over a symmetric category the only pushout complement is the boundary complement (Bonchi et al. II, Definition 23), and the match must be convex, which `step` checks.
 `normal_form` checks that every step keeps the meaning of the diagram, a check that the schemas are sound.
 
@@ -474,7 +474,7 @@ The semantics is now a hypergraph functor into `python.Function`, which sends $x
 ```python {.marimo}
 from itertools import product
 
-import discopy.hypergraph
+import discopy.cospan.hypergraph
 from discopy import python
 from discopy.utils import tuplify, untuplify
 
@@ -499,7 +499,7 @@ def function(box: Box):
     return lambda *bits: untuplify({a: b, b: a}.get(bits, bits))
 
 
-boolean = discopy.hypergraph.Functor(
+boolean = discopy.cospan.hypergraph.Functor(
     ob_map={x: int}, ar_map=function, cod=python.Function)
 
 
