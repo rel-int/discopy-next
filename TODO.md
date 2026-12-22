@@ -14,4 +14,4 @@
 
 - [WIP] @T-32d3007d-2026-12-22 12:06 Move `Track`, `on_rails`, `turned`, `slide`, `curves`, `glide` to `drawing.rigid`; `BendSliding.frame` and `Rotating.frame` delegate to `bend_sliding` and `rotating`
 - [WIP] @T-32d3007d-2026-12-22 12:06 Move `GLIDE` to `config` and drop the drawing imports of `rigid`
-- [ ] Inline `start`, `radius`, `bounds` into `bend_sliding`, merge the `track`s into `bend_track`, remove `is_cup`, move `Rotating.track` to `rotating_track`
+- [WIP] @T-32d3007d-2026-12-22 12:06 Inline `start`, `radius`, `bounds` into `bend_sliding`, merge the `track`s into `bend_track`, remove `is_cup`, move `Rotating.track` to `rotating_track`
