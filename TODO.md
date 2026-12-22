@@ -13,3 +13,4 @@
 - [x] restructure into the package `discopy.double` with `double.monoidal`: `Box` for `square`, `then` (`>>`) for `above`, `tensor` (`@`) for `beside`, per toumix's ruling
 - [ ] @toumix rules on the open choices of the restructure (pinwheels, `Diagram.id`, `Functor`, the 2-category) and the names in the table of next#1296
 - [x] rework per toumix's pinwheel ruling: any slice of one diagonal is a `Diagram`, `is_square`, the `diagonal` flag with NE checked
+- [WIP] @T-e60427ae-2026-12-22 16:32 toumix's rulings: `Diagonal` (NE-SW, NW-SE), `flip`, same-diagonal check
