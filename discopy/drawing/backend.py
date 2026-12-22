@@ -67,7 +67,7 @@ from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     DUAL_RAIL_TWIST_TILT, TRANSPARENT, wire_label)
 
 if TYPE_CHECKING:
-    from discopy.drawing import Drawing
+    from discopy.drawing import Drawing, double
 
 
 MATPLOTLIB_RC = {
@@ -101,7 +101,7 @@ def matplotlib_context():
         yield
 
 
-def draw(graph: Drawing, **params):
+def draw(graph: Drawing | double.Drawing, **params):
     """ Load a :class:`Backend` and draw a :class:`Drawing` on it. """
     if params.get("format") == "typst":
         path, compare = doctest_or_path(

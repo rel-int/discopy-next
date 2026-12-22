@@ -180,9 +180,9 @@ def shortest(size: int, bounds: list[tuple[int, int, float]],
              if flows[low][high]}
     gaps = {key: max(gaps.get(key, -inf), tight.get(key, -inf))
             for key in gaps | tight}
-    least = longest_paths(size, gaps, 0)
-    most = longest_paths(
-        size, {(high, low): gap for (low, high), gap in gaps.items()}, 1)
+    reverse = {(high, low): gap for (low, high), gap in gaps.items()}
+    least, most = (longest_paths(size, arcs, end) or []
+                   for end, arcs in enumerate((gaps, reverse)))
     return [(a + least[1] - b) / 2 / grid for a, b in zip(least, most)]
 
 
@@ -374,9 +374,9 @@ def relations(staircase: Staircase) -> tuple[nx.DiGraph, nx.DiGraph]:
 
     The first follows the wires and the second crosses them, from the region
     on one side of a wire or a box to that on the other, as in the visibility
-    representations of :cite:t:`TamassiaTollis86`. A box with no domain cuts its region in two,
-    after the box that opens the region and the boxes with no codomain that it
-    finds there.
+    representations of :cite:t:`TamassiaTollis86`. A box with no domain cuts
+    its region in two, after the box that opens the region and the boxes with
+    no codomain that it finds there.
 
     >>> from discopy.double.monoidal import Staircase, Ty
     >>> f, g = (Staircase.Box(name, Ty("X"), Ty("X")) for name in "fg")
@@ -559,7 +559,7 @@ class Layout:  # pylint: disable=too-many-instance-attributes
     def connect(self, strand: Strand, track: int) -> tuple:
         """ The two ends of a strand, from left to right or from top to
         bottom, long enough for a horizontal label. """
-        (x, source, target), axis = strand, 0
+        x, source, target = strand
         ends = [self.edges["dom" if source[0] is None else "cod", *source],
                 self.edges["cod" if target[0] is None else "dom", *target]]
         margins = sum(j is not None for j, _ in (source, target)) or 2
@@ -568,11 +568,11 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         if x.is_horizontal:
             length = max(margins * MARGIN, label_width(x)
                          + (margins - 1) * DRAWING_DEFAULT["textpad"][0])
-            self.bounds.append(Bound(0, *ends, length))
-            self.costs[0].append((*ends, 1))
+            self.bounds.append(Bound(0, ends[0], ends[1], length))
+            self.costs[0].append((ends[0], ends[1], 1))
             return (ends[0], track), (ends[1], track)
-        self.bounds.append(Bound(1, *ends[::-1], margins * MARGIN))
-        self.costs[1].append((*ends[::-1], 1))
+        self.bounds.append(Bound(1, ends[1], ends[0], margins * MARGIN))
+        self.costs[1].append((ends[1], ends[0], 1))
         return (track, ends[0]), (track, ends[1])
 
     def separations(self, frame, shapes, ends):
@@ -698,8 +698,8 @@ def label_size(box: monoidal.Box) -> tuple[float, float]:
     if attribute(box, "draw_as_spider"):
         return 0, 0
     lines = attribute(box, "drawing_name").split("\n")
-    return getattr(box, "min_width", max(map(text_width, lines))),\
-        MARGIN * len(lines)
+    width = getattr(box, "min_width", max(map(text_width, lines)))
+    return width, MARGIN * len(lines)
 
 
 def label_width(wire: Wire) -> float:
