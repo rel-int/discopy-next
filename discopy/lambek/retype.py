@@ -59,33 +59,64 @@ RELATIONS = frozenset("=≤≥<>≲⊆⊇⊂⊑≅≡∈≠≝")
 
 
 def over(cat: str, exponent: str) -> str:
-    """ The category ``cat/exponent``. """
+    r"""
+    The category ``cat/exponent``.
+
+    >>> print(over(r"S\NP", "NP"))
+    (S\NP)/NP
+    """
     return render(("/", structure(cat), structure(exponent)))
 
 
 def under(cat: str, exponent: str) -> str:
-    r""" The category ``cat\exponent``. """
+    r"""
+    The category ``cat\exponent``.
+
+    >>> print(under("NP", "NP"))
+    NP\NP
+    """
     return render(("\\", structure(cat), structure(exponent)))
 
 
 def same(cat: str, *others: str) -> bool:
-    """ Whether a category has the type of one of the others. """
+    """
+    Whether a category has the type of one of the others.
+
+    >>> assert same("S[dcl]", "NP", "S") and not same("N", "NP")
+    """
     return any(cat2ty(cat) == cat2ty(other) for other in others)
 
 
 def node(cat: str, *children: Derivation) -> Derivation:
-    """ The derivation of a category from its children. """
+    """
+    The derivation of a category from its children.
+
+    >>> x, y = Derivation("NP/N", 1., "the"), Derivation("N", 2., "map")
+    >>> print(node("NP", x, y).score)
+    3.0
+    """
     return Derivation(cat, sum(c.score for c in children), None, children)
 
 
 def leaves(tree: Derivation) -> list[Derivation]:
-    """ The words of a derivation. """
+    """
+    The words of a derivation.
+
+    >>> x, y = Derivation("NP/N", word="the"), Derivation("N", word="map")
+    >>> print([leaf.word for leaf in leaves(node("NP", x, y))])
+    ['the', 'map']
+    """
     return [tree] if tree.word is not None else [
         leaf for child in tree.children for leaf in leaves(child)]
 
 
 def is_punctuation(tree: Derivation) -> bool:
-    """ Whether a derivation is a punctuation mark. """
+    """
+    Whether a derivation is a punctuation mark.
+
+    >>> assert is_punctuation(Derivation(",", word=","))
+    >>> assert not is_punctuation(Derivation("N", word="map"))
+    """
     return tree.word is not None and tree.cat in PUNCTUATION
 
 
@@ -146,7 +177,15 @@ def recast(tree: Derivation, cat: str) -> Derivation | None:
 
 
 def modify(tree: Derivation, modifier: Derivation) -> Derivation | None:
-    r""" Attach a modifier ``N\N`` to the last noun of a noun phrase. """
+    r"""
+    Attach a modifier ``N\N`` to the last noun of a noun phrase.
+
+    >>> the, noun = Derivation("NP/N", word="the"), Derivation("N", word="map")
+    >>> below = Derivation(r"N\N", word="below")
+    >>> tree = modify(node("NP", the, noun), below)
+    >>> print([leaf.word for leaf in leaves(tree.children[1])])
+    ['map', 'below']
+    """
     if same(tree.cat, "N"):
         return node(tree.cat, tree, modifier)
     if tree.word is not None or not same(tree.cat, "NP", "PP"):
@@ -167,7 +206,13 @@ def modify(tree: Derivation, modifier: Derivation) -> Derivation | None:
 
 def after_noun(tree: Derivation, modifier: Derivation | None
                ) -> Derivation | None:
-    r""" Attach ``N\N`` to a noun phrase, as ``NP\NP`` if it has no noun. """
+    r"""
+    Attach ``N\N`` to a noun phrase, as ``NP\NP`` if it has no noun.
+
+    >>> it, below = Derivation("NP", word="it"), Derivation(r"N\N", word="below")
+    >>> print(after_noun(it, below).children[1].cat)
+    NP\NP
+    """
     result = modifier and modify(tree, modifier)
     if result is None and modifier and same(tree.cat, "NP"):
         modifier = recast(modifier, r"NP\NP")
@@ -176,7 +221,14 @@ def after_noun(tree: Derivation, modifier: Derivation | None
 
 
 def is_adverbial(tree: Derivation) -> bool:
-    """ Whether a step puts on a noun the modifier of the verb before it. """
+    """
+    Whether a step puts on a noun the modifier of the verb before it.
+
+    >>> noun = Derivation("NP", word="C")
+    >>> by, such = (Derivation(ADVERB, word=word) for word in ("by", "such"))
+    >>> assert is_adverbial(node("NP", noun, by))
+    >>> assert not is_adverbial(node("NP", noun, such))
+    """
     if len(tree.children) != 2:
         return False
     noun, modifier = tree.children
@@ -190,14 +242,25 @@ def is_adverbial(tree: Derivation) -> bool:
 
 
 def is_sentential(tree: Derivation) -> bool:
-    """ Whether a step puts on a noun phrase the modifier of a sentence. """
+    """
+    Whether a step puts on a noun phrase the modifier of a sentence.
+
+    >>> then, it = Derivation("S/S", word="then"), Derivation("NP", word="it")
+    >>> assert is_sentential(node("NP", then, it))
+    """
     return len(tree.children) == 2 and same(tree.cat, "NP")\
         and same(tree.children[0].cat, "S/S")\
         and same(tree.children[1].cat, "NP")
 
 
 def settle(tree: Derivation) -> Derivation:
-    """ Attach a modifier still waiting for its verb or sentence. """
+    """
+    Attach a modifier still waiting for its verb or sentence.
+
+    >>> then, it = Derivation("S/S", word="then"), Derivation("NP", word="it")
+    >>> print(settle(node("NP", then, it)).children[0].cat)
+    NP/NP
+    """
     if is_adverbial(tree):
         noun, modifier = tree.children
         result = after_noun(noun, recast(modifier, r"N\N"))
@@ -209,7 +272,16 @@ def settle(tree: Derivation) -> Derivation:
 
 
 def lift(tree: Derivation, children: list[Derivation]) -> Derivation | None:
-    """ Move an adverbial at the end of the last child up one step. """
+    r"""
+    Move an adverbial at the end of the last child up one step.
+
+    >>> verb = Derivation(r"(S\NP)/NP", word="obtain")
+    >>> noun, by = Derivation("NP", word="C"), Derivation(ADVERB, word="by")
+    >>> children = [verb, node("NP", noun, by)]
+    >>> print([leaf.word for leaf in leaves(
+    ...     lift(node(VP, *children), children).children[0])])
+    ['obtain', 'C']
+    """
     if is_punctuation(children[-1]) and is_adverbial(children[0]):
         noun, modifier = children[0].children
         return node(tree.cat, noun, node(modifier.cat, modifier, children[1]))
@@ -243,7 +315,13 @@ def retype(tree: Derivation) -> Derivation:
 
 
 def visit(tree: Derivation) -> Derivation:
-    """ Retype a derivation but for a modifier waiting at its root. """
+    """
+    Retype a derivation but for a modifier waiting at its root.
+
+    >>> then, it = Derivation("S/S", word="then"), Derivation("NP", word="it")
+    >>> tree = node("NP", then, it)
+    >>> assert visit(tree) == tree != retype(tree)
+    """
     if tree.word is not None:
         return tree
     children = [visit(child) for child in tree.children]
@@ -263,7 +341,13 @@ def visit(tree: Derivation) -> Derivation:
 
 
 def after(tree: Derivation) -> Derivation | None:
-    """ Retype a step whose right child modifies the left. """
+    r"""
+    Retype a step whose right child modifies the left.
+
+    >>> claim, by = Derivation("S", word="a ≤ b"), Derivation(ADVERB, word="by")
+    >>> print(after(node("S", claim, by)).children[1].cat)
+    S\S
+    """
     left, right = tree.children
     if not same(tree.cat, left.cat):
         return None
@@ -281,7 +365,13 @@ def after(tree: Derivation) -> Derivation | None:
 
 
 def before(tree: Derivation) -> Derivation | None:
-    """ Retype a step whose left child modifies the right. """
+    """
+    Retype a step whose left child modifies the right.
+
+    >>> good, it = Derivation("N/N", word="good"), Derivation("NP", word="it")
+    >>> print(before(node("NP", good, it)).children[0].cat)
+    NP/NP
+    """
     left, right = tree.children
     if not same(tree.cat, right.cat):
         return None
