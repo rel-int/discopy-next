@@ -13,6 +13,7 @@ drawing
     widget
     nicer
     optimiser
+    polygon
     rewrite
     braided
     hypergraph
