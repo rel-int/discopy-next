@@ -55,10 +55,6 @@ def says(source, inside, *args):
     )
 
 
-def leaves_open(source, inside, *args):
-    return ~says(source, inside, *args) @ ~says(source, ~inside, *args)
-
-
 def model(names, w_count=3):
     """An event model on some names, its worlds the truth values of three unknowns."""
     n, idx = len(names), {m: i for i, m in enumerate(names)}

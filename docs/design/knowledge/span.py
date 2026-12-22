@@ -1,10 +1,12 @@
 """Throwaway: one abstract term, three legs: English, Lean text and a peirce.gamma diagram.
 `to_gamma` is what the library lacks: it sends a constant `Tell : E >> (Prop >> Prop)` to a bubble."""
 
+import numpy as np
+
 from discopy.lambek import abstract
 from discopy.lambek.abstract import Ty, String, Position, Functor
 from discopy.montague import Lexicon, E, Quantifier
-from discopy.peirce import gamma
+from discopy.peirce import beta, gamma
 from discopy.peirce.beta import Prop, Formula, Sort
 from discopy.python import Function
 
@@ -49,16 +51,17 @@ term = says(thesis)(relies(zx)(t))
 C = E >> (Prop >> Prop)
 meaning = Quantifier(lambda S: Prop(lambda p: S(lambda x: C("says")(x, p))))
 formal = Lexicon(ar_map={"says": meaning})
-W = lambda text: String(text)
 english = abstract.Lexicon(
     ob_map={np_: String, s: String},
     ar_map={
-        thesis: W("Hadzihasanovic's thesis"),
-        zx: W("the completeness of ZX"),
-        t: W("Theorem 5.27"),
-        says: String(lambda x: String(lambda p: x.compose(W("says that"), p))),
+        thesis: String("Hadzihasanovic's thesis"),
+        zx: String("the completeness of ZX"),
+        t: String("Theorem 5.27"),
+        says: String(
+            lambda x: String(lambda p: x.compose(String("says that"), p))
+        ),
         relies: String(
-            lambda x: String(lambda y: x.compose(W("relies on"), y))
+            lambda x: String(lambda y: x.compose(String("relies on"), y))
         ),
     },
 )
@@ -90,3 +93,33 @@ if __name__ == "__main__":
         "gamma to lean through beta:",
         g.to_beta(events=True).to_formula().to_lean(),
     )
+
+    # what is missing today
+    p, q = (gamma.Box(x, gamma.Ty(), gamma.Ty()) for x in "pq")
+    told = [gamma.Tell(d, agent=gamma.Ty("E")).to_formula() for d in (p, q)]
+    print("to_formula drops the content:", told[0], "|", told[0] == told[1])
+    print(
+        "an event as beta reads it, says(Had17, p) == says(Had17, q):", end=" "
+    )
+    rng = np.random.default_rng(1)
+    models = [
+        beta.Model(
+            ob={"E": 2},
+            ar={
+                "Had17": [1, 0],
+                "says": rng.random((2, 2)) > 0.5,
+                "p": True,
+                "q": True,
+            },
+        )
+        for _ in range(50)
+    ]
+    first, second = (C("says")(E("Had17"), Prop(x)) for x in "pq")
+    print(all(first.eval(N) == second.eval(N) for N in models))
+    print(
+        "a declaration's name:",
+        E("DisCoLean.Statements.ZW.complete").to_lean(),
+    )
+    # the settled reading: vacuous in Lean, kept in gamma
+    sorry = Quantifier(lambda S: Prop(lambda p: Prop("sorry")))
+    print("lean, as settled:", Lexicon(ar_map={"says": sorry})(term).to_lean())
