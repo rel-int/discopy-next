@@ -64,6 +64,7 @@ Summary
     ClosedMarkovCategory
     BalancedCategory
     BalancedTracedCategory
+    SymmetricFeedbackCategory
     RibbonCategory
     GoISituation
     CompactCategory

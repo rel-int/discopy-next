@@ -37,123 +37,6 @@ Summary
         levels
         origin
 
-Axioms
-------
-
-Composition tensors the parameter spaces:
-
->>> from discopy.symmetric import Ty, Box, Diagram
->>> x, y, z, w, p, q = map(Ty, "xyzwpq")
->>> f = Symmetric(x, y, Box("f", x @ p, y), p)
->>> g = Symmetric(y, z, Box("g", y @ q, z), q)
->>> assert (f >> g).param == p @ q
->>> assert (f >> g).inside == f.inside @ q >> g.inside
->>> (f >> g).inside.draw(doctest="docs/_static/para/then.svg")
-
-.. image:: /_static/para/then.svg
-    :align: center
-
-So does the tensor, with a swap routing the parameters to the right:
-
->>> h = Symmetric(z, w, Box("h", z @ q, w), q)
->>> assert (f @ h).param == p @ q
->>> assert (f @ h).inside\\
-...     == x @ Diagram.swap(z, p) @ q >> f.inside @ h.inside
->>> (f @ h).inside.draw(doctest="docs/_static/para/tensor.svg")
-
-.. image:: /_static/para/tensor.svg
-    :align: center
-
-Reparametrisation precomposes the parameters, contravariantly:
-
->>> p_, p__ = Ty("p'"), Ty("p''")
->>> r, s = Box("r", p_, p), Box("s", p__, p_)
->>> assert f.reparam(r).param == p_
->>> assert f.reparam(s >> r) == f.reparam(r).reparam(s)
-
-The identity and swap of :class:`Symmetric` are those of the underlying
-category, with the empty parameter space:
-
->>> assert Symmetric.id(x) == Symmetric.lift(Diagram.id(x))
->>> assert Symmetric.swap(x, y) == Symmetric.lift(Diagram.swap(x, y))
->>> from discopy.feedback import symmetric
->>> a, b, c, r = map(symmetric.Ty, "abcr")
->>> t = Traced(a @ b, c @ b, symmetric.Box("t", a @ b @ r, c @ b), r)
->>> assert t.trace().dom == a and t.trace().param == r
-
-The construction preserves each level of the hierarchy below symmetric:
-:class:`Traced`, :class:`Markov`, :class:`Comarkov`, :class:`Closed`,
-:class:`Feedback`, :class:`Compact` and :class:`Hypergraph` lift the extra
-structure of their underlying category with the empty parameter space, e.g.
-
->>> from discopy import frobenius
->>> X = frobenius.Ty("x")
->>> assert Hypergraph.spiders(1, 2, X)\\
-...     == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
-
-while the operations on morphisms swap the parameters out of the way,
-the same as :meth:`Traced.trace`:
-
->>> from discopy import closed
->>> a, b, c, P = map(closed.copydiscard.Ty, "abcP")
->>> k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
->>> assert k.curry(left=True).cod == c << b
->>> assert k.curry(left=False).cod == a >> c
-
-A map may also carry a coparameter space `copar` on the codomain, i.e.
-`inside : dom @ param -> cod @ copar`, empty by default — the type of one
-time step of a stateful morphism sequence :cite:p:`DiLavoreEtAl22`, i.e. of
-a :class:`Stream <discopy.stream.Stream>` with the delay forgotten.
-Composition and tensor accumulate the hidden objects on both sides:
-
->>> m, n = Ty("m"), Ty("n")
->>> t = Symmetric(x, y, Box("t", x @ p, y @ m), p, m)
->>> u = Symmetric(y, z, Box("u", y @ q, z @ n), q, n)
->>> assert (t >> u).param == p @ q and (t >> u).copar == m @ n
->>> (t >> u).inside.draw(doctest="docs/_static/para/stateful-then.svg")
-
-.. image:: /_static/para/stateful-then.svg
-    :align: center
-
-Coparametric maps, studied in categorical cybernetics
-:cite:p:`CapucciEtAl21`, are the case of an empty `param`, composed by
-accumulating the coparameters in forward order:
-
->>> f_ = Symmetric(x, y, Box("f'", x, y @ m), copar=m)
->>> g_ = Symmetric(y, z, Box("g'", y, z @ n), copar=n)
->>> assert (f_ >> g_).copar == m @ n
->>> (f_ >> g_).inside.draw(doctest="docs/_static/para/copara-then.svg")
-
-.. image:: /_static/para/copara-then.svg
-    :align: center
-
-Recoparametrisation post-composes the coparameters, covariantly where
-:meth:`Symmetric.reparam` is contravariant:
-
->>> assert t.recopar(Box("c", m, n)).copar == n
-
-and the diagonal `param == copar` is closed under composition: it is the
-free category with feedback of :cite:t:`KatisEtAl02`.
-
->>> s = Ty("s")
->>> v = Symmetric(x, y, Box("v", x @ s, y @ s), s, s)
->>> w = Symmetric(y, z, Box("w", y @ s, z @ s), s, s)
->>> assert (v >> w).param == (v >> w).copar == s @ s
-
-This is not the state monad: para(copara(C)) is *not* the same as
-State(C, S): in the first case the composition of two maps tensors their
-co/parameters while in the second it chains them through. Each map above
-brings its own hidden space and `v >> w` carries `s @ s`, where the state
-category of maps `x @ s -> y @ s` in the underlying category chains one
-fixed `s` through, `w` reading the state `v` wrote:
-
->>> state = v.inside >> w.inside
->>> assert state.dom == x @ s and state.cod == z @ s
-
-Iterating a map on its own memory is the feedback operator of
-:mod:`~discopy.feedback`, which :mod:`~discopy.stream` unrolls by chaining
-the memory from one time step to the next.
-
 Example
 -------
 
@@ -219,6 +102,123 @@ class Symmetric[category](
             swap
             reparam
             recopar
+
+    Axioms
+    ------
+
+    Composition tensors the parameter spaces:
+
+    >>> from discopy.symmetric import Ty, Box, Diagram
+    >>> x, y, z, w, p, q = map(Ty, "xyzwpq")
+    >>> f = Symmetric(x, y, Box("f", x @ p, y), p)
+    >>> g = Symmetric(y, z, Box("g", y @ q, z), q)
+    >>> assert (f >> g).param == p @ q
+    >>> assert (f >> g).inside == f.inside @ q >> g.inside
+    >>> (f >> g).inside.draw(doctest="docs/_static/para/then.svg")
+
+    .. image:: /_static/para/then.svg
+        :align: center
+
+    So does the tensor, with a swap routing the parameters to the right:
+
+    >>> h = Symmetric(z, w, Box("h", z @ q, w), q)
+    >>> assert (f @ h).param == p @ q
+    >>> assert (f @ h).inside\\
+    ...     == x @ Diagram.swap(z, p) @ q >> f.inside @ h.inside
+    >>> (f @ h).inside.draw(doctest="docs/_static/para/tensor.svg")
+
+    .. image:: /_static/para/tensor.svg
+        :align: center
+
+    Reparametrisation precomposes the parameters, contravariantly:
+
+    >>> p_, p__ = Ty("p'"), Ty("p''")
+    >>> r, s = Box("r", p_, p), Box("s", p__, p_)
+    >>> assert f.reparam(r).param == p_
+    >>> assert f.reparam(s >> r) == f.reparam(r).reparam(s)
+
+    The identity and swap of :class:`Symmetric` are those of the underlying
+    category, with the empty parameter space:
+
+    >>> assert Symmetric.id(x) == Symmetric.lift(Diagram.id(x))
+    >>> assert Symmetric.swap(x, y) == Symmetric.lift(Diagram.swap(x, y))
+    >>> from discopy.feedback import symmetric
+    >>> a, b, c, r = map(symmetric.Ty, "abcr")
+    >>> t = Traced(a @ b, c @ b, symmetric.Box("t", a @ b @ r, c @ b), r)
+    >>> assert t.trace().dom == a and t.trace().param == r
+
+    The construction preserves each level of the hierarchy below symmetric:
+    :class:`Traced`, :class:`Markov`, :class:`Comarkov`, :class:`Closed`,
+    :class:`Feedback`, :class:`Compact` and :class:`Hypergraph` lift the extra
+    structure of their underlying category with the empty parameter space, e.g.
+
+    >>> from discopy import frobenius
+    >>> X = frobenius.Ty("x")
+    >>> assert Hypergraph.spiders(1, 2, X)\\
+    ...     == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
+
+    while the operations on morphisms swap the parameters out of the way,
+    the same as :meth:`Traced.trace`:
+
+    >>> from discopy import closed
+    >>> a, b, c, P = map(closed.copydiscard.Ty, "abcP")
+    >>> k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
+    >>> assert k.curry(left=True).cod == c << b
+    >>> assert k.curry(left=False).cod == a >> c
+
+    A map may also carry a coparameter space `copar` on the codomain, i.e.
+    `inside : dom @ param -> cod @ copar`, empty by default — the type of one
+    time step of a stateful morphism sequence :cite:p:`DiLavoreEtAl22`, i.e. of
+    a :class:`Stream <discopy.stream.Stream>` with the delay forgotten.
+    Composition and tensor accumulate the hidden objects on both sides:
+
+    >>> m, n = Ty("m"), Ty("n")
+    >>> t = Symmetric(x, y, Box("t", x @ p, y @ m), p, m)
+    >>> u = Symmetric(y, z, Box("u", y @ q, z @ n), q, n)
+    >>> assert (t >> u).param == p @ q and (t >> u).copar == m @ n
+    >>> (t >> u).inside.draw(doctest="docs/_static/para/stateful-then.svg")
+
+    .. image:: /_static/para/stateful-then.svg
+        :align: center
+
+    Coparametric maps, studied in categorical cybernetics
+    :cite:p:`CapucciEtAl21`, are the case of an empty `param`, composed by
+    accumulating the coparameters in forward order:
+
+    >>> f_ = Symmetric(x, y, Box("f'", x, y @ m), copar=m)
+    >>> g_ = Symmetric(y, z, Box("g'", y, z @ n), copar=n)
+    >>> assert (f_ >> g_).copar == m @ n
+    >>> (f_ >> g_).inside.draw(doctest="docs/_static/para/copara-then.svg")
+
+    .. image:: /_static/para/copara-then.svg
+        :align: center
+
+    Recoparametrisation post-composes the coparameters, covariantly where
+    :meth:`Symmetric.reparam` is contravariant:
+
+    >>> assert t.recopar(Box("c", m, n)).copar == n
+
+    and the diagonal `param == copar` is closed under composition: it is the
+    free category with feedback of :cite:t:`KatisEtAl02`.
+
+    >>> s = Ty("s")
+    >>> v = Symmetric(x, y, Box("v", x @ s, y @ s), s, s)
+    >>> w = Symmetric(y, z, Box("w", y @ s, z @ s), s, s)
+    >>> assert (v >> w).param == (v >> w).copar == s @ s
+
+    This is not the state monad: para(copara(C)) is *not* the same as
+    State(C, S): in the first case the composition of two maps tensors their
+    co/parameters while in the second it chains them through. Each map above
+    brings its own hidden space and `v >> w` carries `s @ s`, where the state
+    category of maps `x @ s -> y @ s` in the underlying category chains one
+    fixed `s` through, `w` reading the state `v` wrote:
+
+    >>> state = v.inside >> w.inside
+    >>> assert state.dom == x @ s and state.cod == z @ s
+
+    Iterating a map on its own memory is the feedback operator of
+    :mod:`~discopy.feedback`, which :mod:`~discopy.stream` unrolls by chaining
+    the memory from one time step to the next.
     """
     @classmethod
     def checked_params(cls) -> tuple:
