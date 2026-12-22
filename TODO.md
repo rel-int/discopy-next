@@ -14,9 +14,9 @@ After pushing, wait for CI (`gh pr checks <n> -R rel-int/discopy-next --watch` o
 
 Final message: PR number and URL, head SHA, which shapes now have proofs, what is left and why, checks run locally and CI state per check, public names added, anything you could not do.
 
-- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 10:00 `Fusing` along two wires: split both spiders with `fusing`'s dagger, pop the eye, fuse
-- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 10:00 `LegCrossing` of the inputs of `Spider(2, n)`: split, `leg_crossing`, fuse
-- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 10:00 `Fusing` whiskers a spider only by a non-empty type, so that its domain is the law's for a `Spider(1, 1)`, `Spider(0, 2)` or `Spider(2, 0)`
+- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 00:21 `Fusing` along two wires: split both spiders with `fusing`'s dagger, pop the eye, fuse
+- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 00:21 `LegCrossing` of the inputs of `Spider(2, n)`: split, `leg_crossing`, fuse
+- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 00:21 `Fusing` whiskers a spider only by a non-empty type, so that its domain is the law's for a `Spider(1, 1)`, `Spider(0, 2)` or `Spider(2, 0)`
 - [ ] the shapes that do not follow from the three laws: fusion along three wires or more or with legs round the other spider, the self-loop, any other crossing
 - [ ] tests on asymmetric cases: domain and codomain of each proof, built from law instances
 - [ ] changelog fragment
