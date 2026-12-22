@@ -253,7 +253,7 @@ def test_yanking():
     from discopy.abc import Nat, PivotalCategory
     from discopy.matrix import Matrix
     from discopy.testable import AxiomFailure
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function, Ty as PythonTy
     from discopy.python.additive import Function as Additive
     from discopy.kleisli.additive import Channel
@@ -266,7 +266,7 @@ def test_yanking():
         assert left(42) == identity(42) == right(42)
     assert para.Traced[Matrix[bool]].yanking(Nat(2))
     assert lens.Traced[Matrix[bool]].yanking(lens.Ty[Nat](Nat(1), Nat(2)))
-    for planar in (Diagram, pivotal.Diagram, Drawing, PivotalCategory):
+    for planar in (Diagram, pivotal.Diagram, string.Diagram, PivotalCategory):
         assert planar.yanking() is NotImplemented
         assert "planar" in planar.yanking.__doc__
     with raises(AxiomFailure):
@@ -558,7 +558,7 @@ def test_delay_types():
 
 
 def test_delay_diagrams():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.feedback.closed.copydiscard import (
         Box, Copy, Diagram, Discard, Functor, Pack, Ty, Unpack)
     from discopy.utils import dumps, loads
@@ -577,7 +577,7 @@ def test_delay_diagrams():
         assert delayed.delay(2) == diagram.delay(3)
         assert loads(dumps(delayed)) == delayed
         assert Functor.id(Diagram)(delayed) == delayed
-        assert delayed.to_drawing().dom == Drawing.id(delayed.dom).dom
+        assert delayed.to_drawing().dom == string.Diagram.id(delayed.dom).dom
         for box in delayed.boxes:
             assert eval(repr(box), Diagram.environment()) == box
     assert f.curry().delay().cod == (Z << Y).delay() != Z.d << Y.d

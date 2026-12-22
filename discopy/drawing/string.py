@@ -13,7 +13,7 @@ Summary
 
     Point
     PlaneGraph
-    Drawing
+    Diagram
 
 Gallery
 -------
@@ -276,7 +276,7 @@ def between(a: Point, b: Point, t: float) -> Point:
 
 
 def ease(t: float) -> float:
-    """ The smoothstep of ``t``, slow at both ends, see :meth:`Drawing.morph`.
+    """ The smoothstep of ``t``, slow at both ends, see :meth:`Diagram.morph`.
 
     >>> [ease(t) for t in (0, .25, .5, 1)]
     [0, 0.15625, 0.5, 1]
@@ -426,11 +426,12 @@ def bubble_columns(
 
 @category
 @dataclass
-class Drawing(
-        SymmetricCategory["monoidal.Ty", "Drawing"],
-        TracedCategory["monoidal.Ty", "Drawing"], RichDisplay):
+class Diagram(
+        SymmetricCategory["monoidal.Ty", "Diagram"],
+        TracedCategory["monoidal.Ty", "Diagram"], RichDisplay):
     """
-    A drawing is a plane graph with designated input and output types.
+    A string diagram drawn in the plane, i.e. a plane graph with designated
+    input and output types.
 
     Its dagger is the reflection along the horizontal axis, which is
     involutive, while the layout is compared on the nose: reversing a
@@ -605,7 +606,7 @@ which to_drawing recomputes.
         assert all(isinstance(x, Point) for x in self.positions.values())
 
     def __eq__(self, other):
-        if not isinstance(other, Drawing):
+        if not isinstance(other, Diagram):
             return False
         return self.is_parallel(other) and self.positions == other.positions\
             and set(self.edges) == set(other.edges)
@@ -626,7 +627,7 @@ which to_drawing recomputes.
         params.setdefault("asymmetry", self.asymmetry())
         return backend.draw(self.framed(), **params)
 
-    def framed(self) -> Drawing:
+    def framed(self) -> Diagram:
         """
         A copy with its box corners added and its dual rails framed: what a
         backend draws, so that drawing never changes the drawing.
@@ -790,7 +791,7 @@ which to_drawing recomputes.
         return tuple(coordinate for node in drawing.ordered_nodes()
                      for coordinate in drawing.positions[node])
 
-    def relayout(self, layout: Sequence[float]) -> Drawing:
+    def relayout(self, layout: Sequence[float]) -> Diagram:
         """
         The drawing with the geometry of a vector given by :meth:`layout`.
 
@@ -834,9 +835,9 @@ which to_drawing recomputes.
             raise ValueError(messages.LAYOUT_NOT_FEASIBLE)
         return result
 
-    def interpolate(self, other: Drawing, t: float,
+    def interpolate(self, other: Diagram, t: float,
                     left: bool | None = None,
-                    blocks: tuple[int, int] | None = None) -> Drawing:
+                    blocks: tuple[int, int] | None = None) -> Diagram:
         """
         The drawing a fraction ``t`` of the way from ``self`` to ``other``,
         when the drawings are of diagrams one interchanger apart: their plane
@@ -959,7 +960,7 @@ which to_drawing recomputes.
             for node in source}).resized(self, other, t)
 
     def slide(  # pylint: disable=too-many-locals  # its matching
-            self, other: Drawing, t: float) -> Drawing:
+            self, other: Diagram, t: float) -> Diagram:
         """
         The drawing a fraction ``t`` of the way from ``self`` to ``other``
         when a box slides through the crossings next to it, i.e. the boxes
@@ -1158,7 +1159,7 @@ which to_drawing recomputes.
             node: position(node, p)
             for node, p in drawing.positions.items()}).resized(self, other, t)
 
-    def matching(self, other: Drawing) -> dict[Node, Node]:
+    def matching(self, other: Diagram) -> dict[Node, Node]:
         """
         The nodes of ``other`` matched with those of ``self``: the boxes of
         both in their order, see :func:`align`, equal boxes before boxes of
@@ -1350,7 +1351,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 result[stack.pop()] = node
         return result
 
-    def morph(self, other: Drawing, t: float) -> Drawing:
+    def morph(self, other: Diagram, t: float) -> Diagram:
         """
         The drawing a fraction ``t`` of the way from ``self`` to ``other``,
         whatever the diagrams they are drawings of: the nodes they share, see
@@ -1394,7 +1395,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return self.morphing(other)(t)
 
     def morphing(  # pylint: disable=too-many-locals  # its three phases
-            self, other: Drawing) -> Callable[[float], Drawing]:
+            self, other: Diagram) -> Callable[[float], Diagram]:
         """
         The function from ``t`` to the :meth:`morph` a fraction ``t`` of the
         way from ``self`` to ``other``, which matches their nodes once, see
@@ -1467,7 +1468,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                         box.color = box.bubble_colour = TRANSPARENT
                     boxes[node.j], mapping[node] = box, Node(
                         "box", j=node.j, box=box)
-            return Drawing(drawing.inside, drawing.dom, drawing.cod,
+            return Diagram(drawing.inside, drawing.dom, drawing.cod,
                            tuple(boxes), drawing.width, drawing.height,
                            _check=False), mapping
 
@@ -1674,7 +1675,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                         x=box.cod[indices.index(current.i)]))
         return result
 
-    def resized(self, source: Drawing, target: Drawing, t: float) -> Drawing:
+    def resized(self, source: Diagram, target: Diagram, t: float) -> Diagram:
         """
         The drawing with the width and height a fraction ``t`` of the way from
         those of ``source`` to those of ``target``, wide enough for its nodes,
@@ -1721,7 +1722,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                      for a in range(2))
 
     def apart(self, left: int | Iterable[int], right: int | Iterable[int],
-              gap: float = .5) -> Drawing:
+              gap: float = .5) -> Diagram:
         """
         The drawing with box ``right`` pushed right, if need be, until box
         ``left`` is ``gap`` left of it, with every node right of its left
@@ -1787,7 +1788,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         each wire drawn as its :func:`curve`.
 
         >>> from discopy.monoidal import Ty
-        >>> drawing = Drawing.id(Ty("X", "Y"))
+        >>> drawing = Diagram.id(Ty("X", "Y"))
         >>> assert not drawing.crossings()
         >>> x, y = drawing.cod_nodes
         >>> drawing.relabel_nodes(positions={
@@ -1877,7 +1878,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     row, key=lambda node: positions[node].x)))
                 for key, row in sorted(rows.items()))}
 
-    def is_feasible(self, reference: Drawing) -> bool:
+    def is_feasible(self, reference: Diagram) -> bool:
         """
         Whether a drawing with the nodes of a reference draws the same
         diagram: every coordinate is finite and not negative, the corners of
@@ -1913,7 +1914,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         boxes = self.boxes + other.boxes
         width = width or max(self.width, other.width)
         height = height or max(self.height, other.height)
-        return Drawing(inside, dom, cod, boxes, width, height, _check)
+        return Diagram(inside, dom, cod, boxes, width, height, _check)
 
     def add_nodes(self, positions: dict[Node, Point]):
         """ Add nodes to the graph given their positions. """
@@ -1940,7 +1941,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         inside = PlaneGraph(graph, positions)
         dom, cod, boxes = self.dom, self.cod, self.boxes
         x, y = self.width, self.height
-        return Drawing(inside, dom, cod, boxes, x, y, _check=_check)
+        return Diagram(inside, dom, cod, boxes, x, y, _check=_check)
 
     def make_space(self, space, x,
                    y_min=None, y_max=None, exclusive=False, copy=False,
@@ -1960,7 +1961,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         -------
         >>> from discopy.monoidal import Ty, Box
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Drawing.from_box(Box("f", X @ Y, Z))
+        >>> f = Diagram.from_box(Box("f", X @ Y, Z))
         >>> f.make_space(2, 0.5, 0.75, 1.0, copy=True).draw(
         ...     aspect="equal", doctest="docs/_static/drawing/make-space.svg")
 
@@ -2152,21 +2153,21 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             and end.i == len(self.cod) - 1
 
     @classmethod
-    def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
+    def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Diagram:
         """
         Draw the swap of two blocks of wires, see :meth:`permutation`.
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> drawing = Drawing.swap(X @ Y, Z)
+        >>> drawing = Diagram.swap(X @ Y, Z)
         >>> assert drawing.dom == (X @ Y @ Z).to_drawing()
         >>> assert drawing.cod == (Z @ X @ Y).to_drawing()
-        >>> assert drawing == Drawing.permutation([1, 0], [X @ Y, Z])
+        >>> assert drawing == Diagram.permutation([1, 0], [X @ Y, Z])
         """
         return cls.permutation([1, 0], [left, right])
 
     @classmethod
-    def permutation(cls, xs: Sequence[int], doms) -> Drawing:
+    def permutation(cls, xs: Sequence[int], doms) -> Diagram:
         """
         Draw a permutation of blocks of wires, the ``i``-th block of its
         codomain being the ``xs[i]``-th of ``doms``, as in
@@ -2174,7 +2175,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> drawing = Drawing.permutation([1, 0], [X @ Y, Z])
+        >>> drawing = Diagram.permutation([1, 0], [X @ Y, Z])
         >>> assert drawing.cod == (Z @ X @ Y).to_drawing()
         """
         doms = list(doms)
@@ -2182,8 +2183,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         wires = finset.Permutation(finset.Function.permutation(
             xs, [len(block) for block in doms])).dagger()
         if wires.is_identity:
-            return Drawing.id(dom)
-        return Drawing.from_box(Drawing.permutation_box(dom, wires))
+            return Diagram.id(dom)
+        return Diagram.from_box(Diagram.permutation_box(dom, wires))
 
     @staticmethod
     def permutation_box(dom: "monoidal.Ty", perm) -> "monoidal.Box":
@@ -2194,7 +2195,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         :class:`Permutation <discopy.symmetric.Permutation>` is.
 
         >>> from discopy.monoidal import Ty
-        >>> box = Drawing.permutation_box(Ty("X", "Y"), [1, 0])
+        >>> box = Diagram.permutation_box(Ty("X", "Y"), [1, 0])
         >>> assert box.cod == Ty("Y", "X") and list(box.perm) == [1, 0]
         """
         from discopy.monoidal import Box
@@ -2209,7 +2210,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return box
 
     @staticmethod
-    def from_box(box: "monoidal.Box") -> Drawing:
+    def from_box(box: "monoidal.Box") -> Diagram:
         """
         Draw a diagram with just one box.
 
@@ -2222,7 +2223,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> from discopy.monoidal import Ty, Box
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X, Y @ Z)
-        >>> assert f.to_drawing() == Drawing.from_box(f)
+        >>> assert f.to_drawing() == Diagram.from_box(f)
         >>> for node, point in f.to_drawing().positions.items():
         ...     print(node.kind, point)
         box Point(x=1.0, y=0.5)
@@ -2241,7 +2242,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         box_dom, box_cod = box.dom.to_drawing(), box.cod.to_drawing()
         old_box = box
         perm = getattr(old_box, "perm", None)
-        box = Drawing.permutation_box(box_dom, perm)\
+        box = Diagram.permutation_box(box_dom, perm)\
             if perm is not None else Box(
                 old_box.name, box_dom, box_cod,
                 is_dagger=old_box.is_dagger)
@@ -2297,7 +2298,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         left, right = 0.25, content - 0.25
 
         inside = PlaneGraph(nx.DiGraph(), dict())
-        result = Drawing(
+        result = Diagram(
             inside, box.dom, box.cod, (box, ), width, height, _check=False)
 
         box_node = Node("box", box=box, j=0)
@@ -2365,22 +2366,22 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return result
 
     @staticmethod
-    def id(dom: "monoidal.Ty" | None = None) -> Drawing:
+    def id(dom: "monoidal.Ty" | None = None) -> Diagram:
         """
         Draw the identity diagram.
 
         >>> from discopy.monoidal import Ty
-        >>> Drawing.id(Ty()).draw(doctest="docs/_static/drawing/empty.svg")
+        >>> Diagram.id(Ty()).draw(doctest="docs/_static/drawing/empty.svg")
 
         .. image:: /_static/drawing/empty.svg
             :align: center
 
-        >>> Drawing.id(Ty("X")).draw(doctest="docs/_static/drawing/idx.svg")
+        >>> Diagram.id(Ty("X")).draw(doctest="docs/_static/drawing/idx.svg")
 
         .. image:: /_static/drawing/idx.svg
             :align: center
 
-        >>> Drawing.id(Ty("X", "Y")).draw(
+        >>> Diagram.id(Ty("X", "Y")).draw(
         ...     doctest="docs/_static/drawing/idxy.svg")
 
         .. image:: /_static/drawing/idxy.svg
@@ -2393,7 +2394,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         height = 0.5
         width = 0.5 + offsets[-1] + trailing_margin(
             dom.inside[-1]) if dom else 0.5
-        result = Drawing(inside, dom, dom, (), width, height, _check=False)
+        result = Diagram(inside, dom, dom, (), width, height, _check=False)
         dom_nodes = [Node("dom", i=i, x=x) for i, x in enumerate(dom)]
         cod_nodes = [Node("cod", i=i, x=x) for i, x in enumerate(dom)]
         result.add_nodes({
@@ -2404,8 +2405,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return result
 
     @unbiased
-    def then(self, other: Drawing,
-             draw_step_by_step=False) -> Drawing | list[Drawing]:
+    def then(self, other: Diagram,
+             draw_step_by_step=False) -> Diagram | list[Diagram]:
         """
         Draw one diagram composed with another.
 
@@ -2425,10 +2426,10 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         -------
         >>> from discopy.monoidal import Ty, Box, Diagram
         >>> X = Ty("X")
-        >>> f = Drawing.from_box(Box("f", X, X @ X @ X))
-        >>> g = Drawing.from_box(Box("g", X @ X, X))
-        >>> u = Drawing.from_box(Box("u", Ty(), X ** 3))
-        >>> v = Drawing.from_box(Box("v", X ** 7, Ty()))
+        >>> f = Diagram.from_box(Box("f", X, X @ X @ X))
+        >>> g = Diagram.from_box(Box("g", X @ X, X))
+        >>> u = Diagram.from_box(Box("u", Ty(), X ** 3))
+        >>> v = Diagram.from_box(Box("v", X ** 7, Ty()))
 
         >>> top, bottom = u >> g @ f, g @ f @ f >> v
         >>> Diagram.to_gif(  # doctest: +EXTRA
@@ -2513,7 +2514,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         Example
         -------
         >>> from discopy.monoidal import Box
-        >>> f = Drawing.from_box(Box("f", "x", "x"))
+        >>> f = Diagram.from_box(Box("f", "x", "x"))
         >>> f.stretch(2).draw(doctest="docs/_static/drawing/stretch.svg")
 
         .. image:: /_static/drawing/stretch.svg
@@ -2530,7 +2531,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return result
 
     @unbiased
-    def tensor(self, other: Drawing) -> Drawing:
+    def tensor(self, other: Diagram) -> Diagram:
         """
         Draw two diagrams side by side. Bare wires of unit height follow
         a shrinking diagram all the way to height zero.
@@ -2538,7 +2539,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         Example
         -------
         >>> from discopy.monoidal import Box
-        >>> f = Drawing.from_box(Box("f", "x", "x"))
+        >>> f = Diagram.from_box(Box("f", "x", "x"))
         >>> d = (f >> f >> f) @ (f >> f)
         >>> d.draw(doctest="docs/_static/drawing/tensor.svg")
 
@@ -2568,7 +2569,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         result.width = x_shift + other.width
         return result
 
-    def trace(self, n=1, left=False) -> Drawing:
+    def trace(self, n=1, left=False) -> Diagram:
         """
         The trace of the last ``n`` wires, the first when ``left``, drawn as
         a cap, the drawing and a cup, the loop coming back along each wire
@@ -2604,11 +2605,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             cap @ dom >> back @ self >> cup @ cod if left
             else dom @ cap >> self @ back >> cod @ cup)
 
-    def dagger(self) -> Drawing:
+    def dagger(self) -> Diagram:
         """ The reflection of a drawing along the the horizontal axis. """
         def box_dagger(box):
             # A box with is_dagger=None is self-adjoint: it reflects to itself.
-            result = Drawing.permutation_box(box.cod, box.perm.dagger())\
+            result = Diagram.permutation_box(box.cod, box.perm.dagger())\
                 if hasattr(box, "perm") else box.rebuild(
                     dom=box.cod, cod=box.dom) if box.is_dagger is None\
                 else box.dagger()
@@ -2627,7 +2628,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             return result
 
         if self.is_box:
-            return Drawing.from_box(box_dagger(self.box))
+            return Diagram.from_box(box_dagger(self.box))
 
         mapping = {
             n: Node("box", box=box_dagger(n.box), j=len(self.boxes) - n.j - 1)
@@ -2650,7 +2651,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             for n, (x, y) in self.positions.items()})
         dom, cod = self.cod, self.dom
         boxes = tuple(map(box_dagger, self.boxes[::-1]))
-        return Drawing(
+        return Diagram(
             inside, dom, cod, boxes, self.width, self.height, _check=False)
 
     @staticmethod
@@ -2661,7 +2662,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> Drawing.bubble_opening(X, Y, Z, Ty("")).draw(
+        >>> Diagram.bubble_opening(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/bubble-opening.svg")
 
         .. image:: /_static/drawing/bubble-opening.svg
@@ -2682,7 +2683,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> Drawing.bubble_closing(X, Y, Z, Ty("")).draw(
+        >>> Diagram.bubble_closing(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/bubble-closing.svg")
 
         .. image:: /_static/drawing/bubble-closing.svg
@@ -2703,13 +2704,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> Drawing.frame_opening(X, Y, Z, Ty("")).draw(
+        >>> Diagram.frame_opening(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/frame-opening.svg")
 
         .. image:: /_static/drawing/frame-opening.svg
             :align: center
         """
-        result = Drawing.bubble_opening(
+        result = Diagram.bubble_opening(
             dom, arg_dom, left, right, frame_boundary=True)
         box_dom_nodes = result.box_dom_nodes
         box_cod_nodes = result.box_cod_nodes
@@ -2730,13 +2731,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         >>> from discopy.monoidal import Ty
         >>> X, Y, Z = map(Ty, "XYZ")
-        >>> Drawing.frame_closing(X, Y, Z, Ty("")).draw(
+        >>> Diagram.frame_closing(X, Y, Z, Ty("")).draw(
         ...     doctest="docs/_static/drawing/frame-closing.svg")
 
         .. image:: /_static/drawing/frame-closing.svg
             :align: center
         """
-        result = Drawing.bubble_closing(
+        result = Diagram.bubble_closing(
             arg_cod, cod, left, right, frame_boundary=True)
         box_dom_nodes = result.box_dom_nodes
         box_cod_nodes = result.box_cod_nodes
@@ -2751,7 +2752,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
                draw_as_square=None, frame_sides=False,
-               colour="black", arg_wire_map=None, dotted=None) -> Drawing:
+               colour="black", arg_wire_map=None, dotted=None) -> Diagram:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2816,12 +2817,12 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 = True
         if draw_as_square or draw_as_square is None\
                 and not wires_can_go_straight:
-            top = Drawing.frame_opening(dom, arg_dom, left, right)
-            bot = Drawing.frame_closing(arg_cod, cod, left, right)
+            top = Diagram.frame_opening(dom, arg_dom, left, right)
+            bot = Diagram.frame_closing(arg_cod, cod, left, right)
         else:
-            top = Drawing.bubble_opening(
+            top = Diagram.bubble_opening(
                 dom, arg_dom, left, right, arg_wire_map=arg_wire_map)
-            bot = Drawing.bubble_closing(
+            bot = Diagram.bubble_closing(
                 arg_cod, cod, left, right, arg_wire_map=arg_wire_map)
         middle = self if height is None else self.stretch(height - self.height)
         result = top >> left @ middle @ right >> bot
@@ -2875,9 +2876,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             frame_type, frame_type,
             draw_as_square=True, frame_sides=True, **params)
 
-    def frame(self, *others: Drawing,
+    def frame(self, *others: Diagram,
               dom=None, cod=None, name=None, draw_vertically=False,
-              frame_colour=None, min_width=0) -> Drawing:
+              frame_colour=None, min_width=0) -> Diagram:
         """
         Draw a frame around ``self`` and ``others``, side by side or one on
         top of the other when ``draw_vertically``, at least ``min_width``
@@ -2933,7 +2934,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         result.zero_drawing = True
         return result
 
-    def add(self, other: Drawing, symbol="+", space=1):
+    def add(self, other: Diagram, symbol="+", space=1):
         """ Concatenate two drawings with a symbol in between. """
         from discopy.monoidal import Box, Ty
         if getattr(self, "zero_drawing", False):
@@ -2949,7 +2950,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         if self.cod.cod is not None or other.dom.dom is not None:
             # The boundary colours are painted, e.g. an Equation between
             # terms of different colours: give each term its own uncoloured
-            # slot, as for Drawing.frame.
+            # slot, as for Diagram.frame.
             self, other = (
                 term.slot(None, height=height)
                 for term in (self, other))
