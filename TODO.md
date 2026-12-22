@@ -9,4 +9,4 @@
 - [x] Draw each law once, in its entry on the page of the abc class that states it
 - [x] List the laws that fail on the page of each concrete category, in place of the per-module gallery
 - [x] Move the hand-written Axioms sections from module docstrings to the class they describe
-- [ ] Changelog fragment, gates, and the rendered pages inspected
+- [WIP] @T-729d127d-7976-415a-b2ac-9995af00def1-2026-12-22 10:00 Changelog fragment, gates, and the rendered pages inspected
