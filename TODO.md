@@ -12,3 +12,4 @@
 - [ ] @toumix confirms the new public names on #1296: `Proarrow` and `sides` confirmed; `square`, `beside`, `above` open (open decisions of #1297)
 - [x] restructure into the package `discopy.double` with `double.monoidal`: `Box` for `square`, `then` (`>>`) for `above`, `tensor` (`@`) for `beside`, per toumix's ruling
 - [ ] @toumix rules on the open choices of the restructure (pinwheels, `Diagram.id`, `Functor`, the 2-category) and the names in the table of next#1296
+- [WIP] @T-e60427ae-2026-12-22 16:18 rework per toumix's pinwheel ruling: any slice of one diagonal is a `Diagram`, `is_square`, the `diagonal` flag with NE checked
