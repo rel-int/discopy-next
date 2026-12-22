@@ -236,7 +236,13 @@ https://ampcode.com/artifacts/knowledge-as-gamma-diagrams-48079f27-b3ea-4e74-99e
 """
 ```
 
-## Slide 2: where we stand
+## Slide 2: the paper as a graph
+
+The slide shows the word graph of a whole paper, *The calculus of
+neo-Peircean relations*, from
+[rel-int/wiki#286](https://github.com/rel-int/wiki/pull/286): a picture of
+the published page, whose live version the slide links to. Its speaker notes
+keep the measures of that paper and of the headline below.
 
 The headline of `discopy.peirce.beta` goes through every step. Its Lean
 statement is ``Headline`` in `discolean/DisCoLean/Statements/Peirce.lean`,
@@ -272,27 +278,28 @@ DECK = [
     "Language models add words to the lexicon, then search for proofs"]
 clean = sum(not parse(text)[1] for text in DECK)
 
-stand = f"""{SMALL}
-<style scoped>p:has(img) {{ column-span: all; text-align: center; }}</style>
+GRAPH = "https://ampcode.com/artifacts/paper-word-graph-ef7e94a8-880f-4d4b-b70e-ee57f04dbc55"
+picture = base64.b64encode(
+    Path("../_static/paper-to-proof/word-graph.png").read_bytes()).decode()
 
-# One sentence is proved; a whole paper parses, unchecked
+graph = f"""{SMALL}
+<style scoped>p {{ column-span: all; text-align: center; }}</style>
 
-{figure(HEADLINE, 1100, squash=.27)}
+# One paper as a graph of its words
 
-### The headline
+![w:860](data:image/png;base64,{picture})
 
-- prints `Headline S`, word for word
-- Lean proves it: `headline`
-- {len(defined) - 1} of its words defined in Lean by hand
-
-### NPR, the whole paper
-
-- 1,130 of 1,138 sentences parse
-- 1,030 become terms; an agent judged 31 of 40 right, **no person yet**
-- 326 printed as Lean, **none checked by Lean**
-- 578 mathematical sentences not covered, 234 informal
+A word per node, a line when two words share a sentence. Bobcat's parses: **no person has checked them**. [Live graph]({GRAPH})
 
 <!--
+The graph of The calculus of neo-Peircean relations (arXiv:2505.05306), built
+by rel-int/wiki#286, as published, with the triangle closed, linear,
+bicategory selected: its 6 sentences, 2 with a formula. NPR, the whole paper:
+1,130 of 1,138 sentences parse; 1,030 become terms, of which an agent judged
+31 of 40 right, no person yet; 326 printed as Lean, none checked by Lean; 578
+mathematical sentences not covered, 234 informal. The headline, proved: it
+prints Headline S word for word, Lean proves it by headline, {len(defined) - 1}
+of its words defined in Lean by hand.
 Lean proves Headline in CI; Python checks, token by token, that it prints
 Headline (next#1197, 16 December); it never runs Lean on what it prints. The
 printed statement, with E set to Calculus S by hand:
@@ -423,7 +430,7 @@ or an abstract term, so the library's Bobcat is what feeds it today.
 The Marp source of the four slides, and a preview of each.
 
 ```python {.marimo}
-slides = [goal, stand, first, second]
+slides = [goal, graph, first, second]
 marp = TEMPLATE + "\n---\n".join(slides)
 mo.carousel([mo.md(slide) for slide in slides])
 ```
