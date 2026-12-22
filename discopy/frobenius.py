@@ -49,6 +49,10 @@ Summary
     Wait
     Functor
     Equation
+    SpiderStep
+    Fusing
+    EyePopping
+    LegCrossing
     TermBase
     Value
     Variable
@@ -1262,8 +1266,9 @@ class SpiderStep[category](rewrite.Equation):
     that of the codomain, see :meth:`frame`, each node to its :meth:`place`.
 
     Each is an equation of diagrams, see :class:`~discopy.rewrite.Equation`,
-    the instance of its law in one shape, a step derived from it in the
-    others: its :attr:`proof` is the 3-cell from the step to the instance.
+    the instance of its law in one shape, a step derived from the laws in
+    the others: its :attr:`proof` is the 3-cell from the step to the
+    instance, or to the rewrite of instances it is derived as.
 
     Example
     -------
@@ -1289,18 +1294,20 @@ class SpiderStep[category](rewrite.Equation):
     def dagger(self) -> SpiderStep:
         return self.rebuild(is_dagger=not self.is_dagger)
 
-    def law(self) -> rewrite.Equation | None:
+    def law(self) -> rewrite.Rewrite | None:
         """
-        The instance of the law the step is, in the order the step goes,
-        ``None`` when the step has another shape.
+        The instance of the law the step is, or the rewrite of instances of
+        the laws of spiders it is derived as, in the order the step goes,
+        ``None`` when the step has a shape not derived from them.
         """
 
     @property
     def proof(self) -> rewrite.Equation | None:
         """
-        The 3-cell from the step to the instance of its law, see
-        :meth:`law`, ``None`` for the shapes not derived from it yet, see
-        `next#1136 <https://github.com/rel-int/discopy-next/issues/1136>`_.
+        The 3-cell from the step to the instance of its law or the rewrite
+        of instances it is derived as, see :meth:`law`, ``None`` for the
+        shapes that do not follow from the laws of spiders alone, see
+        `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
 
         >>> X = Ty("X")
         >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
@@ -1456,8 +1463,9 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                 or max(0, i) >= min(n, i + m):
             raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
         x = top.typ
-        dom = x ** max(0, -i) @ top @ x ** max(0, i + m - n)\
-            >> x ** max(0, i) @ bottom @ x ** max(0, n - i - m)
+        dom = top.whisker(left=x ** max(0, -i), right=x ** max(0, i + m - n))
+        dom >>= bottom.whisker(
+            left=x ** max(0, i), right=x ** max(0, n - i - m))
         cod = top.ar.Spider(len(dom.dom), len(dom.cod), x)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Equation.__init__(
@@ -1468,16 +1476,41 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         return f"frobenius.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def law(self) -> rewrite.Equation | None:
+    def law(self) -> rewrite.Rewrite | None:
         """
-        The instance of ``fusing``, when ``top`` has one output and
-        ``bottom`` one input.
+        The instance of ``fusing`` when ``top`` has one output and
+        ``bottom`` one input. Along two wires, each spider splits into a
+        merge and a copy by the dagger of ``fusing``, the eye between them
+        pops and the merge fuses with the copy. A spider with one leg in
+        and one out beside a wire is that wire, so when either spider is
+        one, with wires round it, the domain is already the codomain and
+        the rewrite is the identity. ``None`` in the other shapes, which do
+        not follow from the laws of spiders alone, see `next#1309
+        <https://github.com/rel-int/discopy-next/issues/1309>`_.
+
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(3, 2, X), Spider(2, 1, X))
+        >>> print(*step.law().captions, sep=", ")
+        fusing, fusing, eye popping, fusing
+        >>> step = Fusing(Spider(1, 1, X), Spider(2, 1, X), -1)
+        >>> assert step.dom == step.cod and step.law() == step.ar.id(step.dom)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).law() is None
         """
-        top, bottom = self.top, self.bottom
-        if (len(top.cod), len(bottom.dom), self.i) != (1, 1, 0):
+        top, bottom, x, C = self.top, self.bottom, self.top.typ, self.category
+        a, b, fusing = len(top.dom), len(bottom.cod), C.fusing.instance
+        merge, copy = C.Spider(a, 1, x), C.Spider(1, b, x)
+        if (len(top.cod), len(bottom.dom), self.i) == (1, 1, 0):
+            law = fusing(x, a, b)
+        elif (len(top.cod), len(bottom.dom), self.i) == (2, 2, 0):
+            law = fusing(x, a, 2).dagger().whisker(right=bottom)\
+                >> fusing(x, 2, b).dagger().whisker(
+                    left=merge >> C.Spider(1, 2, x))\
+                >> C.eye_popping.instance(x).whisker(left=merge, right=copy)\
+                >> fusing(x, a, b)
+        elif self.dom == self.cod:
+            return self.ar.id(self.dom)
+        else:
             return None
-        law = self.category.fusing.instance(
-            top.typ, len(top.dom), len(bottom.cod))
         return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
@@ -1647,7 +1680,11 @@ class EyePopping(SpiderStep):
             + (", is_dagger=True)" if self.is_dagger else ")")
 
     def law(self) -> rewrite.Equation | None:
-        """ The instance of ``eye_popping``, without a loop. """
+        """
+        The instance of ``eye_popping``, without a loop. ``None`` with a
+        loop, which does not follow from the laws of spiders alone, see
+        `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
+        """
         if self.loop:
             return None
         law = self.category.eye_popping.instance(self.x)
@@ -1748,15 +1785,28 @@ or it has a phase.
             + (", out=True" if self.out else "")\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
-    def law(self) -> rewrite.Equation | None:
+    def law(self) -> rewrite.Rewrite | None:
         """
-        The instance of ``leg_crossing``, for the swap of the two
-        inputs of a spider with one output.
+        The instance of ``leg_crossing``, for the swap of the two inputs of
+        a spider with one output. With any other number of outputs, the
+        spider splits into a merge and a copy by the dagger of ``fusing``,
+        the merge absorbs the swap and fuses with the copy. ``None`` in the
+        other shapes, which do not follow from the laws of spiders alone,
+        see `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
+
+        >>> X = Ty("X")
+        >>> print(*LegCrossing(Spider(2, 3, X)).law().captions, sep=", ")
+        fusing, leg crossing, fusing
+        >>> assert LegCrossing(Spider(1, 2, X), out=True).law() is None
         """
-        spider = self.spider
-        if self.out or (len(spider.dom), len(spider.cod)) != (2, 1):
+        spider, x, C = self.spider, self.spider.typ, self.category
+        if self.out or len(spider.dom) != 2:
             return None
-        law = self.category.leg_crossing.instance(spider.typ)
+        law, n = C.leg_crossing.instance(x), len(spider.cod)
+        if n != 1:
+            split = C.fusing.instance(x, 2, n)
+            law = split.dagger().whisker(left=C.swap(x, x))\
+                >> law.whisker(right=C.Spider(1, n, x)) >> split
         return law.dagger() if self.is_dagger else law
 
     def place(self, node: Node, source: Drawing, target: Drawing) -> Point:

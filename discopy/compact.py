@@ -41,6 +41,7 @@ Summary
     Sum
     Functor
     Equation
+    Twisting
 
 Axioms
 ------
