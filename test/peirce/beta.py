@@ -548,7 +548,7 @@ def test_halo_takes_the_colour_of_its_region():
     black in a black region, where a white one would show as a square on
     the white spider, the colour a red region is painted in, and white on
     a page with no colour, even under a leg of another colour. """
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.drawing.backend import Matplotlib
     from discopy.monoidal import Colour
 
@@ -563,14 +563,14 @@ def test_halo_takes_the_colour_of_its_region():
     x, red = Ty("X"), Colour("red")
     halos, _ = halos_and_regions(~(Spider(0, 1, x) >> Spider(1, 0, x)))
     assert halos == {(0, 0, 0, 1)}
-    X = frobenius.Ty(frobenius.Ty.Atom("x", dom=red, cod=red))
+    X = hypergraph.Ty(hypergraph.Ty.Atom("x", dom=red, cod=red))
     halos, regions = halos_and_regions(
-        frobenius.Spider(1, 2, X) >> frobenius.Spider(2, 1, X))
+        hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
     assert halos == regions and len(halos) == 1
-    X = frobenius.Ty("x")
+    X = hypergraph.Ty("x")
     X.inside[0].bubble_colour = "red"
     halos, _ = halos_and_regions(
-        frobenius.Spider(1, 2, X) >> frobenius.Spider(2, 1, X))
+        hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
     assert halos == {(1, 1, 1, 1)}
 
 

@@ -517,7 +517,7 @@ in `C` and `S`, with both triangle identities (`triangles`). The choices made:
 ## Planar double-pushout rewriting is sound
 
 [`DisCoLean/Statements/CMap.lean`](DisCoLean/Statements/CMap.lean)
-models the rewriting of [`CMap`](../discopy/cmap.py) as of `dc8abfe`:
+models the rewriting of [`CMap`](../discopy/combinatorial.py) as of `dc8abfe`:
 `complement` sweeps the kept boxes with the hole as one more box, `context`
 reads the order of the sweep as a `Match`, and `Match.substitute` puts a
 diagram in the hole. A diagram has a map when its layers run from the wires

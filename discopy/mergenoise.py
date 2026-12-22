@@ -50,7 +50,8 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -142,8 +143,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         """
         if cls.Function.ar is cls:
             return cls.from_function(finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -569,9 +570,9 @@ class Functor(symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

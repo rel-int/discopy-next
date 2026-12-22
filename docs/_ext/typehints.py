@@ -2,7 +2,7 @@
 Link each name of a type to what it means where it is written.
 
 A type, e.g. ``Hom[C1, X, X]`` in the signature of
-`discopy.abc.Category.ax`, is a list of names that Sphinx looks up by suffix
+`discopy.abc.Category.id`, is a list of names that Sphinx looks up by suffix
 when the documented object's own module does not define them, so ``Tensor``
 matches a class at every level and the type parameter ``X`` the spider
 `discopy.quantum.zx.X`. Each name is read instead as a type checker reads

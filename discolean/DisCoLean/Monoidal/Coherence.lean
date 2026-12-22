@@ -73,8 +73,8 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
   comp := C.comp
   has_dagger _ := false
   dagger f := f
-  ax X := ⟨C.dom_id X, C.cod_id X⟩
-  cut _ _ _ f g dom_f cod_f dom_g cod_g :=
+  id_typed X := ⟨C.dom_id X, C.cod_id X⟩
+  comp_typed _ _ _ f g dom_f cod_f dom_g cod_g :=
     ⟨(C.dom_comp f g (cod_f.trans dom_g.symm)).trans dom_f,
      (C.cod_comp f g (cod_f.trans dom_g.symm)).trans cod_g⟩
   whiskerLeft f X := C.whiskerLeft X f
@@ -83,7 +83,7 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
   tensor := C.tensorHom
   tensorOb := C.tensor
   unitOb := C.unit
-  mix _ _ _ _ f g dom_f cod_f dom_g cod_g := by
+  tensor_typed _ _ _ _ f g dom_f cod_f dom_g cod_g := by
     rw [C.dom_tensorHom, C.cod_tensorHom, dom_f, cod_f, dom_g, cod_g]
     exact ⟨rfl, rfl⟩
 
@@ -128,23 +128,23 @@ variable {Ob : Type u} {Hom : Type v} (M : MonoidalCategory Ob Hom)
 
 /-- Two objects with the same identity are equal. -/
 theorem ob_eq {X Y : Ob} (h : M.id X = M.id Y) : X = Y :=
-  (M.ax X).1.symm.trans ((congrArg M.dom h).trans (M.ax Y).1)
+  (M.id_typed X).1.symm.trans ((congrArg M.dom h).trans (M.id_typed Y).1)
 
 theorem dom_tensor_id (X : Ob) (f : Hom) :
     M.dom (M.tensor (M.id X) f) = M.tensorOb X (M.dom f) :=
-  (M.mix _ _ _ _ _ f (M.ax X).1 (M.ax X).2 rfl rfl).1
+  (M.tensor_typed _ _ _ _ _ f (M.id_typed X).1 (M.id_typed X).2 rfl rfl).1
 
 theorem cod_tensor_id (X : Ob) (f : Hom) :
     M.cod (M.tensor (M.id X) f) = M.tensorOb X (M.cod f) :=
-  (M.mix _ _ _ _ _ f (M.ax X).1 (M.ax X).2 rfl rfl).2
+  (M.tensor_typed _ _ _ _ _ f (M.id_typed X).1 (M.id_typed X).2 rfl rfl).2
 
 theorem dom_id_tensor (f : Hom) (X : Ob) :
     M.dom (M.tensor f (M.id X)) = M.tensorOb (M.dom f) X :=
-  (M.mix _ _ _ _ f _ rfl rfl (M.ax X).1 (M.ax X).2).1
+  (M.tensor_typed _ _ _ _ f _ rfl rfl (M.id_typed X).1 (M.id_typed X).2).1
 
 theorem cod_id_tensor (f : Hom) (X : Ob) :
     M.cod (M.tensor f (M.id X)) = M.tensorOb (M.cod f) X :=
-  (M.mix _ _ _ _ f _ rfl rfl (M.ax X).1 (M.ax X).2).2
+  (M.tensor_typed _ _ _ _ f _ rfl rfl (M.id_typed X).1 (M.id_typed X).2).2
 
 variable {M} (laws : monoidal M)
 include laws
@@ -209,10 +209,10 @@ def ofABC : DisCoLean.Monoidal.StrictPremonoidal.{u, v} where
   cod := M.cod
   id := M.id
   comp := M.comp
-  dom_id X := (M.ax X).1
-  cod_id X := (M.ax X).2
-  dom_comp f g h := (M.cut _ _ _ f g rfl rfl h.symm rfl).1
-  cod_comp f g h := (M.cut _ _ _ f g rfl rfl h.symm rfl).2
+  dom_id X := (M.id_typed X).1
+  cod_id X := (M.id_typed X).2
+  dom_comp f g h := (M.comp_typed _ _ _ f g rfl rfl h.symm rfl).1
+  cod_comp f g h := (M.comp_typed _ _ _ f g rfl rfl h.symm rfl).2
   id_comp := id_comp laws
   comp_id := comp_id laws
   assoc := comp_assoc laws

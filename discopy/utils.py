@@ -3,7 +3,8 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.category` and :func:`~discopy.cospan.hypergraph.pushout`
+live here
 too, documented where they are used.
 
 Summary
@@ -51,6 +52,7 @@ import builtins
 import inspect
 import json
 import sys
+from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
@@ -390,9 +392,9 @@ class NamedGeneric:
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
 
-    >>> from discopy import frobenius
-    >>> frobenius.Hypergraph.__name__
-    'Hypergraph[frobenius.Diagram]'
+    >>> from discopy import hypergraph
+    >>> hypergraph.Hypergraph.__name__
+    'Hypergraph[hypergraph.Diagram]'
 
     A class with a ``levels`` classmethod also subclasses the
     bases it returns for the values, e.g. an interchanger of monoidal
@@ -425,7 +427,7 @@ class NamedGeneric:
         """
         The levels of the hierarchy the class subscripted with ``values``
         inherits from besides ``cls``, none by default, e.g. those of the
-        category of :class:`~discopy.hypergraph.Hypergraph`.
+        category of :class:`~discopy.cospan.hypergraph.Hypergraph`.
 
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()
@@ -679,10 +681,10 @@ def is_discopy_class(value) -> bool:
     """
     Whether a value is a class defined in DisCoPy, which
     :class:`NamedGeneric` names by its :func:`factory_name`, e.g.
-    ``hypergraph.Hypergraph[frobenius.Diagram]``, since every level of the
+    ``hypergraph.Hypergraph[hypergraph.Diagram]``, since every level of the
     hierarchy has a ``Diagram`` of its own.
 
-    >>> from discopy.frobenius import Diagram
+    >>> from discopy.hypergraph import Diagram
     >>> assert is_discopy_class(Diagram) and not is_discopy_class(int)
     """
     return isinstance(value, type) and (
@@ -1456,7 +1458,27 @@ def unbiased(binary_method):
     case has its own folded rather than the one decorated. An operand passed
     by keyword, e.g. ``f.then(other=g)``, goes to the binary method as it is,
     rather than being dropped as if there were none.
+
+    On a :class:`~discopy.testable.Rule`, fold the premises, keeping the
+    category fixed and the signature binary for generation and Lean.
+
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> f = Box("f", Ob("x"), Ob("x"))
+    >>> assert Arrow.rules["then"](f, f, f) == f.then(f, f)
     """
+    from discopy.testable import Rule
+
+    if isinstance(binary_method, Rule):
+        binary = binary_method.function
+
+        @wraps(binary)
+        def fold(cls, *arrows, **params):
+            if params or len(arrows) == 2:
+                return binary(cls, *arrows, **params)
+            return reduce(lambda f, g: binary(cls, f, g), arrows)
+
+        return replace(binary_method, function=fold)
+
     @wraps(binary_method)
     def method(self, *others, **params):
         if len(others) == 1 or not others and params:

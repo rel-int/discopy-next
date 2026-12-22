@@ -14,4 +14,5 @@ drawing
     nicer
     monoidal
     optimiser
+    polygon
     rigid

@@ -10,7 +10,7 @@ from discopy.config import DRAWING_DEFAULT
 from discopy.drawing.backend import TikZ
 from discopy.monoidal import Ty, Box
 from discopy.braided import Ty as BTy, Braid
-from discopy.frobenius import Ty as FTy, Box as FBox, Spider
+from discopy.hypergraph import Ty as FTy, Box as FBox, Spider
 from discopy.quantum.zx import Z, X, H
 from discopy.rigid import Ty as RTy, Cup, Cap, Id
 from discopy.symmetric import Ty as STy, Swap
