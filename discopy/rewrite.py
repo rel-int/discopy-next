@@ -6,7 +6,8 @@
 steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
-:class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
+:class:`~discopy.combinatorial.Map` is, and each level of the hierarchy has its
+own,
 e.g. ``monoidal.Rewrite = Rewrite[monoidal.Diagram]``, with the steps of its
 axioms defined in its module.
 

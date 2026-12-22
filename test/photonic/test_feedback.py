@@ -247,7 +247,7 @@ def test_conjugate_and_inflate():
 def test_str_repr_equality():
     """Only a boundary that differs from the default is printed."""
     fb = modes.BS.feedback()
-    assert str(fb) == "(BBS(0)).feedback()"
+    assert str(fb) == "(modes.BBS(0)).feedback()"
     assert "Feedback" in repr(fb)
     assert fb == modes.BS.feedback()
     assert fb != modes.BS.feedback(effect=Diagram.id(qmode))

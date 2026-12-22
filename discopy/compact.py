@@ -41,41 +41,7 @@ Summary
     Sum
     Functor
     Equation
-
-Axioms
-------
-
->>> X, Y = map(Ty, "XY")
-
-Snake equations
-===============
-
->>> snake = Equation(Id(X.l).transpose(left=True), Id(X), Id(X.r).transpose())
->>> assert snake
->>> snake.draw(doctest="docs/_static/compact/snake.svg")
-
-.. image:: /_static/compact/snake.svg
-    :align: center
-
-Yanking
-=======
-a.k.a. Reidemeister move 1
-
->>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
->>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
->>> assert cap_yanking and cup_yanking
->>> from discopy.drawing import side_by_side
->>> side_by_side(cap_yanking, cup_yanking, symbol="", space=1).draw(
-...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
-
-.. image:: /_static/compact/yanking_cup_and_cap.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.caps(X @ Y, Y.r @ X.r),
-...     Cap(X, X.r) @ Cap(Y, Y.r) >> X @ Diagram.swap(X.r, Y @ Y.r))
+    Twisting
 """
 
 from __future__ import annotations
@@ -85,8 +51,9 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
+    balanced, cat, symmetric, ribbon, pivotal, feedback, combinatorial,
     messages, monoidal, rewrite, rigid)
+from discopy import cospan
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
@@ -326,8 +293,8 @@ pass each other.
         interaction, whose abstraction meets its application round a cup and
         a cap:
 
-        >>> from discopy import frobenius
-        >>> x = Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = Ty(hypergraph.Wire("x"))
         >>> lam, app = Box("λ", x @ x, x), Box("@", x @ x, x)
         >>> c = Box("c", Ty(), x)
         >>> diagram = (Diagram.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
@@ -341,6 +308,17 @@ pass each other.
         def boxes(diagram):
             return [k for k, box in enumerate(diagram.boxes)
                     if not isinstance(box, Structural)]
+
+        def moved(rank, layer):
+            r = 0
+            for box in layer.context.boxes:
+                step = box.data if isinstance(box.data, rewrite.Step) else None
+                agents = len(boxes(step.dom)) if step else int(
+                    not isinstance(box, Structural))
+                if isinstance(step, monoidal.Interchanging) and agents == 2:
+                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+                r += agents
+            return rank
         rank, result = boxes(self).index(i), self.Rewrite.id(self)
         while True:
             d = result.cod
@@ -357,14 +335,7 @@ pass each other.
                 raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
             step = d.unsnake(turns[1], turns[0])
             for layer in step.inside:
-                swapped, = layer.steps
-                h = next(k for k, box in enumerate(layer.context.boxes)
-                         if box.data is swapped)
-                if isinstance(swapped, monoidal.Interchanging) and not any(
-                        isinstance(box, Structural)
-                        for box in layer.dom.boxes[h:h + 2]):
-                    r = len(boxes(layer.dom[:h]))
-                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+                rank = moved(rank, layer)
             result >>= step
 
     Sum: ClassVar[type["symmetric.Sum"]]
@@ -645,12 +616,12 @@ class Functor(traced.Functor, ribbon.Functor):
         return ribbon.Functor.__call__(self, other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Id = Diagram.id
 
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 

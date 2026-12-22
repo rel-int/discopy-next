@@ -47,10 +47,10 @@ structure Category (Ob : Type u) (Hom : Type v) where
   comp : Hom → Hom → Hom
   has_dagger : Hom → Bool
   dagger : Hom → Hom
-  /-- `ax`: The axiom rule: the identity on an object. -/
-  ax : ∀ (X : Ob), dom (id X) = X ∧ cod (id X) = X
-  /-- `cut`: The cut rule: the composition of two morphisms. -/
-  cut : ∀ (A B C : Ob) (f g : Hom), dom f = A → cod f = B → dom g = B → cod g = C → dom (comp f g) = A ∧ cod (comp f g) = C
+  /-- `id_typed`: The identity on an object, a rule of the category. -/
+  id_typed : ∀ (X : Ob), dom (id X) = X ∧ cod (id X) = X
+  /-- `comp_typed`: The composition of two morphisms, a rule of the category. -/
+  comp_typed : ∀ (A B C : Ob) (f g : Hom), dom f = A → cod f = B → dom g = B → cod g = C → dom (comp f g) = A ∧ cod (comp f g) = C
 
 /-- Left and right unitality of composition. -/
 def Category.unitality (cat : Category Ob Hom) : Prop :=
@@ -195,8 +195,8 @@ structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
   tensorOb : Ob → Ob → Ob
-  /-- `mix`: The mix rule: the tensor of two morphisms. -/
-  mix : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
+  /-- `tensor_typed`: The tensor of two morphisms, a rule of the category. -/
+  tensor_typed : ∀ (A B C D : Ob) (f g : Hom), dom f = A → cod f = B → dom g = C → cod g = D → dom (tensor f g) = tensorOb A C ∧ cod (tensor f g) = tensorOb B D
 
 /-- Bifunctoriality of the tensor, i.e. the interchange law. -/
 def MonoidalCategory.interchanging (cat : MonoidalCategory Ob Hom) : Prop :=
@@ -398,6 +398,18 @@ def DataflowCategory.followed_by_naturality (cat : DataflowCategory Ob Hom) : Pr
 def DataflowCategory.followed_by_delay (cat : DataflowCategory Ob Hom) : Prop :=
   ∀ (X : Ob), cat.followed_by (cat.dom (cat.delay (cat.id X) 1)) = cat.id (cat.dom (cat.delay (cat.id X) 1))
 
+/-- The head commutes with the dagger. -/
+def DataflowCategory.head_dagger (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.head f) = cat.head (cat.dagger f)
+
+/-- The tail commutes with the dagger. -/
+def DataflowCategory.tail_dagger (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.tail f) = cat.tail (cat.dagger f)
+
+/-- The dagger of the followed-by is its inverse, in both orders. -/
+def DataflowCategory.followed_by_unitarity (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), (cat.comp (cat.followed_by X) (cat.dagger (cat.followed_by X)), cat.comp (cat.dagger (cat.followed_by X)) (cat.followed_by X)) = (cat.id (cat.dom (cat.followed_by X)), cat.id X)
+
 /-- The laws of `DataflowCategory`. -/
 structure DataflowCategory.Laws (cat : DataflowCategory Ob Hom) : Prop extends toFeedbackCategory : FeedbackCategory.Laws cat.toFeedbackCategory where
   head_monoidality : cat.head_monoidality
@@ -408,6 +420,9 @@ structure DataflowCategory.Laws (cat : DataflowCategory Ob Hom) : Prop extends t
   tail_of_delay : cat.tail_of_delay
   followed_by_naturality : cat.followed_by_naturality
   followed_by_delay : cat.followed_by_delay
+  head_dagger : cat.head_dagger
+  tail_dagger : cat.tail_dagger
+  followed_by_unitarity : cat.followed_by_unitarity
 
 /-- A functor of `DataflowCategory`: it preserves each of its operations. -/
 structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : DataflowCategory Ob' Hom') extends toFeedbackCategory : FeedbackCategory.Functor cat.toFeedbackCategory cat'.toFeedbackCategory where
@@ -416,30 +431,6 @@ structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : Dataf
   ob_tailOb : ∀ (X : Ob), ob (cat.tailOb X) = cat'.tailOb (ob X)
   map_tail : ∀ (f : Hom), map (cat.tail f) = cat'.tail (map f)
   map_followed_by : ∀ (X : Ob), map (cat.followed_by X) = cat'.followed_by (ob X)
-
-/-- `discopy.abc.DaggerDataflowCategory`: A dagger dataflow category is a `DataflowCategory` whose head and tail commute with the dagger, and whose followed-by is unitary, i.e. its dagger is its inverse. -/
-structure DaggerDataflowCategory (Ob : Type u) (Hom : Type v) extends DataflowCategory Ob Hom where
-
-/-- The head commutes with the dagger. -/
-def DaggerDataflowCategory.head_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
-  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.head f) = cat.head (cat.dagger f)
-
-/-- The tail commutes with the dagger. -/
-def DaggerDataflowCategory.tail_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
-  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.has_dagger f = true → cat.dagger (cat.tail f) = cat.tail (cat.dagger f)
-
-/-- The dagger of the followed-by is its inverse, in both orders. -/
-def DaggerDataflowCategory.followed_by_unitarity (cat : DaggerDataflowCategory Ob Hom) : Prop :=
-  ∀ (X : Ob), (cat.comp (cat.followed_by X) (cat.dagger (cat.followed_by X)), cat.comp (cat.dagger (cat.followed_by X)) (cat.followed_by X)) = (cat.id (cat.dom (cat.followed_by X)), cat.id X)
-
-/-- The laws of `DaggerDataflowCategory`. -/
-structure DaggerDataflowCategory.Laws (cat : DaggerDataflowCategory Ob Hom) : Prop extends toDataflowCategory : DataflowCategory.Laws cat.toDataflowCategory where
-  head_dagger : cat.head_dagger
-  tail_dagger : cat.tail_dagger
-  followed_by_unitarity : cat.followed_by_unitarity
-
-/-- A functor of `DaggerDataflowCategory`: it preserves each of its operations. -/
-structure DaggerDataflowCategory.Functor (cat : DaggerDataflowCategory Ob Hom) (cat' : DaggerDataflowCategory Ob' Hom') extends toDataflowCategory : DataflowCategory.Functor cat.toDataflowCategory cat'.toDataflowCategory where
 
 /-- `discopy.abc.ResiduatedMonoid`: A monoid is residuated when it comes with methods `over` and `under` with syntactic sugar `<<` and `>>`. -/
 structure ResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ColouredMonoid Ob Hom where

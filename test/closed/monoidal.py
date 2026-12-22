@@ -152,8 +152,8 @@ def test_Term_Functor():
     G = Functor(ob_map={X: X, Y: Y}, ar_map={h: k, a: b})
     assert G(a(h, left=True)) == b(k, left=True)
 
-    H = Functor(ob_map={X: X}, ar_map={}, cod=CMap)
-    assert H(var) == CMap.id(X)
+    H = Functor(ob_map={X: X}, ar_map={}, cod=Map)
+    assert H(var) == Map.id(X)
 
 
 def test_then():
