@@ -1130,8 +1130,8 @@ class Declaration[**P, T]:
         category leaves ``has_dagger`` as it is declared on
         :class:`~discopy.abc.Category`, its daggers are its identities: the
         objects of a declaration over such premises are then all the same
-        one, an atom when one of them is an ``Atom``, and each premise is
-        its identity.
+        one, the first ``given`` if any, an atom when one of them is an
+        ``Atom``, and each premise is its identity.
         """
         from hypothesis import strategies as st
 
@@ -1142,6 +1142,9 @@ class Declaration[**P, T]:
         atomic = identities and any(
             get_origin(parameter.__bound__) is Atom
             for parameter in inspect.unwrap(self.function).__type_params__)
+        if identities and given:
+            first = next(iter(given.values()))
+            given = dict.fromkeys(given, first)
 
         @st.composite
         def sequents(draw):
