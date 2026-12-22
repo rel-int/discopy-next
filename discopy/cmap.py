@@ -63,7 +63,6 @@ from discopy.abc import (
     BraidedCategory,
     ComarkovCategory,
     CompactCategory,
-    DaggerMonoidalCategory,
     DelayCategory,
     FeedbackCategory,
     HypergraphCategory,
@@ -151,7 +150,7 @@ class Port:
 
 
 class CMap[category](
-        CompactCategory, DaggerMonoidalCategory, TestableGeneric,
+        CompactCategory, TestableGeneric,
         Serialisable):
     r"""
     An open combinatorial map, i.e. a diagram represented as a bijection
@@ -256,6 +255,7 @@ class CMap[category](
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
+    has_dagger = True
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -1243,35 +1243,6 @@ class CMap[category](
         if len(dom) == 1:
             return cls.from_box(cls.category.Twist(dom))
         return cls.from_diagram(cls.category.twist(dom))
-
-    @classmethod
-    def braid_inverse(cls, left: "Ty", right: "Ty") -> "CMap":
-        """
-        The inverse of the braid of two types, its dagger: the swap the
-        other way of a symmetric category, and braids under otherwise.
-
-        >>> from discopy import braided
-        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
-        >>> inverse = CMap[braided.Diagram].braid_inverse(X, Y)
-        >>> assert inverse.boxes == (braided.Braid(X, Y).dagger(), )
-        """
-        return cls.braid(left, right).dagger()
-
-    @classmethod
-    def twist_inverse(cls, dom: "Ty") -> "CMap":
-        """
-        The inverse of the twist of a type, its dagger: the identity of a
-        symmetric category, and inverse twists otherwise.
-
-        >>> from discopy import balanced
-        >>> X = balanced.Ty("X")
-        >>> inverse = CMap[balanced.Diagram].twist_inverse(X)
-        >>> assert inverse.boxes == (balanced.Twist(X).dagger(), )
-        """
-        return cls.twist(dom).dagger()
-
-    atomic_inverse_braid = BraidedCategory.atomic_inverse_braid
-    atomic_inverse_twist = BalancedCategory.atomic_inverse_twist
 
     @classmethod
     def permutation(cls, xs: Sequence[int], doms: "Sequence[Ty]") -> "CMap":

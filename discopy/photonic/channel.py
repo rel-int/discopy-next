@@ -122,6 +122,7 @@ Generators and diagrams
 
     Diagram
     Channel
+    Doubled
     Measure
     Encode
     Discard
@@ -233,8 +234,9 @@ import numpy as np
 from discopy import symmetric, frobenius, hypergraph, messages
 from discopy.matrix import Quimb
 from discopy.abc import (
-    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
+    DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
+from discopy.testable import no_strategy
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -242,6 +244,7 @@ from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
 from discopy.photonic.core import diagram, control, path, zw
 from discopy.photonic.core.diagram import hashable
+from discopy.quantum import channel as quantum_channel
 from discopy.photonic.sampling import Interferometer, Unravelling
 
 
@@ -886,6 +889,45 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
             if self.is_pure else backends.StateType.DM)
 
 
+@category
+class Doubled(quantum_channel.Channel[diagram.Diagram]):
+    """
+    The classical-quantum channels of :mod:`~discopy.quantum.channel` over
+    photonic diagrams, a dagger hypergraph category: what a :class:`Channel`
+    doubles to, see :meth:`Channel.double`. A photonic diagram conjugates
+    entrywise, its wires in the same order, so that is its
+    :meth:`algebraic_conjugate`, and :meth:`double` mirrors it as every
+    channel's conjugate half is.
+
+    >>> from discopy.photonic.core.zw import Create
+    >>> state = Doubled.double(Create(1))
+    >>> assert state.to_tensor() == Create(1) @ Create(1).conjugate()
+    >>> assert state.cod == Doubled.ob(quantum=diagram.mode)
+
+    It draws no terms of its own: the laws of photonic channels are checked
+    on :class:`Diagram`, which doubles into it.
+    """
+    strategy = no_strategy
+
+    @classmethod
+    def algebraic_conjugate(cls, f: diagram.Diagram) -> diagram.Diagram:
+        return f.conjugate()
+
+    @classmethod
+    def double(cls, quantum: diagram.Diagram) -> Doubled:
+        """
+        The double of a photonic diagram, its entrywise conjugate mirrored.
+
+        >>> from discopy.photonic.modes import BBS
+        >>> f = Doubled.double(BBS(.25).get_kraus())
+        >>> assert f.dom.double() == diagram.mode ** 4
+        """
+        return cls(quantum @ (
+            cls.reverse(quantum.dom.r) >> quantum.conjugate()
+            >> cls.reverse(quantum.cod)),
+            cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
+
+
 class Channel(Diagram, frobenius.Box):
     """
     Channel initialised by its Kraus map, a free box of the same name when
@@ -955,44 +997,77 @@ class Channel(Diagram, frobenius.Box):
 
     def double(self):
         """
-        Returns the :class:`diagram.Diagram` representing
-        the action of the channel as a CP map on the doubled space.
+        The action of the channel as a CP map on the doubled space, an arrow
+        of :class:`Doubled`, i.e. a channel of :mod:`~discopy.quantum.channel`
+        over photonic diagrams: the double of its Kraus map with the
+        environment discarded, between the wires of its domain, each
+        classical one encoded, and those of its codomain, each classical one
+        measured.
+
+        It is built with the Kraus map beside its entrywise conjugate, in
+        the same order, so that the reversal the mirror needs is fused
+        into the one relabelling at each boundary, which pairs each wire
+        with its conjugate, and the doubled channel costs no layer more.
+
+        >>> from discopy.photonic.core import zx
+        >>> kraus = zx.Z(1, 1, .25)
+        >>> assert Channel("Z", kraus).double()\\
+        ...     == Doubled.double(kraus).to_tensor()
+        >>> assert Measure(qubit).double()\\
+        ...     == Doubled.measure(diagram.bit).to_tensor()
+
+        It evaluates as the doubled channel of :class:`Doubled`:
+
+        >>> import numpy as np
+        >>> from discopy.photonic.modes import MZI, PhotonLoss
+        >>> for f in (MZI(.25, .5), PhotonLoss(.5), Discard(qmode @ qmode)):
+        ...     cpm = Doubled.double(f.kraus) >> Doubled.id(Doubled.ob(
+        ...         quantum=f.cod.single())) @ Doubled.discard(
+        ...         Doubled.ob(quantum=f.env))
+        ...     assert np.allclose(*(d.to_tensor().eval().array for d in (
+        ...         f.double(), Channel.mirror(
+        ...             f.dom.single(), diagrammatic=True)
+        ...         >> cpm.to_tensor()
+        ...         >> Channel.mirror(
+        ...             f.cod.single(), diagrammatic=True).dagger())))
         """
+        def wires(ty, decohere):
+            return diagram.Id().tensor(*(
+                (decohere(ob.single) if ob.is_classical else Doubled.id(
+                    Doubled.ob(quantum=ob.single))).to_tensor()
+                for ob in ty.inside))
 
-        def get_spiders(dom):
-            spiders = diagram.Id()
-            for ob in dom.inside:
-                if ob.is_classical:
-                    box = diagram.Spider(1, 2, ob.single)
-                else:
-                    box = diagram.Id(ob.double)
-                spiders @= box
-            return spiders
-
-        def get_perm(n):
-            return sorted(sorted(list(range(n))), key=lambda i: i % 2)
-
-        cod = self.cod.single()
-        top_spiders = get_spiders(self.dom)
-        top_perm = diagram.Diagram.permutation(
-            get_perm(len(top_spiders.cod)), top_spiders.cod
-        )
-        swap_env = diagram.Id(cod @ self.env) @ diagram.Diagram.swap(
-            cod, self.env
-        )
-        discard = (
-            diagram.Id(cod)
+        cod, env = map(quantum_channel.wires, (self.cod.single(), self.env))
+        m, k = len(cod), len(env)
+        pairs = [x for i in range(m) for x in (i, m + k + i)]
+        envs = list(range(m, m + k)) + list(range(2 * m + k, 2 * m + 2 * k))
+        bottom = diagram.Diagram.permutation(
+            pairs + envs, 2 * (cod + env))\
+            >> diagram.Id(diagram.Ty().tensor(*(x @ x for x in cod)))\
             @ diagram.Diagram.spiders(2, 0, self.env)
-            @ diagram.Id(cod)
-        )
-        new_cod = diagram.Ty().tensor(*[ty @ ty for ty in cod])
-        bot_perm = diagram.Diagram.permutation(
-            get_perm(2 * len(cod)), new_cod
-        ).dagger()
-        bot_spiders = get_spiders(self.cod).dagger()
-        top = top_spiders >> top_perm
-        bot = swap_env >> discard >> bot_perm >> bot_spiders
-        return top >> self.kraus @ self.kraus.conjugate() >> bot
+        return wires(self.dom, Doubled.encode)\
+            >> self.mirror(self.dom.single())\
+            >> self.kraus @ self.kraus.conjugate() >> bottom\
+            >> wires(self.cod, Doubled.measure)
+
+    @staticmethod
+    def mirror(single: diagram.Ty, diagrammatic=False) -> diagram.Diagram:
+        """
+        The relabelling from the wires of ``single`` each beside its
+        conjugate to all of them then all their conjugates, in the same
+        order, or mirrored as in :meth:`Doubled.double` if
+        ``diagrammatic``, as :meth:`~discopy.tensor.Tensor.conjugate` is.
+
+        >>> x = diagram.mode
+        >>> assert Channel.mirror(x @ x, diagrammatic=True).dagger()\\
+        ...     == diagram.Diagram.permutation([0, 3, 1, 2], x ** 4)
+        """
+        n = len(single)
+        conjugates = range(2 * n - 1, 0, -2) if diagrammatic\
+            else range(1, 2 * n, 2)
+        return diagram.Diagram.permutation(
+            list(range(0, 2 * n, 2)) + list(conjugates),
+            [x for x in quantum_channel.wires(single) for _ in "xx"])
 
     def rebuild(self, **changes):
         """
@@ -1700,11 +1775,12 @@ class Functor(stateful.Functor, frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph of channels, whose functor is that of channels, a dagger
     monoidal category as its subscript would be.
     """
+    has_dagger = True
     functor = Functor
 
     @classmethod

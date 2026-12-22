@@ -246,8 +246,9 @@ from typing import ClassVar, Self
 
 from discopy import monoidal, cmap, hypergraph, messages
 from discopy.abc import (
-    DaggerCategory, DelayCategory, FeedbackCategory, MonoidalCategory,
+    Category, DelayCategory, FeedbackCategory, MonoidalCategory,
     SymmetricCategory, TracedCategory)
+
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Equation, let)
@@ -604,9 +605,9 @@ class Diagram(monoidal.Diagram, TracedCategory):
         messages.NO_PLANAR_NORMAL_FORM)
     trace_superposing_right = TracedCategory.trace_superposing_right.failing(
         messages.NO_PLANAR_NORMAL_FORM)
-    dagger_involution_traced = DaggerCategory.dagger_involution.weaken(
+    dagger_involution_traced = Category.dagger_involution.weaken(
         within=MonoidalCategory)
-    dagger_contravariance_traced = DaggerCategory.dagger_contravariance\
+    dagger_contravariance_traced = Category.dagger_contravariance\
         .weaken(within=MonoidalCategory)
     tightening = FeedbackCategory.tightening.failing(
         messages.FREE_FEEDBACK)

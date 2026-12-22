@@ -74,7 +74,8 @@ from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
-    DaggerDataflowCategory, DataflowCategory, SymmetricCategory)
+    DaggerDataflowCategory, DataflowCategory,
+    SymmetricCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import

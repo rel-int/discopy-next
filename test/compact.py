@@ -165,3 +165,12 @@ def test_self_dual_wire_str_reads_back():
     d = Diagram.caps(x, x) >> Diagram.cups(x, x)
     assert Diagram.str_transparency(d)
     assert x.atoms() == [x]
+
+
+def test_strand_passes_twists():
+    X = Ty("X")
+    f, g = Box("f", X, X @ X), Box("g", X @ X, X)
+    diagram = f >> X @ Twist(X) >> Swap(X, X) >> g
+    assert diagram.strand(0, port=1) == [1, 2, 3]
+    assert diagram.strand(3, port=0, down=False) == [2, 1, 0]
+    assert diagram.strand(3, port=1, down=False) == [2, 0]

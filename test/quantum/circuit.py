@@ -534,7 +534,7 @@ def test_consistent_eval(c):
     mixed_result = c.eval(mixed=True, contractor=contractor)
 
     doubled_result = (pure_result
-                      @ pure_result.conjugate(diagrammatic=False))
+                      @ pure_result.conjugate())
     assert is_close_smallno(doubled_result, mixed_result.to_tensor())
 
 
@@ -588,7 +588,7 @@ def test_pytorch_consistent_eval(c):
 
         doubled_result = (
             pure_result
-            @ pure_result.conjugate(diagrammatic=False))
+            @ pure_result.conjugate())
         assert is_close_smallno(doubled_result, mixed_result.to_tensor())
 
 

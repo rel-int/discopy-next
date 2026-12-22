@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free copy-discard category, i.e. a symmetric category with a supply of
-commutative comonoids, see :cite:t:`FritzLiang23`.
+The free copy-discard category, also called `gs-monoidal
+<https://ncatlab.org/nlab/show/gs-monoidal+category>`_, i.e. a symmetric
+category with a supply of commutative `comonoids
+<https://ncatlab.org/nlab/show/comonoid>`_, see :cite:t:`FritzLiang23`.
 
 Summary
 -------
@@ -97,8 +99,8 @@ from typing import ClassVar, Self
 from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
-    SymmetricCategory)
+    ComarkovCategory, MarkovCategory)
+
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
 from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -169,14 +171,6 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     Discard: ClassVar[type["Discard"]]
     Cofunction: ClassVar[type["Cofunction"]]
     Layer = Layer
-
-    daggering = DaggerCategory.daggering.weaken(within=SymmetricCategory)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.MARKOV_HAS_NO_DAGGER)
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -525,6 +519,16 @@ class Cofunction(monoidal.Plumbing, Structural, Box):
         :align: center
     """
     level = MarkovCategory
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the category is comarkov too, see :meth:`dagger`.
+
+        >>> assert not Copy(Ty("x")).has_dagger
+        """
+        return issubclass(self.ar, ComarkovCategory)
+
     serialised_attrs = ("dom", "cofunc")
 
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
@@ -899,7 +903,7 @@ Id = Diagram.id
 @Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of copy-discard diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 class TermBase(symmetric.TermBase):

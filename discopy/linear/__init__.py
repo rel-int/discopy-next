@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-Linear logic, i.e. categories with a bang, the exponential ``!`` of
-intuitionistic linear logic :cite:t:`Bierman95`, beside the hierarchy: a
-module for each level the bang makes sense at.
+`Linear logic <https://ncatlab.org/nlab/show/linear+logic>`_, i.e. categories
+with a bang, the exponential `! <https://ncatlab.org/nlab/show/!-modality>`_ of
+intuitionistic linear logic :cite:t:`Bierman95`, beside the hierarchy: a module
+for each level the bang makes sense at.
 
 .. autosummary::
     :template: module.rst

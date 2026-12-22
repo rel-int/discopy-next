@@ -164,9 +164,13 @@ def test_Arrow_dagger():
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
     assert h.dagger().dagger() == h
-    assert isinstance(h, DaggerCategory)
-    assert not issubclass(FreeCategory, DaggerCategory)
-    assert not issubclass(Functor, DaggerCategory)
+    assert h.has_dagger and h.dagger().has_dagger
+
+    class NoDagger(Box):
+        has_dagger = False
+
+    k = NoDagger("k", Z, X)
+    assert not (h >> k).has_dagger and not k.bubble().has_dagger
 
 
 def test_Id_init():
@@ -338,12 +342,11 @@ def test_Functor_dagger_is_declared():
     """ rel-int/discopy-next#373: a daggered box is the dagger of its image
     exactly when the codomain declares a dagger category. """
     from discopy import monoidal
-    from discopy.abc import DaggerCategory
+    from discopy.abc import Category
     from discopy.drawing import Drawing
     from discopy.python import additive
-    assert issubclass(Drawing, DaggerCategory)
-    assert not issubclass(additive.Function, DaggerCategory)
-    assert not hasattr(additive.Function, "dagger")
+    assert Drawing.has_dagger is True
+    assert additive.Function.has_dagger is Category.has_dagger
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
     F = monoidal.Functor(
@@ -739,7 +742,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
-    "traced.cat.Box": 'c("f", x, y, data=v)',
     "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
@@ -841,6 +843,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "compact.Twisting": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
+    'K.Ty("x").r, cap=True)',
     "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
@@ -852,7 +856,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
-    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    "rewrite.Substitution": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
     '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
     '[::-1], ())',

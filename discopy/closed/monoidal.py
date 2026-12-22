@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biclosed monoidal category, i.e. with left and right exponentials.
+The free `biclosed monoidal category
+<https://ncatlab.org/nlab/show/closed+monoidal+category>`_, i.e. with left and
+right exponentials.
 
 Summary
 -------
@@ -75,8 +77,8 @@ from typing import (
 
 from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
-    ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory)
+    ClosedMonoidalCategory)
+
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable, Sortable,
     Testable, TestableGeneric, axiom)
@@ -464,20 +466,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
-    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_involution_monoidal = DaggerCategory.dagger_involution.weaken(
-        within=MonoidalCategory)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_contravariance_monoidal = DaggerCategory.dagger_contravariance\
-        .weaken(within=MonoidalCategory)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
-        .weaken(within=MonoidalCategory)\
-        .failing(messages.NO_PLANAR_NORMAL_FORM)
     currying_left = ClosedMonoidalCategory.currying_left.failing(
         messages.FREE_CURRY)
     currying_right = ClosedMonoidalCategory.currying_right.failing(
@@ -505,6 +493,7 @@ class Eval(Diagram.Box):
             An :class:`Over` is evaluated on the left only and an
             :class:`Under` on the right only.
     """
+    has_dagger = False
     serialised_attrs = ("x", "left")
 
     def __init__(self, x: Exp, left=None):
@@ -602,6 +591,7 @@ class Curry(Diagram.Box):
     >>> print(Curry(Box("f", X @ Y, Z)))
     Curry(f, 1, True)
     """
+    has_dagger = False
     serialised_attrs = ("*args", "n", "left")
 
     @property

@@ -512,6 +512,14 @@ sample, e.g. ``f: Hom[C1, A, B]``, or the conclusion of a rule. A typechecker
 reads it as ``Coarse``.
 """
 
+type Dagger[Coarse, Dom, Cod] = Annotated[Coarse, Dom, Cod]
+"""
+The morphisms of type ``Coarse`` from ``Dom`` to ``Cod`` in the designated
+wide dagger subcategory, i.e. with
+:attr:`~discopy.abc.Category.has_dagger`, as a premise to sample, e.g.
+``f: Dagger[C1, A, B]``. A typechecker reads it as ``Coarse``.
+"""
+
 
 type Perm[N] = Annotated[tuple[int, ...], N]
 """
@@ -839,10 +847,11 @@ def inhabits(value, kind) -> bool:
     >>> assert not inhabits(Inequation(1, 2), Equation[int])
     """
     origin, args = get_origin(kind), get_args(kind)
-    if origin is Hom:
+    if origin in (Hom, Dagger):
         return isinstance(value, args[0])\
             and bool(args[0].ob_equation(value.dom, args[1]))\
-            and bool(args[0].ob_equation(value.cod, args[2]))
+            and bool(args[0].ob_equation(value.cod, args[2]))\
+            and (origin is Hom or value.has_dagger)
     if origin is Var:
         return value == args[1]
     if isinstance(origin, type) and issubclass(origin, Inequation):
@@ -1119,19 +1128,42 @@ class Declaration[**P, T]:
         a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
         strategy over the category with ``params``, and :data:`typing.Self`
         a term, from the strategy of the category with ``params`` too.
+
+        A premise ``Dagger[C1, A, B]`` is drawn as ``Hom[C1, A, B]`` among the
+        morphisms with :attr:`~discopy.abc.Category.has_dagger`. When the
+        category leaves ``has_dagger`` as it is declared on
+        :class:`~discopy.abc.Category`, its daggers are its identities: the
+        objects of a declaration over such premises are then all the same
+        one, an atom when one of them is an ``Atom``, and each premise is
+        its identity.
         """
         from hypothesis import strategies as st
 
+        identities = any(get_origin(kind) is Dagger
+                         for kind in self.annotations().values())\
+            and len([klass for klass in self.category.__mro__
+                     if "has_dagger" in vars(klass)]) == 1
+        atomic = identities and any(
+            get_origin(parameter.__bound__) is Atom
+            for parameter in inspect.unwrap(self.function).__type_params__)
+
         @st.composite
         def sequents(draw):
+            objects: list = []
+
             def variable(name, sort):
                 if isinstance(sort, type) and issubclass(sort, Testable):
                     return draw(sort.strategy(), label=name)
                 ob = self.category.typeparams()[0]
                 if ob is NoneType:
                     return None
-                return draw(ob.generator_strategy() if get_origin(sort) is Atom
-                            else ob.strategy(), label=name)
+                if identities and objects:
+                    return objects[0]
+                objects.append(draw(
+                    ob.generator_strategy()
+                    if atomic or get_origin(sort) is Atom
+                    else ob.strategy(), label=name))
+                return objects[-1]
 
             def value(name, kind):
                 if get_origin(kind) is Var:
@@ -1148,6 +1180,13 @@ class Declaration[**P, T]:
                     _, dom, cod = get_args(kind)
                     strategy = self.category.strategy(
                         dom=dom, cod=cod, **params)
+                elif get_origin(kind) is Dagger and identities:
+                    strategy = st.just(self.category.id(get_args(kind)[1]))
+                elif get_origin(kind) is Dagger:
+                    _, dom, cod = get_args(kind)
+                    strategy = self.category.strategy(
+                        dom=dom, cod=cod, **params).filter(
+                            lambda f: f.has_dagger)
                 elif isinstance(kind, type) and issubclass(kind, Testable)\
                         and getattr(kind, "category", None) is Self:
                     strategy = kind.__origin__[self.category].strategy(
@@ -1307,7 +1346,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         the wire of a type, and two for each number, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
         that assumes its instance away, e.g. :meth:`str_transparency`, whose
-        box and objects share the name of their variable. A category whose
+        box and objects share the name of their variable, or one about
+        daggers on a box that has none. A category whose
         objects take no name, e.g. the shapes of a network, has none and
         raises ``TypeError``.
 
@@ -1331,7 +1371,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Objs:
                 return tuple(self.category.ob(f"{name}{i}")
                              for i in range(get_args(kind)[1]))
-            dom, cod = get_args(kind)[1:] if get_origin(kind) is Hom\
+            dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
             return box if isinstance(box, self.category)\
@@ -1340,6 +1380,10 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         scope = self.scope(lambda name, sort: getattr(
             sort, "canonical", None) or self.category.ob(name))
         arguments = self.instantiate(scope, value)
+        annotations = self.annotations()
+        if any(get_origin(annotations[name]) is Dagger
+               and not arguments[name].has_dagger for name in arguments):
+            return NotImplemented
         # pylint: disable-next=import-outside-toplevel  # off the package
         from hypothesis.errors import UnsatisfiedAssumption
         try:
@@ -1417,7 +1461,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'bubbling', 'cut', 'daggering']
+    ['ax', 'bubbling', 'cut', 'daggering', 'nil', 'plus']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
     """
@@ -1488,7 +1532,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         """
         annotations = self.annotations()
         return any(
-            get_origin(annotations[parameter.name]) is Hom
+            get_origin(annotations[parameter.name]) in (Hom, Dagger)
             for parameter in self.parameters)
 
     def given(self, dom=None, cod=None) -> dict:
@@ -1528,10 +1572,13 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         ``Var[C0, X]``, a morphism ``Hom[C1, A, B]`` and each of the objects
         ``Objs[C0, N]`` or of the morphisms ``Homs[C1]`` by the functor, a
         number ``Var[int, N]``, a permutation ``Perm[N]`` or a keyword the
-        rule collects, e.g. the label of a bubble, by nothing. A functor is
-        the map that sends
-        the conclusion of every rule of its domain to this, see
-        :class:`Preservation`.
+        rule collects, e.g. the label of a bubble, by nothing. A morphism
+        with a dagger ``Dagger[C1, A, B]`` maps as a morphism, and the rule
+        does not apply, ``NotImplemented``, when its image has none or the
+        functor has none, e.g. the dagger of a box sent to a Python
+        function, which a functor then reads off its ``ar_map``. A functor
+        is the map that sends the conclusion of every rule of its domain to
+        this, see :class:`Preservation`.
 
         >>> from discopy.braided import Ty, Diagram, Functor
         >>> x, y, z = map(Ty, "xyz")
@@ -1545,10 +1592,21 @@ class Rule[**P, T](Declaration[P, T], classmethod):
             sort = get_origin(annotations.get(name))
             if sort in (Objs, Homs):
                 return tuple(map(functor, value))
-            return functor(value) if sort is Hom or sort is Var\
+            return functor(value) if sort in (Hom, Dagger) or sort is Var\
                 and self.takes_object(name) else value
-        return getattr(functor.cod, self.name)(**{
-            name: image(name, value) for name, value in premises.items()})
+        try:
+            images = {
+                name: image(name, value) for name, value in premises.items()}
+        except KeyError:
+            if any(get_origin(annotations.get(name)) is Dagger
+                   for name in premises):
+                return NotImplemented
+            raise
+        if any(get_origin(annotations.get(name)) is Dagger
+               and not getattr(value, "has_dagger", False)
+               for name, value in images.items()):
+            return NotImplemented
+        return getattr(functor.cod, self.name)(**images)
 
     def takes_object(self, name: str) -> bool:
         """
@@ -2364,6 +2422,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         but not a structural box, e.g. a braid, which the laws of its
         category over :class:`Generated` boxes check instead, e.g.
         :meth:`~discopy.monoidal.Diagram.generation`.
+        A class its module does not reach by its qualified name, e.g. one
+        defined in a doctest, is not enrolled, so that the matrix does not
+        depend on which doctests ran before it.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -2394,6 +2455,14 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_reachable(testable):
+            origin = testable.__origin__\
+                if "__is_named_generic__" in vars(testable) else testable
+            found = sys.modules.get(origin.__module__)
+            for name in origin.__qualname__.split("."):
+                found = getattr(found, name, None)
+            return found is origin
+
         def is_subscripted(testable):
             return "__is_named_generic__" not in vars(testable) and any(
                 "__is_named_generic__" in vars(base)
@@ -2409,7 +2478,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable)
+            and own_terms(testable) and is_reachable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod

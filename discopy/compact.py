@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free compact category, i.e. diagrams with swaps, cups and caps.
+The free `compact category
+<https://ncatlab.org/nlab/show/compact+closed+category>`_, i.e. diagrams with
+swaps, cups and caps.
 
 A compact diagram is a symmetric closed diagram, see
 :mod:`~discopy.closed.symmetric`, with internal hom ``x ⊸ y = x* @ y``: its
@@ -83,13 +85,14 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    monoidal, rigid)
+    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
+    messages, monoidal, rewrite, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
-from discopy.cat import category
+from discopy.cat import category, Structural
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import export, classproperty, deprecated_alias, from_tree
+from discopy.utils import (
+    AxiomError, export, classproperty, deprecated_alias, from_tree)
 
 
 @category
@@ -145,6 +148,224 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
+
+    def strand(self, i: int, port: int = 0, down: bool = True) -> list[int]:
+        """
+        The layers of a diagram with one box in each layer that a wire passes
+        from output ``port`` of box ``i``, or from its input ``port`` up if
+        not ``down``, through permutations, cups, caps and the structural
+        boxes of one wire, e.g. twists: the last one is the box at its other
+        end.
+
+        Parameters:
+            i : The index of the box.
+            port : The output, or the input, the wire starts from.
+            down : Whether to start down from an output, else up from an
+                input.
+
+        Raises:
+            AxiomError : When the wire ends on the boundary.
+
+        Example
+        -------
+        >>> A = Ty("A")
+        >>> f, g = Box("f", A @ A, A), Box("g", A, A @ A)
+        >>> diagram = f @ Diagram.caps(A.r, A) >> Diagram.cups(A, A.r) @ A\\
+        ...     >> g
+        >>> diagram.strand(0)
+        [2, 1, 3]
+        >>> diagram.strand(3, down=False)
+        [1, 2, 0]
+        """
+        port, start, result = self.offsets[i] + port, i, []
+        while True:
+            k = i
+            for k in (range(i + 1, len(self)) if down
+                      else range(i - 1, -1, -1)):
+                box, offset = self.boxes[k], self.offsets[k]
+                ends = len(box.dom if down else box.cod)
+                if offset <= port < offset + ends:
+                    break
+                if port >= offset + ends:
+                    port += len(box.cod) - len(box.dom) if down\
+                        else len(box.dom) - len(box.cod)
+            else:
+                raise AxiomError(messages.NO_END.format(
+                    self.boxes[start], start))
+            result.append(i := k)
+            port -= offset
+            if isinstance(box, (rigid.Cup, rigid.Cap)):
+                port, down = offset + 1 - port, not down
+            elif isinstance(box, symmetric.Permutation):
+                port = offset + (list(box.perm).index(port) if down
+                                 else box.perm[port])
+            elif not isinstance(box, Structural) or len(box.dom) != 1\
+                    or len(box.cod) != 1:
+                return result
+
+    def unsnake(self, cap: int, cup: int) -> rewrite.Rewrite:
+        """
+        The rewrite of a diagram with one box in each layer that yanks the
+        snake of the cap at layer ``cap`` and the cup at layer ``cup``,
+        joined by a wire through permutations alone, into a wire, by exact
+        moves: the boxes in the way move out of it
+        (:meth:`~discopy.monoidal.Diagram.gather`), the permutations between
+        are fused into one, that one is written as three, one the cap slides
+        down through, one the cup slides up through
+        (:class:`~discopy.symmetric.SwapSliding`) and at most a swap of the
+        two wires of the cup, which it absorbs (the dagger of
+        :class:`Twisting`), and the snake is yanked (the dagger of
+        :class:`~discopy.rigid.Snaking`). Fusing and splitting permutations
+        are :class:`~discopy.rewrite.Substitution` steps, both sides drawn
+        as crossings: inserting a double swap before sliding through it.
+
+        Parameters:
+            cap : The layer of the cap.
+            cup : The layer of the cup.
+
+        Raises:
+            AxiomError : When a box is on a path from the cap to the cup,
+                so that they cannot be brought together, see
+                :cite:t:`BonchiEtAl22b`, Definition 25.
+
+        Example
+        -------
+        A snake whose wire crosses another one:
+
+        >>> x = Ty("x")
+        >>> diagram = x @ Diagram.caps(x.r, x) >> Diagram.swap(x, x.r) @ x\\
+        ...     >> Diagram.cups(x.r, x) @ x
+        >>> for layer in diagram.unsnake(0, 2).inside:
+        ...     print(*layer.steps)
+        Substitution()
+        Twisting(x, x.r)[::-1]
+        Snaking(x)[::-1]
+        >>> assert diagram.unsnake(0, 2).cod == Diagram.id(x)
+
+        A box on the wire of the snake is in the way:
+
+        >>> h = Box("h", x.r, x.r)
+        >>> diagram = x @ Diagram.caps(x.r, x) >> x @ h @ x\\
+        ...     >> Diagram.cups(x, x.r) @ x
+        >>> diagram.unsnake(0, 2)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Boxes Cap(x.r, x) and Cup(x, x.r) cannot \
+pass each other.
+        """
+        result, start, stop = self.gather([cap, cup])
+        d = result.cod
+        if sum(not isinstance(box, symmetric.Permutation)
+               for box in d.boxes[start:stop]) > 2:
+            raise AxiomError(messages.NOT_CONVEX.format(
+                self.boxes[cap], self.boxes[cup]))
+        cap, cup = start, stop - 1
+        if cup > cap + 2:
+            result >>= rewrite.Substitution(
+                d[cap + 1:cup], d[cap + 1:cup].to_permutation()).whisker(
+                    left=d[:cap + 1], right=d[cup:])
+            d, cup = result.cod, cap + 2
+        if cup == cap + 2:
+            dom = d.inside[cap + 1].dom
+            xs = list(d[cap + 1:cup].to_permutation().perm)
+            o, q = d.offsets[cap], d.offsets[cup]
+            legs = (xs[q], xs[q + 1])
+            inner = next((leg for leg in legs if leg in (o, o + 1)), None)
+            if inner is None or set(legs) == {o, o + 1}:
+                raise AxiomError(messages.NOT_A_SNAKE.format(cap, cup))
+            outer, other = 2 * o + 1 - inner, legs[legs[0] == inner]
+            first = (outer, inner, other) if inner == o + 1\
+                else (other, inner, outer)
+            second = first if legs in zip(first, first[1:]) else (
+                (outer, other, inner) if inner == o + 1
+                else (inner, other, outer))
+            rest = [w for w in xs if w not in first]
+            k = sum(w not in first for w in xs[:q])
+            middle = [rest[:k] + list(window) + rest[k:]
+                      for window in (first, second)]
+            upper = d.ar.Permutation(dom, middle[0])
+            swap = d.ar.Permutation(upper.cod, [
+                middle[0].index(w) for w in middle[1]])
+            lower = d.ar.Permutation(swap.cod, [
+                middle[1].index(w) for w in xs])
+            result >>= rewrite.Substitution(
+                d[cap + 1:cup], upper >> swap >> lower)\
+                .whisker(left=d[:cap + 1], right=d[cup:])
+            if len(upper):
+                step = symmetric.SwapSliding.at(result.cod, cap)
+                cap += 1 + len(step.cod) - len(step.dom)
+                result >>= step
+            if len(lower):
+                result >>= symmetric.SwapSliding.at(
+                    result.cod, cap + 1 + len(swap) + len(lower), down=False)
+            if len(swap):
+                result >>= Twisting.at(result.cod, cap + 1)
+        return result >> rigid.Snaking.at(result.cod, cap)
+
+    def tighten(self, i: int) -> tuple[rewrite.Rewrite, int]:
+        """
+        The rewrite of a diagram with one box in each layer whose codomain is
+        the diagram with the first output wire of box ``i`` pulled taut, i.e.
+        through permutations alone, by exact moves: each snake on it yanked
+        in turn, see :meth:`unsnake`, and an output that feeds back into box
+        ``i`` bent out of the way, see :meth:`~discopy.rigid.Diagram.bend`.
+        With the index of box ``i`` in its codomain.
+
+        Parameters:
+            i : The index of a box with an output.
+
+        Raises:
+            AxiomError : When the wire ends on the boundary, see
+                :meth:`strand`, or on an output, i.e. turns round once more
+                than it turns back, or a snake on it cannot be yanked, see
+                :meth:`unsnake`.
+
+        Example
+        -------
+        The application of ``λf. f c`` to ``λy. y`` after its first
+        interaction, whose abstraction meets its application round a cup and
+        a cap:
+
+        >>> from discopy import frobenius
+        >>> x = Ty(frobenius.Wire("x"))
+        >>> lam, app = Box("λ", x @ x, x), Box("@", x @ x, x)
+        >>> c = Box("c", Ty(), x)
+        >>> diagram = (Diagram.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
+        ...     >> x @ Diagram.cups(x, x) @ x >> x @ x @ Diagram.caps(x, x)
+        ...     >> x @ x @ lam >> x @ Diagram.cups(x, x))
+        >>> tightened, k = diagram.tighten(5)
+        >>> print(tightened.cod.boxes[k], tightened.cod.strand(k))
+        λ [3]
+        >>> assert tightened.cod.to_hypergraph() == diagram.to_hypergraph()
+        """
+        def boxes(diagram):
+            return [k for k, box in enumerate(diagram.boxes)
+                    if not isinstance(box, Structural)]
+        rank, result = boxes(self).index(i), self.Rewrite.id(self)
+        while True:
+            d = result.cod
+            i = boxes(d)[rank]
+            wire = d.strand(i)
+            turns = [k for k in wire
+                     if isinstance(d.boxes[k], (rigid.Cup, rigid.Cap))]
+            if not turns:
+                return result, i
+            if (bend := d.bend(wire[-1], i)) is not None:
+                result >>= bend
+                continue
+            if len(turns) == 1:
+                raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
+            step = d.unsnake(turns[1], turns[0])
+            for layer in step.inside:
+                swapped, = layer.steps
+                h = next(k for k, box in enumerate(layer.context.boxes)
+                         if box.data is swapped)
+                if isinstance(swapped, monoidal.Interchanging) and not any(
+                        isinstance(box, Structural)
+                        for box in layer.dom.boxes[h:h + 2]):
+                    r = len(boxes(layer.dom[:h]))
+                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+            result >>= step
 
     Sum: ClassVar[type["symmetric.Sum"]]
     Cup: ClassVar[type["ribbon.Cup"]]
@@ -429,10 +650,137 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 
+class Twisting[category](rewrite.Step):
+    """
+    A swap introduced over a cup, or under a cap, and its dagger the swap
+    absorbed: the cups and caps of a compact category are symmetric, its twist
+    being trivial, a step of the rewrites of the ``category``,
+    :class:`Diagram` when not given.
+
+    Parameters:
+        x : The type on the left of the swap.
+        y : The type on the right of the swap.
+        cap : Whether the swap is under a cap, else over a cup.
+        is_dagger : Whether the step goes the other way, the swap absorbed
+            into the cup or the cap.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = Twisting(X, X.r)
+    >>> print(step.dom, "|", step.cod)
+    Cup(X, X.r) | Swap(X, X.r) >> Cup(X.r, X)
+    >>> print(Twisting(X, X.r, cap=True).cod)
+    Cap(X, X.r) >> Swap(X, X.r)
+    >>> assert Equation(step.dom, step.cod)
+    >>> assert step.dagger().dagger() == step
+    >>> from discopy import compact
+    >>> back = Twisting(X, X.r, cap=True, is_dagger=True)
+    >>> assert eval(repr(back)) == back
+    >>> assert back.frame(0) == back.dom.to_drawing()
+    """
+    serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a twisting is one.
+
+        >>> assert Twisting.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Compact diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: Ty, y: Ty, *, cap=False, is_dagger=False):
+        self.x, self.y, self.cap = x, y, cap
+        C = self.category
+        if cap:
+            twisted, plain = C.caps(x, y) >> C.swap(x, y), C.caps(y, x)
+        else:
+            twisted, plain = C.swap(x, y) >> C.cups(y, x), C.cups(x, y)
+        rewrite.Step.__init__(
+            self, f"Twisting({x}, {y}" + (", cap=True)" if cap else ")"),
+            *((twisted, plain) if is_dagger else (plain, twisted)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"compact.Twisting({self.x!r}, {self.y!r}"\
+            + (", cap=True" if self.cap else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Twisting:
+        return type(self)(self.x, self.y, cap=self.cap,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float):
+        """
+        The swap grows out of the cup or the cap, or shrinks into it, see
+        :meth:`~discopy.rewrite.Substitution.frame`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return rewrite.Substitution(self.dom, self.cod).frame(t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The dagger of a twisting, which absorbs the swap at layer ``i`` into
+        the cup at layer ``i + 1``, or the swap at ``i + 1`` into the cap at
+        layer ``i``, of a diagram with one box in each layer, whiskered by
+        the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The upper of the two layers.
+
+        Raises:
+            AxiomError : When the two layers are not a swap of the two wires
+                of the cup or the cap.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> diagram = Y @ Diagram.swap(X, X.r) >> Y @ Diagram.cups(X.r, X)
+        >>> print(Twisting.at(diagram, 0))
+        Y @ Twisting(X, X.r)[::-1]
+        >>> Twisting.at(diagram >> diagram[::-1], 1)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 1 and 2 are not a swap and its cup \
+or cap.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.ar]
+        upper, lower = diagram.boxes[i:i + 2] if 0 <= i < len(diagram) - 1\
+            else (None, None)
+        cap = isinstance(upper, rigid.Cap)
+        turn, k = (upper, i) if cap else (lower, i + 1)
+        if isinstance(turn, (rigid.Cup, rigid.Cap)) and isinstance(
+                lower if cap else upper, symmetric.Permutation):
+            offset, wires = diagram.offsets[k], diagram.inside[i].dom
+            ends = turn.cod if cap else turn.dom
+            x, y = (ends[:1], ends[1:]) if cap else (ends[1:], ends[:1])
+            outside = (wires[:offset], (diagram.inside[i + 1].dom if cap
+                                        else wires)[offset + 2:])
+            try:
+                step = factory_(x, y, cap=cap).dagger()
+            except AxiomError:
+                step = None
+            if step is not None and diagram[i:i + 2]\
+                    == outside[0] @ step.dom @ outside[1]:
+                return step.whisker(left=outside[0], right=outside[1])\
+                    .whisker(left=diagram[:i], right=diagram[i + 2:])
+        raise AxiomError(messages.NOT_A_TWIST.format(i, i + 1))
+
+
 @Diagram.extend
 class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of compact diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})

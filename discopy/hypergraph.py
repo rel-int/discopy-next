@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 r"""
-The free hypergraph category with cospans of labeled hypergraphs as arrows.
+The free `hypergraph category
+<https://ncatlab.org/nlab/show/hypergraph+category>`_ with cospans of labeled
+hypergraphs as arrows.
 
 A :class:`Hypergraph` is a :class:`Wiring` of boxes to spiders, i.e. a cospan
 of its input and output :class:`Wires` into the spiders with the
@@ -86,10 +88,9 @@ from networkx.algorithms.isomorphism import is_isomorphic
 
 from discopy import cat, cmap, messages
 from discopy.abc import (
-    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
-    DataflowCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
-    MarkovCategory,
+    BalancedCategory, BiproductCategory, BraidedCategory, Category,
+    ColouredMonoid, ComarkovCategory, CompactCategory, DataflowCategory,
+    DelayCategory, FeedbackCategory, HypergraphCategory, MarkovCategory,
     MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
     TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
@@ -269,6 +270,31 @@ class _DiagramKey:
         return hash(self.graph)
 
 
+class _Dagger:
+    """
+    A hypergraph has a dagger, its reflection, when its boxes do and the
+    reflection is a morphism of the category too.
+    """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each box of the hypergraph has a dagger and, in a category
+        that copies but does not merge or the converse, each spider has one
+        producer and one consumer, since the reflection of a copy is a merge.
+
+        >>> from discopy.dataflow.copydiscard import Box, Copy, Hypergraph, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> assert Hypergraph.from_diagram(f).has_dagger
+        >>> assert not Hypergraph.from_diagram(f >> Copy(x)).has_dagger
+        """
+        category = self.category
+        one_sided = issubclass(category, MarkovCategory)\
+            is not issubclass(category, ComarkovCategory)
+        return all(box.has_dagger for box in self.boxes)\
+            and not (one_sided and not self.is_monogamous)
+
+
 class _BiproductPlumbing:
     """ Construct merge boxes without declaring the comarkov laws. """
     function = vars(ComarkovCategory)["function"]
@@ -427,10 +453,10 @@ class Hypergraph[category](
         ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
         >>> assert not issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
-        >>> assert issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
-        >>> assert not issubclass(
-        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
+        >>> assert (Hypergraph[symmetric.Diagram].has_dagger
+        ...     is not abc.Category.has_dagger)
+        >>> assert (Hypergraph[copydiscard.Diagram].has_dagger
+        ...     is abc.Category.has_dagger)
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -446,9 +472,10 @@ class Hypergraph[category](
                   and not (issubclass(category, DataflowCategory)
                            and issubclass(level, DelayCategory))
                   and not (shared and issubclass(level, ComarkovCategory))]
-        if DaggerMonoidalCategory in mro and not one_sided\
-                and not issubclass(cls, DaggerMonoidalCategory):
-            levels.append(DaggerMonoidalCategory)
+        if getattr(category, "has_dagger", Category.has_dagger)\
+                is not Category.has_dagger and not one_sided\
+                and cls.has_dagger is Category.has_dagger:
+            levels.insert(0, _Dagger)
         if shared and BiproductCategory in mro:
             levels.append(_BiproductPlumbing)
         return tuple(level for level in levels if not any(
@@ -2101,8 +2128,8 @@ class Hypergraph[category](
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
             key = self.box_setoid(data["box"])
-            if key is not data["box"]:
-                data["box"] = hash(key)
+            data["box"] = hash(key) if key is not data["box"]\
+                else ascii(str(key))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
             graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),
@@ -4304,7 +4331,17 @@ class Decoder:
         """
         Place a box, gathering its domain wires at an offset in the scan.
         The box shares the layer of the box before it if :attr:`foliate`,
-        no permutation comes between them and it lies on its right.
+        no permutation comes between them and it lies on its right. A cup of
+        a symmetric category reads its legs in the order they are in the
+        scan, so that no permutation crosses them before it: the cup of
+        ``x.r @ x`` in place of that of ``x @ x.r`` after a swap.
+
+        >>> from discopy.compact import Ty, Diagram, Cup
+        >>> X = Ty("X")
+        >>> decoder = Decoder(Diagram, X @ X.r, (0, 1))
+        >>> decoder.place(Cup(X.r, X), (1, 0), ())
+        >>> print(decoder.close(()))
+        Cup(X, X.r)
 
         Parameters:
             box : The box to place.
@@ -4315,6 +4352,12 @@ class Decoder:
                 a box with no domain, where an offset past it is clamped to it.
         """
         positions = [self.wires.index(wire) for wire in dom_wires]
+        cups = getattr(self.category, "Cup", None)
+        if isclass(cups) and isinstance(box, cups)\
+                and issubclass(self.category, SymmetricCategory)\
+                and positions[0] > positions[1]:
+            box = cups(box.dom[1:], box.dom[:1])
+            dom_wires, positions = dom_wires[::-1], positions[::-1]
         if offset is None:
             offset = positions[0] if positions else len(self.wires)
         offset -= sum(j < offset for j in positions)

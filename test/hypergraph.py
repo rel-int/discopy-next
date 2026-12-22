@@ -3,7 +3,6 @@ import random
 from pytest import importorskip, raises
 
 from discopy.hypergraph import *
-from discopy.abc import DaggerMonoidalCategory
 from discopy.frobenius import (
     Ty, Box, Cap, Cup, Diagram, Nat, Spider, Hypergraph as H)
 
@@ -344,7 +343,7 @@ def test_spider_producers_and_consumers():
 
 def test_cups():
     X = Ty("X")
-    assert issubclass(H, DaggerMonoidalCategory)
+    assert H.cups(X, X).has_dagger and H.caps(X, X).has_dagger
     assert H.cups(X, X).make_monogamous().dagger()\
         == H.caps(X, X).make_monogamous()
     assert H.caps(X, X).make_monogamous().dagger()\
@@ -1623,5 +1622,16 @@ def test_Hypergraph_hash_keeps_an_ordinary_box_with_unhashable_data():
     h1, h2 = (
         (fr.Spider(1, 2, x) >> fr.Box("f", x, x, data=[1, 2]) @ fr.Id(x))
         .to_hypergraph() for _ in range(2))
+    assert not h1.is_fast_eligible
+    assert h1 == h2 and hash(h1) == hash(h2)
+
+
+def test_Hypergraph_hash_of_a_name_out_of_ascii():
+    from discopy import compact
+    from discopy.interaction import Agent, Net
+    A = compact.Ty("A")
+    gamma, gamma_r = Agent("γ", A @ A, A), Agent("γ", A.r @ A.r, A.r)
+    h1, h2 = ((gamma @ gamma_r >> Net.cups(A, A.r)).to_hypergraph()
+              for _ in range(2))
     assert not h1.is_fast_eligible
     assert h1 == h2 and hash(h1) == hash(h2)
