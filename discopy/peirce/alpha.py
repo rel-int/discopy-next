@@ -152,7 +152,7 @@ from typing import Self
 
 import numpy
 
-from discopy import monoidal, rewrite
+from discopy import messages, monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
@@ -1661,10 +1661,7 @@ class Formula(Sortable, Serialisable):
         """
         for box in diagram.boxes:
             if box.args and not isinstance(box, Diagram.Cut):
-                raise AxiomError(
-                    f"{box} has no formula, a formula has no modality: read "
-                    "to_beta().to_formula(), or to_beta(events=True) for "
-                    "events.")
+                raise AxiomError(messages.NO_MODALITY.format(box))
         formulas = [
             ~cls.read(box.arg) if isinstance(box, Diagram.Cut)
             else Prop(box.name)

@@ -302,7 +302,7 @@ from typing import Callable, Self, TypeVar, cast
 import numpy
 
 from discopy import (
-    closed, hypergraph, monoidal, rewrite, rigid, symmetric,
+    closed, hypergraph, messages, monoidal, rewrite, rigid, symmetric,
     testable)
 from discopy import cospan
 from discopy.abc import Category
@@ -2257,10 +2257,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
             if box.args and not isinstance(box, alpha.Diagram.Cut):
-                raise AxiomError(
-                    f"{box} has no formula, a formula has no modality: read "
-                    "to_beta().to_formula(), or to_beta(events=True) for "
-                    "events.")
+                raise AxiomError(messages.NO_MODALITY.format(box))
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:
