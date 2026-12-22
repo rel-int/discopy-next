@@ -1037,8 +1037,6 @@ class Model(beta.Model):
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
 
-    Axioms
-    ------
     The laws of KD45 for belief and of KD for desire are stated on
     :class:`Model`, each one a cell of the property matrix, on the boxes ``a``
     and ``b`` of type ``x → x`` and the agent wire :data:`A`, each law holding

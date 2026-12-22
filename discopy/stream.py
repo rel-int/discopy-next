@@ -509,51 +509,15 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
     of steps, which is what :func:`up_to_steps` computes and
     :meth:`Equation` compares.
 
-    Axioms
-    ------
+    .. rubric:: Interchange permutes the memories
 
-    Note that we can only check equality of streams up to a finite number of
-    steps: `==` on a stream is intensional, see :class:`Ty`.
+    The two sides of an interchange keep the same memories in a different
+    order:
 
     >>> from discopy.drawing import side_by_side
-    >>> from discopy.monoidal import Equation
-    >>> from discopy.stream import *
-    >>> all_eq = lambda xs: len(set(xs)) == 1
-    >>> eq_up_to_n = lambda *xs, n=3: all_eq(x.unroll(n).now for x in xs)
-
-    >>> X, Y, Z, W, M, N, O = map(Ty.sequence, "XYZWMNO")
+    >>> X, Y, Z, M, N = map(Ty.sequence, "XYZMN")
     >>> f = Stream.sequence("f", X, Y, M)
     >>> g = Stream.sequence("g", Y, Z, N)
-    >>> h = Stream.sequence("h", Z, W, O)
-
-    * Unitality holds on the nose, associativity of composition as hypergraphs,
-      i.e. up to the axioms of symmetric categories:
-
-    >>> _id = Stream.id
-    >>> assert eq_up_to_n(f @ _id(), f, _id() @ f)
-    >>> assert eq_up_to_n(f >> _id(f.cod), f, _id(f.dom) >> f)
-    >>> assert all_eq(x.unroll(3).now.to_hypergraph()
-    ...               for x in ((f >> g) >> h, f >> (g >> h)))
-    >>> ((f >> g) >> h).now.draw(
-    ...     doctest="docs/_static/stream/feedback-associativity.svg")
-
-    .. image:: /_static/stream/feedback-associativity.svg
-        :align: center
-
-    * Associativity of tensor holds up to interchanger:
-
-    >>> Equation(*map(lambda x: x.now, ((f @ g) @ h, f @ (g @ h)))).draw(
-    ...     doctest="docs/_static/stream/feedback-tensor-associativity.svg")
-
-    .. image:: /_static/stream/feedback-tensor-associativity.svg
-        :align: center
-
-    >>> eq_up_to_interchanger = lambda *xs: all_eq(
-    ...     x.now.to_hypergraph() for x in xs)
-    >>> assert eq_up_to_interchanger((f @ g) @ h, f @ (g @ h))
-
-    * Interchanger holds up to permutation of the memories:
-
     >>> x_, y_, z_, m_, n_ = [
     ...     Ty.sequence(symmetric.Ty(name + "'")) for name in "xyzmn"]
     >>> f_ = Stream.sequence("f'", x_, y_, m_)
@@ -569,8 +533,6 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
     >>> pi, id_dom = (0, 1, 2, 4, 3, 5), symmetric.Id(LHS.now.dom)
     >>> assert symmetric.Equation(
     ...     LHS.now, id_dom.permute(*pi) >> RHS.now.permute(*pi))
-
-    See :mod:`~discopy.feedback` for the other axioms for feedback categories.
     """
     @classmethod
     def checked_params(cls) -> tuple:

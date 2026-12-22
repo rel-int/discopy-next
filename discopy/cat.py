@@ -479,45 +479,6 @@ class Arrow(
     If ``dom`` or ``cod`` are not instances of ``ob``, they are
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
-
-    Axioms
-    ------
-
-    We can create boxes with objects as domain and codomain:
-
-    >>> X, Y, Z = map(Ob, "XYZ")
-    >>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
-
-    We can create arbitrary arrows with identity and composition:
-
-    >>> arrow = Arrow.id(X).then(f, g, h)
-    >>> assert arrow == f >> g >> h == h << g << f
-
-    We can create dagger functors from the free category to itself:
-
-    >>> ob = {X: Z, Y: Y, Z: X}
-    >>> ar = {f: g[::-1], g: f[::-1], h: h[::-1]}
-    >>> F = Functor(ob, ar)
-    >>> assert F(arrow) == (h >> f >> g)[::-1]
-
-    The dagger is a contravariant involutive identity-on-objects endofunctor,
-    see :meth:`~discopy.abc.Category.dagger_involution` and
-    :meth:`~discopy.abc.Category.dagger_contravariance`:
-
-    >>> assert f[::-1][::-1] == f
-    >>> assert Id(X)[::-1] == Id(X)
-    >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
-
-    We can check the axioms of dagger functors.
-
-    >>> assert F(Id(X)) == Id(F(X))
-    >>> assert F(f >> g) == F(f) >> F(g)
-    >>> assert F(f[::-1]) == F(f)[::-1]
-    >>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
-
-    Functors are bubble-preserving.
-
-    >>> assert F(f.bubble()) == F(f).bubble()
     """
     plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
                  for rule in (CMonCategory.plus, CMonCategory.nil))
@@ -1743,6 +1704,13 @@ class Functor(Category[type, "Functor"]):
     >>> ob_map, ar_map = {X: Y, Y: Z, Z: Y}, {f: g, g: g[::-1]}
     >>> F = Functor(ob_map, ar_map)
     >>> assert F(X) == Y and F(f) == g
+
+    A functor preserves identities, composition, the dagger and bubbles:
+
+    >>> assert F(Id(X)) == Id(F(X))
+    >>> assert F(f >> g) == F(f) >> F(g)
+    >>> assert F(f[::-1]) == F(f)[::-1]
+    >>> assert F(f.bubble()) == F(f).bubble()
 
     Tip
     ---
