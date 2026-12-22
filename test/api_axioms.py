@@ -1,6 +1,7 @@
 """Each law is drawn once, on the page of the abc class that states it."""
 
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,7 @@ def test_every_law_has_terms(axioms):
 
 
 def test_every_law_has_a_page():
-    pages = set(abc.__doc__.split())
+    pages = re.findall(r"^    (\w+)$", abc.__doc__, re.M)
     assert not [
         owner.__name__ for owner in vars(abc).values()
         if isinstance(owner, type) and owner.__module__ == abc.__name__
