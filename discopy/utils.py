@@ -815,6 +815,13 @@ def resolve_factory(name: str) -> type:
     >>> assert resolve_factory("tensor.Diagram[complex]") is Diagram[complex]
     >>> assert resolve_factory("tensor.Diagram[float64]") is Diagram[float64]
 
+    Older channels named the data type instead of the tensor category.
+
+    >>> from discopy.quantum.channel import Channel
+    >>> from discopy.tensor import Tensor
+    >>> real = resolve_factory("quantum.channel.Channel[float]")
+    >>> assert real is Channel[Tensor[float]]
+
     Any other name raises, e.g. that of an object a module of DisCoPy
     imports, so that a file names no function for :func:`loads` to reach.
 
@@ -825,6 +832,9 @@ def resolve_factory(name: str) -> type:
     """
     if name.endswith("]"):
         origin, parameter = name[:-1].split("[", 1)
+        if origin.removeprefix("discopy.") == "quantum.channel.Channel"\
+                and parameter.isidentifier():
+            parameter = f"tensor.Tensor[{parameter}]"
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
     parts = name.removeprefix("discopy.").split(".")
