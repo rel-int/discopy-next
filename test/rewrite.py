@@ -158,7 +158,7 @@ def test_marked_crossings():
 
     def labels(d):
         svg = d.to_svg(wire_labels=False, smooth_wires=False)
-        return [svg.count(f"<!-- {key} -->") for key in "JC"]
+        return [svg.count(f"<!-- ${key}$ -->") for key in "JC"]
 
     assert labels(step.frame(.15)) == [1, 1]
     assert labels(step.frame(.5)) == [1, 0]
