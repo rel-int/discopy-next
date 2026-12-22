@@ -1354,12 +1354,12 @@ def lean_name(name: str, dotted: bool = False) -> str:
 
     A path keeps its dots, any other name is one name:
 
-    >>> names = ["ZW.complete", "Foo.«first-order».fun", "Eq.refl"]
+    >>> names = ["ZW.complete", "Foo.«first-order».fun", "Foo.«fun»"]
     >>> print(*(lean_name(name, dotted=True) for name in names))
-    ZW.complete Foo.«first-order».«fun» Eq.refl
-    >>> names = ["Thm 5.27", "2505.05306", "Foo.first-order", "Eq"]
+    ZW.complete Foo.«first-order».«fun» Foo.«fun»
+    >>> names = ["Thm 5.27", "2505.05306", "Foo.bar-baz", "Eq", "Eq.refl"]
     >>> print(*(lean_name(name, dotted=True) for name in names))
-    «Thm 5.27» «2505.05306» «Foo.first-order» «atom:Eq»
+    «Thm 5.27» «2505.05306» «Foo.bar-baz» «atom:Eq» Eq.refl
     """
     def identifier(part):
         return part.isascii() and part.isidentifier()
@@ -1373,8 +1373,8 @@ def lean_name(name: str, dotted: bool = False) -> str:
     component = r"«[^«»]+»|[^.«»]+"
     parts = re.findall(component, name)
     if dotted and re.fullmatch(rf"({component})(\.({component}))+", name)\
-            and all(identifier(part.strip("«»")) == (part[0] != "«")
-                    for part in parts):
+            and all(quote(part[1:-1]) == part if part[0] == "«"
+                    else identifier(part) for part in parts):
         return ".".join(part if part[0] == "«" else quote(part)
                         for part in parts)
     return quote(name)

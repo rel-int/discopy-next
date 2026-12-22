@@ -1815,11 +1815,16 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
         ∃ x0 : X, Q x x0
 
-        and so is it when a constant has its name or that of its namespace,
-        which a constant of a dotted name refers to:
+        and so is it when a constant has its name, or when a dotted name in
+        its scope, of a constant or a sort, starts with it, since Lean reads
+        ``x.y`` as the field ``y`` of a variable ``x``:
 
         >>> print(X.exists(lambda x: P(X("x.y")) & P(x)).to_lean())
         ∃ x0 : X, P x.y ∧ P x0
+        >>> T = Sort("x.T")
+        >>> print(X.forall(lambda x: T.exists(
+        ...     lambda y: (T >> Prop)("Q")(y) & P(x))).to_lean())
+        ∀ x0 : X, ∃ y : x.T, Q y ∧ P x0
 
         A sort of functions is a Lean function type:
 
@@ -1839,19 +1844,25 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
 
         def open_lambda(term):
             var, body = term.var, term.body
-            names = {alpha.lean_name(v.name)
-                     for v in body.freevars if v != var} | {
-                re.findall(r"«[^»]*»|[^.]+", alpha.lean_name(
-                    c.name, dotted=True))[0] for c in body.constants}
-            if alpha.lean_name(var.name) in names:
+            text = body.to_lean(0, ob)
+            names = {alpha.lean_name(c.name, dotted=True)
+                     for c in body.constants} | {
+                alpha.lean_name(v.name) for v in body.freevars if v != var}
+
+            def captured(name):
+                name = alpha.lean_name(name)
+                return name in names or re.search(
+                    rf"(?<![\w'.«»]){re.escape(name)}\.", text)
+            if captured(var.name):
                 var = self.ob.Variable(next(
                     name for name in map(f"{var.name}{{}}".format, count())
-                    if alpha.lean_name(name) not in names), var.cod)
-                body = closed.copydiscard.Substitution({term.var: var})(body)
-            return var, body
+                    if not captured(name)), var.cod)
+                text = closed.copydiscard.Substitution({term.var: var})(
+                    body).to_lean(0, ob)
+            return var, text
         if isinstance(self, self.ob.Lambda):
-            var, body = open_lambda(self)
-            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+            var, text = open_lambda(self)
+            return f"fun {bind(var)} => {text}", 0
         if isinstance(self, self.ob.Variable):
             return alpha.lean_name(self.name), 8
         head, args = self.spine()
@@ -1861,8 +1872,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         if name in ("Forall", "Exists") and len(args) == 1:
             symbol = {"Forall": "∀", "Exists": "∃"}[name]
             if isinstance(args[0], self.ob.Lambda):
-                var, body = open_lambda(args[0])
-                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+                var, text = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, {text}", 0
             predicate = args[0].to_lean(8, ob)
             names = chain(["x"], map("x{}".format, count()))
             var = next(name for name in names
