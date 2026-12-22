@@ -38,6 +38,7 @@ the first one that implements the class stating it and can build its terms.
 KINDS = {
     "Laws that equality does not decide": (
         messages.NO_PLANAR_NORMAL_FORM, messages.NOT_BOUNDARY_CONNECTED,
+        messages.DRAWING_PLUMBING, messages.DRAWING_DAGGER_LAYOUT,
         messages.FREE_SCALAR, messages.MERGE_IS_A_BOX, messages.OPAQUE_TRACE,
         messages.PARA_REPARAM, messages.LENS_NATURALITY,
         messages.LENS_BRAID_NATURALITY, messages.PRISM_NATURALITY,
@@ -56,6 +57,19 @@ the free category leaves the law out. Any other reason is a law that fails.
 
 COLUMN = 800
 """The widest picture, in points, to show whole: the page shrinks the rest."""
+
+STEPS = {
+    (abc.MonoidalCategory, "interchanging"): monoidal.Interchanging,
+    (abc.BraidedCategory, "braiding"): braided.DoubleBraiding,
+    (abc.BraidedCategory, "braid_sliding"): braided.BraidSliding,
+    (abc.SymmetricCategory, "swap_sliding"): symmetric.SwapSliding,
+    (abc.RigidCategory, "snaking"): rigid.Snaking,
+    (abc.RigidCategory, "cup_sliding"): rigid.CupSliding,
+    (abc.RigidCategory, "cap_sliding"): rigid.CapSliding,
+    (abc.HypergraphCategory, "fusing"): frobenius.Fusing,
+    (abc.HypergraphCategory, "eye_popping"): frobenius.EyePopping,
+    (abc.HypergraphCategory, "leg_crossing"): frobenius.LegCrossing}
+"""The rewrite step that applies a law."""
 
 
 def canonical(owner, law):
@@ -120,7 +134,7 @@ def picture(equation, stem, directory, formulas=()):
             brackets.draw(term.to_drawing(), directory / f"{name}.svg")
     for i, (name, term, captions) in enumerate(images):
         if i:
-            yield from (".. centered:: =", "")
+            yield from (f".. centered:: {equation.symbols[i - 1]}", "")
         if captions:
             yield from (".. centered:: " + " = ".join(
                 f"``{formula}``" for formula in captions), "")
@@ -155,6 +169,15 @@ def illustrate(owner, name, law, directory):
                 part = monoidal.Equation(*(side.picture for side in sides))
         stem = f"{owner.__module__}.{owner.__name__}.{name}{suffix}"
         yield from picture(part, stem, directory, formulas)
+
+
+def link_step(owner, name):
+    """Link a law to the rewrite step that applies it, if there is one."""
+    step = STEPS.get((owner, name))
+    if step is not None:
+        path = f"{step.__module__}.{step.__name__}"
+        yield from ("", "As a rewrite step: "
+                    f":class:`{path.removeprefix('discopy.')} <{path}>`.", "")
 
 
 def failing(category):
@@ -198,6 +221,7 @@ def process_docstring(app, what, name, obj, options, lines):
             and owner == f"{abc.__name__}.{obj.category.__name__}":
         lines.extend(illustrate(
             obj.category, law, obj, Path(app.srcdir) / "_api"))
+        lines.extend(link_step(obj.category, law))
 
 
 def setup(app):

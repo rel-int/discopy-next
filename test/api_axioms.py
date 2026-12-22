@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from discopy import abc, balanced, cat, messages, monoidal, symmetric
+from discopy.drawing import planegraph
 from discopy.quantum import channel
 from discopy.testable import Axiom
 
@@ -123,9 +124,19 @@ def test_failing_laws(axioms):
     assert not titles(symmetric.Diagram)
     assert titles(monoidal.Diagram) == [undecided]
     assert titles(balanced.Diagram) == [undecided, omitted]
+    assert titles(planegraph.Drawing) == [undecided]
     assert titles(channel.Channel) == ["Laws that fail"]
     path = "discopy.abc.MonoidalCategory"
     lines = list(axioms.list_failing(monoidal.Diagram))
     i = lines.index(f"* :meth:`interchanging <{path}.interchanging>`, "
                     f":meth:`dagger_monoidality <{path}.dagger_monoidality>`")
     assert lines[i + 2] == f"  {messages.NO_PLANAR_NORMAL_FORM}"
+
+
+def test_step_of_a_law(axioms):
+    assert all(isinstance(getattr(owner, name), Axiom)
+               for owner, name in axioms.STEPS)
+    assert "As a rewrite step: :class:`symmetric.SwapSliding "\
+        "<discopy.symmetric.SwapSliding>`."\
+        in axioms.link_step(abc.SymmetricCategory, "swap_sliding")
+    assert not list(axioms.link_step(abc.SymmetricCategory, "swapping"))
