@@ -3093,23 +3093,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> (f >> g @ X).successors()
         [[1, None], [None]]
         """
-        result = []
-        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            result.append([])
-            for wire in range(offset, offset + len(box.cod))\
-                    if not hasattr(box, "perm") else ():
-                for k in range(m + 1, len(self)):
-                    other, start = self.boxes[k], self.offsets[k]
-                    if start <= wire < start + len(other.dom):
-                        if not hasattr(other, "perm"):
-                            break
-                        wire = start + list(other.perm).index(wire - start)
-                    elif wire >= start + len(other.dom):
-                        wire += len(other.cod) - len(other.dom)
-                else:
-                    k = None
-                result[m].append(k)
-        return result
+        def reader(m, wire):
+            for k in range(m + 1, len(self)):
+                other, start = self.boxes[k], self.offsets[k]
+                inside = start <= wire < start + len(other.dom)
+                if inside and not hasattr(other, "perm"):
+                    return k
+                if inside:
+                    wire = start + list(other.perm).index(wire - start)
+                elif wire >= start + len(other.dom):
+                    wire += len(other.cod) - len(other.dom)
+            return None
+        return [[] if hasattr(box, "perm") else [
+            reader(m, wire) for wire in range(offset, offset + len(box.cod))]
+            for m, (box, offset) in enumerate(zip(self.boxes, self.offsets))]
 
     def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
         """
