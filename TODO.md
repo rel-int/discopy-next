@@ -2,6 +2,6 @@
 >
 > ha yes you're right fuck that, we just want to print the lexicon as context before the parse itself
 
-- [ ] Print an abstract term under its context, each constant once with its type
+- [WIP] @T-8a960284-2026-12-22 21:57 Print an abstract term under its context, each constant once with its type
 - [ ] Tell apart one word with two types, and a word from a bound variable of its name
 - [ ] toumix confirms the notation and the name of the method
