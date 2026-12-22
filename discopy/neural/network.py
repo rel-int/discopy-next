@@ -98,7 +98,7 @@ from discopy.abc import (
     MonoidalCategory)
 
 from discopy.cat import Structural, category
-from discopy.monoidal import Dim
+from discopy.monoidal import Dim, Plumbing
 from discopy.testable import axiom
 from discopy.utils import (
     export,
@@ -456,7 +456,7 @@ class Box(copydiscard.Box, Network):
                          else module, **params)
 
     def __repr__(self):
-        if isinstance(self, Structural):
+        if isinstance(self, (Structural, Plumbing)) or self.args:
             return super().__repr__()
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
