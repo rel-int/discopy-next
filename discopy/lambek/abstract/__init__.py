@@ -633,7 +633,7 @@ class Lexicon(Diagram.Functor):
             for parent, position, head in self.productions(term))
 
 
-class Renaming(Diagram.Functor):
+class Renaming(Diagram.Functor):  # ty: ignore[unsupported-base]
     """
     The functor that renames the constants of an abstract term, and appends
     underscores to the name of a bound variable until it is none of theirs.
