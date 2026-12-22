@@ -1262,12 +1262,22 @@ class Backend(ABC):
                 continue  # no need to draw wires inside a box
             yield source, target
 
-    def draw_wire_label(self, x, i, j, **params):
+    def draw_wire_label(self, x, i, j, direction=(0, -1), **params):
         """
         Draw the label of a wire, in a colour readable over the region to
         its right, which :meth:`draw_regions` paints underneath it. A
         region with no colour is the page, taken to be white and adapted to
-        when it is dark, see :meth:`Matplotlib.dark_gid`.
+        when it is dark, see :meth:`Matplotlib.dark_gid`. The label sits
+        past the point where the wire starts, in its ``direction``, and to
+        its right, e.g. outside a box turned by an angle, see
+        :meth:`draw_box`.
+
+        >>> from discopy.monoidal import Ty
+        >>> backend = Matplotlib()
+        >>> backend.draw_wire_label(Ty("x"), 1, 1, direction=(0, 1))
+        >>> label, = backend.axis.texts
+        >>> print(label.get_position(), label.get_ha(), label.get_va())
+        (0.9375, 1.0625) right bottom
         """
         draw_label_anyway = params.get("draw_box_labels", True) and getattr(
             x.inside[0], "always_draw_label", False) and str(x.inside[0])
@@ -1279,16 +1289,50 @@ class Backend(ABC):
             j += 0.25  # The label of e.g. cups, caps and swaps.
         label = wire_label(x.inside[0])
         pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
-        i += pad_i
-        j -= pad_j
+        (di, dj), (ri, rj) = direction, (-direction[1], direction[0])
+        i += pad_i * ri + pad_j * di
+        j += pad_i * rj + pad_j * dj
         fontsize = params.get("fontsize_types", params.get("fontsize"))
         background = self.label_background(x)
         adaptive = background is None
         color = self.readable_foreground(
             "white" if adaptive else background.name)
+        # The label goes away from the box and to the right of the wire,
+        # its side along the wire when the two disagree.
+        across, along = di + ri, dj + rj
+        across, along = (across if abs(across) > 1e-9 else di,
+                         along if abs(along) > 1e-9 else dj)
         self.draw_text(
-            label, i, j, verticalalignment="top", fontsize=fontsize,
-            color=color, adaptive=adaptive)
+            label, i, j, verticalalignment="top" if along <= 0 else "bottom",
+            fontsize=fontsize, color=color, adaptive=adaptive, **(
+                {} if across >= 0 else {"horizontalalignment": "right"}))
+
+    @staticmethod
+    def port_direction(graph, port) -> tuple[float, float]:
+        """
+        The direction in which a wire leaves the box of a ``port``, away
+        from it along the axis of the box, down unless the box is turned by
+        an ``angle``, e.g. by :class:`~discopy.rigid.CupSliding`.
+
+        >>> from math import pi
+        >>> from discopy.drawing import Node
+        >>> from discopy.monoidal import Ty, Box
+        >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
+        >>> port = Node("box_cod", i=0, j=0, x=Ty("y"))
+        >>> Backend.port_direction(drawing, port)
+        (0, -1)
+        >>> drawing.graph.nodes[drawing.box_nodes[0]]["angle"] = pi / 2
+        >>> x, y = Backend.port_direction(drawing, port)
+        >>> assert abs(x - 1) < 1e-9 and abs(y) < 1e-9
+        """
+        box = graph.box_nodes[port.j]
+        angle = graph.graph.nodes[box].get("angle")
+        if angle is None:
+            return (0, -1)
+        (x0, y0), (x1, y1) = graph.positions[box], graph.positions[port]
+        axis = (-sin(angle), cos(angle))
+        sign = 1 if (x1 - x0) * axis[0] + (y1 - y0) * axis[1] > 0 else -1
+        return (sign * axis[0], sign * axis[1])
 
     @staticmethod
     def label_background(typ):
@@ -1379,7 +1423,9 @@ class Backend(ABC):
                                  or self.is_frame_boundary(target))\
                 and self.same_colour_on_both_sides(typ)
             if source.kind in ["dom", "box_cod"]:
-                self.draw_wire_label(source.x, *source_position, **params)
+                self.draw_wire_label(source.x, *source_position, **params, **(
+                    {"direction": self.port_direction(graph, source)}
+                    if source.kind == "box_cod" else {}))
             if "path" in graph.graph.edges[source, target]:
                 for points in self.edge_path(graph, source, target):
                     self.draw_bezier(points, adaptive=self.on_neutral_canvas(

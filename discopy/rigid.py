@@ -1712,8 +1712,8 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
     ...     print(round(drawing.graph.nodes[drawing.box_nodes[0]]["angle"], 6),
     ...           [(round(p.x, 2), round(p.y, 2))
     ...            for n, p in drawing.positions.items() if n.kind == "dom"])
-    0.0 [(0.5, 2.5), (2.5, 2.5)]
-    3.141593 [(0.25, 2.5), (2.25, 2.5)]
+    0.0 [(0.75, 2.5), (2.75, 2.5)]
+    3.141593 [(0.5, 2.5), (2.5, 2.5)]
 
     Without ``bounds``, each drawing is the rectangle that holds it, so the
     track is in place only for the same rectangle, e.g. that of
@@ -1784,8 +1784,8 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
     points = list(positions.values()) + corners + [
         p for path in paths.values() for p in path]
     x0, y0, x1, y1 = bounds or (
-        min(p.real for p in points) - .25, min(p.imag for p in points) - .25,
-        max(p.real for p in points) + .25, max(p.imag for p in points) + .25)
+        min(p.real for p in points) - .5, min(p.imag for p in points) - .25,
+        max(p.real for p in points) + .5, max(p.imag for p in points) + .25)
     result = drawing.relabel_nodes(positions={
         node: Point(positions[node].real - x0, positions[node].imag - y0)
         for node in drawing.nodes})

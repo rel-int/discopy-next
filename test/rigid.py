@@ -263,6 +263,33 @@ def test_slides_start_and_end_where_drawn(tmp_path):
                 for node, p in frame.positions.items())
 
 
+def test_slide_wire_labels_outside_the_box_and_page():
+    import matplotlib.pyplot as plt
+    from matplotlib.path import Path
+    from discopy.drawing.backend import Matplotlib
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    for step in CupSliding(f), CapSliding(f), Rotating(f):
+        for t in (.3, .5, .7, .9):
+            fig, axis = plt.subplots(figsize=(3, 3))
+            step.frame(t).draw(backend=Matplotlib(axis=axis), show=False,
+                               figsize=(3, 3), fontsize=14, aspect="equal")
+            fig.canvas.draw()
+            patch = [p for p in axis.patches if p.get_facecolor()[3]][-1]
+            box = Path(patch.get_transform().transform(
+                patch.get_path().vertices))
+            width, height = fig.canvas.get_width_height()
+            for text in axis.texts:
+                if text.get_text() in ("f", "r", ""):
+                    continue
+                e = text.get_window_extent(fig.canvas.get_renderer())
+                assert not box.contains_points([
+                    (e.x0, e.y0), (e.x1, e.y0), (e.x0, e.y1), (e.x1, e.y1)
+                ]).any(), (step, t, text.get_text())
+                assert 0 <= e.x0 and e.x1 <= width, (step, t, text.get_text())
+            plt.close(fig)
+
+
 def test_sliding_round_nested_cups():
     X, Y = map(Ty, "XY")
     step = CupSliding(Box("f", X @ X, Y @ Y @ Y))
