@@ -31,4 +31,4 @@ class Diagram which replaces the current Drawing". The design questions were set
 
 ## Status
 
-Accepted, 2026-12-22.
+Accepted, 2026-12-22, carried out by [next#1343](https://github.com/rel-int/discopy-next/pull/1343).
