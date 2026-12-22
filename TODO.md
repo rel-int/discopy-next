@@ -8,4 +8,4 @@
 >
 > nit: `the` alone on its line, reflow the paragraph.
 
-- [ ] Load legacy dtype factories, test both legacy formats and current trees, and reflow the docstring.
+- [WIP] @T-9055ebe2-aa57-4d37-9df8-059cdb37bf80-2026-12-22 00:28 Load legacy dtype factories, test both legacy formats and current trees, and reflow the docstring.
