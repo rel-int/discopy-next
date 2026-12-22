@@ -2,7 +2,7 @@
 >
 > The coordinator: "Go ahead with the shared part, as a draft PR on top of #1293: `rigid.Diagram.unwind()`, the three laws compared through it, the steps taking their endpoints from the laws, and no more `terms_of`. Agreed that `normal_form` should stay as it is. `unwind` is a working name until toumix confirms it. The four cases are his to rule on, and I'm asking him now. Until he answers, leave them as open boxes in TODO.md: declare nothing failing or inapplicable, and weaken no law. The draft can stay red on those cells."
 
-- [ ] `rigid.Diagram.unwind()` (working name): each box of winding z replaced by its generator transposed |z| times, as `Hypergraph.from_box` does, with a doctest
+- [WIP] @T-32d3007d-2026-12-22 16:52 `rigid.Diagram.unwind()` (working name): each box of winding z replaced by its generator transposed |z| times, as `Hypergraph.from_box` does, with a doctest
 - [ ] `abc.RigidCategory`: `cup_sliding` and `cap_sliding` end in `f.r`, new `right_rotating` (`f.r == f.transpose()`), compared in `rigid.Diagram` through `unwind().normal_form()`; regenerate `ABC.lean`
 - [ ] `CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws, remove `terms_of`
 - [ ] Run the property matrix on every rigid category, one worker or two
