@@ -4,7 +4,8 @@ from pytest import fixture, raises
 
 from discopy import double, monoidal
 from discopy.double.monoidal import (
-    Box, Colour, Diagonal, Diagram, Proarrow, Ty, Wire)
+    Box, Colour, Diagonal, Diagram, Horizontal, Staircase, Ty, Vertical,
+    Wire)
 from discopy.utils import AxiomError
 
 
@@ -12,12 +13,12 @@ from discopy.utils import AxiomError
 def grid():
     """ A 2×2 grid of squares, its nine regions named as on a keypad. """
     a, b, c, d, e, f, g, h, i = map(Colour, "abcdefghi")
-    X1, X2 = Ty(Wire("X1", a, b)), Ty(Wire("X2", b, c))
-    Y1, Y2 = Ty(Wire("Y1", d, e)), Ty(Wire("Y2", e, f))
-    Z1, Z2 = Ty(Wire("Z1", g, h)), Ty(Wire("Z2", h, i))
-    L1, M1, R1 = (Ty(Proarrow(n, x, y)) for n, x, y in [
+    X1, X2 = Ty(Vertical("X1", a, b)), Ty(Vertical("X2", b, c))
+    Y1, Y2 = Ty(Vertical("Y1", d, e)), Ty(Vertical("Y2", e, f))
+    Z1, Z2 = Ty(Vertical("Z1", g, h)), Ty(Vertical("Z2", h, i))
+    L1, M1, R1 = (Ty(Horizontal(n, x, y)) for n, x, y in [
         ("L1", d, a), ("M1", e, b), ("R1", f, c)])
-    L2, M2, R2 = (Ty(Proarrow(n, x, y)) for n, x, y in [
+    L2, M2, R2 = (Ty(Horizontal(n, x, y)) for n, x, y in [
         ("L2", g, d), ("M2", h, e), ("R2", i, f)])
     return dict(
         alpha=Box("alpha", X1, Y1, L1, M1),
@@ -52,22 +53,28 @@ def test_composites_must_share_a_side(grid):
         alpha >> beta
 
 
-def test_a_slice_that_is_not_a_square(grid):
-    alpha, beta = grid["alpha"], grid["beta"]
-    N = Ty(Proarrow("N", alpha.inside.cod.cod, alpha.inside.cod.cod))
-    for inside in (alpha.inside @ N, monoidal.Diagram.id(alpha.inside.dom)):
-        slice_ = Diagram(inside)
-        assert not slice_.is_square
+def test_a_polyomino_is_a_staircase_not_a_diagram(grid):
+    alpha = grid["alpha"]
+    N = Ty(Horizontal("N", alpha.inside.cod.cod, alpha.inside.cod.cod))
+    L_shape = alpha.inside @ N
+    assert Staircase(*L_shape.inside[0].boxes_or_types).diagonal\
+        is Diagonal.NE_SW
+    for inside in (L_shape, monoidal.Diagram.id(alpha.inside.dom)):
         with raises(AxiomError):
-            slice_.sides()
-        with raises(AxiomError):
-            slice_ @ beta
+            Diagram(inside)
+
+
+def test_the_inside_is_made_of_staircases(grid):
+    rows = (grid["alpha"] @ grid["beta"]) >> (grid["gamma"] @ grid["delta"])
+    assert all(isinstance(layer, Staircase) for layer in rows.inside.inside)
+    assert all(isinstance(layer, Staircase)
+               for layer in rows.normal_form().inside.inside)
 
 
 def test_the_pinwheel_is_a_square():
     p = [[Colour(f"p{r}{c}") for c in range(4)] for r in range(4)]
-    h = lambda r, c: Ty(Wire(f"h{r}{c}", p[r][c], p[r][c + 1]))  # noqa: E731
-    v = lambda r, c: Ty(Proarrow(f"v{r}{c}", p[r + 1][c], p[r][c]))  # noqa
+    h = lambda r, c: Ty(Vertical(f"h{r}{c}", p[r][c], p[r][c + 1]))  # noqa: E731
+    v = lambda r, c: Ty(Horizontal(f"v{r}{c}", p[r + 1][c], p[r][c]))  # noqa
     A = Box("A", h(0, 0) @ h(0, 1), h(1, 0) @ h(1, 1), v(0, 0), v(0, 2))
     B = Box("B", h(0, 2), h(2, 2), v(1, 2) @ v(0, 2), v(1, 3) @ v(0, 3))
     C = Box("C", h(2, 1) @ h(2, 2), h(3, 1) @ h(3, 2), v(2, 1), v(2, 3))
@@ -86,7 +93,7 @@ def test_the_pinwheel_is_a_square():
 
 def test_zigzags_are_refused():
     red, blue = Colour("red"), Colour("blue")
-    L, K = Ty(Proarrow("L", red, blue)), Ty(Proarrow("K", red, blue))
+    L, K = Ty(Horizontal("L", red, blue)), Ty(Horizontal("K", red, blue))
     for diagonal in Diagonal:
         with raises(AxiomError):
             Diagram(monoidal.Diagram.id(L @ K.dagger()), diagonal)
@@ -103,8 +110,8 @@ def test_the_two_diagonals_do_not_compose(grid):
 
 def test_proarrows_are_not_arrows():
     red, blue = Colour("red"), Colour("blue")
-    assert Proarrow("L", red, blue) != Wire("L", red, blue)
-    X, L = Ty(Wire("X", red, red)), Ty(Proarrow("L", blue, red))
+    assert Horizontal("L", red, blue) != Wire("L", red, blue)
+    X, L = Ty(Vertical("X", red, red)), Ty(Horizontal("L", blue, red))
     with raises(AxiomError):
         Diagram.id(X @ L)
 
@@ -121,7 +128,7 @@ def test_squares_are_transparent(grid):
 
 def walk(ty):
     """ Where a staircase ends, starting at the origin, x east, y north. """
-    steps = [(0, -1 if x.is_dagger else 1) if isinstance(x, Proarrow)
+    steps = [(0, -1 if x.is_dagger else 1) if isinstance(x, Horizontal)
              else (1, 0) for x in ty.inside]
     return tuple(map(sum, zip((0, 0), *steps)))
 
@@ -145,3 +152,6 @@ def test_flip_mirrors_along_the_other_diagonal(grid):
         top.dagger(), left, bottom.dagger(), right)
     with raises(AxiomError):
         alpha @ beta.flip()
+    layer, = alpha.inside.inside
+    assert layer.flip().diagonal is Diagonal.NW_SE
+    assert layer.flip().flip() == layer

@@ -16,7 +16,12 @@ ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_A_SQUARE = "Expected the boundary of a square, got {} -> {}."
 NOT_ONE_DIAGONAL = (
-    "Expected proarrows along the {} diagonal, got {} -> {}.")
+    "Expected horizontal wires along the {} diagonal, got {} -> {}.")
+NOT_A_STAIRCASE = (
+    "Expected a staircase of vertical and horizontal wires along one "
+    "diagonal, got {}.")
+NO_SAWTOOTH = "The sawtooth drawing of a staircase is not implemented, see "\
+    "rel-int/discopy-next#1297."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
