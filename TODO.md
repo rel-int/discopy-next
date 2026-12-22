@@ -4,7 +4,7 @@
 
 - [x] `rigid.Diagram.unwind()` (working name): each box of winding z replaced by its generator transposed |z| times, as `Hypergraph.from_box` does, with a doctest
 - [x] `abc.RigidCategory`: `cup_sliding` and `cap_sliding` end in `f.r`, new `right_rotating` (`f.r == f.transpose()`), compared in `rigid.Diagram` through `unwind().normal_form()`; regenerate `ABC.lean`
-- [WIP] @T-32d3007d-2026-12-22 16:52 `CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws, remove `terms_of`
+- [x] `CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws, remove `terms_of`
 - [ ] Run the property matrix on every rigid category, one worker or two
 - [ ] Case 1, waiting on toumix: feedback `Wait` has no rotation (compact, hypergraph, karoubi, pivotal, ribbon, peirce)
 - [ ] Case 2, waiting on toumix: boxes sharing a location, whose rotation reverses their order in time (rigid, pivotal, ribbon)
