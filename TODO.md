@@ -15,7 +15,7 @@
 - [x] Move `Track`, `on_rails`, `turned`, `slide`, `curves`, `glide` to `drawing.rigid`; `BendSliding.frame` and `Rotating.frame` delegate to `bend_sliding` and `rotating`
 - [x] Move `GLIDE` to `config` and drop the drawing imports of `rigid`
 - [x] Inline `start`, `radius`, `bounds` into `bend_sliding`, merge the `track`s into `bend_track`, remove `is_cup`, move `Rotating.track` to `rotating_track`
-- [WIP] @T-32d3007d-2026-12-22 12:25 Merge `turned` into `on_rails` and the endpoints of `slide`, and `curves` into the path extraction of `Backend`
+- [x] Merge `turned` into `on_rails` and the endpoints of `slide`, and `curves` into the path extraction of `Backend`
 - [ ] Move `rigid.Diagram.to_drawing`, `nested_bends` and `Box.superscript` to `drawing.rigid`, remove `pivotal.Box.superscript`, move the matching drawing of `TemperleyLieb` to `drawing.pivotal`
 - [ ] Merge `Backend.fontsize_is_scale` and `TikZ.fontsize_is_scale` into one font-size conversion
 - [ ] Slides end in `f.r` with one definition of the endpoints (`terms_of` into the laws): waiting on toumix, see the names coordinator
