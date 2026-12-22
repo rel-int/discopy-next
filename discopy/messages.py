@@ -499,7 +499,3 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
-FOLIATION_CAUSALITY = (
-    "A foliation rebuilds a diagram from its hypergraph only when it is "
-    "causal, which two diagrams of the same hypergraph can disagree on, see "
-    "rel-int/discopy-next#1282.")

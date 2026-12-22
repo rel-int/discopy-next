@@ -2513,8 +2513,9 @@ let(e(x2), lambda: h(x1), offset=1)))
         If one defines a foliation as a sequence of unmergeable layers,
         there may exist many distinct foliations for the same diagram. When the
         diagram lives in a symmetric category with self-dual objects and its
-        hypergraph is monogamous, causal and boundary-connected, the foliation
-        is read off the hypergraph in one pass over the boundary (see
+        hypergraph is monogamous, acyclic and boundary-connected, the
+        foliation is read off the hypergraph in one pass over the boundary,
+        its boxes sorted topologically (see
         :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
@@ -2535,10 +2536,12 @@ let(e(x2), lambda: h(x1), offset=1)))
             graph = self.to_hypergraph()
         except AxiomError:  # a coloured diagram has no hypergraph
             return self.merge_layers()
-        if graph.is_monogamous and graph.is_causal\
+        if graph.is_monogamous and graph.is_acyclic\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
                     for obj in graph.spider_types):
+            if not graph.is_topologically_ordered:
+                graph = graph.topological_order()
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
