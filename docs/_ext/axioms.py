@@ -37,6 +37,7 @@ the first one that implements the class stating it and can build its terms.
 KINDS = {
     "Laws that equality does not decide": (
         messages.NO_PLANAR_NORMAL_FORM, messages.NOT_BOUNDARY_CONNECTED,
+        messages.DRAWING_PLUMBING, messages.DRAWING_DAGGER_LAYOUT,
         messages.FREE_SCALAR, messages.MERGE_IS_A_BOX, messages.OPAQUE_TRACE,
         messages.PARA_REPARAM, messages.LENS_NATURALITY,
         messages.LENS_BRAID_NATURALITY, messages.PRISM_NATURALITY,
@@ -103,7 +104,7 @@ def picture(equation, stem, directory):
             term.draw(path=str(directory / f"{name}.svg"))
     for i, (name, term) in enumerate(images):
         if i:
-            yield from (".. centered:: =", "")
+            yield from (f".. centered:: {equation.symbols[i - 1]}", "")
         yield from (f".. image:: /_api/{name}.svg",
                     f"   :alt: {term}", "   :align: center", "")
 
