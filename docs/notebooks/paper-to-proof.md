@@ -465,13 +465,19 @@ QUESTIONS = ["How do we decide what to formalise?",
              "How do we improve our parser and our lexicons?",
              "How do we distribute the work to a swarm of agents?"]
 LIST = "\n".join(f"- {question}" for question in QUESTIONS)
+HYPOTHESIS = ("**Hypothesis:** category theory reduces the size of a collection"
+              " of proofs. How do we test that properly?")
 
 questions = f"""<!-- _class: questions -->
 <!-- _paginate: false -->
 <style scoped>section {{ display: flex; flex-direction: column;
-justify-content: center; }} li {{ font-size: 34pt; margin: .4em 0; }}</style>
+justify-content: center; }} li {{ font-size: 30pt; margin: .3em 0; }}
+p {{ font-size: 28pt; text-align: left; margin-top: 1.2em; padding-top: .6em;
+border-top: 2px solid rgb(30, 130, 30); }}</style>
 
 {LIST}
+
+{HYPOTHESIS or ""}
 
 <!--
 Suggestions open to disagreement: they become decisions when the team agrees
@@ -519,6 +525,11 @@ not started.
 {QUESTIONS[3]}
 Nothing we have covers it yet: no decision, design or measure on how to split
 the work between agents.
+
+Hypothesis, Alexis's, marked "maybe": category theory reduces the size of a
+collection of proofs. A separate thread is designing the test; its document
+will be linked here when it is ready. To show the questions without it, set
+HYPOTHESIS = None.
 -->
 """
 ```
