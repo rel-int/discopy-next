@@ -1,5 +1,5 @@
 """
-Motion of spiders in Frobenius diagrams.
+Motion of spiders in hypergraph categories.
 
 .. autosummary::
     :template: function.rst
@@ -9,14 +9,14 @@ Motion of spiders in Frobenius diagrams.
 """
 
 from discopy.drawing.planegraph import Drawing, between
-from discopy.frobenius import EyePopping, Fusing, LegCrossing, SpiderStep
+from discopy.hypergraph import EyePopping, Fusing, LegCrossing, SpiderStep
 
 
 def spider_step(step: SpiderStep, t: float) -> Drawing:
     """
     Move each vertex towards its place in the target of a spider step.
 
-    >>> from discopy.frobenius import Spider, Ty
+    >>> from discopy.hypergraph import Spider, Ty
     >>> X = Ty("X")
     >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
     >>> quarter = spider_step(step, .25)

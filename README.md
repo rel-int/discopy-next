@@ -35,7 +35,7 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 * the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
 * a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting, and monoidal e-graphs (`discopy.egraph`), also called e-hypergraphs, i.e. e-graphs of diagrams with sharing
 * constraint satisfaction problems (`discopy.csp`): an instance is a `Hypergraph` with a variable as a spider and a constraint as a box on its scope, a language is a functor to `Tensor[bool]` that sends it to the projection of its solutions on its outputs, and over `int` counts them
-* a `CMap` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
+* a `Map` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
 * a `Stream` data structure, an implementation of [monoidal streams](https://arxiv.org/abs/2212.14494) as a [category with delayed feedback](https://doi.org/10.1051/ita:2002009)
 * the `Int`-construction, also called the [geometry of interaction](https://ncatlab.org/nlab/show/Geometry+of+Interaction), i.e. the free tortile/compact closed category on a balanced/symmetric traced category
 * the geometry of delayed interaction (`interaction.Semicompact`, `discopy.semicompact`), the `Int`-construction with delayed feedback in place of the trace: processes that go both ways over a symmetric feedback category, e.g. over streams, where what comes back at a time step changes what goes out at the next
@@ -158,11 +158,11 @@ DisCoPy has a number of alternative data structures that can encode different la
 
 - `Term` is a simply-typed lambda term in the internal language of (bi)closed monoidal categories, it can represent any diagram with a single output wire
 - each module below `closed.monoidal` has a `Term` of its own, a variant of the kappa calculus, the first-order half of the lambda calculus: a term needs no exponential, it is a sequence of boxes in `cat`, planar and linear in `monoidal`, linear in `symmetric` and with copy and discard in `copydiscard`, and it represents any diagram with a single output wire, which `Pack` gives to any closed diagram
-- `CMap` is a combinatorial map, it encodes diagrams in any compact closed category as a permutation on the ports of each of its boxes
+- `Map` is a combinatorial map, it encodes diagrams in any compact closed category as a permutation on the ports of each of its boxes
 - `Hypergraph` encodes any diagram in a hypergraph category, i.e. with spiders (a.k.a. special commutative Frobenius algebras)
 
 These come with methods for converting back and forth to diagrams which allow to e.g. simplify diagrams by removing redundant swaps and to check equality of diagrams up to the axioms of (symmetric, traced, compact, etc.) monoidal categories.
-They can also come with methods for evaluating them directly in a concrete category, e.g. a `CMap` with a `Tensor` on each node can be compiled directly to an Einstein notation without translating it to a list of layers.
+They can also come with methods for evaluating them directly in a concrete category, e.g. a `Map` with a `Tensor` on each node can be compiled directly to an Einstein notation without translating it to a list of layers.
 
 Note that while `Functor` implements only functors with free categories as domain, DisCoPy also implements instances of 2-functors i.e. with categories of categories as domain.
 For instance, the `Int`-construction takes traced categories to compact categories and `Stream` takes symmetric categories to feedback categories, see [A geometry of chatbot interaction](#a-geometry-of-chatbot-interaction) and [Streams and delayed feedback](#streams-and-delayed-feedback).

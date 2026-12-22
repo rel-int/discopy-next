@@ -166,7 +166,7 @@ def test_representation_is_a_dim():
     assert trivial == Dim(2) and trivial.is_module()
     assert hash(trivial) == hash(Dim(2))
     from discopy import (  # noqa: F401  (used by eval)
-        group, hopf, compact, frobenius, tensor)
+        group, hopf, compact, hypergraph, tensor)
     assert eval(repr(trivial)) == trivial
 
 
@@ -213,7 +213,7 @@ def test_intertwiner_is_a_network_between_modules():
     between the spaces of its modules, and its trees carry the generators of
     its algebra and the action of each module."""
     from discopy import (  # noqa: F401  (used by eval)
-        group, hopf, tensor, frobenius)
+        group, hopf, tensor, hypergraph)
     D, V = double_and_module()
     braid = Intertwiner[D].braid(V, V)
     for composite in [braid >> braid, braid @ braid, braid.dagger(),

@@ -152,7 +152,8 @@ from typing import (
 from warnings import warn
 
 from discopy import (
-    abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
+    abc, cat, drawing, combinatorial, messages, rewrite, testable)
+from discopy import cospan
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
@@ -1824,7 +1825,7 @@ instead.
             :align: center
         """
         def decorator(func):
-            graph = hypergraph.Hypergraph[
+            graph = cospan.hypergraph.Hypergraph[
                 cls.ar].from_callable(dom, cod)(func)
             return graph.to_diagram()
 
@@ -1845,7 +1846,7 @@ instead.
 
         Each layer of the ``i``-th diagram is whiskered by the codomains of
         the diagrams before it and the domains of those after it. A layer
-        whose plumbing whiskers into the identity, e.g. a frobenius spider
+        whose plumbing whiskers into the identity, e.g. a hypergraph spider
         with one leg on each side, has no box left and is dropped, since the
         identity is the empty sequence of layers.
 
@@ -2138,7 +2139,7 @@ instead.
         from discopy.drawing import to_typst
         return to_typst(self, **params)
 
-    def to_map(self) -> "CMap":
+    def to_map(self) -> "Map":
         """
         Translate a diagram into a combinatorial map.
 
@@ -2147,12 +2148,13 @@ instead.
         :meth:`to_hypergraph` does. From braided categories on, a scalar
         slides past a wire anyway, by naturality of the braiding; below, the
         map presents the free spacial category, see :mod:`~discopy.spacial`
-        and :meth:`~discopy.cmap.CMap.match`, rather than the free category.
+        and :meth:`~discopy.combinatorial.Map.match`, rather than the free
+        category.
 
         >>> X, c = Ty("X"), Box("c", Ty(), Ty())
         >>> assert c @ X != X @ c and (c @ X).to_map() == (X @ c).to_map()
         """
-        return cmap.CMap[self.ar].from_diagram(self)
+        return combinatorial.Map[self.ar].from_diagram(self)
 
     def name_wires(self, dom: Sequence[str | None] = (),
                    cod: Sequence[str | None] = ()) -> Diagram:
@@ -2338,15 +2340,16 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
-            cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
+            cls, x: Var[Ty, X]
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of an identity is the identity hypergraph. """
         return testable.Equation(
-            cls.id(x).to_hypergraph(), hypergraph.Hypergraph[cls].id(x))
+            cls.id(x).to_hypergraph(), cospan.hypergraph.Hypergraph[cls].id(x))
 
     @axiom
     def hypergraph_composition[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a composite composes the hypergraphs. """
         return testable.Equation(
             (f >> g).to_hypergraph(), f.to_hypergraph() >> g.to_hypergraph())
@@ -2354,7 +2357,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_tensor[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a tensor tensors the hypergraphs. """
         return testable.Equation(
             (f @ g).to_hypergraph(), f.to_hypergraph() @ g.to_hypergraph())
@@ -2362,7 +2365,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_section[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Decoding a hypergraph gives a diagram that encodes back to it. """
         graph = f.to_hypergraph()
         return testable.Equation(graph.to_diagram().to_hypergraph(), graph)
@@ -2370,7 +2373,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def map_agreement[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return testable.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
@@ -2415,7 +2418,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         Translate a planar diagram into a hypergraph.
 
         The offset of each *state* (a box with an empty domain) is recorded on
-        the hypergraph, so :meth:`~discopy.hypergraph.Hypergraph.to_diagram`
+        the hypergraph, so
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`
         can place it back without a swap when its wiring does not say where:
         below symmetric categories, a state that reaches the boundary goes
         where its wiring puts it, and only a scalar, which does not, is placed
@@ -2446,7 +2450,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert c @ X != X @ c
         >>> assert (c @ X).to_hypergraph() == (X @ c).to_hypergraph()
         """
-        graph = getattr(self, "Hypergraph", hypergraph.Hypergraph)[
+        graph = getattr(self, "Hypergraph", cospan.hypergraph.Hypergraph)[
             type(self).ar].from_diagram(self)
         if all(box.dom for box in self.boxes):
             return graph
@@ -2486,7 +2490,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         hypergraph is monogamous, acyclic and boundary-connected, the
         foliation is read off the hypergraph in one pass over the boundary,
         its boxes sorted topologically (see
-        :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`). The
+        self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
@@ -3245,7 +3250,8 @@ f @ X >> X @ h >> g @ X, got [3].
         the loops, i.e. no diagram is passed twice. It is not the shortest.
 
         This is the witness of a planar match, see
-        :meth:`~discopy.cmap.CMap.match`: from a diagram to the one where the
+        :meth:`~discopy.combinatorial.Map.match`: from a diagram to the one
+        where the
         left side of the rule is a subdiagram, the match with the left side
         substituted. Finding the match does not build it.
 
@@ -4314,7 +4320,7 @@ class Match:
         return self.above >> self.left @ target @ self.right >> self.below
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 @Diagram.extend
@@ -4444,7 +4450,7 @@ space=2)
 Diagram.draw = drawing.draw
 Diagram.to_gif = drawing.to_gif
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 

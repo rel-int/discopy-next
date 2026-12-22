@@ -74,7 +74,7 @@ from functools import cached_property
 
 import numpy as np
 
-from discopy import monoidal, ribbon, tensor, frobenius, messages
+from discopy import monoidal, ribbon, tensor, hypergraph, messages
 from discopy.tensor import Dim, Box, Id
 from discopy.abc import RibbonCategory
 from discopy.group import FiniteGroup, Action
@@ -635,7 +635,7 @@ class Double(Algebra):
     >>> assert D.dim == 4 and D.is_valid()
 
     Its multiplication, the coadjoint product, drawn as a
-    :class:`.tensor.CMap`, the tensor network that gets contracted:
+    :class:`.tensor.Map`, the tensor network that gets contracted:
 
     >>> D.mult.to_map().draw(  # doctest: +EXTRA
     ...     doctest="docs/_static/hopf/double-mult.dot")
@@ -686,7 +686,7 @@ class Double(Algebra):
         return cls(from_tree(tree["base"]))
 
 
-class Representation[algebra](TestableGeneric, frobenius.Dim):
+class Representation[algebra](TestableGeneric, hypergraph.Dim):
     """
     A finite-dimensional (left) module over the class parameter ``algebra``:
     given a :class:`Algebra` ``H``, the class ``Representation[H]`` is
@@ -714,7 +714,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     over ``unit``. Here is the associativity axiom
     ``(mult @ V) >> action == (H @ action) >> action`` for a direct sum of
     two anyon modules of :math:`D(\\mathbb{Z}/2)`, with the left-hand side
-    drawn as the :class:`.tensor.CMap` it contracts to:
+    drawn as the :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> D = Double(GroupAlgebra(Cyclic[2]))
@@ -740,7 +740,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             raise ValueError(
                 "a representation needs an algebra, use Representation[H]")
         dim = Dim(1) if dim is None else dim
-        assert_isinstance(dim, frobenius.Dim)
+        assert_isinstance(dim, hypergraph.Dim)
         dim = Dim(*dim.inside)
         if action is None:
             action = self.algebra.counit @ Id(dim)
@@ -758,12 +758,12 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             + f"({Dim(*self.inside)!r}, action={self.action!r})"
 
     def __eq__(self, other):
-        return isinstance(other, frobenius.Dim) \
+        return isinstance(other, hypergraph.Dim) \
             and self.inside == other.inside \
             and (self.dom, self.cod) == (other.dom, other.cod)
 
     def __hash__(self):
-        return hash(frobenius.Dim(*self.inside))
+        return hash(hypergraph.Dim(*self.inside))
 
     def to_tree(self) -> dict:
         """
@@ -1028,7 +1028,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     check this axiom for the braid on :math:`V \\otimes V`, whose product
     action :math:`\\rho_{V \\otimes V}` goes through the comultiplication
     (see :meth:`Representation.tensor`), and draw the left-hand side as the
-    :class:`.tensor.CMap` it contracts to:
+    :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np
@@ -1054,7 +1054,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     ...                             [0, 1, 0, 0], [0, 0, 0, 1]])
     """
     ob = classproperty(
-        lambda cls: frobenius.Dim if cls.algebra is None
+        lambda cls: hypergraph.Dim if cls.algebra is None
         else Representation[cls.algebra])
 
     @classmethod
@@ -1180,8 +1180,8 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         """
         return self.inside.eval(*args, **kwargs)
 
-    def to_map(self) -> tensor.CMap:
-        """ The network as a combinatorial map, see :class:`.tensor.CMap`.
+    def to_map(self) -> tensor.Map:
+        """ The network as a combinatorial map, see :class:`.tensor.Map`.
         """
         return self.inside.to_map()
 
@@ -1412,7 +1412,7 @@ class Functor(ribbon.Functor):
     functor sends the twist to the inverse ribbon element acting through
     the module, and the trace to a tensor network made of the R-matrix
     acting through the module and closed by the pivotal cups and caps,
-    which contracts to the same matrix — drawn as the :class:`.tensor.CMap`:
+    which contracts to the same matrix — drawn as the :class:`.tensor.Map`:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np

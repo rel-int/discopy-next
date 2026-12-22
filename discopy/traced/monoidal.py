@@ -45,7 +45,8 @@ Trace(f)
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages
+from discopy import combinatorial, feedback, messages
+from discopy import cospan
 from discopy.abc import DelayCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
@@ -166,8 +167,8 @@ class Box:
         return self
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

@@ -55,7 +55,7 @@ Note
 A copy-discard :class:`Equation` is checked by translation to hypergraph, where
 copy boxes become spiders, while ``==`` is equality on the nose. Copy boxes
 cannot be composed with the merge boxes of :mod:`~discopy.mergenoise`: the two
-meet only in :mod:`~discopy.frobenius`, where both are spiders and satisfy
+meet only in :mod:`~discopy.hypergraph`, where both are spiders and satisfy
 the Frobenius axioms.
 """
 
@@ -68,7 +68,8 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, symmetric, monoidal, cmap, hypergraph, messages)
+    cat, symmetric, monoidal, combinatorial, messages)
+from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -147,13 +148,14 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample copy-discard diagrams through their quotient: a hypergraph drawn
-        by :meth:`~discopy.hypergraph.Hypergraph.strategy` with at most
+        by :meth:`~discopy.cospan.hypergraph.Hypergraph.strategy` with at most
         ``fuel + 1`` boxes, besides the one balancing box that may close its
         boundary, and the spiders that the category supports, i.e.
         copies and discards here and every spider in a hypergraph category,
-        downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
+        downgraded with
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`.
         """
-        C = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        C = cospan.hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
         return C.strategy(
@@ -196,8 +198,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         if cls.Cofunction.ar is cls:
             return cls.from_cofunction(
                 finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, 1, n, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -394,7 +396,7 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
     def flagged(self, other: Box) -> Box:
         """
         Give a box built from this one the flags declared of this one, as the
-        rotations of a :class:`~discopy.frobenius.Box` do.
+        rotations of a :class:`~discopy.hypergraph.Box` do.
         """
         other.deterministic, other.affine = self.deterministic, self.affine
         return other
@@ -846,9 +848,9 @@ class Functor(symmetric.Functor):
 Box.__init__.__signature__ = Signature((
     Parameter("self", Parameter.POSITIONAL_ONLY), *cat.parameters(Box)))
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

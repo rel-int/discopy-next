@@ -1,10 +1,10 @@
-from discopy import cocartesian, comarkov, feedback, frobenius, mergenoise
+from discopy import cocartesian, comarkov, feedback, hypergraph, mergenoise
 
 
 def test_hierarchy():
     assert issubclass(cocartesian.Diagram, comarkov.Diagram)
     assert issubclass(comarkov.Diagram, mergenoise.Diagram)
-    for module in (feedback.comarkov, frobenius):
+    for module in (feedback.comarkov, hypergraph):
         assert issubclass(module.Diagram, mergenoise.Diagram)
         assert not issubclass(module.Diagram, comarkov.Diagram)
 

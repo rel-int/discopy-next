@@ -54,7 +54,7 @@ from copy import deepcopy
 from functools import partial
 from typing import Callable, List, Tuple, Iterable
 from discopy import tensor
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy.utils import factory_name
 import numpy as np
 

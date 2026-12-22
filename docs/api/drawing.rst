@@ -15,4 +15,4 @@ drawing
     optimiser
     rewrite
     braided
-    frobenius
+    hypergraph
