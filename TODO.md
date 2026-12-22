@@ -27,4 +27,4 @@
 - [x] print a dotted constant or sort as a Lean path, keep variables and other names one quoted name
 - [x] rename a bound variable that would capture a constant or its namespace
 - [x] check the output in a real Lean run
-- [ ] changelog fragment
+- [x] changelog fragment
