@@ -1980,9 +1980,9 @@ which JSON cannot hold.
         -------
         >>> from discopy import monoidal
         >>> from discopy.closed import monoidal as closed
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
-        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> assert closed.Functor.below(string.Diagram) is monoidal.Functor
         >>> from discopy import stream
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
