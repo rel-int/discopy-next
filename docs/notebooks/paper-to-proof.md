@@ -6,11 +6,11 @@ width: full
 
 # From the text of a paper to a Lean proof
 
-Two slides for the Rel Int call of 23 December 2026, autoformalising the
+Three slides for the Rel Int call of 23 December 2026, autoformalising the
 autoformalisation, written for [Marp](https://marp.app) with the template of
 the weekly meeting decks of
 [rel-int/memory](https://github.com/rel-int/memory/blob/main/meetings/weekly/2026-12-21-deck.md).
-The slides are two pictures, the graph of the words of one paper and the
+The slides are three pictures, the span of lexicons, the graph of the words of one paper and the
 graph of papers and the concepts they share, each linked to its live page.
 Their speaker notes keep the rest: the span, where we stand and the four
 decisions the team has to take, with Alexis's suggestions, open to
@@ -158,27 +158,59 @@ SMALL = "<style scoped>* { font-size: 17pt; }</style>"
 
 ## Slide 1: the goal
 
-Alexis's shape of the pipeline is a span, English ← abstract term → formal,
-where the formal side is a Lean statement and a `peirce.gamma` diagram of what
-the sentence says. The span is drawn by hand with DisCoPy, not parsed: one
-abstract term, copied to its three images, the leg that does not exist yet in
-red. The two example sentences are checked to parse.
+Alexis's shape of the pipeline is a span out of the abstract terms, to
+English, to Lean and to `peirce`, with a fourth arrow from `peirce` to Lean so
+that the triangle of lexicons commutes. Each arrow is a lexicon, named. The
+pasting diagrams of
+[next#1329](https://github.com/rel-int/discopy-next/pull/1329) would draw it,
+but that pull request holds only its plan, so the picture is drawn by hand
+with matplotlib, what does not exist yet dashed in red: the direct lexicon
+into Lean and the equation of the triangle. The two example sentences are
+checked to parse.
 
 ```python {.marimo}
-from discopy.copydiscard import Box, Diagram, Ty
-
 HEADLINE = ("Diagrams are a sound and complete axiomatisation of first-order"
             " logic")
 INFORMAL = "Hadzihasanovic proves the completeness of the ZW calculus"
 assert not parse(HEADLINE)[1] and not parse(INFORMAL)[1]
 
-TERM, ENGLISH, LEAN, GAMMA = map(Ty, ("abstract", "English", "Lean", "gamma"))
-gamma_leg = Box("peirce", TERM, GAMMA)
-gamma_leg.color = "#f2b8b5"
-span = (Diagram.copy(TERM, 3) >> Box("concrete", TERM, ENGLISH)
-        @ Box("montague", TERM, LEAN) @ gamma_leg).foliation()
-span_uri = image(span, (6.4, 4.4), left_to_right=True, fontsize=18,
-                 fontsize_types=16, margins=(0.12, 0.06))
+RED = "#c62828"
+POINTS = {"abstract": (0, 0), "English": (1, 1), "peirce": (1, -1),
+          "Lean": (2, 0)}
+LEXICONS = [("abstract", "English", "concrete", (-.2, .14), False),
+            ("abstract", "peirce", "montague", (-.2, -.14), False),
+            ("peirce", "Lean", "to_lean", (.2, -.14), False),
+            ("abstract", "Lean", "Lean lexicon", (0, .1), True)]
+
+
+def commutative():
+    figure, axis = plt.subplots(figsize=(12, 6.8), dpi=200,
+                                facecolor="white")
+    axis.set_xlim(-.25, 2.25)
+    axis.set_ylim(-1.2, 1.2)
+    axis.axis("off")
+    for name, (x, y) in POINTS.items():
+        axis.text(x, y, name, ha="center", va="center", fontsize=34)
+    for source, target, name, (dx, dy), missing in LEXICONS:
+        colour = RED if missing else "black"
+        axis.annotate("", xy=POINTS[target], xytext=POINTS[source],
+                      arrowprops={"arrowstyle": "-|>", "lw": 2.5,
+                                  "color": colour, "mutation_scale": 30,
+                                  "linestyle": "--" if missing else "-",
+                                  "shrinkA": 70, "shrinkB": 55})
+        (x0, y0), (x1, y1) = POINTS[source], POINTS[target]
+        axis.text((x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, name,
+                  ha="center", va="center", fontsize=26, color=colour,
+                  family="monospace")
+    axis.text(1, -.4, "=", ha="center", va="center", fontsize=48, color=RED)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "span.png"
+        figure.savefig(path, facecolor="white")
+        plt.close(figure)
+        return base64.b64encode(path.read_bytes()).decode()
+
+
+span_picture = commutative()
 
 goal = f"""{SMALL}
 
@@ -186,7 +218,6 @@ goal = f"""{SMALL}
 
 ### English ← abstract → Lean, gamma
 
-![w:500]({span_uri})
 
 *Alexis's suggestion, hand-built with DisCoPy, not a parse. Red: not yet.*
 
@@ -205,6 +236,19 @@ goal = f"""{SMALL}
 Back to English: **built, not merged**, 979 of NPR's 1,130 parses (next#1333)
 
 <!--
+The span, drawn by hand: next#1329's pasting module has only its plan, no
+code. Arrows: concrete, abstract to English; montague, abstract to peirce;
+to_lean, peirce to Lean; a Lean lexicon, abstract to Lean, red dashed, not
+yet. Where the triangle commutes today: montague sends a term to a
+peirce.beta formula and Formula.to_lean prints it, so the only arrow from
+abstract to Lean today is their composite, and the triangle commutes by
+definition, saying nothing. A Lean lexicon of its own, into Lean's dependent
+types, exists only hand-written for one sentence (next#622) and is not
+compared with the composite: the equation, red, is planned, a check per word
+once both exist. peirce is beta today: montague does not produce gamma
+diagrams and gamma has no to_lean of its own; a gamma diagram reaches a
+formula only through to_beta, its worlds on a wire. For an informal
+sentence, the arrow from its gamma diagram to Lean would give sorry.
 A gamma diagram has a constant for each Lean object, and records comments,
 open problems, papers and who proves what citing whom.
 Each leg is a lexicon, a functor out of one abstract vocabulary
@@ -471,8 +515,8 @@ or an abstract term, so the library's Bobcat is what feeds it today.
 
 ## The deck
 
-Two slides, each only its picture, as large as it fits and linked to its
-live graph. The text of the earlier slides, the span and the four decisions
+Three slides, each only its picture, as large as it fits, the graphs linked
+to their live pages. The text of the earlier slides, the span and the four decisions
 with their alternatives, moves to the speaker notes, so that it is at hand
 during the call.
 
@@ -485,18 +529,20 @@ def notes(*texts):
 
 
 def picture_slide(data, link, *texts):
+    picture = f"![h:680](data:image/png;base64,{data})"
     return f"""<!-- _class: '' -->
 <!-- _paginate: false -->
 <style scoped>section {{ padding: 16px; display: flex;
 align-items: center; justify-content: center; }}</style>
 
-[![h:680](data:image/png;base64,{data})]({link})
+{f"[{picture}]({link})" if link else picture}
 
 {notes(*texts)}
 """
 
 
-slides = [picture_slide(picture, GRAPH, goal, graph),
+slides = [picture_slide(span_picture, None, goal),
+          picture_slide(picture, GRAPH, graph),
           picture_slide(papers_picture, PAPERS, papers, first, second)]
 marp = TEMPLATE + "\n---\n".join(slides)
 mo.carousel([mo.md(slide) for slide in slides])
